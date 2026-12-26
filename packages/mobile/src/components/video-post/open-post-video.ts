@@ -4,6 +4,7 @@ import type { VideoEdit } from '@boardsesh/video-edit';
 import type { PublishedOn } from '../../lib/attempts/published-attempt';
 import { postScreenOpens } from '../../lib/see-through-screen';
 import type { PickedVideo } from '../../lib/video-compare/new-comparison';
+import type { LinkedSend } from '../../lib/video-post/open-linked-send';
 import type { ApprovedLog, LogOfPost } from './use-log-to-post';
 import type { VideoPostTarget } from './video-post-target';
 
@@ -21,6 +22,8 @@ export type VideoDraft = {
     current: () => boolean;
     /** With the log the video went on, when the phone knows which. */
     onQueued: (postId: string, log: PublishedOn | null) => void;
+    /** The video is in the climber's own photos, and open until `release`. */
+    linked?: Pick<LinkedSend, 'isSame' | 'release'>;
     /** An in-memory batch opens either a local editor or an already queued copy. */
     batch?:
       | {

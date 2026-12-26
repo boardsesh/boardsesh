@@ -47,7 +47,12 @@ vi.mock('posthog-react-native', () => ({
   },
 }));
 vi.mock('../../../lib/attempts/use-archive', () => {
-  const archive = { owner: 'me', current: () => true, uri: (id: string) => 'file:///' + id };
+  const openVideo = (id: string) => ({
+    opened: Promise.resolve({ uri: 'file:///' + id }),
+    onProgress: () => {},
+    release: () => {},
+  });
+  const archive = { owner: 'me', current: () => true, openVideo };
   return { useArchive: () => archive };
 });
 vi.mock('../use-compare-tries-on', () => ({ useCompareTriesOn: () => true }));

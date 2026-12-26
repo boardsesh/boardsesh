@@ -2,6 +2,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultEdit } from '@boardsesh/video-edit';
+import { fakeOpenings } from '../../../lib/attempts/__tests__/fake-opening';
+import { versionText } from '../../../lib/attempts/__tests__/linked-phone';
 import type { VideoDraft } from '../open-post-video';
 
 const phone = vi.hoisted(() => ({
@@ -14,9 +16,18 @@ const phone = vi.hoisted(() => ({
   review: vi.fn<(draft: VideoDraft) => void>(),
   player: vi.fn(),
   confirm: vi.fn(),
+  openVideo: vi.fn(),
+  latest: vi.fn(),
+  isSame: vi.fn(),
   queued: [] as unknown[],
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('../../attempts/FromCloud', () => ({
+  FromCloud: ({ fraction, stop }: { fraction: number; stop: () => void }) => (
+    <button onClick={stop}>iCloud {fraction}</button>
+  ),
+}));
+vi.mock('../../../lib/video-post/kept-videos', () => ({ keptVideos: { sizeOf: () => 48_000_000 } }));
 vi.mock('../../Button', () => ({
   Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
 }));
@@ -30,6 +41,8 @@ vi.mock('../../../lib/attempts/use-archive', () => ({
     current: () => phone.current,
     download: phone.download,
     edit: phone.update,
+    openVideo: phone.openVideo,
+    links: { latest: phone.latest, isSame: phone.isSame },
     change: async (ids: string[], work: (id: string) => Promise<void>) => {
       await Promise.all(ids.map(work));
     },
@@ -182,5 +195,71 @@ describe('sharing a library send', () => {
     await press();
     expect(screen.getByText('archivePublish.failed')).toBeTruthy();
     expect(phone.review).not.toHaveBeenCalled();
+  });
+});
+
+describe('a send that stays in their own photos', () => {
+  const linked: Attempt = { ...attempt, bytes: 1, link: 'here', version: versionText() };
+  const edited = versionText({ edited: true });
+  let openings: ReturnType<typeof fakeOpenings>;
+  beforeEach(() => {
+    openings = fakeOpenings();
+    phone.openVideo.mockImplementation(openings.openVideo);
+    phone.latest.mockResolvedValue({ ...linked, version: edited, startMs: 0 });
+  });
+
+  it('gets it from iCloud first, and holds it open for the review of how it is now', async () => {
+    render(<AttemptPublish attempt={linked} />);
+    await press();
+    act(() => openings.asked[0].progress(0.4));
+    expect(screen.getByText('iCloud 0.4')).toBeTruthy();
+    // Their edit came in during the download, so it is opened once more.
+    await act(async () => openings.asked[0].opens('file:///photos/before.mov'));
+    expect(openings.asked[0].release).toHaveBeenCalled();
+    const [, video] = openings.asked;
+    await act(async () => video.opens('file:///photos/one.mov'));
+    const [draft] = phone.review.mock.calls[0];
+    expect(draft).toMatchObject({
+      bytes: 48_000_000,
+      video: { uri: 'file:///photos/one.mov' },
+      archive: { edit: { trim: { startMs: 0, endMs: 24000 } } },
+    });
+    expect(phone.download).not.toHaveBeenCalled();
+    cleanup();
+    expect(video.release).not.toHaveBeenCalled();
+    draft.archive?.linked?.release();
+    expect(video.release).toHaveBeenCalled();
+    await draft.archive?.linked?.isSame();
+    expect(phone.isSame).toHaveBeenCalledWith(expect.objectContaining({ version: edited }));
+  });
+
+  it('goes back to the button when they stop it, without an error', async () => {
+    render(<AttemptPublish attempt={linked} />);
+    await press();
+    act(() => openings.asked[0].progress(0.4));
+    await press();
+    expect(screen.getByText('archivePublish.review')).toBeTruthy();
+    expect(screen.queryByText('archivePublish.failed')).toBeNull();
+    expect(phone.review).not.toHaveBeenCalled();
+  });
+
+  it('lets go of it when it was cropped to another shape, or when they left', async () => {
+    phone.latest.mockResolvedValue({ ...linked, width: 1280, height: 720 });
+    const { unmount } = render(<AttemptPublish attempt={linked} />);
+    await press();
+    await act(async () => openings.asked[0].opens('file:///photos/one.mov'));
+    expect(screen.getByText(/post.sidewaysBody/)).toBeTruthy();
+    expect(openings.asked[0].release).toHaveBeenCalled();
+    await press();
+    unmount();
+    expect(openings.asked[1].release).toHaveBeenCalled();
+    expect(phone.review).not.toHaveBeenCalled();
+  });
+
+  it('posts the copy in Boardsesh when there is one', async () => {
+    render(<AttemptPublish attempt={{ ...linked, isKept: true }} />);
+    await press();
+    expect(phone.download).toHaveBeenCalledWith('1');
+    expect(openings.asked).toEqual([]);
   });
 });

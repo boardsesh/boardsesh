@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { VideoPlayer, VideoThumbnail } from 'expo-video';
 import { cleanEdit, coverTime, type VideoEdit } from '@boardsesh/video-edit';
+import { VideoChanged } from '../../lib/attempts/link-version';
 import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { reportHandledError } from '../../lib/error-reporting';
 import { releaseClip } from '../../lib/temporary-share-image';
@@ -18,7 +19,7 @@ const COVER_WITHIN_MS = 1_500;
 const STILL_PIXELS = 800;
 
 /** Words are for a log that was not saved: why depends on the climb, the account and the signal. */
-export type PostProblem = PostNotQueued['reason'] | NoSmallerCopy['reason'] | 'unknown' | { words: string };
+export type PostProblem = PostNotQueued['reason'] | NoSmallerCopy['reason'] | 'changed' | 'unknown' | { words: string };
 /** `edit` is everything the climber did, also what is only for Instagram. */
 export type SentVideo = { id: string; edit: VideoEdit; still: VideoThumbnail | null; log: LogOfPost };
 
@@ -60,6 +61,7 @@ export function usePosting(
   /** Android's Instagram can still be reading the picked file. */
   const handedOver = useRef(false);
   const isOurs = useRef(!lender && !archive);
+  const linked = useRef(archive?.linked);
 
   useEffect(
     () => () => {
@@ -68,6 +70,7 @@ export function usePosting(
         if (isOurs.current) {
           releaseClip(uri, generation, handedOver.current);
         }
+        linked.current?.release();
       });
     },
     [draftId, uri, generation],
@@ -116,8 +119,21 @@ export function usePosting(
         return { id, log };
       };
       const sendSmaller = async () => {
-        const copy = await make(picked);
+        // What goes up is what they saw. An edit in their photos takes a new look at the trim.
+        const check = async () => {
+          if (archive?.linked && !(await archive.linked.isSame())) {
+            throw new VideoChanged();
+          }
+        };
+        await check();
+        const copy = await make(picked).catch(async (error: unknown) => {
+          await check();
+          throw error;
+        });
         try {
+          if (copy) {
+            await check();
+          }
           return copy && (await send(copy));
         } finally {
           copy?.release();
@@ -144,6 +160,8 @@ export function usePosting(
           letGo();
           if (error instanceof PostNotQueued || error instanceof NoSmallerCopy) {
             setProblem(error.reason);
+          } else if (error instanceof VideoChanged) {
+            setProblem('changed');
           } else if (error instanceof LogNotSaved) {
             setProblem({ words: error.words });
           } else {

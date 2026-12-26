@@ -140,7 +140,12 @@ const film = (id: string, recordedAt: number, postId: string | null = null): Att
   cloud: false,
   postId,
 });
-const archive = { owner: 'me', current: () => true, uri: (id: string) => `file:///${id}` } as unknown as Archive;
+const openVideo = (id: string) => ({
+  opened: Promise.resolve({ uri: `file:///${id}` }),
+  onProgress: () => {},
+  release: () => {},
+});
+const archive = { owner: 'me', current: () => true, openVideo } as unknown as Archive;
 const choice = () => chooser.mock.lastCall?.[0] as Choice;
 const press = (name: string) => fireEvent.click(screen.getByText(name));
 function open(...ids: string[]) {

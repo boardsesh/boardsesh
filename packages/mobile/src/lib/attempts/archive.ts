@@ -8,7 +8,8 @@ import { Catalog, parseRow } from './catalog';
 import { notifyArchive } from './changes';
 import { recoverLateTakes } from './late-take';
 import { Links } from './links';
-import { openVideo } from './open-video';
+import { openVideo, type OpenOptions } from './open-video';
+import { withoutLostCopy } from './copies';
 import { recoverArchive } from './recover';
 import {
   discardReview,
@@ -144,7 +145,7 @@ export class Archive {
   }
 
   /** The way to the video for everything that shows, reads or cuts it. `uri` only knows files in Boardsesh. */
-  openVideo(id: string, options: { network: boolean }) {
+  openVideo(id: string, options: OpenOptions) {
     return openVideo(this, id, options);
   }
 
@@ -160,12 +161,16 @@ export class Archive {
   list(query: AttemptQuery) {
     return this.run(async () => {
       const clips = await this.catalog.list(query);
-      for (const clip of clips) {
+      for (const [index, clip] of clips.entries()) {
         if (clip.link && !clip.isKept) {
           continue;
         }
         const file = this.movie(clip.id);
         try {
+          if (clip.link) {
+            clips[index] = await withoutLostCopy(this, clip);
+            continue;
+          }
           const playable = file.exists && file.size === clip.bytes;
           if (playable) {
             this.damaged.delete(clip.id);

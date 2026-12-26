@@ -1,5 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import {
+  VideoLibraryError,
   videoLibrary,
   type LinkedVideo,
   type LinkLook,
@@ -9,6 +10,7 @@ import {
 } from '../../../modules/video-intake/src/library';
 import type { Archive } from './archive';
 import { notifyArchive } from './changes';
+import { withoutLostCopy } from './copies';
 import {
   applyNews,
   dropSource,
@@ -21,7 +23,9 @@ import {
   type LinkRow,
   type SavedLink,
 } from './link-rows';
+import { isSameVideo } from './link-version';
 import { Stills } from './stills';
+import type { Attempt } from './types';
 
 /** So that one question to the phone never takes long. */
 const atOnce = 100;
@@ -140,11 +144,14 @@ export class Links {
     return this.waking;
   }
 
-  /** Asks the phone about these links, or about all of them. One save and one refresh, and none without news. */
-  async look(ids?: readonly string[]): Promise<void> {
+  /**
+   * Asks the phone about these links, or about all of them. One save and one refresh, and none without news.
+   * Answers which ones the phone could say something about.
+   */
+  async look(ids?: readonly string[]): Promise<ReadonlySet<string>> {
     const { archive } = this;
     if (!videoLibrary) {
-      return;
+      return new Set();
     }
     const rows = await archive.run(() => linkRows(archive.catalog.db, ids));
     const { saves } = this;
@@ -163,6 +170,49 @@ export class Links {
       await archive.run(() => archive.transaction(() => applyNews(archive.catalog, fresh)));
       notifyArchive();
     }
+    return new Set(news.map(({ id }) => id));
+  }
+
+  /** The attempt the way it is now, after asking the phone about its video. One it can't tell about stays the same. */
+  async latest(id: string): Promise<Attempt | undefined> {
+    await this.look([id]).catch(() => {});
+    return this.known(id);
+  }
+
+  private known(id: string) {
+    const { archive } = this;
+    return archive.run(async () => {
+      const [now] = await archive.catalog.byIds([id]);
+      return now && withoutLostCopy(archive, now);
+    });
+  }
+
+  /**
+   * The same, for whoever is about to post or trim it. It fails when the phone can't say, because the video may be
+   * another one by now. Only a copy in Boardsesh can't have changed.
+   */
+  async certain(id: string): Promise<Attempt | undefined> {
+    const seen = await this.look([id]).catch(() => new Set<string>());
+    const now = await this.known(id);
+    if (now && !now.isKept && !seen.has(id)) {
+      throw new VideoLibraryError('unreadable');
+    }
+    return now;
+  }
+
+  /** Whether this is still the video that the climber saw. One that was deleted since did not change. */
+  async isSame({ id, link, version }: Pick<Attempt, 'id' | 'link' | 'version'>): Promise<boolean> {
+    if (!link) {
+      return true;
+    }
+    const now = await this.certain(id);
+    return now !== undefined && isSameVideo(version, now.version);
+  }
+
+  /** Which of these are within reach, without asking the phone. */
+  async within(ids: readonly string[]): Promise<ReadonlySet<string>> {
+    const rows = await this.archive.run(() => linkRows(this.archive.catalog.db, ids));
+    return new Set(rows.flatMap(({ id, state }) => (state === 'here' ? [id] : [])));
   }
 
   /** One that was filmed a moment ago has no shared id yet, so this asks again later. */

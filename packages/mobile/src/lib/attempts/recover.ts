@@ -2,6 +2,7 @@ import { Directory, File } from 'expo-file-system';
 import type { Archive } from './archive';
 import { parseRow } from './catalog';
 import { finishRemoval } from './cleanup';
+import { recoverCopies, sweepEarlier } from './copies';
 import { healLinks } from './link-rows';
 import { discardReview } from './review';
 import { validId } from './types';
@@ -35,12 +36,15 @@ export async function recoverArchive(archive: Archive) {
         entry.delete();
       } else if (entry instanceof File && entry.name.endsWith('.repair') && validId(entry.name.slice(0, -7))) {
         archive.finishRepair(entry.name.slice(0, -7));
+      } else if (entry instanceof File) {
+        await sweepEarlier(archive, entry);
       }
     }
   } catch {
     // A locked scratch file can be retried at next launch.
   }
   await healLinks(archive.catalog.db);
+  await recoverCopies(archive);
   const missing = await archive.catalog.db.getAllAsync<{ id: string }>(
     "SELECT id FROM clips WHERE state='missing' UNION ALL SELECT id FROM review WHERE state='missing'",
     [],

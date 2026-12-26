@@ -113,7 +113,7 @@ describe('the log of an approved video', () => {
     phone.gone = ['new-a'];
     phone.queue.mockImplementationOnce(async ({ selected, onLogSaved, onSkipped }) => {
       onLogSaved('a', { ...(await selected[0].log.settle()), uuid: 'new-a' });
-      onSkipped('a', 'Your log didn’t save.');
+      onSkipped('a', { words: 'Your log didn’t save.' });
     });
     await act(async () => tap('Post selected (1)'));
     expect(screen.getByText('Your log didn’t save.')).toBeTruthy();

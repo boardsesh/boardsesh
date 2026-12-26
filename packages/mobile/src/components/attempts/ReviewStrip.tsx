@@ -11,6 +11,7 @@ import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { storyColors } from '../story-player/story-palette';
 import { AttemptStill } from './AttemptStill';
+import { reviewStill } from './review-still';
 
 type Props = {
   archive: Archive;
@@ -38,7 +39,7 @@ const stripLayout = layoutFor(stripStep);
 const ReviewCount = createContext(0);
 
 type TileProps = Pick<Props, 'archive' | 'onChoose' | 'disabled' | 'vertical'> &
-  Pick<ReviewClip, 'id' | 'durationMs' | 'missing' | 'outcome'> & {
+  Pick<ReviewClip, 'id' | 'durationMs' | 'missing' | 'link' | 'version' | 'outcome'> & {
     /** One Save takes it. */
     reviewed: boolean;
     climbName?: string;
@@ -54,6 +55,8 @@ const ReviewTile = memo(function ReviewTile({
   id,
   durationMs,
   missing,
+  link,
+  version,
   outcome,
   climbName,
   reviewed,
@@ -79,10 +82,7 @@ const ReviewTile = memo(function ReviewTile({
   }, [archive, current, id, onChoose]);
 
   // A busy button still needs its disabled state announced, but its poster can stay put.
-  const attempt = useMemo(
-    () => ({ id, local: true, durationMs, coverMs: Math.floor(durationMs / 2) }),
-    [id, durationMs],
-  );
+  const attempt = useMemo(() => reviewStill({ id, durationMs, link, version }), [id, durationMs, link, version]);
   const poster = vertical ? styles.portrait : styles.square;
   const dimmed = reviewed && !current;
   const posterStyle = useMemo(() => [poster, dimmed && styles.reviewed], [poster, dimmed]);
@@ -97,7 +97,7 @@ const ReviewTile = memo(function ReviewTile({
       style={[styles.tile, vertical ? styles.railTile : styles.stripTile]}
     >
       <View style={[styles.ring, current && styles.current]}>
-        {missing ? (
+        {missing && !link ? (
           <View style={[poster, styles.missing]}>
             <Icon name="error" size={22} color={storyColors.error} maxFontSizeMultiplier={1} />
           </View>
@@ -144,6 +144,8 @@ export const ReviewStrip = memo(function ReviewStrip({
         id={clip.id}
         durationMs={clip.durationMs}
         missing={clip.missing}
+        link={clip.link}
+        version={clip.version}
         outcome={outcome}
         climbName={project?.climbName}
         reviewed={isReady}

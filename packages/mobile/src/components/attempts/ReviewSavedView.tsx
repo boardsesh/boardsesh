@@ -11,6 +11,7 @@ import { storyColors as colors } from '../story-player/story-palette';
 import { AttemptStill } from './AttemptStill';
 import { ClimbHeading, type ClimbHeadingProps } from './ClimbHeading';
 import { SavedPileRow } from './SavedPileRow';
+import { reviewStill } from './review-still';
 
 type Props = {
   archive: Archive;
@@ -43,11 +44,7 @@ function Covers({ archive, covers }: Pick<Props, 'archive' | 'covers'>) {
               key={clip.id}
               style={[styles.paper, { transform: [{ translateX: place * 24 }, { rotate: place * 12 + 'deg' }] }]}
             >
-              <AttemptStill
-                archive={archive}
-                attempt={{ ...clip, coverMs: Math.floor(clip.durationMs / 2), local: !clip.missing }}
-                style={styles.poster}
-              />
+              <AttemptStill archive={archive} attempt={reviewStill(clip)} style={styles.poster} />
             </View>
           );
         })}

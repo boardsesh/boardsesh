@@ -219,6 +219,8 @@
     "makingSpoken": "Creando una copia más pequeña para subirla. Deja Boardsesh abierto.",
     "notSmaller": "No hemos podido reducir este vídeo lo suficiente para subirlo. Elige un trozo más corto e inténtalo de nuevo.",
     "failed": "No se ha publicado. Inténtalo de nuevo.",
+    "copyNote": "Se publica una copia. Los cambios que hagas después en tus fotos no la afectan.",
+    "changed": "Este vídeo ha cambiado en tus fotos. Vuelve atrás, revísalo y publícalo de nuevo.",
     "onlyYou": "Solo lo ves tú",
     "onlyYouOn": "Solo tú puedes ver este vídeo en {{climb}}.",
     "likeLog": "Quien pueda ver tu registro podrá ver este vídeo en {{climb}}.",
@@ -774,7 +776,9 @@
     "movePosted": "Un vídeo publicado se queda en su bloque.",
     "moved_one": "{{count}} vídeo movido a {{name}}",
     "moved_other": "{{count}} vídeos movidos a {{name}}",
-    "notHere": "Publicado, no está en este teléfono"
+    "notHere": "Publicado, no está en este teléfono",
+    "inPhotos": "En tus fotos",
+    "kept": "Copia en Boardsesh"
   },
   "archiveCompare": {
     "beta": "Comparar con otra beta",
@@ -793,10 +797,14 @@
     "keepAll": "Conservar todo",
     "remove": "Eliminar de la biblioteca",
     "removeBody": "¿Eliminar para siempre {{number}} vídeos ({{size}}) de este teléfono? De los que grabaste en Boardsesh no hay otra copia. Se conservan Fotos, los vídeos sincronizados y las publicaciones.",
+    "removeLast_one": "Se elimina para siempre {{count}} copia de Boardsesh ({{size}}). No hemos encontrado su vídeo en tus fotos, así que puede ser la única que queda.",
+    "removeLast_other": "Se eliminan para siempre {{count}} copias de Boardsesh ({{size}}). No hemos encontrado sus vídeos en tus fotos, así que pueden ser las únicas que quedan.",
     "removeFailed": "No se pudieron eliminar más vídeos. Comprueba cuáles están solo en este dispositivo.",
     "export": "Exportar original",
     "exportBody": "El original incluye todo lo recortado y el sonido grabado. Elige un destino privado.",
-    "account": "Primero exporta tus vídeos privados en Ajustes → Vídeos. Eliminar tu cuenta bloquea la biblioteca. Tu proveedor conserva los archivos en la nube."
+    "account": "Primero exporta tus vídeos privados en Ajustes → Vídeos. Eliminar tu cuenta bloquea la biblioteca. Tu proveedor conserva los archivos en la nube.",
+    "removeLinked_one": "{{count}} vídeo enlazado sale de Boardsesh. No se borra nada de tus fotos.",
+    "removeLinked_other": "{{count}} vídeos enlazados salen de Boardsesh. No se borra nada de tus fotos."
   },
   "personal": {
     "sync": "Sincronización personal",
@@ -980,5 +988,26 @@
     "followers": "Solo seguidores",
     "play": "Reproducir vídeo",
     "show": "Ver vídeos"
+  },
+  "linked": {
+    "fetching": "Descargando de iCloud · {{percent}} %",
+    "fetchingSpoken": "Descargando de iCloud",
+    "inCloud": "Este vídeo está en iCloud.",
+    "offline": "Este vídeo está en iCloud. Conéctate para descargarlo.",
+    "fetch": "Descargar ahora",
+    "changed": "Este vídeo ha cambiado en tus fotos. Vuelve atrás y ábrelo de nuevo."
+  },
+  "copy": {
+    "keep": "Guardar una copia en Boardsesh",
+    "update": "Actualizar la copia",
+    "remove": "Quitar la copia",
+    "size": "Ocupa {{size}} en este dispositivo.",
+    "inCloud_one": "{{count}} vídeo solo está en iCloud. Primero se descarga y ocupa más espacio.",
+    "inCloud_other": "{{count}} vídeos solo están en iCloud. Primero se descargan y ocupan más espacio.",
+    "stays": "La copia se queda como está ahora, aunque edites o borres el vídeo en tus fotos.",
+    "removeBody": "Así liberas {{size}}. El vídeo se queda en tus fotos.",
+    "failed": "No se ha podido hacer la copia. Comprueba la conexión y el espacio libre, e inténtalo de nuevo.",
+    "changed": "Este vídeo ha cambiado en tus fotos mientras se copiaba. Inténtalo de nuevo.",
+    "removeFailed": "No se ha podido quitar la copia. Comprueba que el vídeo siga en tus fotos."
   }
 }

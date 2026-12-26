@@ -27,11 +27,11 @@ function parseVideo(stored: unknown): ComparedVideo | null {
   }
   let attempt: ComparedVideo['attempt'];
   if (video.attempt !== undefined) {
-    const { id, startMs } = fields(video.attempt) ?? {};
+    const { id, startMs, version } = fields(video.attempt) ?? {};
     if (video.file !== '' || !validId(id) || !finite(startMs) || startMs < 0) {
       return null;
     }
-    attempt = { id, startMs };
+    attempt = { id, startMs, ...(text(version) ? { version } : {}) };
   } else if (!/^[\w-]+\.[a-z\d]+$/i.test(video.file)) {
     return null;
   }

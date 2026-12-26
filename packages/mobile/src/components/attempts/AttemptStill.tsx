@@ -25,9 +25,45 @@ function remember(archive: Archive, key: string, frame: VideoThumbnail) {
   cache.set(archive, frames);
 }
 
+/** The picture that is stored for a linked video, which also shows while the video itself is out of reach. */
+const linkStills = new WeakMap<Archive, Map<string, string>>();
+function useLinkStill(archive: Archive, { id, coverMs, link, version }: Props['attempt']): string | null {
+  const key = [id, coverMs, version].join(':');
+  const known = linkStills.get(archive)?.get(key) ?? null;
+  const [read, setRead] = useState<{ archive: Archive; key: string; uri: string }>();
+  const isLinked = link !== undefined;
+  useEffect(() => {
+    if (!isLinked) {
+      return;
+    }
+    let isHere = true;
+    void archive.links.stills.get(id, coverMs).then(
+      (uri) => {
+        if (uri === null || !archive.current()) {
+          return;
+        }
+        const stills = linkStills.get(archive) ?? new Map<string, string>();
+        linkStills.set(archive, stills.set(key, uri));
+        if (isHere) {
+          setRead({ archive, key, uri });
+        }
+      },
+      () => {},
+    );
+    return () => {
+      isHere = false;
+    };
+    // Once the video is back within reach there can be a picture where there was none.
+  }, [archive, isLinked, link, id, coverMs, key]);
+  if (!isLinked) {
+    return null;
+  }
+  return read?.archive === archive && read.key === key ? read.uri : known;
+}
+
 type Props = {
   archive: Archive;
-  attempt: Pick<Attempt, 'id' | 'coverMs' | 'durationMs' | 'local'>;
+  attempt: Pick<Attempt, 'id' | 'coverMs' | 'durationMs' | 'local' | 'link' | 'version'>;
   compact?: boolean;
   style?: StyleProp<ViewStyle>;
   ambient?: boolean;
@@ -37,7 +73,9 @@ type Props = {
 
 export const AttemptStill = memo(function AttemptStill({ archive, attempt, compact, style, ambient, isPlain }: Props) {
   const { systemColors } = useTheme();
-  const { id, coverMs, durationMs, local } = attempt;
+  const { id, coverMs, durationMs, link } = attempt;
+  const local = attempt.local && link === undefined;
+  const linkStill = useLinkStill(archive, attempt);
   const key = id + ':' + coverMs;
   const [read, setRead] = useState<{ archive: Archive; key: string; frame: VideoThumbnail }>();
   useEffect(() => {
@@ -71,12 +109,13 @@ export const AttemptStill = memo(function AttemptStill({ archive, attempt, compa
     };
   }, [archive, id, key, coverMs, durationMs, local]);
   const frame = read?.archive === archive && key === read.key ? read.frame : cache.get(archive)?.get(key);
+  const picture = linkStill === null ? local && frame : { uri: linkStill };
   const placeholder = ambient || isPlain ? null : <Icon name="video" size={22} color={systemColors.secondaryLabel} />;
   return (
     <PostHogMaskView style={[styles.frame, compact && styles.compact, { backgroundColor: systemColors.fill }, style]}>
-      {local && frame ? (
+      {picture ? (
         <Image
-          source={frame}
+          source={picture}
           blurRadius={ambient ? 50 : 0}
           recyclingKey={key}
           cachePolicy="none"

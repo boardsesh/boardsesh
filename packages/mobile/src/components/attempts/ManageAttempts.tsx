@@ -6,16 +6,21 @@ import type { Archive } from '../../lib/attempts/use-archive';
 import { formatStorageSize } from '../../lib/format-storage-size';
 import { useConfirm } from '../../providers/dialog-provider';
 import { Button } from '../Button';
+import type { CloudProgress } from './FromCloud';
+import type { Run } from './use-one-at-a-time';
+import { KeepCopies } from './KeepCopies';
 
 type Props = {
   archive: Archive;
   selected: Attempt[];
   displayed: readonly Attempt[];
-  run: (work: () => Promise<void>, message: string) => Promise<void>;
+  run: Run;
+  tell: (progress: CloudProgress | null) => void;
+  begin: () => AbortController;
   clear: () => void;
 };
 
-export function ManageAttempts({ archive, selected, displayed, run, clear }: Props) {
+export function ManageAttempts({ archive, selected, displayed, run, tell, begin, clear }: Props) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const confirm = useConfirm();
@@ -60,19 +65,31 @@ export function ManageAttempts({ archive, selected, displayed, run, clear }: Pro
 
   const remove = (keep: boolean) =>
     void run(async () => {
+      const { signal } = begin();
       const plan = await planRemoval(archive, selected, keep, displayed);
-      if (!archive.current()) {
+      if (!archive.current() || signal.aborted) {
         return;
       }
       if (plan.length === 0) {
         throw new Error('No device copies');
       }
+      const last = plan.filter(({ isLastCopy }) => isLastCopy);
+      const own = plan.filter(({ isElsewhere, isLastCopy }) => !isElsewhere && !isLastCopy);
+      const linked = plan.length - own.length - last.length;
+      const sizeOf = (clips: typeof plan) => formatStorageSize(clips.reduce((sum, { bytes }) => sum + bytes, 0));
       const yes = await confirm({
         title: keep ? t('storage.keepSelected') : t('storage.remove'),
-        message: t('storage.removeBody', {
-          number: plan.length,
-          size: formatStorageSize(plan.reduce((sum, clip) => sum + clip.bytes, 0)),
-        }),
+        message: [
+          own.length > 0 &&
+            t('storage.removeBody', {
+              number: own.length,
+              size: sizeOf(own),
+            }),
+          last.length > 0 && t('storage.removeLast', { count: last.length, size: sizeOf(last) }),
+          linked > 0 && t('storage.removeLinked', { count: linked }),
+        ]
+          .filter(Boolean)
+          .join(' '),
         confirmLabel: t('storage.remove'),
         cancelLabel: t('storage.keepAll'),
         destructive: true,
@@ -121,9 +138,12 @@ export function ManageAttempts({ archive, selected, displayed, run, clear }: Pro
           />
         </>
       ) : null}
-      {one ? <Button title={t('storage.export')} onPress={exportOriginal} variant="text" /> : null}
+      <KeepCopies archive={archive} selected={selected} run={run} tell={tell} begin={begin} clear={clear} />
+      {one && (!one.link || one.isKept) ? (
+        <Button title={t('storage.export')} onPress={exportOriginal} variant="text" />
+      ) : null}
       {canKeep ? <Button title={t('storage.keepSelected')} onPress={() => remove(true)} variant="tonal" /> : null}
-      {selected.every((clip) => clip.local && !clip.cloud && !clip.transferPending) ? (
+      {selected.every((clip) => (clip.local || clip.link) && !clip.cloud && !clip.transferPending) ? (
         <Button title={t('storage.remove')} onPress={() => remove(false)} role="destructive" variant="text" />
       ) : null}
     </>

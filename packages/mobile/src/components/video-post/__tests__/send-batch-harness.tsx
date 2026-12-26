@@ -71,6 +71,12 @@ vi.mock('../../attempts/AttemptStill', () => ({
     );
   },
 }));
+vi.mock('../../attempts/FromCloud', () => ({
+  FromCloud: ({ fraction, stop }: { fraction: number; stop: () => void }) => (
+    <button onClick={stop}>iCloud {fraction}</button>
+  ),
+}));
+vi.mock('../../../lib/video-post/kept-videos', () => ({ keptVideos: { sizeOf: () => 48_000_000 } }));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 42 }));
 vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => phone.confirm }));
@@ -109,7 +115,7 @@ vi.mock('../../../lib/video-post/send-batch', async (importOriginal) => ({
   queueSends: phone.queue,
 }));
 export const OPEN: Partial<PrivacySettings> = { enabled: true, isPrivate: false, privacyRevision: 3 };
-const archive = {
+export const archive = {
   owner: 'climber',
   key: 'one',
   current: () => phone.current,
@@ -152,7 +158,7 @@ export function Saved({ clips = list }: { clips?: Attempt[] }) {
   return posts.screen ?? posts.action;
 }
 export const tap = (name: string, index = 0) => fireEvent.click(screen.getAllByRole('button', { name })[index]);
-const approvedLog = (attempt: string, changes: Partial<ApprovedLog> = {}): ApprovedLog => {
+export const approvedLog = (attempt: string, changes: Partial<ApprovedLog> = {}): ApprovedLog => {
   const climb = { boardName: 'kilter', uuid: attempt, name: `Mountain ${attempt}`, angle: 35, isMirror: false };
   const target = { climb, difficulty: null, isHidden: false, sticker: null, caption: '' };
   const uuid = `log-${attempt}`;
