@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+import { render } from '@testing-library/react';
+import { useEffect, type ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Archive } from '../../../lib/attempts/use-archive';
+
+const state = vi.hoisted(() => ({ screen: 'list' as string, mounted: 0, unmounted: 0 }));
+const pass = ({ children }: { children?: ReactNode }) => <>{children}</>;
+
+vi.mock('react-native', () => ({
+  AccessibilityInfo: { announceForAccessibility: vi.fn() },
+  ActivityIndicator: () => null,
+  BackHandler: { addEventListener: () => ({ remove: vi.fn() }) },
+  Platform: { OS: 'android', select: (options: { android?: unknown }) => options.android },
+  StyleSheet: { create: (styles: unknown) => styles, absoluteFill: {} },
+  View: ({
+    children,
+    accessibilityElementsHidden,
+    importantForAccessibility,
+    pointerEvents,
+  }: Record<string, unknown>) => (
+    <div
+      data-hidden={String(!!accessibilityElementsHidden)}
+      data-important={String(importantForAccessibility)}
+      data-pointer={String(pointerEvents)}
+    >
+      {children as ReactNode}
+    </div>
+  ),
+}));
+vi.mock('posthog-react-native', () => ({ PostHogMaskView: pass }));
+vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: vi.fn() }));
+vi.mock('../../../providers/theme-provider', () => ({ AlwaysDark: pass }));
+vi.mock('../../Button', () => ({ Button: () => null }));
+vi.mock('../../Icon', () => ({ Icon: () => null }));
+vi.mock('../../ReadableColumn', () => ({ ReadableColumn: pass }));
+vi.mock('../../Text', () => ({ Text: pass }));
+vi.mock('../ImportStatus', () => ({ ImportStatus: () => null, ImportWaiting: () => null }));
+vi.mock('../ReviewAngle', () => ({ ReviewAngle: () => null }));
+vi.mock('../ReviewBackdrop', () => ({ ReviewBackdrop: () => null }));
+vi.mock('../ReviewChoice', () => ({ ReviewChoice: () => <p>choice</p> }));
+vi.mock('../ReviewSaved', () => ({ ReviewSaved: () => <p>saved</p> }));
+vi.mock('../ReviewTopBar', () => ({ ReviewTopBar: () => null }));
+vi.mock('../ReviewWatch', () => ({ ReviewWatch: () => <p>player</p> }));
+vi.mock('../review-text', () => ({ useReviewText: () => ({ whenOf: () => 'when' }) }));
+vi.mock('../ReviewList', () => ({
+  ReviewList: () => {
+    useEffect(() => {
+      state.mounted += 1;
+      return () => {
+        state.unmounted += 1;
+      };
+    }, []);
+    return <p>list</p>;
+  },
+}));
+vi.mock('../use-video-review', () => ({
+  useVideoReview: () => {
+    const reading = { clip: { id: 'one' } };
+    return {
+      clips: [reading.clip],
+      ordered: [reading],
+      groups: [],
+      index: 0,
+      matches: new Map(),
+      recent: [],
+      climbBefore: () => undefined,
+      place: { screen: state.screen, count: 1, covers: [], ids: ['one'], saved: { ids: ['one'], covers: [] } },
+      reading: state.screen === 'play' ? reading : undefined,
+      chosen: state.screen === 'choose' ? [reading] : [],
+      job: null,
+      back: vi.fn(),
+    };
+  },
+}));
+
+const { ReviewVideos } = await import('../ReviewVideos');
+const screen = () => <ReviewVideos archive={{} as Archive} mode="resume" focused onClose={vi.fn()} />;
+
+afterEach(() => Object.assign(state, { screen: 'list', mounted: 0, unmounted: 0 }));
+
+describe('ReviewVideos', () => {
+  it('keeps the list where it was while a video or a climb choice is open, out of reach', () => {
+    const view = render(screen());
+    const layer = () => view.getByText('list').parentElement?.dataset;
+    expect(layer()).toMatchObject({ hidden: 'false', important: 'auto', pointer: 'auto' });
+    for (const [place, shown] of [
+      ['play', 'player'],
+      ['choose', 'choice'],
+    ]) {
+      state.screen = place;
+      view.rerender(screen());
+      view.getByText(shown);
+      expect(layer()).toMatchObject({ hidden: 'true', important: 'no-hide-descendants', pointer: 'none' });
+    }
+    state.screen = 'list';
+    view.rerender(screen());
+    expect(layer()).toMatchObject({ hidden: 'false' });
+    expect(state).toMatchObject({ mounted: 1, unmounted: 0 });
+  });
+
+  it('drops the list once everything is saved', () => {
+    state.screen = 'saved';
+    const view = render(screen());
+    view.getByText('saved');
+    expect(view.queryByText('list')).toBeNull();
+  });
+});
