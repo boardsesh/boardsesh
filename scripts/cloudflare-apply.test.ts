@@ -3573,8 +3573,9 @@ describe('anonymous marketing HTML cache rule (#8140)', () => {
   });
 });
 
-describe('Claude search path scope at the edge (#8122)', () => {
+describe('AI search path scope at the edge (#8122, #9293)', () => {
   const userAgent = 'Mozilla/5.0 (compatible; Claude-SearchBot/1.0)';
+  const restrictedAgents = [userAgent, 'Mozilla/5.0 (compatible; PerplexityBot/1.0)'];
   const rules = desired.wafRules.filter((rule) => rule.description !== PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION);
   const verdict = (pathname: string, agent = userAgent, method = 'GET', host = WWW_HOSTNAME): string => {
     for (const rule of rules) {
@@ -3597,8 +3598,10 @@ describe('Claude search path scope at the edge (#8122)', () => {
         '/setter',
         '/setter/jimmy/',
       ]) {
-        expect(verdict(`${locale}${path}`)).toBe('block');
-        expect(isBlockedCrawler(userAgent, { method: 'GET', pathname: `${locale}${path}` })).toBe(true);
+        for (const agent of restrictedAgents) {
+          expect(verdict(`${locale}${path}`, agent)).toBe('block');
+          expect(isBlockedCrawler(agent, { method: 'GET', pathname: `${locale}${path}` })).toBe(true);
+        }
       }
     },
   );
@@ -3626,16 +3629,20 @@ describe('Claude search path scope at the edge (#8122)', () => {
     '/es/api/v1/kilter/list',
     '/zh-CN/developers/setter/example',
   ])('preserves allowed access to %s through the final rule', (pathname) => {
-    expect(verdict(pathname)).toBe('allow');
-    expect(isBlockedCrawler(userAgent, { method: 'GET', pathname })).toBe(false);
+    for (const agent of restrictedAgents) {
+      expect(verdict(pathname, agent)).toBe('allow');
+      expect(isBlockedCrawler(agent, { method: 'GET', pathname })).toBe(false);
+    }
   });
-  it('does not let another allow token override the scoped Claude restriction', () => {
-    const mixedAgent = `${userAgent} OAI-SearchBot Googlebot`;
-    expect(verdict('/b/board/40/view/climb', mixedAgent)).toBe('block');
-    expect(isBlockedCrawler(mixedAgent, { method: 'GET', pathname: '/b/board/40/view/climb' })).toBe(true);
+  it('does not let another allow token override a scoped search restriction', () => {
+    for (const agent of restrictedAgents) {
+      const mixedAgent = `${agent} OAI-SearchBot Googlebot`;
+      expect(verdict('/b/board/40/view/climb', mixedAgent)).toBe('block');
+      expect(isBlockedCrawler(mixedAgent, { method: 'GET', pathname: '/b/board/40/view/climb' })).toBe(true);
+    }
   });
   it('retains other bots and human-triggered fetchers on entity surfaces', () => {
-    for (const agent of ['OAI-SearchBot', 'Claude-User', 'Googlebot', 'PerplexityBot', 'Amzn-SearchBot', 'Slackbot']) {
+    for (const agent of ['OAI-SearchBot', 'Claude-User', 'Perplexity-User', 'Googlebot', 'Amzn-SearchBot', 'Slackbot']) {
       expect(verdict('/b/board/40/view/climb', agent)).toBe('allow');
       expect(verdict('/setter/jimmy', agent)).toBe('allow');
     }
