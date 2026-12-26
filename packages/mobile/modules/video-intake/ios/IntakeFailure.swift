@@ -26,9 +26,11 @@ enum IntakeFailure: String, Error {
         return [error] + error.underlyingErrors.flatMap { causes(of: $0 as NSError, depth: depth + 1) }
     }
 
-    /// iCloud Photos could not fetch the video. It says so for a full phone too, so this is asked last.
+    private static let cloudPhotos = "CloudPhotoLibraryErrorDomain"
+
+    /// iCloud Photos could not fetch the video and doesn't say why. Often a lost connection, so this is asked last.
     private static func isFailedDownload(_ error: NSError) -> Bool {
-        error.domain == "CloudPhotoLibraryErrorDomain" && error.code == 80
+        error.domain == cloudPhotos && error.code == 80
     }
 
     private static func known(_ error: NSError) -> IntakeFailure? {
@@ -44,6 +46,14 @@ enum IntakeFailure: String, Error {
         case "CKErrorDomain":
             // CKErrorNetworkUnavailable and CKErrorNetworkFailure, without linking CloudKit for two numbers.
             return error.code == 3 || error.code == 4 ? .offline : nil
+        case cloudPhotos:
+            // Undocumented, seen in reports of other apps: 1005 refuses to start on a nearly full disk, 81 and 82
+            // are CloudKit's network errors.
+            switch error.code {
+            case 1005: return .full
+            case 81, 82: return .offline
+            default: return nil
+            }
         case NSCocoaErrorDomain:
             switch error.code {
             case NSFileWriteOutOfSpaceError: return .full

@@ -76,7 +76,7 @@ final class VideoPicker: NSObject, PHPickerViewControllerDelegate, UIAdaptivePre
     private func settle() {
         let settled = answer
         answer = nil
-        if chosen.isEmpty { settled?(isShown ? .dismissed : .refused) } else { settled?(.chosen(chosen)) }
+        if chosen.isEmpty { settled?(isShown || isChosen ? .dismissed : .refused) } else { settled?(.chosen(chosen)) }
     }
 }
 

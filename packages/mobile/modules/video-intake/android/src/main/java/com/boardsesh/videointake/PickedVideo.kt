@@ -42,7 +42,8 @@ internal class PickedVideo(private val resolver: ContentResolver, private val ur
         val descriptor = openPatiently {
             resolver.openTypedAssetFileDescriptor(uri, "*/*", options, signal) ?: throw FileNotFoundException()
         }
-        // The signal only ends the opening. A read that waits for another app ends when its file is closed.
+        // The signal only ends the opening. Closing ends a read from a pipe. A file that another app serves itself
+        // can keep its thread until that app answers, which holds up nothing else.
         onStop {
             signal.cancel()
             descriptor.closeQuietly()
