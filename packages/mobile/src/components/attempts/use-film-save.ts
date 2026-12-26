@@ -10,6 +10,8 @@ type Options = {
   isAway: boolean;
   /** It opens with a video playing, and nothing may take that away. */
   startsPlaying: boolean;
+  /** An import, for example, which ends with a notice of its own. */
+  working: { readonly current: boolean };
   setNotice: (words: string) => void;
 };
 
@@ -18,7 +20,7 @@ type Options = {
  * because over the camera it would end a take. Opening their attempts does the same for videos that still wait,
  * and says what stayed in Boardsesh while nobody was looking.
  */
-export function useFilmSave(archive: Archive, { isAway, startsPlaying, setNotice }: Options) {
+export function useFilmSave(archive: Archive, { isAway, startsPlaying, working, setNotice }: Options) {
   const { t } = useTranslation('video');
   const isOn = useFilmsToPhotos();
   const [isAsking, setAsking] = useState(false);
@@ -34,11 +36,11 @@ export function useFilmSave(archive: Archive, { isAway, startsPlaying, setNotice
     away.current = isAway;
   }, [isAway]);
 
-  /** Each of them is told once, so only while there is a screen to tell it on. Back on it, the next check does. */
+  /** Each of them is told once, so only while there is a screen to tell it on. Otherwise the next check does. */
   const tell = useCallback(
     async (isWanted: () => boolean) => {
       const access = await videoLibrary?.access();
-      if (!access || !isWanted() || !archive.current()) {
+      if (!access || !isWanted() || working.current || !archive.current()) {
         return;
       }
       const count = await archive.films.takeRefused();
@@ -46,7 +48,7 @@ export function useFilmSave(archive: Archive, { isAway, startsPlaying, setNotice
         setNotice(canRead(access) ? t('filmed.kept', { count }) : t('filmed.keptOff', { count }));
       }
     },
-    [archive, setNotice, t],
+    [archive, setNotice, t, working],
   );
 
   const waitsForReturn = useRef(startsPlaying);

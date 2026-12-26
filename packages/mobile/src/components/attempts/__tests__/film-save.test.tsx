@@ -48,9 +48,10 @@ const films = { countWaiting: vi.fn(), send: vi.fn(), keepHere: vi.fn(), takeRef
 const current = vi.fn(() => true);
 const archive = { films, current } as unknown as Archive;
 const intro = 'filmed.introTitle';
+const working = { current: false };
 
 function Attempts({ isAway, startsPlaying = false }: { isAway: boolean; startsPlaying?: boolean }) {
-  const { isAsking, answer } = useFilmSave(archive, { isAway, startsPlaying, setNotice: phone.notice });
+  const { isAsking, answer } = useFilmSave(archive, { isAway, startsPlaying, working, setNotice: phone.notice });
   return isAsking ? <FilmGate onAnswer={answer} /> : <p>attempts</p>;
 }
 /** From the camera back to the attempts. */
@@ -66,6 +67,7 @@ beforeEach(() => {
   films.countWaiting.mockResolvedValue(2);
   films.takeRefused.mockResolvedValue(0);
   phone.mayLink = true;
+  working.current = false;
 });
 afterEach(cleanup);
 
@@ -211,5 +213,17 @@ it('keeps what there is to tell while they are on another screen, and says it on
   await act(async () => sent.resolve());
   expect(films.takeRefused).not.toHaveBeenCalled();
   await act(async () => page.rerender(<Attempts isAway={false} />));
+  expect(phone.notice).toHaveBeenCalledExactlyOnceWith('filmed.kept 1');
+});
+
+it('leaves the notice to an import that is running, and says it the next time', async () => {
+  films.takeRefused.mockResolvedValue(1);
+  working.current = true;
+  const page = await film();
+  expect(films.send).toHaveBeenCalledOnce();
+  expect(films.takeRefused).not.toHaveBeenCalled();
+  working.current = false;
+  page.unmount();
+  await film();
   expect(phone.notice).toHaveBeenCalledExactlyOnceWith('filmed.kept 1');
 });
