@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import type { ReviewMatch } from '../match-clips';
+import type { ReviewClip } from '../review';
+import { acceptedReadings, groupReadings, readClips } from '../review-groups';
+import type { OutcomeSuggestion } from '../suggest-outcome';
+
+const minute = 60_000;
+const noon = new Date(2026, 3, 1, 12).getTime();
+const project = {
+  boardName: 'kilter',
+  climbUuid: 'tall',
+  climbName: 'Tall Order',
+  layoutId: 8,
+  angle: 40,
+  isMirror: false,
+  sessionId: 'session',
+  tickUuid: 'tick' as string | null,
+};
+const film = (id: string, at: number | null, patch: Partial<ReviewClip> = {}): ReviewClip => ({
+  id,
+  addedAt: 1,
+  filmedMs: at === null ? null : noon + at * minute,
+  durationMs: 20_000,
+  width: 100,
+  height: 100,
+  bytes: 500,
+  project: null,
+  outcome: null,
+  ...patch,
+});
+const match = (tickAt: number | null, changes = {}): ReviewMatch => {
+  const suggested = { project: { ...project, ...changes }, wallAt: tickAt === null ? noon : null, tickAt };
+  return { suggested, candidates: [suggested] };
+};
+const says = (outcome: 'try' | 'send'): OutcomeSuggestion => ({ outcome, source: 'log' });
+const pile = (clips: ReviewClip[], matches = new Map<string, ReviewMatch>()) =>
+  groupReadings(readClips(clips, matches, new Map()), matches, () => noon).map((group) =>
+    group.clips.map(({ clip }) => clip.id).join(''),
+  );
+
+describe('what one save takes', () => {
+  it('takes logged matches with a result and answers by hand, never a climb that was only lit', () => {
+    const matches = new Map([
+      ['a', match(noon)],
+      ['b', match(null, { tickUuid: null })],
+      ['c', match(noon)],
+      ['e', match(noon)],
+    ]);
+    const outcomes = new Map([
+      ['a', says('try')],
+      ['b', says('send')],
+      ['e', says('send')],
+    ]);
+    const other = { ...project, climbUuid: 'slab', tickUuid: null };
+    const readings = readClips(
+      [
+        film('a', 0),
+        film('b', 1),
+        film('c', 2),
+        film('d', 3, { project: other, outcome: 'send' }),
+        film('e', 4, { missing: true }),
+      ],
+      matches,
+      outcomes,
+    );
+    expect(readings.map(({ evidence }) => evidence)).toEqual(['log', 'lit', 'log', 'chosen', 'log']);
+    expect([...acceptedReadings(readings)]).toEqual([
+      ['a', { project, outcome: 'try' }],
+      ['d', { project: other, outcome: 'send' }],
+    ]);
+  });
+
+  it('puts a tapped answer over the suggested one', () => {
+    const [reading] = readClips(
+      [film('a', 0, { outcome: 'try' })],
+      new Map([['a', match(noon)]]),
+      new Map([['a', says('send')]]),
+    );
+    expect(reading).toMatchObject({ outcome: 'try', isReady: true });
+  });
+});
+
+describe('piles in the list', () => {
+  it('keeps every try at a climb together and separate logs apart', () => {
+    const matches = new Map([
+      ['a', match(noon)],
+      ['b', match(noon, { climbUuid: 'slab', tickUuid: 'slab' })],
+      ['c', match(noon)],
+      ['d', match(noon, { tickUuid: 'later' })],
+    ]);
+    expect(pile([film('a', 0), film('b', 5), film('c', 10), film('d', 60)], matches)).toEqual(['ac', 'b', 'd']);
+  });
+
+  it('asks once for videos without a climb that were filmed right after each other', () => {
+    const matches = new Map([['m', match(noon)]]);
+    expect(pile([film('a', 0), film('b', 4), film('c', 9), film('d', 20)])).toEqual(['abc', 'd']);
+    expect(pile([film('a', 0), film('m', 1), film('b', 2)], matches)).toEqual(['a', 'm', 'b']);
+    expect(pile([film('x', null), film('y', null)])).toEqual(['x', 'y']);
+  });
+
+  it('keeps a session that ran past midnight together', () => {
+    const matches = new Map([
+      ['a', match(noon)],
+      ['b', match(noon)],
+    ]);
+    const midnight = 12 * 60;
+    expect(pile([film('a', midnight - 2), film('b', midnight + 1)], matches)).toEqual(['ab']);
+    expect(pile([film('a', midnight - 2), film('b', midnight + 1)])).toEqual(['ab']);
+  });
+
+  it('starts with the latest day, so last week never hides today', () => {
+    const week = -7 * 24 * 60;
+    expect(pile([film('a', week), film('b', week + 60), film('c', 0), film('d', 60), film('x', null)])).toEqual([
+      'c',
+      'd',
+      'a',
+      'b',
+      'x',
+    ]);
+  });
+});

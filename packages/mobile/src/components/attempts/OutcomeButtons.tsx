@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { Attempt } from '../../lib/attempts/types';
 import { hapticSelection } from '../../lib/haptics';
 import { borderRadius, spacing } from '../../theme/tokens';
+import { ASCENT_STATUS_ICON } from '../ascent-status-icon';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
@@ -11,25 +12,26 @@ import { storyColors as colors } from '../story-player/story-palette';
 type Props = {
   context?: string;
   outcome: Attempt['outcome'] | null;
+  /** What the logbook says, while the climber has not answered. */
+  suggested?: Attempt['outcome'] | null;
   disabled: boolean;
   onMark: (outcome: Attempt['outcome']) => void;
 };
 
-export function OutcomeButtons({ context, outcome, disabled, onMark }: Props) {
+export function OutcomeButtons({ context, outcome, suggested, disabled, onMark }: Props) {
   const { t } = useTranslation('video');
   return (
     <View style={styles.row}>
       {(['try', 'send'] as const).map((kind) => {
         const title = kind === 'try' ? t('bulk.attempt') : t('bulk.ascent');
         const selected = kind === outcome;
-        const highlight = kind === 'send' && !outcome;
-        const foreground = highlight ? colors.onFill : colors.label;
-        const ink = selected ? colors.ground : foreground;
+        const isSuggested = !outcome && kind === suggested;
+        const ink = selected ? colors.ground : colors.label;
         return (
           <PressableSurface
             key={kind}
             accessibilityRole="button"
-            accessibilityLabel={[title, context].filter(Boolean).join(', ')}
+            accessibilityLabel={[title, isSuggested && t('bulk.suggested'), context].filter(Boolean).join(', ')}
             testID={'review-' + kind}
             accessibilityState={{ selected }}
             onPress={() => {
@@ -37,9 +39,19 @@ export function OutcomeButtons({ context, outcome, disabled, onMark }: Props) {
               onMark(kind);
             }}
             disabled={disabled}
-            style={[styles.button, highlight && styles.send, selected && styles.chosen, disabled && styles.disabled]}
+            style={[
+              styles.button,
+              isSuggested && styles.suggested,
+              selected && styles.chosen,
+              disabled && styles.disabled,
+            ]}
           >
-            <Icon name={kind === 'try' ? 'refresh' : 'confirm'} size={21} weight="semibold" color={ink} />
+            <Icon
+              name={kind === 'try' ? ASCENT_STATUS_ICON.attempt : ASCENT_STATUS_ICON.send}
+              size={21}
+              weight="semibold"
+              color={ink}
+            />
             <Text style={styles.label} color={ink} emphasized variant="headline">
               {title}
             </Text>
@@ -61,9 +73,11 @@ const styles = StyleSheet.create({
     gap: spacing[2],
     borderRadius: borderRadius.full,
     padding: spacing[2],
+    borderWidth: 2,
+    borderColor: 'transparent',
     backgroundColor: colors.chromeFill,
   },
-  send: { backgroundColor: colors.fill },
+  suggested: { borderColor: colors.accent },
   chosen: { backgroundColor: colors.progress },
   disabled: { opacity: 0.55 },
   label: { flexShrink: 1 },

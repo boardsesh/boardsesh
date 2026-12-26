@@ -8,6 +8,8 @@ export type ReviewCandidate = {
   project: AttemptProject;
   wallAt: number | null;
   tickAt: number | null;
+  /** The wall never said at which angle or in which direction it was lit, so these are guesses. */
+  isGuess?: boolean;
 };
 export type ReviewMatch = {
   suggested: ReviewCandidate | null;
@@ -221,11 +223,12 @@ function matchRecording(events: Evidence[], clip: Recording): ReviewMatch {
       continue;
     }
     // A display by itself says nothing about who climbed or whether they sent.
-    const candidate = { project: wall.project, wallAt: wall.wallAt, tickAt: null };
+    const isGuess = !wall.mirrorKnown || !wall.angleKnown;
+    const candidate = { project: wall.project, wallAt: wall.wallAt, tickAt: null, ...(isGuess && { isGuess }) };
     ranked.push({
       candidate,
       distance: Math.max(0, start - wall.wallAt),
-      eligible: !!wall.project.climbName && wall.mirrorKnown && wall.angleKnown,
+      eligible: !!wall.project.climbName && !isGuess,
     });
   }
   ranked.sort((left, right) => left.distance - right.distance);

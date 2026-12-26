@@ -3,13 +3,14 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Fragment, memo, type ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ReviewClip } from '../../../lib/attempts/review';
+import { readClips, type ReadClip } from '../../../lib/attempts/review-groups';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import { ReviewStrip } from '../ReviewStrip';
 
 const spies = vi.hoisted(() => ({ poster: vi.fn(), tile: vi.fn(), renderer: vi.fn() }));
 type List = {
-  data: ReviewClip[];
-  renderItem: (row: { item: ReviewClip; index: number }) => ReactNode;
+  data: ReadClip[];
+  renderItem: (row: { item: ReadClip; index: number }) => ReactNode;
 };
 type Button = { children: ReactNode; accessibilityLabel: string; disabled: boolean; onPress: () => void };
 
@@ -19,7 +20,7 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
   FlatList: ({ data, renderItem }: List) => {
     spies.renderer(renderItem);
-    return data.map((item, index) => <Fragment key={item.id}>{renderItem({ item, index })}</Fragment>);
+    return data.map((item, index) => <Fragment key={item.clip.id}>{renderItem({ item, index })}</Fragment>);
   },
 }));
 vi.mock('react-i18next', () => ({
@@ -58,9 +59,10 @@ const clips: ReviewClip[] = ['one', 'two', 'three'].map((id) => ({
   project: null,
   outcome: null,
 }));
+const read = (rows: ReviewClip[]) => readClips(rows, new Map(), new Map());
 const props = {
   archive: { current: () => true } as Archive,
-  clips,
+  readings: read(clips),
   currentId: 'one',
   onChoose: vi.fn(),
   disabled: false,
@@ -76,13 +78,13 @@ it('updates only the changed tiles and keeps the same posters when saving a verd
   expect(spies.poster.mock.calls.flat()).toEqual(['one', 'two', 'three']);
   spies.tile.mockClear();
   const updated = clips.map((clip) => ({ ...clip, outcome: clip.id === 'one' ? ('try' as const) : null }));
-  rerender(<ReviewStrip {...props} clips={updated} currentId="two" />);
+  rerender(<ReviewStrip {...props} readings={read(updated)} currentId="two" />);
   expect(spies.tile.mock.calls.flat()).toEqual(['1/3, bulk.attempt, bulk.choose', '2/3, bulk.unreviewed']);
-  rerender(<ReviewStrip {...props} clips={updated} currentId="two" disabled />);
+  rerender(<ReviewStrip {...props} readings={read(updated)} currentId="two" disabled />);
   const third = screen.getByRole('button', { name: '3/3, bulk.unreviewed' });
   fireEvent.click(third);
   expect(props.onChoose).not.toHaveBeenCalled();
-  rerender(<ReviewStrip {...props} clips={updated} currentId="two" />);
+  rerender(<ReviewStrip {...props} readings={read(updated)} currentId="two" />);
   fireEvent.click(third);
   expect(props.onChoose).toHaveBeenCalledWith('three');
   expect(spies.poster).toHaveBeenCalledTimes(3);
@@ -91,7 +93,7 @@ it('updates only the changed tiles and keeps the same posters when saving a verd
 it('updates spoken positions without replacing the list renderer or remaining posters', () => {
   const { rerender } = render(<ReviewStrip {...props} />);
   const renderer = spies.renderer.mock.calls[0][0];
-  rerender(<ReviewStrip {...props} clips={clips.slice(0, 2)} />);
+  rerender(<ReviewStrip {...props} readings={read(clips.slice(0, 2))} />);
   expect(screen.getByRole('button', { name: '2/2, bulk.unreviewed' })).toBeTruthy();
   expect(spies.renderer).toHaveBeenLastCalledWith(renderer);
   expect(spies.poster).toHaveBeenCalledTimes(3);

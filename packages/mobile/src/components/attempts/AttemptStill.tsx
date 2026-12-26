@@ -13,7 +13,8 @@ import { Icon } from '../Icon';
 // One temporary decoder for the visible rows. Drop queued work when a list cell is recycled.
 let queue = Promise.resolve();
 const cache = new WeakMap<Archive, Map<string, VideoThumbnail>>();
-const KEPT = 24;
+/** A whole import, so scrolling back up never decodes again. Each still is at most 192 pixels wide. */
+const KEPT = 50;
 function remember(archive: Archive, key: string, frame: VideoThumbnail) {
   const frames = cache.get(archive) ?? new Map<string, VideoThumbnail>();
   frames.set(key, frame);

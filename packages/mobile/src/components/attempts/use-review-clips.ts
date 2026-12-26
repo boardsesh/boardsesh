@@ -1,0 +1,170 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { isImporting, startImport, stopImport, useImportJob } from '../../lib/attempts/import-job';
+import type { ReviewClip } from '../../lib/attempts/review';
+import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
+import { openIntake } from './open-intake';
+import type { ReviewIntent } from './open-review';
+
+const none: ReadonlySet<string> = new Set();
+
+/** The videos waiting for a climb and a result, and the import that adds to them. */
+export function useReviewClips(archive: Archive, mode: ReviewIntent['mode'], focused: boolean, onClose: () => void) {
+  const { t } = useTranslation('video');
+  const [clips, setClips] = useState<ReviewClip[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [cancelled, setCancelled] = useState(false);
+  /** What was here before this visit opened the picker. */
+  const [before, setBefore] = useState(none);
+  const lock = useRef(false);
+  const mounted = useRef(false);
+  const started = useRef(false);
+  const job = useImportJob(archive);
+  const revision = useArchiveRevision();
+  const active = useCallback(() => mounted.current && archive.current(), [archive]);
+  const isLocked = useCallback(() => lock.current, []);
+
+  const run = useCallback(
+    async (operation: () => Promise<void>, failure: string) => {
+      if (lock.current || !active()) {
+        return;
+      }
+      lock.current = true;
+      setBusy(true);
+      setError(undefined);
+      try {
+        await operation();
+      } catch {
+        if (active()) {
+          setError(failure);
+        }
+      } finally {
+        lock.current = false;
+        if (active()) {
+          setBusy(false);
+        }
+      }
+    },
+    [active],
+  );
+
+  const load = useCallback(async () => {
+    const all = await archive.reviewClips();
+    if (!active()) {
+      return null;
+    }
+    setClips(all);
+    setLoaded(true);
+    return all;
+  }, [active, archive]);
+
+  /** Something was shown that could not be written: show what is there, and say so. */
+  const recover = useCallback(
+    async (failure: string) => {
+      await load().catch(() => null);
+      if (active()) {
+        setError(failure);
+      }
+    },
+    [active, load],
+  );
+
+  // Never inside the lock: the files can take minutes, and nobody should be held here for them.
+  const bringIn = useCallback(
+    async (opening: boolean) => {
+      setError(undefined);
+      try {
+        const here = await load();
+        if (!here) {
+          return;
+        }
+        if (opening) {
+          setBefore(new Set(here.map(({ id }) => id)));
+        }
+        // Android can hold the picker back until an earlier one is done. By then the climber may be elsewhere.
+        const outcome = await startImport(archive, (wanted) => openIntake(() => wanted() && active()));
+        if (outcome === 'dismissed' && opening && active()) {
+          // Backing out of the picker returns to where it was opened, not to last week's videos.
+          setCancelled(true);
+        }
+      } catch {
+        if (active()) {
+          setLoaded(true);
+          setError(t('attempts.importFailed'));
+        }
+      }
+    },
+    [active, archive, load, t],
+  );
+
+  useEffect(() => {
+    // A shared video can supersede the native picker. Never pop its route.
+    if (focused && cancelled) {
+      onClose();
+    }
+  }, [focused, cancelled, onClose]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!focused || started.current) {
+      return;
+    }
+    started.current = true;
+    // Closed with videos on their way, or with some that failed: that comes before choosing more.
+    const isUnfinished = !!job && (isImporting(job) || job.slots.length > 0);
+    if (mode === 'add' && !isUnfinished) {
+      void bringIn(true);
+      return;
+    }
+    void run(async () => {
+      const all = await load();
+      if (all && !all.length && !isUnfinished) {
+        void bringIn(true);
+      }
+    }, t('attempts.importFailed'));
+  }, [bringIn, focused, job, load, mode, run, t]);
+  // Videos land while others are being reviewed. The archive answers in order, so a reading
+  // from before an edit never arrives after it.
+  useEffect(() => {
+    if (loaded) {
+      void load().catch(() => {});
+    }
+  }, [load, loaded, revision]);
+
+  return {
+    clips,
+    setClips,
+    loaded,
+    before,
+    cancelled,
+    job,
+    busy,
+    error,
+    active,
+    isLocked,
+    run,
+    load,
+    recover,
+    clearError: useCallback(() => setError(undefined), []),
+    /** One import at a time. */
+    canAdd: !busy && !isImporting(job),
+    add: () => {
+      if (!lock.current) {
+        void bringIn(loaded && !clips.length);
+      }
+    },
+    /** Keeps the videos that are in. */
+    stop: (isEmpty: boolean) => {
+      stopImport();
+      if (isEmpty && !clips.length) {
+        setCancelled(true);
+      }
+    },
+  };
+}

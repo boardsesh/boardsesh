@@ -228,7 +228,8 @@ describe('wall evidence', () => {
   it('can suggest wall-only history without orientation on a board that cannot mirror', () => {
     const history = [{ ...event, mirrored: null }];
     expect(match([], readWallDisplays(board, history, now)).suggested?.project.climbUuid).toBe('tall');
-    expect(match([], readWallDisplays({ ...board, boardType: 'tension' }, history, now)).suggested).toBeNull();
+    const unsure = match([], readWallDisplays({ ...board, boardType: 'tension' }, history, now));
+    expect(unsure).toMatchObject({ suggested: null, candidates: [{ isGuess: true }] });
   });
 
   it('requires a matching active wall and keeps recent events isolated across archive lifetimes', () => {

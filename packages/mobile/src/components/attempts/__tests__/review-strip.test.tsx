@@ -3,15 +3,16 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReviewClip } from '../../../lib/attempts/review';
+import { readClips, type ReadClip } from '../../../lib/attempts/review-groups';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import { ReviewStrip } from '../ReviewStrip';
 
 type List = {
   horizontal: boolean;
-  data: ReviewClip[];
+  data: ReadClip[];
   initialScrollIndex: number;
-  getItemLayout: (clips: ReviewClip[], index: number) => { length: number; offset: number };
-  renderItem: (entry: { item: ReviewClip; index: number }) => ReactNode;
+  getItemLayout: (rows: ReadClip[], index: number) => { length: number; offset: number };
+  renderItem: (entry: { item: ReadClip; index: number }) => ReactNode;
 };
 
 vi.mock('react-native', () => ({
@@ -53,7 +54,8 @@ const clips: ReviewClip[] = Array.from({ length: 50 }, (_, index) => ({
   project: null,
   outcome: null,
 }));
-const props = { archive, clips, currentId: '34', onChoose: vi.fn(), disabled: false };
+const read = (rows: ReviewClip[]) => readClips(rows, new Map(), new Map());
+const props = { archive, readings: read(clips), currentId: '34', onChoose: vi.fn(), disabled: false };
 
 afterEach(cleanup);
 
@@ -72,7 +74,7 @@ describe('review poster orientation', () => {
 
   it('replaces the poster and former ascent badge with a missing-file indicator', () => {
     const missing: ReviewClip = { ...clips[0], outcome: 'send', missing: true };
-    render(<ReviewStrip {...props} clips={[missing]} currentId={missing.id} vertical />);
+    render(<ReviewStrip {...props} readings={read([missing])} currentId={missing.id} vertical />);
     expect(screen.getByRole('button').textContent).toBe('error');
   });
 });
