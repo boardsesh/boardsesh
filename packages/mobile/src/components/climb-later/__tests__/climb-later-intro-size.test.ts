@@ -66,8 +66,30 @@ describe('how high the sheet opens', () => {
     expect(opened(1400).current.snapPoints).toEqual(['90%']);
   });
 
-  it('does not size itself by a page that has no width yet', () => {
-    expect(opened(2000, 0).current.snapPoints).toEqual(['50%']);
+  it('stays at the large height when the text takes a line less there', () => {
+    const result = opened(640);
+    act(() => result.current.onPageLayout(page(618)));
+    expect(result.current.snapPoints).toEqual(['90%']);
+  });
+
+  it.each([
+    ['the text size', { fontScale: 0.823 }],
+    ['the width of the window', { width: 440 }],
+    ['the height of the window', { height: 956 }],
+  ])('is as high as its text again after a change of %s', (_what, change) => {
+    const { result, rerender } = renderHook(useClimbLaterIntroSize);
+    act(() => result.current.onPageLayout(page(640)));
+    Object.assign(phone, change);
+    rerender();
+    act(() => result.current.onPageLayout(page(500)));
+    expect(result.current.snapPoints).toEqual([542]);
+  });
+
+  it.each([0, 40])('does not size itself by a page that is still %i wide', (width) => {
+    const result = opened(2000, width);
+    expect(result.current.snapPoints).toEqual(['50%']);
+    act(() => result.current.onPageLayout(page(500)));
+    expect(result.current.snapPoints).toEqual([542]);
   });
 
   it('leaves Android to fit the sheet itself', () => {
