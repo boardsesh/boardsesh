@@ -209,6 +209,7 @@ export function PlayCoreSheetHosts({
           angle={angle}
           noteTarget={noteTarget}
           fullLogbookActions={fullLogbookActions}
+          leaveClimb={climbersSheets.cardActions.leaveClimb}
           boardseshActive={boardseshActive}
           onCloseFullLogbook={handleCloseFullLogbook}
           onCloseNote={handleCloseNote}
@@ -228,6 +229,7 @@ export function PlayCoreSheetHosts({
           onClose={climbersSheets.closeEveryone}
           onOpenProfile={climbersSheets.cardActions.onOpenProfile}
           onSignIn={climbersSheets.cardActions.onSignIn}
+          leaveClimb={climbersSheets.cardActions.leaveClimb}
         />
       )}
 
@@ -242,6 +244,7 @@ export function PlayCoreSheetHosts({
           onClose={climbersSheets.closeThread}
           onOpenProfile={climbersSheets.cardActions.onOpenProfile}
           onSignIn={climbersSheets.cardActions.onSignIn}
+          leaveClimb={climbersSheets.cardActions.leaveClimb}
         />
       )}
 

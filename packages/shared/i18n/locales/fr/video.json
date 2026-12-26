@@ -717,9 +717,9 @@
     "cloud": "Dans le cloud uniquement",
     "both": "Appareil et cloud",
     "missing": "Fichier introuvable",
-    "shared": "Proposé en beta",
+    "shared": "Publiée",
     "linked": "Dans le carnet",
-    "private": "Tes vidéos restent privées jusqu’à ce que tu les partages. Choisis-en deux pour les comparer.",
+    "private": "Toi seul·e vois ces vidéos, sauf celles marquées « Publiée ».",
     "angles": "Tous les angles",
     "date": "Filtrer par date",
     "allDates": "Retirer le filtre de date",
@@ -761,7 +761,8 @@
     "move": "Changer de bloc",
     "movePosted": "Une vidéo publiée reste sur son bloc.",
     "moved_one": "{{count}} vidéo déplacée vers {{name}}",
-    "moved_other": "{{count}} vidéos déplacées vers {{name}}"
+    "moved_other": "{{count}} vidéos déplacées vers {{name}}",
+    "notHere": "Publiée, absente de ce téléphone"
   },
   "archiveCompare": {
     "beta": "Comparer avec une beta",
@@ -921,5 +922,17 @@
     "unlogged_other": "{{count}} croix ne sont pas dans ton carnet",
     "logSend": "Enregistrer",
     "openSaved": "Ouvre les vidéos de ce bloc"
+  },
+  "log": {
+    "videos_one": "{{count}} vidéo",
+    "videos_other": "{{count}} vidéos",
+    "privateVideos_one": "{{count}} vidéo privée",
+    "privateVideos_other": "{{count}} vidéos privées",
+    "somePrivate_one": "{{videos}}, dont {{count}} privée",
+    "somePrivate_other": "{{videos}}, dont {{count}} privées",
+    "onlyYou": "Toi uniquement",
+    "followers": "Abonnés uniquement",
+    "play": "Lire la vidéo",
+    "show": "Voir les vidéos"
   }
 }

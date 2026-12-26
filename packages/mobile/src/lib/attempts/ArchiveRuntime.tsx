@@ -9,6 +9,7 @@ import {
 } from '../auth-store';
 import { canCompareVideos } from '../video-compare/can-compare';
 import { notifyArchive } from './changes';
+import { followPosts } from './follow-posts';
 import { publishArchive, useArchive, type Archive } from './use-archive';
 
 let closing = Promise.resolve();
@@ -56,6 +57,8 @@ export function ArchiveRuntime() {
       retire();
     };
   }, [generation, isAuthenticated, isLoading]);
+
+  useEffect(() => (archive ? followPosts(archive) : undefined), [archive]);
 
   // A flag update can arrive during a recording. Only an account change should
   // retire the local archive and dismiss its screens.

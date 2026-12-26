@@ -21,6 +21,8 @@ import { isNoteMissing, logStatus, newestLog, noteText } from './logbook-note';
 import { useClimbLedger } from './use-climb-ledger';
 import type { FullLogbookActions, LogbookNoteTarget } from './use-logbook-note-sheet';
 import type { NoteDrafts } from './use-note-drafts';
+import { useOwnLogVideos } from './use-own-log-videos';
+import { useLeaveAfterDismiss } from '../climbers/use-leave-after-dismiss';
 import { useClimbSubtitle } from '../climbers/use-climb-subtitle';
 import { useMountedOnFirstOpen } from '../../../hooks/use-mounted-on-first-open';
 import { nowMs } from '../../../lib/clock';
@@ -40,6 +42,8 @@ type LogbookFullSheetProps = {
   boardseshActive: boolean;
   onClose: () => void;
   onCloseNote: () => void;
+  /** Closes the player, and then goes somewhere else. */
+  leaveClimb: (push: () => void) => void;
 };
 
 const NO_DAYS: ReadonlySet<string> = new Set();
@@ -62,6 +66,7 @@ export function LogbookFullSheet({
   boardseshActive,
   onClose,
   onCloseNote,
+  leaveClimb,
 }: LogbookFullSheetProps) {
   const visible = climb !== null;
   // The climb this sheet was last opened for. PlayDrawer keeps the sheet
@@ -134,6 +139,22 @@ export function LogbookFullSheet({
     onClose();
   }, [writing, onCloseNote, onClose]);
 
+  const { leave, onFullyDismissed: goOn } = useLeaveAfterDismiss(closeSheet);
+  const { renderVideos, openDays: daysOnShow } = useOwnLogVideos({
+    boardName,
+    layoutId,
+    climb: shownClimb,
+    timeline,
+    openedDays,
+    enabled: visible,
+    leaveClimb,
+    leaveSheet: leave,
+  });
+  const handleFullyDismissed = useCallback(() => {
+    forgetOpenedDays();
+    goOn();
+  }, [forgetOpenedDays, goOn]);
+
   return (
     <LogbookFullSheetView
       ref={sheetRef}
@@ -146,7 +167,7 @@ export function LogbookFullSheet({
       showMirrorTag={boardSupportsMirroring(boardName, layoutId)}
       history={history}
       promptUuid={promptUuid}
-      openedDays={openedDays}
+      openedDays={daysOnShow}
       dayKeys={ledgerDayKeys(nowMs())}
       onOpenDays={openDays}
       onWriteNote={writeNote}
@@ -154,7 +175,8 @@ export function LogbookFullSheet({
       // makes the question measure itself again on the next open.
       onNotePromptSeen={visible ? onNotePromptSeen : ignorePrompt}
       onClose={closeSheet}
-      onFullyDismissed={forgetOpenedDays}
+      onFullyDismissed={handleFullyDismissed}
+      renderVideos={renderVideos}
     >
       {mountNote ? (
         <LogbookNoteSheet

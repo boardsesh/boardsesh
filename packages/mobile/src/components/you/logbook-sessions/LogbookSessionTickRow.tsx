@@ -17,11 +17,15 @@ import { useBoardseshGradesActive } from '../../../hooks/use-display-grade';
 import { useGradeFormat } from '../../../hooks/use-grade-format';
 import { climbLaterTargetOfTick } from '../../../lib/climb-later/climb-later-target';
 import { renderBoardToPlaylistConfig } from '../../../lib/playlists/board-details-for-playlist';
+import { useTheme } from '../../../providers/theme-provider';
 import { tickToClimb } from '../../../lib/tick-to-climb';
 import type { ClimbActionsTarget } from '../../../providers/drawer-host-provider';
 import { useClimbMenu } from '../../climb-actions/ClimbActionsMenu';
 import { useRowBookmark } from '../../climb-later/ClimbLaterBookmark';
 import { RowWithBookmark, rowBodyBeforeBookmark } from '../../climb-later/ClimbLaterBookmarkView';
+import { LogVideoThumb } from '../../climb-videos/LogVideoThumb';
+import type { LogPictures } from '../../climb-videos/use-log-videos';
+import { useRowVideos } from '../../climb-videos/use-row-videos';
 import { ClimbListItemContent } from '../../ClimbListItemContent';
 import { SessionHistoryRowView } from '../../session/SessionHistoryRowView';
 import { logbookAttemptsText } from '../logbook-attempts-label';
@@ -43,6 +47,8 @@ export type LogbookSessionTickRowProps = {
   canSaveForLater?: boolean;
   /** Whose logbook it is. Nobody gets a bookmark on their own, whatever `canSaveForLater` says. */
   climberId?: string;
+  /** Which videos the rows show. The list decides it once for all of them. */
+  pictures?: LogPictures;
 };
 
 export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
@@ -55,12 +61,27 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
   onDeleteRequest,
   canSaveForLater = false,
   climberId,
+  pictures = 'off',
 }: LogbookSessionTickRowProps) {
   const { t, i18n } = useTranslation('you');
   const { formatGrade, formatGradeByDifficultyId } = useGradeFormat();
   const boardseshActive = useBoardseshGradesActive();
   const menuTarget = useMemo(() => onOpenActions?.(ascent) ?? null, [onOpenActions, ascent]);
   const menu = useLogMenu(useClimbMenu(menuTarget), ascent, !!onEdit);
+  const { systemColors } = useTheme();
+  const rowVideos = useRowVideos(ascent, { isOwn: !!onEdit, pictures, climberId });
+  const picture = useMemo(
+    () =>
+      rowVideos ? (
+        <LogVideoThumb
+          videos={rowVideos.videos}
+          edgeColor={systemColors.secondaryBackground}
+          onOpen={rowVideos.open}
+          label={rowVideos.button}
+        />
+      ) : null,
+    [rowVideos, systemColors.secondaryBackground],
+  );
   const saveTarget = useMemo(() => climbLaterTargetOfTick(ascent), [ascent]);
   const bookmark = useRowBookmark({
     target: saveTarget,
@@ -100,8 +121,8 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
     formatGradeByDifficultyId,
   });
   const tickGrade = useMemo(
-    () => ({ gradeLabel, gradeColor, consensusGradeLabel }),
-    [gradeLabel, gradeColor, consensusGradeLabel],
+    () => ({ gradeLabel, gradeColor, consensusGradeLabel, picture }),
+    [gradeLabel, gradeColor, consensusGradeLabel, picture],
   );
 
   const resolveStatusA11y = () => {
@@ -134,6 +155,7 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
       onDeleteRequest={onDeleteRequest}
       actionable={!!ascent.frames && !!boardConfig}
       accessibilityLabel={accessibilityLabel}
+      rowVideos={rowVideos}
       rowStyle={style}
     >
       {children}
@@ -153,6 +175,7 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
           subtitle: [boardAngleLabel, ...detailParts].join(' · '),
           gradeLabel,
           gradeColor,
+          picture,
         }}
         climbContent={
           climb && boardConfig ? (
@@ -172,7 +195,7 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
           ) : undefined
         }
       />
-      {onEdit ? <LogEntry ascent={ascent} hasMenu={menu.rows.length > 0} /> : null}
+      {onEdit && menu.rows.length === 0 ? <LogEntry ascent={ascent} /> : null}
     </>
   );
 });

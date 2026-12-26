@@ -293,6 +293,8 @@
         "gradeStripHint": "A bar per grade you climbed in the session.",
         "tickTime": "Time of each climb",
         "tickTimeHint": "The session header already shows when you started and stopped.",
+        "videos": "Videos",
+        "videosHint": "A small picture on each climb that has videos. Tap it to watch.",
         "restoreDefaults": "Restore defaults"
       }
     },

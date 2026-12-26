@@ -15,6 +15,8 @@ const phone = vi.hoisted(() => ({
   state: (_state: string) => {},
   close: vi.fn(),
   start: vi.fn(),
+  follow: vi.fn(),
+  unfollow: vi.fn(),
   stop: vi.fn(),
 }));
 vi.mock('../../../providers/auth-provider', () => ({
@@ -40,11 +42,13 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('../../video-compare/can-compare', () => ({ canCompareVideos: true }));
 vi.mock('../archive', () => ({ openArchive: phone.open }));
+vi.mock('../follow-posts', () => ({ followPosts: phone.follow }));
 
 beforeEach(() => {
   vi.resetAllMocks();
   phone.personal = undefined;
   phone.start.mockResolvedValue(undefined);
+  phone.follow.mockReturnValue(phone.unfollow);
   phone.open.mockImplementation(async (current: () => boolean) => {
     const archive = {
       current,
@@ -60,6 +64,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('archive account and cloud lifetimes', () => {
+  it('follows the posts of its attempts for as long as it is open', async () => {
+    const screen = render(<ArchiveRuntime />);
+    await waitFor(() => expect(phone.follow).toHaveBeenCalledExactlyOnceWith(currentArchive()));
+    expect(phone.unfollow).not.toHaveBeenCalled();
+    screen.unmount();
+    expect(phone.unfollow).toHaveBeenCalledOnce();
+  });
+
   it('allows a camera session to keep its archive when the cloud flag arrives or turns off', async () => {
     const screen = render(<ArchiveRuntime />);
     await waitFor(() => expect(currentArchive()).toBeTruthy());

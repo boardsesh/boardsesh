@@ -5,6 +5,15 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Climb } from '@boardsesh/shared-schema';
 
+type PictureProps = { logUuid: string; climberId: string; project?: { tickUuid: string }; style?: object };
+const pictures = vi.hoisted(() => ({ last: null as unknown }));
+vi.mock('../../../climb-videos/ClimbLogVideos', () => ({
+  ClimbLogVideos: (props: PictureProps) => {
+    pictures.last = props;
+    return <i data-testid="videos" />;
+  },
+}));
+vi.mock('../use-climber-videos', () => import('../../../../../test/log-videos-stub'));
 vi.mock('react-native', async () => (await import('./helpers/native-stubs')).reactNative);
 vi.mock('react-i18next', () => import('./helpers/english'));
 vi.mock('../../../Text', async () => (await import('./helpers/native-stubs')).text);
@@ -77,7 +86,7 @@ let client: QueryClient;
 type SheetProps = Partial<Parameters<typeof LogThreadSheet>[0]>;
 
 function renderThread(overrides: SheetProps = {}) {
-  const handlers = { onClose: vi.fn(), onOpenProfile: vi.fn(), onSignIn: vi.fn() };
+  const handlers = { onClose: vi.fn(), onOpenProfile: vi.fn(), onSignIn: vi.fn(), leaveClimb: vi.fn() };
   const element = (props: SheetProps) => (
     <QueryClientProvider client={client}>
       <LogThreadSheet target={targetFor()} isAuthenticated {...handlers} {...props} />
@@ -168,6 +177,32 @@ describe('LogThreadSheet', () => {
     renderThread({ target: targetFor(serverLog('me', { upvotes: 3 })) });
     expect(screen.queryByRole('button', { name: /Opens their profile/ })).toBeNull();
     expect(screen.getByText('No replies yet.')).not.toBeNull();
+  });
+
+  describe('the videos on the log', () => {
+    const onWall = (log: ReturnType<typeof serverLog>) => ({ ...targetFor(log), boardName: 'spray' });
+    const unnamed = (userId: string) => serverLog(userId, { userDisplayName: null });
+
+    it('are offered as those of their climber, and never open My attempts', () => {
+      renderThread();
+      expect(pictures.last).toMatchObject({ logUuid: 'log-Mika', climberId: 'Mika', project: undefined });
+    });
+
+    it('open My attempts for that log on the climber’s own', () => {
+      renderThread({ target: targetFor(serverLog('me')) });
+      expect(pictures.last).toMatchObject({ climberId: 'me', project: { tickUuid: 'log-me' } });
+    });
+
+    it('stay away from a climber who goes unnamed on a wall, but not from themselves', () => {
+      renderThread({ target: onWall(unnamed('Mika')) });
+      expect(screen.queryByTestId('videos')).toBeNull();
+      cleanup();
+      renderThread({ target: onWall(serverLog('Mika')) });
+      expect(screen.queryByTestId('videos')).not.toBeNull();
+      cleanup();
+      renderThread({ target: onWall(unnamed('me')) });
+      expect(screen.queryByTestId('videos')).not.toBeNull();
+    });
   });
 
   it('is readable signed out, and both the heart and the composer line lead to sign-in', () => {

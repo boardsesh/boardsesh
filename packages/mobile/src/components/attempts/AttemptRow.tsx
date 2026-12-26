@@ -5,6 +5,7 @@ import type { Archive } from '../../lib/attempts/use-archive';
 import type { Attempt } from '../../lib/attempts/types';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
+import { useIsPosted } from '../climb-videos/use-post-fates';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
@@ -24,6 +25,7 @@ type Props = {
 export const AttemptRow = memo(function AttemptRow({ archive, attempt, checked, onToggle, onWatch }: Props) {
   const { t, i18n } = useTranslation('video');
   const { systemColors, brandColors } = useTheme();
+  const isPosted = useIsPosted([attempt.postId]);
   const sent = attempt.outcome === 'send';
   const title = sent ? t('attempts.sent') : t('attempts.try', { number: attempt.attemptNumber });
   const name = [title, t('compare.angle', { angle: attempt.angle }), attempt.isMirror && t('attempts.mirror')]
@@ -32,7 +34,7 @@ export const AttemptRow = memo(function AttemptRow({ archive, attempt, checked, 
   const when = attemptDate(attempt.recordedAt, i18n.language);
   const detail = [
     formatClock((attempt.endMs - attempt.startMs) / 1000),
-    storageLabel(attempt, t),
+    storageLabel(attempt, isPosted, t),
     attempt.tickUuid ? t('attempts.linked') : null,
   ]
     .filter(Boolean)

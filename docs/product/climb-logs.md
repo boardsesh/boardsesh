@@ -103,6 +103,10 @@ The player's Climbers card and its Everyone list are the readers. What each show
 - **What asks for the logs again.** Saving, editing or deleting your own log, so your row
   never shows an old note. Following, unfollowing or a follow request said yes to at once,
   because a private climber's logs are there only for the people they let follow them.
+- **Videos on a log.** A log with a video shows
+  [a small picture](../operations/hosted-beta.md#the-picture-on-a-log), taken from the
+  climb's list of videos, so the logs themselves say nothing about them. The app draws it
+  only next to a log by the climber of the video, and never on an anonymous row.
 - **Your own log.** It is never in the list and never in the count, on the app's side:
   the server counts you, and the app takes one off when your row is on the first page.
 - **Anonymous on a spray wall.** The author id is made up for each log and the name is

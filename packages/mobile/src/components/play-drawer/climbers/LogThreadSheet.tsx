@@ -5,13 +5,16 @@
 // card it is a sheet of the player. From the Everyone list it is mounted inside
 // that list, with the list's sheet as its parent, so the list is still there
 // when the thread closes.
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SheetTopBar } from '../../SheetTopBar';
+import { logOnClimb } from '../../attempts/log-project';
+import { ClimbLogVideos } from '../../climb-videos/ClimbLogVideos';
 import { CommentSheet } from '../../you/CommentSheet';
 import { ClimberLogSocial } from './ClimberLogSocial';
-import { LogThreadLead } from './LogThreadLead';
-import type { ClimberLog } from './climber-log-model';
+import { LogThreadLead, THREAD_PICTURE } from './LogThreadLead';
+import { isAnonymousLog, type ClimberLog } from './climber-log-model';
+import { useClimberVideos } from './use-climber-videos';
 import type { LogThreadTarget } from './use-climbers-sheets';
 import { useClimbSubtitle } from './use-climb-subtitle';
 import { useLeaveAfterDismiss } from './use-leave-after-dismiss';
@@ -30,6 +33,10 @@ type LogThreadSheetProps = {
   /** With a parent, called at once: the parent takes both sheets down. Otherwise once this one has closed. */
   onOpenProfile: (userId: string) => void;
   onSignIn: () => void;
+  /** Closes the player, and then goes somewhere else. For a video opened from here. */
+  leaveClimb: (push: () => void) => void;
+  /** The parent's way to take both sheets down first. Only with a parent. */
+  leaveSheet?: (open: () => void) => void;
 };
 
 /** The log with the likes as the server has them now. Until it has said, as the tapped row had them. */
@@ -45,6 +52,8 @@ export function LogThreadSheet({
   onClose,
   onOpenProfile,
   onSignIn,
+  leaveClimb,
+  leaveSheet,
 }: LogThreadSheetProps) {
   const { t } = useTranslation('session');
   const { userId: viewerId } = useStoredUserId(isAuthenticated);
@@ -77,6 +86,18 @@ export function LogThreadSheet({
   );
   const signIn = useCallback(() => (nested ? onSignIn() : leave(onSignIn)), [nested, leave, onSignIn]);
   const isOwnLog = log !== null && viewerId !== undefined && log.userId === viewerId;
+  const { source } = useClimberVideos({
+    boardName: shown?.boardName ?? '',
+    climbUuid: shown?.climb.uuid ?? null,
+    enabled: visible,
+  });
+  const project = useMemo(() => {
+    if (!isOwnLog || !shown) {
+      return undefined;
+    }
+    const { climb: on, boardName } = shown;
+    return logOnClimb({ boardName, layoutId: on.layoutId ?? null, uuid: on.uuid, name: on.name }, shown.log);
+  }, [isOwnLog, shown]);
 
   return (
     <CommentSheet
@@ -99,6 +120,19 @@ export function LogThreadSheet({
             log={log}
             words={words}
             onOpenProfile={isOwnLog ? undefined : openProfile}
+            videos={
+              shown && isAnonymousLog(log, shown.boardName) && !isOwnLog ? null : (
+                <ClimbLogVideos
+                  logUuid={log.uuid}
+                  climberId={log.userId}
+                  source={source}
+                  project={project}
+                  leaveClimb={leaveClimb}
+                  leaveSheet={leaveSheet ?? leave}
+                  style={THREAD_PICTURE}
+                />
+              )
+            }
             social={<ClimberLogSocial log={log} onSignIn={isAuthenticated ? undefined : signIn} />}
           />
         ) : null

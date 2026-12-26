@@ -16,6 +16,7 @@ import { isBoardCodeScannerAvailable } from '../../lib/board-code-scanner/camera
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
+import { isPostGone, useIsPosted } from '../climb-videos/use-post-fates';
 import { ReadableColumn } from '../ReadableColumn';
 import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
@@ -27,14 +28,21 @@ import { AttachAttempts } from './AttachAttempts';
 import { MoveAttempts } from './MoveAttempts';
 import { Filters } from './AttemptFilters';
 import { AttemptRow } from './AttemptRow';
+import { PostedRows } from './PostedRows';
 import { selectionAfterMark, toggleSelection, type AttemptFilters } from './attempt-view';
 import { useAttempts } from './use-attempts';
 import { WatchAttempt, type Viewing } from './WatchAttempt';
 
-export type MyAttemptsProps = { archive: Archive; project: AttemptProject; onClose: () => void };
+export type MyAttemptsProps = {
+  archive: Archive;
+  project: AttemptProject;
+  /** Starts with this one playing. Back from it is the list. */
+  play?: Attempt;
+  onClose: () => void;
+};
 const key = (attempt: Attempt) => attempt.id;
 
-export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
+export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps) {
   const { t } = useTranslation('video');
   const { t: session } = useTranslation('session');
   const { t: common } = useTranslation('common');
@@ -99,6 +107,14 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
     [archive, run, t],
   );
 
+  const toPlay = useRef(play);
+  useEffect(() => {
+    if (toPlay.current) {
+      watch(toPlay.current);
+      toPlay.current = undefined;
+    }
+  }, [watch]);
+
   const attach = useCallback(
     (tickUuid: string | null) => {
       void run(async () => {
@@ -126,6 +142,7 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
           archive,
           moving.map(({ id }) => id),
           to,
+          isPostGone,
         );
         setSelected([]);
         const name = to.climbName || session('detail.unknownClimb');
@@ -181,7 +198,7 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
   );
 
   // A posted video shows this climb to others.
-  const isPosted = selected.some(({ postId }) => postId);
+  const isPosted = useIsPosted(selected.map(({ postId }) => postId));
   const indicator = loading ? <ActivityIndicator accessibilityLabel={common('actions.loading')} /> : null;
   const content = () => {
     if (camera) {
@@ -271,6 +288,7 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
                   setFilters(nextFilters);
                 }}
               />
+              <PostedRows project={project} filters={filters} clips={clips} />
             </View>
           }
           ListEmptyComponent={

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PART_MS, settle, signedIn, wait } from '../../video-post/__tests__/fake-phone';
 import { createGoneVideos } from '../gone-videos';
 import { keepListsInStep } from '../keep-lists-in-step';
-import { climbVideosKey, refreshVideoLists, userVideosKey, videoFeedKey } from '../video-lists';
+import { climbVideosKey, refreshVideoLists, userVideosKey, logExtrasKey, videoFeedKey } from '../video-lists';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -72,6 +72,7 @@ describe('the lists on a climb and a profile', () => {
       { queryKey: [climbVideosKey(1, 'kilter', 'climb-1')[0]] },
       { queryKey: [userVideosKey(1, 'alex', 20)[0]] },
       { queryKey: [videoFeedKey(1, null)[0]] },
+      { queryKey: [logExtrasKey(1, ['log-1'])[0]] },
     ]);
   });
 });

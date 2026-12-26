@@ -91,7 +91,6 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    // Interpolate counts so `mobile.logbook.tries:1` / `…row.stars:3` are assertable.
     t: (key: string, opts?: { count?: number }) =>
       opts?.count != null ? `${key}:${opts.count}` : `${key}${panels.language}`,
     i18n: { language: 'en-US' },
@@ -113,7 +112,6 @@ vi.mock('react-native-reanimated', () => ({
   useSharedValue: (v: unknown) => ({ value: v }),
 }));
 vi.mock('react-native-gesture-handler', () => {
-  // Defined inside the factory because vi.mock is hoisted above module-scope vars.
   const gestureChain = (track = false) => {
     const builder: Record<string, (callback?: unknown) => typeof builder> = {};
     for (const method of [
@@ -243,12 +241,12 @@ vi.mock('../../../theme/ios-colors', () => ({
 vi.mock('../../../theme/tokens', () => ({ spacing: new Proxy({}, { get: () => 8 }), borderRadius: { sm: 4 } }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({
+    textStyles: { title3: { fontSize: 20 }, caption2: { fontSize: 11 } },
     systemColors: {
       background: '#fff',
       secondaryBackground: '#f5f5f5',
       separator: '#ccc',
       secondaryLabel: '#666',
-      tertiaryLabel: '#999',
     },
     brandColors: { warning: '#B45309', success: '#047857' },
   }),
@@ -273,6 +271,8 @@ vi.mock('../../../lib/haptics', () => ({
 }));
 vi.mock('../../attempts/use-log-menu', () => ({ useLogMenu: (menu: unknown) => menu }));
 vi.mock('../../attempts/AttemptEntry', () => ({ LogEntry: () => null }));
+vi.mock('../../climb-videos/use-row-videos', () => import('../../../../test/log-videos-stub'));
+vi.mock('../../climb-videos/LogVideoThumb', () => import('../../../../test/log-videos-stub'));
 import { LogbookRow } from '../LogbookRow';
 
 function ascent(overrides: Partial<AscentFeedItem> = {}): AscentFeedItem {

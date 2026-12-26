@@ -16,6 +16,7 @@ import {
   type ClimbRowLeaves,
 } from '../../components/ClimbListItemContent';
 import { ClimbListThumbnail } from '../../components/ClimbListThumbnail';
+import { GradeOverPicture } from '../../components/you/logbook-sessions/logbook-tick-row-leaves';
 import { useStoryBoardRenderStyle } from '../fixtures/board-render-style';
 type StoryClimbArtObserver = { onDisplayed: (uuid: string) => void; onError: (error: unknown) => void };
 const StoryClimbArtContext = createContext<StoryClimbArtObserver | null>(null);
@@ -74,12 +75,16 @@ export function StoryClimbThumbnail({
     />
   );
 }
+/** The videos of the log a row stands for, under its grade as on a real session card. */
+export const StoryLogPictureContext = createContext<ReactNode>(null);
+
 const noContent = () => null;
 const noop = () => {};
 export function StoryClimbGrade({ climb, boardName }: ComponentProps<NonNullable<ClimbRowLeaves['Grade']>>) {
   const { gradeFormat } = useGradeFormat();
+  const picture = useContext(StoryLogPictureContext);
   const grade = resolveDisplayGrade(climb, { useBoardseshGrades: false, gradeFormat, boardName });
-  return (
+  const label = (
     <ClimbGradeView
       label={grade.label}
       color={grade.color}
@@ -89,6 +94,7 @@ export function StoryClimbGrade({ climb, boardName }: ComponentProps<NonNullable
       reserveSetAngleLine={false}
     />
   );
+  return picture ? <GradeOverPicture grade={label} picture={picture} /> : label;
 }
 
 const leaves: Required<ClimbRowLeaves> = {

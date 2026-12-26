@@ -136,6 +136,7 @@ export const PlayerSidePanel = memo(
               <>
                 <LogbookSection
                   climbUuid={displayed.climb.uuid}
+                  climbName={displayed.climb.name}
                   boardName={displayed.boardName as BoardName}
                   layoutId={displayed.layoutId}
                   angle={displayed.angle}

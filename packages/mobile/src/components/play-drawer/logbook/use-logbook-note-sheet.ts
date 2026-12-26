@@ -18,6 +18,8 @@ export type LogbookCardActions = {
   onLogTry: () => void;
   /** Opens the likes and replies on this log. Without it the card shows none. */
   onOpenThread?: (log: ClimberLog, drawnClimbUuid: string) => void;
+  /** Closes the player, and then goes somewhere else. The video player's way out of the climb. */
+  leaveClimb?: (push: () => void) => void;
 };
 
 /** What the full logbook asks of the player: the composer over its own list, and the same prompt event. */
@@ -49,6 +51,7 @@ export function useLogbookNoteSheet({
   hasSidePanel,
   onLogTry,
   onOpenThread,
+  leaveClimb,
 }: {
   displayedClimb: Climb | null | undefined;
   /** The board and angle the climb is drawn at. */
@@ -56,8 +59,7 @@ export function useLogbookNoteSheet({
   /** On a landscape iPad the card sits in the side panel, not in the player's column. */
   hasSidePanel: boolean;
   onLogTry: () => void;
-  onOpenThread?: (log: ClimberLog, drawnClimbUuid: string) => void;
-}): {
+} & Pick<LogbookCardActions, 'leaveClimb' | 'onOpenThread'>): {
   target: LogbookNoteTarget | null;
   close: () => void;
   cardActions: LogbookCardActions;
@@ -120,8 +122,9 @@ export function useLogbookNoteSheet({
       onNotePromptSeen: (entry) => reportSeenOn(entry, cardSurface),
       onLogTry,
       onOpenThread,
+      leaveClimb,
     }),
-    [openFrom, reportSeenOn, cardSurface, onLogTry, onOpenThread, displayedClimbUuid],
+    [openFrom, reportSeenOn, cardSurface, onLogTry, onOpenThread, leaveClimb, displayedClimbUuid],
   );
   const fullLogbookActions = useMemo<FullLogbookActions>(
     () => ({

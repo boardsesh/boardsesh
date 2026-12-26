@@ -293,6 +293,8 @@
         "gradeStripHint": "Ein Balken pro Grad, den du in der Session geklettert bist.",
         "tickTime": "Uhrzeit jedes Boulders",
         "tickTimeHint": "Der Session-Kopf zeigt schon, wann du angefangen und aufgehört hast.",
+        "videos": "Videos",
+        "videosHint": "Ein kleines Bild bei jedem Boulder mit Videos. Tippe darauf, um sie anzusehen.",
         "restoreDefaults": "Standard wiederherstellen"
       }
     },

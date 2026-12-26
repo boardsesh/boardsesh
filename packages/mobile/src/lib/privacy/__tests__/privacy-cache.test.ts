@@ -1,5 +1,6 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
+import { climbVideosKey, logExtrasKey, userVideosKey } from '../../climb-videos/video-lists';
 import {
   getCredentialGeneration,
   invalidateCredentialSnapshots,
@@ -59,6 +60,10 @@ describe("refreshing after the viewer's own privacy write", () => {
       ['publicProfile', 'follower'],
       ['infiniteSearchClimbs', { boardName: 'kilter', layoutId: 1 }],
       ['someFutureQuery', 'id'],
+      // A video follows its log: narrowing a log's audience has to reach the pictures on every screen.
+      logExtrasKey(1, ['log-1']),
+      climbVideosKey(1, 'kilter', 'climb-1'),
+      userVideosKey(1, 'viewer', 20),
     ];
     for (const key of offScreenKeys) {
       queryClient.setQueryData(key, { shown: true });

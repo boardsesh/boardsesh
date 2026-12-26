@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import type { PrivacyAudience } from '@boardsesh/graphql/operations/privacy';
 import { STORY_BOARDS } from '../fixtures/boards';
 import { CREW_BOARD, FLAT_STILL, HOME_WALL, NAMED_BOARD } from '../fixtures/videos';
 import type { StoryRenderControls } from './types';
@@ -8,6 +9,7 @@ import { useGradeFormat } from '../../hooks/use-grade-format';
 import { posterOf } from '../../lib/climb-videos/poster';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import { RAIL_BUTTONS, type RailLayout } from '../../lib/video-rail';
+import { audienceWord } from '../../components/climb-videos/audience-word';
 import VideoBoardSheet from '../../components/climb-videos/VideoBoardSheet';
 import { FollowClimberButtonView } from '../../components/play-drawer/climbers/FollowClimberButtonView';
 import { useBlockWords } from '../../components/user-blocks/use-block-words';
@@ -70,6 +72,8 @@ export type VideoPageSceneProps = StoryRenderControls & {
   railLayout?: RailLayout;
   /** Null for a climber without a list, such as one who is signed out. */
   later?: SceneLater | null;
+  /** Who can watch it, on the climber's own. */
+  audience?: PrivacyAudience | null;
   /** The colour that stands in for the footage. */
   footage?: string;
 };
@@ -99,6 +103,7 @@ export function VideoPageScene({
   comments,
   railLayout = RAIL_BUTTONS.defaults,
   later = NOT_SAVED,
+  audience = null,
   footage = '#4A6A73',
   onReady,
   onError,
@@ -201,6 +206,7 @@ export function VideoPageScene({
             face={{ name: climberName, avatarUrl: null }}
             climbName={climb.name}
             climbLine={line}
+            audience={audienceWord(audience, t)}
             onOpenClimb={isKnown ? noop : null}
             place={where?.place ?? null}
             gym={where?.gym ? { name: where.gym.name, onOpen: noop } : null}

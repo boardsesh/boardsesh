@@ -45,6 +45,10 @@ export function LogbookViewOptionsSheet({ visible, onClose }: { visible: boolean
       label: t('mobile.logbook.viewOptions.tickTime'),
       description: t('mobile.logbook.viewOptions.tickTimeHint'),
     },
+    videos: {
+      label: t('mobile.logbook.viewOptions.videos'),
+      description: t('mobile.logbook.viewOptions.videosHint'),
+    },
   };
   const isDefault = LOGBOOK_VIEW_OPTION_KEYS.every((key) => options[key] === DEFAULT_LOGBOOK_VIEW_OPTIONS[key]);
 

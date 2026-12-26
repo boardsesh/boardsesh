@@ -188,20 +188,22 @@ export type EveryoneListItem =
 
 /**
  * The Everyone list: climbers with a note, one row each, then everyone else two
- * to a line. A climber with a note never shows up again below it, however the
- * two reads page.
+ * to a line, and one with a video on a row of their own there too. A climber with
+ * a note never shows up again below it, however the two reads page.
  */
 export function buildEveryoneItems({
   noted,
   others,
   viewerId,
   columns,
+  hasVideo = () => false,
   context,
 }: {
   noted: readonly ClimberLog[];
   others: readonly ClimberLog[];
   viewerId: string | undefined;
   columns: 1 | 2;
+  hasVideo?: (log: ClimberLog) => boolean;
   context: EntryContext;
 }): EveryoneListItem[] {
   const taken = new Set<string>(viewerId ? [viewerId] : []);
@@ -216,10 +218,26 @@ export function buildEveryoneItems({
   const rest = takeNew(others, taken, Number.POSITIVE_INFINITY);
   if (rest.length > 0) {
     items.push({ kind: 'heading', key: 'heading:everyoneElse', section: 'everyoneElse' });
-    for (let index = 0; index < rest.length; index += columns) {
-      const line = rest.slice(index, index + columns).map((log) => toClimberEntry(log, context));
-      items.push({ kind: 'cells', key: `cells:${line[0].log.uuid}`, entries: line });
+    let line: ClimberEntry[] = [];
+    const endLine = () => {
+      if (line.length > 0) {
+        items.push({ kind: 'cells', key: `cells:${line[0].log.uuid}`, entries: line });
+        line = [];
+      }
+    };
+    for (const log of rest) {
+      const entry = toClimberEntry(log, context);
+      if (hasVideo(log)) {
+        // Before a line that is still half full, so that line has no hole in it.
+        items.push({ kind: 'note', key: log.uuid, entry });
+        continue;
+      }
+      line.push(entry);
+      if (line.length === columns) {
+        endLine();
+      }
     }
+    endLine();
   }
   return items;
 }
