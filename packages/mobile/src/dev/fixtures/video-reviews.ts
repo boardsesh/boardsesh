@@ -50,6 +50,7 @@ export function reviewItem({
       board: null,
       namesLostBoard: false,
       layoutId: null,
+      logUuid: null,
       likeCount: 0,
       viewerLiked: false,
       commentCount: 0,
