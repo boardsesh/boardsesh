@@ -1,6 +1,34 @@
 {
-  "generatedAt": "2026-12-25T22:09:27.046Z",
+  "generatedAt": "2026-12-26T04:43:51.924Z",
   "entries": [
+    {
+      "prNumber": 9289,
+      "category": "new",
+      "title": "After you save imported videos, go straight to each climb's videos, and log a send you forgot with the date and tries already filled in. Saved a video under the wrong climb? Select it in My attempts and tap Change climb.",
+      "mergedAt": "2026-12-26T04:26:09Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9289"
+    },
+    {
+      "prNumber": 9288,
+      "category": "new",
+      "title": "Finished a session? Import your videos right from the summary and match them to what you climbed. Older sessions have the same button on their page, and your logbook is tidier: hold a log to attach videos to it.",
+      "mergedAt": "2026-12-26T04:26:00Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9288"
+    },
+    {
+      "prNumber": 9286,
+      "category": "new",
+      "title": "See every video of your session at once, sorted by climb. Switch a video between attempt and send with one tap, then save them all together.",
+      "mergedAt": "2026-12-26T04:25:51Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9286"
+    },
+    {
+      "prNumber": 9285,
+      "category": "new",
+      "title": "Import a big batch of climbing videos and start reviewing right away. You can close the screen while the rest come in, and try again only the ones that didn't make it.",
+      "mergedAt": "2026-12-26T04:25:41Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9285"
+    },
     {
       "prNumber": 9249,
       "category": "fixed",

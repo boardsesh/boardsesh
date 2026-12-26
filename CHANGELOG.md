@@ -4,6 +4,15 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-26
+
+### New
+
+- After you save imported videos, go straight to each climb's videos, and log a send you forgot with the date and tries already filled in. Saved a video under the wrong climb? Select it in My attempts and tap Change climb. ([#9289](https://github.com/boardsesh/boardsesh/pull/9289))
+- Finished a session? Import your videos right from the summary and match them to what you climbed. Older sessions have the same button on their page, and your logbook is tidier: hold a log to attach videos to it. ([#9288](https://github.com/boardsesh/boardsesh/pull/9288))
+- See every video of your session at once, sorted by climb. Switch a video between attempt and send with one tap, then save them all together. ([#9286](https://github.com/boardsesh/boardsesh/pull/9286))
+- Import a big batch of climbing videos and start reviewing right away. You can close the screen while the rest come in, and try again only the ones that didn't make it. ([#9285](https://github.com/boardsesh/boardsesh/pull/9285))
+
 ## 2026-12-25
 
 ### App update
