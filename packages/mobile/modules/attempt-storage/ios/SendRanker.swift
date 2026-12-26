@@ -186,9 +186,13 @@ nonisolated func sendPreview(
     func joint(_ point: [Double]?) -> Joint? {
       frame.people == 1 ? Joint(point, aspect: aspect) : nil
     }
+    // Use the same visible wrist only when its palm estimate fails the confidence
+    // or image-bounds check. Never substitute across frames, hands or people.
     track.append(
       Observation(
-        time: frame.t, hip: joint(frame.torso), left: joint(frame.left), right: joint(frame.right)))
+        time: frame.t, hip: joint(frame.torso),
+        left: joint(frame.left) ?? joint(frame.leftWrist),
+        right: joint(frame.right) ?? joint(frame.rightWrist)))
   }
   guard let first = track.first, let last = track.last, first.time - lower < 0.25,
     start + duration - last.time < 0.25

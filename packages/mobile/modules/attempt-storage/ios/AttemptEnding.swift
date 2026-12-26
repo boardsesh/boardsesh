@@ -1,7 +1,7 @@
 import AVFoundation
 import Vision
 
-// Source and model version 3 from boardsesh-science, native/send-ranker.json.
+// Wrist fallback for private review, using model version 3 from boardsesh-science, native/send-ranker.json.
 // Never bridge images, poses, file paths or account details to the UI.
 nonisolated enum PoseError: Error {
   case invalidInput, unsupportedTransform, unreadableVideo
@@ -13,6 +13,8 @@ nonisolated struct PoseFrame {
   let left: [Double]?
   let right: [Double]?
   let torso: [Double]?
+  var leftWrist: [Double]?
+  var rightWrist: [Double]?
 }
 
 // A pixel buffer is encoded sideways in many portrait movies. Reject arbitrary
@@ -69,11 +71,15 @@ private nonisolated func observe(
   guard bodies.count == 1, let person = bodies.first else {
     return PoseFrame(t: time, people: bodies.count, left: nil, right: nil, torso: nil)
   }
+  let leftWrist = point(person, .leftWrist)
+  let rightWrist = point(person, .rightWrist)
   return PoseFrame(
     t: time, people: 1,
-    left: palm(point(person, .leftWrist), point(person, .leftElbow)),
-    right: palm(point(person, .rightWrist), point(person, .rightElbow)),
-    torso: point(person, .root)
+    left: palm(leftWrist, point(person, .leftElbow)),
+    right: palm(rightWrist, point(person, .rightElbow)),
+    torso: point(person, .root),
+    leftWrist: leftWrist,
+    rightWrist: rightWrist
   )
 }
 
