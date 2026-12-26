@@ -1,6 +1,29 @@
 {
-  "generatedAt": "2026-12-26T12:33:50.011Z",
+  "generatedAt": "2026-12-26T13:53:53.436Z",
   "entries": [
+    {
+      "prNumber": 9311,
+      "category": "fixed",
+      "title": "A saved attempt no longer stays \"Posted\" when signing out stopped its upload",
+      "mergedAt": "2026-12-26T13:37:41Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9311",
+      "body": "Your logbook shows the right number of videos on a climb"
+    },
+    {
+      "prNumber": 9324,
+      "category": "fixed",
+      "title": "If you make a log public while its video is being prepared, the video waits for your OK",
+      "mergedAt": "2026-12-26T13:19:29Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9324"
+    },
+    {
+      "prNumber": 9318,
+      "category": "fixed",
+      "title": "Posting several videos asks you again when more people could watch one than you agreed to",
+      "mergedAt": "2026-12-26T12:53:38Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9318",
+      "body": "Change your privacy settings while picking videos, and you choose again who can watch"
+    },
     {
       "prNumber": 9296,
       "category": "new",

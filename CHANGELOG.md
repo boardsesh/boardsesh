@@ -33,6 +33,11 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- A saved attempt no longer stays "Posted" when signing out stopped its upload ([#9311](https://github.com/boardsesh/boardsesh/pull/9311))
+  Your logbook shows the right number of videos on a climb
+- If you make a log public while its video is being prepared, the video waits for your OK ([#9324](https://github.com/boardsesh/boardsesh/pull/9324))
+- Posting several videos asks you again when more people could watch one than you agreed to ([#9318](https://github.com/boardsesh/boardsesh/pull/9318))
+  Change your privacy settings while picking videos, and you choose again who can watch
 - Remove a comment from your own log right from Home ([#9312](https://github.com/boardsesh/boardsesh/pull/9312))
 - Invitation links on www.boardsesh.com open again ([#9304](https://github.com/boardsesh/boardsesh/pull/9304))
 
