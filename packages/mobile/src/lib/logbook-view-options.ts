@@ -17,7 +17,7 @@ export type LogbookViewOptions = {
   gradeStrip: boolean;
   /** Row: the time of each climb (the header already has the range). */
   tickTime: boolean;
-  /** Row: a small picture of the videos on that log. Off asks the server nothing about them. */
+  /** Row: a small picture of the videos on that log. */
   videos: boolean;
   /** Row: how many likes and comments that log has. */
   social: boolean;
