@@ -235,12 +235,15 @@ describe('a save that is lost, told where it can be read by then', () => {
   });
 });
 
-it('does nothing and claims nothing when signed out', () => {
+it('writes nothing and says so when the account went away while the menu was open', () => {
   end();
   run();
   run({ dismissPlayerAndWait: vi.fn() });
   expect(mocks.request).not.toHaveBeenCalled();
-  expect(mocks.showToast).not.toHaveBeenCalled();
+  expect(mocks.showToast.mock.calls).toEqual([
+    ['climbLater.errors.failed', 'error'],
+    ['climbLater.errors.failed', 'error'],
+  ]);
   expect(mocks.announce).not.toHaveBeenCalled();
 });
 

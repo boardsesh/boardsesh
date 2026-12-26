@@ -245,7 +245,7 @@ export function NativeAccessoryClimbRow({
   const mirrorShowsBulb = playerButtons.boardControl === 'lightbulb';
   const paneWallControl = usePaneWallControl();
   // The board the climb is drawn on, resolved the way the player resolves it, so
-  // the heart, the share and Fell / Sent point at the same climb, board and angle.
+  // Climb later, Share and Fell / Sent point at the same climb, board and angle.
   const pickBoard = pick?.boardConfig ?? null;
   const targetBoard = isQuantumClimbTarget(climb, pickBoard) ? (pickBoard ?? boardConfig) : boardConfig;
   const climbBoardResolution = useMemo(() => resolveClimbRenderBoard(climb, targetBoard), [climb, targetBoard]);

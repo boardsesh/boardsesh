@@ -17,8 +17,8 @@ import { useDrivingWall } from './use-climb-change-lights';
 // The split player's first screen around the board (fit to the pane's height,
 // see computeFitToHeightFirstScreenHeight), approximated so the board sits where
 // the player will draw it and opening a climb only lights holds. The header row
-// (avatar, name, grade) is where the hint goes; the tick row and the favourite /
-// share row below it stay empty, and everything after them is below the fold.
+// (avatar, name, grade) is where the hint goes; the tick row and the Climb later /
+// Share row below it stay empty, and everything after them is below the fold.
 const HEADER_HEIGHT_ESTIMATE = 64;
 const TICK_ROW_HEIGHT_ESTIMATE = 72;
 
