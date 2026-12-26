@@ -38,13 +38,11 @@ describe('resolveActionColors', () => {
     accent: '#ACCENT',
     brandSuccess: '#SUCCESS',
     brandPrimary: '#PRIMARY',
-    error: '#ERROR',
   };
 
   it('renders every role monochrome (label) on Liquid Glass', () => {
     const colors = resolveActionColors('liquidGlass', inputs);
-    expect([colors.neutral, colors.success, colors.favorite, colors.accent, colors.pin]).toEqual([
-      '#LABEL',
+    expect([colors.neutral, colors.success, colors.accent, colors.pin]).toEqual([
       '#LABEL',
       '#LABEL',
       '#LABEL',
@@ -58,12 +56,6 @@ describe('resolveActionColors', () => {
     expect(colors.success).toBe('#SUCCESS');
     expect(colors.accent).toBe('#ACCENT');
     expect(colors.pin).toBe('#PRIMARY');
-    expect(colors.favorite).toBe('#ERROR');
-  });
-
-  it('uses the one adaptive error red for a favourited heart on both variants', () => {
-    expect(resolveActionColors('liquidGlass', inputs).favoriteSelected).toBe('#ERROR');
-    expect(resolveActionColors('material', inputs).favoriteSelected).toBe('#ERROR');
   });
 });
 

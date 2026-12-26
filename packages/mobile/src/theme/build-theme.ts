@@ -319,7 +319,6 @@ export function buildTheme({ colorScheme, variant, preferences, alwaysDark = fal
       accent: resolvedSystemColors.accent,
       brandSuccess: resolvedBrandColors.success,
       brandPrimary: resolvedBrandColors.primary,
-      error: resolvedSystemColors.error,
     }),
     surfaces: resolveSurfaces(resolvedSystemColors),
     selection: resolveSelectionColors(resolvedSystemColors, resolvedBrandColors.primaryFill, colorScheme),

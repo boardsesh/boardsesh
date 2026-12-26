@@ -37,19 +37,12 @@ import type {
   ClimbActionId,
   ClimbActionItem,
   ClimbActionsAnalyticsSource,
-  ClimbActionsFavoriteControl,
   ClimbActionsMirrorControl,
   ClimbListEntryActions,
   ClimbPlayerActions,
 } from './climb-action-types';
 
-export type {
-  ClimbActionId,
-  ClimbActionItem,
-  ClimbActionsAnalyticsSource,
-  ClimbActionsFavoriteControl,
-  ClimbActionsMirrorControl,
-};
+export type { ClimbActionId, ClimbActionItem, ClimbActionsAnalyticsSource, ClimbActionsMirrorControl };
 
 export type UseClimbActionsArgs = ClimbListEntryActions &
   ClimbPlayerActions & {
@@ -120,11 +113,6 @@ export type UseClimbActionsArgs = ClimbListEntryActions &
     analyticsSource?: ClimbActionsAnalyticsSource;
     analyticsContext?: AnalyticsEventProperties;
     /**
-     * The player's heart (see {@link ClimbActionsFavoriteControl}). No menu has a
-     * favorite row without it: a climb is kept on Climb later (#6002).
-     */
-    favoriteControl?: ClimbActionsFavoriteControl;
-    /**
      * The delete flow from a host that outlives this hook. Delete closes the menu
      * before it confirms, and the row menu's command host unmounts on close,
      * taking its own copy of the flow with it. Omit it and the hook's own runs.
@@ -154,7 +142,6 @@ export function useClimbActions(args: UseClimbActionsArgs): ClimbActionItem[] {
     dismissPlayerAndWait,
     analyticsSource,
     analyticsContext,
-    favoriteControl,
     requestDeleteClimb: hostDeleteClimb,
   } = args;
   const isSavedForLater = useIsSavedForLater(climb && boardConfig && climbLaterTargetOf(climb, boardConfig));
@@ -301,10 +288,6 @@ export function useClimbActions(args: UseClimbActionsArgs): ClimbActionItem[] {
       },
       // The presenter belongs to this surface, above any player route.
       playlist: () => onSelectPlaylist(),
-      favorite: () => {
-        favoriteControl?.onToggle();
-        after();
-      },
       tick: () => {
         track(SHARED_EVENTS.QuickTickOpened, {
           ...analyticsContext,
@@ -437,7 +420,6 @@ export function useClimbActions(args: UseClimbActionsArgs): ClimbActionItem[] {
         onOpenViewOptions,
         mirrorControl,
         onOpenAngle,
-        favoriteControl,
       },
       {
         t,
@@ -484,7 +466,6 @@ export function useClimbActions(args: UseClimbActionsArgs): ClimbActionItem[] {
     getQueueSnapshot,
     isSavedForLater,
     runClimbLater,
-    favoriteControl,
     inSharedSession,
     analyticsSource,
     analyticsContext,

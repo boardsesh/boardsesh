@@ -1199,8 +1199,6 @@
       "nextAria": "Blocco successivo",
       "mirrorAria": "Specchia il blocco",
       "unmirrorAria": "Annulla lo specchio",
-      "addFavoriteAria": "Aggiungi ai preferiti",
-      "removeFavoriteAria": "Rimuovi dai preferiti",
       "climbActionsAria": "Azioni del blocco",
       "moreActionsForAria": "Altre azioni per {{name}}",
       "queueCountAria": "Coda, {{count}} blocchi",

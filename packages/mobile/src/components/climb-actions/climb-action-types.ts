@@ -9,7 +9,6 @@ export type ClimbActionId =
   | 'mirror'
   | 'angle'
   | 'playlist'
-  | 'favorite'
   | 'climbLater'
   | 'tick'
   | 'editEntry'
@@ -69,16 +68,6 @@ export type ClimbActionItem = {
  * source (`climb_actions_menu`, `mobile_climb_actions`, `climb_actions`).
  */
 export type ClimbActionsAnalyticsSource = 'play_drawer_menu' | 'mini_player_menu';
-
-/**
- * The player's own heart, state and toggle. The only favorite row left: every
- * other menu keeps a climb with Climb later (#6002).
- */
-export type ClimbActionsFavoriteControl = {
-  isFavorited: boolean;
-  /** The caller toggles and tracks it. */
-  onToggle: () => void;
-};
 
 /** The player's mirror toggle, for its ⋯ row while the bar's button is switched off. */
 export type ClimbActionsMirrorControl = {

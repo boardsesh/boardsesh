@@ -14,7 +14,7 @@ function menu(args: Partial<ClimbMenuArgs> = {}, state: Partial<ClimbMenuState> 
     { climb, boardConfig: kilter, isAuthenticated: false, ...args },
     {
       t: ((key: string) => key) as unknown as TFunction<'climbs'>,
-      actionColors: { success: 'green', favorite: 'pink', accent: 'purple' } as ClimbMenuState['actionColors'],
+      actionColors: { success: 'green', accent: 'purple' } as ClimbMenuState['actionColors'],
       activeClimbUuid: null,
       wallArchived: false,
       moderationEnabled: true,
@@ -75,15 +75,10 @@ describe('buildClimbMenuItems', () => {
     expect(ids()).not.toContain('openInApp');
   });
 
-  it('has no favorite row but the one the player hands over', () => {
-    expect(ids({ isAuthenticated: true }, { isSavedForLater: false })).not.toContain('favorite');
-    const favorite = (isFavorited: boolean) =>
-      menu({ favoriteControl: { isFavorited, onToggle: vi.fn() } }).find((item) => item.id === 'favorite');
-    expect(favorite(true)).toMatchObject({
-      title: 'session:playView.actionBar.removeFavoriteAria',
-      icon: 'favorite.fill',
-    });
-    expect(favorite(false)).toMatchObject({ title: 'session:playView.actionBar.addFavoriteAria', icon: 'favorite' });
+  it('keeps a climb with the one Climb later row', () => {
+    const rows = menu({ isAuthenticated: true }, { isSavedForLater: false });
+    expect(rows.filter((item) => item.icon === 'save').map((item) => item.id)).toEqual(['climbLater']);
+    expect(rows.map((item) => item.icon)).not.toContain('favorite');
   });
 
   it('dispatches the id of the row that was chosen', () => {

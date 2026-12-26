@@ -107,7 +107,7 @@ vi.mock('../../../providers/queue-provider', () => ({
 }));
 vi.mock('../../../lib/climb-to-queue-item', () => ({ climbToQueueItem: (climb: unknown) => ({ uuid: 'qi', climb }) }));
 vi.mock('../../../providers/theme-provider', () => ({
-  useTheme: () => ({ actionColors: { success: '#0a0', favorite: '#f00', accent: '#00f' } }),
+  useTheme: () => ({ actionColors: { success: '#0a0', accent: '#00f' } }),
 }));
 vi.mock('../../../lib/graphql/hooks', () => ({
   useProfile: () => ({ data: profile.id ? { id: profile.id } : undefined }),
