@@ -34,6 +34,14 @@ export function createVideoLogs() {
         return [{ videoId: id, logUuid }];
       });
     },
+    /** This climber deleted the log. Its videos stay, on their own. */
+    forgetLog(logUuid: string) {
+      for (const [videoId, log] of logs) {
+        if (log === logUuid) {
+          logs.delete(videoId);
+        }
+      }
+    },
     /** For the next account. */
     clear: () => logs.clear(),
   };

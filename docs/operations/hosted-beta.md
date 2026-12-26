@@ -805,7 +805,8 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
   goes through the phone's share sheet. **Share link** gives the climb's public page, because www has no page
   for a video. It is not there on a profile, which doesn't know which board the climb is on.
 - **Delete** asks first, in the words for where the video is: on the climb, still on its way, or taken down. For one on
-  a log it says that the log stays, with its likes and comments.
+  a log it says that the log stays, with its likes and comments. Not on a Spraywall: on somebody else's a climber can
+  go unnamed, and then those go with the video. The app can't tell, so it promises nothing there.
   One that is still in this phone's queue is taken back by the queue. The card goes at once, and stays gone
   when an older answer from the server still has it (`gone-videos.ts`).
 - **Deleted on another phone.** `REMOVED` means that, and never that we took a video down: that one stays

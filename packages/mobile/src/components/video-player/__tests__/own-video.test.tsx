@@ -206,6 +206,22 @@ describe('taking a video back', () => {
     ]);
   });
 
+  it.each([
+    // There a climber can go unnamed, and then their comments go with the video. This phone can't tell.
+    ['on a Spraywall', { boardName: 'spray' }, () => {}],
+    ['while it does not know which board', { boardName: '' }, () => {}],
+    ['once they deleted that log', {}, () => videoLogs.forgetLog('log')],
+  ])('promises nothing about likes and comments %s', async (_when, more, change) => {
+    videoLogs.learn([{ id: 'video-1', state: 'READY', logUuid: 'log' }]);
+    change();
+    await open(shownRow(myRow(more)));
+    await press('Delete');
+    videoLogs.clear();
+    expect(app.asked.map(({ message }) => message)).toEqual([
+      'It comes off Floats Your Boat for everyone. Your reel and your original stay.',
+    ]);
+  });
+
   it('deletes it, takes it off every list on this phone and closes', async () => {
     app.answers = [true];
     await open(live());

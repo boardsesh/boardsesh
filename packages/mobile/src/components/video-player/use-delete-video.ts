@@ -18,6 +18,15 @@ export type DeleteVideo = {
   run: () => void;
 };
 
+/**
+ * Whether its likes and comments stay for certain: they go to the log that it is on, and without one they go with the
+ * video. On a Spraywall they can go too. A climber who is unnamed on walls of others keeps none, or a comment could say
+ * who it was, and this phone doesn't know whether that is so. So nothing is promised there, nor for a climb it doesn't
+ * know yet.
+ */
+const keepsThread = ({ id, climb: { boardName } }: ShownVideo): boolean =>
+  boardName !== '' && boardName !== 'spray' && videoLogs.logOf(id) !== undefined;
+
 /** Takes one of the climber's own videos back, wherever it is on its way to the climb. */
 export function useDeleteVideo(video: ShownVideo, generation: number, onGone: () => void): DeleteVideo {
   const { t } = useTranslation('video');
@@ -49,11 +58,9 @@ export function useDeleteVideo(video: ShownVideo, generation: number, onGone: ()
         confirmLabel: t('player.stop'),
       };
     }
-    // The likes and comments stay with the log it is on. Without a log they go with the video.
-    const live =
-      videoLogs.logOf(now.current.id) === undefined
-        ? t('player.deleteBody', { climb: climbName })
-        : t('player.deleteBodyLog', { climb: climbName });
+    const live = keepsThread(now.current)
+      ? t('player.deleteBodyLog', { climb: climbName })
+      : t('player.deleteBody', { climb: climbName });
     const bodies = { live, 'taken-down': t('player.takenDownBody') };
     const message = stage.kind === 'live' || stage.kind === 'taken-down' ? bodies[stage.kind] : null;
     return {
