@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Platform } from 'react-native';
-import { canRetry, type ImportJob } from '../../lib/attempts/import-job';
+import type { ImportJob } from '../../lib/attempts/import-job';
 
 /** What there is to say about an import, in one or two lines. Never a guess at the time left. */
 export function useImportText({ phase, slots, total, repeats }: ImportJob) {

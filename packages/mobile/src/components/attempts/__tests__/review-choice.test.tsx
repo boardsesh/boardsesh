@@ -5,9 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReviewClip } from '../../../lib/attempts/review';
 import type { AttemptProject } from '../../../lib/attempts/types';
 import type { Archive } from '../../../lib/attempts/use-archive';
-import { ReviewTrack } from '../ReviewTrack';
-import { ReviewSummary } from '../ReviewSummary';
-import type { VideoReview } from '../use-video-review';
+import { readClips } from '../../../lib/attempts/review-groups';
+import { ReviewAngle } from '../ReviewAngle';
 import { ReviewChoice } from '../ReviewChoice';
 
 type Container = { children: ReactNode };
@@ -47,7 +46,12 @@ vi.mock('react-i18next', () => ({
     t: (key: string, args?: Record<string, unknown>) => [key, ...Object.values(args ?? {})].join(' '),
   }),
 }));
-vi.mock('expo-linear-gradient', () => ({ LinearGradient: () => null }));
+vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
+vi.mock('../ClimbHeading', () => ({
+  ClimbHeading: ({ project, detail, note }: { project: AttemptProject; detail: string; note?: string }) => (
+    <span>{[project.climbName, detail, note].filter(Boolean).join(' | ')}</span>
+  ),
+}));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../Text', () => ({ Text: ({ children }: Container) => <span>{children}</span> }));
 vi.mock('../AttemptStill', () => ({
@@ -69,8 +73,6 @@ vi.mock('../../PressableSurface', () => ({
     </button>
   ),
 }));
-vi.mock('../../AppMenu', () => ({ AppMenu: () => null }));
-vi.mock('../../video-compare/TransportButton', () => ({ TransportButton: () => null }));
 vi.mock('../../SearchField', () => ({
   SearchField: ({ onChangeText }: { onChangeText: (text: string) => void }) => (
     <input onChange={(event) => onChangeText(event.target.value)} />
@@ -135,10 +137,11 @@ const clip: ReviewClip = {
 const evidence = { project, wallAt: filmedMs - 30000, tickAt: filmedMs + 90000 };
 const recent = { ...evidence, project: { ...project, tickUuid: null, sessionId: null } };
 const other = { ...recent, project: { ...recent.project, climbName: 'Side Pull', climbUuid: 'two' } };
+const read = (clips: ReviewClip[]) => readClips(clips, new Map(), new Map());
 const props = {
-  clip,
+  chosen: read([clip]),
   archive: {} as Archive,
-  setManual: vi.fn(),
+  onAskAngle: vi.fn(),
   onChoose: vi.fn(),
   disabled: false,
   match: { suggested: evidence, candidates: [evidence] },
@@ -151,19 +154,24 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('matching a recording to a climb', () => {
-  it('anchors the choice to the recording and distinguishes a suggestion from an accepted match', () => {
+  it('shows which recording this is and distinguishes a suggestion from an accepted match', () => {
     const { rerender } = render(<ReviewChoice {...props} />);
     expect(screen.getByText('recording 3000')).toBeTruthy();
-    expect(screen.getByText('0:06')).toBeTruthy();
-    const suggested = screen.getByRole('button', { name: /bulk.suggested.*Night Shift.*bulk.wall.*bulk.logged/ });
+    expect(screen.getByText(/ · 0:06/)).toBeTruthy();
+    const suggested = screen.getByRole('button', { name: /Night Shift.*bulk.suggested.*bulk.logged/ });
     expect(suggested.getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getAllByText('Night Shift')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /Night Shift/ })).toHaveLength(1);
     fireEvent.click(suggested);
     expect(props.onChoose).toHaveBeenCalledWith(project);
-    rerender(<ReviewChoice {...props} clip={{ ...clip, project: other.project }} />);
-    expect(screen.queryByText('bulk.suggested')).toBeNull();
+    rerender(<ReviewChoice {...props} chosen={read([{ ...clip, project: other.project }])} />);
+    expect(screen.queryByText(/bulk.suggested/)).toBeNull();
     expect(screen.getByRole('button', { name: /Side Pull/ }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: /Night Shift/ }).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('says how many videos get the climb when a whole pile is being matched', () => {
+    render(<ReviewChoice {...props} chosen={read([clip, { ...clip, id: 'b', filmedMs: filmedMs + 60000 }])} />);
+    expect(screen.getByText(/ – .* · bulk.videos 2/)).toBeTruthy();
   });
 
   it('shows distinct log entries for the same climb without repeating recent choices', () => {
@@ -176,71 +184,47 @@ describe('matching a recording to a climb', () => {
     expect(props.onChoose).toHaveBeenCalledWith(alternative.project);
   });
 
+  it('puts the logs of this session under their own heading, each with its own time', () => {
+    const later = { ...evidence, project: { ...project, tickUuid: 'tick2' }, tickAt: filmedMs + 7200000 };
+    render(
+      <ReviewChoice
+        {...props}
+        previous={null}
+        match={{ suggested: null, candidates: [], next: evidence, session: [evidence, later] }}
+      />,
+    );
+    expect(screen.getByText(/^bulk.next /)).toBeTruthy();
+    expect(screen.getAllByText('bulk.session')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /Night Shift.*bulk.logged/ })).toHaveLength(2);
+  });
+
   it('reuses the project alone and lets undated recordings search recents offline', () => {
-    render(<ReviewChoice {...props} clip={{ ...clip, filmedMs: null }} match={undefined} />);
-    expect(screen.getByText('bulk.unknown')).toBeTruthy();
+    render(<ReviewChoice {...props} chosen={read([{ ...clip, filmedMs: null }])} match={undefined} />);
+    expect(screen.getByText(/^bulk.unknown/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Night Shift/ }));
     expect(props.onChoose).toHaveBeenCalledWith(recent.project);
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'side' } });
-    expect(screen.queryByText('bulk.unknown')).toBeNull();
-    expect(screen.queryByText('Night Shift')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Night Shift/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Side Pull/ }));
-    expect(props.setManual).toHaveBeenCalledWith(other.project);
+    expect(props.onAskAngle).toHaveBeenCalledWith(other.project);
+    expect(props.onChoose).toHaveBeenCalledTimes(1);
   });
 
-  it('waits for Done before saving a different angle and direction', () => {
-    render(<ReviewChoice {...props} manual={{ ...other.project, angle: 37 }} />);
-    fireEvent.click(screen.getByText('45°'));
+  it('lets a climb from the search get another angle and direction', () => {
+    const onChange = vi.fn();
+    render(
+      <ReviewAngle
+        archive={props.archive}
+        clip={clip}
+        project={{ ...other.project, angle: 37 }}
+        onChange={onChange}
+        disabled={false}
+      />,
+    );
     expect(screen.getByText('45°').getAttribute('data-stops')).toBe('37,40,45');
+    fireEvent.click(screen.getByText('45°'));
+    expect(onChange).toHaveBeenLastCalledWith({ ...other.project, angle: 45 });
     fireEvent.click(screen.getByText('attempts.mirror'));
-    expect(props.onChoose).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText('actions.done'));
-    expect(props.onChoose).toHaveBeenCalledWith({ ...other.project, angle: 45, isMirror: true });
-  });
-});
-
-describe('choosing from playback and review', () => {
-  it('identifies a proposed tick before accepting it, distinguishing a wall-only match', () => {
-    const navigate = vi.fn();
-    const review = { clip, navigate } as unknown as VideoReview;
-    const { rerender } = render(<ReviewTrack review={review} suggestion={evidence} loading={false} />);
-    fireEvent.click(screen.getByRole('button', { name: /bulk.suggested.*bulk.logged.*Night Shift/ }));
-    expect(navigate).toHaveBeenCalledWith('choose');
-    rerender(<ReviewTrack review={review} suggestion={{ ...recent, tickAt: null }} loading={false} />);
-    expect(screen.getByRole('button', { name: /bulk.suggested.*bulk.wall.*Night Shift/ })).toBeTruthy();
-    expect(screen.queryByText(/bulk.logged/)).toBeNull();
-  });
-
-  it('does not ask for a climb when the recording itself is missing', () => {
-    const missing = { ...clip, missing: true, outcome: 'try' };
-    const review = { clips: [missing], count: 0, saved: 0 } as unknown as VideoReview;
-    render(<ReviewSummary archive={props.archive} review={review} />);
-    const row = screen.getByRole('button', { name: /attempts.missing/ });
-    expect(row.getAttribute('aria-label')).not.toContain('bulk.choose');
-  });
-
-  it('opens the right recording, confirms only completed entries, then resumes or closes', () => {
-    const watch = vi.fn();
-    const finish = vi.fn();
-    const back = vi.fn();
-    const complete = { ...clip, project, outcome: 'send' as const };
-    const pending = { ...clip, id: 'second', filmedMs: null };
-    const review = { clips: [complete, pending], count: 1, saved: 0, watch, finish, back } as unknown as VideoReview;
-    const { rerender } = render(<ReviewSummary archive={props.archive} review={review} />);
-    expect(screen.getByText('bulk.ready 1')).toBeTruthy();
-    expect(screen.getByText('bulk.unknown')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Night Shift.*attempts.linked.*bulk.ascent/ }));
-    expect(watch).toHaveBeenCalledWith(clip.id);
-    fireEvent.click(screen.getByRole('button', { name: 'bulk.finish 1' }));
-    expect(finish).toHaveBeenCalledOnce();
-    const receipt = { ...review, clips: [pending], count: 0, saved: 1, covers: [complete] };
-    rerender(<ReviewSummary archive={props.archive} review={receipt} />);
-    expect(screen.getByText('bulk.saved 1')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'bulk.resume 1' }));
-    expect(watch).toHaveBeenLastCalledWith('second');
-    rerender(<ReviewSummary archive={props.archive} review={{ ...receipt, clips: [] }} />);
-    fireEvent.click(screen.getByRole('button', { name: 'actions.done' }));
-    expect(back).toHaveBeenCalledOnce();
-    expect(finish).toHaveBeenCalledOnce();
+    expect(onChange).toHaveBeenLastCalledWith({ ...other.project, angle: 37, isMirror: true });
   });
 });

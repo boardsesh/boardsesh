@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Fragment, type ReactNode, useImperativeHandle, type Ref } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReviewClip } from '../../../lib/attempts/review';
+import { readClips, type ReadClip } from '../../../lib/attempts/review-groups';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import { becomes, newest, players, reports } from '../../video-compare/__tests__/fake-video';
 import { fitFilm, ReviewPlayer } from '../ReviewPlayer';
@@ -28,12 +29,12 @@ vi.mock('react-native', () => ({
     renderItem,
     ref,
   }: {
-    data: ReviewClip[];
-    renderItem: (row: { item: ReviewClip; index: number }) => ReactNode;
+    data: ReadClip[];
+    renderItem: (row: { item: ReadClip; index: number }) => ReactNode;
     ref: Ref<{ scrollToIndex: typeof centered }>;
   }) {
     useImperativeHandle(ref, () => ({ scrollToIndex: centered }));
-    return data.map((item, index) => <Fragment key={item.id}>{renderItem({ item, index })}</Fragment>);
+    return data.map((item, index) => <Fragment key={item.clip.id}>{renderItem({ item, index })}</Fragment>);
   },
 }));
 vi.mock(
@@ -116,6 +117,7 @@ const current = vi.fn(() => true);
 const uri = vi.fn((id: string): string | null => 'file:///' + id + '.mp4');
 const archive = { current, uri } as unknown as Archive;
 const onTime = vi.fn();
+const read = (clips: ReviewClip[]) => readClips(clips, new Map(), new Map());
 const props = { archive, clip, active: true, initialTime: 0, onTime, autoPlay: true };
 const name = (label: string) => screen.getByRole('button', { name: label });
 beforeEach(() => {
@@ -235,7 +237,7 @@ describe('review playback', () => {
       },
     ];
     const onChoose = vi.fn();
-    const strip = { archive, clips, currentId: 'two', onChoose };
+    const strip = { archive, readings: read(clips), currentId: 'two', onChoose };
     const { rerender } = render(<ReviewStrip {...strip} disabled={false} compact />);
     expect(centered).toHaveBeenCalledWith({ index: 1, animated: false, viewPosition: 0.5 });
     expect(name('bulk.position 2 3, bulk.attempt, bulk.choose').getAttribute('aria-pressed')).toBe('true');
@@ -244,7 +246,7 @@ describe('review playback', () => {
     fireEvent.click(name('bulk.position 3 3, bulk.ascent, Crown'));
     expect(onChoose).toHaveBeenCalledWith('three');
     const damaged = clips.map((item) => ({ ...item, missing: item.id === 'three' }));
-    rerender(<ReviewStrip {...strip} clips={damaged} disabled />);
+    rerender(<ReviewStrip {...strip} readings={read(damaged)} disabled />);
     expect(name('bulk.position 3 3, attempts.missing, Crown')).toBeTruthy();
     fireEvent.click(name('bulk.position 1 3, bulk.unreviewed'));
     expect(onChoose).toHaveBeenCalledTimes(1);

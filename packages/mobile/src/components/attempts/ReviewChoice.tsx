@@ -1,17 +1,17 @@
 import { getBoardCapabilities } from '@boardsesh/board-config';
-import { getLayoutDisplayName } from '@boardsesh/profile-stats';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
+import type { Climb } from '@boardsesh/shared-schema';
+import { useMemo, useState, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDebouncedSearchQuery } from '../../hooks/use-debounced-search-query';
-import type { ReviewClip } from '../../lib/attempts/review';
+import { choiceKey, reviewChoices, type ClimbChoice } from '../../lib/attempts/review-choices';
+import type { ReadClip } from '../../lib/attempts/review-groups';
 import type { AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import type { ReviewCandidate, ReviewMatch } from '../../lib/attempts/use-review-matches';
 import { useConnectivity } from '../../lib/connectivity/use-connectivity';
-import { getCachedDateTimeFormat } from '../../lib/intl-formatter-cache';
-import { borderRadius, cardCorners, spacing } from '../../theme/tokens';
+import { borderRadius, spacing } from '../../theme/tokens';
 import { Button } from '../Button';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
@@ -22,218 +22,117 @@ import { useSearchedBoards } from '../share-video/use-searched-boards';
 import { storyColors as colors } from '../story-player/story-palette';
 import { formatClock } from '../video-compare/format-clock';
 import { AttemptStill } from './AttemptStill';
-import { ReviewAngle } from './ReviewAngle';
+import { ClimbHeading, type ClimbHeadingProps } from './ClimbHeading';
+import { useReviewText } from './review-text';
 
-type Recording = { clip: ReviewClip; archive: Archive };
-type Props = Recording & {
-  manual?: AttemptProject;
-  setManual: (project?: AttemptProject) => void;
+type Props = {
+  archive: Archive;
+  /** Everything that gets this climb. */
+  chosen: readonly ReadClip[];
   match?: ReviewMatch;
   recent: readonly ReviewCandidate[];
   previous?: AttemptProject | null;
   onChoose: (project: AttemptProject) => void;
+  onAskAngle: (project: AttemptProject) => void;
   disabled: boolean;
+  Heading?: ComponentType<ClimbHeadingProps>;
 };
+type Row = { key: string; heading?: string } & (
+  | { choice: ClimbChoice; climb?: Climb }
+  | { more: string; name: string }
+);
 
-type Choice = {
-  project: AttemptProject;
-  evidence?: ReviewCandidate;
-  heading?: string;
-  selected?: boolean;
-  suggested?: boolean;
-  repeat?: boolean;
-};
-type Row = Choice | { more: string; name: string };
-
-function identity({ boardName, layoutId, climbUuid, angle, isMirror }: AttemptProject) {
-  return JSON.stringify([boardName, layoutId, climbUuid, angle, isMirror]);
-}
-
-function RecordingHeader({ clip, archive }: Recording) {
-  const { t, i18n } = useTranslation('video');
-  const date = getCachedDateTimeFormat(i18n.language, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-  const time = getCachedDateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit' });
-  const recorded = clip.filmedMs;
+function Recording({ archive, chosen }: Pick<Props, 'archive' | 'chosen'>) {
+  const { t } = useTranslation('video');
+  const { join, span } = useReviewText();
+  const { clip } = chosen[0];
+  const isOne = chosen.length === 1;
   return (
     <View style={styles.recording} accessible>
       <AttemptStill
         archive={archive}
         attempt={{ ...clip, coverMs: Math.floor(clip.durationMs / 2), local: !clip.missing }}
-        style={styles.poster}
+        compact
       />
-      <View style={styles.words}>
-        {recorded ? (
-          <Text variant="subheadline" color={colors.secondaryLabel}>
-            {date.format(recorded)}
-          </Text>
-        ) : null}
-        <Text emphasized variant={recorded ? 'largeTitle' : 'title2'} numeric color={colors.label}>
-          {recorded ? time.format(recorded) : t('bulk.unknown')}
-        </Text>
-        <View style={styles.inline}>
-          <Icon name="video" color={colors.secondaryLabel} size={16} />
-          <Text variant="footnote" numeric color={colors.secondaryLabel}>
-            {formatClock(clip.durationMs / 1000)}
-          </Text>
-        </View>
-      </View>
+      <Text variant="headline" numeric color={colors.label} style={styles.words}>
+        {join(
+          span(chosen.map((reading) => reading.clip)),
+          isOne ? formatClock(clip.durationMs / 1000) : t('bulk.videos', { count: chosen.length }),
+        )}
+      </Text>
     </View>
   );
 }
 
-function ClimbChoice({ choice, disabled, onPress }: { choice: Choice; disabled: boolean; onPress: () => void }) {
-  const { t, i18n } = useTranslation('video');
-  const { t: session } = useTranslation('session');
-  const { project, evidence, heading, selected, suggested } = choice;
-  const highlighted = selected || suggested;
-  const time = getCachedDateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit' });
-  const title = project.climbName || session('detail.unknownClimb');
-  const board = getLayoutDisplayName(project.boardName, project.layoutId);
-  const angle = t('compare.angle', { angle: project.angle });
-  const detail = [
-    highlighted ? t('share.board', { board, angle: project.angle }) : board,
-    project.isMirror && t('attempts.mirror'),
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const timing = [
-    evidence?.wallAt && t('bulk.wall', { time: time.format(evidence.wallAt) }),
-    evidence?.tickAt
-      ? t('bulk.logged', { time: time.format(evidence.tickAt) })
-      : project.tickUuid && t('attempts.linked'),
-  ]
-    .filter(Boolean)
-    .join(' · ');
-
-  return (
-    <>
-      {heading ? (
-        <Text variant="title3" accessibilityRole="header" color={colors.label} style={styles.section}>
-          {heading}
-        </Text>
-      ) : null}
-      <PressableSurface
-        disabled={disabled}
-        style={[styles.choice, highlighted && styles.featured]}
-        feedback="opacity"
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityState={{ selected: !!selected }}
-        accessibilityLabel={[suggested && t('bulk.suggested'), title, detail, !highlighted && angle, timing]
-          .filter(Boolean)
-          .join(', ')}
-      >
-        {highlighted ? (
-          <LinearGradient
-            colors={[colors.wash, colors.washClear]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
-        ) : null}
-        <View style={styles.words}>
-          {suggested ? (
-            <View style={styles.inline}>
-              <Icon name={evidence?.wallAt ? 'lightbulb.fill' : 'logbook'} size={16} color={colors.secondaryLabel} />
-              <Text variant="footnote" emphasized color={colors.secondaryLabel}>
-                {t('bulk.suggested')}
-              </Text>
-            </View>
-          ) : null}
-          <Text variant={highlighted ? 'title2' : 'headline'} color={colors.label} emphasized>
-            {title}
-          </Text>
-          <Text variant="subheadline" color={colors.secondaryLabel}>
-            {detail}
-          </Text>
-          {timing ? (
-            <Text variant="footnote" color={colors.secondaryLabel}>
-              {timing}
-            </Text>
-          ) : null}
-        </View>
-        {highlighted ? (
-          <View style={[styles.action, selected && styles.checked]}>
-            <Icon
-              name={selected ? 'check.small' : 'arrow.right'}
-              size={20}
-              color={selected ? colors.accent : colors.label}
-            />
-          </View>
-        ) : (
-          <Text variant="headline" numeric color={colors.secondaryLabel}>
-            {angle}
-          </Text>
-        )}
-      </PressableSurface>
-    </>
-  );
-}
-
-export function ReviewChoice({ archive, clip, manual, setManual, match, recent, previous, onChoose, disabled }: Props) {
+/** Which climb a video shows: what the clock points at first, then a search over the climber's boards. */
+export function ReviewChoice({
+  archive,
+  chosen,
+  match,
+  recent,
+  previous,
+  onChoose,
+  onAskAngle,
+  disabled,
+  Heading = ClimbHeading,
+}: Props) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
+  const { t: session } = useTranslation('session');
+  const { boardOf, evidence, clock } = useReviewText();
+  const { bottom } = useSafeAreaInsets();
+  const inset = useMemo(
+    () => ({ paddingHorizontal: spacing[4], paddingTop: spacing[2], paddingBottom: bottom + spacing[4] }),
+    [bottom],
+  );
   const { effectiveOffline } = useConnectivity();
   const roster = useSearchedBoards(effectiveOffline);
   const [text, setText] = useState('');
-  const [focused, setFocused] = useState(false);
   const { debouncedSearchQuery: name, searchIsDebouncing, canUseSearchQuery } = useDebouncedSearchQuery(text);
   const search = useBoardSearches(roster.boards, name);
-  if (manual) {
-    return <ReviewAngle archive={archive} clip={clip} project={manual} onChoose={onChoose} disabled={disabled} />;
-  }
+  const query = text.trim().toLocaleLowerCase();
+  const { project, evidence: reason } = chosen[0];
+  const current = reason === 'chosen' ? project : null;
 
+  const offered = useMemo(
+    () => reviewChoices({ current, match, previous, recent }),
+    [current, match, previous, recent],
+  );
+  const headingOf = ({ kind, tickAt }: ClimbChoice) => {
+    switch (kind) {
+      case 'nearby':
+        return t('share.closest');
+      case 'next':
+        return t('bulk.next', { time: clock(tickAt ?? 0) });
+      case 'session':
+        return t('bulk.session');
+      case 'previous':
+        return t('bulk.same');
+      case 'recent':
+        return t('bulk.recent');
+      default:
+        return undefined;
+    }
+  };
   const rows: Row[] = [];
   const seen = new Set<string>();
-  const query = text.trim().toLocaleLowerCase();
-  if (!query) {
-    // A manual correction takes priority over a fresh suggestion after a restart.
-    const selected = clip.project;
-    const featured = selected ?? match?.suggested?.project;
-    if (featured) {
-      const key = identity(featured);
-      const evidence = match?.candidates.find(
-        (item) => identity(item.project) === key && item.project.tickUuid === featured.tickUuid,
-      );
-      rows.push({ project: featured, evidence, selected: !!selected, suggested: !selected });
-      seen.add(key);
-    }
-    let first = true;
-    for (const evidence of match?.candidates ?? []) {
-      const key = identity(evidence.project);
-      // Separate entries at the same angle may refer to different real ticks.
-      if (seen.has(key) && (!evidence.project.tickUuid || evidence.project.tickUuid === featured?.tickUuid)) {
-        continue;
-      }
-      seen.add(key);
-      rows.push({ project: evidence.project, evidence, heading: first ? t('share.closest') : undefined });
-      first = false;
-    }
-    if (previous && !seen.has(identity(previous))) {
-      seen.add(identity(previous));
-      rows.push({ project: { ...previous, tickUuid: null, sessionId: null }, heading: t('bulk.same'), repeat: true });
-    }
-  }
-  let firstRecent = true;
-  for (const { project } of recent) {
-    if (seen.has(identity(project)) || !project.climbName.toLocaleLowerCase().includes(query)) {
+  let shown: string | undefined;
+  const put = (row: Row) => {
+    rows.push({ ...row, heading: row.heading === shown ? undefined : row.heading });
+    shown = row.heading ?? shown;
+  };
+  for (const choice of offered) {
+    if (query && !choice.project.climbName.toLocaleLowerCase().includes(query)) {
       continue;
     }
-    seen.add(identity(project));
-    rows.push({ project, heading: firstRecent ? t('bulk.recent') : undefined });
-    firstRecent = false;
+    seen.add(choiceKey(choice.project));
+    put({ key: choiceKey(choice.project) + choice.project.tickUuid, choice, heading: headingOf(choice) });
   }
   if (canUseSearchQuery) {
     for (const { board, climbs, hasMore } of search.results) {
       const { boardName, layoutId, angle } = board.config;
-      let firstOnBoard = true;
       for (const climb of climbs) {
-        const project = {
+        const found: AttemptProject = {
           climbName: climb.name ?? '',
           climbUuid: climb.uuid,
           boardName,
@@ -243,18 +142,19 @@ export function ReviewChoice({ archive, clip, manual, setManual, match, recent, 
           tickUuid: null,
           sessionId: null,
         };
-        if (seen.has(identity(project))) {
-          continue;
+        const key = choiceKey(found);
+        if (!seen.has(key)) {
+          seen.add(key);
+          const choice: ClimbChoice = { project: found, kind: 'recent', wallAt: null, tickAt: null, needsAngle: true };
+          put({ key, choice, climb, heading: board.name });
         }
-        seen.add(identity(project));
-        rows.push({ project, heading: firstOnBoard ? board.name : undefined });
-        firstOnBoard = false;
       }
       if (hasMore) {
-        rows.push({ more: board.key, name: board.name });
+        put({ key: board.key, more: board.key, name: board.name, heading: board.name });
       }
     }
   }
+
   const waiting = searchIsDebouncing || search.isSearching || roster.isLoading;
   const missing = effectiveOffline ? t('share.notDownloaded', { name: text }) : t('share.notFound', { name: text });
   const empty = query ? missing : t('share.nothingLoggedBody');
@@ -272,69 +172,86 @@ export function ReviewChoice({ archive, clip, manual, setManual, match, recent, 
   return (
     <FlatList
       data={rows}
-      contentContainerStyle={styles.list}
+      contentContainerStyle={inset}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
-      keyExtractor={(item) => ('more' in item ? item.more : identity(item.project) + ':' + item.project.tickUuid)}
+      initialNumToRender={8}
+      windowSize={5}
+      keyExtractor={(row) => row.key}
       ListHeaderComponent={
         <View style={styles.header}>
-          {!query && !focused ? <RecordingHeader clip={clip} archive={archive} /> : null}
+          <Recording archive={archive} chosen={chosen} />
           <SearchField
             value={text}
             onChangeText={setText}
             placeholder={t('share.search')}
             clearAccessibilityLabel={common('mobile.a11y.clearSearch')}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
           />
         </View>
       }
       ListEmptyComponent={!waiting ? <Text color={colors.secondaryLabel}>{empty}</Text> : undefined}
       ListFooterComponent={waiting ? <ActivityIndicator accessibilityLabel={t('share.loading')} /> : retry}
-      renderItem={({ item }) =>
-        'more' in item ? (
-          <Button
-            variant="text"
-            title={t('share.more', { board: item.name })}
-            onPress={() => search.showMore(item.more)}
-          />
-        ) : (
-          <ClimbChoice
-            choice={item}
-            disabled={disabled}
-            onPress={() => (item.project.tickUuid || item.repeat ? onChoose(item.project) : setManual(item.project))}
-          />
-        )
-      }
+      renderItem={({ item }) => {
+        const heading = item.heading ? (
+          <Text variant="title3" accessibilityRole="header" color={colors.label} style={styles.section}>
+            {item.heading}
+          </Text>
+        ) : null;
+        if ('more' in item) {
+          return (
+            <>
+              {heading}
+              <Button
+                variant="text"
+                title={t('share.more', { board: item.name })}
+                onPress={() => search.showMore(item.more)}
+              />
+            </>
+          );
+        }
+        const { choice, climb } = item;
+        const isCurrent = choice.kind === 'current';
+        const isFeatured = isCurrent || choice.kind === 'suggested';
+        const board = boardOf(choice.project);
+        const log = choice.project.tickUuid && !choice.tickAt ? t('attempts.linked') : undefined;
+        const when = evidence({ loggedAt: choice.tickAt, litAt: choice.wallAt }) ?? log;
+        const note = [choice.kind === 'suggested' && t('bulk.suggested'), when].filter(Boolean).join(' · ');
+        const title = choice.project.climbName || climb?.name || session('detail.unknownClimb');
+        return (
+          <>
+            {heading}
+            <PressableSurface
+              disabled={disabled}
+              style={[styles.choice, isFeatured && styles.featured]}
+              feedback="opacity"
+              onPress={() => (choice.needsAngle ? onAskAngle(choice.project) : onChoose(choice.project))}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isCurrent }}
+              accessibilityLabel={[title, board, note].filter(Boolean).join(', ')}
+              testID="review-choice"
+            >
+              <Heading project={choice.project} detail={board} note={note || undefined} climb={climb} />
+              {isCurrent ? <Icon name="check.small" size={20} color={colors.accent} /> : null}
+            </PressableSurface>
+          </>
+        );
+      }}
     />
   );
 }
 
 const styles = StyleSheet.create({
-  header: { gap: spacing[5], paddingBottom: spacing[4] },
-  recording: { flexDirection: 'row', alignItems: 'center', gap: spacing[4] },
-  poster: { width: 76, height: 96, ...cardCorners },
-  inline: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
-  words: { flex: 1, gap: spacing[1] },
-  list: { padding: spacing[5] },
-  section: { marginTop: spacing[4], marginBottom: spacing[2] },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingVertical: spacing[2], minHeight: 64 },
+  header: { gap: spacing[4], paddingBottom: spacing[3] },
+  recording: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  words: { flex: 1 },
+  section: { marginTop: spacing[4], marginBottom: spacing[1] },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingVertical: spacing[2], minHeight: 72 },
   featured: {
-    ...cardCorners,
-    overflow: 'hidden',
+    borderRadius: borderRadius.xl,
+    borderCurve: 'continuous',
     backgroundColor: colors.card,
-    padding: spacing[4],
-    paddingVertical: spacing[4],
+    padding: spacing[3],
     marginBottom: spacing[2],
   },
-  action: {
-    width: 40,
-    height: 40,
-    borderRadius: borderRadius.full,
-    backgroundColor: colors.chromeFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checked: { backgroundColor: colors.wash },
 });

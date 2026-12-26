@@ -2,9 +2,11 @@ import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRe
 import { useTranslation } from 'react-i18next';
 import { FlatList, StyleSheet, View, type ListRenderItemInfo } from 'react-native';
 import type { ReviewClip } from '../../lib/attempts/review';
+import type { ReadClip } from '../../lib/attempts/review-groups';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
+import { ASCENT_STATUS_ICON } from '../ascent-status-icon';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { storyColors } from '../story-player/story-palette';
@@ -12,7 +14,7 @@ import { AttemptStill } from './AttemptStill';
 
 type Props = {
   archive: Archive;
-  clips: readonly ReviewClip[];
+  readings: readonly ReadClip[];
   currentId: string;
   onChoose: (id: string) => void;
   disabled: boolean;
@@ -23,8 +25,8 @@ type Props = {
 const railWidth = spacing[16];
 const railStep = 78;
 const stripStep = 56;
-const key = (clip: ReviewClip) => clip.id;
-const layoutFor = (length: number) => (_clips: ArrayLike<ReviewClip> | null | undefined, index: number) => ({
+const key = ({ clip }: ReadClip) => clip.id;
+const layoutFor = (length: number) => (_rows: ArrayLike<ReadClip> | null | undefined, index: number) => ({
   length,
   offset: index * length,
   index,
@@ -37,6 +39,8 @@ const ReviewCount = createContext(0);
 
 type TileProps = Pick<Props, 'archive' | 'onChoose' | 'disabled' | 'vertical'> &
   Pick<ReviewClip, 'id' | 'durationMs' | 'missing' | 'outcome'> & {
+    /** One Save takes it. */
+    reviewed: boolean;
     climbName?: string;
     index: number;
     current: boolean;
@@ -52,6 +56,7 @@ const ReviewTile = memo(function ReviewTile({
   missing,
   outcome,
   climbName,
+  reviewed,
   index,
   current,
 }: TileProps) {
@@ -65,8 +70,7 @@ const ReviewTile = memo(function ReviewTile({
   // An outcome alone still needs a destination before it can be saved.
   const needsClimb = !missing && outcome !== null && climbName === undefined;
   const project = needsClimb ? t('bulk.choose') : climbName;
-  const reviewed = outcome !== null && climbName !== undefined && !missing;
-  const resultIcon = sent ? 'tick.fill' : 'refresh';
+  const resultIcon = sent ? 'tick.fill' : ASCENT_STATUS_ICON.attempt;
   const position = t('bulk.position', { index: index + 1, total });
   const choose = useCallback(() => {
     if (!current && archive.current()) {
@@ -118,15 +122,15 @@ const ReviewTile = memo(function ReviewTile({
 /** A bounded window of local posters. AttemptStill shares one serial decoder with the logbook. */
 export const ReviewStrip = memo(function ReviewStrip({
   archive,
-  clips,
+  readings,
   currentId,
   onChoose,
   disabled,
   compact,
   vertical = false,
 }: Props) {
-  const list = useRef<FlatList<ReviewClip>>(null);
-  const selected = clips.findIndex((clip) => clip.id === currentId);
+  const list = useRef<FlatList<ReadClip>>(null);
+  const selected = readings.findIndex(({ clip }) => clip.id === currentId);
   const center = useCallback(() => {
     if (selected >= 0) {
       list.current?.scrollToIndex({ index: selected, animated: false, viewPosition: 0.5 });
@@ -134,15 +138,16 @@ export const ReviewStrip = memo(function ReviewStrip({
   }, [selected]);
   useEffect(center, [center]);
   const render = useCallback(
-    ({ item, index }: ListRenderItemInfo<ReviewClip>) => (
+    ({ item: { clip, project, outcome, isReady }, index }: ListRenderItemInfo<ReadClip>) => (
       <ReviewTile
         archive={archive}
-        id={item.id}
-        durationMs={item.durationMs}
-        missing={item.missing}
-        outcome={item.outcome}
-        climbName={item.project?.climbName}
-        current={item.id === currentId}
+        id={clip.id}
+        durationMs={clip.durationMs}
+        missing={clip.missing}
+        outcome={outcome}
+        climbName={project?.climbName}
+        reviewed={isReady}
+        current={clip.id === currentId}
         index={index}
         disabled={disabled}
         vertical={vertical}
@@ -156,12 +161,12 @@ export const ReviewStrip = memo(function ReviewStrip({
     return null;
   }
   return (
-    <ReviewCount.Provider value={clips.length}>
+    <ReviewCount.Provider value={readings.length}>
       <FlatList
         key={vertical ? 'rail' : 'strip'}
         horizontal={!vertical}
         ref={list}
-        data={clips}
+        data={readings}
         style={[styles.list, vertical ? styles.rail : styles.strip, !vertical && compact && styles.compact]}
         contentContainerStyle={styles.posters}
         keyExtractor={key}

@@ -1,0 +1,131 @@
+import type { ReviewCandidate, ReviewMatch } from './match-clips';
+import type { ReviewClip, ReviewPatch } from './review';
+import type { OutcomeSuggestion } from './suggest-outcome';
+import type { Attempt, AttemptProject } from './types';
+
+/** One video as the list shows it: what the climber chose, else what the logbook suggests. */
+export type ReadClip = {
+  clip: ReviewClip;
+  project: AttemptProject | null;
+  outcome: Attempt['outcome'] | null;
+  /** Why this climb. `lit`: it was only on the wall, which never says who climbed it. */
+  evidence: 'chosen' | 'log' | 'lit' | null;
+  /** One Save takes it. */
+  isReady: boolean;
+};
+export type ReviewGroup = {
+  key: string;
+  project: AttemptProject | null;
+  evidence: ReadClip['evidence'];
+  loggedAt: number | null;
+  litAt: number | null;
+  /** Null for videos without a recording time. */
+  day: string | null;
+  clips: ReadClip[];
+};
+
+const sameMoment = 5 * 60_000;
+
+/** Several tries end up in one pile. Two logs of the same climb stay apart. */
+export const projectKey = ({ boardName, layoutId, climbUuid, angle, isMirror, tickUuid }: AttemptProject) =>
+  JSON.stringify([boardName, layoutId, climbUuid, angle, isMirror, tickUuid]);
+
+export function readClips(
+  clips: readonly ReviewClip[],
+  matches: ReadonlyMap<string, ReviewMatch>,
+  outcomes: ReadonlyMap<string, OutcomeSuggestion>,
+): ReadClip[] {
+  return clips.map((clip) => {
+    const suggested = matches.get(clip.id)?.suggested;
+    const project = clip.project ?? suggested?.project ?? null;
+    const outcome = clip.outcome ?? outcomes.get(clip.id)?.outcome ?? null;
+    let evidence: ReadClip['evidence'] = null;
+    if (clip.project) {
+      evidence = 'chosen';
+    } else if (suggested) {
+      evidence = suggested.tickAt === null ? 'lit' : 'log';
+    }
+    return {
+      clip,
+      project,
+      outcome,
+      evidence,
+      isReady: !clip.missing && !!project && !!outcome && evidence !== 'lit',
+    };
+  });
+}
+
+/** Exactly what was on screen, for the save to file. */
+export function acceptedReadings(readings: readonly ReadClip[]): ReadonlyMap<string, ReviewPatch> {
+  return new Map(
+    readings.flatMap(({ clip, project, outcome, isReady }) => (isReady ? [[clip.id, { project, outcome }]] : [])),
+  );
+}
+
+const dayOf = ({ filmedMs }: ReviewClip) => (filmedMs === null ? null : new Date(filmedMs).toDateString());
+
+/**
+ * Piles of videos per climb, the latest day first and each day in the order it was climbed. Videos
+ * without a climb share a pile when they were filmed within five minutes of each other, because one
+ * climb usually explains them all.
+ */
+export function groupReadings(
+  readings: readonly ReadClip[],
+  matches: ReadonlyMap<string, ReviewMatch>,
+  loggedAt: (tickUuid: string) => number | undefined,
+): ReviewGroup[] {
+  const groups: ReviewGroup[] = [];
+  const byClimb = new Map<string, ReviewGroup>();
+  let open: { group: ReviewGroup; until: number } | null = null;
+  for (const reading of readings) {
+    const { clip, project, evidence } = reading;
+    const day = dayOf(clip);
+    if (project) {
+      open = null;
+      const key = day + projectKey(project);
+      const known = byClimb.get(key);
+      if (known) {
+        known.clips.push(reading);
+        continue;
+      }
+      const suggested: ReviewCandidate | null | undefined = matches.get(clip.id)?.suggested;
+      const group: ReviewGroup = {
+        key,
+        project,
+        evidence,
+        loggedAt: (project.tickUuid && loggedAt(project.tickUuid)) || null,
+        litAt: evidence === 'chosen' ? null : (suggested?.wallAt ?? null),
+        day,
+        clips: [reading],
+      };
+      byClimb.set(key, group);
+      groups.push(group);
+      continue;
+    }
+    const until = clip.filmedMs === null ? null : clip.filmedMs + clip.durationMs;
+    if (open && until !== null && open.group.day === day && clip.filmedMs! - open.until <= sameMoment) {
+      open.group.clips.push(reading);
+      open.until = Math.max(open.until, until);
+      continue;
+    }
+    const group: ReviewGroup = {
+      // The first video names the pile, so it keeps its place when another one lands behind it.
+      key: clip.id,
+      project: null,
+      evidence: null,
+      loggedAt: null,
+      litAt: null,
+      day,
+      clips: [reading],
+    };
+    groups.push(group);
+    open = until === null ? null : { group, until };
+  }
+  const days = new Map<string | null, ReviewGroup[]>();
+  for (const group of groups) {
+    days.set(group.day, [...(days.get(group.day) ?? []), group]);
+  }
+  const undated = days.get(null) ?? [];
+  days.delete(null);
+  return [...[...days.values()].reverse().flat(), ...undated];
+}

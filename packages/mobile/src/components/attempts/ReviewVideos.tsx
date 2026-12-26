@@ -1,43 +1,64 @@
 import { PostHogMaskView } from 'posthog-react-native';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import { isImporting } from '../../lib/attempts/import-job';
-import { useReviewMatches } from '../../lib/attempts/use-review-matches';
 import { AlwaysDark } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
+import { Icon } from '../Icon';
 import { ReadableColumn } from '../ReadableColumn';
 import { Text } from '../Text';
 import { storyColors as colors } from '../story-player/story-palette';
 import { ImportStatus, ImportWaiting } from './ImportStatus';
-import { OutcomeButtons } from './OutcomeButtons';
 import type { ReviewIntent } from './open-review';
+import { ReviewAngle } from './ReviewAngle';
+import { ReviewBackdrop } from './ReviewBackdrop';
 import { ReviewChoice } from './ReviewChoice';
-import { ReviewBackdrop, ReviewHeader } from './ReviewChrome';
-import { ReviewPlayer } from './ReviewPlayer';
-import { ReviewStrip } from './ReviewStrip';
-import { ReviewSummary } from './ReviewSummary';
-import { ReviewTrack } from './ReviewTrack';
+import { ReviewList } from './ReviewList';
+import { ReviewSaved } from './ReviewSaved';
+import { ReviewTopBar } from './ReviewTopBar';
+import { ReviewWatch } from './ReviewWatch';
+import { useReviewText } from './review-text';
 import { useVideoReview } from './use-video-review';
 
 export type ReviewVideosProps = ReviewIntent & { focused: boolean; onClose: () => void };
 
-export function ReviewVideos({ archive, mode, session, focused, onClose }: ReviewVideosProps) {
+/** A screen reader stays on a button that is gone when the content swaps. Say what is there now. */
+function useSpokenPlace(text: string) {
+  const spoken = useRef(text);
+  useEffect(() => {
+    if (spoken.current !== text) {
+      spoken.current = text;
+      AccessibilityInfo.announceForAccessibility(text);
+    }
+  }, [text]);
+}
+
+export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps) {
+  const { archive } = intent;
   const { t } = useTranslation('video');
+  const { timeOf } = useReviewText();
   const { top, bottom } = useSafeAreaInsets();
-  const { height, width, fontScale } = useWindowDimensions();
-  const review = useVideoReview(archive, mode, focused, onClose);
-  const { clips, clip, screen, index, busy, job, error, back } = review;
-  const { matches, loading, recent } = useReviewMatches(archive, clips, session);
-  const match = clip && matches.get(clip.id);
-  const suggestion = clip?.project ? undefined : match?.suggested;
+  const review = useVideoReview(intent, focused, onClose);
+  const { clips, reading, chosen, place, manual, busy, job, error, back } = review;
   // A locked phone cuts the copies short.
   useKeepAwakeWhile(focused && isImporting(job), 'video-import');
-  const hasStatus = !!job && (!!clip || screen === 'summary');
-  const position = t('bulk.position', { index: index + 1, total: clips.length });
+  const isEmpty = !clips.length && place.screen === 'list';
+  const hasStatus = !!job && !isEmpty;
+  // A list runs on under the home indicator and keeps the room inside itself.
+  const isList = (place.screen === 'list' && !isEmpty) || (place.screen === 'choose' && !manual);
+  const titles = {
+    list: t('bulk.title'),
+    choose: t('share.title'),
+    saved: '',
+    play: reading ? timeOf(reading.clip) : '',
+  };
+  useSpokenPlace(
+    [titles[place.screen], place.screen === 'play' && reading?.project?.climbName].filter(Boolean).join(', '),
+  );
 
   useEffect(() => {
     if (!focused) {
@@ -51,99 +72,69 @@ export function ReviewVideos({ archive, mode, session, focused, onClose }: Revie
   }, [focused, back]);
 
   const content = () => {
-    if (screen === 'summary') {
-      return <ReviewSummary archive={archive} review={review} />;
+    if (place.screen === 'saved') {
+      return <ReviewSaved archive={archive} count={place.count} covers={place.covers} />;
     }
-    if (!clip) {
-      if (job) {
-        return <ImportWaiting job={job} onStop={review.stop} />;
+    if (place.screen === 'choose') {
+      const { clip } = chosen[0];
+      if (manual) {
+        return (
+          <ReviewAngle archive={archive} clip={clip} project={manual} onChange={review.setManual} disabled={busy} />
+        );
       }
-      return error ? (
-        <Button title={t('attempts.import')} onPress={review.add} />
-      ) : (
-        <ActivityIndicator color={colors.accent} style={styles.loading} />
-      );
-    }
-    if (screen === 'choose') {
+      const before = clips[clips.findIndex(({ id }) => id === clip.id) - 1];
       return (
         <ReviewChoice
           archive={archive}
-          clip={clip}
-          match={match}
-          manual={review.manual}
-          setManual={review.setManual}
-          recent={recent}
-          previous={clips[index - 1]?.project}
+          chosen={chosen}
+          match={review.matches.get(clip.id)}
+          recent={review.recent}
+          previous={before?.project}
           disabled={busy}
           onChoose={review.choose}
+          onAskAngle={review.setManual}
         />
       );
     }
-    // The layout must not depend on what an import adds, or the video being watched starts over:
-    // room for the status row is always kept, and the rail's place with it.
-    const available = height - top - bottom - 56;
-    // Never nest a vertical list in a vertical scroll view. At accessibility
-    // sizes leave room for controls to wrap, with the horizontal strip below.
-    const fitsRail = available >= 650 && width >= 350 && fontScale <= 1.2 && !error && !clip.missing;
-    const vertical = fitsRail && clip.height > clip.width;
-    const strip =
-      clips.length > 1 ? (
-        <ReviewStrip
+    if (reading) {
+      return <ReviewWatch archive={archive} review={review} reading={reading} focused={focused} />;
+    }
+    if (clips.length) {
+      return (
+        <ReviewList
           archive={archive}
-          clips={clips}
-          currentId={clip.id}
-          onChoose={review.watch}
-          disabled={busy}
-          vertical={vertical}
-          compact={available < 665}
+          groups={review.groups}
+          loading={review.loading}
+          busy={busy}
+          onOpen={review.watch}
+          onFlip={review.flip}
+          onChange={review.chooseFor}
         />
-      ) : null;
-    const player = (
-      <>
-        <ReviewPlayer
-          archive={archive}
-          clip={clip}
-          active={focused && !busy}
-          vertical={vertical && !!strip}
-          rail={vertical ? strip : undefined}
-          initialTime={review.initialTime}
-          onTime={review.remember}
-          autoPlay={review.initialTime === 0}
-        />
-        {vertical ? null : strip}
-        <ReviewTrack review={review} suggestion={suggestion} loading={loading} />
-        {clip.missing ? (
-          <Text accessibilityRole="alert" color={colors.error}>
-            {t('attempts.missing')}
-          </Text>
-        ) : null}
-        <OutcomeButtons
-          context={[position, clip.project?.climbName ?? suggestion?.project.climbName ?? t('bulk.choose')].join(', ')}
-          outcome={clip.outcome}
-          disabled={busy || !!clip.missing}
-          onMark={(outcome) => review.mark(outcome, suggestion?.project)}
-        />
-      </>
-    );
-    return !vertical ? (
-      <ScrollView contentContainerStyle={styles.scroll} alwaysBounceVertical={false}>
-        {player}
-      </ScrollView>
+      );
+    }
+    if (job) {
+      return <ImportWaiting job={job} onStop={review.stop} />;
+    }
+    return error ? (
+      <Button title={t('attempts.import')} onPress={review.add} />
     ) : (
-      <View style={styles.body}>{player}</View>
+      <ActivityIndicator color={colors.accent} style={styles.loading} />
     );
   };
 
   return (
     <AlwaysDark>
       <PostHogMaskView style={styles.stage}>
-        <ReviewBackdrop archive={archive} clip={review.covers?.[0] ?? clip} />
-        <ReadableColumn style={[styles.column, { paddingTop: top, paddingBottom: bottom }]}>
-          <ReviewHeader review={review} position={position} />
+        <ReviewBackdrop archive={archive} clip={place.screen === 'saved' ? place.covers[0] : reading?.clip} />
+        <ReadableColumn style={[styles.column, { paddingTop: top, paddingBottom: isList ? 0 : bottom }]}>
+          <ReviewTopBar review={review} />
           {error ? (
-            <Text accessibilityRole="alert" variant="body" style={styles.error} color={colors.error}>
-              {error}
-            </Text>
+            <View style={styles.error} accessibilityRole="alert">
+              <Icon name="error" size={18} color={colors.error} />
+              <Text variant="body" color={colors.label} style={styles.words}>
+                {error}
+              </Text>
+            </View>
           ) : null}
           {hasStatus ? <ImportStatus job={job} onStop={review.stop} /> : null}
           {content()}
@@ -153,17 +144,10 @@ export function ReviewVideos({ archive, mode, session, focused, onClose }: Revie
   );
 }
 
-const contentInsets = {
-  paddingHorizontal: spacing[4],
-  paddingBottom: spacing[3],
-  paddingTop: spacing[1],
-  gap: spacing[1],
-};
 const styles = StyleSheet.create({
   stage: { flex: 1, backgroundColor: colors.ground },
   column: { flex: 1 },
-  body: { ...contentInsets, flex: 1 },
-  scroll: { ...contentInsets, flexGrow: 1 },
   loading: { flex: 1 },
-  error: { padding: spacing[4] },
+  error: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], padding: spacing[4] },
+  words: { flex: 1 },
 });
