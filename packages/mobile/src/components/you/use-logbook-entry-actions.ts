@@ -11,7 +11,7 @@ import { useConfirm } from '../../providers/dialog-provider';
 import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { useLogbookDeleteActions, usePendingLogbookDeletes } from '../../providers/logbook-delete-provider';
 import type { BottomSheet } from '../sheet-presentation';
-import { logbookDeleteConfirmation } from './logbook-delete-confirmation';
+import { askToDeleteLogs } from './ask-to-delete-logs';
 import type { LogbookGroupUnit } from './logbook-list-rows';
 
 type EntryGestureMethod = 'swipe' | 'a11y';
@@ -104,7 +104,7 @@ export function useLogbookEntryActions({ viewerIsOwner }: UseLogbookEntryActions
       const originScope = getDeleteScope();
       const targetUuids = entries.map((entry) => entry.uuid);
       const runGuardedDelete = async () => {
-        const confirmed = await confirmDialog(logbookDeleteConfirmation(t, entries));
+        const confirmed = await askToDeleteLogs(entries, confirmDialog, t);
         deleteFlowActiveRef.current = false;
         if (!confirmed) {
           return;
@@ -112,6 +112,7 @@ export function useLogbookEntryActions({ viewerIsOwner }: UseLogbookEntryActions
         scheduleDelete({
           originScope,
           uuids: targetUuids,
+          withVideos: confirmed.withVideos,
           method,
           viaChooser,
           onSuccess: (deletedUuid) => {
@@ -221,7 +222,12 @@ export function useLogbookEntryActions({ viewerIsOwner }: UseLogbookEntryActions
           setIds: config.setIds.join(','),
           angle: ascent.angle,
         },
-        viewerIsOwner ? { onEditEntry: () => handleEdit(ascent, 'a11y') } : undefined,
+        viewerIsOwner
+          ? {
+              onEditEntry: () => handleEdit(ascent, 'a11y'),
+              logUuids: ((ascent as LogbookGroupUnit).groupItems ?? [ascent]).map(({ uuid }) => uuid),
+            }
+          : undefined,
       );
     },
     [getClimbActions, viewerIsOwner, handleEdit],

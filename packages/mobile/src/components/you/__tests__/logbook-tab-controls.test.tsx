@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // The list-play hook has its own suite; here a tap only has to reach it.
+vi.mock('../../../lib/climb-videos/videos-on-logs', () => ({ videosOnLogs: async () => new Map() }));
 vi.mock('../../../lib/playlists/use-tick-list-activation', () => ({ useTickListActivation: () => vi.fn() }));
 vi.mock('../../../providers/logbook-delete-provider', () => ({
   usePendingLogbookDeletes: () => new Set(),
@@ -431,8 +432,7 @@ describe('LogbookTab controls', () => {
   it("hands the sheet the flat feed's entry total, and no count on the date feed", async () => {
     await renderTab();
     act(() => capsule('filters', 'sheet').onPress());
-    // The default (date, newest first) order reads the grouped feed.
-    // The date feed's total counts server groups, not the rows shown: no count.
+    // Date, newest first, reads the grouped feed. Its total counts server groups, not rows: no count.
     expect(captured.sheet?.matchCount).toBeNull();
     act(() => captured.sheet?.onChangeSort(logbookSortFor('climbName', 'asc')));
     expect(captured.sheet?.matchCount).toBe(42);

@@ -121,8 +121,22 @@ vi.mock('@boardsesh/board-react', () => ({
   useUpdateTick: () => ({ mutate: mutations.updateMutate, isPending: false }),
   useDeleteTick: () => ({ mutate: mutations.deleteMutate, isPending: false }),
 }));
+export const dialog = {
+  questions: [] as { message: string }[],
+  /** How many videos the server says are on each log. */
+  videos: async (_uuids: readonly string[]): Promise<ReadonlyMap<string, number>> => new Map(),
+  refreshed: 0,
+};
 vi.mock('../../../providers/dialog-provider', () => ({
-  useConfirm: () => () => Promise.resolve(true),
+  useConfirm: () => (question: { message: string }) => {
+    dialog.questions.push(question);
+    return Promise.resolve(true);
+  },
+}));
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => 'the client' }));
+vi.mock('../../../lib/climb-videos/video-lists', () => ({ refreshVideoLists: () => (dialog.refreshed += 1) }));
+vi.mock('../../../lib/climb-videos/videos-on-logs', () => ({
+  videosOnLogs: (uuids: readonly string[]) => dialog.videos(uuids),
 }));
 vi.mock('../../Sheet', () => ({
   Sheet: ({

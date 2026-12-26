@@ -13,6 +13,16 @@ const owner = vi.hoisted(() => ({
 }));
 const board = vi.hoisted(() => ({ tickToClimb: vi.fn(), renderBoardToPlaylistConfig: vi.fn() }));
 
+const videos = vi.hoisted(() => ({
+  counts: {} as Record<string, number>,
+  asked: [] as (readonly string[])[],
+}));
+vi.mock('../../../lib/climb-videos/videos-on-logs', () => ({
+  videosOnLogs: async (uuids: readonly string[]) => {
+    videos.asked.push(uuids);
+    return new Map(Object.entries(videos.counts).filter(([uuid]) => uuids.includes(uuid)));
+  },
+}));
 vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
 vi.mock('../../../providers/drawer-host-provider', () => ({ useDrawerHost: () => drawer }));
 vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => dialog.confirm }));
@@ -58,6 +68,7 @@ beforeEach(() => {
   translation.t.mockClear();
   drawer.getClimbActions.mockReset().mockReturnValue({ kind: 'actions' });
   dialog.confirm.mockReset().mockResolvedValue(true);
+  Object.assign(videos, { counts: {}, asked: [] });
   owner.pending = new Set();
   owner.actions.scheduleDelete.mockClear();
   board.tickToClimb.mockReset().mockReturnValue({ uuid: 'climb-1' });
@@ -165,6 +176,62 @@ describe('useLogbookEntryActions', () => {
     expect(owner.actions.scheduleDelete).toHaveBeenCalledWith(
       expect.objectContaining({ uuids: ['morning'], viaChooser: true }),
     );
+  });
+
+  describe('a log with a video on it', () => {
+    const VIDEOS = 'common:ascents.deleteConfirmBoardApp mobile.logbook.deleteVideos';
+    const scheduled = () =>
+      owner.actions.scheduleDelete.mock.calls.map(([request]) => {
+        const { uuids, withVideos } = request as { uuids: string[]; withVideos: ReadonlySet<string> };
+        return { uuids, withVideos: [...withVideos] };
+      });
+    const asked = () => dialog.confirm.mock.calls.map(([question]) => (question as { message: string }).message);
+
+    it('says that its video goes too, and then takes it along', async () => {
+      videos.counts = { solo: 2 };
+      const { result } = renderActions();
+      await settle(() => result.current.handleDeleteRequest({ ...SOLO, climbName: 'The Slab' }, 'swipe'));
+      expect(asked()).toEqual([VIDEOS]);
+      expect(translation.t).toHaveBeenCalledWith('mobile.logbook.deleteVideos', { count: 2, climb: 'The Slab' });
+      expect(scheduled()).toEqual([{ uuids: ['solo'], withVideos: ['solo'] }]);
+    });
+
+    it('takes nothing along when the question said nothing, as without a signal', async () => {
+      const { result } = renderActions();
+      await settle(() => result.current.handleDeleteRequest(SOLO, 'swipe'));
+      expect(asked()).toEqual(['common:ascents.deleteConfirmBoardApp']);
+      expect(scheduled()).toEqual([{ uuids: ['solo'], withVideos: [] }]);
+    });
+
+    it('does the same for a pick from the chooser', async () => {
+      videos.counts = { morning: 1, evening: 1 };
+      const { result } = renderActions();
+      act(() => result.current.handleDeleteRequest(GROUP, 'swipe'));
+      await settle(() => result.current.handleChooserPick(MORNING));
+      expect([videos.asked, asked()]).toEqual([[['morning']], [VIDEOS]]);
+      expect(scheduled()).toEqual([{ uuids: ['morning'], withVideos: ['morning'] }]);
+    });
+
+    it('counts them all for Delete all, and leaves alone what it knows nothing about', async () => {
+      videos.counts = { evening: 3 };
+      const { result } = renderActions();
+      act(() => result.current.handleDeleteRequest(GROUP, 'swipe'));
+      await settle(() => result.current.handleChooserDeleteAll());
+      expect(asked()).toEqual(['mobile.logbook.deleteAllConfirmBoardApp mobile.logbook.deleteAllVideos']);
+      expect(translation.t).toHaveBeenCalledWith(
+        'mobile.logbook.deleteAllVideos',
+        expect.objectContaining({ count: 3 }),
+      );
+      expect(scheduled()).toEqual([{ uuids: ['evening', 'morning'], withVideos: ['evening'] }]);
+    });
+
+    it('deletes nothing, and no video either, when they say no', async () => {
+      videos.counts = { solo: 1 };
+      dialog.confirm.mockResolvedValueOnce(false);
+      const { result } = renderActions();
+      await settle(() => result.current.handleDeleteRequest(SOLO, 'swipe'));
+      expect(scheduled()).toEqual([]);
+    });
   });
 
   it('closes the chooser once every entry waits out its Undo', () => {
