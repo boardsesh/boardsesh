@@ -399,8 +399,6 @@
       "sharedSends_other": "{{count}} 条共同完攀",
       "likeCount_one": "{{count}} 个赞",
       "likeCount_other": "{{count}} 个赞",
-      "replyCount_one": "{{count}} 条回复",
-      "replyCount_other": "{{count}} 条回复",
       "quiet": "还没有人说过这条线路爬起来怎么样。",
       "likeYouHeading": "和你爬得像",
       "likeYouEmpty": "这里还没有人和你完攀过相同的线路。",
@@ -416,7 +414,7 @@
       "filterEmpty": "没有符合这些筛选条件的记录。",
       "followRequested": "已发送请求",
       "rowA11y": "{{name}}，{{result}}。打开其个人主页。",
-      "openLogA11y": "{{name}}，{{result}}。打开这条记录及其回复。",
+      "openLogA11y": "{{name}}，{{result}}。打开这条记录及其评论。",
       "unknownClimber": "攀岩者",
       "everyone": {
         "title": "其他人",
@@ -427,12 +425,12 @@
         "loadMoreError": "无法加载更多记录。"
       },
       "thread": {
-        "title": "回复",
-        "empty": "还没有回复，问问对方的 Beta 吧。",
-        "emptyOwn": "还没有回复。",
-        "placeholder": "写回复…",
-        "signIn": "登录后即可点赞和回复。",
-        "openOwnA11y": "{{summary}}。打开你的记录及其回复。"
+        "title": "评论",
+        "empty": "还没有评论，问问对方的 Beta 吧。",
+        "emptyOwn": "还没有评论。",
+        "placeholder": "写评论…",
+        "signIn": "登录后即可点赞和评论。",
+        "openOwnA11y": "{{summary}}。打开你的记录及其评论。"
       }
     },
     "anonymous": {

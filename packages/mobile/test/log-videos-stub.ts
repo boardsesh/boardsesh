@@ -9,7 +9,6 @@ export const useLogExtras = () => {};
 const refreshNothing = () => {};
 export const useRefreshLogExtras = () => refreshNothing;
 export const useLogPictures = () => 'off' as const;
-export const logsOf = ({ uuid }: { uuid: string }) => [uuid];
 export const useVideosByLog = () => NO_VIDEOS;
 export const useClimberVideos = () => ({
   source: NO_VIDEOS,

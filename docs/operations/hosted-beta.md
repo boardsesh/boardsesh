@@ -807,7 +807,9 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
   can watch, but has no Report and no Block: the server takes neither without an account. **Save video**
   goes through the phone's share sheet. **Share link** gives the climb's public page, because www has no page
   for a video. It is not there on a profile, which doesn't know which board the climb is on.
-- **Delete** asks first, in the words for where the video is: on the climb, still on its way, or taken down.
+- **Delete** asks first, in the words for where the video is: on the climb, still on its way, or taken down. For one on
+  a log it says that the log stays, with its likes and comments. Not on a Spraywall: on somebody else's a climber can
+  go unnamed, and then those go with the video. The app can't tell, so it promises nothing there.
   One that is still in this phone's queue is taken back by the queue. The card goes at once, and stays gone
   when an older answer from the server still has it (`gone-videos.ts`).
 - **Deleted on another phone.** `REMOVED` means that, and never that we took a video down: that one stays
@@ -862,13 +864,14 @@ thread.
 - **The tap.** With posted videos alone the player opens: this log's first, then the climber's videos that come after
   these in their own list. Newer ones are not in it. As soon as one is private, My attempts opens for that log, and a single private attempt plays at once.
 - **One request for a page.** `logExtras` takes up to 100 logs. The list asks, and each row reads its own answer, so a new
-  page draws no row again. The answers have links in them and stay in memory only. A logbook that stays open asks
+  page draws no row again. The same answer has the likes and comments of each log, which a row
+  [says in words](../mobile/screens/19-logbook.md). The answers have links in them and stay in memory only. A logbook that stays open asks
   again every 45 minutes, because a link to a picture runs out after an hour at the earliest. A picture that fails is a
   plain card that still opens the video.
 - **In the climb's own player** the climb's list of videos names the log of each (`logUuid`), so there is no request
   for it. A climber with a video of their own on the climb asks `logExtras` once, for who can watch it.
-- **Without watching**, signed out, or with **Videos** off in the Logbook's view options, nothing is asked for and no room
-  is kept. A climber who can't watch still sees their own saved attempts.
+- **Without watching**, signed out, or with **Videos** off in the Logbook's view options, there is no picture and no room
+  is kept. The Logbook still asks for the likes and comments, unless **Likes and comments** is off too. A climber who can't watch still sees their own saved attempts.
 - **An older server** doesn't know `logExtras` or `logUuid`. The app remembers that for 15 minutes and leaves the rows
   as they were. The list of a climb's videos is asked for again without `logUuid`.
 - **Privacy.** After a climber changes who sees a log, on this phone, the pictures and the lists of videos on screen ask again.

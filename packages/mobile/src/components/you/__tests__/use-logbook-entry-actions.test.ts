@@ -25,6 +25,7 @@ vi.mock('../../../lib/playlists/board-details-for-playlist', () => ({
   renderBoardToPlaylistConfig: board.renderBoardToPlaylistConfig,
 }));
 
+import { logExtras } from '../../../lib/climb-videos/log-extras';
 import type { LogbookGroupUnit } from '../logbook-list-rows';
 import { useLogbookEntryActions } from '../use-logbook-entry-actions';
 
@@ -37,10 +38,15 @@ const MORNING = tick('morning');
 const EVENING = tick('evening');
 const GROUP: LogbookGroupUnit = { ...EVENING, groupItems: [EVENING, MORNING], groupTries: 4 };
 
+const openSocial = vi.fn();
+
 function renderActions(viewerIsOwner = true) {
-  const rendered = renderHook((props: { viewerIsOwner: boolean }) => useLogbookEntryActions(props), {
-    initialProps: { viewerIsOwner },
-  });
+  const rendered = renderHook(
+    (props: { viewerIsOwner: boolean }) => useLogbookEntryActions({ ...props, onOpenSocial: openSocial }),
+    {
+      initialProps: { viewerIsOwner },
+    },
+  );
   const sheet = { snapToIndex: vi.fn() };
   rendered.result.current.editSheetRef.current = sheet as unknown as BottomSheet;
   return { ...rendered, sheet };
@@ -55,6 +61,7 @@ async function settle(action: () => void) {
 }
 
 beforeEach(() => {
+  openSocial.mockClear();
   translation.t.mockClear();
   drawer.getClimbActions.mockReset().mockReturnValue({ kind: 'actions' });
   dialog.confirm.mockReset().mockResolvedValue(true);
@@ -198,5 +205,40 @@ describe('useLogbookEntryActions', () => {
     board.renderBoardToPlaylistConfig.mockReturnValueOnce(null);
     expect(result.current.handleOpenActions(SOLO)).toBeUndefined();
     expect(drawer.getClimbActions).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Likes and comments in the menu of a row', () => {
+  const extras = { viewerLiked: false, videoCount: 0, videos: [], audience: null, likeCount: 0 } as const;
+  const comments = (counts: Record<string, number>) => {
+    const answers = Object.entries(counts).map(([tickUuid, commentCount]) => ({ ...extras, tickUuid, commentCount }));
+    logExtras.hear(Object.keys(counts), answers, logExtras.now());
+  };
+  beforeEach(() => logExtras.clear());
+
+  it('opens at once for a row with one log', () => {
+    const { result } = renderActions(false);
+    act(() => result.current.handleOpenSocial(SOLO));
+    expect([openSocial.mock.calls, result.current.chooser]).toEqual([[[SOLO]], null]);
+  });
+
+  it('opens the only one of several that has any', () => {
+    comments({ morning: 2, evening: 0 });
+    const { result } = renderActions();
+    act(() => result.current.handleOpenSocial(GROUP));
+    expect([openSocial.mock.calls, result.current.chooser]).toEqual([[[MORNING]], null]);
+  });
+
+  it.each([
+    ['none of them has any', {}],
+    ['more than one has', { morning: 1, evening: 1 }],
+  ])('asks which log when %s, and opens the pick', (_when, counts) => {
+    comments(counts);
+    const { result, sheet } = renderActions(false);
+    act(() => result.current.handleOpenSocial(GROUP));
+    expect(result.current.chooser).toMatchObject({ intent: 'social', entries: [EVENING, MORNING] });
+    act(() => result.current.handleChooserPick(MORNING));
+    expect([openSocial.mock.calls, result.current.chooser]).toEqual([[[MORNING]], null]);
+    expect([sheet.snapToIndex.mock.calls, owner.actions.scheduleDelete.mock.calls]).toEqual([[], []]);
   });
 });

@@ -397,6 +397,7 @@
     "profile": "Profil von {{name}}",
     "deleteTitle": "Dieses Video löschen?",
     "deleteBody": "Es ist dann bei {{climb}} für alle weg. Dein Reel und dein Original bleiben.",
+    "deleteBodyLog": "Es ist dann bei {{climb}} für alle weg. Dein Eintrag bleibt, mit seinen Likes und Kommentaren. Dein Reel und dein Original bleiben.",
     "takenDown": "Dieses Video wurde entfernt.",
     "takenDownBody": "Dein Reel und dein Original bleiben.",
     "stop": "Posten abbrechen",

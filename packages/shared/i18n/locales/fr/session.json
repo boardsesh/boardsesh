@@ -399,8 +399,6 @@
       "sharedSends_other": "{{count}} croix en commun",
       "likeCount_one": "{{count}} j'aime",
       "likeCount_other": "{{count}} j'aime",
-      "replyCount_one": "{{count}} réponse",
-      "replyCount_other": "{{count}} réponses",
       "quiet": "Personne n'a encore dit comment ça grimpe.",
       "likeYouHeading": "Grimpent comme toi",
       "likeYouEmpty": "Personne ici n'a encore enchaîné les mêmes blocs que toi.",
@@ -416,7 +414,7 @@
       "filterEmpty": "Aucune entrée ne correspond à ces filtres.",
       "followRequested": "Demande envoyée",
       "rowA11y": "{{name}}, {{result}}. Ouvre son profil.",
-      "openLogA11y": "{{name}}, {{result}}. Ouvre l'entrée et ses réponses.",
+      "openLogA11y": "{{name}}, {{result}}. Ouvre l'entrée et ses commentaires.",
       "unknownClimber": "Grimpeur",
       "everyone": {
         "title": "Tous les autres",
@@ -427,12 +425,12 @@
         "loadMoreError": "Impossible de charger plus d'entrées."
       },
       "thread": {
-        "title": "Réponses",
-        "empty": "Aucune réponse. Demande-lui sa beta.",
-        "emptyOwn": "Aucune réponse.",
-        "placeholder": "Écris une réponse…",
-        "signIn": "Connecte-toi pour aimer et répondre.",
-        "openOwnA11y": "{{summary}}. Ouvre ton entrée et ses réponses."
+        "title": "Commentaires",
+        "empty": "Aucun commentaire. Demande-lui sa beta.",
+        "emptyOwn": "Aucun commentaire.",
+        "placeholder": "Écris un commentaire…",
+        "signIn": "Connecte-toi pour aimer et commenter.",
+        "openOwnA11y": "{{summary}}. Ouvre ton entrée et ses commentaires."
       }
     },
     "anonymous": {

@@ -23,8 +23,8 @@ const repliesTo = (on: CommentedOn, uuid: string) => ({
   staleTime: 0,
 });
 
-/** The comments on one thing in pages, with the replies that they opened. */
-export function useCommentThread(on: CommentedOn) {
+/** The comments on one thing in pages, with the replies that they opened. Asks nothing while it is not `enabled`. */
+export function useCommentThread(on: CommentedOn, enabled = true) {
   const client = useQueryClient();
   const gone = useGoneComments();
   const thread = useInfiniteQuery({
@@ -35,11 +35,23 @@ export function useCommentThread(on: CommentedOn) {
       hasMore ? pages.reduce((sum, { comments }) => sum + comments.length, 0) : undefined,
     // Somebody who opens the comments wants the ones from just now.
     staleTime: 0,
+    enabled,
   });
   const { data, isError, isPending, isPaused, isFetching, hasNextPage, isFetchingNextPage, fetchNextPage, refetch } =
     thread;
-  const [open, setOpen] = useState(NOTHING_OPEN);
-  const opened = useMemo(() => [...open], [open]);
+  // With the thread they are in: a sheet goes from one to the next.
+  const [open, setOpen] = useState({ on, uuids: NOTHING_OPEN });
+  const isOpenHere = open.on.entityType === on.entityType && open.on.entityId === on.entityId;
+  const openUuids = isOpenHere ? open.uuids : NOTHING_OPEN;
+  const change = useCallback(
+    (next: (uuids: ReadonlySet<string>) => ReadonlySet<string>) =>
+      setOpen((now) => ({
+        on,
+        uuids: next(now.on.entityType === on.entityType && now.on.entityId === on.entityId ? now.uuids : NOTHING_OPEN),
+      })),
+    [on],
+  );
+  const opened = useMemo(() => (enabled ? [...openUuids] : []), [enabled, openUuids]);
   const { replies, isAskingReplies } = useQueries({
     queries: opened.map((uuid) => repliesTo(on, uuid)),
     combine: whatIsHere,
@@ -53,7 +65,7 @@ export function useCommentThread(on: CommentedOn) {
       ),
     [data, opened, replies, gone],
   );
-  const openReplies = useCallback((uuid: string) => setOpen((now) => new Set([...now, uuid])), []);
+  const openReplies = useCallback((uuid: string) => change((now) => new Set([...now, uuid])), [change]);
   /** Opens them, closes them, and asks again for ones that did not come. */
   const toggleReplies = useCallback(
     (uuid: string, hasFailed: boolean) => {
@@ -61,9 +73,9 @@ export function useCommentThread(on: CommentedOn) {
         void client.refetchQueries({ queryKey: repliesKey(on, uuid) });
         return;
       }
-      setOpen((now) => new Set(now.has(uuid) ? [...now].filter((each) => each !== uuid) : [...now, uuid]));
+      change((now) => new Set(now.has(uuid) ? [...now].filter((each) => each !== uuid) : [...now, uuid]));
     },
-    [client, on],
+    [client, on, change],
   );
   const status = (): ThreadStatus => {
     if (data) {

@@ -6,6 +6,7 @@ import { StoryLogVideos } from '../../dev/stories/StoryLogVideos';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import type { LogVideos } from '../../lib/climb-videos/log-videos';
 import { CollapsibleSection } from '../CollapsibleSection';
+import { useSocialWords } from '../comments/use-social-words';
 import { LogbookNewestLog, type NewestLogNote } from './logbook/LogbookNewestLog';
 import { LogbookNoteSheetView } from './logbook/LogbookNoteSheetView';
 import { LogbookUntried } from './logbook/LogbookUntried';
@@ -77,12 +78,7 @@ function LogCard({ entry, count, sends = 1, tries = 0, story = null, likes = 0, 
     tries > 0 ? t('mobile.logbook.attemptCount', { count: tries }) : null,
   ];
   const summary = ['40°', ...counts.filter((part) => part !== null)].join(' · ');
-  const socialLabel = [
-    likes > 0 ? t('mobile.climberLogs.likeCount', { count: likes }) : null,
-    replies > 0 ? t('mobile.climberLogs.replyCount', { count: replies }) : null,
-  ]
-    .filter((part) => part !== null)
-    .join(' · ');
+  const socialLabel = useSocialWords()(likes, replies);
   const status = logStatus(entry);
   const written = noteText(entry);
   const note: NewestLogNote =

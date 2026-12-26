@@ -1,11 +1,12 @@
-import type { ReactNode, RefObject } from 'react';
+import type { ReactNode, Ref, RefObject } from 'react';
 import type { BottomSheet } from '../sheet-presentation';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, type TextInputInstance } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { PostHogMaskView } from 'posthog-react-native';
 import { AccessibleBottomSheetTextInput as BottomSheetTextInput } from '../AccessibleBottomSheetTextInput';
 import { useTypographyStyles, type TypographyScale } from '../../hooks/use-typography-styles';
 import type { useComments } from '../../lib/graphql/hooks';
+import { ReplyingTo } from '../comments/ReplyingTo';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
@@ -40,9 +41,15 @@ export type CommentSheetViewProps = {
   parentSheetId?: string;
   onFullyDismissed?: () => void;
   comments: readonly CommentSheetComment[];
+  /** Stands in for `comments`: a thread with replies, which has its own ways to be empty or loading. */
+  thread?: ReactNode;
   loading: boolean;
   canComment: boolean;
+  inputRef?: Ref<TextInputInstance>;
   draft: string;
+  /** Whose comment they answer, in words. */
+  replyingTo?: string | null;
+  onStopReplying?: () => void;
   isPending: boolean;
   submitError: string | null;
   errorVisible: boolean;
@@ -73,9 +80,13 @@ export function CommentSheetView({
   parentSheetId,
   onFullyDismissed,
   comments,
+  thread,
   loading,
   canComment,
+  inputRef,
   draft,
+  replyingTo = null,
+  onStopReplying = () => {},
   isPending,
   submitError,
   errorVisible,
@@ -176,10 +187,14 @@ export function CommentSheetView({
         canComment ? (
           <View>
             {audiencePicker}
+            {replyingTo ? <ReplyingTo words={replyingTo} onStop={onStopReplying} /> : null}
             <View style={styles.composer}>
               <BottomSheetTextInput
+                ref={inputRef}
                 style={[styles.input, { backgroundColor: systemColors.fill, color: systemColors.label }]}
-                placeholder={placeholder ?? t('mobile.comments.placeholder')}
+                placeholder={
+                  replyingTo ? tCommon('comment.replyPlaceholder') : (placeholder ?? t('mobile.comments.placeholder'))
+                }
                 placeholderTextColor={systemColors.tertiaryLabel}
                 value={draft}
                 onChangeText={onChangeDraft}
@@ -214,7 +229,7 @@ export function CommentSheetView({
       )}
       {lead}
       {/* Nobody reads what people wrote in a recording of the app. The field has its own mask. */}
-      <PostHogMaskView>{renderCommentList()}</PostHogMaskView>
+      <PostHogMaskView>{thread ?? renderCommentList()}</PostHogMaskView>
       {children}
     </Sheet>
   );

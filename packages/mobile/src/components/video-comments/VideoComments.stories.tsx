@@ -73,7 +73,7 @@ function Panel({ stage, look }: { stage: CommentsStage; look: Look }) {
   const row = useMemo(
     () => ({
       viewerId: MINE.userId,
-      hasTheVideo: isMine,
+      owns: isMine ? ('video' as const) : null,
       videoSeconds: SECONDS,
       onGoTo: noop,
       onReply: noop,

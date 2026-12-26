@@ -33,6 +33,7 @@ vi.mock('../../../lib/graphql/client', () => ({
 }));
 vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => phone.generation }));
 vi.mock('../../../lib/auth-store', () => ({
+  captureAuthCredentialGeneration: () => phone.generation,
   isAuthCredentialGenerationCurrent: (generation: number) => generation === phone.generation,
 }));
 

@@ -11,28 +11,54 @@ import { openAttempts } from './open-attempts';
 
 type ClimbRowMenu = ReturnType<typeof useClimbMenu>;
 
-/** The climb menu of the climber's own log, with a way to its private videos next to Edit. */
-export function useLogMenu(menu: ClimbRowMenu, ascent: LogbookGroupUnit, isOwn: boolean): ClimbRowMenu {
+const PLAIN = { destructive: false, dividerBefore: false } as const;
+const NO_ROWS: readonly PlayDrawerMenuRow[] = [];
+
+/**
+ * The climb menu of a log, with what is about the log itself next to Log and Edit: the climber's own private
+ * videos, and its likes and comments for anybody.
+ */
+export function useLogMenu(
+  menu: ClimbRowMenu,
+  ascent: LogbookGroupUnit,
+  isOwn: boolean,
+  onOpenSocial?: (ascent: LogbookGroupUnit) => void,
+): ClimbRowMenu {
   const archive = useArchive();
   const { t } = useTranslation('video');
+  const { t: you } = useTranslation('you');
   const { rows: climbRows, onAccessibilityAction: runClimbAction } = menu;
   // A row without a climb menu keeps its Attach videos in sight (LogEntry).
-  const isOffered = isOwn && archive !== null && climbRows.length > 0 && canFileUnder(ascent);
-  const rows = useMemo(() => {
+  const isOffered = climbRows.length > 0 && canFileUnder(ascent);
+  const logRows = useMemo(() => {
     if (!isOffered) {
-      return climbRows;
+      return NO_ROWS;
     }
-    const videos: PlayDrawerMenuRow = {
-      id: 'attempts',
-      label: repeatsOf(ascent) ? t('attempts.title') : t('attempts.add'),
-      systemIcon: iconMap.video.ios,
-      destructive: false,
-      dividerBefore: false,
-      run: () => archive.current() && openAttempts(logProject(ascent), archive.owner),
-    };
-    const at = climbRows.findIndex(({ id }) => id === 'editEntry') + 1 || climbRows.length;
-    return [...climbRows.slice(0, at), videos, ...climbRows.slice(at)];
-  }, [isOffered, climbRows, archive, ascent, t]);
+    const ofLog: PlayDrawerMenuRow[] = [];
+    if (isOwn && archive !== null) {
+      ofLog.push({
+        ...PLAIN,
+        id: 'attempts',
+        label: repeatsOf(ascent) ? t('attempts.title') : t('attempts.add'),
+        systemIcon: iconMap.video.ios,
+        run: () => archive.current() && openAttempts(logProject(ascent), archive.owner),
+      });
+    }
+    if (onOpenSocial) {
+      ofLog.push({
+        ...PLAIN,
+        id: 'logSocial',
+        label: you('mobile.logbook.viewOptions.social'),
+        systemIcon: iconMap.comment.ios,
+        run: () => onOpenSocial(ascent),
+      });
+    }
+    return ofLog;
+  }, [isOffered, isOwn, archive, ascent, onOpenSocial, t, you]);
+  const rows = useMemo(() => {
+    const at = climbRows.findLastIndex(({ id }) => id === 'tick' || id === 'editEntry') + 1 || climbRows.length;
+    return [...climbRows.slice(0, at), ...logRows, ...climbRows.slice(at)];
+  }, [climbRows, logRows]);
   const onSelectIndex = useCallback(
     (index: number) => {
       const row = rows[index];
@@ -48,15 +74,22 @@ export function useLogMenu(menu: ClimbRowMenu, ascent: LogbookGroupUnit, isOwn: 
   );
   const onAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
-      if (event.nativeEvent.actionName === 'attempts') {
-        rows.find(({ id }) => id === 'attempts')?.run();
+      const ofLog = logRows.find(({ id }) => id === event.nativeEvent.actionName);
+      if (ofLog) {
+        ofLog.run();
       } else {
         runClimbAction(event);
       }
     },
-    [rows, runClimbAction],
+    [logRows, runClimbAction],
   );
-  return isOffered
-    ? { rows, onSelectIndex, accessibilityActions, onAccessibilityAction, menuKey: `${menu.menuKey}|attempts` }
+  return logRows.length > 0
+    ? {
+        rows,
+        onSelectIndex,
+        accessibilityActions,
+        onAccessibilityAction,
+        menuKey: [menu.menuKey, ...logRows.map(({ id }) => id)].join('|'),
+      }
     : menu;
 }

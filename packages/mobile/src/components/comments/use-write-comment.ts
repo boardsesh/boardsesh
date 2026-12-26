@@ -6,7 +6,7 @@ import type { Comment } from '@boardsesh/shared-schema';
 import { useStoredUserId } from '../../hooks/use-current-user-id';
 import { useScopedSheetError } from '../../hooks/use-scoped-sheet-error';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
-import { putIn, refreshCounts, refreshThread } from '../../lib/comments/comment-cache';
+import { putIn, refreshAfterComment, refreshThread } from '../../lib/comments/comment-cache';
 import { setCommentAudience, type CommentedOn } from '../../lib/comments/comment-requests';
 import { commentTrouble, type CommentTrouble } from '../../lib/comments/comment-trouble';
 import {
@@ -23,7 +23,7 @@ import { useAddComment } from '../../lib/graphql/hooks';
 import { refreshAfterOwnPrivacyChange } from '../../lib/privacy/privacy-cache';
 import type { NestedSheet } from '../report-problem/ReportProblemSheet';
 import { useVideoRules } from '../video-post/use-video-rules';
-import type { CountBy } from './use-comment-actions';
+import type { CountBy } from './use-count-comments';
 
 type Written = Omit<AddCommentMutationVariables['input'], 'entityType' | 'entityId'> & {
   privacy?: PrivacyPublicationInput;
@@ -35,7 +35,7 @@ type WriteCommentOptions = {
   isOpen: boolean;
   /** Whether the rules can open now. Left out, they always can. */
   mayAsk?: boolean;
-  countBy?: CountBy;
+  countBy: CountBy;
   /** For a caller that is on a sheet itself, and has `sheet` inside that. */
   nested?: NestedSheet;
 };
@@ -60,6 +60,8 @@ export function useWriteComment({ on, isOpen, mayAsk = true, countBy, nested }: 
   const isBusy = useRef(false);
   /** The last one nobody answered for. It may be there. */
   const unsure = useRef<CommentTry | null>(null);
+  /** One that turned out to be there, and is in the number already. */
+  const counted = useRef<CommentTry | null>(null);
   const [needsRules, setNeedsRules] = useState<{ sendAgain: () => void } | null>(null);
   useEffect(() => {
     if (needsRules && mayAsk) {
@@ -107,7 +109,7 @@ export function useWriteComment({ on, isOpen, mayAsk = true, countBy, nested }: 
         void refreshAfterOwnPrivacyChange(client);
       }
       isUp(comment);
-      refreshCounts(client, on, 1);
+      refreshAfterComment(client, on);
     };
     let attempt = isSameTry(unsure.current, on, written)
       ? unsure.current
@@ -118,6 +120,10 @@ export function useWriteComment({ on, isOpen, mayAsk = true, countBy, nested }: 
       const lost = attempt === unsure.current ? await findLostComment(attempt, userId) : null;
       if (lost) {
         if (isStillThem()) {
+          if (counted.current !== attempt) {
+            counted.current = attempt;
+            countBy(1)(true);
+          }
           await isUpAfterAll(lost);
         }
         return;
@@ -126,7 +132,7 @@ export function useWriteComment({ on, isOpen, mayAsk = true, countBy, nested }: 
         return;
       }
       attempt = again(attempt, written);
-      settle = countBy?.(1);
+      settle = countBy(1);
       const comment = await add({ ...on, ...written });
       settle?.(true);
       if (isStillThem()) {
@@ -141,6 +147,7 @@ export function useWriteComment({ on, isOpen, mayAsk = true, countBy, nested }: 
         return;
       }
       if (lost) {
+        counted.current = attempt;
         await isUpAfterAll(lost);
         return;
       }
