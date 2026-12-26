@@ -371,8 +371,12 @@ describe('a send that stays in their own photos', () => {
   const approve = async (asked: ReturnType<typeof setUp>) => {
     Object.assign(archive.links, { latest: async () => linked });
     await act(async () => asked[0].opens('file:///photos/far.mov'));
-    const batch = phone.editor.mock.lastCall?.[0].archive?.batch;
-    act(() => batch?.kind === 'select' && batch.add(phone.editor.mock.lastCall![0].archive!.edit));
+    const { batch, edit } = phone.editor.mock.lastCall?.[0].archive ?? {};
+    act(() => {
+      if (batch?.kind === 'select' && edit) {
+        batch.add(edit);
+      }
+    });
   };
 
   it('says why an approved one left the selection after an edit in their photos', async () => {
