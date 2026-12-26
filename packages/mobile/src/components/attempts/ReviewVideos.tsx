@@ -17,7 +17,7 @@ import type { ReviewIntent } from './open-review';
 import { ReviewAngle } from './ReviewAngle';
 import { ReviewBackdrop } from './ReviewBackdrop';
 import { ReviewChoice } from './ReviewChoice';
-import { ReviewList, type ListPlace } from './ReviewList';
+import { ReviewList } from './ReviewList';
 import { ReviewSaved } from './ReviewSaved';
 import { ReviewTopBar } from './ReviewTopBar';
 import { ReviewWatch } from './ReviewWatch';
@@ -46,9 +46,9 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
   const { clips, reading, chosen, place, manual, busy, job, error, back } = review;
   // A locked phone cuts the copies short.
   useKeepAwakeWhile(focused && isImporting(job), 'video-import');
-  const scrolled = useRef<ListPlace>({ offset: 0, rows: 0 });
   const isEmpty = !clips.length && place.screen === 'list';
   const hasStatus = !!job && !isEmpty;
+  const isListShown = place.screen === 'list';
   // A list runs on under the home indicator and keeps the room inside itself.
   const isList = (place.screen === 'list' && !isEmpty) || (place.screen === 'choose' && !manual);
   const titles = {
@@ -104,18 +104,7 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
       return <ReviewWatch archive={archive} review={review} reading={reading} focused={focused} />;
     }
     if (clips.length) {
-      return (
-        <ReviewList
-          archive={archive}
-          groups={review.groups}
-          loading={review.loading}
-          busy={busy}
-          onOpen={review.watch}
-          onFlip={review.flip}
-          onChange={review.chooseFor}
-          scrolled={scrolled}
-        />
-      );
+      return null;
     }
     if (job) {
       return <ImportWaiting job={job} onStop={review.stop} />;
@@ -142,7 +131,28 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
             </View>
           ) : null}
           {hasStatus ? <ImportStatus job={job} onStop={review.stop} /> : null}
-          {content()}
+          <View style={styles.column}>
+            {clips.length && place.screen !== 'saved' ? (
+              // Stays under the player and the climb choice, so it is where it was on the way back.
+              <View
+                style={[StyleSheet.absoluteFill, !isListShown && styles.behind]}
+                pointerEvents={isListShown ? 'auto' : 'none'}
+                accessibilityElementsHidden={!isListShown}
+                importantForAccessibility={isListShown ? 'auto' : 'no-hide-descendants'}
+              >
+                <ReviewList
+                  archive={archive}
+                  groups={review.groups}
+                  loading={review.loading}
+                  busy={busy}
+                  onOpen={review.watch}
+                  onFlip={review.flip}
+                  onChange={review.chooseFor}
+                />
+              </View>
+            ) : null}
+            {content()}
+          </View>
         </ReadableColumn>
       </PostHogMaskView>
     </AlwaysDark>
@@ -152,6 +162,7 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
 const styles = StyleSheet.create({
   stage: { flex: 1, backgroundColor: colors.ground },
   column: { flex: 1 },
+  behind: { opacity: 0 },
   loading: { flex: 1 },
   error: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], padding: spacing[4] },
   words: { flex: 1 },
