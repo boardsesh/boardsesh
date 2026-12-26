@@ -21,7 +21,8 @@ type Sheet = {
   onLogged: (tickUuid: string | null) => void;
   onClosed: () => void;
 };
-const { openAttempts, sheet, shown, session } = vi.hoisted(() => ({
+const { openAttempts, sheet, shown, session, heading } = vi.hoisted(() => ({
+  heading: vi.fn(),
   openAttempts: vi.fn(),
   sheet: vi.fn(),
   shown: { revision: 0 },
@@ -76,9 +77,10 @@ vi.mock('../../PressableSurface', () => ({
   ),
 }));
 vi.mock('../ClimbHeading', () => ({
-  ClimbHeading: ({ project: { climbName }, detail }: { project: { climbName: string }; detail: string }) => (
-    <span>{[climbName, detail].join(', ')}</span>
-  ),
+  ClimbHeading: ({ project: { climbName }, detail }: { project: { climbName: string }; detail: string }) => {
+    heading(climbName);
+    return <span>{[climbName, detail].join(', ')}</span>;
+  },
 }));
 
 const at = new Date(2026, 11, 21, 18).getTime();
@@ -199,6 +201,29 @@ it('does not save a send twice when its sheet is closed before the save answers'
   expect(isOff()).toBe(true);
   act(() => onSaving(false));
   expect(isOff()).toBe(false);
+});
+
+it('does not offer the same climb at another angle right after one of them was logged', async () => {
+  const steeper = film(30, { angle: 50, outcome: 'send' });
+  const other = film(40, { climbUuid: 'other', climbName: 'Other', outcome: 'send' });
+  render(<ReviewSaved {...phone([send, steeper, other])} />);
+  await waitFor(() => expect(screen.getAllByText('bulk.logSend')).toHaveLength(3));
+  fireEvent.click(screen.getAllByText('bulk.logSend')[0]);
+  await act(async () => lastSheet().onLogged('temp-1'));
+  act(() => lastSheet().onClosed());
+  expect(screen.getAllByText('bulk.logSend')).toHaveLength(1);
+  expect(screen.getByText('bulk.unlogged 1')).toBeTruthy();
+  // Only the one that was really logged says so.
+  expect(screen.getAllByText('attempts.linked')).toHaveLength(1);
+});
+
+it('draws only the climb whose log opens and closes', async () => {
+  render(<ReviewSaved {...phone([send, film(40, { climbUuid: 'other', climbName: 'Other', outcome: 'send' })])} />);
+  await waitFor(() => expect(screen.getAllByText('bulk.logSend')).toHaveLength(2));
+  heading.mockClear();
+  fireEvent.click(screen.getAllByText('bulk.logSend')[0]);
+  act(() => lastSheet().onClosed());
+  expect(heading.mock.calls.flat()).toEqual(['The ridge', 'The ridge']);
 });
 
 it('asks for no send without a film date', async () => {
