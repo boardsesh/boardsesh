@@ -1,0 +1,130 @@
+import Foundation
+
+enum LongRecordingTests {
+    private static func pose(_ t: Double, start: Double, release: Double) -> PoseFrame {
+        let climbing = start <= t && t <= release
+        let rise = min(1, max(0, (t - start) / 10))
+        let hip = climbing ? 0.8 - 0.4 * rise : 0.8
+        let hand = climbing ? hip - 0.16 : hip + 0.05
+        return PoseFrame(t: t, people: 1, left: [0.4, hand, 1],
+                         right: [0.6, hand, 1], torso: [0.5, hip, 1])
+    }
+
+    private static func replay(
+        duration: Double, ranked: [String: Double] = [:],
+        timeline: @escaping (Double) -> PoseFrame
+    ) throws -> [String: Double] {
+        let split = duration - 19
+        let ending = stride(from: split, to: duration, by: 0.125).map(timeline)
+        return try AttemptTrim.suggest(ranked, ending: ending, duration: duration, detail: { start, stop in
+            let frames = stride(from: start, to: stop, by: 0.125).map(timeline)
+            let check = try sendPreview(frames: frames, width: 720, height: 1280,
+                                        start: start, duration: stop - start, fps: 8, revision: 1)
+            guard let release = check.anchor, check.features != nil else { return nil }
+            return AttemptTrim.Detail(frames: frames, release: release)
+        }) {
+            stride(from: 0.0, to: split, by: 0.5).map(timeline)
+        }
+    }
+
+    private static func competingEfforts() throws {
+        for (later, ranked) in [(355.0, [String: Double]()),
+                                (415.0, ["rank": 0.9, "anchorMs": 415000]),
+                                (419.0, ["rank": 0.9, "anchorMs": 419000]),
+                                (419.0, ["rank": 0.2, "anchorMs": 419000]),
+                                (419.0, ["anchorMs": 419000])] {
+            for masked in [0, 1, 2] {
+                let result = try replay(duration: 420, ranked: ranked) { time in
+                    let early = time < 300
+                    let release = early ? 226.0 : later
+                    let frame = pose(time, start: release - 15, release: release)
+                    guard masked == (early ? 1 : 2), time >= release - 15, time <= release else { return frame }
+                    return PoseFrame(t: time, people: 1, left: frame.left, right: nil, torso: frame.torso)
+                }
+                precondition(result == ranked)
+            }
+        }
+    }
+
+    private static func splitBoundary() throws {
+        for release in [30.5, 31, 31.375, 32, 33.375] {
+            let recovered = try replay(duration: 50) { pose($0, start: 12, release: release) }
+            precondition(recovered["trimReleaseMs"] == release * 1000)
+        }
+        for duration in [420.0, 420.125] {
+            let recovered = try replay(duration: duration) { t in
+                if t == 400 || t == 400.5 {
+                    return PoseFrame(t: t, people: 1, left: [0.5, 0.05, 1], right: nil, torso: [0.5, 0.2, 1])
+                }
+                if (400.75...401.135).contains(t) {
+                    return PoseFrame(t: t, people: 1, left: nil, right: nil, torso: [0.5, 0.85, 1])
+                }
+                if t >= 400 {
+                    return PoseFrame(t: t, people: 0, left: nil, right: nil, torso: nil)
+                }
+                return pose(t, start: 209, release: 226)
+            }
+            precondition(recovered["trimReleaseMs"] == 226000)
+        }
+    }
+
+    static func run() throws {
+        try competingEfforts()
+        try splitBoundary()
+        let start = 209.0
+        let release = 226.0
+        let duration = 420.0
+        let split = duration - 19
+        func frame(_ time: Double) -> PoseFrame { pose(time, start: start, release: release) }
+        let lead = stride(from: 0.0, to: split, by: 0.5).map(frame)
+        let ending = stride(from: split, to: duration, by: 0.125).map(frame)
+        var ranges: [ClosedRange<Double>] = []
+        func read(_ lower: Double, _ upper: Double) -> AttemptTrim.Detail {
+            ranges.append(lower...upper)
+            let frames = stride(from: lower, to: upper, by: 0.125).map(frame)
+            return AttemptTrim.Detail(frames: frames, release: release)
+        }
+        let cut = try AttemptTrim.suggest([:], ending: ending, duration: duration, detail: read) { lead }
+        precondition(ranges.count == 1 && ranges[0].contains(release))
+        precondition(ranges[0].upperBound - ranges[0].lowerBound == 19)
+        precondition(cut == ["trimReleaseMs": 226000, "trimStartMs": 207000, "trimEndMs": 228000])
+
+        // The ordinary ending path can also trim a single long take, even if
+        // the approach lasts more than three minutes.
+        let lateLead = lead.map { pose($0.t, start: 383, release: 416) }
+        let late = ending.map { pose($0.t, start: 383, release: 416) }
+        let ranked = ["rank": 0.9, "anchorMs": 416000]
+        let nearEnd = try AttemptTrim.suggest(ranked, ending: late, duration: duration, detail: read) { lateLead }
+        precondition(nearEnd["trimStartMs"] == 381000 && nearEnd["trimEndMs"] == 418000)
+        precondition(nearEnd["rank"] == 0.9 && ranges.count == 1)
+
+        // An unrelated person, another climb, or an incomplete track rules out the edit.
+        let second = ending.map { pose($0.t, start: 403, release: 415) }
+        let extra = lead.map { $0.t == 310 ? PoseFrame(t: 310, people: 2, left: nil, right: nil, torso: nil) : $0 }
+        let gap = lead.filter { !(301..<302).contains($0.t) }
+        for (first, last) in [(lead, second), (extra, ending), (gap, ending)] {
+            let withheld = try AttemptTrim.suggest([:], ending: last, duration: duration, detail: read) { first }
+            precondition(withheld.isEmpty)
+        }
+        let previous = ["anchorMs": 414000.0]
+        let mismatched = try AttemptTrim.suggest(previous, ending: ending, duration: duration, detail: {
+            let frames = read($0, $1).frames
+            return AttemptTrim.Detail(frames: frames, release: release + 2)
+        }) { lead }
+        precondition(mismatched == previous)
+        for retry: AttemptTrim.ReadDetail in [{ _, _ in nil }, { _, _ in throw PoseError.unreadableVideo }] {
+            let unchanged = try AttemptTrim.suggest(previous, ending: ending, duration: duration, detail: retry) { lead }
+            precondition(unchanged == previous)
+        }
+        do {
+            _ = try AttemptTrim.suggest([:], ending: ending, duration: duration,
+                                        detail: { _, _ in throw CancellationError() }) { lead }
+            fatalError("Cancel the detailed read")
+        } catch is CancellationError {}
+        let interrupted = ["unavailable": 1.0]
+        let pending = try AttemptTrim.suggest(interrupted, ending: ending, duration: duration, detail: read) {
+            fatalError("Do not extend an interrupted scan")
+        }
+        precondition(pending == interrupted)
+    }
+}
