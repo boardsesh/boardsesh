@@ -38,15 +38,20 @@ nonisolated enum AttemptTrim {
       guard let samples = observations(lead: lead, ending: ending, duration: duration),
         let effort = try singleEffort(samples, before: split + 2.5) else { return result }
       if landing, let release, !effort.agrees(with: release) { return result }
+      let opening = openingStart(lead, motion: firstMotion())
       if rankedLanding, let release,
         let cut = bounds(lead: lead, ending: ending, samples: samples, release: release,
-                         observedUntil: duration, duration: duration)
+                         observedUntil: duration, duration: duration, opening: opening)
       {
         return proposal(result, cut: cut)
       }
       guard search, let detail else { return result }
       guard let candidate = effort.earlierDrop else {
-        return trimOpening(result, lead: lead, motion: firstMotion(), duration: duration)
+        guard let opening else { return result }
+        var hint = result
+        hint["setupStartMs"] = (opening * 1000).rounded(.down)
+        hint["setupDurationMs"] = (duration * 1000).rounded()
+        return hint
       }
       // Leave four seconds for the landing. A half-second boundary lets us
       // reuse the sparse prefix and read at most one extra 19-second window.
@@ -63,7 +68,7 @@ nonisolated enum AttemptTrim {
       let prefix = Array(lead.prefix { $0.t < start })
       guard let refined = observations(lead: prefix, ending: dense.frames, duration: stop),
         let cut = bounds(lead: prefix, ending: dense.frames, samples: refined, release: release,
-                         observedUntil: stop, duration: duration) else { return result }
+                         observedUntil: stop, duration: duration, opening: opening) else { return result }
       // Only flag a validated earlier cut. Never carry over the ending's
       // rank or anchor, which may describe someone picking up the camera.
       var hint = ["trimReleaseMs": (release * 1000).rounded()]
@@ -78,23 +83,17 @@ nonisolated enum AttemptTrim {
     }
   }
 
-  // With no earlier drop to verify, keep the entire ending. Only shorten
-  // a still opening when the first movement coincides with someone arriving.
+  // Only shorten a still opening when the first movement coincides with someone arriving.
   // Require two distinct torso observations. Never restart after a false start.
-  private static func trimOpening(
-    _ result: [String: Double], lead: [PoseFrame], motion: Double?, duration: Double
-  ) -> [String: Double] {
+  private static func openingStart(_ lead: [PoseFrame], motion: Double?) -> Double? {
     guard let motion, motion >= 3,
       let arrival = lead.firstIndex(where: { $0.people != 0 }),
-      (0...2).contains(lead[arrival].t - motion) else { return result }
+      (0...2).contains(lead[arrival].t - motion) else { return nil }
     let visible = lead[arrival...].prefix { $0.t - lead[arrival].t <= 1.6 }
       .filter { $0.people == 1 && height($0.torso) != nil }
     guard let first = visible.first, let last = visible.last, last.t - first.t >= 0.25
-    else { return result }
-    var hint = result
-    hint["setupStartMs"] = ((motion - 2) * 1000).rounded(.down)
-    hint["setupDurationMs"] = (duration * 1000).rounded()
-    return hint
+    else { return nil }
+    return motion - 2
   }
 
   private static func proposal(_ hint: [String: Double], cut: ClosedRange<Double>) -> [String: Double] {
@@ -258,7 +257,7 @@ nonisolated enum AttemptTrim {
 
   private static func bounds(
     lead: [PoseFrame], ending: [PoseFrame], samples: [PoseFrame],
-    release: Double, observedUntil: Double, duration: Double
+    release: Double, observedUntil: Double, duration: Double, opening: Double?
   ) -> ClosedRange<Double>? {
     let reaches = samples.compactMap(Reach.init)
     let climb = reaches.filter { $0.time <= release + 0.001 }
@@ -277,7 +276,13 @@ nonisolated enum AttemptTrim {
     }
 
     // Leave room for a crouch before the first reach and a step away after landing.
-    let lower = leadIn(frames, before: start, climb: climb)
+    var lower = leadIn(frames, before: start, climb: climb)
+    // A verified landing can still leave minutes of setup if wrists were
+    // hidden on the walk-up. A closer read can also reveal an earlier body.
+    if lower == 0, let opening, let first = frames.first(where: { $0.people != 0 }),
+      opening <= first.t - 2 {
+      lower = opening
+    }
     let upper = min(observedUntil, max(release + 2, landing + 1.25))
     // The close read can end minutes before the movie. Measure time saved
     // against the original while keeping both bounds inside observed footage.
