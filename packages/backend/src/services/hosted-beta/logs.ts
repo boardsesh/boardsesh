@@ -18,7 +18,7 @@ import {
   sql,
 } from 'drizzle-orm';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
-import { QueryBuilder } from 'drizzle-orm/pg-core';
+import { QueryBuilder, unionAll } from 'drizzle-orm/pg-core';
 import { climbVideoOnLogCondition, findCanonicalClimbUuid, notAuroraTwinDuplicate } from '@boardsesh/db/queries';
 import {
   boardseshTicks as ticks,
@@ -245,12 +245,18 @@ const choiceForGoneLog = queryBuilder
       eq(contentPrivacy.ownerId, videos.userId),
     ),
   );
+/** Every uuid of the climb in the video, one merge deep. */
+const climbNames = sql`ARRAY(SELECT ${videos.climbUuid}
+  UNION ALL SELECT merged.canonical_uuid FROM board_climb_aliases merged
+    WHERE merged.board_type = ${videos.boardName} AND merged.alias_uuid = ${videos.climbUuid}
+  UNION ALL SELECT other.alias_uuid FROM board_climb_aliases other
+    WHERE other.board_type = ${videos.boardName} AND other.canonical_uuid = COALESCE((
+      SELECT merged.canonical_uuid FROM board_climb_aliases merged
+      WHERE merged.board_type = ${videos.boardName} AND merged.alias_uuid = ${videos.climbUuid}), ${videos.climbUuid}))`;
 /** Good enough to leave out the many videos that have no log to go on. `findFittingLog` decides. */
 const hasSomeLog = sql`EXISTS (SELECT 1 FROM boardsesh_ticks some_log
-  LEFT JOIN board_climb_aliases log_alias ON log_alias.board_type = some_log.board_type AND log_alias.alias_uuid = some_log.climb_uuid
-  LEFT JOIN board_climb_aliases video_alias ON video_alias.board_type = ${videos.boardName} AND video_alias.alias_uuid = ${videos.climbUuid}
   WHERE some_log.user_id = ${videos.userId} AND some_log.board_type = ${videos.boardName}
-    AND COALESCE(log_alias.canonical_uuid, some_log.climb_uuid) = COALESCE(video_alias.canonical_uuid, ${videos.climbUuid}))`;
+    AND some_log.climb_uuid = ANY(${climbNames}))`;
 
 /**
  * Videos that the server should find a log for, out of a stretch of the table around
@@ -267,9 +273,10 @@ function findVideosToRefit(from: string, now: Date) {
     .from(videos)
     .where(
       and(
-        or(
-          inArray(videos.id, idsFrom(gte(videos.id, from), asc(videos.id))),
-          inArray(videos.id, idsFrom(lt(videos.id, from), desc(videos.id))),
+        // One list, not two with an OR: for that Postgres reads the whole table.
+        inArray(
+          videos.id,
+          unionAll(idsFrom(gte(videos.id, from), asc(videos.id)), idsFrom(lt(videos.id, from), desc(videos.id))),
         ),
         isNotNull(videos.postedAt),
         isNotNull(videos.userId),
