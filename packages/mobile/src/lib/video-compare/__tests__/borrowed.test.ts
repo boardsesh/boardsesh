@@ -94,3 +94,16 @@ it('leaves everything alone when only the trim changed or the phone can not tell
   const files = comparison();
   expect(followEdits(files, { a: film() })).toBe(files);
 });
+
+it('takes the version over from a file that went to their photos since, and sees an edit from before that', () => {
+  const saved = lined();
+  const { a, b } = saved.videos;
+  const file = { ...saved, videos: { a: { ...a, attempt: { id, startMs: 2_000 } }, b } };
+  expect(followEdits(file, { a: film(), b: other })).toEqual(saved);
+  const edited = version({ durationMs: 8_000, edited: true });
+  const now = film({ version: edited, durationMs: 8_000, startMs: 0, endMs: 8_000 });
+  expect(followEdits(file, { a: now, b: other })).toMatchObject({
+    moves: [],
+    videos: { a: { seconds: 8, attempt: { version: edited } } },
+  });
+});

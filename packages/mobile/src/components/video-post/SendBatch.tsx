@@ -97,6 +97,9 @@ export function SendBatch({ archive, clips, onClose }: Props) {
     };
   }, [focused, generation, archive, rulesAccepted]);
 
+  // What they approve here is cut later from the file it is now.
+  useLayoutEffect(() => archive.films.hold(), [archive]);
+
   const current = useCallback(() => mounted.current && archive.current(), [archive]);
   const canStart = useCallback(
     () => current() && visible.current && AppState.currentState === 'active' && !flight.current && !getting.current,

@@ -1039,9 +1039,10 @@
     "intro": "Elles sont enregistrées dans Photos sur cet appareil, quel que soit le compte connecté. Boardsesh garde un lien et une petite image de chacune.",
     "introPrivate": "On n’ouvre que les vidéos que tu filmes ou choisis. On ne scanne pas et on n’analyse pas le reste.",
     "camera": "Elles sont enregistrées dans tes photos quand tu fermes la caméra.",
+    "cameraOff": "L’accès à Photos est désactivé, donc elles restent dans Boardsesh.",
     "taken": "Filmées · {{number}}",
     "keptOff_one": "{{count}} vidéo est seulement dans Boardsesh, car l’accès à Photos est désactivé. Sélectionne-la pour l’exporter.",
-    "keptOff_other": "{{count}} vidéos sont seulement dans Boardsesh, car l’accès à Photos est désactivé. Sélectionne-les pour les exporter.",
+    "keptOff_other": "{{count}} vidéos sont seulement dans Boardsesh, car l’accès à Photos est désactivé. Sélectionne-les une par une pour les exporter.",
     "kept_one": "{{count}} vidéo n’a pas pu être enregistrée dans tes photos. Elle est toujours dans Boardsesh, et on réessaie plus tard.",
     "kept_other": "{{count}} vidéos n’ont pas pu être enregistrées dans tes photos. Elles sont toujours dans Boardsesh, et on réessaie plus tard."
   },
@@ -1049,6 +1050,7 @@
     "title": "Album Boardsesh dans Photos",
     "note": "Regroupe tes vidéos liées dans un album. Il ne prend pas plus de place. Sur un nouvel appareil, un nouvel album est créé, et tu peux supprimer l’ancien dans Photos.",
     "paused": "En pause : il faut l’accès à toutes les photos",
+    "needsAll": "Il faut l’accès à toutes les photos",
     "failed": "L’album n’a pas pu être modifié. Réessaie.",
     "accessTitle": "Donner accès à toutes les photos ?",
     "accessBody": "Apple ne laisse une appli remplir un album que si elle peut voir toutes les photos. On n’ouvre toujours que les vidéos que tu filmes ou choisis."

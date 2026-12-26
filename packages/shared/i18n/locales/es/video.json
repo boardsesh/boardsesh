@@ -1039,9 +1039,10 @@
     "intro": "Se guardan en Fotos de este dispositivo, sea quien sea quien haya iniciado sesión. Boardsesh conserva un enlace y una imagen pequeña de cada uno.",
     "introPrivate": "Solo abrimos los vídeos que grabas o eliges. No escaneamos ni analizamos el resto.",
     "camera": "Se guardan en tus fotos cuando cierras la cámara.",
+    "cameraOff": "El acceso a Fotos está desactivado, así que se quedan en Boardsesh.",
     "taken": "Grabados · {{number}}",
     "keptOff_one": "{{count}} vídeo está solo en Boardsesh porque el acceso a Fotos está desactivado. Selecciónalo para exportarlo.",
-    "keptOff_other": "{{count}} vídeos están solo en Boardsesh porque el acceso a Fotos está desactivado. Selecciónalos para exportarlos.",
+    "keptOff_other": "{{count}} vídeos están solo en Boardsesh porque el acceso a Fotos está desactivado. Selecciónalos de uno en uno para exportarlos.",
     "kept_one": "No se pudo guardar {{count}} vídeo en tus fotos. Sigue en Boardsesh y lo intentaremos más tarde.",
     "kept_other": "No se pudieron guardar {{count}} vídeos en tus fotos. Siguen en Boardsesh y lo intentaremos más tarde."
   },
@@ -1049,6 +1050,7 @@
     "title": "Álbum de Boardsesh en Fotos",
     "note": "Reúne tus vídeos enlazados en un álbum. No ocupa más espacio. En un dispositivo nuevo empieza un álbum nuevo, y puedes borrar el antiguo en Fotos.",
     "paused": "En pausa: necesita acceso a todas las fotos",
+    "needsAll": "Necesita acceso a todas las fotos",
     "failed": "No se pudo cambiar el álbum. Inténtalo de nuevo.",
     "accessTitle": "¿Dar acceso a todas las fotos?",
     "accessBody": "Apple solo deja que una app añada vídeos a un álbum si puede ver todas las fotos. Seguimos abriendo solo los vídeos que grabas o eliges."

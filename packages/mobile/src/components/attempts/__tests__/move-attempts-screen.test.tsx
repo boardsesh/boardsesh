@@ -175,7 +175,12 @@ const openVideo = (id: string) => ({
   onProgress: () => {},
   release: () => {},
 });
-const archive = { owner: 'me', current: () => true, openVideo } as unknown as Archive;
+const archive = {
+  owner: 'me',
+  current: () => true,
+  openVideo,
+  links: { latest: async () => undefined },
+} as unknown as Archive;
 const choice = () => chooser.mock.lastCall?.[0] as Choice;
 const press = (name: string) => fireEvent.click(screen.getByText(name));
 function open(...ids: string[]) {

@@ -12,6 +12,7 @@ import type {
 export function fakeLibrary() {
   const videos = new Map<string, LinkedVideo>();
   const heldLinks = new Set<string>();
+  const settled = new Map<string, number>();
   const state = {
     videos,
     heldLinks,
@@ -40,14 +41,15 @@ export function fakeLibrary() {
     sharedIds: vi.fn(async (links: readonly string[]): Promise<(string | null)[]> => links.map(() => null)),
     fromSharedIds: vi.fn(async (_ids: readonly string[]): Promise<(string | null)[] | null> => null),
     open: vi.fn(),
-    /** Goes by the key, like the phone, so a second try gives the same video. */
+    /** Goes by the key, like the phone, so a second try gives the same video. After `saved` it makes another one. */
     save: vi.fn(async ({ key, takenMs }: { key: string; uri: string; takenMs: number; holder: string }) => {
-      const video = linked('film-' + key, {}, takenMs);
+      const times = settled.get(key) ?? 0;
+      const video = linked('film-' + key + (times ? `-${times + 1}` : ''), {}, takenMs);
       videos.set(video.link, video);
       heldLinks.add(video.link);
       return video;
     }),
-    saved: vi.fn(async (_key: string) => {}),
+    saved: vi.fn(async (key: string) => void settled.set(key, (settled.get(key) ?? 0) + 1)),
     /** Null once they deleted it. */
     album: null as Set<string> | null,
     makeAlbum: vi.fn(async (_title: string) => {

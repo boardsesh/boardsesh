@@ -1,11 +1,15 @@
 import type { MoreSection } from '../../MoreForm.types';
 import type { SettingsTranslate } from '../root/settings-pages';
 
+/**
+ * - `paused`: on, while the phone doesn't let us see all photos any more.
+ * - `needsAll`: they tried to turn it on, and didn't give access to all of them.
+ * - `blocked`: somebody else manages the access, so Settings can't help.
+ */
+export type AlbumTrouble = 'failed' | 'paused' | 'needsAll' | 'blocked';
 export type AlbumState = {
   isOn: boolean;
-  /** On, while the phone doesn't let us see all photos any more. */
-  isPaused: boolean;
-  hasFailed: boolean;
+  trouble: AlbumTrouble | null;
   busy: boolean;
   onChange: (isOn: boolean) => void;
   onOpenSettings: () => void;
@@ -13,8 +17,14 @@ export type AlbumState = {
 
 /** Settings › Videos, on an iPhone or iPad: an album in their photos with all of their linked videos. */
 export function buildAlbumSection(t: SettingsTranslate, state: AlbumState): MoreSection {
-  const { isOn, isPaused, hasFailed, busy, onChange, onOpenSettings } = state;
-  const paused = isPaused ? t('video:album.paused') : undefined;
+  const { isOn, trouble, busy, onChange, onOpenSettings } = state;
+  const says = {
+    failed: t('video:album.failed'),
+    paused: t('video:album.paused'),
+    needsAll: t('video:album.needsAll'),
+    blocked: t('video:linked.photosBlocked'),
+  };
+  const canFix = trouble === 'paused' || trouble === 'needsAll';
   return {
     key: 'album',
     footer: t('video:album.note'),
@@ -23,12 +33,12 @@ export function buildAlbumSection(t: SettingsTranslate, state: AlbumState): More
         kind: 'toggle',
         key: 'album',
         label: t('video:album.title'),
-        subtitle: hasFailed ? t('video:album.failed') : paused,
+        subtitle: trouble ? says[trouble] : undefined,
         value: isOn,
         disabled: busy,
         onValueChange: onChange,
       },
-      ...(isPaused
+      ...(canFix
         ? [
             {
               kind: 'button' as const,

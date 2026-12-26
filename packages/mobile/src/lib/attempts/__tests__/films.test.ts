@@ -61,14 +61,24 @@ async function phone() {
       .all()
       .map(({ key, setting }) => `${String(key).split(':')[0]} ${String(setting)}`);
   const row = async (id: string) => (await archive.list(project)).find((one) => one.id === id);
-  return { archive, catalog, db, film, marks, row, open, retire: () => (isCurrent = false) };
+  return {
+    archive,
+    catalog,
+    db,
+    film,
+    marks,
+    row,
+    open,
+    retire: () => (isCurrent = false),
+    returns: () => (isCurrent = true),
+  };
 }
 
 describe('what was filmed goes to the photos of the climber', () => {
   it('becomes a link, and the file goes once the video plays from there', async () => {
     const { archive, film, marks, row, catalog } = await phone();
     const id = await film('take');
-    expect(marks()).toEqual(['exclude yes', 'film waiting']);
+    expect(marks()).toEqual(['film waiting']);
     expect(await pendingUploads(catalog)).toEqual([]);
     expect(await archive.films.countWaiting()).toBe(1);
     library.open.mockImplementationOnce(() => {
@@ -82,7 +92,7 @@ describe('what was filmed goes to the photos of the climber', () => {
     });
     const heard = vi.fn();
     const stop = subscribeArchive(heard);
-    expect(await archive.films.send()).toEqual({ kept: 0 });
+    await archive.films.send();
     stop();
     expect(library.save).toHaveBeenCalledExactlyOnceWith({
       key: id,
@@ -99,7 +109,7 @@ describe('what was filmed goes to the photos of the climber', () => {
     expect(marks()).toEqual(['exclude yes']);
     expect(heard).toHaveBeenCalled();
 
-    expect(await archive.films.send()).toEqual({ kept: 0 });
+    await archive.films.send();
     expect(library.save).toHaveBeenCalledOnce();
   });
 
@@ -116,9 +126,21 @@ describe('what was filmed goes to the photos of the climber', () => {
     const { archive, film, marks } = await phone();
     await film('take');
     library.allows = 'unasked';
-    expect(await archive.films.send()).toEqual({ kept: 0 });
+    await archive.films.send();
     expect(library.save).not.toHaveBeenCalled();
-    expect(marks()).toEqual(['exclude yes', 'film waiting']);
+    expect(marks()).toEqual(['film waiting']);
+  });
+
+  it('takes over how the phone measures it, so it is found again on a new phone', async () => {
+    const { archive, film, row } = await phone();
+    const id = await film('take');
+    const saved = library.save.getMockImplementation();
+    library.save.mockImplementationOnce(async (video) => {
+      const stored = await saved!(video);
+      return { ...stored, version: { ...stored.version, durationMs: 12_040.4 } };
+    });
+    await archive.films.send();
+    expect(await row(id)).toMatchObject({ link: 'here', durationMs: 12_040 });
   });
 
   it('keeps them here without access, tells that once, and sends them when access is back', async () => {
@@ -127,14 +149,19 @@ describe('what was filmed goes to the photos of the climber', () => {
     archive.sync = { schedule, stop: () => {} } as unknown as PersonalSync;
     const ids = [await film('one'), await film('two')];
     library.allows = 'denied';
-    expect(await archive.films.send()).toEqual({ kept: 2 });
+    await archive.films.send();
     expect(schedule).toHaveBeenCalled();
     // Now personal storage may have them.
     expect(marks()).toEqual(['film refused', 'film refused']);
     expect(await pendingUploads(catalog)).toHaveLength(2);
-    expect(await archive.films.send()).toEqual({ kept: 0 });
+    expect(await archive.films.takeRefused()).toBe(2);
+    expect(marks()).toEqual(['film told', 'film told']);
+    await archive.films.send();
+    expect(await archive.films.takeRefused()).toBe(0);
+    expect(await pendingUploads(catalog)).toHaveLength(2);
+    await archive.films.send();
     library.allows = 'limited';
-    expect(await archive.films.send()).toEqual({ kept: 0 });
+    await archive.films.send();
     expect(await Promise.all(ids.map(async (id) => (await row(id))?.link))).toEqual(['here', 'here']);
     expect(await pendingUploads(catalog)).toEqual([]);
   });
@@ -148,7 +175,8 @@ describe('what was filmed goes to the photos of the climber', () => {
       onProgress: () => {},
       release,
     }));
-    expect(await archive.films.send()).toEqual({ kept: 2 });
+    await archive.films.send();
+    expect(await archive.films.takeRefused()).toBe(2);
     expect(archive.uri(full)).not.toBeNull();
     expect(archive.uri(short)).not.toBeNull();
     expect((await row(short))?.link).toBeUndefined();
@@ -158,7 +186,8 @@ describe('what was filmed goes to the photos of the climber', () => {
     expect(release).toHaveBeenCalledTimes(2);
     // The climber was told. This try is not news.
     library.save.mockRejectedValueOnce(new Error('full'));
-    expect(await archive.films.send()).toEqual({ kept: 0 });
+    await archive.films.send();
+    expect(await archive.films.takeRefused()).toBe(0);
     expect((await row(short))?.link).toBe('here');
   });
 
@@ -183,7 +212,7 @@ describe('what was filmed goes to the photos of the climber', () => {
     const locked = vi.spyOn(files, 'delete').mockImplementation(() => {
       throw new Error('Locked');
     });
-    expect(await archive.films.send()).toEqual({ kept: 0 });
+    await archive.films.send();
     locked.mockRestore();
     expect(files.has(movie)).toBe(true);
     await open().recover();
@@ -208,14 +237,43 @@ describe('a video that somebody needs now', () => {
       letGo = archive.films.hold();
       return saved!(video);
     });
-    expect(await archive.films.send()).toEqual({ kept: 0 });
+    await archive.films.send();
     expect(archive.uri(id)).not.toBeNull();
-    expect(marks()).toEqual(['exclude yes', 'film waiting']);
+    expect(marks()).toEqual(['film waiting']);
     expect(library.saved).not.toHaveBeenCalled();
     letGo();
     await archive.films.send();
     expect(archive.uri(id)).toBeNull();
     expect(library.videos.size).toBe(1);
+  });
+
+  it('stays for as long as the app runs once another app has the file', async () => {
+    const { archive, film, open } = await phone();
+    const [lent, other] = [await film('lent'), await film('other')];
+    archive.films.lend(lent);
+    await archive.films.send();
+    expect(archive.uri(lent)).not.toBeNull();
+    expect(archive.uri(other)).toBeNull();
+    const next = open();
+    await next.recover();
+    await next.films.send();
+    expect(next.uri(lent)).toBeNull();
+  });
+
+  it('holds them until the next screen can', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      const { archive, film } = await phone();
+      const id = await film('take');
+      archive.films.holdBriefly();
+      await archive.films.send();
+      expect(archive.uri(id)).not.toBeNull();
+      vi.runAllTimers();
+      await archive.films.send();
+      expect(archive.uri(id)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('waits while it plays', async () => {
@@ -253,7 +311,7 @@ describe('a video that has nothing to go for any more', () => {
       store.run(late);
       return saved!(video);
     });
-    expect(await archive.films.send()).toEqual({ kept: 0 });
+    await archive.films.send();
     expect(library.save).toHaveBeenCalledOnce();
     expect(archive.uri(stored)).not.toBeNull();
     expect(archive.uri(late)).not.toBeNull();
@@ -265,21 +323,69 @@ describe('a video that has nothing to go for any more', () => {
     const id = await film('take');
     // Not recognised when they picked it, so there are two.
     await archive.links.add([linked('film-' + id, { durationMs: 20_000 })]);
-    expect(await archive.films.send()).toEqual({ kept: 1 });
+    await archive.films.send();
+    expect(await archive.films.takeRefused()).toBe(1);
     expect((await row(id))?.link).toBeUndefined();
     expect(archive.uri(id)).not.toBeNull();
   });
 
-  it('waits for its climber when they sign out during the save', async () => {
-    const { archive, film, marks, retire } = await phone();
-    await film('take');
+  it('waits for its climber when they sign out during the save, and is one video then', async () => {
+    const { archive, film, marks, retire, returns, open, row } = await phone();
+    const id = await film('take');
     const saved = library.save.getMockImplementation();
     library.save.mockImplementationOnce(async (video) => {
       retire();
       return saved!(video);
     });
     await expect(archive.films.send()).rejects.toThrow();
-    expect(marks()).toEqual(['exclude yes', 'film waiting']);
+    expect(marks()).toEqual(['film waiting']);
     expect(library.saved).not.toHaveBeenCalled();
+    returns();
+    const next = open();
+    await next.recover();
+    await next.films.send();
+    expect(library.videos.size).toBe(1);
+    expect((await row(id))?.link).toBe('here');
+  });
+});
+
+describe('what the climber still has to hear', () => {
+  it('is kept until there is a screen for it, whoever tried', async () => {
+    const { archive, film, open, marks } = await phone();
+    await film('take');
+    library.save.mockRejectedValue(new Error('full'));
+    await archive.films.send();
+    await archive.films.send();
+    expect(marks()).toEqual(['film refused']);
+    const next = open();
+    await next.recover();
+    expect(await next.films.takeRefused()).toBe(1);
+    expect(await next.films.takeRefused()).toBe(0);
+  });
+
+  it('is nothing when links were turned off, and they go once it is on again', async () => {
+    const { archive, film, marks, catalog } = await phone();
+    const id = await film('take');
+    await archive.films.keepHere({ quietly: true });
+    expect(marks()).toEqual(['film told']);
+    expect(await archive.films.takeRefused()).toBe(0);
+    expect(await pendingUploads(catalog)).toHaveLength(1);
+    await archive.films.send();
+    expect(archive.uri(id)).toBeNull();
+  });
+
+  it('keeps personal storage away for as long as another try is going on', async () => {
+    const { archive, film, catalog, marks } = await phone();
+    const id = await film('take');
+    await archive.films.keepHere({ quietly: true });
+    library.save.mockImplementationOnce(async () => {
+      expect(marks()).toEqual(['film again']);
+      expect(await pendingUploads(catalog, id)).toEqual([]);
+      throw new Error('full');
+    });
+    await archive.films.send();
+    expect(marks()).toEqual(['film told']);
+    expect(await pendingUploads(catalog, id)).toHaveLength(1);
+    expect(await pendingUploads(catalog, 'another')).toEqual([]);
   });
 });

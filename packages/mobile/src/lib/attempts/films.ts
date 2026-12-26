@@ -9,7 +9,7 @@ import type { Archive } from './archive';
 import { parseRow, type Catalog } from './catalog';
 import { notifyArchive } from './changes';
 import { finishDrop } from './copies';
-import { linkRows, videoKey } from './link-rows';
+import { linkRows, measureAgain, videoKey } from './link-rows';
 import { ordered } from './link-version';
 import { readMedia } from './types';
 
@@ -32,21 +32,25 @@ const setPreference = ({ db }: Catalog, key: string, setting: string) =>
 const clearPreference = ({ db }: Catalog, key: string) => db.runAsync('DELETE FROM preferences WHERE key=?', [key]);
 
 /**
- * Written together with a new recording, so an app that ends right after it still knows. Until it is in their
- * photos personal storage leaves it alone, or it would hold a second one.
+ * Where a video is on its way.
+ * - `waiting`: nobody has tried, or the first try is going on. `again`: another try is.
+ * - `refused`: the phone didn't take it, and the climber still has to hear that. `told`: they did.
+ * Personal storage may have the last two, and keeps away from the others (`pendingUploads`), or there would be two.
  */
-export async function markFilm(catalog: Catalog, id: string) {
-  await setPreference(catalog, exclusion + id, 'yes');
-  await setPreference(catalog, film + id, 'waiting');
-}
+type Mark = 'waiting' | 'again' | 'refused' | 'told';
+const whileTrying: Record<Mark, Mark> = { waiting: 'waiting', refused: 'waiting', again: 'again', told: 'again' };
+const whenRefused: Record<Mark, Mark> = { waiting: 'refused', refused: 'refused', again: 'told', told: 'told' };
+
+/** Written together with a new recording, so an app that ends right after it still knows. */
+export const markFilm = (catalog: Catalog, id: string) => setPreference(catalog, film + id, 'waiting');
 
 /**
  * The videos that were filmed in Boardsesh, on their way to the climber's photos. A mark in `preferences` says
- * which ones. `waiting`: nobody has tried. `refused`: the phone didn't take it. That one may go to personal
- * storage meanwhile, and until it does every return to the app tries again.
+ * which ones. One that the phone didn't take is tried again each time the app comes back.
  */
 export class Films {
   private holds = 0;
+  private readonly lent = new Set<string>();
   private last: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly archive: Archive) {}
@@ -64,55 +68,69 @@ export class Films {
     };
   }
 
-  private marked(setting?: 'waiting') {
-    return this.archive.run(async () => {
-      const rows = await this.archive.catalog.db.getAllAsync<{ id: string; setting: string }>(
-        `SELECT substr(key,${film.length + 1}) AS id,setting FROM preferences
-         WHERE key>='${film}' AND key<'film;' ORDER BY rowid`,
-        [],
-      );
-      return rows.filter((row) => !setting || row.setting === setting);
-    });
+  /** For the moment until the next screen is open, which then holds them by itself. */
+  holdBriefly() {
+    setTimeout(this.hold(), 5_000);
   }
 
-  /** Filmed, and not yet offered to the phone. One that still has to be reviewed doesn't count. */
+  /** Another app has the file now, and nobody hears when it is done. It stays until the app starts again. */
+  lend(id: string) {
+    this.lent.add(id);
+  }
+
+  private marked(...marks: Mark[]) {
+    return this.archive.run(() =>
+      this.archive.catalog.db.getAllAsync<{ id: string; mark: Mark }>(
+        `SELECT substr(key,${film.length + 1}) AS id,setting AS mark FROM preferences
+         WHERE key>='${film}' AND key<'film;' AND setting IN (SELECT value FROM json_each(?)) ORDER BY rowid`,
+        [JSON.stringify(marks)],
+      ),
+    );
+  }
+
+  /** One that still has to be reviewed doesn't count. */
+  private async listed(...marks: Mark[]) {
+    const marked = await this.marked(...marks);
+    return this.archive.run(() => this.archive.catalog.byIds(marked.map(({ id }) => id)));
+  }
+
+  /** Filmed, and not yet with the phone. */
   async countWaiting(): Promise<number> {
-    const waiting = await this.marked('waiting');
-    const clips = await this.archive.run(() => this.archive.catalog.byIds(waiting.map(({ id }) => id)));
-    return clips.length;
+    return (await this.listed('waiting', 'again')).length;
   }
 
-  /** They stay in Boardsesh for now, so personal storage may have them. Answers how many. */
-  async keepHere(): Promise<number> {
-    const waiting = await this.countWaiting();
-    for (const { id } of await this.marked('waiting')) {
-      await this.refuse(id);
+  /** How many stayed in Boardsesh that the climber didn't know about. Each is only counted once. */
+  async takeRefused(): Promise<number> {
+    const refused = await this.listed('refused');
+    for (const { id } of refused) {
+      await this.change(id, () => 'told');
     }
-    this.archive.sync?.schedule();
-    return waiting;
+    return refused.length;
   }
 
-  private refuse(id: string) {
+  /** They stay in Boardsesh for now, so personal storage may have them. `quietly` when there is nothing to tell. */
+  async keepHere({ quietly = false } = {}): Promise<void> {
+    const waiting = await this.marked('waiting', 'again');
+    for (const { id } of waiting) {
+      await this.change(id, (mark) => (quietly ? 'told' : whenRefused[mark]));
+    }
+    if (waiting.length) {
+      this.archive.sync?.schedule();
+    }
+  }
+
+  private change(id: string, next: (mark: Mark) => Mark) {
     const { archive } = this;
     return archive.run(async () => {
-      const { catalog } = archive;
-      if ((await catalog.setting(film + id)) === undefined || (await this.isLink(id))) {
-        return;
+      const mark = (await archive.catalog.setting(film + id)) as Mark | undefined;
+      if (mark !== undefined) {
+        await setPreference(archive.catalog, film + id, next(mark));
       }
-      await setPreference(catalog, film + id, 'refused');
-      await clearPreference(catalog, exclusion + id);
     });
   }
 
-  private async isLink(id: string) {
-    return !!(await this.archive.catalog.find(id))?.link;
-  }
-
-  /**
-   * Hands the videos to the phone, one at a time. Never asks for access: without an answer from the climber they
-   * wait. Answers how many of the new ones stay in Boardsesh.
-   */
-  send(): Promise<{ kept: number }> {
+  /** Hands the videos to the phone, one at a time. Never asks for access: without an answer they wait. */
+  send(): Promise<void> {
     const sending = this.last.then(() => this.sendAll());
     this.last = sending.catch(() => {});
     return sending;
@@ -121,42 +139,39 @@ export class Films {
   private async sendAll() {
     const { archive } = this;
     const library = videoLibrary;
-    let kept = 0;
     if (!library || this.holds || !archive.current()) {
-      return { kept };
+      return;
     }
-    const films = await this.marked();
+    const films = await this.marked('waiting', 'again', 'refused', 'told');
     if (!films.length) {
-      return { kept };
+      return;
     }
     const access = await library.access();
     if (access === 'unasked') {
-      return { kept };
+      return;
     }
     if (!canRead(access)) {
-      return { kept: await this.keepHere() };
+      await this.keepHere();
+      return;
     }
-    let isAnySent = false;
-    for (const { id, setting } of films) {
+    const outcomes = new Set<Outcome>();
+    for (const { id, mark } of films) {
       if (this.holds || !archive.current()) {
         break;
       }
       // Android holds a link before the archive knows it, and the sweep must not give that one back.
-      const outcome = await archive.links.arrange(() => this.sendOne(library, id));
-      isAnySent ||= outcome === 'sent';
-      kept += outcome === 'kept' && setting === 'waiting' ? 1 : 0;
+      outcomes.add(await archive.links.arrange(() => this.sendOne(library, id, mark)));
     }
-    if (isAnySent) {
+    if (outcomes.has('sent')) {
       notifyArchive();
       archive.links.added();
     }
-    if (kept) {
+    if (outcomes.has('kept')) {
       archive.sync?.schedule();
     }
-    return { kept };
   }
 
-  private async sendOne(library: VideoLibrary, id: string): Promise<Outcome> {
+  private async sendOne(library: VideoLibrary, id: string, before: Mark): Promise<Outcome> {
     const { archive } = this;
     const found = await archive.run(() => this.find(id));
     if (found === 'forget' || found === 'later') {
@@ -167,11 +182,15 @@ export class Films {
       // The same key gives the same video, wherever an earlier try ended.
       const video = await library.save({ key: id, uri, takenMs, holder: archive.key });
       await this.check(library, video, durationMs);
-      return await this.finish(library, id, await archive.run(() => this.replace(id, video)));
+      const outcome = await archive.run(() => this.replace(id, video));
+      if (outcome === 'later') {
+        await this.change(id, () => before);
+      }
+      return await this.finish(library, id, outcome);
     } catch {
       // The archive closes with the account. Then it waits for its climber.
       archive.assertCurrent();
-      await this.refuse(id);
+      await this.change(id, (mark) => whenRefused[mark]);
       return 'kept';
     }
   }
@@ -194,7 +213,6 @@ export class Films {
         // Filmed while they signed out, and not yet on a climb.
         return 'later';
       }
-      await clearPreference(catalog, exclusion + id);
       await clearPreference(catalog, film + id);
       return 'forget';
     }
@@ -208,13 +226,14 @@ export class Films {
       return 'later';
     }
     // Before the phone has it, so personal storage doesn't start with it meanwhile.
-    await setPreference(catalog, exclusion + id, 'yes');
+    const mark = (await catalog.setting(film + id)) as Mark;
+    await setPreference(catalog, film + id, whileTrying[mark]);
     const { recordedAt, durationMs } = parseRow(row);
     return { uri, takenMs: recordedAt, durationMs };
   }
 
   private isFree(id: string) {
-    return !this.holds && !this.archive.links.isOpen(id);
+    return !this.holds && !this.lent.has(id) && !this.archive.links.isOpen(id);
   }
 
   /** The file goes after this, so what the phone has must really play. */
@@ -237,7 +256,6 @@ export class Films {
     const row = await catalog.find(id);
     if (row && !row.link && (row.digest !== null || row.synced !== null)) {
       // Personal storage began with it before we could tell it not to.
-      await clearPreference(catalog, exclusion + id);
       await clearPreference(catalog, film + id);
       return 'forget';
     }
@@ -256,7 +274,10 @@ export class Films {
         "INSERT INTO sources(id,link,version,state,copy,copyVersion) VALUES (?,?,?,'here','removing',?)",
         [id, link, stored, stored],
       );
+      await setPreference(catalog, exclusion + id, 'yes');
       await clearPreference(catalog, film + id);
+      // The phone can measure it a little differently, and by its own measure it is found again on a new phone.
+      await measureAgain(catalog, id, version);
     });
     // The file is still there when this fails, for example because the phone was locked.
     await finishDrop(archive, id).catch(() => {});

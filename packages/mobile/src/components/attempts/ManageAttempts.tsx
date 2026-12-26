@@ -79,6 +79,7 @@ export function ManageAttempts({ archive, selected, displayed, run, tell, begin,
         return;
       }
       const { shareAsync } = await import('expo-sharing');
+      archive.films.lend(one.id);
       const uri = await archive.download(one.id);
       if (archive.current()) {
         await shareAsync(uri, { mimeType: 'video/mp4' });

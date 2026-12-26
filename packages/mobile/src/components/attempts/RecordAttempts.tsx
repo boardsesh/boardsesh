@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { AppState, BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
+import { canRead } from '../../lib/attempts/cant-play';
 import { reserveLateTake } from '../../lib/attempts/late-take';
 import { loadBoardCodeCamera, type BoardCodeCamera } from '../../lib/board-code-scanner/camera-module';
 import { useRecheckOnForeground } from '../../lib/board-code-scanner/use-recheck-on-foreground';
@@ -20,6 +21,7 @@ import { formatClock } from '../video-compare/format-clock';
 import type { MyAttemptsProps } from './MyAttempts';
 import { discardCachedVideo, saveTake } from './attempt-import';
 import { useFilmsToPhotos } from './use-films-to-photos';
+import { usePhotoAccess } from './use-photo-access';
 
 type Take = { uri: string; started: number; preserve: (uri: string) => void };
 type Stage = 'ready' | 'recording' | 'stopping' | 'saving';
@@ -46,6 +48,8 @@ function Capture({ archive, project, onClose, camera }: MyAttemptsProps & { came
   const { brandColors, systemColors } = useTheme();
   const focused = useIsFocused();
   const isFilm = useFilmsToPhotos();
+  const { access } = usePhotoAccess();
+  const isPhotosOff = access !== null && access !== 'unasked' && !canRead(access);
   const [active, setActive] = useState(AppState.currentState === 'active');
   const cameraRef = useRef<ComponentRef<typeof CameraView>>(null);
   const [ready, setReady] = useState(false);
@@ -278,7 +282,7 @@ function Capture({ archive, project, onClose, camera }: MyAttemptsProps & { came
         </Text>
         {isFilm ? (
           <Text variant="subheadline" color={systemColors.secondaryLabel}>
-            {t('filmed.camera')}
+            {isPhotosOff ? t('filmed.cameraOff') : t('filmed.camera')}
           </Text>
         ) : null}
       </ScrollView>

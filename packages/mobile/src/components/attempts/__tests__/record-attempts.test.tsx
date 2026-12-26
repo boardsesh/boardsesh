@@ -18,6 +18,7 @@ const phone = vi.hoisted(() => ({
   current: vi.fn(),
   preserve: vi.fn(),
   confirmDiscard: vi.fn(),
+  access: 'all' as string | null,
   isFilm: false,
   reserve: vi.fn(),
   hold: vi.fn(),
@@ -76,6 +77,8 @@ vi.mock('../../Text', () => ({ Text: ({ children }: Container) => <span>{childre
 vi.mock('../../SheetTopBar', () => ({
   SheetTopBar: ({ leading }: { leading: { onPress: () => void } }) => <button onClick={leading.onPress}>Back</button>,
 }));
+vi.mock('../../../../modules/video-intake/src/library', () => ({}));
+vi.mock('../use-photo-access', () => ({ usePhotoAccess: () => ({ access: phone.access }) }));
 vi.mock('../use-films-to-photos', () => ({ useFilmsToPhotos: () => phone.isFilm }));
 vi.mock('../attempt-import', () => ({ saveTake: phone.save, discardCachedVideo: phone.discard }));
 
@@ -87,6 +90,7 @@ const capture = () => <RecordAttempts archive={archive} project={project} onClos
 beforeEach(() => {
   vi.resetAllMocks();
   phone.focused = true;
+  phone.access = 'all';
   phone.current.mockReturnValue(true);
   phone.isFilm = false;
   phone.hold.mockReturnValue(phone.letGo);
@@ -230,6 +234,19 @@ describe('a take that goes to the photos of the climber', () => {
     expect(phone.letGo).not.toHaveBeenCalled();
     view.unmount();
     expect(phone.letGo).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['unasked', 'filmed.camera'],
+    ['limited', 'filmed.camera'],
+    [null, 'filmed.camera'],
+    ['denied', 'filmed.cameraOff'],
+    ['blocked', 'filmed.cameraOff'],
+  ])('says where it goes when access is %s', (access, words) => {
+    phone.isFilm = true;
+    phone.access = access;
+    render(capture());
+    expect(screen.getByText(words)).toBeTruthy();
   });
 
   it('is not promised where the phone does not take it', () => {

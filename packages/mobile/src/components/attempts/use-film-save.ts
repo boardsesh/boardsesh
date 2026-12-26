@@ -3,43 +3,74 @@ import { useTranslation } from 'react-i18next';
 import { videoLibrary } from '../../../modules/video-intake/src/library';
 import { canRead } from '../../lib/attempts/cant-play';
 import type { Archive } from '../../lib/attempts/use-archive';
+import { useFilmsToPhotos } from './use-films-to-photos';
+
+type Options = {
+  isFilming: boolean;
+  /** It opens with a video playing, and nothing may take that away. */
+  startsPlaying: boolean;
+  setNotice: (words: string) => void;
+};
 
 /**
  * Once the camera is closed, what was filmed goes to the climber's photos. The phone's question only comes now,
- * because over the camera it would end a take.
+ * because over the camera it would end a take. Opening their attempts does the same for videos that still wait,
+ * and says what stayed in Boardsesh while nobody was looking.
  */
-export function useFilmSave(archive: Archive, isFilming: boolean, setNotice: (words: string) => void) {
+export function useFilmSave(archive: Archive, { isFilming, startsPlaying, setNotice }: Options) {
   const { t } = useTranslation('video');
+  const isOn = useFilmsToPhotos();
   const [isAsking, setAsking] = useState(false);
-
-  const save = useCallback(async () => {
-    const { kept } = await archive.films.send();
-    const access = kept ? await videoLibrary?.access() : null;
-    if (access && archive.current()) {
-      setNotice(canRead(access) ? t('filmed.kept', { count: kept }) : t('filmed.keptOff', { count: kept }));
-    }
-  }, [archive, setNotice, t]);
-
-  const wasFilming = useRef(false);
+  const isHere = useRef(false);
   useEffect(() => {
-    if (isFilming || !wasFilming.current) {
-      wasFilming.current = isFilming;
-      return;
-    }
-    wasFilming.current = false;
-    const closed = async () => {
-      if (!videoLibrary || !(await archive.films.countWaiting())) {
+    isHere.current = true;
+    return () => {
+      isHere.current = false;
+    };
+  }, []);
+
+  /** Each of them is told once, so only while there is a screen to tell it on. */
+  const tell = useCallback(
+    async (isWanted: () => boolean) => {
+      const access = await videoLibrary?.access();
+      if (!access || !isWanted() || !archive.current()) {
         return;
       }
-      if ((await videoLibrary.access()) === 'unasked') {
-        setAsking(true);
-      } else {
-        await save();
+      const count = await archive.films.takeRefused();
+      if (count) {
+        setNotice(canRead(access) ? t('filmed.kept', { count }) : t('filmed.keptOff', { count }));
       }
+    },
+    [archive, setNotice, t],
+  );
+
+  const waitsForCamera = useRef(startsPlaying);
+  useEffect(() => {
+    if (isFilming) {
+      waitsForCamera.current = false;
+    }
+    if (isFilming || !isOn || waitsForCamera.current) {
+      return;
+    }
+    let isCurrent = true;
+    const check = async () => {
+      const isUnasked = (await videoLibrary?.access()) === 'unasked';
+      if (isUnasked && (await archive.films.countWaiting())) {
+        // They can have opened the camera again by now.
+        if (isCurrent) {
+          setAsking(true);
+        }
+        return;
+      }
+      await archive.films.send();
+      await tell(() => isCurrent);
     };
     // They play from Boardsesh meanwhile, and the next return to the app tries again.
-    void closed().catch(() => {});
-  }, [archive, isFilming, save]);
+    void check().catch(() => {});
+    return () => {
+      isCurrent = false;
+    };
+  }, [archive, isFilming, isOn, tell]);
 
   const answer = useCallback(
     async (isFine: boolean) => {
@@ -47,20 +78,18 @@ export function useFilmSave(archive: Archive, isFilming: boolean, setNotice: (wo
         if (isFine) {
           await videoLibrary?.ask({ readChosen: false });
           setAsking(false);
-          await save();
-          return;
+          await archive.films.send();
+        } else {
+          await archive.films.keepHere();
         }
-        const count = await archive.films.keepHere();
-        if (count && archive.current()) {
-          setNotice(t('filmed.keptOff', { count }));
-        }
+        await tell(() => isHere.current);
       } catch {
         // The phone's question didn't open. They wait for the next time.
       } finally {
         setAsking(false);
       }
     },
-    [archive, save, setNotice, t],
+    [archive, tell],
   );
   return { isAsking, answer };
 }

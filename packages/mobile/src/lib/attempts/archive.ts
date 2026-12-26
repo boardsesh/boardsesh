@@ -154,12 +154,16 @@ export class Archive {
     return openVideo(this, id, options);
   }
 
-  markDamaged(id: string) {
+  /** False for one that isn't: a video that became a link has no file any more. */
+  markDamaged(id: string): Promise<boolean> {
     return this.run(async () => {
-      if ((await this.catalog.find(id))?.state === 'ready') {
+      const row = await this.catalog.find(id);
+      const isDamaged = row?.state === 'ready' && !row.link;
+      if (isDamaged) {
         this.damaged.add(id);
         await this.catalog.setState(id, 'missing');
       }
+      return isDamaged;
     });
   }
 

@@ -28,7 +28,13 @@ const known = (changes: Partial<Known> = {}): Known => ({
 function AlbumPage({ isPaused = false }: { isPaused?: boolean }) {
   const { t } = useTranslation('common');
   const [isOn, setIsOn] = useState(true);
-  const album = { isOn, isPaused, hasFailed: false, busy: false, onChange: setIsOn, onOpenSettings: noop };
+  const album = {
+    isOn,
+    trouble: isPaused ? ('paused' as const) : null,
+    busy: false,
+    onChange: setIsOn,
+    onOpenSettings: noop,
+  };
   return <MoreForm model={{ sections: [buildAlbumSection(t, album)] }} />;
 }
 

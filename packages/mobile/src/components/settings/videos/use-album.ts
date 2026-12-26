@@ -1,17 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform } from 'react-native';
-import { videoLibrary } from '../../../../modules/video-intake/src/library';
+import { videoLibrary, type LibraryAccess } from '../../../../modules/video-intake/src/library';
 import { useArchiveRevision, type Archive } from '../../../lib/attempts/use-archive';
 import { openAppSettings } from '../../../lib/open-app-settings';
 import { useConfirm } from '../../../providers/dialog-provider';
 import { useFeatureFlag } from '../../../providers/feature-flags-provider';
 import type { MoreSection } from '../../MoreForm.types';
 import { usePhotoAccess } from '../../attempts/use-photo-access';
-import { buildAlbumSection } from './album-section';
+import { buildAlbumSection, type AlbumTrouble } from './album-section';
 
 /** The album is the climber's, in an app of theirs, so it has our name in every language. */
 const title = 'Boardsesh';
+
+function troubleOf(isOn: boolean, wanted: boolean, failed: boolean, access: LibraryAccess | null): AlbumTrouble | null {
+  if (failed) {
+    return 'failed';
+  }
+  if (!(isOn || wanted) || access === null || access === 'all') {
+    return null;
+  }
+  if (access === 'blocked') {
+    return 'blocked';
+  }
+  return isOn ? 'paused' : 'needsAll';
+}
 
 /** The switch for an album in their photos with all of their linked videos. Null where there is none. */
 export function useAlbum(archive: Archive | null): MoreSection | null {
@@ -24,6 +37,8 @@ export function useAlbum(archive: Archive | null): MoreSection | null {
   const [known, setKnown] = useState<{ archive: Archive; isOn: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  /** They tried to turn it on, and it couldn't. */
+  const [wanted, setWanted] = useState(false);
   const working = useRef(false);
   const canHave = Platform.OS === 'ios' && videoLibrary !== null;
   useEffect(() => {
@@ -46,23 +61,28 @@ export function useAlbum(archive: Archive | null): MoreSection | null {
   const { isOn } = known;
 
   const turnOn = async () => {
-    let now = await refresh();
-    if (now === 'unasked') {
-      now = (await videoLibrary?.ask({ readChosen: false }))?.access ?? now;
-      await refresh();
+    const before = await refresh();
+    const isUnasked = before === 'unasked';
+    if (isUnasked || before === 'limited' || before === 'denied') {
+      const goesOn = await confirm({
+        title: t('album.accessTitle'),
+        message: t('album.accessBody'),
+        confirmLabel: isUnasked ? t('linked.continue') : t('linked.openSettings'),
+        cancelLabel: common('actions.cancel'),
+      });
+      if (!goesOn) {
+        return;
+      }
+      if (!isUnasked) {
+        await openAppSettings();
+        return;
+      }
+      await videoLibrary?.ask({ readChosen: false });
     }
-    if (now === 'all') {
+    if ((await refresh()) === 'all') {
       await archive.album.turnOn(title);
-      return;
-    }
-    const opens = await confirm({
-      title: t('album.accessTitle'),
-      message: t('album.accessBody'),
-      confirmLabel: t('linked.openSettings'),
-      cancelLabel: common('actions.cancel'),
-    });
-    if (opens) {
-      await openAppSettings();
+    } else {
+      setWanted(true);
     }
   };
   const change = async (next: boolean) => {
@@ -72,6 +92,7 @@ export function useAlbum(archive: Archive | null): MoreSection | null {
     working.current = true;
     setBusy(true);
     setFailed(false);
+    setWanted(false);
     try {
       await (next ? turnOn() : archive.album.turnOff());
     } catch {
@@ -83,8 +104,7 @@ export function useAlbum(archive: Archive | null): MoreSection | null {
   };
   return buildAlbumSection(common, {
     isOn,
-    isPaused: isOn && access !== null && access !== 'all',
-    hasFailed: failed,
+    trouble: troubleOf(isOn, wanted, failed, access),
     busy,
     onChange: (next) => void change(next),
     onOpenSettings: () => void openAppSettings(),

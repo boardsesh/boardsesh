@@ -23,6 +23,7 @@ const phone = vi.hoisted(() => ({
   list: { changed: vi.fn(), save: vi.fn() },
   album: { changed: vi.fn(), sync: vi.fn() },
   send: vi.fn(),
+  keepHere: vi.fn(),
 }));
 vi.mock('../../../providers/auth-provider', () => ({
   useAuth: () => ({ isAuthenticated: true, isLoading: false }),
@@ -57,7 +58,8 @@ beforeEach(() => {
   phone.links = undefined;
   phone.wake.mockResolvedValue(undefined);
   phone.album.sync.mockResolvedValue(undefined);
-  phone.send.mockResolvedValue({ kept: 0 });
+  phone.send.mockResolvedValue(undefined);
+  phone.keepHere.mockResolvedValue(undefined);
   phone.start.mockResolvedValue(undefined);
   phone.follow.mockReturnValue(phone.unfollow);
   phone.open.mockImplementation(async (current: () => boolean) => {
@@ -66,7 +68,7 @@ beforeEach(() => {
       close: phone.close,
       links: { wake: phone.wake, list: phone.list },
       album: phone.album,
-      films: { send: phone.send },
+      films: { send: phone.send, keepHere: phone.keepHere },
       sync: null as null | { foreground: typeof phone.foreground; stop: typeof phone.stop; start: typeof phone.start },
       enablePersonalStorage() {
         archive.sync = { foreground: phone.foreground, stop: phone.stop, start: phone.start };
@@ -127,6 +129,15 @@ describe('archive account and cloud lifetimes', () => {
     expect(phone.send).toHaveBeenCalledOnce();
     act(() => phone.state('active'));
     expect(phone.send).toHaveBeenCalledTimes(2);
+    expect(phone.keepHere).not.toHaveBeenCalled();
+  });
+
+  it('lets personal storage have them once links are turned off, and sends none', async () => {
+    phone.links = false;
+    render(<ArchiveRuntime />);
+    await waitFor(() => expect(phone.keepHere).toHaveBeenCalledExactlyOnceWith({ quietly: true }));
+    act(() => phone.state('active'));
+    expect(phone.send).not.toHaveBeenCalled();
   });
 
   it('allows a camera session to keep its archive when the cloud flag arrives or turns off', async () => {

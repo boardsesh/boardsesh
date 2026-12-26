@@ -8,6 +8,7 @@ const phone = vi.hoisted(() => ({
   mayLink: true,
   access: 'all',
   sure: true,
+  question: vi.fn(),
   library: { access: vi.fn(), ask: vi.fn() },
   settings: vi.fn(),
 }));
@@ -26,7 +27,12 @@ vi.mock('react-i18next', () => {
 vi.mock('../../../../../modules/video-intake/src/library', () => ({ videoLibrary: phone.library }));
 vi.mock('../../../../lib/attempts/use-archive', () => ({ useArchiveRevision: () => 0 }));
 vi.mock('../../../../lib/open-app-settings', () => ({ openAppSettings: phone.settings }));
-vi.mock('../../../../providers/dialog-provider', () => ({ useConfirm: () => async () => phone.sure }));
+vi.mock('../../../../providers/dialog-provider', () => ({
+  useConfirm: () => async (asked: { confirmLabel: string }) => {
+    phone.question(asked.confirmLabel);
+    return phone.sure;
+  },
+}));
 vi.mock('../../../../providers/feature-flags-provider', () => ({ useFeatureFlag: () => phone.mayLink }));
 import { useAlbum } from '../use-album';
 
@@ -84,9 +90,50 @@ it('lets the phone ask when it never has', async () => {
   });
   const { flip } = await shown();
   await flip(true);
+  expect(phone.question).toHaveBeenCalledExactlyOnceWith('linked.continue');
   expect(phone.library.ask).toHaveBeenCalledExactlyOnceWith({ readChosen: false });
   expect(album.turnOn).toHaveBeenCalledOnce();
 });
+
+it('explains itself before the phone asks, and a no there ends it', async () => {
+  phone.access = 'unasked';
+  phone.sure = false;
+  const { flip, toggle } = await shown();
+  await flip(true);
+  expect(phone.library.ask).not.toHaveBeenCalled();
+  expect(toggle().subtitle).toBeUndefined();
+});
+
+it.each(['limited', 'denied'])(
+  'says what it needs after they answered the phone with %s, without a new question',
+  async (access) => {
+    phone.access = 'unasked';
+    phone.library.ask.mockImplementation(async () => {
+      phone.access = access;
+    });
+    const { page, flip, toggle } = await shown();
+    await flip(true);
+    expect(phone.question).toHaveBeenCalledOnce();
+    expect(album.turnOn).not.toHaveBeenCalled();
+    expect(toggle()).toMatchObject({ value: false, subtitle: 'video:album.needsAll' });
+    expect(page.result.current?.rows[1]).toMatchObject({ kind: 'button', key: 'album-access' });
+  },
+);
+
+it.each([true, false])(
+  'sends nobody to Settings when somebody else manages the access, turned on: %s',
+  async (isOn) => {
+    phone.access = 'blocked';
+    album.isOn.mockResolvedValue(isOn);
+    const { page, flip, toggle } = await shown();
+    if (!isOn) {
+      await flip(true);
+    }
+    expect(phone.question).not.toHaveBeenCalled();
+    expect(toggle().subtitle).toBe('video:linked.photosBlocked');
+    expect(page.result.current?.rows).toHaveLength(1);
+  },
+);
 
 it.each([true, false])('explains why it needs all photos, and only opens Settings for a yes: %s', async (sure) => {
   phone.access = 'limited';

@@ -128,6 +128,7 @@ export const archive = {
   key: 'one',
   current: () => phone.current,
   uri: (id: string) => 'private-' + id,
+  films: { hold: () => () => {} },
 } as unknown as Archive;
 export const clip = (id: string, patch: Partial<Attempt> = {}): Attempt => ({
   id,

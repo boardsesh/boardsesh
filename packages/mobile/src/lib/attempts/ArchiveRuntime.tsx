@@ -17,7 +17,7 @@ let closing = Promise.resolve();
 /** openArchive checks native availability on older binaries. Never surface a native error carrying a path. */
 export function ArchiveRuntime() {
   const personal = useFeatureFlag('attempt-personal-storage') === true;
-  const mayLink = useFeatureFlag('video-links') === true;
+  const linking = useFeatureFlag('video-links');
   const archive = useArchive();
   const { isAuthenticated, isLoading } = useAuth();
   const generation = useSyncExternalStore(subscribeAuthCredentialGenerationChanges, captureAuthCredentialGeneration);
@@ -87,7 +87,12 @@ export function ArchiveRuntime() {
 
   // What was filmed and didn't make it into their photos yet. Without their access it waits, and nobody is asked here.
   useEffect(() => {
-    if (!archive || !mayLink) {
+    if (!archive || linking === undefined) {
+      return;
+    }
+    if (linking !== true) {
+      // Turned off. They are files of ours like before, and go when it is on again.
+      void archive.films.keepHere({ quietly: true }).catch(() => {});
       return;
     }
     const send = () => void archive.films.send().catch(() => {});
@@ -98,7 +103,7 @@ export function ArchiveRuntime() {
       }
     });
     return () => subscription.remove();
-  }, [archive, mayLink]);
+  }, [archive, linking]);
 
   // A flag update can arrive during a recording. Only an account change should
   // retire the local archive and dismiss its screens.

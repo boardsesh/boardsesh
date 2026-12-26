@@ -1039,9 +1039,10 @@
     "intro": "They’re saved to this phone’s Photos, whoever is signed in. Boardsesh keeps a link and a small picture of each one.",
     "introPrivate": "We only open videos you film or pick. We don’t scan or analyse the rest.",
     "camera": "They’re saved to your photos when you close the camera.",
+    "cameraOff": "Photos access is off, so they stay in Boardsesh.",
     "taken": "Filmed · {{number}}",
     "keptOff_one": "{{count}} video is only in Boardsesh, because Photos access is off. Select it to export it.",
-    "keptOff_other": "{{count}} videos are only in Boardsesh, because Photos access is off. Select them to export them.",
+    "keptOff_other": "{{count}} videos are only in Boardsesh, because Photos access is off. Select one at a time to export it.",
     "kept_one": "{{count}} video couldn’t be saved to your photos. It’s still in Boardsesh, and we try again later.",
     "kept_other": "{{count}} videos couldn’t be saved to your photos. They’re still in Boardsesh, and we try again later."
   },
@@ -1049,6 +1050,7 @@
     "title": "Boardsesh album in Photos",
     "note": "Groups your linked videos in one album. It takes no extra space. On a new phone it starts as a new album, and you can delete the old one in Photos.",
     "paused": "Paused: needs access to all photos",
+    "needsAll": "Needs access to all photos",
     "failed": "Couldn’t change the album. Try again.",
     "accessTitle": "Give access to all photos?",
     "accessBody": "Apple only lets an app fill an album when it can see all photos. We still only open videos you film or pick."

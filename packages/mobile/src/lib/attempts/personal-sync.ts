@@ -268,6 +268,10 @@ export class PersonalSync {
     for (const row of await archive.run(() => pendingUploads(archive.catalog))) {
       this.ready(generation);
       const clip = readClip(JSON.parse(row.payload));
+      if (!(await archive.run(() => pendingUploads(archive.catalog, clip.id))).length) {
+        // It went to their photos while another one was uploading.
+        continue;
+      }
       if (row.synced !== null && (remote.get(clip.id) !== row.synced || !names.has(movieName(clip.id)))) {
         continue;
       }
@@ -275,8 +279,9 @@ export class PersonalSync {
         try {
           const file = archive.movie(clip.id);
           if (!file.exists || file.size !== clip.bytes) {
-            trouble = { code: 'ERR_UNAVAILABLE' };
-            await archive.markDamaged(clip.id);
+            if (await archive.markDamaged(clip.id)) {
+              trouble = { code: 'ERR_UNAVAILABLE' };
+            }
             continue;
           }
         } catch {
@@ -313,7 +318,8 @@ export class PersonalSync {
       const reserved = digest;
       await archive.run(async () => {
         const latest = await archive.catalog.find(id);
-        if (latest?.state !== 'ready' || latest.revision !== row.revision) {
+        const isPending = (await pendingUploads(archive.catalog, id)).length > 0;
+        if (latest?.state !== 'ready' || latest.revision !== row.revision || !isPending) {
           pause();
         }
         await archive.catalog.db.runAsync('UPDATE clips SET digest=? WHERE id=?', [reserved, id]);
