@@ -287,6 +287,8 @@ describe('posting sends that stay in their own photos', () => {
       }
       await queueSends(batch);
       expect(phone.queue).not.toHaveBeenCalled();
+      // A new log for a video that stays behind would be one too many.
+      expect(batch.selected[0].log.settle).not.toHaveBeenCalled();
       expect(batch.onSkipped.mock.calls).toEqual([['a', 'changed']]);
       expect(phone.make).toHaveBeenCalledTimes(when === 'while it waited' ? 0 : 1);
     },
@@ -312,7 +314,17 @@ describe('posting sends that stay in their own photos', () => {
     await queueSends(batch);
     expect(phone.queue).not.toHaveBeenCalled();
     expect(phone.release).toHaveBeenCalledOnce();
+    expect(batch.selected[0].log.settle).not.toHaveBeenCalled();
     expect(batch.onSkipped.mock.calls).toEqual([['a', 'other']]);
+  });
+
+  it('lets go of the video when its log is refused', async () => {
+    const { batch, release } = setupLinked();
+    const settle = () => Promise.reject(new LogNotSaved('Your log didn’t save.'));
+    await queueSends({ ...batch, selected: [{ ...choice('a', { uuid: null, settle }), attempt: linked() }] });
+    expect(phone.queue).not.toHaveBeenCalled();
+    expect(batch.onSkipped.mock.calls).toEqual([['a', { words: 'Your log didn’t save.' }]]);
+    expect(release).toHaveBeenCalled();
   });
 
   it('skips one that does not open, and lets go of it when they stop', async () => {
