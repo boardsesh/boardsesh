@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppState, BackHandler, FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -59,7 +59,11 @@ export function SendBatch({ archive, clips, onClose }: Props) {
   /** A video that is on its way out of the climber's photos. */
   const getting = useRef<{ release: () => void } | null>(null);
   const [running, setRunning] = useState(false);
-  const { rows, selected, changed, chosen, posted, live, occupied } = useSendBatch(clips, approved, receipts);
+  const told = useMemo(
+    () => new Set([...(running ? approved.map(({ attempt }) => attempt.id) : []), ...skipped.keys()]),
+    [approved, running, skipped],
+  );
+  const { rows, selected, changed, chosen, posted, live, occupied } = useSendBatch(clips, approved, receipts, told);
   // Also of one whose video left their photos: its cut can be on its way, and it still goes on that log.
   const logs = useBatchLogs(approved);
   const latestLogs = useRef(logs);

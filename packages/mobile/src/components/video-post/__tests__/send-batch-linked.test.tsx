@@ -89,6 +89,16 @@ describe('a send that stays in their own photos', () => {
     act(() => batch?.onSkipped('far', { words: 'The log is full' }));
     expect(screen.getByText('The log is full')).toBeTruthy();
     await act(async () => cutting.resolve());
+    expect(screen.getByText('The log is full')).toBeTruthy();
+  });
+
+  it('takes an approved one off the screen when its video is gone before anything was posted', async () => {
+    const asked = setUp();
+    await approve(asked);
+    expect(screen.getByText('Post selected (1)')).toBeTruthy();
+    asked.view.rerender(<Saved clips={[{ ...linked, link: 'gone', local: false }]} />);
+    expect(screen.queryByText('Post selected (1)')).toBeNull();
+    expect(screen.queryByText('Review send for beta')).toBeNull();
   });
 
   it.each(['deleted', 'edited'])('still shows a post after its video was %s in their photos', async (what) => {

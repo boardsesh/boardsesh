@@ -47,6 +47,8 @@ export function useSendBatch(
   clips: readonly Attempt[],
   approved: readonly ApprovedSend[],
   receipts: readonly QueuedSend[],
+  /** These keep their card without their video, because what became of their post is told there. */
+  told: ReadonlySet<string>,
 ) {
   const read = useMemo(() => receiptReader(receipts), [receipts]);
   const live = useSyncExternalStore(videoPosts.subscribe, read, read);
@@ -54,8 +56,6 @@ export function useSendBatch(
     const byAttempt = new Map(receipts.map((entry) => [entry.attempt.id, entry]));
     const eligible = new Map<string, Attempt>();
     const posted = new Map<string, QueuedSend>();
-    // One that left their photos keeps its card, because what became of its post is told there.
-    const linked = new Set(approved.flatMap(({ attempt: { id, link } }) => (link ? [id] : [])));
     const rows = clips.filter((clip) => {
       const receipt = byAttempt.get(clip.id);
       // Posting it can have filed it under another log, and then it is up at the angle of that one.
@@ -65,10 +65,10 @@ export function useSendBatch(
       if (eligibleSend(clip)) {
         eligible.set(clip.id, clip);
       }
-      return posted.has(clip.id) || eligible.has(clip.id) || linked.has(clip.id);
+      return posted.has(clip.id) || eligible.has(clip.id) || told.has(clip.id);
     });
     return { rows, eligible, posted };
-  }, [approved, clips, receipts]);
+  }, [clips, receipts, told]);
   const selected = useMemo(
     () =>
       approved.filter((item) => {
