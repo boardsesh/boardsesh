@@ -3,7 +3,7 @@ import { absoluteUrl } from '@/app/lib/seo/base-url';
 import {
   BLOCKED_CRAWLER_TOKENS,
   withLocaleForms,
-  CLAUDE_SEARCH_CRAWLER_TOKEN,
+  RESTRICTED_SEARCH_CRAWLER_TOKENS,
   CLAUDE_SEARCH_RESTRICTED_ROBOTS_PATHS,
 } from './lib/crawler-policy';
 
@@ -65,7 +65,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
       },
       {
         // A specific user-agent group replaces '*', rather than inheriting it.
-        userAgent: CLAUDE_SEARCH_CRAWLER_TOKEN,
+        userAgent: [...RESTRICTED_SEARCH_CRAWLER_TOKENS],
         allow: publicAllows,
         disallow: [...privateDisallows, ...CLAUDE_SEARCH_RESTRICTED_ROBOTS_PATHS],
       },
