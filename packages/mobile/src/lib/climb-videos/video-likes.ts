@@ -12,9 +12,13 @@ type Known = {
   /** The last the server said. */
   answered: VideoLike;
   isSending: boolean;
+  /** From the last tap. It can have been on another end than the one before. */
+  cast: Cast;
   /** When it last heard from the server about it, by the clock below. */
   heardAt: number;
 };
+
+type Cast = (wish: boolean) => Promise<VideoLike>;
 
 export type WishResult = {
   /** A request failed on the way, so nobody knows for sure what the server has. */
@@ -80,19 +84,15 @@ export function createVideoLikes(keyOf: (id: string) => string = (id) => id) {
      * not known. One request at a time: what they wish meanwhile waits, and only the last of it is sent. Never
      * rejects itself. When the wish is lost it shows what the server said last.
      */
-    async wish(
-      id: string,
-      wish: boolean,
-      from: VideoLike,
-      cast: (wish: boolean) => Promise<VideoLike>,
-    ): Promise<WishResult> {
+    async wish(id: string, wish: boolean, from: VideoLike, cast: Cast): Promise<WishResult> {
       const result = { hasFailed: false, isLost: false };
-      const video = known.get(keyOf(id)) ?? { shown: from, answered: from, isSending: false, heardAt: clock };
+      const video = known.get(keyOf(id)) ?? { shown: from, answered: from, isSending: false, cast, heardAt: clock };
       if (video.shown.liked === wish) {
         return result;
       }
       known.set(keyOf(id), video);
       video.shown = withWish(video.answered, wish);
+      video.cast = cast;
       tell();
       if (video.isSending) {
         return result;
@@ -105,11 +105,14 @@ export function createVideoLikes(keyOf: (id: string) => string = (id) => id) {
         if (known.get(keyOf(id)) !== video) {
           if (isKept(video)) {
             // The video went to another log or to none. The answer is about where it is now, so for the log it left
-            // what showed before the tap comes back.
-            result.hasFailed = answered === null;
-            result.isLost = result.hasFailed && video.shown.liked !== video.answered.liked;
+            // what showed before the tap comes back. A change of mind still goes to where they tapped last.
+            const { liked } = video.shown;
+            const stands = (answered ?? video.answered).liked;
             video.isSending = false;
             answer(video, video.answered, video.answered);
+            const last = liked === sent ? answered : await video.cast(liked).catch(() => null);
+            result.hasFailed = last === null;
+            result.isLost = result.hasFailed && liked !== stands;
           }
           return result;
         }

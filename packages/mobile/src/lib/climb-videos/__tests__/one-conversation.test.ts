@@ -222,6 +222,55 @@ describe('a like on a video that changes logs while it is on its way', () => {
   });
 });
 
+describe('a change of mind while the video changes logs', () => {
+  const gone = async (place: SocialPlace, first: VideoLike | null) => {
+    const [video, other] = [slow(), slow()];
+    const ending = wishLike(client, VIDEO, true, LISTED, video.cast);
+    await wishLike(client, place, false, { liked: true, count: 3 }, other.cast);
+    link('video', 'other');
+    if (first) {
+      video.ends[0].resolve(first);
+    } else {
+      video.ends[0].reject(new Error('no signal'));
+    }
+    await vi.waitFor(() => expect(other.cast).toHaveBeenCalledTimes(1));
+    return { ending, sent: [video.cast.mock.calls, other.cast.mock.calls], last: other.ends[0] };
+  };
+
+  it.each([
+    ['the video', VIDEO],
+    ['the log it left', LOG],
+  ])('is sent to %s when that is where they tapped last', async (_where, place) => {
+    const { ending, sent, last } = await gone(place, { liked: true, count: 3 });
+    expect(sent).toEqual([[[true]], [[false]]]);
+    // Nobody is asked before the last answer is there, because that would be old news.
+    expect(phone.asked).toEqual([]);
+    last.resolve({ liked: false, count: 2 });
+    await expect(ending).resolves.toEqual({ hasFailed: false, isLost: false });
+    expect(likes().slice(0, 3)).toEqual(everywhere(false, 2).slice(0, 3));
+    await vi.waitFor(() => expect(phone.asked).toEqual([['log', 'other']]));
+  });
+
+  it.each([
+    ['is lost when only the first one arrived', { liked: true, count: 3 }, true],
+    ['is not lost when neither arrived, because nothing changed', null, false],
+  ])('%s', async (_what, first, isLost) => {
+    const { ending, last } = await gone(VIDEO, first);
+    last.reject(new Error('no signal'));
+    await expect(ending).resolves.toEqual({ hasFailed: true, isLost });
+  });
+
+  it('is not sent for the next climber on this phone', async () => {
+    const { cast, ends } = slow();
+    const ending = wishLike(client, VIDEO, true, LISTED, cast);
+    void wishLike(client, VIDEO, false, { liked: true, count: 3 }, cast);
+    videoLikes.clear();
+    ends[0].resolve({ liked: true, count: 3 });
+    await ending;
+    expect(cast.mock.calls).toEqual([[true]]);
+  });
+});
+
 describe('asking how a log is', () => {
   const says = (likeCount: number, viewerLiked: boolean): Answers => [{ ...extrasOf('log'), likeCount, viewerLiked }];
   const answered = async () => {
@@ -234,6 +283,25 @@ describe('asking how a log is', () => {
     await wishLike(client, VIDEO, true, LISTED, () => Promise.reject(new Error('no answer')));
     await answered();
     expect([likes(), logExtras.get('other')]).toEqual([everywhere(true, 7), extrasOf('other')]);
+  });
+
+  it('fills in a log whose heart nobody tapped here', async () => {
+    phone.answer = async () => says(7, true);
+    refreshPlaces(client, [LOG]);
+    await answered();
+    // The videos have their own list for it.
+    expect([likes().slice(0, 3), videoLikes.get('log')]).toEqual([everywhere(true, 7).slice(0, 3), undefined]);
+  });
+
+  it('changes nothing about a comment that was written since', async () => {
+    let end = (_answers: Answers) => {};
+    phone.answer = () => new Promise((resolve) => (end = resolve));
+    refreshPlaces(client, [LOG]);
+    await answered();
+    countComments(client, LOG, 1)(true);
+    end(says(2, false));
+    await answered();
+    expect(logExtras.get('log')?.commentCount).toBe(2);
   });
 
   it('changes nothing about a like that was given since', async () => {
@@ -314,6 +382,40 @@ describe('one number of comments', () => {
     link('video', null);
     settle(false);
     expect(videoCommentCounts.get('second')).toBe(1);
+  });
+});
+
+describe('a comment on a video that changes logs while it is on its way', () => {
+  const move = (from: string | null, to: string | null, isDone: boolean) => {
+    link('video', from);
+    videoCommentCounts.hear([{ id: 'video', commentCount: 1 }], videoCommentCounts.now());
+    const refresh = vi.spyOn(client, 'invalidateQueries');
+    const settle = countComments(client, VIDEO, 1);
+    link('video', to);
+    settle(isDone);
+    return () => refresh.mock.calls.map(([what]) => what?.queryKey?.[0]);
+  };
+
+  it.each([
+    ['another log', 'other', ['log', 'other']],
+    ['no log', null, ['log']],
+  ])('to %s, is not left on the old log, and both sides are asked about', async (_where, to, asked) => {
+    const refreshed = move('log', to, true);
+    expect([videoCommentCounts.get('second'), logExtras.get('log')?.commentCount]).toEqual([1, 1]);
+    expect(logExtras.get('other')?.commentCount).toBe(1);
+    await vi.waitFor(() => expect(phone.asked).toEqual([asked]));
+    expect(refreshed()).toEqual(HOSTED);
+  });
+
+  it('asks nothing when it did not arrive', async () => {
+    const refreshed = move('log', 'other', false);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect([videoCommentCounts.get('second'), phone.asked, refreshed()]).toEqual([1, [], []]);
+  });
+
+  it('from none to a log, counts there', () => {
+    move(null, 'log', true);
+    expect(logExtras.get('log')?.commentCount).toBe(2);
   });
 });
 

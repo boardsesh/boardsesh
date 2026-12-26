@@ -1,13 +1,6 @@
 import { useIsBoardConfigVisible } from '../../../src/hooks/use-board-visibility';
 import { SMART_PLAYLIST_COUNTS_QUERY_KEY } from '@boardsesh/playlists-react';
-import type {
-  CrewFeedItem,
-  SessionFeedItem,
-  SessionFeedTickHighlight,
-  SocialEntityType,
-  UserBoard,
-} from '@boardsesh/shared-schema';
-import type { BottomSheet } from '@expo/ui/community/bottom-sheet';
+import type { CrewFeedItem, SessionFeedItem, SessionFeedTickHighlight, UserBoard } from '@boardsesh/shared-schema';
 import { type FlashListRef, type ListRenderItemInfo } from '@shopify/flash-list';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -24,8 +17,8 @@ import { HomeView } from '../../../src/components/home/HomeView';
 import { buildHomeScopeMenu } from '../../../src/components/home/home-scope-menu';
 import { InviteSheet } from '../../../src/components/session-screen/InviteSheet';
 import { useSessionWorkoutHeadlines } from '../../../src/components/session/workout/use-session-workout-view';
-import { CommentSheet } from '../../../src/components/you/CommentSheet';
 import { SessionFeedCard } from '../../../src/components/you/SessionFeedCard';
+import { useFeedThread } from '../../../src/components/you/use-feed-thread';
 import { useBottomChromeMetrics } from '../../../src/hooks/use-bottom-chrome-metrics';
 import { useHideOnScroll } from '../../../src/hooks/use-hide-on-scroll';
 import { useMountedOnFirstOpen } from '../../../src/hooks/use-mounted-on-first-open';
@@ -57,11 +50,6 @@ import { HomeStartupCommit } from '../../../src/lib/profiling/HomeStartupCommit'
 import { homeEmptyStartupOutcome } from '../../../src/lib/profiling/startup-collector';
 import { STARTUP_PROFILING_ENABLED } from '../../../src/lib/profiling/startup-profile';
 
-type CommentTarget = {
-  entityId: string;
-  entityType: SocialEntityType;
-};
-
 // Hoisted so the FlashList `keyExtractor` prop keeps a stable identity across
 // renders (perf playbook rule 3) instead of a fresh inline arrow each pass.
 const NO_FEED_ITEMS: CrewFeedItem[] = [];
@@ -80,8 +68,7 @@ export default function HomeTab() {
   const bottomChrome = useBottomChromeMetrics();
   const insets = useSafeAreaInsets();
   const listRef = useRef<FlashListRef<CrewFeedItem>>(null);
-  const commentSheetRef = useRef<BottomSheet | null>(null);
-  const [commentTarget, setCommentTarget] = useState<CommentTarget | null>(null);
+  const { openThread, threadSheet } = useFeedThread();
   // UIKit owns its title inset. Other variants measure the floating chrome.
   const [chromeHeight, setChromeHeight] = useState(() => (nativeRootHeader ? 0 : insets.top + TOP_ISLAND_BAND));
   // Tells the Material app bar when the feed has scrolled under it. `list` stays
@@ -256,11 +243,6 @@ export default function HomeTab() {
   workoutHeadlinesRef.current = workoutHeadlines;
   const listExtraData = useMemo(() => ({ summaryMap, workoutHeadlines }), [summaryMap, workoutHeadlines]);
 
-  const handleOpenComments = useCallback((entityId: string, entityType: SocialEntityType) => {
-    setCommentTarget({ entityId, entityType });
-    commentSheetRef.current?.snapToIndex(0);
-  }, []);
-
   const handleOpenSearch = useCallback(() => {
     router.push('/users/search');
   }, [router]);
@@ -419,7 +401,7 @@ export default function HomeTab() {
             voteSummary={summaryMapRef.current.get(
               voteSummaryKey(item.session.socialEntityType, item.session.socialEntityId),
             )}
-            onOpenComments={handleOpenComments}
+            onOpenComments={openThread}
             onPress={handleSessionPress}
             onOpenClimb={handleOpenClimb}
             workoutHeadline={workoutHeadlinesRef.current.get(item.session.sessionId)}
@@ -427,7 +409,7 @@ export default function HomeTab() {
         )}
       </View>
     ),
-    [handleOpenComments, handleSessionPress, handleOpenClimb],
+    [openThread, handleSessionPress, handleOpenClimb],
   );
 
   // The scope menu (home-scope-menu.ts). The full-screen map puts "Find a gym near you" first.
@@ -569,12 +551,7 @@ export default function HomeTab() {
       }
       overlays={
         <>
-          <CommentSheet
-            sheetRef={commentSheetRef}
-            entityId={commentTarget?.entityId ?? null}
-            entityType={commentTarget?.entityType ?? 'tick'}
-            onClose={() => setCommentTarget(null)}
-          />
+          {threadSheet}
           {inviteSessionId ? (
             <InviteSheet visible={inviteOpen} onDismiss={handleDismissInvite} sessionId={inviteSessionId} />
           ) : null}
