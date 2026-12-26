@@ -37,7 +37,8 @@ nonisolated enum AttemptTrim {
         let effort = try singleEffort(samples, before: split + 2.5) else { return result }
       if landing, let release, !effort.agrees(with: release) { return result }
       if rankedLanding, let release,
-        let cut = bounds(lead: lead, ending: ending, samples: samples, release: release, duration: duration)
+        let cut = bounds(lead: lead, ending: ending, samples: samples, release: release,
+                         observedUntil: duration, duration: duration)
       {
         return proposal(result, cut: cut)
       }
@@ -57,7 +58,7 @@ nonisolated enum AttemptTrim {
       let prefix = Array(lead.prefix { $0.t < start })
       guard let refined = observations(lead: prefix, ending: dense.frames, duration: stop),
         let cut = bounds(lead: prefix, ending: dense.frames, samples: refined, release: release,
-                         duration: stop) else { return result }
+                         observedUntil: stop, duration: duration) else { return result }
       // No score or automatic answer for an earlier effort. Its release time
       // belongs to the original movie, just like the editable bounds.
       return proposal(["trimReleaseMs": (release * 1000).rounded()], cut: cut)
@@ -202,7 +203,7 @@ nonisolated enum AttemptTrim {
 
   private static func bounds(
     lead: [PoseFrame], ending: [PoseFrame], samples: [PoseFrame],
-    release: Double, duration: Double
+    release: Double, observedUntil: Double, duration: Double
   ) -> ClosedRange<Double>? {
     let reaches = samples.compactMap(Reach.init)
     let climb = reaches.filter { $0.time <= release + 0.001 }
@@ -213,6 +214,7 @@ nonisolated enum AttemptTrim {
 
     // Do not link an exit and re-entry even if both people have similar poses.
     let frames = lead + ending
+    guard !separateVisit(frames, before: start.time) else { return nil }
     var visible = start.time
     for frame in frames where frame.t >= start.time && frame.t <= landing && frame.people == 1 {
       guard frame.t - visible <= 1.05 else { return nil }
@@ -221,9 +223,29 @@ nonisolated enum AttemptTrim {
 
     // Leave room for a crouch before the first reach and a step away after landing.
     let lower = leadIn(frames, before: start.time)
-    let upper = min(duration, max(release + 2, landing + 1.25))
+    let upper = min(observedUntil, max(release + 2, landing + 1.25))
+    // The close read can end minutes before the movie. Measure time saved
+    // against the original while keeping both bounds inside observed footage.
     guard upper - lower >= 3, duration - (upper - lower) >= 1 else { return nil }
     return lower...upper
+  }
+
+  // A short or low first try can fail the reach and descent tests. If someone
+  // was clearly visible, left the frame and came back, don't combine those
+  // visits. Require two distinct observations, followed by a full five-second
+  // replay interval off camera. Empty footage before anyone appears is fine.
+  private static func separateVisit(_ frames: [PoseFrame], before pull: Double) -> Bool {
+    var first = -Double.infinity
+    var last = -Double.infinity
+    var confirmed = false
+    for frame in frames where frame.t <= pull && frame.people == 1 {
+      if confirmed, frame.t - last >= 5 { return true }
+      if frame.t - last > 1.05 { first = frame.t }
+      // One isolated detection must not erase an established visit.
+      if frame.t - first >= 0.25 { confirmed = true }
+      last = frame.t
+    }
+    return false
   }
 
   // At least three reaches in 1.6 seconds, including one with both hands up.

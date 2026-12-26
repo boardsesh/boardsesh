@@ -68,7 +68,48 @@ enum LongRecordingTests {
         }
     }
 
+    private static func shortVisitBeforeClimb() throws {
+        // A low first try that never produces a detectable drop. A long exit
+        // separates it from the climb. Check both paths through the scanner.
+        for release in [40.0, 84.0] {
+            let ranked = release == 84 ? ["rank": 0.9, "anchorMs": release * 1000] : [:]
+            func sample(_ time: Double, earlier: ClosedRange<Double>?) -> PoseFrame {
+                if time < release - 18, earlier?.contains(time) != true {
+                    return PoseFrame(t: time, people: 0, left: nil, right: nil, torso: nil)
+                }
+                return pose(time, start: release - 15, release: release)
+            }
+            for earlier in [1.0...1.5, (release - 23.5)...(release - 23)] {
+                let result = try replay(duration: 90, ranked: ranked) { sample($0, earlier: earlier) }
+                precondition(result == ranked)
+            }
+            let stray = try replay(duration: 90, ranked: ranked) { time in
+                if time == 4 { return pose(time, start: 20, release: release) }
+                return sample(time, earlier: 1...1.5)
+            }
+            precondition(stray == ranked)
+            // Empty footage, one spurious detection or a shorter disappearance.
+            for earlier in [nil, 1.0...1, (release - 23)...(release - 22.5)] {
+                let result = try replay(duration: 90, ranked: ranked) { sample($0, earlier: earlier) }
+                precondition(result["trimStartMs"] == (release - 17) * 1000)
+            }
+        }
+    }
+
+    private static func savingsUseWholeRecording() throws {
+        // This landing takes two seconds. Only 875 ms are spare in the
+        // detailed window, but the original has over a minute left to remove.
+        let result = try replay(duration: 90) { time in
+            if time <= 14.375 { return pose(time, start: 0, release: 14.375) }
+            let hip = time < 16.125 ? 0.54 : 0.65
+            return PoseFrame(t: time, people: 1, left: nil, right: nil, torso: [0.5, hip, 1])
+        }
+        precondition(result == ["trimStartMs": 0, "trimReleaseMs": 14375, "trimEndMs": 17625])
+    }
+
     static func run() throws {
+        try shortVisitBeforeClimb()
+        try savingsUseWholeRecording()
         try competingEfforts()
         try splitBoundary()
         let start = 209.0
