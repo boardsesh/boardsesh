@@ -1,6 +1,6 @@
 import { and, eq, exists, inArray, isNotNull, isNull, ne, or, sql, type SQLWrapper } from 'drizzle-orm';
 import { alias, QueryBuilder } from 'drizzle-orm/pg-core';
-import { climbVideoEntityId, notBlockedCondition } from '@boardsesh/db/queries';
+import { climbVideoEntityId, climbVideoOnLogCondition, notBlockedCondition } from '@boardsesh/db/queries';
 import * as schema from '@boardsesh/db/schema';
 
 // Predicate construction must not depend on a database connection or its mocks.
@@ -131,24 +131,38 @@ export function boardAccessNoticeCondition(sent: SentAboutEntity, viewerId: stri
 /**
  * False for a notice about a like on a video that was taken back, or whose climber
  * deleted their account. The row stays, so liking again shows it again as it was, read
- * or not, and nobody writes a second one.
+ * or not, and nobody writes a second one (`wasToldAboutLike`).
+ *
+ * The like can be anywhere on the log that the video is on, or on another video there:
+ * that is one like, wherever they tapped. The notice is for the climber of all of them.
  */
 function likeStandsCondition(sent: SentAboutEntity) {
   const like = alias(schema.votes, 'privacy_notification_like');
+  const video = schema.hostedBetaVideos;
+  const log = alias(schema.boardseshTicks, 'privacy_notification_liked_log');
+  const sibling = alias(schema.hostedBetaVideos, 'privacy_notification_liked_sibling');
+  const likesIt = (entityType: 'tick' | 'climb_video', entityId: SQLWrapper) =>
+    and(eq(like.userId, sent.actorId), eq(like.entityType, entityType), eq(like.entityId, entityId), eq(like.value, 1));
+  const isIt = eq(video.id, climbVideoEntityId(sent.entityId));
   return or(
     ne(sent.type, 'vote_on_climb_video'),
+    exists(queryBuilder.select({ id: like.id }).from(like).where(likesIt('climb_video', sent.entityId))),
     exists(
       queryBuilder
         .select({ id: like.id })
-        .from(like)
-        .where(
-          and(
-            eq(like.userId, sent.actorId),
-            eq(like.entityType, 'climb_video'),
-            eq(like.entityId, sent.entityId),
-            eq(like.value, 1),
-          ),
-        ),
+        .from(video)
+        .innerJoin(log, climbVideoOnLogCondition(log))
+        .innerJoin(like, likesIt('tick', log.uuid))
+        .where(isIt),
+    ),
+    exists(
+      queryBuilder
+        .select({ id: like.id })
+        .from(video)
+        .innerJoin(log, climbVideoOnLogCondition(log))
+        .innerJoin(sibling, and(eq(sibling.tickUuid, log.uuid), eq(sibling.userId, log.userId)))
+        .innerJoin(like, likesIt('climb_video', sql`${sibling.id}::text`))
+        .where(isIt),
     ),
   );
 }

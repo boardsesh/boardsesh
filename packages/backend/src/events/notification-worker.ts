@@ -33,7 +33,9 @@ import {
 import { resolveClimbNoMatch } from '../graphql/resolvers/shared/helpers';
 import crypto from 'crypto';
 import { tellAboutVideoComment } from '../services/hosted-beta/comment-notices';
+import { wasToldAboutLike } from '../services/hosted-beta/like-notices';
 import { enrichVideoSocialNotices } from '../services/hosted-beta/likes';
+import { isThreadPlace } from '../services/hosted-beta/log-thread';
 import { notifiesWithoutActor, resolveNotificationActor } from './notification-actor';
 
 /**
@@ -140,14 +142,10 @@ export class NotificationWorker {
     const recipients = await resolveVoteRecipients(event.entityType, event.entityId);
 
     for (const recipient of recipients) {
-      // Deduplicate: same actor, same entity, within an hour. Ever for a video: see `likeStandsCondition`.
-      const isDuplicate = await this.isDuplicate(
-        event.actorId,
-        recipient.recipientId,
-        recipient.notificationType,
-        event.entityId,
-        recipient.notificationType === 'vote_on_climb_video' ? null : 60,
-      );
+      // Once an hour for the same actor and entity. Once ever for a log with its videos.
+      const isDuplicate = isThreadPlace(event)
+        ? await wasToldAboutLike(event.actorId, recipient.recipientId, event)
+        : await this.isDuplicate(event.actorId, recipient.recipientId, recipient.notificationType, event.entityId, 60);
       if (isDuplicate) {
         continue;
       }

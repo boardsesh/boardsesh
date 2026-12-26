@@ -7415,6 +7415,11 @@ export type LocationSyncEntityType = 'BOARD' | 'GYM';
 /** The likes, comments and videos of one log, for this viewer. */
 export type LogExtras = {
   __typename?: 'LogExtras';
+  /**
+   * Who can read the log and watch its videos, with the climber's default when the log has
+   * no audience of its own. Null for everybody but its own climber.
+   */
+  audience?: Maybe<PrivacyAudience>;
   /** Comments and replies on the log and its videos that this viewer can read. */
   commentCount: Scalars['Int']['output'];
   /** Climbers who liked the log or a video on it, each counted once. */
@@ -8262,9 +8267,9 @@ export type Mutation = {
   /** Take somebody's video off your Spraywall for good. Also true when it is off already. */
   removeClimbVideoFromWall: Scalars['Boolean']['output'];
   /**
-   * Take somebody's comment off your own video. Replies to it stay, under an empty place,
-   * as when its writer deletes it. The writer isn't told. True again after that. NOT_FOUND
-   * for a comment that isn't on a video of yours.
+   * Take somebody's comment off your own video or your own log. Replies to it stay, under an
+   * empty place, as when its writer deletes it. The writer isn't told. True again after that.
+   * NOT_FOUND for a comment that is on neither.
    */
   removeCommentFromClimbVideo: Scalars['Boolean']['output'];
   /** Only while the category is draft or ready. */
@@ -25507,6 +25512,7 @@ export type LogExtrasResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['LogExtras'] = ResolversParentTypes['LogExtras'],
 > = ResolversObject<{
+  audience?: Resolver<Maybe<ResolversTypes['PrivacyAudience']>, ParentType, ContextType>;
   commentCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   likeCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   tickUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;

@@ -3,6 +3,7 @@ import { GraphQLError } from 'graphql';
 import { climbVideoPostingStops } from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
+import { videosUnderLog } from '../../../services/hosted-beta/log-thread';
 import { acceptedRulesVersion, countsAsAccepted } from '../../../services/hosted-beta/rules';
 import { isWatchingOpenFor, postingSwitch } from '../../../services/hosted-beta/switches';
 
@@ -17,6 +18,8 @@ const refusals = {
   CLIMB_VIDEO_POSTING_STOPPED: "You can't post videos any more",
   /** They can't watch right now, and comments go with that. */
   CLIMB_VIDEO_COMMENTS_OFF: "You can't comment on videos right now",
+  /** Not theirs, not of the climb of the video, or not here yet. */
+  CLIMB_VIDEO_LOG: 'Pick one of your own logs of this climb',
   /** Not accepted yet, or an older version. Once they accept, the same request works. */
   CLIMB_VIDEO_RULES: 'Accept the video rules first',
   /** Reporting your own video, or taking it off a wall. Deleting it is what they want. */
@@ -45,9 +48,32 @@ export async function requireVideoCommenting(ctx: ConnectionContext, userId: str
   if (!(await canWatch(ctx))) {
     throw refusal('CLIMB_VIDEO_COMMENTS_OFF');
   }
+  await requireNoPostingStop(userId);
+  await requireRules(userId);
+}
+
+/**
+ * What they write on a log is read under the videos on it too, so the same goes for that,
+ * but only on such a log and for whoever has videos at all. The stop also after they
+ * reported each of the videos, or that would be the way around it.
+ */
+export async function requireLogCommenting(logUuid: string, userId: string) {
+  const underVideos = await videosUnderLog(logUuid, userId);
+  if (underVideos) {
+    await requireNoPostingStop(userId);
+  }
+  if (underVideos?.canWatchOne) {
+    await requireRules(userId);
+  }
+}
+
+async function requireNoPostingStop(userId: string) {
   if (await isPostingStopped(userId)) {
     throw refusal('CLIMB_VIDEO_POSTING_STOPPED');
   }
+}
+
+async function requireRules(userId: string) {
   if (!countsAsAccepted(await acceptedRulesVersion(userId))) {
     throw refusal('CLIMB_VIDEO_RULES');
   }

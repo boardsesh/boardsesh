@@ -5,8 +5,8 @@ import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
 import { sprayTickClimbExistsCondition } from '../shared/spray-tick-visibility';
-import { commentPrivacyCondition, tickPrivacyCondition } from '../shared/activity-privacy';
-import { countComments } from '../shared/comment-counts';
+import { tickPrivacyCondition } from '../shared/activity-privacy';
+import { logTotals, NO_TOTALS } from '../../../services/hosted-beta/thread-totals';
 import { requireAuthenticated, applyRateLimit, validateInput, resolveClimbNoMatch } from '../shared/helpers';
 import {
   difficultyNameWithFallbackExpr,
@@ -366,20 +366,11 @@ export const socialFeedQueries = {
           climbName: dbSchema.boardClimbs.name,
           climbCharacteristics: dbSchema.boardClimbs.characteristics,
           climbDescription: dbSchema.boardClimbs.description,
-          upvotes: dbSchema.voteCounts.upvotes,
-          downvotes: dbSchema.voteCounts.downvotes,
         })
         .from(dbSchema.boardseshTicks)
         .innerJoin(dbSchema.userFollows, followedByMe)
         .innerJoin(dbSchema.users, eq(dbSchema.boardseshTicks.userId, dbSchema.users.id))
         .leftJoin(dbSchema.userProfiles, eq(dbSchema.boardseshTicks.userId, dbSchema.userProfiles.userId))
-        .leftJoin(
-          dbSchema.voteCounts,
-          and(
-            eq(dbSchema.voteCounts.entityType, 'tick'),
-            eq(dbSchema.voteCounts.entityId, dbSchema.boardseshTicks.uuid),
-          ),
-        )
         // Synced-rating fallback for quality — see boardClimbRatingsJoinCondition.
         .leftJoin(dbSchema.boardClimbRatings, boardClimbRatingsJoinCondition)
         // Joined on the canonical uuid, not the tick's own: a log stored under
@@ -418,10 +409,10 @@ export const socialFeedQueries = {
         : null;
 
       const [rows, summaryRows] = await Promise.all([itemsQuery, summaryQuery]);
-      const commentsByTick = await countComments(
-        'tick',
+      const totalsByTick = await logTotals(
         rows.map(({ tick }) => tick.uuid),
-        commentPrivacyCondition(myUserId),
+        myUserId,
+        { ownLike: false },
       );
       logSlowRead('followingClimbAscents', startedAt, {
         boardType: validatedInput.boardType,
@@ -431,16 +422,19 @@ export const socialFeedQueries = {
       });
 
       const hasMore = rows.length > MAX_ITEMS;
-      const items = (hasMore ? rows.slice(0, MAX_ITEMS) : rows).map((row) => ({
-        ...toClimbLogBase(row),
-        climbName: row.climbName || 'Unknown Climb',
-        isNoMatch: resolveClimbNoMatch(row.tick.boardType, row.climbCharacteristics, row.climbDescription),
-        // Retired with revision history; null hides an older app's "Earlier version" tag.
-        climbCurrentRevision: null,
-        upvotes: Number(row.upvotes ?? 0),
-        downvotes: Number(row.downvotes ?? 0),
-        commentCount: commentsByTick.get(row.tick.uuid) ?? 0,
-      }));
+      const items = (hasMore ? rows.slice(0, MAX_ITEMS) : rows).map((row) => {
+        const { upvotes, downvotes, commentCount } = totalsByTick.get(row.tick.uuid) ?? NO_TOTALS;
+        return {
+          ...toClimbLogBase(row),
+          climbName: row.climbName || 'Unknown Climb',
+          isNoMatch: resolveClimbNoMatch(row.tick.boardType, row.climbCharacteristics, row.climbDescription),
+          // Retired with revision history; null hides an older app's "Earlier version" tag.
+          climbCurrentRevision: null,
+          upvotes,
+          downvotes,
+          commentCount,
+        };
+      });
 
       if (!summaryRows) {
         return { items, hasMore };

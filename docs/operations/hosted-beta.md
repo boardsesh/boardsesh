@@ -107,8 +107,8 @@ shares the table, the Worker and the encoder with the pilot. No app screen uses 
 `posted_at`, and only on a row it creates, so a private clip never becomes public. The pilot screens
 leave posted videos out.
 
-1. The phone makes the id and sends the same input every time. [The board](#the-board-in-a-video) is
-   the one field that may differ. A lost reply, two calls at once or
+1. The phone makes the id and sends the same input every time. [The board](#the-board-in-a-video) and
+   [the log](#the-log-a-video-is-on) are the only fields that may differ. A lost reply, two calls at once or
    a call that died before it reached the Worker all lead to the same video. The answer has
    fresh links and the numbers of the parts that are there.
 2. The server does the rest. Each minute the backend asks the Worker about posted videos that are
@@ -127,6 +127,7 @@ leave posted videos out.
 | `CLIMB_VIDEO_UNAVAILABLE` | Posting is off for this climber, or they cannot open this climb |
 | `CLIMB_VIDEO_RULES` | A new video, and the climber has not agreed to the [rules](#the-rules) that count now. The same request works once they have |
 | `CLIMB_VIDEO_LIMIT` | One of the [limits](#limits) |
+| `CLIMB_VIDEO_LOG` | From `setClimbVideoLog`: this is no log of theirs on this climb. From `setContentAudience`: the log of this video isn't here |
 | `CLIMB_VIDEO_SLOT_TAKEN` | A hosted send already exists on this climb. Open that video to remove it before posting a replacement |
 | `CLIMB_VIDEO_ID_REUSED` | The id belongs to another account, other input or a pilot clip. The answer does not say which |
 | `CLIMB_VIDEO_BUSY` | The Worker did not answer. The same request can work in a moment |
@@ -184,6 +185,62 @@ A climber can lose access to a board that others still see on their video. Then 
 off. The app always sends that choice, also when it thinks there is no board. The admins' queue follows the same
 rules as any other viewer.
 
+### The log a video is on
+
+Every video on a climb belongs in the logbook of its climber (`hosted_beta_videos.tick_uuid`, #9295). The code is
+`packages/backend/src/services/hosted-beta/logs.ts`.
+
+**A video is on a log** when the log it names is there, is of the same climber and is on the same type of board
+(`climbVideoOnLogCondition` in `packages/db/src/queries/climb-video-logs.ts`). There is no foreign key, because a
+video can be here before its log.
+
+| When | What happens |
+|---|---|
+| `postClimbVideo` with `tickUuid` | It goes on that log, also when the log isn't here yet. An older app sends none, and gets the log that fits best |
+| The log it names is no log of theirs on this climb | The log that fits best, and otherwise none. It is never refused for this |
+| `setClimbVideoLog(videoId, tickUuid)` | The climber puts it on another log of theirs on this climb. Anything else is `CLIMB_VIDEO_LOG` |
+| `deleteTick(uuid)` | Its videos stay up, on no log |
+| `deleteTick(uuid, withVideos: true)` | Its videos are deleted with it, the way `deleteClimbVideo` does. When the Worker is out of reach, the cleanup job goes on |
+| Every minute, in the cleanup job | A video of the past 30 days on no log gets one that fits. A video whose log went another way than through `deleteTick` gets another one, or none |
+
+- **What fits:** a log of the same climber on the same climb, also under the uuid of a climb it was
+  merged with (`board_climb_aliases`). First those at the same angle and the same way round, then sends, then the
+  newest. When Aurora gave us one send twice, only [the one the logbook shows](../data/ascents-and-attempts.md).
+- **A video whose log is there is never moved by the server**, so it can't go back and forth.
+- **It is not a part of which video this is.** The same input with another log, or with none, still resumes the
+  upload and keeps the log of the first request.
+- **`ClimbVideo.logUuid`** says which log it is on, to whoever may watch the video. It is null when it is on none, and
+  while the log it names isn't here. The queue of the admins leaves it out.
+- **What the cleanup job costs.** It looks at the 1,000 videos around a random id, so a minute costs the same however
+  many there are: 7 to 15 ms with 20,000 and with 60,000 made-up videos. At most 50 get a log in one minute.
+- **Deleting an account and [merging boards](../boards/board-merge-tombstones.md)** need nothing for this. The first
+  deletes the videos too, and the second doesn't change the climb.
+
+#### One audience for both
+
+A video on a log has the audience of the log. There is no second setting: `climbVideoAudienceCondition` reads the log
+every time somebody asks for the video, so a log that goes to "Only me" takes its videos along at once.
+
+| The video | Who it is for |
+|---|---|
+| Is on a log | Whoever may read the log |
+| Names a log that isn't here, or isn't theirs | Its climber alone |
+| Is on no log | What `content_privacy` says for the type `beta` and the id of the video, and without a row what the account says |
+
+- **To change it**, change the log. `setContentAudience` and `contentAudience` with a video's id (`beta`) write and
+  read the setting of its log. For a video whose log isn't here the first is `CLIMB_VIDEO_LOG`, and the second says
+  "Only me" and that it can't be changed. Put it on another log first.
+- **The server never opens a video up.** When its log goes, the video keeps the audience that the log had, in a `beta`
+  row, before it lets go. A log that is found for it later is no more open than that. Without one it stays on none.
+- **Older apps.** One that names no log gets the log that fits best, with that log's audience. So a climber whose
+  newest log here is "Only me" gets a video that only they can watch, until they open the log up.
+- **Only the climber opens it up**, with `setClimbVideoLog` or by changing the log.
+- **A log that never comes** leaves its video with its climber alone, however long it takes. Nobody can know
+  whom the log was for. The day it comes, the video is right by itself. The app has to move or delete the videos of a
+  log that it throws away before it was ever sent.
+- **Links that are out** go on for up to two hours after an audience got smaller, as for an account that goes
+  private.
+
 ### Switches
 
 Videos on a climb have two PostHog flags and one environment variable above them. Everything is off until
@@ -215,7 +272,7 @@ The backend asks two questions (`packages/backend/src/services/hosted-beta/switc
   one climber posting with [`setClimbVideoPosting`](../product/video-moderation.md#for-admins).
 
 **These never ask for a switch**, so they work with everything off: `deleteClimbVideo`, `reportClimbVideo`,
-`appealClimbVideo`, `removeClimbVideoFromWall`, `removeCommentFromClimbVideo`, `setClimbVideoBoard`, the admins' queue and its links,
+`appealClimbVideo`, `removeClimbVideoFromWall`, `removeCommentFromClimbVideo`, `setClimbVideoBoard`, `setClimbVideoLog`, the admins' queue and its links,
 `acceptClimbVideoRules`, the switch for [what a climber watched](#what-a-climber-watched) and clearing it, deleting
 an account and the cleanup job. With watching off, climbers don't see their own videos in a list
 either. They can still delete the ones their phone knows, or delete their account. For any other the rules on www
@@ -289,6 +346,7 @@ in `packages/db/src/queries/climb-videos.ts`. Every new way to a video has to as
 |---|---|
 | Of a normal account | Everyone who can open the climb |
 | Of a private account | Approved followers |
+| On a log for followers or for "Only me" | [Whoever may read the log](#one-audience-for-both). Its climber always |
 | On a private spray wall | People who can see the wall. That goes for the climber too: after losing the wall they still find the video in their list, without the name, the layout and the grade of the climb, to delete it |
 | On a climb that is hidden, unlisted, a draft or withdrawn | Its climber. On a spray wall, drafts are shared with everyone who can see the wall |
 | Being checked or taken down (`hidden_at`) | Its climber. Admins see it in their queue only |
@@ -306,7 +364,7 @@ in `packages/db/src/queries/climb-videos.ts`. Every new way to a video has to as
 - A climber gets their own video from `climbVideo` in every state, also failed or taken down, as in the lists.
 - `layoutId` on a video is the climb's, so the app can open the climb from a profile without having that board on
   the phone. For a Spraywall it is the wall. It is null when the viewer can't open the climb, like the name.
-- A list is one database query, likes included, one more for the boards when a video in it has one, and one for the comments when those are on. The backend signs the
+- A list is one database query, likes included, one more for the boards when a video in it has one, one for the logs when a video in it names one, and one for the comments when those are on. The backend signs the
   links itself, so no list and no link waits for the Worker. Links to ten videos are one query too.
 - The two lists and `climbVideo` together answer 300 times a minute. `climbVideoPlayback` and
   `climbVideoPlaybacks` together answer 120 times, and ten videos in one request count once. That is per account, or per
@@ -328,16 +386,6 @@ confirmed, which is what `worker_confirmed` says. The links of the climber and o
 hidden video have the role `review` instead of `play`, which works while it is hidden. Who can hide a
 video, and what follows, is in [video-moderation.md](../product/video-moderation.md).
 
-**An audience per video** is not there yet. The condition does read `content_privacy` for the type
-`beta` with the id of the video as its key, and `followers` and `only_me` work. No client can write
-such a row. What is still missing:
-
-1. `contentOwner` in `packages/backend/src/graphql/resolvers/privacy` has to find the owner of a
-   video by its id. It knows beta links only.
-2. The row has to go when its video goes.
-3. A smaller audience has to end links that are out. Today they last up to two hours.
-4. The app needs a place to choose it.
-
 The camera sign in the logbook and the **Beta videos** filter for climbs count beta links, not these
 videos.
 
@@ -350,7 +398,9 @@ sees and taps is in [video-swiping.md](../product/video-swiping.md#likes).
 - **Who.** Whoever may watch the video, with the watching switch on for them. Its own climber too, but not while it
   is hidden or taken down. A video that isn't ready takes no likes. Everybody else gets "Content not available".
 - **Only up.** `value: -1` is refused.
-- **`ClimbVideo.likeCount` and `viewerLiked`** come with every list, in the same query as the videos. The count is
+- **One with the log.** A like on the log or on another video there is the same like
+  ([one conversation](../product/video-comments.md#one-conversation-with-the-log)).
+- **`ClimbVideo.likeCount` and `viewerLiked`** come with every list. The count is
   everyone's, also of climbers the viewer blocked, like [every other count](../product/blocking.md#not-covered-on-purpose).
 - **The notice** is `vote_on_climb_video`, to the climber who posted. It is in the app only, and nothing sends it as a
   push. The inbox groups it per video, and it carries the climb and the board type. A tap opens the
@@ -361,10 +411,10 @@ sees and taps is in [video-swiping.md](../product/video-swiping.md#likes).
   much later, brings the old one back as it was and writes no second one. One that was read stays read.
 - **Comments** use the same entity. They have [a page of their own](../product/video-comments.md).
 
-When the row of a video goes, `forgetVideo` deletes its likes, its comments, their likes and the notices about them
-first. Nothing in the database links those rows to the video, so a new way to delete a video row has to do the same.
+A climber who deletes a video leaves its likes and comments on its log. When the row of a video goes, `forgetVideo`
+deletes the likes and comments that are still on it, the likes on those and the notices about them first. Nothing in the database links those rows to the video, so a new way to delete a video row has to do the same.
 A like holds the video's row until it is written, so none can land after that. The code is
-`packages/backend/src/services/hosted-beta/likes.ts`.
+`likes.ts` and `thread-likes.ts` in `packages/backend/src/services/hosted-beta`.
 
 ### What a climber watched
 
@@ -1281,6 +1331,8 @@ vp exec python3 -B -m unittest discover -s infra/video/encoder -v
 On the native release branch, also run `vp test run --project mobile hosted-beta --reporter=agent`.
 
 `climb-video-viewers.test.ts` holds the table of who may watch, for every kind of viewer.
+The `climb-video-log*.test.ts` are about the log a video is on: posting, deleting, the cleanup job, the one audience, and
+every way to a video while its log is closed.
 `climb-video-switches.test.ts` turns every switch on and off, with PostHog down too, and asks each way to a video.
 `climb-video-rules.test.ts` and `climb-video-counts.test.ts` are about the rules and the five counts.
 The four `climb-video-watch*.test.ts` are about what a climber watched, and the three `climb-video-feed*.test.ts`
