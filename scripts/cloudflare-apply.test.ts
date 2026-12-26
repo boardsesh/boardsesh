@@ -1302,7 +1302,7 @@ describe('www cost-control rules (#4650)', () => {
     expect(challengeRule?.expression).toContain(`http.host eq "${WWW_HOSTNAME}"`);
     expect(challengeRule?.expression).toContain('http.request.uri.path contains "/view/"');
 
-    // Last, so the more specific interactive challenge can run first.
+    // Last, so the Windows Chrome board block runs first.
     expect(desired.wafRules.indexOf(challengeRule!)).toBe(desired.wafRules.length - 1);
     expect(desired.wafRules.indexOf(challengeRule!)).toBeGreaterThan(desired.wafRules.indexOf(blockRule!));
   });
@@ -2797,8 +2797,8 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
   });
 
   it('moves from the opposite Free policy in one WAF write without exceeding quota', async () => {
-    const interactive = desired.wafRules.some((rule) => rule.description === WINDOWS_BOARD_CHALLENGE_RULE_DESCRIPTION);
-    const nextMarker = interactive
+    const blockWindows = desired.wafRules.some((rule) => rule.description === WINDOWS_BOARD_CHALLENGE_RULE_DESCRIPTION);
+    const nextMarker = blockWindows
       ? WINDOWS_BOARD_CHALLENGE_RULE_DESCRIPTION
       : PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION;
     const liveRules = matchingLiveRules(
@@ -2819,7 +2819,7 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
     expect(written).toContainEqual(
       expect.objectContaining({
         description: nextMarker,
-        action: interactive ? 'challenge' : 'skip',
+        action: blockWindows ? 'block' : 'skip',
       }),
     );
     expect(diffManagedRules(written, desired.wafRules, 'waf-rule')).toEqual([]);

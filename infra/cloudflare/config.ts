@@ -6,7 +6,7 @@ import {
   OTA_BACKUP_LIFECYCLE_RULE,
   STORE_CREATIVES_CANDIDATE_LIFECYCLE_RULE,
 } from './r2-lifecycle';
-import { windowsBoardChallenge, WINDOWS_BOARD_CHALLENGE_RULE_DESCRIPTION } from './windows-board-challenge';
+import { windowsBoardBlock, WINDOWS_BOARD_CHALLENGE_RULE_DESCRIPTION } from './windows-board-challenge';
 import { nextStaticCacheRule } from './next-static-cache';
 import { videoBuckets } from './video-buckets';
 import {
@@ -1069,7 +1069,7 @@ const declaredPartnerApiFloodExemptRules = partnerApiFloodExemptRules(
 
 /**
  * Anonymous browser visits to a climb get a managed challenge by default.
- * The Windows Chrome subset on /b/ gets an interactive challenge first.
+ * The Windows Chrome subset on /b/ is blocked before the fallback.
  * Distributing a crawl across many IPs makes per-address limits ineffective.
  * See docs/operations/cloudflare.md for the traffic measurements.
  *
@@ -1394,7 +1394,7 @@ export type PlanGatedRuleDescription =
  *
  * - The flood rate limit is a second rate-limit rule. Free allows 1, which the
  *   climb-view rule holds; Pro allows 2.
- * - Free has room for one of the guide exception and the Windows challenge.
+ * - Free has room for one of the guide exception and the Windows block.
  *   Gate the other one here. Pro also has room for the partner exemption.
  */
 export const MINIMUM_PLAN_BY_RULE: Readonly<Partial<Record<PlanGatedRuleDescription, ZonePlan>>> = {
@@ -1670,9 +1670,9 @@ export const declaredCloudflareState: CloudflareDesiredState = {
       action: 'block',
       enabled: true,
     },
-    // Allow and block decisions come first. Challenge actions terminate the
-    // phase, so put the narrower interactive rule before the managed fallback.
-    windowsBoardChallenge({
+    // Honor the crawler and preview decisions above. Block matching Windows
+    // Chrome requests before the managed challenge can terminate the phase.
+    windowsBoardBlock({
       hostname: WWW_HOSTNAME,
       localePrefixes: WWW_HTML_CACHE_LOCALE_PREFIXES,
       anonymousClimb: anonymousClimbChallenge,

@@ -25,12 +25,12 @@ export function ruleReplacements(desired: readonly ManagedRuleDesired[]): Map<st
   }
 
   // Only swap within the board protection policy. A partial upsert or a
-  // disabled challenge must never displace the public-guide exception.
+  // disabled block must never displace the public-guide exception.
   const fallback = byDescription.get(BOARD_CONTENT_CHALLENGE_RULE_DESCRIPTION);
   if (fallback?.action === 'managed_challenge' && fallback.enabled) {
     const windows = byDescription.get(WINDOWS_BOARD_CHALLENGE_RULE_DESCRIPTION);
     const guides = byDescription.get(PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION);
-    if (!guides && windows?.action === 'challenge' && windows.enabled) {
+    if (!guides && windows?.action === 'block' && windows.enabled) {
       replacements.set(PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION, WINDOWS_BOARD_CHALLENGE_RULE_DESCRIPTION);
     }
     if (!windows && guides?.action === 'skip' && guides.enabled) {

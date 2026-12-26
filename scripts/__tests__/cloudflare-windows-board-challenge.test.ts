@@ -40,19 +40,20 @@ function verdict(overrides: Partial<RequestFields> = {}, rules = freeRules) {
   return 'allow';
 }
 
-describe('Windows Chrome board challenge', () => {
+describe('Windows Chrome board block', () => {
   it.each(['', '/es', '/de', '/fr', '/it', '/zh-CN'])(
-    'requires interaction for anonymous board views under %s',
+    'blocks anonymous board views under %s even with previous challenge clearance',
     (locale) => {
       const pathname = locale + board;
       for (const rules of [freeRules, proRules]) {
-        expect(verdict({ pathname }, rules)).toBe('challenge');
+        expect(verdict({ pathname }, rules)).toBe('block');
+        expect(verdict({ pathname, cookie: 'cf_clearance=previous' }, rules)).toBe('block');
         expect(
           verdict(
             { pathname: pathname + '/', query: 'utm_source=shared', userAgent: chrome.replace('154', '161') },
             rules,
           ),
-        ).toBe('challenge');
+        ).toBe('block');
       }
     },
   );
@@ -62,6 +63,9 @@ describe('Windows Chrome board challenge', () => {
     chrome + ' OPR/156.0',
     chrome + ' Vivaldi/9.0',
     chrome + ' YaBrowser/28.0',
+    chrome + ' Brave/1.0',
+    chrome + ' SamsungBrowser/27.0',
+    chrome + ' Mobile',
     chrome.replace('Windows NT 10.0', 'Macintosh'),
     chrome.replace('Windows NT 10.0', 'Linux'),
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Firefox/149.0',
@@ -106,7 +110,7 @@ describe('Windows Chrome board challenge', () => {
     }
   });
 
-  it('preserves allow and deny decisions ahead of both challenges', () => {
+  it('preserves crawler and preview decisions ahead of the browser rules', () => {
     for (const name of ['Slackbot', 'Googlebot', 'Discordbot', 'PerplexityBot', 'boardsesh-production-smoke']) {
       expect(verdict({ userAgent: chrome + ' ' + name }), name).toBe('allow');
     }
@@ -117,6 +121,23 @@ describe('Windows Chrome board challenge', () => {
 });
 
 describe('custom-rule slot migration', () => {
+  it('changes only the action on the deployed Windows rule, keeping its ID and slot', () => {
+    const deployedMarker = 'boardsesh:windows-chrome-board-challenge (managed by scripts/cloudflare-apply.ts)';
+    const deployed = freeRules.map((rule, index) => ({
+      ...rule,
+      id: 'id-' + index,
+      action: rule.description === deployedMarker ? 'challenge' : rule.action,
+    }));
+    const result = upsertCacheRule(deployed, freeRules);
+    expect(result.changed).toBe(true);
+    expect(result.retired).toEqual([]);
+    expect(result.rules).toEqual(
+      deployed.map((rule) => (rule.description === deployedMarker ? { ...rule, action: 'block' } : rule)),
+    );
+    expect(diffManagedRules(deployed, freeRules, 'waf-rule')).toHaveLength(1);
+    expect(upsertCacheRule(result.rules, freeRules).changed).toBe(false);
+  });
+
   it('applies exactly one Free policy and keeps the managed fallback for rollback', () => {
     const configured = rulesFor('free');
     expect(configured).toEqual(MINIMUM_PLAN_BY_RULE[guides] === 'pro' ? freeRules : guideRules);
@@ -161,7 +182,7 @@ describe('custom-rule slot migration', () => {
     expect(upsertCacheRule(upgraded.rules, freeRules).rules).toEqual(liveFree);
   });
 
-  it('keeps the existing exception on a partial update or disabled challenge', () => {
+  it('keeps the existing exception on a partial update or disabled block', () => {
     const partial = freeRules.filter((rule) => rule.description === windows);
     const disabled = freeRules.map((rule) => (rule.description === windows ? { ...rule, enabled: false } : rule));
     for (const desired of [partial, disabled]) {
