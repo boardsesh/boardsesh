@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { PropsWithChildren } from 'react';
-import { cleanup, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { VideoTick } from '../../../db/queries/video-ticks-local';
@@ -84,8 +84,8 @@ const archive = {
   filedSends: () => Promise.resolve(new Map()),
 } as unknown as Archive;
 
-function open(batch = clips) {
-  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const freshQueries = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function open(batch = clips, queries = freshQueries()) {
   return renderHook(() => useReviewMatches(archive, batch), {
     wrapper: ({ children }: PropsWithChildren) => (
       <QueryClientProvider client={queries}>{children}</QueryClientProvider>
@@ -201,6 +201,63 @@ describe('videos of a session that is not on the newest logbook page', () => {
     await waitFor(() => expect(sessions()).toHaveLength(5));
     answers[4]();
     await waitFor(() => expect(result.current.loading).toBe(false));
+  });
+
+  it('never asks for more at once, also when every failed session is asked again', async () => {
+    sources.readVideoTicksLocal.mockResolvedValue(days);
+    let running = 0;
+    let most = 0;
+    sources.request.mockImplementation(async () => {
+      running += 1;
+      most = Math.max(most, running);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      running -= 1;
+      throw new Error('no');
+    });
+    const queries = freshQueries();
+    const { result } = open(evenings, queries);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(sources.request).toHaveBeenCalledTimes(days.length);
+    await act(() => queries.refetchQueries({ queryKey: ['sessionLogNames'] }));
+    expect(sources.request).toHaveBeenCalledTimes(2 * days.length);
+    expect(most).toBe(3);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+  });
+
+  it('does not send what was still waiting when the screen closed', async () => {
+    sources.readVideoTicksLocal.mockResolvedValue(days);
+    const answers: (() => void)[] = [];
+    sources.request.mockImplementation(() => new Promise((resolve) => answers.push(() => resolve(answerOf(days)))));
+    const { unmount } = open(evenings);
+    await waitFor(() => expect(sources.request).toHaveBeenCalledTimes(3));
+    unmount();
+    answers.forEach((settle) => settle());
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(sources.request).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps the names it has when the signal drops, and does not wait for the rest', async () => {
+    sources.readVideoTicksLocal.mockResolvedValue(days);
+    let refuse: () => void = () => {};
+    sources.request.mockImplementation((_, { sessionId }: { sessionId: string }) =>
+      sessionId === 'night0'
+        ? Promise.resolve(answerOf(days))
+        : new Promise((_resolve, reject) => {
+            const before = refuse;
+            refuse = () => {
+              before();
+              reject(new Error('no'));
+            };
+          }),
+    );
+    const { result, rerender } = open(evenings);
+    const nameOf = (id: string) => result.current.matches.get(id)?.suggested?.project.climbName;
+    await waitFor(() => expect(nameOf('clip0')).toBe('Arete'));
+    sources.offline = true;
+    rerender();
+    expect(nameOf('clip0')).toBe('Arete');
+    expect(result.current.loading).toBe(false);
+    refuse();
   });
 
   it.each(['refused', 'gone'])('goes on to the next sessions when the first ones are %s', async (why) => {

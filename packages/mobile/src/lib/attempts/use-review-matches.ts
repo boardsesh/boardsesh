@@ -165,7 +165,7 @@ export function useReviewMatches(
     return [...byUuid.values()];
   }, [local.data, feed.data, deleted]);
   const isReading = local.isLoading || filed.isLoading || (!offline && feed.isLoading);
-  const { named, isNaming } = useLogNames(archive, ticks, clips, enabled && !offline && !isReading);
+  const { named, isNaming } = useLogNames(archive, ticks, clips, { enabled: enabled && !isReading, offline });
   const loading = isReading || isNaming;
   const match = useMemo(() => {
     const cutoff = Date.now() - wallRetentionMs;

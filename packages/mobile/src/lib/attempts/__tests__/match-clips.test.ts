@@ -88,6 +88,17 @@ describe('suggestions from local timestamps', () => {
     expect(match([earlier, later]).suggested?.project.tickUuid).toBe('later');
   });
 
+  it.each([
+    ['its send', { status: 'send' as const }],
+    ['another climb', { climbUuid: 'slab' }],
+  ])('asks when the log made after filming has %s right behind it', (_, changes) => {
+    const before = { ...tick, uuid: 'before', status: 'attempt' as const, climbedAt: '2026-04-01T03:39:59Z' };
+    const after = { ...before, uuid: 'after', climbedAt: '2026-04-01T03:43:05Z' };
+    const behind = { ...before, ...changes, uuid: 'behind', climbedAt: '2026-04-01T03:43:14Z' };
+    expect(match([before, after]).suggested?.project.tickUuid).toBe('after');
+    expect(match([before, after, behind]).suggested).toBeNull();
+  });
+
   it('asks when another climb is as close, also behind a second log of the same climb', () => {
     const again = { ...tick, uuid: 'again', climbedAt: '2026-04-01T03:41:05Z' };
     const other = { ...tick, uuid: 'other', climbUuid: 'slab', climbedAt: '2026-04-01T03:41:30Z' };
