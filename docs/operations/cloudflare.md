@@ -938,7 +938,7 @@ but sends every image to Railway. Never disable the `ws` proxy to roll this rout
 back because GraphQL, WebSockets, and `/og` share that hostname.
 
 - **Crawler rules** run first in the Free plan's five custom WAF rules
-  (`http_request_firewall_custom`). The two browser challenges run last.
+  (`http_request_firewall_custom`). The two browser rules run last.
   1. `skip` (all remaining custom rules) for search engines and share-card
      unfurlers. Brave runs its **own** index rather than reselling Bing or
      Google, so it is allowlisted explicitly. **Scoped to `GET`.** `skip` with
@@ -1021,8 +1021,7 @@ back because GraphQL, WebSockets, and `/og` share that hostname.
   `/graphql` requests on the service.
 
   3. Block self-identified automation outside the exceptions described below.
-  4. Require an [interactive challenge](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/)
-     for anonymous Windows Chrome visits to board-specific climb pages.
+  4. Block anonymous Windows Chrome visits to board-specific climb pages.
   5. Keep the managed challenge last for other anonymous climb visits, lists and setters.
 
   **The challenge exists because the biggest remaining population has no name.**
@@ -1034,18 +1033,17 @@ back because GraphQL, WebSockets, and `/og` share that hostname.
   Free-plan floor of 60 per 10 s (~360/min), and lowering the threshold that far
   would take out a gym behind one NAT.
 
-  What separates it from a person is JavaScript. In that sample those nine
+  In that September sample those nine
   agents fetched 350 HTML pages and **zero** JS — not one `/_next/static` chunk,
   not one Sentry tunnel POST. The single real visitor in the window did the
-  mirror image: 33 chunks, no climb pages. A managed challenge is exactly that
-  test, so it needs no list to maintain.
+  mirror image: 33 chunks, no climb pages. A managed challenge can filter
+  clients without JavaScript. Other automated clients can run JavaScript too.
 
   Two consequences worth knowing. `baiduspider` and `qwantify` had to join the
   allow list in the same change — they send people back (Baidu 7, Qwant 1 over
   30 days) and were relying on passing by default, which ends the moment an
-  unlisted agent gets challenged. And a first-time human landing on a climb page
-  from search now gets one sub-second check before a `cf_clearance` cookie
-  covers them.
+  unlisted agent gets challenged. A `cf_clearance` cookie can cover repeat
+  visits for the managed challenge. The Windows Chrome block still applies.
 
   Note the plan asymmetry: `managed_challenge` is refused in the **rate-limit**
   phase on Free (see below) but accepted on a **custom rule**, which is why the
@@ -1090,8 +1088,8 @@ back because GraphQL, WebSockets, and `/og` share that hostname.
   Compare origin climb volume and 5xx rates with Cloudflare challenge events.
   Check an anonymous matching browser, a signed-in visit and a shared link
   preview. Unknown previews requesting HTML or using a browser signature
-  can be challenged. For a Windows-specific regression, use the Free rollback below.
-  The shared `anonymousClimbChallenge` condition applies to both challenges.
+  can be challenged or blocked. For a Windows-specific regression, use the Free rollback below.
+  The shared `anonymousClimbChallenge` condition applies to both browser rules.
 
   The rule's description string still reads `boardsesh:climb-view-challenge`
   even though it now covers three surfaces. That is the never-rename contract:
@@ -1119,7 +1117,7 @@ installs cleanly and matches nothing. A test pins that too.
 
 **Self-identified automation is default-denied (2026-09-26).** A third WAF rule,
 `boardsesh:automation-default-deny`, sits after the allow rule and the block
-rule and before both challenges. It blocks a `GET` to www or ws whose UA carries a
+rule and before both browser rules. It blocks a `GET` to www or ws whose UA carries a
 generic automation signature (`bot`, `crawler`, `spider`, `scraper`,
 `headless`, `python`, `go-http-client`, `java/`, `libwww`, `wget/`, `curl/`,
 `scrapy`, `httpclient`) unless the agent is on the allow list. The "unless" is
@@ -1159,11 +1157,12 @@ The limits, on purpose:
   the Railway hostname, and Playwright's headless Chromium says
   `HeadlessChrome`. Named crawlers are refused in every environment.
 
-#### Windows Chrome board challenge (December 26, 2026)
+#### Windows Chrome board block (December 26, 2026)
 
 On Free, `boardsesh:windows-chrome-board-challenge` uses the fifth available
 [custom rule slot](https://developers.cloudflare.com/waf/custom-rules/).
-It runs after the allow and block rules and before the managed challenge.
+Keep the original description so the planner updates the existing rule in place.
+It runs after the crawler rules and before the managed challenge.
 It shares the anonymous climb condition, including the session cookie, verified
 bot and RSC exclusions. It narrows that condition to www GETs matching
 `/b/*/*/view/*` in the root or a supported locale, with Windows NT and Chrome
@@ -1171,17 +1170,16 @@ tokens. Cloudflare wildcards can span slashes. The rule also excludes requests
 with authorization or additional Next router headers, mobile clients and
 browsers with distinct Edge, Opera, Vivaldi, Yandex, Samsung or Brave tokens.
 Those requests retain their previous treatment. User agents can be imitated.
-Brave and other browsers that identify exactly as Chrome can see the same prompt.
-
-Without sufficient [clearance](https://developers.cloudflare.com/cloudflare-challenges/concepts/clearance/),
-a matching visitor must interact. A successful interactive check covers the
-managed challenge too. Existing board privacy rules and the Railway anonymous
-render limit remain in force. No board HTML cache setting changes.
+Matching visitors get a [403 block](https://developers.cloudflare.com/ruleset-engine/rules-language/actions/)
+even if they have passed a challenge. This includes real signed-out climbers
+and browsers such as Brave that can identify exactly as Chrome. Visitors can
+still open the homepage and sign in. Board privacy, HTML caching and the
+Railway anonymous render limit stay unchanged.
 
 - **Verify** the production Cloudflare job, then compare Railway board view volume,
   429s, 5xx and successful render latency with the prior ten minutes. Check the
-  interactive action in Cloudflare Security Events. A `cf-mitigated: challenge`
-  header by itself cannot identify which challenge ran.
+  block action in Cloudflare Security Events. Expect an anonymous Windows Chrome
+  document GET to return 403 without the [challenge header](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/detect-response/).
 - **Tradeoff** on Free. The planner replaces only the owned Perplexity public-guide
   exception in the same WAF write. Perplexity remains on the search allowlist,
   but Cloudflare's bot phase may reject its guide requests again. No dashboard
@@ -1189,8 +1187,8 @@ render limit remain in force. No board HTML cache setting changes.
 - **Rollback on Free** by changing the `'pro'` key in `MINIMUM_PLAN_BY_RULE`
   from `PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION` to
   `WINDOWS_BOARD_CHALLENGE_RULE_DESCRIPTION`. Keep the replacement planner
-  so the same write restores the guide exception and removes the interactive
-  challenge. Reverting the entire migration would leave the new marker unmanaged.
+  so the same write restores the guide exception and removes the Windows
+  block. Reverting the entire migration would leave the new marker unmanaged.
 - **Upgrade** only after the account owner has changed the zone plan. Set
   `CLOUDFLARE_ZONE_PLAN` to `'pro'` in a reviewed change to enable both rules.
   This also enables the [partner API flood rule](#partner-api-flood-rule).
