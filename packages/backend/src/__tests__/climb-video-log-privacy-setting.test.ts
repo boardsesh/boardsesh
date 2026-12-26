@@ -8,7 +8,7 @@ import { db } from '../db/client';
 import { privacyMutations, privacyQueries } from '../graphql/resolvers/privacy';
 import { untilWaiting } from './helpers/climber-report-world';
 import type { LogAudience } from './helpers/climb-video-logs';
-import { climbVideoLogWorld, type ClimbVideoLogWorld } from './helpers/climb-video-log-world';
+import { climbVideoLogWorld, twin, type ClimbVideoLogWorld } from './helpers/climb-video-log-world';
 import { refusedWith } from './helpers/climb-video-review-world';
 import { watchedBy } from './helpers/climb-video-sight';
 import { viewer } from './helpers/climb-video-world';
@@ -61,6 +61,43 @@ describe('who a video and its log are for', () => {
     await setAudience('tick', tickUuid, 'followers');
     await expect(audienceOf('beta', id)).resolves.toMatchObject({ audience: 'followers' });
     await world.expectSight(id, world.on, watchedBy('follower', 'insider', 'owner'));
+  });
+
+  it.each(['the log in the logbook', 'the log behind it', 'the video'])(
+    'covers both logs of one send: %s',
+    async (what) => {
+      const [at, key] = [new Date().toISOString(), randomUUID()];
+      const shown = await world.addLog(world.on, twin('a', at, key));
+      const hidden = await world.addLog(world.on, twin('b', at, key));
+      const alone = await world.addLog(world.on);
+      // It went on this one before the other was here.
+      const id = await world.addVideo({ tickUuid: hidden });
+      const change = (audience: LogAudience) =>
+        what === 'the video'
+          ? setAudience('beta', id, audience)
+          : setAudience('tick', what === 'the log behind it' ? hidden : shown, audience);
+      await change('only_me');
+      await world.expectSight(id, world.on, watchedBy('owner'));
+      await expect(stored(shown)).resolves.toEqual([['tick', 'only_me']]);
+      await change('followers');
+      await world.expectSight(id, world.on, watchedBy('follower', 'insider', 'owner'));
+      await expect(stored(shown)).resolves.toEqual([['tick', 'followers']]);
+      await expect(stored(alone)).resolves.toEqual([]);
+    },
+  );
+
+  it('leaves the other logs alone when they are of two sends', async () => {
+    const [at, key] = [new Date().toISOString(), randomUUID()];
+    await world.addLog(world.on, twin('a', at, key));
+    // The log above looks like either of these, and they are not the same.
+    const [first, second] = [
+      await world.addLog(world.on, { ...twin('b', at, key), kilterId: randomUUID() }),
+      await world.addLog(world.on, { ...twin('b', at, randomUUID()), kilterId: randomUUID() }),
+    ];
+    const id = await world.addVideo({ tickUuid: first });
+    await setAudience('beta', id, 'only_me');
+    await expect(stored(first)).resolves.toEqual([['tick', 'only_me']]);
+    await expect(stored(second)).resolves.toEqual([]);
   });
 
   it('is the video’s own while it is on no log', async () => {

@@ -159,6 +159,22 @@ describe('deleting a log with its videos', () => {
     await expect(world.row(id)).resolves.toBeUndefined();
   });
 
+  it('takes the videos of a log that never got here, and still says that there is none', async () => {
+    const tickUuid = randomUUID();
+    const ids = [await world.addVideo({ tickUuid }), await world.addVideo({ tickUuid })];
+    const theirs = await world.addVideo({ tickUuid, userId: world.people.setter });
+    const other = await world.addVideo({ tickUuid: randomUUID() });
+    const notFound = { extensions: { code: 'TICK_NOT_FOUND' } };
+    for (const withVideos of [undefined, false]) {
+      await expect(world.deleteLog(tickUuid, withVideos)).rejects.toMatchObject(notFound);
+      await expect(world.row(ids[0])).resolves.toMatchObject({ tickUuid, userId: world.people.owner });
+    }
+    await expect(world.deleteLog(tickUuid, true)).rejects.toMatchObject(notFound);
+    await Promise.all(ids.map(gone));
+    await expect(world.row(theirs)).resolves.toMatchObject({ tickUuid, userId: world.people.setter });
+    await expect(world.row(other)).resolves.toMatchObject({ userId: world.people.owner });
+  });
+
   it('is only for the climber of the log', async () => {
     const theirs = await world.addLog(world.on, { userId: world.people.setter });
     const id = await world.addVideo({ tickUuid: theirs, userId: world.people.setter });
