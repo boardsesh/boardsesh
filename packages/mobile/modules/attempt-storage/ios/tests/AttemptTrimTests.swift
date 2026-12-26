@@ -137,8 +137,16 @@ enum AttemptTrimTests {
         })
 
         // 4.5 and 4.625 straddle the switch from two to eight samples a
-        // second. They cannot confirm each other. At 4.75, the gap suffices.
-        for (first, second, expected) in [(4.5, 4.625, 0.0), (4.5, 4.75, 4125.0), (4.0, 4.625, 4125.0)] {
+        // second. Require 250...750 ms, so a near-duplicate or a much
+        // earlier hand position cannot stand in for the walk-up.
+        let observations = [
+            (4.5, 4.625, 0.0),
+            (4.5, 4.75, 4125.0),
+            (4.0, 4.625, 4125.0),
+            (4.0, 4.75, 4125.0),
+            (4.0, 4.875, 0.0),
+        ]
+        for (first, second, expected) in observations {
             let dense = stride(from: 4.625, to: 23.625, by: 0.125).map { time in
                 time < 6 ? approach(time, left: time == second, right: time == second)
                          : frame(time, start: 6, drop: 18.625)
