@@ -177,25 +177,22 @@ describe('videos of a session that is not on the newest logbook page', () => {
     expect(sources.request).not.toHaveBeenCalled();
   });
 
+  // Five evenings, one log and one video each. Every next log is a minute further from its video.
+  const day = 24 * 60 * 60_000;
+  const firstLog = Date.parse(logs[0].climbedAt);
+  const days = [0, 1, 2, 3, 4].map((number) => ({
+    ...logs[0],
+    uuid: `log${number}`,
+    sessionId: `night${number}`,
+    climbedAt: new Date(firstLog + number * day + number * 60_000).toISOString(),
+  }));
+  const evenings = days.map((_, number) => ({ ...clips[0], id: `clip${number}`, filmedMs: firstLog + number * day }));
+
   it('asks for a few sessions at a time, the closest ones first', async () => {
-    const day = 24 * 60 * 60_000;
-    const [first] = logs;
-    const days = [0, 1, 2, 3, 4].map((number) => ({
-      ...first,
-      uuid: `log${number}`,
-      sessionId: `night${number}`,
-      climbedAt: new Date(Date.parse(first.climbedAt) + number * day + number * 60_000).toISOString(),
-    }));
     sources.readVideoTicksLocal.mockResolvedValue(days);
     const answers: (() => void)[] = [];
     sources.request.mockImplementation(() => new Promise((resolve) => answers.push(() => resolve(answerOf(days)))));
-    const { result } = open(
-      days.map((_, number) => ({
-        ...clips[0],
-        id: `clip${number}`,
-        filmedMs: Date.parse(first.climbedAt) + number * day,
-      })),
-    );
+    const { result } = open(evenings);
     const sessions = () => asked().map((variables) => (variables as { sessionId: string }).sessionId);
     await waitFor(() => expect(sessions()).toEqual(['night0', 'night1', 'night2']));
     answers[0]();
@@ -204,5 +201,19 @@ describe('videos of a session that is not on the newest logbook page', () => {
     await waitFor(() => expect(sessions()).toHaveLength(5));
     answers[4]();
     await waitFor(() => expect(result.current.loading).toBe(false));
+  });
+
+  it.each(['refused', 'gone'])('goes on to the next sessions when the first ones are %s', async (why) => {
+    sources.readVideoTicksLocal.mockResolvedValue(days);
+    sources.request.mockImplementation((_, { sessionId }: { sessionId: string }) => {
+      if (sessionId === 'night4') {
+        return Promise.resolve(answerOf(days));
+      }
+      return why === 'refused' ? Promise.reject(new Error('no')) : Promise.resolve({ sessionDetail: null });
+    });
+    const { result } = open(evenings);
+    await waitFor(() => expect(result.current.matches.get('clip4')?.suggested?.project.climbName).toBe('Arete'));
+    expect(sources.request).toHaveBeenCalledTimes(days.length);
+    expect(result.current.loading).toBe(false);
   });
 });

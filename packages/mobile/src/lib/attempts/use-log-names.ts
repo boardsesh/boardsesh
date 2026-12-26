@@ -13,10 +13,13 @@ import type { ReviewClip } from './review';
 /** A summer of videos can reach many sessions. */
 const atOnce = 3;
 
-// Plain lists, so an unchanged answer keeps its identity and the matcher is not built again.
+/**
+ * Plain lists, so an unchanged answer keeps its identity and the matcher is not built again. The count has to be
+ * in here: it is all that changes when a session has no names, and without a render the next one is never asked.
+ */
 const combine = (answers: UseQueryResult<NamedLog[]>[]) => ({
   names: answers.flatMap(({ data }) => data ?? []),
-  isWaiting: answers.some(({ isPending }) => isPending),
+  answered: answers.filter(({ isPending }) => !isPending).length,
 });
 
 /**
@@ -39,7 +42,7 @@ export function useLogNames(
   );
   const keyOf = (sessionId: string) => ['sessionLogNames', key, sessionId];
   const settled = sessions.filter((id) => (client.getQueryState(keyOf(id))?.status ?? 'pending') !== 'pending').length;
-  const { names, isWaiting } = useQueries({
+  const { names, answered } = useQueries({
     queries: sessions.map((sessionId, index) => ({
       queryKey: keyOf(sessionId),
       enabled: index < settled + atOnce,
@@ -54,5 +57,6 @@ export function useLogNames(
     })),
     combine,
   });
-  return { named: useMemo(() => withNames(ticks, names), [ticks, names]), isNaming: isWaiting };
+  const named = useMemo(() => withNames(ticks, names), [ticks, names]);
+  return { named, isNaming: answered < sessions.length };
 }
