@@ -141,6 +141,60 @@ export function groupReadings(
 
 export type EndingPriority = 'possible' | 'check' | 'replay';
 
+export type Ending =
+  | { loop: readonly [number, number]; priority: EndingPriority }
+  | { priority: 'check'; loop?: undefined };
+
+type Reading = { anchorMs?: number; rank?: number };
+
+export function reviewEnding({ anchorMs, rank }: Reading, durationMs: number): Ending | null {
+  if (
+    !Number.isSafeInteger(durationMs) ||
+    durationMs <= 0 ||
+    anchorMs === undefined ||
+    !Number.isFinite(anchorMs) ||
+    anchorMs < 0 ||
+    anchorMs >= durationMs
+  ) {
+    return null;
+  }
+  const start = Math.max(0, Math.min(anchorMs - 3500, durationMs - 5000));
+  const score = rank !== undefined && Number.isFinite(rank) && rank <= 1 ? rank : 0;
+  const fallback = score >= 0.5 ? 'check' : 'replay';
+  return {
+    loop: [start / 1000, Math.min(durationMs, start + 5000) / 1000],
+    priority: score >= 0.8 ? 'possible' : fallback,
+  };
+}
+
+/** A scan can withhold a suggestion for review. It can never supply a result. */
+export function reconcileEndings(
+  pending: readonly Pick<ReviewClip, 'id'>[],
+  outcomes: ReadonlyMap<string, OutcomeSuggestion> | undefined,
+  checked?: { visited: ReadonlySet<string>; hints: ReadonlyMap<string, Ending> },
+) {
+  const hints = new Map<string, Ending>();
+  const defaults = new Map(outcomes);
+  if (checked) {
+    for (const { id } of pending) {
+      if (!checked.visited.has(id)) {
+        continue;
+      }
+      const hint = checked.hints.get(id);
+      const proposal = outcomes?.get(id);
+      const likelySend = hint?.priority === 'possible';
+      if (proposal?.source === 'log' && (proposal.outcome === 'send') !== likelySend) {
+        defaults.delete(id);
+        // Without a reliable release time the player opens the original.
+        hints.set(id, { priority: 'check', loop: hint?.loop });
+      } else if (hint) {
+        hints.set(id, hint);
+      }
+    }
+  }
+  return { hints, defaults };
+}
+
 /** Try likely sends first, wrapping around once without bringing back skipped videos. */
 export function nextReviewClip(
   ordered: readonly ReadClip[],

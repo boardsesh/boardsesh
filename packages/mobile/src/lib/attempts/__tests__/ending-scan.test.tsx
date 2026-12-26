@@ -137,8 +137,23 @@ describe('private ending scans', () => {
     expect(result.current?.likely).toEqual(list);
     rerender(true);
     expect(result.current?.likely).toEqual([]);
+    expect(result.current?.defaults.has('a')).toBe(false);
     expect(result.current?.uncertain).toEqual(list[0]);
     expect(result.current?.hints.get('a')).toEqual({ loop: [3.5, 8.5], priority: 'check' });
+  });
+
+  it('only asks to confirm checked sends and never invents a preview', async () => {
+    native.reviewEnding.mockResolvedValueOnce({}).mockResolvedValueOnce({ unavailable: 1 });
+    const clips = [clip('a'), clip('b')];
+    const logs = new Map(clips.map(({ id }) => [id, { source: 'log', outcome: 'send' } as const]));
+    const { result } = renderHook(() => useEndingScan(archive, clips, true, logs));
+    expect(result.current?.defaults).toEqual(logs);
+    await act(async () => {
+      await result.current?.start();
+    });
+    expect(result.current?.uncertain).toEqual(clips[0]);
+    expect(result.current?.hints.get('a')?.loop).toBeUndefined();
+    expect([...result.current!.defaults.keys()]).toEqual(['b']);
   });
 
   it('skips clips answered during scanning and cancels when nothing is left', async () => {

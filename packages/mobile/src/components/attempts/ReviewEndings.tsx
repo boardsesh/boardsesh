@@ -26,7 +26,8 @@ export function ReviewEndings({ scan, open }: { scan: EndingScan; open: (id: str
   if (scan.interrupted) {
     note = t('bulk.scanInterrupted', { checked, total });
   } else if (done && !running) {
-    note = hints.size ? t('bulk.endingsFound', { number: hints.size, total }) : t('bulk.noEndings');
+    const previews = [...hints.values()].filter((hint) => hint.loop).length;
+    note = previews ? t('bulk.endingsFound', { number: previews, total }) : t('bulk.noEndings');
   }
   const act = () => {
     if (running) {

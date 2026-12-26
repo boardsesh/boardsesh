@@ -2,35 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { attemptStorage } from '../../../modules/attempt-storage/src';
 import type { ReviewClip } from './review';
-import type { EndingPriority } from './review-groups';
+import { reconcileEndings, reviewEnding, type Ending } from './review-groups';
 import type { OutcomeSuggestion } from './suggest-outcome';
 import type { Archive } from './use-archive';
 
-export type Ending = { loop: readonly [number, number]; priority: EndingPriority };
+export { reviewEnding, type Ending } from './review-groups';
 
-type Reading = { anchorMs?: number; rank?: number };
-
-export function reviewEnding({ anchorMs, rank }: Reading, durationMs: number): Ending | null {
-  if (
-    !Number.isSafeInteger(durationMs) ||
-    durationMs <= 0 ||
-    anchorMs === undefined ||
-    !Number.isFinite(anchorMs) ||
-    anchorMs < 0 ||
-    anchorMs >= durationMs
-  ) {
-    return null;
-  }
-  const start = Math.max(0, Math.min(anchorMs - 3500, durationMs - 5000));
-  const score = rank !== undefined && Number.isFinite(rank) && rank <= 1 ? rank : 0;
-  const fallback = score >= 0.5 ? 'check' : 'replay';
-  return {
-    loop: [start / 1000, Math.min(durationMs, start + 5000) / 1000],
-    priority: score >= 0.8 ? 'possible' : fallback,
-  };
-}
-
-const empty = new Map<string, Ending>();
 type Results = {
   owner: Archive;
   hints: ReadonlyMap<string, Ending>;
@@ -81,21 +58,7 @@ export function useEndingScan(
       stop();
     }
   }, [pending, stop]);
-  const hints = useMemo(() => {
-    if (!checked) {
-      return empty;
-    }
-    const visible = new Map<string, Ending>();
-    for (const { id } of pending) {
-      const hint = checked.hints.get(id);
-      if (hint) {
-        // Keep the replay on a conflicting logbook default without suggesting two outcomes.
-        const conflict = outcomes?.get(id)?.outcome === 'try' && hint.priority === 'possible';
-        visible.set(id, conflict ? { ...hint, priority: 'check' } : hint);
-      }
-    }
-    return visible;
-  }, [pending, checked, outcomes]);
+  const { hints, defaults } = useMemo(() => reconcileEndings(pending, outcomes, checked), [pending, checked, outcomes]);
   const likely = pending.filter(({ id }) => hints.get(id)?.priority === 'possible');
   const uncertain = pending.find(({ id }) => hints.get(id)?.priority === 'check');
   const remaining = pending.filter(({ id }) => !checked?.visited.has(id));
@@ -167,11 +130,13 @@ export function useEndingScan(
   }
   return {
     running,
+    isRunning: () => request.current !== null,
     start,
     stop,
     enabled,
     interrupted: !running && remaining.some(({ id }) => id === checked?.interruptedAt),
     hints,
+    defaults,
     likely,
     uncertain,
     checked: pending.length - remaining.length,

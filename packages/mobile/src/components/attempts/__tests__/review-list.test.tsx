@@ -226,6 +226,8 @@ describe('the bar above the review', () => {
     expect(button('bulk.saveNone').disabled).toBe(true);
     expect(button('bulk.saveNone').title).toBe('bulk.saveNoneHint');
     expect(button('bulk.more').disabled).toBe(true);
+    rerender(<ReviewTopBar review={say({ endings: { running: true } })} />);
+    expect(button('bulk.save 2').disabled).toBe(true);
     rerender(<ReviewTopBar review={say({ clips: [], count: 0 })} />);
     expect(screen.getAllByRole('button')).toHaveLength(1);
   });
@@ -274,6 +276,8 @@ describe('the bar above the review', () => {
 it('opens possible sends without flipping or saving a result', () => {
   const open = vi.fn();
   const scan = {
+    defaults: new Map(),
+    isRunning: () => false,
     running: false,
     interrupted: false,
     enabled: true,
@@ -319,4 +323,15 @@ it('opens possible sends without flipping or saving a result', () => {
   fireEvent.click(screen.getByTestId('review-endings'));
   expect(scan.start).toHaveBeenCalledOnce();
   expect(actions.onFlip).not.toHaveBeenCalled();
+  rerender(
+    <ReviewList
+      {...props}
+      groups={groups}
+      endings={{ ...scan, likely: [], hints: new Map([[tried.id, { priority: 'check' }]]) }}
+      onWatchEnding={open}
+    />,
+  );
+  expect(screen.getByText('bulk.noEndings')).toBeTruthy();
+  fireEvent.click(screen.getByTestId('review-endings'));
+  expect(open).toHaveBeenLastCalledWith(tried.id);
 });
