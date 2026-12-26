@@ -32,7 +32,9 @@ export type ClimbLaterIntroTurnInput = {
   quiet: boolean;
   /** `unsupported`: a server without Climb later has no list to show. */
   listStatus: ClimbLaterStatus;
-  /** The list has had its time to load: open without the number. */
+  /** Whether the number would still stand a moment later (`isClimbLaterCountSettled`). */
+  countSettled: boolean;
+  /** The list has had its time to load and settle: open without the number. */
   waitedForList: boolean;
 };
 
@@ -56,24 +58,32 @@ export function decideClimbLaterIntroTurn(input: ClimbLaterIntroTurnInput): Clim
   if (!input.quiet) {
     return 'wait';
   }
-  if (input.listStatus === 'loading' && !input.waitedForList) {
+  if ((input.listStatus === 'loading' || !input.countSettled) && !input.waitedForList) {
     return 'wait';
   }
   return 'show';
 }
 
 /**
- * What the sheet can say about the climber's own list. `counted` is never zero.
+ * What the sheet can say about the climber's own list. `counted` is never zero, and
+ * only a number that will not change: the climber can open the list from the sheet.
  * `none` words nothing as "you have no favorites": a list that is empty on this
  * phone can still be filling.
  */
 export type ClimbLaterIntroContent = { kind: 'counted'; climbs: number } | { kind: 'unknown' } | { kind: 'none' };
 
-export function climbLaterIntroContent(listStatus: ClimbLaterStatus, climbs: number): ClimbLaterIntroContent {
+export function climbLaterIntroContent(
+  listStatus: ClimbLaterStatus,
+  climbs: number,
+  countSettled: boolean,
+): ClimbLaterIntroContent {
   if (listStatus !== 'ready') {
     return { kind: 'unknown' };
   }
-  return climbs > 0 ? { kind: 'counted', climbs } : { kind: 'none' };
+  if (climbs === 0) {
+    return { kind: 'none' };
+  }
+  return countSettled ? { kind: 'counted', climbs } : { kind: 'unknown' };
 }
 
 /** The tabs a prompt may come up on: their first page. Not Record, where a session or a workout is being put together. */

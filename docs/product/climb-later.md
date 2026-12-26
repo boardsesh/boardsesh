@@ -368,6 +368,7 @@ Favorites became Climb later, and the heart became a bookmark. Climbers who had 
 | Who is told, when the sheet may open and what it can say, pure | `packages/mobile/src/lib/climb-later/climb-later-intro-rule.ts` |
 | Which accounts are done with it on this phone | `packages/mobile/src/lib/climb-later/climb-later-intro-state.ts` |
 | Whether this account is told, and waiting for a quiet moment | `use-climb-later-intro-owed.ts` and `use-climb-later-intro-turn.ts` in `packages/mobile/src/hooks` |
+| Whether the number can be given | `packages/mobile/src/lib/climb-later/climb-later-count-settled.ts` |
 | What this launch has already shown | `packages/mobile/src/lib/launch-prompts.ts` |
 | The sheet | `ClimbLaterIntroGate.tsx`, `ClimbLaterIntroPrompt.tsx` and `ClimbLaterIntroView.tsx` in `packages/mobile/src/components/climb-later` |
 
@@ -385,12 +386,13 @@ The phone keeps one entry per account: seen, or the date it was found too new by
 
 **When.** It waits for the launch, the flags, the privacy question, the last queue and the "bring your logbook" verdict. Then a tab's first page has to stay still for 2.5 seconds with no sheet, dialog, keyboard, live session or open player. The Record tab does not count as quiet. It leaves the launch alone when a link or a notification opened the app or arrived since, or when another prompt came first. After it, most other prompts wait for the next launch. The testers' PR prompt comes up at every launch, so it stands down until the introduction has been seen. A new launch prompt has to join `launch-prompts.ts`.
 
-**What it says.** The number of climbs comes from the list on the phone. If that has not loaded after three quiet moments, the sheet opens without a number, and it never says zero. A climber with nothing on the list gets "The heart is now a bookmark", because the heart is gone for them too. One line says that Liked Climbs now shows the climbs they gave five stars. Its name in each language has to match the list's (`climb-later-intro-words.test.ts`). The line on who can see the list is only in the version without favorites, to keep the other one short.
+**What it says.** The number of climbs is the list's own (`climbLaterStore.getCount`): sent climbs count, and a climb with duplicates or saved at several angles counts once. It is only given when it will not change by itself. On the first launch after the update the phone still has hearts the server never had, and counts a duplicate twice, until the favorites have been pulled again ([on the phone](#on-the-phone)). So a list from SQLite has to wait for a pull of this launch, and a list from the server does not. If the number is not certain after three quiet moments, or there is no signal, the sheet says "Every climb you favorited is on your list" without one. It never says zero. A climber with nothing on the list gets "The heart is now a bookmark", because the heart is gone for them too. One line says that Liked Climbs now shows the climbs they gave five stars. Its name in each language has to match the list's (`climb-later-intro-words.test.ts`). The line on who can see the list is only in the version without favorites, to keep the other one short.
 
 **Seen** is written when the sheet is on screen, or when one of its buttons is tapped. If the app closes before that, it comes back at the next launch. A sheet that has not come up after 4 seconds is taken down and does not count. It is tried once more, and after that at the next launch.
 
 Known limits:
 
+- The number can be higher than the list by climbs the server hides, such as those on a spray wall that turned private, just as the tile's can.
 - React Native does not say when an `Alert.alert` is open. `useConfirm` and `useChoose` are counted (`lib/open-dialogs.ts`), direct alerts are not. On iOS an alert has a window of its own above the app (`RCTAlertController.mm`), so the introduction most likely opens underneath, counts as seen, and is there when the alert closes. On Android it can open over the alert. This is read from the source, not seen on a device.
 - The Chinese translation dialog does not check whether the introduction came first. A climber who switches to Chinese right after it gets both in one launch.
 - The invitation sheet is only offered in an account's first 24 hours. An account made on the last day before the date can lose one launch of that to the introduction.

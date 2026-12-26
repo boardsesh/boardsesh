@@ -38,6 +38,7 @@ const app = vi.hoisted(() => ({
   dialogOpen: false,
   stored: new Map<string, string>(),
   storageReads: 0,
+  countSettled: true,
 }));
 const track = vi.hoisted(() => vi.fn());
 const useProfile = vi.hoisted(() => vi.fn());
@@ -59,7 +60,12 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: object) => styles },
   View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
-vi.mock('expo-router', () => ({ router: {}, useSegments: () => app.segments }));
+vi.mock('expo-router', () => ({ useSegments: () => app.segments }));
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({}) }));
+vi.mock('../../../lib/climb-later/climb-later-count-settled', () => ({
+  isClimbLaterCountSettled: () => app.countSettled,
+}));
+vi.mock('../../../hooks/use-go-to-climb-later-list', () => ({ useGoToClimbLaterList: () => () => {} }));
 vi.mock('expo-linking', () => ({
   getInitialURL: async () => app.launchUrl,
   addEventListener: (_event: string, listener: () => void) => {
@@ -377,8 +383,11 @@ describe('what it says', () => {
     expect(text).not.toContain('Only you');
   });
 
-  it('waits a moment for the number, then goes without it', async () => {
-    climbLaterStore.reset();
+  it.each([
+    ['loading', () => climbLaterStore.reset()],
+    ['still being brought up to date', () => (app.countSettled = false)],
+  ])('waits a moment for the number of a list that is %s, then goes without it', async (_what, hold) => {
+    hold();
     await launch();
     await quietMoment();
     expect(isUp()).toBe(false);
