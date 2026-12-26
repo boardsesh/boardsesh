@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ReviewClip, ReviewPatch } from '../../lib/attempts/review';
 import type { AttemptProject, Attempt } from '../../lib/attempts/types';
-import type { Archive } from '../../lib/attempts/use-archive';
-import { importForReview } from './attempt-import';
+import { importJob, isImporting, startImport, stopImport, useImportJob } from '../../lib/attempts/import-job';
+import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
+import { openIntake } from './open-intake';
 import type { ReviewIntent } from './open-review';
 
 type Screen = 'play' | 'choose' | 'summary';
@@ -19,7 +20,9 @@ export function useVideoReview(archive: Archive, mode: ReviewIntent['mode'], foc
   const [last, setLast] = useState<Edit>();
   const [busy, setBusy] = useState(false);
   const [cancelled, setCancelled] = useState(false);
-  const [progress, setProgress] = useState<string>();
+  const [loaded, setLoaded] = useState(false);
+  /** What was already here, from opening the picker until the first new video is in. */
+  const [awaiting, setAwaiting] = useState<ReadonlySet<string>>();
   const [error, setError] = useState<string>();
   // Only keep descriptors for the three covers shown on the receipt. The files
   // belong to the archive and never move into UI state.
@@ -27,6 +30,8 @@ export function useVideoReview(archive: Archive, mode: ReviewIntent['mode'], foc
   const lock = useRef(false);
   const mounted = useRef(false);
   const started = useRef(false);
+  const job = useImportJob(archive);
+  const revision = useArchiveRevision();
   const times = useRef(new Map<string, number>());
   const index = clips.findIndex((clip) => clip.id === current);
   const clip = clips[index];
@@ -51,7 +56,6 @@ export function useVideoReview(archive: Archive, mode: ReviewIntent['mode'], foc
       } finally {
         lock.current = false;
         if (active()) {
-          setProgress(undefined);
           setBusy(false);
         }
       }
@@ -59,42 +63,49 @@ export function useVideoReview(archive: Archive, mode: ReviewIntent['mode'], foc
     [active],
   );
 
-  const pick = useCallback(
-    async (opening = false) => {
-      const { imported, total } = await importForReview(
-        archive,
-        (position, count) => {
-          setProgress(t('bulk.importing', { index: position, total: count }));
-        },
-        active,
-      );
-      if (!active()) {
-        return;
-      }
-      const all = await archive.reviewClips();
-      if (!active()) {
-        return;
-      }
-      // Backing out of the picker returns to where it was opened, not to last week's videos.
-      if (!total && (opening || !all.length)) {
-        setCancelled(true);
-        return;
-      }
-      if (imported.size < total) {
-        setError(t('attempts.importPartial', { saved: imported.size, total }));
-      }
-      setClips(all);
-      const first = all.find((item) => imported.has(item.id));
-      if (first) {
-        setCurrent(first.id);
-        setScreen('play');
-        setLast(undefined);
-      } else {
-        // Nothing new could be read. Stay on what was open, or show what was already waiting.
-        setCurrent((open) => open ?? all[0]?.id);
+  const load = useCallback(async () => {
+    const all = await archive.reviewClips();
+    if (!active()) {
+      return null;
+    }
+    setClips(all);
+    setLoaded(true);
+    return all;
+  }, [active, archive]);
+
+  // Never inside the lock: the files can take minutes, and nobody should be held here for them.
+  const bringIn = useCallback(
+    async (opening: boolean) => {
+      setError(undefined);
+      try {
+        const before = await load();
+        if (!before) {
+          return;
+        }
+        if (opening) {
+          setAwaiting(new Set(before.map(({ id }) => id)));
+        }
+        const outcome = await startImport(archive, openIntake);
+        if (!active()) {
+          return;
+        }
+        if (outcome === 'started') {
+          setReceipt(undefined);
+        } else if (outcome === 'dismissed' && opening) {
+          // Backing out of the picker returns to where it was opened, not to last week's videos.
+          setCancelled(true);
+        } else {
+          setAwaiting(undefined);
+        }
+      } catch {
+        if (active()) {
+          setAwaiting(undefined);
+          setLoaded(true);
+          setError(t('attempts.importFailed'));
+        }
       }
     },
-    [active, archive, t],
+    [active, archive, load, t],
   );
 
   useEffect(() => {
@@ -115,25 +126,42 @@ export function useVideoReview(archive: Archive, mode: ReviewIntent['mode'], foc
       return;
     }
     started.current = true;
+    if (mode === 'add') {
+      void bringIn(true);
+      return;
+    }
     void run(async () => {
-      if (mode === 'add') {
-        return pick(true);
-      }
-      const all = await archive.reviewClips();
-      if (!active()) {
-        return;
-      }
-      if (!all.length) {
-        return pick(true);
-      }
-      setClips(all);
-      const first = all.find((item) => !ready(item));
-      setCurrent((first ?? all[0]).id);
-      if (!first) {
-        setScreen('summary');
+      const all = await load();
+      if (all && !all.length && !isImporting(importJob())) {
+        void bringIn(true);
       }
     }, t('attempts.importFailed'));
-  }, [archive, active, focused, mode, pick, run, t]);
+  }, [bringIn, focused, load, mode, run, t]);
+
+  // Videos land while others are being reviewed. The archive answers in order, so a reading
+  // from before an edit never arrives after it.
+  useEffect(() => {
+    if (loaded) {
+      void load().catch(() => {});
+    }
+  }, [load, loaded, revision]);
+  // Opens a video only while none is open. One that lands later joins the list and moves nothing.
+  const isWaiting = awaiting !== undefined && job?.phase !== 'done';
+  useEffect(() => {
+    if (clip || screen === 'summary' || cancelled || !clips.length) {
+      return;
+    }
+    const fresh = awaiting && clips.find(({ id }) => !awaiting.has(id));
+    if (!fresh && isWaiting) {
+      return;
+    }
+    const first = fresh ?? clips.find((item) => !ready(item));
+    setAwaiting(undefined);
+    setCurrent((first ?? clips[0]).id);
+    if (!first) {
+      setScreen('summary');
+    }
+  }, [awaiting, cancelled, clip, clips, isWaiting, screen]);
 
   const watch = useCallback((id: string) => {
     if (lock.current) {
@@ -162,7 +190,7 @@ export function useVideoReview(archive: Archive, mode: ReviewIntent['mode'], foc
         return;
       }
       const updated = { ...clip, ...patch };
-      setClips(clips.map((item) => (item.id === clip.id ? updated : item)));
+      setClips((all) => all.map((item) => (item.id === clip.id ? updated : item)));
       setLast(clip);
       setManual(undefined);
       setScreen('play');
@@ -182,7 +210,8 @@ export function useVideoReview(archive: Archive, mode: ReviewIntent['mode'], foc
       if (!active()) {
         return;
       }
-      setClips(clips.map((item) => (item.id === last.id ? { ...item, ...last } : item)));
+      const { id, project, outcome } = last;
+      setClips((all) => all.map((item) => (item.id === id ? { ...item, project, outcome } : item)));
       setCurrent(last.id);
       setScreen('play');
       setLast(undefined);
@@ -196,12 +225,12 @@ export function useVideoReview(archive: Archive, mode: ReviewIntent['mode'], foc
       }
       const remaining = clips.filter((item) => item.id !== clip.id);
       times.current.delete(clip.id);
-      setClips(remaining);
+      setClips((all) => all.filter((item) => item.id !== clip.id));
       setLast(undefined);
-      if (!remaining.length) {
+      if (!remaining.length && !isImporting(importJob())) {
         return onClose();
       }
-      setCurrent((remaining[index] ?? remaining[0]).id);
+      setCurrent((remaining[index] ?? remaining[0])?.id);
     }, t('attempts.changeFailed'));
 
   const finish = () =>
@@ -223,9 +252,9 @@ export function useVideoReview(archive: Archive, mode: ReviewIntent['mode'], foc
         return;
       }
       complete.forEach((item) => times.current.delete(item.id));
-      const remaining = clips.filter((item) => !ready(item));
-      setClips(remaining);
-      setCurrent(remaining[0]?.id);
+      const filed = new Set(complete.map((item) => item.id));
+      setClips((all) => all.filter((item) => !filed.has(item.id)));
+      setCurrent(clips.find((item) => !filed.has(item.id))?.id);
       setReceipt({ count: complete.length, covers: complete.slice(0, 3) });
       setLast(undefined);
       setScreen('summary');
@@ -238,7 +267,7 @@ export function useVideoReview(archive: Archive, mode: ReviewIntent['mode'], foc
     screen,
     busy,
     error,
-    progress,
+    job,
     saved: receipt?.count ?? 0,
     covers: receipt?.covers,
     watch,
@@ -251,7 +280,19 @@ export function useVideoReview(archive: Archive, mode: ReviewIntent['mode'], foc
     count: complete.length,
     initialTime: clip ? (times.current.get(clip.id) ?? 0) : 0,
     remember: (seconds: number) => times.current.set(clip.id, seconds),
-    add: () => void run(() => pick(), t('attempts.importFailed')),
+    add: () => {
+      if (!lock.current) {
+        void bringIn(!clip && !receipt && screen !== 'summary');
+      }
+    },
+    /** Keeps the videos that are in. */
+    stop: () => {
+      stopImport();
+      setAwaiting(undefined);
+      if (!clips.length && !receipt) {
+        setCancelled(true);
+      }
+    },
     mark: (outcome: Attempt['outcome'], suggestion?: AttemptProject) =>
       edit({ outcome, project: clip.project ?? suggestion ?? null }),
     choose: (project: AttemptProject) => edit({ project }),

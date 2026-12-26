@@ -842,6 +842,23 @@
     "review": "Rivedi i video",
     "same": "Usa il blocco precedente",
     "finish": "Salva in I miei tentativi ({{number}})",
-    "recent": "Blocchi recenti"
+    "recent": "Blocchi recenti",
+    "arriving": {
+      "getting": "Recupero dei tuoi video…",
+      "waiting": "Ancora in attesa di Foto. Il video potrebbe essere su iCloud.",
+      "copying": "Copia ancora in corso. I video lunghi richiedono un po’ di tempo.",
+      "keepsGoing": "Puoi chiudere. Continuano ad arrivare finché Boardsesh è aperto.",
+      "stop": "Interrompi",
+      "dismiss": "Nascondi",
+      "full": "Spazio libero insufficiente per gli altri. Libera un po’ di spazio e riprova.",
+      "offline_one": "{{count}} video ha bisogno di una connessione. Riprova quando sei online.",
+      "offline_other": "{{count}} video hanno bisogno di una connessione. Riprova quando sei online.",
+      "missed_one": "{{count}} video non è arrivato.",
+      "missed_other": "{{count}} video non sono arrivati.",
+      "unreadable_one": "{{count}} video non si può leggere.",
+      "unreadable_other": "{{count}} video non si possono leggere.",
+      "repeats_one": "{{count}} video era già qui.",
+      "repeats_other": "{{count}} video erano già qui."
+    }
   }
 }

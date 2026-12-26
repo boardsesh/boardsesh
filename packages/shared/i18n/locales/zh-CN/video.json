@@ -842,6 +842,23 @@
     "review": "回看视频",
     "same": "沿用上一条线路",
     "finish": "保存到「我的尝试」（{{number}}）",
-    "recent": "最近的线路"
+    "recent": "最近的线路",
+    "arriving": {
+      "getting": "正在获取你的视频…",
+      "waiting": "仍在等待“照片”。视频可能在 iCloud 中。",
+      "copying": "仍在复制。较长的视频需要一些时间。",
+      "keepsGoing": "你可以关闭此页面。只要 Boardsesh 保持打开，视频就会继续导入。",
+      "stop": "停止",
+      "dismiss": "隐藏",
+      "full": "剩余空间不足，无法导入其余视频。请腾出空间后重试。",
+      "offline_one": "{{count}} 个视频需要联网。请在联网后重试。",
+      "offline_other": "{{count}} 个视频需要联网。请在联网后重试。",
+      "missed_one": "{{count}} 个视频未能导入。",
+      "missed_other": "{{count}} 个视频未能导入。",
+      "unreadable_one": "{{count}} 个视频无法读取。",
+      "unreadable_other": "{{count}} 个视频无法读取。",
+      "repeats_one": "{{count}} 个视频之前已导入。",
+      "repeats_other": "{{count}} 个视频之前已导入。"
+    }
   }
 }

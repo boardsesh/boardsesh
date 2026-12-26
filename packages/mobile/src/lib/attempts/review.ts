@@ -82,6 +82,17 @@ export async function reviewSummary(db: CatalogDb) {
   );
 }
 
+/** The same size, length and filming time: this video is already here, waiting or saved. */
+export async function hasRecording(db: CatalogDb, bytes: number, durationMs: number, filmedMs: number) {
+  const row = await db.getFirstAsync(
+    `SELECT id FROM review WHERE bytes=? AND durationMs=? AND filmedMs=? AND ${visible}
+     UNION ALL SELECT id FROM clips WHERE bytes=? AND json_extract(payload,'$.durationMs')=? AND filmed=?
+       AND state IN ('ready','remote','missing') LIMIT 1`,
+    [bytes, durationMs, filmedMs, bytes, durationMs, filmedMs],
+  );
+  return !!row;
+}
+
 async function find(db: CatalogDb, id: string) {
   const row = await db.getFirstAsync<ReviewRow>(`SELECT ${columns} FROM review WHERE id=? AND ${visible}`, [id]);
   if (!row) {

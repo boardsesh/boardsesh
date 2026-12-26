@@ -842,6 +842,23 @@
     "review": "Videos prüfen",
     "same": "Vorherigen Boulder verwenden",
     "finish": "In „Meine Versuche“ speichern ({{number}})",
-    "recent": "Letzte Boulder"
+    "recent": "Letzte Boulder",
+    "arriving": {
+      "getting": "Deine Videos werden geholt…",
+      "waiting": "Fotos braucht noch. Vielleicht liegt das Video in iCloud.",
+      "copying": "Wird noch kopiert. Lange Videos dauern etwas.",
+      "keepsGoing": "Du kannst das schließen. Sie kommen weiter an, solange Boardsesh offen ist.",
+      "stop": "Stoppen",
+      "dismiss": "Ausblenden",
+      "full": "Nicht genug freier Speicher für den Rest. Schaffe Platz und versuche es nochmal.",
+      "offline_one": "{{count}} Video braucht eine Verbindung. Versuche es nochmal, wenn du online bist.",
+      "offline_other": "{{count}} Videos brauchen eine Verbindung. Versuche es nochmal, wenn du online bist.",
+      "missed_one": "{{count}} Video ist nicht angekommen.",
+      "missed_other": "{{count}} Videos sind nicht angekommen.",
+      "unreadable_one": "{{count}} Video lässt sich nicht lesen.",
+      "unreadable_other": "{{count}} Videos lassen sich nicht lesen.",
+      "repeats_one": "{{count}} Video war schon hier.",
+      "repeats_other": "{{count}} Videos waren schon hier."
+    }
   }
 }

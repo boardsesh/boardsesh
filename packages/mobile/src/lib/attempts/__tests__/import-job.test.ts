@@ -1,0 +1,254 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { importJob, retryImport, startImport, stopImport, type Intake, type IntakeProgress } from '../import-job';
+
+const phone = vi.hoisted(() => ({
+  look: vi.fn(),
+  space: { cache: { uri: 'file:///cache' }, availableDiskSpace: 0 },
+  app: { currentState: 'active', listeners: new Set<(state: string) => void>() },
+}));
+vi.mock('expo-file-system', () => ({ Paths: phone.space }));
+vi.mock('../../share-video/look-at-video', () => ({ lookAtVideo: phone.look }));
+vi.mock('react-native', () => ({
+  AppState: {
+    get currentState() {
+      return phone.app.currentState;
+    },
+    addEventListener: (_: string, listener: (state: string) => void) => {
+      phone.app.listeners.add(listener);
+      return { remove: () => phone.app.listeners.delete(listener) };
+    },
+  },
+}));
+import { notifyArchive } from '../changes';
+
+type Load = { index: number; resolve: () => void; reject: (code: string) => void };
+function library() {
+  let id = 0;
+  let current = true;
+  return {
+    current: vi.fn(() => current),
+    hasRecording: vi.fn(async () => false),
+    importForReview: vi.fn(async () => ({ id: 'clip-' + id++ }) as never),
+    retire: () => {
+      current = false;
+      notifyArchive();
+    },
+  };
+}
+function camera(count: number, parallel = 2) {
+  const loads: Load[] = [];
+  let listener: (progress: IntakeProgress) => void = () => {};
+  const intake = {
+    items: Array.from({ length: count }, () => ({ bytes: 100 })),
+    parallel,
+    load: vi.fn(
+      (index: number) =>
+        new Promise<{ uri: string }>((resolve, reject) => {
+          loads.push({
+            index,
+            resolve: () => resolve({ uri: 'video-' + index }),
+            reject: (code) => reject(Object.assign(new Error('private/IMG_1.MOV'), { code })),
+          });
+        }),
+    ),
+    onProgress: vi.fn((next: typeof listener) => {
+      listener = next;
+      return () => {
+        listener = () => {};
+      };
+    }),
+    discard: vi.fn(),
+    release: vi.fn(),
+  } satisfies Intake;
+  const load = (index: number) => loads.findLast((item) => item.index === index)!;
+  return { intake, load, move: (progress: IntakeProgress) => listener(progress) };
+}
+const settle = () => vi.advanceTimersByTimeAsync(0);
+const asked = (intake: { load: { mock: { calls: number[][] } } }) => intake.load.mock.calls.flat();
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  phone.space.availableDiskSpace = 10_000_000_000;
+  phone.app.currentState = 'active';
+  phone.look.mockResolvedValue({ video: { width: 720, height: 1280, seconds: 11.25 }, filmedMs: 1000 });
+});
+afterEach(() => {
+  stopImport();
+  vi.useRealTimers();
+});
+
+describe('bringing videos in', () => {
+  it('lands the first video alone, then two side by side, and leaves nothing behind', async () => {
+    const archive = library();
+    const { intake, load } = camera(4);
+    expect(await startImport(archive, async () => intake)).toBe('started');
+    expect(asked(intake)).toEqual([0]);
+    expect(importJob()).toMatchObject({ phase: 'importing', total: 4, landed: [] });
+    load(0).resolve();
+    await settle();
+    expect(asked(intake)).toEqual([0, 1, 2]);
+    expect(importJob()?.landed).toEqual(['clip-0']);
+    load(2).resolve();
+    await settle();
+    expect(asked(intake)).toEqual([0, 1, 2, 3]);
+    load(1).resolve();
+    load(3).resolve();
+    await settle();
+    expect(archive.importForReview).toHaveBeenCalledTimes(4);
+    expect(importJob()).toBeNull();
+    expect(intake.release).toHaveBeenCalledTimes(1);
+    expect(intake.discard).toHaveBeenCalledTimes(4);
+  });
+
+  it('keeps going past a failed video and brings only that one again', async () => {
+    const archive = library();
+    const { intake, load } = camera(3, 1);
+    await startImport(archive, async () => intake);
+    load(0).reject('offline');
+    await settle();
+    load(1).resolve();
+    await settle();
+    load(2).resolve();
+    await settle();
+    expect(importJob()).toMatchObject({ phase: 'done', slots: [{ index: 0, state: 'failed', problem: 'offline' }] });
+    expect(JSON.stringify(importJob())).not.toContain('IMG_1');
+    expect(intake.release).not.toHaveBeenCalled();
+    retryImport();
+    expect(importJob()?.phase).toBe('importing');
+    load(0).resolve();
+    await settle();
+    expect(importJob()).toBeNull();
+    expect(archive.importForReview).toHaveBeenCalledTimes(3);
+  });
+
+  it('reports an unknown phone error and a video that cannot be opened, and only retries the first', async () => {
+    const { intake, load } = camera(2, 1);
+    await startImport(library(), async () => intake);
+    load(0).reject('NSCocoaErrorDomain');
+    await settle();
+    phone.look.mockResolvedValue('empty');
+    load(1).resolve();
+    await settle();
+    expect(importJob()?.slots.map(({ problem }) => problem)).toEqual(['unreadable', 'damaged']);
+    retryImport();
+    expect(asked(intake)).toEqual([0, 1, 0]);
+    expect(intake.discard).toHaveBeenCalledWith('video-1');
+  });
+
+  it('pauses on a full phone, keeps what landed and carries on once there is room', async () => {
+    const { intake, load } = camera(3, 1);
+    await startImport(library(), async () => intake);
+    phone.space.availableDiskSpace = 1_000;
+    load(0).resolve();
+    await settle();
+    expect(asked(intake)).toEqual([0]);
+    expect(importJob()).toMatchObject({
+      phase: 'done',
+      landed: ['clip-0'],
+      slots: [{ problem: 'full' }, { problem: 'full' }],
+    });
+    phone.space.availableDiskSpace = 10_000_000_000;
+    retryImport();
+    expect(asked(intake)).toEqual([0, 1]);
+  });
+
+  it('skips a video that is already here and says so until the next import', async () => {
+    const archive = library();
+    archive.hasRecording.mockResolvedValueOnce(true);
+    const { intake, load } = camera(1);
+    await startImport(archive, async () => intake);
+    load(0).resolve();
+    await settle();
+    expect(archive.importForReview).not.toHaveBeenCalled();
+    expect(intake.discard).toHaveBeenCalledWith('video-0');
+    expect(importJob()).toMatchObject({ phase: 'done', repeats: 1, slots: [] });
+    stopImport();
+    expect(importJob()).toBeNull();
+  });
+});
+
+describe('what is shown while waiting', () => {
+  it('reports only progress the phone gives, and calls a video slow after five quiet seconds', async () => {
+    const { intake, move } = camera(1);
+    await startImport(library(), async () => intake);
+    const slot = () => importJob()?.slots[0];
+    expect(slot()).toMatchObject({ state: 'loading', fraction: null, slow: false });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(slot()).toMatchObject({ fraction: null, slow: true });
+    move({ index: 0, fraction: 0.4, bytes: null });
+    expect(slot()).toMatchObject({ fraction: 0.4, slow: false });
+    // The same number again is no movement.
+    await vi.advanceTimersByTimeAsync(4_000);
+    move({ index: 0, fraction: 0.4, bytes: null });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(slot()?.slow).toBe(true);
+  });
+});
+
+describe('stopping', () => {
+  it('keeps landed videos, frees the rest at once and ignores a file that arrives late', async () => {
+    const archive = library();
+    const { intake, load } = camera(3);
+    await startImport(archive, async () => intake);
+    load(0).resolve();
+    await settle();
+    stopImport();
+    expect(importJob()).toBeNull();
+    expect(intake.release).toHaveBeenCalledTimes(1);
+    load(1).resolve();
+    await settle();
+    expect(archive.importForReview).toHaveBeenCalledTimes(1);
+    expect(intake.discard).toHaveBeenCalledWith('video-1');
+    expect(importJob()).toBeNull();
+  });
+
+  it('ends with the login, and the next climber can import straight away', async () => {
+    const archive = library();
+    const { intake, load } = camera(2);
+    await startImport(archive, async () => intake);
+    archive.retire();
+    expect(importJob()).toBeNull();
+    expect(intake.release).toHaveBeenCalledTimes(1);
+    const next = library();
+    const second = camera(1);
+    expect(await startImport(next, async () => second.intake)).toBe('started');
+    load(0).resolve();
+    await settle();
+    expect(archive.importForReview).not.toHaveBeenCalled();
+    expect(importJob()?.archive).toBe(next);
+  });
+
+  it('drops a picker answer that comes after the climber stopped waiting', async () => {
+    const { intake } = camera(2);
+    let answer: (chosen: Intake) => void = () => {};
+    const started = startImport(library(), () => new Promise((resolve) => (answer = resolve)));
+    expect(importJob()?.phase).toBe('choosing');
+    stopImport();
+    answer(intake);
+    expect(await started).toBe('dismissed');
+    expect(intake.release).toHaveBeenCalledTimes(1);
+    expect(intake.load).not.toHaveBeenCalled();
+  });
+
+  it('never runs two imports, and passes on a picker that could not open', async () => {
+    const archive = library();
+    await startImport(archive, async () => camera(1).intake);
+    expect(await startImport(archive, async () => camera(1).intake)).toBe(false);
+    stopImport();
+    await expect(startImport(archive, () => Promise.reject(new Error('no picker')))).rejects.toThrow();
+    expect(importJob()).toBeNull();
+    expect(await startImport(archive, async () => null)).toBe('dismissed');
+  });
+
+  it('brings back what the phone cut short in the background', async () => {
+    const { intake, load } = camera(1);
+    await startImport(library(), async () => intake);
+    phone.app.currentState = 'background';
+    load(0).reject('cancelled');
+    await settle();
+    expect(importJob()?.phase).toBe('done');
+    phone.app.currentState = 'active';
+    phone.app.listeners.forEach((listener) => listener('active'));
+    expect(asked(intake)).toEqual([0, 0]);
+  });
+});
