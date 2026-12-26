@@ -5,7 +5,13 @@ import type { ClimbVideo } from '../../../lib/video-post/climb-video-requests';
 
 const { phone, openVideo, askOwnPost } = vi.hoisted(() => ({
   askOwnPost: vi.fn(async (_id: string) => null),
-  phone: { rows: [] as ClimbVideo[], saved: null as ReadonlySet<string> | null, canWatch: true, isKnown: true },
+  phone: {
+    rows: [] as ClimbVideo[],
+    saved: null as ReadonlySet<string> | null,
+    canWatch: true,
+    isKnown: true,
+    sending: '',
+  },
   openVideo: vi.fn(),
 }));
 vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
@@ -17,7 +23,7 @@ vi.mock('../../../lib/attempts/log-clips', () => ({
 }));
 vi.mock('../../../lib/video-post/video-posts', () => ({
   videoPosts: { subscribe: () => () => {} },
-  postViews: { byId: () => null },
+  postViews: { byId: (id: string) => (id === phone.sending ? { status: { kind: 'uploading' } } : null) },
 }));
 vi.mock('../../../lib/climb-videos/ask-own-post', () => ({ askOwnPost }));
 vi.mock('../../climb-videos/use-hosted-on-climb', () => ({
@@ -46,7 +52,7 @@ const rows = () => screen.queryAllByRole('button');
 
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.assign(phone, { canWatch: true, isKnown: true });
+  Object.assign(phone, { canWatch: true, isKnown: true, sending: '' });
   phone.saved = new Set();
   phone.rows = [myRow({ id: 'here' }), myRow({ id: 'away', logUuid: 'log-1' }), row({ id: 'kims' })];
 });
@@ -103,6 +109,7 @@ describe('posted videos in My attempts', () => {
 
   it('ask what became of a post that is not among the videos of the climb', async () => {
     const clips = [saved('a', { postId: 'here' }), saved('b', { postId: 'missing' }), saved('c')];
+    postFates.sentHere(['missing']);
     phone.isKnown = false;
     const { rerender } = show({}, clips);
     expect(askOwnPost).not.toHaveBeenCalled();
@@ -111,5 +118,13 @@ describe('posted videos in My attempts', () => {
     await act(async () => {});
     expect(askOwnPost.mock.calls).toEqual([['missing']]);
     expect(postFates.get('missing')?.kind).toBe('gone');
+  });
+
+  it('ask nothing about one that this phone is still sending: the server may not know it yet', async () => {
+    phone.sending = 'missing';
+    show({}, [saved('b', { postId: 'missing' })]);
+    await act(async () => {});
+    expect(askOwnPost).not.toHaveBeenCalled();
+    expect(postFates.get('missing')).toBeUndefined();
   });
 });

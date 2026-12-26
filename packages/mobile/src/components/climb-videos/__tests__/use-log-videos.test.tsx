@@ -34,7 +34,7 @@ vi.mock('../../../lib/attempts/log-clips', () => ({
 }));
 vi.mock('../../../lib/video-post/video-posts', () => ({
   videoPosts: { subscribe: queue.subscribe },
-  postViews: { byId: (id: string) => queue.posts.get(id) ?? null },
+  postViews: { byId: (id: string) => queue.posts.get(id) ?? null, all: () => [...queue.posts.values()] },
 }));
 vi.mock('../../../lib/logbook-view-options', () => ({ useLogbookViewOptions: () => [{ videos: phone.isOn }] }));
 vi.mock('../../video-post/use-climb-video-access', () => ({
@@ -293,6 +293,7 @@ describe('a saved attempt whose post is not on the list of its log', () => {
 
   it('is asked about, and is not called private before the server says that it is gone', async () => {
     clips.byLog.set('one', POSTED);
+    postFates.sentHere(['send']);
     hear(extras('one', []));
     let answer = (_video: unknown) => {};
     phone.server.mockReturnValue(new Promise((resolve) => (answer = resolve)));
@@ -301,6 +302,16 @@ describe('a saved attempt whose post is not on the list of its log', () => {
     expect(result.current).toMatchObject({ total: 1, privateCount: 1, hasUncounted: true });
     await act(async () => answer(null));
     expect(result.current).toMatchObject({ total: 2, privateCount: 2, hasUncounted: false });
+  });
+
+  it('is not called private when another phone may still have to send it', async () => {
+    clips.byLog.set('one', POSTED);
+    hear(extras('one', []));
+    phone.server.mockResolvedValue(null);
+    const { result } = rowOf(log('one'));
+    await settled();
+    expect(phone.server).toHaveBeenCalledTimes(1);
+    expect(result.current).toMatchObject({ total: 1, privateCount: 1, hasUncounted: true });
   });
 
   it('is on the row of the log its post is on, and on no other', async () => {
@@ -352,7 +363,7 @@ describe('a saved attempt whose post is not on the list of its log', () => {
 
   it('is not called private by a list that has a video without the name of its log', () => {
     clips.byLog.set('one', POSTED);
-    phone.hosted.rows = [myRow({ id: 'send' })];
+    phone.hosted.rows = [myRow({ id: 'send', logUuid: undefined })];
     expect(onOwnLog().current).toMatchObject({ total: 2, privateCount: 1 });
   });
 });

@@ -25,6 +25,7 @@ const post: VideoPost = {
   asked: false,
   handedOver: false,
   startedOver: false,
+  earlierIds: [],
   mobileData: 'unasked',
 };
 const upload = {

@@ -832,7 +832,8 @@ thread.
 | The request, one for a page of rows, and what came back | `components/climb-videos/use-log-extras.ts`, `lib/climb-videos/log-extras.ts` |
 | Saved attempts by log, read once after each change to the library | `lib/attempts/log-clips.ts` |
 | Joining posted videos, saved attempts and the queue. Pure | `lib/climb-videos/log-videos.ts` |
-| What became of a post that is missing from a list | `lib/climb-videos/post-fates.ts`, `ask-own-post.ts` |
+| What became of a post that is missing from a list | `lib/climb-videos/post-fates.ts`, `post-proofs.ts`, `ask-own-post.ts` |
+| Giving a saved attempt the new id of its post | `lib/attempts/follow-posts.ts` |
 | The videos of one row | `components/climb-videos/use-log-videos.ts` |
 | The picture, its tap, and what the tap opens | `LogVideoPicture.tsx`, `LogVideoThumb.tsx`, `open-log-videos.ts` next to it |
 
@@ -840,11 +841,19 @@ thread.
   newest saved attempt. Up to two more peek out behind it, and a number says how many there are. A lock means that
   all of them are only on this phone. An attempt that was posted counts once: its `postId` is the id of the video.
 - **A posted attempt that isn't in the log's list** proves nothing: lists end somewhere, and a post can be on another
-  log. The app calls it private only once the post is known to be gone. The server says so for that one video (a
-  climber gets their own in every state), or this phone deleted it. Until then the attempt isn't counted and has no
-  lock, a tap on the row's picture opens My attempts, where it is, and a row with nothing else has no picture. The
-  answer is kept in memory for 15 minutes. While the server's list isn't in, or came without the names of the logs,
-  the attempt stands on its row without a lock. "Posted" in My attempts goes off by the same rule.
+  log. The app calls it private only once the post is known to be gone: this phone deleted it, the server says that it
+  was removed, or the server doesn't have it any more (a climber gets their own in every state). That last one counts
+  only for a video that this phone saw on Boardsesh or sent itself, or that the server still doesn't have 30 days after
+  it first said so. Another phone with the same personal folder can know the id of a post that isn't sent yet. The
+  proof is kept on the phone (`post-proofs.ts`) until the climber signs out.
+- **Until a post is known to be gone** its attempt isn't counted and has no lock, a tap on the row's picture opens My
+  attempts, where it is, and a row with nothing else has no picture. Nothing is asked about a post that this phone is
+  still sending. An answer is kept in memory for 15 minutes. A question that failed is asked again when a list comes in
+  or the app comes back. While the server's list isn't in, or came without the names of the logs, the attempt stands on
+  its row without a lock. "Posted" in My attempts goes off by the same rule.
+- **A post under a new id.** An upload that expired, or **Try again** after our own failure, goes up under a new id. The
+  queue keeps the ids before it with the post (`earlierIds`), and `follow-posts.ts` gives the saved attempt the new one,
+  also after a restart in between.
 - **Who sees what.** On their own log a climber sees every video of theirs, whoever else may watch it, and their
   saved attempts. On somebody else's log there are only live videos, and only those that the server gives to this viewer.
 - **The tap.** With posted videos alone the player opens: this log's first, then the climber's videos that come after

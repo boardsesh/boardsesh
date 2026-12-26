@@ -31,8 +31,10 @@ vi.mock('../../graphql/client', () => ({
   }),
 }));
 
+import { postFates } from '../../climb-videos/post-fates';
 import { logUuidRefusal } from '../../climb-videos/server-refuses';
 import { videoLikes } from '../../climb-videos/video-likes';
+import { myRow } from '../../climb-videos/__tests__/fixture';
 import * as links from '../../link-reports/beta-link-report-requests';
 import * as blocks from '../../user-blocks/user-block-requests';
 import * as comments from '../../comment-review/comment-review-requests';
@@ -214,5 +216,19 @@ describe('requests about climb videos, reports and blocks', () => {
   it('passes on what the server refuses', async () => {
     server.answer = Promise.reject(new Error('no'));
     await expect(requests.deleteClimbVideo('one')).rejects.toThrow('no');
+  });
+});
+
+describe('a post that was called gone', () => {
+  it.each<[string, () => Promise<unknown>, (rows: unknown[]) => object]>([
+    ['of a climb', () => requests.climbVideos('kilter', 'abc'), (rows) => ({ climbVideos: rows })],
+    ['of a climber', () => requests.userVideos('alex', 50, 0), (rows) => ({ userVideos: rows })],
+  ])('is there again as soon as a list %s has it', async (_, ask, answer) => {
+    postFates.hear([myRow({ id: 'send', state: 'REMOVED' })]);
+    expect(postFates.get('send')?.kind).toBe('gone');
+    server.answer = answer([myRow({ id: 'send', logUuid: 'log-1' })]);
+    await ask();
+    expect(postFates.get('send')).toMatchObject({ kind: 'there', row: { logUuid: 'log-1' } });
+    postFates.clear();
   });
 });

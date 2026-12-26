@@ -7,7 +7,10 @@ const { asked } = vi.hoisted(() => ({
 }));
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
 vi.mock('../../../lib/climb-videos/ask-own-post', () => ({ askOwnPost: (id: string) => asked.posts(id) }));
-vi.mock('../../../lib/video-post/video-posts', () => ({ videoPosts: { subscribe: vi.fn() }, postViews: {} }));
+vi.mock('../../../lib/video-post/video-posts', () => ({
+  videoPosts: { subscribe: () => () => {} },
+  postViews: { byId: () => null },
+}));
 vi.mock('../use-log-extras', () => ({
   useLogExtras: (logs: readonly string[], isOn: boolean) => void (isOn && asked.logs.push(logs)),
 }));

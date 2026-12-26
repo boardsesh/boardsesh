@@ -1,10 +1,11 @@
 import { replaceEqualDeep } from '@tanstack/react-query';
 import type { ClimbVideo } from '../video-post/climb-video-requests';
+import { createPostProofs } from './post-proofs';
 
 // What became of the videos this climber posted, by the id of the video. A saved attempt remembers what it was
 // posted as and nothing else: the post can be deleted on another phone, or be on another log. That it is missing
 // from a list proves neither, because lists end somewhere. So nothing here is a guess: the server named the video,
-// or it said that there is none.
+// or it said that there is none and this phone knows that there was one (`post-proofs.ts`).
 
 export type PostFate =
   | { id: string; kind: 'gone' }
@@ -17,11 +18,12 @@ export type AskOwnPost = (id: string) => Promise<ClimbVideo | null | undefined>;
 const REMEMBER_FOR_MS = 15 * 60_000;
 const TRY_AGAIN_MS = 60_000;
 
-export function createPostFates(now: () => number = Date.now) {
+export function createPostFates(now: () => number = () => Date.now(), proofs = createPostProofs()) {
   const known = new Map<string, PostFate>();
   /** When it is worth asking again. */
   const askAgainAt = new Map<string, number>();
   const listeners = new Set<() => void>();
+  const answerListeners = new Set<() => void>();
   let waiting: string[] = [];
   let isAsking = false;
   /** An answer for the account before is dropped. */
@@ -35,6 +37,13 @@ export function createPostFates(now: () => number = Date.now) {
     }
     return false;
   };
+  /** Whether this is news. No video of a post that this phone never saw there tells nothing about it. */
+  const learn = (id: string, answer: ClimbVideo | null) => {
+    if (answer && answer.state !== 'REMOVED') {
+      return become({ id, kind: 'there', row: answer });
+    }
+    return answer || proofs.isGone(id, now()) ? become({ id, kind: 'gone' }) : known.delete(id);
+  };
   const tell = () => listeners.forEach((listener) => listener());
 
   const work = async (ask: AskOwnPost) => {
@@ -47,7 +56,12 @@ export function createPostFates(now: () => number = Date.now) {
       }
       if (answer === undefined) {
         askAgainAt.set(id, now() + TRY_AGAIN_MS);
-      } else if (become(answer === null ? { id, kind: 'gone' } : { id, kind: 'there', row: answer })) {
+        continue;
+      }
+      if (answer?.state === 'READY') {
+        proofs.wereThere([id]);
+      }
+      if (learn(id, answer)) {
         tell();
       }
     }
@@ -63,24 +77,34 @@ export function createPostFates(now: () => number = Date.now) {
         listeners.delete(listener);
       };
     },
+    /** Whenever a list came in: what nobody could say before is worth another try then. */
+    onAnswer: (listener: () => void) => {
+      answerListeners.add(listener);
+      return () => {
+        answerListeners.delete(listener);
+      };
+    },
     /** Every list and answer with videos in it. A row without a word about its log only says that it is there. */
     hear(rows: readonly ClimbVideo[]) {
-      const changes = rows
-        .filter(({ isMine }) => isMine)
-        .map((row) => {
-          if (row.state === 'REMOVED') {
-            return become({ id: row.id, kind: 'gone' });
-          }
-          if (row.logUuid !== undefined) {
-            askAgainAt.set(row.id, now() + REMEMBER_FOR_MS);
-            return become({ id: row.id, kind: 'there', row });
-          }
-          return known.get(row.id)?.kind === 'gone' && known.delete(row.id);
-        });
+      const mine = rows.filter(({ isMine }) => isMine);
+      proofs.wereThere(mine.flatMap(({ id, state }) => (state === 'READY' ? [id] : [])));
+      const changes = mine.map((row) => {
+        if (row.state === 'REMOVED') {
+          return become({ id: row.id, kind: 'gone' });
+        }
+        if (row.logUuid !== undefined) {
+          askAgainAt.set(row.id, now() + REMEMBER_FOR_MS);
+          return become({ id: row.id, kind: 'there', row });
+        }
+        return known.get(row.id)?.kind === 'gone' && known.delete(row.id);
+      });
       if (changes.includes(true)) {
         tell();
       }
+      answerListeners.forEach((listener) => listener());
     },
+    /** Posts of this phone's own queue. What it no longer sends and the server doesn't have is gone. */
+    sentHere: (ids: readonly string[]) => proofs.wereThere(ids),
     /** Asks about those that nobody asked about lately, one at a time. */
     look(ids: readonly string[], ask: AskOwnPost) {
       const due = [...new Set(ids)].filter((id) => (askAgainAt.get(id) ?? 0) <= now());
@@ -96,6 +120,7 @@ export function createPostFates(now: () => number = Date.now) {
       waiting = [];
       known.clear();
       askAgainAt.clear();
+      proofs.clear();
       tell();
     },
   };
