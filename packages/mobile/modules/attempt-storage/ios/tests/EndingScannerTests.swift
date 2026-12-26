@@ -102,6 +102,7 @@ import Vision
         try await cooling()
         try reviewPasses()
         try WideFinishTests.run()
+        try LateReachTests.run()
         try AttemptTrimTests.run()
         try LongRecordingTests.run()
         try IsolatedReplayTests.run()

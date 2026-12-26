@@ -19,9 +19,15 @@ nonisolated enum WideFinish {
     }
   }
 
-  private struct Hands {
-    let left: Point
-    let right: Point
+  struct Hands {
+    private let left: Point
+    private let right: Point
+
+    static func highest(_ frame: PoseFrame) -> Double? {
+      let left = Point(frame.left, aspect: 1) ?? Point(frame.leftWrist, aspect: 1)
+      let right = Point(frame.right, aspect: 1) ?? Point(frame.rightWrist, aspect: 1)
+      return [left?.y, right?.y].compactMap { $0 }.min()
+    }
 
     init?(_ frame: PoseFrame, aspect: Double, high: Double) {
       guard frame.people == 1, let hip = Point(frame.torso, aspect: aspect),
