@@ -1188,7 +1188,6 @@
     "paceValueA11y_other": "{{count}} segundos",
     "peerFrameMismatch": "Reproduciendo por tu cuenta. Alguien de la sesión usa otra versión de la app que lee los fotogramas de esta vía de otra forma.",
     "shareError": "No se pudo compartir — inténtalo otra vez",
-    "favoriteError": "No se pudieron actualizar tus favoritos — inténtalo otra vez",
     "closeAria": "Cerrar",
     "sidePanel": {
       "upNext": "Cola",

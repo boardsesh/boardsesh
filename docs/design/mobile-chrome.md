@@ -24,7 +24,7 @@ floor; `bar` is a slot inside UIKit's navigation bar, which owns that bar's hit 
 colour as its neighbours (white in dark mode). The native symbol centres its check without a separate glyph's
 baseline correction. Its row keeps the same 60pt height by using 4pt top padding instead of 12pt; the board does not shrink.
 Other inline buttons keep their existing sizes. The default row is Mirror (Angle on adjustable boards without
-mirroring), Favorite, Log, Share, Queue. Previous and next remain available in View options.
+mirroring, Play next where neither applies), Climb later, Log, Share, Queue. Previous and next remain available in View options.
 
 **Tab bar.** `TAB_BAR_HEIGHT` = 49 (Liquid Glass / native iOS). `MATERIAL_TAB_BAR_HEIGHT` = 64 (M3
 Expressive short navigation bar: a 56×32 active-indicator pill, icon above a label capped at 1.2× font scale).

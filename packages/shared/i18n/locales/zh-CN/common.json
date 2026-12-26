@@ -667,7 +667,6 @@
         "previousNextDescription": "在记录按钮旁显示导航箭头，替代两个操作按钮。仍可滑动训练板切换线路。",
         "buttons": {
           "mirror": "镜像",
-          "favorite": "收藏",
           "angle": "角度",
           "playNext": "下一条攀爬",
           "share": "分享",

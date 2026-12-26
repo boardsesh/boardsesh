@@ -1188,7 +1188,6 @@
     "paceValueA11y_other": "{{count}} Sekunden",
     "peerFrameMismatch": "Wiedergabe läuft eigenständig. Jemand in der Session nutzt eine andere App-Version, die die Bilder dieser Route anders liest.",
     "shareError": "Teilen hat nicht geklappt — versuch es nochmal",
-    "favoriteError": "Deine Favoriten konnten nicht aktualisiert werden — versuch es nochmal",
     "closeAria": "Schließen",
     "sidePanel": {
       "upNext": "Als Nächstes",

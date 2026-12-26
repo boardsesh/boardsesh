@@ -18,6 +18,7 @@ import { act, cleanup } from '@testing-library/react';
 import { createElement, useEffect, type ReactNode, type CSSProperties } from 'react';
 import type { Climb, ClimbQueueItem } from '@boardsesh/queue';
 import type { BoardConfig } from '../../../providers/drawer-host-provider';
+import { MINI_PLAYER_BUTTON_IDS, type MiniPlayerButtonId } from '../../../lib/mini-player-buttons';
 
 const queue = vi.hoisted(() => ({
   state: {
@@ -563,6 +564,12 @@ function makeBoardConfig(): BoardConfig {
 function renderRow(placement: 'regular' | 'inline') {
   const climb = queue.state.currentClimbQueueItem?.climb as Climb;
   return render(<NativeAccessoryClimbRow climb={climb} placement={placement} />);
+}
+
+/** Every MiniPlayer button by id, on for the ones named. */
+function showing(...shownIds: MiniPlayerButtonId[]): Record<MiniPlayerButtonId, boolean> {
+  const entries = MINI_PLAYER_BUTTON_IDS.map((id) => [id, shownIds.includes(id)]);
+  return Object.fromEntries(entries) as Record<MiniPlayerButtonId, boolean>;
 }
 
 function getCurrentThumbnail(container: HTMLElement): HTMLElement {
@@ -1197,7 +1204,7 @@ describe('NativeAccessoryClimbRow', () => {
       miniPlayer.isTablet = true;
       layout.width = 995;
       const { container } = renderRow('regular');
-      expect(buttons(container)).toBe('previous,next,favorite');
+      expect(buttons(container)).toBe('previous,next,climbLater');
     });
 
     describe("Music's iPad layout", () => {
@@ -1218,7 +1225,7 @@ describe('NativeAccessoryClimbRow', () => {
         const cluster = container.querySelector('[data-mini-player-buttons]');
         expect(precedes(cluster, nameOf(container))).toBe(true);
         // ⋯ is told ⛶ is on the bar too, so it offers no Wall display row.
-        expect(more(container)?.getAttribute('data-more-menu')).toBe('previous,next,favorite,wallDisplay');
+        expect(more(container)?.getAttribute('data-more-menu')).toBe('previous,next,climbLater,wallDisplay');
         expect(precedes(more(container), container.querySelector('[data-board-control]'))).toBe(true);
         const tick = container.querySelector('[data-tick="true"]');
         expect(tick?.getAttribute('data-appearance')).toBe('hero');
@@ -1249,7 +1256,7 @@ describe('NativeAccessoryClimbRow', () => {
         layout.width = 995;
         const { container } = renderRow('regular');
         expect(container.querySelector('[data-wall-display]')).toBeNull();
-        expect(more(container)?.getAttribute('data-more-menu')).toBe('previous,next,favorite');
+        expect(more(container)?.getAttribute('data-more-menu')).toBe('previous,next,climbLater');
         const pair = container.querySelector('[data-tick="true"]')?.parentElement?.parentElement;
         expect(pair?.children.length).toBe(3);
       });
@@ -1292,7 +1299,7 @@ describe('NativeAccessoryClimbRow', () => {
         layout.width = 689;
         const { container } = renderRow('regular');
         expect(precedes(container.querySelector('[data-mini-player-buttons]'), nameOf(container))).toBe(true);
-        expect(more(container)?.getAttribute('data-more-menu')).toBe('previous,next,favorite');
+        expect(more(container)?.getAttribute('data-more-menu')).toBe('previous,next,climbLater');
         // The pane's first row is the wall button, so the bar draws no bulb.
         expect(container.querySelector('[data-board-control]')).toBeNull();
         expect(container.querySelector('[data-tick="true"]')?.getAttribute('data-appearance')).toBe('hero');
@@ -1330,12 +1337,12 @@ describe('NativeAccessoryClimbRow', () => {
       const { container, rerender } = renderRow('regular');
       const row = container.firstElementChild as Element;
       const onLayout = layout.callbacks.get(row);
-      expect(buttons(container)).toBe('previous,next,favorite');
+      expect(buttons(container)).toBe('previous,next,climbLater');
       // Inline, UIKit squeezes this hidden row to the collapsed bar's width.
       act(() => onLayout?.({ nativeEvent: { layout: { width: 300, height: 62 } } }));
-      expect(buttons(container)).toBe('previous,next,favorite');
+      expect(buttons(container)).toBe('previous,next,climbLater');
       act(() => onLayout?.({ nativeEvent: { layout: { width: 995, height: 62 } } }));
-      expect(buttons(container)).toBe('previous,next,favorite');
+      expect(buttons(container)).toBe('previous,next,climbLater');
       // A narrow window really is narrower: the bar counts from it.
       miniPlayer.windowWidth = 400;
       layout.width = 300;
@@ -1384,7 +1391,7 @@ describe('NativeAccessoryClimbRow', () => {
       miniPlayer.phoneSplit = true;
       layout.width = 689;
       const { container } = renderRow('regular');
-      expect(buttons(container)).toBe('previous,next,favorite');
+      expect(buttons(container)).toBe('previous,next,climbLater');
       expect(container.querySelector('[data-board-control]')).toBeNull();
       expect(container.querySelector('[data-pane-wall-control]')).toBeNull();
       expect(container.querySelector('[data-tick="true"]')).not.toBeNull();
@@ -1395,7 +1402,7 @@ describe('NativeAccessoryClimbRow', () => {
       miniPlayer.playerRouteUp = true;
       layout.width = 995;
       const { container } = renderRow('regular');
-      expect(buttons(container)).toBe('previous,next,favorite');
+      expect(buttons(container)).toBe('previous,next,climbLater');
       expect(container.querySelector('[data-board-control]')).toBeNull();
     });
 
@@ -1431,17 +1438,17 @@ describe('NativeAccessoryClimbRow', () => {
       miniPlayer.phoneSplit = true;
       miniPlayer.position = 'above';
       layout.width = 800;
-      expect(buttons(renderRow('regular').container)).toBe('previous,next,favorite');
+      expect(buttons(renderRow('regular').container)).toBe('previous,next,climbLater');
     });
 
     it("follows the climber's MiniPlayer buttons on the open Duo, as on an iPad", () => {
       miniPlayer.phoneSplit = true;
       layout.width = 689;
       miniPlayer.layout = {
-        order: ['share', 'queue', 'favorite', 'angle', 'mirror', 'next', 'previous'],
-        visible: { next: true, previous: true, mirror: false, favorite: true, queue: true, share: true, angle: false },
+        order: ['share', 'queue', 'climbLater', 'angle', 'mirror', 'next', 'previous'],
+        visible: showing('next', 'previous', 'climbLater', 'queue', 'share'),
       };
-      expect(buttons(renderRow('regular').container)).toBe('previous,next,share,queue,favorite');
+      expect(buttons(renderRow('regular').container)).toBe('previous,next,share,queue,climbLater');
     });
 
     it('leaves out what a signed-out climber or a draft cannot use on the open Duo', () => {
@@ -1458,8 +1465,8 @@ describe('NativeAccessoryClimbRow', () => {
       layout.width = 995;
       miniPlayer.playerRouteUp = true;
       miniPlayer.layout = {
-        order: ['next', 'previous', 'mirror', 'favorite', 'queue', 'share', 'angle'],
-        visible: { next: true, previous: true, mirror: false, favorite: false, queue: false, share: true, angle: true },
+        order: ['next', 'previous', 'mirror', 'climbLater', 'queue', 'share', 'angle'],
+        visible: showing('next', 'previous', 'share', 'angle'),
       };
       expect(buttons(renderRow('regular').container)).toBe('previous,next,share');
     });
@@ -1468,11 +1475,11 @@ describe('NativeAccessoryClimbRow', () => {
       miniPlayer.isTablet = true;
       layout.width = 995;
       miniPlayer.layout = {
-        order: ['next', 'previous', 'mirror', 'favorite', 'queue', 'share', 'angle'],
-        visible: { next: true, previous: true, mirror: true, favorite: true, queue: true, share: true, angle: true },
+        order: ['next', 'previous', 'mirror', 'climbLater', 'queue', 'share', 'angle'],
+        visible: showing('next', 'previous', 'mirror', 'climbLater', 'queue', 'share', 'angle'),
       };
       // Kilter can't mirror; ⏮ ⏭ lead and the rest keep the climber's order.
-      expect(buttons(renderRow('regular').container)).toBe('previous,next,favorite,queue,share,angle');
+      expect(buttons(renderRow('regular').container)).toBe('previous,next,climbLater,queue,share,angle');
     });
 
     describe('in a timed workout block', () => {
@@ -1551,7 +1558,7 @@ describe('NativeAccessoryClimbRow', () => {
         layout.width = 995;
         const { container } = renderRow('regular');
         expect(workoutButtons(container)).toBeNull();
-        expect(buttons(container)).toBe('favorite');
+        expect(buttons(container)).toBe('climbLater');
       });
 
       it('swaps back to the usual bar when the block ends, without remounting the row', () => {
@@ -1572,21 +1579,21 @@ describe('NativeAccessoryClimbRow', () => {
     describe('Mirror', () => {
       const tensionBoard: BoardConfig = { boardName: 'tension', layoutId: 10, sizeId: 1, setIds: '1,2', angle: 40 };
 
-      it('is on by default on an iPad, on a board that mirrors: ⏮ ⏭ · ⇄ ♡', () => {
+      it('is on by default on an iPad, on a board that mirrors: ⏮ ⏭ · ⇄ 🔖', () => {
         drawer.boardConfig = tensionBoard;
         miniPlayer.isTablet = true;
         layout.width = 995;
-        expect(buttons(renderRow('regular').container)).toBe('previous,next,mirror,favorite');
+        expect(buttons(renderRow('regular').container)).toBe('previous,next,mirror,climbLater');
       });
 
       it('takes no place on Kilter, nor on the Tension layout that cannot mirror', () => {
         miniPlayer.isTablet = true;
         layout.width = 995;
         const kilter = renderRow('regular');
-        expect(buttons(kilter.container)).toBe('previous,next,favorite');
+        expect(buttons(kilter.container)).toBe('previous,next,climbLater');
         kilter.unmount();
         drawer.boardConfig = { ...tensionBoard, layoutId: 11 };
-        expect(buttons(renderRow('regular').container)).toBe('previous,next,favorite');
+        expect(buttons(renderRow('regular').container)).toBe('previous,next,climbLater');
       });
 
       it("claims its place in the climber's order on an iPhone", () => {
@@ -1596,16 +1603,8 @@ describe('NativeAccessoryClimbRow', () => {
         expect(buttons(defaults.container)).toBe('next');
         defaults.unmount();
         miniPlayer.layout = {
-          order: ['mirror', 'next', 'previous', 'favorite', 'queue', 'share', 'angle'],
-          visible: {
-            next: true,
-            previous: true,
-            mirror: true,
-            favorite: false,
-            queue: false,
-            share: false,
-            angle: false,
-          },
+          order: ['mirror', 'next', 'previous', 'climbLater', 'queue', 'share', 'angle'],
+          visible: showing('next', 'previous', 'mirror'),
         };
         expect(buttons(renderRow('regular').container)).toBe('mirror');
       });
@@ -1615,7 +1614,7 @@ describe('NativeAccessoryClimbRow', () => {
         drawer.boardConfig = tensionBoard;
         miniPlayer.phoneSplit = true;
         layout.width = 800;
-        expect(buttons(renderRow('regular').container)).toBe('previous,next,mirror,favorite');
+        expect(buttons(renderRow('regular').container)).toBe('previous,next,mirror,climbLater');
       });
     });
 
@@ -1623,23 +1622,15 @@ describe('NativeAccessoryClimbRow', () => {
       miniPlayer.phoneSplit = true;
       miniPlayer.paneTaken = true;
       layout.width = 800;
-      expect(buttons(renderRow('regular').container)).toBe('previous,next,favorite');
+      expect(buttons(renderRow('regular').container)).toBe('previous,next,climbLater');
     });
 
     it("keeps today's bar for a climber who switched them off", () => {
       miniPlayer.isTablet = true;
       layout.width = 995;
       miniPlayer.layout = {
-        order: ['next', 'previous', 'mirror', 'favorite', 'queue', 'share', 'angle'],
-        visible: {
-          next: false,
-          previous: false,
-          mirror: false,
-          favorite: false,
-          queue: false,
-          share: false,
-          angle: false,
-        },
+        order: ['next', 'previous', 'mirror', 'climbLater', 'queue', 'share', 'angle'],
+        visible: showing(),
       };
       expect(buttons(renderRow('regular').container)).toBeNull();
     });

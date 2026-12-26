@@ -757,7 +757,6 @@ export function usePlaySelectionController({
         return;
       }
       // Committed, so it's never a preview: clear any preview that was showing.
-      // The favorite override is cleared by the climb-change effect.
       setDrawerPreviewItem(null);
       setDrawerPreviewSuggestionSource(null);
       setCurrentClimb(climbToQueueItem(similarClimb, { suggested: true }), { playlistSuggestionSource: track });

@@ -6,7 +6,6 @@ import type { Climb } from '@boardsesh/queue';
 import { boardSupportsMirroring } from '@boardsesh/board-config';
 import type { BoardName } from '@boardsesh/shared-schema';
 import type { MiniPlayerButtonId } from '../../lib/mini-player-buttons';
-import { useFavoriteStatus, useToggleFavorite } from '../../lib/graphql/hooks';
 import { track } from '../../lib/analytics';
 import { hapticSelection } from '../../lib/haptics';
 import { trackQueueSheetOpened } from '../../lib/queue-navigation-analytics';
@@ -15,7 +14,6 @@ import { useShareClimbAction } from '../../hooks/use-share-climb-action';
 import { useCurrentClimbSurface } from '../../hooks/use-current-climb-surface';
 import { useDrawerHost, type BoardConfig } from '../../providers/drawer-host-provider';
 import { useTheme } from '../../providers/theme-provider';
-import { useToast } from '../../providers/toast-provider';
 import { AnglePill } from '../play-drawer/AnglePill';
 import { useRouter, useSegments } from 'expo-router';
 import { WALL_DISPLAY_HREF } from '../../lib/routing/wall-display-link';
@@ -39,91 +37,12 @@ import { ToggleStatusBadge, mirrorToggleLabel } from '../ToggleStatusBadge';
 
 type ClimbButtonProps = {
   climb: Climb;
-  /** The board the climb is drawn on, as the player resolves it. Its angle keys the favourite. */
+  /** The board the climb is drawn on, as the player resolves it. */
   climbBoard: BoardConfig;
   size: number;
   /** Music's iPad layout: a smaller glyph in the secondary label colour. */
   wideLayout: boolean;
 };
-
-/**
- * The MiniPlayer's heart: its state and its toggle. It reads and writes the same
- * `favoriteStatus` cache entry as the player's heart (`useToggleFavorite` flips
- * it optimistically), so the two agree even side by side on the open Duo. The
- * bar's button and the bar's ⋯ row both run this, so they never disagree.
- */
-export function useMiniPlayerFavorite({
-  climb,
-  climbBoard,
-  bluetoothConnected,
-  source,
-  enabled = true,
-}: {
-  climb: Climb;
-  climbBoard: BoardConfig;
-  bluetoothConnected: boolean;
-  /** `FavoriteToggle`'s `source`: the bar's button or its ⋯ menu. */
-  source: 'mini_player' | 'mini_player_menu';
-  /** False fetches nothing (a ⋯ with no Favorite row); a cached answer still reads. */
-  enabled?: boolean;
-}): { isFavorited: boolean; toggle: () => void } {
-  const { t } = useTranslation('session');
-  const { showToast } = useToast();
-  const { boardName, layoutId, angle } = climbBoard;
-  const { data: serverFavorited } = useFavoriteStatus(boardName, climb.uuid, angle, { enabled });
-  const { mutate: toggleFavorite } = useToggleFavorite();
-  const isFavorited = serverFavorited ?? false;
-  const runClimbAction = useRunAvailableClimbAction(climb, climbBoard);
-  const mutateFavorite = useCallback(() => {
-    hapticSelection();
-    toggleFavorite(
-      {
-        input: { boardName, climbUuid: climb.uuid, angle },
-        currentlyFavorited: isFavorited,
-        tracking: { source, layoutId, connected: bluetoothConnected },
-      },
-      { onError: () => showToast(t('playView.favoriteError'), 'error') },
-    );
-  }, [isFavorited, climb.uuid, boardName, layoutId, angle, bluetoothConnected, source, toggleFavorite, showToast, t]);
-  const toggle = useCallback(() => runClimbAction(mutateFavorite), [runClimbAction, mutateFavorite]);
-  return { isFavorited, toggle };
-}
-
-/** The heart on the bar. */
-function MiniPlayerFavoriteButton({
-  climb,
-  climbBoard,
-  size,
-  wideLayout,
-  bluetoothConnected,
-}: ClimbButtonProps & { bluetoothConnected: boolean }) {
-  const { t } = useTranslation('session');
-  const { actionColors, systemColors } = useTheme();
-  const { isFavorited, toggle: handlePress } = useMiniPlayerFavorite({
-    climb,
-    climbBoard,
-    bluetoothConnected,
-    source: 'mini_player',
-  });
-  const favoriteColor = () => {
-    if (isFavorited) {
-      return actionColors.favoriteSelected;
-    }
-    return wideLayout ? systemColors.secondaryLabel : undefined;
-  };
-  return (
-    <MiniPlayerIconButton
-      iconName={isFavorited ? 'favorite.fill' : 'favorite'}
-      iconColor={favoriteColor()}
-      iconSize={wideLayout ? WIDE_SECONDARY_GLYPH_SIZE : undefined}
-      accessibilityLabel={
-        isFavorited ? t('playView.actionBar.removeFavoriteAria') : t('playView.actionBar.addFavoriteAria')
-      }
-      onPress={handlePress}
-      size={size}
-    />
-  );
-}
 
 /** Share, through the same tap (and tracking) as the player's share button. */
 function MiniPlayerShareButton({ climb, climbBoard, size, wideLayout }: ClimbButtonProps) {
@@ -394,8 +313,6 @@ type MiniPlayerLeadingButtonsProps = {
   angle: number | null;
   /** The climb whose grades the angle sheet shows per angle, when it is drawn on the player's board. */
   angleClimbUuid: string | undefined;
-  /** This phone holds the board's link: tags the heart's FavoriteToggle, as the player's does. */
-  bluetoothConnected: boolean;
   slotWidth: number;
   rowHeight: number;
   /**
@@ -410,8 +327,8 @@ type MiniPlayerLeadingButtonsProps = {
  * The MiniPlayer's buttons before Board light and Log (#6940). Each sits in a
  * slot keyed by its id, so a change of buttons swaps slots inside the live row
  * and the row itself never remounts (UIKit snapshots the platter). Each button
- * reads only what it draws, so a heart's query never mounts for a climber who
- * keeps the heart off.
+ * reads only what it draws, so the bookmark's read never mounts for a climber who
+ * keeps Climb later off.
  */
 export const MiniPlayerLeadingButtons = memo(function MiniPlayerLeadingButtons({
   buttonIds,
@@ -420,7 +337,6 @@ export const MiniPlayerLeadingButtons = memo(function MiniPlayerLeadingButtons({
   climbBoard,
   angle,
   angleClimbUuid,
-  bluetoothConnected,
   slotWidth,
   rowHeight,
   wideLayout,
@@ -440,16 +356,6 @@ export const MiniPlayerLeadingButtons = memo(function MiniPlayerLeadingButtons({
 
   const renderButton = (buttonId: MiniPlayerButtonId) => {
     switch (buttonId) {
-      case 'favorite':
-        return climbBoard ? (
-          <MiniPlayerFavoriteButton
-            climb={climb}
-            climbBoard={climbBoard}
-            size={slotWidth}
-            wideLayout={wideLayout}
-            bluetoothConnected={bluetoothConnected}
-          />
-        ) : null;
       case 'climbLater':
         return climbBoard ? (
           <MiniPlayerClimbLaterButton climb={climb} climbBoard={climbBoard} size={slotWidth} wideLayout={wideLayout} />

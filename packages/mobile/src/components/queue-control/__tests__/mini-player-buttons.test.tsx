@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, renderHook, waitFor } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import type { Climb } from '@boardsesh/queue';
 import type { BoardConfig } from '../../../providers/drawer-host-provider';
@@ -9,13 +9,6 @@ import type { MiniPlayerButtonId } from '../../../lib/mini-player-buttons';
 const host = vi.hoisted(() => ({
   openQueueSheet: vi.fn(),
   openAnglePicker: vi.fn(),
-}));
-const favorite = vi.hoisted(() => ({
-  serverFavorited: undefined as boolean | undefined,
-  statusArgs: [] as unknown[],
-  mutate: vi.fn(),
-  quantumEnabled: false,
-  isRetired: vi.fn<() => Promise<boolean>>(),
 }));
 const share = vi.hoisted(() => ({ handleShare: vi.fn(), args: null as unknown }));
 const navigation = vi.hoisted(() => ({
@@ -97,7 +90,6 @@ vi.mock('../../play-drawer/AnglePill', () => ({
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({
     systemColors: { label: '#000', secondaryLabel: '#888' },
-    actionColors: { favoriteSelected: '#E11D48' },
     brandColors: { primary: '#6D28D9' },
   }),
 }));
@@ -114,11 +106,6 @@ vi.mock('../../../hooks/use-mirror-badge-status', () => ({
   },
 }));
 vi.mock('../../../lib/player-buttons-preference', () => ({ usePlayerMirrorBadge: () => mirrorBadge.enabled }));
-vi.mock('../../../providers/feature-flags-provider', () => ({
-  useFeatureFlag: (key: string) => key === 'quantum-board' && favorite.quantumEnabled,
-}));
-vi.mock('../../../db/queries/withdrawn-climb', () => ({ isClimbWithdrawn: favorite.isRetired }));
-vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: effects.showToast }) }));
 vi.mock('../../../providers/queue-provider', () => ({
   useQueueSessionId: () => ({ sessionId: queue.sessionId }),
   useActiveClimbUuid: () => queue.currentClimbQueueItem?.climb.uuid ?? null,
@@ -138,13 +125,6 @@ vi.mock('../../../providers/drawer-host-provider', () => ({
     boardConfig: { boardName: 'kilter' },
   }),
 }));
-vi.mock('../../../lib/graphql/hooks', () => ({
-  useFavoriteStatus: (...args: unknown[]) => {
-    favorite.statusArgs = args;
-    return { data: favorite.serverFavorited };
-  },
-  useToggleFavorite: () => ({ mutate: favorite.mutate }),
-}));
 vi.mock('../../../hooks/use-share-climb-action', () => ({
   useShareClimbAction: (args: unknown) => {
     share.args = args;
@@ -152,7 +132,10 @@ vi.mock('../../../hooks/use-share-climb-action', () => ({
   },
 }));
 // Has a file of its own: mini-player-climb-later.test.tsx.
-vi.mock('../MiniPlayerClimbLaterButton', () => ({ MiniPlayerClimbLaterButton: () => null }));
+vi.mock('../MiniPlayerClimbLaterButton', () => ({
+  MiniPlayerClimbLaterButton: ({ wideLayout }: { wideLayout: boolean }) =>
+    createElement('button', { 'data-bookmark': wideLayout ? 'wide' : 'phone' }),
+}));
 vi.mock('../../../lib/analytics', () => ({ track: effects.track }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: effects.hapticSelection }));
 vi.mock('expo-router', () => ({ useSegments: () => [] }));
@@ -165,7 +148,7 @@ vi.mock('../use-mini-player-navigation', () => ({
   MiniPlayerTrackPager: () => createElement('span', { 'data-track-pager': true }),
 }));
 
-import { useMiniPlayerFavorite, MiniPlayerLeadingButtons } from '../MiniPlayerButtons';
+import { MiniPlayerLeadingButtons } from '../MiniPlayerButtons';
 import { getLastPick, resetLastPickForTests, setLastPick } from '../../../lib/last-pick-store';
 
 const climb = {
@@ -211,7 +194,6 @@ function renderButtons(
       climbBoard,
       angle,
       angleClimbUuid: angleClimbUuid ?? undefined,
-      bluetoothConnected: true,
       slotWidth: 44,
       rowHeight: 52,
       wideLayout,
@@ -221,9 +203,6 @@ function renderButtons(
 
 beforeEach(() => {
   vi.clearAllMocks();
-  favorite.serverFavorited = undefined;
-  favorite.quantumEnabled = false;
-  favorite.isRetired.mockResolvedValue(false);
   navigation.canPrevious = true;
   navigation.canNext = false;
   navigation.playerOpen = false;
@@ -236,12 +215,12 @@ beforeEach(() => {
 
 describe('MiniPlayerLeadingButtons', () => {
   it('draws one slot per button, in the order it was given', () => {
-    const { container } = renderButtons(['favorite', 'queue', 'previous', 'next']);
+    const { container } = renderButtons(['climbLater', 'queue', 'previous', 'next']);
     const slots = Array.from(container.querySelectorAll('[data-testid^="mini-player-slot-"]')).map((slot) =>
       slot.getAttribute('data-testid'),
     );
     expect(slots).toEqual([
-      'mini-player-slot-favorite',
+      'mini-player-slot-climbLater',
       'mini-player-slot-queue',
       'mini-player-slot-previous',
       'mini-player-slot-next',
@@ -249,18 +228,17 @@ describe('MiniPlayerLeadingButtons', () => {
   });
 
   it('draws ⏮ ⏭ first on a wide bar, as the resolver orders them', () => {
-    const { container } = renderButtons(['previous', 'next', 'favorite'], { wideLayout: true });
+    const { container } = renderButtons(['previous', 'next', 'climbLater'], { wideLayout: true });
     const slots = Array.from(container.querySelectorAll('[data-testid^="mini-player-slot-"]')).map((slot) =>
       slot.getAttribute('data-testid'),
     );
-    expect(slots).toEqual(['mini-player-slot-previous', 'mini-player-slot-next', 'mini-player-slot-favorite']);
+    expect(slots).toEqual(['mini-player-slot-previous', 'mini-player-slot-next', 'mini-player-slot-climbLater']);
   });
 
   it("draws Music's iPad glyphs on a wide bar: ⏮ ⏭ filled at 24pt, the others 19pt and secondary", () => {
-    favorite.serverFavorited = false;
     const icons = (wideLayout: boolean) =>
       Array.from(
-        renderButtons(['previous', 'next', 'favorite'], { wideLayout }).container.querySelectorAll('[data-icon]'),
+        renderButtons(['previous', 'next', 'queue'], { wideLayout }).container.querySelectorAll('[data-icon]'),
       ).map((icon) => [
         icon.getAttribute('data-icon'),
         icon.getAttribute('data-icon-size'),
@@ -269,104 +247,19 @@ describe('MiniPlayerLeadingButtons', () => {
     expect(icons(true)).toEqual([
       ['skip.previous.fill', '24', '#000'],
       ['skip.next.fill', '24', '#000'],
-      ['favorite', '19', '#888'],
+      ['queue', '19', '#888'],
     ]);
     // An iPhone keeps the glyphs it always had.
     expect(icons(false)).toEqual([
-      ['favorite', '22', '#000'],
+      ['queue', '22', '#000'],
       ['skip.previous', '22', '#000'],
       ['skip.next', '22', '#000'],
     ]);
   });
 
-  describe('Favorite', () => {
-    const quantumBoard: BoardConfig = { boardName: 'quantum', layoutId: 9104, sizeId: 9204, setIds: '1', angle: 0 };
-    const quantumClimb = { ...climb, boardType: 'quantum' as const, layoutId: 9104, angle: 0, frames: '' };
-
-    it('checks a Quantum heart against the local catalogue at tap time', async () => {
-      favorite.quantumEnabled = true;
-      favorite.isRetired.mockResolvedValueOnce(true);
-      const { getByLabelText } = renderButtons(['favorite'], { climbBoard: quantumBoard, shownClimb: quantumClimb });
-      const heart = getByLabelText('playView.actionBar.addFavoriteAria');
-      await act(async () => fireEvent.click(heart));
-      expect(favorite.mutate).not.toHaveBeenCalled();
-      fireEvent.click(heart);
-      await waitFor(() =>
-        expect(favorite.mutate).toHaveBeenCalledWith(
-          expect.objectContaining({ input: { boardName: 'quantum', climbUuid: climb.uuid, angle: 0 } }),
-          expect.any(Object),
-        ),
-      );
-    });
-
-    it('discards a Quantum heart tap when the flag turns off during the local read', async () => {
-      favorite.quantumEnabled = true;
-      let completeRead: (retired: boolean) => void = () => {};
-      favorite.isRetired.mockReturnValueOnce(
-        new Promise((resolve) => {
-          completeRead = resolve;
-        }),
-      );
-      const { result, rerender } = renderHook(() =>
-        useMiniPlayerFavorite({
-          climb: quantumClimb,
-          climbBoard: quantumBoard,
-          source: 'mini_player',
-          bluetoothConnected: false,
-        }),
-      );
-      const staleToggle = result.current.toggle;
-      act(staleToggle);
-      expect(favorite.isRetired).toHaveBeenCalledOnce();
-      favorite.quantumEnabled = false;
-      rerender();
-      await act(async () => completeRead(false));
-      act(staleToggle);
-      expect(favorite.isRetired).toHaveBeenCalledOnce();
-      expect(favorite.mutate).not.toHaveBeenCalled();
-    });
-
-    it('reads the heart for the climb on its own board and angle', () => {
-      renderButtons(['favorite']);
-      expect(favorite.statusArgs).toEqual(['kilter', 'climb-a', 40, { enabled: true }]);
-    });
-
-    it('adds a favourite through the shared toggle, from the server state', () => {
-      favorite.serverFavorited = false;
-      const { getByLabelText } = renderButtons(['favorite']);
-      fireEvent.click(getByLabelText('playView.actionBar.addFavoriteAria'));
-      // The toggle tracks the tap, in the direction it really goes.
-      expect(favorite.mutate).toHaveBeenCalledWith(
-        {
-          input: { boardName: 'kilter', climbUuid: 'climb-a', angle: 40 },
-          currentlyFavorited: false,
-          tracking: { source: 'mini_player', layoutId: 1, connected: true },
-        },
-        expect.objectContaining({ onError: expect.any(Function) }),
-      );
-      expect(effects.hapticSelection).toHaveBeenCalledOnce();
-      expect(effects.track).not.toHaveBeenCalled();
-    });
-
-    it('shows a favourite filled and removes it on a tap', () => {
-      favorite.serverFavorited = true;
-      const { getByLabelText, container } = renderButtons(['favorite']);
-      expect(container.querySelector('[data-icon="favorite.fill"]')?.getAttribute('data-icon-color')).toBe('#E11D48');
-      fireEvent.click(getByLabelText('playView.actionBar.removeFavoriteAria'));
-      expect(favorite.mutate.mock.calls[0][0]).toMatchObject({ currentlyFavorited: true });
-    });
-
-    it('says so when the toggle fails', () => {
-      const { getByLabelText } = renderButtons(['favorite']);
-      fireEvent.click(getByLabelText('playView.actionBar.addFavoriteAria'));
-      favorite.mutate.mock.calls[0][1].onError();
-      expect(effects.showToast).toHaveBeenCalledWith('playView.favoriteError', 'error');
-    });
-
-    it('waits for a board before drawing a heart', () => {
-      const { container } = renderButtons(['favorite'], { climbBoard: null });
-      expect(container.querySelector('button')).toBeNull();
-    });
+  it('waits for a board before drawing the bookmark', () => {
+    expect(renderButtons(['climbLater'], { climbBoard: null }).container.querySelector('button')).toBeNull();
+    expect(renderButtons(['climbLater']).container.querySelector('button')).not.toBeNull();
   });
 
   it('Queue opens the queue sheet', () => {

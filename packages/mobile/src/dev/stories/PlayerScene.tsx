@@ -79,6 +79,7 @@ const STORY_WORKOUT_STAGE: TrackLabelParts = {
   count: 'Rep 2 of 4',
   accessibilityLabel: 'Power endurance, Rep 2 of 4',
 };
+const NOTHING_SAVED: StoryClimbLater = {};
 /** The production player's layout, header, board and actions driven entirely by local story state. */
 export function PlayerScene({
   state = 'lit',
@@ -88,7 +89,7 @@ export function PlayerScene({
   onError,
   swipeBoard = false,
   workout = false,
-  climbLater: climbLaterStory,
+  climbLater: climbLaterStory = NOTHING_SAVED,
   isLinked = true,
   miniPlayerMirrors = false,
   buttons = DEFAULT_PLAYER_BUTTONS,
@@ -104,7 +105,7 @@ export function PlayerScene({
    * frames as `PlayCore` wires it. Swipe the board to see the frost follow.
    */
   swipeBoard?: boolean;
-  /** Climb later in the player (#6002). Left out, the scene has none. */
+  /** Climb later in the player (#6002). Left out, the climb is not on the list. */
   climbLater?: StoryClimbLater;
   /** `otherBoard` only: off, the climber has let go of the board they are at. */
   isLinked?: boolean;
@@ -119,7 +120,6 @@ export function PlayerScene({
   const sideInsets = playContentSideInsets('route', useHorizontalSafeArea());
   const [index, setIndex] = useState(0);
   const [mirrored, setMirrored] = useState(false);
-  const [favorite, setFavorite] = useState(false);
   const [lit, setLit] = useState(state === 'lit' || state === 'driving');
   const { board, climbs } = fixture;
   const climb = climbs[index];
@@ -128,7 +128,6 @@ export function PlayerScene({
   const previous = useCallback(() => setIndex((position) => Math.max(0, position - 1)), []);
   const next = useCallback(() => setIndex((position) => Math.min(climbs.length - 1, position + 1)), [climbs.length]);
   const toggleMirror = useCallback(() => setMirrored((current) => !current), []);
-  const toggleFavorite = useCallback(() => setFavorite((current) => !current), []);
   const preview = state === 'preview' || state === 'previewUnlinked' || state === 'crew' || state === 'busy';
   // Until the climber switches: then the fixture's board is theirs, and the
   // scene reads as that board's own state.
@@ -187,10 +186,6 @@ export function PlayerScene({
     climb,
     boardConfig: board,
     isMirrored: mirrored,
-    isBoardConnected: localConnected,
-    wallState: wallControl.state,
-    hasBoard: state !== 'noBoard',
-    boardHasLights: !fixture.spray,
   });
   // The top bar: the workout stage, and the caption naming another board's climb.
   const caption = onOtherBoard
@@ -372,7 +367,6 @@ export function PlayerScene({
             canSwipeNext={index < climbs.length - 1}
             isMirrored={mirrored}
             supportsMirroring={boardSupportsMirroring(board.boardName, board.layoutId)}
-            isFavorited={favorite}
             climbLater={climbLater}
             miniPlayerMirrors={miniPlayerMirrors}
             buttons={buttons}
@@ -388,7 +382,6 @@ export function PlayerScene({
             onPrevClick={previous}
             onNextClick={next}
             onMirror={toggleMirror}
-            onToggleFavorite={toggleFavorite}
             onOpenQueue={noop}
             onTickPress={noop}
             onTickLongPress={noop}

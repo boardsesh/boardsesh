@@ -352,12 +352,19 @@ export type AppSettings = {
   /** Player buttons including Play next. V3/V2 are imported once and retained for rollback. */
   playerButtonsV4: (SectionLayoutRecord & { readonly boardControl?: string }) | null;
   /**
+   * Player buttons with the Climb later bookmark in the heart's place (#6002).
+   * V4/V3/V2 are imported once and retained for rollback.
+   */
+  playerButtonsV5: (SectionLayoutRecord & { readonly boardControl?: string }) | null;
+  /** The MiniPlayer's buttons while they had a heart. Imported once by V2 and retained for rollback. */
+  miniPlayerButtonsV1: SectionLayoutRecord | null;
+  /**
    * The MiniPlayer's buttons (#6940): their order and switches, `null` while they
    * match the defaults. Read and written ONLY through `miniPlayerButtonsStore`
    * (`lib/mini-player-buttons-preference.ts`); never `useSetting` this key. In
    * this store, not AsyncStorage, because the bar has to be right on its first frame.
    */
-  miniPlayerButtonsV1: SectionLayoutRecord | null;
+  miniPlayerButtonsV2: SectionLayoutRecord | null;
   /** The Logbook card's "Compare tries" row. Only offered with `compare-tries` on. */
   logbookCompareOfferShown: boolean;
   /** The video editor's tabs. `null` while they match the defaults. ONLY through `editorTabsStore`. */

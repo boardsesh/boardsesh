@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { getSetting, hasSetting, resetSetting, setSetting, subscribeSettings, useSetting } from '../settings/hooks';
+import { importSettingOnce } from '../settings/import-once';
+import { readOlderButtons, toButtonsRecord, withBookmarkForHeart } from './heart-button-import';
 import { getDefaultPlayerPreviousNext, useDefaultPlayerPreviousNext } from './player-navigation-default';
 import {
   isSameSectionLayout,
@@ -28,15 +30,17 @@ import {
 // so the bar is drawn right on its first frame: no jump from today's bar to
 // theirs. Device-local, like the sections below the climb.
 //
-// Four keys: the buttons' order and switches (`playerButtonsV4`, `null` while
+// Four keys: the buttons' order and switches (`playerButtonsV5`, `null` while
 // they match the defaults, so a later release's defaults still reach a climber
 // who never changed them), the Previous and next switch, the position, and the
 // switch for the mirror's result on the Mirror button (`playerMirrorBadge`).
-// `resetAllSettings` clears them. V3's order, switches and board-control choice
-// are imported once before the first snapshot; older records are kept for rollback.
+// `resetAllSettings` clears them. The newest older record (V4, V3, V2) is imported
+// once before the first snapshot, with the bookmark where its heart was
+// (`heart-button-import.ts`). The older records are kept for rollback.
 
 // Frozen layouts prevent a new button from changing an existing custom bar.
-type LegacyPlayerButtonId = Exclude<PlayerButtonId, 'playNext' | 'climbLater'>;
+type V4PlayerButtonId = PlayerButtonId | 'favorite';
+type LegacyPlayerButtonId = Exclude<V4PlayerButtonId, 'playNext' | 'climbLater'>;
 const V2_PLAYER_BUTTONS: SectionLayoutSpec<LegacyPlayerButtonId> = {
   ids: ['mirror', 'favorite', 'queue', 'share', 'angle'],
   defaults: {
@@ -51,66 +55,59 @@ const V3_PLAYER_BUTTONS: SectionLayoutSpec<LegacyPlayerButtonId> = {
     visible: { mirror: true, angle: true, favorite: true, share: true, queue: true },
   },
 };
+const V4_PLAYER_BUTTONS: SectionLayoutSpec<V4PlayerButtonId> = {
+  ids: ['mirror', 'angle', 'playNext', 'climbLater', 'favorite', 'share', 'queue'],
+  defaults: {
+    order: ['mirror', 'angle', 'playNext', 'climbLater', 'favorite', 'share', 'queue'],
+    visible: { mirror: true, angle: true, playNext: true, climbLater: false, favorite: true, share: true, queue: true },
+  },
+};
 
 type PlayerButtonsRecord = (SectionLayoutRecord & { readonly boardControl?: string }) | null;
 
-function legacyPlayerButtonsRecord(): PlayerButtonsRecord {
-  const hasV3 = hasSetting('playerButtonsV3');
-  const stored: unknown = getSetting(hasV3 ? 'playerButtonsV3' : 'playerButtonsV2');
-  if (typeof stored !== 'object' || stored === null || !('version' in stored) || stored.version !== 1) {
-    return null;
+/** The newest older record there is, `null` ones included: that climber was on the defaults. */
+function readOlderRecord(): {
+  stored: unknown;
+  spec: SectionLayoutSpec<V4PlayerButtonId> | SectionLayoutSpec<LegacyPlayerButtonId>;
+} {
+  if (hasSetting('playerButtonsV4')) {
+    return { stored: getSetting('playerButtonsV4'), spec: V4_PLAYER_BUTTONS };
   }
-  const record = stored as { order?: unknown; visible?: unknown; boardControl?: unknown };
-  const boardControl = sanitisePlayerBoardControl(record.boardControl);
-  const spec = hasV3 ? V3_PLAYER_BUTTONS : V2_PLAYER_BUTTONS;
-  const buttons = sanitiseSectionLayout(spec, record);
-  const order = withUnknownSectionsKept(spec, buttons.order, record.order);
-  const unknownVisible = unknownSectionVisibility(spec, record.visible);
-  const keepsUnknown = order.length > buttons.order.length || Object.keys(unknownVisible).length > 0;
-  if (!keepsUnknown && isSameSectionLayout(buttons, spec.defaults)) {
+  if (hasSetting('playerButtonsV3')) {
+    return { stored: getSetting('playerButtonsV3'), spec: V3_PLAYER_BUTTONS };
+  }
+  return { stored: getSetting('playerButtonsV2'), spec: V2_PLAYER_BUTTONS };
+}
+
+function importOlderPlayerButtons(): PlayerButtonsRecord {
+  const { stored, spec } = readOlderRecord();
+  const boardControl = boardControlIn(stored);
+  const older = readOlderButtons<string>(spec, stored);
+  if (older === null) {
     return withBoardControl(null, boardControl);
   }
-  const migrated = sanitiseSectionLayout(PLAYER_BUTTONS_LAYOUT, { order });
+  const { order, visible } = withBookmarkForHeart(older);
+  // A bar set up before Play next existed does not get it unasked.
   return withBoardControl(
-    {
-      version: 1,
-      order: withUnknownSectionsKept(PLAYER_BUTTONS_LAYOUT, migrated.order, order),
-      visible: { playNext: false, ...unknownVisible, ...buttons.visible },
-    },
+    toButtonsRecord(PLAYER_BUTTONS_LAYOUT, { order, visible: { playNext: false, ...visible } }),
     boardControl,
   );
 }
 
-// This runs at store initialization, never from a React render or getSnapshot.
-// Keep the computed choice for this launch if a disk write fails.
-let unwrittenMigration: PlayerButtonsRecord | undefined;
-try {
-  if (!hasSetting('playerButtonsV4')) {
-    unwrittenMigration = legacyPlayerButtonsRecord();
-    setSetting('playerButtonsV4', unwrittenMigration);
-    unwrittenMigration = undefined;
+/** A record the section store would ignore (another version, not a record) reads as the default. */
+function boardControlIn(record: unknown): PlayerBoardControl {
+  if (typeof record !== 'object' || record === null || !('version' in record) || record.version !== 1) {
+    return DEFAULT_PLAYER_BOARD_CONTROL;
   }
-} catch {
-  // The new defaults remain usable if the old store cannot be read either.
-}
-subscribeSettings((change) => {
-  if (change.kind === 'reset' || change.key === 'playerButtonsV4') {
-    unwrittenMigration = undefined;
-  }
-});
-
-function readPlayerButtonsRecord(): unknown {
-  return unwrittenMigration === undefined ? getSetting('playerButtonsV4') : unwrittenMigration;
+  return sanitisePlayerBoardControl('boardControl' in record ? record.boardControl : undefined);
 }
 
-/** The stored choice. A record the section store would ignore (another version, not a record) reads as the default. */
+const readPlayerButtonsRecord: () => unknown = importSettingOnce('playerButtonsV5', importOlderPlayerButtons);
+
+/** The stored choice. */
 function readBoardControl(): PlayerBoardControl {
   try {
-    const record = readPlayerButtonsRecord();
-    if (typeof record !== 'object' || record === null || !('version' in record) || record.version !== 1) {
-      return DEFAULT_PLAYER_BOARD_CONTROL;
-    }
-    return sanitisePlayerBoardControl('boardControl' in record ? record.boardControl : undefined);
+    return boardControlIn(readPlayerButtonsRecord());
   } catch {
     return DEFAULT_PLAYER_BOARD_CONTROL;
   }
@@ -122,7 +119,7 @@ function readBoardControl(): PlayerBoardControl {
 export const playerButtonsStore = createSectionLayoutStore({
   spec: PLAYER_BUTTONS_LAYOUT,
   read: readPlayerButtonsRecord,
-  write: (record) => setSetting('playerButtonsV4', withBoardControl(record, readBoardControl())),
+  write: (record) => setSetting('playerButtonsV5', withBoardControl(record, readBoardControl())),
 });
 
 function withBoardControl(
@@ -175,7 +172,7 @@ export function setPlayerBoardControl(boardControl: PlayerBoardControl): void {
   ) {
     stored = null;
   }
-  setSetting('playerButtonsV4', withBoardControl(stored, boardControl));
+  setSetting('playerButtonsV5', withBoardControl(stored, boardControl));
 }
 
 function subscribeBoardControl(listener: () => void): () => void {

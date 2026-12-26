@@ -1036,8 +1036,8 @@ export const SHARED_EVENTS = {
   FirstRunCardAction: 'First Run Card Action',
   BoardLightsDeclined: 'Board Lights Declined',
   // Mobile-only (#6002). `Favorite Toggle` gained `connected` (this phone's
-  // Bluetooth link at the tap) on both live mobile sites (`mobile_play_drawer`,
-  // `mobile_climb_actions`); always filter it on `action = 'added'`.
+  // Bluetooth link at the tap) on mobile (`mobile_climb_actions`; the player's
+  // `mobile_play_drawer` ended with its heart). Filter on `action = 'added'`.
   //
   // SmartPlaylistOpened: a smart-playlist detail screen mounted for a known
   // type. `$screen` keeps `/discover/smart/[type]` verbatim, so this is the

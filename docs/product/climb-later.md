@@ -189,7 +189,7 @@ The states are drawn in `ClimbLaterOnVideo.stories.tsx`.
 
 ## Saving from a menu
 
-Every climb's hold menu and ⋯ has "Save to Climb later", or "Remove from Climb later" when it is on the list. `buildClimbMenuItems` makes the row, so the lists, the queue, the logbook, the MiniPlayer and the player all have it. The row is hidden until the phone's list is read, when signed out, and on a server without Climb later. On the player it is the only way in for spray walls and boards without lights.
+Every climb's hold menu and ⋯ has "Save to Climb later", or "Remove from Climb later" when it is on the list. `buildClimbMenuItems` makes the row, so the lists, the queue, the logbook, the MiniPlayer and the player all have it. The row is hidden until the phone's list is read, when signed out, and on a server without Climb later. The player and the MiniPlayer have it only while their own bar does not show the bookmark.
 
 **What is saved.** The climb on the board the menu was opened on, at that board's angle (`climb-later-target.ts`).
 
@@ -201,9 +201,9 @@ Every climb's hold menu and ⋯ has "Save to Climb later", or "Remove from Climb
 
 **See list** goes through `useGoToClimbLaterList()`, wherever it is offered. From the tabs it pushes the list, with Discover under it for Back. From a page that lies over the tabs, like a profile opened by a notification, it goes back to the tabs, because a push would put a second set of tabs on that page. On the list itself it does nothing. A player or a video that covers the tabs has to be left first, by its own way out.
 
-**In the menu's order** the row sits above the playlist row. In the MiniPlayer's ⋯ it follows Share, because the first three rows there draw as icons side by side.
+**In the menu's order** the row sits above the playlist row. In the MiniPlayer's ⋯ it is the first of the three that draw as icons side by side.
 
-**Counting.** `source` is `player` from the player's ⋯ and `climb_menu` from every other menu.
+**Counting.** `source` is `player` from the player, both its bookmark and its ⋯, and from the MiniPlayer's bookmark. It is `climb_menu` from every other menu.
 
 ## On other climbers' climbs
 
@@ -230,24 +230,23 @@ The angle is the one that climber used. Workout sets and planned climbs have no 
 
 ## Saving from the player
 
-**Who sees a button.** A climber who is signed in, with the list ready, on a board with lights, while their phone holds no board. That is when a climb is worth keeping for later. `resolveClimbLaterOffer` (`play-drawer/climb-later-on-player.ts`) decides whether, `resolveActionBarLayout` where:
+**Where the button is.** On the player's bar, in the place the heart had: `⇄ / Angle / Play next · 🔖 · ✓ · Share · Queue`. It is there with a board connected or without one, on spray walls, on boards without lights, and with no board picked. The wall button has its row to itself. On an iPad and the open Duo the MiniPlayer stands in for the player's first row, so it has the bookmark in the same place. An iPhone's MiniPlayer has room for one more button, which stays Next.
 
-| The wall button says | Climb later |
-| --- | --- |
-| Put on board with no link (`connect`), or on a preview (`put_on_wall`), Switch to {board} (`switch_board`), Put on the gym's board (`move_to_board`) | A round bookmark after the wall button, as tall as it is |
-| Nothing: no board picked, or no Bluetooth | A full-width button in that row |
-| Anything else: the climb on screen is already up, or already the crew's | In ⋯ |
-| The busy-wall question, or Fell / Sent in a block | In ⋯ |
+**There is no Like on climbs any more.** Climb later took the heart over, so the player and the MiniPlayer have one button to keep a climb with, and neither ⋯ has a Like.
 
-**While the phone connects** the bookmark is away, and it is back if that fails. The wall button widens over its place and ignores presses until the connect is done. If the bookmark left only once the link landed, a tap meant for it would hit Disconnect. The full-width button stays as long as there is no wall button to take its place.
+**A bar the climber changed keeps its shape.** Where it had the heart it has the bookmark, on or off as the heart was. A bar that had both keeps one, in the place of the first that was on. A bar nobody changed, or with only the bulb chosen, gets the new default ([Storage](climb-view-options.md#storage)).
 
-With the bulb chosen the bookmark is last in the bulb's row. Beside a MiniPlayer it is in the wall button's row, wherever that is. The row and the board keep their size. The bookmark is violet, and turns grey with a filled glyph once the climb is saved.
+**With Previous and next on** the bar has two free places, for the first and the last button. The bookmark is in ⋯ then.
 
-**The climber's own button.** View options has a Climb later switch for the player and the MiniPlayer, off until they turn it on. With it on the player's bar, the bookmark and the wide button are not drawn: one action, one control.
+**While the list loads** the bookmark is already there, as an outline. It would otherwise come in late and push the buttons beside it. A tap in that time saves the climb and fills the bookmark. When the climb was on the list already the tap changes nothing there: it keeps its first time and its place. In the moment before the phone knows whose list it is, or when it cannot find out, a tap says that it did not save.
 
-**The answer** is a line in the top bar, for five seconds: "Saved to Climb later · See list", "Removed from Climb later", or why the tap was lost, in the words the toasts use (`useClimbLaterLossWords`). A full list also leads to the list. While a screen reader is on the line stays until the climb changes. It covers the standing notes on line 2. It gives way to an outage and to what the wall is doing: the busy-wall question, the board let go mid-drive, a crewmate's put-up. It belongs to the climb that was tapped, so a swipe takes it down. A tap that is lost is said in that line only while the climber can read it there. With another climb up, the player closed, a page or a sheet over it, or the wall's own news on the line, `useClimbLaterLoss` says it, as for every other surface. It is never said twice. The bar, the bookmark and the player's ⋯ all run the same tap (`use-player-climb-later.ts`).
+**On a server without Climb later** the bookmark stays in its place, greyed out, in the player and the MiniPlayer. There is no heart to stand in for it, and taking it away would move the buttons beside it. The phone learns this from the server's first answer and asks again after each start of the app. With no signal the bookmark stays live.
 
-**A save does not draw the board again.** The player reads only whether the list is ready. The button reads its own climb, and the line reads a small store of its own (`climb-later-news.ts`).
+**How it looks.** An outline until the climb is saved, then filled and violet, so colour is never the only sign. It is called "Climb later", and a screen reader hears it as selected once saved. `PlayerClimbLater.stories.tsx` draws the states.
+
+**The answer** is a line in the top bar, for five seconds: "Saved to Climb later · See list", "Removed from Climb later", or why the tap was lost, in the words the toasts use (`useClimbLaterLossWords`). While a screen reader is on the line stays until the climb changes. It covers the standing notes on line 2. It gives way to an outage and to what the wall is doing: the busy-wall question, the board let go mid-drive, a crewmate's put-up. It belongs to the climb that was tapped, so a swipe takes it down. A tap that is lost is said in that line only while the climber can read it there. With another climb up, the player closed, a page or a sheet over it, or the wall's own news on the line, `useClimbLaterLoss` says it, as for every other surface. It is never said twice, and a dialog that is already up is not followed by the same one. The bookmark and the player's ⋯ run the same tap (`use-player-climb-later.ts`).
+
+**A save does not draw the board again.** The player reads nothing of the list. The button reads its own climb, and the line reads a small store of its own (`climb-later-news.ts`).
 
 ## On the phone
 
@@ -272,7 +271,7 @@ With the bulb chosen the bookmark is last in the bulb's row. Beside a MiniPlayer
 
 **Rows from before the column.** The phone cannot tell whether the server has them. When the pull that follows has read every favorite, the rows it did not bring are dropped (`dropUnconfirmedFavorites`), because no tombstone would ever come for them. A row whose save was not sent, or was refused, stays, and so does one written in the last ten minutes, which the server may still be holding back: the next pull settles it. A pull that stops halfway drops nothing. The next one goes on from there.
 
-**Where the answer comes from.** SQLite, once the climber's first sync has finished. Until then the local reader says "cannot say", never an empty list, and the store asks `myClimbLater` and lays the taps still in the outbox over the answer. On a server that does not know that query, `isReady` stays false and buttons stay hidden.
+**Where the answer comes from.** SQLite, once the climber's first sync has finished. Until then the local reader says "cannot say", never an empty list, and the store asks `myClimbLater` and lays the taps still in the outbox over the answer. On a server that does not know that query, `isReady` stays false and buttons stay hidden. On the player and the MiniPlayer the bookmark is greyed out.
 
 **Taps.** The button flips first and the write follows. Several taps on one climb can be in flight: the newest owns the button, its failure puts back the last state that was written, and an older one's failure changes nothing. Each tap cancels every queued write for its climb, those set aside after failing included, and queues its own. A remove is queued even when it cancelled the save, because that save may already be on its way.
 

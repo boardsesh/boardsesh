@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-// Climb later in View options › Buttons (#6002), through an update and back.
+// The heart became the Climb later bookmark (#6002): what each older bundle stored
+// for the player and the MiniPlayer, read by this one, and by that one again.
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SectionLayoutSpec } from '../section-layout';
 
 const mockStorage = new Map<string, string>();
 vi.mock('react-native-mmkv', () => ({
@@ -14,82 +14,186 @@ vi.mock('react-native-mmkv', () => ({
   }),
 }));
 
-const BEFORE = 'before Climb later';
-const NOW = 'now';
-type Bundle = typeof BEFORE | typeof NOW;
+type OlderKey = 'playerButtonsV2' | 'playerButtonsV3' | 'playerButtonsV4' | 'miniPlayerButtonsV1';
 
-const without = <Spec extends SectionLayoutSpec<string>>({ ids, defaults, ...rest }: Spec) => {
-  const { climbLater: _climbLater, ...visible } = defaults.visible;
-  const known = (id: string) => id !== 'climbLater';
-  return { ...rest, ids: ids.filter(known), defaults: { order: defaults.order.filter(known), visible } };
+/** The buttons in the order each older release had them, written out so a change in the source shows here. */
+const ORDER: Record<OlderKey, readonly string[]> = {
+  playerButtonsV2: ['mirror', 'favorite', 'queue', 'share', 'angle'],
+  playerButtonsV3: ['mirror', 'angle', 'favorite', 'share', 'queue'],
+  playerButtonsV4: ['mirror', 'angle', 'playNext', 'climbLater', 'favorite', 'share', 'queue'],
+  miniPlayerButtonsV1: [
+    'next',
+    'previous',
+    'mirror',
+    'climbLater',
+    'favorite',
+    'wallDisplay',
+    'queue',
+    'share',
+    'angle',
+  ],
 };
+const ON: Record<OlderKey, readonly string[]> = {
+  playerButtonsV2: ['mirror', 'favorite', 'queue'],
+  playerButtonsV3: ORDER.playerButtonsV3,
+  playerButtonsV4: ORDER.playerButtonsV4.filter((id) => id !== 'climbLater'),
+  miniPlayerButtonsV1: ['next', 'previous', 'mirror', 'favorite', 'wallDisplay'],
+};
+const OLDER_KEYS = Object.keys(ORDER) as OlderKey[];
+const WITH_BOTH = ['playerButtonsV4', 'miniPlayerButtonsV1'] as const;
 
-/** The app as it starts on what is stored, in this bundle or in the one before Climb later. */
-async function launch(bundle: Bundle) {
+/** A stored bar: that release's own, but for `change`. */
+const bar = (key: OlderKey, change: Record<string, boolean> = {}, order = ORDER[key]) => ({
+  version: 1,
+  order,
+  visible: { ...Object.fromEntries(order.map((id) => [id, ON[key].includes(id)])), ...change },
+});
+const write = (key: string, record: unknown) => mockStorage.set(key, JSON.stringify(record));
+const read = (key: string): unknown => JSON.parse(mockStorage.get(key) ?? '"nothing"');
+const newKey = (key: OlderKey) => (key === 'miniPlayerButtonsV1' ? 'miniPlayerButtonsV2' : 'playerButtonsV5');
+
+async function launch(surface: OlderKey) {
   vi.resetModules();
-  vi.doMock('../player-buttons', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('../player-buttons')>();
-    if (bundle === NOW) {
-      return actual;
-    }
-    const layout = without(actual.PLAYER_BUTTONS_LAYOUT);
-    return { ...actual, PLAYER_BUTTONS_LAYOUT: layout, DEFAULT_PLAYER_BUTTONS: layout.defaults };
-  });
-  vi.doMock('../mini-player-buttons', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('../mini-player-buttons')>();
-    if (bundle === NOW) {
-      return actual;
-    }
-    const layout = without(actual.MINI_PLAYER_BUTTONS_LAYOUT);
-    return { ...actual, MINI_PLAYER_BUTTONS_LAYOUT: layout, DEFAULT_MINI_PLAYER_BUTTONS: layout.defaults };
-  });
   const { usePlayerButtonsEditor } = await import('../player-buttons-preference');
   const { useMiniPlayerButtonsEditor } = await import('../mini-player-buttons-preference');
-  return {
-    player: renderHook(() => usePlayerButtonsEditor()).result,
-    miniPlayer: renderHook(() => useMiniPlayerButtonsEditor()).result,
-  };
+  const player = renderHook(() => usePlayerButtonsEditor()).result;
+  const miniPlayer = renderHook(() => useMiniPlayerButtonsEditor()).result;
+  return surface === 'miniPlayerButtonsV1' ? miniPlayer : player;
 }
+/** The bar this bundle draws from an older record. */
+const updated = async (key: OlderKey, record: unknown) => {
+  write(key, record);
+  return (await launch(key)).current.buttons;
+};
 
 beforeEach(() => {
   mockStorage.clear();
 });
 
-describe.each(['player', 'miniPlayer'] as const)('Climb later among the buttons of the %s', (surface) => {
-  it('is off for everyone, just before Favorite, and an untouched bar stays the default one', async () => {
-    const buttons = (await launch(NOW))[surface];
-    const { order, visible } = buttons.current.buttons;
-    expect((visible as Record<string, boolean>).climbLater).toBe(false);
-    expect(order.indexOf('climbLater')).toBe(order.indexOf('favorite') - 1);
+describe.each(OLDER_KEYS)('a bar stored as %s', (key) => {
+  const changed = { share: !ON[key].includes('share') };
+
+  it.each([true, false])('shows the bookmark where the heart was, switched on: %s', async (isOn) => {
+    // The heart moved to the end, so its place is the climber's and not the default one.
+    const order = [...ORDER[key].filter((id) => id !== 'favorite'), 'favorite'];
+    const { order: now, visible } = await updated(key, bar(key, { ...changed, favorite: isOn }, order));
+    const others = order.filter((id) => id !== 'favorite' && id !== 'climbLater');
+    expect(now.filter((id) => others.includes(id) || id === 'climbLater')).toEqual([...others, 'climbLater']);
+    expect(visible).toMatchObject({ ...changed, climbLater: isOn });
+    expect(now).not.toContain('favorite');
+    expect(visible).not.toHaveProperty('favorite');
+  });
+
+  it('gets the new defaults when the climber never changed it', async () => {
+    const { visible } = await updated(key, bar(key));
+    expect(visible.climbLater).toBe(true);
     // Nothing stored, so a later release's defaults still reach them.
-    const storedBars = [...mockStorage].filter(([key, stored]) => /ButtonsV\d$/.test(key) && stored !== 'null');
-    expect(storedBars).toEqual([]);
+    expect(read(newKey(key))).toBeNull();
   });
 
-  it("joins a bar set up before the update, off, with the climber's own choices as they were", async () => {
-    const before = (await launch(BEFORE))[surface];
-    act(() => before.current.setVisible('share', false));
-    act(() => before.current.move('queue', -1));
-    const chosen = before.current.buttons;
-    expect(chosen.order).not.toContain('climbLater');
+  it('is left as it was, so a rollback finds it, and is not read a second time', async () => {
+    const own = bar(key, changed);
+    write(key, own);
+    const now = await launch(key);
+    act(() => now.current.setVisible('climbLater', false));
+    act(() => now.current.move('climbLater', -1));
+    const chosen = now.current.buttons;
+    expect(read(key)).toEqual(own);
 
-    const { order, visible } = (await launch(NOW))[surface].current.buttons;
-    expect(order.filter((id) => id !== 'climbLater')).toEqual(chosen.order);
-    expect(visible).toEqual({ ...chosen.visible, climbLater: false });
+    // Rolled back, changed there, and updated again.
+    write(key, bar(key, { ...changed, mirror: false }));
+    expect((await launch(key)).current.buttons).toEqual(chosen);
   });
 
-  it('keeps its switch and its place through a rollback, an edit there, and the update after it', async () => {
-    const first = (await launch(NOW))[surface];
-    act(() => first.current.setVisible('climbLater', true));
-    act(() => first.current.move('climbLater', 1));
-    const chosen = first.current.buttons;
+  it('goes to the new defaults with Restore defaults, for good', async () => {
+    const own = bar(key, { ...changed, favorite: false });
+    write(key, own);
+    const now = await launch(key);
+    act(() => now.current.restoreDefaults());
+    expect(now.current.buttons.visible.climbLater).toBe(true);
+    expect(read(newKey(key))).toBeNull();
+    expect(read(key)).toEqual(own);
+    expect((await launch(key)).current.buttons).toEqual(now.current.buttons);
+  });
+});
 
-    const rolledBack = (await launch(BEFORE))[surface];
-    expect(rolledBack.current.buttons.order).toEqual(chosen.order.filter((id) => id !== 'climbLater'));
-    act(() => rolledBack.current.setVisible('queue', false));
+describe.each(WITH_BOTH)('a bar stored as %s with both the heart and the bookmark', (key) => {
+  const withPlaces = (first: string, second: string) => {
+    const others = ORDER[key].filter((id) => id !== 'favorite' && id !== 'climbLater');
+    return { others, order: [first, ...others, second] };
+  };
 
-    const { order, visible } = (await launch(NOW))[surface].current.buttons;
-    expect(order).toEqual(chosen.order);
-    expect(visible).toEqual({ ...chosen.visible, queue: false });
+  it.each([
+    ['both on', 'climbLater', 'favorite', { climbLater: true, favorite: true }, 'first', true],
+    ['both on, the heart first', 'favorite', 'climbLater', { climbLater: true, favorite: true }, 'first', true],
+    ['only the heart on', 'climbLater', 'favorite', { climbLater: false, favorite: true }, 'last', true],
+    ['only the bookmark on', 'favorite', 'climbLater', { climbLater: true, favorite: false }, 'last', true],
+    ['both off', 'climbLater', 'favorite', { climbLater: false, favorite: false }, 'last', false],
+    ['both off, the heart first', 'favorite', 'climbLater', { climbLater: false, favorite: false }, 'first', false],
+  ] as const)('keeps one: %s', async (_case, first, second, switches, place, isOn) => {
+    const { others, order } = withPlaces(first, second);
+    const now = await updated(key, bar(key, switches, order));
+    expect(now.order).toEqual(place === 'first' ? ['climbLater', ...others] : [...others, 'climbLater']);
+    expect(now.visible.climbLater).toBe(isOn);
+  });
+
+  it('is the new default when it was that already, so nothing is stored', async () => {
+    await updated(key, bar(key, { climbLater: true, favorite: false }));
+    expect(read(newKey(key))).toBeNull();
+  });
+});
+
+describe('which older player bar is read', () => {
+  it('is the newest there is, also when that one is on the defaults', async () => {
+    write('playerButtonsV2', bar('playerButtonsV2', { mirror: false }));
+    write('playerButtonsV3', bar('playerButtonsV3', { angle: false }));
+    expect((await launch('playerButtonsV3')).current.buttons.visible).toMatchObject({ mirror: true, angle: false });
+
+    mockStorage.delete('playerButtonsV5');
+    write('playerButtonsV4', null);
+    expect((await launch('playerButtonsV4')).current.buttons.visible).toMatchObject({ mirror: true, angle: true });
+  });
+
+  it('switches Play next off only on a bar from before there was one', async () => {
+    expect((await updated('playerButtonsV3', bar('playerButtonsV3', { share: false }))).visible).toMatchObject({
+      playNext: false,
+    });
+    mockStorage.clear();
+    expect((await updated('playerButtonsV4', bar('playerButtonsV4', { share: false }))).visible).toMatchObject({
+      playNext: true,
+    });
+  });
+});
+
+describe('the bulb, stored with the buttons it was chosen with', () => {
+  const launchPlayer = async () => {
+    vi.resetModules();
+    const { isDefaultPlayerButtons, usePlayerButtonsEditor } = await import('../player-buttons-preference');
+    return { isDefaultPlayerButtons, player: renderHook(() => usePlayerButtonsEditor()).result };
+  };
+
+  it.each(['playerButtonsV2', 'playerButtonsV3', 'playerButtonsV4'] as const)(
+    'stays, with the bookmark for a climber who changed nothing else: %s',
+    async (key) => {
+      const own = { ...bar(key), boardControl: 'lightbulb' };
+      write(key, own);
+      const { player, isDefaultPlayerButtons } = await launchPlayer();
+      expect(player.current.boardControl).toBe('lightbulb');
+      expect(player.current.buttons.visible).toMatchObject({ climbLater: true, playNext: true });
+      expect(read(key)).toEqual(own);
+      act(() => player.current.setBoardControl('wallButton'));
+      expect(isDefaultPlayerButtons(player.current)).toBe(true);
+      expect(read('playerButtonsV5')).toBeNull();
+    },
+  );
+
+  it("stays beside a climber's own buttons, until they restore the defaults", async () => {
+    write('playerButtonsV4', { ...bar('playerButtonsV4', { favorite: false }), boardControl: 'lightbulb' });
+    const { player, isDefaultPlayerButtons } = await launchPlayer();
+    expect(player.current.boardControl).toBe('lightbulb');
+    expect(player.current.buttons.visible.climbLater).toBe(false);
+    act(() => player.current.restoreDefaults());
+    expect(player.current.buttons.visible.climbLater).toBe(true);
+    expect(isDefaultPlayerButtons(player.current)).toBe(true);
   });
 });

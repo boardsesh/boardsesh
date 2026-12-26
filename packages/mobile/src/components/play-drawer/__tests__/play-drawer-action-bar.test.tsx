@@ -229,7 +229,6 @@ vi.mock('../../../providers/theme-provider', () => ({
       secondaryLabel: themeState.scheme === 'dark' ? '#D0D0D0' : '#3C3C43',
       separator: 'separator',
     },
-    actionColors: { favoriteSelected: 'favoriteSelected' },
   }),
 }));
 vi.mock('../../../theme/ios-colors', () => ({
@@ -285,14 +284,13 @@ const baseProps = {
   // Saved customization coverage keeps the previous two-end layout explicit.
   previousNext: true,
   buttons: {
-    order: ['mirror', 'favorite', 'queue', 'share', 'angle'] as const,
-    visible: { ...NO_BUTTONS, mirror: true, favorite: true, queue: true },
+    order: ['mirror', 'climbLater', 'queue', 'share', 'angle'] as const,
+    visible: { ...NO_BUTTONS, mirror: true, climbLater: true, queue: true },
   },
   canSwipePrevious: true,
   canSwipeNext: true,
   isMirrored: false,
   supportsMirroring: true,
-  isFavorited: false,
   remainingQueueCount: 3,
   wallControl: CONNECT_MODEL,
   onWallControlPress: vi.fn(),
@@ -302,7 +300,7 @@ const baseProps = {
   onPrevClick: vi.fn(),
   onNextClick: vi.fn(),
   onMirror: vi.fn(),
-  onToggleFavorite: vi.fn(),
+  climbLater: { target: null, toggle: vi.fn() },
   onOpenQueue: vi.fn(),
   onShare: vi.fn(),
   onTickPress: vi.fn(),
@@ -315,8 +313,7 @@ const ACTION_ICONS = {
   mirror: 'mirror',
   previous: 'skip.previous',
   next: 'skip.next',
-  favorite: 'favorite',
-  favoriteFilled: 'favorite.fill',
+  climbLater: 'save',
   queue: 'queue',
 } as const;
 
@@ -330,7 +327,7 @@ function labels(container: HTMLElement): string[] {
 }
 
 const QUEUE_LABEL = 'playView.actionBar.queueCountAria';
-const FAVORITE_LABEL = 'playView.actionBar.addFavoriteAria';
+const CLIMB_LATER_LABEL = 'climbLater.title';
 const ANGLE_LABEL = 'mobile.angleSelector.title';
 const SHARE_LABEL = 'mobile.climbRow.share';
 
@@ -341,12 +338,12 @@ describe('PlayDrawerActionBar current defaults', () => {
     [true, 'playView.actionBar.mirrorAria'],
     [false, ANGLE_LABEL],
   ])(
-    'shows Favorite and Share around Tick, with the board-specific leading action (mirror=%s)',
+    'shows Climb later and Share around Tick, with the board-specific leading action (mirror=%s)',
     (supportsMirroring, firstLabel) => {
       const { container } = render(createElement(PlayDrawerActionBar, { ...currentProps, supportsMirroring }));
       expect(labels(container)).toEqual([
         firstLabel,
-        FAVORITE_LABEL,
+        CLIMB_LATER_LABEL,
         'playView.tickFab.logAscentAria',
         SHARE_LABEL,
         QUEUE_LABEL,
@@ -392,14 +389,14 @@ describe('PlayDrawerActionBar current defaults', () => {
     ]);
   });
 
-  it('runs the restored Share and Favorite handlers', () => {
+  it('runs the Share and Climb later handlers', () => {
     const onShare = vi.fn();
-    const onToggleFavorite = vi.fn();
-    const { container } = render(createElement(PlayDrawerActionBar, { ...currentProps, onShare, onToggleFavorite }));
+    const climbLater = { target: null, toggle: vi.fn() };
+    const { container } = render(createElement(PlayDrawerActionBar, { ...currentProps, onShare, climbLater }));
     fireEvent.click(container.querySelector(`[data-label="${SHARE_LABEL}"]`) as HTMLElement);
-    fireEvent.click(container.querySelector(`[data-label="${FAVORITE_LABEL}"]`) as HTMLElement);
+    fireEvent.click(container.querySelector(`[data-label="${CLIMB_LATER_LABEL}"]`) as HTMLElement);
     expect(onShare).toHaveBeenCalledOnce();
-    expect(onToggleFavorite).toHaveBeenCalledOnce();
+    expect(climbLater.toggle).toHaveBeenCalledOnce();
   });
 });
 
@@ -414,13 +411,13 @@ describe('PlayDrawerActionBar', () => {
     expect(container.querySelector('[data-label="playView.actionBar.climbActionsAria"]')).toBeNull();
   });
 
-  // #7000: [♡] [⏮] [✓] [⏭] [☰] over the wall button.
-  it('leads with the heart and ends with the queue on a board without mirror, over the wall button', () => {
+  // #7000: [🔖] [⏮] [✓] [⏭] [☰] over the wall button.
+  it('leads with the bookmark and ends with the queue on a board without mirror, over the wall button', () => {
     const { container } = render(createElement(PlayDrawerActionBar, { ...baseProps, supportsMirroring: false }));
     const order = labels(container);
 
-    expect(order[0]).toBe(FAVORITE_LABEL);
-    expect(container.querySelector(`[data-label="${FAVORITE_LABEL}"]`)?.getAttribute('data-size')).toBe('lg');
+    expect(order[0]).toBe(CLIMB_LATER_LABEL);
+    expect(container.querySelector(`[data-label="${CLIMB_LATER_LABEL}"]`)?.getAttribute('data-size')).toBe('lg');
     expect(container.querySelector(`[data-label="${QUEUE_LABEL}"]`)?.getAttribute('data-size')).toBe('lg');
     expect(order.at(-1)).toBe(QUEUE_LABEL);
     expect(actions(container)).not.toContain(ACTION_ICONS.mirror);
@@ -428,13 +425,13 @@ describe('PlayDrawerActionBar', () => {
     expect(container.querySelector('[data-ble="true"]')).toBeNull();
   });
 
-  // [⇄] [⏮] [✓] [⏭] [☰] over the wall button; the heart lives in ⋯.
-  it('keeps Mirror first on a mirror board, with no heart in either row', () => {
+  // [⇄] [⏮] [✓] [⏭] [☰] over the wall button; the bookmark lives in ⋯.
+  it('keeps Mirror first on a mirror board, with no bookmark in either row', () => {
     const { container } = render(createElement(PlayDrawerActionBar, baseProps));
     const order = labels(container);
 
     expect(order[0]).toBe('playView.actionBar.mirrorAria');
-    expect(order).not.toContain(FAVORITE_LABEL);
+    expect(order).not.toContain(CLIMB_LATER_LABEL);
     expect(order.at(-1)).toBe(QUEUE_LABEL);
   });
 
@@ -506,16 +503,6 @@ describe('PlayDrawerActionBar', () => {
     }
   });
 
-  it.each(['liquidGlass', 'material'] as const)('keeps the favourite colour on %s', (variant) => {
-    themeState.variant = variant;
-    const { container } = render(
-      createElement(PlayDrawerActionBar, { ...baseProps, supportsMirroring: false, isFavorited: true }),
-    );
-    expect(
-      container.querySelector(`[data-action="${ACTION_ICONS.favoriteFilled}"]`)?.getAttribute('data-icon-color'),
-    ).toBe('favoriteSelected');
-  });
-
   it('hands the wall button the model, and says the tap and the hold came from the button', () => {
     const [onWallControlPress, onWallControlLongPress] = [vi.fn(), vi.fn()];
     const { container } = render(
@@ -550,8 +537,8 @@ describe('PlayDrawerActionBar', () => {
 });
 
 describe("PlayDrawerActionBar (the climber's buttons)", () => {
-  const order = ['mirror', 'favorite', 'queue', 'share', 'angle'] as const;
-  const visibleAll = { ...NO_BUTTONS, mirror: true, favorite: true, angle: true, share: true, queue: true };
+  const order = ['mirror', 'climbLater', 'queue', 'share', 'angle'] as const;
+  const visibleAll = { ...NO_BUTTONS, mirror: true, climbLater: true, angle: true, share: true, queue: true };
 
   it('leaves both ⏮ ⏭ slots empty with Previous and next off, keeping the tick in the middle slot', () => {
     const { container } = render(createElement(PlayDrawerActionBar, { ...baseProps, previousNext: false }));
@@ -560,21 +547,21 @@ describe("PlayDrawerActionBar (the climber's buttons)", () => {
     expect(container.querySelector('[data-icon="tick.fill"]')).toBeTruthy();
   });
 
-  it('gives the heart the leading slot on a mirror board with Mirror switched off', () => {
+  it('gives the bookmark the leading slot on a mirror board with Mirror switched off', () => {
     const buttons = { order, visible: { ...visibleAll, mirror: false } };
     const { container } = render(createElement(PlayDrawerActionBar, { ...baseProps, buttons }));
-    expect(labels(container)[0]).toBe(FAVORITE_LABEL);
+    expect(labels(container)[0]).toBe(CLIMB_LATER_LABEL);
   });
 
   // The first button on takes the leading slot and the last one the trailing
   // slot; the ones between go to ⋯.
   it('puts the first and last buttons on at the two ends and none of the middle ones', () => {
-    const buttons = { order: ['angle', 'mirror', 'favorite', 'queue', 'share'] as const, visible: visibleAll };
+    const buttons = { order: ['angle', 'mirror', 'climbLater', 'queue', 'share'] as const, visible: visibleAll };
     const { container } = render(createElement(PlayDrawerActionBar, { ...baseProps, buttons }));
     const drawn = labels(container);
     expect(drawn[0]).toBe(ANGLE_LABEL);
     expect(drawn).toContain(SHARE_LABEL);
-    expect(drawn).not.toContain(FAVORITE_LABEL);
+    expect(drawn).not.toContain(CLIMB_LATER_LABEL);
     expect(drawn).not.toContain(QUEUE_LABEL);
     expect(actions(container)).not.toContain(ACTION_ICONS.mirror);
   });
@@ -755,10 +742,10 @@ describe('PlayDrawerActionBar (beside a MiniPlayer, tablets and the open Duo)', 
 describe('PlayDrawerActionBar (the bulb chosen)', () => {
   const backProps = { ...baseProps, boardControl: 'lightbulb' as const };
 
-  // The row stays, so the board never jumps: ⇄ ⏮ ✓ ⏭ 💡 over ♡ ··· ☰.
+  // The row stays, so the board never jumps: ⇄ ⏮ ✓ ⏭ 💡 over 🔖 ··· ☰.
   it('keeps the second row with the other buttons small on its sides, and Put on the wall in the gap', () => {
     const plain = render(createElement(PlayDrawerActionBar, backProps));
-    expect(plain.container.querySelector(`[data-label="${FAVORITE_LABEL}"]`)?.getAttribute('data-size')).toBe('sm');
+    expect(plain.container.querySelector(`[data-label="${CLIMB_LATER_LABEL}"]`)?.getAttribute('data-size')).toBe('sm');
     expect(plain.container.querySelector(`[data-label="${QUEUE_LABEL}"]`)?.getAttribute('data-size')).toBe('sm');
     expect(plain.container.querySelector('[data-wall-control]')).toBeNull();
     plain.unmount();
@@ -774,7 +761,7 @@ describe('PlayDrawerActionBar (the bulb chosen)', () => {
     expect(preview.container.querySelector('[data-wall-control]')?.getAttribute('data-wall-control')).toBe(
       'put_on_wall',
     );
-    expect(labels(preview.container)).toEqual(expect.arrayContaining([FAVORITE_LABEL, QUEUE_LABEL]));
+    expect(labels(preview.container)).toEqual(expect.arrayContaining([CLIMB_LATER_LABEL, QUEUE_LABEL]));
   });
 
   it('draws the same model as the wall button, and says the tap and the hold came from the bulb', () => {
@@ -816,13 +803,12 @@ describe('PlayDrawerActionBar (the bulb chosen)', () => {
 describe('PlayDrawerActionBar (anonymous viewer)', () => {
   const anonymousProps = { ...baseProps, viewer: 'anonymous' as const, onSignInPress: vi.fn() };
 
-  it('removes the queue, favourite, lightbulb and wall button affordances', () => {
+  it('removes the queue, bookmark, lightbulb and wall button affordances', () => {
     const { container } = render(createElement(PlayDrawerActionBar, anonymousProps));
     const rendered = actions(container);
 
     expect(rendered).not.toContain(ACTION_ICONS.queue);
-    expect(rendered).not.toContain(ACTION_ICONS.favorite);
-    expect(rendered).not.toContain(ACTION_ICONS.favoriteFilled);
+    expect(rendered).not.toContain(ACTION_ICONS.climbLater);
     expect(container.querySelector('[data-ble="true"]')).toBeNull();
     expect(container.querySelector('[data-lightbulb-holder-badge="true"]')).toBeNull();
     expect(container.querySelector('[data-wall-control]')).toBeNull();
@@ -835,7 +821,7 @@ describe('PlayDrawerActionBar (anonymous viewer)', () => {
     const { container } = render(createElement(PlayDrawerActionBar, { ...anonymousProps, supportsMirroring: false }));
 
     expect(actions(container)).not.toContain(ACTION_ICONS.queue);
-    expect(actions(container)).not.toContain(ACTION_ICONS.favorite);
+    expect(actions(container)).not.toContain(ACTION_ICONS.climbLater);
     expect(labels(container)[0]).toBe('playView.actionBar.previousAria');
   });
 
@@ -889,7 +875,7 @@ describe('PlayDrawerActionBar (anonymous viewer)', () => {
     const rendered = actions(container);
 
     expect(rendered).toContain(ACTION_ICONS.queue);
-    expect(rendered).toContain(ACTION_ICONS.favorite);
+    expect(rendered).toContain(ACTION_ICONS.climbLater);
     expect(container.querySelector('[data-wall-control]')).toBeTruthy();
     expect(container.querySelector('[data-label="playView.tickFab.logAscentAria"]')).toBeTruthy();
   });
@@ -929,22 +915,15 @@ describe('PlayDrawerActionBar haptics', () => {
     expect(haptics.hapticSelection).not.toHaveBeenCalled();
   });
 
-  it('ticks a selection for the mirror and favourite toggles', () => {
+  it('ticks a selection for the mirror toggle', () => {
     haptics.hapticMedium.mockClear();
     haptics.hapticSelection.mockClear();
     const onMirror = vi.fn();
-    const onToggleFavorite = vi.fn();
-    const mirrorBoard = render(createElement(PlayDrawerActionBar, { ...baseProps, onMirror }));
-    press(mirrorBoard.container, `[data-action="${ACTION_ICONS.mirror}"]`);
-    mirrorBoard.unmount();
-    const { container } = render(
-      createElement(PlayDrawerActionBar, { ...baseProps, supportsMirroring: false, onToggleFavorite }),
-    );
-    press(container, `[data-action="${ACTION_ICONS.favorite}"]`);
+    const { container } = render(createElement(PlayDrawerActionBar, { ...baseProps, onMirror }));
+    press(container, `[data-action="${ACTION_ICONS.mirror}"]`);
 
     expect(onMirror).toHaveBeenCalledTimes(1);
-    expect(onToggleFavorite).toHaveBeenCalledTimes(1);
-    expect(haptics.hapticSelection).toHaveBeenCalledTimes(2);
+    expect(haptics.hapticSelection).toHaveBeenCalledTimes(1);
     expect(haptics.hapticMedium).not.toHaveBeenCalled();
   });
 
@@ -1086,7 +1065,7 @@ describe('PlayDrawerActionBar (timed workout block)', () => {
   it('keeps the same workout row on a board without mirror', () => {
     const { container } = render(createElement(PlayDrawerActionBar, { ...workoutProps, supportsMirroring: false }));
 
-    expect(labels(container)).not.toContain(FAVORITE_LABEL);
+    expect(labels(container)).not.toContain(CLIMB_LATER_LABEL);
     expect(container.querySelector('[data-wall-control]')?.getAttribute('data-compact')).toBe('true');
     expect(container.querySelector('[data-workout-outcome]')).toBeTruthy();
   });
@@ -1178,12 +1157,12 @@ describe('PlayDrawerActionBar (the wall leaves a timed block)', () => {
   type HeldBarProps = {
     live: typeof limitTarget | null;
     committedQueueItemUuid: string;
-    onToggleFavorite: () => void;
+    toggleClimbLater: () => void;
     onOpenAngleSelector: () => void;
   };
 
   /** What PlayCore does: the hold decides the row, the bar draws it. */
-  function HeldBar({ live, committedQueueItemUuid, onToggleFavorite, onOpenAngleSelector }: HeldBarProps) {
+  function HeldBar({ live, committedQueueItemUuid, toggleClimbLater, onOpenAngleSelector }: HeldBarProps) {
     const shown = useWorkoutOutcomeHold({
       live,
       committedQueueItemUuid,
@@ -1193,7 +1172,7 @@ describe('PlayDrawerActionBar (the wall leaves a timed block)', () => {
     });
     return createElement(PlayDrawerActionBar, {
       ...baseProps,
-      onToggleFavorite,
+      climbLater: { target: null, toggle: toggleClimbLater },
       onOpenAngleSelector,
       workoutOutcome: shown?.target ?? null,
       workoutOutcomeWallLeftAtMs: shown?.wallLeftAtMs ?? null,
@@ -1211,9 +1190,9 @@ describe('PlayDrawerActionBar (the wall leaves a timed block)', () => {
   });
 
   function renderThroughTheBeat() {
-    const onToggleFavorite = vi.fn();
+    const toggleClimbLater = vi.fn();
     const onOpenAngleSelector = vi.fn();
-    const handlers = { onToggleFavorite, onOpenAngleSelector };
+    const handlers = { toggleClimbLater, onOpenAngleSelector };
     const client = new QueryClient();
     const rendered = render(
       createElement(HeldBar, { live: limitTarget, committedQueueItemUuid: 'item-1', ...handlers }),
@@ -1225,7 +1204,7 @@ describe('PlayDrawerActionBar (the wall leaves a timed block)', () => {
   }
 
   it('a Fell tap 300 ms after the beat lands on Fell for the climb it left, not on the wall button', () => {
-    const { container, onToggleFavorite, onOpenAngleSelector } = renderThroughTheBeat();
+    const { container, toggleClimbLater, onOpenAngleSelector } = renderThroughTheBeat();
 
     act(() => {
       vi.advanceTimersByTime(300);
@@ -1240,7 +1219,7 @@ describe('PlayDrawerActionBar (the wall leaves a timed block)', () => {
 
     expect(workoutOutcomeRow.onFell).toHaveBeenCalledWith('item-1');
     expect(onOpenAngleSelector).not.toHaveBeenCalled();
-    expect(onToggleFavorite).not.toHaveBeenCalled();
+    expect(toggleClimbLater).not.toHaveBeenCalled();
   });
 
   it('brings the wall button back after the grace', () => {
@@ -1263,7 +1242,7 @@ describe('PlayDrawerActionBar (the wall leaves a timed block)', () => {
 describe('PlayDrawerActionBar: where the wall button spans its row', () => {
   const spansRow = (container: HTMLElement) =>
     container.querySelector('[data-wall-control]')?.getAttribute('data-spans-row');
-  const order = ['mirror', 'favorite', 'queue', 'share', 'angle'] as const;
+  const order = ['mirror', 'climbLater', 'queue', 'share', 'angle'] as const;
   const bulbPreview = {
     ...baseProps,
     boardControl: 'lightbulb' as const,
@@ -1310,16 +1289,16 @@ describe('PlayDrawerActionBar: where the wall button spans its row', () => {
   });
 
   it('counts what draws: beside a Share with nothing to share it spans the row', () => {
-    const favoriteAndShare = {
+    const climbLaterAndShare = {
       order,
-      visible: { ...NO_BUTTONS, favorite: true, share: true },
+      visible: { ...NO_BUTTONS, climbLater: true, share: true },
     };
-    const sharing = render(createElement(PlayDrawerActionBar, { ...bulbPreview, buttons: favoriteAndShare }));
+    const sharing = render(createElement(PlayDrawerActionBar, { ...bulbPreview, buttons: climbLaterAndShare }));
     expect(spansRow(sharing.container)).toBe('false');
     sharing.unmount();
 
     const nothingToShare = render(
-      createElement(PlayDrawerActionBar, { ...bulbPreview, buttons: favoriteAndShare, onShare: undefined }),
+      createElement(PlayDrawerActionBar, { ...bulbPreview, buttons: climbLaterAndShare, onShare: undefined }),
     );
     expect(spansRow(nothingToShare.container)).toBe('true');
   });
