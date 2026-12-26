@@ -13,6 +13,7 @@ import { CompareScrubber } from '../video-compare/CompareScrubber';
 import { SpeedButton } from '../video-compare/SpeedButton';
 import { PlainVideo } from '../video-compare/PlainVideo';
 import { Icon } from '../Icon';
+import { TransportButton } from '../video-compare/TransportButton';
 import { useOnePlayer } from '../video-compare/use-one-player';
 
 type Props = {
@@ -20,6 +21,7 @@ type Props = {
   clip: ReviewClip;
   active: boolean;
   initialTime: number;
+  endingLoop?: readonly [number, number];
   onTime: (seconds: number) => void;
   autoPlay: boolean;
   vertical?: boolean;
@@ -50,8 +52,12 @@ type LocalRecording = Props & { source: string };
 
 // A low-memory phone can reclaim the decoder in the background. Reopen paused on the same frame.
 function ReviewSource(props: LocalRecording) {
-  const [{ opening, version }, setPlayer] = useState(() => ({
-    opening: { at: Math.min(props.clip.durationMs / 1000, Math.max(0, props.initialTime)), rate: 1 },
+  const [endingLoop] = useState(props.endingLoop);
+  const [{ opening, version }, setPlayer] = useState<{ opening: Opening; version: number }>(() => ({
+    opening:
+      props.endingLoop && props.initialTime === 0
+        ? { at: props.endingLoop[0], rate: 1, loop: props.endingLoop }
+        : { at: Math.min(props.clip.durationMs / 1000, Math.max(0, props.initialTime)), rate: 1 },
     version: 0,
   }));
   const recover = useCallback((place: Opening) => {
@@ -60,6 +66,7 @@ function ReviewSource(props: LocalRecording) {
   return (
     <Recording
       {...props}
+      endingLoop={endingLoop}
       key={version}
       autoPlay={version === 0 && props.autoPlay}
       opening={opening}
@@ -74,6 +81,7 @@ function Recording({
   active,
   onTime,
   autoPlay,
+  endingLoop,
   vertical,
   source,
   opening,
@@ -129,9 +137,12 @@ function Recording({
   }, [archive, available, autoPlay, deck]);
 
   const grab = useCallback(() => {
+    if (endingLoop && view.loop) {
+      deck.send({ type: 'loop', loop: null });
+    }
     resumeAfterScrub.current = deck.expects('a');
     deck.pause();
-  }, [deck]);
+  }, [deck, endingLoop, view.loop]);
   const release = useCallback(() => {
     savePosition();
     if (resumeAfterScrub.current && archive.current() && AppState.currentState === 'active') {
@@ -183,7 +194,7 @@ function Recording({
               playhead={playhead}
               total={timeline.total}
               dots={timeline.dots}
-              loop={null}
+              loop={view.loop}
               elapsed={view.elapsed}
               onGrab={grab}
               onSeek={deck.seek}
@@ -192,6 +203,21 @@ function Recording({
             />
           ) : null}
         </View>
+        {endingLoop ? (
+          <TransportButton
+            icon="repeat"
+            label={t('compare.loop')}
+            selected={!!view.loop}
+            disabled={!available}
+            target={44}
+            onPress={() => {
+              deck.send({ type: 'loop', loop: view.loop ? null : endingLoop });
+              if (!view.loop) {
+                deck.seek(endingLoop[0]);
+              }
+            }}
+          />
+        ) : null}
         <SpeedButton plain rate={view.rate} disabled={!available} onRate={deck.setRate} />
       </View>
     </>

@@ -3,6 +3,8 @@ import type { VideoTick } from '../../../db/queries/video-ticks-local';
 import { createReviewMatcher, type WallDisplay } from '../match-clips';
 import { isBoundWall, readWallDisplays, wallRetentionMs, wallSnapshot } from '../match-wall';
 import type { Archive } from '../archive';
+import { acceptedReadings, readClips } from '../review-groups';
+import { suggestOutcomes } from '../suggest-outcome';
 
 const now = Date.parse('2026-04-01T03:40:00.000Z');
 const board = { uuid: 'wall', boardId: 99, layoutId: 8, boardType: 'kilter', angle: 40 };
@@ -173,6 +175,55 @@ describe('session logs', () => {
 });
 
 describe('wall evidence', () => {
+  it('keeps the climb lit at the start for confirmation when a different climb was logged nearby', () => {
+    const other = { ...tick, climbUuid: 'other', climbName: 'Different problem' };
+    const recording = { ...clip, addedAt: now, width: 720, height: 1280, bytes: 500, outcome: null, project: null };
+    const { matches, logs } = createReviewMatcher([other], [display])([recording]);
+    const result = matches.get(clip.id)!;
+    expect(result.suggested).toEqual({ project: display.project, wallAt: display.wallAt, tickAt: null });
+    expect(result.candidates.map(({ project }) => project.tickUuid)).toContain('tick');
+    const outcomes = suggestOutcomes([recording], matches, logs);
+    expect(outcomes.size).toBe(0);
+    const readings = readClips([recording], matches, outcomes);
+    expect(readings[0]).toMatchObject({ evidence: 'lit', isReady: false });
+    expect(acceptedReadings(readings).size).toBe(0);
+  });
+
+  it('keeps a repeated display without choosing between nearly simultaneous logs', () => {
+    const other = { ...tick, uuid: 'other', climbUuid: 'other', climbedAt: '2026-04-01 03:40:40' };
+    const repeated = { ...display, wallAt: now + 10_000 };
+    const result = match([tick, other], [repeated, display]);
+    expect(result.suggested).toEqual({ project: display.project, wallAt: display.wallAt, tickAt: null });
+    expect(result.candidates.map(({ project }) => project.tickUuid)).toEqual(['other', 'tick']);
+  });
+
+  it('still shows the display when the matching log came more than five minutes later', () => {
+    const late = { ...tick, climbedAt: '2026-04-01 03:47:00' };
+    expect(match([late], [display]).suggested).toEqual({
+      project: display.project,
+      wallAt: display.wallAt,
+      tickAt: null,
+    });
+  });
+
+  it.each(['2026-04-01 03:40:55', '2026-04-01 03:44:00'])(
+    'requires one clear wall when a log at %s disagrees',
+    (climbedAt) => {
+      const other = { ...tick, climbUuid: 'other', climbedAt };
+      expect(match([{ ...tick, climbedAt, angle: 50 }], [display]).suggested).toBeNull();
+      const hidden = { ...display, project: { ...display.project, climbName: '' } };
+      for (const walls of [
+        [display, { ...display, wallUuid: 'another' }],
+        [{ ...display, wallAt: now + 20_000 }],
+        [{ ...display, angleKnown: false }],
+        [{ ...display, mirrorKnown: false }],
+        [hidden],
+      ]) {
+        expect(match([other], walls).suggested).toBeNull();
+      }
+    },
+  );
+
   it('uses the last display before filming, never the next climb after the video', () => {
     const other = { ...display, project: { ...display.project, climbUuid: 'other' } };
     const prior = { ...other, wallAt: now - 60_000 };

@@ -20,12 +20,15 @@ import type {
 import { db } from '../../../db/client';
 import { afterCommit, transactionWithAfterCommit } from '../../../db/after-commit';
 import { captureBackendEvent } from '../../../services/analytics/posthog';
+import { onVideo } from '../../../services/hosted-beta/log-thread';
 import { sendVideoNotices } from '../../../services/hosted-beta/notices';
 import { canSignPlayback, signPlayback } from '../../../services/hosted-beta/playback-links';
 import { lockVideo, tellReporters } from '../../../services/hosted-beta/reports';
 import { bringBack, describeRemoval, hide, tellWorkerNow } from '../../../services/hosted-beta/take-down';
+import { totalsForAdmins } from '../../../services/hosted-beta/thread-totals';
 import { logger } from '../../../utils/logger';
 import { applyRateLimit, validateInput } from '../shared/helpers';
+import { placeKey } from '../shared/social-places';
 import { requireAdmin } from '../social/roles';
 import { refusal } from './access';
 import { ClimbVideoIdSchema, ReportReasonSchema } from './input';
@@ -110,11 +113,19 @@ export const climbVideoReviewQueries = {
     const reportRows = await readReports(videoIds);
     const stopped = await db.select({ userId: stops.userId }).from(stops).where(inArray(stops.userId, climberIds));
 
-    const boards = await boardsOnVideos(page, ctx.userId ?? null);
+    const [boards, totals] = await Promise.all([
+      boardsOnVideos(page, ctx.userId ?? null),
+      totalsForAdmins(videoIds, ctx.userId ?? null),
+    ]);
     const items = page.map((row): ClimbVideoReviewItem => {
       const { video, isWatchable, climber } = row;
       const own = reportRows.filter(({ report }) => report.videoId === video.id);
-      const described = describeVideo(row, ctx.userId ?? null, boards.get(video.id));
+      const described = describeVideo(
+        row,
+        ctx.userId ?? null,
+        boards.get(video.id),
+        totals.get(placeKey(onVideo(video.id))),
+      );
       let playback: ClimbVideoReviewItem['playback'] = null;
       if (isWatchable) {
         const { hlsUrl, mp4Url, posterUrl, expiresAt } = signPlayback(video);

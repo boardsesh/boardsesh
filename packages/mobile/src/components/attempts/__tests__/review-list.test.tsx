@@ -8,6 +8,7 @@ import { groupReadings, readClips } from '../../../lib/attempts/review-groups';
 import type { OutcomeSuggestion } from '../../../lib/attempts/suggest-outcome';
 import type { AttemptProject } from '../../../lib/attempts/types';
 import type { Archive } from '../../../lib/attempts/use-archive';
+import type { Ending } from '../../../lib/attempts/use-ending-scan';
 import { ReviewList } from '../ReviewList';
 import { ReviewTopBar } from '../ReviewTopBar';
 import type { VideoReview } from '../use-video-review';
@@ -225,6 +226,8 @@ describe('the bar above the review', () => {
     expect(button('bulk.saveNone').disabled).toBe(true);
     expect(button('bulk.saveNone').title).toBe('bulk.saveNoneHint');
     expect(button('bulk.more').disabled).toBe(true);
+    rerender(<ReviewTopBar review={say({ endings: { running: true } })} />);
+    expect(button('bulk.save 2').disabled).toBe(true);
     rerender(<ReviewTopBar review={say({ clips: [], count: 0 })} />);
     expect(screen.getAllByRole('button')).toHaveLength(1);
   });
@@ -268,4 +271,67 @@ describe('the bar above the review', () => {
     expect(button('back')).toBeTruthy();
     expect(screen.getByRole('heading').textContent).toContain('bulk.position 1 2');
   });
+});
+
+it('opens possible sends without flipping or saving a result', () => {
+  const open = vi.fn();
+  const scan = {
+    defaults: new Map(),
+    isRunning: () => false,
+    running: false,
+    interrupted: false,
+    enabled: true,
+    start: vi.fn(),
+    stop: vi.fn(),
+    checked: 2,
+    total: 2,
+    likely: [sent],
+    uncertain: tried,
+    hints: new Map<string, Ending>([
+      [sent.id, { loop: [1, 6], priority: 'possible' }],
+      [tried.id, { loop: [1, 6], priority: 'check' }],
+    ]),
+  };
+  const groups = group([tried, sent]);
+  const { rerender } = render(<ReviewList {...props} groups={groups} endings={scan} onWatchEnding={open} />);
+  expect(screen.getByText('bulk.possibleSend')).toBeTruthy();
+  expect(screen.getByText('bulk.checkFinish')).toBeTruthy();
+  fireEvent.click(screen.getByTestId('review-endings'));
+  expect(open).toHaveBeenCalledWith(sent.id);
+  fireEvent.click(screen.getAllByTestId('review-row')[1]);
+  expect(open).toHaveBeenCalledTimes(2);
+  expect(open).toHaveBeenLastCalledWith(sent.id);
+  expect(actions.onFlip).not.toHaveBeenCalled();
+  rerender(<ReviewList {...props} groups={groups} endings={{ ...scan, likely: [] }} onWatchEnding={open} />);
+  fireEvent.click(screen.getByTestId('review-endings'));
+  expect(open).toHaveBeenLastCalledWith(tried.id);
+  rerender(
+    <ReviewList
+      {...props}
+      groups={groups}
+      endings={{ ...scan, checked: 1, running: true, likely: [] }}
+      onWatchEnding={open}
+    />,
+  );
+  fireEvent.click(screen.getByTestId('review-endings'));
+  expect(scan.stop).toHaveBeenCalledOnce();
+  rerender(
+    <ReviewList {...props} groups={groups} endings={{ ...scan, checked: 1, interrupted: true }} onWatchEnding={open} />,
+  );
+  expect(screen.getByText('bulk.retryScan')).toBeTruthy();
+  expect(screen.getByText(/bulk.scanInterrupted/)).toBeTruthy();
+  fireEvent.click(screen.getByTestId('review-endings'));
+  expect(scan.start).toHaveBeenCalledOnce();
+  expect(actions.onFlip).not.toHaveBeenCalled();
+  rerender(
+    <ReviewList
+      {...props}
+      groups={groups}
+      endings={{ ...scan, likely: [], hints: new Map([[tried.id, { priority: 'check' }]]) }}
+      onWatchEnding={open}
+    />,
+  );
+  expect(screen.getByText('bulk.noEndings')).toBeTruthy();
+  fireEvent.click(screen.getByTestId('review-endings'));
+  expect(open).toHaveBeenLastCalledWith(tried.id);
 });

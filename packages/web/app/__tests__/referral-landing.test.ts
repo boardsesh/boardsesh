@@ -23,6 +23,23 @@ describe('permanent www invitation links', () => {
     expect(response.cookies.has('bse_ref')).toBe(false);
   });
 
+  it("does not pass Cloudflare's own headers on to the proxied backend host", () => {
+    // Cloudflare can answer 403 (error 1000) to a request that brings CF-Connecting-IP.
+    const response = visit('/r/maya', {
+      'CF-Connecting-IP': '203.0.113.5',
+      'CF-Connecting-IPv6': '2001:db8::1',
+      'CF-Ray': '9abc-AMS',
+      'True-Client-IP': '203.0.113.5',
+      'CDN-Loop': 'cloudflare; loops=1',
+      'User-Agent': 'Mozilla/5.0 (iPhone)',
+      'X-Forwarded-For': '203.0.113.5',
+    });
+    // Next deletes every request header this list leaves out before it proxies.
+    const forwarded = response.headers.get('x-middleware-override-headers')?.split(',') ?? [];
+    expect(forwarded.sort()).toEqual(['cdn-loop', 'user-agent', 'x-forwarded-for']);
+    expect(response.headers.get('x-middleware-request-user-agent')).toBe('Mozilla/5.0 (iPhone)');
+  });
+
   it.each(['/r/', '/r/maya/x', '/r/a%2fb', '/r/' + 'x'.repeat(33)])('rejects malformed invitations at %s', (path) => {
     expect(visit(path).status).toBe(404);
   });

@@ -9,6 +9,7 @@ import { shownRow } from '../../lib/climb-videos/shown-video';
 import { logUuidRefusal } from '../../lib/climb-videos/server-refuses';
 import { useLogbookViewOptions } from '../../lib/logbook-view-options';
 import type { ClimbVideo } from '../../lib/video-post/climb-video-requests';
+import type { PostView } from '../../lib/video-post/post-views';
 import { postViews, videoPosts } from '../../lib/video-post/video-posts';
 import { useClimbVideoAccess } from '../video-post/use-climb-video-access';
 import type { LogbookGroupUnit } from '../you/logbook-list-rows';
@@ -56,19 +57,18 @@ function useJoined(
   const clips = useStoreList(isMine ? logClips.subscribe : never, () =>
     isMine ? logs.flatMap((uuid) => logClips.of(uuid)) : [],
   );
-  const { ids, notInRows } = useMemo(() => {
+  const { ids, missing } = useMemo(() => {
     const inRows = new Set(rows.map(({ id }) => id));
-    const missing = new Set(clips.flatMap(({ postId }) => (postId === null || inRows.has(postId) ? [] : [postId])));
-    return { ids: [...inRows, ...missing], notInRows: [...missing] };
+    const posted = clips.flatMap(({ postId }) => postId ?? []);
+    return { ids: new Set([...inRows, ...posted]), missing: posted.filter((id) => !inRows.has(id)) };
   }, [rows, clips]);
+  // The one place that says which posts of the queue are of this row. Here by their id, so only those of a saved
+  // attempt or that the server listed already.
+  const isOfThisRow = ({ id }: PostView) => ids.has(id);
   const posts = useStoreList(isMine ? videoPosts.subscribe : never, () =>
-    isMine ? ids.flatMap((id) => postViews.byId(id) ?? []) : [],
+    isMine ? postViews.all().filter(isOfThisRow) : [],
   );
   const gone = useSyncExternalStore(goneVideos.subscribe, goneVideos.get, goneVideos.get);
-  const missing = useMemo(() => {
-    const isSending = (id: string) => posts.some((post) => post.id === id && post.status.kind !== 'live');
-    return notInRows.filter((id) => !gone.has(id) && !isSending(id));
-  }, [notInRows, posts, gone]);
   const fates = usePostFates(missing, isMine && isAnswered);
   return useMemo(
     () => joinLogVideos({ rows, notSent, logs, isAnswered, clips, posts, fates, gone, isOwn, audience }),

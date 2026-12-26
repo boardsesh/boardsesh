@@ -19,6 +19,8 @@ import {
 import { bringInto } from './review-session';
 
 const quietMs = 5_000;
+/** How many videos that stopped moving may wait beside the ones that do move. */
+const mostStuck = 2;
 const reserve = 500 * 1024 * 1024;
 /** Which start the shown job belongs to. */
 let turn: symbol | null = null;
@@ -103,7 +105,12 @@ export async function startImport(
     return 'dismissed';
   }
   held?.stopRunning?.();
-  bringIn(archive, intake, { wanted, isShown: () => turn === mine, forget: stop, sessionId });
+  bringIn(archive, intake, {
+    wanted,
+    isShown: () => turn === mine,
+    forget: stop,
+    sessionId: intake.isRecovered ? undefined : sessionId,
+  });
   return 'started';
 }
 
@@ -156,7 +163,8 @@ function bringIn(archive: ImportArchive, intake: Intake, { wanted, isShown, forg
       index,
       setTimeout(() => {
         change(index, { slow: true });
-        publish();
+        // One video on a bad connection must not hold back those that are on the phone already.
+        advance();
       }, quietMs),
     );
   };
@@ -283,7 +291,8 @@ function bringIn(archive: ImportArchive, intake: Intake, { wanted, isShown, forg
   function advance() {
     // The first video opens as soon as possible, so nothing competes with it.
     const most = landed.length || repeats ? Math.max(1, intake.parallel) : 1;
-    while (running < most) {
+    const stuck = slots.filter(({ state, slow }) => state === 'loading' && slow).length;
+    while (running - Math.min(stuck, mostStuck) < most) {
       const next = slots.find(({ state }) => state === 'waiting');
       if (!next) {
         break;

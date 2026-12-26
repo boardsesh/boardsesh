@@ -35,6 +35,8 @@ describe('what an import says', () => {
     expect(failed('damaged', 'full')).toBe('bulk.arriving.full');
     expect(failed('unreadable', 'offline')).toBe('bulk.arriving.offline 1');
     expect(failed('unreadable', 'damaged')).toBe('bulk.arriving.missed 2');
+    expect(failed('unreadable', 'lost')).toBe('bulk.arriving.missed 2');
+    expect(failed('lost', 'lost')).toBe('bulk.arriving.lost 2');
     expect(failed('damaged')).toBe('bulk.arriving.unreadable 1');
     expect(say({ repeats: 3 })).toEqual({ text: 'bulk.arriving.repeats 3' });
   });

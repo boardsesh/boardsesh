@@ -1,6 +1,6 @@
 import { and, eq, exists, isNull, notExists, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { climbVideoLogCondition } from '@boardsesh/db/queries';
+import { climbVideoLogCondition, climbVideoOnLogCondition } from '@boardsesh/db/queries';
 import {
   boardseshTicks as logs,
   commentReports,
@@ -68,8 +68,14 @@ async function moveNotices(tx: DbTransaction, videoId: string, logUuid: string) 
   const isAbout = (type: 'vote_on_climb_video' | 'comment_on_climb_video' | 'comment_reply') =>
     and(eq(notifications.type, type), isAtPlace(notifications, [onVideo(videoId)]));
   const told = alias(notifications, 'told_before');
-  // A notice about a like on a log stays when the like goes, so only a like that is there
-  // moves. And one that they had about the log already is the only one.
+  const siblings = await tx
+    .select({ id: videos.id })
+    .from(videos)
+    .innerJoin(logs, climbVideoOnLogCondition())
+    .where(eq(videos.tickUuid, logUuid));
+  const conversation = [onLog(logUuid), ...siblings.map(({ id }) => onVideo(id))];
+  // A notice about a like on a log stays when the like goes, so only one about a like that is
+  // there moves, on the log or on another video. And one that they had about the log already is the only one.
   await tx.delete(notifications).where(
     and(
       isAbout('vote_on_climb_video'),
@@ -78,9 +84,7 @@ async function moveNotices(tx: DbTransaction, videoId: string, logUuid: string) 
           tx
             .select({ id: votes.id })
             .from(votes)
-            .where(
-              and(eq(votes.userId, notifications.actorId), eq(votes.value, 1), isAtPlace(votes, [onLog(logUuid)])),
-            ),
+            .where(and(eq(votes.userId, notifications.actorId), eq(votes.value, 1), isAtPlace(votes, conversation))),
         ),
         exists(
           tx

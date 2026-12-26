@@ -2,9 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { importJob, isImporting } from '../../lib/attempts/import-job-state';
 import type { ReviewClip } from '../../lib/attempts/review';
-import { acceptedReadings, groupReadings, readClips, type ReadClip } from '../../lib/attempts/review-groups';
+import {
+  acceptedReadings,
+  groupReadings,
+  nextReviewClip,
+  readClips,
+  type ReadClip,
+} from '../../lib/attempts/review-groups';
 import type { LoggedSend } from '../../lib/attempts/match-clips';
 import type { Attempt, AttemptProject } from '../../lib/attempts/types';
+import { useEndingScan } from '../../lib/attempts/use-ending-scan';
 import { useReviewMatches } from '../../lib/attempts/use-review-matches';
 import { hapticSelection, hapticSuccess } from '../../lib/haptics';
 import type { ReviewIntent } from './open-review';
@@ -37,13 +44,6 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   const inbox = useReviewClips(intent, focused, onClose);
   const { clips, setClips, loaded, before: known, job, run: write, active, isLocked, clearError, recover } = inbox;
   const { matches, outcomes, logs, sends, since, loading, recent } = useReviewMatches(archive, clips, session);
-  const readings = useMemo(() => readClips(clips, matches, outcomes), [clips, matches, outcomes]);
-  const groups = useMemo(
-    () => groupReadings(readings, matches, (tickUuid) => logs.get(tickUuid)?.at, session),
-    [readings, matches, logs, session],
-  );
-  /** As the list shows them, so the player and its strip go the same way. */
-  const ordered = useMemo(() => groups.flatMap((group) => group.clips), [groups]);
   const [asked, setPlace] = useState<Place>(list);
   const [manual, setManual] = useState<AttemptProject>();
   const [last, setLast] = useState<Undo>();
@@ -64,9 +64,23 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   );
 
   const isGone =
-    (asked.screen === 'play' && !ordered.some(({ clip }) => clip.id === asked.id)) ||
-    (asked.screen === 'choose' && !ordered.some(({ clip }) => asked.ids.includes(clip.id)));
+    (asked.screen === 'play' && !clips.some((clip) => clip.id === asked.id)) ||
+    (asked.screen === 'choose' && !clips.some((clip) => asked.ids.includes(clip.id)));
   const place = isGone ? list : asked;
+  const endings = useEndingScan(
+    archive,
+    clips,
+    focused && place.screen === 'list' && !inbox.busy && !isImporting(job),
+    outcomes,
+  );
+  const defaults = endings?.defaults ?? outcomes;
+  const readings = useMemo(() => readClips(clips, matches, defaults), [clips, matches, defaults]);
+  const groups = useMemo(
+    () => groupReadings(readings, matches, (tickUuid) => logs.get(tickUuid)?.at, session),
+    [readings, matches, logs, session],
+  );
+  /** As the list shows them, so the player and its strip go the same way. */
+  const ordered = useMemo(() => groups.flatMap((group) => group.clips), [groups]);
   const index = place.screen === 'play' ? ordered.findIndex(({ clip }) => clip.id === place.id) : -1;
   const reading: ReadClip | undefined = ordered[index];
   const chosen = place.screen === 'choose' ? ordered.filter(({ clip }) => place.ids.includes(clip.id)) : [];
@@ -103,12 +117,20 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     [clearError, isLocked],
   );
   const watch = useCallback((id: string) => go({ screen: 'play', id }), [go]);
+  const hints = endings?.hints;
+  const watchEnding = useCallback(
+    (id: string) => {
+      if (hints?.get(id)?.loop) {
+        times.current.delete(id);
+      }
+      watch(id);
+    },
+    [watch, hints],
+  );
   const showList = useCallback(() => go(list), [go]);
   /** The next video that needs an answer. They land in any order, so it can also sit before this one. */
   const following = (id: string): Place => {
-    const here = ordered.findIndex(({ clip }) => clip.id === id);
-    const earlier = ordered.slice(0, here).filter(({ clip }) => !skipped.current.has(clip.id));
-    const next = [...ordered.slice(here + 1), ...earlier].find(({ clip, isReady }) => !isReady && !clip.missing);
+    const next = nextReviewClip(ordered, id, skipped.current, endings?.hints);
     return next ? { screen: 'play', id: next.clip.id } : list;
   };
 
@@ -216,6 +238,10 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     }, failed);
   };
   const finish = () => {
+    // A tap can start the scanner before the disabled button renders.
+    if (endings?.running || endings?.isRunning()) {
+      return;
+    }
     const accepted = acceptedReadings(readings);
     if (!accepted.size) {
       return;
@@ -275,6 +301,8 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     canUndo: !!last,
     undo,
     watch,
+    watchEnding,
+    endings,
     showList,
     flip,
     mark,
@@ -292,6 +320,7 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
       (ids: readonly string[]) => go({ ...choice, ids, from: place.screen === 'play' ? place : list }),
       [go, place],
     ),
+    endingLoop: reading ? endings?.hints.get(reading.clip.id)?.loop : undefined,
     initialTime: reading ? (times.current.get(reading.clip.id) ?? 0) : 0,
     remember: (seconds: number) => {
       if (reading) {

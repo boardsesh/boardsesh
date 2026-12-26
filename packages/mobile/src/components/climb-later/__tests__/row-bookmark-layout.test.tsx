@@ -35,6 +35,7 @@ const translation = { t: (key: string) => key, i18n: { language: 'en-US' } };
 vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({
+    textStyles: { title3: { fontSize: 20 }, caption2: { fontSize: 11 } },
     systemColors: {},
     brandColors: { success: '#00aa77', warning: '#ffaa00' },
     chartColors: { secondaryLabel: '#888888' },

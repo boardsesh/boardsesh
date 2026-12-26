@@ -1,14 +1,28 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ClimbVideo } from '../../video-post/climb-video-requests';
 import { createPostFates, type AskOwnPost } from '../post-fates';
+import { createPostProofs } from '../post-proofs';
 import { myRow, row } from './fixture';
 
 const settled = () => new Promise((resolve) => setTimeout(resolve));
 const MINUTE = 60_000;
 
-function fates(answers: Record<string, ClimbVideo | null | undefined | Error> = {}) {
+/** `sent`: the ones this phone posted itself. */
+function fates(answers: Record<string, ClimbVideo | null | undefined | Error> = {}, sent = Object.keys(answers)) {
   const clock = { now: 0 };
-  const store = createPostFates(() => clock.now);
+  const kept = new Map<string, string>();
+  const storage = {
+    getString: (key: string) => kept.get(key),
+    set: (key: string, value: unknown) => void kept.set(key, String(value)),
+    remove: (key: string) => kept.delete(key),
+  };
+  const open = () =>
+    createPostFates(
+      () => clock.now,
+      createPostProofs(() => storage),
+    );
+  const store = open();
+  store.sentHere(sent);
   const ask = vi.fn<AskOwnPost>(async (id) => {
     const answer = answers[id];
     if (answer instanceof Error) {
@@ -20,7 +34,7 @@ function fates(answers: Record<string, ClimbVideo | null | undefined | Error> = 
     store.look(ids, ask);
     await settled();
   };
-  return { store, ask, look, clock };
+  return { store, ask, look, clock, open };
 }
 
 describe('what became of a post', () => {
@@ -74,7 +88,7 @@ describe('what became of a post', () => {
   it('is not gone any more once an older server lists it, though that says nothing about its log', async () => {
     const { store, look } = fates({ a: null });
     await look('a');
-    store.hear([myRow({ id: 'a' })]);
+    store.hear([myRow({ id: 'a', logUuid: undefined })]);
     expect(store.get('a')).toBeUndefined();
   });
 
@@ -97,9 +111,83 @@ describe('what became of a post', () => {
     store.clear();
     await settled();
     expect([store.get('b'), store.get('c')]).toEqual([undefined, undefined]);
+    store.sentHere(['a']);
     await look('a');
     expect(store.get('a')?.kind).toBe('gone');
     store.clear();
     expect(store.get('a')).toBeUndefined();
   });
+});
+
+describe('a video that the server doesn’t have', () => {
+  const DAY = 24 * 60 * MINUTE;
+
+  it('tells nothing to a phone that never saw it there: another phone may still have to send it', async () => {
+    const { store, look, clock } = fates({ a: null }, []);
+    await look('a');
+    expect(store.get('a')).toBeUndefined();
+    clock.now = 30 * DAY - 1;
+    await look('a');
+    expect(store.get('a')).toBeUndefined();
+    clock.now = 30 * DAY + 15 * MINUTE;
+    await look('a');
+    expect(store.get('a')?.kind).toBe('gone');
+  });
+
+  it('was deleted when this phone saw it there before, also in an earlier start of the app', async () => {
+    const { store, ask, open } = fates({ a: null }, []);
+    store.hear([myRow({ id: 'a' })]);
+    const next = open();
+    next.look(['a'], ask);
+    await settled();
+    expect(next.get('a')?.kind).toBe('gone');
+  });
+
+  it('was deleted when it was there the last time this phone asked', async () => {
+    const answers: Record<string, ClimbVideo | null> = { a: myRow({ id: 'a' }) };
+    const { store, look, clock } = fates(answers, []);
+    await look('a');
+    answers.a = null;
+    clock.now = 15 * MINUTE;
+    await look('a');
+    expect(store.get('a')?.kind).toBe('gone');
+  });
+
+  it('was not there yet when it was only on its way, and is nowhere again when that is taken back', async () => {
+    const answers: Record<string, ClimbVideo | null> = { a: myRow({ id: 'a', state: 'PROCESSING' }) };
+    const { store, look, clock } = fates(answers, []);
+    store.hear([myRow({ id: 'a', state: 'UPLOADING', logUuid: undefined })]);
+    await look('a');
+    expect(store.get('a')?.kind).toBe('there');
+    answers.a = null;
+    clock.now = 15 * MINUTE;
+    await look('a');
+    expect(store.get('a')).toBeUndefined();
+  });
+
+  it('is gone when the server says that it was taken off, whoever sent it', async () => {
+    const { store, look } = fates({ a: myRow({ id: 'a', state: 'REMOVED' }) }, []);
+    await look('a');
+    expect(store.get('a')?.kind).toBe('gone');
+  });
+
+  it('is nobody’s any more for the next account', async () => {
+    const { store, look, open, ask } = fates({ a: null });
+    store.clear();
+    await look('a');
+    const next = open();
+    next.look(['a'], ask);
+    await settled();
+    expect([store.get('a'), next.get('a')]).toEqual([undefined, undefined]);
+  });
+});
+
+it('tells whoever still wants to know that a list came in', () => {
+  const { store } = fates();
+  const heard = vi.fn();
+  const stop = store.onAnswer(heard);
+  store.hear([]);
+  stop();
+  store.hear([]);
+  expect(heard).toHaveBeenCalledTimes(1);
 });

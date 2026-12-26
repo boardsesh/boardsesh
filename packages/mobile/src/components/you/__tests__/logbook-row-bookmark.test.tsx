@@ -22,7 +22,12 @@ vi.mock('react-native', () => ({
 const translation = { t: (key: string) => key, i18n: { language: 'en-US' } };
 vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
 vi.mock('../../../providers/theme-provider', () => ({
-  useTheme: () => ({ systemColors: {}, brandColors: { success: '#0a7' }, chartColors: {} }),
+  useTheme: () => ({
+    systemColors: {},
+    brandColors: { success: '#0a7' },
+    chartColors: {},
+    textStyles: { title3: { fontSize: 20 }, caption2: { fontSize: 11 } },
+  }),
 }));
 vi.mock('../../climb-later/ClimbLaterBookmark', () => import('../../../../test/climb-later-bookmark-stub'));
 vi.mock('../../attempts/use-log-menu', () => ({ useLogMenu: (menu: unknown) => menu }));

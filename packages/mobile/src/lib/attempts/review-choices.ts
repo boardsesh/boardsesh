@@ -51,12 +51,20 @@ export function reviewChoices({
       needsAngle: kind === 'recent' || !!evidence?.isGuess,
     });
   };
+  const wall = match?.suggested?.tickAt === null ? match.suggested : null;
   const evidenceFor = (project: AttemptProject) =>
-    [...(match?.candidates ?? []), ...(match?.session ?? [])].find(
+    [...(wall ? [wall] : []), ...(match?.candidates ?? []), ...(match?.session ?? [])].find(
       (item) => item.project.tickUuid === project.tickUuid && choiceKey(item.project) === choiceKey(project),
     );
   if (current) {
     add(current, 'current', evidenceFor(current));
+    if (wall) {
+      // Keep the lit climb without a log available even after choosing a log of that climb.
+      if (current.tickUuid) {
+        climbs.delete(choiceKey(wall.project));
+      }
+      add(wall.project, 'nearby', wall);
+    }
   } else if (match?.suggested) {
     add(match.suggested.project, 'suggested', match.suggested);
   }

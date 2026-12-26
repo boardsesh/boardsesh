@@ -153,6 +153,20 @@ describe('when their climber deletes the video', () => {
     await expect(stored()).resolves.toHaveLength(3);
   });
 
+  it('one about a like that is on another video by now stays, so that like isn’t told again', async () => {
+    const second = onVideo(await world.addVideo({ tickUuid: world.tickUuid }));
+    await likeAndTell(world.video, 'stranger');
+    await unlike('stranger');
+    await likeAndTell(second, 'stranger');
+    await removeOwnVideo(world.videoId, world.people.owner);
+    await expect(ownerInbox()).resolves.toEqual([['vote_on_tick', world.tickUuid]]);
+    const live = vi.spyOn(pubsub, 'publishNotificationEvent');
+    await unlike('stranger');
+    await likeAndTell(second, 'stranger');
+    await expect(stored()).resolves.toHaveLength(1);
+    expect(live).not.toHaveBeenCalled();
+  });
+
   it('a push about a comment that is still waiting doesn’t go out for a video that is gone', async () => {
     await sayAndTell(world.video, 'stranger', 'Nice');
     await removeOwnVideo(world.videoId, world.people.owner);

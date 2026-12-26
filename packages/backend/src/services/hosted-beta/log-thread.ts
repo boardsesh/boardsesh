@@ -1,4 +1,5 @@
-import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import {
   climbVideoLogCondition,
   climbVideoWatchableCondition,
@@ -46,6 +47,11 @@ const isVideoId = (id: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.
 type Options = {
   /** The caller read these logs with their own rule already, so they aren't asked about again. */
   logsAreReadable?: boolean;
+  /**
+   * `isWatchingOpenFor` this viewer, for a caller who holds rows. Without it the answer can
+   * come over the network, and everybody else would wait for that.
+   */
+  isWatchingOpen?: boolean;
   database?: Database;
 };
 
@@ -62,7 +68,7 @@ type Options = {
 export async function threadsOf(
   places: readonly ThreadPlace[],
   viewerId: ViewerId,
-  { logsAreReadable = false, database = db }: Options = {},
+  { logsAreReadable = false, isWatchingOpen, database = db }: Options = {},
 ): Promise<Map<string, ThreadPlace[]>> {
   const idsOf = (type: ThreadPlace['entityType']) => [
     ...new Set(places.flatMap(({ entityType, entityId }) => (entityType === type ? [entityId] : []))),
@@ -101,7 +107,7 @@ export async function threadsOf(
   // Asked last, and only if there is a video at all: most logs have none, and the answer
   // can come over the network.
   const hasVideos = askedVideos.length > 0 || videosOnLogs.length > 0;
-  const canWatch = hasVideos && (await isWatchingOpenFor(viewerId));
+  const canWatch = hasVideos && (isWatchingOpen ?? (await isWatchingOpenFor(viewerId)));
   const threads = new Map(readableLogs.map((logUuid) => [placeKey(onLog(logUuid)), [onLog(logUuid)]]));
   if (!canWatch) {
     return threads;
@@ -124,6 +130,44 @@ export async function threadsOf(
 /** `threadsOf` for one of them. Empty when it is closed to this viewer. */
 export async function threadOf(place: ThreadPlace, viewerId: ViewerId, options?: Options): Promise<ThreadPlace[]> {
   return (await threadsOf([place], viewerId, options)).get(placeKey(place)) ?? [];
+}
+
+/**
+ * The conversations of these videos as they are while the video is up, by `placeKey`: with
+ * the log it is on and the other videos there that aren't hidden. For the admins' queue
+ * alone, because it asks nobody's rule. One query however many there are.
+ */
+export async function threadsForAdmins(videoIds: readonly string[]): Promise<Map<string, ThreadPlace[]>> {
+  const threads = new Map(videoIds.map((id) => [placeKey(onVideo(id)), [onVideo(id)]]));
+  if (videoIds.length === 0) {
+    return threads;
+  }
+  const others = alias(videos, 'other_video');
+  const rows = await db
+    .select({ id: videos.id, logUuid: logs.uuid, otherId: others.id })
+    .from(videos)
+    // Apart where others see them apart, because the climber goes unnamed on the log.
+    .innerJoin(logs, climbVideoLogCondition(null))
+    .leftJoin(
+      others,
+      and(
+        eq(others.tickUuid, logs.uuid),
+        eq(others.userId, logs.userId),
+        isNull(others.hiddenAt),
+        ne(others.id, videos.id),
+      ),
+    )
+    .where(inArray(videos.id, [...videoIds]));
+  for (const { id, logUuid, otherId } of rows) {
+    const thread = threads.get(placeKey(onVideo(id)))!;
+    if (thread.length === 1) {
+      thread.push(onLog(logUuid));
+    }
+    if (otherId !== null) {
+      thread.push(onVideo(otherId));
+    }
+  }
+  return threads;
 }
 
 /**
