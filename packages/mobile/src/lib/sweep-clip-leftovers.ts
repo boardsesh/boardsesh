@@ -1,9 +1,11 @@
-import { deleteCacheDirEntries, walkCacheDir } from './cache-dir-io';
+import { deleteCacheDirEntries, listCacheFolders, walkCacheDir } from './cache-dir-io';
 import { measureFreedBytes, planStaleArtifactSweep, type CacheDirEntry } from './cache-sweep-plan';
 import { hasPickedVideos } from './picked-videos';
 
 /** Where `modules/video-cut` writes its videos, and its pictures of stickers. */
 const CLIP_FOLDERS = ['video-cut', 'view-snapshot'] as const;
+/** Where `modules/video-intake` puts picked videos, in a folder per import. */
+const INTAKE_FOLDER = 'VideoIntake';
 /** Where the phone's picker puts its copies. Photos for other screens lie there too, and stay. */
 const PICKER_FOLDER = 'ImagePicker';
 /** Where `temporary-share-image.ts` puts whole videos for Instagram, and downloads. All of it is ours. */
@@ -36,6 +38,9 @@ export async function sweepClipLeftovers(): Promise<number> {
   // No screen gets its picked video back after a restart, so these are all left over, until one is picked.
   // From then on the age says nothing: an iPhone's copy can keep the date on which it was filmed.
   freedBytes += await sweepFolder(PICKER_FOLDER, (entry) => isVideo(entry) && !hasPickedVideos());
+  for (const folder of listCacheFolders(INTAKE_FOLDER)) {
+    freedBytes += await sweepFolder(folder, () => !hasPickedVideos());
+  }
   // The same goes here: a video picked for a sticker is moved to this folder, and keeps its date.
   freedBytes += await sweepFolder(SHARED_FOLDER, () => !hasPickedVideos());
   return freedBytes;

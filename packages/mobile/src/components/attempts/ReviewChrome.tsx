@@ -44,10 +44,10 @@ export function ReviewBackdrop({ archive, clip }: { archive: Archive; clip?: Rev
 export function ReviewHeader({ review, position }: { review: VideoReview; position: string }) {
   const { t, i18n } = useTranslation('video');
   const { t: common } = useTranslation('common');
-  const { screen, busy, clip, count, progress } = review;
+  const { screen, busy, clip, count, canAdd } = review;
   const choosing = screen === 'choose';
   const summary = screen === 'summary';
-  const watching = screen === 'play' && clip && !progress;
+  const watching = screen === 'play' && clip;
   const time = clip?.filmedMs
     ? getCachedDateTimeFormat(i18n.language, {
         day: 'numeric',
@@ -56,7 +56,8 @@ export function ReviewHeader({ review, position }: { review: VideoReview; positi
         minute: '2-digit',
       }).format(clip.filmedMs)
     : t('bulk.unknown');
-  const heading = choosing ? t('share.title') : t('bulk.review');
+  const waiting = screen === 'play' ? t('attempts.import') : t('bulk.review');
+  const heading = choosing ? t('share.title') : waiting;
   const action = count ? t('bulk.reviewSelection', { number: count }) : t('bulk.overview');
   return (
     <View style={styles.header}>
@@ -103,7 +104,12 @@ export function ReviewHeader({ review, position }: { review: VideoReview; positi
         </PressableSurface>
       ) : null}
       {summary ? (
-        <PressableSurface style={styles.icon} accessibilityLabel={t('bulk.more')} disabled={busy} onPress={review.add}>
+        <PressableSurface
+          style={styles.icon}
+          accessibilityLabel={t('bulk.more')}
+          disabled={!canAdd}
+          onPress={review.add}
+        >
           <Icon name="plus" color={colors.label} size={23} weight="medium" />
         </PressableSurface>
       ) : null}

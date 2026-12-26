@@ -3,6 +3,8 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
+import { isImporting } from '../../lib/attempts/import-job';
 import { useReviewMatches } from '../../lib/attempts/use-review-matches';
 import { AlwaysDark } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
@@ -10,6 +12,7 @@ import { Button } from '../Button';
 import { ReadableColumn } from '../ReadableColumn';
 import { Text } from '../Text';
 import { storyColors as colors } from '../story-player/story-palette';
+import { ImportStatus, ImportWaiting } from './ImportStatus';
 import { OutcomeButtons } from './OutcomeButtons';
 import type { ReviewIntent } from './open-review';
 import { ReviewChoice } from './ReviewChoice';
@@ -24,14 +27,16 @@ export type ReviewVideosProps = ReviewIntent & { focused: boolean; onClose: () =
 
 export function ReviewVideos({ archive, mode, session, focused, onClose }: ReviewVideosProps) {
   const { t } = useTranslation('video');
-  const { t: common } = useTranslation('common');
   const { top, bottom } = useSafeAreaInsets();
   const { height, width, fontScale } = useWindowDimensions();
   const review = useVideoReview(archive, mode, focused, onClose);
-  const { clips, clip, screen, index, busy, progress, error, back } = review;
+  const { clips, clip, screen, index, busy, job, error, back } = review;
   const { matches, loading, recent } = useReviewMatches(archive, clips, session);
   const match = clip && matches.get(clip.id);
   const suggestion = clip?.project ? undefined : match?.suggested;
+  // A locked phone cuts the copies short.
+  useKeepAwakeWhile(focused && isImporting(job), 'video-import');
+  const hasStatus = !!job && (!!clip || screen === 'summary');
   const position = t('bulk.position', { index: index + 1, total: clips.length });
 
   useEffect(() => {
@@ -46,21 +51,18 @@ export function ReviewVideos({ archive, mode, session, focused, onClose }: Revie
   }, [focused, back]);
 
   const content = () => {
-    if (progress || (busy && !clips.length)) {
-      return (
-        <View style={styles.loading}>
-          <ActivityIndicator color={colors.accent} />
-          <Text accessibilityLiveRegion="polite" color={colors.label}>
-            {progress ?? common('actions.loading')}
-          </Text>
-        </View>
-      );
-    }
     if (screen === 'summary') {
       return <ReviewSummary archive={archive} review={review} />;
     }
     if (!clip) {
-      return error ? <Button title={t('attempts.import')} onPress={review.add} /> : null;
+      if (job) {
+        return <ImportWaiting job={job} onStop={review.stop} />;
+      }
+      return error ? (
+        <Button title={t('attempts.import')} onPress={review.add} />
+      ) : (
+        <ActivityIndicator color={colors.accent} style={styles.loading} />
+      );
     }
     if (screen === 'choose') {
       return (
@@ -77,11 +79,13 @@ export function ReviewVideos({ archive, mode, session, focused, onClose }: Revie
         />
       );
     }
-    const available = height - top - bottom;
+    // The layout must not depend on what an import adds, or the video being watched starts over:
+    // room for the status row is always kept, and the rail's place with it.
+    const available = height - top - bottom - 56;
     // Never nest a vertical list in a vertical scroll view. At accessibility
     // sizes leave room for controls to wrap, with the horizontal strip below.
     const fitsRail = available >= 650 && width >= 350 && fontScale <= 1.2 && !error && !clip.missing;
-    const vertical = fitsRail && clip.height > clip.width && clips.length > 1;
+    const vertical = fitsRail && clip.height > clip.width;
     const strip =
       clips.length > 1 ? (
         <ReviewStrip
@@ -100,7 +104,7 @@ export function ReviewVideos({ archive, mode, session, focused, onClose }: Revie
           archive={archive}
           clip={clip}
           active={focused && !busy}
-          vertical={vertical}
+          vertical={vertical && !!strip}
           rail={vertical ? strip : undefined}
           initialTime={review.initialTime}
           onTime={review.remember}
@@ -141,6 +145,7 @@ export function ReviewVideos({ archive, mode, session, focused, onClose }: Revie
               {error}
             </Text>
           ) : null}
+          {hasStatus ? <ImportStatus job={job} onStop={review.stop} /> : null}
           {content()}
         </ReadableColumn>
       </PostHogMaskView>
@@ -159,6 +164,6 @@ const styles = StyleSheet.create({
   column: { flex: 1 },
   body: { ...contentInsets, flex: 1 },
   scroll: { ...contentInsets, flexGrow: 1 },
-  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: spacing[3] },
+  loading: { flex: 1 },
   error: { padding: spacing[4] },
 });

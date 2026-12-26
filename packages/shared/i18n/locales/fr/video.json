@@ -842,6 +842,23 @@
     "review": "Vérifier les vidéos",
     "same": "Reprendre le bloc précédent",
     "finish": "Enregistrer dans Mes essais ({{number}})",
-    "recent": "Blocs récents"
+    "recent": "Blocs récents",
+    "arriving": {
+      "getting": "Récupération de tes vidéos…",
+      "waiting": "Photos n’a pas encore répondu. La vidéo est peut-être dans iCloud.",
+      "copying": "Copie toujours en cours. Les longues vidéos prennent du temps.",
+      "keepsGoing": "Tu peux fermer cet écran. Elles continuent d’arriver tant que Boardsesh est ouvert.",
+      "stop": "Arrêter",
+      "dismiss": "Masquer",
+      "full": "Pas assez d’espace libre pour le reste. Libère de la place, puis réessaie.",
+      "offline_one": "{{count}} vidéo a besoin d’une connexion. Réessaie une fois en ligne.",
+      "offline_other": "{{count}} vidéos ont besoin d’une connexion. Réessaie une fois en ligne.",
+      "missed_one": "{{count}} vidéo n’est pas arrivée.",
+      "missed_other": "{{count}} vidéos ne sont pas arrivées.",
+      "unreadable_one": "{{count}} vidéo est illisible.",
+      "unreadable_other": "{{count}} vidéos sont illisibles.",
+      "repeats_one": "{{count}} vidéo était déjà là.",
+      "repeats_other": "{{count}} vidéos étaient déjà là."
+    }
   }
 }

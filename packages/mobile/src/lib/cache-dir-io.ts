@@ -112,6 +112,14 @@ export async function walkCacheDir(
   return { entries, totalBytes };
 }
 
+/** The folders right inside a cache directory, as paths `walkCacheDir` takes. */
+export function listCacheFolders(dirName: string): string[] {
+  const directory = new Directory(Paths.cache, dirName);
+  return directory.exists
+    ? directory.list().flatMap((item) => (item instanceof Directory ? [`${dirName}/${item.name}`] : []))
+    : [];
+}
+
 /**
  * Delete named entries from a cache directory, best-effort. Returns the names it
  * actually removed.

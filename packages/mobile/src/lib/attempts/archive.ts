@@ -10,6 +10,7 @@ import { notifyArchive } from './changes';
 import { recoverLateTakes } from './late-take';
 import {
   discardReview,
+  hasRecording,
   editReview,
   fileReview,
   filedSends,
@@ -247,6 +248,13 @@ export class Archive {
       notifyArchive();
       return clip;
     });
+  }
+
+  /** Undated videos never count as the same one: nothing tells two of them apart. */
+  hasRecording({ uri, durationMs, recordedAt }: ImportSource) {
+    return recordedAt == null
+      ? Promise.resolve(false)
+      : this.run(() => hasRecording(this, new File(uri).size, Math.round(durationMs), Math.round(recordedAt)));
   }
 
   reviewClips() {

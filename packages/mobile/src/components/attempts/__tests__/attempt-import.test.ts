@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AttemptProject } from '../../../lib/attempts/types';
-import { importAttempts, importForReview, saveTake } from '../attempt-import';
+import { importAttempts, saveTake } from '../attempt-import';
 
 const picker = vi.hoisted(() => ({ pick: vi.fn(), inspect: vi.fn(), discard: vi.fn() }));
 vi.mock('expo-file-system', () => ({ Paths: { cache: { uri: 'file:///cache' } } }));
@@ -94,55 +94,11 @@ describe('Saving recordings and imports', () => {
   });
 });
 
-describe('Selecting recordings for review', () => {
-  it('cancels queued picker requests on account switch or when leaving review', async () => {
-    const active = vi.fn().mockReturnValue(true);
-    picker.pick.mockResolvedValue([]);
-    await importAttempts(archive, project);
-    await importForReview({ ...archive, importForReview: vi.fn() }, vi.fn(), active);
-    const projectWanted = picker.pick.mock.calls[0][1].isWanted;
-    const reviewWanted = picker.pick.mock.calls[1][1].isWanted;
-    expect(projectWanted()).toBe(true);
-    expect(reviewWanted()).toBe(true);
-    active.mockReturnValue(false);
-    expect(reviewWanted()).toBe(false);
-    active.mockReturnValue(true);
-    archive.current.mockReturnValue(false);
-    expect(projectWanted()).toBe(false);
-    expect(reviewWanted()).toBe(false);
-  });
-
-  it('retains an unknown filming time, handles a corrupt middle file and leaves originals alone', async () => {
-    const stage = vi.fn().mockResolvedValueOnce({ id: 'one' }).mockResolvedValueOnce({ id: 'two' });
-    const progress = vi.fn();
-    picker.inspect.mockResolvedValueOnce({ ...measured, filmedMs: null }).mockResolvedValueOnce('empty');
-    picker.pick.mockResolvedValue([
-      { uri: 'file:///cache/ImagePicker/first' },
-      { uri: 'file:///cache/bad' },
-      { uri: 'file:///library/last' },
-    ]);
-    const result = await importForReview({ ...archive, importForReview: stage }, progress, () => true);
-    expect(picker.pick).toHaveBeenCalledWith(50, { isWanted: expect.any(Function) });
-    expect(result).toEqual({ total: 3, imported: new Set(['one', 'two']) });
-    expect(stage.mock.calls[0][0].recordedAt).toBeUndefined();
-    expect(stage.mock.calls[1][0].recordedAt).toBe(1000);
-    expect(progress).toHaveBeenLastCalledWith(3, 3);
-    expect(picker.discard.mock.calls.flat()).toEqual(['file:///cache/ImagePicker/first', 'file:///cache/bad']);
-  });
-  it('disposes unprocessed picker copies when the account changes during inspection', async () => {
-    const stage = vi.fn();
-    picker.pick.mockResolvedValue([
-      { uri: 'file:///cache/one' },
-      { uri: 'file:///cache/two' },
-      { uri: 'file:///cache-backup/three' },
-    ]);
-    picker.inspect.mockImplementationOnce(() => {
-      archive.current.mockReturnValue(false);
-      return measured;
-    });
-    await importForReview({ ...archive, importForReview: stage }, vi.fn(), () => true);
-    expect(stage).not.toHaveBeenCalled();
-    expect(picker.inspect).toHaveBeenCalledTimes(1);
-    expect(picker.discard.mock.calls.flat()).toEqual(['file:///cache/one', 'file:///cache/two']);
-  });
+it('stops waiting for the picker when the account changes', async () => {
+  picker.pick.mockResolvedValue([]);
+  await importAttempts(archive, project);
+  const { isWanted } = picker.pick.mock.calls[0][1];
+  expect(isWanted()).toBe(true);
+  archive.current.mockReturnValue(false);
+  expect(isWanted()).toBe(false);
 });

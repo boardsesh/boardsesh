@@ -61,11 +61,24 @@ describe('sweepClipLeftovers', () => {
     expect(namesIn('cache/ImagePicker')).toEqual(['wall.jpg', 'handed-over.mp4']);
   });
 
+  it('takes away an import that was cut off, folder by folder', async () => {
+    __seedFileSystem({
+      'cache/VideoIntake': {},
+      'cache/VideoIntake/one': { 'a.mov': { size: 900_000_000, lastModified: NOW - 61 * MINUTE_MS } },
+      'cache/VideoIntake/two': { 'b.mov': { size: 1, lastModified: NOW - 5 * MINUTE_MS } },
+    });
+    expect(await sweepClipLeftovers()).toBe(900_000_000);
+    expect(namesIn('cache/VideoIntake/one')).toEqual([]);
+    expect(namesIn('cache/VideoIntake/two')).toEqual(['b.mov']);
+  });
+
   it('leaves them all once a video was picked, because that one can be as old as the climb', async () => {
     picked.any = true;
     const filmed = { size: 1, lastModified: NOW - 9_999 * MINUTE_MS };
     __seedFileSystem({
       'cache/ImagePicker': { 'filmed.mov': filmed },
+      'cache/VideoIntake': {},
+      'cache/VideoIntake/one': { 'filmed.mov': filmed },
       'cache/boardsesh-reel-clips': { 'on-its-way-to-instagram.mov': filmed },
     });
     expect(await sweepClipLeftovers()).toBe(0);

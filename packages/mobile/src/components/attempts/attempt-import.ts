@@ -51,44 +51,6 @@ export async function importAttempts(archive: Destination, project: AttemptProje
   }
 }
 
-/** Photos can return a mix of playable, blank and inaccessible assets. Probe only one at a time. */
-export async function importForReview(
-  archive: Pick<Archive, 'current' | 'importForReview'>,
-  progress: (index: number, total: number) => void,
-  active: () => boolean,
-) {
-  const picked = await pickVideos(50, { isWanted: () => active() && archive.current() });
-  const imported = new Set<string>();
-  try {
-    for (const [index, { uri }] of picked.entries()) {
-      if (!active() || !archive.current()) {
-        break;
-      }
-      progress(index + 1, picked.length);
-      try {
-        const checked = await lookAtVideo(uri, nowMs());
-        if (typeof checked === 'string' || !active() || !archive.current()) {
-          continue;
-        }
-        const { video, filmedMs } = checked;
-        const clip = await archive.importForReview({
-          uri,
-          width: video.width,
-          height: video.height,
-          durationMs: video.seconds * 1000,
-          recordedAt: filmedMs ?? undefined,
-        });
-        imported.add(clip.id);
-      } catch {
-        // A picker/provider exception can contain the private filename. Only report the count.
-      }
-    }
-    return { imported, total: picked.length };
-  } finally {
-    discardPickerCopies(picked);
-  }
-}
-
 // Both pickers materialize a batch up front, including videos never reached after
 // a switch or interrupted read. A camera take is discarded only on confirmation.
 function discardPickerCopies(picked: readonly { uri: string }[]) {

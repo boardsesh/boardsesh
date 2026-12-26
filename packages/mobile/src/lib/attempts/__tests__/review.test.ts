@@ -69,6 +69,21 @@ beforeEach(() => {
 });
 
 describe('Bulk import inbox', () => {
+  it('knows a video it has, waiting or saved, and takes one back whose file is gone', async () => {
+    const { archive } = await phone();
+    const take = { ...video, recordedAt: when };
+    expect(await archive.hasRecording(take)).toBe(false);
+    const { id } = await archive.importForReview(take);
+    expect(await archive.hasRecording(take)).toBe(true);
+    expect(await archive.hasRecording({ ...take, recordedAt: when + 1000 })).toBe(false);
+    expect(await archive.hasRecording(video)).toBe(false);
+    await archive.updateReview([id], { project, outcome: 'try' });
+    await archive.finishReview([id]);
+    expect(await archive.hasRecording(take)).toBe(true);
+    files.delete(archive.movie(id).uri);
+    expect(await archive.hasRecording(take)).toBe(false);
+  });
+
   it('retains one movie per picker copy and orders by filming time, with unknown times last', async () => {
     const { archive, db, catalog } = await phone();
     files.set('cache/selected', bytes);
