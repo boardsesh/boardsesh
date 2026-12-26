@@ -155,7 +155,7 @@ describe('what the server would refuse is said before Post', () => {
     phone.account = { ...OPEN, privacyRevision: 4 };
     again();
     await settled();
-    expect([bar(), post().disabled]).toEqual(['V3 · 40° · Only your followers can watch', true]);
+    expect([bar(), post().disabled]).toEqual(['V3 · 40° · Followers', true]);
   });
 
   it('follows settings that changed before they chose anything', async () => {
@@ -163,7 +163,7 @@ describe('what the server would refuse is said before Post', () => {
     phone.account = { ...OPEN, isPrivate: true, privacyRevision: 4 };
     again();
     await settled();
-    expect([post().disabled, bar()]).toEqual([false, 'V3 · 40° · Only your followers can watch']);
+    expect([post().disabled, bar()]).toEqual([false, 'V3 · 40° · Followers']);
   });
 });
 

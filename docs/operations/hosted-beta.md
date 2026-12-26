@@ -624,8 +624,8 @@ posted video for its current status.
 - **What is on the page is what is posted.** Once they chose anything there, or tapped Post, a logbook that comes in no
   longer changes the log or who can watch (`pin` and `begin` in `use-log-to-post.tsx`). When the privacy settings change
   after that they have to choose who can see a new log again.
-- **Who can watch** is who can see the log: the two share one setting. The header and the line under the card say it
-  (`audienceOf()`), and a tap opens the app's own picker. For a log that is there it changes that log. For a new one it
+- **Who can watch** is who can see the log: the two share one setting. The header says it in short and
+  the card in full (`audienceOf()`), and a tap opens the app's own picker. For a log that is there it changes that log. For a new one it
   goes along with the save itself, so the log never is open for a moment. A climb that isn't public and a
   spray wall make it fewer people still. A private account doesn't: a new log starts at followers there, and a log that
   is open to everyone is open to everyone. While nobody has told this phone who can see the log the screen
@@ -1282,7 +1282,7 @@ The owner decides about the filter, the one that is missing, before step 6 of
    back too.
 7. Post from a log on a gym board, and check the board row before posting and the line under the name after. As
    another climber, check that a home wall shows only its type. Change the board from ⋯, then leave it out.
-8. Post from a log that only you can see: the header says "Only you can watch" before and after. Post a video of today
+8. Post from a log that only you can see: the page says "Only you can watch" before and after. Post a video of today
    without a log: one new log is in the logbook, also after a double tap on Post. Put it on another log from ⋯, and
    delete that log both with and without a signal. Post one with a new log in airplane mode: once back online both come in.
 9. As its owner, delete it and verify that playback files disappear from R2.

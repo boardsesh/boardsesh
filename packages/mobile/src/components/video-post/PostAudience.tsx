@@ -18,11 +18,12 @@ export function usePostHeading({ target, audience }: WhereItGoes): { title: stri
   const { t } = useTranslation('video');
   const { formatGrade } = useGradeFormat();
   const { climb, difficulty } = target;
+  // One line, after the grade and the angle. The card below has the whole sentence.
   const who = {
     everyone: t('post.everyone'),
-    followers: t('post.followers'),
-    'only-you': t('post.onlyYou'),
-    owner: t('post.onlyYou'),
+    followers: t('player.followers'),
+    'only-you': t('player.onlyYou'),
+    owner: t('player.onlyYou'),
     wall: null,
     'like-log': null,
     unknown: null,

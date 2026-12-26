@@ -5,16 +5,16 @@ import { bar, log, open, OPEN, phone, sent, tap, who } from './post-on-log-harne
 
 describe('who can watch', () => {
   it.each([
-    ['public', 'Everyone can watch', 'sent, public'],
-    ['followers', 'Only your followers can watch', 'sent, followers'],
-    ['only_me', 'Only you can watch', 'sent, only_me'],
+    ['public', 'Everyone can watch', 'Everyone can watch', 'sent, public'],
+    ['followers', 'Followers', 'Only your followers can watch', 'sent, followers'],
+    ['only_me', 'Only you', 'Only you can watch', 'sent, only_me'],
   ] as const)(
     'is who can see a log for %s: in the bar, on the page and after posting',
-    async (audience, words, after) => {
+    async (audience, short, words, after) => {
       phone.logbook = [log('today', 2)];
       phone.audiences = { today: audience };
       await open(2);
-      expect(bar()).toBe(`V3 · 40° · ${words}`);
+      expect(bar()).toBe(`V3 · 40° · ${short}`);
       expect(who()?.startsWith(`${words} this on The Slab.`)).toBe(true);
       expect(who()?.includes('Same as your log.')).toBe(audience !== 'public');
       await tap('Post');
@@ -27,6 +27,7 @@ describe('who can watch', () => {
     phone.logbook = [log('today', 2)];
     await open(2);
     expect(document.body.textContent).not.toContain('Everyone');
+    expect(bar()).toBe('V3 · 40°');
     expect(who()).toMatch(/^Whoever can see your log can watch this/);
     await tap('Post');
     expect([sent(), phone.posts[0].isBoundToLog]).toEqual(['sent, unknown', true]);
@@ -45,7 +46,7 @@ describe('who can watch', () => {
     await open(3);
     await tap(/^Everyone can watch this/);
     await tap('Only me');
-    expect(bar()).toBe('V3 · 40° · Only you can watch');
+    expect(bar()).toBe('V3 · 40° · Only you');
     await tap('Post');
     expect(phone.saves).toMatchObject([{ privacy: { audience: 'only_me', privacyRevision: 3 } }]);
     expect(phone.posts).toMatchObject([{ logUuid: 'new-2', isBoundToLog: true }]);
