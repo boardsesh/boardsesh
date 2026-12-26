@@ -9,6 +9,7 @@ import { Text } from '../../src/components/Text';
 import { Icon } from '../../src/components/Icon';
 import { ActivityIndicator } from '../../src/components/ActivityIndicator';
 import { OfflineState } from '../../src/components/OfflineState';
+import { useEndReachedWhileFocused } from '../../src/hooks/use-end-reached-while-focused';
 import { useOfflineQueryState } from '../../src/hooks/use-offline-query-state';
 import {
   ClimberSearchErrorState,
@@ -120,11 +121,11 @@ export default function ConnectionsScreen() {
     [currentUserId, toggleFollow],
   );
 
-  const handleEndReached = useCallback(() => {
+  const handleEndReached = useEndReachedWhileFocused(() => {
     if (activeQuery.hasNextPage && !activeQuery.isFetchingNextPage) {
       void activeQuery.fetchNextPage();
     }
-  }, [activeQuery]);
+  });
 
   const renderItem = useCallback(
     ({ item }: { item: SocialPerson }) => {

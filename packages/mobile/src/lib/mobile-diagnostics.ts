@@ -39,7 +39,10 @@ export type DiagnosticOperation = {
   finish: (outcome: DiagnosticOutcome, attributes?: DiagnosticAttributes) => void;
 };
 
-export type DiagnosticSink = (snapshot: DiagnosticSnapshot, breadcrumb?: DiagnosticBreadcrumb) => void;
+/** A snapshot without its timeline: the sink gets each breadcrumb on its own as it is recorded. */
+export type DiagnosticContext = Omit<DiagnosticSnapshot, 'breadcrumbs'>;
+
+export type DiagnosticSink = (context: DiagnosticContext, breadcrumb?: DiagnosticBreadcrumb) => void;
 
 // Explicit scalar fields only: a caller cannot accidentally ship credentials,
 // query variables, renderer JSON, peripheral addresses or raw BLE packets.
@@ -186,6 +189,11 @@ function utf8Size(input: string): number {
   return bytes;
 }
 
+/** Size of a context as part of a snapshot, its empty breadcrumb list included. */
+function snapshotBytes(context: DiagnosticContext): number {
+  return utf8Size(JSON.stringify({ ...context, breadcrumbs: [] }));
+}
+
 function copyOperation(operation: DiagnosticOperationSnapshot): DiagnosticOperationSnapshot {
   return { ...operation, attributes: { ...operation.attributes } };
 }
@@ -219,7 +227,9 @@ export function createDiagnosticRecorder(
   const breadcrumbs: DiagnosticBreadcrumb[] = [];
   let overflowCount = 0;
 
-  function snapshot(): DiagnosticSnapshot {
+  // Runs on every recorded phase, three times per board thumbnail that mounts,
+  // so it must not touch the breadcrumb timeline.
+  function boundedContext(): { context: DiagnosticContext; contextBytes: number } {
     const copiedCompleted: DiagnosticSnapshot['completed'] = {};
     for (const flow of FLOWS) {
       const operation = completed[flow];
@@ -227,23 +237,29 @@ export function createDiagnosticRecorder(
         copiedCompleted[flow] = copyOperation(operation);
       }
     }
-    const result: DiagnosticSnapshot = {
+    const context: DiagnosticContext = {
       schemaVersion: 1,
       launch: { ...launch },
       active: [...active.values()].map(copyOperation),
       completed: copiedCompleted,
-      breadcrumbs: [],
       overflowCount,
     };
-    // Drop oldest timeline entries first, then optional attributes. Keep the
-    // operation IDs/phases/outcomes even when callers saturate the buffer.
-    let contextBytes = utf8Size(JSON.stringify(result));
+    // Drop optional attributes when callers saturate the buffer. Keep the
+    // operation IDs/phases/outcomes.
+    let contextBytes = snapshotBytes(context);
     if (contextBytes > DIAGNOSTIC_LIMITS.contextBytes) {
-      for (const operation of [...result.active, ...Object.values(result.completed)]) {
+      for (const operation of [...context.active, ...Object.values(context.completed)]) {
         operation.attributes = {};
       }
-      contextBytes = utf8Size(JSON.stringify(result));
+      contextBytes = snapshotBytes(context);
     }
+    return { context, contextBytes };
+  }
+
+  function snapshot(): DiagnosticSnapshot {
+    const { context, contextBytes } = boundedContext();
+    const result: DiagnosticSnapshot = { ...context, breadcrumbs: [] };
+    // The timeline gets what the context left, newest entries first.
     let remainingBytes = DIAGNOSTIC_LIMITS.contextBytes - contextBytes;
     for (let index = breadcrumbs.length - 1; index >= 0; index -= 1) {
       const breadcrumb = breadcrumbs[index];
@@ -262,7 +278,7 @@ export function createDiagnosticRecorder(
       return;
     }
     try {
-      sink(snapshot(), breadcrumb);
+      sink(boundedContext().context, breadcrumb);
     } catch {
       /* Diagnostics never changes app behavior. */
     }

@@ -117,7 +117,9 @@ unbounded drain-until-`hasMore` loop quietly fetches and mounts the entire catal
   FlashList mounts every loaded row and reports the end after each page. Left within about 1 to 2 s
   of opening, playlists, setter climbs, the community list and a climber's set climbs all loaded
   page after page behind Session: about 160 to 360 MB of extra native memory in 11 to 19 s on an
-  emulator (#8886).
+  emulator (#8886). Home's crew feed was the heaviest: left before its page arrived, it went from
+  1,044 to 20,569 views and grew by about 770 MB in 25 s. In a suite, `vi.mock` the hook without a
+  factory to get the always-focused stand-in from `src/hooks/__mocks__/`.
 - `packages/mobile/src/components/play-drawer/BetaVideosSection.tsx` and queue lists use the Gorhom
   `BottomSheetFlatList` so the virtualization cooperates with the sheet's scroll gesture.
 - `packages/mobile/src/components/play-drawer/LogbookSection.tsx` sits inside the play drawer's plain

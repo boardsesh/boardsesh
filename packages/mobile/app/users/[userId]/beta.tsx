@@ -11,6 +11,7 @@ import { OfflineState } from '../../../src/components/OfflineState';
 import { useOpenClimberVideo } from '../../../src/components/climb-videos/use-open-climber-video';
 import { useUserVideos, type UserVideoItem } from '../../../src/components/climb-videos/use-user-videos';
 import { VideoGridCell } from '../../../src/components/climb-videos/VideoGridCell';
+import { useEndReachedWhileFocused } from '../../../src/hooks/use-end-reached-while-focused';
 import { useOfflineQueryState } from '../../../src/hooks/use-offline-query-state';
 import { useBottomChromeMetrics } from '../../../src/hooks/use-bottom-chrome-metrics';
 import { useTheme } from '../../../src/providers/theme-provider';
@@ -52,6 +53,8 @@ export default function UserBetaScreen() {
       title: t('mobile.profile.betaShelf.allTitle'),
     });
   }, [navigation, t]);
+
+  const handleEndReached = useEndReachedWhileFocused(loadMore);
 
   const renderItem = useCallback(
     ({ item }: { item: UserVideoItem }) => <VideoGridCell item={item} areLinksNamed={canWatch} onOpen={open} />,
@@ -117,7 +120,7 @@ export default function UserBetaScreen() {
         getItemType={kindOf}
         numColumns={GRID_COLUMNS}
         contentContainerStyle={{ paddingTop: spacing[3], paddingBottom, paddingHorizontal: spacing[2] }}
-        onEndReached={loadMore}
+        onEndReached={handleEndReached}
         onEndReachedThreshold={0.5}
         ListEmptyComponent={
           <View style={styles.stateBlock}>

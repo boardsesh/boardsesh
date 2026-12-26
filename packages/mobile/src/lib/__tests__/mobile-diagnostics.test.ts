@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { createDiagnosticRecorder, DIAGNOSTIC_LIMITS, type DiagnosticSnapshot } from '../mobile-diagnostics';
+import { describe, expect, it, vi } from 'vitest';
+import { createDiagnosticRecorder, DIAGNOSTIC_LIMITS, type DiagnosticContext } from '../mobile-diagnostics';
 import { bootstrapDiagnosticLaunch, canAttributePreviousNativeCrash } from '../diagnostic-launch';
 import { diagnosticGraphqlOperationName } from '../graphql/request-diagnostics';
 
@@ -129,8 +129,30 @@ describe('bounded operation diagnostics', () => {
     expect(breadcrumbs.some((entry) => entry.category === 'diagnostics.auth')).toBe(true);
   });
 
+  it('publishes each phase without serialising the breadcrumb timeline again', () => {
+    const published: Array<[DiagnosticContext, string | undefined]> = [];
+    const recorder = createDiagnosticRecorder({
+      sink: (context, breadcrumb) => published.push([context, breadcrumb?.message]),
+    });
+    for (let index = 0; index < DIAGNOSTIC_LIMITS.breadcrumbs; index += 1) {
+      recorder.begin('render', 'board').finish('success');
+    }
+    published.length = 0;
+    const stringify = vi.spyOn(JSON, 'stringify');
+    const operation = recorder.begin('render', 'board');
+    operation.step('native');
+    operation.finish('success');
+    const serialised = stringify.mock.calls.length;
+    stringify.mockRestore();
+    // Once per phase for the context's size bound, however long the timeline is.
+    expect(serialised).toBe(3);
+    expect(published.map(([, message]) => message)).toEqual(['board.begin', 'board.native', 'board.finish']);
+    expect(published.every(([context]) => !('breadcrumbs' in context))).toBe(true);
+    expect(recorder.snapshot().breadcrumbs.at(-1)?.message).toBe('board.finish');
+  });
+
   it('excludes persistent identities from native/Sentry snapshots while enriching explicit feedback', () => {
-    const sinkSnapshots: DiagnosticSnapshot[] = [];
+    const sinkSnapshots: DiagnosticContext[] = [];
     const recorder = createDiagnosticRecorder({ sink: (snapshot) => sinkSnapshots.push(snapshot) });
     recorder.initialize({
       launchId: 'ephemeral-launch',

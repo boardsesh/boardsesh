@@ -45,6 +45,7 @@ vi.mock('@shopify/flash-list', () => ({
   FlashList: () => createElement('div', { 'data-list': 'true' }),
 }));
 
+vi.mock('../../../src/hooks/use-end-reached-while-focused');
 vi.mock('expo-router', () => ({
   useLocalSearchParams: () => params.current,
   useNavigation: () => ({ setOptions: vi.fn() }),

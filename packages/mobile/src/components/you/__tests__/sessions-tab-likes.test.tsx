@@ -4,6 +4,7 @@
 vi.mock('../../session/workout/use-session-workout-view', () => ({ useSessionWorkoutHeadlines: () => new Map() }));
 vi.mock('../../../lib/playlists/use-tick-list-activation', () => ({ useTickListActivation: () => vi.fn() }));
 vi.mock('../../../hooks/use-native-root-header', () => ({ useNativeRootHeader: () => false }));
+vi.mock('../../../hooks/use-end-reached-while-focused');
 vi.mock('expo-router', () => ({ useRouter: () => ({}), useFocusEffect: () => {} }));
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),

@@ -10,8 +10,7 @@ import type { StoredPlaylistSearchRecent } from '../../../settings/types';
 import type { Capsule } from '../../filter-capsules/CapsuleRow.types';
 
 const mockStorage = new Map<string, string>();
-const analytics = vi.hoisted(() => ({ track: vi.fn() }));
-const router = vi.hoisted(() => ({ push: vi.fn() }));
+const { analytics, router } = vi.hoisted(() => ({ analytics: { track: vi.fn() }, router: { push: vi.fn() } }));
 const search = vi.hoisted(() => ({
   calls: [] as UsePlaylistSearchOptions[],
   playlists: [] as DiscoverablePlaylist[],
@@ -37,6 +36,7 @@ vi.mock('react-native-mmkv', () => ({
   })),
 }));
 vi.mock('../../../lib/analytics', () => ({ track: analytics.track }));
+vi.mock('../../../hooks/use-end-reached-while-focused');
 vi.mock('expo-router', () => ({ router }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
