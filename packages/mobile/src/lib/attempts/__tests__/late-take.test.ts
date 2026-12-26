@@ -65,6 +65,7 @@ vi.mock('expo-file-system', () => {
 vi.mock('expo-sqlite', () => ({}));
 vi.mock('../../local-user-id', () => ({}));
 vi.mock('../../../../modules/attempt-storage/src', () => ({ attemptStorage: null }));
+vi.mock('../../../../modules/video-intake/src/library', () => ({ videoLibrary: null }));
 vi.mock('../../share-video/look-at-video', () => ({ lookAtVideo: storage.look }));
 import { Archive } from '../archive';
 import { recoverLateTakes, reserveLateTake } from '../late-take';

@@ -15,7 +15,7 @@ Base 59eece189a. A project belongs to one signed-in account and is keyed by boar
 
 ## Links to the phone's library
 
-`modules/video-intake/src/library.ts` can link to a video in the phone's own library instead of copying it. So far only **Settings › Developer › Video links** uses it, to time it on testers' phones. The import below still copies.
+`modules/video-intake/src/library.ts` can link to a video in the phone's own library instead of copying it. The archive can hold such links. So far only **Settings › Developer › Video links** makes them, to time them on testers' phones, and those are not in the archive. The import below still copies.
 
 - **What we open.** Only videos that were picked or filmed, by their id. The library is listed in one case: right after iOS's first question was answered with a limited selection, to get the videos just chosen in it. We write a filmed video and our own album, and delete nothing. `video-library-promise.test.ts` fails when code does more.
 - **Playing.** `open` gives a `uri` that plays until `release`. The player, the frame reader and `modules/video-cut` all take it. Slow motion plays at the speed it was filmed, which can need a temporary copy when it was trimmed in Photos.
@@ -24,6 +24,18 @@ Base 59eece189a. A project belongs to one signed-in account and is keyed by boar
 - **Errors** carry a code and nothing else, because the phone's own can hold a file name or an id.
 - **Android keeps few links.** The phone holds 512 lasting permissions per app from Android 11, 128 before that, and drops the oldest without a word. `LinkLedger` counts every one the app has, leaves 32 for picks that are open, and `room` tells what is left: 480 or 96. A video saved by `save` needs none. Only videos on the phone itself can be linked: one in Google Photos' cloud answers `cloud`, one from another app `unsupported`. Both are copied.
 - **A new Android phone.** `Paths.document/attempt-index` is the only folder that moves along, and only from phone to phone (`plugins/with-secure-store-and-attempt-transfer.js`). Google's backup leaves it out: above 25 MB Android would save nothing of the app at all.
+
+### Links in the archive
+
+- **Where they are.** A linked video is a normal row in `clips` or `review` with one more row in `sources` (`link-rows.ts`): the link, the shared id, the version of the video, what the phone last said about it, and its still. Its row gives a size of 1 byte. A size of zero would be refused by an app from before links, and nothing counts that byte as space.
+- **Saving.** `links.take(job)` links a whole pick in one transaction with one refresh. The rows are `ready` at once: recovery deletes an unfinished row without a file. A video that is here already, also under Android's other address for it, is a repeat, and picking it again repairs its link.
+- **Opening.** `archive.openVideo(id, { network })` is the one way to a video, whether it is a file here, a link, or a copy in personal storage. Only finding the row waits in the archive's queue. `archive.uri` knows files and nothing else, and a link is its own type, so code that moves or deletes files can't get one.
+- **Out of reach.** `gone` and `access` are only shown. They never remove a link or an attempt, because both can pass. The app looks again at the start, when it comes back to the front, and after a video was opened. It saves and refreshes only when something changed.
+- **An edit in Photos** gives the row the new length and size and takes back our trim and cover. A copy in Boardsesh stays as it was made.
+- **Stills** are in `attempt-index/<account>` (`stills.ts`), made right after the save, so a video that is gone still shows.
+- **Clearing up.** Removing an attempt drops the source, the still and the link that Android holds for us, never the video. The rest is swept at the start and when the app comes back. One change to Android's list at a time, so a sweep can't give back a link that is on its way in.
+- **Personal storage** never gets a linked video. Each one has the `exclude:` mark that also stops an app from before links.
+- **An app from before links** shows these rows as missing files and marks them so. `healLinks` takes that back at the next start of a newer app.
 
 ## Importing a session from Photos
 

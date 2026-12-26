@@ -1,13 +1,18 @@
 import { File } from 'expo-file-system';
 import type { Archive } from './archive';
-import { parseRow, type ClipRow } from './catalog';
+import { fields, parseRow, type ClipRow } from './catalog';
 import { notifyArchive } from './changes';
+import { isLinked } from './link-rows';
 import type { Attempt } from './types';
 
 type Recording = { id: string; revision: number; bytes: number };
 type Removal = Recording & { retainedSend?: Recording };
 
-function intact(archive: Archive, clip: Pick<Recording, 'id' | 'bytes'>) {
+/** The row stands for a video that is there. One in the phone's library is not ours to check, or to delete. */
+async function intact(archive: Archive, clip: Pick<Recording, 'id' | 'bytes'>) {
+  if (await isLinked(archive.catalog.db, clip.id)) {
+    return true;
+  }
   const movie = archive.movie(clip.id);
   return movie.exists && movie.size === clip.bytes;
 }
@@ -22,7 +27,7 @@ function sameView(shown: Attempt | undefined, clip: Attempt) {
   );
 }
 
-const deviceOnly = (clip: Attempt) => clip.local && !clip.cloud && !clip.transferPending;
+const deviceOnly = (clip: Attempt) => (clip.local || !!clip.link) && !clip.cloud && !clip.transferPending;
 
 /** Freeze the loaded page IDs. No other tick, filter result or later import can enter this plan. */
 export function planRemoval(
@@ -39,23 +44,25 @@ export function planRemoval(
       return [];
     }
     const rows = await archive.catalog.db.getAllAsync<ClipRow>(
-      `SELECT payload,state,revision,digest,synced FROM clips
+      `SELECT ${fields} FROM clips
        WHERE board=? AND climb=? AND state='ready' AND id IN (SELECT value FROM json_each(?))`,
       [first.boardName, first.climbUuid, JSON.stringify(keepSelected ? [...visible.keys()] : [...ids])],
     );
     const clips = rows.map((row) => ({ ...parseRow(row), revision: row.revision }));
-    const retainedSend = keepSelected
-      ? clips.find((clip) => {
-          const shown = visible.get(clip.id);
-          return (
-            ids.has(clip.id) &&
-            shown?.local &&
-            sameView(shown, clip) &&
-            clip.outcome === 'send' &&
-            intact(archive, clip)
-          );
-        })
-      : undefined;
+    let retainedSend: (typeof clips)[number] | undefined;
+    for (const clip of keepSelected ? clips : []) {
+      const shown = visible.get(clip.id);
+      if (
+        ids.has(clip.id) &&
+        shown?.local &&
+        sameView(shown, clip) &&
+        clip.outcome === 'send' &&
+        (await intact(archive, clip))
+      ) {
+        retainedSend = clip;
+        break;
+      }
+    }
     if (keepSelected && !retainedSend) {
       return [];
     }
@@ -87,6 +94,7 @@ export async function finishRemoval(archive: Archive, id: string) {
       partial.delete();
     }
   }
+  await archive.links.drop(id);
   await archive.catalog.db.runAsync("DELETE FROM clips WHERE id=? AND state='removing'", [id]);
 }
 
@@ -98,7 +106,7 @@ export async function removeConfirmed(archive: Archive, plan: readonly Removal[]
       const retained = plan[0]?.retainedSend;
       if (retained) {
         const row = await archive.catalog.find(retained.id);
-        if (row?.state !== 'ready' || row.revision !== retained.revision || !intact(archive, retained)) {
+        if (row?.state !== 'ready' || row.revision !== retained.revision || !(await intact(archive, retained))) {
           throw new Error('Send changed');
         }
       }
@@ -109,7 +117,7 @@ export async function removeConfirmed(archive: Archive, plan: readonly Removal[]
           latest.synced !== null ||
           latest.digest !== null ||
           latest.revision !== clip.revision ||
-          !intact(archive, clip)
+          !(await intact(archive, clip))
         ) {
           throw new Error('Selection changed');
         }

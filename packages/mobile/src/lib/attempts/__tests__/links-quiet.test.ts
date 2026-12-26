@@ -1,0 +1,190 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import type { LinkedVideo, VideoLink, VideoVersion } from '../../../../modules/video-intake/src/library-contract';
+import { project, testCatalog } from './fixtures';
+import { fakeLibrary, linked } from './linked-phone';
+
+const { files, phoneLibrary } = vi.hoisted(() => ({
+  files: new Set<string>(),
+  phoneLibrary: { now: null as null | Record<string, unknown> },
+}));
+vi.mock('expo-file-system', () => ({
+  File: class {
+    uri: string;
+    parentDirectory = { create: () => {} };
+    constructor(...parts: string[]) {
+      this.uri = parts.join('/');
+    }
+    get exists() {
+      return files.has(this.uri);
+    }
+    moveSync(to: { uri: string }) {
+      files.delete(this.uri);
+      files.add(to.uri);
+      this.uri = to.uri;
+    }
+    delete() {
+      files.delete(this.uri);
+    }
+  },
+  Directory: class {
+    exists = false;
+  },
+  Paths: { document: 'documents' },
+}));
+vi.mock('expo-sqlite', () => ({}));
+vi.mock('../../local-user-id', () => ({}));
+vi.mock('../../../../modules/attempt-storage/src', () => ({ attemptStorage: null }));
+vi.mock('../../../../modules/video-intake/src/library', () => ({
+  get videoLibrary() {
+    return phoneLibrary.now;
+  },
+}));
+import { Archive } from '../archive';
+import { subscribeArchive } from '../changes';
+import { planRemoval, removeConfirmed } from '../cleanup';
+
+let library: ReturnType<typeof fakeLibrary>;
+beforeEach(() => {
+  files.clear();
+  library = fakeLibrary();
+  phoneLibrary.now = library;
+});
+const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+async function withVideos(count: number) {
+  const { catalog } = await testCatalog();
+  let isCurrent = true;
+  const archive = new Archive(
+    'me',
+    'owner',
+    'private',
+    catalog,
+    () => isCurrent,
+    async () => {},
+  );
+  const videos = Array.from({ length: count }, (_, index) => linked(String(index), {}, 1_700_000_000_000 + index));
+  videos.forEach((video) => library.videos.set(video.link, video));
+  const ids = (await archive.links.add(videos)).map((saved) => saved?.id ?? '');
+  await archive.finishReview(ids, new Map(ids.map((id) => [id, { project, outcome: 'try' }])));
+  await settled();
+  return { archive, catalog, videos, ids, retire: () => (isCurrent = false) };
+}
+/** An iPhone hands the fields over in another order every time. */
+const shuffled = (video: LinkedVideo): LinkedVideo => ({
+  ...video,
+  version: Object.fromEntries(Object.entries(video.version).reverse()) as VideoVersion,
+});
+
+it('writes and refreshes nothing for videos that stayed the same', async () => {
+  const { archive, catalog, videos } = await withVideos(50);
+  videos.forEach((video) => library.videos.set(video.link, shuffled(video)));
+  const refreshed = vi.fn();
+  const stop = subscribeArchive(refreshed);
+  const statements = vi.spyOn(catalog.db, 'runAsync');
+  await archive.links.look();
+  // Nothing that plays any more, and no reason to say so again and again.
+  library.videos.set('ph://0', linked('0', { width: 0 }));
+  await archive.links.look();
+  await archive.links.look();
+  stop();
+  expect(refreshed).not.toHaveBeenCalled();
+  expect(statements).not.toHaveBeenCalled();
+});
+
+it('looks again on the way back, however long the pictures take', async () => {
+  const { archive, ids } = await withVideos(1);
+  library.still.mockImplementation(() => new Promise(() => {}));
+  await archive.links.wake();
+  library.videos.clear();
+  await archive.links.wake();
+  const [row] = await archive.list(project);
+  expect(row).toMatchObject({ id: ids[0], link: 'gone' });
+});
+
+it('gives the links of many removed videos back in one go', async () => {
+  const { archive, catalog } = await withVideos(30);
+  library.forget.mockClear();
+  const reads = vi.spyOn(catalog.db, 'getAllAsync');
+  const clips = await archive.list(project);
+  await removeConfirmed(archive, await planRemoval(archive, clips.slice(0, 20), false));
+  await settled();
+  expect(library.forget).toHaveBeenCalledOnce();
+  expect(library.forget.mock.calls[0]?.[1]).toHaveLength(20);
+  expect(reads.mock.calls.length).toBeLessThan(6);
+});
+
+it('leaves a picture that is on screen where it is when another one takes its place', async () => {
+  const { archive, ids } = await withVideos(1);
+  const [id = ''] = ids;
+  let made = 0;
+  library.still.mockImplementation(async (_link, { atMs }) => {
+    // The phone's own picture takes longer than a frame.
+    await new Promise((resolve) => setTimeout(resolve, atMs === null ? 10 : 1));
+    const uri = `cache/${(made += 1)}`;
+    files.add(uri);
+    return { uri };
+  });
+  const [, atCover] = await Promise.all([archive.links.stills.fill(), archive.links.stills.get(id, 3000)]);
+  expect(files.has(atCover ?? '')).toBe(true);
+  await archive.links.stills.fill();
+  expect(made).toBe(2);
+});
+
+it('keeps a picture that was stored in the moment the account left', async () => {
+  const { archive, catalog, ids, retire } = await withVideos(1);
+  library.still.mockImplementation(async () => {
+    files.add('cache/still');
+    return { uri: 'cache/still' };
+  });
+  const write = catalog.db.runAsync.bind(catalog.db);
+  vi.spyOn(catalog.db, 'runAsync').mockImplementation(async (...statement) => {
+    const answer = await write(...statement);
+    retire();
+    return answer;
+  });
+  expect(await archive.links.stills.get(ids[0] ?? '', 0)).toBeNull();
+  const stored = await catalog.db.getFirstAsync<{ still: string }>('SELECT still FROM sources', []);
+  expect([...files]).toEqual([`documents/attempt-index/owner/${stored?.still}`]);
+});
+
+it('keeps the cut of a video that is picked again under another address', async () => {
+  const { catalog } = await testCatalog();
+  const archive = new Archive(
+    'me',
+    'owner',
+    'private',
+    catalog,
+    () => true,
+    async () => {},
+  );
+  const at = (link: string, durationMs: number) => ({ ...linked('', { durationMs }), link: link as VideoLink });
+  const [saved] = await archive.links.add([at('content://media/external_primary/video/media/77', 12_000)]);
+  const id = saved?.id ?? '';
+  await archive.finishReview([id], new Map([[id, { project, outcome: 'try' }]]));
+  await archive.update(id, { startMs: 2_000, coverMs: 3_000 });
+  await archive.links.add([at('content://media/picker/0/com.android.providers.media.photopicker/media/77', 12_001)]);
+  expect(await archive.list(project)).toMatchObject([{ startMs: 2_000, coverMs: 3_000, durationMs: 12_000 }]);
+});
+
+it('hears the news of the others when one row is damaged', async () => {
+  const { archive, catalog, ids } = await withVideos(2);
+  await catalog.db.runAsync("UPDATE clips SET payload=json_set(payload,'$.isMirror',7) WHERE id=?", [ids[0] ?? '']);
+  library.videos.set('ph://0', linked('0', { durationMs: 5_000 }));
+  library.videos.set('ph://1', linked('1', { durationMs: 6_000 }));
+  await archive.links.look();
+  const row = await catalog.db.getFirstAsync<{ length: number }>(
+    "SELECT json_extract(payload,'$.durationMs') AS length FROM clips WHERE id=?",
+    [ids[1] ?? ''],
+  );
+  expect(row?.length).toBe(6_000);
+});
+
+it('asks again when videos were picked while the phone was still answering', async () => {
+  const { archive, videos } = await withVideos(1);
+  library.look.mockImplementationOnce(async () => {
+    await archive.links.add(videos);
+    return [{ state: 'gone' }];
+  });
+  await archive.links.look();
+  expect(await archive.list(project)).toMatchObject([{ link: 'here' }]);
+});

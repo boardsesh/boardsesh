@@ -1,4 +1,13 @@
-import { readClip, type Attempt, type AttemptQuery, type Clip, type ProjectKey, type ProjectUsage } from './types';
+import {
+  linkedBytes,
+  readClip,
+  type Attempt,
+  type AttemptQuery,
+  type Clip,
+  type LinkState,
+  type ProjectKey,
+  type ProjectUsage,
+} from './types';
 
 type Bind = string | number | null;
 export type CatalogDb = {
@@ -37,6 +46,23 @@ CREATE TABLE IF NOT EXISTS preferences(key TEXT PRIMARY KEY, setting TEXT NOT NU
 PRAGMA user_version=1;
 COMMIT;`;
 
+/**
+ * Where the video of a row is when it is not a file of ours. Additive to v1 as well: an app from before links
+ * reads the rows and only finds no file. `version` tells an edit in Photos. `copy` is a file that the climber
+ * asked for, at the usual path, made from `copyVersion`. `still` is a file name, `stillOf` what it shows.
+ */
+const SOURCES = `CREATE TABLE IF NOT EXISTS sources (
+  id TEXT PRIMARY KEY NOT NULL,
+  link TEXT,
+  sharedId TEXT,
+  version TEXT,
+  state TEXT NOT NULL,
+  copy TEXT,
+  copyVersion TEXT,
+  still TEXT,
+  stillOf TEXT
+);`;
+
 export type RecordState = 'importing' | 'ready' | 'missing' | 'remote' | 'removing' | 'evicting';
 export type ClipRow = {
   payload: string;
@@ -44,12 +70,18 @@ export type ClipRow = {
   state: RecordState;
   digest: string | null;
   synced: number | null;
+  link?: LinkState | null;
+  copy?: string | null;
 };
-const fields = 'payload,revision,state,digest,synced';
+export const linkOf = (table: 'clips' | 'review') =>
+  `(SELECT state FROM sources WHERE id=${table}.id) AS link,(SELECT copy FROM sources WHERE id=${table}.id) AS copy`;
+export const fields = `payload,revision,state,digest,synced,${linkOf('clips')}`;
 const visible = "state IN ('ready','remote','missing')";
 export const parseRow = (row: ClipRow): Attempt => ({
   ...readClip(JSON.parse(row.payload)),
-  local: row.state === 'ready',
+  local: row.state === 'ready' && (!row.link || row.link === 'here' || row.copy === 'kept'),
+  ...(row.link ? { link: row.link } : {}),
+  ...(row.link && row.copy === 'kept' ? { isKept: true } : {}),
   cloud: row.synced !== null,
   ...(row.synced === null && row.digest !== null ? { transferPending: true } : {}),
   ...(row.state === 'ready' && row.synced === row.revision ? { canEvict: true } : {}),
@@ -90,7 +122,8 @@ export class Catalog {
       BEGIN SELECT RAISE(ABORT, 'Recording still in review'); END;
     CREATE TRIGGER IF NOT EXISTS protect_filed_movie BEFORE INSERT ON review
       WHEN EXISTS(SELECT 1 FROM clips WHERE id=NEW.id)
-      BEGIN SELECT RAISE(ABORT, 'Recording already filed'); END;`);
+      BEGIN SELECT RAISE(ABORT, 'Recording already filed'); END;
+    ${SOURCES}`);
   }
 
   async setting(key: string) {
@@ -187,7 +220,7 @@ export class Catalog {
     return this.db.getAllAsync<ProjectUsage>(
       `SELECT board AS boardName,climb AS climbUuid,
       json_extract(payload,'$.climbName') AS climbName, COUNT(*) AS count,
-      SUM(CASE WHEN state='ready' THEN bytes ELSE 0 END) AS localBytes,
+      SUM(CASE WHEN state='ready' AND bytes>${linkedBytes} THEN bytes ELSE 0 END) AS localBytes,
       SUM(CASE WHEN synced IS NOT NULL THEN bytes ELSE 0 END) AS cloudBytes,
       SUM(sent) AS sends,
       SUM(CASE WHEN state='ready' AND synced=revision THEN bytes ELSE 0 END) AS reclaimable
