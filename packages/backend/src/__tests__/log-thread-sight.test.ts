@@ -228,6 +228,21 @@ describe('blocks and reports about comments', () => {
   });
 });
 
+it('keeps a log to itself that this viewer can’t read, whatever they can watch', async () => {
+  // Can't happen by itself, because a video is as closed as its log. But then it is this that keeps it in.
+  const onWall = await world.addLog(await world.addClimb(world.onWall));
+  await db.update(videos).set({ tickUuid: onWall }).where(eq(videos.id, world.videoId));
+  const log = { ...world.log, entityId: onWall };
+  await world.giveLike(log, 'member');
+  await world.giveComment(log, 'member', 'on the wall');
+  await expect(world.canWatch(world.videoId, viewer(world.people.stranger))).resolves.toBe(true);
+  for (const name of ['stranger', 'signedOut'] as const) {
+    await expect(world.read(world.video, name)).resolves.toEqual(['on the video']);
+    await expect(world.numbers(name)).resolves.toMatchObject({ videoSummary: [1, false], video: [1, false, 1] });
+  }
+  await expect(world.read(world.video, 'insider')).resolves.toEqual(['on the video', 'on the wall']);
+});
+
 it('joins nothing to a log of somebody else that the video names', async () => {
   const theirs = await climbVideoLogs(world).addLog(world.on, { userId: world.people.setter });
   await db.update(videos).set({ tickUuid: theirs }).where(eq(videos.id, world.videoId));
@@ -237,6 +252,44 @@ it('joins nothing to a log of somebody else that the video names', async () => {
   await expect(world.read(world.video, 'owner')).resolves.toEqual(['on the video']);
   await expect(world.read(world.video, 'stranger')).resolves.toEqual([]);
   await expect(world.logExtras([theirs], 'setter')).resolves.toMatchObject([{ videoCount: 0, videos: [] }]);
+});
+
+it('gives the admins’ queue the numbers of the whole conversation, also for a hidden video', async () => {
+  const [second, hidden, alone] = [
+    await world.addVideo({ tickUuid: world.tickUuid }),
+    await world.addVideo({ tickUuid: world.tickUuid, hiddenAt: new Date(), hiddenReason: 'ABUSE' }),
+    await world.addVideo(),
+  ];
+  await world.giveLike(onVideo(second), 'follower');
+  await world.giveLike(onVideo(second), 'member');
+  await world.giveLike(onVideo(hidden), 'pending');
+  const [ofMember] = await db.select().from(schema.comments).where(eq(schema.comments.entityId, world.tickUuid));
+  await db.insert(schema.contentPrivacy).values({
+    entityType: 'comment',
+    entityId: ofMember.uuid,
+    ownerId: world.people.member,
+    audience: 'only_me',
+  });
+  await world.setAudience(world.tickUuid, 'only_me');
+  const queue = async () =>
+    Object.fromEntries(
+      (await world.queue()).items.map(({ video }) => [video.id, [video.likeCount, video.commentCount]]),
+    );
+  await db.update(videos).set({ reviewSince: new Date() }).where(eq(videos.id, world.videoId));
+  const [select, execute] = [vi.spyOn(db, 'select'), vi.spyOn(db, 'execute')];
+  const asked = () => select.mock.calls.length + execute.mock.calls.length;
+  await expect(queue()).resolves.toEqual({ [world.videoId]: [3, 2] });
+  const forOne = asked();
+  await db.update(videos).set({ reviewSince: new Date() });
+  select.mockClear();
+  execute.mockClear();
+  await expect(queue()).resolves.toEqual({
+    [world.videoId]: [3, 2],
+    [second]: [3, 2],
+    [hidden]: [4, 2],
+    [alone]: [0, 0],
+  });
+  expect(asked()).toBe(forOne);
 });
 
 it('asks the same number of queries for one log and for many', async () => {

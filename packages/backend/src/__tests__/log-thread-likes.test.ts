@@ -10,6 +10,7 @@ import { socialVoteQueries } from '../graphql/resolvers/social/votes';
 import { tickMutations } from '../graphql/resolvers/ticks/mutations';
 import { tickQueries } from '../graphql/resolvers/ticks/queries';
 import { onVideo } from '../services/hosted-beta/log-thread';
+import { watchingSwitch } from '../services/hosted-beta/switches';
 import { logThreadWorld, type LogThreadWorld } from './helpers/log-thread-world';
 import { keepVoteCounts } from './helpers/video-likes';
 
@@ -89,6 +90,27 @@ describe('one like for the log and its videos', () => {
     await expect(world.like(world.log, 'stranger')).resolves.toMatchObject({ upvotes: 1, downvotes: 0, userVote: 1 });
     await expectCountsRight();
   });
+
+  it.each(['log', 'video'] as const)(
+    'asks before it holds the %s whether they can watch, and never after',
+    async (end) => {
+      let isHolding = false;
+      const askedWhileHolding: boolean[] = [];
+      const isOnFor = watchingSwitch.isOnFor;
+      vi.spyOn(watchingSwitch, 'isOnFor').mockImplementation((userId) => {
+        askedWhileHolding.push(isHolding);
+        return isOnFor(userId);
+      });
+      const transaction = db.transaction.bind(db);
+      vi.spyOn(db, 'transaction').mockImplementation(async (work, config) => {
+        isHolding = true;
+        return transaction(work, config).finally(() => (isHolding = false));
+      });
+      await expect(world.like(world[end], 'stranger')).resolves.toMatchObject({ upvotes: 1 });
+      expect(askedWhileHolding).toContain(false);
+      expect(askedWhileHolding).not.toContain(true);
+    },
+  );
 
   it('is one when they tap both ends at the same moment', async () => {
     for (let round = 0; round < 8; round += 1) {
