@@ -86,7 +86,7 @@ private nonisolated func observe(
 }
 
 nonisolated enum AttemptEnding {
-  private static let model = SendRanker(
+  static let model = SendRanker(
     version: 3,
     names: [
       "highHand", "overhead", "fall", "rise", "hipRange", "handRange", "pairedAtTop", "handLevel",
@@ -141,11 +141,17 @@ nonisolated enum AttemptEnding {
       }
     }
     var ambiguous = false
-    let result = try reviewPasses { reflected in
+    var reflection: [PoseFrame]?
+    let result = try reviewPasses(wideFinish: { first, second in
+      guard let reflection else { return false }
+      return WideFinish.supports(
+        ending, reflection, aspect: Double(width) / Double(height), first: first, second: second)
+    }) { reflected in
       guard let frames = reflected ? try readEnding(reflected: true) : ending else {
         ambiguous = true
         return nil
       }
+      if reflected { reflection = frames }
       return try sendPreview(
         frames: frames, width: width, height: height,
         start: start, duration: stop - start, fps: 8, revision: VNDetectHumanBodyPoseRequestRevision1, model: model)
@@ -210,7 +216,10 @@ nonisolated enum AttemptEnding {
 
   // For a single-person ending, keep the original score and
   // replay time. A second view can prioritise a replay but cannot confirm a log.
-  static func reviewPasses(_ scan: (Bool) throws -> SendPreview?) throws -> [String: Double] {
+  static func reviewPasses(
+    wideFinish: (SendPreview, SendPreview) -> Bool = { _, _ in false },
+    _ scan: (Bool) throws -> SendPreview?
+  ) throws -> [String: Double] {
     guard let first = try scan(false), let anchor = first.anchor else { return [:] }
     var result = ["anchorMs": (anchor * 1000).rounded()]
     guard let score = first.score else { return result }
@@ -220,7 +229,7 @@ nonisolated enum AttemptEnding {
     do {
       guard let second = try scan(true) else { return [:] }
       if let other = second.anchor, abs(other - anchor) <= 0.25,
-        let support = second.score, (0.8...1).contains(support)
+        let support = second.score, (0.8...1).contains(support) || wideFinish(first, second)
       {
         result["mirrorSupport"] = 1
       }
