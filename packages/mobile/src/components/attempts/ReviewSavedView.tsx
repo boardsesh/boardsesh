@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ComponentType } from 'react';
+import { useCallback, useMemo, type ComponentType, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +15,7 @@ import { SavedPileRow } from './SavedPileRow';
 type Props = {
   archive: Archive;
   count: number;
+  postAction?: ReactNode;
   covers: readonly ReviewClip[];
   piles: readonly SavedPile[];
   /** Videos whose send was logged from here, on the climb they were on. */
@@ -83,6 +84,7 @@ export function ReviewSavedView({
   isBackedUp,
   onOpen,
   onLog,
+  postAction,
   Heading = ClimbHeading,
 }: Props) {
   const { t } = useTranslation('video');
@@ -114,6 +116,7 @@ export function ReviewSavedView({
               </Text>
             )}
           </View>
+          {postAction}
           {missing ? (
             <Text variant="headline" emphasized accessibilityRole="header" color={colors.label} style={styles.missing}>
               {t('bulk.unlogged', { count: missing })}

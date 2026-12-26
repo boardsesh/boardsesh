@@ -80,7 +80,9 @@ These are already used consistently in the catalogs — keep using them so we do
 | Rung (contribution level, "Rung 4") | peldaño (masculine: _Peldaño 4_, _el peldaño 5_) |
 | Taken back (points pill) | Retirados (the points: _12 puntos, retirados_) |
 
-Kept in English by convention (technical board-config terms): **layout**, **set / sets**, **logbook**, **setter**, **beta**.
+Kept in English by convention: **layout**, **set / sets**, **logbook**, **setter**, **beta**, **playlist / playlists**.
+
+Use feminine agreement for **playlist** (see `es/playlists.json`): _la playlist_, _esta playlist_, _las playlists_. Never translate it as _lista de reproducción_.
 
 ## Process
 

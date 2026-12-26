@@ -6,6 +6,15 @@ import { requireOptionalNativeModule } from 'expo-modules-core';
  * Rejects with a fixed code, never a provider exception or a path.
  */
 export interface AttemptStorage {
+  /** Optional iOS-only local review, available with the model in the native build. */
+  reserveEnding?(): string;
+  cancelEnding?(token: string): void;
+  /** Empty results need manual review. An interrupted scanner can retry the same clip. */
+  reviewEnding?(
+    token: string,
+    owner: string,
+    id: string,
+  ): Promise<{ anchorMs?: number; rank?: number; unavailable?: 1 }>;
   directory(owner: string): Promise<string>;
   checksum(owner: string, sourceUri: string): Promise<string>;
   /** Explicit picker or iCloud consent only. False means picker dismissed. */

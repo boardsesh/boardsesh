@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { BackHandler } from 'react-native';
 import { getDatabaseHandle } from '../../db';
 import { attachmentSession } from '../../lib/attempts/attachment-session';
 import type { ReviewClip } from '../../lib/attempts/review';
@@ -9,6 +10,7 @@ import type { Attempt } from '../../lib/attempts/types';
 import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
 import { LogSend } from './LogSend';
 import { openAttempts } from './open-attempts';
+import { useSavedPosts } from '../video-post/use-saved-posts';
 import { ReviewSavedView } from './ReviewSavedView';
 
 export type SavedReview = {
@@ -18,7 +20,14 @@ export type SavedReview = {
   undated: ReadonlySet<string>;
   book: SendBook;
 };
-type Props = { archive: Archive; saved: SavedReview; session?: ReviewSession; onLogged: (send: LoggedSend) => void };
+type Props = {
+  bar?: ReactNode;
+  onBack?: () => void;
+  archive: Archive;
+  saved: SavedReview;
+  session?: ReviewSession;
+  onLogged: (send: LoggedSend) => void;
+};
 type Logging = { pile: SavedPile; at: number };
 
 const backingUp: readonly (string | undefined)[] = ['active', 'current', 'pending'];
@@ -46,9 +55,10 @@ function useSavedClips(archive: Archive, ids: readonly string[]) {
 }
 
 /** What came of the save: every climb leads to its videos, and a send nobody logged can still be logged. */
-export function ReviewSaved({ archive, saved, session, onLogged }: Props) {
+export function ReviewSaved({ archive, saved, session, onLogged, bar, onBack }: Props) {
   const { ids, covers, undated, book } = saved;
   const clips = useSavedClips(archive, ids);
+  const posts = useSavedPosts(archive, clips);
   const [logged, setLogged] = useState<ReadonlySet<string>>(new Set());
   /** Logged since the save. The other videos of that climb are not offered again either. */
   const [sends, setSends] = useState<readonly LoggedSend[]>([]);
@@ -90,9 +100,26 @@ export function ReviewSaved({ archive, saved, session, onLogged }: Props) {
     }
   };
 
+  const inBatch = !!posts.screen;
+  useEffect(() => {
+    if (inBatch || !onBack) {
+      return;
+    }
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      onBack();
+      return true;
+    });
+    return () => back.remove();
+  }, [inBatch, onBack]);
+
+  if (posts.screen) {
+    return posts.screen;
+  }
   return (
     <>
+      {bar}
       <ReviewSavedView
+        postAction={posts.action}
         archive={archive}
         count={ids.length}
         covers={covers}

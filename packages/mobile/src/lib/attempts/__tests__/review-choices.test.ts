@@ -23,6 +23,26 @@ const say = (input: Partial<Parameters<typeof reviewChoices>[0]>) =>
   );
 
 describe('which climbs to offer for a video', () => {
+  it('keeps the lit climb separate from either log when changing a choice', () => {
+    const wall = at('tall', null, null);
+    const match = { suggested: wall, candidates: [at('slab', 't1'), at('tall', 't2')] };
+    const input = { match, recent: [wall] };
+    expect(say(input)).toEqual(['suggested tall', 'nearby slab t1', 'nearby tall t2']);
+    expect(say({ ...input, current: climb('tall', 't2') })).toEqual([
+      'current tall t2',
+      'nearby tall',
+      'nearby slab t1',
+    ]);
+    expect(say({ ...input, current: climb('slab', 't1') })).toEqual([
+      'current slab t1',
+      'nearby tall',
+      'nearby tall t2',
+    ]);
+    const choices = reviewChoices({ ...input, current: wall.project });
+    expect(choices).toHaveLength(3);
+    expect(choices[0]).toMatchObject({ kind: 'current', wallAt: 1, tickAt: null, needsAngle: false });
+  });
+
   it('goes from the likeliest to the least likely and names every log once', () => {
     const match: ReviewMatch = {
       suggested: at('tall', 't1'),

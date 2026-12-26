@@ -16,6 +16,8 @@ export type VideoDraft = {
     edit: VideoEdit;
     current: () => boolean;
     onQueued: (postId: string) => void;
+    /** An in-memory batch opens either a local editor or an already queued copy. */
+    batch?: { kind: 'select'; revisiting: boolean; add: (edit: VideoEdit) => void } | { kind: 'queued'; id: string };
   };
   /** Whose file it still is until it is posted. Without one it is the Post screen's from the start. */
   lender?: { onPosted: () => void };

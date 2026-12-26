@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import * as schema from '@boardsesh/db/schema';
 import { transactionWithAfterCommit } from '../db/after-commit';
@@ -161,6 +161,61 @@ it('keeps waiting, closed, for a log that never came', async () => {
   await expect(world.look('stranger', id, world.on)).resolves.toMatchObject({ link: 'watch' });
 });
 
+describe('a video whose log came later, for something else', () => {
+  it.each(['climb', 'board'])('is as closed as that log, and goes on a fitting one (other %s)', async (other) => {
+    const tickUuid = randomUUID();
+    const id = await world.addVideo({ tickUuid, postedAt: daysAgo(300) });
+    const elsewhere = other === 'climb' ? await world.addClimb() : { ...world.on, boardName: 'tension' };
+    await world.addLog(elsewhere, { uuid: tickUuid });
+    await world.setAudience(tickUuid, 'followers');
+    const fitting = await world.addLog(world.on);
+    await world.expectSight(id, world.on, watchedBy('follower', 'insider', 'owner'));
+    // The one that fits is open to more people.
+    await refitVideos();
+    await expect(world.storedLog(id)).resolves.toBeNull();
+    await expect(world.ownAudience(id)).resolves.toBe('followers');
+    await db.update(schema.hostedBetaVideos).set({ tickUuid }).where(eq(schema.hostedBetaVideos.id, id));
+    await world.setAudience(fitting, 'only_me');
+    await refitVideos();
+    await expect(world.storedLog(id)).resolves.toBe(fitting);
+    await world.expectSight(id, world.on, watchedBy('owner'));
+  });
+
+  it('stays when that is another name of the climb', async () => {
+    const merged = await world.addClimb();
+    await world.mergeInto(world.on, merged);
+    const tickUuid = await world.addLog(merged, { angle: 20 });
+    const id = await world.addVideo({ tickUuid });
+    await world.addLog(world.on);
+    await refitVideos();
+    await expect(world.storedLog(id)).resolves.toBe(tickUuid);
+  });
+
+  it('stays while somebody is changing that log', async () => {
+    const tickUuid = await world.addLog(await world.addClimb());
+    const id = await world.addVideo({ tickUuid });
+    const fitting = await world.addLog(world.on);
+    await db.transaction(async (tx) => {
+      await tx.select().from(ticks).where(eq(ticks.uuid, tickUuid)).for('update');
+      await refitVideos();
+      await expect(world.storedLog(id)).resolves.toBe(tickUuid);
+    });
+    await refitVideos();
+    await expect(world.storedLog(id)).resolves.toBe(fitting);
+  });
+});
+
+it('never keeps the cleanup job from its deletions', async () => {
+  const id = await world.addVideo({ userId: null });
+  await db.execute(sql`ALTER TABLE board_climb_aliases RENAME TO aliases_away`);
+  try {
+    await runHostedBetaCleanup();
+  } finally {
+    await db.execute(sql`ALTER TABLE aliases_away RENAME TO board_climb_aliases`);
+  }
+  await expect(world.row(id)).resolves.toBeUndefined();
+});
+
 it('gets to every video, wherever it starts', async () => {
   const ids = await Promise.all(Array.from({ length: 12 }, () => world.addVideo()));
   const log = await world.addLog(world.on);
@@ -227,6 +282,28 @@ describe('at the same moment', () => {
       return { both: Promise.all([posting, deleting]) };
     });
     await both;
+    await expect(world.storedLog(video.id)).resolves.toBeNull();
+    await expect(world.ownAudience(video.id)).resolves.toBe('only_me');
+  });
+
+  it('a video that is being posted and its log opened to more people', async () => {
+    const closed = await world.addLog(await world.addClimb());
+    const fitting = await world.addLog(world.on);
+    await world.setAudience(closed, 'only_me');
+    await world.setAudience(fitting, 'only_me');
+    // Of another climb, so the video looks for one that is as closed.
+    const video = world.input({ tickUuid: closed });
+    const { posting } = await transactionWithAfterCommit(async (tx) => {
+      await tx.select().from(ticks).where(eq(ticks.uuid, fitting)).for('update');
+      const waits = world.post(video);
+      await untilWaiting(1);
+      await tx
+        .update(schema.contentPrivacy)
+        .set({ audience: 'public' })
+        .where(eq(schema.contentPrivacy.entityId, fitting));
+      return { posting: waits };
+    });
+    await posting;
     await expect(world.storedLog(video.id)).resolves.toBeNull();
     await expect(world.ownAudience(video.id)).resolves.toBe('only_me');
   });

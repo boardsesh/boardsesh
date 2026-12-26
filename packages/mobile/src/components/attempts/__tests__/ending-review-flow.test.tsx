@@ -1,0 +1,89 @@
+// @vitest-environment jsdom
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { Archive } from '../../../lib/attempts/use-archive';
+import { useVideoReview } from '../use-video-review';
+
+const { reviewEnding, matches } = vi.hoisted(() => ({ reviewEnding: vi.fn(), matches: vi.fn() }));
+vi.mock('react-native', () => ({
+  AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },
+}));
+vi.mock('../../../../modules/attempt-storage/src', () => ({
+  attemptStorage: { reserveEnding: () => 'token', cancelEnding: vi.fn(), reviewEnding },
+}));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('../open-intake', () => ({ openIntake: vi.fn(), hadNoPicker: () => false }));
+vi.mock('../../../lib/attempts/use-archive', () => ({ useArchiveRevision: () => 0 }));
+vi.mock('../../../lib/attempts/import-job', () => ({ startImport: vi.fn(), stopImport: vi.fn() }));
+vi.mock('../../../lib/attempts/import-job-state', () => ({
+  importJob: () => null,
+  useImportJob: () => null,
+  isImporting: () => false,
+  hasFailed: () => false,
+}));
+vi.mock('../../../lib/attempts/use-review-matches', () => ({ useReviewMatches: matches }));
+vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn(), hapticSuccess: vi.fn() }));
+afterEach(cleanup);
+
+it('saves only ready results after a check and remembers the position in full-length replays', async () => {
+  const ids = ['no-release', 'possible', 'waiting'];
+  const clips = ids.map((id) => ({ id, filmedMs: 1, durationMs: 20_000, project: null, outcome: null }));
+  const project = (id: string) => ({ tickUuid: id, climbUuid: id, climbName: id });
+  matches.mockReturnValue({
+    matches: new Map(ids.map((id) => [id, { suggested: { project: project(id), tickAt: 2 } }])),
+    outcomes: new Map(ids.map((id) => [id, { outcome: 'send', source: 'log' }])),
+    logs: new Map(),
+    sends: [],
+    recent: [],
+    loading: false,
+    since: 1,
+  });
+  const first = Promise.withResolvers<object>();
+  reviewEnding
+    .mockReturnValueOnce(first.promise)
+    .mockResolvedValueOnce({ anchorMs: 9000, rank: 0.92 })
+    .mockResolvedValueOnce({ unavailable: 1 })
+    .mockResolvedValueOnce({ anchorMs: 6000, rank: 0.1 });
+  const finishReview = vi.fn(async () => {});
+  const archive = {
+    key: 'owner',
+    current: () => true,
+    uri: () => 'file:///movie.mp4',
+    reviewClips: async () => clips,
+    finishReview,
+  } as unknown as Archive;
+  const intent = { archive, mode: 'resume' } as const;
+  const close = vi.fn();
+  const { result } = renderHook(() => useVideoReview(intent, true, close));
+  await waitFor(() => expect(result.current.count).toBe(3));
+  let job: Promise<void> | undefined;
+  act(() => {
+    job = result.current.endings?.start();
+    result.current.finish();
+  });
+  expect(finishReview).not.toHaveBeenCalled();
+  await act(async () => {
+    first.resolve({});
+    await job;
+  });
+  expect(result.current.endings?.interrupted).toBe(true);
+  expect(result.current.count).toBe(2);
+  await act(async () => {
+    await result.current.endings?.start();
+  });
+  expect(result.current.count).toBe(1);
+  act(() => result.current.watchEnding('no-release'));
+  expect(result.current.endingLoop).toBeUndefined();
+  act(() => {
+    result.current.remember(13);
+    result.current.back();
+  });
+  act(() => result.current.watchEnding('no-release'));
+  expect(result.current.initialTime).toBe(13);
+  act(() => result.current.back());
+  await act(async () => result.current.finish());
+  expect(finishReview).toHaveBeenCalledExactlyOnceWith(
+    ['possible'],
+    new Map([['possible', { project: project('possible'), outcome: 'send' }]]),
+  );
+});
