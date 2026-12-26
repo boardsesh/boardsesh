@@ -31,6 +31,52 @@ vi.mock('../../../lib/attempts/use-review-matches', () => ({ useReviewMatches: m
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn(), hapticSuccess: vi.fn() }));
 afterEach(cleanup);
 
+it('restarts recovered loops on automatic advance and strip navigation after watching the full recording', async () => {
+  const project = { tickUuid: 'tick', climbUuid: 'climb', climbName: 'Slab' };
+  const clips = ['normal', 'review'].map((id) => ({ id, filmedMs: 1, durationMs: 20_000, project, outcome: null }));
+  matches.mockReturnValue({
+    matches: new Map(),
+    outcomes: new Map([['review', { outcome: 'send', source: 'log' }]]),
+    logs: new Map(),
+    sends: [],
+    recent: [],
+    loading: false,
+    since: 1,
+  });
+  reviewEnding
+    .mockResolvedValueOnce({ anchorMs: 8_000, rank: 0.3 })
+    .mockResolvedValueOnce({ reviewOnlyStartMs: 12_250 });
+  const archive = {
+    key: 'owner',
+    current: () => true,
+    uri: () => 'file:///movie.mp4',
+    reviewClips: async () => clips,
+  } as unknown as Archive;
+  const intent = { archive, mode: 'resume' } as const;
+  const { result } = renderHook(() => useVideoReview(intent, true, vi.fn()));
+  await waitFor(() => expect(result.current.count).toBe(1));
+  for (const { id } of clips) {
+    act(() => result.current.watch(id));
+    act(() => {
+      result.current.remember(2);
+      result.current.back();
+    });
+  }
+  await act(async () => result.current.endings?.start());
+  expect(result.current.count).toBe(0);
+  act(() => result.current.watch('normal'));
+  expect(result.current.initialTime).toBe(2);
+  act(() => result.current.skip());
+  expect(result.current.reading?.clip.id).toBe('review');
+  expect(result.current.endingLoop).toEqual([12.25, 17.25]);
+  expect(result.current.initialTime).toBe(0);
+  act(() => result.current.remember(18));
+  act(() => result.current.watch('normal'));
+  act(() => result.current.watch('review'));
+  expect(result.current.endingLoop).toEqual([12.25, 17.25]);
+  expect(result.current.initialTime).toBe(0);
+});
+
 it('previews the chosen cut after watching the finish, then keeps it through an explicit Send and Save', async () => {
   const id = 'long';
   const project = { tickUuid: 'tick', climbUuid: 'climb', climbName: 'Slab' };

@@ -4,7 +4,7 @@ import Vision
 // Wrist fallback for private review, using model version 3 from boardsesh-science, native/send-ranker.json.
 // Never bridge images, poses, file paths or account details to the UI.
 nonisolated enum PoseError: Error {
-  case invalidInput, unsupportedTransform, unreadableVideo
+  case invalidInput, unsupportedTransform, unreadableVideo, interruptedAfterPair
 }
 
 nonisolated struct PoseFrame {
@@ -122,14 +122,23 @@ nonisolated enum AttemptEnding {
     let start = max(0, stop - 19)
     let (size, transform) = try await track.load(.naturalSize, .preferredTransform)
     let upright = size.applying(transform)
-    var ending: [PoseFrame] = []
+    let width = Int(abs(upright.width))
+    let height = Int(abs(upright.height))
+    func readEnding(reflected: Bool) throws -> [PoseFrame]? {
+      try sample(asset, track: track, start: start, stop: stop, fps: 8,
+                 orientation: displayOrientation(transform, reflected: reflected),
+                 allowIsolatedPair: !reflected)
+    }
+    guard let ending = try readEnding(reflected: false) else { return [:] }
+    if ending.contains(where: { $0.people > 1 }) {
+      return try isolatedReplay(ending, width: width, height: height, start: start, stop: stop) {
+        try readEnding(reflected: true)
+      }
+    }
     let result = try reviewPasses { reflected in
-      guard let frames = try sample(asset, track: track, start: start, stop: stop, fps: 8,
-                                    orientation: displayOrientation(transform, reflected: reflected))
-      else { return nil }
-      if !reflected { ending = frames }
+      guard let frames = reflected ? try readEnding(reflected: true) : ending else { return nil }
       return try sendPreview(
-        frames: frames, width: Int(abs(upright.width)), height: Int(abs(upright.height)),
+        frames: frames, width: width, height: height,
         start: start, duration: stop - start, fps: 8, revision: VNDetectHumanBodyPoseRequestRevision1, model: model)
     }
     // Reuse the original ending. A second look never supplies a joint or a boundary.
@@ -139,7 +148,48 @@ nonisolated enum AttemptEnding {
     }
   }
 
-  // Only an uncertain ending gets a second read. Keep the original score and
+  // A single ambiguous frame outside the replay can be checked in a reflected
+  // read. Never use either body from that frame or return a rank or a trim.
+  static func isolatedReplay(
+    _ original: [PoseFrame], width: Int, height: Int, start: Double, stop: Double,
+    reflected: () throws -> [PoseFrame]?
+  ) throws -> [String: Double] {
+    guard stop - start >= 5,
+      let index = original.firstIndex(where: { $0.people > 1 }),
+      original[index].people == 2, index > 0, index + 1 < original.count,
+      original[index - 1].people == 1, original[index + 1].people == 1,
+      zip(original, original.dropFirst()).allSatisfy({ $1.t - $0.t <= 0.25 })
+    else { return [:] }
+
+    // Use the ranker's release finder and evidence requirements without the
+    // model. It rejects any further ambiguous frame on either pass.
+    func release(_ frames: [PoseFrame]) throws -> Double? {
+      let preview = try sendPreview(
+        frames: frames, width: width, height: height, start: start, duration: stop - start,
+        fps: 8, revision: VNDetectHumanBodyPoseRequestRevision1)
+      return preview.features == nil ? nil : preview.anchor
+    }
+
+    let suspect = original[index].t
+    var masked = original
+    masked[index] = PoseFrame(t: suspect, people: 0, left: nil, right: nil, torso: nil)
+    guard let anchor = try release(masked) else { return [:] }
+    // Keep the same five-second window as reviewEnding(), including a late
+    // release. Require two sample periods between the suspect frame and loop.
+    let loop = max(0, min((anchor * 1000).rounded() - 3500, (stop * 1000).rounded(.down) - 5000))
+    guard loop >= start * 1000, suspect * 1000 < loop - 250 || suspect * 1000 > loop + 5250
+    else { return [:] }
+
+    try Task.checkCancellation()
+    guard let other = try trackInterruption(sawPair: true, reflected), other.count == original.count, other[index].people == 1,
+      zip(original, other).allSatisfy({ $0.t == $1.t }),
+      let second = try release(other), abs(second - anchor) <= 0.25,
+      loop <= second * 1000, second * 1000 < loop + 5000
+    else { return [:] }
+    return ["reviewOnlyStartMs": loop]
+  }
+
+  // For a single-person ending, keep the original score and
   // replay time. A second view can prioritise a replay but cannot confirm a log.
   static func reviewPasses(_ scan: (Bool) throws -> SendPreview?) throws -> [String: Double] {
     guard let first = try scan(false), let anchor = first.anchor else { return [:] }
@@ -162,6 +212,16 @@ nonisolated enum AttemptEnding {
     return result
   }
 
+  // An interruption after seeing two people must not restore a logbook
+  // default while a retry is pending. Cancellation still belongs to the caller.
+  private static func trackInterruption<T>(sawPair: Bool, _ read: () throws -> T) throws -> T {
+    do {
+      return try read()
+    } catch where sawPair && visionInterrupted(error) {
+      throw PoseError.interruptedAfterPair
+    }
+  }
+
   static func visionInterrupted(_ error: Error) -> Bool {
     let failure = error as NSError
     guard failure.domain == VNErrorDomain else { return false }
@@ -174,7 +234,7 @@ nonisolated enum AttemptEnding {
   // nil means a second person appeared. Never combine observations across views.
   private static func sample(
     _ asset: AVAsset, track: AVAssetTrack, start: Double, stop: Double, fps: Double,
-    orientation: CGImagePropertyOrientation
+    orientation: CGImagePropertyOrientation, allowIsolatedPair: Bool = false
   ) throws -> [PoseFrame]? {
     try Task.checkCancellation()
     let reader = try AVAssetReader(asset: asset)
@@ -194,6 +254,7 @@ nonisolated enum AttemptEnding {
     let request = VNDetectHumanBodyPoseRequest()
     request.revision = VNDetectHumanBodyPoseRequestRevision1
     var frames: [PoseFrame] = []
+    var sawPair = false
     var lastSlot = -1.0
     while let sample = output.copyNextSampleBuffer() {
       try Task.checkCancellation()
@@ -202,11 +263,19 @@ nonisolated enum AttemptEnding {
       let slot = floor((time - start) * fps + 1e-8)
       guard slot > lastSlot else { continue }
       guard let image = sample.imageBuffer else { throw PoseError.unreadableVideo }
-      let frame = try autoreleasepool {
-        try observe(image, at: time, orientation: orientation, request: request)
+      let frame = try trackInterruption(sawPair: sawPair) {
+        try autoreleasepool {
+          try observe(image, at: time, orientation: orientation, request: request)
+        }
       }
-      // A bystander makes the whole selection ambiguous. Stop decoding immediately.
-      if frame.people > 1 { return nil }
+      // Only the first ending pass may look beyond a single two-body frame.
+      // Reflections and the earlier trim scan still stop on any extra person.
+      if frame.people > 1 {
+        guard allowIsolatedPair, !sawPair, frame.people == 2, frames.last?.people == 1 else { return nil }
+        sawPair = true
+      } else if frames.last?.people == 2 && frame.people != 1 {
+        return nil
+      }
       frames.append(frame)
       lastSlot = slot
     }
