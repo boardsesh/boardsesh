@@ -61,6 +61,13 @@ enum IsolatedReplayTests {
 
         do {
             _ = try AttemptEnding.isolatedReplay(original, width: 720, height: 1280, start: 0, stop: 19) {
+                throw PoseError.cooling(sawPair: false)
+            }
+            fatalError("Cooling during reflection must preserve the earlier bystander warning")
+        } catch PoseError.cooling(sawPair: true) {}
+
+        do {
+            _ = try AttemptEnding.isolatedReplay(original, width: 720, height: 1280, start: 0, stop: 19) {
                 throw CancellationError()
             }
             fatalError("The second pass must remain cancellable")

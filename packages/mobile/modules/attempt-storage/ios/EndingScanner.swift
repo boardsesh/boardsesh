@@ -33,6 +33,10 @@ final class EndingScanner: @unchecked Sendable {
             return try await task.value
         } catch is CancellationError {
             return ["unavailable": 1]
+        } catch PoseError.cooling(let sawPair) {
+            var result = ["unavailable": 1.0, "cooling": 1.0]
+            if sawPair { result["reviewOnlyInterrupted"] = 1 }
+            return result
         } catch PoseError.interruptedAfterPair {
             return ["unavailable": 1, "reviewOnlyInterrupted": 1]
         } catch {

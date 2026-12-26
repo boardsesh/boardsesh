@@ -9,6 +9,8 @@ export type EndingReading = {
   rank?: number;
   mirrorSupport?: 1;
   unavailable?: 1;
+  /** The phone paused the batch until the climber retries after cooling down. */
+  cooling?: 1;
   /** Earlier climb for manual review. Only trimStartMs and trimEndMs may accompany this. */
   trimReleaseMs?: number;
   trimStartMs?: number;
@@ -21,6 +23,7 @@ export type EndingReading = {
  * Rejects with a fixed code, never a provider exception or a path.
  */
 export interface AttemptStorage {
+  endingNeedsCooling?(): boolean;
   /** Optional iOS-only local review, available with the model in the native build. */
   reserveEnding?(): string;
   cancelEnding?(token: string): void;

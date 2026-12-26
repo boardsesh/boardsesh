@@ -57,7 +57,9 @@ export function ReviewEndings({
     label = uncertain ? t('bulk.checkFinish') : t('bulk.watchEnding');
   }
   let note = t('bulk.scanNote');
-  if (scan.interrupted) {
+  if (scan.cooling) {
+    note = t('bulk.scanCooling', { checked, total });
+  } else if (scan.interrupted) {
     note = t('bulk.scanInterrupted', { checked, total });
   } else if (done && !running) {
     const previews = [...hints.values()].filter((hint) => hint.loop).length;

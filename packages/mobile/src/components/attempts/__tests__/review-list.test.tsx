@@ -300,6 +300,7 @@ it('opens possible sends without flipping or saving a result', () => {
     isRunning: () => false,
     running: false,
     interrupted: false,
+    cooling: false,
     enabled: true,
     start: vi.fn(),
     stop: vi.fn(),
@@ -421,6 +422,16 @@ it('opens possible sends without flipping or saving a result', () => {
   );
   expect(screen.getByText('bulk.retryScan')).toBeTruthy();
   expect(screen.getByText(/bulk.scanInterrupted/)).toBeTruthy();
+  rerender(
+    <ReviewList
+      {...props}
+      groups={groups}
+      endings={{ ...scan, checked: 1, interrupted: true, cooling: true }}
+      onWatchEnding={open}
+    />,
+  );
+  expect(screen.getByText(/bulk.scanCooling/)).toBeTruthy();
+  expect(screen.queryByText(/bulk.scanInterrupted/)).toBeNull();
   fireEvent.click(screen.getByTestId('review-endings'));
   expect(scan.start).toHaveBeenCalledOnce();
   rerender(

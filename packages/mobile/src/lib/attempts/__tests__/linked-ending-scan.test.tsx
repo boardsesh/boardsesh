@@ -12,6 +12,7 @@ import { reviewSources } from '../review-sources';
 import { versionText } from './linked-phone';
 
 const native = vi.hoisted(() => ({
+  endingNeedsCooling: vi.fn(() => false),
   reserveEnding: vi.fn(() => 'reservation'),
   cancelEnding: vi.fn(),
   reviewOpenEnding: vi.fn<() => Promise<EndingReading>>(),
@@ -76,12 +77,64 @@ function phone() {
     catalog: { db },
     run: (task: () => unknown) => task(),
   } as unknown as Archive;
-  function mount(clips: ReviewClip[] = [read()]) {
-    const logs = new Map([[clip.id, { source: 'log', outcome: 'send' } as const]]);
+  function mount(clips: ReviewClip[] = [read()], outcome: 'try' | 'send' = 'send') {
+    const logs = new Map([[clip.id, { source: 'log', outcome } as const]]);
     return renderHook((items: ReviewClip[]) => useEndingScan(archive, items, true, logs), { initialProps: clips });
   }
   return { mount, read, row, release, openVideo, current, look, uri };
 }
+
+it('pauses before opening Photos, then resumes at that video without losing a completed cut', async () => {
+  const { mount, read, openVideo, release } = phone();
+  const first = { ...clip, id: 'before' };
+  const last = { ...clip, id: 'after' };
+  native.reviewEnding.mockResolvedValueOnce(earlier).mockResolvedValueOnce({});
+  native.reviewOpenEnding.mockResolvedValueOnce(earlier);
+  native.endingNeedsCooling.mockReturnValueOnce(false).mockReturnValueOnce(true);
+  const { result } = mount([first, read(), last]);
+  await act(async () => result.current?.start());
+  expect(result.current).toMatchObject({ checked: 1, total: 3, skipped: 0, interrupted: true, cooling: true });
+  expect(openVideo).not.toHaveBeenCalled();
+  expect(native.reviewEnding).toHaveBeenCalledOnce();
+  act(() => result.current?.trims?.apply());
+  await act(async () => result.current?.start());
+  expect(openVideo).toHaveBeenCalledOnce();
+  expect(release).toHaveBeenCalledOnce();
+  expect(native.reviewEnding.mock.calls.map((args) => args.at(-1))).toEqual(['before', 'after']);
+  expect(result.current).toMatchObject({ checked: 3, interrupted: false, cooling: false });
+  expect(result.current?.trims?.selected).toEqual(new Map([[first.id, trim]]));
+  expect(result.current?.trims?.remaining).toBe(1);
+});
+
+it('releases Photos during a thermal pause and keeps the bystander warning on retry', async () => {
+  const { mount, release } = phone();
+  native.reviewOpenEnding
+    .mockResolvedValueOnce({ cooling: 1, unavailable: 1, reviewOnlyInterrupted: 1 })
+    .mockResolvedValueOnce({ rank: 0.92, anchorMs: 8_000 });
+  const { result } = mount();
+  await act(async () => result.current?.start());
+  expect(result.current).toMatchObject({ checked: 0, interrupted: true, cooling: true });
+  expect(result.current?.defaults.size).toBe(0);
+  expect(release).toHaveBeenCalledOnce();
+  await act(async () => result.current?.start());
+  expect(result.current).toMatchObject({ checked: 1, cooling: false, likely: [] });
+  expect(result.current?.defaults.size).toBe(0);
+  expect(release).toHaveBeenCalledTimes(2);
+});
+
+it.each(['try', 'send'] as const)('keeps a verified replay on a hot retry with a logged %s', async (outcome) => {
+  const { mount, openVideo, read } = phone();
+  native.reviewOpenEnding.mockResolvedValueOnce({ rank: 0.65, anchorMs: 9000, unavailable: 1, cooling: 1 });
+  const { result } = mount([read()], outcome);
+  await act(async () => result.current?.start());
+  expect(result.current?.hints.get(clip.id)?.loop).toEqual([5.5, 10.5]);
+  native.endingNeedsCooling.mockReturnValueOnce(true);
+  await act(async () => result.current?.start());
+  expect(openVideo).toHaveBeenCalledOnce();
+  expect(result.current).toMatchObject({ checked: 0, interrupted: true, cooling: true });
+  expect(result.current?.hints.get(clip.id)?.loop).toEqual([5.5, 10.5]);
+  expect(result.current?.defaults.get(clip.id)?.outcome).toBe(outcome === 'try' ? 'try' : undefined);
+});
 
 it('keeps the local Photos opening through Vision, then saves only the accepted edit', async () => {
   const { mount, read, openVideo, release, uri, row } = phone();
