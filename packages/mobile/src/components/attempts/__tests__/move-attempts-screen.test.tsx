@@ -20,6 +20,7 @@ const { phone, move, chooser, back } = vi.hoisted(() => ({
   chooser: vi.fn(),
   back: new Set<() => boolean>(),
 }));
+vi.mock('../PostedRows', () => import('../../../../test/log-videos-stub'));
 vi.mock('react-native', () => ({
   View: ({ children }: Container) => <div>{children}</div>,
   ScrollView: ({ children }: Container) => <div>{children}</div>,

@@ -717,9 +717,9 @@
     "cloud": "Cloud only",
     "both": "Device and cloud",
     "missing": "File missing",
-    "shared": "Submitted for beta",
+    "shared": "Posted",
     "linked": "In logbook",
-    "private": "Your videos stay private until you choose to share. Select two to compare.",
+    "private": "Only you see these, except those marked Posted.",
     "angles": "All angles",
     "date": "Filter by date",
     "allDates": "Clear date filter",
@@ -761,7 +761,8 @@
     "move": "Change climb",
     "movePosted": "A posted video stays on its climb.",
     "moved_one": "{{count}} video moved to {{name}}",
-    "moved_other": "{{count}} videos moved to {{name}}"
+    "moved_other": "{{count}} videos moved to {{name}}",
+    "notHere": "Posted, not on this phone"
   },
   "archiveCompare": {
     "beta": "Compare with beta",
@@ -890,5 +891,15 @@
     "unlogged_other": "{{count}} sends aren’t in your logbook",
     "logSend": "Log",
     "openSaved": "Opens the videos of this climb"
+  },
+  "log": {
+    "videos_one": "{{count}} video",
+    "videos_other": "{{count}} videos",
+    "privateVideos_one": "{{count}} private video",
+    "privateVideos_other": "{{count}} private videos",
+    "somePrivate_one": "{{videos}}, {{count}} private",
+    "somePrivate_other": "{{videos}}, {{count}} private",
+    "play": "Play video",
+    "show": "Show videos"
   }
 }

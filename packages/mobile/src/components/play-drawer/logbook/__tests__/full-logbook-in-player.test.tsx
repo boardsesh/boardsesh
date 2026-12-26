@@ -8,6 +8,7 @@ import { onDay, SENT } from './helpers/entries';
 import { drawn, list, logbookState, resetFullSheetStubs, sheet } from './helpers/full-sheet-stubs';
 
 const analytics = vi.hoisted(() => ({ track: vi.fn() }));
+vi.mock('../use-own-log-videos', () => import('../../../../../test/log-videos-stub'));
 vi.mock('../../../../lib/analytics', () => ({ track: analytics.track }));
 vi.mock('../../../../hooks/use-privacy-scoped-state', async () => {
   const { useState } = await import('react');
@@ -46,6 +47,7 @@ function Player({ climb }: { climb: Climb }) {
       boardseshActive={false}
       onClose={close}
       onCloseNote={note.close}
+      leaveClimb={noop}
     />
   );
 }

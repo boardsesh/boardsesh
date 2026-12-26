@@ -12,6 +12,7 @@ import { ClimbersCardView } from './ClimbersCardView';
 import { ClimbersSkeleton } from './ClimbersSkeleton';
 import type { ClimberEntry, ClimberLog } from './climber-log-model';
 import { useClimbersCard } from './use-climbers-card';
+import { useClimberVideos } from './use-climber-videos';
 import type { ClimbersCardActions } from './use-climbers-sheets';
 import { useLogWords } from './use-log-words';
 
@@ -65,6 +66,12 @@ export const ClimbersCard = memo(function ClimbersCard({
     },
     [openThread, onOpenProfile],
   );
+  const { renderVideos } = useClimberVideos({
+    boardName,
+    climbUuid,
+    enabled: settled,
+    leaveClimb: actions?.leaveClimb,
+  });
   const renderSocial = useCallback(
     (entry: ClimberEntry) => <ClimberLogSocial log={entry.log} onOpenThread={openThread} onSignIn={onSignIn} />,
     [openThread, onSignIn],
@@ -85,6 +92,7 @@ export const ClimbersCard = memo(function ClimbersCard({
           words={words}
           onPressEntry={pressEntry}
           renderSocial={renderSocial}
+          renderVideos={renderVideos}
           onSeeAll={actions?.onSeeAll ?? noop}
         />
       );

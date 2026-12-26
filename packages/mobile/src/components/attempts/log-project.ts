@@ -19,3 +19,21 @@ export const logProject = (ascent: LogbookGroupUnit): AttemptProject => ({
   sessionId: ascent.sessionId ?? null,
   tickUuid: repeatsOf(ascent) ? null : ascent.uuid,
 });
+
+/** The climb a log is shown on. */
+export type LoggedClimb = { boardName: string; layoutId: number | null; uuid: string; name: string };
+
+/** The same for a log on the climb's own page, whose rows carry no session. */
+export const logOnClimb = (
+  climb: LoggedClimb,
+  log: { uuid: string; angle: number; isMirror: boolean },
+): AttemptProject => ({
+  boardName: climb.boardName,
+  climbUuid: climb.uuid,
+  climbName: climb.name,
+  layoutId: climb.layoutId,
+  angle: log.angle,
+  isMirror: log.isMirror,
+  sessionId: null,
+  tickUuid: log.uuid,
+});

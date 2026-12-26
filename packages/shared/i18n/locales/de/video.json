@@ -717,9 +717,9 @@
     "cloud": "Nur in der Cloud",
     "both": "Gerät und Cloud",
     "missing": "Datei fehlt",
-    "shared": "Als Beta eingereicht",
+    "shared": "Gepostet",
     "linked": "Im Routenbuch",
-    "private": "Deine Videos bleiben privat, bis du sie teilst. Wähle zwei zum Vergleichen aus.",
+    "private": "Nur du siehst diese Videos, außer denen mit „Gepostet“.",
     "angles": "Alle Winkel",
     "date": "Nach Datum filtern",
     "allDates": "Datumsfilter löschen",
@@ -761,7 +761,8 @@
     "move": "Boulder ändern",
     "movePosted": "Ein gepostetes Video bleibt bei seinem Boulder.",
     "moved_one": "{{count}} Video zu {{name}} verschoben",
-    "moved_other": "{{count}} Videos zu {{name}} verschoben"
+    "moved_other": "{{count}} Videos zu {{name}} verschoben",
+    "notHere": "Gepostet, nicht auf diesem Handy"
   },
   "archiveCompare": {
     "beta": "Mit Beta vergleichen",
@@ -890,5 +891,15 @@
     "unlogged_other": "{{count}} Begehungen fehlen in deinem Routenbuch",
     "logSend": "Eintragen",
     "openSaved": "Öffnet die Videos zu diesem Boulder"
+  },
+  "log": {
+    "videos_one": "{{count}} Video",
+    "videos_other": "{{count}} Videos",
+    "privateVideos_one": "{{count}} privates Video",
+    "privateVideos_other": "{{count}} private Videos",
+    "somePrivate_one": "{{videos}}, davon {{count}} privat",
+    "somePrivate_other": "{{videos}}, davon {{count}} privat",
+    "play": "Video abspielen",
+    "show": "Videos anzeigen"
   }
 }

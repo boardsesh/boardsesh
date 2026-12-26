@@ -12,6 +12,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const liveReads = vi.hoisted(() => ({ useMyGrade: vi.fn(), useEffectiveClimbStats: vi.fn() }));
 
+vi.mock('react-native', () => ({
+  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  StyleSheet: { create: (styles: unknown) => styles },
+  Platform: { OS: 'android', select: (options: { default?: unknown }) => options.default },
+}));
+vi.mock('../../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
+vi.mock('../../../climb-videos/use-row-videos', () => import('../../../../../test/log-videos-stub'));
+vi.mock('../../../climb-videos/LogVideoThumb', () => import('../../../../../test/log-videos-stub'));
 vi.mock('../../../../hooks/use-my-grade', () => ({
   useMyGrade: (...args: unknown[]) => {
     liveReads.useMyGrade(...args);

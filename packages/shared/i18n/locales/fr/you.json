@@ -293,6 +293,8 @@
         "gradeStripHint": "Une barre par cotation grimpée pendant la séance.",
         "tickTime": "Heure de chaque bloc",
         "tickTimeHint": "L'en-tête de la séance indique déjà quand tu as commencé et fini.",
+        "videos": "Vidéos",
+        "videosHint": "Une petite image sur chaque bloc qui a des vidéos. Touche-la pour regarder.",
         "restoreDefaults": "Rétablir les réglages par défaut"
       }
     },

@@ -82,6 +82,7 @@ export function LogbookCard({
       >
         <LogbookSection
           climbUuid={climb.uuid}
+          climbName={climb.name}
           boardName={boardName}
           layoutId={layoutId}
           angle={angle}

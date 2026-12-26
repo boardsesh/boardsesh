@@ -20,6 +20,8 @@ export type ClimberNoteRowProps = {
   onPress: (entry: ClimberEntry) => void;
   /** Like and reply, for a log that has them. A slot: the buttons read the network, this row does not. */
   renderSocial?: (entry: ClimberEntry) => ReactNode;
+  /** The videos on the log, or null. A slot too: they are a button of their own, which leaves this page. */
+  renderVideos?: (entry: ClimberEntry) => ReactNode;
   /** The Follow button, where the list offers one. */
   renderFollow?: (entry: ClimberEntry) => ReactNode;
 };
@@ -35,6 +37,7 @@ export const ClimberNoteRow = memo(function ClimberNoteRow({
   noteLines = 3,
   onPress,
   renderSocial,
+  renderVideos,
   renderFollow,
 }: ClimberNoteRowProps) {
   const { t } = useTranslation('session');
@@ -92,6 +95,7 @@ export const ClimberNoteRow = memo(function ClimberNoteRow({
 
   const follow = renderFollow && !anonymous ? renderFollow(entry) : null;
   const socialRow = renderSocial && social ? renderSocial(entry) : null;
+  const videos = renderVideos && !anonymous ? renderVideos(entry) : null;
 
   const resolveRowStyle = () => {
     if (follow) {
@@ -122,8 +126,9 @@ export const ClimberNoteRow = memo(function ClimberNoteRow({
           {rowBody}
         </PressableSurface>
       )}
-      {follow || socialRow ? (
+      {follow || socialRow || videos ? (
         <View style={styles.actions}>
+          {videos ? <View style={styles.videos}>{videos}</View> : null}
           {follow}
           {socialRow}
         </View>
@@ -165,6 +170,13 @@ const styles = StyleSheet.create({
   },
   note: {
     marginTop: spacing[1],
+  },
+  // Under the note and on the line of the buttons, with room around it so it doesn't stick to the next climber.
+  videos: {
+    marginLeft: AVATAR_SIZE + spacing[3],
+    marginRight: 'auto',
+    marginTop: spacing[2],
+    marginBottom: 14,
   },
   actions: {
     flexDirection: 'row',

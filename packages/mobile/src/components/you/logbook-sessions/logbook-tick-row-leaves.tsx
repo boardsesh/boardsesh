@@ -6,6 +6,7 @@
 // through context so the components stay hoisted and keep one identity.
 
 import { createContext, memo, useContext, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 import {
   ClimbGradeView,
   ClimbSubtitleView,
@@ -15,7 +16,10 @@ import {
 } from '../../ClimbListItemContent';
 import type { LogbookTickGrade } from '../logbook-tick-grade';
 
-export type LogbookTickRowGrade = Pick<LogbookTickGrade, 'gradeLabel' | 'gradeColor' | 'consensusGradeLabel'>;
+export type LogbookTickRowGrade = Pick<LogbookTickGrade, 'gradeLabel' | 'gradeColor' | 'consensusGradeLabel'> & {
+  /** The videos of the log, under its grade. Never over the board, which is the climb itself. */
+  picture?: ReactNode;
+};
 
 const LogbookTickGradeContext = createContext<LogbookTickRowGrade | null>(null);
 
@@ -37,8 +41,8 @@ const LogbookTickGradeLeaf = memo(function LogbookTickGradeLeaf({
   setAtAngle,
   reserveSetAngleLine,
 }: ClimbRowGradeLeafProps) {
-  const { gradeLabel, gradeColor } = useLogbookTickGrade();
-  return (
+  const { gradeLabel, gradeColor, picture } = useLogbookTickGrade();
+  const grade = (
     <ClimbGradeView
       label={gradeLabel ?? ''}
       color={gradeColor}
@@ -48,6 +52,21 @@ const LogbookTickGradeLeaf = memo(function LogbookTickGradeLeaf({
       reserveSetAngleLine={reserveSetAngleLine && setAtAngle !== null}
     />
   );
+  return picture ? <GradeOverPicture grade={grade} picture={picture} /> : grade;
+});
+
+/** The session cards' trailing column for a log with videos. */
+export function GradeOverPicture({ grade, picture }: { grade: ReactNode; picture: ReactNode }) {
+  return (
+    <View style={styles.gradeOverPicture}>
+      {grade}
+      {picture}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  gradeOverPicture: { alignItems: 'flex-end', gap: 6 },
 });
 
 /**

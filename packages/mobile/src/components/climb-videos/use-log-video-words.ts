@@ -1,0 +1,37 @@
+import { useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { LogVideos } from '../../lib/climb-videos/log-videos';
+import { useVideoWords } from './use-video-words';
+
+export type LogVideoWords = {
+  /** Said with the row: how many, how many of those are private, and where a single one of their own is. */
+  label: string;
+  /** What the tap does. */
+  action: string;
+  /** Both, for a picture that is a button of its own. */
+  button: string;
+};
+
+/** What a screen reader says about the picture on a log. */
+export function useLogVideoWords(): (videos: LogVideos) => LogVideoWords {
+  const { t } = useTranslation('video');
+  const words = useVideoWords();
+  return useCallback(
+    ({ front, total, privateCount }) => {
+      const count = () => {
+        const all = t('log.videos', { count: total });
+        if (privateCount === 0) {
+          return all;
+        }
+        return privateCount === total
+          ? t('log.privateVideos', { count: total })
+          : t('log.somePrivate', { count: privateCount, videos: all });
+      };
+      const progress = total === 1 && front.kind === 'posted' ? words(front.video)?.spoken : null;
+      const label = [count(), progress].filter(Boolean).join(', ');
+      const action = total === 1 ? t('log.play') : t('log.show');
+      return { label, action, button: [action, label].join(', ') };
+    },
+    [t, words],
+  );
+}

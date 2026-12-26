@@ -28,6 +28,7 @@ const onWriteNote = vi.fn();
 const onNotePromptSeen = vi.fn();
 const onClose = vi.fn();
 const onCloseNote = vi.fn();
+const leaveClimb = vi.fn();
 const noteActions = { onWriteNote, onNotePromptSeen };
 const noteDrafts = {} as NoteDrafts;
 
@@ -43,6 +44,7 @@ const element = (overrides: Partial<SheetOptions> = {}) => (
     boardseshActive={false}
     onClose={onClose}
     onCloseNote={onCloseNote}
+    leaveClimb={leaveClimb}
     {...overrides}
   />
 );

@@ -27,14 +27,21 @@ import { AttachAttempts } from './AttachAttempts';
 import { MoveAttempts } from './MoveAttempts';
 import { Filters } from './AttemptFilters';
 import { AttemptRow } from './AttemptRow';
+import { PostedRows } from './PostedRows';
 import { selectionAfterMark, toggleSelection, type AttemptFilters } from './attempt-view';
 import { useAttempts } from './use-attempts';
 import { WatchAttempt, type Viewing } from './WatchAttempt';
 
-export type MyAttemptsProps = { archive: Archive; project: AttemptProject; onClose: () => void };
+export type MyAttemptsProps = {
+  archive: Archive;
+  project: AttemptProject;
+  /** Starts with this one playing. Back from it is the list. */
+  play?: Attempt;
+  onClose: () => void;
+};
 const key = (attempt: Attempt) => attempt.id;
 
-export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
+export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps) {
   const { t } = useTranslation('video');
   const { t: session } = useTranslation('session');
   const { t: common } = useTranslation('common');
@@ -98,6 +105,14 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
     },
     [archive, run, t],
   );
+
+  const toPlay = useRef(play);
+  useEffect(() => {
+    if (toPlay.current) {
+      watch(toPlay.current);
+      toPlay.current = undefined;
+    }
+  }, [watch]);
 
   const attach = useCallback(
     (tickUuid: string | null) => {
@@ -271,6 +286,7 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
                   setFilters(nextFilters);
                 }}
               />
+              <PostedRows project={project} filters={filters} />
             </View>
           }
           ListEmptyComponent={

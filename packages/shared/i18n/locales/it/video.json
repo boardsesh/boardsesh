@@ -717,9 +717,9 @@
     "cloud": "Solo nel cloud",
     "both": "Dispositivo e cloud",
     "missing": "File mancante",
-    "shared": "Proposto come beta",
+    "shared": "Pubblicato",
     "linked": "Nel diario",
-    "private": "I tuoi video restano privati finché non scegli di condividerli. Selezionane due per confrontarli.",
+    "private": "Li vedi solo tu, tranne quelli con scritto «Pubblicato».",
     "angles": "Tutte le inclinazioni",
     "date": "Filtra per data",
     "allDates": "Rimuovi filtro data",
@@ -761,7 +761,8 @@
     "move": "Cambia blocco",
     "movePosted": "Un video pubblicato resta sul suo blocco.",
     "moved_one": "{{count}} video spostato su {{name}}",
-    "moved_other": "{{count}} video spostati su {{name}}"
+    "moved_other": "{{count}} video spostati su {{name}}",
+    "notHere": "Pubblicato, non su questo telefono"
   },
   "archiveCompare": {
     "beta": "Confronta con una beta",
@@ -890,5 +891,15 @@
     "unlogged_other": "{{count}} ripetizioni non sono nel tuo diario",
     "logSend": "Registra",
     "openSaved": "Apre i video di questo blocco"
+  },
+  "log": {
+    "videos_one": "{{count}} video",
+    "videos_other": "{{count}} video",
+    "privateVideos_one": "{{count}} video privato",
+    "privateVideos_other": "{{count}} video privati",
+    "somePrivate_one": "{{videos}}, {{count}} privato",
+    "somePrivate_other": "{{videos}}, {{count}} privati",
+    "play": "Riproduci video",
+    "show": "Mostra i video"
   }
 }

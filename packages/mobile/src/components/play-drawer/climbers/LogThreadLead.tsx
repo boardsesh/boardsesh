@@ -17,6 +17,8 @@ export type LogThreadLeadProps = {
   words: LogWords;
   /** Opens the climber's profile. Left out on the viewer's own log. */
   onOpenProfile?: (userId: string) => void;
+  /** The videos on the log. A slot as well. */
+  videos?: ReactNode;
   /** The like button. A slot: it reads the network, this block does not. */
   social?: ReactNode;
 };
@@ -26,7 +28,13 @@ export type LogThreadLeadProps = {
  * of the note. A log with no note says so in nothing at all; it can still be
  * liked and replied to.
  */
-export const LogThreadLead = memo(function LogThreadLead({ log, words, onOpenProfile, social }: LogThreadLeadProps) {
+export const LogThreadLead = memo(function LogThreadLead({
+  log,
+  words,
+  onOpenProfile,
+  videos,
+  social,
+}: LogThreadLeadProps) {
   const { t } = useTranslation('session');
   const { systemColors } = useTheme();
   const name = log.userDisplayName || t('mobile.climberLogs.unknownClimber');
@@ -69,6 +77,7 @@ export const LogThreadLead = memo(function LogThreadLead({ log, words, onOpenPro
         <View style={styles.climber}>{climber}</View>
       )}
       {note ? <Text variant="body">{note}</Text> : null}
+      {videos ? <View style={styles.videos}>{videos}</View> : null}
       {social ? <View style={styles.social}>{social}</View> : null}
     </View>
   );
@@ -103,6 +112,9 @@ const styles = StyleSheet.create({
   name: {
     flex: 1,
     minWidth: 0,
+  },
+  videos: {
+    alignItems: 'flex-start',
   },
   social: {
     flexDirection: 'row',

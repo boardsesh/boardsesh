@@ -47,6 +47,7 @@ export function useEveryoneLogs({
   isAuthenticated,
   visible,
   columns,
+  hasVideo,
 }: {
   boardName: string;
   climbUuid: string | null;
@@ -55,6 +56,8 @@ export function useEveryoneLogs({
   isAuthenticated: boolean;
   visible: boolean;
   columns: 1 | 2;
+  /** A log with a video gets a row of its own, note or not. */
+  hasVideo?: (log: ClimberLog) => boolean;
 }): EveryoneLogs {
   const { userId } = useStoredUserId(isAuthenticated);
   const viewerId = isAuthenticated ? userId : undefined;
@@ -109,6 +112,7 @@ export function useEveryoneLogs({
       others: resolveOthers(),
       viewerId,
       columns,
+      hasVideo,
       context: { boardName, followedUserIds, sharedSendsByUser: indexSharedSends(sharedSendsLogs) },
     });
   }, [
@@ -123,6 +127,7 @@ export function useEveryoneLogs({
     sharedSendsLogs,
     viewerId,
     columns,
+    hasVideo,
     boardName,
     followedUserIds,
   ]);

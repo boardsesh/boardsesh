@@ -48,6 +48,8 @@ export type LogbookFullSheetViewProps = {
   onOpenDays: (dayKeys: readonly string[]) => void;
   onWriteNote: (entry: LogbookEntry) => void;
   onNotePromptSeen: (entry: LogbookEntry) => void;
+  /** The videos on a log, or null. */
+  renderVideos?: (entry: LogbookEntry) => ReactNode;
   onClose: () => void;
   onFullyDismissed?: () => void;
   onPresented?: () => void;
@@ -80,6 +82,7 @@ export const LogbookFullSheetView = forwardRef<ManagedSheetHandle, LogbookFullSh
       onOpenDays,
       onWriteNote,
       onNotePromptSeen,
+      renderVideos,
       onClose,
       onFullyDismissed,
       onPresented,
@@ -127,6 +130,7 @@ export const LogbookFullSheetView = forwardRef<ManagedSheetHandle, LogbookFullSh
                 boardName={boardName}
                 onWriteNote={onWriteNote}
                 onNotePromptSeen={onNotePromptSeen}
+                renderVideos={renderVideos}
               />
             );
           case 'run':
@@ -149,6 +153,7 @@ export const LogbookFullSheetView = forwardRef<ManagedSheetHandle, LogbookFullSh
         onOpenDays,
         onWriteNote,
         promptUuid,
+        renderVideos,
         showMirrorTag,
         stacked,
         t,

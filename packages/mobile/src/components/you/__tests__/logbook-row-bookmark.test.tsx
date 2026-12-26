@@ -8,6 +8,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bookmarkProps } from '../../../../test/climb-later-bookmark-stub';
 
 const shell = vi.hoisted(() => ({ renders: 0 }));
+vi.mock('../../climb-videos/use-row-videos', () => import('../../../../test/log-videos-stub'));
+vi.mock('../../climb-videos/LogVideoThumb', () => import('../../../../test/log-videos-stub'));
+vi.mock('../../climb-videos/use-log-extras', () => import('../../../../test/log-videos-stub'));
+vi.mock('../../climb-videos/use-log-videos', () => import('../../../../test/log-videos-stub'));
 vi.mock('react-native', () => ({
   Platform: { OS: 'android', select: (options: { default?: unknown }) => options.default },
   View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,

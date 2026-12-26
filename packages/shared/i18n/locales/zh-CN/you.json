@@ -293,6 +293,8 @@
         "gradeStripHint": "活动中你爬过的每个难度一条柱。",
         "tickTime": "每条线路的时间",
         "tickTimeHint": "活动标题已经显示你开始和结束的时间。",
+        "videos": "视频",
+        "videosHint": "有视频的线路旁会显示一张小图，点一下即可观看。",
         "restoreDefaults": "恢复默认"
       }
     },

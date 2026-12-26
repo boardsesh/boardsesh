@@ -43,6 +43,8 @@ export type SessionHistoryRowFallback = {
   subtitle: string;
   gradeLabel: string | null;
   gradeColor: string | undefined;
+  /** The videos of this tick, after the grade. */
+  picture?: ReactNode;
 };
 
 export type SessionHistoryRowViewProps = {
@@ -96,6 +98,7 @@ export const SessionHistoryRowView = memo(function SessionHistoryRowView({
               </Text>
             </View>
           ) : null}
+          {fallback.picture}
         </>
       )}
     </>
