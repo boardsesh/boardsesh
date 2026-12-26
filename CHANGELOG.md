@@ -12,6 +12,11 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Likes and comments on your beta video and on your log are now one and the same ([#9303](https://github.com/boardsesh/boardsesh/pull/9303))
+  See likes and comments on every climb in your logbook
+  Reply to comments on a log, and remove ones you don't want on yours
+- See which climbs in your logbook have a video, and tap the picture to watch ([#9297](https://github.com/boardsesh/boardsesh/pull/9297))
+  Your saved attempts show there too, stacked with a number
 - Find likely sends on your iPhone and replay the last move. ([#9294](https://github.com/boardsesh/boardsesh/pull/9294))
   Confirm which climb was lit even if you logged it late.
   Choose the sends you want to post together and share individual clips to Instagram.

@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import type { Comment } from '@boardsesh/shared-schema';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { putIn, refreshCounts, repliesKey, takeOut, threadKey } from '../comment-cache';
+import { putIn, refreshAfterComment, repliesKey, takeOut, threadKey } from '../comment-cache';
 
 const on = { entityType: 'climb_video', entityId: 'v' } as const;
 const comment = (uuid: string, more: Partial<Comment> = {}): Comment =>
@@ -86,11 +86,11 @@ describe('putIn', () => {
   });
 });
 
-describe('refreshCounts', () => {
+describe('refreshAfterComment', () => {
   it('asks again for the thread and the feeds that count it', () => {
     client.setQueryData(['activityFeed'], {});
     client.setQueryData(['sessionGroupedFeed'], {});
-    refreshCounts(client, on, -1);
+    refreshAfterComment(client, on);
     const isOld = (key: readonly unknown[]) => client.getQueryState(key)?.isInvalidated;
     expect([threadKey(on), repliesKey(on, 'a'), ['activityFeed'], ['sessionGroupedFeed']].map(isOld)).toEqual([
       true,

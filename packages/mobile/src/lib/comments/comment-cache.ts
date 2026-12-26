@@ -1,8 +1,10 @@
-import type { QueryClient } from '@tanstack/react-query';
+import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import type { Comment } from '@boardsesh/shared-schema';
-import { refreshVideoLists } from '../climb-videos/video-lists';
-import { patchTickSocial } from '../graphql/hooks/tick-social-cache';
+import { placesOf, refreshPlaces } from '../climb-videos/one-conversation';
 import type { CommentedOn } from './comment-requests';
+
+// A log and its videos have the same comments, and this phone can have read them at either end. So what is written
+// or read here goes for every place of the conversation. A list itself is always kept under the end it came from.
 
 // Every query about the comments on one thing starts with this, so a block (`their-rows.ts`) and a new comment
 // (`useAddComment`) reach them all.
@@ -39,7 +41,9 @@ const listsIn = (answer: unknown): (readonly Comment[])[] => {
 
 /** Everything of this thread that the phone has, replies too. */
 export const commentsHere = (client: Pick<QueryClient, 'getQueriesData'>, on: CommentedOn): readonly Comment[] =>
-  client.getQueriesData<unknown>({ queryKey: commentsKey(on) }).flatMap(([, answer]) => listsIn(answer).flat());
+  placesOf(on)
+    .flatMap((place) => client.getQueriesData<unknown>({ queryKey: commentsKey(place) }))
+    .flatMap(([, answer]) => listsIn(answer).flat());
 
 /** Whether the phone has the first of the comments, or of the replies to one. */
 export const hasNewest = (
@@ -74,10 +78,10 @@ function putBackIn(now: readonly Comment[], was: readonly Comment[], comment: Co
  */
 export async function takeOut(client: Client, on: CommentedOn, comment: Comment): Promise<() => void> {
   const { uuid, parentCommentUuid } = comment;
-  const queryKey = commentsKey(on);
+  const keys = placesOf(on).map(commentsKey);
   // An answer from before would bring it back.
-  await client.cancelQueries({ queryKey });
-  const before = client.getQueriesData<unknown>({ queryKey });
+  await Promise.all(keys.map((queryKey) => client.cancelQueries({ queryKey })));
+  const before = keys.flatMap((queryKey) => client.getQueriesData<unknown>({ queryKey }));
   const take: Change = (comments) =>
     comments.flatMap((each) => {
       if (each.uuid === uuid) {
@@ -102,8 +106,12 @@ export async function takeOut(client: Client, on: CommentedOn, comment: Comment)
 export function putIn(client: Client, on: CommentedOn, comment: Comment): void {
   const { parentCommentUuid } = comment;
   const add: Change = (comments) => [comment, ...comments.filter(({ uuid }) => uuid !== comment.uuid)];
-  const list = parentCommentUuid ? repliesKey(on, parentCommentUuid) : threadKey(on);
-  for (const [key, answer] of client.getQueriesData<unknown>({ queryKey: list })) {
+  const places = placesOf(on);
+  const listsOf = (keyOf: (place: CommentedOn) => QueryKey) =>
+    places.flatMap((place) => client.getQueriesData<unknown>({ queryKey: keyOf(place) }));
+  for (const [key, answer] of listsOf((place) =>
+    parentCommentUuid ? repliesKey(place, parentCommentUuid) : threadKey(place),
+  )) {
     const { pages } = (answer ?? {}) as { pages?: readonly unknown[] };
     // The newest is on the first page.
     const next = pages
@@ -114,31 +122,31 @@ export function putIn(client: Client, on: CommentedOn, comment: Comment): void {
   if (parentCommentUuid) {
     const count: Change = (comments) =>
       comments.map((each) => (each.uuid === parentCommentUuid ? { ...each, replyCount: each.replyCount + 1 } : each));
-    for (const [key, answer] of client.getQueriesData<unknown>({ queryKey: threadKey(on) })) {
+    for (const [key, answer] of listsOf(threadKey)) {
       client.setQueryData(key, changed(answer, count));
     }
   }
 }
 
 /** What this phone has of the thread may not be how it is, so it is asked for again. */
-export function refreshThread(client: Pick<QueryClient, 'invalidateQueries'>, on: CommentedOn): void {
-  void client.invalidateQueries({ queryKey: commentsKey(on) });
-  if (on.entityType === 'climb_video') {
-    refreshVideoLists(client);
+export function refreshThread(client: QueryClient, on: CommentedOn): void {
+  const places = placesOf(on);
+  for (const place of places) {
+    void client.invalidateQueries({ queryKey: commentsKey(place) });
+  }
+  if (places.some(({ entityType }) => entityType === 'climb_video')) {
+    refreshPlaces(client, places);
   }
 }
 
 /**
- * Comments came or went, so everything that shows them or counts them is old. Less than 0 for ones that went.
- * Without `withThread` the comments themselves wait for a later one.
+ * Comments came or went, so everything that shows them is old. The number is `countComments`' to change. Without
+ * `withThread` the comments themselves wait for a later one.
  */
-export function refreshCounts(client: QueryClient, on: CommentedOn, by: number, withThread = true): void {
+export function refreshAfterComment(client: QueryClient, on: CommentedOn, withThread = true): void {
   if (withThread) {
     refreshThread(client, on);
   }
   void client.invalidateQueries({ queryKey: ['activityFeed'] });
   void client.invalidateQueries({ queryKey: ['sessionGroupedFeed'] });
-  if (on.entityType === 'tick') {
-    patchTickSocial(client, on.entityId, { addedReplies: by });
-  }
 }

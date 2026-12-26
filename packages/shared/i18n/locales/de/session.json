@@ -399,8 +399,6 @@
       "sharedSends_other": "{{count}} gemeinsame Begehungen",
       "likeCount_one": "{{count}} Like",
       "likeCount_other": "{{count}} Likes",
-      "replyCount_one": "{{count}} Antwort",
-      "replyCount_other": "{{count}} Antworten",
       "quiet": "Noch niemand hat geschrieben, wie er sich klettert.",
       "likeYouHeading": "Klettern wie du",
       "likeYouEmpty": "Hier hat noch niemand dieselben Boulder getoppt wie du.",
@@ -416,7 +414,7 @@
       "filterEmpty": "Keine Einträge passen zu diesen Filtern.",
       "followRequested": "Angefragt",
       "rowA11y": "{{name}}, {{result}}. Öffnet das Profil.",
-      "openLogA11y": "{{name}}, {{result}}. Öffnet den Eintrag und die Antworten.",
+      "openLogA11y": "{{name}}, {{result}}. Öffnet den Eintrag und die Kommentare.",
       "unknownClimber": "Kletterer*in",
       "everyone": {
         "title": "Alle anderen",
@@ -427,12 +425,12 @@
         "loadMoreError": "Weitere Einträge konnten nicht geladen werden."
       },
       "thread": {
-        "title": "Antworten",
-        "empty": "Noch keine Antworten. Frag nach der Beta.",
-        "emptyOwn": "Noch keine Antworten.",
-        "placeholder": "Antwort schreiben …",
-        "signIn": "Melde dich an, um zu liken und zu antworten.",
-        "openOwnA11y": "{{summary}}. Öffnet deinen Eintrag und die Antworten."
+        "title": "Kommentare",
+        "empty": "Noch keine Kommentare. Frag nach der Beta.",
+        "emptyOwn": "Noch keine Kommentare.",
+        "placeholder": "Kommentar schreiben …",
+        "signIn": "Melde dich an, um zu liken und zu kommentieren.",
+        "openOwnA11y": "{{summary}}. Öffnet deinen Eintrag und die Kommentare."
       }
     },
     "anonymous": {

@@ -1,8 +1,7 @@
-import type { SessionFeedItem, SessionFeedTickHighlight, SocialEntityType } from '@boardsesh/shared-schema';
-import type { BottomSheet } from '../sheet-presentation';
+import type { SessionFeedItem, SessionFeedTickHighlight } from '@boardsesh/shared-schema';
 import { FlashList } from '@shopify/flash-list';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
@@ -23,13 +22,12 @@ import { EmptyState } from '../EmptyState';
 import { Card } from '../Card';
 import { OfflineState } from '../OfflineState';
 import { useSessionWorkoutHeadlines } from '../session/workout/use-session-workout-view';
-import { CommentSheet } from './CommentSheet';
 import { FeedSectionLabel } from './FeedSectionLabel';
 import { SessionFeedCard } from './SessionFeedCard';
 import { SessionsFeedHeader } from './SessionsFeedHeader';
+import { useFeedThread } from './use-feed-thread';
 
 type FeedRow = { type: 'header'; bucket: FeedRecencyBucket } | { type: 'session'; item: SessionFeedItem };
-type CommentTarget = { entityId: string; entityType: SocialEntityType };
 
 type TFunc = (key: string) => string;
 const PENDING_SKELETON_KEYS = ['session-skeleton-1', 'session-skeleton-2'];
@@ -120,8 +118,7 @@ export function SessionsTab({ userId, topInset = 0, scrollEdge }: SessionsTabPro
   const bottomChrome = useBottomChromeMetrics();
   const paddingBottom = bottomChrome.scrollBottomPadding + spacing[4];
 
-  const commentSheetRef = useRef<BottomSheet | null>(null);
-  const [commentTarget, setCommentTarget] = useState<CommentTarget | null>(null);
+  const { openThread, threadSheet } = useFeedThread(userId);
 
   // `includeDailyHighlights` is what surfaces climbs logged WITHOUT an explicit
   // session — they come back as `daily:<userId>:<date>` groups. Sessions are
@@ -201,11 +198,6 @@ export function SessionsTab({ userId, topInset = 0, scrollEdge }: SessionsTabPro
   );
   const workoutHeadlines = useSessionWorkoutHeadlines(sessionIdPages);
 
-  const handleOpenComments = useCallback((entityId: string, entityType: SocialEntityType) => {
-    setCommentTarget({ entityId, entityType });
-    commentSheetRef.current?.snapToIndex(0);
-  }, []);
-
   const handleOpenSession = useCallback(
     (session: SessionFeedItem) => {
       navigateToSessionFeedItem(router, session, '/profile/session/[sessionId]');
@@ -228,14 +220,14 @@ export function SessionsTab({ userId, topInset = 0, scrollEdge }: SessionsTabPro
         <SessionFeedCard
           session={row.item}
           voteSummary={summaryMap.get(`${row.item.socialEntityType}:${row.item.socialEntityId}`)}
-          onOpenComments={handleOpenComments}
+          onOpenComments={openThread}
           onPress={handleOpenSession}
           onOpenClimb={handleOpenClimb}
           workoutHeadline={workoutHeadlines.get(row.item.sessionId)}
         />
       );
     },
-    [handleOpenComments, handleOpenSession, summaryMap, t, handleOpenClimb, workoutHeadlines],
+    [openThread, handleOpenSession, summaryMap, t, handleOpenClimb, workoutHeadlines],
   );
 
   // The feed rollup, shown when there are sessions. Memoized so FlashList doesn't
@@ -320,12 +312,7 @@ export function SessionsTab({ userId, topInset = 0, scrollEdge }: SessionsTabPro
           />
         }
       />
-      <CommentSheet
-        sheetRef={commentSheetRef}
-        entityId={commentTarget?.entityId ?? null}
-        entityType={commentTarget?.entityType ?? 'session'}
-        onClose={() => setCommentTarget(null)}
-      />
+      {threadSheet}
     </View>
   );
 }
