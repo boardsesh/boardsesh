@@ -61,7 +61,8 @@ describe('posting a video', () => {
     await expect(post(makeInput())).rejects.toMatchObject(needsRules);
     await expect(post(input)).resolves.toMatchObject({ state: 'UPLOADING' });
     await accept();
-    await expect(post(makeInput())).resolves.toMatchObject({ state: 'UPLOADING' });
+    const next = { ...makeInput(), ...(await world.addClimb()) };
+    await expect(post(next)).resolves.toMatchObject({ state: 'UPLOADING' });
     // What they agreed to before stays written down.
     expect(await accepted()).toHaveLength(2);
   });

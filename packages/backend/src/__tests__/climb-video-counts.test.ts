@@ -54,7 +54,8 @@ it('counts a posted video once, and once more when it is live', async () => {
 });
 
 it('counts a failure with its reason, and nothing for one that is deleted', async () => {
-  const [unreadable, late, unwanted] = [makeInput(), makeInput(), makeInput()];
+  const onNewClimb = async () => ({ ...makeInput(), ...(await world.addClimb()) });
+  const [unreadable, late, unwanted] = [await onNewClimb(), await onNewClimb(), await onNewClimb()];
   for (const input of [unreadable, late, unwanted]) {
     await post(input);
   }

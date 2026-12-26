@@ -128,7 +128,7 @@ leave posted videos out.
 | `CLIMB_VIDEO_RULES` | A new video, and the climber has not agreed to the [rules](#the-rules) that count now. The same request works once they have |
 | `CLIMB_VIDEO_LIMIT` | One of the [limits](#limits) |
 | `CLIMB_VIDEO_LOG` | From `setClimbVideoLog`: this is no log of theirs on this climb. From `setContentAudience`: the log of this video isn't here |
-| `CLIMB_VIDEO_SLOT_TAKEN` | A hosted send already exists on this climb. Open that video to remove it before posting a replacement |
+| `CLIMB_VIDEO_SLOT_TAKEN` | The climber already has a [video on this climb](#one-video-on-a-climb). The same request works once they delete that one |
 | `CLIMB_VIDEO_ID_REUSED` | The id belongs to another account, other input or a pilot clip. The answer does not say which |
 | `CLIMB_VIDEO_BUSY` | The Worker did not answer. The same request can work in a moment |
 | `CLIMB_VIDEO_POSTING_STOPPED` | An admin stopped this climber posting, see [video-moderation.md](../product/video-moderation.md#for-admins) |
@@ -306,16 +306,10 @@ Per account. The numbers are in `packages/backend/src/graphql/resolvers/climb-vi
 
 | Limit | Why |
 |---|---|
+| One video on a climb, see [below](#one-video-on-a-climb) | Storage and encoding. Failed and deleted ones don't count |
 | 200 videos in total | Storage. Failed and deleted ones don't count |
 | 20 started in 24 hours | More than a long day of climbing. Failed and deleted ones don't count |
 | 40 tries to start one, from midnight to midnight UTC | Whatever became of them, because each can use the encoder that everybody shares |
-
-The separate `HOSTED_BETA_ONE_SEND_PER_CLIMB=true` switch is **off by default**. Turn it on across
-the backend fleet before offering the private library’s `attempt-publish` flag. It applies to every new
-upload, from every client. Under the same account lock as the other limits, the first pending or live video
-takes the slot on that board and climb, across angles and mirrors. Failed or deleted uploads release it.
-Existing videos stay in place. Resuming an upload by id still works. Turning the switch off restores the
-pilot admission policy without changing any files.
 
 40 is twice the 20 that may stay, so every video of a full day can be redone once. What it can cost, with two
 encoders running side by side:
@@ -327,6 +321,23 @@ encoders running side by side:
 
 Lower the number when the oldest message in the encode queue is regularly older than 30 minutes and it is one
 climber's doing.
+
+#### One video on a climb
+
+Always on, for every app that posts. A climber has one video on a climb, whatever the angle and whichever way
+round. The first one that comes in takes the place, also while it is still uploading, and another one is refused
+with `CLIMB_VIDEO_SLOT_TAKEN`. Nothing replaces a video by itself.
+
+- The place is free again when the climber deletes the video, or when it fails. One that we took down keeps
+  the place until it is deleted.
+- Asking again with the id of a video that is there carries on with that video.
+- A post that is refused for this counts as one of the 40 tries.
+- Videos from before this rule stay, also several on one climb. A new one is taken once they are all gone.
+- Pilot clips don't count, and the pilot doesn't ask.
+- The place goes by the uuid of the climb. When two climbs were merged, both uuids still have a place.
+- The app says "One send per climb" and offers **Try again**. An app from before 26 December 2026 doesn't know
+  the code. It takes the refusal for a lost connection, tries again for about two minutes and then says that the
+  connection kept dropping. Only testers could post back then.
 
 ### Watching videos on a climb
 

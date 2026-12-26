@@ -31,9 +31,15 @@ const outcome = (call: Promise<unknown>) =>
     ({ extensions, message }: GraphQLError) => extensions?.code ?? message,
   );
 
+/** A new video, on a climb that has none yet. */
+const newInput = async () => {
+  const file = { id: randomUUID(), angle: 40, isMirror: false, bytes: 4, muted: false };
+  return { ...(await world.addClimb()), ...file };
+};
+
 /** Everything a phone can ask for, one by one. */
 async function tryAll(ctx: ConnectionContext, videoId: string) {
-  const input = { ...world.on, id: randomUUID(), angle: 40, isMirror: false, bytes: 4, muted: false };
+  const input = await newInput();
   const onClimb = await climbVideoQueries.climbVideos(null, world.on, ctx);
   const onProfile = await climbVideoQueries.userVideos(null, { userId: world.people.owner }, ctx);
   return {
@@ -163,7 +169,7 @@ describe('what each switch turns off', () => {
 
   it('posting: every new video, and going on with one that is under way', async () => {
     const id = await world.addVideo();
-    const input = { ...world.on, id: randomUUID(), angle: 40, isMirror: false, bytes: 4, muted: false };
+    const input = await newInput();
     vi.stubEnv('FEATURE_FLAG_OVERRIDES', `${POSTING},${WATCHING}`);
     await climbVideoMutations.postClimbVideo(null, { input }, climber());
     vi.stubEnv('FEATURE_FLAG_OVERRIDES', `${POSTING}=false,${WATCHING}`);
