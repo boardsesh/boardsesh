@@ -28,8 +28,16 @@ vi.mock('@expo/ui/swift-ui', () => ({
     createElement('div', { 'data-rn-match-contents': String(Boolean(matchContents)) }, children),
   Menu: ({ label, children, modifiers }: { label: ReactNode; children: ReactNode; modifiers: Modifier[] }) =>
     createElement('div', { 'data-menu-modifiers': JSON.stringify(modifiers) }, label, children),
-  Button: ({ label, onPress }: { label: string; onPress: () => void }) =>
-    createElement('button', { onClick: onPress }, label),
+  Button: (props: { label: string; systemImage?: string; modifiers?: Modifier[]; onPress: () => void }) =>
+    createElement(
+      'button',
+      {
+        onClick: props.onPress,
+        'data-symbol': props.systemImage,
+        'data-row-modifiers': JSON.stringify(props.modifiers ?? []),
+      },
+      props.label,
+    ),
   Divider: () => createElement('hr'),
   ControlGroup: ({ children }: { children: ReactNode }) => createElement('section', { 'data-palette': true }, children),
   HStack: ({ children }: { children: ReactNode }) => createElement('div', null, children),
@@ -58,6 +66,7 @@ vi.mock('@expo/ui/swift-ui/modifiers', () => ({
       'truncationMode',
       'accessibilityLabel',
       'accessibilityHint',
+      'accessibilityAddTraits',
     ].map((kind) => [kind, (params: unknown) => ({ kind, params })]),
   ),
   shapes: {
@@ -97,6 +106,7 @@ vi.mock('../../providers/theme-provider', () => ({
 }));
 
 import { AppMenu } from '../AppMenu.ios';
+import type { AppMenuAction } from '../AppMenu.types';
 
 const actions = [{ label: 'Choose holds' }, { label: 'Blocked route action', disabled: true }];
 const modifiersOf = (container: HTMLElement): Modifier[] =>
@@ -326,12 +336,12 @@ describe('AppMenu (iOS) palette rows', () => {
     { label: 'Share', palette: true as const },
     { label: 'Queue', dividerBefore: true },
   ];
-  const render3 = (actions: typeof paletteActions, onSelectIndex = vi.fn()) =>
+  const renderMenu = (actions: AppMenuAction[], onSelectIndex = vi.fn()) =>
     render(createElement(AppMenu, { iconName: 'more', accessibilityLabel: 'More', actions, onSelectIndex }));
 
   it('draws the leading palette rows as one control group and keeps indices', () => {
     const onSelectIndex = vi.fn();
-    const { container, getByText } = render3(paletteActions, onSelectIndex);
+    const { container, getByText } = renderMenu(paletteActions, onSelectIndex);
     const group = container.querySelector('[data-palette]')!;
     expect([...group.querySelectorAll('button')].map((node) => node.textContent)).toEqual([
       'Favourite',
@@ -347,14 +357,53 @@ describe('AppMenu (iOS) palette rows', () => {
     expect(onSelectIndex).not.toHaveBeenCalled();
   });
 
+  const climbLater = (isSelected: boolean) => ({
+    label: isSelected ? 'Remove from Climb later' : 'Save to Climb later',
+    systemIcon: isSelected ? 'bookmark.fill' : 'bookmark',
+    palette: { label: 'Climb later', isSelected },
+  });
+  const firstRow = (container: HTMLElement) => {
+    const row = container.querySelector('button')!;
+    return {
+      drawn: row.textContent,
+      symbol: row.getAttribute('data-symbol'),
+      modifiers: JSON.parse(row.getAttribute('data-row-modifiers')!) as Modifier[],
+    };
+  };
+
+  it('draws a short name under the icon, and speaks the full action and its state', () => {
+    const saved = renderMenu([climbLater(true), { label: 'Share', palette: true }]);
+    expect(firstRow(saved.container)).toEqual({
+      drawn: 'Climb later',
+      symbol: 'bookmark.fill',
+      modifiers: [
+        { kind: 'accessibilityLabel', params: 'Remove from Climb later' },
+        { kind: 'accessibilityAddTraits', params: ['isSelected'] },
+      ],
+    });
+    saved.unmount();
+    const unsaved = renderMenu([climbLater(false), { label: 'Share', palette: true }]);
+    expect(firstRow(unsaved.container)).toEqual({
+      drawn: 'Climb later',
+      symbol: 'bookmark',
+      modifiers: [{ kind: 'accessibilityLabel', params: 'Save to Climb later' }],
+    });
+  });
+
+  it('keeps the full words where the row is drawn full width', () => {
+    const { container } = renderMenu([climbLater(true), { label: 'Queue' }]);
+    expect(container.querySelector('[data-palette]')).toBeNull();
+    expect(firstRow(container)).toEqual({ drawn: 'Remove from Climb later', symbol: 'bookmark.fill', modifiers: [] });
+  });
+
   it('falls back to plain rows for a lone palette row', () => {
-    const { container } = render3([{ label: 'Share', palette: true as const }, ...paletteActions.slice(3)]);
+    const { container } = renderMenu([{ label: 'Share', palette: true as const }, ...paletteActions.slice(3)]);
     expect(container.querySelector('[data-palette]')).toBeNull();
   });
 
   it('does not group a palette row that follows a plain row', () => {
-    const { container } = render3([
-      { label: 'Queue' } as never,
+    const { container } = renderMenu([
+      { label: 'Queue' },
       { label: 'A', palette: true as const },
       { label: 'B', palette: true as const },
     ]);

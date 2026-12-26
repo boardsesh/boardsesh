@@ -47,11 +47,11 @@ function useRowDetail() {
   return ({ presentation, savedAngle, isSent }: SavedStoryClimb): string | undefined => {
     const savedAt = t('library.smart.climbLater.savedAt', { angle: savedAngle });
     const parts = isSent ? [t('library.smart.climbLater.sent')] : [];
-    if (presentation !== HOMEWALL) {
-      parts.push('Tension');
-    }
     if (presentation !== HOMEWALL || savedAngle !== presentation.board.angle) {
       parts.push(savedAt);
+    }
+    if (presentation !== HOMEWALL) {
+      parts.push('Tension');
     }
     return parts.length > 0 ? parts.join(' · ') : undefined;
   };

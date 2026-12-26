@@ -2,6 +2,7 @@ import { memo, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRouter, useSegments } from 'expo-router';
 import type { Climb } from '@boardsesh/queue';
+import type { AppMenuAction } from '../AppMenu.types';
 import { MiniPlayerMenuAnchor } from './MiniPlayerMenuAnchor';
 import { useClimbActions, type ClimbActionsMirrorControl } from '../climb-actions/use-climb-actions';
 import {
@@ -12,12 +13,14 @@ import {
 } from '../play-drawer/play-drawer-menu-rows';
 import { usePickVideoFor } from '../climb-videos/use-add-video';
 import { iconMap } from '../icon-map';
+import { climbLaterTargetOf } from '../../lib/climb-later/climb-later-target';
 import { WALL_DISPLAY_HREF } from '../../lib/routing/wall-display-link';
 import { useDrawerHost, type BoardConfig } from '../../providers/drawer-host-provider';
 import { useActiveClimbUuid } from '../../providers/queue-provider';
 import { useProfile } from '../../lib/graphql/hooks';
 import { isPlayerRoute } from '../../lib/route-segments';
 import type { MiniPlayerButtonId } from '../../lib/mini-player-buttons';
+import { useIsSavedForLater } from '../../hooks/use-climb-later-saves';
 import { useRunAvailableClimbAction } from '../../hooks/use-climb-target-availability';
 import { useMiniPlayerMirrorToggle, useOpenMiniPlayerQueue } from './MiniPlayerButtons';
 
@@ -249,7 +252,18 @@ export const MiniPlayerActionsMenu = memo(function MiniPlayerActionsMenu({
   // Music's icon row: Climb later, Add to playlist and Share lead the menu. Fewer than
   // 2 left (a draft has no Share, signed out has neither of the first two) falls back
   // to plain rows, since a one-item control group looks odd.
-  const menuRows = useMemo(() => withPaletteRows(rows), [rows]);
+  // Its full words do not fit under an icon, so there it goes by the list's name.
+  const isSavedForLater = useIsSavedForLater(climbLaterTargetOf(climb, climbBoard)) === true;
+  const climbLaterName = tCommon('climbLater.title');
+  const menuRows = useMemo<AppMenuAction[]>(
+    () =>
+      withPaletteRows(rows).map((row) =>
+        row.palette && row.id === 'climbLater'
+          ? { ...row, palette: { label: climbLaterName, isSelected: isSavedForLater } }
+          : row,
+      ),
+    [rows, climbLaterName, isSavedForLater],
+  );
   const runClimbAction = useRunAvailableClimbAction(climb, climbBoard);
   const handleSelectIndex = useCallback(
     (index: number) => {

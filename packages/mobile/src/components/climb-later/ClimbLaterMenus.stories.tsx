@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { SmartPlaylistType } from '@boardsesh/graphql/operations/playlists';
 import { STORY_BOARDS } from '../../dev/fixtures/boards';
 import { StoryClimbArtObserverProvider, renderStoryClimbContent } from '../../dev/stories/StoryClimbRow';
-import { StoryPage, StoryPageLabel, useStoryArtReadiness } from '../../dev/stories/StoryPage';
+import { StoryPage, useStoryArtReadiness } from '../../dev/stories/StoryPage';
 import { StoryBoardFixtureContext, type StoryBoardPresentation } from '../../dev/stories/story-board-fixture';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useSmartPlaylistStoryTiles } from '../../dev/stories/use-smart-playlist-story-tiles';
@@ -146,16 +146,12 @@ function ToastStory({ scene, ...controls }: StoryRenderControls & { scene: Toast
   return <ClimbRowsStory {...controls} toast={toasts[scene]} />;
 }
 
-const NEW_ACCOUNT_BEFORE: readonly SmartPlaylistType[] = ['FIVE_STARS', 'CREATED_CLIMBS', 'PROJECTS', 'MOST_REPEATED'];
-const NEW_ACCOUNT_AFTER: readonly SmartPlaylistType[] = ['CLIMB_LATER', ...NEW_ACCOUNT_BEFORE.slice(0, 3)];
+const NEW_ACCOUNT: readonly SmartPlaylistType[] = ['CLIMB_LATER', 'FIVE_STARS', 'CREATED_CLIMBS', 'PROJECTS'];
 
 function DiscoverTilesStory() {
   return (
     <StoryPage ground="plain">
-      <StoryPageLabel>Before</StoryPageLabel>
-      <DiscoverQuickGrid tiles={useSmartPlaylistStoryTiles(NEW_ACCOUNT_BEFORE)} />
-      <StoryPageLabel>After</StoryPageLabel>
-      <DiscoverQuickGrid tiles={useSmartPlaylistStoryTiles(NEW_ACCOUNT_AFTER)} />
+      <DiscoverQuickGrid tiles={useSmartPlaylistStoryTiles(NEW_ACCOUNT)} />
     </StoryPage>
   );
 }
@@ -208,7 +204,7 @@ const stories: StoryModule = {
       render: (controls) => <ToastStory {...controls} scene="failed" />,
     },
     'discover-tile': {
-      name: 'Discover for a new account, before and after',
+      name: 'Discover for a new account',
       layout: 'fullscreen',
       tab: 'discover',
       render: () => <DiscoverTilesStory />,
