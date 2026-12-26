@@ -53,6 +53,8 @@ export type SessionSummaryViewProps = {
   gradeTile?: ReactNode;
   avatars?: ReactNode;
   offlineNudge?: ReactNode;
+  /** The way to the videos filmed during this session. */
+  videos?: ReactNode;
   integrationActions?: ReactNode;
   renderRecap?: (onEditorFocus: () => void) => ReactNode;
   summary: SessionSummary;
@@ -88,6 +90,7 @@ export function SessionSummaryView({
   gradeTile,
   avatars,
   offlineNudge,
+  videos,
   integrationActions,
   renderRecap,
   workout,
@@ -290,6 +293,7 @@ export function SessionSummaryView({
           {isSaving ? <WorkoutSyncingNote pendingTicks={pendingTicks} offline={offline} /> : null}
           <WorkoutSummarySection workout={workout} initiallyExpandedStageId={initiallyExpandedStageId} />
           {isSaving ? null : tiles}
+          {videos}
           {offer}
         </>
       ) : (
@@ -300,6 +304,7 @@ export function SessionSummaryView({
           {renderSessionAchievement()}
 
           {tiles}
+          {videos}
         </>
       )}
 

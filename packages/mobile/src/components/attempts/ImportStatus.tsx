@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo, ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
-import { canRetry, retryImport, type ImportJob } from '../../lib/attempts/import-job';
+import { retryImport } from '../../lib/attempts/import-job';
+import { canRetry, type ImportJob } from '../../lib/attempts/import-job-state';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';

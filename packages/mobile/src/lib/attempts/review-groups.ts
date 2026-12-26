@@ -1,5 +1,6 @@
 import type { ReviewCandidate, ReviewMatch } from './match-clips';
 import type { ReviewClip, ReviewPatch } from './review';
+import { belongsTo, type ReviewSession } from './review-session';
 import type { OutcomeSuggestion } from './suggest-outcome';
 import type { Attempt, AttemptProject } from './types';
 
@@ -67,12 +68,13 @@ const dayOf = ({ filmedMs }: ReviewClip) => (filmedMs === null ? null : new Date
 /**
  * Piles of videos per climb, the latest day first and each day in the order it was climbed. Videos
  * without a climb share a pile when they were filmed within five minutes of each other, because one
- * climb usually explains them all.
+ * climb usually explains them all. The session the climber came from goes before everything else.
  */
 export function groupReadings(
   readings: readonly ReadClip[],
   matches: ReadonlyMap<string, ReviewMatch>,
   loggedAt: (tickUuid: string) => number | undefined,
+  session?: ReviewSession,
 ): ReviewGroup[] {
   const groups: ReviewGroup[] = [];
   const byClimb = new Map<string, ReviewGroup>();
@@ -128,5 +130,11 @@ export function groupReadings(
   }
   const undated = days.get(null) ?? [];
   days.delete(null);
-  return [...[...days.values()].reverse().flat(), ...undated];
+  const all = [...[...days.values()].reverse().flat(), ...undated];
+  if (!session) {
+    return all;
+  }
+  const isOwn = ({ project, clips }: ReviewGroup) =>
+    project?.sessionId ? project.sessionId === session.id : belongsTo(session, clips[0].clip);
+  return [...all.filter(isOwn), ...all.filter((group) => !isOwn(group))];
 }

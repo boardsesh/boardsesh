@@ -870,6 +870,15 @@
       "unreadable_other": "No se pueden leer {{count}} vídeos.",
       "repeats_one": "{{count}} vídeo ya estaba aquí.",
       "repeats_other": "{{count}} vídeos ya estaban aquí."
+    },
+    "entry": {
+      "match": "Los asociamos a los bloques que registraste",
+      "pick": "Elige el bloque de cada uno",
+      "offline": "Los vídeos que no están en este teléfono necesitan conexión",
+      "waiting": "Márcalos como intento o encadenado",
+      "more": "Importar más vídeos",
+      "saved_one": "{{count}} vídeo guardado de esta sesión",
+      "saved_other": "{{count}} vídeos guardados de esta sesión"
     }
   }
 }

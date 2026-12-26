@@ -1,4 +1,5 @@
 import { LogEntry } from '../../attempts/AttemptEntry';
+import { useLogMenu } from '../../attempts/use-log-menu';
 // A climb inside a Logbook session card, drawn the way the Session tab lists a
 // tick during a session (SessionHistoryRowView: status disc, board thumbnail,
 // name and grade). What it does stays the Logbook's: tap plays the climb from
@@ -59,7 +60,7 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
   const { formatGrade, formatGradeByDifficultyId } = useGradeFormat();
   const boardseshActive = useBoardseshGradesActive();
   const menuTarget = useMemo(() => onOpenActions?.(ascent) ?? null, [onOpenActions, ascent]);
-  const menu = useClimbMenu(menuTarget);
+  const menu = useLogMenu(useClimbMenu(menuTarget), ascent, !!onEdit);
   const saveTarget = useMemo(() => climbLaterTargetOfTick(ascent), [ascent]);
   const bookmark = useRowBookmark({
     target: saveTarget,
@@ -171,7 +172,7 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
           ) : undefined
         }
       />
-      {onEdit ? <LogEntry ascent={ascent} /> : null}
+      {onEdit ? <LogEntry ascent={ascent} hasMenu={menu.rows.length > 0} /> : null}
     </>
   );
 });

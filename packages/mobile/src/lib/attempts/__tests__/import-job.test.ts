@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { importJob, retryImport, startImport, stopImport, type Intake, type IntakeProgress } from '../import-job';
+import { retryImport, startImport, stopImport } from '../import-job';
+import { importJob, type Intake, type IntakeProgress } from '../import-job-state';
+import { broughtInto } from '../review-session';
 
 const phone = vi.hoisted(() => ({
   look: vi.fn(),
@@ -81,7 +83,7 @@ describe('bringing videos in', () => {
   it('lands the first video alone, then two side by side, and leaves nothing behind', async () => {
     const archive = library();
     const { intake, load } = camera(4);
-    expect(await startImport(archive, async () => intake)).toBe('started');
+    expect(await startImport(archive, async () => intake, 'evening')).toBe('started');
     expect(asked(intake)).toEqual([0]);
     expect(importJob()).toMatchObject({ phase: 'importing', total: 4, landed: [] });
     load(0).resolve();
@@ -95,6 +97,7 @@ describe('bringing videos in', () => {
     load(3).resolve();
     await settle();
     expect(archive.importForReview).toHaveBeenCalledTimes(4);
+    expect(broughtInto('evening')).toHaveLength(4);
     expect(importJob()).toBeNull();
     expect(intake.release).toHaveBeenCalledTimes(1);
     expect(intake.discard).toHaveBeenCalledTimes(4);

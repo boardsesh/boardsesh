@@ -42,6 +42,7 @@ import { hapticSelection } from '../../../lib/haptics';
 import { reportHandledError } from '../../../lib/error-reporting';
 import { track } from '../../../lib/analytics';
 import { useToast } from '../../../providers/toast-provider';
+import { showSessionOver } from '../../../lib/session-over-toast';
 import { RecordTopChrome } from '../RecordTopChrome';
 import { SessionTitleSheet } from '../SessionTitleSheet';
 import { useSessionExitOptions } from '../use-session-exit-options';
@@ -416,9 +417,8 @@ export function InSessionView({
 
   // Drop out WITHOUT ending the session for anyone else (#3502). Deliberately
   // NOT `clearSession()`: `notifyServer` emits LEAVE_SESSION so peers see the
-  // departure now instead of after the 60s disconnect grace, and the driver /
-  // presence release happens immediately. No summary, no navigation, no
-  // Apple Health export — none of those belong to a member who merely left.
+  // departure now instead of after the 60s disconnect grace, and driver/presence
+  // are released at once. No summary and no Apple Health export: the toast links to the logs.
   const handleConfirmLeave = useCallback(async () => {
     setIsLeaving(true);
     try {
@@ -428,7 +428,7 @@ export function InSessionView({
       await clearSession({ notifyServer: true, finishGuestWorkoutIn: sessionId });
       track(SHARED_EVENTS.SessionLeft, { startedOnThisDevice, couldHaveEnded: canEnd });
       onEndDismiss?.();
-      showToast(t('mobile.toast.leftSession'), 'success');
+      showSessionOver(showToast, t, sessionId, 'left', queryClient);
     } catch (error) {
       // A refused guest workout completion keeps the sheet open for retry.
       reportHandledError(error, { tags: { source: 'leaveSession' } });
@@ -436,7 +436,7 @@ export function InSessionView({
     } finally {
       setIsLeaving(false);
     }
-  }, [clearSession, onEndDismiss, showToast, t, startedOnThisDevice, canEnd, sessionId]);
+  }, [clearSession, onEndDismiss, showToast, t, startedOnThisDevice, canEnd, sessionId, queryClient]);
 
   // Stable dismiss handler so the always-mounted EndSessionSheet doesn't get a fresh
   // onDismiss ref every render (onEndDismiss is optional, hence the wrapper).

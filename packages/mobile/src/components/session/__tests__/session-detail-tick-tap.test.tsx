@@ -85,6 +85,7 @@ vi.mock('../SessionEditSheet', () => ({
 }));
 vi.mock('../SessionAnalyticsSection', () => ({ SessionAnalyticsSection: () => null }));
 vi.mock('../SessionBetaCarousel', () => ({ SessionBetaCarousel: () => null }));
+vi.mock('../../attempts/SessionVideos', () => ({ SessionVideos: () => null }));
 vi.mock('../SessionLeaderboard', () => ({ SessionLeaderboard: () => null }));
 vi.mock('../SessionTickRow', () => ({
   SessionTickRow: (props: { tick: { uuid: string }; onPress: unknown }) => {

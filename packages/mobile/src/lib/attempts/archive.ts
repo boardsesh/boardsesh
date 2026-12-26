@@ -20,6 +20,7 @@ import {
   type ReviewClip,
   type ReviewPatch,
 } from './review';
+import { sessionVideos } from './session-videos';
 import {
   readClip,
   validId,
@@ -294,6 +295,10 @@ export class Archive {
 
   reviewSummary() {
     return this.run(() => reviewSummary(this.catalog.db));
+  }
+
+  sessionVideos(session: Parameters<typeof sessionVideos>[1]) {
+    return this.run(() => sessionVideos(this.catalog.db, session));
   }
 
   updateReview(ids: readonly string[], patch: ReviewPatch) {

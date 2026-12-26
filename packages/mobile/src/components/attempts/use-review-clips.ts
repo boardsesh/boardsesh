@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isImporting, startImport, stopImport, useImportJob } from '../../lib/attempts/import-job';
+import { startImport, stopImport } from '../../lib/attempts/import-job';
+import { hasFailed, isImporting, useImportJob } from '../../lib/attempts/import-job-state';
 import type { ReviewClip } from '../../lib/attempts/review';
 import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
 import { openIntake } from './open-intake';
@@ -9,7 +10,7 @@ import type { ReviewIntent } from './open-review';
 const none: ReadonlySet<string> = new Set();
 
 /** The videos waiting for a climb and a result, and the import that adds to them. */
-export function useReviewClips(archive: Archive, mode: ReviewIntent['mode'], focused: boolean, onClose: () => void) {
+export function useReviewClips({ archive, mode, session }: ReviewIntent, focused: boolean, onClose: () => void) {
   const { t } = useTranslation('video');
   const [clips, setClips] = useState<ReviewClip[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -84,7 +85,8 @@ export function useReviewClips(archive: Archive, mode: ReviewIntent['mode'], foc
           setBefore(new Set(here.map(({ id }) => id)));
         }
         // Android can hold the picker back until an earlier one is done. By then the climber may be elsewhere.
-        const outcome = await startImport(archive, (wanted) => openIntake(() => wanted() && active()));
+        const pick = (wanted: () => boolean) => openIntake(() => wanted() && active());
+        const outcome = await startImport(archive, pick, session?.id);
         if (outcome === 'dismissed' && opening && active()) {
           // Backing out of the picker returns to where it was opened, not to last week's videos.
           setCancelled(true);
@@ -96,7 +98,7 @@ export function useReviewClips(archive: Archive, mode: ReviewIntent['mode'], foc
         }
       }
     },
-    [active, archive, load, t],
+    [active, archive, load, session, t],
   );
 
   useEffect(() => {
@@ -116,15 +118,14 @@ export function useReviewClips(archive: Archive, mode: ReviewIntent['mode'], foc
       return;
     }
     started.current = true;
-    // Closed with videos on their way, or with some that failed: that comes before choosing more.
-    const isUnfinished = !!job && (isImporting(job) || job.slots.length > 0);
-    if (mode === 'add' && !isUnfinished) {
+    // Videos that are still on their way come before choosing more. Ones that failed keep their Try again.
+    if (mode === 'add' && !isImporting(job)) {
       void bringIn(true);
       return;
     }
     void run(async () => {
       const all = await load();
-      if (all && !all.length && !isUnfinished) {
+      if (all && !all.length && !isImporting(job) && !hasFailed(job)) {
         void bringIn(true);
       }
     }, t('attempts.importFailed'));

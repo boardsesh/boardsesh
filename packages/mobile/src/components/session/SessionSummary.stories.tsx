@@ -1,6 +1,7 @@
 import type { SessionSummary } from '@boardsesh/shared-schema';
 import { SessionSummaryStory } from '../../dev/fixtures/session-summary';
 import type { StoryModule } from '../../dev/stories/types';
+import { SessionVideosView } from '../attempts/SessionVideosView';
 import { FOUR_BY_FOUR, STORY_SUMMARY, STORY_SUMMARY_UNSYNCED, STORY_WORKOUT } from './workout/workout-story-fixtures';
 const EMPTY_SUMMARY: SessionSummary = {
   ...STORY_SUMMARY_UNSYNCED,
@@ -58,6 +59,20 @@ const stories: StoryModule = {
       readiness: 'explicit',
       render: (controls) => (
         <SessionSummaryStory {...controls} summary={{ ...STORY_SUMMARY, sessionId: 'story-summary-plain' }} />
+      ),
+    },
+    videos: {
+      name: 'With the way to the videos filmed during it',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: (controls) => (
+        <SessionSummaryStory
+          {...controls}
+          summary={{ ...STORY_SUMMARY, sessionId: 'story-summary-videos' }}
+          videos={
+            <SessionVideosView title="Import videos" detail="Match them to the climbs you logged" onPress={() => {}} />
+          }
+        />
       ),
     },
     empty: {

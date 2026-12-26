@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo, ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
-import { isImporting } from '../../lib/attempts/import-job';
+import { isImporting } from '../../lib/attempts/import-job-state';
 import { AlwaysDark } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';

@@ -9,19 +9,14 @@ import { usePendingLogbookDeletes } from '../../providers/logbook-delete-provide
 import { useUserAscentsFeed } from '../graphql/hooks/use-you-data';
 import { useActiveBoard } from '../graphql/use-active-board';
 import type { Archive } from './archive';
-import {
-  createReviewMatcher,
-  type LoggedTick,
-  type ReviewCandidate,
-  type ReviewMatch,
-  type ReviewSession,
-} from './match-clips';
+import { createReviewMatcher, type LoggedTick, type ReviewCandidate, type ReviewMatch } from './match-clips';
 import { useArchiveRevision } from './use-archive';
 import { isBoundWall, readWallDisplays, wallRetentionMs, wallSnapshot } from './match-wall';
 import type { ReviewClip } from './review';
+import type { ReviewSession } from './review-session';
 import { suggestOutcomes, type OutcomeSuggestion } from './suggest-outcome';
 
-export type { ReviewCandidate, ReviewMatch, ReviewSession };
+export type { ReviewCandidate, ReviewMatch };
 
 function useWallHistory(archive: Archive, enabled: boolean) {
   const snapshot = wallSnapshot(archive);

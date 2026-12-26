@@ -5,35 +5,56 @@ import { useArchive } from '../../lib/attempts/use-archive';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
+import type { IconName } from '../icon-map';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { openReview, useReviewSummary } from './open-review';
 
 export function ImportEntry() {
   const archive = useArchive();
-  const { count } = useReviewSummary(archive);
+  const { count, isWaiting } = useReviewSummary(archive);
   const { t } = useTranslation('video');
-  const { brandColors } = useTheme();
   if (!archive) {
     return null;
   }
-  const label = count ? t('bulk.resume', { number: count }) : t('attempts.import');
   return (
     <PostHogMaskView>
-      <PressableSurface
-        style={styles.row}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        onPress={() => openReview(archive, count ? 'resume' : 'add')}
+      <EntryRow
+        icon="video"
+        label={t('attempts.import')}
+        onPress={() => openReview(archive, 'add')}
         testID="import-logbook-videos"
-      >
-        <Icon name="video" size={20} color={brandColors.primary} />
-        <Text variant="subheadline" color={brandColors.primary} style={styles.label}>
-          {label}
-        </Text>
-        <Icon name="chevron.right" size={15} color={brandColors.primary} />
-      </PressableSurface>
+      />
+      {isWaiting ? (
+        <EntryRow
+          icon="queue"
+          label={count ? t('bulk.resume', { number: count }) : t('bulk.title')}
+          onPress={() => openReview(archive, 'resume')}
+          testID="review-logbook-videos"
+        />
+      ) : null}
     </PostHogMaskView>
+  );
+}
+
+type EntryRowProps = { icon: IconName; label: string; onPress: () => void; testID: string };
+
+function EntryRow({ icon, label, onPress, testID }: EntryRowProps) {
+  const { brandColors } = useTheme();
+  return (
+    <PressableSurface
+      style={styles.row}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      testID={testID}
+    >
+      <Icon name={icon} size={20} color={brandColors.primary} />
+      <Text variant="subheadline" color={brandColors.primary} style={styles.label}>
+        {label}
+      </Text>
+      <Icon name="chevron.right" size={15} color={brandColors.primary} />
+    </PressableSurface>
   );
 }
 

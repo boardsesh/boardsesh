@@ -15,7 +15,17 @@ Base 59eece189a. A project belongs to one signed-in account and is keyed by boar
 
 ## Importing a session from Photos
 
-Open **Logbook → Import videos** or **Settings → Videos**. Choose up to 50 recordings at once. Only the phone's picker copies can move into the archive. The app checks one movie at a time with the same decoder and recording-time reader used by the video share sheet. It removes abandoned picker copies from its own cache. A bad video does not stop the rest of the import.
+There are four ways in. **Import videos** always opens Photos, and videos that still wait for a climb or a result have their own **Review videos** row next to it.
+
+- **The recap after a session** has one row under the numbers. It reads Import videos, the running import, Review videos or Import more videos, whichever comes first for this session. It is not a prompt, so the store review, Strava and offline offers keep their order. Opening it cancels a store review that was about to show.
+- **The page of a past session** has the same row for a climber with logs in it. It covers everyone who leaves a crew session without a recap, and clips that reach the phone later. The toast for them links there with **See session**.
+- **Logbook** and **Settings → Videos**.
+
+The session row counts videos filed under one of the session's logs, or filmed from 45 minutes before its start to 45 minutes after its end (`session-videos.ts`). A video without a recording time counts for the session it was imported from, until the app restarts. Older leftovers never stand in for the session on screen. After an import that missed some videos the row says so and leads to their **Try again**. Import videos in the Logbook and in Settings always opens Photos, and the videos that did not come through wait under **Review videos**. The session travels to the review in memory only.
+
+A log shows its videos once it has some. The first ones go in from the row's menu, **Attach videos**, next to Edit. A row without a menu keeps the button in sight.
+
+Choose up to 50 recordings at once. Only the phone's picker copies can move into the archive. The app checks one movie at a time with the same decoder and recording-time reader used by the video share sheet. It removes abandoned picker copies from its own cache. A bad video does not stop the rest of the import.
 
 `import-job.ts` owns the import, not the screen. Close the review and the videos keep coming in while the app is open. The first video comes alone so it opens soonest, then as many side by side as the phone's picker can prepare. The row over the review shows the count and, after five seconds without movement, that the phone is still busy. It never estimates. **Stop** keeps the videos that are in. Videos that did not come through stay listed with **Try again**, also after the review was closed or the picker was opened and dismissed. A file that arrived is kept for the next try. It only counts as damaged when it is empty or could not be opened twice, because a phone that was put away gives up on good files too. A video of the same size, length and recording time as one already here is skipped and counted, unless the file here is gone. A download that would leave less than 500 MB free is left out and the smaller ones still come in. A different login ends the import and never sees it. A new video joins the list and never takes the place of the one being watched.
 

@@ -774,7 +774,8 @@
     },
     "toast": {
       "sessionEnded": "攀爬活动已结束",
-      "leftSession": "你已离开攀爬活动"
+      "leftSession": "你已离开攀爬活动",
+      "seeSession": "查看攀爬活动"
     },
     "workoutRunner": {
       "positionWithTry": "{{position}} · 第 {{number}} 次尝试",

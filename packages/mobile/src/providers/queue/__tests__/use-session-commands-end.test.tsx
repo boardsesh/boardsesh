@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
   clearStoredSessionId: vi.fn(async () => undefined),
 }));
 
+vi.mock('../../../lib/routing/session-detail-href', () => ({ sessionDetailHref: (id: string) => `/session/${id}` }));
+vi.mock('expo-router', () => ({ router: { push: vi.fn() } }));
 vi.mock('../../../lib/integrations/session-finalization-events', () => ({
   rememberIntegrationSessionEnd: mocks.capture,
 }));
@@ -188,7 +190,13 @@ describe('useSessionCommands — endSession beforeEnd (#6903 queued-tick wait)',
       });
     });
     expect(returned).toBeNull();
-    expect(params.showToast).toHaveBeenCalledWith('mobile.toast.sessionEnded', 'success');
+    // No recap comes, so the toast links to the logs.
+    expect(params.showToast).toHaveBeenCalledWith(
+      'mobile.toast.sessionEnded',
+      'success',
+      undefined,
+      expect.objectContaining({ label: 'mobile.toast.seeSession' }),
+    );
     expect(params.showToast).not.toHaveBeenCalledWith('mobile.queue.endSessionFailedLeft', 'error');
   });
 

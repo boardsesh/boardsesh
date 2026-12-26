@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { importJob, isImporting } from '../../lib/attempts/import-job';
+import { importJob, isImporting } from '../../lib/attempts/import-job-state';
 import type { ReviewClip } from '../../lib/attempts/review';
 import { acceptedReadings, groupReadings, readClips, type ReadClip } from '../../lib/attempts/review-groups';
 import type { Attempt, AttemptProject } from '../../lib/attempts/types';
@@ -30,15 +30,16 @@ const choice = { screen: 'choose' } as const;
 const doubleTapMs = 400;
 const before = ({ id, project, outcome }: ReviewClip): Edit => ({ id, project, outcome });
 
-export function useVideoReview({ archive, mode, session }: ReviewIntent, focused: boolean, onClose: () => void) {
+export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: () => void) {
+  const { archive, session } = intent;
   const { t } = useTranslation('video');
-  const inbox = useReviewClips(archive, mode, focused, onClose);
+  const inbox = useReviewClips(intent, focused, onClose);
   const { clips, setClips, loaded, before: known, job, run: write, active, isLocked, clearError, recover } = inbox;
   const { matches, outcomes, logs, loading, recent } = useReviewMatches(archive, clips, session);
   const readings = useMemo(() => readClips(clips, matches, outcomes), [clips, matches, outcomes]);
   const groups = useMemo(
-    () => groupReadings(readings, matches, (tickUuid) => logs.get(tickUuid)?.at),
-    [readings, matches, logs],
+    () => groupReadings(readings, matches, (tickUuid) => logs.get(tickUuid)?.at, session),
+    [readings, matches, logs, session],
   );
   /** As the list shows them, so the player and its strip go the same way. */
   const ordered = useMemo(() => groups.flatMap((group) => group.clips), [groups]);

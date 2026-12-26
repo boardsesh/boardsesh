@@ -1,4 +1,4 @@
-import type { Intake } from '../../lib/attempts/import-job';
+import type { Intake } from '../../lib/attempts/import-job-state';
 import { pickVideos } from '../video-compare/pick-videos';
 import { discardCachedVideo } from './attempt-import';
 

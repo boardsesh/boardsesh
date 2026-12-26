@@ -261,9 +261,7 @@ vi.mock('../../../hooks/use-grade-format', () => ({
       id != null ? `V${id}${boardName && boardName !== 'kilter' ? ` (${boardName})` : ''}` : null,
   }),
 }));
-vi.mock('../../../hooks/use-display-grade', () => ({
-  useBoardseshGradesActive: () => boardsesh.active,
-}));
+vi.mock('../../../hooks/use-display-grade', () => ({ useBoardseshGradesActive: () => boardsesh.active }));
 vi.mock('../../../lib/playlists/board-details-for-playlist', () => ({
   renderBoardToPlaylistConfig: () => ({ boardName: 'kilter', layoutId: 1, sizeId: 1, setIds: [1] }),
 }));
@@ -273,6 +271,7 @@ vi.mock('../../../lib/haptics', () => ({
   hapticLight: () => {},
   hapticSuccess: () => {},
 }));
+vi.mock('../../attempts/use-log-menu', () => ({ useLogMenu: (menu: unknown) => menu }));
 vi.mock('../../attempts/AttemptEntry', () => ({ LogEntry: () => null }));
 import { LogbookRow } from '../LogbookRow';
 

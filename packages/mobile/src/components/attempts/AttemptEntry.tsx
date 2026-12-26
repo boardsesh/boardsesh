@@ -15,6 +15,7 @@ import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { AttemptStill } from './AttemptStill';
+import { canFileUnder, logProject, repeatsOf } from './log-project';
 import { openAttempts } from './open-attempts';
 
 type ClimbProps = Omit<AttemptProject, 'sessionId' | 'tickUuid'>;
@@ -25,29 +26,22 @@ export function ProjectEntry(props: ClimbProps) {
   return archive ? <Entry archive={archive} project={{ ...props, tickUuid: null, sessionId }} /> : null;
 }
 
-/** Called only on the viewer's own rows. Combined repeats open the climb, never an arbitrary sibling. */
-export const LogEntry = memo(function LogEntry({ ascent }: { ascent: LogbookGroupUnit }) {
+/**
+ * The videos of one log, shown once it has some. The first ones go in from the row's menu (`useLogMenu`),
+ * so a row without a menu shows this from the start. Called only on the viewer's own rows.
+ */
+export const LogEntry = memo(function LogEntry({ ascent, hasMenu }: { ascent: LogbookGroupUnit; hasMenu: boolean }) {
   const archive = useArchive();
-  if (!archive || ascent.uuid.startsWith('temp-')) {
+  if (!archive || !canFileUnder(ascent)) {
     return null;
   }
-  const grouped = (ascent.groupItems?.length ?? 0) > 1;
-  const project = {
-    boardName: ascent.boardType,
-    climbUuid: ascent.climbUuid,
-    climbName: ascent.climbName,
-    layoutId: ascent.layoutId,
-    angle: ascent.angle,
-    isMirror: ascent.isMirror,
-    sessionId: ascent.sessionId ?? null,
-    tickUuid: grouped ? null : ascent.uuid,
-  };
   return (
     <Entry
       archive={archive}
-      project={project}
+      project={logProject(ascent)}
       climbedAt={ascent.climbedAt}
-      grouped={grouped ? ascent.groupItems : undefined}
+      grouped={repeatsOf(ascent)}
+      isHiddenWhenEmpty={hasMenu}
     />
   );
 });
@@ -57,31 +51,31 @@ function Entry({
   project,
   grouped,
   climbedAt,
+  isHiddenWhenEmpty = false,
 }: {
   archive: Archive;
   project: AttemptProject;
   grouped?: LogbookGroupUnit[];
   climbedAt?: string;
+  isHiddenWhenEmpty?: boolean;
 }) {
   const { t, i18n } = useTranslation('video');
   const { brandColors, systemColors } = useTheme();
   const revision = useArchiveRevision();
   const { boardName, climbUuid, tickUuid } = project;
-  const scope = useMemo(
-    () => ({ archive, boardName, climbUuid, tickUuid, grouped }),
-    [archive, boardName, climbUuid, tickUuid, grouped],
-  );
+  // By value: the list builds its groups anew on every page, and an unchanged row must not blink.
+  const logs = grouped ? grouped.map(({ uuid }) => uuid).join(' ') : (tickUuid ?? '');
+  const scope = useMemo(() => ({ archive, boardName, climbUuid, logs }), [archive, boardName, climbUuid, logs]);
   const [latest, setLatest] = useState<{ scope: typeof scope; clip?: Attempt }>();
   useEffect(() => {
     let current = true;
     const read = async () => {
-      const tickIds = grouped ? grouped.map(({ uuid }) => uuid) : [tickUuid ?? undefined];
       let clip: Attempt | undefined;
-      for (const id of tickIds) {
+      for (const id of logs.split(' ')) {
         if (!current || !archive.current()) {
           return;
         }
-        const [newest] = await archive.list({ boardName, climbUuid, tickUuid: id, limit: 1 });
+        const [newest] = await archive.list({ boardName, climbUuid, tickUuid: id || undefined, limit: 1 });
         if (newest && (!clip || newest.recordedAt > clip.recordedAt)) {
           clip = newest;
         }
@@ -94,8 +88,11 @@ function Entry({
     return () => {
       current = false;
     };
-  }, [scope, archive, revision, boardName, climbUuid, tickUuid, grouped]);
+  }, [scope, archive, revision, boardName, climbUuid, logs]);
   const clip = latest?.scope === scope ? latest.clip : null;
+  if (isHiddenWhenEmpty && !clip) {
+    return null;
+  }
   const title = tickUuid && !clip ? t('attempts.add') : t('attempts.title');
   const location = clip ? storageLabel(clip, t) : null;
   return (

@@ -71,7 +71,7 @@ vi.mock('../../you/LogbookSwipeShell', () => ({
   LogbookSwipeShell: ({ rowStyle, children }: { rowStyle: unknown; children?: ReactNode }) =>
     createElement('div', { 'data-style': JSON.stringify(flattenStyle(rowStyle)) }, children),
 }));
-vi.mock('../../climb-actions/ClimbActionsMenu', () => ({ useClimbMenu: () => null }));
+vi.mock('../../climb-actions/ClimbActionsMenu', () => ({ useClimbMenu: () => ({ rows: [] }) }));
 vi.mock('../../PressableAvatar', () => ({ PressableAvatar: () => createElement('i', { 'data-size': 28 }) }));
 vi.mock('../../ClimbAttributeIcons', () => ({ ClimbAttributeIcons: () => null }));
 vi.mock('../../../hooks/use-display-grade', () => ({ useBoardseshGradesActive: () => false }));

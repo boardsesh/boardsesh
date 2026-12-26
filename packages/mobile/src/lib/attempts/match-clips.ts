@@ -2,6 +2,7 @@ import { tickTimeMs } from '@boardsesh/profile-stats';
 import type { TickStatus } from '@boardsesh/shared-schema';
 import type { VideoTick } from '../../db/queries/video-ticks-local';
 import type { ReviewClip } from './review';
+import { sessionMargin, type ReviewSession } from './review-session';
 import { readProject, validTimestamp, type AttemptProject } from './types';
 
 export type ReviewCandidate = {
@@ -21,8 +22,6 @@ export type ReviewMatch = {
 };
 /** What the logbook says about one tick, for working out which recording shows the send. */
 export type LoggedTick = { at: number; status: TickStatus };
-/** The session a review was opened from. Kept in memory and never sent anywhere. */
-export type ReviewSession = { id: string; startedAt: number | null; endedAt: number | null };
 export type WallDisplay = {
   wallUuid: string;
   wallAt: number;
@@ -38,8 +37,6 @@ const minute = 60_000;
 const maxTickGap = 10 * minute;
 const maxWallGap = 5 * minute;
 const closeCall = 90_000;
-/** Warming up before the first log, or filming one more after the last. */
-const sessionMargin = 45 * minute;
 const maxNextGap = 120 * minute;
 
 function tickEvidence(tick: VideoTick): Evidence | null {

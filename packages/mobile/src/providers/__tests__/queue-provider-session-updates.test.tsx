@@ -2489,7 +2489,7 @@ describe('QueueProvider session update subscription', () => {
     await waitFor(() => {
       expect(snapshots.at(-1)?.sessionId).toBeNull();
     });
-    expect(toast.showToast).toHaveBeenCalledWith('mobile.toast.sessionEnded', 'success');
+    expect(toast.showToast.mock.calls.flat()).toContain('mobile.toast.sessionEnded');
     expect(toast.showToast).not.toHaveBeenCalledWith('mobile.queue.actionFailed', 'error');
   });
 
@@ -2542,7 +2542,7 @@ describe('QueueProvider session update subscription', () => {
     // A failed end drops us out locally and notifies the server we left (#3502),
     // so the copy is specific about that rather than the old generic failure.
     expect(toast.showToast).toHaveBeenCalledWith('mobile.queue.endSessionFailedLeft', 'error');
-    expect(toast.showToast).not.toHaveBeenCalledWith('mobile.toast.sessionEnded', 'success');
+    expect(toast.showToast.mock.calls.flat()).not.toContain('mobile.toast.sessionEnded');
   });
 
   it('forwards a trimmed recap and the device timezone to END_SESSION, and tracks note counts', async () => {
