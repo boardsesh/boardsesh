@@ -41,7 +41,7 @@ export function MoveAttempts({ archive, clips, busy, onMove, onClose }: Props) {
     [clips],
   );
   const recordings = useMemo(() => chosen.map(({ clip }) => clip), [chosen]);
-  const { matches, recent } = useReviewMatches(archive, recordings);
+  const { matches, logs, recent } = useReviewMatches(archive, recordings);
   const [{ clip }] = chosen;
 
   useEffect(() => {
@@ -84,6 +84,7 @@ export function MoveAttempts({ archive, clips, busy, onMove, onClose }: Props) {
               archive={archive}
               chosen={chosen}
               match={matches.get(clip.id)}
+              logs={logs}
               recent={recent}
               disabled={busy}
               onChoose={onMove}

@@ -73,6 +73,40 @@ describe('suggestions from local timestamps', () => {
     expect(match([{ ...other, climbedAt: '2026-04-01T03:44:30Z' }, tick]).suggested?.project.tickUuid).toBe('tick');
   });
 
+  it('takes the closest of several logs of one climb when they all say the same', () => {
+    const again = { ...tick, uuid: 'again', climbedAt: '2026-04-01T03:41:30Z' };
+    expect(match([again, tick]).suggested?.project.tickUuid).toBe('tick');
+    const sends = match([{ ...again, status: 'attempt' }, tick]);
+    expect(sends.suggested).toBeNull();
+    expect(sends.candidates.map(({ project }) => project.tickUuid)).toEqual(['tick', 'again']);
+  });
+
+  it('takes the log made after filming over a closer one of the same climb from before it', () => {
+    const earlier = { ...tick, uuid: 'earlier', status: 'attempt' as const, climbedAt: '2026-04-01T03:39:55Z' };
+    const later = { ...earlier, uuid: 'later', climbedAt: '2026-04-01T03:41:50Z' };
+    expect(match([earlier]).suggested?.project.tickUuid).toBe('earlier');
+    expect(match([earlier, later]).suggested?.project.tickUuid).toBe('later');
+  });
+
+  it.each([
+    ['its send', { status: 'send' as const }],
+    ['another climb', { climbUuid: 'slab' }],
+  ])('asks when the log made after filming has %s right behind it', (_, changes) => {
+    const before = { ...tick, uuid: 'before', status: 'attempt' as const, climbedAt: '2026-04-01T03:39:59Z' };
+    const after = { ...before, uuid: 'after', climbedAt: '2026-04-01T03:43:05Z' };
+    const behind = { ...before, ...changes, uuid: 'behind', climbedAt: '2026-04-01T03:43:14Z' };
+    expect(match([before, after]).suggested?.project.tickUuid).toBe('after');
+    expect(match([before, after, behind]).suggested).toBeNull();
+  });
+
+  it('asks when another climb is as close, also behind a second log of the same climb', () => {
+    const again = { ...tick, uuid: 'again', climbedAt: '2026-04-01T03:41:05Z' };
+    const other = { ...tick, uuid: 'other', climbUuid: 'slab', climbedAt: '2026-04-01T03:41:30Z' };
+    const result = match([other, again, tick]);
+    expect(result.suggested).toBeNull();
+    expect(result.candidates.map(({ project }) => project.tickUuid)).toEqual(['tick', 'again', 'other']);
+  });
+
   it.each([{ angle: 50 }, { isMirror: true }, { layoutId: 3 }, { boardType: 'tension' }])(
     'keeps two choices when the same UUID has different settings %o',
     (changes) => {

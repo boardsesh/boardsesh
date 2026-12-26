@@ -18,12 +18,13 @@ import {
   type ReviewMatch,
 } from './match-clips';
 import { useArchiveRevision } from './use-archive';
+import { useLogNames } from './use-log-names';
 import { isBoundWall, readWallDisplays, wallRetentionMs, wallSnapshot } from './match-wall';
 import type { ReviewClip } from './review';
 import type { ReviewSession } from './review-session';
 import { suggestOutcomes, type OutcomeSuggestion } from './suggest-outcome';
 
-export type { ReviewCandidate, ReviewMatch };
+export type { LoggedTick, ReviewCandidate, ReviewMatch };
 
 function useWallHistory(archive: Archive, enabled: boolean) {
   const snapshot = wallSnapshot(archive);
@@ -81,6 +82,7 @@ export function useReviewMatches(
   logs: ReadonlyMap<string, LoggedTick>;
   /** Every logged send on hand, which is complete from `since` on. */
   sends: readonly LoggedSend[];
+  /** Infinity while the logbook is still being read. */
   since: number;
   outcomes: ReadonlyMap<string, OutcomeSuggestion>;
 } {
@@ -117,8 +119,7 @@ export function useReviewMatches(
     queryFn: () => archive.filedSends(),
   });
 
-  // The ordinary recent-log page also supplies names where the phone does
-  // not have that board catalogue. Never query for the recording times.
+  // The newest logs, for when the phone's own logbook is not complete yet. Never query for the recording times.
   const feed = useUserAscentsFeed(
     archive.owner,
     { statusMode: 'both' },
@@ -138,40 +139,54 @@ export function useReviewMatches(
     const times = pages.flatMap((page) => page.userAscentsFeed.items.map((row) => tickTimeMs(row.climbedAt)));
     return Math.min(...times.filter(Number.isFinite));
   }, [local.data, feed.data]);
-  const match = useMemo(() => {
-    const ticks = new Map<string, VideoTick>();
+  const ticks = useMemo(() => {
+    const byUuid = new Map<string, VideoTick>();
     for (const page of feed.data?.pages ?? []) {
       for (const row of page.userAscentsFeed.items) {
-        ticks.set(row.uuid, { ...row, layoutId: row.layoutId ?? null });
+        byUuid.set(row.uuid, { ...row, layoutId: row.layoutId ?? null });
       }
     }
     for (const row of local.data ?? []) {
-      const remote = ticks.get(row.uuid);
+      const remote = byUuid.get(row.uuid);
       if (remote && remote.boardType === row.boardType && remote.climbUuid === row.climbUuid) {
-        ticks.set(row.uuid, {
+        byUuid.set(row.uuid, {
           ...row,
           climbName: row.climbName || remote.climbName,
           layoutId: row.layoutId ?? remote.layoutId,
           sessionId: row.sessionId ?? remote.sessionId,
         });
       } else {
-        ticks.set(row.uuid, row);
+        byUuid.set(row.uuid, row);
       }
     }
     for (const uuid of deleted) {
-      ticks.delete(uuid);
+      byUuid.delete(uuid);
     }
+    return [...byUuid.values()];
+  }, [local.data, feed.data, deleted]);
+  const isReading = local.isLoading || filed.isLoading || (!offline && feed.isLoading);
+  const { named, isNaming } = useLogNames(archive, ticks, clips, { enabled: enabled && !isReading, offline });
+  const loading = isReading || isNaming;
+  const match = useMemo(() => {
     const cutoff = Date.now() - wallRetentionMs;
     return createReviewMatcher(
-      [...ticks.values()],
+      named,
       displays.filter((entry) => entry.wallAt >= cutoff),
       session,
     );
-  }, [local.data, feed.data, displays, deleted, session]);
+  }, [named, displays, session]);
   const result = useMemo(() => {
     const found = match(clips);
+    if (loading) {
+      // A save files the name that is on screen, so a climb waits for its own.
+      for (const [id, review] of found.matches) {
+        if (review.suggested && !review.suggested.project.climbName) {
+          found.matches.set(id, { ...review, suggested: null });
+        }
+      }
+    }
     return { ...found, outcomes: suggestOutcomes(clips, found.matches, found.logs, filed.data) };
-  }, [match, clips, filed.data]);
+  }, [match, clips, filed.data, loading]);
   if (!enabled) {
     return {
       loading: false,
@@ -183,5 +198,5 @@ export function useReviewMatches(
       outcomes: new Map(),
     };
   }
-  return { ...result, since, loading: local.isLoading || filed.isLoading || (!offline && feed.isLoading) };
+  return { ...result, since: isReading ? Infinity : since, loading };
 }

@@ -160,6 +160,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetSessionIntegrationExport',
   // Captures join recorded live sessions. Only a null GetSession asks for the invite.
   'GetSessionInvitePreview',
+  // Only the review of imported videos asks, and no capture flow opens it.
+  'GetSessionLogNames',
   // F3 resync (#6666): only in now-slot mode. Screenshot mode runs no PostHog and pins no env value for queue-now-slot.
   'GetSessionQueueStateNowSlot',
   // Discover's setter row photos (#8475): only the Discover hub sends it, and no capture flow

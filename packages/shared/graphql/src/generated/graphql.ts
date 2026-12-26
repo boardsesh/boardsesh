@@ -20300,6 +20300,25 @@ export type GetSessionDetailWithArtworkQuery = {
   } | null;
 };
 
+export type GetSessionLogNamesQueryVariables = Exact<{
+  sessionId: Scalars['ID']['input'];
+}>;
+
+export type GetSessionLogNamesQuery = {
+  __typename?: 'Query';
+  sessionDetail?: {
+    __typename?: 'SessionDetail';
+    ticks: Array<{
+      __typename?: 'SessionDetailTick';
+      uuid: string;
+      boardType: string;
+      climbUuid: string;
+      climbName?: string | null;
+      layoutId?: number | null;
+    }>;
+  } | null;
+};
+
 export type SetSessionHealthKitWorkoutIdMutationVariables = Exact<{
   sessionId: Scalars['ID']['input'];
   workoutId: Scalars['String']['input'];
@@ -28188,6 +28207,58 @@ export const GetSessionDetailWithArtworkDocument = {
     },
   ],
 } as unknown as DocumentNode<GetSessionDetailWithArtworkQuery, GetSessionDetailWithArtworkQueryVariables>;
+export const GetSessionLogNamesDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetSessionLogNames' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'sessionId' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'sessionDetail' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'sessionId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'sessionId' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'ticks' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetSessionLogNamesQuery, GetSessionLogNamesQueryVariables>;
 export const SetSessionHealthKitWorkoutIdDocument = {
   kind: 'Document',
   definitions: [

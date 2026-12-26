@@ -9,7 +9,7 @@ import { choiceKey, reviewChoices, type ClimbChoice } from '../../lib/attempts/r
 import type { ReadClip } from '../../lib/attempts/review-groups';
 import type { AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
-import type { ReviewCandidate, ReviewMatch } from '../../lib/attempts/use-review-matches';
+import type { LoggedTick, ReviewCandidate, ReviewMatch } from '../../lib/attempts/use-review-matches';
 import { useConnectivity } from '../../lib/connectivity/use-connectivity';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { Button } from '../Button';
@@ -31,6 +31,8 @@ type Props = {
   /** Everything that gets this climb. */
   chosen: readonly ReadClip[];
   match?: ReviewMatch;
+  /** What each log says, because several of one climb can have the same minute. */
+  logs?: ReadonlyMap<string, LoggedTick>;
   recent: readonly ReviewCandidate[];
   previous?: AttemptProject | null;
   onChoose: (project: AttemptProject) => void;
@@ -67,6 +69,7 @@ export function ReviewChoice({
   archive,
   chosen,
   match,
+  logs,
   recent,
   previous,
   onChoose,
@@ -76,7 +79,7 @@ export function ReviewChoice({
 }: Props) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
-  const { boardOf, evidence, clock } = useReviewText();
+  const { join, boardOf, evidence, clock } = useReviewText();
   const { bottom } = useSafeAreaInsets();
   const inset = useMemo(
     () => ({ paddingHorizontal: spacing[4], paddingTop: spacing[2], paddingBottom: bottom + spacing[4] }),
@@ -213,7 +216,9 @@ export function ReviewChoice({
         const board = boardOf(choice.project);
         const log = choice.project.tickUuid && !choice.tickAt ? t('attempts.linked') : undefined;
         const when = evidence({ loggedAt: choice.tickAt, litAt: choice.wallAt }) ?? log;
-        const note = [choice.kind === 'suggested' && t('bulk.suggested'), when].filter(Boolean).join(' · ');
+        const status = choice.project.tickUuid && logs?.get(choice.project.tickUuid)?.status;
+        const result = status && (status === 'attempt' ? t('bulk.attempt') : t('bulk.ascent'));
+        const note = join(choice.kind === 'suggested' && t('bulk.suggested'), result, when);
         return (
           <>
             {heading}

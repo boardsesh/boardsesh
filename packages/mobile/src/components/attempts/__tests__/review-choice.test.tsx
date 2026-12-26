@@ -184,6 +184,20 @@ describe('matching a recording to a climb', () => {
     expect(props.onChoose).toHaveBeenCalledWith(alternative.project);
   });
 
+  it('says what each log was, because an attempt and its send can have the same minute', () => {
+    const sent = { ...evidence, project: { ...project, tickUuid: 'tick2' }, tickAt: evidence.tickAt + 5000 };
+    const logs = new Map([
+      ['tick1', { at: evidence.tickAt, status: 'attempt' as const }],
+      ['tick2', { at: sent.tickAt, status: 'flash' as const }],
+    ]);
+    render(<ReviewChoice {...props} match={{ suggested: null, candidates: [evidence, sent] }} logs={logs} />);
+    const entries = screen.getAllByRole('button', { name: /Night Shift/ });
+    expect(entries.map(({ textContent }) => textContent?.match(/bulk\.(attempt|ascent)/)?.[0])).toEqual([
+      'bulk.attempt',
+      'bulk.ascent',
+    ]);
+  });
+
   it('puts the logs of this session under their own heading, each with its own time', () => {
     const later = { ...evidence, project: { ...project, tickUuid: 'tick2' }, tickAt: filmedMs + 7200000 };
     render(

@@ -106,6 +106,7 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
           archive={archive}
           chosen={chosen}
           match={review.matches.get(clip.id)}
+          logs={review.logs}
           recent={review.recent}
           previous={review.climbBefore(clip.id)}
           disabled={busy}

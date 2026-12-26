@@ -308,7 +308,7 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
           linked: filed.filter(({ link }) => link !== undefined).length,
           undated: new Set(filed.filter(({ filmedMs }) => filmedMs === null).map(({ id }) => id)),
           // Half a logbook would ask for sends that are in the other half.
-          book: { sends: [...sends, ...loggedHere.current], since: loading ? Infinity : since },
+          book: { sends: [...sends, ...loggedHere.current], since },
         },
       });
       hapticSuccess();
@@ -320,6 +320,7 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     groups,
     ordered,
     matches,
+    logs,
     recent,
     /** The logbook is still being read, so the suggestions are not complete. */
     loading,

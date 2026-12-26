@@ -35,6 +35,7 @@ vi.mock('../../../db/queries/video-ticks-local', () => ({ readVideoTicksLocal: s
 vi.mock('../../../hooks/use-is-offline', () => ({ useIsOffline: () => sources.offline }));
 vi.mock('../../../providers/logbook-delete-provider', () => ({ usePendingLogbookDeletes: () => sources.pending }));
 vi.mock('../../graphql/hooks/use-you-data', () => ({ useUserAscentsFeed: sources.feed }));
+vi.mock('../../graphql/client', () => ({ getHttpClient: vi.fn() }));
 vi.mock('../../graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: sources.board }) }));
 vi.mock('../use-archive', () => ({ useArchive: () => sources.archive, useArchiveRevision: () => sources.revision }));
 
