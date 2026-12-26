@@ -268,3 +268,36 @@ describe('somebody writes while the video goes', () => {
     }
   });
 });
+
+describe('when the climber changes which log it is on', () => {
+  it('a video takes its own part along to another log, and leaves the rest', async () => {
+    await talk();
+    const other = await world.addLog(world.on);
+    await climbVideoMutations.setClimbVideoLog(null, { id: world.videoId, tickUuid: other }, world.as('owner'));
+    await expect(world.read(world.log, 'follower')).resolves.toEqual(['on the log']);
+    await expect(world.read({ ...world.log, entityId: other }, 'follower')).resolves.toEqual(['on the video']);
+    await expect(world.logExtras([world.tickUuid, other], 'follower')).resolves.toMatchObject([
+      { likeCount: 1, viewerLiked: true, commentCount: 1, videoCount: 0 },
+      { likeCount: 3, viewerLiked: true, commentCount: 2, videoCount: 1 },
+    ]);
+  });
+
+  it('a video that stays up after its log is deleted keeps its own part, and nothing else is left', async () => {
+    await talk();
+    await tickMutations.deleteTick(null, { uuid: world.tickUuid }, world.as('owner'));
+    await expect(world.read(world.video, 'follower')).resolves.toEqual(['on the video']);
+    await expect(world.numbers('follower')).resolves.toMatchObject({ extras: null, video: [3, true, 2] });
+    await expect(leftOf(world.tickUuid)).resolves.toBe(0);
+  });
+
+  it('a video that goes with its log takes everything with it', async () => {
+    await talk();
+    await tickMutations.deleteTick(null, { uuid: world.tickUuid, withVideos: true }, world.as('owner'));
+    await vi.waitFor(async () => {
+      await runHostedBetaCleanup();
+      await expect(world.row(world.videoId)).resolves.toBeUndefined();
+    });
+    await expect(leftOf(world.videoId)).resolves.toBe(0);
+    await expect(leftOf(world.tickUuid)).resolves.toBe(0);
+  });
+});
