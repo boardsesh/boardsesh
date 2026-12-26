@@ -878,7 +878,6 @@
       "waiting": "Segnali come tentativo o chiuso",
       "more": "Importa altri video",
       "saved_one": "{{count}} video salvato di questa session",
-      "saved_many": "{{count}} video salvati di questa session",
       "saved_other": "{{count}} video salvati di questa session"
     }
   }

@@ -878,7 +878,6 @@
       "waiting": "Márcalos como intento o encadenado",
       "more": "Importar más vídeos",
       "saved_one": "{{count}} vídeo guardado de esta sesión",
-      "saved_many": "{{count}} vídeos guardados de esta sesión",
       "saved_other": "{{count}} vídeos guardados de esta sesión"
     }
   }
