@@ -70,7 +70,6 @@ import { usePlayNavigationModel } from './use-play-navigation-model';
 import { usePlayLayoutMeasurements, usePlayOpeningLayout } from './use-play-opening-layout';
 import { DeferredBoard } from './DeferredBoard';
 import { PlayCoreSheetHosts } from './PlayCoreSheetHosts';
-import { usePlayFavorite } from './use-play-favorite';
 import { usePlaySelectionController, type PlayNavigationStep } from './use-play-selection-controller';
 import { trackQueueNavigation, trackQueueSheetOpened } from '../../lib/queue-navigation-analytics';
 import { queueSheetOpenContext } from '../../lib/queue-sheet-open-context';
@@ -210,11 +209,6 @@ import {
 import { useToast } from '../../providers/toast-provider';
 import { useGymBoards, useProfile } from '../../lib/graphql/hooks';
 import { useBluetoothWriteInProgress } from '../../providers/bluetooth-write-activity';
-import {
-  PlayCoreEnhancements,
-  getPlayCoreEnhancementTargetKey,
-  type PlayCoreEnhancementSnapshot,
-} from './PlayCoreEnhancements';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
 import { boardLooselyMatches } from '../../lib/boards/board-matches';
 import { useDisplayGrade } from '../../hooks/use-display-grade';
@@ -620,11 +614,6 @@ export function PlayCore({
   const [storedKeepLighting] = useSetting('putOnBoardKeepsLighting');
   const [putOnBoardDrivesInSession] = useSetting('putOnBoardDrivesInSession');
   const keepLighting = sanitiseKeepLighting(storedKeepLighting, DEFAULT_KEEP_LIGHTING);
-  const [enhancementSnapshot, setEnhancementSnapshot] = usePrivacyScopedState<PlayCoreEnhancementSnapshot>();
-  const handleEnhancementSnapshot = useCallback(
-    (snapshot: PlayCoreEnhancementSnapshot | null) => setEnhancementSnapshot(snapshot),
-    [setEnhancementSnapshot],
-  );
   // App-wide grade resolver: swaps the header grade (label + colour) to the
   // Boardsesh grade when the "Show Boardsesh grades" toggle is on and a trusted
   // one exists, else the legacy Aurora grade. `boardseshActive` also seeds the
@@ -920,25 +909,7 @@ export function PlayCore({
     // `sprayToken` recomputes this when the wall lands or is reset.
   }, [boardName, layoutId, sizeId, setIds, sprayToken]);
 
-  // Real favorite status for the heart, keyed on (boardName, climbUuid, angle).
-  // Gated on the sheet being open so it doesn't fetch while the drawer is closed.
-  // The displayed state is the local optimistic override when set, otherwise the
-  // server's truth — so the heart reflects whether the climb is already a favorite
-  // on open, and a single tap can't invert reality (the previous always-false
-  // local state silently un-favorited already-favorited climbs).
-  // `favorites` is `requireAuthenticated` on the backend, and the heart is hidden
-  // anonymously anyway — arming it would fire a query that can only 401 on every
-  // read-only open. The hook re-checks the session itself; this is the local half.
   const { showToast } = useToast();
-  const matchingEnhancement =
-    enhancementSnapshot?.targetKey ===
-      getPlayCoreEnhancementTargetKey(boardName, displayedClimb?.uuid ?? null, angle) &&
-    enhancementSnapshot.credentialGeneration === composerCredentialScope
-      ? enhancementSnapshot
-      : null;
-  const serverFavorited = matchingEnhancement?.serverFavorited;
-  const toggleFavoriteMutate = matchingEnhancement?.toggleFavoriteMutate;
-
   // Lit visual, pending pulse, and the connect/disconnect tap — shared with the
   // toolbar bulb via `useLightbulbControl`, so both light identically (this
   // device, or a session peer driving the wall) and run one connect path. The
@@ -1819,13 +1790,6 @@ export function PlayCore({
     boardConfig: renderBoardConfig,
     isMirrored,
     isPane,
-    isSignedIn: isAuthenticated && !isAnonymous,
-    isBoardConnected: phoneLinked,
-    isConnecting: lightbulbPending,
-    wallState: wallControl.state,
-    hasBoard: activeBoardForNavigation != null,
-    hasBluetooth,
-    boardHasLights: playerBoardHasLights,
   });
   const actionBarLayout = useMemo(
     () =>
@@ -1844,7 +1808,6 @@ export function PlayCore({
         // Switch to {board} keeps the wall button's place, wall or no wall here.
         boardSwitch: wallControl.state === 'switch_board',
         miniPlayerMirrors,
-        climbLater: climbLater.offer,
       }),
     [
       supportsMirroring,
@@ -1860,7 +1823,6 @@ export function PlayCore({
       playerButtons.previousNext,
       playerButtons.boardControl,
       miniPlayerMirrors,
-      climbLater.offer,
     ],
   );
 
@@ -1883,19 +1845,6 @@ export function PlayCore({
       actionsVisibility.visible.secondary,
     ],
   );
-  const { isFavorited, handleToggleFavorite, handleToggleFavoriteFromMenu } = usePlayFavorite({
-    analyticsContext: actionsAnalytics,
-    displayedClimb,
-    boardName,
-    layoutId,
-    angle,
-    serverFavorited,
-    toggleFavoriteMutate,
-    bluetoothConnected: bluetooth?.isConnected ?? false,
-    showToast,
-    t,
-  });
-
   // Reserve only the first eligible section's header. Without sections, content
   // plus bottom safe area exactly fills the measured viewport and cannot scroll.
   // The phone split's pane and the landscape iPad player fit the board to the
@@ -3455,7 +3404,6 @@ export function PlayCore({
       isMirrored={isMirrored}
       supportsMirroring={supportsMirroring}
       mirrorBadgeTarget={mirrorBadgeTarget}
-      isFavorited={isFavorited}
       climbLater={climbLater}
       remainingQueueCount={navigationState.remainingCount}
       upNextBadgeCount={listWalkUpNextCount}
@@ -3503,7 +3451,6 @@ export function PlayCore({
       onPrevClick={handlePrevButton}
       onNextClick={handleNextPress}
       onMirror={handleMirror}
-      onToggleFavorite={handleToggleFavorite}
       onOpenQueue={handleOpenQueueFromBar}
       onPlayNext={handlePlayNext}
       playNextDisabled={displayedClimbUuid === currentClimbQueueItem?.climb.uuid}
@@ -3544,15 +3491,6 @@ export function PlayCore({
       style={[styles.root, hasSidePanel ? styles.rootSideBySide : null]}
     >
       <View style={[styles.playerColumn, hasSidePanel ? styles.playerColumnSideBySide : null]}>
-        {enhancementsReady ? (
-          <PlayCoreEnhancements
-            boardName={boardName}
-            climbUuid={displayedClimb?.uuid ?? null}
-            angle={angle}
-            enabled={!isAnonymous}
-            onSnapshot={handleEnhancementSnapshot}
-          />
-        ) : null}
         {showPanePlaceholder ? (
           (paneEmptyState ?? (
             <EmptyState
@@ -3646,9 +3584,7 @@ export function PlayCore({
                                         isAuthenticated={isAuthenticated}
                                         analyticsContext={actionsAnalytics}
                                         hidden={actionBarLayout.hidden}
-                                        isFavorited={isFavorited}
                                         isMirrored={isMirrored}
-                                        onToggleFavorite={handleToggleFavoriteFromMenu}
                                         onToggleClimbLater={climbLater.toggle}
                                         onToggleMirror={handleMirror}
                                         onOpenAngle={isAngleAdjustable ? handleOpenAngleSelector : undefined}

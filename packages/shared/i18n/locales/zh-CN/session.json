@@ -1188,7 +1188,6 @@
     "paceValueA11y_other": "{{count}} 秒",
     "peerFrameMismatch": "正在独立播放。活动中有人使用了不同版本的应用，对此线路帧的读取方式不同。",
     "shareError": "无法分享，请重试",
-    "favoriteError": "无法更新收藏，请重试",
     "closeAria": "关闭",
     "sidePanel": {
       "upNext": "接下来",

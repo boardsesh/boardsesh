@@ -9,17 +9,18 @@ this page covers the buttons, the MiniPlayer and what they share.
 
 ## What the climber gets
 
-- **Buttons**: a switch and ↑/↓ arrows each for Mirror, Angle, Play next, Climb later, Favorite, Share and Queue;
+- **Buttons**: a switch and ↑/↓ arrows each for Mirror, Angle, Play next, Climb later, Share and Queue;
   one switch for **Previous and next**; a **Board control**, Wall button (the default) or Lightbulb; and a **Position**, Below the
   board (the default) or Above the board. A pinned preview draws the bar for the board on screen as the climber
   changes it. Settings › Climb view has the same Board control picker.
-- **Defaults**: Mirror, Angle, Play next, Climb later, Favorite, Share, Queue in that order, all on but Climb later.
-  Climb later applies once the climber's list is ready (`climb-later.md`). Previous and next starts on
+- **Defaults**: Mirror, Angle, Play next, Climb later, Share, Queue in that order, all on.
+  Climb later took the heart's place in #6002 (`climb-later.md`, "Saving from the player").
+  Previous and next starts on
   when the browser has an input that can hover and point precisely (a mouse or trackpad), detected at startup.
   Touch-only browsers, iOS and Android start with it off. Screen width and the presence of a touchscreen do not
   override those capabilities; a touch-primary tablet with a mouse gets arrows too. With navigation off, the first
-  candidate and last three fill the four positions around Log: `⇄ ♡ ✓ Share ☰` on a board that mirrors,
-  `Angle ♡ ✓ Share ☰` on an adjustable board that doesn't, and `Play next ♡ ✓ Share ☰` when neither Mirror nor
+  candidate and last three fill the four positions around Log: `⇄ 🔖 ✓ Share ☰` on a board that mirrors,
+  `Angle 🔖 ✓ Share ☰` on an adjustable board that doesn't, and `Play next 🔖 ✓ Share ☰` when neither Mirror nor
   Angle applies. Hide Angle or move Play next first to put it in the row on an adjustable board. Play next stays
   visible but disabled on the active climb; on another climb it moves or adds that climb to the front of Up next.
   Queue still opens the queue. With navigation on, Previous and Next sit immediately beside Log, and the other
@@ -569,19 +570,18 @@ bar, the player's ⋯ menu and the preview all read it, so they can't disagree.
 
 ```
 Wall button (the default)
-Adjustable, no mirror     [40°] [♡]  [✓] [Share] [☰]   /  [ 💡        Put on board             ]
-Tension, Decoy, Woods      [⇄]  [♡]  [✓] [Share] [☰]   /  [ 💡      Disconnect board       (me) ]
-No board connected        [40°] [♡]  [✓] [Share] [☰]   /  [ 💡    Put on board    ] [🔖]
-No board picked           [40°] [♡]  [✓] [Share] [☰]   /  [ 🔖        Climb later              ]
-Busy wall                 [40°] [♡]  [✓] [Share] [☰]   /  [ (S) Keep Sam's ] [ 💡 Put mine up ]
+Adjustable, no mirror     [40°] [🔖] [✓] [Share] [☰]   /  [ 💡        Put on board             ]
+Tension, Decoy, Woods      [⇄]  [🔖] [✓] [Share] [☰]   /  [ 💡      Disconnect board       (me) ]
+No board picked           [40°] [🔖] [✓] [Share] [☰]
+Busy wall                 [40°] [🔖] [✓] [Share] [☰]   /  [ (S) Keep Sam's ] [ 💡 Put mine up ]
 Fell / Sent                [ ] [ 💡   Disconnect board   (me) ] [ ]  /  [ Fell              Sent ]
 Previous and next on       [⇄] [⏮]  [✓]  [⏭]   [☰]   /  [ 💡        Put on board             ]
 
 Lightbulb
-Tension, Decoy, Woods      [⇄]  [♡]  [✓] [Share] [💡]   /  [40°] ······················ [☰]
-A preview                  [⇄]  [♡]  [✓] [Share] [💡]   /  [40°] [ 💡 Put on board ] [☰]
-Fell / Sent                [⇄]  [♡]  [✓] [Share] [💡]   /  [ Fell              Sent ]
-Busy wall                  [⇄]  [♡]  [✓] [Share] [💡]   /  [ (S) Keep Sam's ] [ 💡 Put mine up ]
+Tension, Decoy, Woods      [⇄]  [🔖] [✓] [Share] [💡]   /  [40°] ······················ [☰]
+A preview                  [⇄]  [🔖] [✓] [Share] [💡]   /  [40°] [ 💡 Put on board ] [☰]
+Fell / Sent                [⇄]  [🔖] [✓] [Share] [💡]   /  [ Fell              Sent ]
+Busy wall                  [⇄]  [🔖] [✓] [Share] [💡]   /  [ (S) Keep Sam's ] [ 💡 Put mine up ]
 
 Anonymous                  [ ]  [⏮]  [✓]  [⏭]  [ ]    /  [40°] ················ [⬆]   (mirror boards keep [⇄])
 ```
@@ -600,10 +600,8 @@ Anonymous                  [ ]  [⏮]  [✓]  [⏭]  [ ]    /  [40°] ·····
   nothing into ⋯. With no Bluetooth, on a spray wall or on a board with
   no lights there is no wall to light, so the row collapses (and there is no bulb). A preview keeps the row there
   for its Set active button.
-- **Climb later while no board is connected** (#6002): a round bookmark after the wall button, or last in the bulb's
-  row (`climbLaterBeside`), and a full-width button where that row has no wall button (`climbLaterWide`). Neither is
-  drawn while the climber's own Climb later button is on the bar. When it shows: `climb-later.md`, "Saving from the
-  player".
+- **Climb later** (#6002) always applies on a member's bar, so its place never moves. The button itself is greyed out
+  on a server that does not know Climb later, on the MiniPlayer too.
 - **Previous and next off** fills the two inner positions with actions while Log stays centred. Swiping the board
   still moves, and the board’s screen-reader increment/decrement actions still navigate.
 - **The busy-wall question** (#7017, `commitButton: 'confirm'`): someone else put a climb up while this climber
@@ -623,7 +621,7 @@ Anonymous                  [ ]  [⏮]  [✓]  [⏭]  [ ]    /  [40°] ·····
 - **Fell / Sent** (`workoutOutcome: true`) keeps the climber's chosen look; it never switches icon language mid-block.
   With the wall button, the top row becomes `⏮ [wall button] ⏭` (`primaryCenter: 'wallControl'`): the same button,
   `compact`, about 239 pt wide on a 375 pt phone, same height, radius and colours, its label shrinking to 85% for
-  German. ⇄ / ♡, ✓ and ☰ wait in ⋯ (`hidden.tick` adds a Log row there); Fell / Sent log each go. The ⏮ ⏭ slots
+  German. ⇄ / 🔖, ✓ and ☰ wait in ⋯ (`hidden.tick` adds a Log row there); Fell / Sent log each go. The ⏮ ⏭ slots
   keep their 48 pt even with Previous and next off, so the row and the board keep their size. Each first row is
   keyed, so the swap back to the five slots mounts fresh views; reused ones kept the `⏮ [wall button] ⏭` row's
   styles and left the slots uneven (#7017). The busy-wall question in a block takes the second row as the pair,
@@ -666,18 +664,17 @@ Anonymous                  [ ]  [⏮]  [✓]  [⏭]  [ ]    /  [40°] ·····
   (`shouldShowWorkoutOutcome`), so a preview of another climb gets Put on board in the second row in both modes,
   and its Fell / Sent comes back with the climb on the wall. Showing Fell / Sent there would log a climb the
   climber isn't looking at. See [One-tap Fell / Sent](#one-tap-fell--sent).
-- **The anonymous web reader** gets a read-only bar whatever the device stored: no heart, queue, bulb or wall button,
+- **The anonymous web reader** gets a read-only bar whatever the device stored: no bookmark, queue, bulb or wall button,
   and Angle and Share stay in the row, since they have no ⋯ to bring a button back.
 - Every button the bar is not showing is flagged in `hidden`, and ⋯ carries a row for each.
 
 ### ⋯ stand-ins
 
-`PlayDrawerHiddenButtons` has a flag per button: `tick` (only in a block with the wall button), `climbLater`, `favorite`, `share`,
+`PlayDrawerHiddenButtons` has a flag per button: `tick` (only in a block with the wall button), `climbLater`, `share`,
 `queue`, `mirror`, `angle`. The player's ⋯
 offers a row only while its flag is up (`play-drawer-menu-rows.ts`), so an action never shows twice. Mirror,
 Change angle and **Board controls** (while this phone holds the link) form their own group after the queue rows. The
-Climb later row runs the bar's own tap, which answers in the top bar. The
-Favorite row runs the bar heart's own toggle and reports its own `source` on Favorite Toggle. Every row is live on
+Climb later row runs the bar's own tap, which answers in the top bar. Every row is live on
 another board's climb (#8510): its writes go to that climb's board, and Play next and Queue meet the queue's
 cross-board prompt. The Mirror row runs the same `handleMirror` as the button (shared-session
 orientation included); Change angle opens the player's own angle sheet, so it presents above `/play`.
@@ -722,7 +719,7 @@ tick's status and queue item exactly as from the sheet (`docs/product/workout-st
   lights up. A first ascent there can't open the sheet (it would open on the new climb), so the row says to swipe
   back to it. A new copy of the same queue item is not a move.
 - **The row stays through the grace when the wall leaves the block** (`useWorkoutOutcomeHold`). When the beat moves
-  the wall onto a climb outside the timed block, the gate turns false at once, and the normal row would put the heart
+  the wall onto a climb outside the timed block, the gate turns false at once, and the normal row would put Climb later
   and the angle button where Fell was, under a finger already on its way (simulator QA: a Fell tap just after the
   last beat opened Choose Angle). So the player keeps Fell / Sent for the climb it left for the same 2 s, then swaps.
   Taps in that window log there, exactly as above; one past it is dropped, never sent to the new climb. The hints
@@ -814,22 +811,25 @@ bar: no jump from today's bar to theirs.
 
 | Key                     | Type                          | Default   | Notes                                                                                         |
 | ----------------------- | ----------------------------- | --------- | --------------------------------------------------------------------------------------------- |
-| `playerButtonsV4`       | `SectionLayoutRecord & { boardControl? } \| null` | `null`    | Order and switches for Mirror, Angle, Play next, Climb later, Favorite, Share and Queue, plus `boardControl: 'lightbulb'` when chosen. Read and written only by `playerButtonsStore` and `setPlayerBoardControl`. Unknown ids and boolean switches survive writes. A non-v1 or malformed record uses the new defaults. |
-| `playerButtonsV3`       | Legacy layout record          | `null`    | Imported once when V4 is physically absent, then left untouched for rollback. |
-| `playerButtonsV2`       | Legacy layout record          | `null`    | Used when both V4 and V3 are physically absent; left untouched for rollback. |
+| `playerButtonsV5`       | `SectionLayoutRecord & { boardControl? } \| null` | `null`    | Order and switches for Mirror, Angle, Play next, Climb later, Share and Queue, plus `boardControl: 'lightbulb'` when chosen. Read and written only by `playerButtonsStore` and `setPlayerBoardControl`. Unknown ids and boolean switches survive writes. A non-v1 or malformed record uses the new defaults. |
+| `playerButtonsV4`, `V3`, `V2` | Legacy layout records   | `null`    | The newest one present is imported once, when V5 is physically absent. All are left untouched for rollback. |
 | `playerPreviousNext`    | `boolean`                     | `false`   | Stored booleans survive; missing or malformed values use the new default. |
 | `playerMirrorBadge`     | `boolean`                     | `true`    | The mirror result on the Mirror button. Read through `usePlayerMirrorBadge`; anything but a boolean reads as `true`. Restore defaults clears it. |
 | `playerButtonsPosition` | `'below' \| 'above'`          | `'below'` | Anything else reads as `'below'`. |
 
 - `null` means the defaults, so a later release's default order reaches a climber who never changed it. Restore
-  defaults writes V4's default state; an explicit V4 `null` blocks re-importing older versions after a relaunch.
-- **Migration** runs before the first snapshot. Default layouts and records saved only to choose Lightbulb adopt
-  Play next enabled in the new default order. A customized V3 or V2 layout keeps its order, switches and board
-  control, with Play next initially hidden. Missing V2 switches use frozen V2 defaults (Share and Angle off).
-  Unknown ids and boolean switches survive migration. Position and explicit Previous and next choices remain.
-- **Rollback**: V2 and V3 bundles still read their untouched records. V4 writes never overwrite them.
-- **Why V4.** Adding an enabled button can displace a customized button. The new key preserves customized
-  arrangements while filling the fixed-angle default's empty position.
+  defaults writes V5's default state; an explicit V5 `null` blocks re-importing older versions after a relaunch.
+- **The bookmark takes the heart's place in a stored bar** (`lib/heart-button-import.ts`, #6002), on or off as the
+  heart was. V4 could hold both: the bar keeps one, in the place of the first that is on, and in the heart's place
+  when both are off.
+- **Migration** runs before the first snapshot (`settings/import-once.ts`). An older record that is still that
+  release's defaults, or was saved only to choose Lightbulb, becomes the new defaults (plus the bulb). A customized V3
+  or V2 layout keeps its order, switches and board control, with Play next initially hidden. Missing switches use the
+  frozen defaults of the release that wrote the record. Unknown ids and boolean switches survive. Position and
+  explicit Previous and next choices remain.
+- **Rollback**: older bundles still read their own records, which V5 writes never touch. A change made on V5 is not
+  seen by an older bundle, and a change made there after a rollback is not imported again.
+- **Why new keys.** An older bundle would read a record without the heart as a bar with the heart switched back on.
 - `resetAllSettings` clears current and legacy keys. A fresh launch then uses the new defaults.
 
 The sections below the climb keep their own AsyncStorage record (`playDrawerSections`); see
@@ -841,6 +841,7 @@ The sections below the climb keep their own AsyncStorage record (`playDrawerSect
 | --------------------------------------- | ------------------------------------------------------------------------------- |
 | Ids, defaults, position type            | `packages/mobile/src/lib/player-buttons.ts`                                     |
 | Store, hooks, Restore defaults          | `packages/mobile/src/lib/player-buttons-preference.ts`                          |
+| A stored heart, read as the bookmark    | `packages/mobile/src/lib/heart-button-import.ts`                                |
 | Layout rule                             | `packages/mobile/src/components/play-drawer/action-bar-layout.ts`               |
 | Board control model (`resolveWallControl`) | `packages/mobile/src/components/play-drawer/wall-control.ts`                 |
 | Board control words                     | `packages/mobile/src/components/play-drawer/wall-control-text.ts`               |
@@ -850,7 +851,7 @@ The sections below the climb keep their own AsyncStorage record (`playDrawerSect
 | Tablet rule (who mirrors whom)          | `queue-control/mini-player-controls.ts` (`miniPlayerPaneMode`, `playerMirroredByMiniPlayer`), `play-drawer/use-mini-player-mirrors.ts` |
 | Bar                                     | `packages/mobile/src/components/play-drawer/PlayDrawerActionBar.tsx`            |
 | The wall button's row                   | `packages/mobile/src/components/play-drawer/PlayDrawerWallRow.tsx`              |
-| Climb later in the bar and the top bar  | `play-drawer/climb-later-on-player.ts`, `PlayerClimbLaterButton.tsx`, `PlayerTopCaption.tsx` |
+| Climb later in the bar and the top bar  | `play-drawer/PlayerClimbLaterButton.tsx`, `use-player-climb-later.ts`, `PlayerTopCaption.tsx` |
 | Fell / Sent row and its taps            | `packages/mobile/src/components/play-drawer/WorkoutOutcomeRow.tsx`, `use-workout-one-tap.ts` |
 | Fell / Sent hold after the wall leaves  | `packages/mobile/src/components/play-drawer/use-workout-outcome-hold.ts`        |
 | Placement, taps, ⋯ wiring               | `packages/mobile/src/components/play-drawer/PlayCore.tsx`                       |
@@ -882,11 +883,11 @@ climb).
 
 ### What the climber gets
 
-- A **Mini player** tab in View options: a switch and ↑/↓ arrows for Next climb, Previous climb, Mirror, Climb later, Favorite,
+- A **Mini player** tab in View options: a switch and ↑/↓ arrows for Next climb, Previous climb, Mirror, Climb later,
   Wall display (tablets only), Queue, Share and Angle, a pinned preview, and **Restore defaults**. Settings → Climbs & grades → **Climb view** has
   a Mini player section with the switches only; the order changes in View options, the same rule as the player's
   buttons.
-- Defaults: Next, Previous, Mirror, Favorite and Wall display on; Climb later, Queue, Share and Angle off. On iPhone the one extra slot goes to Next, so Mirror and Favorite only show on iPad and the open Duo by default. Each switch drives a real button:
+- Defaults: Next, Previous, Mirror, Climb later and Wall display on; Queue, Share and Angle off. A stored bar has the bookmark where its heart was, as on the player. On iPhone the one extra slot goes to Next, so Mirror and Climb later only show on iPad and the open Duo by default. Each switch drives a real button:
   - **Next / Previous**: step the list. Driving (Always drive the wall's drive included) lights each supported
     climb change, including in a crew. Otherwise, or after stopping driving, they open the player on a
     preview. Next at the end of a list opens the player. A screen reader hears which walk each takes, with no
@@ -894,8 +895,8 @@ climb).
     into Up next, or the plain "Next climb" with no named list (`describeMiniPlayerStep`).
   - **Mirror**: boards that mirror (Tension, Decoy, Woods). On a pick it flips only the pick; otherwise in a
     crew it sets the shared orientation and solo it flips what the wall lights.
-  - **Favorite** and **Queue**: signed in only.
-  - **Climb later**: signed in, once the list is ready. It answers with a toast, or in the hand only while the
+  - **Queue**: signed in only.
+  - **Climb later**: signed in, also while the list loads. It answers with a toast, or in the hand only while the
     player's route is open, because iOS draws toasts behind it.
   - **Share**: not on drafts.
   - **Angle**: boards with an adjustable angle. It opens the player's angle sheet and is hidden while the player is
@@ -940,7 +941,7 @@ climb).
   react-native-screens patch), about 47 pt tall, spanning both halves left of the rail. It never covers the player
   pane: the pane docks its controls above it (`PhoneSplitPane` gives its subtree a bottom inset of the bottom-chrome
   metrics' `fixedFooterBottom`, the accessory's height plus its gap), and fits the board to the height that leaves
-  (`computeFitToHeightFirstScreenHeight`), so the big row and the ♡ / share row both stay in view. The first screen
+  (`computeFitToHeightFirstScreenHeight`), so the big row and the 🔖 / share row both stay in view. The first screen
   pads that inset too, so the band under the capsule is empty at rest and the first section (Logbook) starts below
   the fold instead of peeking out under the capsule. The list on the
   right pads for the bar through `scrollBottomPadding`, as every tab list does.
@@ -956,12 +957,12 @@ The open bar on an iPad or the open Duo (`miniPlayerUsesWideLayout`: `isTablet |
 copies Apple Music's iPad MiniPlayer:
 
 ```
-iPad      [⏮][⏭] [⇄][♡] | [art 40] Name (17 pt) / V5 · 1.6k sends | [⋯] [⛶] [💡] [✓]
-Duo open  [⏮][⏭] [⇄][♡] | [art 40] Name (17 pt) / V5 · 1.6k sends | [⋯] [💡] [✓]
+iPad      [⏮][⏭] [⇄][🔖] | [art 40] Name (17 pt) / V5 · 1.6k sends | [⋯] [⛶] [💡] [✓]
+Duo open  [⏮][⏭] [⇄][🔖] | [art 40] Name (17 pt) / V5 · 1.6k sends | [⋯] [💡] [✓]
 ```
 
 - ⏮ ⏭ lead the row, filled (`skip.previous.fill` / `skip.next.fill`) at 24 pt. The climber's other buttons follow at
-  19 pt in the secondary label colour; a favourite stays red and a mirrored climb's ⇄ stays brand purple. The angle
+  19 pt in the secondary label colour; a saved climb's bookmark is filled and brand purple, and a mirrored climb's ⇄ stays brand purple. The angle
   pill is unchanged. 💡 stays 22 pt.
 - ✓ is the one large control: `checkmark.circle.fill`, 32 pt, brand purple (`LogAscentToolbarButton`'s
   `appearance="hero"`, which logs and pops exactly as the plain one does).
@@ -990,11 +991,11 @@ sheet's push), with the existing `mobile.boardPresence.wallDisplay.open` label.
 
 - Where: right after ⋯, where Music's iPad bar puts lyrics: `[⋯][⛶][💡][✓]`. `expand` glyph at 22 pt, the bulb's
   size and colour. It is a fourth fixed frame in the trailing pair (`MiniPlayerWallDisplayButton`).
-- Claim: in the climber's order like the leading buttons (straight after Favorite by default), but drawn in the
+- Claim: in the climber's order like the leading buttons (straight after Climb later by default), but drawn in the
   trailing cluster, so it is `MiniPlayerControls.wallDisplay`, never in `leading`. In a timed block it stays after ⋯
   when there is room: it moves neither the wall nor the queue.
 - The frame exists only while ⛶ shows. That follows the switch, the widest width under the window shape, the
-  `/play` route and what claims ahead of it for this climb (Mirror, Favorite, a timed block), none of which changes
+  `/play` route and what claims ahead of it for this climb (Mirror, Climb later, a timed block), none of which changes
   while UIKit squeezes the hidden regular row, so no frame moves mid-expand. On a full bar a new climb can bring ⛶
   or drop it, which moves ⋯ one slot.
 - Not offered (`isMiniPlayerButtonAvailable`): on a phone, the open Duo included; while the `/play` route is up.
@@ -1007,7 +1008,7 @@ sheet's push), with the existing `mobile.boardPresence.wallDisplay.open` label.
 **The ⋯ menu** (`MiniPlayerActionsMenu`) is the player's ⋯ over the same `useClimbActions` and
 `buildPlayDrawerMenuRows`, in Music's order (`MINI_PLAYER_MENU_GROUPS`):
 
-1. Favourite, Add to playlist, Share, Climb later
+1. Climb later, Add to playlist, Share
 2. Open queue, Wall display (tablets, when ⛶ is not on the bar)
 3. Mirror, Change angle
 4. Add beta video, Edit, Fork
@@ -1024,20 +1025,19 @@ tracks ancestor views and layers, sends no per-frame JavaScript updates and stop
 timeout or hiding. A change of climb, account, actions or geometry invalidates the measurements.
 The button stays hidden until a compatible binary reports a settled position.
 
-- Favourite, Share, Open queue, Mirror and Change angle appear only while the bar is not showing that button and
+- Climb later, Share, Open queue, Mirror and Change angle appear only while the bar is not showing that button and
   could (`miniPlayerMenuHiddenButtons` over `isMiniPlayerButtonAvailable`): switched off, or no room. So signed out
-  there is no Favourite or Open queue, a draft has no Share, Kilter has no Mirror.
+  there is no Climb later or Open queue, a draft has no Share, Kilter has no Mirror.
 - Play next, Play last and Log are never offered: the climb is on the wall and ✓ is beside ⋯. Edit, Delete and
   Report keep `useClimbActions`' owner gating.
-- Favourite, Mirror and Open queue run the bar's own hooks (`useMiniPlayerFavorite`, `useMiniPlayerMirrorToggle`,
+- Mirror and Open queue run the bar's own hooks (`useMiniPlayerMirrorToggle`,
   `useOpenMiniPlayerQueue`), so a row and a button never disagree. The other sheets open through the root openers
   on `useDrawerHost()`, which present over the tab content; Change angle opens the host's angle sheet.
 - Climb view pushes Settings → Climb view in the tab the bar sits over (`climbViewSettingsHref`), which has the
   Mini player switches, and is labelled with that screen's title. The player's View options sheet with its Mini
   player tab only exists inside `/play`.
 - Open in Kilter / Tension app sits in the same group as on the player's ⋯, on Aurora boards only.
-- Analytics: rows tag `mini_player_menu` (`ClimbActionsAnalyticsSource`, `FavoriteToggle`'s `source`, and
-  `Queue Sheet Opened`'s `surface`).
+- Analytics: rows tag `mini_player_menu` (`ClimbActionsAnalyticsSource` and `Queue Sheet Opened`'s `surface`).
 
 ### Session states
 
@@ -1087,7 +1087,7 @@ The button stays hidden until a compatible binary reports a settled position.
   - The Settings preview draws no workout: it shows the bar the climber set up.
 - Without driving (or after a stop on this link) Next and Previous open the player on a preview. Driving lights
   each supported climb change instead.
-- Signed out: no Favorite, Climb later or Queue. A draft has no Share. A fixed-angle board has no Angle; a board that can't
+- Signed out: no Climb later or Queue. A draft has no Share. A fixed-angle board has no Angle; a board that can't
   mirror has no Mirror.
 
 ### What we measure
@@ -1134,10 +1134,11 @@ Where the queue is opened from: the same query on `Queue Sheet Opened`, grouped 
 
 ### Storage
 
-`miniPlayerButtonsV1` in the synchronous settings store (MMKV), a `SectionLayoutRecord | null` written only by
+`miniPlayerButtonsV2` in the synchronous settings store (MMKV), a `SectionLayoutRecord | null` written only by
 `miniPlayerButtonsStore`. `null` means the defaults, written again when a change lands back on them and on Restore
-defaults; ids this build doesn't know survive its writes. **Rollback**: an older bundle ignores the key and draws
-today's bar (Board light and Log). `resetAllSettings` clears it.
+defaults; ids this build doesn't know survive its writes. `miniPlayerButtonsV1` is
+imported once, with the bookmark in its heart's place by the player's rule above, and left untouched for **rollback**:
+an older bundle reads that. `resetAllSettings` clears it.
 
 ### Code map
 

@@ -328,8 +328,8 @@ const TRANSPORT_ORDER: readonly MiniPlayerButtonId[] = ['previous', 'next'];
  * What the bar holds, left to right (#6940).
  *
  * ```
- * iPad              [⏮] [⏭] [♡] [⇋] · [art] Name ··· [⋯] [⛶] [💡] [✓]
- * Duo open          [⏮] [⏭] [♡] [⇋] · [art] Name ········ [⋯] [💡] [✓]
+ * iPad              [⏮] [⏭] [⇋] [🔖] · [art] Name ··· [⋯] [⛶] [💡] [✓]
+ * Duo open          [⏮] [⏭] [⇋] [🔖] · [art] Name ········ [⋯] [💡] [✓]
  * iPhone            [art] Name ················ [⏭] · [💡] [✓]
  * One slot          [art] Name ······················· [💡] or [✓]
  * ```
@@ -413,10 +413,7 @@ export function resolveMiniPlayerControls({
     if (slotCount <= 1) {
       return [singleSlotShowsBulb && bulbShown ? 'lightbulb' : 'log'];
     }
-    if (bulbShown) {
-      return ['lightbulb', 'log'];
-    }
-    return ['log'];
+    return bulbShown ? ['lightbulb', 'log'] : ['log'];
   };
   const trailing: ('lightbulb' | 'log')[] = resolveTrailing();
   const more = offersMore && slotCount > trailing.length;

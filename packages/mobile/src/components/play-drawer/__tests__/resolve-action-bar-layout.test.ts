@@ -9,8 +9,8 @@ import {
 
 // A saved V2 layout remains usable with explicit navigation enabled.
 const LEGACY_BUTTONS: PlayerButtonsLayout = {
-  order: ['mirror', 'favorite', 'queue', 'share', 'angle'],
-  visible: { ...DEFAULT_PLAYER_BUTTONS.visible, mirror: true, favorite: true, queue: true, share: false, angle: false },
+  order: ['mirror', 'climbLater', 'queue', 'share', 'angle'],
+  visible: { ...DEFAULT_PLAYER_BUTTONS.visible, climbLater: true, share: false, angle: false },
 };
 
 const MEMBER: ActionBarLayoutInput = {
@@ -28,8 +28,7 @@ const MIRROR: ActionBarLayoutInput = { ...MEMBER, supportsMirroring: true };
 const NOTHING_HIDDEN = {
   playNext: true,
   tick: false,
-  climbLater: true,
-  favorite: false,
+  climbLater: false,
   share: false,
   queue: false,
   mirror: false,
@@ -45,10 +44,10 @@ describe('resolveActionBarLayout: four actions around Log', () => {
   const CURRENT = { ...MEMBER, buttons: DEFAULT_PLAYER_BUTTONS, previousNext: false };
 
   it.each([
-    [true, ['mirror', 'favorite', 'share', 'queue']],
-    [false, ['angle', 'favorite', 'share', 'queue']],
+    [true, ['mirror', 'climbLater', 'share', 'queue']],
+    [false, ['angle', 'climbLater', 'share', 'queue']],
   ] as const)(
-    'uses Mirror or Angle while preserving Favorite, Share and Queue (mirror=%s)',
+    'uses Mirror or Angle while preserving Climb later, Share and Queue (mirror=%s)',
     (supportsMirroring, slots) => {
       const resolved = resolveActionBarLayout({ ...CURRENT, supportsMirroring });
       expect(sideSlots(resolved)).toEqual(slots);
@@ -58,29 +57,29 @@ describe('resolveActionBarLayout: four actions around Log', () => {
 
   it('fills the fixed-angle gap with Play next and supports replacing Angle', () => {
     const fixed = resolveActionBarLayout({ ...CURRENT, angleAvailable: false });
-    expect(sideSlots(fixed)).toEqual(['playNext', 'favorite', 'share', 'queue']);
+    expect(sideSlots(fixed)).toEqual(['playNext', 'climbLater', 'share', 'queue']);
     expect(fixed.hidden.playNext).toBe(false);
     const chosen = resolveActionBarLayout({
       ...CURRENT,
       buttons: { ...DEFAULT_PLAYER_BUTTONS, visible: { ...DEFAULT_PLAYER_BUTTONS.visible, angle: false } },
     });
-    expect(sideSlots(chosen)).toEqual(['playNext', 'favorite', 'share', 'queue']);
+    expect(sideSlots(chosen)).toEqual(['playNext', 'climbLater', 'share', 'queue']);
   });
 
   it('restores the first and last positions when navigation is enabled', () => {
     const resolved = resolveActionBarLayout({ ...CURRENT, supportsMirroring: true, previousNext: true });
     expect(sideSlots(resolved)).toEqual(['mirror', null, null, 'queue']);
     expect(resolved.showPreviousNext).toBe(true);
-    expect(resolved.hidden).toMatchObject({ favorite: true, share: true, angle: true });
+    expect(resolved.hidden).toMatchObject({ climbLater: true, share: true, angle: true });
   });
 
   it('respects a custom first action and hides only the action outside capacity', () => {
     const resolved = resolveActionBarLayout({
       ...CURRENT,
       supportsMirroring: true,
-      buttons: { ...DEFAULT_PLAYER_BUTTONS, order: ['angle', 'mirror', 'favorite', 'queue', 'share'] },
+      buttons: { ...DEFAULT_PLAYER_BUTTONS, order: ['angle', 'mirror', 'climbLater', 'queue', 'share'] },
     });
-    expect(sideSlots(resolved)).toEqual(['angle', 'favorite', 'queue', 'share']);
+    expect(sideSlots(resolved)).toEqual(['angle', 'climbLater', 'queue', 'share']);
     expect(resolved.hidden.mirror).toBe(true);
     expect(resolved.hidden.share).toBe(false);
   });
@@ -89,17 +88,17 @@ describe('resolveActionBarLayout: four actions around Log', () => {
     [[], [null, null, null, null]],
     [['queue'], ['queue', null, null, null]],
     [
-      ['favorite', 'queue'],
-      ['favorite', null, null, 'queue'],
+      ['climbLater', 'queue'],
+      ['climbLater', null, null, 'queue'],
     ],
     [
-      ['favorite', 'share', 'queue'],
-      ['favorite', 'share', null, 'queue'],
+      ['climbLater', 'share', 'queue'],
+      ['climbLater', 'share', null, 'queue'],
     ],
   ] as const)('anchors sparse choices at the ends: %s', (enabled, expected) => {
     const resolved = resolveActionBarLayout({
       ...CURRENT,
-      buttons: layout(['favorite', 'share', 'queue', 'mirror', 'angle'], enabled),
+      buttons: layout(['climbLater', 'share', 'queue', 'mirror', 'angle'], enabled),
     });
     expect(sideSlots(resolved)).toEqual(expected);
   });
@@ -114,12 +113,12 @@ describe('resolveActionBarLayout: four actions around Log', () => {
 
   it('places the bulb last and moves only unused actions into the second row', () => {
     const resolved = resolveActionBarLayout({ ...CURRENT, supportsMirroring: true, ...BULB });
-    expect(sideSlots(resolved)).toEqual(['mirror', 'favorite', 'share', 'lightbulb']);
+    expect(sideSlots(resolved)).toEqual(['mirror', 'climbLater', 'share', 'lightbulb']);
     expect(resolved.secondaryRow).toEqual(['angle', 'playNext', 'spacer', 'queue']);
     expect(resolved.hidden).toEqual({ ...NOTHING_HIDDEN, playNext: false });
     const busy = resolveActionBarLayout({ ...CURRENT, supportsMirroring: true, ...BULB, commitButton: 'confirm' });
     expect(sideSlots(busy)).toEqual(sideSlots(resolved));
-    expect(busy.hidden).toMatchObject({ angle: true, queue: true, favorite: false, share: false });
+    expect(busy.hidden).toMatchObject({ angle: true, queue: true, climbLater: false, share: false });
   });
 
   it('clears all four action positions when the workout owns the top row', () => {
@@ -143,22 +142,21 @@ function off(...buttonIds: PlayerButtonId[]): PlayerButtonsLayout {
 // state, so nothing moves; the first row's ends are fixed per board.
 describe('resolveActionBarLayout: the bars', () => {
   // [♡] [⏮] [✓] [⏭] [☰] / [ wall button ]
-  it('leads with the heart on a board that cannot mirror', () => {
+  it('leads with the bookmark on a board that cannot mirror', () => {
     expect(resolveActionBarLayout(MEMBER)).toEqual({
       primaryCenter: 'tick',
       innerLeadingSlot: null,
       innerTrailingSlot: null,
-      leadingSlot: 'favorite',
+      leadingSlot: 'climbLater',
       trailingSlot: 'queue',
       showPreviousNext: true,
       secondaryRow: ['wallControl'],
-      climbLaterBesideWall: false,
       hidden: { ...NOTHING_HIDDEN, share: true, angle: true },
     });
   });
 
   // [⇄] [⏮] [✓] [⏭] [☰] / [ wall button ]  (♡ in ⋯)
-  it('keeps Mirror first on a board that mirrors, and the heart lives in ⋯ only', () => {
+  it('keeps Mirror first on a board that mirrors, and the bookmark lives in ⋯ only', () => {
     expect(resolveActionBarLayout(MIRROR)).toEqual({
       primaryCenter: 'tick',
       innerLeadingSlot: null,
@@ -167,8 +165,7 @@ describe('resolveActionBarLayout: the bars', () => {
       trailingSlot: 'queue',
       showPreviousNext: true,
       secondaryRow: ['wallControl'],
-      climbLaterBesideWall: false,
-      hidden: { ...NOTHING_HIDDEN, favorite: true, share: true, angle: true },
+      hidden: { ...NOTHING_HIDDEN, climbLater: true, share: true, angle: true },
     });
   });
 
@@ -213,7 +210,7 @@ describe('resolveActionBarLayout: the row the wall button gives up', () => {
       expect(layout.trailingSlot).toBe('lightbulb');
       expect(layout.hidden.queue).toBe(true);
       // The leading slot never moves with the wall state.
-      expect(layout.leadingSlot).toBe(board.supportsMirroring ? 'mirror' : 'favorite');
+      expect(layout.leadingSlot).toBe(board.supportsMirroring ? 'mirror' : 'climbLater');
     }
   });
 
@@ -224,7 +221,7 @@ describe('resolveActionBarLayout: the row the wall button gives up', () => {
   });
 });
 
-const PLAYER_ORDER = ['mirror', 'favorite', 'queue', 'share', 'angle'] as const;
+const PLAYER_ORDER = ['mirror', 'climbLater', 'queue', 'share', 'angle'] as const;
 
 /** A layout in the given order, with the listed buttons switched on and the rest off. */
 function layout(order: readonly PlayerButtonId[], on: readonly PlayerButtonId[]): PlayerButtonsLayout {
@@ -243,32 +240,32 @@ describe('resolveActionBarLayout: the climber’s buttons', () => {
   type Ends = [PlayerButtonId | null, PlayerButtonId | null];
   type Row = [string, PlayerButtonsLayout, Ends, Ends];
   const rows: Row[] = [
-    ['the saved defaults', LEGACY_BUTTONS, ['mirror', 'queue'], ['favorite', 'queue']],
+    ['the saved defaults', LEGACY_BUTTONS, ['mirror', 'queue'], ['climbLater', 'queue']],
     [
       'Share moved first and on',
-      layout(['share', 'mirror', 'favorite', 'queue', 'angle'], ['share', 'mirror', 'favorite', 'queue']),
+      layout(['share', 'mirror', 'climbLater', 'queue', 'angle'], ['share', 'mirror', 'climbLater', 'queue']),
       ['share', 'queue'],
       ['share', 'queue'],
     ],
     [
       'Angle last and on',
-      layout(['mirror', 'favorite', 'queue', 'share', 'angle'], ['mirror', 'favorite', 'angle']),
+      layout(['mirror', 'climbLater', 'queue', 'share', 'angle'], ['mirror', 'climbLater', 'angle']),
       ['mirror', 'angle'],
-      ['favorite', 'angle'],
+      ['climbLater', 'angle'],
     ],
     [
       'the queue alone',
-      layout(['mirror', 'favorite', 'queue', 'share', 'angle'], ['queue']),
+      layout(['mirror', 'climbLater', 'queue', 'share', 'angle'], ['queue']),
       ['queue', null],
       ['queue', null],
     ],
     [
       'Mirror alone (it applies only where the board mirrors)',
-      layout(['mirror', 'favorite', 'queue', 'share', 'angle'], ['mirror']),
+      layout(['mirror', 'climbLater', 'queue', 'share', 'angle'], ['mirror']),
       ['mirror', null],
       [null, null],
     ],
-    ['everything off', layout(['mirror', 'favorite', 'queue', 'share', 'angle'], []), [null, null], [null, null]],
+    ['everything off', layout(['mirror', 'climbLater', 'queue', 'share', 'angle'], []), [null, null], [null, null]],
   ];
 
   it.each(rows)('%s', (_case, buttons, [mirrorLead, mirrorTrail], [plainLead, plainTrail]) => {
@@ -281,7 +278,7 @@ describe('resolveActionBarLayout: the climber’s buttons', () => {
       expect(plain.trailingSlot).toBe(trail);
       expect(plain.secondaryRow).toEqual(['wallControl']);
       // ⋯ carries every button that applies here and is not drawn.
-      for (const buttonId of ['mirror', 'favorite', 'queue', 'share', 'angle'] as const) {
+      for (const buttonId of ['mirror', 'climbLater', 'queue', 'share', 'angle'] as const) {
         const applies = buttonId !== 'mirror' || board.supportsMirroring;
         expect(plain.hidden[buttonId]).toBe(applies && lead !== buttonId && trail !== buttonId);
       }
@@ -303,7 +300,7 @@ describe('resolveActionBarLayout: the climber’s buttons', () => {
       expect(block.primaryCenter).toBe('wallControl');
       expect([block.leadingSlot, block.trailingSlot]).toEqual([null, null]);
       expect(block.hidden.tick).toBe(true);
-      for (const buttonId of ['favorite', 'queue'] as const) {
+      for (const buttonId of ['climbLater', 'queue'] as const) {
         expect(block.hidden[buttonId]).toBe(true);
       }
 
@@ -323,24 +320,24 @@ describe('resolveActionBarLayout: the climber’s buttons', () => {
   });
 
   it('gives Angle no slot on a board whose angle is fixed, and ⋯ no row for it', () => {
-    const angleLast = layout(['mirror', 'favorite', 'queue', 'share', 'angle'], ['favorite', 'angle']);
+    const angleLast = layout(['mirror', 'climbLater', 'queue', 'share', 'angle'], ['climbLater', 'angle']);
     const fixed = resolveActionBarLayout({ ...MEMBER, buttons: angleLast, angleAvailable: false });
-    expect(fixed.leadingSlot).toBe('favorite');
+    expect(fixed.leadingSlot).toBe('climbLater');
     expect(fixed.trailingSlot).toBeNull();
     expect(fixed.hidden.angle).toBe(false);
   });
 
   it('keeps Share’s slot on a draft, empty, so nothing jumps between climbs', () => {
-    const shareLast = layout(['mirror', 'favorite', 'queue', 'share', 'angle'], ['favorite', 'share']);
+    const shareLast = layout(['mirror', 'climbLater', 'queue', 'share', 'angle'], ['climbLater', 'share']);
     const draft = resolveActionBarLayout({ ...MEMBER, buttons: shareLast, hasShare: false });
     expect(draft.trailingSlot).toBe('share');
     expect(draft.hidden.share).toBe(false);
   });
 
-  it('enables all but Climb later, in fallback-first priority order', () => {
+  it('enables them all, in fallback-first priority order', () => {
     expect(DEFAULT_PLAYER_BUTTONS.order).toEqual([...PLAYER_BUTTON_IDS]);
-    expect(PLAYER_BUTTON_IDS).toEqual(['mirror', 'angle', 'playNext', 'climbLater', 'favorite', 'share', 'queue']);
-    expect(PLAYER_BUTTON_IDS.filter((id) => !DEFAULT_PLAYER_BUTTONS.visible[id])).toEqual(['climbLater']);
+    expect(PLAYER_BUTTON_IDS).toEqual(['mirror', 'angle', 'playNext', 'climbLater', 'share', 'queue']);
+    expect(PLAYER_BUTTON_IDS.filter((id) => !DEFAULT_PLAYER_BUTTONS.visible[id])).toEqual([]);
   });
 });
 
@@ -370,9 +367,9 @@ describe('resolveActionBarLayout: the board control choice', () => {
     lightbulb: {
       // The row stays, so the board never jumps: ♡ left and ☰ right on a mirror
       // board (⇄ leads), ☰ alone on the left of another (♡ leads).
-      'nothing asked': ['tick', 'lightbulb', ['favorite', 'spacer', 'queue'], ['queue', 'spacer']],
+      'nothing asked': ['tick', 'lightbulb', ['climbLater', 'spacer', 'queue'], ['queue', 'spacer']],
       // Put on the wall takes the gap, and pushes nothing into ⋯.
-      'a preview': ['tick', 'lightbulb', ['favorite', 'wallControl', 'queue'], ['queue', 'wallControl']],
+      'a preview': ['tick', 'lightbulb', ['climbLater', 'wallControl', 'queue'], ['queue', 'wallControl']],
       'the busy-wall question': ['tick', 'lightbulb', 'confirm', 'confirm'],
       'Fell / Sent': ['tick', 'lightbulb', 'workoutOutcome', 'workoutOutcome'],
       'the busy-wall question in a block': ['tick', 'lightbulb', 'confirm', 'confirm'],
@@ -390,10 +387,10 @@ describe('resolveActionBarLayout: the board control choice', () => {
       expect(layout.primaryCenter).toBe(center);
       expect(layout.secondaryRow).toEqual(board.supportsMirroring ? mirrorRow : plainRow);
       // The bulb or the wall button replaces the climber's last button; Mirror
-      // leads where the board mirrors, the heart where it doesn't.
+      // leads where the board mirrors, the bookmark where it doesn't.
       expect(layout.trailingSlot).toBe(trailing);
       if (center === 'tick') {
-        expect(layout.leadingSlot).toBe(board.supportsMirroring ? 'mirror' : 'favorite');
+        expect(layout.leadingSlot).toBe(board.supportsMirroring ? 'mirror' : 'climbLater');
       }
     }
   });
@@ -401,23 +398,23 @@ describe('resolveActionBarLayout: the board control choice', () => {
   it('draws every button on with the bulb, so ⋯ has none to stand in for: ⇄ ⏮ ✓ ⏭ 💡 / ♡ ··· ☰', () => {
     const layout = resolveActionBarLayout({ ...MIRROR, ...BULB });
     expect([layout.leadingSlot, layout.trailingSlot]).toEqual(['mirror', 'lightbulb']);
-    expect(layout.hidden).toMatchObject({ favorite: false, queue: false, mirror: false, tick: false });
+    expect(layout.hidden).toMatchObject({ climbLater: false, queue: false, mirror: false, tick: false });
     // Share and Angle are off by default, so ⋯ still offers them.
     expect(layout.hidden).toMatchObject({ share: true, angle: true });
     // Under the busy-wall question or Fell / Sent the side buttons step into ⋯.
     expect(resolveActionBarLayout({ ...MIRROR, ...BULB, workoutOutcome: true }).hidden).toMatchObject({
-      favorite: true,
+      climbLater: true,
       queue: true,
     });
   });
 
   it('splits the side buttons, the first half left of the gap', () => {
     const all = layout(
-      ['mirror', 'favorite', 'queue', 'share', 'angle'],
-      ['mirror', 'favorite', 'queue', 'share', 'angle'],
+      ['mirror', 'climbLater', 'queue', 'share', 'angle'],
+      ['mirror', 'climbLater', 'queue', 'share', 'angle'],
     );
     expect(resolveActionBarLayout({ ...MIRROR, ...BULB, buttons: all }).secondaryRow).toEqual([
-      'favorite',
+      'climbLater',
       'queue',
       'spacer',
       'share',
@@ -487,7 +484,7 @@ describe('resolveActionBarLayout: beside a MiniPlayer (tablets, the open Duo)', 
       expect(layout.secondaryRow).toEqual(second);
       // The icon buttons live in the bar, and ⋯ still has every action.
       expect([layout.leadingSlot, layout.trailingSlot, layout.showPreviousNext]).toEqual([null, null, false]);
-      expect(layout.hidden).toMatchObject({ tick: true, favorite: true, queue: true });
+      expect(layout.hidden).toMatchObject({ tick: true, climbLater: true, queue: true });
     }
   });
 
@@ -552,7 +549,7 @@ describe('resolveActionBarLayout: Switch to {board}', () => {
 
   it('leaves a preview’s Put on the wall in the gap beside the bulb', () => {
     expect(resolveActionBarLayout({ ...MIRROR, ...BULB, commitButton: 'putOnWall' }).secondaryRow).toEqual([
-      'favorite',
+      'climbLater',
       'wallControl',
       'queue',
     ]);
@@ -612,7 +609,6 @@ describe('resolveActionBarLayout: the signed-out reader', () => {
       trailingSlot: null,
       showPreviousNext: true,
       secondaryRow: ['angle', 'spacer', 'share'],
-      climbLaterBesideWall: false,
       hidden: { ...NOTHING_HIDDEN, playNext: false, climbLater: false },
     });
     expect(resolveActionBarLayout({ ...MIRROR, isAnonymous: true }).leadingSlot).toBe('mirror');

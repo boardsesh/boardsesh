@@ -6,9 +6,7 @@ import {
   type ClimbLaterNews,
   type ClimbLaterNewsStore,
 } from '../../components/play-drawer/climb-later-news';
-import { resolveClimbLaterOffer } from '../../components/play-drawer/climb-later-on-player';
 import type { PlayerClimbLater } from '../../components/play-drawer/use-player-climb-later';
-import type { WallControlState } from '../../components/play-drawer/wall-control';
 import { climbLaterTargetOf } from '../../lib/climb-later/climb-later-target';
 
 export type StoryClimbLater = {
@@ -16,50 +14,44 @@ export type StoryClimbLater = {
   isSaved?: boolean;
   /** What the last tap came to, on the top bar from the start. A tap says its own. */
   news?: ClimbLaterNews;
-  /** The list never loads, as signed out or on an older server. */
-  isNotReady?: boolean;
+  /** The list is still loading, as on a cold start. */
+  isLoading?: boolean;
+  /** The server has no Climb later. */
+  isUnsupported?: boolean;
 };
 
 type StoryTarget = NonNullable<PlayerClimbLater['target']>;
 
 /** The whole list: this climb, or nothing. */
 function fillList(target: StoryTarget, isSaved: boolean) {
-  const { boardType, climbUuid, angle = null, isMirror } = target;
+  const { boardType, climbUuid, angle = null } = target;
   const save: ClimbLaterSave = {
     boardType,
     climbUuid,
     angle,
-    isMirror: isMirror === true,
+    isMirror: false,
     savedAt: '2026-01-01T12:00:00.000Z',
   };
   climbLaterStore.replaceAll(isSaved ? [save] : [], climbLaterStore.getWriteStamp());
 }
 
 /**
- * Climb later for `PlayerScene`: the player's own rule and the app's own store,
- * filled by the story and written by its taps. Nothing goes to a server. The
+ * Climb later for `PlayerScene`: the app's own store, filled by the story and
+ * written by its taps. Nothing goes to a server. The
  * top bar's line stays up, so it can be photographed.
  */
 export function useStoryClimbLater(
-  story: StoryClimbLater | undefined,
+  story: StoryClimbLater,
   {
     climb,
     boardConfig: { boardName, angle },
     isMirrored,
-    isBoardConnected,
-    wallState,
-    hasBoard,
-    boardHasLights,
   }: {
     climb: Climb;
     boardConfig: { boardName: string; angle: number };
     isMirrored: boolean;
-    isBoardConnected: boolean;
-    wallState: WallControlState;
-    hasBoard: boolean;
-    boardHasLights: boolean;
   },
-): { climbLater: PlayerClimbLater | null; climbLaterNews: ClimbLaterNewsStore; climbKey: string } {
+): { climbLater: PlayerClimbLater; climbLaterNews: ClimbLaterNewsStore; climbKey: string } {
   const [news] = useState(createClimbLaterNews);
   // Without the timer: `clear` is what takes the line down after five seconds.
   const lastingNews = useMemo<ClimbLaterNewsStore>(() => ({ ...news, clear: () => {} }), [news]);
@@ -70,8 +62,12 @@ export function useStoryClimbLater(
   const climbKey = `${target.boardType}:${target.climbUuid}`;
   const [opening] = useState({ story, target, climbKey });
   useLayoutEffect(() => {
-    if (!opening.story || opening.story.isNotReady) {
+    if (opening.story.isLoading) {
       return undefined;
+    }
+    if (opening.story.isUnsupported) {
+      climbLaterStore.markUnsupported();
+      return () => climbLaterStore.reset();
     }
     const { isSaved = false, news: openingNews } = opening.story;
     fillList(opening.target, isSaved);
@@ -93,22 +89,6 @@ export function useStoryClimbLater(
     fillList(target, !isSaved);
     news.show(climbKey, isSaved ? 'removed' : 'saved');
   }, [target, climbKey, news]);
-  const isReady = story !== undefined && !story.isNotReady;
-  const climbLater = useMemo<PlayerClimbLater>(
-    () => ({
-      target,
-      toggle,
-      offer: resolveClimbLaterOffer({
-        isReady,
-        isBoardConnected,
-        isConnecting: false,
-        wallState,
-        hasBoard,
-        hasBluetooth: true,
-        boardHasLights,
-      }),
-    }),
-    [target, toggle, isReady, isBoardConnected, wallState, hasBoard, boardHasLights],
-  );
-  return { climbLater: story ? climbLater : null, climbLaterNews: lastingNews, climbKey };
+  const climbLater = useMemo<PlayerClimbLater>(() => ({ target, toggle }), [target, toggle]);
+  return { climbLater, climbLaterNews: lastingNews, climbKey };
 }

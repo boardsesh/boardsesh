@@ -27,7 +27,6 @@ export function useMiniPlayerButtonControls() {
   const nextLabel = t('mobile.settings.miniPlayer.buttons.next');
   const previousLabel = t('mobile.settings.miniPlayer.buttons.previous');
   const mirrorLabel = t('mobile.settings.playerButtons.buttons.mirror');
-  const favoriteLabel = t('mobile.settings.playerButtons.buttons.favorite');
   const queueLabel = t('mobile.settings.playerButtons.buttons.queue');
   const shareLabel = t('mobile.settings.playerButtons.buttons.share');
   const angleLabel = t('mobile.settings.playerButtons.buttons.angle');
@@ -42,7 +41,6 @@ export function useMiniPlayerButtonControls() {
       previous: previousLabel,
       mirror: mirrorLabel,
       climbLater: climbLaterLabel,
-      favorite: favoriteLabel,
       wallDisplay: wallDisplayLabel,
       queue: queueLabel,
       share: shareLabel,
@@ -67,7 +65,6 @@ export function useMiniPlayerButtonControls() {
     previousLabel,
     mirrorLabel,
     climbLaterLabel,
-    favoriteLabel,
     queueLabel,
     shareLabel,
     angleLabel,

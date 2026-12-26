@@ -61,8 +61,7 @@ const NOTHING_HIDDEN: PlayDrawerMenuRowOptions = {
   hidden: {
     playNext: true,
     tick: false,
-    climbLater: true,
-    favorite: false,
+    climbLater: false,
     share: false,
     queue: false,
     mirror: false,
@@ -76,7 +75,6 @@ const EVERYTHING_HIDDEN: PlayDrawerMenuRowOptions = {
     playNext: true,
     tick: false,
     climbLater: true,
-    favorite: true,
     share: true,
     queue: true,
     mirror: true,
@@ -125,7 +123,6 @@ describe('buildPlayDrawerMenuRows', () => {
       'angle',
       'climbLater',
       'playlist',
-      'favorite',
       'share',
       'betaVideo',
       'edit',
@@ -153,15 +150,19 @@ describe('buildPlayDrawerMenuRows', () => {
     expect(rowIds(hiding('tick'))[0]).toBe('tick');
   });
 
+  it('has no row for a heart: Climb later is the one list', () => {
+    expect(rowIds(EVERYTHING_HIDDEN)).not.toContain('favorite');
+  });
+
   it('offers each bar button only while the bar has put it away', () => {
     const shown = rowIds(NOTHING_HIDDEN);
     expect(shown).not.toContain('openQueue');
-    expect(shown).not.toContain('favorite');
+    expect(shown).not.toContain('climbLater');
     expect(shown).not.toContain('share');
     expect(shown).not.toContain('mirror');
     expect(shown).not.toContain('angle');
 
-    expect(rowIds(hiding('favorite'))).toContain('favorite');
+    expect(rowIds(hiding('climbLater'))).toContain('climbLater');
     expect(rowIds(hiding('share'))).toContain('share');
     expect(rowIds(hiding('queue'))).toContain('openQueue');
     expect(rowIds(hiding('mirror'))).toContain('mirror');
@@ -221,7 +222,7 @@ describe('buildPlayDrawerMenuRows', () => {
   it('disables no row, whatever board the climb is on', () => {
     const rows = buildPlayDrawerMenuRows(EVERY_ITEM, EVERYTHING_HIDDEN);
     expect(rows.some((row) => row.disabled)).toBe(false);
-    expect(rows).toHaveLength(16);
+    expect(rows).toHaveLength(15);
   });
 
   it('carries each item title, its SF Symbol and the action it runs', () => {

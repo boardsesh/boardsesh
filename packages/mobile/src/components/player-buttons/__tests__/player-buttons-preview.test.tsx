@@ -93,10 +93,10 @@ function preview(overrides: Partial<Parameters<typeof PlayerButtonsPreview>[0]> 
 }
 
 describe('PlayerButtonsPreview', () => {
-  // #7000: [♡] [⏮] [✓] [⏭] [☰] over the full-width wall button.
+  // #7000, #6002: [40°] [🔖] [✓] [⬆] [☰] over the full-width wall button.
   it("draws today's Kilter bar under the board, and says it in one sentence", () => {
     const screen = preview();
-    expect(icons(screen.container)).toEqual(['angle', 'favorite', 'tick.fill', 'share', 'queue', 'lightbulb']);
+    expect(icons(screen.container)).toEqual(['angle', 'save', 'tick.fill', 'share', 'queue', 'lightbulb']);
     expect(screen.queryByText('40°')).toBeNull();
     expect(screen.getByTestId('player-buttons-preview').getAttribute('aria-label')).toBe(
       'mobile.settings.playerButtons.previewLabel ' +
@@ -104,7 +104,7 @@ describe('PlayerButtonsPreview', () => {
           position: 'mobile.settings.playerButtons.position.below',
           buttons: [
             'mobile.settings.playerButtons.buttons.angle',
-            'mobile.settings.playerButtons.buttons.favorite',
+            'climbLater.title',
             'mobile.settings.playerButtons.fixed.log',
             'mobile.settings.playerButtons.buttons.share',
             'mobile.settings.playerButtons.buttons.queue',
@@ -116,12 +116,12 @@ describe('PlayerButtonsPreview', () => {
 
   it('draws the board it stands for: Mirror replaces Angle on Tension', () => {
     const screen = preview({ board: { ...TENSION, angleAvailable: false } });
-    expect(icons(screen.container)).toEqual(['mirror', 'favorite', 'tick.fill', 'share', 'queue', 'lightbulb']);
+    expect(icons(screen.container)).toEqual(['mirror', 'save', 'tick.fill', 'share', 'queue', 'lightbulb']);
   });
 
   it('fills the fixed-angle preview with Play next and announces its label', () => {
     const screen = preview({ board: { ...FALLBACK_PREVIEW_BOARD, angleAvailable: false } });
-    expect(icons(screen.container)).toEqual(['queue.next', 'favorite', 'tick.fill', 'share', 'queue', 'lightbulb']);
+    expect(icons(screen.container)).toEqual(['queue.next', 'save', 'tick.fill', 'share', 'queue', 'lightbulb']);
     expect(screen.getByTestId('player-buttons-preview').getAttribute('aria-label')).toContain(
       'mobile.settings.playerButtons.buttons.playNext',
     );
@@ -174,7 +174,6 @@ describe('PlayerButtonsPreview', () => {
       visible: {
         mirror: false,
         climbLater: false,
-        favorite: false,
         angle: false,
         share: false,
         queue: false,
@@ -185,19 +184,9 @@ describe('PlayerButtonsPreview', () => {
     expect(icons(screen.container)).toEqual(['tick.fill', 'lightbulb']);
   });
 
-  // #6002: signed out, and on a server without it, the player has no such button.
-  it('draws Climb later only while the list is ready, and gives its place to the next button until then', () => {
-    const buttons = {
-      order: ['climbLater' as const, ...DEFAULT_PLAYER_BUTTONS.order.filter((id) => id !== 'climbLater')],
-      visible: { ...DEFAULT_PLAYER_BUTTONS.visible, climbLater: true },
-    };
-    const notReady = preview({ buttons });
-    expect(icons(notReady.container)).toEqual(['angle', 'favorite', 'tick.fill', 'share', 'queue', 'lightbulb']);
-    expect(notReady.getByTestId('player-buttons-preview').getAttribute('aria-label')).not.toContain('climbLater.title');
-    cleanup();
-    climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp());
-    const ready = preview({ buttons });
-    expect(icons(ready.container)[0]).toBe('save');
-    expect(ready.getByTestId('player-buttons-preview').getAttribute('aria-label')).toContain('climbLater.title');
+  // #6002: as on the bar, which holds the bookmark's place while the list loads.
+  it('draws the bookmark before the list has loaded', () => {
+    expect(climbLaterStore.getStatus()).toBe('loading');
+    expect(icons(preview().container)[1]).toBe('save');
   });
 });

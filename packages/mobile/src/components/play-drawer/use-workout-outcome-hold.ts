@@ -3,9 +3,9 @@
 //
 // An on-the-minute beat moves the wall whether the climber logged or not. When
 // the next climb is outside the timed block, the player's gate for Fell / Sent
-// turns false at the beat, and without this hold the small row (heart, angle,
+// turns false at the beat, and without this hold the small row (bookmark, angle,
 // share) would be under a finger already on its way to Fell: the tap would open
-// Choose Angle or add a favorite. So the row stays for `WALL_MOVED_GRACE_MS`,
+// Choose Angle or save the climb. So the row stays for `WALL_MOVED_GRACE_MS`,
 // still logging for the climb it was shown for, which is what a tap that soon
 // after the wall moved means anyway (`use-workout-one-tap.ts`). Then the row
 // swaps, once.

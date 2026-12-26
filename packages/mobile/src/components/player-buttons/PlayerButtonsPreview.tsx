@@ -3,14 +3,13 @@ import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '../Icon';
 import type { IconName } from '../icon-map';
-import { resolveActionBarLayout, type ActionBarSecondaryItem } from '../play-drawer/action-bar-layout';
+import { resolveActionBarLayout } from '../play-drawer/action-bar-layout';
 import type {
   PlayerBoardControl,
   PlayerButtonId,
   PlayerButtonsLayout,
   PlayerButtonsPosition,
 } from '../../lib/player-buttons';
-import { useClimbLaterStatus } from '../../hooks/use-climb-later-saves';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { useVariantValue } from '../../theme/variants';
@@ -39,7 +38,6 @@ export const PLAYER_BUTTONS_PREVIEW_HEIGHT = 132;
 const BUTTON_ICONS: Record<PlayerButtonId, IconName> = {
   mirror: 'mirror',
   climbLater: 'save',
-  favorite: 'favorite',
   queue: 'queue',
   share: 'share',
   angle: 'angle',
@@ -47,13 +45,6 @@ const BUTTON_ICONS: Record<PlayerButtonId, IconName> = {
 };
 const BIG_ICON = 20;
 const SMALL_ICON = 16;
-
-/** The offer below has no place, so neither of these two is ever in the row. */
-function isPreviewed(
-  item: ActionBarSecondaryItem,
-): item is Exclude<ActionBarSecondaryItem, 'climbLaterBeside' | 'climbLaterWide'> {
-  return item !== 'climbLaterBeside' && item !== 'climbLaterWide';
-}
 
 type PlayerButtonsPreviewProps = {
   buttons: PlayerButtonsLayout;
@@ -81,8 +72,6 @@ export const PlayerButtonsPreview = memo(function PlayerButtonsPreview({
   const { t } = useTranslation('common');
   const { systemColors, brandColors } = useTheme();
   const actionColor = useVariantValue({ liquidGlass: systemColors.label, material: systemColors.secondaryLabel });
-  // Signed out, and on a server without Climb later, the bar has no such button.
-  const climbLaterReady = useClimbLaterStatus() === 'ready';
   const layout = useMemo(
     () =>
       resolveActionBarLayout({
@@ -97,18 +86,8 @@ export const PlayerButtonsPreview = memo(function PlayerButtonsPreview({
         buttons,
         previousNext,
         boardControl,
-        // Drawn as it is with a board connected, so without the bookmark beside the wall button (#6002).
-        climbLater: { isReady: climbLaterReady, place: null },
       }),
-    [
-      board.supportsMirroring,
-      board.showLightbulb,
-      board.angleAvailable,
-      buttons,
-      previousNext,
-      boardControl,
-      climbLaterReady,
-    ],
+    [board.supportsMirroring, board.showLightbulb, board.angleAvailable, buttons, previousNext, boardControl],
   );
 
   const buttonLabel = (buttonId: PlayerButtonId): string => {
@@ -117,8 +96,6 @@ export const PlayerButtonsPreview = memo(function PlayerButtonsPreview({
         return t('mobile.settings.playerButtons.buttons.mirror');
       case 'climbLater':
         return t('climbLater.title');
-      case 'favorite':
-        return t('mobile.settings.playerButtons.buttons.favorite');
       case 'queue':
         return t('mobile.settings.playerButtons.buttons.queue');
       case 'share':
@@ -150,7 +127,7 @@ export const PlayerButtonsPreview = memo(function PlayerButtonsPreview({
   } else if (layout.trailingSlot) {
     spokenButtons.push(buttonLabel(layout.trailingSlot));
   }
-  const smallRow = typeof layout.secondaryRow === 'string' ? [] : layout.secondaryRow.filter(isPreviewed);
+  const smallRow = typeof layout.secondaryRow === 'string' ? [] : layout.secondaryRow;
   for (const item of smallRow) {
     if (item === 'wallControl') {
       spokenButtons.push(t('mobile.settings.playerButtons.fixed.boardLight'));

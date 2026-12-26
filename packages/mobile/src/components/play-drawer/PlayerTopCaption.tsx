@@ -54,8 +54,6 @@ export function PlayerTopCaption({
   if (!parts && !topBarCaption && news === null) {
     return timer;
   }
-  // The full list takes a sentence more, so it has both lines.
-  const line1 = news === 'full' ? null : parts;
   return (
     <>
       {timer}
@@ -67,12 +65,12 @@ export function PlayerTopCaption({
         ]}
       >
         <PlayListContext
-          parts={line1}
+          parts={parts}
           caption={news === null ? topBarCaption : null}
           isLineTwoTaken={news !== null}
           testID="play-drawer-track-label"
         />
-        {news === null ? null : <NewsLine news={news} hasLineAbove={line1 !== null} dismiss={dismissPlayerAndWait} />}
+        {news === null ? null : <NewsLine news={news} hasLineAbove={parts !== null} dismiss={dismissPlayerAndWait} />}
       </View>
     </>
   );

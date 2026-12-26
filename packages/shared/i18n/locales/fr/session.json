@@ -1188,7 +1188,6 @@
     "paceValueA11y_other": "{{count}} secondes",
     "peerFrameMismatch": "Lecture en solo. Quelqu'un dans la session utilise une autre version de l'app qui lit les images de cette voie différemment.",
     "shareError": "Impossible de partager — réessaie",
-    "favoriteError": "Impossible de mettre à jour tes favoris — réessaie",
     "closeAria": "Fermer",
     "sidePanel": {
       "upNext": "À suivre",

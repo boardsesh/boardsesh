@@ -1188,7 +1188,6 @@
     "paceValueA11y_other": "{{count}} secondi",
     "peerFrameMismatch": "La riproduzione è solo sul tuo telefono. Qualcuno nella session ha una versione dell'app diversa che legge i frame di questa via in modo diverso.",
     "shareError": "Impossibile condividere, riprova",
-    "favoriteError": "Impossibile aggiornare i preferiti, riprova",
     "closeAria": "Chiudi",
     "sidePanel": {
       "upNext": "Prossimi",

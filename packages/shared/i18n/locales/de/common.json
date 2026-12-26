@@ -667,7 +667,6 @@
         "previousNextDescription": "Zeige Navigationspfeile neben Eintragen statt zwei Aktionsbuttons. Wischen auf dem Board wechselt weiterhin zwischen Bouldern.",
         "buttons": {
           "mirror": "Spiegeln",
-          "favorite": "Favorit",
           "angle": "Winkel",
           "playNext": "Als Nächstes dran",
           "share": "Teilen",

@@ -63,7 +63,7 @@ export function buildPlayDrawerActionsContext({
       primary = [layout.showPreviousNext ? 'previous' : null, 'wallControl', layout.showPreviousNext ? 'next' : null];
       break;
     case 'wallControlFull':
-      primary = layout.climbLaterBesideWall ? ['wallControl', 'climbLaterBeside'] : ['wallControl'];
+      primary = ['wallControl'];
       break;
     case 'confirm':
       primary = ['keepTheirs', 'putOnWall'];

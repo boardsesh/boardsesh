@@ -21,8 +21,7 @@
 //      second row never swaps to the commit controls. The commit button calls
 //      `setCurrentClimb`, so it is the same queue write and the same BLE re-arm
 //      wearing a different label.
-//   4. The favourite query is disarmed anonymously (`favorites` is
-//      `requireAuthenticated`, so an armed one can only 401).
+//   4. Nobody's open reads a favourite: the player has the Climb later bookmark.
 //   5. The pane never paints its "Pick a climb" placeholder when the open target
 //      already carries the climb — not even on the first commit.
 //   6. The shared-session browse latch actually reaches the gestures: swipes and
@@ -46,7 +45,6 @@ import { configKey, type ClimbQueueItem, type PlaylistSuggestionSource } from '@
 import './helpers/unopened-player-sheets';
 vi.mock('../SharedClimbNotice', () => ({ SharedClimbNotice: () => null }));
 type Props = Record<string, unknown>;
-const toggleFavorite = vi.hoisted(() => vi.fn());
 const announceMock = vi.hoisted(() => vi.fn());
 vi.mock('../use-comp-wall-control', () => ({ useCompWallControl: (model: unknown) => model }));
 const recorded = vi.hoisted(() => ({
@@ -518,7 +516,6 @@ vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToa
 vi.mock('../../../lib/graphql/hooks', () => ({
   useGymBoards: () => ({ data: gymBoards.current }),
   useProfile: () => ({ data: undefined }),
-  useToggleFavorite: () => ({ mutate: toggleFavorite }),
   useFavoriteStatus: (_boardName: string, _uuid: string | null, _angle: number, options?: Props) => {
     recorded.favoriteStatus.push(options ?? {});
     return { data: undefined };
@@ -2170,14 +2167,14 @@ describe('PlayDrawer — the busy-wall confirm', () => {
     expect(spoken.filter((sentence) => sentence.startsWith('playView.wallState.commitOverride'))).toEqual([]);
   });
 
-  // Put on the wall is a wall button state, so the queue, heart and Share keep
+  // Put on the wall is a wall button state, so the queue, bookmark and Share keep
   // their default positions (Angle waits in ⋯ on this mirror board). The
   // question takes the whole row; with no Bluetooth here there is no bulb to
   // bring back, so the queue keeps its slot through it.
   it('keeps the queue through the question where there is no bulb to bring back', () => {
     browseThenLoseTheWall();
     expect(recorded.actionsMenu.at(-1)?.hidden).toMatchObject({
-      favorite: false,
+      climbLater: false,
       queue: false,
       share: false,
       angle: true,
@@ -2189,7 +2186,7 @@ describe('PlayDrawer — the busy-wall confirm', () => {
 
     expect(lastActionBarProps().commitButton).toBe('confirm');
     expect(recorded.actionsMenu.at(-1)?.hidden).toMatchObject({
-      favorite: false,
+      climbLater: false,
       queue: false,
       share: false,
       angle: true,
@@ -3414,14 +3411,14 @@ describe('PlayDrawer — the anonymous joins', () => {
   });
 
   // Put on the wall is a wall button state, so browsing moves nothing: the
-  // queue, heart and Share keep their positions; Angle stays in ⋯ on this
+  // queue, bookmark and Share keep their positions; Angle stays in ⋯ on this
   // mirror board.
   it('keeps the bar as it was while browsing', () => {
     renderDrawer('member');
 
     expect(lastActionBarProps().commitButton).toBe('putOnWall');
     expect(recorded.actionsMenu.at(-1)?.hidden).toMatchObject({
-      favorite: false,
+      climbLater: false,
       queue: false,
       angle: true,
       share: false,
@@ -3472,16 +3469,9 @@ describe('PlayDrawer — the anonymous joins', () => {
     expect(queueActions.addToQueue).not.toHaveBeenCalled();
   });
 
-  it('disarms the favourite query for a signed-out reader', () => {
-    renderDrawer('anonymous');
-    // `favorites` is `requireAuthenticated` server-side, so an armed query has
-    // exactly one possible outcome on every anonymous open.
-    expect(recorded.favoriteStatus.at(-1)?.enabled).toBe(false);
-  });
-
-  it('arms it for a member', () => {
-    renderDrawer('member');
-    expect(recorded.favoriteStatus.at(-1)?.enabled).toBe(true);
+  it.each(['anonymous', 'member'] as const)('reads no favourite for a %s', (viewer) => {
+    renderDrawer(viewer);
+    expect(recorded.favoriteStatus).toEqual([]);
   });
 
   it('never paints the "Pick a climb" placeholder when the target already carries one', () => {

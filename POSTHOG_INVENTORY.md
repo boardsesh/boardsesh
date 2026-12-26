@@ -760,7 +760,7 @@ filters the climb list to the climber's hearts on the active board. These rows m
 | Event | Properties | Emit site | Volume |
 | --- | --- | --- | --- |
 | `Smart Playlist Opened` | `type` (`LIKED_CLIMBS`, `FIVE_STARS`, ...), `source` (`discover` / `home` / `climbs_menu` / `other`, and for Climb later also `climbs_shelf` / `climb_menu` / `player` / `video`; `other` is a deep link or a caller with no source) | `app/(tabs)/discover/smart/[type].tsx` | Once per mount of a known type |
-| `Favorite Toggle` (changed) | adds `connected` on mobile (`mobile_play_drawer`, `play_drawer_menu`, and `mobile_climb_actions`) | `use-play-favorite.ts`, `use-climb-actions.ts` | Unchanged |
+| `Favorite Toggle` (changed) | adds `connected` on mobile (`mobile_climb_actions`). The player and the MiniPlayer stopped sending it when Climb later took their heart's place (#6002); see `Climb Later Toggled` | `use-climb-actions.ts` | Unchanged |
 
 Reading it:
 

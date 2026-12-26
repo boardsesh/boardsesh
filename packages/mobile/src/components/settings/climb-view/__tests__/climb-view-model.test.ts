@@ -36,7 +36,7 @@ function makeInput(
       controls: [
         { id: 'queue', label: 'Queue', visible: true, movable: true },
         { id: 'mirror', label: 'Mirror', description: 'Only on boards that mirror', visible: false, movable: true },
-        { id: 'favorite', label: 'Favorite', visible: true, movable: true },
+        { id: 'climbLater', label: 'Climb later', visible: true, movable: true },
       ],
       onVisibleChange: vi.fn(),
       restoreDefaultsLabel: 'Restore defaults',
@@ -118,7 +118,7 @@ describe('buildClimbViewModel', () => {
       'mirrorBadge',
       'button.queue',
       'button.mirror',
-      'button.favorite',
+      'button.climbLater',
       'restoreButtonDefaults',
     ]);
     expect(buildClimbViewModel(makeInput()).sections[1].footer).toBe('Order lives in View options');

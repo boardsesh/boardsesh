@@ -667,7 +667,6 @@
         "previousNextDescription": "Mostra le frecce accanto a Registra al posto di due pulsanti di azione. Scorrere il pannello con il dito continua a cambiare blocco.",
         "buttons": {
           "mirror": "Specchia",
-          "favorite": "Preferito",
           "angle": "Inclinazione",
           "playNext": "Metti subito dopo",
           "share": "Condividi",

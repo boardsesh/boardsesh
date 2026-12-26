@@ -3,7 +3,7 @@
 // the menu's native shell, the bar's own button hooks and the I/O behind them
 // are doubles. The bar sits over the tabs, so its sheets open through the root
 // openers on `useDrawerHost()`.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { climbLaterStore } from '@boardsesh/climb-actions';
@@ -32,9 +32,7 @@ const rootOpeners = vi.hoisted(() => ({
   openAnglePicker: vi.fn(),
 }));
 const bar = vi.hoisted(() => ({
-  isFavorited: false,
-  toggleFavorite: vi.fn(),
-  favoriteArgs: null as { source?: string; enabled?: boolean } | null,
+  favoriteReads: [] as { enabled?: boolean }[],
   isMirrored: false,
   toggleMirror: vi.fn(),
   openQueue: vi.fn(),
@@ -114,7 +112,10 @@ vi.mock('../../../providers/theme-provider', () => ({
 vi.mock('../../../lib/graphql/hooks', () => ({
   useProfile: () => ({ data: profile.id ? { id: profile.id } : undefined }),
   useToggleFavorite: () => ({ mutate: vi.fn() }),
-  useFavoriteStatus: () => ({ data: false }),
+  useFavoriteStatus: (_board: string, _uuid: string | null, _angle: number, options?: { enabled?: boolean }) => {
+    bar.favoriteReads.push(options ?? {});
+    return { data: false };
+  },
 }));
 vi.mock('../../../lib/ble/bluetooth-status-store', () => ({ useBluetoothConnectedStatus: () => false }));
 vi.mock('../../../hooks/use-share-climb', () => ({ useShareClimb: () => vi.fn(async () => {}) }));
@@ -127,10 +128,6 @@ vi.mock('../../create-climb/use-create-climb-navigation', () => ({
 }));
 // The bar's own buttons' hooks: the menu must run these, not its own copies.
 vi.mock('../MiniPlayerButtons', () => ({
-  useMiniPlayerFavorite: (args: { source?: string; enabled?: boolean }) => {
-    bar.favoriteArgs = args;
-    return { isFavorited: bar.isFavorited, toggle: bar.toggleFavorite };
-  },
   useMiniPlayerMirrorToggle: () => ({ isMirrored: bar.isMirrored, toggle: bar.toggleMirror }),
   useOpenMiniPlayerQueue: (surface: string) => {
     bar.queueSurface = surface;
@@ -168,7 +165,6 @@ function renderMenu(overrides: Partial<MiniPlayerActionsMenuProps> = {}) {
       shownButtons: ['previous', 'next'],
       isAvailable: everyButton,
       angleClimbUuid: 'climb-1',
-      bluetoothConnected: false,
       size: 44,
       ...overrides,
     }),
@@ -189,31 +185,28 @@ beforeEach(() => {
   vi.clearAllMocks();
   menu.props = null;
   posting.now = null;
-  bar.isFavorited = false;
+  bar.favoriteReads = [];
+  climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp());
   bar.isMirrored = false;
   route.segments = ['(tabs)', 'climbs'];
   profile.id = 'me';
 });
 
+afterEach(() => climbLaterStore.reset());
+
 describe('MiniPlayerActionsMenu icon row', () => {
   const paletteLabels = () => menu.props!.actions.filter((action) => action.palette).map((action) => action.label);
 
-  it('marks Favourite, Add to playlist and Share as the leading icon row', () => {
+  it('marks Climb later, Add to playlist and Share as the leading icon row', () => {
     renderMenu();
-    expect(paletteLabels()).toEqual([
-      'session:playView.actionBar.addFavoriteAria',
-      'actions.playlist.popover.title',
-      'share.actionLabel',
-    ]);
+    expect(paletteLabels()).toEqual(['common:climbLater.save', 'actions.playlist.popover.title', 'share.actionLabel']);
     expect(menu.props!.actions.slice(0, 3).every((action) => action.palette)).toBe(true);
   });
 
-  it('puts Climb later under the icon row, not in it', () => {
-    climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp());
-    renderMenu();
-    expect(paletteLabels()).toHaveLength(3);
-    expect(menu.props!.actions[3].label).toBe('common:climbLater.save');
-    climbLaterStore.reset();
+  it('has no Like, and reads no favourite', () => {
+    const { container } = renderMenu();
+    expect(container.textContent).not.toMatch(/favorite/i);
+    expect(bar.favoriteReads.every((read) => read.enabled === false)).toBe(true);
   });
 
   it('holds 2 for a draft, which has no Share', () => {
@@ -223,7 +216,7 @@ describe('MiniPlayerActionsMenu icon row', () => {
   });
 
   it('falls back to plain rows when fewer than 2 remain', () => {
-    renderMenu({ shownButtons: ['previous', 'next', 'favorite', 'share'] });
+    renderMenu({ shownButtons: ['previous', 'next', 'climbLater', 'share'] });
     expect(paletteLabels()).toEqual([]);
   });
 });
@@ -231,8 +224,8 @@ describe('MiniPlayerActionsMenu icon row', () => {
 describe('withPaletteRows', () => {
   const ids = (list: string[]) => list.map((id) => ({ id }));
   it('marks only the leading run', () => {
-    expect(withPaletteRows(ids(['favorite', 'share', 'openQueue', 'playlist']))).toEqual([
-      { id: 'favorite', palette: true },
+    expect(withPaletteRows(ids(['climbLater', 'share', 'openQueue', 'playlist']))).toEqual([
+      { id: 'climbLater', palette: true },
       { id: 'share', palette: true },
       { id: 'openQueue' },
       { id: 'playlist' },
@@ -240,7 +233,9 @@ describe('withPaletteRows', () => {
   });
   it('leaves a lone row, or a run that is not at the top, alone', () => {
     expect(withPaletteRows(ids(['share', 'openQueue']))).toEqual(ids(['share', 'openQueue']));
-    expect(withPaletteRows(ids(['openQueue', 'favorite', 'share']))).toEqual(ids(['openQueue', 'favorite', 'share']));
+    expect(withPaletteRows(ids(['openQueue', 'climbLater', 'share']))).toEqual(
+      ids(['openQueue', 'climbLater', 'share']),
+    );
   });
 });
 
@@ -252,7 +247,7 @@ describe('MiniPlayerActionsMenu', () => {
   it("offers Music's order, with a row for each bar button the bar is not showing", () => {
     const { container } = renderMenu();
     expect(labels(container)).toEqual([
-      'session:playView.actionBar.addFavoriteAria',
+      'common:climbLater.save',
       'actions.playlist.popover.title',
       'share.actionLabel',
       'mobile.climbActions.openQueue',
@@ -292,7 +287,7 @@ describe('MiniPlayerActionsMenu', () => {
   });
 
   it('leaves out what the bar already shows', () => {
-    const shown: MiniPlayerButtonId[] = ['previous', 'next', 'favorite', 'mirror', 'share', 'queue', 'angle'];
+    const shown: MiniPlayerButtonId[] = ['previous', 'next', 'climbLater', 'mirror', 'share', 'queue', 'angle'];
     expect(labels(renderMenu({ shownButtons: shown }).container)).toEqual([
       'actions.playlist.popover.title',
       'mobile.climbActions.addBetaVideo',
@@ -301,17 +296,14 @@ describe('MiniPlayerActionsMenu', () => {
       'mobile.climbActions.openInApp',
       'mobile.climbActions.report',
     ]);
-    // With the heart on the bar, the menu reads no favourite of its own.
-    expect(bar.favoriteArgs?.enabled).toBe(false);
   });
 
-  it('leaves out what the bar could never show here: no heart or queue signed out, no Mirror on Kilter', () => {
+  it('leaves out what the bar could never show here: no bookmark or queue signed out, no Mirror on Kilter', () => {
     const hidden = miniPlayerMenuHiddenButtons(['next'], (buttonId) => buttonId !== 'mirror');
     expect(hidden).toEqual({
       playNext: true,
       tick: false,
       climbLater: true,
-      favorite: true,
       share: true,
       queue: true,
       mirror: false,
@@ -319,10 +311,10 @@ describe('MiniPlayerActionsMenu', () => {
     });
     const signedOut = renderMenu({
       isAuthenticated: false,
-      isAvailable: (buttonId) => buttonId !== 'favorite' && buttonId !== 'queue',
+      isAvailable: (buttonId) => buttonId !== 'climbLater' && buttonId !== 'queue',
     });
     const text = signedOut.container.textContent ?? '';
-    expect(text).not.toContain('addFavoriteAria');
+    expect(text).not.toContain('climbLater');
     expect(text).not.toContain('mobile.climbActions.openQueue');
     // Beta video and Report need an account.
     expect(text).not.toContain('mobile.climbActions.addBetaVideo');
@@ -339,23 +331,18 @@ describe('MiniPlayerActionsMenu', () => {
     expect(text).toContain('mobile.climbActions.edit');
   });
 
-  it("runs the bar's own heart, mirror and queue, tagged as the MiniPlayer's menu", () => {
+  it("runs the bar's own mirror and queue, tagged as the MiniPlayer's menu", () => {
     const { container } = renderMenu();
-    expect(bar.favoriteArgs).toMatchObject({ source: 'mini_player_menu', enabled: true });
     expect(bar.queueSurface).toBe('mini_player_menu');
-    tap(container, 'session:playView.actionBar.addFavoriteAria');
-    expect(bar.toggleFavorite).toHaveBeenCalledTimes(1);
     tap(container, 'session:playView.actionBar.mirrorAria');
     expect(bar.toggleMirror).toHaveBeenCalledTimes(1);
     tap(container, 'mobile.climbActions.openQueue');
     expect(bar.openQueue).toHaveBeenCalledTimes(1);
   });
 
-  it('says which way the heart and the mirror go', () => {
-    bar.isFavorited = true;
+  it('says which way the mirror goes', () => {
     bar.isMirrored = true;
     const text = renderMenu().container.textContent ?? '';
-    expect(text).toContain('session:playView.actionBar.removeFavoriteAria');
     expect(text).toContain('session:playView.actionBar.unmirrorAria');
   });
 
@@ -439,9 +426,9 @@ describe('MiniPlayerActionsMenu', () => {
       ]);
     });
 
-    it('follows the icon row, which keeps Favourite and Share', () => {
+    it('follows the icon row, which keeps Climb later and Share', () => {
       const row = { label: 'Wall display', systemIcon: 'expand', run: vi.fn() };
-      const climbRows = (['favorite', 'share', 'mirror'] as const).map((id) => ({
+      const climbRows = (['climbLater', 'share', 'mirror'] as const).map((id) => ({
         id,
         label: id,
         run: vi.fn(),
@@ -450,7 +437,7 @@ describe('MiniPlayerActionsMenu', () => {
       expect(
         withPaletteRows(withWallDisplayRow(climbRows, row)).map(({ id, palette }) => [id, palette === true]),
       ).toEqual([
-        ['favorite', true],
+        ['climbLater', true],
         ['share', true],
         ['wallDisplay', false],
         ['mirror', false],

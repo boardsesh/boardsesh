@@ -15,6 +15,7 @@ import { clearOpeningLayoutCache } from '../opening-layout-cache';
 import type { BoardConfig } from '../play-drawer-types';
 import type { SwitchBoardTarget } from '../../../lib/boards/switch-board-target';
 import type { SwitchBoardOutcome } from '../../../lib/boards/use-switch-board';
+import type { PlayerClimbLater } from '../use-player-climb-later';
 import type { SwipePager } from '../use-swipe-pager';
 import { publishHingeStatus, resetHingeStatusForTests } from '../../../lib/device-hinge-store';
 import {
@@ -42,7 +43,6 @@ const recorded = vi.hoisted(() => ({
   deferredSections: [] as Props[],
   playbackFrames: [] as Array<string | null>,
   logAscent: [] as Props[],
-  favoriteStatus: [] as Props[],
   playback: [] as Props[],
   angleSheet: [] as Props[],
   lightbulb: [] as { canRelay?: boolean; onRelayToHolder?: () => void }[],
@@ -68,7 +68,6 @@ const viewport = vi.hoisted(() => ({ width: 390, height: 844, fontScale: 1 }));
 const platform = vi.hoisted(() => ({ OS: 'web' as 'web' | 'ios' }));
 const setCurrentClimb = vi.hoisted(() => vi.fn());
 const playNext = vi.hoisted(() => vi.fn(async () => 'added'));
-const toggleFavorite = vi.hoisted(() => vi.fn());
 const dismissGestureRef = vi.hoisted(() => ({ current: undefined as unknown }));
 // `crew` is the roster's crew (`useIsCrewSession`); null reads `shared`. The two
 // differ while the browse latch outlives a crew that just left.
@@ -330,7 +329,6 @@ vi.mock('@boardsesh/play-view', async (importOriginal) => ({
 vi.mock('@boardsesh/analytics', async (importOriginal) => ({
   SHARED_EVENTS: {
     ClimbShared: 'Climb Shared',
-    FavoriteToggle: 'Favorite Toggle',
     QuickTickOpened: 'Quick Tick Opened',
   },
   // Pure: the reason a preview reports is the real rule.
@@ -538,11 +536,6 @@ vi.mock('../../../lib/graphql/hooks', () => ({
   useClimb: () => gradeRead,
   useGymBoards: () => ({ data: crewGymBoard.boards.length > 0 ? crewGymBoard.boards : undefined }),
   useProfile: () => ({ data: undefined }),
-  useToggleFavorite: () => ({ mutate: toggleFavorite }),
-  useFavoriteStatus: (boardName: string, uuid: string | null, angle: number) => {
-    recorded.favoriteStatus.push({ boardName, uuid, angle });
-    return { data: undefined };
-  },
 }));
 vi.mock('../../../hooks/use-display-grade', () => ({ useDisplayGrade: () => ({ boardseshActive: false }) }));
 vi.mock('../../../hooks/use-viewer-user-id', () => ({ useViewerUserId: () => null }));
@@ -705,7 +698,6 @@ beforeEach(() => {
   recorded.playbackFrames = [];
   recorded.scrollGate = [];
   recorded.logAscent = [];
-  recorded.favoriteStatus = [];
   recorded.playback = [];
   recorded.angleSheet = [];
   recorded.lightbulb = [];
@@ -791,46 +783,28 @@ describe('PlayDrawer and Climb later (#6002)', () => {
     renderDrawer();
     const target = { boardType: 'kilter', climbUuid: TWELVE_CLIMB.uuid, angle: 40, isMirror: false };
     const { climbLater } = recorded.actionBar.at(-1) as { climbLater: { toggle: () => void } };
-    expect(climbLater).toMatchObject({ target, offer: { isReady: true, place: 'besideWall' } });
+    expect(climbLater).toMatchObject({ target });
     expect(recorded.actionsMenu.at(-1)).toMatchObject({ onToggleClimbLater: climbLater.toggle });
     const drawn = recorded.board.length;
     act(() => climbLaterStore.replaceAll([{ ...target, savedAt: '2026-01-01' }], climbLaterStore.getWriteStamp()));
     expect(recorded.board).toHaveLength(drawn);
   });
 
-  it.each([[false, 'alone'] as const, [true, null] as const])('without Bluetooth, ledless %s: %s', (ledless, place) => {
-    Object.assign(lightbulbState, { ledless, pressAction: 'noop' });
-    bluetoothContext.value = null;
-    renderDrawer();
-    expect(recorded.actionBar.at(-1)).toMatchObject({ climbLater: { offer: { isReady: true, place } } });
-  });
-
-  it('saves a preview as it is mirrored, and leaves it to ⋯ on a phone that holds the board', () => {
-    bluetoothContext.value = connectedBluetooth(null);
-    lightbulbState.localConnected = true;
+  it('saves a preview as it is mirrored', () => {
     const openTarget = { climb: climbOn('kilter', 1, 40, 'PREVIEW'), nonce: 1 };
     render(createElement(PlayDrawer, { ...drawerElement().props, openTarget }));
-    const [wallControlState, offer] = ['put_on_wall', { isReady: true, place: null }];
-    expect(recorded.actionBar.at(-1)).toMatchObject({ wallControlState, climbLater: { offer } });
     act(() => pressBar('onMirror'));
     expect(recorded.actionBar.at(-1)).toMatchObject({ climbLater: { target: { isMirror: true } } });
   });
 
-  it('takes the bookmark away as a connect starts, never as the link lands under a thumb', () => {
-    const drawer = renderDrawer();
-    const expectBar = (change: Partial<typeof lightbulbState>, place: string | null, pending: boolean) => {
-      Object.assign(lightbulbState, change);
-      drawer.rerender(drawerElement(vi.fn()));
-      expect(recorded.actionBar.at(-1)).toMatchObject({ climbLater: { offer: { place } }, wallControl: { pending } });
-      expect(recorded.actionsMenu.at(-1)).toMatchObject({ hidden: { climbLater: place === null } });
-    };
-    expectBar({}, 'besideWall', false);
-    expectBar({ pending: true }, null, true);
-    expectBar({ pending: false }, 'besideWall', false); // It failed: back it comes.
-    expectBar({ pending: true }, null, true);
-    // The link lands before the connect is done. Nothing moves for either.
-    expectBar({ localConnected: true, pressAction: 'disconnect' }, null, true);
-    expectBar({ pending: false }, null, false);
+  it('has its place in the bar whether the list has loaded or not, and in ⋯ no second one', () => {
+    act(() => climbLaterStore.reset());
+    renderDrawer();
+    expect(recorded.actionsMenu.at(-1)).toMatchObject({ hidden: { climbLater: false } });
+    const barRenders = recorded.actionBar.length;
+    act(() => climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp()));
+    act(() => climbLaterStore.markUnsupported());
+    expect(recorded.actionBar).toHaveLength(barRenders);
   });
 });
 
@@ -895,10 +869,8 @@ describe('PlayDrawer opening layout', () => {
     expect(firstBoardProps.pager).toBeTruthy();
     expect(firstBoardProps.boardRenderData).toBeTruthy();
     expect(recorded.boardMounts).toBe(1);
-    expect(recorded.favoriteStatus).toHaveLength(0);
 
     flushOpeningFrame();
-    expect(recorded.favoriteStatus.length).toBeGreaterThan(0);
     expect(view.getByTestId('board')).toBe(initialBoard);
     expect(lastBoardProps().pager).toBe(firstBoardProps.pager);
 
@@ -936,9 +908,7 @@ describe('PlayDrawer opening layout', () => {
     );
     const initialBoard = rendered.getByTestId('board');
     expect(lastBoardProps()).toMatchObject({ open: true, currentFrames: TWELVE_CLIMB.frames });
-    expect(recorded.favoriteStatus).toHaveLength(0);
     flushOpeningFrame();
-    expect(recorded.favoriteStatus.length).toBeGreaterThan(0);
     const viewportLayout = recorded.scroll.at(-1)?.onLayout as (event: LayoutChangeEvent) => void;
     const headerLayout = recorded.headerLayout;
     const logbookLayout = recorded.deferredSections.at(-1)?.onFirstSectionHeaderLayout as (height: number) => void;
@@ -1389,7 +1359,7 @@ describe('PlayDrawer draws the climb on its own board (#5099)', () => {
   // #8510: nothing locks. The climb can be logged, saved, put in a playlist and
   // queued, and the angle pill moves the wall the climber is at. Only Fell /
   // Sent stays away: it would tick the climb up on a wall that isn't this one.
-  it('leaves Log, the heart, the playlist row and Play next live for a climb on a board elsewhere', () => {
+  it('leaves Log, the bookmark, the playlist row and Play next live for a climb on a board elsewhere', () => {
     const current = queueItem(TWELVE_CLIMB, 'queue-twelve');
     queueState.currentClimbQueueItem = current;
     queueState.queue = [current];
@@ -1417,8 +1387,10 @@ describe('PlayDrawer draws the climb on its own board (#5099)', () => {
       boardLabel: 'Kilter Board Homewall',
     });
 
-    pressBar('onToggleFavorite');
-    expect(toggleFavorite).toHaveBeenCalledOnce();
+    // Saved on its own board, not the one the climber is at.
+    expect(recorded.actionBar.at(-1)).toMatchObject({
+      climbLater: { target: { boardType: 'kilter', climbUuid: HOMEWALL_CLIMB.uuid, angle: 30 } },
+    });
 
     const menuProps = recorded.actionsMenu.at(-1) ?? {};
     expect(menuProps).not.toHaveProperty('boardMismatch');
@@ -1622,9 +1594,8 @@ describe('PlayDrawer draws the climb on its own board (#5099)', () => {
 
     // Logbook / beta / similar climbs are all per-board reads.
     expect(recorded.deferredSections.at(-1)?.layoutId).toBe(8);
-    // The favourite heart is keyed on (board, climb, angle); keyed on the wrong
-    // board it reads and writes another board's favourite.
-    expect(recorded.favoriteStatus.at(-1)?.angle).toBe(30);
+    // So is the Climb later save, which remembers the angle it was made at.
+    expect(recorded.actionBar.at(-1)).toMatchObject({ climbLater: { target: { angle: 30 } } });
 
     act(() => {
       (recorded.actionBar.at(-1)?.onTickPress as () => void)();
@@ -2024,15 +1995,7 @@ describe('PlayDrawer ⋯ menu', () => {
     });
   });
 
-  // The menu flips the bar heart, so the two can never disagree.
-  it("hands ⋯ the bar heart's favourite state and toggle", () => {
-    queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-twelve');
-    renderDrawer();
-    expect(recorded.actionsMenu.at(-1)?.isFavorited).toBe(recorded.actionBar.at(-1)?.isFavorited);
-    expect(typeof recorded.actionsMenu.at(-1)?.onToggleFavorite).toBe('function');
-  });
-
-  // The four-action default exposes the heart and Share alongside Mirror and
+  // The four-action default exposes the bookmark and Share alongside Mirror and
   // Queue. Angle stays available from the overflow menu on a mirroring board.
   it('tells ⋯ which bar buttons are put away', () => {
     queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-twelve');
@@ -2042,7 +2005,7 @@ describe('PlayDrawer ⋯ menu', () => {
     expect(lastBoardProps().onSwipeNext).toBeTypeOf('function');
     expect(lastBoardProps().onSwipePrevious).toBeTypeOf('function');
     expect(recorded.actionsMenu.at(-1)?.hidden).toMatchObject({
-      favorite: false,
+      climbLater: false,
       share: false,
       queue: false,
       mirror: false,
@@ -2090,9 +2053,9 @@ describe('PlayDrawer ⋯ menu', () => {
 
   it('hands ⋯ a button the climber switched off, and the bar the same buttons', () => {
     onTestFinished(() => resetAllSettings());
-    setSetting('playerButtonsV4', {
+    setSetting('playerButtonsV5', {
       version: 1,
-      order: ['mirror', 'favorite', 'queue', 'share', 'angle'],
+      order: ['mirror', 'climbLater', 'queue', 'share', 'angle'],
       visible: { queue: false },
     });
     queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-twelve');
@@ -2768,10 +2731,10 @@ describe('PlayDrawer wall button taps', () => {
 
   it('hands the bar the climber’s board control choice', () => {
     queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-twelve');
-    setSetting('playerButtonsV4', {
+    setSetting('playerButtonsV5', {
       version: 1,
-      order: ['mirror', 'favorite', 'queue', 'share', 'angle'],
-      visible: { mirror: true, favorite: true, queue: true, share: false, angle: false },
+      order: ['mirror', 'climbLater', 'queue', 'share', 'angle'],
+      visible: { mirror: true, climbLater: true, queue: true, share: false, angle: false },
       boardControl: 'lightbulb',
     });
     onTestFinished(() => resetAllSettings());
@@ -3216,8 +3179,8 @@ describe('preview-first angle changes', () => {
   // is not the climber changing the angle: the climb they switched for stays.
   describe('across a board switch while driving', () => {
     afterEach(() => resetDriveModeForTests());
-    // The climb on screen, as the heart asks about it.
-    const shownClimbUuid = () => recorded.favoriteStatus.at(-1)?.uuid;
+    // The climb on screen, as the bookmark would save it.
+    const shownClimbUuid = () => (recorded.actionBar.at(-1)?.climbLater as PlayerClimbLater).target?.climbUuid;
     const HOMEWALL_HERE = { boardName: 'kilter', layoutId: 8, sizeId: 25, setIds: '26,27,28,29', angle: 35 };
     // No holds to place, so it fits the Homewall it is switched to.
     const homewallClimb = { ...climbOn('kilter', 8, 30, 'HOMEWALLSWITCH00000000000000DDDD'), frames: '' } as Climb;

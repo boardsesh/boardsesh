@@ -1,6 +1,5 @@
 import { visibleSectionIds } from '../../lib/section-layout';
 import type { PlayerBoardControl, PlayerButtonId, PlayerButtonsLayout } from '../../lib/player-buttons';
-import { NO_CLIMB_LATER, type ClimbLaterOffer } from './climb-later-on-player';
 import type { PlayDrawerHiddenButtons } from './play-drawer-menu-rows';
 
 /**
@@ -19,13 +18,8 @@ export type ActionBarTrailingSlot = PlayerButtonId | 'lightbulb' | null;
  * chosen. A button id is a
  * small button on one side of the bulb mode's row; `angle`, `share` and
  * `spacer` are also the signed-out reader's row.
- *
- * `climbLaterBeside` is the violet bookmark after the wall button while no board
- * is connected, and `climbLaterWide` the full-width button in a row that has no
- * wall button (#6002). `climbLater` is the climber's own button from View
- * options: with it on the bar, neither of the two is.
  */
-export type ActionBarSecondaryItem = 'wallControl' | 'spacer' | 'climbLaterBeside' | 'climbLaterWide' | PlayerButtonId;
+export type ActionBarSecondaryItem = 'wallControl' | 'spacer' | PlayerButtonId;
 
 /**
  * The browse latch's control. `putOnWall` is one of the wall button's states.
@@ -89,8 +83,6 @@ export type ActionBarLayoutInput = {
    * the bulb). `playerMirroredByMiniPlayer` decides it.
    */
   miniPlayerMirrors?: boolean;
-  /** What Climb later can offer here (`resolveClimbLaterOffer`). Omitted: nothing. */
-  climbLater?: ClimbLaterOffer;
 };
 
 /**
@@ -113,8 +105,6 @@ export type ActionBarLayout = {
   showPreviousNext: boolean;
   /** The busy-wall question, the workout's Fell / Sent, or the row's items left to right. Empty: no second row. */
   secondaryRow: ActionBarSecondaryRow;
-  /** The first row's full-width wall button (`wallControlFull`) has the Climb later bookmark after it. */
-  climbLaterBesideWall: boolean;
   /** Buttons this viewer may use that the bar is not showing. ⋯ carries a row for each. */
   hidden: PlayDrawerHiddenButtons;
 };
@@ -122,7 +112,6 @@ export type ActionBarLayout = {
 const NOTHING_HIDDEN: PlayDrawerHiddenButtons = Object.freeze({
   tick: false,
   climbLater: false,
-  favorite: false,
   share: false,
   queue: false,
   playNext: false,
@@ -135,7 +124,7 @@ const NOTHING_HIDDEN: PlayDrawerHiddenButtons = Object.freeze({
  *
  * With navigation off the first row has four actions around Log. When too many
  * apply, the first action and the final three take those positions. The default
- * Mirror, Angle, Favorite, Share, Queue order gives Mirror / Favorite / Log /
+ * Mirror, Angle, Climb later, Share, Queue order gives Mirror / Climb later / Log /
  * Share / Queue where mirroring applies, and Angle in Mirror's place elsewhere.
  * Navigation on reserves the inner positions for Previous / Next and retains
  * today's first / last action priority at the two ends.
@@ -162,7 +151,6 @@ export function resolveActionBarLayout({
   boardControl = 'wallButton',
   boardSwitch = false,
   miniPlayerMirrors = false,
-  climbLater = NO_CLIMB_LATER,
 }: ActionBarLayoutInput): ActionBarLayout {
   // A preview's Put on the wall and Switch to {board} are both wall button
   // states that ask for its place, wall or no wall.
@@ -176,7 +164,6 @@ export function resolveActionBarLayout({
       trailingSlot: null,
       showPreviousNext: true,
       secondaryRow: [...(angleAvailable ? ['angle' as const] : []), 'spacer', ...(hasShare ? ['share' as const] : [])],
-      climbLaterBesideWall: false,
       hidden: NOTHING_HIDDEN,
     };
   }
@@ -197,18 +184,11 @@ export function resolveActionBarLayout({
     } else if (workoutOutcome && commitButton === null) {
       secondaryRow = 'workoutOutcome';
     } else if (bulbChosen && wallButtonAsks) {
-      secondaryRow = climbLater.place === 'besideWall' ? ['wallControl', 'climbLaterBeside'] : ['wallControl'];
+      secondaryRow = ['wallControl'];
     } else {
       secondaryRow = [];
     }
-    // With no board picked the wall button is only an empty row, so Climb later has it.
-    const wallButtonUp = !bulbChosen && ((showLightbulb && hasWall && climbLater.place !== 'alone') || wallButtonAsks);
-    const climbLaterBesideWall =
-      wallButtonUp && !confirmUp && secondaryRow !== 'workoutOutcome' && climbLater.place === 'besideWall';
-    const climbLaterWide = climbLater.place === 'alone' && !wallButtonUp && !confirmUp && secondaryRow.length === 0;
-    if (climbLaterWide) {
-      secondaryRow = ['climbLaterWide'];
-    }
+    const wallButtonUp = !bulbChosen && ((showLightbulb && hasWall) || wallButtonAsks);
     const resolvePrimaryCenter = () => {
       if (confirmUp) {
         return 'confirm' as const;
@@ -226,12 +206,10 @@ export function resolveActionBarLayout({
       trailingSlot: null,
       showPreviousNext: false,
       secondaryRow,
-      climbLaterBesideWall,
       // The player's ⋯ still has every action for the climb on screen.
       hidden: {
         tick: true,
-        climbLater: !(climbLaterBesideWall || climbLaterWide || secondaryRow.includes('climbLaterBeside')),
-        favorite: true,
+        climbLater: true,
         share: hasShare,
         queue: true,
         playNext: true,
@@ -249,16 +227,13 @@ export function resolveActionBarLayout({
     if (buttonId === 'angle') {
       return angleAvailable;
     }
-    if (buttonId === 'climbLater') {
-      return climbLater.isReady;
-    }
     return true;
   };
   const placed = visibleSectionIds(buttons, applies);
   // Preserve the first/last priority of the two-position bar. Without arrows,
   // the extra room goes to the final three actions instead of only the last.
-  // The default Mirror, Angle, Favorite, Share, Queue order therefore uses
-  // Angle when Mirror does not apply, keeping Favorite, Share and Queue up.
+  // The default Mirror, Angle, Climb later, Share, Queue order therefore uses
+  // Angle when Mirror does not apply, keeping Climb later, Share and Queue up.
   const capacity = previousNext ? 2 : 4;
   const selected = placed.length <= capacity ? placed : [placed[0], ...placed.slice(-(capacity - 1))];
   let leadingSlot: ActionBarLeadingSlot = selected[0] ?? null;
@@ -333,21 +308,6 @@ export function resolveActionBarLayout({
     innerTrailingSlot === buttonId ||
     trailingSlot === buttonId ||
     inSecondRow(buttonId);
-
-  // Climb later without the climber's own button on the bar (#6002): the
-  // bookmark goes last in the wall button's row (or the bulb's), whose height
-  // stays as it was, and a row with nothing to say about a wall is one wide button.
-  const { place } = climbLater;
-  let isClimbLaterDrawn = drawn('climbLater');
-  if (place !== null && !isClimbLaterDrawn && typeof secondaryRow !== 'string') {
-    if (bulbRow || (place === 'besideWall' && secondaryRow.includes('wallControl'))) {
-      secondaryRow = [...secondaryRow, 'climbLaterBeside'];
-      isClimbLaterDrawn = true;
-    } else if (place === 'alone') {
-      secondaryRow = ['climbLaterWide'];
-      isClimbLaterDrawn = true;
-    }
-  }
   return {
     primaryCenter,
     leadingSlot,
@@ -356,11 +316,9 @@ export function resolveActionBarLayout({
     trailingSlot,
     showPreviousNext: previousNext,
     secondaryRow,
-    climbLaterBesideWall: false,
     hidden: {
       tick: primaryCenter !== 'tick',
-      climbLater: !isClimbLaterDrawn,
-      favorite: !drawn('favorite'),
+      climbLater: !drawn('climbLater'),
       share: hasShare && !drawn('share'),
       queue: !drawn('queue'),
       playNext: !drawn('playNext'),

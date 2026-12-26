@@ -667,7 +667,6 @@
         "previousNextDescription": "Show navigation arrows beside Log instead of two action buttons. Swiping the board still changes climbs.",
         "buttons": {
           "mirror": "Mirror",
-          "favorite": "Favorite",
           "angle": "Angle",
           "playNext": "Play next",
           "share": "Share",

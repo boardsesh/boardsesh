@@ -42,16 +42,16 @@ describe('mini player buttons editor', () => {
     expect(result.current.isDefault).toBe(true);
   });
 
-  it('stores a switch and a move under miniPlayerButtonsV1', async () => {
+  it('stores a switch and a move under miniPlayerButtonsV2', async () => {
     const { useMiniPlayerButtonsEditor } = await launchWith();
     const { result } = renderHook(() => useMiniPlayerButtonsEditor());
-    act(() => result.current.setVisible('favorite', true));
+    act(() => result.current.setVisible('climbLater', false));
     act(() => result.current.move('queue', -1));
-    expect(stored('miniPlayerButtonsV1')).toMatchObject({
+    expect(stored('miniPlayerButtonsV2')).toMatchObject({
       version: 1,
-      order: ['next', 'previous', 'mirror', 'climbLater', 'favorite', 'queue', 'wallDisplay', 'share', 'angle'],
+      order: ['next', 'previous', 'mirror', 'climbLater', 'queue', 'wallDisplay', 'share', 'angle'],
     });
-    expect(result.current.buttons.visible.favorite).toBe(true);
+    expect(result.current.buttons.visible.climbLater).toBe(false);
     expect(result.current.isDefault).toBe(false);
   });
 
@@ -59,54 +59,34 @@ describe('mini player buttons editor', () => {
     const { useMiniPlayerButtonsEditor } = await launchWith();
     const { result } = renderHook(() => useMiniPlayerButtonsEditor());
     act(() => result.current.setVisible('next', false));
-    expect(stored('miniPlayerButtonsV1')).not.toBeNull();
+    expect(stored('miniPlayerButtonsV2')).not.toBeNull();
     act(() => result.current.setVisible('next', true));
-    expect(stored('miniPlayerButtonsV1')).toBeNull();
+    expect(stored('miniPlayerButtonsV2')).toBeNull();
     expect(result.current.isDefault).toBe(true);
   });
 
-  it('gives a layout saved before Wall display existed the button, on, straight after Favorite', async () => {
+  it('gives a layout saved before Wall display existed the button, on, straight after the bookmark', async () => {
     const { useMiniPlayerButtons } = await launchWith({
       miniPlayerButtonsV1: {
         version: 1,
         order: ['favorite', 'next', 'previous', 'mirror', 'queue', 'share', 'angle'],
-        visible: {
-          next: true,
-          previous: false,
-          mirror: true,
-          favorite: true,
-          queue: true,
-          share: false,
-          angle: false,
-        },
+        visible: { next: true, previous: false, mirror: true, favorite: true, queue: true, share: false, angle: false },
       },
     });
     const { result } = renderHook(() => useMiniPlayerButtons());
-    expect(result.current.order).toEqual([
-      'favorite',
-      'wallDisplay',
-      'next',
-      'previous',
-      'mirror',
-      'climbLater',
-      'queue',
-      'share',
-      'angle',
-    ]);
-    expect(result.current.visible.wallDisplay).toBe(true);
+    expect(result.current.order.join(' ')).toBe('climbLater wallDisplay next previous mirror queue share angle');
     // The climber's own switches are untouched.
-    expect(result.current.visible.previous).toBe(false);
-    expect(result.current.visible.queue).toBe(true);
+    expect(result.current.visible).toMatchObject({ wallDisplay: true, climbLater: true, previous: false, queue: true });
   });
 
   it('keeps an id this build does not know when the climber changes something else', async () => {
     const { useMiniPlayerButtonsEditor } = await launchWith({
-      miniPlayerButtonsV1: { version: 1, order: ['angle', 'next', 'volume'], visible: { volume: true } },
+      miniPlayerButtonsV2: { version: 1, order: ['angle', 'next', 'volume'], visible: { volume: true } },
     });
     const { result } = renderHook(() => useMiniPlayerButtonsEditor());
     expect(result.current.buttons.order[0]).toBe('angle');
     act(() => result.current.setVisible('share', true));
-    const record = stored('miniPlayerButtonsV1') as { order: string[]; visible: Record<string, boolean> };
+    const record = stored('miniPlayerButtonsV2') as { order: string[]; visible: Record<string, boolean> };
     expect(record.order).toContain('volume');
     expect(record.visible.volume).toBe(true);
   });
@@ -118,7 +98,7 @@ describe('mini player buttons editor', () => {
     act(() => result.current.setVisible('share', true));
     expect(result.current.isDefault).toBe(false);
     act(() => result.current.restoreDefaults());
-    expect(stored('miniPlayerButtonsV1')).toBeNull();
+    expect(stored('miniPlayerButtonsV2')).toBeNull();
     expect(result.current.buttons).toEqual(DEFAULT_MINI_PLAYER_BUTTONS);
     expect(result.current.isDefault).toBe(true);
   });
