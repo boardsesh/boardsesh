@@ -5,6 +5,7 @@ import type { BoardName } from '@boardsesh/shared-schema';
 import type { LogbookEntry } from '@boardsesh/board-react';
 import { boardSupportsMirroring } from '@boardsesh/board-config';
 import type { ClimbDirection, ClimbLedger } from '@boardsesh/profile-stats';
+import type { LoggedClimb } from '../attempts/log-project';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
 import { LogbookHeadline } from './logbook/LogbookHeadline';
@@ -21,6 +22,7 @@ import {
   noteText,
   type NewestLog as NewestLogEntry,
 } from './logbook/logbook-note';
+import { OwnLogVideos } from './logbook/OwnLogVideos';
 import { useClimbLedger } from './logbook/use-climb-ledger';
 import type { LogbookCardActions } from './logbook/use-logbook-note-sheet';
 import { ownLogAsClimberLog } from './climbers/climber-log-model';
@@ -34,6 +36,7 @@ import { spacing } from '../../theme/tokens';
 
 type LogbookSectionProps = {
   climbUuid: string;
+  climbName: string;
   boardName: BoardName;
   layoutId: number;
   /** The angle the board is set to. Its section leads and the line under the verdict covers it. */
@@ -52,6 +55,7 @@ const STATE_GLYPH_SIZE = 16;
 
 export const LogbookSection = memo(function LogbookSection({
   climbUuid,
+  climbName,
   boardName,
   layoutId,
   angle,
@@ -122,7 +126,7 @@ export const LogbookSection = memo(function LogbookSection({
       <View style={styles.container}>
         {pendingRow}
         <NewestLog
-          climbUuid={climbUuid}
+          climb={{ boardName, layoutId, uuid: climbUuid, name: climbName }}
           newest={newest}
           ledger={ledger}
           complete={fetched}
@@ -203,14 +207,14 @@ export const LogbookSection = memo(function LogbookSection({
  * Every other log is in the virtualised full logbook.
  */
 function NewestLog({
-  climbUuid,
+  climb,
   newest: { entry, count },
   ledger,
   complete,
   onOpenFullLogbook,
   cardActions,
 }: {
-  climbUuid: string;
+  climb: LoggedClimb;
   newest: NewestLogEntry;
   ledger: ClimbLedger<LogbookEntry>;
   /** The climb's whole history has loaded, so `count` is every log. */
@@ -264,7 +268,7 @@ function NewestLog({
             displayName: profile.displayName ?? null,
             avatarUrl: profile.avatarUrl ?? null,
           }),
-          climbUuid,
+          climb.uuid,
         ),
     };
   };
@@ -289,6 +293,11 @@ function NewestLog({
       story={story}
       note={resolveNote()}
       social={resolveSocial()}
+      videos={
+        profile ? (
+          <OwnLogVideos entry={entry} climb={climb} climberId={profile.id} leaveClimb={cardActions?.leaveClimb} />
+        ) : null
+      }
       seeAll={onOpenFullLogbook ? { label: resolveSeeAllLabel(), onPress: onOpenFullLogbook } : null}
     />
   );

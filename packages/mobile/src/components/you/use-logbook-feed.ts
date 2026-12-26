@@ -12,6 +12,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import { useUserAscentsFeed, useUserGroupedAscentsFeed } from '../../lib/graphql/hooks';
 import { useFeatureFlag } from '../../providers/feature-flags-provider';
+import { useRefreshLogExtras } from '../climb-videos/use-log-extras';
 import { usePendingLogbookDeletes } from '../../providers/logbook-delete-provider';
 import { useLogbookViewOptions } from '../../lib/logbook-view-options';
 import { countLogbookFilters } from './logbook-capsules';
@@ -209,7 +210,11 @@ export function useLogbookFeed({
     void feed.refetch();
   }, [feed.refetch]);
 
-  const handleRefresh = useCallback(() => void feed.refetch(), [feed.refetch]);
+  const refreshExtras = useRefreshLogExtras();
+  const handleRefresh = useCallback(() => {
+    void feed.refetch();
+    refreshExtras();
+  }, [feed.refetch, refreshExtras]);
 
   return {
     /** The running feed's status flags and paging (data differs per feed; read the rows). */

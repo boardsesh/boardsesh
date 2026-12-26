@@ -293,6 +293,8 @@
         "gradeStripHint": "Una barra por cada grado que escalaste en la sesión.",
         "tickTime": "Hora de cada bloque",
         "tickTimeHint": "La cabecera de la sesión ya muestra cuándo empezaste y terminaste.",
+        "videos": "Vídeos",
+        "videosHint": "Una imagen pequeña en cada bloque que tiene vídeos. Tócala para verlos.",
         "restoreDefaults": "Restablecer"
       }
     },

@@ -2909,7 +2909,7 @@ export function PlayCore({
     boardConfig: renderBoardConfig,
     hasSidePanel,
     onLogTry: handleLogTry,
-    onOpenThread: climbersSheets.openOwnThread,
+    ...climbersSheets.ownLogActions,
   });
   // "Workout done" → See your workout: the Record tab's card, once the player is
   // out of the way (the pane has nothing to dismiss and goes straight there).

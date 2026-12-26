@@ -173,6 +173,14 @@ describe('buildEveryoneItems', () => {
     expect(shape(items)).toEqual(['notes', 'a', 'b', 'everyoneElse', ['c', 'd'], ['e']]);
   });
 
+  it('gives a log with a video a row of its own, and leaves no hole in the line around it', () => {
+    const items = build({
+      others: ['c', 'd', 'e', 'f'].map((climber) => serverLog(climber)),
+      hasVideo: ({ userId }) => userId === 'd',
+    });
+    expect(shape(items)).toEqual(['everyoneElse', 'd', ['c', 'e'], ['f']]);
+  });
+
   it('gives each climber a line of their own at large text', () => {
     const items = build({ others: [serverLog('c'), serverLog('d')], columns: 1 });
     expect(shape(items)).toEqual(['everyoneElse', ['c'], ['d']]);

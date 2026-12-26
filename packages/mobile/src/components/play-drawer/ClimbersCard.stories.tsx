@@ -7,6 +7,7 @@ import {
   STORY_BOARD,
   STORY_CONTEXT,
   STORY_GRADE_ID,
+  renderStoryVideos,
   StoryLogSocial,
   withoutSocial,
 } from '../../dev/stories/climber-log-fixtures';
@@ -28,6 +29,7 @@ type CardProps = {
   count: number | null;
   viewerHasLogged?: boolean;
   signedOut?: boolean;
+  withVideos?: boolean;
 };
 
 /** The section as the player draws it, open. */
@@ -38,6 +40,7 @@ function Card({
   count,
   viewerHasLogged = true,
   signedOut = false,
+  withVideos = false,
 }: CardProps) {
   const { t, i18n } = useTranslation('session');
   const words = useLogWords(STORY_BOARD, STORY_ANGLE, STORY_GRADE_ID);
@@ -61,6 +64,7 @@ function Card({
         words={words}
         onPressEntry={noop}
         renderSocial={renderSocial}
+        renderVideos={withVideos ? renderStoryVideos : undefined}
         onSeeAll={noop}
       />
     </CollapsibleSection>
@@ -73,6 +77,7 @@ const stories: StoryModule = {
   title: 'Play drawer / Climbers card',
   stories: {
     notes: { name: 'Notes, and climbers like you', render: () => <Card count={16} /> },
+    videos: { name: 'Notes with a video on the log', render: () => <Card count={16} withVideos /> },
     quiet: { name: 'Nobody has written anything, and you follow Ben', render: () => <Card noted={NOBODY} count={7} /> },
     notLogged: {
       name: 'You have not logged it: three notes',

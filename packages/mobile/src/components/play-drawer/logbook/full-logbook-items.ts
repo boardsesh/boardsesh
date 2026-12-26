@@ -53,3 +53,13 @@ export function buildFullLogbookItems(
   }
   return items;
 }
+
+/** The days that stand open: those the climber opened, and those with a video, which a folded day would hide. */
+export function withVideoDays(
+  days: readonly TimelineDay<LogbookEntry>[],
+  openedDays: ReadonlySet<string>,
+  hasVideo: (entry: LogbookEntry) => boolean,
+): ReadonlySet<string> {
+  const withVideo = days.filter(({ entries }) => entries.some(hasVideo)).map(({ dayKey }) => dayKey);
+  return withVideo.length > 0 ? new Set([...openedDays, ...withVideo]) : openedDays;
+}

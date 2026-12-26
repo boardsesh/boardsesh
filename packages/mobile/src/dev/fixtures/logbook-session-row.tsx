@@ -7,17 +7,22 @@ import { SessionHistoryRowView } from '../../components/session/SessionHistoryRo
 import { logbookAttemptsText } from '../../components/you/logbook-attempts-label';
 import { renderBoardToPlaylistConfig } from '../../lib/playlists/board-details-for-playlist';
 import { tickToClimb } from '../../lib/tick-to-climb';
-import { renderStoryClimbContent } from '../stories/StoryClimbRow';
+import type { LogVideos } from '../../lib/climb-videos/log-videos';
+import { renderStoryClimbContent, StoryLogPictureContext } from '../stories/StoryClimbRow';
+import { StoryLogVideos } from '../stories/StoryLogVideos';
 
 /** A climb in a card, as LogbookSessionTickRow draws it, with story board art and no gestures. */
 export function StoryLogbookSessionRow({
   ascent,
   groupTries,
   bookmark,
+  videos,
 }: {
   ascent: AscentFeedItem;
   groupTries?: number;
   bookmark?: ReactNode;
+  /** The videos on this log. */
+  videos?: LogVideos;
 }) {
   const { t } = useTranslation('you');
   const climb = useMemo(
@@ -35,7 +40,7 @@ export function StoryLogbookSessionRow({
     ) : (
       <View style={style}>{children}</View>
     );
-  return (
+  const row = (
     <SessionHistoryRowView
       status={ascent.status}
       wrap={wrap}
@@ -55,5 +60,10 @@ export function StoryLogbookSessionRow({
           : undefined
       }
     />
+  );
+  return videos ? (
+    <StoryLogPictureContext value={<StoryLogVideos videos={videos} isOnCard />}>{row}</StoryLogPictureContext>
+  ) : (
+    row
   );
 }

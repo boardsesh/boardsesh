@@ -56,7 +56,7 @@ export function LogbookScreenBody({ userId, own, preset }: LogbookScreenBodyProp
   const surfaces = useLogbookFilterSurfaces({ userId, filters, isPinned, changeFilters: logbookFilters.changeFilters });
   const logbookFeed = useLogbookFeed({ userId, filters, sort, name, today, hydrated, sessionHeaders: true });
   const isFiltered = countLogbookFilters(filters, name) > 0;
-  const { renderItem, overlays, entryHandlers, fontScale, gradeRecovery } = useLogbookList({
+  const { renderItem, overlays, entryHandlers, fontScale, gradeRecovery, pictures } = useLogbookList({
     userId,
     viewerIsOwner: own,
     logbookFilters,
@@ -101,7 +101,14 @@ export function LogbookScreenBody({ userId, own, preset }: LogbookScreenBodyProp
     />
   );
   const boardLinkPrompt = <BoardLinkPrompt key={userId} viewerIsOwner={own} hasNoSends={!isFiltered} />;
-  const sessionList = useLogbookSessionList({ logbookFeed, userId, viewerIsOwner: own, entryHandlers, fontScale });
+  const sessionList = useLogbookSessionList({
+    logbookFeed,
+    userId,
+    viewerIsOwner: own,
+    entryHandlers,
+    fontScale,
+    pictures,
+  });
   const [viewOptionsOpen, setViewOptionsOpen] = useState(false);
   const closeViewOptions = useCallback(() => setViewOptionsOpen(false), []);
   const viewOptionsLabel = t('mobile.logbook.viewOptions.title');

@@ -30,6 +30,7 @@ import * as sharedAppleAdsAttribution from '@boardsesh/graphql/operations/apple-
 import * as sharedOfflineWriteDelivery from '@boardsesh/graphql/operations/offline-write-delivery';
 import * as sharedDirectoryReports from '@boardsesh/graphql/operations/directory-reports';
 import * as sharedClimbVideos from '@boardsesh/graphql/operations/climb-videos';
+import * as sharedLogExtras from '@boardsesh/graphql/operations/log-extras';
 import * as sharedClimbVideoNotifications from '@boardsesh/graphql/operations/climb-video-notifications';
 import * as sharedClimbVideoReports from '@boardsesh/graphql/operations/climb-video-reports';
 import * as sharedClimbVideoWatches from '@boardsesh/graphql/operations/climb-video-watches';
@@ -70,6 +71,7 @@ export const SHARED_OPERATION_MODULES: Record<string, Record<string, unknown>> =
   '@boardsesh/graphql/operations/app-workouts': sharedAppWorkouts,
   '@boardsesh/graphql/operations/partner-session-history': sharedPartnerSessionHistory,
   '@boardsesh/graphql/operations/climb-videos': sharedClimbVideos,
+  '@boardsesh/graphql/operations/log-extras': sharedLogExtras,
   '@boardsesh/graphql/operations/climb-video-notifications': sharedClimbVideoNotifications,
   '@boardsesh/graphql/operations/climb-video-reports': sharedClimbVideoReports,
   '@boardsesh/graphql/operations/climb-video-watches': sharedClimbVideoWatches,

@@ -14,6 +14,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useWindowDimensions } from 'react-native';
 import type { SearchBarCommands } from 'react-native-screens';
+import { LOG_VIDEOS } from '../../../dev/fixtures/log-videos';
 import { buildLogbookSessionsFixture, type LogbookSessionsScenario } from '../../../dev/fixtures/logbook-sessions';
 import { StoryLogbookSessionRow } from '../../../dev/fixtures/logbook-session-row';
 import { useStoryBoardFixture } from '../../../dev/stories/story-board-fixture';
@@ -36,7 +37,14 @@ import { LogbookSessionsScreenView } from './LogbookSessionsScreenView';
 import { LogbookSessionSummary } from './LogbookSessionSummary';
 import type { LogbookSessionActions } from './use-logbook-session-actions';
 
-type StoryState = LogbookSessionsScenario | 'largestText';
+type StoryState = LogbookSessionsScenario | 'largestText' | 'videos';
+
+/** By the place of the climb in the list: some have videos, most have none. */
+const VIDEOS_BY_ROW = new Map([
+  [0, LOG_VIDEOS.mixed],
+  [1, LOG_VIDEOS.one],
+  [3, LOG_VIDEOS.onePrivate],
+]);
 
 const noop = () => {};
 const NO_GRADES: LogbookGradeScale = { grades: [], gradeStops: [] };
@@ -62,7 +70,7 @@ function LogbookSessionsStory({ state, onReady, onError }: { state: StoryState }
   const { t } = useTranslation('you');
   const bottomInset = useStoryBottomInset();
   const { fontScale } = useWindowDimensions();
-  const scenario: LogbookSessionsScenario = state === 'largestText' ? 'typical' : state;
+  const scenario: LogbookSessionsScenario = state === 'largestText' || state === 'videos' ? 'typical' : state;
   const own = scenario !== 'other';
   const narrowed = scenario === 'filtered';
   const boardType = fixture.board.boardName;
@@ -84,6 +92,17 @@ function LogbookSessionsStory({ state, onReady, onError }: { state: StoryState }
     );
     return buildLogbookSessionScreenRows(source, { withControls: true, gradeStrip: false });
   }, [fixture, scenario, now, own, narrowed]);
+  const videosByLog = useMemo(
+    () =>
+      new Map(
+        state === 'videos'
+          ? rows
+              .flatMap((row) => (row.type === 'entry' ? [row.item.uuid] : []))
+              .map((uuid, at) => [uuid, VIDEOS_BY_ROW.get(at)])
+          : [],
+      ),
+    [rows, state],
+  );
   const workoutHeadlines = useMemo(() => new Map([['story-session-today', TODAY_WORKOUT]]), []);
 
   const boardOptions = useMemo(
@@ -162,14 +181,18 @@ function LogbookSessionsStory({ state, onReady, onError }: { state: StoryState }
         case 'entry':
           return (
             <LogbookSessionCardCell position={row.cardPosition ?? 'only'}>
-              <StoryLogbookSessionRow ascent={row.item} groupTries={row.item.groupTries} />
+              <StoryLogbookSessionRow
+                ascent={row.item}
+                groupTries={row.item.groupTries}
+                videos={videosByLog.get(row.item.uuid)}
+              />
             </LogbookSessionCardCell>
           );
         default:
           return null;
       }
     },
-    [own, headerFontScale, workoutHeadlines],
+    [own, headerFontScale, workoutHeadlines, videosByLog],
   );
 
   return (
@@ -229,6 +252,7 @@ const stories: StoryModule = {
     filtered: screenStory('Sends only: compact headers with "N of M"', 'filtered'),
     other: screenStory("Another climber's logbook: no menu, private session as a day", 'other'),
     live: screenStory('Your live session at the top', 'live'),
+    videos: screenStory('Climbs with videos, posted and private', 'videos'),
     largestText: screenStory('Largest text: the header stacks', 'largestText'),
   },
 };

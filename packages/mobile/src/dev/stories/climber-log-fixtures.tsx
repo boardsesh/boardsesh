@@ -1,9 +1,13 @@
 // Invented climbers for the Climbers stories. Nobody here is a real account.
 import { useState } from 'react';
-import type { ClimberLog, EntryContext } from '../../components/play-drawer/climbers/climber-log-model';
+import { NOTE_ROW_PICTURE } from '../../components/play-drawer/climbers/ClimberNoteRow';
+import type { ClimberEntry, ClimberLog, EntryContext } from '../../components/play-drawer/climbers/climber-log-model';
 import { formatClimbSubtitle } from '../../components/play-drawer/logbook/log-lines';
 import { FeedSocialRowView } from '../../components/you/FeedSocialRowView';
+import type { LogVideos } from '../../lib/climb-videos/log-videos';
 import { nowMs } from '../../lib/clock';
+import { LOG_VIDEOS } from '../fixtures/log-videos';
+import { StoryLogVideos } from './StoryLogVideos';
 
 const DAY_MS = 24 * 60 * 60_000;
 export const STORY_BOARD = 'kilter';
@@ -110,3 +114,15 @@ export function StoryLogSocial({ log, inThread = false }: { log: ClimberLog; inT
     />
   );
 }
+
+/** A note with a posted video, a try with several, and one climber who wrote nothing. */
+const VIDEOS_BY_CLIMBER: Partial<Record<string, LogVideos>> = {
+  'story-mika-lind': LOG_VIDEOS.one,
+  'story-priya-nair': LOG_VIDEOS.many,
+  'story-sofia-marchetti': LOG_VIDEOS.two,
+};
+export const hasStoryVideos = ({ userId }: ClimberLog) => VIDEOS_BY_CLIMBER[userId] !== undefined;
+export const renderStoryVideos = ({ log: { userId } }: ClimberEntry) => {
+  const videos = VIDEOS_BY_CLIMBER[userId];
+  return videos ? <StoryLogVideos videos={videos} style={NOTE_ROW_PICTURE} /> : null;
+};

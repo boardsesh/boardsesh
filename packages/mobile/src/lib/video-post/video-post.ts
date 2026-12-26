@@ -83,6 +83,8 @@ export type VideoPost = {
   handedOver: boolean;
   /** Went up again by itself under this id, because the server had given up on the one before. */
   startedOver: boolean;
+  /** The ids it went up under before this one, oldest first. A saved attempt can still go by one of them. */
+  earlierIds: readonly string[];
   mobileData: MobileData;
 };
 

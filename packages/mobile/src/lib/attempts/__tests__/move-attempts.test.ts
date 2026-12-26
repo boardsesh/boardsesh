@@ -96,6 +96,13 @@ describe('videos saved under the wrong climb', () => {
     expect((await catalog.byIds([one.id]))[0]).toMatchObject(one);
   });
 
+  it('moves one whose post is gone, and forgets that it was posted', async () => {
+    const { archive, catalog, one, two } = await saved();
+    await archive.update(two.id, { postId: 'post' });
+    await moveAttempts(archive, [one.id, two.id], other, (postId) => postId === 'post');
+    expect((await catalog.byIds([two.id]))[0]).toMatchObject({ ...other, postId: null });
+  });
+
   it('refuses a log that is not saved yet', async () => {
     const { archive, one } = await saved();
     expect(() => moveAttempts(archive, [one.id], { ...other, tickUuid: 'temp-1' })).toThrow();

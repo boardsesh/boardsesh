@@ -30,6 +30,8 @@ import { brandColors } from '../../theme/colors';
 import { iosSystemColors } from '../../theme/ios-colors';
 import type { useClimbMenu } from '../climb-actions/ClimbActionsMenu';
 import { ClimbMenu } from '../climb-actions/ClimbMenu';
+import { RowTapContext } from '../climb-videos/row-tap';
+import type { RowVideos } from '../climb-videos/use-row-videos';
 import { Icon } from '../Icon';
 import { type IconName } from '../icon-map';
 import { PressableSurface, StaticPressableSurface } from '../PressableSurface';
@@ -63,6 +65,8 @@ export type LogbookSwipeShellProps = {
   /** The tap opens something (the climb resolves on a board), so it earns a haptic. */
   actionable: boolean;
   accessibilityLabel: string;
+  /** The videos on this log. Their picture is among the children; the row says them and has the action. */
+  rowVideos?: RowVideos | null;
   /** Style of the row body (the view the gestures sit on). */
   rowStyle: StyleProp<ViewStyle>;
   children: ReactNode;
@@ -145,6 +149,7 @@ export function LogbookSwipeShell({
   onDeleteRequest,
   actionable,
   accessibilityLabel,
+  rowVideos = null,
   rowStyle,
   children,
 }: LogbookSwipeShellProps) {
@@ -287,6 +292,8 @@ export function LogbookSwipeShell({
     [dragArmedRef, openSideRef, pressTrailingAction, deleteActionLabel],
   );
 
+  const videosAction = rowVideos?.action;
+  const openVideos = rowVideos?.open;
   // The swipe-only affordances as accessibility actions, otherwise edit and
   // delete are invisible to VoiceOver/TalkBack.
   const accessibilityActions = useMemo(() => {
@@ -297,8 +304,12 @@ export function LogbookSwipeShell({
     if (onDeleteRequest) {
       actions.push({ name: 'deleteEntry', label: deleteActionLabel });
     }
+    // Before the climb's own menu: it is what the picture on the row does.
+    if (videosAction) {
+      actions.push({ name: 'openVideos', label: videosAction });
+    }
     return [...actions, ...menu.accessibilityActions.filter((action) => !onEdit || action.name !== 'editEntry')];
-  }, [onEdit, onDeleteRequest, editActionLabel, deleteActionLabel, menu.accessibilityActions]);
+  }, [onEdit, onDeleteRequest, videosAction, editActionLabel, deleteActionLabel, menu.accessibilityActions]);
 
   const handleAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
@@ -309,11 +320,13 @@ export function LogbookSwipeShell({
         onEditRef.current?.(ascentRef.current, 'a11y');
       } else if (actionName === 'deleteEntry') {
         onDeleteRequestRef.current?.(ascentRef.current, 'a11y');
+      } else if (actionName === 'openVideos') {
+        openVideos?.();
       } else {
         menu.onAccessibilityAction(event);
       }
     },
-    [handleRowPress, menu.onAccessibilityAction],
+    [handleRowPress, openVideos, menu.onAccessibilityAction],
   );
 
   return (
@@ -344,13 +357,13 @@ export function LogbookSwipeShell({
             testID={`logbook-entry-${ascent.uuid}`}
             accessible
             accessibilityRole="button"
-            accessibilityLabel={accessibilityLabel}
+            accessibilityLabel={rowVideos ? `${accessibilityLabel}, ${rowVideos.label}` : accessibilityLabel}
             onAccessibilityTap={handleRowPress}
             accessibilityActions={accessibilityActions}
             onAccessibilityAction={handleAccessibilityAction}
             style={[styles.body, rowStyle]}
           >
-            {children}
+            <RowTapContext value={singleTapGesture}>{children}</RowTapContext>
           </View>
         </GestureDetector>
       </ClimbMenu>

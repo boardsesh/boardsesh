@@ -31,9 +31,11 @@ type Props = {
   compact?: boolean;
   style?: StyleProp<ViewStyle>;
   ambient?: boolean;
+  /** Something else is drawn over it, so an empty one stays empty. */
+  isPlain?: boolean;
 };
 
-export const AttemptStill = memo(function AttemptStill({ archive, attempt, compact, style, ambient }: Props) {
+export const AttemptStill = memo(function AttemptStill({ archive, attempt, compact, style, ambient, isPlain }: Props) {
   const { systemColors } = useTheme();
   const { id, coverMs, durationMs, local } = attempt;
   const key = id + ':' + coverMs;
@@ -69,7 +71,7 @@ export const AttemptStill = memo(function AttemptStill({ archive, attempt, compa
     };
   }, [archive, id, key, coverMs, durationMs, local]);
   const frame = read?.archive === archive && key === read.key ? read.frame : cache.get(archive)?.get(key);
-  const placeholder = ambient ? null : <Icon name="video" size={22} color={systemColors.secondaryLabel} />;
+  const placeholder = ambient || isPlain ? null : <Icon name="video" size={22} color={systemColors.secondaryLabel} />;
   return (
     <PostHogMaskView style={[styles.frame, compact && styles.compact, { backgroundColor: systemColors.fill }, style]}>
       {local && frame ? (

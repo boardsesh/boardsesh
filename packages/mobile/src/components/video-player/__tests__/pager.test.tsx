@@ -292,6 +292,15 @@ describe('a video in the list that is gone', () => {
 });
 
 describe('without a finger', () => {
+  it('hears who can watch their own, with the rest about the video it turned to', async () => {
+    app.audiences.set('video-2', 'Only you');
+    await open();
+    await list.dragsTo(1);
+    expect(native.said.filter((said) => said.includes('Only you'))).toHaveLength(1);
+    await list.dragsTo(2);
+    expect(native.said.at(-1)).not.toContain('Only you');
+  });
+
   it('has a next and a previous video by name, and goes there without a slide', async () => {
     await open();
     expect(screen.queryByRole('button', { name: 'Previous video: watch-stage' })).toBeNull();

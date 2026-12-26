@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Avatar } from '../../Avatar';
 import { PressableSurface } from '../../PressableSurface';
 import { Text } from '../../Text';
+import { BESIDE_PICTURE } from '../../climb-videos/log-picture-size';
 import { noteOf, type ClimberLog } from './climber-log-model';
 import { LOG_LINE_SEPARATOR, type LogWords } from './use-log-words';
 import { formatRelativeTime } from '../../../lib/format-relative-time';
@@ -12,11 +13,20 @@ import { spacing } from '../../../theme/tokens';
 
 const AVATAR_SIZE = 44;
 
+/** Leading, with the like at the other end, and some air above the line under the block. */
+export const THREAD_PICTURE = {
+  marginLeft: -BESIDE_PICTURE,
+  marginRight: 'auto',
+  marginBottom: spacing[2],
+} as const;
+
 export type LogThreadLeadProps = {
   log: ClimberLog;
   words: LogWords;
   /** Opens the climber's profile. Left out on the viewer's own log. */
   onOpenProfile?: (userId: string) => void;
+  /** The videos on the log, on the line of the like button. A slot as well, which takes `THREAD_PICTURE`. */
+  videos?: ReactNode;
   /** The like button. A slot: it reads the network, this block does not. */
   social?: ReactNode;
 };
@@ -26,7 +36,13 @@ export type LogThreadLeadProps = {
  * of the note. A log with no note says so in nothing at all; it can still be
  * liked and replied to.
  */
-export const LogThreadLead = memo(function LogThreadLead({ log, words, onOpenProfile, social }: LogThreadLeadProps) {
+export const LogThreadLead = memo(function LogThreadLead({
+  log,
+  words,
+  onOpenProfile,
+  videos,
+  social,
+}: LogThreadLeadProps) {
   const { t } = useTranslation('session');
   const { systemColors } = useTheme();
   const name = log.userDisplayName || t('mobile.climberLogs.unknownClimber');
@@ -69,7 +85,12 @@ export const LogThreadLead = memo(function LogThreadLead({ log, words, onOpenPro
         <View style={styles.climber}>{climber}</View>
       )}
       {note ? <Text variant="body">{note}</Text> : null}
-      {social ? <View style={styles.social}>{social}</View> : null}
+      {videos || social ? (
+        <View style={styles.actions}>
+          {videos}
+          {social}
+        </View>
+      ) : null}
     </View>
   );
 });
@@ -104,8 +125,9 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
-  social: {
+  actions: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'flex-end',
   },
 });

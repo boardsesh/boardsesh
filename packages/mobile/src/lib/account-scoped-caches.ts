@@ -1,6 +1,8 @@
 import { clearDownloadRequestAttribution } from '../offline/download-request-telemetry';
 import { clearSprayWallArchives } from '../settings';
 import { goneVideos } from './climb-videos/gone-videos';
+import { logExtras } from './climb-videos/log-extras';
+import { postFates } from './climb-videos/post-fates';
 import { videoCommentCounts } from './climb-videos/video-comment-counts';
 import { videoLikes } from './climb-videos/video-likes';
 import { goneComments } from './comments/gone-comments';
@@ -44,6 +46,10 @@ export function clearAccountScopedCaches(): void {
   videoWatches.forget();
   // Which videos this account liked.
   videoLikes.clear();
+  // The videos, likes and comments on logs this account could read.
+  logExtras.clear();
+  // What became of the videos this account posted.
+  postFates.clear();
   // Which comments this account reported, and how many are left on a video after that.
   goneComments.clear();
   videoCommentCounts.clear();
