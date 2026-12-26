@@ -1860,7 +1860,7 @@ export const BATCHED_OPERATIONS: Readonly<Record<string, BatchedOperationSpec>> 
     responseIdField: 'climbUuid',
   },
   // query Favorites($boardName: String!, $climbUuids: [String!]!, $angle: Int!)
-  // — packages/shared/graphql/src/operations/favorites.ts. Answers with the
+  // — retired: only the pinned recordings still hold it. Answers with the
   // subset of the requested uuids that are favourited, as bare strings.
   Favorites: {
     idsVariablePath: 'climbUuids',
