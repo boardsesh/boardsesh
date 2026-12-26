@@ -31,6 +31,9 @@ vi.mock('expo-file-system', () => ({
   },
   Paths: { document: 'documents' },
 }));
+vi.mock('../../video-post/video-posts', () => ({
+  videoPosts: { getState: () => ({ posts: [] }), subscribe: () => () => {} },
+}));
 vi.mock('expo-sqlite', () => ({}));
 vi.mock('../../local-user-id', () => ({}));
 vi.mock('../../../../modules/attempt-storage/src', () => ({ attemptStorage: null }));
@@ -40,6 +43,9 @@ vi.mock('../../../../modules/video-intake/src/library', () => ({
   },
 }));
 import { Archive } from '../archive';
+import { followPosts } from '../follow-posts';
+import { postLinks } from '../post-links';
+import { linkPosts, markPublished } from '../published-attempt';
 import { subscribeArchive } from '../changes';
 import { planRemoval, removeConfirmed } from '../cleanup';
 
@@ -89,6 +95,131 @@ it('writes and refreshes nothing for videos that stayed the same', async () => {
   stop();
   expect(refreshed).not.toHaveBeenCalled();
   expect(statements).not.toHaveBeenCalled();
+});
+
+it('distinguishes a replacement video with the same length, dimensions and filming time', async () => {
+  const { archive, videos, ids } = await withVideos(1);
+  const [approved] = await archive.list(project);
+  expect(await archive.links.isSame(approved)).toBe(true);
+  const other = linked('replacement');
+  library.videos.set(other.link, other);
+  library.picked = [{ index: 0, video: other }];
+  expect(await archive.links.repair(ids[0], 'repair')).toBe('done');
+  const [current] = await archive.list(project);
+  expect(current.version).toBe(approved.version);
+  expect(current.id).toBe(approved.id);
+  expect(await archive.links.isSame(approved)).toBe(false);
+  expect(await archive.links.isSame(current)).toBe(true);
+  expect(JSON.stringify([approved, current])).not.toContain(videos[0].link);
+  expect(JSON.stringify([approved, current])).not.toContain(other.link);
+  await markPublished(archive, approved, 'post', { uuid: 'another-log', angle: 45, isMirror: true });
+  expect(await archive.list(project)).toMatchObject([{ postId: null, tickUuid: null, angle: 40, isMirror: false }]);
+  await markPublished(archive, current, 'new-post', null);
+  expect(await archive.list(project)).toMatchObject([{ postId: 'new-post' }]);
+});
+
+it.each(['same', 'replacement', 'edited'])('checks the video again after a locked save (%s)', async (change) => {
+  const { archive, ids, videos } = await withVideos(1);
+  const [approved] = await archive.list(project);
+  const log = { uuid: 'new-log', angle: 45, isMirror: true };
+  vi.spyOn(archive, 'change').mockRejectedValueOnce(new Error('locked'));
+  await expect(markPublished(archive, approved, 'post', log)).rejects.toThrow('locked');
+  expect(await archive.list(project)).toMatchObject([{ postId: 'post', tickUuid: null }]);
+  expect(JSON.stringify(postLinks.get(ids[0]))).not.toContain(videos[0].link);
+  // A normal edit must not copy the provisional post into the saved payload.
+  await archive.update(ids[0], { outcome: 'send' });
+  if (change === 'replacement') {
+    const other = linked('replacement');
+    library.videos.set(other.link, other);
+    library.picked = [{ index: 0, video: other }];
+    expect(await archive.links.repair(ids[0], 'repair')).toBe('done');
+  } else if (change === 'edited') {
+    // Simulate returning to the app before the normal library refresh.
+    library.videos.set(videos[0].link, linked('0', { edited: true }));
+  }
+  const same = change === 'same';
+  if (change !== 'edited') {
+    expect(await archive.list(project)).toMatchObject([{ postId: same ? 'post' : null, tickUuid: null }]);
+  }
+  await linkPosts(archive);
+  expect(postLinks.get(ids[0])).toBeUndefined();
+  expect(await archive.catalog.byIds(ids)).toMatchObject([
+    same ? { postId: 'post', tickUuid: log.uuid, angle: 45 } : { postId: null, tickUuid: null, angle: 40 },
+  ]);
+});
+
+it('defers an unreadable source without delaying another saved send', async () => {
+  const { archive, ids, catalog } = await withVideos(2);
+  const clips = await catalog.byIds(ids);
+  for (const clip of clips) {
+    vi.spyOn(archive, 'change').mockRejectedValueOnce(new Error('locked'));
+    await expect(markPublished(archive, clip, clip.id, null)).rejects.toThrow('locked');
+  }
+  library.look.mockResolvedValueOnce([{ state: 'unreadable' }]);
+  expect(await linkPosts(archive)).toBe(false);
+  expect(postLinks.ids()).toEqual([clips[0].id]);
+  expect(JSON.parse((await catalog.find(clips[0].id))?.payload ?? '{}')).toMatchObject({ postId: null });
+  expect(JSON.parse((await catalog.find(clips[1].id))?.payload ?? '{}')).toMatchObject({ postId: clips[1].id });
+  expect(await linkPosts(archive)).toBe(true);
+  expect(postLinks.ids()).toEqual([]);
+  expect(JSON.parse((await catalog.find(clips[0].id))?.payload ?? '{}')).toMatchObject({ postId: clips[0].id });
+});
+
+it('retries on foreground with no queue and no change to the video', async () => {
+  const { archive, ids } = await withVideos(1);
+  const [approved] = await archive.list(project);
+  vi.spyOn(archive, 'change').mockRejectedValueOnce(new Error('locked'));
+  await expect(markPublished(archive, approved, 'post', null)).rejects.toThrow('locked');
+  library.look.mockClear().mockResolvedValueOnce([{ state: 'unreadable' }]);
+  const stop = followPosts(archive);
+  try {
+    await vi.waitFor(() => expect(library.look).toHaveBeenCalledOnce());
+    await settled();
+    expect(postLinks.ids()).toEqual(ids);
+    await archive.links.wake();
+    await vi.waitFor(() => expect(postLinks.ids()).toEqual([]));
+    expect(await archive.list(project)).toMatchObject([{ postId: 'post' }]);
+  } finally {
+    stop();
+  }
+});
+
+it('remembers a foreground refresh that finishes during a failed lookup', async () => {
+  const { archive, ids } = await withVideos(1);
+  const [approved] = await archive.list(project);
+  vi.spyOn(archive, 'change').mockRejectedValueOnce(new Error('locked'));
+  await expect(markPublished(archive, approved, 'post', null)).rejects.toThrow('locked');
+  const lookup = Promise.withResolvers<void>();
+  library.look.mockClear().mockImplementationOnce(async () => {
+    await lookup.promise;
+    return [{ state: 'unreadable' }];
+  });
+  const stop = followPosts(archive);
+  try {
+    await vi.waitFor(() => expect(library.look).toHaveBeenCalledOnce());
+    await archive.links.wake();
+    expect(postLinks.ids()).toEqual(ids);
+    lookup.resolve();
+    await vi.waitFor(() => expect(postLinks.ids()).toEqual([]));
+    expect(await archive.list(project)).toMatchObject([{ postId: 'post' }]);
+  } finally {
+    lookup.resolve();
+    stop();
+  }
+});
+
+it('never uses a stored picture of a different library item after repair', async () => {
+  const { archive, ids } = await withVideos(1);
+  library.still.mockImplementationOnce(async () => {
+    files.add('cache/still');
+    return { uri: 'cache/still' };
+  });
+  expect(await archive.links.stills.get(ids[0], 0)).toBeTruthy();
+  const second = linked('second');
+  library.videos.set(second.link, second);
+  library.picked = [{ index: 0, video: second }];
+  expect(await archive.links.repair(ids[0], 'other')).toBe('done');
+  expect(await archive.links.stills.get(ids[0], 0)).toBeNull();
 });
 
 it('looks again on the way back, however long the pictures take', async () => {

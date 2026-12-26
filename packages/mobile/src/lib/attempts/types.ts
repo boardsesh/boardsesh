@@ -1,3 +1,5 @@
+import type { LibraryItem } from './link-version';
+
 export type AttemptProject = {
   boardName: string;
   climbUuid: string;
@@ -37,6 +39,8 @@ export type Attempt = AttemptProject & {
   local: boolean;
   /** Only for a video that stays in the phone's own library. */
   link?: LinkState;
+  /** Opaque identity of the library item that plays, only for the lifetime of this read. */
+  libraryItem?: LibraryItem;
   /** A linked video that also has a copy in Boardsesh. */
   isKept?: true;
   /** That copy was made before the climber changed the video in their photos. */
@@ -76,7 +80,7 @@ export type ProjectUsage = ProjectKey & {
 };
 export type Clip = Omit<
   Attempt,
-  'local' | 'link' | 'isKept' | 'isCopyOld' | 'version' | 'cloud' | 'canEvict' | 'transferPending'
+  'local' | 'link' | 'libraryItem' | 'isKept' | 'isCopyOld' | 'version' | 'cloud' | 'canEvict' | 'transferPending'
 >;
 
 const bounded = (input: unknown): input is string =>

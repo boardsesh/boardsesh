@@ -5,10 +5,16 @@ import type { Attempt } from '../../../lib/attempts/types';
 import { approvedLog, archive, clip, phone, Saved, tap } from './send-batch-harness';
 import { fakeOpenings } from '../../../lib/attempts/__tests__/fake-opening';
 import { versionText } from '../../../lib/attempts/__tests__/linked-phone';
+import { LibraryItem } from '../../../lib/attempts/link-version';
 import { pressBack } from './fake-native';
 
 describe('a send that stays in their own photos', () => {
-  const linked = clip('far', { bytes: 1, link: 'here', version: versionText() });
+  const linked = clip('far', {
+    bytes: 1,
+    link: 'here',
+    version: versionText(),
+    libraryItem: new LibraryItem('original'),
+  });
   const setUp = () => {
     const { asked, openVideo } = fakeOpenings();
     Object.assign(archive, {
@@ -23,6 +29,17 @@ describe('a send that stays in their own photos', () => {
     tap('Review send for beta');
     return Object.assign(asked, { view });
   };
+
+  it('redraws the cover only when the linked file changes on a fresh archive read', () => {
+    const view = render(<Saved clips={[linked]} />);
+    tap('Choose sends to post');
+    expect(screen.getByText('far cover 0')).toBeTruthy();
+    phone.still.mockClear();
+    view.rerender(<Saved clips={[{ ...linked, libraryItem: new LibraryItem('original') }]} />);
+    expect(phone.still).not.toHaveBeenCalled();
+    view.rerender(<Saved clips={[{ ...linked, libraryItem: new LibraryItem('replacement') }]} />);
+    expect(phone.still.mock.calls).toEqual([['far']]);
+  });
 
   it('opens the editor once it is here, on the video the way it is now', async () => {
     const [video] = setUp();
@@ -85,6 +102,16 @@ describe('a send that stays in their own photos', () => {
     expect(screen.getByText(/changed in your photos/)).toBeTruthy();
   });
 
+  it('requires fresh approval when a different Photos item has identical metadata', async () => {
+    const asked = setUp();
+    await approve(asked);
+    expect(screen.getByText('Post selected (1)')).toBeTruthy();
+    asked.view.rerender(<Saved clips={[{ ...linked, libraryItem: new LibraryItem('replacement') }]} />);
+    expect(screen.getByText('Post selected (0)')).toBeTruthy();
+    expect(screen.getByText(/changed in your photos/)).toBeTruthy();
+    expect(phone.queue).not.toHaveBeenCalled();
+  });
+
   it('keeps asking about the log, and has a place for the answer, when the video leaves during the cut', async () => {
     const asked = setUp();
     await approve(asked);
@@ -140,6 +167,37 @@ describe('a send that stays in their own photos', () => {
     asked.view.rerender(<Saved clips={[{ ...linked, link: 'gone', local: false }]} />);
     expect(screen.queryByText('Post selected (1)')).toBeNull();
     expect(screen.queryByText('Review send for beta')).toBeNull();
+  });
+
+  it.each(['before', 'after'])('shares the queued cut %s the list shows a kept replacement', async (when) => {
+    const asked = setUp();
+    await approve(asked);
+    phone.queue.mockImplementation(async ({ selected, onQueued }) =>
+      onQueued({ ...selected[0], on: await selected[0].log.settle(), postId: 'sent', queueUri: 'kept' }),
+    );
+    phone.posts = [{ id: 'sent', uri: 'kept' }];
+    await act(async () => tap('Post selected (1)'));
+    Object.assign(archive, { uri: () => 'file:///replacement.mp4' });
+    const replacement: Attempt = { ...linked, isKept: true, libraryItem: new LibraryItem(2) };
+    Object.assign(archive.links, { latest: async () => replacement });
+    if (when === 'after') {
+      expect(screen.getByText(/far cover/)).toBeTruthy();
+      phone.still.mockClear();
+      asked.view.rerender(<Saved clips={[replacement]} />);
+      expect(screen.queryByText(/far cover/)).toBeNull();
+      expect(phone.still).not.toHaveBeenCalled();
+    }
+    tap('View post and sharing options');
+    if (when === 'before') {
+      expect(phone.editor).toHaveBeenCalledTimes(1);
+      await act(async () => asked[1].opens('file:///replacement.mp4'));
+      await act(async () => asked[2].opens('file:///replacement.mp4'));
+      expect(asked[2].release).toHaveBeenCalled();
+    }
+    expect(phone.editor.mock.lastCall?.[0]).toMatchObject({
+      video: { uri: '' },
+      archive: { batch: { kind: 'queued', id: 'sent' } },
+    });
   });
 
   it.each(['deleted', 'edited'])('still shows a post after its video was %s in their photos', async (what) => {

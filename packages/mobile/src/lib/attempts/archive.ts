@@ -4,7 +4,7 @@ import { openDatabaseAsync } from 'expo-sqlite';
 import { attemptStorage } from '../../../modules/attempt-storage/src';
 import { readLocalUserId } from '../local-user-id';
 import { PersonalSync } from './personal-sync';
-import { Catalog, parseRow } from './catalog';
+import { Catalog, parseRow, storedClip } from './catalog';
 import { notifyArchive } from './changes';
 import { recoverLateTakes } from './late-take';
 import { Album } from './album';
@@ -376,7 +376,7 @@ export class Archive {
     if (!row || !['ready', 'missing', 'remote'].includes(row.state)) {
       throw new Error('Missing clip');
     }
-    const clip = readClip({ ...parseRow(row), ...patch, id });
+    const clip = readClip({ ...storedClip(row), ...patch, id });
     await this.catalog.change(id, clip, Math.max(Date.now(), row.revision + 1));
   }
 

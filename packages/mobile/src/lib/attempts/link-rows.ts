@@ -4,7 +4,7 @@ import {
   type VideoLink,
   type VideoVersion,
 } from '../../../modules/video-intake/src/library-contract';
-import { parseRow, type Catalog, type CatalogDb } from './catalog';
+import { storedClip, type Catalog, type CatalogDb } from './catalog';
 import { ordered, readVersion } from './link-version';
 import { isNear, isSameFilm, matchVideos, type LostVideo } from './match-links';
 import { linkedBytes, readClip, readMedia, validTimestamp, type Clip, type LinkState } from './types';
@@ -192,7 +192,7 @@ export async function saveLinks(
   }
   for (const { id, link, isMoved } of seenAgain) {
     if (isMoved) {
-      await db.runAsync('UPDATE sources SET link=?,sharedId=NULL WHERE id=?', [link, id]);
+      await replaceLink(db, id, link);
     }
   }
   await applyNews(catalog, seenAgain);
@@ -293,11 +293,15 @@ export async function repairLink(
     return 'done';
   }
   if (holder?.link !== link) {
-    await db.runAsync('UPDATE sources SET link=?,sharedId=NULL WHERE id=?', [link, id]);
+    await replaceLink(db, id, link);
   }
   await applyNews(catalog, [{ id, link, state: 'here', version }]);
   return 'done';
 }
+
+/** A still from the old address can never stand in for the replacement, even offline. */
+const replaceLink = (db: CatalogDb, id: string, link: VideoLink) =>
+  db.runAsync('UPDATE sources SET link=?,sharedId=NULL,still=NULL,stillOf=NULL WHERE id=?', [link, id]);
 
 /** Inside a transaction. For an attempt or a video in review: the climber chose a different video for it. */
 async function takeOther(catalog: Catalog, id: string, { link, version }: LinkedVideo) {
@@ -305,12 +309,8 @@ async function takeOther(catalog: Catalog, id: string, { link, version }: Linked
   if (!(await followEdit(catalog, id, version))) {
     throw new Error('Nothing that plays');
   }
-  await renewStill(db, id);
-  await db.runAsync("UPDATE sources SET link=?,sharedId=NULL,state='here',version=? WHERE id=?", [
-    link,
-    JSON.stringify(ordered(version)),
-    id,
-  ]);
+  await replaceLink(db, id, link);
+  await db.runAsync("UPDATE sources SET state='here',version=? WHERE id=?", [JSON.stringify(ordered(version)), id]);
 }
 
 /**
@@ -333,7 +333,7 @@ export async function measureAgain(catalog: Catalog, id: string, version: VideoV
     ]);
     return true;
   }
-  const before = parseRow(row);
+  const before = storedClip(row);
   const endMs = before.endMs === before.durationMs ? durationMs : Math.min(before.endMs, durationMs);
   let clip: Clip;
   try {
@@ -359,7 +359,7 @@ export async function followEdit(catalog: Catalog, id: string, version: VideoVer
   if (row) {
     let clip: Clip;
     try {
-      clip = readClip({ ...parseRow(row), ...media, startMs: 0, endMs: durationMs, coverMs: 0 });
+      clip = readClip({ ...storedClip(row), ...media, startMs: 0, endMs: durationMs, coverMs: 0 });
     } catch {
       // One damaged row must not keep the news from the others.
       return false;

@@ -1,22 +1,46 @@
 import { keptByOwner } from '../climb-videos/kept-by-owner';
 import type { KeptStorage } from '../climb-videos/kept-map';
+import type { LibraryItem, LinkedSource } from './link-version';
+
+type PostSource = ReturnType<LibraryItem['postFingerprint']>;
 
 /** The log a video went on, and how the climb was up for it. */
 export type PublishedOn = { uuid: string; angle: number; isMirror: boolean };
 /** Without a log the attempt stays where it was filed. */
-export type PostLink = { owner: string; postId: string; log: PublishedOn | null };
+export type PostLink = { owner: string; postId: string; log: PublishedOn | null; source?: PostSource };
+
+/** Older receipts and recordings in the archive have no library address. */
+export function matchesPost(link: PostLink, id: string, clip: LinkedSource) {
+  const before = link.source;
+  if (!before) {
+    return true;
+  }
+  const now = clip.libraryItem?.postFingerprint(id, clip.version);
+  // As in isSameVersion, the OS can omit the edit time or file size on a later read.
+  const same = (a: string | null, b: string | null) => a === null || b === null || a === b;
+  return before.item === now?.item && same(before.bytes, now.bytes) && same(before.editedAt, now.editedAt);
+}
 
 const fieldsOf = (stored: unknown) =>
   typeof stored === 'object' && stored !== null ? (stored as Record<string, unknown>) : {};
 
 function parse(stored: unknown): PostLink | undefined {
-  const { owner, postId, log } = fieldsOf(stored);
+  const { owner, postId, log, source } = fieldsOf(stored);
   if (typeof owner !== 'string' || typeof postId !== 'string') {
     return undefined;
   }
   const { uuid, angle, isMirror } = fieldsOf(log);
   const isLog = typeof uuid === 'string' && typeof angle === 'number' && typeof isMirror === 'boolean';
-  return { owner, postId, log: isLog ? { uuid, angle, isMirror } : null };
+  const link = { owner, postId, log: isLog ? { uuid, angle, isMirror } : null };
+  if (source === undefined) {
+    return link;
+  }
+  const { item, bytes, editedAt } = fieldsOf(source);
+  const digest = (field: unknown): field is string => typeof field === 'string' && /^[0-9a-f]{64}$/.test(field);
+  if (!digest(item) || !(bytes === null || digest(bytes)) || !(editedAt === null || digest(editedAt))) {
+    return undefined;
+  }
+  return { ...link, source: { item, bytes, editedAt } };
 }
 
 /**
@@ -37,7 +61,7 @@ export function createPostLinks(storage?: () => KeptStorage) {
         links.drop([attemptId]);
       }
     },
-    forgetAccount: links.forget,
+    forgetAccount: (owner: string) => links.forget(owner),
   };
 }
 

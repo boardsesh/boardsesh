@@ -2,7 +2,9 @@ import { postOf } from '../climb-videos/log-videos';
 import { postFates } from '../climb-videos/post-fates';
 import type { Archive } from './archive';
 import { notifyArchive } from './changes';
-import { postLinks, type PostLink, type PublishedOn } from './post-links';
+import type { LinkedSource } from './link-version';
+import { playableAttempts } from './playable-attempts';
+import { matchesPost, postLinks, type PostLink, type PublishedOn } from './post-links';
 import type { Attempt, AttemptEdit, AttemptProject, ProjectKey } from './types';
 import { currentArchive } from './use-archive';
 
@@ -15,8 +17,21 @@ function onThatLog(attempt: Pick<Attempt, 'tickUuid'>, log: PublishedOn): Attemp
   return attempt.tickUuid === uuid ? {} : { tickUuid: uuid, sessionId: null, angle, isMirror };
 }
 
-const write = (archive: Archive, attempt: Pick<Attempt, 'id' | 'tickUuid'>, { postId, log }: PostLink) =>
-  archive.change([attempt.id], (id) => archive.edit(id, { postId, ...(log && onThatLog(attempt, log)) }));
+type PublishedAttempt = Pick<Attempt, 'id' | 'tickUuid' | 'link'> & LinkedSource;
+
+const write = (archive: Archive, attempt: PublishedAttempt, link: PostLink) =>
+  archive.change([attempt.id], async (id) => {
+    if (link.source) {
+      const [now] = await playableAttempts(archive, [id]);
+      if (!now || !matchesPost(link, id, now)) {
+        return;
+      }
+    }
+    if (postLinks.get(id) === link) {
+      const { postId, log } = link;
+      await archive.edit(id, { postId, ...(log && onThatLog(attempt, log)) });
+    }
+  });
 
 /**
  * Notes that a saved attempt is on the climb now, on that log. Without a log it stays where it was filed. When the
@@ -24,11 +39,15 @@ const write = (archive: Archive, attempt: Pick<Attempt, 'id' | 'tickUuid'>, { po
  */
 export async function markPublished(
   archive: Archive,
-  attempt: Pick<Attempt, 'id' | 'tickUuid'>,
+  attempt: PublishedAttempt,
   postId: string,
   log: PublishedOn | null,
 ): Promise<void> {
-  const link = { owner: archive.owner, postId, log };
+  if (attempt.link && !attempt.libraryItem) {
+    return;
+  }
+  const source = attempt.libraryItem?.postFingerprint(attempt.id, attempt.version);
+  const link = { owner: archive.owner, postId, log, source };
   postLinks.keep(attempt.id, link);
   try {
     await write(archive, attempt, link);
@@ -39,18 +58,33 @@ export async function markPublished(
   postLinks.settle(attempt.id, link);
 }
 
-/** Writes down what `markPublished` could not. Fails when the library still can't be written to. */
-export async function linkPosts(archive: Archive): Promise<void> {
+/** Retry each post. A phone that cannot verify one video should not hold up the others. */
+export async function linkPosts(archive: Archive): Promise<boolean> {
+  let complete = true;
   for (const [id, link] of postLinks.of(archive.owner)) {
     const row = await archive.run(() => archive.catalog.find(id));
     // The payload itself: `parseRow` already gives the attempt its post.
     const kept = row && (JSON.parse(row.payload) as Pick<Attempt, 'postId' | 'tickUuid'>);
     const isWritten = kept?.postId === link.postId && (link.log === null || kept.tickUuid === link.log.uuid);
     if (kept && !isWritten && postLinks.get(id) === link) {
+      if (link.source) {
+        // The app can start recovering posts before its first Photos refresh. Never
+        // wait on the phone inside the write transaction. write checks the row again.
+        const current = await archive.links.certain(id).catch(() => null);
+        if (current === null || (current?.link === 'access' && !current.isKept)) {
+          complete = false;
+          continue;
+        }
+        if (!current || !matchesPost(link, id, current)) {
+          postLinks.settle(id, link);
+          continue;
+        }
+      }
       await write(archive, { id, tickUuid: kept.tickUuid }, link);
     }
     postLinks.settle(id, link);
   }
+  return complete;
 }
 
 /** Its video went to another log, so the attempt this phone has of it goes along. Most videos have none. */

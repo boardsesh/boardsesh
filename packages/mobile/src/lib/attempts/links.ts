@@ -11,6 +11,7 @@ import {
 } from '../../../modules/video-intake/src/library';
 import type { Archive } from './archive';
 import { notifyArchive } from './changes';
+import { postLinks } from './post-links';
 import { withoutLostCopy } from './copies';
 import {
   applyNews,
@@ -27,7 +28,7 @@ import {
   type SavedLink,
 } from './link-rows';
 import { LinkList } from './link-list';
-import { isSameVideo } from './link-version';
+import { sameLinkedSource, type LinkedSource } from './link-version';
 import { Stills } from './stills';
 import type { Attempt } from './types';
 
@@ -199,6 +200,11 @@ export class Links {
       await this.matchShared().catch(() => {});
     })().finally(() => {
       this.waking = null;
+      // A formerly unreadable video can be available with exactly the same metadata.
+      // Give any deferred post another try even when look() had no changes to report.
+      if (this.archive.current() && postLinks.of(this.archive.owner).length) {
+        notifyArchive();
+      }
       // Pictures can take minutes when the videos are in iCloud, and the next look can't wait for that.
       void this.settle();
     });
@@ -262,12 +268,12 @@ export class Links {
   }
 
   /** Whether this is still the video that the climber saw. One that was deleted since did not change. */
-  async isSame({ id, link, version }: Pick<Attempt, 'id' | 'link' | 'version'>): Promise<boolean> {
-    if (!link) {
+  async isSame(before: Pick<Attempt, 'id' | 'link'> & LinkedSource): Promise<boolean> {
+    if (!before.link) {
       return true;
     }
-    const now = await this.certain(id);
-    return now !== undefined && isSameVideo(version, now.version);
+    const now = await this.certain(before.id);
+    return now !== undefined && sameLinkedSource(before, now);
   }
 
   /** Which of these are within reach, without asking the phone. */

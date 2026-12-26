@@ -1,6 +1,6 @@
 import { cleanEdit, parseVideoEdit, type VideoEdit } from '@boardsesh/video-edit';
 import type { ApprovedLog, LogOfPost } from '../../components/video-post/use-log-to-post';
-import { isSameVideo } from '../attempts/link-version';
+import { sameLinkedSource, VideoChanged } from '../attempts/link-version';
 import { markPublished } from '../attempts/published-attempt';
 import type { MayFetch } from '../attempts/open-latest';
 import type { Attempt } from '../attempts/types';
@@ -21,9 +21,9 @@ export type QueuedSend = ApprovedSend & { on: LogOfPost; postId: string; queueUr
 export const eligibleSend = (attempt: Attempt) =>
   attempt.outcome === 'send' && attempt.local && !attempt.postId && !shapeProblem(attempt);
 
-/** A linked video has no size of its own here. Its version says when it became another one. */
-const isSameFile = (before: Attempt, after: Attempt) =>
-  before.link ? isSameVideo(before.version, after.version) : before.bytes === after.bytes;
+/** A repaired link can point at a different video with the same version metadata. */
+export const isSameFile = (before: Attempt, after: Attempt) =>
+  before.link ? sameLinkedSource(before, after) : !after.link && before.bytes === after.bytes;
 
 /** Another climb, edit or file is another video. */
 export function sameVideo(before: Attempt, after: Attempt) {
@@ -83,7 +83,11 @@ async function openSource(archive: Archive, attempt: Attempt, signal: AbortSigna
   const { opened, release } = openLinkedSend(archive, attempt, () => {}, mayFetch);
   signal.addEventListener('abort', release);
   try {
-    const { uri, bytes } = await opened;
+    const { uri, bytes, attempt: playing } = await opened;
+    if (!isSameFile(attempt, playing)) {
+      release();
+      throw new VideoChanged();
+    }
     return { uri, bytes, release };
   } finally {
     signal.removeEventListener('abort', release);
@@ -215,6 +219,10 @@ async function queueEach({ archive, selected, generation, signal, mayFetch, ...t
         }
       }
     } catch (error) {
+      if (error instanceof VideoChanged) {
+        skip(id, 'changed');
+        continue;
+      }
       if (error instanceof LogNotSaved) {
         skip(id, { words: error.words });
         continue;

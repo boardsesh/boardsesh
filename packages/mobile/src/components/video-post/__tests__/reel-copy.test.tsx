@@ -154,6 +154,30 @@ describe('a video that this phone cut already, to post it', () => {
     expect(now()).toMatchObject({ hasOpened: true, failure: null, isSharing: false, making: null });
   });
 
+  it('draws on the queued cut when another file now occupies the picked path', async () => {
+    const draw = vi.fn(async () => 'cache/drawn.mp4');
+    const kept = keptOf(TRIMMED);
+    const { share } = await open(TRIMMED, { kept, draw, privateSource: true, isSame: async () => false });
+    await share();
+    expect(draw).toHaveBeenCalledWith(kept.uri, expect.objectContaining({ trim: kept.edit.trim }), expect.anything());
+    expect(phone.opened).toEqual(['cache/drawn.mp4']);
+  });
+
+  it('discards the Instagram copy if its source changes mid-export', async () => {
+    const isSame = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    const { share } = await open(TRIMMED, { privateSource: true, isSame });
+    await share();
+    await act(async () => lastCut().done());
+    expect(phone.opened).toEqual([]);
+    expect(phone.released).toEqual([['cut-1.mp4', false]]);
+  });
+
+  it('never shares the replacement when the approved cut is gone', async () => {
+    const { share } = await open(TRIMMED, { privateSource: true, isSame: async () => false });
+    await share();
+    expect([phone.cuts, phone.copies, phone.opened]).toEqual([[], [], []]);
+  });
+
   it('is a file of its own, so the queue can delete the one it has while Instagram reads', async () => {
     const { now, share, unmount } = await open(TRIMMED, { kept: keptOf(TRIMMED) });
     await share();
