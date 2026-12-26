@@ -41,6 +41,7 @@ describe('offline user read recovery', () => {
     for (const root of ['userPlaylists', 'playlist', 'playlistClimbs', 'playlistSetters', 'playlistsForClimb']) {
       client.setQueryData([root, 'example'], []);
     }
+    client.setQueryData(['smartPlaylist', 'CLIMB_LATER'], []);
     recordLocalUserRead('playlists', 'all');
     recordLocalUserRead('playlists', 'kilter');
     onlineManager.setOnline(true);

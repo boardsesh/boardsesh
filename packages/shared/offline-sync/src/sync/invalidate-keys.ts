@@ -92,8 +92,9 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
   playlist_climbs: [['userPlaylists'], ['playlistClimbs'], ['playlist']],
   user_playlist_pins: [['userPlaylists'], ['playlist']],
 
-  // ['searchClimbs'] / ['infiniteSearchClimbs'] — the heart on each list row.
-  // ['searchClimbsCount'] — the Liked collection's filtered result count.
+  // ['searchClimbs'] / ['infiniteSearchClimbs'] — the climbs a search narrowed to
+  //   Climb later finds.
+  // ['searchClimbsCount'] — that search's result count.
   // ['smartPlaylist', 'CLIMB_LATER'] / ['smartPlaylist', 'LIKED_CLIMBS'] /
   //   ['mySmartPlaylistCounts'] — the Climb later list, under both its names, and
   //   its library-card count, which must drop a climb taken off it once the write

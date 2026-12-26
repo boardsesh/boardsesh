@@ -105,8 +105,6 @@ type Documents = {
   '\n  query GetMyContributionStanding {\n    myContributionStanding {\n      lifetimePoints\n      climbingPoints\n      settingPoints\n      helpPoints\n      communityPoints\n      pointsThisMonth\n      rung\n      rungFloor\n      nextRungAt\n      shownOnProfile\n    }\n  }\n': typeof types.GetMyContributionStandingDocument;
   '\n  query GetMyContributionHistory($first: Int, $after: String) {\n    myContributionHistory(first: $first, after: $after) {\n      groups {\n        period\n        periodKind\n        kind\n        climb {\n          uuid\n          boardType\n          name\n          frames\n          layoutId\n        }\n        unreadableClimb\n        boardType\n        angle\n        count\n        points\n        revoked\n        revokeReason\n      }\n      cursor\n      hasMore\n    }\n  }\n': typeof types.GetMyContributionHistoryDocument;
   '\n  mutation CreateSession($input: CreateSessionInput!) {\n    createSession(input: $input) {\n      id\n      name\n      boardPath\n      goal\n      isPublic\n      isPermanent\n      color\n      startedAt\n    }\n  }\n': typeof types.CreateSessionDocument;
-  '\n  query Favorites($boardName: String!, $climbUuids: [String!]!, $angle: Int!) {\n    favorites(boardName: $boardName, climbUuids: $climbUuids, angle: $angle)\n  }\n': typeof types.FavoritesDocument;
-  '\n  mutation ToggleFavorite($input: ToggleFavoriteInput!) {\n    toggleFavorite(input: $input) {\n      favorited\n    }\n  }\n': typeof types.ToggleFavoriteDocument;
   '\n  mutation AddFavorite($input: AddFavoriteInput!) {\n    addFavorite(input: $input)\n  }\n': typeof types.AddFavoriteDocument;
   '\n  mutation RemoveFavorite($input: RemoveFavoriteInput!) {\n    removeFavorite(input: $input)\n  }\n': typeof types.RemoveFavoriteDocument;
   '\n  query UserFavoritesCounts {\n    userFavoritesCounts {\n      boardName\n      count\n    }\n  }\n': typeof types.UserFavoritesCountsDocument;
@@ -483,10 +481,6 @@ const documents: Documents = {
     types.GetMyContributionHistoryDocument,
   '\n  mutation CreateSession($input: CreateSessionInput!) {\n    createSession(input: $input) {\n      id\n      name\n      boardPath\n      goal\n      isPublic\n      isPermanent\n      color\n      startedAt\n    }\n  }\n':
     types.CreateSessionDocument,
-  '\n  query Favorites($boardName: String!, $climbUuids: [String!]!, $angle: Int!) {\n    favorites(boardName: $boardName, climbUuids: $climbUuids, angle: $angle)\n  }\n':
-    types.FavoritesDocument,
-  '\n  mutation ToggleFavorite($input: ToggleFavoriteInput!) {\n    toggleFavorite(input: $input) {\n      favorited\n    }\n  }\n':
-    types.ToggleFavoriteDocument,
   '\n  mutation AddFavorite($input: AddFavoriteInput!) {\n    addFavorite(input: $input)\n  }\n':
     types.AddFavoriteDocument,
   '\n  mutation RemoveFavorite($input: RemoveFavoriteInput!) {\n    removeFavorite(input: $input)\n  }\n':
@@ -1435,18 +1429,6 @@ export function graphql(
 export function graphql(
   source: '\n  mutation CreateSession($input: CreateSessionInput!) {\n    createSession(input: $input) {\n      id\n      name\n      boardPath\n      goal\n      isPublic\n      isPermanent\n      color\n      startedAt\n    }\n  }\n',
 ): (typeof documents)['\n  mutation CreateSession($input: CreateSessionInput!) {\n    createSession(input: $input) {\n      id\n      name\n      boardPath\n      goal\n      isPublic\n      isPermanent\n      color\n      startedAt\n    }\n  }\n'];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(
-  source: '\n  query Favorites($boardName: String!, $climbUuids: [String!]!, $angle: Int!) {\n    favorites(boardName: $boardName, climbUuids: $climbUuids, angle: $angle)\n  }\n',
-): (typeof documents)['\n  query Favorites($boardName: String!, $climbUuids: [String!]!, $angle: Int!) {\n    favorites(boardName: $boardName, climbUuids: $climbUuids, angle: $angle)\n  }\n'];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(
-  source: '\n  mutation ToggleFavorite($input: ToggleFavoriteInput!) {\n    toggleFavorite(input: $input) {\n      favorited\n    }\n  }\n',
-): (typeof documents)['\n  mutation ToggleFavorite($input: ToggleFavoriteInput!) {\n    toggleFavorite(input: $input) {\n      favorited\n    }\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
