@@ -83,8 +83,11 @@ describe('automation default-deny exemptions for partner OAuth', () => {
   });
 });
 
-describe('Claude search crawl cost scope (#8122)', () => {
-  const claude = 'Mozilla/5.0 (compatible; Claude-SearchBot/1.0)';
+describe('AI search crawl cost scope (#8122, #9293)', () => {
+  const restrictedAgents = [
+    'Mozilla/5.0 (compatible; Claude-SearchBot/1.0)',
+    'Mozilla/5.0 (compatible; PerplexityBot/1.0)',
+  ];
   const restrictedPaths = [
     '/b/gym-board/40/view/climb',
     '/b/gym-board/40/list',
@@ -99,11 +102,13 @@ describe('Claude search crawl cost scope (#8122)', () => {
     expect([...CLAUDE_SEARCH_BOARD_ROOTS].sort()).toEqual(['b', ...SUPPORTED_BOARDS].sort());
   });
   it.each(['', ...LOCALE_PATH_SEGMENTS.map((locale) => `/${locale}`)])('blocks entity GETs under %s', (locale) => {
-    for (const path of restrictedPaths) {
-      expect(isBlockedCrawler(claude, { method: 'GET', pathname: `${locale}${path}` })).toBe(true);
-      expect(
-        isBlockedCrawler(claude, { method: 'GET', pathname: `${locale}${path}` }, { automationDefaultDeny: false }),
-      ).toBe(true);
+    for (const agent of restrictedAgents) {
+      for (const path of restrictedPaths) {
+        expect(isBlockedCrawler(agent, { method: 'GET', pathname: `${locale}${path}` })).toBe(true);
+        expect(
+          isBlockedCrawler(agent, { method: 'GET', pathname: `${locale}${path}` }, { automationDefaultDeny: false }),
+        ).toBe(true);
+      }
     }
   });
   it.each([
@@ -128,17 +133,20 @@ describe('Claude search crawl cost scope (#8122)', () => {
     '/b/board/40/listing',
     '/es/api/v1/kilter/list',
   ])('keeps %s accessible', (pathname) => {
-    expect(isBlockedCrawler(claude, { method: 'GET', pathname })).toBe(false);
+    for (const agent of restrictedAgents) {
+      expect(isBlockedCrawler(agent, { method: 'GET', pathname })).toBe(false);
+    }
   });
   it.each(['HEAD', 'POST', 'PUT', 'OPTIONS'])('does not broaden restrictions to %s', (method) => {
-    expect(isBlockedCrawler(claude, { method, pathname: '/b/board/40/view/climb' })).toBe(false);
+    for (const agent of restrictedAgents) {
+      expect(isBlockedCrawler(agent, { method, pathname: '/b/board/40/view/climb' })).toBe(false);
+    }
   });
   it('keeps other crawlers and human-triggered fetchers allowed on restricted paths', () => {
     for (const agent of [
       'OAI-SearchBot',
       'Claude-User',
       'Googlebot',
-      'PerplexityBot',
       'Amzn-SearchBot',
       'Mozilla/5.0',
     ]) {
