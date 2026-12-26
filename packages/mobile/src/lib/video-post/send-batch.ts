@@ -161,10 +161,11 @@ export async function queueSends({ archive, selected, generation, signal, mayFet
       }
       try {
         const isStillGood = await isLogStillGood(item);
+        // Finding a video in their photos can take a moment too, so what is known by then counts as well.
         const after = await isApproved(item, true);
         const isOurFile = !attempt.link || attempt.isKept;
         const isCutWell = copy.isCut && copy.uri !== uri && !(isOurFile && archive.uri(id) !== uri);
-        if (after !== true || !isCutWell || !isStillGood || !current()) {
+        if (after !== true || !isCutWell || !isStillGood || !isLogGood(item) || !current()) {
           skip(id, after);
           continue;
         }

@@ -455,6 +455,21 @@ describe('the log of each video', () => {
     expect(phone.queue).not.toHaveBeenCalled();
   });
 
+  it('has to be good still when the row of its video is there, after the server said yes', async () => {
+    const { batch, rows } = setup();
+    let isOpenedUp = false;
+    batch.isLogGood.mockImplementation(() => !isOpenedUp);
+    Object.assign(batch.archive.catalog, {
+      byIds: async ([id]: string[]) => {
+        isOpenedUp = batch.isLogStillGood.mock.calls.length > 0;
+        return [rows.get(id)];
+      },
+    });
+    await queueSends({ ...batch, selected: [choice('a')] });
+    expect(batch.isLogStillGood).toHaveBeenCalledOnce();
+    expect([phone.queue.mock.calls, batch.onSkipped.mock.calls]).toEqual([[], [['a', 'other']]]);
+  });
+
   it.each([
     ['another log', 'elsewhere', 0],
     ['the log they approved', 'log-a', 1],
