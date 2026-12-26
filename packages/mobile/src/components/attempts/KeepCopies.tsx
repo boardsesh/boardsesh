@@ -35,7 +35,11 @@ export function KeepCopies({ archive, selected, run, tell, begin, clear }: Props
     void run(
       async () => {
         const ids = clips.map(idOf);
+        const stopping = begin();
         const { bytes, inCloud } = await copySizes(archive, ids);
+        if (stopping.signal.aborted) {
+          return;
+        }
         const sure = await confirm({
           title,
           message: [
@@ -51,7 +55,6 @@ export function KeepCopies({ archive, selected, run, tell, begin, clear }: Props
         if (!sure || !archive.current()) {
           return;
         }
-        const stopping = begin();
         const stop = () => stopping.abort();
         try {
           for (const id of ids) {

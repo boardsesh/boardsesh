@@ -40,6 +40,10 @@ export function sameSend(before: Attempt, after: Attempt) {
   );
 }
 
+/** The post is a file of its own, so it stays theirs to open after they edit the video in their photos. */
+export const isPostOf = (posted: Attempt, clip: Attempt) =>
+  sameSend(posted, clip) || (!!posted.link && !isSameFile(posted, clip) && sendSlot(posted) === sendSlot(clip));
+
 type Batch = {
   archive: Archive;
   selected: readonly ApprovedSend[];
@@ -83,7 +87,7 @@ export async function queueSends({ archive, selected, generation, signal, onQueu
       return false;
     }
     const row = attempt.link
-      ? await archive.links.latest(attempt.id)
+      ? await archive.links.certain(attempt.id)
       : (await archive.run(() => archive.catalog.byIds([attempt.id])))[0];
     if (!row || !current()) {
       return false;

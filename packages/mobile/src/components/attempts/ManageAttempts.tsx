@@ -65,8 +65,9 @@ export function ManageAttempts({ archive, selected, displayed, run, tell, begin,
 
   const remove = (keep: boolean) =>
     void run(async () => {
+      const { signal } = begin();
       const plan = await planRemoval(archive, selected, keep, displayed);
-      if (!archive.current()) {
+      if (!archive.current() || signal.aborted) {
         return;
       }
       if (plan.length === 0) {

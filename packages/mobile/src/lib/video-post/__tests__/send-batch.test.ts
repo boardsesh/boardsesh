@@ -219,10 +219,11 @@ describe('posting sends that stay in their own photos', () => {
       onProgress: () => {},
       release,
     }));
-    const links = { latest: async (id: string) => rows.get(id) };
-    const archive = Object.assign(batch.archive, { uri: () => null, openVideo, links });
+    const latest = async (id: string) => rows.get(id);
+    const certain = vi.fn(latest);
+    const archive = Object.assign(batch.archive, { uri: () => null, openVideo, links: { certain, latest } });
     const selected = [{ ...choice('a'), attempt: linked() }];
-    return { batch: { ...batch, archive, selected }, controller, rows, release, openVideo };
+    return { batch: { ...batch, archive, selected }, controller, rows, release, openVideo, certain };
   }
 
   it('cuts straight from the video, knows how large it is and closes it afterwards', async () => {
@@ -270,6 +271,18 @@ describe('posting sends that stay in their own photos', () => {
     await queueSends(batch);
     expect(phone.queue).toHaveBeenCalledOnce();
     expect(batch.onSkipped).not.toHaveBeenCalled();
+  });
+
+  it('does not post when the phone can not say whether the video changed during the cut', async () => {
+    const { batch, certain } = setupLinked();
+    phone.make.mockImplementationOnce(async (clip) => {
+      certain.mockRejectedValue(new Error('unreadable'));
+      return exported(clip);
+    });
+    await queueSends(batch);
+    expect(phone.queue).not.toHaveBeenCalled();
+    expect(phone.release).toHaveBeenCalledOnce();
+    expect(batch.onSkipped.mock.calls).toEqual([['a']]);
   });
 
   it('skips one that does not open, and lets go of it when they stop', async () => {

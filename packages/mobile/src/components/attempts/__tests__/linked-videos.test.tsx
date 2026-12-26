@@ -200,8 +200,10 @@ describe('managing linked videos', () => {
   const tell = vi.fn();
   const clear = vi.fn();
   const failures: string[] = [];
+  let leaving = new AbortController();
   const show = (...selected: Attempt[]) => {
     failures.length = 0;
+    leaving = new AbortController();
     return render(
       <ManageAttempts
         archive={archive}
@@ -213,7 +215,7 @@ describe('managing linked videos', () => {
           )
         }
         tell={tell}
-        begin={() => new AbortController()}
+        begin={() => leaving}
         clear={clear}
       />,
     );
@@ -248,6 +250,37 @@ describe('managing linked videos', () => {
     expect(phone.keep).toHaveBeenCalledOnce();
     expect(failures).toEqual([]);
     expect(clear).not.toHaveBeenCalled();
+  });
+
+  it('stops copying when they leave the screen, and then asks nothing over the next one', async () => {
+    const sizes = Promise.withResolvers<{ bytes: number; inCloud: number }>();
+    phone.sizes.mockReturnValueOnce(sizes.promise).mockResolvedValue({ bytes: 5000, inCloud: 0 });
+    phone.confirm.mockResolvedValue(true);
+    show(film());
+    await press('copy.keep');
+    leaving.abort();
+    await act(async () => sizes.resolve({ bytes: 5000, inCloud: 0 }));
+    expect(phone.confirm).not.toHaveBeenCalled();
+    expect(phone.keep).not.toHaveBeenCalled();
+    cleanup();
+
+    show(film());
+    await press('copy.keep');
+    const [, , { signal }] = phone.keep.mock.calls[0];
+    expect(signal.aborted).toBe(false);
+    leaving.abort();
+    expect(signal.aborted).toBe(true);
+  });
+
+  it('does not ask to delete anything after they left', async () => {
+    const plan = Promise.withResolvers<object[]>();
+    phone.plan.mockReturnValue(plan.promise);
+    show(film());
+    await press('storage.remove');
+    leaving.abort();
+    await act(async () => plan.resolve([{ id: 'one', revision: 1, bytes: 1, isElsewhere: true, isLastCopy: false }]));
+    expect(phone.confirm).not.toHaveBeenCalled();
+    expect(phone.remove).not.toHaveBeenCalled();
   });
 
   it('says why there is no copy when they edited the video meanwhile', async () => {

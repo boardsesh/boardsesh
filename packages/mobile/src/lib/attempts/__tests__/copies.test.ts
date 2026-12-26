@@ -240,10 +240,46 @@ it('is a link again when its copy got lost', async () => {
   expect(await row()).toMatchObject({ isKept: true });
 });
 
+it('finds out from the list alone that a copy got lost', async () => {
+  const { archive, id, movie, row, source } = await phone();
+  await keepCopy(archive, id, waiting());
+  files.delete(movie);
+  expect(await row()).not.toHaveProperty('isKept');
+  expect(source()).toMatchObject({ copy: null });
+});
+
+it('can not have changed as long as there is a copy, also when the phone does not answer', async () => {
+  const { archive, id, row } = await phone();
+  const link = await row();
+  await keepCopy(archive, id, waiting());
+  const copy = await row();
+  library.look.mockRejectedValue(new Error('no answer'));
+  expect(copy && (await archive.links.isSame(copy))).toBe(true);
+  await dropCopy(archive, id);
+  await expect(archive.links.isSame(link ?? fixture())).rejects.toMatchObject({ code: 'unreadable' });
+  library.look.mockResolvedValue([{ state: 'unreadable' }]);
+  await expect(archive.links.isSame(link ?? fixture())).rejects.toMatchObject({ code: 'unreadable' });
+});
+
+it('leaves nothing behind of an update that was cut off', async () => {
+  const { archive, id, movie, plan } = await phone();
+  const earlier = movie.replace('.mp4', '.earlier');
+  files.set(earlier, 4_000);
+  await keepCopy(archive, id, waiting());
+  expect([...files.keys()]).toEqual([original, movie]);
+  files.set(earlier, 4_000);
+  await removeConfirmed(archive, (await plan()).plan);
+  expect([...files.keys()]).toEqual([original]);
+});
+
 it('plays from the library when the copy never got its place', async () => {
-  const { archive, id, row, source } = await phone();
-  disk.move = () => {
-    throw new Error('no');
+  const { archive, id, movie, row, source } = await phone();
+  // What an update left behind once must not pass for a copy now.
+  files.set(movie.replace('.mp4', '.earlier'), 4_000);
+  disk.move = (from) => {
+    if (from.includes('.transfer-')) {
+      throw new Error('no');
+    }
   };
   await expect(keepCopy(archive, id, waiting())).rejects.toThrow('no');
   expect(source()).toMatchObject({ copy: null });

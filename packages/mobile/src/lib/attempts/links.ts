@@ -188,18 +188,24 @@ export class Links {
   }
 
   /**
-   * Whether this is still the video that the climber saw. One that was deleted since did not change. It fails when
-   * the phone can't say, because nobody should post or trim a video that may be another one by now.
+   * The same, for whoever is about to post or trim it. It fails when the phone can't say, because the video may be
+   * another one by now. Only a copy in Boardsesh can't have changed.
    */
-  async isSame({ id, link, version }: Pick<Attempt, 'id' | 'link' | 'version'>): Promise<boolean> {
-    if (!link) {
-      return true;
-    }
-    const seen = await this.look([id]);
+  async certain(id: string): Promise<Attempt | undefined> {
+    const seen = await this.look([id]).catch(() => new Set<string>());
     const now = await this.known(id);
     if (now && !now.isKept && !seen.has(id)) {
       throw new VideoLibraryError('unreadable');
     }
+    return now;
+  }
+
+  /** Whether this is still the video that the climber saw. One that was deleted since did not change. */
+  async isSame({ id, link, version }: Pick<Attempt, 'id' | 'link' | 'version'>): Promise<boolean> {
+    if (!link) {
+      return true;
+    }
+    const now = await this.certain(id);
     return now !== undefined && isSameVideo(version, now.version);
   }
 

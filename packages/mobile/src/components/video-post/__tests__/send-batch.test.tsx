@@ -399,6 +399,11 @@ describe('a send that stays in their own photos', () => {
     tap('View post and sharing options');
     if (what === 'edited') {
       Object.assign(archive.links, { latest: async () => ({ ...linked, version: versionText({ edited: true }) }) });
+      // The list hears about the edit as well.
+      asked.view.rerender(
+        <Saved clips={[{ ...linked, postId: 'sent', endMs: 9000, version: versionText({ edited: true }) }]} />,
+      );
+      expect(screen.getByText('View post and sharing options')).toBeTruthy();
       await act(async () => asked[1].opens('file:///photos/before.mov'));
       await act(async () => asked[2].opens('file:///photos/far.mov'));
       expect(asked[2].release).toHaveBeenCalled();

@@ -32,7 +32,7 @@ export function useOneAtATime(archive: Archive) {
     [archive],
   );
 
-  /** For work that can take minutes and that nobody waits for once the screen is gone. */
+  /** For work that nobody waits for once the screen is gone. Ask for it before the first wait. */
   const begin = useCallback(() => {
     const controller = new AbortController();
     copying.current = controller;
