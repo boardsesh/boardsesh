@@ -6,6 +6,10 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ## 2026-12-26
 
+### App update
+
+A new version shipped to the Play Store.
+
 ### New
 
 - Import a whole session of videos without waiting for all of them. Your list opens right away, and each video shows up as soon as your phone has it ready. ([#9290](https://github.com/boardsesh/boardsesh/pull/9290))
