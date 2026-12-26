@@ -105,7 +105,9 @@ From the app, Sentry and Observe get no [request](../analytics/mobile-error-tele
 session replay shows text as it is, so the cards of every queue sit in a `PostHogMaskView`
 (`components/moderation/ReviewCard.tsx` in `packages/mobile/src`).
 
-**Deleting.** The reports go with the account that wrote the comment, and with the video it was on. The reports somebody
+**Deleting.** The reports go with the account that wrote the comment, and with the video it was on. When its climber deletes
+the video and the comments [move to the log](video-comments.md#one-conversation-with-the-log), the reports move too and
+stay open. The reports somebody
 made stay without their name, and so do the answers an admin gave. For a comment on anything else that is gone, the report
 stays until an admin answers it.
 

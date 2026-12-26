@@ -1,6 +1,28 @@
 {
-  "generatedAt": "2026-12-26T05:36:31.522Z",
+  "generatedAt": "2026-12-26T09:04:46.922Z",
   "entries": [
+    {
+      "prNumber": 9294,
+      "category": "new",
+      "title": "Find likely sends on your iPhone and replay the last move.",
+      "mergedAt": "2026-12-26T08:35:59Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9294",
+      "body": "Confirm which climb was lit even if you logged it late.\nChoose the sends you want to post together and share individual clips to Instagram."
+    },
+    {
+      "prNumber": 9300,
+      "category": "new",
+      "title": "Tap a bse.sh link and the climb opens straight in the app",
+      "mergedAt": "2026-12-26T08:21:29Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9300"
+    },
+    {
+      "prNumber": 9304,
+      "category": "fixed",
+      "title": "Invitation links on www.boardsesh.com open again",
+      "mergedAt": "2026-12-26T08:21:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9304"
+    },
     {
       "prNumber": 9290,
       "category": "new",

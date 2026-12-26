@@ -7412,6 +7412,30 @@ export type LiveSessionUser = {
 
 export type LocationSyncEntityType = 'BOARD' | 'GYM';
 
+/** The likes, comments and videos of one log, for this viewer. */
+export type LogExtras = {
+  __typename?: 'LogExtras';
+  /**
+   * Who can read the log and watch its videos, with the climber's default when the log has
+   * no audience of its own. Null for everybody but its own climber.
+   */
+  audience?: Maybe<PrivacyAudience>;
+  /** Comments and replies on the log and its videos that this viewer can read. */
+  commentCount: Scalars['Int']['output'];
+  /** Climbers who liked the log or a video on it, each counted once. */
+  likeCount: Scalars['Int']['output'];
+  tickUuid: Scalars['ID']['output'];
+  /**
+   * How many posted videos are on it. For its own climber: in any state, and also when
+   * they can't watch, because deleting the log can take these down.
+   */
+  videoCount: Scalars['Int']['output'];
+  /** The newest first, at most 10. Empty for whoever can't watch. */
+  videos: Array<ClimbVideo>;
+  /** Whether this viewer liked either. False signed out. */
+  viewerLiked: Scalars['Boolean']['output'];
+};
+
 /**
  * The imported part of one brand's logbook, for the arrival replay. Every number
  * counts imported ticks only (not ticks logged in Boardsesh).
@@ -8243,9 +8267,9 @@ export type Mutation = {
   /** Take somebody's video off your Spraywall for good. Also true when it is off already. */
   removeClimbVideoFromWall: Scalars['Boolean']['output'];
   /**
-   * Take somebody's comment off your own video. Replies to it stay, under an empty place,
-   * as when its writer deletes it. The writer isn't told. True again after that. NOT_FOUND
-   * for a comment that isn't on a video of yours.
+   * Take somebody's comment off your own video or your own log. Replies to it stay, under an
+   * empty place, as when its writer deletes it. The writer isn't told. True again after that.
+   * NOT_FOUND for a comment that is on neither.
    */
   removeCommentFromClimbVideo: Scalars['Boolean']['output'];
   /** Only while the category is draft or ready. */
@@ -13007,6 +13031,11 @@ export type Query = {
    * Requires authentication.
    */
   isFollowing: Scalars['Boolean']['output'];
+  /**
+   * One read for a page of logs, at most 100. One this viewer can't read is left out, and
+   * never says why. Signed out it works for logs that everybody can read.
+   */
+  logExtras: Array<LogExtras>;
   /** The imported part of one brand's logbook. Null when signed out or nothing was imported for it. */
   logbookArrival?: Maybe<LogbookArrival>;
   /**
@@ -14337,6 +14366,11 @@ export type QueryIntegrationSessionPreviewArgs = {
 /** Root query type for all read operations. */
 export type QueryIsFollowingArgs = {
   userId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryLogExtrasArgs = {
+  tickUuids: Array<Scalars['ID']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -20182,6 +20216,7 @@ export type ResolversTypes = ResolversObject<{
   LiveSessionReason: LiveSessionReason;
   LiveSessionUser: ResolverTypeWrapper<LiveSessionUser>;
   LocationSyncEntityType: LocationSyncEntityType;
+  LogExtras: ResolverTypeWrapper<LogExtras>;
   LogbookArrival: ResolverTypeWrapper<LogbookArrival>;
   LogbookArrivalGradeCount: ResolverTypeWrapper<LogbookArrivalGradeCount>;
   LogbookImportAudience: LogbookImportAudience;
@@ -21035,6 +21070,7 @@ export type ResolversParentTypes = ResolversObject<{
   LiveSessionBoard: LiveSessionBoard;
   LiveSessionClimb: LiveSessionClimb;
   LiveSessionUser: LiveSessionUser;
+  LogExtras: LogExtras;
   LogbookArrival: LogbookArrival;
   LogbookArrivalGradeCount: LogbookArrivalGradeCount;
   LogbookImportOffer: LogbookImportOffer;
@@ -25472,6 +25508,20 @@ export type LiveSessionUserResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type LogExtrasResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['LogExtras'] = ResolversParentTypes['LogExtras'],
+> = ResolversObject<{
+  audience?: Resolver<Maybe<ResolversTypes['PrivacyAudience']>, ParentType, ContextType>;
+  commentCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  likeCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  tickUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  videoCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  videos?: Resolver<Array<ResolversTypes['ClimbVideo']>, ParentType, ContextType>;
+  viewerLiked?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type LogbookArrivalResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['LogbookArrival'] = ResolversParentTypes['LogbookArrival'],
@@ -29187,6 +29237,12 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryIsFollowingArgs, 'userId'>
   >;
+  logExtras?: Resolver<
+    Array<ResolversTypes['LogExtras']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryLogExtrasArgs, 'tickUuids'>
+  >;
   logbookArrival?: Resolver<
     Maybe<ResolversTypes['LogbookArrival']>,
     ParentType,
@@ -32237,6 +32293,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   LiveSessionBoard?: LiveSessionBoardResolvers<ContextType>;
   LiveSessionClimb?: LiveSessionClimbResolvers<ContextType>;
   LiveSessionUser?: LiveSessionUserResolvers<ContextType>;
+  LogExtras?: LogExtrasResolvers<ContextType>;
   LogbookArrival?: LogbookArrivalResolvers<ContextType>;
   LogbookArrivalGradeCount?: LogbookArrivalGradeCountResolvers<ContextType>;
   LogbookImportOffer?: LogbookImportOfferResolvers<ContextType>;

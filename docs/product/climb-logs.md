@@ -33,6 +33,11 @@ logged it. `upvotes`, `userVote` and `commentCount` on each row save a request p
 row. Replies have an audience of their own, so `commentCount` counts the ones the
 caller may read, which is also what the thread shows.
 
+A log and the climb videos on it have one conversation: `upvotes`, `userVote`, `commentCount` and the answer of `comments`
+have the likes and comments on both in them, for whoever can watch the videos. What that means for a like, a
+reply and a deleted video is in
+[video-comments.md](video-comments.md#one-conversation-with-the-log).
+
 The note on a log is the climber's own (`updateTick` with `comment`). A reply is a
 comment on the log. They are different rows and never merged.
 
