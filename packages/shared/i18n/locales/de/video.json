@@ -839,6 +839,8 @@
   "bulk": {
     "scan": "Enden auf diesem Gerät prüfen",
     "stopScan": "Prüfung stoppen · {{checked}}/{{total}}",
+    "retryScan": "Erneut versuchen",
+    "scanInterrupted": "Prüfung bei {{checked}}/{{total}} gestoppt. Du kannst dir die Videos weiterhin selbst ansehen.",
     "watchSends": "Mögliche Durchstiege prüfen ({{number}})",
     "scanNote": "Finde mögliche Durchstiege und sieh dir den letzten Zug an. Du entscheidest über das Ergebnis.",
     "endingsFound": "In {{number}} von {{total}} Videos wurde das Ende erkannt. Tippe auf ein Video, um es nochmal zu sehen.",

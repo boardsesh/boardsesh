@@ -35,6 +35,7 @@ type Results = {
   owner: Archive;
   hints: ReadonlyMap<string, Ending>;
   visited: ReadonlySet<string>;
+  interruptedAt?: string;
 };
 
 /** Ephemeral hints. No file paths, automatic answers, logbook writes or posting. */
@@ -132,6 +133,12 @@ export function useEndingScan(
             controller.signal.addEventListener('abort', cancel, { once: true });
             try {
               const raw = await attemptStorage.reviewEnding(token, archive.key, clip.id);
+              if (raw.unavailable === 1) {
+                if (current()) {
+                  setResults({ owner: archive, hints: found, visited, interruptedAt: clip.id });
+                }
+                break;
+              }
               const hint = reviewEnding(raw, clip.durationMs);
               if (hint) {
                 found.set(clip.id, hint);
@@ -163,6 +170,7 @@ export function useEndingScan(
     start,
     stop,
     enabled,
+    interrupted: !running && remaining.some(({ id }) => id === checked?.interruptedAt),
     hints,
     likely,
     uncertain,

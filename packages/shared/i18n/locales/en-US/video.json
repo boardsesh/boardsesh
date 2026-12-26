@@ -839,6 +839,8 @@
   "bulk": {
     "scan": "Check endings on this phone",
     "stopScan": "Stop checking · {{checked}}/{{total}}",
+    "retryScan": "Try again",
+    "scanInterrupted": "Checking stopped at {{checked}}/{{total}}. You can still review each video yourself.",
     "watchSends": "Review possible sends ({{number}})",
     "scanNote": "Look for sends and replay the last move. You choose each result.",
     "endingsFound": "Found endings in {{number}} of {{total}} videos. Tap a video to replay its finish.",

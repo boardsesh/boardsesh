@@ -839,6 +839,8 @@
   "bulk": {
     "scan": "Revisar los finales en este móvil",
     "stopScan": "Detener · {{checked}}/{{total}}",
+    "retryScan": "Volver a intentarlo",
+    "scanInterrupted": "La revisión se detuvo en {{checked}}/{{total}}. Puedes seguir revisando cada vídeo por tu cuenta.",
     "watchSends": "Revisar posibles encadenes ({{number}})",
     "scanNote": "Localiza posibles encadenes y repite el último movimiento. Tú eliges el resultado.",
     "endingsFound": "Se detectó el final en {{number}} de {{total}} vídeos. Toca un vídeo para ver el final.",

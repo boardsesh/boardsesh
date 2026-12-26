@@ -9,7 +9,7 @@ const { native, phone } = vi.hoisted(() => ({
   native: {
     reserveEnding: vi.fn(() => 'token'),
     cancelEnding: vi.fn(),
-    reviewEnding: vi.fn<() => Promise<{ anchorMs?: number; rank?: number }>>(),
+    reviewEnding: vi.fn<() => Promise<{ anchorMs?: number; rank?: number; unavailable?: 1 }>>(),
   },
   phone: {
     background: () => {},
@@ -88,6 +88,39 @@ describe('private ending scans', () => {
     expect(list[3].outcome).toBeNull();
     rerender({ clips: [clip('b', 'try'), clip('c')] });
     expect(result.current?.likely).toEqual([]);
+  });
+
+  it('keeps earlier hints and retries the interrupted clip before checking more endings', async () => {
+    const list = [clip('a'), clip('b'), clip('c')];
+    native.reviewEnding
+      .mockResolvedValueOnce({ anchorMs: 7000, rank: 0.96 })
+      .mockResolvedValueOnce({ unavailable: 1 })
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({ anchorMs: 9000, rank: 0.6 });
+    const { result } = renderHook(() => useEndingScan(archive, list, true));
+    await act(async () => {
+      await result.current?.start();
+    });
+    expect(result.current).toMatchObject({ running: false, interrupted: true, checked: 1, likely: [list[0]] });
+    expect(native.reviewEnding).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      await result.current?.start();
+    });
+    expect(native.reviewEnding.mock.calls).toEqual(['a', 'b', 'b', 'c'].map((id) => ['token', 'current', id]));
+    expect(result.current).toMatchObject({ interrupted: false, checked: 3, likely: [list[0]], uncertain: list[2] });
+  });
+
+  it('clears the retry prompt when the failed clip is answered manually', async () => {
+    native.reviewEnding.mockResolvedValueOnce({ unavailable: 1 });
+    const { result, rerender } = renderHook((list: ReviewClip[]) => useEndingScan(archive, list, true), {
+      initialProps: [clip('a'), clip('b')],
+    });
+    await act(async () => {
+      await result.current?.start();
+    });
+    expect(result.current).toMatchObject({ checked: 0, interrupted: true });
+    rerender([clip('a', 'try'), clip('b')]);
+    expect(result.current).toMatchObject({ checked: 0, interrupted: false, total: 1 });
   });
 
   it('keeps the replay but removes conflicting sends from both the header and row', async () => {

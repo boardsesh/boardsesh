@@ -15,13 +15,17 @@ export function ReviewEndings({ scan, open }: { scan: EndingScan; open: (id: str
   let label = t('bulk.scan');
   if (running) {
     label = t('bulk.stopScan', { checked, total });
+  } else if (scan.interrupted) {
+    label = t('bulk.retryScan');
   } else if (done && first) {
     label = t('bulk.watchSends', { number: likely.length });
   } else if (done) {
     label = uncertain ? t('bulk.checkFinish') : t('bulk.watchEnding');
   }
   let note = t('bulk.scanNote');
-  if (done && !running) {
+  if (scan.interrupted) {
+    note = t('bulk.scanInterrupted', { checked, total });
+  } else if (done && !running) {
     note = hints.size ? t('bulk.endingsFound', { number: hints.size, total }) : t('bulk.noEndings');
   }
   const act = () => {

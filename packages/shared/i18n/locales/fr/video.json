@@ -839,6 +839,8 @@
   "bulk": {
     "scan": "Vérifier les fins sur ce téléphone",
     "stopScan": "Arrêter · {{checked}}/{{total}}",
+    "retryScan": "Réessayer",
+    "scanInterrupted": "Vérification interrompue à {{checked}}/{{total}}. Tu peux toujours regarder chaque vidéo toi-même.",
     "watchSends": "Vérifier les croix possibles ({{number}})",
     "scanNote": "Repère les croix possibles et revois le dernier mouvement. Tu choisis le résultat.",
     "endingsFound": "Fin repérée dans {{number}} vidéos sur {{total}}. Touche une vidéo pour revoir la fin.",

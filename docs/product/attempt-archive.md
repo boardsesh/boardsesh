@@ -46,6 +46,8 @@ On a build with on-device ending detection, tap **Check endings on this phone** 
 
 [Development evidence and limitations](https://github.com/boardsesh/boardsesh-science/blob/8a602a2ede3ae35bd6b6c373ce0639286b853c23/evidence/beta-video-finish-detection/wrist-checks.md) cover one album. Vision samples the final 19 seconds at 8 Hz. If the palm estimate is unreliable, the ranking model can use the visible wrist on that same side in the same frame. A wrist position cannot prove contact with a finish hold. Multiple detected people, insufficient observations and missing releases can prevent a suggestion. The scan only reads the active owner’s local archive. It passes a possible release time and a ranking score to the review screen. There is no telemetry or training upload for these signals. Older builds, Android and unsupported recordings retain manual review.
 
+If Vision cannot run, the review screen receives a fixed availability flag. Checking stops before counting the interrupted video. Earlier results stay visible. **Try again** checks the remaining videos, including the interrupted one unless you already reviewed it yourself. A damaged recording or invalid image stays available for manual review and does not stop the batch.
+
 ### Posting saved sends together
 
 When hosted videos and posting from the archive are enabled, **Choose sends to post** opens an empty selection after saving. Only local portrait sends without a linked post are eligible. Review the trim, cover and sound for each video, then tap **Add to selection**. Sound starts off. Select one video per board and climb. Reopening the editor restores the approved edit. Leaving the batch discards unposted selections.

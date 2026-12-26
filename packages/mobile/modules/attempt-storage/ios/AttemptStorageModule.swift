@@ -11,9 +11,9 @@ public final class AttemptStorageModule: Module {
         Function("reserveEnding") { self.scanner.reserve() }
         Function("cancelEnding") { (token: String) in self.scanner.cancel(token) }
         AsyncFunction("reviewEnding") { (token: String, owner: String, id: String) async -> [String: Double] in
-            guard let task = self.scanner.start(token, owner: owner, id: id) else { return [:] }
+            guard let task = self.scanner.start(token, owner: owner, id: id) else { return ["unavailable": 1] }
             defer { self.scanner.cancel(token) }
-            return (try? await task.value) ?? [:]
+            return await EndingScanner.result(for: task)
         }
 
         AsyncFunction("directory") { (owner: String, promise: Promise) in

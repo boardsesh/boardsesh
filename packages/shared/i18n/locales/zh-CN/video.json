@@ -839,6 +839,8 @@
   "bulk": {
     "scan": "在本机检查视频结尾",
     "stopScan": "停止检查 · {{checked}}/{{total}}",
+    "retryScan": "重试",
+    "scanInterrupted": "检查已中断（{{checked}}/{{total}}）。你仍可自行逐个查看视频。",
     "watchSends": "回看可能完攀的视频（{{number}}）",
     "scanNote": "查找可能完攀的视频，回看最后一动。每次的结果由你确认。",
     "endingsFound": "共 {{total}} 个视频，其中 {{number}} 个检测到结束动作。轻点视频即可回看。",

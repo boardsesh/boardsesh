@@ -275,6 +275,7 @@ it('opens possible sends without flipping or saving a result', () => {
   const open = vi.fn();
   const scan = {
     running: false,
+    interrupted: false,
     enabled: true,
     start: vi.fn(),
     stop: vi.fn(),
@@ -310,4 +311,12 @@ it('opens possible sends without flipping or saving a result', () => {
   );
   fireEvent.click(screen.getByTestId('review-endings'));
   expect(scan.stop).toHaveBeenCalledOnce();
+  rerender(
+    <ReviewList {...props} groups={groups} endings={{ ...scan, checked: 1, interrupted: true }} onWatchEnding={open} />,
+  );
+  expect(screen.getByText('bulk.retryScan')).toBeTruthy();
+  expect(screen.getByText(/bulk.scanInterrupted/)).toBeTruthy();
+  fireEvent.click(screen.getByTestId('review-endings'));
+  expect(scan.start).toHaveBeenCalledOnce();
+  expect(actions.onFlip).not.toHaveBeenCalled();
 });

@@ -839,6 +839,8 @@
   "bulk": {
     "scan": "Controlla i finali sul telefono",
     "stopScan": "Interrompi · {{checked}}/{{total}}",
+    "retryScan": "Riprova",
+    "scanInterrupted": "Controllo interrotto a {{checked}}/{{total}}. Puoi comunque rivedere ogni video.",
     "watchSends": "Controlla le possibili chiusure ({{number}})",
     "scanNote": "Individua le possibili chiusure e rivedi l’ultimo movimento. Scegli tu il risultato.",
     "endingsFound": "Finale rilevato in {{number}} video su {{total}}. Tocca un video per rivedere il finale.",
