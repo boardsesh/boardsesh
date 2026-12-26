@@ -122,6 +122,39 @@ it('checks an auto-opened recording only on request and keeps the original after
   expect(finishReview).toHaveBeenCalledExactlyOnceWith([clip.id], new Map([[clip.id, { project, outcome: 'send' }]]));
 });
 
+it('plays an opening-only trim to the original end, then restores the whole video', async () => {
+  const clip = { id: 'idle', filmedMs: 1, durationMs: 150_125, project: null, outcome: null };
+  const archive = {
+    key: 'owner',
+    current: () => true,
+    uri: () => 'file:///movie.mp4',
+    reviewClips: async () => [clip],
+  } as unknown as Archive;
+  matches.mockReturnValue({
+    matches: new Map(),
+    outcomes: new Map(),
+    logs: new Map(),
+    sends: [],
+    recent: [],
+    loading: false,
+    since: 1,
+  });
+  reviewEnding.mockResolvedValueOnce({ setupStartMs: 8_500, setupDurationMs: clip.durationMs });
+  const intent = { archive, mode: 'resume' } as const;
+  const { result } = renderHook(() => useVideoReview(intent, true, vi.fn()));
+  await waitFor(() => expect(result.current.isAlone).toBe(true));
+  await act(async () => result.current.checkSingle?.());
+  await waitFor(() => expect(result.current.endings?.checked).toBe(1));
+  expect(result.current.endings?.hints.size).toBe(0);
+  act(() => result.current.endings?.trims?.choose(clip.id, true));
+  act(() => result.current.watchEnding(clip.id));
+  expect(result.current.endingLoop).toEqual([8.5, 150.125]);
+  expect(result.current.count).toBe(0);
+  act(() => result.current.changeTrim?.());
+  expect(result.current.endingLoop).toBeUndefined();
+  expect(result.current.initialTime).toBe(0);
+});
+
 it.each([
   { kind: 'isolated bystander', response: { reviewOnlyStartMs: 12_250 }, loop: [12.25, 17.25], durationMs: 20_000 },
   {

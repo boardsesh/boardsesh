@@ -171,6 +171,18 @@ it.each(['try', 'send'] as const)('keeps a verified replay on a hot retry with a
   expect(result.current?.defaults.get(clip.id)?.outcome).toBe(outcome === 'try' ? 'try' : undefined);
 });
 
+it('discards a selected opening trim on a same-duration Photos replacement', async () => {
+  const { mount, row, read } = phone();
+  native.reviewOpenEnding.mockResolvedValueOnce({ setupStartMs: 12_000, setupDurationMs: clip.durationMs });
+  const { result, rerender } = mount();
+  await act(async () => result.current?.start());
+  act(() => result.current?.trims?.apply());
+  expect(result.current?.trims?.selected.get(clip.id)).toEqual({ startMs: 12_000, endMs: clip.durationMs });
+  row.libraryLink = 'replacement';
+  rerender([read()]);
+  expect(result.current?.trims).toBeUndefined();
+});
+
 it('drops an earlier possible send when the linked video changes', async () => {
   const { mount, row, read } = phone();
   native.reviewOpenEnding.mockResolvedValueOnce({ ...earlier, earlierSupport: 1 });

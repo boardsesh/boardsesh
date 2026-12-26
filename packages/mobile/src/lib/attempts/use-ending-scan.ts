@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import { attemptStorage } from '../../../modules/attempt-storage/src';
 import { readEnding } from './read-ending';
 import type { ReviewClip } from './review';
-import { reconcileEndings, reviewEnding, type Ending } from './review-groups';
+import { openingTrim, reconcileEndings, reviewEnding, type Ending } from './review-groups';
 import type { OutcomeSuggestion } from './suggest-outcome';
 import type { Archive } from './use-archive';
 
@@ -15,6 +15,7 @@ type Reading = {
   state: 'checked' | 'skipped' | 'interrupted' | 'cooling';
   bystander: boolean;
   hint?: Ending;
+  opening?: VideoTrim;
 };
 type Results = { owner: Archive; readings: ReadonlyMap<string, Reading> };
 
@@ -28,6 +29,7 @@ function scannable(clip: ReviewClip) {
 // An edit in Photos can keep the same inbox ID. Only show results for the version we saw.
 function currentReadings(clips: readonly ReviewClip[], results?: Results) {
   const hints = new Map<string, Ending>();
+  const openings = new Map<string, VideoTrim>();
   const visited = new Set<string>();
   const skipped = new Set<string>();
   const interrupted = new Map<string, 'interrupted' | 'cooling'>();
@@ -40,6 +42,9 @@ function currentReadings(clips: readonly ReviewClip[], results?: Results) {
     if (reading.hint) {
       hints.set(clip.id, reading.hint);
     }
+    if (reading.opening && reading.opening.endMs === clip.durationMs) {
+      openings.set(clip.id, reading.opening);
+    }
     if (reading.bystander) {
       bystanders.add(clip.id);
     }
@@ -51,7 +56,7 @@ function currentReadings(clips: readonly ReviewClip[], results?: Results) {
       interrupted.set(clip.id, reading.state);
     }
   }
-  return { hints, visited, skipped, interrupted, bystanders };
+  return { hints, openings, visited, skipped, interrupted, bystanders };
 }
 
 /** Accept exactly the completed suggestions on screen. Answering a clip removes its
@@ -65,7 +70,7 @@ function useSuggestedTrims(clips: readonly ReviewClip[], checked: ReturnType<typ
     const selected = new Map<string, VideoTrim>();
     const remaining: VideoTrim[] = [];
     for (const { id, missing } of clips) {
-      const trim = checked.hints.get(id)?.trim;
+      const trim = checked.hints.get(id)?.trim ?? checked.openings.get(id);
       if (trim && !missing && checked.visited.has(id)) {
         offered.set(id, trim);
         if (choices.get(trim)) {
@@ -233,7 +238,14 @@ export function useEndingScan(
         } else if (raw?.unavailable === 1 && hint?.priority !== 'check') {
           hint = previous;
         }
-        readings.set(clip.id, { sourceRevision: clip.sourceRevision, state, bystander, hint: hint ?? undefined });
+        const opening = raw && state === 'checked' && !bystander ? openingTrim(raw, clip.durationMs) : undefined;
+        readings.set(clip.id, {
+          sourceRevision: clip.sourceRevision,
+          state,
+          bystander,
+          hint: hint ?? undefined,
+          opening,
+        });
         setResults({ owner: archive, readings: new Map(readings) });
         if (raw?.unavailable === 1) {
           break;

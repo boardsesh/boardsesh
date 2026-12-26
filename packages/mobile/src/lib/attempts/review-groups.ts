@@ -170,6 +170,29 @@ export type Ending =
 
 const replayMs = 5_000;
 
+/** This edit can exist without a finish. It must never create a replay or affect a logbook match. */
+export function openingTrim(reading: EndingReading, durationMs: number): VideoTrim | undefined {
+  const { setupStartMs: startMs, setupDurationMs, anchorMs, rank } = reading;
+  if (
+    startMs === undefined ||
+    setupDurationMs === undefined ||
+    !Number.isSafeInteger(startMs) ||
+    !Number.isSafeInteger(setupDurationMs) ||
+    !Number.isSafeInteger(durationMs) ||
+    Math.abs(durationMs - setupDurationMs) > 1 ||
+    startMs < 1_000 ||
+    // Motion was in the prefix before the final 19s. Swift retained two more seconds.
+    startMs > setupDurationMs - 21_000 ||
+    Object.keys(reading).some((key) => !['setupStartMs', 'setupDurationMs', 'anchorMs', 'rank'].includes(key)) ||
+    (anchorMs !== undefined &&
+      (!Number.isSafeInteger(anchorMs) || anchorMs < setupDurationMs - 19_001 || anchorMs >= durationMs)) ||
+    (rank !== undefined && (anchorMs === undefined || !Number.isFinite(rank) || rank < 0 || rank >= 0.5))
+  ) {
+    return undefined;
+  }
+  return { startMs, endMs: durationMs };
+}
+
 function releaseLoop(anchorMs: number, durationMs: number) {
   const start = Math.max(0, Math.min(anchorMs - 3500, durationMs - replayMs));
   return [start / 1000, Math.min(durationMs, start + replayMs) / 1000] as const;
@@ -277,7 +300,9 @@ export function reviewEnding(reading: EndingReading, durationMs: number): Ending
   const ranked = rank !== undefined && Number.isFinite(rank) && rank >= 0 && rank <= 1;
   const score = ranked ? rank : 0;
   const loop = releaseLoop(anchorMs, durationMs);
-  const trim = ranked && reading.unavailable === undefined ? boundedTrim(reading, anchorMs, durationMs) : undefined;
+  const ordinary = !('setupStartMs' in reading || 'setupDurationMs' in reading);
+  const trim =
+    ranked && ordinary && reading.unavailable === undefined ? boundedTrim(reading, anchorMs, durationMs) : undefined;
   if (score >= 0.5 && score < 0.8 && mirrorSupport === 1) {
     return { loop, trim, priority: 'possible', needsConfirmation: true };
   }

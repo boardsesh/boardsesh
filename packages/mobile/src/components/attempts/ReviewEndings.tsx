@@ -43,7 +43,8 @@ export function ReviewEndings({
   const done = !running && checked + skipped === total;
   const showNote = total > 0 && (!done || checked > 0) && !showingCut;
   const first = likely[0];
-  const next = first?.id ?? uncertain?.id ?? hints.keys().next().value;
+  // An opening cut can be played even when there was no finish to replay.
+  const next = showingCut && total > 0 ? singleId : (first?.id ?? uncertain?.id ?? hints.keys().next().value);
   let label = single ? t('bulk.scanOne') : t('bulk.scan');
   if (running) {
     label = t('bulk.stopScan', { checked, total });

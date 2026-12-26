@@ -1,8 +1,8 @@
 import Foundation
 
-/// An editable interval for one continuous climb. It never changes the result or movie.
+/// Suggest a single climb or remove only idle setup. Never change the result or movie.
 nonisolated enum AttemptTrim {
-  // Search for an earlier drop at 2 Hz. Only a dense read can authorize a cut.
+  // Search for an earlier drop at 2 Hz. Only a dense read can shorten the ending.
   struct Detail {
     let frames: [PoseFrame]
     let release: Double
@@ -12,7 +12,8 @@ nonisolated enum AttemptTrim {
 
   static func suggest(
     _ result: [String: Double], ending: [PoseFrame], duration: Double,
-    detail: ReadDetail? = nil, earlier: () throws -> [PoseFrame]?
+    detail: ReadDetail? = nil, firstMotion: () -> Double? = { nil },
+    earlier: () throws -> [PoseFrame]?
   ) throws -> [String: Double] {
     let split = max(0, duration - 19)
     // Match the ranker's completeness check before searching outside its window.
@@ -43,7 +44,10 @@ nonisolated enum AttemptTrim {
       {
         return proposal(result, cut: cut)
       }
-      guard search, let detail, let candidate = effort.earlierDrop else { return result }
+      guard search, let detail else { return result }
+      guard let candidate = effort.earlierDrop else {
+        return trimOpening(result, lead: lead, motion: firstMotion(), duration: duration)
+      }
       // Leave four seconds for the landing. A half-second boundary lets us
       // reuse the sparse prefix and read at most one extra 19-second window.
       let stop = floor(candidate * 2) / 2 + 4.5
@@ -74,6 +78,25 @@ nonisolated enum AttemptTrim {
     }
   }
 
+  // With no earlier drop to verify, keep the entire ending. Only shorten
+  // a still opening when the first movement coincides with someone arriving.
+  // Require two distinct torso observations. Never restart after a false start.
+  private static func trimOpening(
+    _ result: [String: Double], lead: [PoseFrame], motion: Double?, duration: Double
+  ) -> [String: Double] {
+    guard let motion, motion >= 3,
+      let arrival = lead.firstIndex(where: { $0.people != 0 }),
+      (0...2).contains(lead[arrival].t - motion) else { return result }
+    let visible = lead[arrival...].prefix { $0.t - lead[arrival].t <= 1.6 }
+      .filter { $0.people == 1 && height($0.torso) != nil }
+    guard let first = visible.first, let last = visible.last, last.t - first.t >= 0.25
+    else { return result }
+    var hint = result
+    hint["setupStartMs"] = ((motion - 2) * 1000).rounded(.down)
+    hint["setupDurationMs"] = (duration * 1000).rounded()
+    return hint
+  }
+
   private static func proposal(_ hint: [String: Double], cut: ClosedRange<Double>) -> [String: Double] {
     var result = hint
     result["trimStartMs"] = (cut.lowerBound * 1000).rounded(.down)
@@ -81,7 +104,7 @@ nonisolated enum AttemptTrim {
     return result
   }
 
-  // A sparse sample selects where to look, never which clip to keep. A hand
+  // A sparse drop selects where to look, never which clip to keep. A hand
   // may already have left the wall by the last high hip sample. Require two
   // recent reaches, then two lower observations at distinct times.
   private struct Effort {

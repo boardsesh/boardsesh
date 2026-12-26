@@ -17,6 +17,9 @@ export type EndingReading = {
   trimReleaseMs?: number;
   /** Only with a valid earlier cut. Moves it up the list without accepting a result. */
   earlierSupport?: 1;
+  /** An idle opening only. Always keep the original end on this time base. */
+  setupStartMs?: number;
+  setupDurationMs?: number;
   trimStartMs?: number;
   trimEndMs?: number;
 };
