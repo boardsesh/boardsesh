@@ -17,6 +17,7 @@ import { Icon } from '../Icon';
 import { type IconName } from '../icon-map';
 import { Text } from '../Text';
 import { logbookAttemptsText } from './logbook-attempts-label';
+import { COLUMN_BESIDE_PICTURE, fitsBesidePicture } from './logbook-result-fit';
 import { LogbookSwipeShell } from './LogbookSwipeShell';
 import { resolveLogbookTickGrade } from './logbook-tick-grade';
 
@@ -83,6 +84,7 @@ const STATUS_ICON: Record<AscentFeedItem['status'], IconName> = {
   attempt: 'circle',
 };
 const STATUS_GLYPH_SIZE = 22;
+const ONE_LINE = { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.8 } as const;
 
 export const LogbookRowView = memo(function LogbookRowView({
   menu,
@@ -150,7 +152,11 @@ export const LogbookRowView = memo(function LogbookRowView({
   );
 
   const showTimeInline = fontScale < FONT_SCALE_DROP_TIME;
-  const resultMetaText = [attemptsLabel, showTimeInline ? timeLabel : null].filter(Boolean).join(' · ');
+  const isPictureBelow = fontScale >= FONT_SCALE_PICTURE_BELOW;
+  const isBesidePicture = rowVideos !== null && !isPictureBelow;
+  const withTime = [attemptsLabel, timeLabel].filter(Boolean).join(' · ');
+  // A picture leaves room for one short line. The time is the first to go; a screen reader has it anyway.
+  const resultMetaText = showTimeInline && (!isBesidePicture || fitsBesidePicture(withTime)) ? withTime : attemptsLabel;
   const notePreview = hasNote ? ascent.comment?.trim().replace(/\s+/g, ' ') : null;
 
   // Rows whose board config can't resolve (frameless MoonBoard ticks) dead-end
@@ -202,7 +208,6 @@ export const LogbookRowView = memo(function LogbookRowView({
     .filter(Boolean)
     .join(', ');
 
-  const isPictureBelow = fontScale >= FONT_SCALE_PICTURE_BELOW;
   const picture = rowVideos ? (
     <LogVideoThumb
       videos={rowVideos.videos}
@@ -287,9 +292,9 @@ export const LogbookRowView = memo(function LogbookRowView({
       {/* Grade column — your grade big; the crowd's as a small secondary
                   with the disagreement direction. flexShrink:0 so the title never
                   squeezes the grade. */}
-      <View style={[styles.trailing, picture && !isPictureBelow ? styles.trailingAfterPicture : null]}>
+      <View style={[styles.trailing, isBesidePicture ? styles.trailingAfterPicture : null]}>
         {gradeLabel || starsLabel || hasBetaVideo ? (
-          <View style={styles.iconGradeRow}>
+          <View style={[styles.iconGradeRow, isBesidePicture ? styles.gradeOnItsOwnLine : null]}>
             {/* Your rating + beta marker sit LEFT of the grade (review
                         feedback: the meta line was too crowded to scan them).
                         Camera keeps its filled brand-violet emphasis. */}
@@ -322,7 +327,13 @@ export const LogbookRowView = memo(function LogbookRowView({
             ) : null}
           </View>
         ) : null}
-        <Text variant="caption1" color={systemColors.secondaryLabel} style={styles.resultText}>
+        <Text
+          variant="caption1"
+          color={systemColors.secondaryLabel}
+          style={styles.resultText}
+          // Larger text wraps instead: the column stays as wide.
+          {...(isBesidePicture && showTimeInline ? ONE_LINE : null)}
+        >
           {resultMetaText}
         </Text>
       </View>
@@ -394,7 +405,7 @@ const styles = StyleSheet.create({
     maxWidth: 120,
   },
   // The pictures of the rows line up: what stands behind them is as wide on each row.
-  trailingAfterPicture: { minWidth: 100, marginStart: 0 },
+  trailingAfterPicture: { width: COLUMN_BESIDE_PICTURE, marginStart: 0 },
   // As tall as the row, its padding too.
   picture: { alignSelf: 'stretch', marginVertical: -spacing[2] },
   pictureBelow: { alignSelf: 'flex-start', marginTop: spacing[1] },
@@ -408,6 +419,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 3,
   },
+  // Only when "V14 / 8B+" and the stars are wider than the column together. The grade is never cut.
+  gradeOnItsOwnLine: { flexWrap: 'wrap', justifyContent: 'flex-end' },
   separator: {
     height: StyleSheet.hairlineWidth,
     // Inset to the text column: row padding + status slot + column gap.

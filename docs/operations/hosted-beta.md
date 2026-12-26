@@ -832,28 +832,38 @@ thread.
 | The request, one for a page of rows, and what came back | `components/climb-videos/use-log-extras.ts`, `lib/climb-videos/log-extras.ts` |
 | Saved attempts by log, read once after each change to the library | `lib/attempts/log-clips.ts` |
 | Joining posted videos, saved attempts and the queue. Pure | `lib/climb-videos/log-videos.ts` |
+| What became of a post that is missing from a list | `lib/climb-videos/post-fates.ts`, `ask-own-post.ts` |
 | The videos of one row | `components/climb-videos/use-log-videos.ts` |
 | The picture, its tap, and what the tap opens | `LogVideoPicture.tsx`, `LogVideoThumb.tsx`, `open-log-videos.ts` next to it |
 
 - **What it stands for.** The newest live video is in front, else the climber's own that isn't live yet, else their
   newest saved attempt. Up to two more peek out behind it, and a number says how many there are. A lock means that
   all of them are only on this phone. An attempt that was posted counts once: its `postId` is the id of the video.
+- **A posted attempt that isn't in the log's list** proves nothing: lists end somewhere, and a post can be on another
+  log. The app calls it private only once the post is known to be gone. The server says so for that one video (a
+  climber gets their own in every state), or this phone deleted it. Until then the attempt isn't counted and has no
+  lock, a tap on the row's picture opens My attempts, where it is, and a row with nothing else has no picture. The
+  answer is kept in memory for 15 minutes. While the server's list isn't in, or came without the names of the logs,
+  the attempt stands on its row without a lock. "Posted" in My attempts goes off by the same rule.
 - **Who sees what.** On their own log a climber sees every video of theirs, whoever else may watch it, and their
   saved attempts. On somebody else's log there are only live videos, and only those that the server gives to this viewer.
-- **The tap.** With posted videos alone the player opens, this log's first and then the climber's others. As soon as one
-  is private, My attempts opens for that log, and a single private attempt plays at once.
+- **The tap.** With posted videos alone the player opens: this log's first, then the climber's videos that come after
+  these in their own list. Newer ones are not in it. As soon as one is private, My attempts opens for that log, and a single private attempt plays at once.
 - **One request for a page.** `logExtras` takes up to 100 logs. The list asks, and each row reads its own answer, so a new
   page draws no row again. The answers have links in them and stay in memory only. A logbook that stays open asks
   again every 45 minutes, because a link to a picture runs out after an hour at the earliest. A picture that fails is a
   plain card that still opens the video.
-- **In the climb's own player** there is no request for it. The climb's list of videos names the log of each (`logUuid`).
+- **In the climb's own player** the climb's list of videos names the log of each (`logUuid`), so there is no request
+  for it. A climber with a video of their own on the climb asks `logExtras` once, for who can watch it.
 - **Without watching**, signed out, or with **Videos** off in the Logbook's view options, nothing is asked for and no room
   is kept. A climber who can't watch still sees their own saved attempts.
 - **An older server** doesn't know `logExtras` or `logUuid`. The app remembers that for 15 minutes and leaves the rows
   as they were. The list of a climb's videos is asked for again without `logUuid`.
 - **Privacy.** After a climber changes who sees a log, on this phone, the pictures and the lists of videos on screen ask again.
-  Links to a video that are out run out by themselves. The rows don't know a log's audience yet, so the picture doesn't say
-  "Only you" or "Followers" for a posted video.
+  Links to a video that are out run out by themselves. A posted video on a log that not everyone sees keeps its play mark. VoiceOver
+  says "Only you" or "Followers" with the climber's own picture, and their video says it under the climb in the
+  player (`audience` of `logExtras`, which the server gives for your own logs only). A row for several logs says it when
+  they all agree.
 
 ## Reports, blocks and the rules
 
