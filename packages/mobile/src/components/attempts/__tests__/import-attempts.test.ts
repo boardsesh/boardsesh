@@ -57,8 +57,16 @@ it('puts linked videos on the climb as tries, and leaves those of another climb 
   const intake = intakeOf({ linked: { landed: ['new'], repeats: ['waiting', 'filed'] } });
   phone.open.mockResolvedValue(intake);
   archive.reviewClips.mockResolvedValue([{ id: 'waiting', outcome: 'send' }]);
-  archive.catalog.byIds.mockResolvedValue([{ ...project, climbUuid: 'lake', climbName: 'Lake' }]);
-  expect(await bringIn()).toEqual({ saved: 2, total: 2, repeats: 0, elsewhere: ['Lake'], copied: 0 });
+  archive.catalog.byIds.mockResolvedValue([{ ...project, climbUuid: 'lake', climbName: 'Lake', postId: 'post' }]);
+  expect(await bringIn()).toEqual({
+    saved: 2,
+    total: 2,
+    repeats: 0,
+    isOnOtherLog: false,
+    elsewhere: ['Lake'],
+    canMove: false,
+    copied: 0,
+  });
   expect(archive.catalog.byIds).toHaveBeenCalledWith(['filed']);
   // A pick from before Android ended the app was not made for this climb.
   expect(phone.open.mock.calls[0][0]).toMatchObject({ limit: 10, recovers: false });
@@ -79,7 +87,15 @@ it('copies what has no link, and says how many when nobody asked for a copy', as
   });
   phone.open.mockResolvedValue(intake);
   phone.save.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('Unreadable'));
-  expect(await bringIn()).toEqual({ saved: 2, total: 4, repeats: 0, elsewhere: [], copied: 1 });
+  expect(await bringIn()).toEqual({
+    saved: 2,
+    total: 4,
+    repeats: 0,
+    isOnOtherLog: false,
+    elsewhere: [],
+    canMove: true,
+    copied: 1,
+  });
   expect(phone.save.mock.calls.map(([, on, uri]) => [on, uri])).toEqual([
     [target, 'copy-0'],
     [target, 'copy-1'],
@@ -116,7 +132,29 @@ it('recognises a copy of a video that is here, and tells this climb from another
     return null;
   });
   archive.reviewClips.mockResolvedValue([{ id: 'waiting', outcome: null }]);
-  archive.catalog.byIds.mockResolvedValue([project, { ...project, climbUuid: 'lake', climbName: 'Lake' }]);
-  expect(await bringIn()).toEqual({ saved: 1, total: 1, repeats: 1, elsewhere: ['Lake'], copied: 0 });
+  archive.catalog.byIds.mockResolvedValue([
+    { ...project, postId: null },
+    { ...project, climbUuid: 'lake', climbName: 'Lake', postId: null },
+  ]);
+  expect(await bringIn()).toEqual({
+    saved: 1,
+    total: 1,
+    repeats: 1,
+    isOnOtherLog: false,
+    elsewhere: ['Lake'],
+    canMove: true,
+    copied: 0,
+  });
   expect(archive.finishReview.mock.calls[0][0]).toEqual(['waiting']);
+});
+
+it('tells when one that is here belongs to another log', async () => {
+  phone.open.mockResolvedValue(intakeOf({ linked: { landed: [], repeats: ['filed'] } }));
+  archive.catalog.byIds.mockResolvedValue([{ ...project, tickUuid: 'before', postId: null }]);
+  const from = (tickUuid: string | null) =>
+    importAttempts(archive as never, { ...project, tickUuid }, { way: { kind: 'link' }, ask });
+  expect(await from('today')).toMatchObject({ repeats: 1, isOnOtherLog: true });
+  expect(await from('before')).toMatchObject({ repeats: 1, isOnOtherLog: false });
+  // The list shows every log already.
+  expect(await from(null)).toMatchObject({ repeats: 1, isOnOtherLog: false });
 });

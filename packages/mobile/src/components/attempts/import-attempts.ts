@@ -20,8 +20,12 @@ export type Imported = {
   total: number;
   /** On this climb already. */
   repeats: number;
+  /** One of those belongs to another log, or to none, while the climber came from a log. */
+  isOnOtherLog: boolean;
   /** The climbs that the others are on, one for each video. They stay there. */
   elsewhere: readonly string[];
+  /** Every one of those can be moved. A posted one has to stay. */
+  canMove: boolean;
   /** Copied, although the climber expected them to stay in their photos. */
   copied: number;
 };
@@ -43,13 +47,16 @@ async function putOnClimb(
   }
   const filed = repeats.filter((id) => !inReview.has(id));
   const clips = filed.length ? await archive.run(() => archive.catalog.byIds(filed)) : [];
-  const others = clips.filter(
-    ({ boardName, climbUuid }) => boardName !== project.boardName || climbUuid !== project.climbUuid,
-  );
+  const isOther = ({ boardName, climbUuid }: AttemptProject) =>
+    boardName !== project.boardName || climbUuid !== project.climbUuid;
+  const others = clips.filter(isOther);
   return {
     placed: ids.length,
     here: filed.length - others.length,
+    isOnOtherLog:
+      project.tickUuid !== null && clips.some((clip) => !isOther(clip) && clip.tickUuid !== project.tickUuid),
     elsewhere: others.map(({ climbName }) => climbName),
+    canMove: others.every(({ postId }) => postId === null),
   };
 }
 
@@ -101,7 +108,9 @@ export async function importAttempts(
       saved: links.placed + copied + again.placed,
       total: links.placed + items.length - known.length + again.placed,
       repeats: links.here + again.here,
+      isOnOtherLog: links.isOnOtherLog || again.isOnOtherLog,
       elsewhere: [...links.elsewhere, ...again.elsewhere],
+      canMove: links.canMove && again.canMove,
       copied: isTold ? copied : 0,
     };
   } finally {

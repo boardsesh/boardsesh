@@ -10,7 +10,8 @@ import type { useOneAtATime } from './use-one-at-a-time';
 type Options = Pick<ReturnType<typeof useOneAtATime>, 'run' | 'setProblem' | 'setNotice'> & {
   archive: Archive;
   project: AttemptProject;
-  onSaved: () => void;
+  /** Something to see in the list. `everyLog`: not all of it is on the log they came from. */
+  onSaved: (shows: { everyLog: boolean }) => void;
 };
 
 /** Videos from the phone onto one climb. */
@@ -28,9 +29,9 @@ export function useAttemptImport({ archive, project, run, setProblem, setNotice,
     if (!came) {
       return;
     }
-    const { saved, total, repeats, elsewhere, copied } = came;
-    if (saved > 0) {
-      onSaved();
+    const { saved, total, repeats, isOnOtherLog, elsewhere, canMove, copied } = came;
+    if (saved > 0 || repeats > 0) {
+      onSaved({ everyLog: isOnOtherLog });
     }
     if (saved < total) {
       setProblem(t('attempts.importPartial', { saved, total }));
@@ -43,6 +44,7 @@ export function useAttemptImport({ archive, project, run, setProblem, setNotice,
           count: elsewhere.length,
           name: elsewhere[0] || session('detail.unknownClimb'),
         }),
+      elsewhere.length > 0 && canMove && t('linking.elsewhereMove', { count: elsewhere.length }),
     ].filter((note) => note !== false);
     if (notes.length) {
       setNotice(notes.join(' '));

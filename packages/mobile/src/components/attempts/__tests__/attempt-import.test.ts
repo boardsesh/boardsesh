@@ -59,7 +59,15 @@ describe('Saving recordings and imports', () => {
     picker.pick.mockResolvedValue([{ uri: 'one' }, { uri: 'bad' }, { uri: 'three' }]);
     picker.inspect.mockResolvedValueOnce(measured).mockResolvedValueOnce('unreadable');
     const log = { ...project, sessionId: 'old', tickUuid: 'tick' };
-    expect(await importAttempts(archive, log)).toEqual({ saved: 2, total: 3, repeats: 0, elsewhere: [], copied: 0 });
+    expect(await importAttempts(archive, log)).toEqual({
+      saved: 2,
+      total: 3,
+      repeats: 0,
+      isOnOtherLog: false,
+      elsewhere: [],
+      canMove: true,
+      copied: 0,
+    });
     expect(picker.pick).toHaveBeenCalledWith(10, { isWanted: expect.any(Function) });
     expect(archive.importVideo).toHaveBeenCalledTimes(2);
     expect(archive.importVideo).toHaveBeenLastCalledWith(
@@ -85,7 +93,9 @@ describe('Saving recordings and imports', () => {
       saved: 0,
       total: 6,
       repeats: 0,
+      isOnOtherLog: false,
       elsewhere: [],
+      canMove: true,
       copied: 0,
     });
     expect(picker.inspect).toHaveBeenCalledOnce();
@@ -110,7 +120,9 @@ describe('Saving recordings and imports', () => {
       saved: 0,
       total: 1,
       repeats: 0,
+      isOnOtherLog: false,
       elsewhere: [],
+      canMove: true,
       copied: 0,
     });
     expect(picker.inspect).not.toHaveBeenCalled();

@@ -73,9 +73,9 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
     run,
     setProblem,
     setNotice,
-    onSaved: () => {
+    onSaved: ({ everyLog }) => {
       setSelected([]);
-      setFilters({ thisLog: project.tickUuid !== null });
+      setFilters({ thisLog: project.tickUuid !== null && !everyLog });
     },
   });
 
