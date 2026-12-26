@@ -51,6 +51,26 @@ function placeholders(value: string): string[] {
 
 const namespaces = readdirSync(join(LOCALES_DIR, DEFAULT_LOCALE)).filter((file) => file.endsWith('.json'));
 
+it('keeps playlist feminine in Spanish and distinguishes it from ordinary lists', () => {
+  // docs/i18n/i18n-spanish-glossary.md
+  const playlist = /\bplaylists?\b/i;
+  const masculine = /\b(?:el|los|un|unos|este|estos|ese|esos|al|del)\s+playlists?\b/i;
+  const mismatches: string[] = [];
+  for (const namespace of namespaces) {
+    const source = new Map(collectStrings(loadCatalog(DEFAULT_LOCALE, namespace)));
+    for (const [key, translation] of collectStrings(loadCatalog('es', namespace))) {
+      // MoonBoard lists become Boardsesh playlists, so both words can occur together.
+      const english = source.get(key)?.replace(/{{.*?}}/g, '') ?? '';
+      const spanish = translation.replace(/{{.*?}}/g, '');
+      const replacedWithList = playlist.test(english) && /\blistas?\b/i.test(spanish) && !playlist.test(spanish);
+      if (replacedWithList || /\blistas? de reproducci[oó]n\b/i.test(spanish) || masculine.test(spanish)) {
+        mismatches.push(`${namespace}:${key} — ${translation}`);
+      }
+    }
+  }
+  expect(mismatches).toEqual([]);
+});
+
 describe('i18n catalog completeness', () => {
   for (const locale of STRICTLY_ENFORCED_LOCALES) {
     describe(locale, () => {
