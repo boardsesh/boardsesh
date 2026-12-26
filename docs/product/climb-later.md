@@ -145,7 +145,7 @@ A link opens the reader's own list, whoever sent it. Signed out it asks to sign 
 
 **Sent climbs stay in their place.** The row says "Sent" with a check, and a send changes nothing else about it. The mark is on the text, not on the board art, and a screen reader reads the word. The counts on Discover's tile and in the Climbs ⋯ include sent climbs, because they are the number of rows the list opens with. Home shows the last three that are not sent, and nothing when every climb is.
 
-**Angle** (`saved-climb-view.ts`). A climb that fits the board the climber is on opens at that board's angle, so a tick is logged right. Any other opens at the angle it was saved at. The row names the board when it is another one, and the saved angle when it differs from the one the climb opens at. When the grade is from yet another angle, the row's "set at" marker says so. The request always carries the active board, with or without a filter, because the server grades that board type's climbs at the wall's angle.
+**Angle** (`saved-climb-view.ts`). A climb that fits the board the climber is on opens at that board's angle, so a tick is logged right. Any other opens at the angle it was saved at. The row names the board when it is another one, and the saved angle when it differs from the one the climb opens at. The line reads "Sent · Saved at 40° · MoonBoard": the board's name is the longest part and goes last, so on a narrow phone it is the only one that is cut. When the grade is from yet another angle, the row's "set at" marker says so. The request always carries the active board, with or without a filter, because the server grades that board type's climbs at the wall's angle.
 
 **Tapping and swiping.** Rows of other boards are live here, not dimmed. A climb on another board plays with the saved climbs of that board type.
 
@@ -212,7 +212,7 @@ Every climb's hold menu and ⋯ has "Save to Climb later", or "Remove from Climb
 
 **See list** goes through `useGoToClimbLaterList()`, wherever it is offered. From the tabs it pushes the list, with Discover under it for Back. From a page that lies over the tabs, like a profile opened by a notification, it goes back to the tabs, because a push would put a second set of tabs on that page. On the list itself it does nothing. A player or a video that covers the tabs has to be left first, by its own way out.
 
-**In the menu's order** the row sits above the playlist row. In the MiniPlayer's ⋯ it is the first of the three that draw as icons side by side.
+**In the menu's order** the row sits above the playlist row. In the MiniPlayer's ⋯ it is the first of the three that draw as icons side by side on iOS. The full words do not fit under an icon, so there it says "Climb later" under an outline or filled bookmark, and VoiceOver reads the full action, and "selected" once saved (`palette` in `AppMenu.types.ts`). Every other menu, the player's own ⋯ included, draws it full width with the full words.
 
 **Counting.** `source` is `player` from the player, both its bookmark and its ⋯, and from the MiniPlayer's bookmark. It is `climb_menu` from every other menu.
 

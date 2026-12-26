@@ -268,7 +268,7 @@ describe('Climb later', () => {
     expect(detailText(HOMEWALL_CLIMB, { board: HOMEWALL, fits: true })).toBe('library.smart.climbLater.savedAt(25)');
     expect(detailText(HOMEWALL_CLIMB, { board: { ...HOMEWALL, angle: 25 }, fits: true })).toBeUndefined();
     expect(detailText(TENSION_CLIMB, { board: tension, fits: false })).toBe(
-      'board:tension · library.smart.climbLater.savedAt(30)',
+      'library.smart.climbLater.savedAt(30) · board:tension',
     );
   });
 
@@ -385,7 +385,7 @@ describe('a climb the climber has sent', () => {
     const { detailText } = listView().entryRows!;
     expect(detailText(HOMEWALL_CLIMB, { board: { ...HOMEWALL, angle: 25 }, fits: true })).toBe(SENT);
     expect(detailText(TENSION_CLIMB, { board: tension, fits: false })).toBe(
-      `${SENT} · board:tension · library.smart.climbLater.savedAt(30)`,
+      `${SENT} · library.smart.climbLater.savedAt(30) · board:tension`,
     );
     expect(uuids()).toEqual(before);
   });

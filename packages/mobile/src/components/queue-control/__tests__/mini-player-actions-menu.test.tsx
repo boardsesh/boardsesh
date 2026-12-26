@@ -4,7 +4,7 @@
 // are doubles. The bar sits over the tabs, so its sheets open through the root
 // openers on `useDrawerHost()`.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { climbLaterStore } from '@boardsesh/climb-actions';
 import type { Climb } from '@boardsesh/queue';
@@ -137,6 +137,8 @@ import {
   withWallDisplayRow,
   type MiniPlayerActionsMenuProps,
 } from '../MiniPlayerActionsMenu';
+import { buildPlayDrawerMenuRows } from '../../play-drawer/play-drawer-menu-rows';
+import { iconMap } from '../../icon-map';
 
 const CLIMB = {
   uuid: 'climb-1',
@@ -194,6 +196,36 @@ describe('MiniPlayerActionsMenu icon row', () => {
     renderMenu();
     expect(paletteLabels()).toEqual(['common:climbLater.save', 'actions.playlist.popover.title', 'share.actionLabel']);
     expect(menu.props!.actions.slice(0, 3).every((action) => action.palette)).toBe(true);
+  });
+
+  it("goes by the list's name under its bookmark, and keeps the full action as its label", () => {
+    renderMenu();
+    expect(menu.props!.actions[0]).toMatchObject({
+      label: 'common:climbLater.save',
+      systemIcon: iconMap.save.ios,
+      palette: { label: 'climbLater.title', isSelected: false },
+    });
+    act(() =>
+      climbLaterStore.replaceAll(
+        [{ boardType: 'tension', climbUuid: 'climb-1', angle: 35, isMirror: false, savedAt: '2026-12-01T10:00:00Z' }],
+        climbLaterStore.getWriteStamp(),
+      ),
+    );
+    expect(menu.props!.actions[0]).toMatchObject({
+      label: 'common:climbLater.remove',
+      systemIcon: iconMap['saved.fill'].ios,
+      palette: { label: 'climbLater.title', isSelected: true },
+    });
+  });
+
+  // Only a leading palette row draws in the icon row: every row there keeps its full words.
+  it("is the MiniPlayer's alone: the player's own ⋯ has no icon row", () => {
+    const ids = ['climbLater', 'playlist', 'share', 'openQueue'] as const;
+    const items = ids.map((id) => ({ id, title: id, icon: 'save' as const, run: vi.fn() }));
+    const hidden = miniPlayerMenuHiddenButtons([], everyButton);
+    const rows = buildPlayDrawerMenuRows(items, { hidden, isActiveClimb: true });
+    expect(rows.map((row) => row.id)).toEqual(['openQueue', 'climbLater', 'playlist', 'share']);
+    expect(rows.some((row) => row.palette)).toBe(false);
   });
 
   it('has no Like, and reads no favourite', () => {

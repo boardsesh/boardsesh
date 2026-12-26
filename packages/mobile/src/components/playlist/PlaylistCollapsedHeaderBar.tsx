@@ -1,0 +1,85 @@
+import { memo, type ComponentProps } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { useTheme } from '../../providers/theme-provider';
+import { spacing } from '../../theme/tokens';
+import { ProgressiveBlur } from '../ProgressiveBlur';
+import { Text } from '../Text';
+
+/** What the native back button takes, its screen margin included, and the least either side keeps. */
+const SIDE_ROOM = 64;
+/** Around the header buttons: the screen margin, iOS 26's glass on both sides of them, and a gap to the name. */
+const BUTTONS_SURROUND = spacing[4] + spacing[3] + spacing[2];
+
+type PlaylistCollapsedHeaderBarProps = {
+  name: string;
+  /** The status-bar inset, above the row with the name. */
+  topInset: number;
+  height: number;
+  /** The measured width of the header's trailing buttons, 0 while there are none. */
+  buttonsWidth: number;
+  /** Fades the bar in once the hero has scrolled away. */
+  fadeStyle: ComponentProps<typeof Animated.View>['style'];
+};
+
+/**
+ * The bar behind the transparent native header once the hero has scrolled away:
+ * a progressive blur, as on the tabs, with the list's name. The name is centred
+ * on the screen, as UIKit centres a title, as long as it fits there. A longer
+ * one, or one beside three buttons, moves toward the back button, and is only
+ * cut when the whole room between the two is not enough.
+ */
+export const PlaylistCollapsedHeaderBar = memo(function PlaylistCollapsedHeaderBar({
+  name,
+  topInset,
+  height,
+  buttonsWidth,
+  fadeStyle,
+}: PlaylistCollapsedHeaderBarProps) {
+  const { systemColors } = useTheme();
+  const buttonsRoom = Math.max(SIDE_ROOM, buttonsWidth > 0 ? buttonsWidth + BUTTONS_SURROUND : 0);
+  return (
+    <Animated.View pointerEvents="none" style={[styles.bar, { height, paddingTop: topInset }, fadeStyle]}>
+      <ProgressiveBlur style={StyleSheet.absoluteFill} />
+      <View style={styles.row}>
+        <View style={[styles.backRoom, { flexBasis: buttonsRoom }]} />
+        <Text variant="headline" numberOfLines={1} color={systemColors.label} style={styles.name}>
+          {name}
+        </Text>
+        <View style={[styles.buttonsRoom, { flexBasis: buttonsRoom }]} />
+      </View>
+    </Animated.View>
+  );
+});
+
+const styles = StyleSheet.create({
+  bar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 1,
+    overflow: 'hidden',
+  },
+  row: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  // As wide as the buttons' side, which is what centres the name. It gives way
+  // long before the name does, down to the back button. A much larger number
+  // costs Yoga, which counts in 32-bit floats, a point of the name's room.
+  backRoom: {
+    flexGrow: 1,
+    flexShrink: 10_000,
+    minWidth: SIDE_ROOM,
+  },
+  name: {
+    flexShrink: 1,
+    fontWeight: '600',
+  },
+  buttonsRoom: {
+    flexGrow: 1,
+    flexShrink: 0,
+  },
+});

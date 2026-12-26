@@ -29,7 +29,7 @@ export const MAX_PALETTE_ROWS = 3;
  */
 export function paletteRowCount(actions: readonly AppMenuAction[]): number {
   let count = 0;
-  while (count < actions.length && count < MAX_PALETTE_ROWS && actions[count].palette === true) {
+  while (count < actions.length && count < MAX_PALETTE_ROWS && actions[count].palette) {
     count += 1;
   }
   return count >= 2 ? count : 0;

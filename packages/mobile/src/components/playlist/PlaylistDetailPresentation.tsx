@@ -34,12 +34,10 @@ import { selectByVariant } from '../../theme/variants';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { Button } from '../Button';
 import { CardActionRow } from '../CardActionRow';
-import { ButtonSurfaceProvider } from '../Button.surface';
 import { MaterialAppbarBackAction } from '../chrome/MaterialAppbarBackAction';
 import { Icon } from '../Icon';
 import { type IconName } from '../icon-map';
 import { PressableSurface } from '../PressableSurface';
-import { ProgressiveBlur } from '../ProgressiveBlur';
 import { ReadableColumn } from '../ReadableColumn';
 import { Text } from '../Text';
 import { playlistCoverColors } from '@boardsesh/playlist-covers';
@@ -47,7 +45,9 @@ import type { PlaylistCoverRender } from '../../lib/playlists/playlist-cover-boa
 import { usePlaylistCoverGrade, type PlaylistCoverGradeProps } from '../../lib/playlists/playlist-cover-grade';
 import { createStyles } from './playlist-detail-styles';
 import { PlaylistAddToQueueRow } from './PlaylistAddToQueueRow';
+import { PlaylistCollapsedHeaderBar } from './PlaylistCollapsedHeaderBar';
 import { PlaylistDetailCover } from './PlaylistDetailCover';
+import { PlaylistHeaderButtons } from './PlaylistHeaderButtons';
 import { PlaylistPageHeader } from './PlaylistPageHeader';
 import { PlaylistFilterHeaderButton } from './PlaylistFilterHeaderButton';
 import { PlaylistPlayHeaderButton } from './PlaylistPlayHeaderButton';
@@ -253,6 +253,8 @@ export function PlaylistDetailPresentation({
     }
   }, []);
 
+  // The collapsed bar keeps the name clear of however many buttons there are.
+  const [headerButtonsWidth, setHeaderButtonsWidth] = useState(0);
   const headerTitle = hero.name;
   useLayoutEffect(() => {
     if (isMaterial) {
@@ -288,11 +290,11 @@ export function PlaylistDetailPresentation({
       ...ownHeaderRight(
         filterButton || actionButtons || playButton
           ? () => (
-              <ButtonSurfaceProvider surface="glass">
+              <PlaylistHeaderButtons onWidthChange={setHeaderButtonsWidth}>
                 {filterButton}
                 {actionButtons}
                 {playButton}
-              </ButtonSurfaceProvider>
+              </PlaylistHeaderButtons>
             )
           : undefined,
       ),
@@ -714,20 +716,13 @@ export function PlaylistDetailPresentation({
         )}
       </ReadableColumn>
 
-      {/* Collapsed header bar — a progressive blur (matching the tabs' chrome)
-          carrying the centered name, fading in once the hero scrolls off. Sits
-          under the transparent native header and its buttons. */}
-      <Animated.View
-        pointerEvents="none"
-        style={[styles.headerBar, { height: headerBarHeight, paddingTop: insets.top }, headerBarStyle]}
-      >
-        <ProgressiveBlur style={StyleSheet.absoluteFill} />
-        <View style={styles.headerBarRow}>
-          <Text variant="headline" numberOfLines={1} color={systemColors.label} style={styles.headerBarTitle}>
-            {hero.name}
-          </Text>
-        </View>
-      </Animated.View>
+      <PlaylistCollapsedHeaderBar
+        name={hero.name}
+        topInset={insets.top}
+        height={headerBarHeight}
+        buttonsWidth={headerButtonsWidth}
+        fadeStyle={headerBarStyle}
+      />
     </View>
   );
 }

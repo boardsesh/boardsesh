@@ -77,13 +77,13 @@ export function useClimbLaterList({
       const onActiveBoard = fits && hasActiveBoard;
       const save = saveOfListedClimb(climb);
       const savedAngle = save?.angle ?? null;
-      // First, where the end of a long line cannot cut it off.
+      // The board's name goes last: it is the longest, and a long line loses its end.
       const parts = save?.isSent ? [t('library.smart.climbLater.sent')] : [];
-      if (!onActiveBoard) {
-        parts.push(formatRenderBoardLabel(board, tBoards('mobile.boardDetail.spray.kind')));
-      }
       if (savedAngle !== null && !(onActiveBoard && savedAngle === board.angle)) {
         parts.push(t('library.smart.climbLater.savedAt', { angle: savedAngle }));
+      }
+      if (!onActiveBoard) {
+        parts.push(formatRenderBoardLabel(board, tBoards('mobile.boardDetail.spray.kind')));
       }
       return parts.length > 0 ? parts.join(' · ') : undefined;
     },

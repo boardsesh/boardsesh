@@ -8,25 +8,6 @@ export const createStyles = (textStyles: TypographyScale) =>
       flex: 1,
       minHeight: 0,
     },
-    headerBar: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      zIndex: 1,
-      overflow: 'hidden',
-    },
-    headerBarRow: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      // Keep the centered name clear of the header's back / action buttons.
-      paddingHorizontal: 64,
-    },
-    headerBarTitle: {
-      fontWeight: '600',
-    },
     hero: {
       marginBottom: spacing[2],
     },
