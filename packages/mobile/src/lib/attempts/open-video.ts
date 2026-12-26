@@ -7,14 +7,15 @@ import {
 } from '../../../modules/video-intake/src/library';
 import type { Archive } from './archive';
 
-type Found = { durationMs: number; link: VideoLink | null };
+type Found = { durationMs: number; link: VideoLink | null; isStored: number };
 
 const find = ({ catalog }: Archive, id: string) =>
   catalog.db.getFirstAsync<Found>(
-    `SELECT durationMs,(SELECT link FROM sources WHERE id=?1) AS link FROM (
-       SELECT json_extract(payload,'$.durationMs') AS durationMs FROM clips
+    `SELECT durationMs,isStored,(SELECT link FROM sources WHERE id=?1) AS link FROM (
+       SELECT json_extract(payload,'$.durationMs') AS durationMs,
+         synced IS NOT NULL AND digest IS NOT NULL AS isStored FROM clips
          WHERE id=?1 AND state IN ('ready','remote','missing')
-       UNION ALL SELECT durationMs FROM review WHERE id=?1 AND state IN ('ready','missing'))`,
+       UNION ALL SELECT durationMs,0 FROM review WHERE id=?1 AND state IN ('ready','missing'))`,
     [id],
   );
 
@@ -37,7 +38,7 @@ export function openVideo(archive: Archive, id: string, { network }: { network: 
     if (!found) {
       throw new VideoLibraryError('gone');
     }
-    const { durationMs, link } = found;
+    const { durationMs, link, isStored } = found;
     const file = archive.uri(id);
     if (file) {
       return { uri: file, durationMs, isCopy: false };
@@ -50,13 +51,16 @@ export function openVideo(archive: Archive, id: string, { network }: { network: 
       listeners.forEach((listener) => inLibrary?.onProgress(listener));
       return openLink(archive, id, inLibrary);
     }
-    if (!archive.sync) {
+    if (!archive.sync || !isStored) {
       throw new VideoLibraryError('gone');
     }
     if (!network) {
       throw new VideoLibraryError('cloud');
     }
-    return { uri: await archive.sync.download(id), durationMs, isCopy: false };
+    const uri = await archive.sync.download(id).catch(() => {
+      throw new VideoLibraryError('offline');
+    });
+    return { uri, durationMs, isCopy: false };
   };
 
   const opening = archive.links.track({

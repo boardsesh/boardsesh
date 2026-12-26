@@ -255,7 +255,9 @@ describe('what the phone says later', () => {
     await settled();
     library.sharedIds.mockResolvedValue(['shared']);
     await archive.links.wake();
+    await settled();
     await archive.links.wake();
+    await settled();
     expect(library.sharedIds).toHaveBeenCalledTimes(2);
     expect(await catalog.db.getAllAsync('SELECT sharedId FROM sources', [])).toEqual([{ sharedId: 'shared' }]);
   });
@@ -284,7 +286,7 @@ describe('small pictures', () => {
     expect(library.still).toHaveBeenCalledOnce();
   });
 
-  it('makes a new one for another cover and after an edit, and then drops the old one', async () => {
+  it('makes a new one for another cover and after an edit, and drops the old one at the next start', async () => {
     const boardPhone = await phone();
     const id = await attempt(boardPhone);
     const { archive } = boardPhone;
@@ -294,6 +296,7 @@ describe('small pictures', () => {
     await archive.links.look();
     await archive.links.stills.get(id, 0);
     expect(library.still).toHaveBeenCalledTimes(3);
+    await archive.links.wake();
     expect([...files.keys()]).toHaveLength(1);
   });
 

@@ -5,7 +5,7 @@ import {
   type VideoVersion,
 } from '../../../modules/video-intake/src/library-contract';
 import { parseRow, type Catalog, type CatalogDb } from './catalog';
-import { linkedBytes, readClip, readMedia, validTimestamp, type LinkState } from './types';
+import { linkedBytes, readClip, readMedia, validTimestamp, type Clip, type LinkState } from './types';
 
 /** What the phone said about a link. What it could not say changes nothing, so that has no place here. */
 export type LinkNews = { id: string; link: VideoLink } & (
@@ -27,9 +27,12 @@ const inLibrary = 'SELECT id FROM clips UNION ALL SELECT id FROM review';
 const exclusion = "'exclude:'||";
 
 /** A new version of the app may have written something this one can't read. Then the next look fills it in. */
-function readVersion(stored: string | null): VideoVersion | null {
-  const version = stored === null ? null : (JSON.parse(stored) as Partial<VideoVersion>);
-  return typeof version?.durationMs === 'number' &&
+const readVersion = (stored: string | null) =>
+  stored === null ? null : ordered(JSON.parse(stored) as Partial<VideoVersion>);
+
+/** An iPhone gives the fields in another order every time, and what is stored has to compare as text. */
+function ordered(version: Partial<VideoVersion>): VideoVersion | null {
+  return typeof version.durationMs === 'number' &&
     typeof version.width === 'number' &&
     typeof version.height === 'number'
     ? {
@@ -67,6 +70,19 @@ export async function linkRows(db: CatalogDb, ids?: readonly string[]): Promise<
   return rows.map(({ id, link, state, version }) => ({ id, link, state, version: readVersion(version) }));
 }
 
+/** Which of these links an attempt or a video in review still holds. */
+export async function usedLinks(db: CatalogDb, links: readonly VideoLink[]): Promise<ReadonlySet<VideoLink>> {
+  const rows = await db.getAllAsync<{ link: VideoLink }>(
+    'SELECT link FROM sources WHERE link IN (SELECT value FROM json_each(?))',
+    [JSON.stringify(links)],
+  );
+  return new Set(rows.map(({ link }) => link));
+}
+
+/** Its video is not a file of ours, also when the phone has no address for it yet. */
+export const isLinked = async (db: CatalogDb, id: string) =>
+  (await db.getFirstAsync('SELECT 1 FROM sources WHERE id=?', [id])) !== null;
+
 /**
  * Inside a transaction. The rows are complete from the start: without a file there is nothing to recover, and
  * recovery drops an unfinished row that has none.
@@ -86,7 +102,10 @@ export async function saveLinks(
     if (before) {
       // Picking it again is how one that was out of reach comes back, also when it only has a new address.
       const isMoved = before.link !== link && before.state !== 'here';
-      seenAgain.push({ id: before.id, link: isMoved ? link : before.link, state: 'here', version, isMoved });
+      // At the address that stays, the phone may measure it a little differently. That is no edit.
+      if (isMoved || before.link === link) {
+        seenAgain.push({ id: before.id, link, state: 'here', version, isMoved });
+      }
       return { id: before.id, isRepeat: true };
     }
     let media: ReturnType<typeof mediaOf>;
@@ -105,7 +124,7 @@ export async function saveLinks(
       addedAt,
       link,
       filmedMs: validTimestamp(filmedMs) ? filmedMs : null,
-      version: JSON.stringify(version),
+      version: JSON.stringify(ordered(version)),
     });
     return { id, isRepeat: false };
   });
@@ -137,9 +156,19 @@ export async function saveLinks(
   return saved;
 }
 
+const canStore = (version: VideoVersion) => {
+  try {
+    return !!mediaOf(version);
+  } catch {
+    return false;
+  }
+};
+
 const isNews = (before: LinkRow, now: LinkNews) =>
   before.state !== now.state ||
-  (now.state === 'here' && JSON.stringify(before.version) !== JSON.stringify(now.version));
+  (now.state === 'here' &&
+    canStore(now.version) &&
+    JSON.stringify(before.version) !== JSON.stringify(ordered(now.version)));
 
 /** The ones with something to store, so a look at 300 videos that stayed the same writes nothing. */
 export const newsOnly = (rows: readonly LinkRow[], news: readonly LinkNews[]) => {
@@ -173,22 +202,26 @@ export async function applyNews(catalog: Catalog, news: readonly LinkNews[]) {
       // The old picture stays until there is a new one.
       await db.runAsync("UPDATE sources SET stillOf='' WHERE id=?", [now.id]);
     }
-    await db.runAsync('UPDATE sources SET version=? WHERE id=?', [JSON.stringify(version), now.id]);
+    await db.runAsync('UPDATE sources SET version=? WHERE id=?', [JSON.stringify(ordered(version)), now.id]);
   }
 }
 
 /** Another length or another picture, so where our cut began and ended says nothing about this one. */
 async function followEdit(catalog: Catalog, id: string, version: VideoVersion): Promise<boolean> {
-  let media: ReturnType<typeof mediaOf>;
-  try {
-    media = mediaOf(version);
-  } catch {
+  if (!canStore(version)) {
     return false;
   }
+  const media = mediaOf(version);
   const { durationMs, width, height } = media;
   const row = await catalog.find(id);
   if (row) {
-    const clip = readClip({ ...parseRow(row), ...media, startMs: 0, endMs: durationMs, coverMs: 0 });
+    let clip: Clip;
+    try {
+      clip = readClip({ ...parseRow(row), ...media, startMs: 0, endMs: durationMs, coverMs: 0 });
+    } catch {
+      // One damaged row must not keep the news from the others.
+      return false;
+    }
     await catalog.change(id, clip, Math.max(Date.now(), row.revision + 1));
   } else {
     await catalog.db.runAsync('UPDATE review SET durationMs=?,width=?,height=? WHERE id=?', [

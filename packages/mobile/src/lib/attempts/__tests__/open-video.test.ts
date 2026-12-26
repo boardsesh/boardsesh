@@ -146,7 +146,14 @@ it('fetches a copy in personal storage only over an allowed network', async () =
   await catalog.setState(clip.id, 'remote');
   await expect(archive.openVideo(clip.id, { network: true }).opened).rejects.toMatchObject({ code: 'gone' });
   archive.sync = { download: async () => 'private/fetched', stop: () => {} } as unknown as PersonalSync;
+  // It never got as far as their storage.
+  await expect(archive.openVideo(clip.id, { network: false }).opened).rejects.toMatchObject({ code: 'gone' });
+  await catalog.db.runAsync("UPDATE clips SET synced=revision,digest='digest'", []);
   await expect(archive.openVideo(clip.id, { network: false }).opened).rejects.toMatchObject({ code: 'cloud' });
   expect(await archive.openVideo(clip.id, { network: true }).opened).toMatchObject({ uri: 'private/fetched' });
   await expect(archive.openVideo('unknown', { network: true }).opened).rejects.toMatchObject({ code: 'gone' });
+  archive.sync.download = async () => {
+    throw new Error('no');
+  };
+  await expect(archive.openVideo(clip.id, { network: true }).opened).rejects.toMatchObject({ code: 'offline' });
 });

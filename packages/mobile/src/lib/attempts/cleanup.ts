@@ -2,7 +2,7 @@ import { File } from 'expo-file-system';
 import type { Archive } from './archive';
 import { fields, parseRow, type ClipRow } from './catalog';
 import { notifyArchive } from './changes';
-import { linkRows } from './link-rows';
+import { isLinked } from './link-rows';
 import type { Attempt } from './types';
 
 type Recording = { id: string; revision: number; bytes: number };
@@ -10,7 +10,7 @@ type Removal = Recording & { retainedSend?: Recording };
 
 /** The row stands for a video that is there. One in the phone's library is not ours to check, or to delete. */
 async function intact(archive: Archive, clip: Pick<Recording, 'id' | 'bytes'>) {
-  if ((await linkRows(archive.catalog.db, [clip.id])).length) {
+  if (await isLinked(archive.catalog.db, clip.id)) {
     return true;
   }
   const movie = archive.movie(clip.id);

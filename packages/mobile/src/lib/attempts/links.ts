@@ -16,6 +16,7 @@ import {
   looseSources,
   newsOnly,
   saveLinks,
+  usedLinks,
   type LinkNews,
   type LinkRow,
   type SavedLink,
@@ -53,6 +54,9 @@ export class Links {
    */
   private arranging: Promise<unknown> = Promise.resolve();
   private waking: Promise<void> | null = null;
+  /** Links whose attempt was removed, on their way back to the phone. */
+  private readonly dropped = new Set<VideoLink>();
+  private saves = 0;
 
   constructor(private readonly archive: Archive) {
     this.stills = new Stills(archive);
@@ -100,6 +104,7 @@ export class Links {
       return [];
     }
     const { archive } = this;
+    this.saves += 1;
     const saved = await archive.run(() =>
       archive.transaction(() => saveLinks(archive.catalog, videos, () => randomUUID().toLowerCase())),
     );
@@ -110,6 +115,9 @@ export class Links {
 
   /** What can wait until the videos are on screen. */
   private async settle() {
+    if (!this.archive.current()) {
+      return;
+    }
     try {
       await this.stills.fill();
       await this.nameShared();
@@ -124,25 +132,31 @@ export class Links {
       // One of them failing says nothing about the others.
       await this.tidy().catch(() => {});
       await this.look().catch(() => {});
-      await this.settle();
     })().finally(() => {
       this.waking = null;
+      // Pictures can take minutes when the videos are in iCloud, and the next look can't wait for that.
+      void this.settle();
     });
     return this.waking;
   }
 
   /** Asks the phone about these links, or about all of them. One save and one refresh, and none without news. */
-  async look(ids?: readonly string[]) {
+  async look(ids?: readonly string[]): Promise<void> {
     const { archive } = this;
     if (!videoLibrary) {
       return;
     }
     const rows = await archive.run(() => linkRows(archive.catalog.db, ids));
+    const { saves } = this;
     const news: LinkNews[] = [];
     for (let from = 0; from < rows.length; from += atOnce) {
       const asked = rows.slice(from, from + atOnce);
       const looks = await videoLibrary.look(asked.map(({ link }) => link));
       news.push(...asked.flatMap((row, index) => newsOf(row, looks[index])));
+    }
+    if (saves !== this.saves) {
+      // The climber picked videos meanwhile, so what the phone said about them before that is old.
+      return this.look(ids);
     }
     const fresh = newsOnly(rows, news);
     if (fresh.length) {
@@ -188,8 +202,21 @@ export class Links {
     const { link, still } = await dropSource(this.archive.catalog.db, id);
     this.stills.remove(still);
     if (link !== null) {
-      void this.arrange(() => this.giveBackLoose([link])).catch(() => {});
+      if (!this.dropped.size) {
+        void this.arrange(() => this.giveBackDropped()).catch(() => {});
+      }
+      this.dropped.add(link);
     }
+  }
+
+  /** Many are often removed at once, and Android writes its whole list again for every question. */
+  private async giveBackDropped() {
+    const links = await this.archive.run(async () => {
+      const dropped = [...this.dropped];
+      this.dropped.clear();
+      return dropped;
+    });
+    await this.giveBackLoose(links);
   }
 
   private async tidy() {
@@ -219,7 +246,7 @@ export class Links {
     if (!held.length) {
       return;
     }
-    const used = new Set((await archive.run(() => linkRows(archive.catalog.db))).map(({ link }) => link));
+    const used = await archive.run(() => usedLinks(archive.catalog.db, held));
     const loose = held.filter((link) => !used.has(link));
     if (loose.length) {
       await videoLibrary.forget(archive.key, loose);

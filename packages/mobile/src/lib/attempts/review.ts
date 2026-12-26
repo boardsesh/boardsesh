@@ -1,7 +1,7 @@
 import { File } from 'expo-file-system';
 import type { Archive } from './archive';
 import { linkOf, type CatalogDb } from './catalog';
-import { linkRows } from './link-rows';
+import { isLinked } from './link-rows';
 import {
   linkedBytes,
   readClip,
@@ -147,7 +147,7 @@ export async function fileReview(archive: Archive, id: string, accepted?: Review
   const { project, outcome } = clip;
   const file = archive.movie(id);
   // A linked video that is out of reach can come back, and what the climber says about it is worth keeping.
-  const isThere = (file.exists && file.size === clip.bytes) || (await linkRows(catalog.db, [id])).length > 0;
+  const isThere = (file.exists && file.size === clip.bytes) || (await isLinked(catalog.db, id));
   if (!project || !outcome || !isThere) {
     throw new Error('Recording incomplete');
   }

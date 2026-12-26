@@ -63,35 +63,38 @@ export class Stills {
 
   private async make(id: string, link: VideoLink, atMs: number | null, of: string): Promise<string | null> {
     let picture: File | null = null;
+    const done = { isKept: false };
     try {
       const { uri } = (await videoLibrary?.still(link, { atMs, edge })) ?? {};
       if (!uri) {
         return null;
       }
       picture = new File(uri);
-      return await this.keep(id, link, picture, of);
+      return await this.keep(id, link, picture, of, done);
     } catch {
-      if (picture?.exists) {
+      // Stored for the next time, although the account just left.
+      if (!done.isKept && picture?.exists) {
         picture.delete();
       }
       return null;
     }
   }
 
-  private keep(id: string, link: VideoLink, picture: File, of: string) {
+  private keep(id: string, link: VideoLink, picture: File, of: string, done: { isKept: boolean }) {
     return this.archive.run(async () => {
       const row = await this.row(id);
       if (row?.link !== link) {
         throw new Error('Video changed');
       }
-      // Never the name of the one before, however fast this goes: that one is deleted below.
+      // Never the name of the one before, however fast this goes. A screen can still be showing that one, so it
+      // stays until the next sweep.
       const [, before = '0'] = row.still?.split('.') ?? [];
       const name = `${id}.${Math.max(Date.now(), Number(before) + 1)}.jpg`;
       const file = this.file(name);
       file.parentDirectory.create({ intermediates: true, idempotent: true });
       picture.moveSync(file);
       await this.archive.catalog.db.runAsync('UPDATE sources SET still=?,stillOf=? WHERE id=?', [name, of, id]);
-      this.remove(row.still);
+      done.isKept = true;
       return file.uri;
     });
   }
@@ -110,7 +113,12 @@ export class Stills {
     );
     const work = async () => {
       for (let next = rows.shift(); next && archive.current(); next = rows.shift()) {
-        await this.get(next.id, 0).catch(() => null);
+        const { id } = next;
+        const row = await archive.run(() => this.row(id)).catch(() => null);
+        // Somebody can have asked for it at its cover meanwhile.
+        if (row?.still === null) {
+          await this.get(id, 0).catch(() => null);
+        }
       }
     };
     await Promise.all(Array.from({ length: sideBySide }, work));
