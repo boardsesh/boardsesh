@@ -8,6 +8,7 @@ import './player-harness';
 import { defaultEdit } from '@boardsesh/video-edit';
 import { myRow, post, UPLOADING } from '../../../lib/climb-videos/__tests__/fixture';
 import { goneVideos } from '../../../lib/climb-videos/gone-videos';
+import { videoLogs } from '../../../lib/climb-videos/video-logs';
 import { takenDown } from '../../../dev/fixtures/videos';
 import { shownPost, shownRow, type ShownVideo } from '../../../lib/climb-videos/shown-video';
 import type { PostStatus } from '../../../lib/video-post/post-queue';
@@ -193,6 +194,16 @@ describe('taking a video back', () => {
       }),
     ]);
     expect([app.deleted, closed.mock.calls.length]).toEqual([[], 0]);
+  });
+
+  it('says that the log it is on stays, with its likes and comments', async () => {
+    videoLogs.learn([{ id: 'video-1', state: 'READY', logUuid: 'log' }]);
+    await open(live());
+    await press('Delete');
+    videoLogs.clear();
+    expect(app.asked.map(({ message }) => message)).toEqual([
+      'It comes off Floats Your Boat for everyone. Your log stays, with its likes and comments. Your reel and your original stay.',
+    ]);
   });
 
   it('deletes it, takes it off every list on this phone and closes', async () => {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -42,10 +42,10 @@ import { CommentSheet } from '../CommentSheet';
 const theirs = comment({ userId: 'story-robin', userDisplayName: 'Robin', body: 'Nice one' });
 const own = comment({ userId: 'me', userDisplayName: 'Alex', body: 'Thanks' });
 
-async function open(entityType: SocialEntityType) {
+async function open(entityType: SocialEntityType, isOwnLog?: boolean) {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <CommentSheet visible entityId="one" entityType={entityType} onClose={() => {}} />
+      <CommentSheet visible entityId="one" entityType={entityType} isOwnLog={isOwnLog} onClose={() => {}} />
     </QueryClientProvider>,
   );
   await settled();
@@ -194,4 +194,56 @@ describe('the sheet for comments', () => {
       true,
     ]);
   });
+});
+
+describe('the comments on a log', () => {
+  const ON_LOG = { entityType: 'tick', entityId: 'one' };
+  const asked = comment({ userId: 'story-robin', userDisplayName: 'Robin', body: 'Left foot?', replyCount: 1 });
+  const answer = comment({ userId: 'kim', userDisplayName: 'Kim', body: 'Yes', parentCommentUuid: asked.uuid });
+
+  it('have replies under them, one level deep', async () => {
+    server.comments = [asked];
+    server.replies = [answer];
+    await open('tick');
+    expect(document.body.textContent).not.toContain('Yes');
+    await press('Show 1 reply');
+    await press('Reply, Kim');
+    await types('Thanks');
+    await press('Post');
+    expect(server.written).toEqual([{ ...ON_LOG, body: 'Thanks', parentCommentUuid: asked.uuid }]);
+  });
+
+  it('can be removed from their own log, and from nobody else’s', async () => {
+    server.answers = [true];
+    server.take = async () => (server.comments = [own]);
+    await open('tick', true);
+    expect(options()).toEqual(['Remove from your log, Report comment, Block Robin', 'Delete']);
+    await press('Remove from your log');
+    expect([server.asked[0]?.message, server.sent]).toEqual([
+      'It goes for everyone. Robin isn’t told.',
+      [['remove', theirs.uuid]],
+    ]);
+    expect(document.body.textContent).not.toContain('Nice one');
+    cleanup();
+    server.comments = [theirs, own];
+    await open('tick', false);
+    expect(options()[0]).toBe('Report comment, Block Robin');
+  });
+
+  it('ask for the rules when the server does, and then go up without typing again', async () => {
+    server.write = refused('CLIMB_VIDEO_RULES');
+    await open('tick');
+    await types('My words');
+    await press('Post');
+    expect([server.sent, field().value]).toEqual([[['rules', 'comment']], 'My words']);
+    server.write = async () => true;
+    act(() => server.agree?.());
+    await settled();
+    expect([server.written.length, field().value]).toEqual([2, '']);
+  });
+});
+
+it.each<SocialEntityType>(['session', 'playlist_climb'])('has no replies on a %s, as before', async (entityType) => {
+  await open(entityType);
+  expect(screen.queryAllByRole('button', { name: /^Reply/ })).toEqual([]);
 });

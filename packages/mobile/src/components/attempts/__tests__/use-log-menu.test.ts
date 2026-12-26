@@ -41,7 +41,8 @@ const menu = {
   onAccessibilityAction: vi.fn(),
 };
 const speak = (actionName: string) => ({ nativeEvent: { actionName } }) as AccessibilityActionEvent;
-const show = (log = ascent, isOwn = true, over = menu) => renderHook(() => useLogMenu(over, log, isOwn)).result;
+const show = (log = ascent, isOwn = true, over = menu, onOpenSocial?: (log: LogbookGroupUnit) => void) =>
+  renderHook(() => useLogMenu(over, log, isOwn, onOpenSocial)).result;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -77,4 +78,19 @@ it('leaves every other menu alone', () => {
   expect(show(ascent, true, empty).current).toBe(empty);
   phone.archive = null;
   expect(show().current).toBe(menu);
+});
+
+it('has the likes and comments of anybody’s log, after its videos on their own', () => {
+  const openSocial = vi.fn();
+  const own = show(ascent, true, menu, openSocial).current;
+  expect(own.rows.map(({ id }) => id)).toEqual(['tick', 'editEntry', 'attempts', 'logSocial', 'share']);
+  const theirs = show(ascent, false, menu, openSocial).current;
+  expect(theirs.rows.map(({ id }) => id)).toEqual(['tick', 'editEntry', 'logSocial', 'share']);
+  act(() => theirs.onSelectIndex(2));
+  act(() => theirs.onAccessibilityAction(speak('logSocial')));
+  expect(openSocial.mock.calls).toEqual([[ascent], [ascent]]);
+});
+
+it('has no likes and comments for a log that the server does not have yet', () => {
+  expect(show({ ...ascent, uuid: 'temp-1' }, true, menu, vi.fn()).current).toBe(menu);
 });
