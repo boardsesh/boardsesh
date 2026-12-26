@@ -1,4 +1,4 @@
-import { parseRow, type CatalogDb, type ClipRow } from './catalog';
+import { fields, parseRow, type CatalogDb, type ClipRow } from './catalog';
 import { archiveRevision, subscribeArchive } from './changes';
 import type { Attempt } from './types';
 import { currentArchive, type Archive } from './use-archive';
@@ -16,7 +16,7 @@ type Filed = FiledClips & { archive: Archive; revision: number };
 /** Every saved attempt that is filed under a log or was posted, in one read. */
 export async function filedClips(db: CatalogDb): Promise<FiledClips> {
   const rows = await db.getAllAsync<ClipRow>(
-    `SELECT payload,revision,state,digest,synced FROM clips
+    `SELECT ${fields} FROM clips
      WHERE state IN ('ready','remote','missing') AND (tick IS NOT NULL OR json_extract(payload,'$.postId') IS NOT NULL)
      ORDER BY filmed DESC,id DESC`,
     [],

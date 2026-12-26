@@ -1,13 +1,26 @@
 import { File } from 'expo-file-system';
 import type { Archive } from './archive';
-import type { CatalogDb } from './catalog';
-import { readClip, readMedia, readProject, validId, validTimestamp, type AttemptProject, type Attempt } from './types';
+import { linkOf, type CatalogDb } from './catalog';
+import { linkRows } from './link-rows';
+import {
+  linkedBytes,
+  readClip,
+  readMedia,
+  readProject,
+  validId,
+  validTimestamp,
+  type AttemptProject,
+  type Attempt,
+  type LinkState,
+} from './types';
 
 export type ReviewClip = {
   id: string;
   filmedMs: number | null;
   addedAt: number;
   missing?: boolean;
+  /** Only for a video that stays in the phone's own library. */
+  link?: LinkState;
   durationMs: number;
   width: number;
   height: number;
@@ -17,7 +30,11 @@ export type ReviewClip = {
 };
 
 export type ReviewPatch = Partial<Pick<ReviewClip, 'project' | 'outcome'>>;
-type ReviewRow = Omit<ReviewClip, 'project'> & { project: string | null };
+type ReviewRow = Omit<ReviewClip, 'project' | 'link'> & {
+  project: string | null;
+  link?: LinkState | null;
+  copy?: string | null;
+};
 const columns = 'id,filmedMs,addedAt,durationMs,width,height,bytes,outcome,project';
 export const visible = "state IN ('ready','missing')";
 
@@ -40,7 +57,9 @@ function checked(clip: ReviewClip): ReviewClip {
 }
 
 function decode(row: ReviewRow): ReviewClip {
-  return checked({ ...row, project: row.project === null ? null : JSON.parse(row.project) });
+  const { link, copy, ...stored } = row;
+  const clip = checked({ ...stored, project: row.project === null ? null : JSON.parse(row.project) });
+  return link ? { ...clip, link, ...(link === 'here' || copy === 'kept' ? {} : { missing: true }) } : clip;
 }
 
 export async function stageReview(db: CatalogDb, clip: ReviewClip) {
@@ -66,7 +85,7 @@ export async function filedSends(db: CatalogDb): Promise<ReadonlyMap<string, num
 
 export async function reviewClips(db: CatalogDb) {
   const rows = await db.getAllAsync<ReviewRow>(
-    `SELECT ${columns} FROM review WHERE ${visible} ORDER BY filmedMs IS NULL,filmedMs,addedAt,rowid`,
+    `SELECT ${columns},${linkOf('review')} FROM review WHERE ${visible} ORDER BY filmedMs IS NULL,filmedMs,addedAt,rowid`,
     [],
   );
   return rows.map(decode);
@@ -75,7 +94,7 @@ export async function reviewClips(db: CatalogDb) {
 export async function reviewSummary(db: CatalogDb) {
   return (
     (await db.getFirstAsync<{ count: number; bytes: number }>(
-      `SELECT COUNT(*) AS count, COALESCE(SUM(CASE WHEN state='ready' THEN bytes ELSE 0 END),0) AS bytes
+      `SELECT COUNT(*) AS count, COALESCE(SUM(CASE WHEN state='ready' AND bytes>${linkedBytes} THEN bytes ELSE 0 END),0) AS bytes
      FROM review WHERE ${visible}`,
       [],
     )) ?? { count: 0, bytes: 0 }
@@ -127,7 +146,9 @@ export async function fileReview(archive: Archive, id: string, accepted?: Review
   const clip = await find(catalog.db, id);
   const { project, outcome } = clip;
   const file = archive.movie(id);
-  if (!project || !outcome || !file.exists || file.size !== clip.bytes) {
+  // A linked video that is out of reach can come back, and what the climber says about it is worth keeping.
+  const isThere = (file.exists && file.size === clip.bytes) || (await linkRows(catalog.db, [id])).length > 0;
+  if (!project || !outcome || !isThere) {
     throw new Error('Recording incomplete');
   }
   const attempt = readClip({
@@ -165,5 +186,6 @@ export async function discardReview(archive: Archive, id: string) {
       file.delete();
     }
   }
+  await archive.links.drop(id);
   await catalog.db.runAsync("DELETE FROM review WHERE id=? AND state='removing'", [id]);
 }

@@ -9,6 +9,17 @@ export type AttemptProject = {
   tickUuid: string | null;
 };
 
+/**
+ * Whether the phone still lets us open a linked video. `gone` can pass, and also stands for one that left the
+ * climber's limited selection. `access`: they turned our access to their photos off.
+ */
+export type LinkState = 'here' | 'gone' | 'access';
+/**
+ * What a row says about the size of a linked video. It takes no space here, and an iPhone doesn't tell. Not
+ * zero, because an app from before links refuses a row without a size.
+ */
+export const linkedBytes = 1;
+
 export type Attempt = AttemptProject & {
   id: string;
   recordedAt: number;
@@ -21,7 +32,12 @@ export type Attempt = AttemptProject & {
   startMs: number;
   endMs: number;
   coverMs: number;
+  /** Plays without anything being fetched into Boardsesh. */
   local: boolean;
+  /** Only for a video that stays in the phone's own library. */
+  link?: LinkState;
+  /** A linked video that also has a copy in Boardsesh. */
+  isKept?: true;
   canEvict?: boolean;
   transferPending?: boolean;
   cloud: boolean;
@@ -53,7 +69,7 @@ export type ProjectUsage = ProjectKey & {
   sends: number;
   reclaimable: number;
 };
-export type Clip = Omit<Attempt, 'local' | 'cloud' | 'canEvict' | 'transferPending'>;
+export type Clip = Omit<Attempt, 'local' | 'link' | 'isKept' | 'cloud' | 'canEvict' | 'transferPending'>;
 
 const bounded = (input: unknown): input is string =>
   typeof input === 'string' && input.length > 0 && input.length <= 1024;

@@ -1,0 +1,245 @@
+import { randomUUID } from 'expo-crypto';
+import {
+  videoLibrary,
+  type LinkedVideo,
+  type LinkLook,
+  type NoLinkReason,
+  type VideoLink,
+  type VideoOpening,
+} from '../../../modules/video-intake/src/library';
+import type { Archive } from './archive';
+import { notifyArchive } from './changes';
+import {
+  applyNews,
+  dropSource,
+  linkRows,
+  looseSources,
+  newsOnly,
+  saveLinks,
+  type LinkNews,
+  type LinkRow,
+  type SavedLink,
+} from './link-rows';
+import { Stills } from './stills';
+
+/** So that one question to the phone never takes long. */
+const atOnce = 100;
+
+/** `null`: the phone gave a link and could not say what is behind it. */
+export type TakenLink = { index: number } & ({ saved: SavedLink | null } | { reason: NoLinkReason });
+
+function newsOf({ id, link }: LinkRow, look: LinkLook | undefined): LinkNews[] {
+  switch (look?.state) {
+    case 'here':
+      return [{ id, link, state: 'here', version: look.video.version }];
+    case 'gone':
+    case 'access':
+      return [{ id, link, state: look.state }];
+    default:
+      return [];
+  }
+}
+
+/**
+ * The videos of an archive that stay in the phone's own library. Whatever the phone has to do for them happens
+ * outside the archive's queue, so a slow library never holds up the rest.
+ */
+export class Links {
+  readonly stills: Stills;
+  private readonly openings = new Set<VideoOpening>();
+  /**
+   * Android keeps a list of who holds which link, and a link is on it before the archive knows about it. One
+   * change to that list at a time, so the sweep never gives back a link that is on its way in.
+   */
+  private arranging: Promise<unknown> = Promise.resolve();
+  private waking: Promise<void> | null = null;
+
+  constructor(private readonly archive: Archive) {
+    this.stills = new Stills(archive);
+  }
+
+  private arrange<Result>(task: () => Promise<Result>): Promise<Result> {
+    const answer = this.arranging.then(task);
+    this.arranging = answer.catch(() => {});
+    return answer;
+  }
+
+  /** Links the videos of a pick that is still open. All of them in one save, in the order of the pick. */
+  take(job: string): Promise<TakenLink[]> {
+    const { archive } = this;
+    return this.arrange(async () => {
+      archive.assertCurrent();
+      if (!videoLibrary) {
+        throw new Error('No library to link to');
+      }
+      const picked = await videoLibrary.link(job, archive.key);
+      const videos = picked.flatMap((one) => ('video' in one ? [one] : []));
+      let saved: (SavedLink | null)[];
+      try {
+        saved = await this.save(videos.map(({ video }) => video));
+      } finally {
+        // Whatever was not saved, or was here already under another address, is not ours to hold.
+        void this.arrange(() => this.giveBackLoose()).catch(() => {});
+      }
+      const byIndex = new Map(videos.map(({ index }, at) => [index, saved[at]]));
+      return picked.map((one) =>
+        'reason' in one
+          ? { index: one.index, reason: one.reason }
+          : { index: one.index, saved: byIndex.get(one.index) ?? null },
+      );
+    });
+  }
+
+  /** Links that the phone gave in another way: the climber's selection in its prompt, or in Apple's own screen. */
+  add(videos: readonly LinkedVideo[]) {
+    return this.arrange(() => this.save(videos));
+  }
+
+  private async save(videos: readonly LinkedVideo[]) {
+    if (!videos.length) {
+      return [];
+    }
+    const { archive } = this;
+    const saved = await archive.run(() =>
+      archive.transaction(() => saveLinks(archive.catalog, videos, () => randomUUID().toLowerCase())),
+    );
+    notifyArchive();
+    void this.settle();
+    return saved;
+  }
+
+  /** What can wait until the videos are on screen. */
+  private async settle() {
+    try {
+      await this.stills.fill();
+      await this.nameShared();
+    } catch {
+      // The next start, or the next time the app comes back, does the rest.
+    }
+  }
+
+  /** At the start and whenever the app comes back: the climber can have been in their photos in between. */
+  wake(): Promise<void> {
+    this.waking ??= (async () => {
+      // One of them failing says nothing about the others.
+      await this.tidy().catch(() => {});
+      await this.look().catch(() => {});
+      await this.settle();
+    })().finally(() => {
+      this.waking = null;
+    });
+    return this.waking;
+  }
+
+  /** Asks the phone about these links, or about all of them. One save and one refresh, and none without news. */
+  async look(ids?: readonly string[]) {
+    const { archive } = this;
+    if (!videoLibrary) {
+      return;
+    }
+    const rows = await archive.run(() => linkRows(archive.catalog.db, ids));
+    const news: LinkNews[] = [];
+    for (let from = 0; from < rows.length; from += atOnce) {
+      const asked = rows.slice(from, from + atOnce);
+      const looks = await videoLibrary.look(asked.map(({ link }) => link));
+      news.push(...asked.flatMap((row, index) => newsOf(row, looks[index])));
+    }
+    const fresh = newsOnly(rows, news);
+    if (fresh.length) {
+      await archive.run(() => archive.transaction(() => applyNews(archive.catalog, fresh)));
+      notifyArchive();
+    }
+  }
+
+  /** One that was filmed a moment ago has no shared id yet, so this asks again later. */
+  private async nameShared() {
+    const { archive } = this;
+    const { db } = archive.catalog;
+    if (!videoLibrary) {
+      return;
+    }
+    const rows = await archive.run(() =>
+      db.getAllAsync<{ id: string; link: VideoLink }>(
+        "SELECT id,link FROM sources WHERE sharedId IS NULL AND link IS NOT NULL AND state='here' ORDER BY rowid",
+        [],
+      ),
+    );
+    if (!rows.length) {
+      return;
+    }
+    const shared = await videoLibrary.sharedIds(rows.map(({ link }) => link));
+    const named = rows.flatMap(({ id, link }, index) => {
+      const sharedId = shared[index];
+      return sharedId ? [{ id, link, sharedId }] : [];
+    });
+    if (named.length) {
+      await archive.run(() =>
+        db.runAsync(
+          `UPDATE sources SET sharedId=json_extract(value,'$.sharedId') FROM json_each(?)
+           WHERE sources.id=json_extract(value,'$.id') AND link=json_extract(value,'$.link')`,
+          [JSON.stringify(named)],
+        ),
+      );
+    }
+  }
+
+  /** On the archive's queue, together with the attempt itself. The video in the phone's library stays. */
+  async drop(id: string) {
+    const { link, still } = await dropSource(this.archive.catalog.db, id);
+    this.stills.remove(still);
+    if (link !== null) {
+      void this.arrange(() => this.giveBackLoose([link])).catch(() => {});
+    }
+  }
+
+  private async tidy() {
+    const { archive } = this;
+    await archive.run(async () => {
+      const { db } = archive.catalog;
+      const loose = await looseSources(db);
+      if (loose.length) {
+        await archive.transaction(async () => {
+          for (const id of loose) {
+            await dropSource(db, id);
+          }
+        });
+      }
+      await this.stills.sweep();
+    });
+    await this.arrange(() => this.giveBackLoose());
+  }
+
+  /** Android only lets an app keep so many links, so the ones without an attempt go back. */
+  private async giveBackLoose(among?: readonly VideoLink[]) {
+    const { archive } = this;
+    if (!videoLibrary) {
+      return;
+    }
+    const held = among ?? (await videoLibrary.held(archive.key));
+    if (!held.length) {
+      return;
+    }
+    const used = new Set((await archive.run(() => linkRows(archive.catalog.db))).map(({ link }) => link));
+    const loose = held.filter((link) => !used.has(link));
+    if (loose.length) {
+      await videoLibrary.forget(archive.key, loose);
+    }
+  }
+
+  /** Closes with the archive, so nobody else's screen keeps a video of this account open. */
+  track(opening: VideoOpening): VideoOpening {
+    this.openings.add(opening);
+    return {
+      ...opening,
+      release: () => {
+        this.openings.delete(opening);
+        opening.release();
+      },
+    };
+  }
+
+  close() {
+    this.openings.forEach((opening) => opening.release());
+    this.openings.clear();
+  }
+}
