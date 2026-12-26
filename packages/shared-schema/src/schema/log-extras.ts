@@ -17,6 +17,11 @@ export const logExtrasTypeDefs = /* GraphQL */ `
     they can't watch, because deleting the log can take these down.
     """
     videoCount: Int!
+    """
+    Who can read the log and watch its videos, with the climber's default when the log has
+    no audience of its own. Null for everybody but its own climber.
+    """
+    audience: PrivacyAudience
     "The newest first, at most 10. Empty for whoever can't watch."
     videos: [ClimbVideo!]!
   }

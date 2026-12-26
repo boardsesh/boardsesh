@@ -1,9 +1,10 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { climbVideoReports } from '../schema/app/climb-video-reports';
 import { hostedBetaVideos as videos } from '../schema/app/hosted-beta-videos';
+import { climbVideoAudienceCondition } from './climb-video-logs';
 import { sprayClimbVisibilityCondition } from './climbs/spray-visibility';
 import { unavailableCatalogClimbCondition } from './climbs/withdrawn-catalog-climbs';
-import { contentVisibilityCondition, ownedOrPublicClimbCondition } from './privacy';
+import { ownedOrPublicClimbCondition } from './privacy';
 
 type ViewerId = string | null | undefined;
 
@@ -19,15 +20,14 @@ const reportedBy = (viewerId: ViewerId) => sql`EXISTS (SELECT 1 FROM ${climbVide
  *
  * | The video | Who may watch |
  * |---|---|
- * | on a climb that is published, listed and not hidden | whoever may see the climber's activity |
+ * | on a climb that is published, listed and not hidden | whoever its log is for, or the climber's activity when it is on none (`climbVideoAudienceCondition`) |
  * | on a private spray wall | also has to be able to see the wall, its own climber too |
  * | hidden or taken down, or on a climb that is a draft, unlisted, hidden or withdrawn | its climber |
  * | reported by this viewer | not this viewer |
  * | a clip from the pilot (no `posted_at`), or its account is gone | nobody |
  *
  * The shared privacy rules let everybody see what has no owner, so this one asks
- * for an owner itself. `beta` in `content_privacy` is keyed by the video's id here.
- * No client can write such a row yet (docs/operations/hosted-beta.md).
+ * for an owner itself.
  *
  * For a query on `hosted_beta_videos`. Use it in a WHERE, or in a select that
  * joins: Drizzle leaves the table name off the columns of a plain select.
@@ -46,7 +46,7 @@ export function climbVideoWatchableCondition(viewerId: ViewerId): SQL<boolean> {
     AND ${videos.generation} IS NOT NULL AND ${videos.width} IS NOT NULL AND ${videos.height} IS NOT NULL)`;
   // No viewer for the climb: whoever set an unlisted climb gets no exception.
   const isOpenToOthers = sql`(${videos.hiddenAt} IS NULL AND NOT ${reportedBy(viewerId)}
-    AND ${contentVisibilityCondition('beta', sql`${videos.id}::text`, videos.userId, viewerId)}
+    AND ${climbVideoAudienceCondition(viewerId)}
     AND ${ownedOrPublicClimbCondition(climb, null)} AND video_climb.is_hidden IS NOT TRUE
     AND NOT ${unavailableCatalogClimbCondition(sql`video_climb.`)})`;
   return sql<boolean>`(${videos.userId} IS NOT NULL AND ${videos.postedAt} IS NOT NULL AND ${hasFiles}

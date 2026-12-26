@@ -8,6 +8,7 @@ import { normalizeLocationAudience, type PrivacyContentType, type PrivacyResourc
 import * as schema from '@boardsesh/db/schema';
 import { db, deferDatabaseEffect } from '../../../db/client';
 import { requireAuthenticated, applyRateLimit, validateInput } from '../shared/helpers';
+import { refusal } from '../climb-videos/access';
 import {
   canViewUserActivity,
   canViewContent,
@@ -18,6 +19,7 @@ import {
   resourceAccess,
   setContentPrivacy,
 } from '../../../services/privacy';
+import { audienceInForce } from '../../../services/content-audience';
 import { isShareLinkAudience, revokeBoardShareLinks, saveToYourBoards } from '../../../services/board-share-links';
 import { lockReachableAccount } from '../../../services/user-blocks';
 import { deleteFollowRequestNotifications, lockFollowRequestPair } from '../../../events/follow-request-notifications';
@@ -28,6 +30,7 @@ import {
 } from '../../../events/board-access-notifications';
 import { invalidateDirectory } from '../../../lib/directory-revalidation';
 import { logger } from '../../../utils/logger';
+import { contentOwner, findAudienceHolder } from './content-owner';
 import { notFound } from './errors';
 import {
   approvePrivacyFollowRequest,
@@ -128,67 +131,6 @@ async function followRequestAnswerActor(ctx: ConnectionContext): Promise<string>
   const userId = actor(ctx);
   await applyRateLimit(ctx, 30, 'privacyMutation');
   return userId;
-}
-async function contentOwner(
-  entityType: PrivacyContentType,
-  entityId: string,
-  requestingUserId?: string,
-  executor: Pick<typeof db, 'select'> = db,
-): Promise<string> {
-  if (entityType === 'tick') {
-    const [row] = await executor
-      .select({ ownerId: schema.boardseshTicks.userId })
-      .from(schema.boardseshTicks)
-      .where(eq(schema.boardseshTicks.uuid, entityId))
-      .limit(1)
-      .for('update');
-    return row?.ownerId ?? notFound();
-  }
-  if (entityType === 'session') {
-    const [row] = await executor
-      .select({ ownerId: schema.boardSessions.createdByUserId })
-      .from(schema.boardSessions)
-      .where(eq(schema.boardSessions.id, entityId))
-      .limit(1)
-      .for('update');
-    return row?.ownerId ?? notFound();
-  }
-  if (entityType === 'comment') {
-    const [row] = await executor
-      .select({ ownerId: schema.comments.userId })
-      .from(schema.comments)
-      .where(and(eq(schema.comments.uuid, entityId), sql`${schema.comments.deletedAt} IS NULL`))
-      .limit(1)
-      .for('update');
-    return row?.ownerId ?? notFound();
-  }
-  if (entityType === 'playlist') {
-    const rows = await executor
-      .select({ ownerId: schema.playlistOwnership.userId })
-      .from(schema.playlistOwnership)
-      .innerJoin(schema.playlists, eq(schema.playlists.id, schema.playlistOwnership.playlistId))
-      .where(and(eq(schema.playlists.uuid, entityId), eq(schema.playlistOwnership.role, 'owner')))
-      .for('update');
-    return rows.find((row) => row.ownerId === requestingUserId)?.ownerId ?? rows[0]?.ownerId ?? notFound();
-  }
-  const firstColon = entityId.indexOf(':');
-  const secondColon = entityId.indexOf(':', firstColon + 1);
-  if (firstColon < 1 || secondColon < 0) {
-    notFound();
-  }
-  const [row] = await executor
-    .select({ ownerId: schema.boardBetaLinks.createdByUserId })
-    .from(schema.boardBetaLinks)
-    .where(
-      and(
-        eq(schema.boardBetaLinks.boardType, entityId.slice(0, firstColon)),
-        eq(schema.boardBetaLinks.climbUuid, entityId.slice(firstColon + 1, secondColon)),
-        eq(schema.boardBetaLinks.link, entityId.slice(secondColon + 1)),
-      ),
-    )
-    .limit(1)
-    .for('update');
-  return row?.ownerId ?? notFound();
 }
 type PrivacyTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 async function lockOwnedResource(
@@ -291,15 +233,21 @@ export const privacyQueries = {
   contentAudience: async (
     _: unknown,
     // `climb` is a retired enum value that installed app builds still ask for.
-    { entityType, entityId }: { entityType: PrivacyContentType | 'climb'; entityId: string },
+    asked: { entityType: PrivacyContentType | 'climb'; entityId: string },
     ctx: ConnectionContext,
   ) => {
     // A published climb is public to everyone, so a climb has no audience to
     // read or edit. The answer is the same for any uuid, so it discloses nothing.
-    if (entityType === 'climb') {
+    if (asked.entityType === 'climb') {
       return { audience: 'public', isExplicit: false, canEdit: false };
     }
     const viewerId = actor(ctx);
+    const holder = await findAudienceHolder(asked.entityType, asked.entityId, viewerId);
+    // A video whose log isn't here yet is for its climber alone until it is.
+    if (!holder) {
+      return { audience: 'only_me', isExplicit: false, canEdit: false };
+    }
+    const { entityType, entityId } = holder;
     const ownerId = await contentOwner(entityType, entityId, viewerId);
     if (viewerId !== ownerId && !(await canViewContent(viewerId, entityType, entityId, ownerId))) {
       notFound();
@@ -310,10 +258,8 @@ export const privacyQueries = {
       .where(and(eq(schema.contentPrivacy.entityType, entityType), eq(schema.contentPrivacy.entityId, entityId)))
       .limit(1);
     const settings = await getPrivacySettings(ownerId);
-    const stalePublic =
-      stored?.audience === 'public' && settings.isPrivate && stored.publicConsentRevision !== settings.privacyRevision;
     return {
-      audience: stalePublic ? 'followers' : (stored?.audience ?? (settings.isPrivate ? 'followers' : 'public')),
+      audience: audienceInForce(stored, settings),
       isExplicit: !!stored,
       canEdit: viewerId === ownerId,
     };
@@ -496,15 +442,19 @@ export const privacyMutations = {
       throw new GraphQLError('Use session resource privacy settings', { extensions: { code: 'BAD_USER_INPUT' } });
     }
     await db.transaction(async (transaction) => {
-      const ownerId = await contentOwner(publication.entityType, publication.entityId, userId, transaction);
+      const holder = await findAudienceHolder(publication.entityType, publication.entityId, userId, transaction);
+      if (!holder) {
+        throw refusal('CLIMB_VIDEO_LOG');
+      }
+      const ownerId = await contentOwner(holder.entityType, holder.entityId, userId, transaction);
       if (ownerId !== userId) {
         notFound();
       }
       await setContentPrivacy(
         transaction,
         userId,
-        publication.entityType,
-        publication.entityId,
+        holder.entityType,
+        holder.entityId,
         publication.audience,
         publication.privacyRevision,
       );

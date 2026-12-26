@@ -290,9 +290,9 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     "Put your video on another log of yours of the same climb. CLIMB_VIDEO_LOG for any other log."
     setClimbVideoLog(id: ID!, tickUuid: ID!): ClimbVideo!
     """
-    Take somebody's comment off your own video. Replies to it stay, under an empty place,
-    as when its writer deletes it. The writer isn't told. True again after that. NOT_FOUND
-    for a comment that isn't on a video of yours.
+    Take somebody's comment off your own video or your own log. Replies to it stay, under an
+    empty place, as when its writer deletes it. The writer isn't told. True again after that.
+    NOT_FOUND for a comment that is on neither.
     """
     removeCommentFromClimbVideo(commentUuid: ID!): Boolean!
   }
