@@ -8,6 +8,8 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useWindowDimensions } from 'react-native';
 import { useTickListActivation } from '../../lib/playlists/use-tick-list-activation';
+import { useLogExtras } from '../climb-videos/use-log-extras';
+import { logsOf, useLogPictures } from '../climb-videos/use-log-videos';
 import { LogbookDayDivider, LogbookWallSubDivider } from './LogbookDayDivider';
 import { LogbookGradeReminder } from './LogbookGradeReminder';
 import { LogbookEditSheet } from './LogbookEditSheet';
@@ -52,6 +54,11 @@ export function useLogbookList({
   // One dimension subscription for the whole list; rows take fontScale as a prop.
   const { fontScale } = useWindowDimensions();
   const { feed, entryRows } = logbookFeed;
+
+  // Asked for here and not in the rows, so a page of them is one request.
+  const pictures = useLogPictures(viewerIsOwner);
+  const logUuids = useMemo(() => entryRows.flatMap(logsOf), [entryRows]);
+  useLogExtras(logUuids, pictures === 'all');
 
   // Tap → the climb opens playing from this logbook (own and another climber's
   // alike, issue #6665): swipes walk the rows on screen, in their order, and
@@ -107,10 +114,11 @@ export function useLogbookList({
           onDeleteRequest={viewerIsOwner ? handleDeleteRequest : undefined}
           canSaveForLater={!viewerIsOwner}
           climberId={userId}
+          pictures={pictures}
         />
       );
     },
-    [handleActivate, handleOpenActions, handleEdit, handleDeleteRequest, userId, viewerIsOwner, fontScale],
+    [handleActivate, handleOpenActions, handleEdit, handleDeleteRequest, userId, viewerIsOwner, fontScale, pictures],
   );
 
   const { filters, sort, name } = logbookFilters;
@@ -170,7 +178,7 @@ export function useLogbookList({
 
   const gradeRecovery =
     viewerIsOwner && userId ? <LogbookGradeReminder key={userId} owner={userId} onEdit={handleEdit} /> : null;
-  return { renderItem, overlays, entryHandlers, fontScale, gradeRecovery };
+  return { renderItem, overlays, entryHandlers, fontScale, gradeRecovery, pictures };
 }
 
 export type LogbookEntryHandlers = ReturnType<typeof useLogbookList>['entryHandlers'];

@@ -23,6 +23,7 @@ import {
   type ClimbVideoUpload as SchemaClimbVideoUpload,
   type PostClimbVideoInput as SchemaPostClimbVideoInput,
 } from '@boardsesh/graphql/operations/climb-videos';
+import { postFates } from '../climb-videos/post-fates';
 import { videoCommentCounts } from '../climb-videos/video-comment-counts';
 import { videoLikes } from '../climb-videos/video-likes';
 import { getHttpClient } from '../graphql/client';
@@ -47,7 +48,10 @@ export type PostClimbVideoInput = ServerAnswer<Omit<SchemaPostClimbVideoInput, '
 };
 export type ClimbVideoUpload = ServerAnswer<SchemaClimbVideoUpload>;
 /** Anyone but its own climber only ever sees one that is `READY`. */
-export type ClimbVideo = ServerAnswer<SchemaClimbVideo>;
+export type ClimbVideo = ServerAnswer<SchemaClimbVideo> & {
+  /** The log it is on. Only asked for with the videos of a climb and of a log; null when the viewer may not know. */
+  logUuid?: string | null;
+};
 export type ClimbVideoClimber = ClimbVideo['climber'];
 export type ClimbVideoBoardChoices = ServerAnswer<SchemaClimbVideoBoardChoices>;
 export type ClimbVideoBoard = ClimbVideoBoardChoices['boards'][number];
@@ -81,13 +85,14 @@ export async function postClimbVideo(input: PostClimbVideoInput): Promise<ClimbV
   return answer.postClimbVideo;
 }
 
-/** Tells the counts that are on screen what a list says about them. */
-function listening() {
+/** Tells what is on screen what a list says about it: the counts, and what became of the climber's own videos. */
+export function listening() {
   const likesAskedAt = videoLikes.now();
   const commentsAskedAt = videoCommentCounts.now();
   return (rows: readonly ClimbVideo[]) => {
     videoLikes.hear(rows, likesAskedAt);
     videoCommentCounts.hear(rows, commentsAskedAt);
+    postFates.hear(rows);
     return rows;
   };
 }
@@ -192,6 +197,8 @@ export async function setClimbVideoBoard(id: string, boardUuid: string | null): 
 
 /** Puts a video on another log of theirs of the same climb. Who can read that log can watch it from then on. */
 export async function setClimbVideoLog(id: string, tickUuid: string): Promise<ClimbVideo> {
+  const hear = listening();
   const answer = await askForVideos<{ setClimbVideoLog: ClimbVideo }>(SET_CLIMB_VIDEO_LOG, { id, tickUuid });
+  hear([answer.setClimbVideoLog]);
   return answer.setClimbVideoLog;
 }

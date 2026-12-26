@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import './helpers/no-log-videos';
 import { DEFAULT_LOGBOOK_FILTERS, DEFAULT_LOGBOOK_SORT } from '@boardsesh/logbook';
 import { act, cleanup, fireEvent } from '@testing-library/react';
 import { renderWithNativeTextCheck as render } from '../../../../test/native-text-contract';

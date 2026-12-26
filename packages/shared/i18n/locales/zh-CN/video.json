@@ -426,10 +426,8 @@
     "openGym": "打开{{gym}}",
     "like": "点赞",
     "likeOffline": "你已离线。点赞需要网络。",
-    "onlyYou": "仅自己",
     "untilLog": "放到某条记录上之前仅自己可看",
     "logRefused": "仅自己可看：记录没有保存成功",
-    "followers": "关注者",
     "deleteBodyLog": "所有人都不会再在 {{climb}} 看到它。你的记录会保留，点赞和评论也会保留。你的短视频和原视频会保留。",
     "stopBodyLog": "它不会出现在 {{climb}} 上。你的记录和照片中的那段会保留。"
   },
@@ -731,9 +729,9 @@
     "cloud": "仅云端",
     "both": "本机和云端",
     "missing": "文件缺失",
-    "shared": "已提交为 Beta",
+    "shared": "已发布",
     "linked": "已关联攀爬记录",
-    "private": "只有你主动分享，别人才会看到你的视频。选两个视频就能对比。",
+    "private": "只有你能看到这些视频，标有“已发布”的除外。",
     "angles": "所有角度",
     "date": "按日期筛选",
     "allDates": "清除日期筛选",
@@ -775,7 +773,8 @@
     "move": "更改线路",
     "movePosted": "已发布的视频会留在原来的线路上。",
     "moved_one": "已将 {{count}} 个视频移至「{{name}}」",
-    "moved_other": "已将 {{count}} 个视频移至「{{name}}」"
+    "moved_other": "已将 {{count}} 个视频移至「{{name}}」",
+    "notHere": "已发布，不在这部手机上"
   },
   "archiveCompare": {
     "beta": "与 Beta 对比",
@@ -970,6 +969,16 @@
     "whoTitle": "让更多人看到？",
     "opensEveryone": "所有人都能看到那条记录，所以所有人都能看这段视频。",
     "opensFollowers": "你的关注者能看到那条记录，所以他们也能看这段视频。",
-    "opensUnknown": "我们无法确认谁能看到那条记录。能看到它的人都能看这段视频。"
+    "opensUnknown": "我们无法确认谁能看到那条记录。能看到它的人都能看这段视频。",
+    "videos_one": "{{count}} 个视频",
+    "videos_other": "{{count}} 个视频",
+    "privateVideos_one": "{{count}} 个私密视频",
+    "privateVideos_other": "{{count}} 个私密视频",
+    "somePrivate_one": "{{videos}}，其中 {{count}} 个私密",
+    "somePrivate_other": "{{videos}}，其中 {{count}} 个私密",
+    "onlyYou": "仅自己可看",
+    "followers": "仅关注者可看",
+    "play": "播放视频",
+    "show": "查看视频"
   }
 }

@@ -293,6 +293,8 @@
         "gradeStripHint": "Una barra per ogni grado scalato nella session.",
         "tickTime": "Ora di ogni blocco",
         "tickTimeHint": "L'intestazione della session mostra già quando hai iniziato e finito.",
+        "videos": "Video",
+        "videosHint": "Una piccola immagine su ogni blocco che ha video. Toccala per guardarli.",
         "restoreDefaults": "Ripristina predefiniti"
       },
       "deleteVideos_one": "Il suo video sparisce da {{climb}} per tutti. Per tenerlo, cambia prima la sua registrazione.",

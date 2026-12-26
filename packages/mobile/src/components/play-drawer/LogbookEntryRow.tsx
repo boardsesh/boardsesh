@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo } from 'react';
+import { memo, useCallback, useMemo, type ReactNode } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { LogbookEntry } from '@boardsesh/board-react';
@@ -30,6 +30,8 @@ export type LogbookEntryRowProps = {
   asksForNote: boolean;
   onWriteNote: (entry: LogbookEntry) => void;
   onNotePromptSeen: (entry: LogbookEntry) => void;
+  /** The videos on this log, or null. `about` is the result and the day, for a screen reader. */
+  renderVideos?: (entry: LogbookEntry, about: string) => ReactNode;
 };
 
 // Time of day only: the day's first line already names the day.
@@ -102,6 +104,7 @@ export const LogbookEntryRow = memo(function LogbookEntryRow({
   asksForNote,
   onWriteNote,
   onNotePromptSeen,
+  renderVideos,
 }: LogbookEntryRowProps) {
   const { t } = useTranslation('session');
   const { systemColors } = useTheme();
@@ -171,6 +174,7 @@ export const LogbookEntryRow = memo(function LogbookEntryRow({
         ) : null}
       </View>
       {note === null ? null : <LogbookNote whole note={note} onPress={editable ? writeNote : undefined} />}
+      {renderVideos?.(entry, `${result}, ${dayLabel}`)}
       {asksForNote ? (
         <View style={styles.question}>
           <LogbookNoteQuestion entry={entry} onWriteNote={onWriteNote} onNotePromptSeen={onNotePromptSeen} />

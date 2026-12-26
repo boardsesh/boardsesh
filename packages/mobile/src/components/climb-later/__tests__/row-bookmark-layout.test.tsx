@@ -9,6 +9,7 @@ import { createElement, type ReactElement, type ReactNode } from 'react';
 import { climbLaterStore } from '@boardsesh/climb-actions';
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
 import type { SessionDetailTick, SessionFeedTickHighlight } from '@boardsesh/shared-schema';
+import '../../you/__tests__/helpers/no-log-videos';
 import { flattenStyle } from '../../../../test/flatten-style';
 import { layOutRendered } from '../../../../test/yoga-rendered-layout';
 
@@ -34,6 +35,7 @@ const translation = { t: (key: string) => key, i18n: { language: 'en-US' } };
 vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({
+    textStyles: { title3: { fontSize: 20 }, caption2: { fontSize: 11 } },
     systemColors: {},
     brandColors: { success: '#00aa77', warning: '#ffaa00' },
     chartColors: { secondaryLabel: '#888888' },

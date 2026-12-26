@@ -1,4 +1,4 @@
-import { memo, type ComponentRef, type Ref } from 'react';
+import { memo, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Avatar } from '../../Avatar';
 import { Text } from '../../Text';
@@ -39,6 +39,8 @@ export type LogbookNewestLogProps = {
   /** What the newest log alone would hide, or null. */
   story: string | null;
   note: NewestLogNote;
+  /** The videos on the log, at the card's trailing edge. A slot: it reads the network, this card does not. */
+  videos?: ReactNode;
   /** Left out when nobody has liked the log or replied to it. */
   social?: NewestLogSocial | null;
   /** The full history's row, or null where there is no sheet to open. */
@@ -57,6 +59,7 @@ export const LogbookNewestLog = memo(function LogbookNewestLog({
   place,
   story,
   note,
+  videos,
   social = null,
   seeAll,
 }: LogbookNewestLogProps) {
@@ -106,6 +109,7 @@ export const LogbookNewestLog = memo(function LogbookNewestLog({
             </PressableSurface>
           ) : null}
         </View>
+        {videos}
       </View>
       {seeAll ? (
         <PressableSurface

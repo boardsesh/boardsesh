@@ -162,6 +162,7 @@ describe('the stories of the player', () => {
     ['paused', 'Report videoReport MorganBlock Morgan'],
     ['at-gym', '40°Kilter Fullride · BlochausLikeCommentsCompare'],
     ['at-long-gym', 'Kilter Fullride · Boulderhalle am alten Güterbahnhof Berlin-Friedrichshain'],
+    ['yours-only-you', '40°Only you'],
     ['yours-no-board', '40°Kilter BoardLikeCommentsCompare'],
     ['yours-board-failed', 'Which board?That didn’t save. Try again.'],
     ['unnamed', '40°Kilter BoardLikeCommentsCompare'],

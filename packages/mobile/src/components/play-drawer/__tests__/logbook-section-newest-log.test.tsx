@@ -10,6 +10,7 @@ import type { LogbookEntry } from '@boardsesh/board-react';
 import type { CardAction } from '../../CardActionRow';
 
 // react-native isn't satisfiable under jsdom; stub the surface the card touches.
+vi.mock('../logbook/OwnLogVideos', () => import('../../../../test/log-videos-stub'));
 vi.mock('react-native', () => ({
   View: ({ children, testID }: { children?: ReactNode; testID?: string }) =>
     createElement('div', { 'data-testid': testID }, children),
@@ -139,6 +140,7 @@ function renderSection(options: RenderOptions = {}) {
   return render(
     createElement(LogbookSection, {
       climbUuid: 'climb-1',
+      climbName: 'Slow Burn',
       boardName: 'kilter',
       layoutId: 1,
       angle: 40,

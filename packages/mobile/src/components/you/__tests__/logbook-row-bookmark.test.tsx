@@ -8,6 +8,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bookmarkProps } from '../../../../test/climb-later-bookmark-stub';
 
 const shell = vi.hoisted(() => ({ renders: 0 }));
+vi.mock('../../climb-videos/use-row-videos', () => import('../../../../test/log-videos-stub'));
+vi.mock('../../climb-videos/LogVideoThumb', () => import('../../../../test/log-videos-stub'));
+vi.mock('../../climb-videos/use-log-extras', () => import('../../../../test/log-videos-stub'));
+vi.mock('../../climb-videos/use-log-videos', () => import('../../../../test/log-videos-stub'));
 vi.mock('react-native', () => ({
   Platform: { OS: 'android', select: (options: { default?: unknown }) => options.default },
   View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
@@ -17,7 +21,12 @@ vi.mock('react-native', () => ({
 const translation = { t: (key: string) => key, i18n: { language: 'en-US' } };
 vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
 vi.mock('../../../providers/theme-provider', () => ({
-  useTheme: () => ({ systemColors: {}, brandColors: { success: '#0a7' }, chartColors: {} }),
+  useTheme: () => ({
+    systemColors: {},
+    brandColors: { success: '#0a7' },
+    chartColors: {},
+    textStyles: { title3: { fontSize: 20 }, caption2: { fontSize: 11 } },
+  }),
 }));
 vi.mock('../../climb-later/ClimbLaterBookmark', () => import('../../../../test/climb-later-bookmark-stub'));
 vi.mock('../../attempts/use-log-menu', () => ({ useLogMenu: (menu: unknown) => menu }));

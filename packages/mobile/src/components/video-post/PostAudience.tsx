@@ -7,6 +7,7 @@ import { Icon } from '../Icon';
 import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
+import { audienceWord } from '../climb-videos/audience-word';
 import { climbLine } from '../video-compare/climb-line';
 import type { Audience } from './audience';
 import type { VideoPostTarget } from './video-post-target';
@@ -21,9 +22,9 @@ export function usePostHeading({ target, audience }: WhereItGoes): { title: stri
   // One line, after the grade and the angle. The card below has the whole sentence.
   const who = {
     everyone: t('post.everyone'),
-    followers: t('player.followers'),
-    'only-you': t('player.onlyYou'),
-    owner: t('player.onlyYou'),
+    followers: audienceWord('followers', t),
+    'only-you': audienceWord('only_me', t),
+    owner: audienceWord('only_me', t),
     wall: null,
     'like-log': null,
     unknown: null,

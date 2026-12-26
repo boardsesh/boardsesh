@@ -426,10 +426,8 @@
     "openGym": "Abrir {{gym}}",
     "like": "Me gusta",
     "likeOffline": "No tienes conexión. Para dar me gusta hace falta señal.",
-    "onlyYou": "Solo tú",
     "untilLog": "Solo tú hasta que esté en un registro",
     "logRefused": "Solo tú: tu registro no se ha guardado",
-    "followers": "Seguidores",
     "deleteBodyLog": "Se quita de {{climb}} para todo el mundo. Tu registro se queda, con sus me gusta y comentarios. Tu reel y tu original se quedan.",
     "stopBodyLog": "No saldrá en {{climb}}. Tu registro y el vídeo de tus fotos se quedan."
   },
@@ -731,9 +729,9 @@
     "cloud": "Solo en la nube",
     "both": "Dispositivo y nube",
     "missing": "Falta el archivo",
-    "shared": "Propuesto como beta",
+    "shared": "Publicado",
     "linked": "En el logbook",
-    "private": "Tus vídeos son privados hasta que decidas compartirlos. Elige dos para compararlos.",
+    "private": "Solo tú ves estos vídeos, salvo los que dicen «Publicado».",
     "angles": "Todos los ángulos",
     "date": "Filtrar por fecha",
     "allDates": "Quitar filtro de fecha",
@@ -775,7 +773,8 @@
     "move": "Cambiar bloque",
     "movePosted": "Un vídeo publicado se queda en su bloque.",
     "moved_one": "{{count}} vídeo movido a {{name}}",
-    "moved_other": "{{count}} vídeos movidos a {{name}}"
+    "moved_other": "{{count}} vídeos movidos a {{name}}",
+    "notHere": "Publicado, no está en este teléfono"
   },
   "archiveCompare": {
     "beta": "Comparar con otra beta",
@@ -970,6 +969,16 @@
     "whoTitle": "¿Dejar que lo vea más gente?",
     "opensEveryone": "Todo el mundo puede ver ese registro, así que todo el mundo podrá ver este vídeo.",
     "opensFollowers": "Tus seguidores pueden ver ese registro, así que podrán ver este vídeo.",
-    "opensUnknown": "No hemos podido comprobar quién ve ese registro. Quien pueda verlo podrá ver este vídeo."
+    "opensUnknown": "No hemos podido comprobar quién ve ese registro. Quien pueda verlo podrá ver este vídeo.",
+    "videos_one": "{{count}} vídeo",
+    "videos_other": "{{count}} vídeos",
+    "privateVideos_one": "{{count}} vídeo privado",
+    "privateVideos_other": "{{count}} vídeos privados",
+    "somePrivate_one": "{{videos}}, {{count}} privado",
+    "somePrivate_other": "{{videos}}, {{count}} privados",
+    "onlyYou": "Solo tú",
+    "followers": "Solo seguidores",
+    "play": "Reproducir vídeo",
+    "show": "Ver vídeos"
   }
 }

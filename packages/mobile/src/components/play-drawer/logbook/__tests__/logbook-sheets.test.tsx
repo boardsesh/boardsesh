@@ -52,6 +52,7 @@ const element = (fullLogbookClimb: Climb | null, noteTarget: LogbookNoteTarget |
     boardseshActive={false}
     onCloseFullLogbook={noop}
     onCloseNote={noop}
+    leaveClimb={noop}
   />
 );
 

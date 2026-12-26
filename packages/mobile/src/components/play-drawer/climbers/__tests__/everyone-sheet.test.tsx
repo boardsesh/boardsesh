@@ -9,6 +9,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Climb } from '@boardsesh/shared-schema';
 
+vi.mock('../../../climb-videos/ClimbLogVideos', () => import('../../../../../test/log-videos-stub'));
+vi.mock('../use-climber-videos', () => import('../../../../../test/log-videos-stub'));
 vi.mock('react-native', async () => (await import('./helpers/native-stubs')).reactNative);
 vi.mock('react-i18next', () => import('./helpers/english'));
 vi.mock('../../../Text', async () => (await import('./helpers/native-stubs')).text);
@@ -159,7 +161,7 @@ let client: QueryClient;
 type SheetProps = Partial<Parameters<typeof EveryoneSheet>[0]>;
 
 function renderSheet(overrides: SheetProps = {}) {
-  const handlers = { onClose: vi.fn(), onOpenProfile: vi.fn(), onSignIn: vi.fn() };
+  const handlers = { onClose: vi.fn(), onOpenProfile: vi.fn(), onSignIn: vi.fn(), leaveClimb: vi.fn() };
   const element = (props: SheetProps) => (
     <QueryClientProvider client={client}>
       <EveryoneSheet visible climb={climb} boardName="kilter" angle={40} isAuthenticated {...handlers} {...props} />

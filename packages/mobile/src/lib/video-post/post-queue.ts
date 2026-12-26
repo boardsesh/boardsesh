@@ -101,6 +101,7 @@ const startOver = (post: VideoPost, newId: string, startedOver: boolean): VideoP
     asked: false,
     handedOver: false,
     startedOver,
+    earlierIds: [...post.earlierIds, post.id],
   },
 ];
 

@@ -28,6 +28,7 @@ export type ClimbersCardViewProps = {
   words: LogWords;
   onPressEntry: (entry: ClimberEntry) => void;
   renderSocial?: (entry: ClimberEntry) => ReactNode;
+  renderVideos?: (entry: ClimberEntry) => ReactNode;
   onSeeAll: () => void;
 };
 
@@ -66,6 +67,7 @@ export const ClimbersCardView = memo(function ClimbersCardView({
   words,
   onPressEntry,
   renderSocial,
+  renderVideos,
   onSeeAll,
 }: ClimbersCardViewProps) {
   const { t, i18n } = useTranslation('session');
@@ -97,6 +99,7 @@ export const ClimbersCardView = memo(function ClimbersCardView({
           words={words}
           onPress={onPressEntry}
           renderSocial={renderSocial}
+          renderVideos={renderVideos}
         />
       ))}
       {quiet.length > 0 ? (

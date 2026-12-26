@@ -30,7 +30,6 @@ const untouched = () => ({
   focused: true,
   /** A server that puts videos on logs. Off, the pages are as they were before. */
   canChangeLog: false,
-  whoWatches: null as string | null,
   /** The videos whose pages were drawn, once for each time. */
   drawn: [] as string[],
   /** This phone's queue, and the server's list for the climb. */
@@ -73,6 +72,8 @@ const untouched = () => ({
   shared: [] as unknown[],
   dismissed: 'dismissed',
   still: null as string | null,
+  /** "Only you" or "Followers", by the id of the climber's own video. */
+  audiences: new Map<string, string>(),
   me: { username: 'Robin', avatarUrl: 'robin.jpg' },
   isOffline: false,
   reduceMotion: false,
@@ -305,9 +306,9 @@ export const modules = {
   },
   /** And Change log. */
   changeLog: {
-    useChangeLog: ({ logUuid, isMine, stage }: ShownVideo) => ({
+    useChangeLog: ({ id, logUuid, isMine, stage }: ShownVideo) => ({
       logUuid,
-      whoWatches: app.whoWatches,
+      whoWatches: app.audiences.get(id) ?? null,
       open: isMine && stage.kind === 'live' && app.canChangeLog ? () => app.done.push('change the log') : null,
       isOpen: false,
       sheet: null,

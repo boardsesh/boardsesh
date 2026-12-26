@@ -29,15 +29,7 @@ vi.mock('../../AccessibleTextInput', async () => {
   const { TextInput } = await import('react-native');
   return { AccessibleTextInput: TextInput };
 });
-vi.mock('../../../hooks/use-bold-text', () => ({ useBoldText: () => false }));
-vi.mock('../../PressableSurface', async () => {
-  const { Pressable } = await import('react-native');
-  const { createElement } = await import('react');
-  return {
-    PressableSurface: (props: React.ComponentProps<typeof Pressable>) =>
-      createElement(Pressable, { ...props, onPress: props.disabled ? undefined : props.onPress }),
-  };
-});
+import './helpers/logbook-list-stubs';
 import { render, act } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

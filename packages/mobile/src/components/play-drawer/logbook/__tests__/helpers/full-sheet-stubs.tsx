@@ -7,6 +7,7 @@ import type { NoteDrafts } from '../../use-note-drafts';
 import type { LogbookNoteTarget } from '../../use-logbook-note-sheet';
 
 vi.mock('react-native', async () => (await import('../../../climbers/__tests__/helpers/native-stubs')).reactNative);
+vi.mock('../../use-own-log-videos', () => import('../../../../../../test/log-videos-stub'));
 vi.mock('react-i18next', () => import('../../../climbers/__tests__/helpers/english'));
 vi.mock('../../../../Text', async () => (await import('../../../climbers/__tests__/helpers/native-stubs')).text);
 vi.mock('../../../../Icon', async () => (await import('../../../climbers/__tests__/helpers/native-stubs')).icon);

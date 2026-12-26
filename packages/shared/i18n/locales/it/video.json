@@ -426,10 +426,8 @@
     "openGym": "Apri {{gym}}",
     "like": "Mi piace",
     "likeOffline": "Sei offline. Per mettere mi piace serve segnale.",
-    "onlyYou": "Solo tu",
     "untilLog": "Solo tu, finché non è su una registrazione",
     "logRefused": "Solo tu: la tua registrazione non è stata salvata",
-    "followers": "Follower",
     "deleteBodyLog": "Sparisce da {{climb}} per tutti. La tua registrazione resta, con i suoi like e commenti. Il tuo reel e il tuo originale restano.",
     "stopBodyLog": "Non andrà su {{climb}}. La tua registrazione e il video nelle tue foto restano."
   },
@@ -731,9 +729,9 @@
     "cloud": "Solo nel cloud",
     "both": "Dispositivo e cloud",
     "missing": "File mancante",
-    "shared": "Proposto come beta",
+    "shared": "Pubblicato",
     "linked": "Nel diario",
-    "private": "I tuoi video restano privati finché non scegli di condividerli. Selezionane due per confrontarli.",
+    "private": "Li vedi solo tu, tranne quelli con scritto «Pubblicato».",
     "angles": "Tutte le inclinazioni",
     "date": "Filtra per data",
     "allDates": "Rimuovi filtro data",
@@ -775,7 +773,8 @@
     "move": "Cambia blocco",
     "movePosted": "Un video pubblicato resta sul suo blocco.",
     "moved_one": "{{count}} video spostato su {{name}}",
-    "moved_other": "{{count}} video spostati su {{name}}"
+    "moved_other": "{{count}} video spostati su {{name}}",
+    "notHere": "Pubblicato, non su questo telefono"
   },
   "archiveCompare": {
     "beta": "Confronta con una beta",
@@ -970,6 +969,16 @@
     "whoTitle": "Farlo vedere a più persone?",
     "opensEveryone": "Tutti possono vedere quella registrazione, quindi tutti potranno vedere questo video.",
     "opensFollowers": "I tuoi follower possono vedere quella registrazione, quindi potranno vedere questo video.",
-    "opensUnknown": "Non siamo riusciti a controllare chi vede quella registrazione. Chi la vede potrà vedere questo video."
+    "opensUnknown": "Non siamo riusciti a controllare chi vede quella registrazione. Chi la vede potrà vedere questo video.",
+    "videos_one": "{{count}} video",
+    "videos_other": "{{count}} video",
+    "privateVideos_one": "{{count}} video privato",
+    "privateVideos_other": "{{count}} video privati",
+    "somePrivate_one": "{{videos}}, {{count}} privato",
+    "somePrivate_other": "{{videos}}, {{count}} privati",
+    "onlyYou": "Solo tu",
+    "followers": "Solo i follower",
+    "play": "Riproduci video",
+    "show": "Mostra i video"
   }
 }

@@ -426,10 +426,8 @@
     "openGym": "Open {{gym}}",
     "like": "Like",
     "likeOffline": "You’re offline. A like needs signal.",
-    "onlyYou": "Only you",
     "untilLog": "Only you until it’s on a log",
     "logRefused": "Only you: your log didn’t save",
-    "followers": "Followers",
     "deleteBodyLog": "It comes off {{climb}} for everyone. Your log stays, with its likes and comments. Your reel and your original stay.",
     "stopBodyLog": "It won’t go on {{climb}}. Your log and the one in your photos stay."
   },
@@ -731,9 +729,9 @@
     "cloud": "Cloud only",
     "both": "Device and cloud",
     "missing": "File missing",
-    "shared": "Submitted for beta",
+    "shared": "Posted",
     "linked": "In logbook",
-    "private": "Your videos stay private until you choose to share. Select two to compare.",
+    "private": "Only you see these, except those marked Posted.",
     "angles": "All angles",
     "date": "Filter by date",
     "allDates": "Clear date filter",
@@ -775,7 +773,8 @@
     "move": "Change climb",
     "movePosted": "A posted video stays on its climb.",
     "moved_one": "{{count}} video moved to {{name}}",
-    "moved_other": "{{count}} videos moved to {{name}}"
+    "moved_other": "{{count}} videos moved to {{name}}",
+    "notHere": "Posted, not on this phone"
   },
   "archiveCompare": {
     "beta": "Compare with beta",
@@ -970,6 +969,16 @@
     "whoTitle": "Let more people watch?",
     "opensEveryone": "Everyone can see that log, so everyone can watch this video.",
     "opensFollowers": "Your followers can see that log, so they can watch this video.",
-    "opensUnknown": "We couldn’t check who can see that log. Whoever can will be able to watch this video."
+    "opensUnknown": "We couldn’t check who can see that log. Whoever can will be able to watch this video.",
+    "videos_one": "{{count}} video",
+    "videos_other": "{{count}} videos",
+    "privateVideos_one": "{{count}} private video",
+    "privateVideos_other": "{{count}} private videos",
+    "somePrivate_one": "{{videos}}, {{count}} private",
+    "somePrivate_other": "{{videos}}, {{count}} private",
+    "onlyYou": "Only you",
+    "followers": "Followers",
+    "play": "Play video",
+    "show": "Show videos"
   }
 }

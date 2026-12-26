@@ -197,10 +197,13 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'HoldHeatmap',
   'HoldOutlines',
   'IncomingFollowRequests',
+  // The videos on logs: behind the same flag as videos on climbs.
+  'LogExtras',
   'LogVideoCounts', // Asked when somebody taps Delete on a log, which no capture flow does.
   // Captures use a dev client: expo-updates is disabled, so no rollout lookup runs.
   'MobileReleaseStatus',
   'MyAppBugReports', // Only the user drawer's /bug-reports destination; no capture flow opens it.
+  'OwnClimbVideo', // A posted attempt on this phone that a list doesn't have (hosted-beta flag, off in every capture).
   'PrivacyRelationship',
   'ProfilePrivacy',
   'ProposalReportReleaseContexts', // Only expanded report reasons for scoped admins.

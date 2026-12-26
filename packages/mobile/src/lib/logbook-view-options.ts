@@ -17,6 +17,8 @@ export type LogbookViewOptions = {
   gradeStrip: boolean;
   /** Row: the time of each climb (the header already has the range). */
   tickTime: boolean;
+  /** Row: a small picture of the videos on that log. Off asks the server nothing about them. */
+  videos: boolean;
 };
 
 export type LogbookViewOptionKey = keyof LogbookViewOptions;
@@ -27,6 +29,7 @@ export const DEFAULT_LOGBOOK_VIEW_OPTIONS: Readonly<LogbookViewOptions> = Object
   headerSocial: true,
   gradeStrip: false,
   tickTime: false,
+  videos: true,
 });
 
 export const LOGBOOK_VIEW_OPTION_KEYS: readonly LogbookViewOptionKey[] = [
@@ -35,6 +38,7 @@ export const LOGBOOK_VIEW_OPTION_KEYS: readonly LogbookViewOptionKey[] = [
   'headerSocial',
   'gradeStrip',
   'tickTime',
+  'videos',
 ];
 
 type OptionsStorage = Pick<ReturnType<typeof createMMKV>, 'getBoolean' | 'set' | 'clearAll'>;

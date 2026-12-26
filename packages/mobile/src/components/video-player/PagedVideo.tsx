@@ -386,8 +386,7 @@ export const PagedVideo = memo(function PagedVideo({
     };
     const isSaidOnStage = source.kind === 'nothing';
     // What others see of the board only matters while others see the video.
-    const others = [whoWatches, where?.note].filter(Boolean).join(' · ');
-    const note = own ? own.note : others || why;
+    const note = own ? own.note : (where?.note ?? why);
     const startCompare = canPlay && !review ? compare.start : null;
     const gym = where?.gym;
     // An admin is in the middle of a queue of reports, and would lose their place in it.
@@ -412,6 +411,7 @@ export const PagedVideo = memo(function PagedVideo({
           face={face}
           climbName={climb.name}
           climbLine={line}
+          audience={whoWatches}
           onOpenClimb={climbSheet.open}
           place={where?.place ?? null}
           gym={openGym()}

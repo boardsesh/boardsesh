@@ -426,10 +426,8 @@
     "openGym": "Ouvrir {{gym}}",
     "like": "J’aime",
     "likeOffline": "Tu es hors ligne. Il faut du réseau pour aimer une vidéo.",
-    "onlyYou": "Toi seulement",
     "untilLog": "Toi seulement, tant qu’elle n’est pas sur une entrée",
     "logRefused": "Toi seulement : ton entrée n’a pas été enregistrée",
-    "followers": "Abonnés",
     "deleteBodyLog": "Elle disparaît de {{climb}} pour tout le monde. Ton entrée reste, avec ses likes et ses commentaires. Ton reel et ton original restent.",
     "stopBodyLog": "Elle n’ira pas sur {{climb}}. Ton entrée et la vidéo de tes photos restent."
   },
@@ -731,9 +729,9 @@
     "cloud": "Dans le cloud uniquement",
     "both": "Appareil et cloud",
     "missing": "Fichier introuvable",
-    "shared": "Proposé en beta",
+    "shared": "Publiée",
     "linked": "Dans le carnet",
-    "private": "Tes vidéos restent privées jusqu’à ce que tu les partages. Choisis-en deux pour les comparer.",
+    "private": "Toi seul·e vois ces vidéos, sauf celles marquées « Publiée ».",
     "angles": "Tous les angles",
     "date": "Filtrer par date",
     "allDates": "Retirer le filtre de date",
@@ -775,7 +773,8 @@
     "move": "Changer de bloc",
     "movePosted": "Une vidéo publiée reste sur son bloc.",
     "moved_one": "{{count}} vidéo déplacée vers {{name}}",
-    "moved_other": "{{count}} vidéos déplacées vers {{name}}"
+    "moved_other": "{{count}} vidéos déplacées vers {{name}}",
+    "notHere": "Publiée, absente de ce téléphone"
   },
   "archiveCompare": {
     "beta": "Comparer avec une beta",
@@ -970,6 +969,16 @@
     "whoTitle": "La montrer à plus de monde ?",
     "opensEveryone": "Tout le monde peut voir cette entrée, donc tout le monde pourra voir cette vidéo.",
     "opensFollowers": "Tes abonnés peuvent voir cette entrée, donc ils pourront voir cette vidéo.",
-    "opensUnknown": "On n’a pas pu vérifier qui voit cette entrée. Les personnes qui la voient pourront voir cette vidéo."
+    "opensUnknown": "On n’a pas pu vérifier qui voit cette entrée. Les personnes qui la voient pourront voir cette vidéo.",
+    "videos_one": "{{count}} vidéo",
+    "videos_other": "{{count}} vidéos",
+    "privateVideos_one": "{{count}} vidéo privée",
+    "privateVideos_other": "{{count}} vidéos privées",
+    "somePrivate_one": "{{videos}}, dont {{count}} privée",
+    "somePrivate_other": "{{videos}}, dont {{count}} privées",
+    "onlyYou": "Toi uniquement",
+    "followers": "Abonnés uniquement",
+    "play": "Lire la vidéo",
+    "show": "Voir les vidéos"
   }
 }

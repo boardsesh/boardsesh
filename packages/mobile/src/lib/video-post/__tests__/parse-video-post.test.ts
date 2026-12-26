@@ -22,6 +22,7 @@ const saved: VideoPost = {
   asked: true,
   handedOver: true,
   startedOver: true,
+  earlierIds: ['3f2504e0-4f89-41d3-9a0c-0305e82c3300'],
   mobileData: 'allowed',
 };
 const BLUR = { id: 'layer-1', kind: 'blur', version: 1, content: {} };
@@ -108,7 +109,7 @@ describe('parseVideoPosts', () => {
 
   it('reads the rest of a post that lost its progress and choices', () => {
     const lost = { percent: undefined, landed: undefined, asked: undefined, handedOver: undefined, isCut: undefined };
-    expect(parse({ ...saved, ...lost, startedOver: undefined, mobileData: undefined })).toEqual([
+    expect(parse({ ...saved, ...lost, startedOver: undefined, earlierIds: undefined, mobileData: undefined })).toEqual([
       {
         ...saved,
         percent: 0,
@@ -117,6 +118,7 @@ describe('parseVideoPosts', () => {
         asked: true,
         handedOver: false,
         startedOver: false,
+        earlierIds: [],
         mobileData: 'unasked',
         // Nor whether the file is a cut: Instagram must not get more than was kept.
         isCut: false,
@@ -126,6 +128,12 @@ describe('parseVideoPosts', () => {
       percent: 99,
       landed: saved.bytes,
     });
+  });
+
+  it('reads only ids as the earlier names of a post', () => {
+    const earlierIds = [saved.id, '../secret', 7, null];
+    expect(parse({ ...saved, earlierIds })).toEqual([{ ...saved, earlierIds: [saved.id] }]);
+    expect(parse({ ...saved, earlierIds: 'a' })).toEqual([{ ...saved, earlierIds: [] }]);
   });
 
   it('keeps the first of two posts with one id', () => {

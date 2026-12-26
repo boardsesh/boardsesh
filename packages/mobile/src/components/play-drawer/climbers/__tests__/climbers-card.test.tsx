@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET_CLIMB_LOGS } from '@boardsesh/graphql/operations';
 
+vi.mock('../use-climber-videos', () => import('../../../../../test/log-videos-stub'));
 vi.mock('react-native', async () => (await import('./helpers/native-stubs')).reactNative);
 vi.mock('react-i18next', () => import('./helpers/english'));
 vi.mock('../../../Text', async () => (await import('./helpers/native-stubs')).text);

@@ -13,6 +13,7 @@ import { usePrivacySettings } from '../../lib/graphql/hooks/use-privacy';
 import { setClimbVideoLog } from '../../lib/video-post/climb-video-requests';
 import { useConfirm } from '../../providers/dialog-provider';
 import { useClimbLogs } from '../climb-videos/use-climb-logs';
+import { audienceWord } from '../climb-videos/audience-word';
 import { opensUpTo } from '../climb-videos/who-watches';
 import type { LogAudience } from '../video-post/audience';
 import { useIsLogRefused } from '../video-post/use-is-log-refused';
@@ -120,8 +121,8 @@ export function useChangeLog(video: ShownVideo, generation: number, canChange: b
   };
   const whoWatches: Record<VideoAudience, string | null> = {
     'no-log': isRefused ? t('player.logRefused') : t('player.untilLog'),
-    only_me: t('player.onlyYou'),
-    followers: t('player.followers'),
+    only_me: audienceWord('only_me', t),
+    followers: audienceWord('followers', t),
     public: null,
     unknown: null,
   };

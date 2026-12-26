@@ -79,6 +79,7 @@ function parsePost(stored: unknown, owner: string): VideoPost | null {
     asked: saved.asked !== false,
     handedOver: saved.handedOver === true,
     startedOver: saved.startedOver === true,
+    earlierIds: Array.isArray(saved.earlierIds) ? saved.earlierIds.filter(isId) : [],
     mobileData: mobileData === 'allowed' || mobileData === 'wait' ? mobileData : 'unasked',
   };
 }

@@ -77,7 +77,7 @@ describe('useClimbersSheets', () => {
   it('says where a thread was opened from and whether the log has a note, and nothing else', () => {
     const { result } = renderSheets();
     act(() => result.current.cardActions.onOpenThread(serverLog('Mika', { comment: 'Heel hook.' }), 'card', 'climb-1'));
-    act(() => result.current.openOwnThread(serverLog('me'), 'climb-1'));
+    act(() => result.current.ownLogActions.onOpenThread(serverLog('me'), 'climb-1'));
     expect(analytics.track.mock.calls).toEqual([
       ['Climb Log Thread Opened', { surface: 'card', hasNote: true }],
       ['Climb Log Thread Opened', { surface: 'own_log', hasNote: false }],
