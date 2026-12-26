@@ -30,6 +30,17 @@ describe('a send that stays in their own photos', () => {
     return Object.assign(asked, { view });
   };
 
+  it('redraws the cover only when the linked file changes on a fresh archive read', () => {
+    const view = render(<Saved clips={[linked]} />);
+    tap('Choose sends to post');
+    expect(screen.getByText('far cover 0')).toBeTruthy();
+    phone.still.mockClear();
+    view.rerender(<Saved clips={[{ ...linked, libraryItem: new LibraryItem('original') }]} />);
+    expect(phone.still).not.toHaveBeenCalled();
+    view.rerender(<Saved clips={[{ ...linked, libraryItem: new LibraryItem('replacement') }]} />);
+    expect(phone.still.mock.calls).toEqual([['far']]);
+  });
+
   it('opens the editor once it is here, on the video the way it is now', async () => {
     const [video] = setUp();
     act(() => video.progress(0.3));
@@ -170,7 +181,11 @@ describe('a send that stays in their own photos', () => {
     const replacement: Attempt = { ...linked, isKept: true, libraryItem: new LibraryItem(2) };
     Object.assign(archive.links, { latest: async () => replacement });
     if (when === 'after') {
+      expect(screen.getByText(/far cover/)).toBeTruthy();
+      phone.still.mockClear();
       asked.view.rerender(<Saved clips={[replacement]} />);
+      expect(screen.queryByText(/far cover/)).toBeNull();
+      expect(phone.still).not.toHaveBeenCalled();
     }
     tap('View post and sharing options');
     if (when === 'before') {

@@ -328,11 +328,16 @@ describe('the log of an approved video', () => {
     const page = open();
     select();
     phone.posts = [{ id: 'one', uri: 'kept' }];
-    phone.queue.mockImplementationOnce(async ({ selected: [item], onQueued }) =>
-      onQueued({ ...item, on: await item.log.settle(), postId: 'one', queueUri: 'kept' }),
-    );
+    phone.queue.mockImplementationOnce(async ({ selected: [item], onQueued }) => {
+      const on = await item.log.settle();
+      const climb = { ...on.target.climb, angle: 55, isMirror: true };
+      const posted = { ...on, target: { ...on.target, climb } };
+      onQueued({ ...item, on: posted, postId: 'one', queueUri: 'kept' });
+    });
     await act(async () => tap('Post selected (1)'));
+    expect(screen.getByText('Mountain a · kilter · 55° · Mirrored')).toBeTruthy();
     page.rerender(<Saved clips={[clip('a', { postId: 'one', tickUuid: 'log-a', angle: 55, isMirror: true })]} />);
+    expect(screen.getByText('Mountain a · kilter · 55° · Mirrored')).toBeTruthy();
     expect(screen.getByText('View post and sharing options')).toBeTruthy();
     expect(screen.queryByText('Review send for beta')).toBeNull();
   });
