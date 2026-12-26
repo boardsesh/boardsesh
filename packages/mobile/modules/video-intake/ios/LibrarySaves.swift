@@ -17,7 +17,8 @@ struct LibrarySaves {
         guard LibraryAccess.now.canRead else { throw LibraryFailure.access }
         let note = try note(for: key)
         // The app was ended after Photos took the video, and before anybody stored its link.
-        if let known = (try? String(contentsOf: note, encoding: .utf8)).flatMap({ LibraryVideos.find([$0])[$0] }) { return known }
+        let reserved = (try? String(contentsOf: note, encoding: .utf8)) ?? ""
+        if !reserved.isEmpty, let known = Self.wait(for: reserved) { return known }
         let file = try Self.ownFile(uri)
         do {
             try FileManager.default.createDirectory(at: journal, withIntermediateDirectories: true)
@@ -34,8 +35,17 @@ struct LibrarySaves {
             guard let id, let asset = LibraryVideos.find([id])[id] else { throw LibraryFailure.unavailable }
             return asset
         } catch {
-            throw LibraryFailure.classify(error)
+            throw LibraryFailure.classify(error, isOffline: LibraryFailure.noNetworkNeeded)
         }
+    }
+
+    /// Photos can still be taking in a video whose save nobody waits for any more.
+    private static func wait(for id: String) -> PHAsset? {
+        for _ in 0..<20 {
+            if let asset = LibraryVideos.find([id])[id] { return asset }
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        return LibraryVideos.find([id])[id]
     }
 
     func saved(key: String) throws {
@@ -52,7 +62,7 @@ struct LibrarySaves {
                     .placeholderForCreatedAssetCollection.localIdentifier
             }
         } catch {
-            throw LibraryFailure.classify(error)
+            throw LibraryFailure.classify(error, isOffline: LibraryFailure.noNetworkNeeded)
         }
         guard let id else { throw LibraryFailure.unavailable }
         return id
@@ -73,7 +83,7 @@ struct LibrarySaves {
                 request?.removeAssets(videos(remove) as NSArray)
             }
         } catch {
-            throw LibraryFailure.classify(error)
+            throw LibraryFailure.classify(error, isOffline: LibraryFailure.noNetworkNeeded)
         }
         return true
     }

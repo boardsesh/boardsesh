@@ -5,12 +5,13 @@ private let progressEvent = "onVideoOpenProgress"
 
 public final class VideoLibraryModule: Module {
     private let saves = LibrarySaves()
+    private let run = UUID()
     private var prompts: LibraryPrompts?
 
     // The library answers on the thread that asks, and Expo's own is shared by every module.
     private let work = DispatchQueue(label: "com.boardsesh.video-library.work", qos: .userInitiated, attributes: .concurrent)
-    // Two saves with one key must not overtake each other.
-    private let writing = DispatchQueue(label: "com.boardsesh.video-library.writing", qos: .userInitiated)
+    // Two saves with one key must not overtake each other, also when the JS was reloaded in between.
+    private static let writing = DispatchQueue(label: "com.boardsesh.video-library.writing", qos: .userInitiated)
 
     public func definition() -> ModuleDefinition {
         Name("BoardseshVideoLibrary")
@@ -60,13 +61,13 @@ public final class VideoLibraryModule: Module {
 
         AsyncFunction("open") { (handle: String, link: String, network: Bool) async throws -> [String: Any] in
             try await self.coded {
-                try await OpenVideos.shared.open(handle, link: link, network: network) { fraction in
+                try await OpenVideos.shared.open(handle, owner: self.run, link: link, network: network) { fraction in
                     self.sendEvent(progressEvent, ["handle": handle, "fraction": fraction])
                 }
             }
         }
 
-        AsyncFunction("release") { (handle: String) in OpenVideos.shared.release(handle) }
+        AsyncFunction("release") { (handle: String) in OpenVideos.shared.release(handle, owner: self.run) }
 
         AsyncFunction("held") { (_: String) -> [String] in [] }
 
@@ -75,24 +76,24 @@ public final class VideoLibraryModule: Module {
         AsyncFunction("room") { () -> [String: Int]? in nil }
 
         AsyncFunction("save") { (key: String, uri: String, takenMs: Double, _: String, promise: Promise) in
-            self.perform(on: self.writing, promise) {
+            self.perform(on: Self.writing, promise) {
                 LibraryVideos.describe(try self.saves.save(key: key, uri: uri, takenMs: takenMs))
             }
         }
 
         AsyncFunction("saved") { (key: String, promise: Promise) in
-            self.perform(on: self.writing, promise) {
+            self.perform(on: Self.writing, promise) {
                 try self.saves.saved(key: key)
                 return nil
             }
         }
 
         AsyncFunction("makeAlbum") { (title: String, promise: Promise) in
-            self.perform(on: self.writing, promise) { try self.saves.makeAlbum(title) }
+            self.perform(on: Self.writing, promise) { try self.saves.makeAlbum(title) }
         }
 
         AsyncFunction("fillAlbum") { (album: String, add: [String], remove: [String], promise: Promise) in
-            self.perform(on: self.writing, promise) { try self.saves.fillAlbum(album, add: add, remove: remove) }
+            self.perform(on: Self.writing, promise) { try self.saves.fillAlbum(album, add: add, remove: remove) }
         }
 
         AsyncFunction("sharedIds") { (links: [String], promise: Promise) in
@@ -104,7 +105,7 @@ public final class VideoLibraryModule: Module {
         }
 
         OnDestroy {
-            OpenVideos.shared.releaseAll()
+            OpenVideos.shared.releaseAll(of: self.run)
             let open = self.prompts
             Task { @MainActor in open?.close() }
         }
@@ -121,7 +122,7 @@ public final class VideoLibraryModule: Module {
     private func perform(on queue: DispatchQueue, _ promise: Promise, _ body: @escaping () throws -> Any?) {
         queue.async {
             do { promise.resolve(try body()) } catch {
-                promise.reject(LibraryFailure.classify(error).rawValue, "The library did not answer")
+                promise.reject(LibraryFailure.classify(error, isOffline: LibraryFailure.noNetworkNeeded).rawValue, "The library did not answer")
             }
         }
     }
@@ -130,7 +131,7 @@ public final class VideoLibraryModule: Module {
         do { return try await body() } catch {
             throw Exception(
                 name: "VideoLibraryException", description: "The library did not answer",
-                code: LibraryFailure.classify(error).rawValue
+                code: LibraryFailure.classify(error, isOffline: LibraryFailure.noNetworkNeeded).rawValue
             )
         }
     }

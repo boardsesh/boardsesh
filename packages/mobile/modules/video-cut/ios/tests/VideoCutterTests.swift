@@ -217,6 +217,9 @@ private func testErrors() {
     expect(VideoCutError.from(NSError(domain: AVFoundationErrorDomain, code: -11800)).code == "ERR_CUT", "a plain failure")
     expect(VideoCutError.from(nil).code == "ERR_CUT", "no error at all")
     let plain = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)
+    let named = NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError, userInfo: [NSFilePathErrorKey: "/a/IMG_1234.MOV"])
+    let reason = "\(VideoCutError.from(named))"
+    expect(!reason.contains("IMG_1234") && reason.contains("257"), "a reason with the name of a file: \(reason)")
     for (failure, want) in [(plain, "ERR_SNAPSHOT"), (nested, "ERR_NO_SPACE"), (VideoCutError.source(""), "ERR_SOURCE")]
         as [(Error, String)] {
         let got = VideoCutError.from(failure, else: VideoCutError.snapshot).code

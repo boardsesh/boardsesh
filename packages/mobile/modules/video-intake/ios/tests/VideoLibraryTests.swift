@@ -76,6 +76,16 @@ enum VideoLibraryTests {
         check(LibraryFailure.classify(CocoaError(.fileWriteOutOfSpace), isOffline: online) == .full)
         check(LibraryFailure.classify(IntakeFailure.lost, isOffline: online) == .unreadable)
         check(LibraryFailure.classify(nil, isOffline: { true }) == .offline)
+        check(LibraryFailure.classify(CancellationError(), isOffline: { true }) == .cancelled)
+        // No signal, and still not to blame.
+        for refused in [PHPhotosError.accessRestricted, .accessUserDenied] {
+            let error = NSError(domain: "Some", code: 1, userInfo: [
+                NSUnderlyingErrorKey: NSError(domain: PHPhotosErrorDomain, code: refused.rawValue),
+            ])
+            check(LibraryFailure.classify(error, isOffline: { true }) == .access, "\(refused)")
+        }
+        let invalid = NSError(domain: PHPhotosErrorDomain, code: PHPhotosError.invalidResource.rawValue)
+        check(LibraryFailure.classify(invalid, isOffline: LibraryFailure.noNetworkNeeded) == .unreadable)
     }
 
     private static func speed(_ scratch: URL) async throws {
@@ -108,25 +118,36 @@ enum VideoLibraryTests {
         }
         let several = await code { _ = try await RealSpeed.video(of: two, makeFile: never) }
         check(several == .unreadable, "\(String(describing: several))")
+
+        let stopped = scratch.appendingPathComponent("stopped.mov")
+        let part = try await slowMotion(of: clip, from: 1, to: 5)
+        let copying = Task { try await RealSpeed.video(of: part) { stopped } }
+        copying.cancel()
+        let end = await code { _ = try await copying.value }
+        check(end == nil || end == .cancelled, "\(String(describing: end))")
+        check(!files.fileExists(atPath: stopped.path), "left a copy that nobody waits for")
     }
 
     /// Nothing here may reach a library, or make macOS ask for one.
     private static func withoutAccess(_ scratch: URL) async throws {
         guard !LibraryAccess.now.canRead else { return print("Skipped: this Mac lets the tests read its library") }
         let saves = LibrarySaves(support: scratch)
+        let (old, new) = (UUID(), UUID())
         let clip = try await makeClip(in: scratch, seconds: 1)
         let save = await code { _ = try saves.save(key: UUID().uuidString, uri: clip.absoluteString, takenMs: 0) }
         let album = await code { _ = try saves.makeAlbum("Boardsesh") }
         let fill = await code { _ = try saves.fillAlbum("id", add: [], remove: []) }
-        let open = await code { _ = try await OpenVideos.shared.open("one", link: "ph://1", network: false) { _ in } }
+        let open = await code { _ = try await OpenVideos.shared.open("one", owner: new, link: "ph://1", network: false) { _ in } }
         check([save, album, fill, open] == [.access, .access, .access, .access], "\([save, album, fill, open])")
         check(!files.fileExists(atPath: saves.journal.path), "a note without a save")
         check(LibraryVideos.look(["ph://1"]).first?["state"] as? String == "access")
         check(LibraryVideos.chosenInThePrompt().isEmpty && LibraryVideos.find(["1"]).isEmpty)
 
         // A release that overtakes its opening still counts.
-        OpenVideos.shared.release("two")
-        let late = await code { _ = try await OpenVideos.shared.open("two", link: "ph://1", network: false) { _ in } }
+        OpenVideos.shared.release("two", owner: new)
+        // The JS that was there before the reload goes away late, and has no say over the new one's.
+        OpenVideos.shared.releaseAll(of: old)
+        let late = await code { _ = try await OpenVideos.shared.open("two", owner: new, link: "ph://1", network: false) { _ in } }
         check(late == .cancelled, "\(String(describing: late))")
     }
 

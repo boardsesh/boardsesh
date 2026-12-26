@@ -21,7 +21,7 @@ enum LibraryStills {
             try jpeg.write(to: file, options: .atomic)
             return file
         } catch {
-            throw LibraryFailure.classify(error)
+            throw LibraryFailure.classify(error, isOffline: LibraryFailure.noNetworkNeeded)
         }
     }
 
@@ -62,9 +62,9 @@ enum LibraryStills {
     }
 
     private static func frame(of link: String, at seconds: Double, edge: Int) async throws -> UIImage {
-        let handle = UUID().uuidString
-        let opened = try await OpenVideos.shared.open(handle, link: link, network: false) { _ in }
-        defer { OpenVideos.shared.release(handle) }
+        let (handle, owner) = (UUID().uuidString, UUID())
+        let opened = try await OpenVideos.shared.open(handle, owner: owner, link: link, network: false) { _ in }
+        defer { OpenVideos.shared.release(handle, owner: owner) }
         guard let uri = opened["uri"] as? String, let asset = OpenVideos.shared.asset(for: uri) else {
             throw LibraryFailure.unreadable
         }
@@ -76,7 +76,7 @@ enum LibraryStills {
         do {
             return UIImage(cgImage: try await generator.image(at: CMTime(seconds: seconds, preferredTimescale: 600)).image)
         } catch {
-            throw LibraryFailure.classify(error)
+            throw LibraryFailure.classify(error, isOffline: LibraryFailure.noNetworkNeeded)
         }
     }
 }

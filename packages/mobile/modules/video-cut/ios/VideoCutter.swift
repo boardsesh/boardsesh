@@ -52,8 +52,15 @@ enum VideoCutError: Error {
                 next = error.userInfo[NSUnderlyingErrorKey] as? NSError
             }
         }
-        guard let error = failure as NSError? else { return plain("The video could not be exported") }
-        return plain("\(error.localizedDescription) (\(error.domain) \(error.code))")
+        // Never the system's own words. They can hold the file name of a video in the climber's library, and
+        // this text goes into crash reports.
+        var codes: [String] = []
+        next = failure as NSError?
+        while let error = next, codes.count < 6 {
+            codes.append("\(error.domain) \(error.code)")
+            next = error.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return plain(codes.isEmpty ? "The video could not be exported" : codes.joined(separator: ", "))
     }
 }
 

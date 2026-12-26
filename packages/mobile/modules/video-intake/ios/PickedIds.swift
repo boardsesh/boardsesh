@@ -15,7 +15,7 @@ final class PickedIds: @unchecked Sendable {
         lock.withLock { jobs[job] }
     }
 
-    func forget(job: String) {
-        lock.withLock { jobs[job] = nil }
+    func forget(jobs gone: some Sequence<String>) {
+        lock.withLock { gone.forEach { jobs[$0] = nil } }
     }
 }

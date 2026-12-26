@@ -7,12 +7,23 @@ enum LibraryFailure: String, Error {
 
     static func classify(_ error: Error?, isOffline: () -> Bool = PhoneNetwork.isOffline) -> LibraryFailure {
         if let failure = error as? LibraryFailure { return failure }
+        if error is CancellationError { return .cancelled }
+        if IntakeFailure.causes(of: error).contains(where: isRefused) { return .access }
         switch IntakeFailure.classify(error, isFull: IntakeFiles().isFull, isOffline: isOffline) {
         case .offline: return .offline
         case .full: return .full
         case .cancelled: return .cancelled
         case .unreadable, .lost: return .unreadable
         }
+    }
+
+    /// For anything that happens on the phone alone. In a gym without signal the network is not to blame for it.
+    static let noNetworkNeeded = { false }
+
+    private static func isRefused(_ error: NSError) -> Bool {
+        error.domain == PHPhotosErrorDomain && [
+            PHPhotosError.accessRestricted.rawValue, PHPhotosError.accessUserDenied.rawValue,
+        ].contains(error.code)
     }
 }
 

@@ -8,13 +8,15 @@ public final class OpenVideos: @unchecked Sendable {
     public static let shared = OpenVideos()
 
     private final class Opening {
+        let owner: UUID
         var request: PHImageRequestID?
         var waiting: CheckedContinuation<AVAsset, Error>?
         var isReleased = false
+        var finding: Task<RealSpeed.Video, Error>?
         var video: RealSpeed.Video?
-        /// iOS lets us read the file for as long as this lives.
-        var original: AVAsset?
         var throttle = ProgressThrottle()
+
+        init(owner: UUID) { self.owner = owner }
     }
 
     private let lock = NSLock()
@@ -28,23 +30,23 @@ public final class OpenVideos: @unchecked Sendable {
         lock.withLock { openings.values.lazy.compactMap { $0.video?.asset }.first { $0.url.absoluteString == uri } }
     }
 
+    /// `owner` is one run of the JS. After a reload the old and the new one share this object for a moment.
     func open(
-        _ handle: String, link: String, network: Bool, onProgress: @escaping (Double) -> Void
+        _ handle: String, owner: UUID, link: String, network: Bool, onProgress: @escaping (Double) -> Void
     ) async throws -> [String: Any] {
         let opening = lock.withLock { () -> Opening in
             // A release can overtake the opening. It then left its mark here.
             if let known = openings[handle] { return known }
-            let opening = Opening()
+            let opening = Opening(owner: owner)
             openings[handle] = opening
             return opening
         }
         do {
             try check(opening)
             let original = try await request(try LibraryVideos.find(link: link), opening, network: network, onProgress: onProgress)
-            let video = try await RealSpeed.video(of: original) { try self.newFile() }
+            let video = try await realSpeed(of: original, opening)
             let isLate = lock.withLock { () -> Bool in
                 opening.video = video
-                opening.original = original
                 return opening.isReleased
             }
             if isLate {
@@ -58,17 +60,22 @@ public final class OpenVideos: @unchecked Sendable {
                 "isCopy": video.isCopy,
             ]
         } catch {
-            let reason = LibraryFailure.classify(error)
-            release(handle)
+            let reason = network
+                ? LibraryFailure.classify(error)
+                : LibraryFailure.classify(error, isOffline: LibraryFailure.noNetworkNeeded)
+            release(handle, owner: owner)
             lock.withLock { openings[handle] = nil }
-            throw reason
+            // Without the network allowed, one that needs it is not offline. It was never tried.
+            throw reason == .offline && !network ? .cloud : reason
         }
     }
 
-    func release(_ handle: String) {
+    func release(_ handle: String, owner: UUID) {
         let opening = lock.withLock { () -> Opening in
-            let opening = openings[handle] ?? Opening()
+            let known = openings[handle]
+            let opening = known ?? Opening(owner: owner)
             opening.isReleased = true
+            if known == nil { forget(handle, opening) }
             // One that is still opening finds the mark, and takes its entry away itself.
             openings[handle] = opening.video == nil ? opening : nil
             return opening
@@ -77,9 +84,26 @@ public final class OpenVideos: @unchecked Sendable {
         if let video = lock.withLock({ opening.video }) { delete(video) }
     }
 
-    func releaseAll() {
-        lock.withLock { Array(openings.keys) }.forEach(release)
-        lock.withLock { openings.removeAll() }
+    func releaseAll(of owner: UUID) {
+        lock.withLock { openings.filter { $0.value.owner == owner }.map(\.key) }.forEach { release($0, owner: owner) }
+    }
+
+    /// Most of these came after an opening that failed, and nothing will ever pick up the mark.
+    private func forget(_ handle: String, _ mark: Opening) {
+        timer.asyncAfter(deadline: .now() + 60) { [weak self] in
+            self?.lock.withLock { if self?.openings[handle] === mark { self?.openings[handle] = nil } }
+        }
+    }
+
+    private func realSpeed(of original: AVAsset, _ opening: Opening) async throws -> RealSpeed.Video {
+        let finding = Task { try await RealSpeed.video(of: original) { try self.newFile() } }
+        let isLate = lock.withLock { () -> Bool in
+            opening.finding = finding
+            return opening.isReleased
+        }
+        if isLate { finding.cancel() }
+        defer { lock.withLock { opening.finding = nil } }
+        return try await finding.value
     }
 
     private func check(_ opening: Opening) throws {
@@ -104,7 +128,7 @@ public final class OpenVideos: @unchecked Sendable {
                 } else if !network, info?[PHImageResultIsInCloudKey] as? Bool == true {
                     self.answer(opening, .failure(LibraryFailure.cloud))
                 } else {
-                    self.answer(opening, .failure(LibraryFailure.classify(info?[PHImageErrorKey] as? Error)))
+                    self.answer(opening, .failure(info?[PHImageErrorKey] as? Error ?? NoReason()))
                 }
             }
             let isLate = lock.withLock { () -> Bool in
@@ -114,6 +138,8 @@ public final class OpenVideos: @unchecked Sendable {
             if isLate { stop(opening) }
         }
     }
+
+    private struct NoReason: Error {}
 
     /// Whoever is first decides. Photos can answer a cancelled request late, or not at all.
     private func answer(_ opening: Opening, _ result: Result<AVAsset, Error>) {
@@ -126,6 +152,7 @@ public final class OpenVideos: @unchecked Sendable {
 
     private func stop(_ opening: Opening) {
         answer(opening, .failure(LibraryFailure.cancelled))
+        lock.withLock { opening.finding }?.cancel()
         if let request = lock.withLock({ opening.request }) { PHImageManager.default().cancelImageRequest(request) }
     }
 

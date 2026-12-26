@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import ObjectiveC
 
 /// A video of the library as one file that plays at the speed it was filmed.
 ///
@@ -14,11 +15,15 @@ enum RealSpeed {
 
     /// Differences at the ends that nobody trimmed.
     private static let tolerance = 0.1
+    private static var originalKey: UInt8 = 0
 
     static func video(of asset: AVAsset, makeFile: () throws -> URL) async throws -> Video {
         if let file = asset as? AVURLAsset { return Video(asset: file, isCopy: false) }
         guard let used = try await source(of: asset) else { throw LibraryFailure.unreadable }
         let source = AVURLAsset(url: used.url)
+        // iOS lets us read the file for as long as what it handed out lives. A cut may still use this one after
+        // the player has let go.
+        objc_setAssociatedObject(source, &originalKey, asset, .OBJC_ASSOCIATION_RETAIN)
         let whole = try await source.load(.duration).seconds
         if used.range.start.seconds < tolerance, used.range.end.seconds > whole - tolerance {
             return Video(asset: source, isCopy: false)
@@ -50,6 +55,7 @@ enum RealSpeed {
         session.outputURL = file
         session.outputFileType = .mov
         session.timeRange = range
+        try Task.checkCancellation()
         await withTaskCancellationHandler {
             await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
                 session.exportAsynchronously { done.resume() }

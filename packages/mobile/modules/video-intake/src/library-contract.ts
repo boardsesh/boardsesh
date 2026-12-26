@@ -73,6 +73,7 @@ export class VideoLibraryError extends Error {
 /**
  * `uri` plays until `release`, and not after. `isCopy`: the phone could not hand out the video as it is, so this
  * is a temporary file, which `release` deletes.
+ * The `uri` can hold the file name the video has in the climber's library. Keep it out of logs and crash reports.
  */
 export type OpenVideo = { uri: string; durationMs: number; isCopy: boolean };
 

@@ -37,15 +37,21 @@ const CARDS = 'modules/instagram-share/ios/InstagramShareModule.swift';
 
 describe('what we do in the photo library', () => {
   it('lists the library in one place only: the videos just chosen in the prompt', () => {
-    expect(uses(swift, /fetchAssets\((?!withLocalIdentifiers)|fetchKeyAssets|fetchMoments|fetchTopLevel\w+/g)).toEqual([
-      `${INTAKE}/LibraryVideos.swift: fetchAssets(`,
-    ]);
+    expect(
+      uses(
+        swift,
+        /fetchAssets\w*(?!\w|\(withLocalIdentifiers)|fetchKeyAssets|fetchMoments|fetchTopLevel\w+|PHCollectionList/g,
+      ),
+    ).toEqual([`${INTAKE}/LibraryVideos.swift: fetchAssets`]);
     expect(uses(swift, /chosenInThePrompt\(\)/g)).toEqual([
       `${INTAKE}/LibraryPrompts.swift: chosenInThePrompt()`,
       `${INTAKE}/LibraryVideos.swift: chosenInThePrompt()`,
     ]);
     expect(
-      uses(swift, /fetchAssetCollections\((?!withLocalIdentifiers)|registerChangeObserver|\.register\(self/g),
+      uses(
+        swift,
+        /fetchAssetCollections\w*(?!\w|\(withLocalIdentifiers)|registerChangeObserver|PHPhotoLibraryChangeObserver/g,
+      ),
     ).toEqual([]);
   });
 
@@ -60,13 +66,22 @@ describe('what we do in the photo library', () => {
 
   it('never deletes or changes a video, or deletes an album', () => {
     expect(
-      uses(swift, /deleteAssets\w*|PHAssetChangeRequest\(for|PHContentEditingOutput|revertAssetContent\w*/g),
+      uses(swift, /\bdeleteAsset\w*|\bPHAssetChangeRequest\b|PHContentEditingOutput|revertAssetContent\w*|isFavorite/g),
     ).toEqual([]);
+    expect(uses(swift, /PH\w+(?:Creation|Change)Request\b(?:\.\w+)?/g)).toEqual([
+      `${CARDS}: PHAssetCreationRequest.forAsset`,
+      `${INTAKE}/LibrarySaves.swift: PHAssetCollectionChangeRequest`,
+      `${INTAKE}/LibrarySaves.swift: PHAssetCollectionChangeRequest.creationRequestForAssetCollection`,
+      `${INTAKE}/LibrarySaves.swift: PHAssetCreationRequest.forAsset`,
+    ]);
   });
 
-  it('asks in one place, and only for the library as a whole', () => {
-    expect(uses(swift, /requestAuthorization\(for:\s*\.readWrite/g)).toEqual([
-      `${INTAKE}/LibraryPrompts.swift: requestAuthorization(for:.readWrite`,
+  it('asks in one place, and for a card only to add it', () => {
+    expect(
+      uses(swift, /PHPhotoLibrary\s*\.\s*requestAuthorization\b(?:\(for:\s*[.\w]+)?|\[PHPhotoLibrary requestAuth\w*/g),
+    ).toEqual([
+      `${CARDS}: PHPhotoLibrary.requestAuthorization(for:.addOnly`,
+      `${INTAKE}/LibraryPrompts.swift: PHPhotoLibrary.requestAuthorization(for:.readWrite`,
     ]);
   });
 
