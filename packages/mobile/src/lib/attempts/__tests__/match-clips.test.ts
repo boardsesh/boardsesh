@@ -81,6 +81,13 @@ describe('suggestions from local timestamps', () => {
     expect(sends.candidates.map(({ project }) => project.tickUuid)).toEqual(['tick', 'again']);
   });
 
+  it('takes the log made after filming over a closer one of the same climb from before it', () => {
+    const earlier = { ...tick, uuid: 'earlier', status: 'attempt' as const, climbedAt: '2026-04-01T03:39:55Z' };
+    const later = { ...earlier, uuid: 'later', climbedAt: '2026-04-01T03:41:50Z' };
+    expect(match([earlier]).suggested?.project.tickUuid).toBe('earlier');
+    expect(match([earlier, later]).suggested?.project.tickUuid).toBe('later');
+  });
+
   it('asks when another climb is as close, also behind a second log of the same climb', () => {
     const again = { ...tick, uuid: 'again', climbedAt: '2026-04-01T03:41:05Z' };
     const other = { ...tick, uuid: 'other', climbUuid: 'slab', climbedAt: '2026-04-01T03:41:30Z' };

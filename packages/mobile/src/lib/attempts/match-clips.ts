@@ -263,13 +263,17 @@ function matchRecording(events: Evidence[], clip: Recording): ReviewMatch {
   }
   ranked.sort((left, right) => left.distance - right.distance);
   const [best, ...others] = ranked;
-  const close = others.some((other) => other.distance - best.distance <= closeCall && !isSameAnswer(best, other));
+  const rivals = others.filter((other) => other.distance - best.distance <= closeCall);
+  const close = rivals.some((other) => !isSameAnswer(best, other));
   const changed = displays.some((wall) => !sameProject(best.candidate.project, wall.project, wall));
   const clear = best?.eligible && !close && !changed;
   // Even a wall that wins by minutes must agree on the setup when a log competes.
   const useClosest = clear && (best.candidate.tickAt !== null || !ticks.length);
+  // A log from before the recording is about an earlier go. One made afterwards that says the same is about this one.
+  const madeAfter = ({ candidate, eligible }: Ranked) =>
+    eligible && candidate.tickAt !== null && candidate.tickAt >= start;
   return {
-    suggested: useClosest ? best.candidate : litAtStart(displays, ticks, start),
+    suggested: useClosest ? ([best, ...rivals].find(madeAfter) ?? best).candidate : litAtStart(displays, ticks, start),
     candidates: ranked.slice(0, 6).map(({ candidate }) => candidate),
   };
 }
