@@ -60,6 +60,11 @@ quality, and setters according to the current GraphQL inputs. Grouped and ordina
 feeds use the same filter semantics. Pagination remains bounded and virtualized;
 account-scoped offline behavior follows [offline reads](../../data/offline-reads.md).
 
+A log with videos has a small picture on its row, next to the grade, or under the words at large text sizes. What it
+shows and opens is in [the picture on a log](../../operations/hosted-beta.md#the-picture-on-a-log). It is a
+tap of its own in the swipe row: it goes before the row's, and a swipe or a hold that starts on it is still the row's.
+A screen reader gets it as an action of the row. **Videos** in the view options turns it off.
+
 ## The player's Logbook card
 
 The play drawer's `logbook` section is your own newest log on the climb, not a list
@@ -79,6 +84,7 @@ unfolds one. Until then a 96 pt placeholder holds its place.
 - One quiet line under it when that log alone hides more: a send before the try on
   top, or how the original and the mirror stand on a board that mirrors. Over such a
   line a try reads "5 tries", without "no send".
+- The videos of that log, as the same small picture.
 - Its note. With none, the question for that result sits in what looks like an empty
   field ("the gap"). A log still saving has no gap: it has no uuid to edit yet. The
   card shows three lines of a note; VoiceOver and the composer have all of it.
@@ -181,6 +187,7 @@ and why the list opens on everybody, is in
 - A climb with no notes shows its newest four logs two to a line. A climber two to a line
   has one line under the name: shared sends, or the result when there are none, then
   "Following". Screen readers hear the result as well.
+- A log with a video has its picture at the end of the row. The logs two to a line have none.
 - Nobody is listed twice, and your own log is not listed. It has the card above.
 - "See all N climbers" opens the Everyone list.
 
@@ -197,7 +204,7 @@ A server with no `climbLogs` query at all has nobody to list, so the section is 
 
 `EveryoneSheet.tsx` is a virtualized list. It opens with no chip on, and one end reach asks
 for one page. Climbers with a note come first, then "Everyone else" two to a line, or one
-at large text sizes. The second read starts only when the notes have no more pages.
+at large text sizes. A log with a video and no note gets a line of its own there, for its picture. The second read starts only when the notes have no more pages.
 
 - Chips: Like you, With notes, the board's angle, and Sends only. They filter on the
   server, and they are off again the next time the list opens. "Like you" is hidden signed

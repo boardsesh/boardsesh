@@ -771,6 +771,40 @@ The cards and the player are drawn without a server in `VideoCards.stories.tsx` 
 `--story video-screen--expired`. `video-screen--slow`, `--paused`, `--climb` and `--long-names` are the ones
 to look at after a change to the page.
 
+### The picture on a log
+
+A row of a logbook shows a small picture when that log has a video. It is on the Logbook tab and its session cards,
+on another climber's logbook, on the player's Logbook and Climbers cards, in both full lists and on top of a log's
+thread.
+
+| What | File in `packages/mobile/src` |
+| --- | --- |
+| The request, one for a page of rows, and what came back | `components/climb-videos/use-log-extras.ts`, `lib/climb-videos/log-extras.ts` |
+| Saved attempts by log, read once after each change to the library | `lib/attempts/log-clips.ts` |
+| Joining posted videos, saved attempts and the queue. Pure | `lib/climb-videos/log-videos.ts` |
+| The videos of one row | `components/climb-videos/use-log-videos.ts` |
+| The picture, its tap, and what the tap opens | `LogVideoPicture.tsx`, `LogVideoThumb.tsx`, `open-log-videos.ts` next to it |
+
+- **What it stands for.** The newest live video is in front, else the climber's own that isn't live yet, else their
+  newest saved attempt. Up to two more peek out behind it, and a number says how many there are. A lock means that
+  all of them are only on this phone. An attempt that was posted counts once: its `postId` is the id of the video.
+- **Who sees what.** On their own log a climber sees every video of theirs, whoever else may watch it, and their
+  saved attempts. On somebody else's log there are only live videos, and only those that the server gives to this viewer.
+- **The tap.** With posted videos alone the player opens, this log's first and then the climber's others. As soon as one
+  is private, My attempts opens for that log, and a single private attempt plays at once.
+- **One request for a page.** `logExtras` takes up to 100 logs. The list asks, and each row reads its own answer, so a new
+  page draws no row again. The answers have links in them and stay in memory only. A logbook that stays open asks
+  again every 45 minutes, because a link to a picture runs out after an hour at the earliest. A picture that fails is a
+  plain card that still opens the video.
+- **In the climb's own player** there is no request for it. The climb's list of videos names the log of each (`logUuid`).
+- **Without watching**, signed out, or with **Videos** off in the Logbook's view options, nothing is asked for and no room
+  is kept. A climber who can't watch still sees their own saved attempts.
+- **An older server** doesn't know `logExtras` or `logUuid`. The app remembers that for 15 minutes and leaves the rows
+  as they were. The list of a climb's videos is asked for again without `logUuid`.
+- **Privacy.** After a climber changes who sees a log, on this phone, the pictures and the lists of videos on screen ask again.
+  Links to a video that are out run out by themselves. The rows don't know a log's audience yet, so the picture doesn't say
+  "Only you" or "Followers" for a posted video.
+
 ## Reports, blocks and the rules
 
 What climbers can do about a video or about each other, and what the admins do with it (#9077).
