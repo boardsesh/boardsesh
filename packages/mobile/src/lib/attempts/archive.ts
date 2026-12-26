@@ -22,6 +22,7 @@ import {
   stageReview,
   type ReviewClip,
   type ReviewPatch,
+  type ReviewSave,
 } from './review';
 import { sessionVideos } from './session-videos';
 import {
@@ -296,10 +297,8 @@ export class Archive {
             clip.missing = true;
           }
           if (knownMissing !== !!clip.missing) {
-            await this.catalog.db.runAsync('UPDATE review SET state=? WHERE id=?', [
-              clip.missing ? 'missing' : 'ready',
-              clip.id,
-            ]);
+            const state = clip.missing ? 'missing' : 'ready';
+            await this.catalog.db.runAsync('UPDATE review SET state=? WHERE id=?', [state, clip.id]);
             notifyArchive();
           }
         } catch {
@@ -331,8 +330,8 @@ export class Archive {
     });
   }
 
-  /** Labels accepted by the save itself land in the same transaction as the filing. */
-  finishReview(ids: readonly string[], accepted?: ReadonlyMap<string, ReviewPatch>) {
+  /** Accepted labels and trims land in the same transaction as the filing. */
+  finishReview(ids: readonly string[], accepted?: ReadonlyMap<string, ReviewSave>) {
     return this.change(ids, (id) => fileReview(this, id, accepted?.get(id)));
   }
 

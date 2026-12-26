@@ -17,7 +17,15 @@ it.skipIf(process.platform !== 'darwin')(
     const scratch = await mkdtemp(join(tmpdir(), 'boardsesh-ending-'));
     try {
       const executable = join(scratch, 'scanner-tests');
-      const sources = ['AttemptFiles', 'AttemptEnding', 'SendRanker', 'EndingScanner', 'tests/EndingScannerTests'];
+      const sources = [
+        'AttemptFiles',
+        'AttemptEnding',
+        'AttemptTrim',
+        'SendRanker',
+        'EndingScanner',
+        'tests/AttemptTrimTests',
+        'tests/EndingScannerTests',
+      ];
       await execute(
         'vp',
         [

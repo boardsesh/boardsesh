@@ -1,5 +1,7 @@
+import { SHORTEST_MS, type VideoTrim } from '@boardsesh/video-edit';
+import type { EndingReading } from '../../../modules/attempt-storage/src';
 import type { ReviewCandidate, ReviewMatch } from './match-clips';
-import type { ReviewClip, ReviewPatch } from './review';
+import type { ReviewClip, ReviewSave } from './review';
 import { belongsTo, type ReviewSession } from './review-session';
 import type { OutcomeSuggestion } from './suggest-outcome';
 import type { Attempt, AttemptProject } from './types';
@@ -57,10 +59,18 @@ export function readClips(
 }
 
 /** Exactly what was on screen, for the save to file. */
-export function acceptedReadings(readings: readonly ReadClip[]): ReadonlyMap<string, ReviewPatch> {
-  return new Map(
-    readings.flatMap(({ clip, project, outcome, isReady }) => (isReady ? [[clip.id, { project, outcome }]] : [])),
-  );
+export function acceptedReadings(
+  readings: readonly ReadClip[],
+  trims?: ReadonlyMap<string, VideoTrim>,
+): ReadonlyMap<string, ReviewSave> {
+  const accepted = new Map<string, ReviewSave>();
+  for (const { clip, project, outcome, isReady } of readings) {
+    if (isReady) {
+      const trim = trims?.get(clip.id);
+      accepted.set(clip.id, trim ? { project, outcome, trim } : { project, outcome });
+    }
+  }
+  return accepted;
 }
 
 const dayOf = ({ filmedMs }: ReviewClip) => (filmedMs === null ? null : new Date(filmedMs).toDateString());
@@ -142,12 +152,41 @@ export function groupReadings(
 export type EndingPriority = 'possible' | 'check' | 'replay';
 
 export type Ending =
-  | { loop: readonly [number, number]; priority: EndingPriority; needsConfirmation?: true }
-  | { priority: 'check'; loop?: undefined; needsConfirmation?: undefined };
+  | { loop: readonly [number, number]; priority: EndingPriority; needsConfirmation?: true; trim?: VideoTrim }
+  | { priority: 'check'; loop?: undefined; needsConfirmation?: undefined; trim?: undefined };
 
-type Reading = { anchorMs?: number; rank?: number; mirrorSupport?: 1 };
+function suggestedTrim(
+  { trimStartMs: startMs, trimEndMs, rank, unavailable }: EndingReading,
+  anchorMs: number,
+  durationMs: number,
+): VideoTrim | undefined {
+  if (
+    unavailable !== undefined ||
+    rank === undefined ||
+    !Number.isFinite(rank) ||
+    rank < 0 ||
+    rank > 1 ||
+    startMs === undefined ||
+    !Number.isSafeInteger(startMs) ||
+    startMs < 0 ||
+    trimEndMs === undefined ||
+    !Number.isSafeInteger(trimEndMs) ||
+    trimEndMs > durationMs + 1 ||
+    !Number.isSafeInteger(anchorMs)
+  ) {
+    return undefined;
+  }
+  // Photos and the decoder can round the same end time a millisecond apart.
+  const endMs = Math.min(trimEndMs, durationMs);
+  const keptMs = endMs - startMs;
+  if (startMs >= anchorMs || anchorMs >= endMs || keptMs < SHORTEST_MS || durationMs - keptMs < 999) {
+    return undefined;
+  }
+  return { startMs, endMs };
+}
 
-export function reviewEnding({ anchorMs, rank, mirrorSupport }: Reading, durationMs: number): Ending | null {
+export function reviewEnding(reading: EndingReading, durationMs: number): Ending | null {
+  const { anchorMs, rank, mirrorSupport } = reading;
   if (
     !Number.isSafeInteger(durationMs) ||
     durationMs <= 0 ||
@@ -161,11 +200,12 @@ export function reviewEnding({ anchorMs, rank, mirrorSupport }: Reading, duratio
   const start = Math.max(0, Math.min(anchorMs - 3500, durationMs - 5000));
   const score = rank !== undefined && Number.isFinite(rank) && rank <= 1 ? rank : 0;
   const loop = [start / 1000, Math.min(durationMs, start + 5000) / 1000] as const;
+  const trim = suggestedTrim(reading, anchorMs, durationMs);
   if (score >= 0.5 && score < 0.8 && mirrorSupport === 1) {
-    return { loop, priority: 'possible', needsConfirmation: true };
+    return { loop, trim, priority: 'possible', needsConfirmation: true };
   }
   const fallback = score >= 0.5 ? 'check' : 'replay';
-  return { loop, priority: score >= 0.8 ? 'possible' : fallback };
+  return { loop, trim, priority: score >= 0.8 ? 'possible' : fallback };
 }
 
 /** A scan can withhold a suggestion for review. It can never supply a result. */

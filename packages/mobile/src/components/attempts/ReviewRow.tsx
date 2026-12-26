@@ -1,3 +1,4 @@
+import { coverTime, type VideoTrim } from '@boardsesh/video-edit';
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -19,6 +20,7 @@ type Props = {
   archive: Archive;
   reading: ReadClip;
   ending?: Ending;
+  trim?: VideoTrim;
   isLast: boolean;
   disabled: boolean;
   onOpen: (id: string) => void;
@@ -30,6 +32,7 @@ export const ReviewRow = memo(function ReviewRow({
   archive,
   reading,
   ending,
+  trim,
   isLast,
   disabled,
   onOpen,
@@ -43,11 +46,13 @@ export const ReviewRow = memo(function ReviewRow({
   const time = timeOf(clip);
   const labels = { possible: t('bulk.possibleSend'), check: t('bulk.checkFinish'), replay: t('bulk.watchEnding') };
   const hint = !missing && !clip.outcome && ending ? labels[ending.priority] : null;
-  const length = formatClock(durationMs / 1000);
-  const still = useMemo(
-    () => reviewStill({ id, durationMs, missing, link, version }),
-    [id, durationMs, missing, link, version],
-  );
+  const length = trim
+    ? t('bulk.trimmedLength', { time: formatClock((trim.endMs - trim.startMs) / 1000) })
+    : formatClock(durationMs / 1000);
+  const still = useMemo(() => {
+    const source = reviewStill({ id, durationMs, missing, link, version });
+    return trim ? { ...source, coverMs: coverTime({ trim, coverAtMs: null }) } : source;
+  }, [id, durationMs, missing, link, version, trim]);
   const isStacked = fontScale > 1.3 || width < 350;
   return (
     <View style={[styles.row, isLast && styles.last, isStacked && styles.stacked]}>

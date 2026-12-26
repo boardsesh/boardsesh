@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { EndingReading } from '../../../../modules/attempt-storage/src';
 import type { ReviewClip } from '../review';
 import type { Archive } from '../use-archive';
 import { reviewEnding, useEndingScan } from '../use-ending-scan';
@@ -9,7 +10,7 @@ const { native, phone } = vi.hoisted(() => ({
   native: {
     reserveEnding: vi.fn(() => 'token'),
     cancelEnding: vi.fn(),
-    reviewEnding: vi.fn<() => Promise<{ anchorMs?: number; rank?: number; mirrorSupport?: 1; unavailable?: 1 }>>(),
+    reviewEnding: vi.fn<() => Promise<EndingReading>>(),
   },
   phone: {
     background: () => {},
@@ -49,6 +50,69 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('private ending scans', () => {
+  it('accepts a bounded interval around the release without changing the ending or priority', () => {
+    const reading = { anchorMs: 9_000, rank: 0.91, trimStartMs: 4_000, trimEndMs: 12_000 };
+    expect(reviewEnding(reading, 20_000)).toEqual({
+      priority: 'possible',
+      loop: [5.5, 10.5],
+      trim: { startMs: 4_000, endMs: 12_000 },
+    });
+    expect(reviewEnding({ ...reading, trimEndMs: 20_001 }, 20_000)?.trim).toEqual({ startMs: 4_000, endMs: 20_000 });
+    expect(reviewEnding({ ...reading, trimEndMs: 80_000 }, 95_000)?.trim).toEqual({ startMs: 4_000, endMs: 80_000 });
+    for (const malformed of [
+      { rank: Number.NaN },
+      { rank: 2 },
+      { rank: undefined },
+      { trimStartMs: undefined },
+      { trimEndMs: undefined },
+      { trimStartMs: -1 },
+      { trimStartMs: 4000.5 },
+      { trimStartMs: 9_000 },
+      { trimEndMs: 9_000 },
+      { trimEndMs: 20_002 },
+      { trimEndMs: Infinity },
+      { trimStartMs: 0, trimEndMs: 20_000 },
+      { trimStartMs: 8_000, trimEndMs: 10_999 },
+      { unavailable: 1 as const },
+    ]) {
+      const hint = reviewEnding({ ...reading, ...malformed }, 20_000);
+      expect(hint?.loop).toEqual([5.5, 10.5]);
+      expect(hint?.trim).toBeUndefined();
+    }
+  });
+
+  it('keeps accepted trims scoped to the completed checks and the current archive', async () => {
+    const suggestion = { anchorMs: 8000, rank: 0.7, trimStartMs: 2000, trimEndMs: 12_000 };
+    native.reviewEnding
+      .mockResolvedValueOnce(suggestion)
+      .mockResolvedValueOnce({ ...suggestion, unavailable: 1 })
+      .mockResolvedValue(suggestion);
+    const clips = [clip('a'), clip('b')];
+    const { result, rerender } = renderHook(({ owner, list }) => useEndingScan(owner, list, true), {
+      initialProps: { owner: archive, list: clips },
+    });
+    await act(async () => result.current?.start());
+    expect(result.current?.interrupted).toBe(true);
+    expect(result.current?.trims?.count).toBe(1);
+    expect(result.current?.trims?.selected.size).toBe(0);
+    act(() => result.current?.trims?.apply());
+    rerender({ owner: archive, list: [...clips, clip('added')] });
+    await act(async () => result.current?.start());
+    expect(result.current?.trims?.count).toBe(3);
+    expect([...result.current!.trims!.selected.keys()]).toEqual(['a']);
+    rerender({ owner: archive, list: [clip('a', 'send')] });
+    expect(result.current?.total).toBe(0);
+    expect(result.current?.trims?.selected.size).toBe(1);
+    rerender({ owner: archive, list: [{ ...clip('a'), missing: true }] });
+    expect(result.current).toBeUndefined();
+    const other = { current, uri: () => 'file:///movie.mp4', key: 'next' } as unknown as Archive;
+    rerender({ owner: other, list: clips });
+    expect(result.current?.trims).toBeUndefined();
+    await act(async () => result.current?.start());
+    expect(result.current?.trims?.count).toBe(2);
+    expect(result.current?.trims?.selected.size).toBe(0);
+  });
+
   it('clamps the preview and never infers a send from missing or invalid evidence', () => {
     expect(reviewEnding({ anchorMs: 500, rank: 0.84 }, 2200)).toEqual({ loop: [0, 2.2], priority: 'possible' });
     expect(reviewEnding({ anchorMs: 19999, rank: 0.79 }, 20000)).toEqual({ loop: [15, 20], priority: 'check' });
@@ -288,4 +352,28 @@ it('leaves videos in their own photos out, and has nothing to offer when there i
   expect(result.current).toMatchObject({ checked: 1, total: 1 });
   rerender({ clips: [linked] });
   expect(result.current).toBeUndefined();
+});
+
+it('stops when the last scannable video is answered while a Photos link remains', async () => {
+  const linked: ReviewClip = { ...clip('linked'), link: 'here' };
+  const last = Promise.withResolvers<EndingReading>();
+  native.reviewEnding
+    .mockResolvedValueOnce({ anchorMs: 10_000, rank: 0.94, trimStartMs: 1000, trimEndMs: 13_000 })
+    .mockReturnValueOnce(last.promise);
+  const { result, rerender } = renderHook((clips: ReviewClip[]) => useEndingScan(archive, clips, true), {
+    initialProps: [clip('a'), clip('b'), linked],
+  });
+  let job: Promise<void> | undefined;
+  await act(async () => {
+    job = result.current?.start();
+  });
+  expect(result.current).toMatchObject({ checked: 1, total: 2, running: true });
+  rerender([clip('a', 'send'), clip('b', 'try'), linked]);
+  expect(native.cancelEnding).toHaveBeenCalledWith('token');
+  expect(result.current).toMatchObject({ checked: 0, total: 0, running: false });
+  expect(result.current?.trims).toBeDefined();
+  await act(async () => {
+    last.resolve({ anchorMs: 3000 });
+    await job;
+  });
 });
