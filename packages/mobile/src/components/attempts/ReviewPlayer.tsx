@@ -45,7 +45,9 @@ export function ReviewPlayer({ rail, ...props }: Props & { rail?: ReactNode }) {
       {source ? (
         <ReviewSource key={archive.key + clip.id + (props.trimmed ? ':trim' : '')} {...props} source={source} />
       ) : null}
-      {!source && clip.link ? <LinkedSource key={[archive.key, clip.id, clip.version].join(':')} {...props} /> : null}
+      {!source && clip.link ? (
+        <LinkedSource key={[archive.key, clip.id, clip.version, clip.sourceRevision].join(':')} {...props} />
+      ) : null}
       {!source && !clip.link ? (
         <View style={[styles.frame, props.vertical && styles.withRail]}>
           <CompareNotice failed loading={t('compare.loadingOne')} />
@@ -63,7 +65,7 @@ function LinkedSource(props: Props) {
   const mayFetch = useMayFetch();
   const { video, fetch, stop } = useAttemptVideo(archive, clip.id);
   if (video.state === 'open') {
-    return <ReviewSource {...props} source={video.uri} />;
+    return <ReviewSource key={props.trimmed ? 'trim' : 'original'} {...props} source={video.uri} />;
   }
   const content = () => {
     if (video.state === 'opening' && video.fraction !== null) {

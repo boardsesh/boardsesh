@@ -866,6 +866,7 @@
     "scanOne": "Analizza video",
     "stopScan": "Interrompi · {{checked}}/{{total}}",
     "retryScan": "Riprova",
+    "photosSkipped": "Video non analizzati in Foto ({{number}}). Se sono su iCloud, aprili su questo iPhone e riprova.",
     "scanInterrupted": "Controllo interrotto a {{checked}}/{{total}}. Puoi comunque rivedere ogni video.",
     "watchSends": "Controlla le possibili chiusure ({{number}})",
     "scanNote": "Individua le possibili chiusure e rivedi l’ultimo movimento. Per alcuni video ricevi anche un suggerimento di taglio.",

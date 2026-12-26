@@ -1,0 +1,240 @@
+// @vitest-environment jsdom
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { EndingReading } from '../../../../modules/attempt-storage/src';
+import type { ReviewClip } from '../review';
+import { acceptedReadings, readClips } from '../review-groups';
+import type { Archive } from '../use-archive';
+import { useEndingScan } from '../use-ending-scan';
+
+import type { CatalogDb } from '../catalog';
+import { reviewSources } from '../review-sources';
+import { versionText } from './linked-phone';
+
+const native = vi.hoisted(() => ({
+  reserveEnding: vi.fn(() => 'reservation'),
+  cancelEnding: vi.fn(),
+  reviewOpenEnding: vi.fn<() => Promise<EndingReading>>(),
+  reviewEnding: vi.fn<() => Promise<EndingReading>>(),
+}));
+vi.mock('react-native', () => ({
+  AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },
+}));
+vi.mock('../../../../modules/attempt-storage/src', () => ({ attemptStorage: native }));
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+
+const clip: ReviewClip = {
+  id: 'long',
+  filmedMs: null,
+  durationMs: 420_000,
+  addedAt: 1,
+  width: 540,
+  height: 960,
+  bytes: 1000,
+  project: {
+    boardName: 'kilter',
+    layoutId: 8,
+    climbUuid: 'a',
+    climbName: 'Slab',
+    angle: 40,
+    isMirror: false,
+    tickUuid: null,
+    sessionId: null,
+  },
+  outcome: null,
+};
+const earlier = { trimStartMs: 191_000, trimReleaseMs: 212_125, trimEndMs: 214_625 };
+const trim = { startMs: earlier.trimStartMs, endMs: earlier.trimEndMs };
+const manual = { priority: 'check', needsConfirmation: true };
+
+const version = versionText({ durationMs: clip.durationMs });
+const opened = { uri: 'local-asset', durationMs: clip.durationMs, isCopy: false };
+
+function phone() {
+  const row = { id: clip.id, version, link: 'here', libraryLink: 'first', copy: null };
+  const db = { getFirstAsync: async () => row } as unknown as CatalogDb;
+  const read = (): ReviewClip => ({
+    ...clip,
+    link: 'here',
+    version: row.version,
+    sourceRevision: reviewSources(db, [row])(clip.id),
+  });
+  const release = vi.fn();
+  const openVideo = vi.fn(() => ({ opened: Promise.resolve(opened), release }));
+  const look = vi.fn(async () => new Set([clip.id]));
+  const current = vi.fn(() => true);
+  const uri = vi.fn(() => 'local-file');
+  const archive = {
+    current,
+    uri,
+    key: 'account',
+    openVideo,
+    links: { look },
+    catalog: { db },
+    run: (task: () => unknown) => task(),
+  } as unknown as Archive;
+  function mount(clips: ReviewClip[] = [read()]) {
+    const logs = new Map([[clip.id, { source: 'log', outcome: 'send' } as const]]);
+    return renderHook((items: ReviewClip[]) => useEndingScan(archive, items, true, logs), { initialProps: clips });
+  }
+  return { mount, read, row, release, openVideo, current, look, uri };
+}
+
+it('keeps the local Photos opening through Vision, then saves only the accepted edit', async () => {
+  const { mount, read, openVideo, release, uri, row } = phone();
+  native.reviewOpenEnding.mockImplementationOnce(async () => {
+    expect(release).not.toHaveBeenCalled();
+    return earlier;
+  });
+  const { result, rerender } = mount();
+  expect(openVideo).not.toHaveBeenCalled();
+  await act(async () => result.current?.start());
+  expect(openVideo).toHaveBeenCalledWith(clip.id, { network: false, original: true });
+  expect(native.reviewOpenEnding).toHaveBeenCalledWith('reservation', opened.uri);
+  expect(release).toHaveBeenCalledOnce();
+  expect(uri).not.toHaveBeenCalled();
+  expect(result.current?.hints.get(clip.id)).toMatchObject({ ...manual, trim });
+  act(() => result.current?.trims?.apply());
+  const answered = [{ ...read(), outcome: 'try' as const }];
+  rerender(answered);
+  const saved = acceptedReadings(readClips(answered, new Map(), new Map()), result.current?.trims?.selected);
+  expect(saved.get(clip.id)).toMatchObject({ trim, trimRevision: read().sourceRevision });
+  row.libraryLink = 'replacement';
+  rerender([read()]);
+  expect(result.current?.trims).toBeUndefined();
+  expect(result.current?.hints.size).toBe(0);
+  expect(result.current?.checked).toBe(0);
+});
+
+it('skips iCloud without a download and retries only that video after it becomes local', async () => {
+  const { mount, read, openVideo, release } = phone();
+  openVideo.mockImplementationOnce(() => ({ opened: Promise.reject(new Error('cloud')), release }));
+  native.reviewEnding.mockResolvedValue({ rank: 0.9, anchorMs: 12_000 });
+  native.reviewOpenEnding.mockResolvedValue(earlier);
+  const { result } = mount([read(), { ...clip, id: 'ours' }]);
+  await act(async () => result.current?.start());
+  expect(result.current).toMatchObject({ checked: 1, skipped: 1, total: 2, running: false });
+  expect(result.current?.likely.map(({ id }) => id)).toEqual(['ours']);
+  expect(native.reviewOpenEnding).not.toHaveBeenCalled();
+  expect(release).toHaveBeenCalledOnce();
+  await act(async () => result.current?.start());
+  expect(result.current).toMatchObject({ checked: 2, skipped: 0 });
+  expect(native.reviewEnding).toHaveBeenCalledOnce();
+  expect(native.reviewOpenEnding).toHaveBeenCalledOnce();
+  expect(release).toHaveBeenCalledTimes(2);
+});
+
+it.each(['opening', 'scanning'])('stops while %s a Photos video and ignores late results', async (phase) => {
+  const { mount, release, openVideo } = phone();
+  const opening = Promise.withResolvers<typeof opened>();
+  const reading = Promise.withResolvers<EndingReading>();
+  if (phase === 'opening') {
+    openVideo.mockReturnValueOnce({ opened: opening.promise, release });
+  }
+  native.reviewOpenEnding.mockReturnValueOnce(reading.promise);
+  const { result } = mount();
+  let job: Promise<void> | undefined;
+  await act(async () => {
+    job = result.current?.start();
+  });
+  act(() => result.current?.stop());
+  if (phase === 'opening') {
+    expect(release).toHaveBeenCalledOnce();
+    expect(native.reserveEnding).not.toHaveBeenCalled();
+  } else {
+    expect(release).not.toHaveBeenCalled();
+    expect(native.cancelEnding).toHaveBeenCalledWith('reservation');
+  }
+  await act(async () => {
+    opening.resolve(opened);
+    reading.resolve(earlier);
+    await job;
+  });
+  expect(release).toHaveBeenCalledOnce();
+  expect(result.current).toMatchObject({ checked: 0, running: false, trims: undefined });
+});
+
+it.each(['edit', 'replacement', 'changed account', 'duration'])('discards a late reading after %s', async (change) => {
+  const { mount, openVideo, current, row, release } = phone();
+  if (change === 'duration') {
+    openVideo.mockReturnValueOnce({ opened: Promise.resolve({ ...opened, durationMs: 12_000 }), release });
+  }
+  native.reviewOpenEnding.mockImplementationOnce(async () => {
+    if (change === 'edit') {
+      row.version = versionText({ edited: true, editedAtMs: 10 });
+    }
+    if (change === 'replacement') {
+      row.libraryLink = 'other';
+    }
+    if (change === 'changed account') {
+      current.mockReturnValue(false);
+    }
+    return earlier;
+  });
+  const { result } = mount();
+  await act(async () => result.current?.start());
+  expect(result.current?.trims).toBeUndefined();
+  expect(result.current?.hints.get(clip.id)?.loop).toBeUndefined();
+  expect(result.current?.checked ?? 0).toBe(0);
+  expect(release).toHaveBeenCalledOnce();
+});
+
+it('keeps a second-person warning through failed Photos verification and a retry', async () => {
+  const { mount, look } = phone();
+  look.mockRejectedValueOnce(new Error('unreadable'));
+  native.reviewOpenEnding
+    .mockResolvedValueOnce({ unavailable: 1, reviewOnlyInterrupted: 1 })
+    .mockResolvedValueOnce({ rank: 0.9, anchorMs: 8000, trimStartMs: 1000, trimEndMs: 12000 });
+  const { result } = mount();
+  await act(async () => result.current?.start());
+  expect(result.current?.interrupted).toBe(true);
+  expect(result.current?.hints.get(clip.id)).toEqual(manual);
+  expect(result.current?.defaults.size).toBe(0);
+  await act(async () => result.current?.start());
+  expect(result.current?.hints.get(clip.id)).toEqual(manual);
+  expect(result.current?.trims).toBeUndefined();
+  expect(result.current?.defaults.size).toBe(0);
+});
+
+it('drops a provisional loop if the retry cannot open its source', async () => {
+  const { mount, read, openVideo, release } = phone();
+  native.reviewOpenEnding.mockResolvedValueOnce({ unavailable: 1, rank: 0.6, anchorMs: 9000 });
+  native.reviewEnding.mockResolvedValueOnce({ anchorMs: 5000 });
+  const { result } = mount([read(), { ...clip, id: 'other' }]);
+  await act(async () => result.current?.start());
+  expect(result.current?.hints.get(clip.id)?.loop).toBeDefined();
+  openVideo.mockImplementationOnce(() => ({ opened: Promise.reject(new Error('cloud')), release }));
+  await act(async () => result.current?.start());
+  expect(result.current).toMatchObject({ checked: 1, skipped: 1 });
+  expect(result.current?.hints.get(clip.id)?.loop).toBeUndefined();
+  expect(result.current?.hints.get('other')?.loop).toBeDefined();
+  expect(result.current?.uncertain).toBeUndefined();
+  native.reviewOpenEnding.mockResolvedValueOnce(earlier);
+  await act(async () => result.current?.start());
+  expect(result.current).toMatchObject({ checked: 2, skipped: 0 });
+  expect(result.current?.hints.get(clip.id)).toMatchObject({ ...manual, trim });
+});
+
+it('replaces a temporary manual check with a verified replay and trim', async () => {
+  const { mount, look } = phone();
+  look.mockResolvedValueOnce(new Set());
+  native.reviewOpenEnding.mockResolvedValue({ rank: 0.9, anchorMs: 8000, trimStartMs: 1000, trimEndMs: 12000 });
+  const { result } = mount();
+  await act(async () => result.current?.start());
+  expect(result.current).toMatchObject({ skipped: 1, trims: undefined });
+  expect(result.current?.defaults.size).toBe(0);
+  await act(async () => result.current?.start());
+  expect(result.current?.hints.get(clip.id)).toMatchObject({
+    priority: 'possible',
+    trim: { startMs: 1000, endMs: 12000 },
+  });
+});
+
+it('leaves an edited video without an edit timestamp for manual review', () => {
+  const { mount, row } = phone();
+  row.version = versionText({ edited: true, editedAtMs: null });
+  expect(mount().result.current).toBeUndefined();
+});

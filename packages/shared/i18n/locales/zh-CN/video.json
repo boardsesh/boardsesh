@@ -866,6 +866,7 @@
     "scanOne": "分析视频",
     "stopScan": "停止检查 · {{checked}}/{{total}}",
     "retryScan": "重试",
+    "photosSkipped": "无法分析“照片”中的 {{number}} 个视频。如果视频在 iCloud 中，请先在这台 iPhone 上打开，再重试。",
     "scanInterrupted": "检查已中断（{{checked}}/{{total}}）。你仍可自行逐个查看视频。",
     "watchSends": "回看可能完攀的视频（{{number}}）",
     "scanNote": "查找可能完攀的视频，回看最后一动。部分视频还会提供剪辑建议。",

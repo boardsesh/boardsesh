@@ -14,6 +14,7 @@ import { notifyArchive } from './changes';
 import { withoutLostCopy } from './copies';
 import {
   applyNews,
+  canStore,
   dropSource,
   linkRows,
   looseSources,
@@ -46,7 +47,7 @@ export type Repaired = 'done' | 'different' | 'taken' | 'nothing' | NoLinkReason
 function newsOf({ id, link }: LinkRow, look: LinkLook | undefined): LinkNews[] {
   switch (look?.state) {
     case 'here':
-      return [{ id, link, state: 'here', version: look.video.version }];
+      return canStore(look.video.version) ? [{ id, link, state: 'here', version: look.video.version }] : [];
     case 'gone':
     case 'access':
       return [{ id, link, state: look.state }];

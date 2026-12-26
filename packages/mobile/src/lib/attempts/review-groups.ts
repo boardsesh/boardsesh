@@ -67,7 +67,14 @@ export function acceptedReadings(
   for (const { clip, project, outcome, isReady } of readings) {
     if (isReady) {
       const trim = trims?.get(clip.id);
-      accepted.set(clip.id, trim ? { project, outcome, trim } : { project, outcome });
+      const save: ReviewSave = { project, outcome };
+      if (trim) {
+        save.trim = trim;
+        if (clip.link) {
+          save.trimRevision = clip.sourceRevision;
+        }
+      }
+      accepted.set(clip.id, save);
     }
   }
   return accepted;
