@@ -13,7 +13,6 @@ import { videoPostActions } from '../../lib/video-post/use-video-posts';
 import { useOwnStill } from '../climb-videos/use-own-still';
 import { aspectOf } from '../video-compare/stage-layout';
 import { useDrawnClip } from '../video-editor/use-drawn-clip';
-import type { Audience } from './audience';
 import { OnItsWay } from './OnItsWay';
 import type { VideoDraft } from './open-post-video';
 import { useFollowedPost } from './use-followed-post';
@@ -21,6 +20,7 @@ import type { SentVideo } from './use-posting';
 import { useReelRows } from './use-reel-rows';
 import { useSentWords } from './use-sent-words';
 import { useVideoRules } from './use-video-rules';
+import { useWhoWatches } from './use-who-watches';
 import { VideoFrame } from './VideoFrame';
 
 /** For the moment before the queue has said anything about it. */
@@ -29,7 +29,6 @@ const QUEUED: PostStatus = { kind: 'queued' };
 export type SentStepProps = {
   draft: VideoDraft;
   sent: SentVideo;
-  audience: Audience;
   generation: number;
   /** Instagram has the picked file. */
   onHandedOver: () => void;
@@ -37,11 +36,14 @@ export type SentStepProps = {
 };
 
 /** Follows a posted video, and takes it to Instagram. */
-export function SentStep({ draft, sent, audience, generation, onHandedOver, onClose }: SentStepProps) {
+export function SentStep({ draft, sent, generation, onHandedOver, onClose }: SentStepProps) {
   const { target, video, bytes } = draft;
   const { i18n } = useTranslation('video');
   const { post, follow } = useFollowedPost(sent.id, target.climb);
   const status = post?.status ?? QUEUED;
+  const id = post?.id ?? sent.id;
+  const isUp = status.kind === 'almost-live' || status.kind === 'live';
+  const audience = useWhoWatches(target, isUp ? id : null);
   // Posting doesn't wait for a phone that is slow to read a frame. Its own copy has the same one.
   const ownStill = useOwnStill(sent.still ? null : post);
   const still = sent.still ?? ownStill;
@@ -91,7 +93,6 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
     }
   }, [isLive]);
 
-  const id = post?.id ?? sent.id;
   const { ask: askRules, sheet: rulesSheet } = useVideoRules();
   const needsRules = status.kind === 'failed' && status.reason === 'rules';
   // It goes on by itself once they agree.

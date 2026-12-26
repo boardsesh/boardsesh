@@ -107,7 +107,7 @@ vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateCl
 vi.mock('../use-board-to-post', async () => (await import('./fake-native')).controls.NoBoard);
 vi.mock('../use-log-to-post', async () => (await import('./fake-native')).controls.NoLog);
 vi.mock('../AudienceChoice', () => ({ AudienceChoice: () => null }));
-vi.mock('../use-log-audience', () => ({ useLogAudience: () => ({ audience: 'public', canChange: false }) }));
+vi.mock('../use-video-audience', () => ({ useVideoAudience: () => 'public' }));
 vi.mock('../../Stepper', () => ({ Stepper: () => null }));
 vi.mock('../use-reel-share', () => ({
   useReelShare: ({ onOpened }: { onOpened: () => void }) => {
@@ -221,7 +221,7 @@ describe('Post', () => {
   });
 
   it.each([
-    ['a private account', { isPrivate: true }, {}, 'V3 · 40° · Only your followers can watch', /Only your followers/],
+    ['a private account', { isPrivate: true }, {}, 'V3 · 40° · Everyone can watch', /^Everyone can watch/],
     ['a spray wall', {}, { boardName: 'spray' }, 'V3 · 40°', /Anyone who can see this wall/],
     ['an account that has not answered', null, {}, 'V3 · 40°', /^Whoever can see your log can watch this on/],
   ])('says who it is for on %s', (_what, account, climb, subtitle, line) => {

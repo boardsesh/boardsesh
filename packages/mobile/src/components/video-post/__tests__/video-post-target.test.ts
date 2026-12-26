@@ -57,6 +57,7 @@ describe('audienceOf', () => {
     ...changes,
   });
   const open = { enabled: true, isPrivate: false };
+  const isPrivate = { enabled: true, isPrivate: true };
   type Asked = Parameters<typeof audienceOf>;
   const who = (on: Asked[0], account: Asked[1], log: Asked[2] = 'public') => audienceOf(on, account, log);
 
@@ -68,19 +69,20 @@ describe('audienceOf', () => {
   it('never says everyone about a climb that could still be a draft', () => {
     expect(who(target({ isHidden: null }), open)).toBe('unknown');
     // These two are true of it either way: a draft is seen by fewer people, never by more.
-    expect(who(target({ isHidden: null }), { enabled: true, isPrivate: true })).toBe('followers');
+    expect(who(target({ isHidden: null }), open, 'followers')).toBe('followers');
     expect(who(target({ isHidden: null }, 'spray'), open)).toBe('wall');
   });
 
   it('goes by the smallest circle', () => {
-    expect(who(target(), { enabled: true, isPrivate: true })).toBe('followers');
+    expect(who(target(), open, 'followers')).toBe('followers');
     expect(who(target({}, 'spray'), open)).toBe('wall');
-    expect(who(target({}, 'spray'), { enabled: true, isPrivate: true })).toBe('followers');
+    expect(who(target({}, 'spray'), open, 'followers')).toBe('followers');
     expect(who(target({ isHidden: true }), open)).toBe('owner');
   });
 
-  it('takes an account for public where private accounts do not exist yet', () => {
-    expect(who(target(), { enabled: false, isPrivate: true })).toBe('everyone');
+  it('says everyone for a log that is open to everyone, also on a private account', () => {
+    expect(who(target(), isPrivate)).toBe('everyone');
+    expect(who(target({}, 'spray'), isPrivate)).toBe('wall');
   });
 
   it.each([
@@ -88,7 +90,7 @@ describe('audienceOf', () => {
     ['followers', 'followers'],
     ['unknown', 'like-log'],
   ] as const)('never says more people than can see a log for %s', (log, words) => {
-    for (const account of [open, { enabled: true, isPrivate: true }, undefined]) {
+    for (const account of [open, isPrivate, undefined]) {
       for (const on of [target(), target({ isHidden: null }), target({}, 'spray')]) {
         const said = who(on, account, log);
         expect(['everyone', 'wall', 'unknown']).not.toContain(said);

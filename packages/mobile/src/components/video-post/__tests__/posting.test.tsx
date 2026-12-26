@@ -69,7 +69,9 @@ const open = (changes: Partial<VideoDraft> = {}) => {
     phone.settled += 1;
     return phone.log();
   };
-  return renderHook(() => usePosting('draft', opened, { boardUuid: 'board-1', settle }, 1));
+  return renderHook(() =>
+    usePosting('draft', opened, { boardUuid: 'board-1', begin: () => settle, letGo: () => {} }, 1),
+  );
 };
 const settled = () => act(async () => {});
 
@@ -182,7 +184,7 @@ describe('usePosting', () => {
     phone.log = async () => ({ ...ON_A_LOG, uuid: null, audience: 'unknown' });
     const { result } = open();
     await act(async () => result.current.post(edit, playerWith(async () => []).player));
-    expect(phone.posts).toEqual([expect.objectContaining({ logUuid: null, isBoundToLog: false })]);
+    expect(phone.posts).toEqual([expect.objectContaining({ logUuid: null, isBoundToLog: true })]);
   });
 
   it('posts the climb the way it was up for that log', async () => {

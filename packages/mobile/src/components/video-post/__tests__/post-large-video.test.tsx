@@ -107,7 +107,7 @@ vi.mock('../use-board-to-post', () => ({
 }));
 vi.mock('../use-log-to-post', async () => (await import('./fake-native')).controls.NoLog);
 vi.mock('../AudienceChoice', () => ({ AudienceChoice: () => null }));
-vi.mock('../use-log-audience', () => ({ useLogAudience: () => ({ audience: 'public', canChange: false }) }));
+vi.mock('../use-video-audience', () => ({ useVideoAudience: () => 'public' }));
 vi.mock('../../Stepper', () => ({ Stepper: () => null }));
 vi.mock('../use-reel-handoff', () => ({
   useReelHandoff: () => ({ state: 'ready', choices: ['none'], alone: true }),

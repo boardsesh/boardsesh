@@ -3,9 +3,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { VideoPlayer } from 'expo-video';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { LogbookEntry, SaveTickOptions } from '@boardsesh/board-react';
+import type { UpdateTickVariables } from '@boardsesh/graphql/operations';
 import { defaultEdit } from '@boardsesh/video-edit';
 import type { PrivacyAudience, PrivacySettings } from '@boardsesh/graphql/operations/privacy';
 import type { NewPost } from '../../../lib/video-post/post-engine-io';
+import type { SentVideo } from '../use-posting';
 
 // The Post screen with the logbook, the save, the account and the queue under it as fakes. Everything between
 // them is real. Import this before anything of the app: it is what puts the stand-ins in place.
@@ -22,11 +24,21 @@ const { phone } = vi.hoisted(() => ({
     listFailed: false,
     /** Who can see each log. One that is not here has no answer yet. */
     audiences: {} as Record<string, PrivacyAudience>,
+    /** Logs that the server says are not there. */
+    gone: [] as string[],
     askedAudience: [] as unknown[],
     session: null as Session | null,
     isOffline: false,
     saves: [] as SaveTickOptions[],
     save: async (): Promise<unknown> => ({}),
+    updates: [] as UpdateTickVariables[],
+    update: async (): Promise<unknown> => ({}),
+    /** The climb is on a Spraywall, and nobody has sent it or given it a grade. */
+    needsGrade: false,
+    /** A large video waits for this before it goes anywhere. */
+    copy: null as (() => Promise<void>) | null,
+    /** Says that they picked another board. */
+    pickBoard: () => {},
     posts: [] as NewPost[],
     post: async (): Promise<string> => 'one',
     invalidated: [] as unknown[],
@@ -53,6 +65,12 @@ vi.mock('@boardsesh/board-react', () => ({
       return phone.save();
     },
   }),
+  useUpdateTick: () => ({
+    mutateAsync: (change: UpdateTickVariables) => {
+      phone.updates.push(change);
+      return phone.update();
+    },
+  }),
 }));
 vi.mock('../../../hooks/use-is-offline', () => ({ useIsOffline: () => phone.isOffline }));
 vi.mock('../../../lib/analytics', () => ({ track: () => {} }));
@@ -71,7 +89,8 @@ vi.mock('../../../lib/graphql/hooks/use-resource-privacy', () => ({
   useContentAudience: (_type: string, uuid: string | undefined) => {
     phone.askedAudience.push(uuid);
     const audience = uuid === undefined ? undefined : phone.audiences[uuid];
-    return { data: audience && { audience, canEdit: true } };
+    const isGone = uuid !== undefined && phone.gone.includes(uuid);
+    return { data: audience && { audience, canEdit: true }, error: isGone ? serverError('NOT_FOUND') : null };
   },
 }));
 vi.mock('../../../lib/spray/spray-wall-registry', () => ({
@@ -79,7 +98,13 @@ vi.mock('../../../lib/spray/spray-wall-registry', () => ({
   sprayWallUuidFor: () => undefined,
 }));
 vi.mock('../../../lib/temporary-share-image', () => ({ releaseClip: () => {} }));
-vi.mock('../../../lib/video-post/phone-copy', () => ({ isCopiedSmaller: () => false, makeSmallerCopyHere: () => {} }));
+vi.mock('../../../lib/video-post/phone-copy', () => ({
+  isCopiedSmaller: () => phone.copy !== null,
+  makeSmallerCopyHere: async (clip: object) => {
+    await phone.copy?.();
+    return { ...clip, isCut: true, release: () => {} };
+  },
+}));
 vi.mock('../../../lib/video-post/use-video-posts', () => ({
   videoPostActions: {
     post: (input: NewPost) => {
@@ -101,7 +126,15 @@ vi.mock('../../../providers/queue/queue-contexts', async () => {
   };
 });
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {}, brandColors: {} }) }));
-vi.mock('../use-board-to-post', () => ({ useBoardToPost: () => ({ boardUuid: 'board-1', row: null, sheet: null }) }));
+vi.mock('../../play-drawer/use-spray-tick-stats', () => ({
+  useSprayTickStats: ({ visible }: { visible: boolean }) => ({ requiresGrade: visible && phone.needsGrade }),
+}));
+vi.mock('../use-board-to-post', () => ({
+  useBoardToPost: (_target: unknown, onPicked: () => void) => {
+    phone.pickBoard = onPicked;
+    return { boardUuid: 'board-1', row: null, sheet: null };
+  },
+}));
 vi.mock('../use-is-hidden', () => ({ useIsHidden: () => false }));
 vi.mock('../use-pick-video-to-post', () => ({ usePickVideoToPost: () => 'hidden' }));
 vi.mock('../GettingVideo', () => ({ GettingVideo: () => null }));
@@ -110,7 +143,10 @@ vi.mock('../../privacy/ContentAudienceControl', () => ({
 }));
 vi.mock('../../privacy/PublicationAudiencePicker', () => ({
   PublicationAudiencePicker: ({ privacy }: { privacy: { chooseAudience: (next: PrivacyAudience) => void } }) => (
-    <button onClick={() => privacy.chooseAudience('only_me')}>Only me</button>
+    <>
+      <button onClick={() => privacy.chooseAudience('only_me')}>Only me</button>
+      <button onClick={() => privacy.chooseAudience('followers')}>Followers</button>
+    </>
   ),
 }));
 vi.mock('../../ActivityIndicator', async () => (await import('./fake-native')).controls.ActivityIndicator);
@@ -164,7 +200,10 @@ vi.mock('../PostStep', async () => {
     ),
   };
 });
-vi.mock('../SentStep', () => ({ SentStep: ({ audience }: { audience: string }) => <h1>{`sent, ${audience}`}</h1> }));
+// What it says about a video that is up comes from the server, and has a test of its own.
+vi.mock('../SentStep', () => ({
+  SentStep: ({ sent }: { sent: SentVideo }) => <h1>{`sent, ${sent.log.audience}`}</h1>,
+}));
 
 import { climbLog } from '../../../dev/fixtures/climb-logs';
 import { openPostVideo, type VideoDraft } from '../open-post-video';
@@ -218,6 +257,7 @@ export const tap = async (name: string | RegExp, role = 'button') => {
   fireEvent.click(screen.getByRole(role, { name }));
   await settled();
 };
+export const post = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Post' });
 export const sent = () => screen.queryByRole('heading')?.textContent ?? null;
 
 beforeEach(() => {
@@ -232,11 +272,16 @@ beforeEach(() => {
     fetched: new Set(['abc']),
     listFailed: false,
     audiences: {},
+    gone: [],
     askedAudience: [],
     session: null,
     isOffline: false,
     saves: [],
     save: async () => ({}),
+    updates: [],
+    update: async () => ({}),
+    needsGrade: false,
+    copy: null,
     posts: [],
     post: async () => 'one',
     invalidated: [],

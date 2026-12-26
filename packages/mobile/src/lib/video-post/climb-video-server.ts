@@ -38,13 +38,13 @@ export function readTicket({ id, bytes }: Pick<VideoPost, 'id' | 'bytes'>, uploa
 
 /**
  * A server from before videos had a log refuses the field, and gets the video without it. Not when that log is
- * for fewer people than everyone: that server would show the video to all. Then it isn't posted.
+ * for fewer people than everyone, or nobody knows: that server would show the video to all. Then it isn't posted.
  */
 async function sendOnLog(input: PostClimbVideoInput, isBoundToLog: boolean): Promise<ClimbVideoUpload> {
   try {
     return await postClimbVideo(input);
   } catch (error) {
-    if (isBoundToLog || !input.tickUuid || !graphqlErrorRejectsUnknownInputField(error, 'tickUuid')) {
+    if (isBoundToLog || input.tickUuid == null || !graphqlErrorRejectsUnknownInputField(error, 'tickUuid')) {
       throw error;
     }
     const { tickUuid: _unknown, ...withoutLog } = input;
@@ -65,7 +65,8 @@ export const climbVideoServer: PostEngineIO['server'] = {
         bytes,
         ...toPostInput(edit, clipMs),
         ...(boardUuid === null ? null : { boardUuid }),
-        ...(logUuid === null ? null : { tickUuid: logUuid }),
+        // Null leaves it to the server which log, and still makes one that knows of none say so.
+        ...(logUuid !== null || isBoundToLog ? { tickUuid: logUuid } : null),
       },
       isBoundToLog,
     );

@@ -354,7 +354,8 @@
     "captionNoteAndroid": "Instagram startet ohne Bildunterschrift. Wir kopieren diese hier beim Öffnen, dann kannst du sie dort einfügen.",
     "addLink": "Reel-Link hinzufügen",
     "linkAdded": "Link hinzugefügt",
-    "liveOnlyYou": "Es ist beim Boulder. Nur du kannst es sehen."
+    "liveOnlyYou": "Es ist beim Boulder. Nur du kannst es sehen.",
+    "liveUntilLog": "Es ist beim Boulder, aber nur du kannst es sehen, bis es zu einem Eintrag gehört."
   },
   "link": {
     "title": "Reel-Link hinzufügen",
@@ -425,6 +426,7 @@
     "like": "Liken",
     "likeOffline": "Du bist offline. Zum Liken brauchst du Empfang.",
     "onlyYou": "Nur du",
+    "untilLog": "Nur du, bis es zu einem Eintrag gehört",
     "followers": "Follower",
     "deleteBodyLog": "Es ist dann bei {{climb}} für alle weg. Dein Eintrag bleibt, mit seinen Likes und Kommentaren. Dein Reel und dein Original bleiben.",
     "stopBodyLog": "Es kommt nicht zu {{climb}}. Dein Eintrag und das Video in deinen Fotos bleiben."
@@ -907,7 +909,7 @@
     "new": "Neuer Eintrag",
     "newAt": "Neuer Eintrag · {{angle}}°",
     "newLine": "Bei {{angle}}°",
-    "newSaves": "Kommt beim Posten in dein Routenbuch",
+    "newSaves": "{{when}} · Kommt beim Posten in dein Routenbuch",
     "yours": "Dein Routenbuch",
     "fits": "Wir legen es zu dem Eintrag, der passt.",
     "cameFrom": "Es kommt zu dem Eintrag, von dem du kommst.",

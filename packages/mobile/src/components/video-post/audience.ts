@@ -7,13 +7,13 @@ export type LogAudience = PrivacyAudience | 'unknown';
 
 /**
  * Who gets to see a video on this climb. A video and its log have one audience, so the log decides, within what
- * the account and the climb allow. `owner` is a climb that is a draft or was hidden, and `only-you` a log that
+ * the climb allows. `owner` is a climb that is a draft or was hidden, and `only-you` a log that
  * only its climber sees. `like-log` is a log and `unknown` a climb that we couldn't ask about: then nothing here
  * says "everyone".
  */
 export type Audience = 'everyone' | 'followers' | 'wall' | 'owner' | 'only-you' | 'like-log' | 'unknown';
 
-type Account = Pick<PrivacySettings, 'enabled' | 'isPrivate'> | undefined;
+type Account = Pick<PrivacySettings, 'enabled'> | undefined;
 
 export function audienceOf(
   { climb, isHidden }: Pick<VideoPostTarget, 'climb' | 'isHidden'>,
@@ -29,8 +29,8 @@ export function audienceOf(
   if (!account || log === 'unknown') {
     return 'like-log';
   }
-  // Off for a server from before private accounts, where every account is public.
-  if (log === 'followers' || (account.enabled && account.isPrivate)) {
+  // A private account can open one log to everyone, so only the log says how far this goes.
+  if (log === 'followers') {
     return 'followers';
   }
   if (isSprayBoard(climb.boardName)) {

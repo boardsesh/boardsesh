@@ -5,7 +5,6 @@ import { videoDraft, type VideoDraft } from './open-post-video';
 import { PostStep } from './PostStep';
 import { SentStep, type SentStepProps } from './SentStep';
 import { useIsHidden } from './use-is-hidden';
-import { useLogAudience } from './use-log-audience';
 import { useLogToPost } from './use-log-to-post';
 import { useBoardToPost } from './use-board-to-post';
 import { usePickVideoToPost } from './use-pick-video-to-post';
@@ -82,11 +81,11 @@ function OpenDraft({ id, picked, onClose }: { id: string; picked: VideoDraft; on
     [picked, target, isHidden],
   );
   const audience = usePostAudience(draft.target, log.audience);
-  const { boardUuid, row, sheet } = useBoardToPost(picked.target);
+  const { boardUuid, row, sheet } = useBoardToPost(picked.target, log.pin);
   const { sent, isPosting, making, problem, post, stop, markHandedOver } = usePosting(
     id,
     draft,
-    { boardUuid, settle: log.settle },
+    { boardUuid, begin: log.begin, letGo: log.letGo },
     generation,
   );
   if (!sent) {
@@ -121,16 +120,14 @@ function OpenDraft({ id, picked, onClose }: { id: string; picked: VideoDraft; on
   );
 }
 
-type SentProps = Omit<SentStepProps, 'audience' | 'draft'> & { draft: VideoDraft; isHidden: boolean | null };
+type SentProps = Omit<SentStepProps, 'draft'> & { draft: VideoDraft; isHidden: boolean | null };
 
 /** Whatever the logbook does meanwhile: what was posted is on the log it was posted with. */
 function Sent({ draft, isHidden, ...step }: SentProps) {
-  const { uuid, audience: postedFor, target } = step.sent.log;
-  const { audience: ofLog } = useLogAudience(uuid, uuid === null ? null : { uuid, audience: postedFor });
-  const audience = usePostAudience({ climb: target.climb, isHidden }, ofLog);
+  const { target } = step.sent.log;
   const posted = useMemo(
     () => ({ ...draft, target: { ...target, isHidden, sticker: isHidden ? null : target.sticker } }),
     [draft, target, isHidden],
   );
-  return <SentStep {...step} draft={posted} audience={audience} />;
+  return <SentStep {...step} draft={posted} />;
 }

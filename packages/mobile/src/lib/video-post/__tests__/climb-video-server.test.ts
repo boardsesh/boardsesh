@@ -103,6 +103,13 @@ describe('asking to post', () => {
       expect(names()).toEqual(['log-1']);
     });
 
+    it('asks an older server for a refusal too when the page did not know the log', async () => {
+      requests.postClimbVideo.mockRejectedValue(olderServer);
+      await expect(climbVideoServer.post({ ...post, isBoundToLog: true })).rejects.toBe(olderServer);
+      // Null is there on purpose: a server that knows no logs refuses the field, and one that does finds the log.
+      expect(names()).toEqual([null]);
+    });
+
     it('tries nothing else after any other answer', async () => {
       requests.postClimbVideo.mockRejectedValue(serverError('CLIMB_VIDEO_LIMIT'));
       await expect(climbVideoServer.post(onLog)).rejects.toThrow('refused');

@@ -354,7 +354,8 @@
     "captionNoteAndroid": "Instagram empieza con la descripción vacía. Copiamos esta al abrirlo para que la pegues allí.",
     "addLink": "Añadir el enlace del reel",
     "linkAdded": "Enlace añadido",
-    "liveOnlyYou": "Ya está en el bloque. Solo lo puedes ver tú."
+    "liveOnlyYou": "Ya está en el bloque. Solo lo puedes ver tú.",
+    "liveUntilLog": "Ya está en el bloque, pero solo lo puedes ver tú hasta que esté en un registro."
   },
   "link": {
     "title": "Añadir el enlace de un reel",
@@ -425,6 +426,7 @@
     "like": "Me gusta",
     "likeOffline": "No tienes conexión. Para dar me gusta hace falta señal.",
     "onlyYou": "Solo tú",
+    "untilLog": "Solo tú hasta que esté en un registro",
     "followers": "Seguidores",
     "deleteBodyLog": "Se quita de {{climb}} para todo el mundo. Tu registro se queda, con sus me gusta y comentarios. Tu reel y tu original se quedan.",
     "stopBodyLog": "No saldrá en {{climb}}. Tu registro y el vídeo de tus fotos se quedan."
@@ -907,7 +909,7 @@
     "new": "Nuevo registro",
     "newAt": "Nuevo registro · {{angle}}°",
     "newLine": "A {{angle}}°",
-    "newSaves": "Se guarda en tu registro al publicar",
+    "newSaves": "{{when}} · Se guarda en tu registro al publicar",
     "yours": "Tu registro",
     "fits": "Lo pondremos en el registro que encaje.",
     "cameFrom": "Va en el registro desde el que has venido.",

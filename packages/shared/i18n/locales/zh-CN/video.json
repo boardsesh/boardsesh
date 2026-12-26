@@ -354,7 +354,8 @@
     "captionNoteAndroid": "Instagram 打开时配文是空的。打开时我们会复制这段，你只需在那里粘贴。",
     "addLink": "添加短视频链接",
     "linkAdded": "链接已添加",
-    "liveOnlyYou": "视频已在线路上，只有你能看。"
+    "liveOnlyYou": "视频已在线路上，只有你能看。",
+    "liveUntilLog": "视频已在线路上，但在放到某条记录上之前只有你能看。"
   },
   "link": {
     "title": "添加短视频链接",
@@ -425,6 +426,7 @@
     "like": "点赞",
     "likeOffline": "你已离线。点赞需要网络。",
     "onlyYou": "仅自己",
+    "untilLog": "放到某条记录上之前仅自己可看",
     "followers": "关注者",
     "deleteBodyLog": "所有人都不会再在 {{climb}} 看到它。你的记录会保留，点赞和评论也会保留。你的短视频和原视频会保留。",
     "stopBodyLog": "它不会出现在 {{climb}} 上。你的记录和照片中的那段会保留。"
@@ -907,7 +909,7 @@
     "new": "新记录",
     "newAt": "新记录 · {{angle}}°",
     "newLine": "{{angle}}°",
-    "newSaves": "发布时会存入你的攀爬日志",
+    "newSaves": "{{when}} · 发布时会存入你的攀爬日志",
     "yours": "你的攀爬日志",
     "fits": "我们会把它放到合适的记录上。",
     "cameFrom": "它会放到你刚才打开的那条记录上。",

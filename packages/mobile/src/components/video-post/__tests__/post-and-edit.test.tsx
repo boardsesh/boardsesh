@@ -92,7 +92,7 @@ vi.mock('../../LargeContentViewer', () => ({
 vi.mock('../use-board-to-post', async () => (await import('./fake-native')).controls.NoBoard);
 vi.mock('../use-log-to-post', async () => (await import('./fake-native')).controls.NoLog);
 vi.mock('../AudienceChoice', () => ({ AudienceChoice: () => null }));
-vi.mock('../use-log-audience', () => ({ useLogAudience: () => ({ audience: 'public', canChange: false }) }));
+vi.mock('../use-video-audience', () => ({ useVideoAudience: () => 'public' }));
 vi.mock('../../Stepper', () => ({ Stepper: () => null }));
 vi.mock('../use-reel-share', () => ({
   useReelShare: (source: ReelSource): ReelShare => {
@@ -132,7 +132,7 @@ import { editorTabsStore } from '../../../lib/video-edit/editor-tabs';
 import { becomes, players } from '../../video-compare/__tests__/fake-video';
 import { openPostVideo } from '../open-post-video';
 import { PostVideoScreen } from '../PostVideoScreen';
-import { native, pressBack, resetNative } from './fake-native';
+import { native, pins, pressBack, resetNative } from './fake-native';
 
 const PLAIN = { version: 1, muted: false, coverAtMs: null, layers: [], trim: { startMs: 0, endMs: 19_000 } };
 const NEXT = 'Share it to Instagram on the next screen.';
@@ -169,6 +169,7 @@ async function open(sticker: Partial<ClimbHighlight> | null = {}, seconds = 19) 
 
 beforeEach(() => {
   resetNative();
+  pins.count = 0;
   players.length = 0;
   onClose.mockClear();
   setSetting('videoFirstSticker', 'board');
@@ -185,6 +186,14 @@ describe('Edit', () => {
     await tap('Start, 0.1 seconds later');
     await tap('Done');
     expect([title(), says('0:18 of 0:19')]).toEqual(['Floats Your Boat', true]);
+  });
+
+  it('holds on to the log that is on the page, from the first change on', async () => {
+    await open();
+    expect(pins.count).toBe(0);
+    await tap('Edit');
+    await tap('Start, 0.1 seconds later');
+    expect(pins.count).toBeGreaterThan(0);
   });
 
   it('keeps Back to itself while it is open', async () => {

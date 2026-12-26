@@ -40,13 +40,13 @@ async function readStill(player: VideoPlayer, edit: VideoEdit): Promise<VideoThu
  * this screen's to clean up: it goes when the screen does, but never while something still reads it. A lent
  * file stays until it is posted, because whoever lent it can pick another climb.
  *
- * A new log is saved right before that. When it can't be, the video goes nowhere: without its log it could be
- * open to more people than the climber chose.
+ * A new log is saved right before that, or put in the phone's own queue. When neither works the video goes
+ * nowhere: without its log it could be open to more people than the climber chose.
  */
 export function usePosting(
   draftId: string,
   draft: VideoDraft,
-  { boardUuid, settle }: { boardUuid: string | null; settle: LogToPost['settle'] },
+  { boardUuid, begin, letGo: letLogGo }: { boardUuid: string | null } & Pick<LogToPost, 'begin' | 'letGo'>,
   generation: number,
 ) {
   const { video, bytes, lender, archive } = draft;
@@ -77,7 +77,8 @@ export function usePosting(
     isBusy.current = false;
     setPosting(false);
     clear();
-  }, [clear]);
+    letLogGo();
+  }, [clear, letLogGo]);
 
   const post = useCallback(
     (edit: VideoEdit, player: VideoPlayer) => {
@@ -87,6 +88,7 @@ export function usePosting(
       isBusy.current = true;
       setProblem(null);
       setPosting(true);
+      const settle = begin();
       // Boardsesh never gets the stickers, not even as numbers.
       const picked: PickedClip = { uri, bytes, edit: cleanEdit(edit), clipMs: seconds * 1000, requireCut: !!archive };
       const send = async ({ uri: sentUri, edit: sentEdit, clipMs, isCut }: Omit<ClipToSend, 'release'>) => {
@@ -105,7 +107,7 @@ export function usePosting(
           climb: log.target.climb,
           boardUuid,
           logUuid: log.uuid,
-          isBoundToLog: log.uuid !== null && log.audience !== 'public',
+          isBoundToLog: log.audience !== 'public',
           edit: sentEdit,
           clipMs,
           isCut,
@@ -153,7 +155,7 @@ export function usePosting(
         },
       );
     },
-    [uri, bytes, seconds, boardUuid, settle, make, letGo, lender, archive, generation],
+    [uri, bytes, seconds, boardUuid, begin, make, letGo, lender, archive, generation],
   );
   /** Back to the page as it was. Nothing happens once the video is on its way to the queue. */
   const stop = useCallback(() => {

@@ -15,10 +15,12 @@ const phone = vi.hoisted(() => ({
   save: async (): Promise<unknown> => ({}),
   refreshed: 0,
   moved: [] as unknown[],
+  /** The log of each video, as the server has it. */
+  on: {} as Record<string, string>,
 }));
 vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
-vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => null }));
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ resetQueries: () => {} }) }));
 vi.mock('../../../lib/attempts/published-attempt', () => ({
   movePublishedAttempt: async (...asked: unknown[]) => void phone.moved.push(asked),
 }));
@@ -37,15 +39,21 @@ vi.mock('../../../lib/graphql/content-audience', () => ({
 }));
 vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({ usePrivacySettings: () => ({ data: phone.account }) }));
 vi.mock('../../../lib/graphql/hooks/use-resource-privacy', () => ({
-  useContentAudience: (_type: string, uuid: string | undefined) => {
-    const audience = uuid === undefined ? undefined : phone.audiences[uuid];
+  useContentAudience: (type: string, uuid = '') => {
+    const logUuid = type === 'beta' ? phone.on[uuid] : uuid;
+    if (logUuid === 'refused') {
+      return { data: { audience: 'only_me', canEdit: false } };
+    }
+    const audience = phone.audiences[logUuid];
     return { data: audience && { audience, canEdit: true } };
   },
 }));
 vi.mock('../../../lib/video-post/climb-video-requests', () => ({
   setClimbVideoLog: (...asked: unknown[]) => {
     phone.sent.push(asked);
-    return phone.save();
+    return phone.save().then(() => {
+      phone.on['video-1'] = String(asked[1]);
+    });
   },
 }));
 vi.mock('../../../providers/dialog-provider', () => {
@@ -128,6 +136,7 @@ beforeEach(() => {
     save: async () => ({}),
     refreshed: 0,
     moved: [],
+    on: { 'video-1': 'mine' },
   });
 });
 afterEach(cleanup);
@@ -205,6 +214,24 @@ describe('who can watch it then', () => {
     phone.audiences = {};
     show();
     expect(now()).toBe('mine');
+  });
+
+  it('is them alone while its log is not there, so any other log is a question', async () => {
+    phone.on = { 'video-1': 'refused' };
+    show();
+    expect(now()).toBe('mine, Only you until it’s on a log');
+    await pick(55);
+    expect(phone.questions).toHaveLength(1);
+  });
+
+  it('is a question for an open log on a private account too: everyone sees that one', async () => {
+    phone.account = { enabled: true, isPrivate: true };
+    phone.audiences = { mine: 'followers', steep: 'public' };
+    show();
+    await pick(55);
+    expect(phone.questions).toMatchObject([
+      { message: 'Everyone can see that log, so everyone can watch this video.' },
+    ]);
   });
 });
 

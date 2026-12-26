@@ -354,7 +354,8 @@
     "captionNoteAndroid": "Dans Instagram, la légende est vide au départ. On copie celle-ci à l’ouverture, tu n’as plus qu’à la coller.",
     "addLink": "Ajouter le lien du reel",
     "linkAdded": "Lien ajouté",
-    "liveOnlyYou": "Elle est sur le bloc. Il n’y a que toi qui peux la voir."
+    "liveOnlyYou": "Elle est sur le bloc. Il n’y a que toi qui peux la voir.",
+    "liveUntilLog": "Elle est sur le bloc, mais il n’y a que toi qui peux la voir tant qu’elle n’est pas sur une entrée."
   },
   "link": {
     "title": "Ajouter le lien d’un reel",
@@ -425,6 +426,7 @@
     "like": "J’aime",
     "likeOffline": "Tu es hors ligne. Il faut du réseau pour aimer une vidéo.",
     "onlyYou": "Toi seulement",
+    "untilLog": "Toi seulement, tant qu’elle n’est pas sur une entrée",
     "followers": "Abonnés",
     "deleteBodyLog": "Elle disparaît de {{climb}} pour tout le monde. Ton entrée reste, avec ses likes et ses commentaires. Ton reel et ton original restent.",
     "stopBodyLog": "Elle n’ira pas sur {{climb}}. Ton entrée et la vidéo de tes photos restent."
@@ -907,7 +909,7 @@
     "new": "Nouvelle entrée",
     "newAt": "Nouvelle entrée · {{angle}}°",
     "newLine": "À {{angle}}°",
-    "newSaves": "S’ajoute à ton carnet quand tu publies",
+    "newSaves": "{{when}} · S’ajoute à ton carnet quand tu publies",
     "yours": "Ton carnet",
     "fits": "On la mettra sur l’entrée qui correspond.",
     "cameFrom": "Elle va sur l’entrée d’où tu viens.",

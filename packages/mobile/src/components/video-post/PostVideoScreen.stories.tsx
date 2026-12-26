@@ -62,10 +62,12 @@ const ON_A_LOG: PostFormProps['log'] = {
   row: { on: { kind: 'log', log: CLIMB_LOGS[0] }, onPress: noop },
   form: null,
   isWaiting: false,
+  needsGrade: false,
+  pin: noop,
 };
 const ON_A_NEW_LOG: PostFormProps['log'] = {
   ...ON_A_LOG,
-  row: { on: { kind: 'new', angle: 40 }, onPress: null },
+  row: { on: { kind: 'new', angle: 40, climbedAt: CLIMB_LOGS[0].climbed_at }, onPress: null },
   form: { form: { status: 'send', tries: 1 }, onChange: noop },
 };
 

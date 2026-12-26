@@ -43,7 +43,7 @@ another, is in [hosted-beta.md](../operations/hosted-beta.md#posting-a-video-fro
 
 Deleting a log with videos asks first, and the question says how many go with it. The phone sends
 `deleteTick(withVideos: true)` only for a log that the question counted videos on. When the phone couldn't count them,
-the question doesn't mention videos and they stay, on another log of the climb.
+the question doesn't mention videos and they stay with the audience they had, on another log of the climb when one fits.
 
 ## Shared sends
 

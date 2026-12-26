@@ -131,7 +131,14 @@ export function PostStep({
   }, [forget]);
   const closeEditor = useCallback(() => setEditing(false), []);
 
-  const { requestClose } = useUnsavedSheetGuard({ visible: true, dirty: editor.isEdited, busy: isPosting, onClose });
+  const { isEdited } = editor;
+  const { pin } = log;
+  useEffect(() => {
+    if (isEdited) {
+      pin();
+    }
+  }, [isEdited, pin]);
+  const { requestClose } = useUnsavedSheetGuard({ visible: true, dirty: isEdited, busy: isPosting, onClose });
   const cancel = useWayOut(making, onStop, requestClose);
   const isFocused = useIsFocused();
   useEffect(() => {

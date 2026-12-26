@@ -15,7 +15,7 @@ import { useConfirm } from '../../providers/dialog-provider';
 import { useClimbLogs } from '../climb-videos/use-climb-logs';
 import { opensUpTo } from '../climb-videos/who-watches';
 import type { LogAudience } from '../video-post/audience';
-import { useLogAudience } from '../video-post/use-log-audience';
+import { forgetVideoAudience, useVideoAudience, type VideoAudience } from '../video-post/use-video-audience';
 
 const VideoLogSheet = lazy(() => import('../climb-videos/VideoLogSheet'));
 
@@ -43,7 +43,7 @@ export function useChangeLog(video: ShownVideo, generation: number, canChange: b
   const { data: isMounted, visible, open: show, close, clearIfClosed } = useDeferredSheetData<true>();
   const { logs, list, askAgain } = useClimbLogs(climb, isMounted === true);
   const { data: account } = usePrivacySettings({ enabled: isTheirs });
-  const { audience } = useLogAudience(isTheirs ? logUuid : null);
+  const audience = useVideoAudience(isTheirs ? id : null);
   const [isSaving, setSaving] = useState(false);
   const isBusy = useRef(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -65,7 +65,7 @@ export function useChangeLog(video: ShownVideo, generation: number, canChange: b
   };
   /** Nobody new gets to watch before they have said yes to it. */
   const isFineWith = async (uuid: string): Promise<boolean> => {
-    const opens = opensUpTo(account, audience, await audienceOfPicked(uuid));
+    const opens = opensUpTo(audience === 'no-log' ? 'only_me' : audience, await audienceOfPicked(uuid));
     if (opens === null) {
       return true;
     }
@@ -98,6 +98,7 @@ export function useChangeLog(video: ShownVideo, generation: number, canChange: b
       }
       await setClimbVideoLog(id, uuid);
       setChanged({ id, logUuid: uuid });
+      forgetVideoAudience(client, id);
       refreshVideoLists(client);
       const log = logs.find((each) => each.uuid === uuid);
       if (log) {
@@ -115,7 +116,8 @@ export function useChangeLog(video: ShownVideo, generation: number, canChange: b
       setSaving(false);
     }
   };
-  const whoWatches: Record<LogAudience, string | null> = {
+  const whoWatches: Record<VideoAudience, string | null> = {
+    'no-log': t('player.untilLog'),
     only_me: t('player.onlyYou'),
     followers: t('player.followers'),
     public: null,

@@ -9,6 +9,7 @@ import {
   INVITE_RESOURCE_MEMBER,
   GET_RESOURCE_PRIVACY,
   UPDATE_RESOURCE_PRIVACY,
+  type PrivacyContentAudience,
   type PrivacyContentType,
   type ResourcePrivacySettings,
 } from '@boardsesh/graphql/operations/privacy';
@@ -20,13 +21,19 @@ import { usePrivacySettings } from './use-privacy';
 import { refreshAfterOwnPrivacyChange } from '../../privacy/privacy-cache';
 import { getConnectivitySnapshot } from '../../connectivity/connectivity-store';
 
-export function useContentAudience(entityType: PrivacyContentType, entityId?: string) {
+export function useContentAudience(
+  entityType: PrivacyContentType,
+  entityId?: string,
+  /** How long until it asks again by itself, going by the last answer. */
+  askAgain?: (last: PrivacyContentAudience | undefined) => number | false,
+) {
   const { data: settings } = usePrivacySettings();
   const { data: profile } = useProfile();
   return useQuery({
     queryKey: ['contentAudience', profile?.id, settings?.privacyRevision, entityType, entityId],
     queryFn: ({ signal }) => contentAudience(entityType, entityId ?? '', signal),
     enabled: settings?.enabled === true && !!entityId,
+    refetchInterval: ({ state }) => askAgain?.(state.data) ?? false,
   });
 }
 

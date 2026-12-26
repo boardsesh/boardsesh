@@ -5,9 +5,9 @@ import { bar, log, open, OPEN, phone, sent, tap, who } from './post-on-log-harne
 
 describe('who can watch', () => {
   it.each([
-    ['public', 'Everyone can watch', 'sent, everyone'],
+    ['public', 'Everyone can watch', 'sent, public'],
     ['followers', 'Only your followers can watch', 'sent, followers'],
-    ['only_me', 'Only you can watch', 'sent, only-you'],
+    ['only_me', 'Only you can watch', 'sent, only_me'],
   ] as const)(
     'is who can see a log for %s: in the bar, on the page and after posting',
     async (audience, words, after) => {
@@ -29,7 +29,7 @@ describe('who can watch', () => {
     expect(document.body.textContent).not.toContain('Everyone');
     expect(who()).toMatch(/^Whoever can see your log can watch this/);
     await tap('Post');
-    expect([sent(), phone.posts[0].isBoundToLog]).toEqual(['sent, like-log', true]);
+    expect([sent(), phone.posts[0].isBoundToLog]).toEqual(['sent, unknown', true]);
   });
 
   it('changes on the log itself, with the app’s own picker', async () => {
@@ -50,7 +50,7 @@ describe('who can watch', () => {
     expect(phone.saves).toMatchObject([{ privacy: { audience: 'only_me', privacyRevision: 3 } }]);
     expect(phone.posts).toMatchObject([{ logUuid: 'new-2', isBoundToLog: true }]);
     // The server has not said yet, and this phone knows who it was saved for.
-    expect(sent()).toBe('sent, only-you');
+    expect(sent()).toBe('sent, only_me');
   });
 
   it('starts with followers on a private account', async () => {

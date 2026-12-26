@@ -106,7 +106,7 @@ vi.mock('../use-is-hidden', () => ({ useIsHidden: () => false }));
 vi.mock('../use-board-to-post', async () => (await import('./fake-native')).controls.NoBoard);
 vi.mock('../use-log-to-post', async () => (await import('./fake-native')).controls.NoLog);
 vi.mock('../AudienceChoice', () => ({ AudienceChoice: () => null }));
-vi.mock('../use-log-audience', () => ({ useLogAudience: () => ({ audience: 'public', canChange: false }) }));
+vi.mock('../use-video-audience', () => ({ useVideoAudience: () => 'public' }));
 vi.mock('../../Stepper', () => ({ Stepper: () => null }));
 vi.mock('../use-posting', () => ({ usePosting: () => ({ sent: null }) }));
 vi.mock('../SentStep', () => ({ SentStep: () => null }));

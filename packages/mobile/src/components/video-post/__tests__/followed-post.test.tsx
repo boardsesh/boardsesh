@@ -12,7 +12,7 @@ vi.mock('../../../lib/video-post/use-video-posts', () => ({
 }));
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
 
-import type { Audience } from '../audience';
+import type { WhoWatches } from '../use-who-watches';
 import { useFollowedPost } from '../use-followed-post';
 import { useSentWords } from '../use-sent-words';
 
@@ -68,7 +68,7 @@ describe('useFollowedPost', () => {
 });
 
 describe('useSentWords', () => {
-  type Said = { audience?: Audience; wasInInstagram?: boolean; percent?: number };
+  type Said = { audience?: WhoWatches; wasInInstagram?: boolean; percent?: number };
   const say = (status: PostStatus, { audience = 'everyone', wasInInstagram = false, percent = 62 }: Said = {}) =>
     renderHook(() => useSentWords({ status, percent, audience, wasInInstagram })).result.current;
 
@@ -111,11 +111,12 @@ describe('useSentWords', () => {
   });
 
   it('tells who can watch, and nothing it does not know', () => {
-    const live = (audience: Audience) => say({ kind: 'live' }, { audience }).line;
+    const live = (audience: WhoWatches) => say({ kind: 'live' }, { audience }).line;
     expect(live('followers')).toBe('It’s on the climb. Only your followers can watch.');
     expect(live('wall')).toBe('It’s on the climb. Anyone who can see this wall can watch.');
     expect(live('owner')).toBe('It’s on the climb. Only you can watch for now.');
     expect(live('unknown')).toBe('It’s on the climb.');
+    expect(live('no-log')).toBe('It’s on the climb, but only you can watch until it’s on a log.');
   });
 
   it('explains a pause by where the climber was, and warns before one', () => {

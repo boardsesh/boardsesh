@@ -60,7 +60,7 @@ export type VideoPost = {
   boardUuid: string | null;
   /** The log it goes on, which can still be on its way too. Null lets the server find the one that fits. */
   logUuid: string | null;
-  /** That log is not for everyone, so the video only goes to a server that keeps the two together. */
+  /** That log is not for everyone, or this phone couldn't tell, so the video only goes to a server that keeps the two together. */
   isBoundToLog: boolean;
   edit: VideoEdit;
   /** How long the picked clip is. */

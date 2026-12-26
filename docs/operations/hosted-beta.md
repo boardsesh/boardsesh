@@ -396,8 +396,10 @@ videos.
 more people can see the picked log, or when we couldn't check, a dialog says so first. A saved attempt that this video
 was posted from moves along on this phone and keeps its `postId`.
 
-Deleting a log keeps its videos: the server puts them on another log. The phone asks how many there are
-(`videosOnLogs()`, 1.5 seconds at most) before it asks "Delete?". Only when the dialog said that the videos go too does
+Deleting a log keeps its videos, with the audience they had. The server puts them on another log when one fits, and
+otherwise they are on none. The phone asks how many there are (`videosOnLogs()`, 1.5 seconds at most) before it asks
+"Delete?". It only does that for a climber who can watch videos and has posted any (`useVideosOnLogs()`, which finds
+that out when the logbook opens), so nobody else waits. Only when the dialog said that the videos go too does
 `deleteTick` get `withVideos: true`, and only for the logs it counted videos on. Without a signal, or from an older
 server, the dialog says nothing about videos and none go. All ways to delete a log use `askToDeleteLogs()`.
 
@@ -595,22 +597,34 @@ posted video for its current status.
 
   A tap opens **Which log?** with the climber's logs here. The climb then goes up at the angle and the way round of that
   log, not of the board now. While the logbook hasn't loaded the row says "We’ll put it on the log that fits.", the video
-  goes up without a log, and the server finds it. A log that is still being saved has a name (`temp-…`) that only the
+  goes up without a log, and the server finds it. A log they came from that the server says is gone doesn't count. The
+  phone asks, because its own logbook can be older than the list they came from. A log that is still being saved has a name (`temp-…`) that only the
   phone knows, so Post waits for that.
 - **A new log** has **Flash · Sent · Attempt** and the number of tries, and starts at Sent in 1. Post saves it, offline too,
   right before the video goes into the queue: at the time the video was filmed or else now, on the board of the board row,
   and in the live session only when it was filmed during it on that board. One uuid per screen
   (`SaveTickInput.uuid`), so two taps or another try never make a second log. After a crash between the two, rule 2
-  finds the log that was saved. When the log is refused nothing is posted and the screen says why. When the upload fails
-  later the log stays: they did climb it.
+  finds the log that was saved. The server keeps the first log it got under a uuid, so when they changed something since a
+  try whose answer got lost, the phone updates the log first, and posts nothing when that fails.
+  When the upload fails later the log stays: they did climb it.
+- **When a new log can't be saved.** On a phone, saved means that the log is in the phone's own queue
+  ([offline-sync.md](../data/offline-sync.md)), so the video can be up before its log is, and the server can still refuse
+  the log. What it would refuse is checked before Post: the first send of a Spraywall climb without a grade, and an
+  audience that was chosen before the privacy settings changed. When the phone can't keep the log, nothing is posted. When
+  the server refuses it later, only the climber can watch the video. **On its way** and the player get who can watch from the
+  server (`useVideoAudience()`), say "Only you" until it's on a log, and look again every 10 seconds.
+- **What is on the page is what is posted.** Once they chose anything there, or tapped Post, a logbook that comes in no
+  longer changes the log or who can watch (`pin` and `begin` in `use-log-to-post.tsx`). When the privacy settings change
+  after that they have to choose who can see a new log again.
 - **Who can watch** is who can see the log: the two share one setting. The header and the line under the card say it
   (`audienceOf()`), and a tap opens the app's own picker. For a log that is there it changes that log. For a new one it
-  goes along with the save itself, so the log never is open for a moment. An account that is private, a climb that isn't
-  public and a spray wall make it fewer people still. While nobody has told this phone who can see the log the screen
+  goes along with the save itself, so the log never is open for a moment. A climb that isn't public and a
+  spray wall make it fewer people still. A private account doesn't: a new log starts at followers there, and a log that
+  is open to everyone is open to everyone. While nobody has told this phone who can see the log the screen
   says "Whoever can see your log can watch", and never "everyone".
 - **An older server** doesn't know `tickUuid` or `ClimbVideo.logUuid`. The phone asks again without them, except for a
   video on a log that is not for everyone (`isBoundToLog`): that one isn't posted there, because that server would show
-  it to all.
+  it to all. When the page doesn't know the log either, it sends `tickUuid: null`, so that such a server refuses.
 - **The board** is under the log (`use-board-to-post.tsx`). It starts with the board of
   the log, when they came from **Add video** in the Logbook. Until the server names it, or when the log has
   none, the row asks **Which board?** and guesses nothing. Without a log it is the board of the live session, then
@@ -1262,13 +1276,13 @@ The owner decides about the filter, the one that is missing, before step 6 of
    another climber, check that a home wall shows only its type. Change the board from ⋯, then leave it out.
 8. Post from a log that only you can see: the header says "Only you can watch" before and after. Post a video of today
    without a log: one new log is in the logbook, also after a double tap on Post. Put it on another log from ⋯, and
-   delete that log both with and without a signal.
+   delete that log both with and without a signal. Post one with a new log in airplane mode: once back online both come in.
 9. As its owner, delete it and verify that playback files disappear from R2.
-9. As another climber, report one for "Something else". It leaves the climb, the profile and See all at once.
-   As an admin, take it down from Moderation → Reported videos. Its climber gets the notice and the reason.
-10. Report the climber of another video: ⋯ › Report, under Report video. The video stays, stopped where it was, and
-   goes on with Play. As an admin, answer it from Moderation → Reported climbers. Whoever sent it hears that we looked.
-11. Block its climber from the player. Their videos, comments and logs are gone from every open screen, and
+10. As another climber, report one for "Something else". It leaves the climb, the profile and See all at once.
+    As an admin, take it down from Moderation → Reported videos. Its climber gets the notice and the reason.
+11. Report the climber of another video: ⋯ › Report, under Report video. The video stays, stopped where it was, and
+    goes on with Play. As an admin, answer it from Moderation → Reported climbers. Whoever sent it hears that we looked.
+12. Block its climber from the player. Their videos, comments and logs are gone from every open screen, and
     their profile offers Unblock. The ⋯ there still has Report, and its sheet has no Also block.
 
 ## Recovery and rollback

@@ -88,7 +88,7 @@ describe('the stories of posting a video', () => {
     ['crew-board', 'Training room · BlochausClimbers without access only see Kilter BoardEveryone can watch this'],
     ['no-board', 'Which board?OptionalEveryone can watch this'],
     ['post', 'Sent in 4 · 40°Today, '],
-    ['new-log', 'New log · 40°Goes in your logbook when you postFlashSentAttemptTries 1'],
+    ['new-log', ' · Goes in your logbook when you postFlashSentAttemptTries 1'],
     ['only-me-log', 'Only you can watch this on Left Hand First.Same as your log.'],
     ['followers-log', 'Only your followers can watch this on Left Hand First.Same as your log.'],
     ['no-logbook-yet', 'Whoever can see your log can watch this on Left Hand First'],

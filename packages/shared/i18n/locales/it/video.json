@@ -354,7 +354,8 @@
     "captionNoteAndroid": "Su Instagram la didascalia parte vuota. Copiamo questa all’apertura, così puoi incollarla lì.",
     "addLink": "Aggiungi il link del reel",
     "linkAdded": "Link aggiunto",
-    "liveOnlyYou": "È sul blocco. Lo vedi solo tu."
+    "liveOnlyYou": "È sul blocco. Lo vedi solo tu.",
+    "liveUntilLog": "È sul blocco, ma lo vedi solo tu finché non è su una registrazione."
   },
   "link": {
     "title": "Aggiungi il link di un reel",
@@ -425,6 +426,7 @@
     "like": "Mi piace",
     "likeOffline": "Sei offline. Per mettere mi piace serve segnale.",
     "onlyYou": "Solo tu",
+    "untilLog": "Solo tu, finché non è su una registrazione",
     "followers": "Follower",
     "deleteBodyLog": "Sparisce da {{climb}} per tutti. La tua registrazione resta, con i suoi like e commenti. Il tuo reel e il tuo originale restano.",
     "stopBodyLog": "Non andrà su {{climb}}. La tua registrazione e il video nelle tue foto restano."
@@ -907,7 +909,7 @@
     "new": "Nuova registrazione",
     "newAt": "Nuova registrazione · {{angle}}°",
     "newLine": "A {{angle}}°",
-    "newSaves": "Va nel tuo diario quando pubblichi",
+    "newSaves": "{{when}} · Va nel tuo diario quando pubblichi",
     "yours": "Il tuo diario",
     "fits": "Lo metteremo sulla registrazione giusta.",
     "cameFrom": "Va sulla registrazione da cui arrivi.",

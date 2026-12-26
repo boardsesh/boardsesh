@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { PostStatus } from '../../lib/video-post/post-queue';
 import type { PostFailure } from '../../lib/video-post/video-post';
-import type { Audience } from './audience';
+import type { WhoWatches } from './use-who-watches';
 
 export type SentWords = {
   title: string;
@@ -16,7 +16,7 @@ export type SentWords = {
 type Sent = {
   status: PostStatus;
   percent: number;
-  audience: Audience;
+  audience: WhoWatches;
   /** They went to Instagram from here, so that is where they were while it stood still. */
   wasInInstagram: boolean;
 };
@@ -77,6 +77,7 @@ export function useSentWords({ status, percent, audience, wasInInstagram }: Sent
         wall: t('sent.liveWall'),
         owner: t('sent.liveOwner'),
         'only-you': t('sent.liveOnlyYou'),
+        'no-log': t('sent.liveUntilLog'),
         'like-log': t('sent.live'),
         unknown: t('sent.live'),
       }[audience];

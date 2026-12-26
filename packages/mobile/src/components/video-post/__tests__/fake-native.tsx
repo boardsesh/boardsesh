@@ -215,6 +215,8 @@ export const reactNative = {
 };
 
 /** The app's own controls, as plain buttons with their words in them. */
+/** How often the page held on to the log it was on. */
+export const pins = { count: 0 };
 export const controls = {
   Text: { Text: Words },
   Icon: { Icon: () => null },
@@ -265,7 +267,12 @@ export const controls = {
         row: { on: { kind: 'waiting' }, onPress: null },
         form: null,
         isWaiting: false,
-        settle: async () => log,
+        needsGrade: false,
+        pin: () => {
+          pins.count += 1;
+        },
+        begin: () => async () => log,
+        letGo: () => {},
         sheet: null,
       };
     },

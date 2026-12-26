@@ -1,4 +1,5 @@
 import type { PrivacyAudience } from '@boardsesh/graphql/operations/privacy';
+import { hasGraphqlErrorCode } from '@boardsesh/offline-sync/error-classification';
 import { useContentAudience } from '../../lib/graphql/hooks/use-resource-privacy';
 import { usePrivacySettings } from '../../lib/graphql/hooks/use-privacy';
 import { isBeingSaved } from '../../lib/video-post/log-to-post';
@@ -17,15 +18,25 @@ export function useLogAudience(
 ): { audience: LogAudience; canChange: boolean } {
   const { data: account } = usePrivacySettings();
   const { data: answer } = useContentAudience('tick', uuid === null || isBeingSaved(uuid) ? undefined : uuid);
+  // A server from before there was anything to choose: there every log is open.
+  if (account && !account.enabled) {
+    return { audience: 'public', canChange: false };
+  }
   if (uuid === null || !account) {
     return { audience: 'unknown', canChange: false };
-  }
-  // A server from before there was anything to choose: there every log is open.
-  if (!account.enabled) {
-    return { audience: 'public', canChange: false };
   }
   if (answer) {
     return { audience: answer.audience satisfies PrivacyAudience, canChange: answer.canEdit };
   }
   return { audience: justSaved?.uuid === uuid ? justSaved.audience : 'unknown', canChange: false };
+}
+
+/**
+ * Whether the server says that a log is gone. The logbook on this phone can be older than the list that they
+ * came from, so a log that is missing from it is only a reason to ask.
+ */
+export function useIsLogGone(uuid: string | null): boolean {
+  const { data: account } = usePrivacySettings();
+  const { error } = useContentAudience('tick', uuid ?? undefined);
+  return uuid !== null && (account?.enabled === false || hasGraphqlErrorCode(error, 'NOT_FOUND'));
 }

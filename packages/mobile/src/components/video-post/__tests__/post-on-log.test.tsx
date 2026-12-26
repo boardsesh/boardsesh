@@ -14,7 +14,7 @@ describe('a video of a climb they logged', () => {
     expect(row()).toBe(`Sent in 4 · 40°Today, ${timeOf(2)} · In your logbook`);
     await tap('Post');
     expect(phone.posts).toMatchObject([{ logUuid: 'today', isBoundToLog: false, climb: { angle: 40 } }]);
-    expect([phone.saves, sent()]).toEqual([[], 'sent, everyone']);
+    expect([phone.saves, sent()]).toEqual([[], 'sent, public']);
   });
 
   it('goes on the log they came from, at the angle and the way round of that log', async () => {
@@ -46,7 +46,7 @@ describe('a video of a climb they logged', () => {
     await open(2.5);
     await tap(/^Sent in 4/);
     await tap('New log', 'radio');
-    expect(row()).toBe('New log · 40°Goes in your logbook when you post');
+    expect(row()).toBe(`New log · 40°Today, ${timeOf(2.5)} · Goes in your logbook when you post`);
     await tap('Post');
     expect(phone.saves).toMatchObject([{ uuid: 'new-2', angle: 40, isMirror: false }]);
     expect(phone.posts).toMatchObject([{ logUuid: 'new-2' }]);
@@ -159,7 +159,7 @@ describe('a video of a climb without a log that fits', () => {
     await tap('Post');
     expect(phone.saves).toHaveLength(1);
     expect(phone.posts.map(({ logUuid }) => logUuid)).toEqual(['new-2', 'new-2']);
-    expect(sent()).toBe('sent, everyone');
+    expect(sent()).toBe('sent, public');
   });
 
   it('finds the log again after a crash between the two: it is the one of that hour', async () => {

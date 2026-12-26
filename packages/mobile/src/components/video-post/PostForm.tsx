@@ -24,7 +24,7 @@ export type PostFormProps = {
   target: VideoPostTarget;
   audience: Audience;
   /** What it goes on, and what that means for who can watch. */
-  log: Pick<LogToPost, 'audience' | 'picker' | 'row' | 'form' | 'isWaiting'>;
+  log: Pick<LogToPost, 'audience' | 'picker' | 'row' | 'form' | 'isWaiting' | 'needsGrade' | 'pin'>;
   /** Null when there is no board to name. */
   board: Omit<BoardRowProps, 'disabled'> | null;
   clipMs: number;
@@ -79,7 +79,11 @@ export function PostForm({
   const mustChoose = picker?.kind === 'new' && picker.privacy.revisionChanged;
   const isOpen = picker !== null && (isChoosing || mustChoose);
   // On a climb that isn't public yet nobody else watches, whatever the log says.
-  const canChoose = picker !== null && audience !== 'owner';
+  const canChoose = picker !== null && (mustChoose || audience !== 'owner');
+  const choose = () => {
+    log.pin();
+    setChoosing(!isChoosing);
+  };
   const isNarrowLog = log.audience === 'only_me' || log.audience === 'followers';
   const obstacle = reelObstacle(reel.state, reel.plan);
   const onward = reel.hasStickers ? t('post.nextDrawn') : t('post.next');
@@ -105,11 +109,17 @@ export function PostForm({
           label: t('post.post'),
           prominent: true,
           loading: isPosting,
-          disabled: log.isWaiting,
+          disabled: log.isWaiting || log.needsGrade || mustChoose,
           onPress: onPost,
         },
       }}
-      status={making ? <MakingSmaller percent={making.percent} /> : <WhyNotPosted problem={problem} />}
+      status={
+        making ? (
+          <MakingSmaller percent={making.percent} />
+        ) : (
+          <WhyNotPosted problem={log.needsGrade ? t('log.needsGrade') : problem} />
+        )
+      }
       isHeld={isPosting}
     >
       <View style={styles.video}>{video}</View>
@@ -120,7 +130,7 @@ export function PostForm({
         isLikeLog={isNarrowLog && audience !== 'owner'}
         isOpen={isOpen}
         disabled={isPosting}
-        onPress={canChoose ? () => setChoosing(!isChoosing) : null}
+        onPress={canChoose ? choose : null}
       >
         <LogRow {...log.row} disabled={isPosting} />
         {log.form ? <NewLogStatus {...log.form} /> : null}

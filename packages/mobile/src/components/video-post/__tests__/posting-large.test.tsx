@@ -94,7 +94,9 @@ async function open(bytes = 513 * MB, lender?: VideoDraft['lender'], archive?: V
     phone.settled += 1;
     return { uuid: 'log-1', audience: 'public' as const, target: draft.target };
   };
-  const view = renderHook(() => usePosting('draft', draft, { boardUuid: 'board-1', settle }, 1));
+  const view = renderHook(() =>
+    usePosting('draft', draft, { boardUuid: 'board-1', begin: () => settle, letGo: () => {} }, 1),
+  );
   const now = () => view.result.current;
   const post = () => act(async () => now().post(edit, player));
   await post();

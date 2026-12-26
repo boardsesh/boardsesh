@@ -5,7 +5,7 @@ import { nowMs } from '../../lib/clock';
 import { isBeingSaved } from '../../lib/video-post/log-to-post';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
-import { logWords } from '../climb-videos/log-words';
+import { logTime, logWords } from '../climb-videos/log-words';
 import { Icon } from '../Icon';
 import { insetGroupedRowStyles } from '../InsetGroupedList';
 import { logStatus } from '../play-drawer/logbook/logbook-note';
@@ -25,7 +25,7 @@ export type LogOnPost =
   | { kind: 'log'; log: LogbookEntry }
   /** One they came from, before the logbook has it. */
   | { kind: 'unseen' }
-  | { kind: 'new'; angle: number }
+  | { kind: 'new'; angle: number; climbedAt: string }
   | { kind: 'waiting' };
 
 export type LogRowProps = {
@@ -47,7 +47,10 @@ export function LogRow({ on, disabled = false, onPress }: LogRowProps) {
         return { title, line: isBeingSaved(on.log.uuid) ? t('log.beingSaved') : t('log.inLogbook', { when }) };
       }
       case 'new':
-        return { title: t('log.newAt', { angle: on.angle }), line: t('log.newSaves') };
+        return {
+          title: t('log.newAt', { angle: on.angle }),
+          line: t('log.newSaves', { when: logTime(on.climbedAt, nowMs(), t, sessionT) }),
+        };
       case 'unseen':
         return { title: t('log.yours'), line: t('log.cameFrom') };
       case 'waiting':

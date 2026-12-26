@@ -14,6 +14,21 @@ export type LogWords = {
   when: string;
 };
 
+/** "Today, 6:42 PM" */
+export function logTime(climbedAt: string, nowMs: number, t: TFunction<'video'>, sessionT: TFunction<'session'>) {
+  const at = parseTickTime(climbedAt);
+  const dayKey = at.format('YYYY-MM-DD');
+  const { todayKey, yesterdayKey } = ledgerDayKeys(nowMs);
+  const named: Record<string, string> = {
+    [todayKey]: sessionT('mobile.logbook.dayToday'),
+    [yesterdayKey]: sessionT('mobile.logbook.dayYesterday'),
+  };
+  return t('log.when', {
+    day: named[dayKey] ?? formatLedgerDate(dayKey, todayKey),
+    time: getCachedDateTimeFormat(undefined, TIME_OF_DAY).format(at.toDate()),
+  });
+}
+
 /** What to call a log where a video goes on it. The same words in its row, its list and the video's menu. */
 export function logWords(
   log: Pick<LogbookEntry, 'status' | 'is_ascent' | 'tries' | 'angle' | 'climbed_at'>,
@@ -21,18 +36,8 @@ export function logWords(
   t: TFunction<'video'>,
   sessionT: TFunction<'session'>,
 ): LogWords {
-  const at = parseTickTime(log.climbed_at);
-  const dayKey = at.format('YYYY-MM-DD');
-  const { todayKey, yesterdayKey } = ledgerDayKeys(nowMs);
-  const named: Record<string, string> = {
-    [todayKey]: sessionT('mobile.logbook.dayToday'),
-    [yesterdayKey]: sessionT('mobile.logbook.dayYesterday'),
-  };
   return {
     title: t('log.resultAt', { result: formatLogResult(log, sessionT), angle: log.angle }),
-    when: t('log.when', {
-      day: named[dayKey] ?? formatLedgerDate(dayKey, todayKey),
-      time: getCachedDateTimeFormat(undefined, TIME_OF_DAY).format(at.toDate()),
-    }),
+    when: logTime(log.climbed_at, nowMs, t, sessionT),
   };
 }

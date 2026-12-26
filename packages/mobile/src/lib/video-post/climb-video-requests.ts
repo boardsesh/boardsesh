@@ -38,11 +38,12 @@ export type {
 
 /**
  * Every field is sent, also one without a value: the same post again has to be the same input. The board and
- * the log are no part of that, and go along only when there is one.
+ * the log are no part of that, and go along only when there is one. A log of null is for a post that must not reach
+ * a server that knows of no logs.
  */
 export type PostClimbVideoInput = ServerAnswer<Omit<SchemaPostClimbVideoInput, 'boardUuid' | 'tickUuid'>> & {
   boardUuid?: string;
-  tickUuid?: string;
+  tickUuid?: string | null;
 };
 export type ClimbVideoUpload = ServerAnswer<SchemaClimbVideoUpload>;
 /** Anyone but its own climber only ever sees one that is `READY`. */
