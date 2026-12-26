@@ -1,0 +1,23 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.boardsesh'
+version = '0.1.0'
+
+android {
+  namespace 'com.boardsesh.videointake'
+
+  defaultConfig {
+    minSdk 24
+    versionCode 1
+    versionName '0.1.0'
+  }
+}
+
+dependencies {
+  // The version expo-image-picker brings along.
+  implementation 'androidx.activity:activity-ktx:1.11.0'
+  testImplementation 'junit:junit:4.13.2'
+}
