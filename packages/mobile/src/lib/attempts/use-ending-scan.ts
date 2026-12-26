@@ -1,3 +1,4 @@
+import type { VideoTrim } from '@boardsesh/video-edit';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { attemptStorage } from '../../../modules/attempt-storage/src';
@@ -14,6 +15,38 @@ type Results = {
   visited: ReadonlySet<string>;
   interruptedAt?: string;
 };
+
+/** Accept exactly the completed suggestions on screen. Answering a clip removes its
+ * outcome hint but must not drop its trim. A later import or retry needs a new tap. */
+function useSuggestedTrims(clips: readonly ReviewClip[], checked?: Results) {
+  const [selection, setSelection] = useState<ReadonlyMap<string, VideoTrim>>();
+  return useMemo(() => {
+    if (!checked) {
+      return undefined;
+    }
+    const offered = new Map<string, VideoTrim>();
+    const selected = new Map<string, VideoTrim>();
+    for (const { id, missing } of clips) {
+      const trim = checked.hints.get(id)?.trim;
+      if (trim && !missing && checked.visited.has(id)) {
+        offered.set(id, trim);
+        // A new native reading always creates a fresh pair of bounds.
+        if (selection?.get(id) === trim) {
+          selected.set(id, trim);
+        }
+      }
+    }
+    if (!offered.size) {
+      return undefined;
+    }
+    return {
+      count: offered.size,
+      selected,
+      apply: () => setSelection(offered),
+      clear: () => setSelection(undefined),
+    };
+  }, [checked, clips, selection]);
+}
 
 /** Ephemeral hints. No file paths, automatic answers, logbook writes or posting. */
 export function useEndingScan(
@@ -50,20 +83,22 @@ export function useEndingScan(
   }, [archive, enabled, available, stop]);
 
   const checked = results?.owner === archive && archive.current() ? results : undefined;
-  const pending = useMemo(() => clips.filter((clip) => !clip.missing && clip.outcome === null), [clips]);
+  const trims = useSuggestedTrims(clips, checked);
+  const readable = useMemo(() => clips.filter((clip) => !clip.missing && !clip.link && clip.outcome === null), [clips]);
+  const remaining = useMemo(() => readable.filter(({ id }) => !checked?.visited.has(id)), [readable, checked]);
   const waiting = useRef(new Set<string>());
   useEffect(() => {
-    waiting.current = new Set(pending.map(({ id }) => id));
-    if (!pending.length) {
+    waiting.current = new Set(remaining.map(({ id }) => id));
+    if (!remaining.length) {
       stop();
     }
-  }, [pending, stop]);
-  const { hints, defaults } = useMemo(() => reconcileEndings(pending, outcomes, checked), [pending, checked, outcomes]);
-  const likely = pending.filter(({ id }) => hints.get(id)?.priority === 'possible');
-  const uncertain = pending.find(({ id }) => hints.get(id)?.priority === 'check');
-  // The check reads files of ours. A video in the climber's own photos is not one.
-  const readable = pending.filter(({ link }) => !link);
-  const remaining = readable.filter(({ id }) => !checked?.visited.has(id));
+  }, [remaining, stop]);
+  const { hints, defaults } = useMemo(
+    () => reconcileEndings(readable, outcomes, checked),
+    [readable, checked, outcomes],
+  );
+  const likely = readable.filter(({ id }) => hints.get(id)?.priority === 'possible');
+  const uncertain = readable.find(({ id }) => hints.get(id)?.priority === 'check');
   const start = async () => {
     if (
       !enabled ||
@@ -134,7 +169,7 @@ export function useEndingScan(
       }
     }
   };
-  if (!available || !archive.current() || !readable.length) {
+  if (!available || !archive.current() || (!readable.length && !trims)) {
     return undefined;
   }
   return {
@@ -144,6 +179,7 @@ export function useEndingScan(
     stop,
     enabled,
     interrupted: !running && remaining.some(({ id }) => id === checked?.interruptedAt),
+    trims,
     hints,
     defaults,
     likely,

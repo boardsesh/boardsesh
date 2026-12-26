@@ -122,9 +122,20 @@ nonisolated enum AttemptEnding {
     let start = max(0, stop - 19)
     let (size, transform) = try await track.load(.naturalSize, .preferredTransform)
     let upright = size.applying(transform)
-    return try reviewPasses { reflected in
-      try scan(asset, track: track, start: start, stop: stop, upright: upright,
-               orientation: displayOrientation(transform, reflected: reflected))
+    var ending: [PoseFrame] = []
+    let result = try reviewPasses { reflected in
+      guard let frames = try sample(asset, track: track, start: start, stop: stop, fps: 8,
+                                    orientation: displayOrientation(transform, reflected: reflected))
+      else { return nil }
+      if !reflected { ending = frames }
+      return try sendPreview(
+        frames: frames, width: Int(abs(upright.width)), height: Int(abs(upright.height)),
+        start: start, duration: stop - start, fps: 8, revision: VNDetectHumanBodyPoseRequestRevision1, model: model)
+    }
+    // Reuse the original ending. A second look never supplies a joint or a boundary.
+    return try AttemptTrim.suggest(result, ending: ending, duration: stop) {
+      try sample(asset, track: track, start: 0, stop: start, fps: 2,
+                 orientation: displayOrientation(transform))
     }
   }
 
@@ -161,10 +172,10 @@ nonisolated enum AttemptEnding {
   }
 
   // nil means a second person appeared. Never combine observations across views.
-  private static func scan(
-    _ asset: AVAsset, track: AVAssetTrack, start: Double, stop: Double, upright: CGSize,
+  private static func sample(
+    _ asset: AVAsset, track: AVAssetTrack, start: Double, stop: Double, fps: Double,
     orientation: CGImagePropertyOrientation
-  ) throws -> SendPreview? {
+  ) throws -> [PoseFrame]? {
     try Task.checkCancellation()
     let reader = try AVAssetReader(asset: asset)
     reader.timeRange = CMTimeRange(
@@ -188,7 +199,7 @@ nonisolated enum AttemptEnding {
       try Task.checkCancellation()
       let time = sample.presentationTimeStamp.seconds
       guard time.isFinite, time >= start, time < stop else { continue }
-      let slot = floor((time - start) * 8 + 1e-8)
+      let slot = floor((time - start) * fps + 1e-8)
       guard slot > lastSlot else { continue }
       guard let image = sample.imageBuffer else { throw PoseError.unreadableVideo }
       let frame = try autoreleasepool {
@@ -200,8 +211,6 @@ nonisolated enum AttemptEnding {
       lastSlot = slot
     }
     guard reader.status == .completed else { throw PoseError.unreadableVideo }
-    return try sendPreview(
-      frames: frames, width: Int(abs(upright.width)), height: Int(abs(upright.height)),
-      start: start, duration: stop - start, fps: 8, revision: request.revision, model: model)
+    return frames
   }
 }

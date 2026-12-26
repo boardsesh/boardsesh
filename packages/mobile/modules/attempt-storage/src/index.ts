@@ -1,5 +1,14 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
 
+export type EndingReading = {
+  anchorMs?: number;
+  rank?: number;
+  mirrorSupport?: 1;
+  unavailable?: 1;
+  trimStartMs?: number;
+  trimEndMs?: number;
+};
+
 /**
  * Each owner is a SHA-256 account key. Only opaque movie and manifest names
  * cross the provider boundary. Paths are file URIs under directory(owner).
@@ -10,11 +19,7 @@ export interface AttemptStorage {
   reserveEnding?(): string;
   cancelEnding?(token: string): void;
   /** Empty results need manual review. An interrupted scanner can retry the same clip. */
-  reviewEnding?(
-    token: string,
-    owner: string,
-    id: string,
-  ): Promise<{ anchorMs?: number; rank?: number; mirrorSupport?: 1; unavailable?: 1 }>;
+  reviewEnding?(token: string, owner: string, id: string): Promise<EndingReading>;
   directory(owner: string): Promise<string>;
   checksum(owner: string, sourceUri: string): Promise<string>;
   /** Explicit picker or iCloud consent only. False means picker dismissed. */

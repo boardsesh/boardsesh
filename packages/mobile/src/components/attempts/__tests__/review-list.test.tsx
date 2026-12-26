@@ -63,8 +63,8 @@ vi.mock('../../../lib/clock', () => ({ nowMs: () => new Date(2026, 11, 21, 23, 0
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../Text', () => ({ Text: ({ children }: Container) => <span>{children}</span> }));
 vi.mock('../AttemptStill', () => ({
-  AttemptStill: ({ attempt }: { attempt: { id: string } }) => {
-    drawn(attempt.id);
+  AttemptStill: ({ attempt }: { attempt: { id: string; coverMs: number } }) => {
+    drawn(attempt.id, attempt.coverMs);
     return null;
   },
 }));
@@ -286,6 +286,7 @@ it('opens possible sends without flipping or saving a result', () => {
     stop: vi.fn(),
     checked: 2,
     total: 2,
+    trims: undefined,
     likely: [sent],
     uncertain: tried,
     hints: new Map<string, Ending>([
@@ -303,6 +304,35 @@ it('opens possible sends without flipping or saving a result', () => {
   expect(open).toHaveBeenCalledTimes(2);
   expect(open).toHaveBeenLastCalledWith(sent.id);
   expect(actions.onFlip).not.toHaveBeenCalled();
+  const trims = { count: 1, apply: vi.fn(), clear: vi.fn(), selected: new Map() };
+  rerender(<ReviewList {...props} groups={groups} endings={{ ...scan, trims }} onWatchEnding={open} />);
+  fireEvent.click(screen.getByText('bulk.useTrims 1'));
+  expect(trims.apply).toHaveBeenCalledOnce();
+  expect(screen.queryByText('bulk.previewTrims')).toBeNull();
+  const selected = new Map([[sent.id, { startMs: 2000, endMs: 6000 }]]);
+  rerender(
+    <ReviewList
+      {...props}
+      groups={group([{ ...sent, outcome: 'send' }])}
+      endings={{
+        ...scan,
+        total: 0,
+        checked: 0,
+        likely: [],
+        uncertain: undefined,
+        hints: new Map(),
+        trims: { ...trims, selected },
+      }}
+      onWatchEnding={open}
+    />,
+  );
+  expect(screen.getByText('bulk.trimmedLength 0:04')).toBeTruthy();
+  expect(drawn).toHaveBeenLastCalledWith(sent.id, 4000);
+  expect(screen.getByText('bulk.previewTrims')).toBeTruthy();
+  expect(screen.queryByTestId('review-endings')).toBeNull();
+  expect(screen.queryByText('bulk.noEndings')).toBeNull();
+  fireEvent.click(screen.getByText('bulk.undoTrims 1'));
+  expect(trims.clear).toHaveBeenCalledOnce();
   rerender(<ReviewList {...props} groups={groups} endings={{ ...scan, likely: [] }} onWatchEnding={open} />);
   fireEvent.click(screen.getByTestId('review-endings'));
   expect(open).toHaveBeenLastCalledWith(tried.id);

@@ -83,6 +83,11 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   const ordered = useMemo(() => groups.flatMap((group) => group.clips), [groups]);
   const index = place.screen === 'play' ? ordered.findIndex(({ clip }) => clip.id === place.id) : -1;
   const reading: ReadClip | undefined = ordered[index];
+  const selectedTrims = endings?.trims?.selected;
+  const preview = reading && selectedTrims?.get(reading.clip.id);
+  const endingLoop = preview
+    ? ([preview.startMs / 1000, preview.endMs / 1000] as const)
+    : reading && endings?.hints.get(reading.clip.id)?.loop;
   const chosen = place.screen === 'choose' ? ordered.filter(({ clip }) => place.ids.includes(clip.id)) : [];
   // More videos can land while the only one is open. Then there is a list to go back to.
   const isAlone = place.screen === 'play' && !!place.isAlone && ordered.length === 1;
@@ -242,7 +247,7 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     if (endings?.running || endings?.isRunning()) {
       return;
     }
-    const accepted = acceptedReadings(readings);
+    const accepted = acceptedReadings(readings, selectedTrims);
     if (!accepted.size) {
       return;
     }
@@ -322,8 +327,8 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
       (ids: readonly string[]) => go({ ...choice, ids, from: place.screen === 'play' ? place : list }),
       [go, place],
     ),
-    endingLoop: reading ? endings?.hints.get(reading.clip.id)?.loop : undefined,
-    initialTime: reading ? (times.current.get(reading.clip.id) ?? 0) : 0,
+    endingLoop,
+    initialTime: reading && !preview ? (times.current.get(reading.clip.id) ?? 0) : 0,
     remember: (seconds: number) => {
       if (reading) {
         times.current.set(reading.clip.id, seconds);

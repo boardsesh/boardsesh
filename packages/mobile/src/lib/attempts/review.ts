@@ -1,3 +1,4 @@
+import { coverTime, type VideoTrim } from '@boardsesh/video-edit';
 import { File } from 'expo-file-system';
 import type { Archive } from './archive';
 import { linkOf, type CatalogDb } from './catalog';
@@ -32,6 +33,8 @@ export type ReviewClip = {
 };
 
 export type ReviewPatch = Partial<Pick<ReviewClip, 'project' | 'outcome'>>;
+/** A trim is only applied when filing the accepted videos, never written to the inbox. */
+export type ReviewSave = ReviewPatch & { trim?: VideoTrim };
 type ReviewRow = Omit<ReviewClip, 'project' | 'link' | 'version'> & {
   project: string | null;
   link?: LinkState | null;
@@ -153,7 +156,7 @@ export async function editReview(db: CatalogDb, id: string, patch: ReviewPatch) 
 }
 
 /** Called inside the same transaction for every selected recording. The movie never moves. */
-export async function fileReview(archive: Archive, id: string, accepted?: ReviewPatch) {
+export async function fileReview(archive: Archive, id: string, accepted?: ReviewSave) {
   const { catalog } = archive;
   if (accepted) {
     await editReview(catalog.db, id, accepted);
@@ -166,6 +169,7 @@ export async function fileReview(archive: Archive, id: string, accepted?: Review
   if (!project || !outcome || !isThere) {
     throw new Error('Recording incomplete');
   }
+  const trim = accepted?.trim;
   const attempt = readClip({
     ...project,
     ...readMedia(clip),
@@ -173,9 +177,9 @@ export async function fileReview(archive: Archive, id: string, accepted?: Review
     recordedAt: clip.filmedMs ?? clip.addedAt,
     outcome,
     attemptNumber: await catalog.nextNumber(project),
-    startMs: 0,
-    endMs: clip.durationMs,
-    coverMs: 0,
+    startMs: trim?.startMs ?? 0,
+    endMs: trim?.endMs ?? clip.durationMs,
+    coverMs: trim ? coverTime({ trim, coverAtMs: null }) : 0,
     postId: null,
   });
   await catalog.db.runAsync('DELETE FROM review WHERE id=?', [id]);

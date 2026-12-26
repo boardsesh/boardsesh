@@ -6,9 +6,29 @@ import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { storyColors as colors } from '../story-player/story-palette';
 
+type ActionProps = { label: string; disabled: boolean; onPress: () => void; testID?: string };
+
+function ReviewAction({ label, disabled, onPress, testID }: ActionProps) {
+  return (
+    <PressableSurface
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      disabled={disabled}
+      feedback="opacity"
+      style={styles.action}
+      testID={testID}
+    >
+      <Text variant="headline" color={disabled ? colors.secondaryLabel : colors.accent}>
+        {label}
+      </Text>
+    </PressableSurface>
+  );
+}
+
 export function ReviewEndings({ scan, open }: { scan: EndingScan; open: (id: string) => void }) {
   const { t } = useTranslation('video');
-  const { running, enabled, checked, total, likely, uncertain, hints } = scan;
+  const { running, enabled, checked, total, likely, uncertain, hints, trims } = scan;
   const done = checked === total;
   const first = likely[0];
   const next = first?.id ?? uncertain?.id ?? hints.keys().next().value;
@@ -41,23 +61,28 @@ export function ReviewEndings({ scan, open }: { scan: EndingScan; open: (id: str
   return (
     <View style={styles.panel}>
       {!done || next ? (
-        <PressableSurface
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          onPress={act}
-          disabled={!enabled && !running}
-          feedback="opacity"
-          style={styles.action}
-          testID="review-endings"
-        >
-          <Text variant="headline" color={enabled || running ? colors.accent : colors.secondaryLabel}>
-            {label}
-          </Text>
-        </PressableSurface>
+        <ReviewAction label={label} onPress={act} disabled={!enabled && !running} testID="review-endings" />
       ) : null}
-      <Text variant="footnote" color={colors.secondaryLabel} accessibilityLiveRegion="polite">
-        {note}
-      </Text>
+      {total > 0 ? (
+        <Text variant="footnote" color={colors.secondaryLabel} accessibilityLiveRegion="polite">
+          {note}
+        </Text>
+      ) : null}
+      {trims && !running && trims.count > trims.selected.size ? (
+        <ReviewAction label={t('bulk.useTrims', { number: trims.count })} disabled={!enabled} onPress={trims.apply} />
+      ) : null}
+      {trims && trims.selected.size > 0 ? (
+        <>
+          <ReviewAction
+            label={t('bulk.undoTrims', { number: trims.selected.size })}
+            disabled={!enabled || running}
+            onPress={trims.clear}
+          />
+          <Text variant="footnote" color={colors.secondaryLabel} accessibilityLiveRegion="polite">
+            {t('bulk.previewTrims')}
+          </Text>
+        </>
+      ) : null}
     </View>
   );
 }
