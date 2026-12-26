@@ -600,7 +600,6 @@ describe('drainMutationQueue', () => {
       ['searchClimbs'],
       ['infiniteSearchClimbs'],
       ['searchClimbsCount'],
-      ['favoriteStatus'],
       ['localTicks', 'climbLater'],
       ['smartPlaylist', 'CLIMB_LATER'],
       ['smartPlaylist', 'LIKED_CLIMBS'],
@@ -655,10 +654,10 @@ describe('drainMutationQueue', () => {
 
       const filters = queryClient.invalidateQueries.mock.calls.map(([filter]) => filter);
       const heads = filters.map((filter) => filter.queryKey[0]);
-      expect(filters).toHaveLength(24);
+      expect(filters).toHaveLength(23);
       expect(new Set(filters.map(({ queryKey }) => JSON.stringify(queryKey))).size).toBe(filters.length);
       expect(heads).toContain('localTicks');
-      expect(heads).toContain('favoriteStatus');
+      expect(heads).toContain('mySmartPlaylistCounts');
       expect(heads).toContain('playlistClimbs');
       expect(filters.every((filter) => filter.refetchType === undefined && filter.predicate === undefined)).toBe(true);
       expect(onMutationStatus).toHaveBeenCalledTimes(3);
@@ -699,9 +698,9 @@ describe('drainMutationQueue', () => {
         // The first favorite cannot supply tick-only keys: removing invalidation
         // from any outcome branch must lose the logbook and fail this guard.
         expect(heads).toContain('logbook');
-        expect(heads).toContain('favoriteStatus');
+        expect(heads).toContain('mySmartPlaylistCounts');
         const keys = queryClient.invalidateQueries.mock.calls.map(([{ queryKey }]) => JSON.stringify(queryKey));
-        expect(keys).toHaveLength(21);
+        expect(keys).toHaveLength(20);
         expect(new Set(keys).size).toBe(keys.length);
         expect(heads.filter((head) => head === 'searchClimbs')).toHaveLength(1);
         expect(heads.filter((head) => head === 'infiniteSearchClimbs')).toHaveLength(1);
@@ -746,7 +745,7 @@ describe('drainMutationQueue', () => {
         const heads = queryClient.invalidateQueries.mock.calls.map(([filters]) => filters.queryKey[0]);
         expect(heads.filter((head) => head === 'searchClimbs')).toHaveLength(1);
         expect(heads.filter((head) => head === 'infiniteSearchClimbs')).toHaveLength(1);
-        expect(heads.filter((head) => head === 'favoriteStatus')).toHaveLength(1);
+        expect(heads.filter((head) => head === 'mySmartPlaylistCounts')).toHaveLength(1);
         // A retry recorded before the throwing sleep also reaches the UI.
         expect(heads.includes('logbook')).toBe(failureLocation === 'sleep');
         expect(mockMarkCompleted).toHaveBeenCalledTimes(1);
@@ -868,7 +867,7 @@ describe('drainMutationQueue', () => {
 
     await drainMutationQueue(mockDb, queryClient, mockGraphqlFetch, { ...ONLINE });
 
-    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['favoriteStatus'] });
+    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['mySmartPlaylistCounts'] });
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['searchClimbs'] });
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['searchClimbsCount'] });
   });

@@ -411,16 +411,6 @@ export type GetSessionQueueStateQueryResponse = {
   } | null;
 };
 
-// ToggleFavorite mutation + types live in @boardsesh/graphql/operations/favorites.
-// Re-exported here so existing mobile imports (`from './operations'`) keep
-// working without changing every call site at once. New code should import
-// from the shared package directly.
-export {
-  TOGGLE_FAVORITE,
-  type ToggleFavoriteMutationVariables,
-  type ToggleFavoriteMutationResponse,
-} from '@boardsesh/graphql/operations/favorites';
-
 // ============================================
 // Subscription Operations
 //

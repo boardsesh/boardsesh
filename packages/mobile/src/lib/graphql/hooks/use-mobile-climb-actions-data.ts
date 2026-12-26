@@ -1,6 +1,5 @@
-import { offlineWriteFetch } from '../../../offline/offline-write-transport';
-// Mobile's data hook for FavoritesProvider + PlaylistsProvider — the analog of
-// web's `useClimbActionsData`. Returns provider-shaped props the layout passes
+// Mobile's data hook for PlaylistsProvider — the analog of web's
+// `useClimbActionsData`. Returns provider-shaped props the layout passes
 // straight in.
 //
 // Playlist mutations bind to the user's currently *active* board via
@@ -8,22 +7,9 @@ import { offlineWriteFetch } from '../../../offline/offline-write-transport';
 // board + layout, so this is correct — the moment the user switches boards
 // from the boards tab the cache invalidates and subsequent mutations land
 // against the new board.
-//
-// `toggleFavorite` is also wired against the active board today only because
-// the current GraphQL schema requires `boardName` + `angle` on the input.
-// Tracked in #2449 as a backend cleanup — favorites should be keyed by climb
-// UUID alone. Once #2449 lands, drop those args from the mutation.
-//
-// No `favorites` Set is passed to the provider. `GET_FAVORITES` takes a
-// `climbUuids` list, so there is no single query that returns "everything the
-// user favourited"; every toggle writes into `favoritesStore` directly, and
-// FavoritesProvider leaves the set alone while the prop is omitted.
 
 import { useCallback, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { favoritesStore } from '@boardsesh/climb-actions';
-import { favoriteToggleOrder, ownsFavoriteWrite } from './favorite-toggle-order';
-import { TOGGLE_FAVORITE, type ToggleFavoriteMutationResponse } from '@boardsesh/graphql/operations/favorites';
 import {
   GET_ALL_USER_PLAYLISTS,
   ADD_CLIMB_TO_PLAYLIST,
@@ -38,28 +24,11 @@ import {
 import { getHttpClient } from '../client';
 import { offlineAwareRequest } from '../offline-request';
 import { useAuth } from '../../../providers/auth-provider';
-import { useOfflineDownloadsEnabled } from '../../../providers/feature-flags-provider';
 import { useActiveBoard } from '../use-active-board';
 import type { PlaylistCreateBoard } from '../../../providers/playlists-provider';
 import type { PrivacyPublicationInput } from '@boardsesh/graphql/operations/privacy';
-import { getDatabaseHandle } from '../../../db';
-import { addFavoriteLocal, removeFavoriteLocal } from '../../../hooks/use-offline-mutations';
-import type { GraphQLFetch } from '@boardsesh/offline-sync';
-import { drainMutationQueue } from '../../../offline/offline-sync-adapter';
 
 const PLAYLISTS_QUERY_KEY = ['userPlaylists'] as const;
-
-function graphqlFetchFromClient(): GraphQLFetch {
-  return offlineWriteFetch;
-}
-
-function scheduleDrain(db: NonNullable<ReturnType<typeof getDatabaseHandle>>, queryClient: QueryClient) {
-  void drainMutationQueue(db, queryClient, graphqlFetchFromClient()).catch((error: unknown) => {
-    if (__DEV__) {
-      console.warn('[MutationQueue] drain failed after local write:', error);
-    }
-  });
-}
 
 // The play-drawer's Add-to-Playlist sheet adds/removes by playlist uuid (the
 // backend resolvers match playlists.uuid), so `playlistId` here is the uuid the
@@ -88,11 +57,6 @@ function bumpPlaylistClimbCount(queryClient: QueryClient, playlistUuid: string, 
 }
 
 type MobileClimbActionsData = {
-  favoritesProviderProps: {
-    toggleFavorite: (uuid: string) => Promise<boolean>;
-    isLoading: boolean;
-    isAuthenticated: boolean;
-  };
   playlistsProviderProps: {
     playlists: Playlist[];
     addToPlaylist: (playlistId: string, climbUuid: string, angle: number) => Promise<void>;
@@ -113,7 +77,6 @@ type MobileClimbActionsData = {
 
 export function useMobileClimbActionsData(): MobileClimbActionsData {
   const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
-  const offlineEnabled = useOfflineDownloadsEnabled();
   const { data: activeBoard } = useActiveBoard();
   const queryClient = useQueryClient();
 
@@ -136,73 +99,8 @@ export function useMobileClimbActionsData(): MobileClimbActionsData {
   // Bag of mutation deps in a single ref so the public callbacks below stay
   // referentially stable across renders (avoids cascading the entire provider
   // tree on every activeBoard refresh).
-  const mutationDepsRef = useRef({
-    activeBoard,
-    queryClient,
-    isAuthenticated,
-    offlineEnabled,
-  });
-  mutationDepsRef.current = { activeBoard, queryClient, isAuthenticated, offlineEnabled };
-
-  const toggleFavoriteMutation = useMutation({
-    mutationFn: async (climbUuid: string): Promise<{ uuid: string; favorited: boolean }> => {
-      const { activeBoard: board, queryClient: client, offlineEnabled: offline } = mutationDepsRef.current;
-      if (!board) {
-        throw new Error('Cannot toggle favorite: no active board selected.');
-      }
-      // The favorite key is (userId, boardName, climbUuid, angle) on the
-      // backend today. Defaulting a missing angle to 0 would silently file
-      // the favorite under the wrong climb variant — better to surface the
-      // problem at the call site than write bad data. Stops being relevant
-      // once #2449 lands and the key collapses to (userId, climbUuid).
-      if (board.angle == null) {
-        throw new Error('Cannot toggle favorite: active board has no angle.');
-      }
-      const input = { boardName: board.boardType, climbUuid, angle: board.angle };
-      const currentlyFavorited = favoritesStore.getIsFavorited(climbUuid);
-      const db = getDatabaseHandle();
-
-      // Local-first only with the offline flag on; otherwise the plain
-      // network toggle below — pre-offline behavior.
-      if (offline && db) {
-        if (currentlyFavorited) {
-          await removeFavoriteLocal(db, input);
-        } else {
-          await addFavoriteLocal(db, input);
-        }
-        scheduleDrain(db, client);
-        return { uuid: climbUuid, favorited: !currentlyFavorited };
-      }
-
-      const response = await getHttpClient().request<ToggleFavoriteMutationResponse>(TOGGLE_FAVORITE, {
-        input,
-      });
-      return { uuid: climbUuid, favorited: response.toggleFavorite.favorited };
-    },
-    // Claim the climb before the request so this toggle can tell, when it
-    // settles, whether a newer tap has taken over — the same ordering the
-    // `useToggleFavorite` path uses. Both mutations write the same singleton
-    // store, so they need the same rules.
-    onMutate: (climbUuid: string) => ({
-      token: favoriteToggleOrder.begin(climbUuid),
-      contextEpoch: favoritesStore.getContextEpoch(),
-    }),
-    // Write server truth back into the store this mutation read
-    // `currentlyFavorited` from, so a heart in the climb list reflects the
-    // toggle without waiting for a refetch — unless a newer tap owns the climb
-    // now, or the store was re-scoped to another board/angle/user in flight.
-    onSuccess: ({ uuid, favorited }, _climbUuid, context) => {
-      if (!context || !ownsFavoriteWrite(uuid, context)) {
-        return;
-      }
-      favoritesStore.setIsFavorited(uuid, favorited);
-    },
-    onSettled: (_data, _error, climbUuid, context) => {
-      if (context) {
-        favoriteToggleOrder.settle(climbUuid, context.token);
-      }
-    },
-  });
+  const mutationDepsRef = useRef({ activeBoard, queryClient });
+  mutationDepsRef.current = { activeBoard, queryClient };
 
   const addPlaylistMutation = useMutation({
     mutationFn: async (vars: { playlistId: string; climbUuid: string; angle: number }) => {
@@ -280,22 +178,12 @@ export function useMobileClimbActionsData(): MobileClimbActionsData {
   // Keep mutateAsync refs so the callbacks below are stable. useMutation
   // returns a new wrapper object each render even when mutateAsync is
   // identity-stable; reading through a ref avoids cascading the provider.
-  const toggleFavMutateRef = useRef(toggleFavoriteMutation.mutateAsync);
-  toggleFavMutateRef.current = toggleFavoriteMutation.mutateAsync;
   const addPlaylistMutateRef = useRef(addPlaylistMutation.mutateAsync);
   addPlaylistMutateRef.current = addPlaylistMutation.mutateAsync;
   const removePlaylistMutateRef = useRef(removePlaylistMutation.mutateAsync);
   removePlaylistMutateRef.current = removePlaylistMutation.mutateAsync;
   const createPlaylistMutateRef = useRef(createPlaylistMutation.mutateAsync);
   createPlaylistMutateRef.current = createPlaylistMutation.mutateAsync;
-
-  const toggleFavorite = useCallback(async (climbUuid: string): Promise<boolean> => {
-    if (!mutationDepsRef.current.isAuthenticated) {
-      return false;
-    }
-    const result = await toggleFavMutateRef.current(climbUuid);
-    return result.favorited;
-  }, []);
 
   const addToPlaylist = useCallback(async (playlistId: string, climbUuid: string, angle: number) => {
     await addPlaylistMutateRef.current({ playlistId, climbUuid, angle });
@@ -339,15 +227,6 @@ export function useMobileClimbActionsData(): MobileClimbActionsData {
   }, []);
 
   return {
-    favoritesProviderProps: {
-      // `favorites` is deliberately omitted — see the module note. Passing a
-      // fresh empty Set here re-ran the provider's layout effect on every
-      // render and bulk-replaced the store with nothing, wiping the hearts the
-      // climb list had just fetched.
-      toggleFavorite,
-      isLoading: isAuthLoading,
-      isAuthenticated,
-    },
     // `playlistMemberships` is deliberately not passed: PlaylistsProvider's prop
     // is optional and falls back to a module-level empty Map, which keeps its
     // `getPlaylistsForClimb` memo (and the context value hanging off it)

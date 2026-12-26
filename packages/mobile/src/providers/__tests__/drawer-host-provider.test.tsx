@@ -416,7 +416,6 @@ vi.mock('../../hooks/use-current-user-id', () => ({
 }));
 
 vi.mock('../../lib/graphql/hooks', () => ({
-  useToggleFavorite: () => ({ mutate: vi.fn() }),
   useProfile: () => ({ data: viewerProfile.current }),
   useMyBoards: () => ({ data: { boards: myBoards.boards, totalCount: myBoards.boards.length, hasMore: false } }),
 }));

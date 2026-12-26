@@ -69,7 +69,6 @@ export type OfflineConnectivityReason = 'offline_mode' | 'device_offline' | 'bac
 export type OfflineReadSurface =
   | 'logbook'
   | 'playlists'
-  | 'favorites'
   | 'search'
   | 'climb_detail'
   | 'grade'

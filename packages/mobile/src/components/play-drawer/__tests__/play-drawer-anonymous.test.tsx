@@ -51,7 +51,6 @@ const recorded = vi.hoisted(() => ({
   actionBar: [] as Props[],
   wallPill: [] as Props[],
   deferredSections: [] as Props[],
-  favoriteStatus: [] as Props[],
   navigationBoardConfigs: [] as unknown[],
   actionsMenu: [] as Props[],
   liveHeader: [] as Props[],
@@ -301,7 +300,6 @@ vi.mock('@boardsesh/play-view', async (importOriginal) => {
 vi.mock('@boardsesh/analytics', async (importOriginal) => ({
   SHARED_EVENTS: {
     ClimbShared: 'Climb Shared',
-    FavoriteToggle: 'Favorite Toggle',
     QuickTickOpened: 'Quick Tick Opened',
   },
   // Put on board's keep-lighting starts a drive (2.7): the store reports it.
@@ -516,10 +514,6 @@ vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToa
 vi.mock('../../../lib/graphql/hooks', () => ({
   useGymBoards: () => ({ data: gymBoards.current }),
   useProfile: () => ({ data: undefined }),
-  useFavoriteStatus: (_boardName: string, _uuid: string | null, _angle: number, options?: Props) => {
-    recorded.favoriteStatus.push(options ?? {});
-    return { data: undefined };
-  },
   // The angle re-anchor's fetch. Nothing here changes the angle, so it never
   // resolves — the point is that its absence doesn't drop the pinned preview.
   useClimb: () => ({ data: undefined }),
@@ -746,7 +740,6 @@ beforeEach(() => {
   recorded.boardSheet = [];
   recorded.wallPill = [];
   recorded.deferredSections = [];
-  recorded.favoriteStatus = [];
   recorded.navigationBoardConfigs = [];
   recorded.actionsMenu = [];
   recorded.liveHeader = [];
@@ -3467,11 +3460,6 @@ describe('PlayDrawer — the anonymous joins', () => {
     // mistake would light the wall on the way OUT of browsing.
     expect(queueActions.setCurrentClimb).not.toHaveBeenCalled();
     expect(queueActions.addToQueue).not.toHaveBeenCalled();
-  });
-
-  it.each(['anonymous', 'member'] as const)('reads no favourite for a %s', (viewer) => {
-    renderDrawer(viewer);
-    expect(recorded.favoriteStatus).toEqual([]);
   });
 
   it('never paints the "Pick a climb" placeholder when the target already carries one', () => {

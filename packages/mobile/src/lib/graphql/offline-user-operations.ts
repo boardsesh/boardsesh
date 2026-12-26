@@ -2,11 +2,6 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { canServeLocalUserData } from '@boardsesh/offline-sync';
 import { GET_TICKS, type GetTicksQueryVariables, type GetTicksQueryResponse } from '@boardsesh/graphql/operations';
 import {
-  GET_FAVORITES,
-  type FavoritesQueryVariables,
-  type FavoritesQueryResponse,
-} from '@boardsesh/graphql/operations/favorites';
-import {
   GET_ALL_USER_PLAYLISTS,
   GET_LIBRARY_PLAYLISTS,
   GET_USER_PLAYLISTS,
@@ -34,7 +29,6 @@ import {
   type SmartPlaylistType,
 } from '@boardsesh/graphql/operations/playlists';
 import { getTicksLocal } from '../../db/queries/get-ticks-local';
-import { getFavoriteStatusLocal } from '../../db/queries/get-favorite-status-local';
 import {
   getAllUserPlaylistsLocal,
   getAllUserPlaylistsWithCoversLocal,
@@ -103,12 +97,6 @@ export function registerOfflineUserOperations(register: Register): void {
     'logbook',
     ({ input }) => input.boardType,
     (db, { input }, owner) => getTicksLocal(db, input, owner),
-  );
-  add<FavoritesQueryVariables, FavoritesQueryResponse>(
-    GET_FAVORITES,
-    'favorites',
-    ({ boardName }) => boardName,
-    (db, { climbUuids }, owner) => getFavoriteStatusLocal(db, climbUuids, owner),
   );
   add<GetAllUserPlaylistsQueryVariables, GetAllUserPlaylistsQueryResponse>(
     GET_ALL_USER_PLAYLISTS,

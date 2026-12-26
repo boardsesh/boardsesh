@@ -167,20 +167,18 @@ disappears for the rest of the launch after a sign-out.
 | Playlist Shared | playlist-detail-content.tsx:313; mobile discover/[playlist_uuid].tsx | `playlistUuid`, `method` | Tapped Share on a playlist. Web: native/clipboard. Mobile: `share`, an intent |
 | Setter Shared | setter-share-button.tsx:25; mobile SetterPlaylistScreen.tsx | `username`, `method` | Tapped Share on a setter page. Web: native/clipboard. Mobile: `share`, an intent |
 
-### 2.7 Navigation / UI (10 events)
+### 2.7 Navigation / UI (8 events)
 
 | Event Name                    | File:Line                                         | Properties                                                 | Context                            |
 | ----------------------------- | ------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------- |
 | Logbook Thumbnail Clicked     | logbook-feed-item.tsx:473                         | `climbUuid`                                                | User tapped logbook photo          |
 | Angle Changed                 | angle-selector.tsx:80                             | `angle` (degrees), `boardLayout`                           | User rotated board view            |
 | App Install Click             | home-page-content.tsx:208,230                     | `platform` (ios/android), `source` (app-store/google-play) | User clicked app store link        |
-| Favorite Toggle               | use-climb-actions.ts:122, favorite-action.tsx:45+ | `climbUuid`, `boardLayout`, `isFavorited` (true/false)     | User liked/unliked climb           |
 | Onboarding Tour Started       | onboarding-tour-provider.tsx:188                  | `durationSeconds`                                          | User started first-time experience |
 | Onboarding Tour Step Viewed   | onboarding-tour-provider.tsx:167                  | `stepName`, `stepIndex`                                    | User saw step in tour              |
 | Onboarding Tour Step Advanced | onboarding-tour-provider.tsx:153                  | `stepName`, `stepIndex`                                    | User progressed to next step       |
 | Onboarding Tour Completed     | onboarding-tour-provider.tsx:233                  | `durationSeconds`, `totalSteps`                            | User finished tour                 |
 | Onboarding Tour Skipped       | onboarding-tour-provider.tsx:260                  | `skippedAtStep`, `durationSeconds`                         | User closed tour early             |
-| Favorite Toggle (via button)  | favorite-button.tsx:59,83                         | `climbUuid`, `isFavorited`                                 | Quick favorite button              |
 
 ### 2.8 Bluetooth / Hardware (11 events)
 
@@ -767,12 +765,12 @@ Reading it:
   `type = 'LIKED_CLIMBS'`, per week. Its link opens Climb later now and reports `CLIMB_LATER`.
   The list called Liked Climbs since then is `FIVE_STARS`. Before this event, `$screen`
   `/discover/smart/[type]` covered every smart list at once.
-- **Saved away from the wall**: `Favorite Toggle` with `action = 'added'` and `connected = false`.
-  Always filter on `action = 'added'`; a removal is the same event.
+- **Climbs saved with the old heart**: `Favorite Toggle` with `action = 'added'`. Only app versions
+  with a heart send it. Since then a save is `Climb Later Toggled`, below.
 
 ### Climb later
 
-A climb a climber saves to come back to, apart from hearts. Mobile only, in
+A climb a climber saves to come back to. Mobile only, in
 `packages/shared/analytics/src/climb-later-events.ts` and not in `SHARED_EVENTS`.
 
 | Event | Properties | Emit site | Volume |

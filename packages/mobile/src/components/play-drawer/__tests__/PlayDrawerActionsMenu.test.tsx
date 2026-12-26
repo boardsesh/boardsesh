@@ -31,7 +31,6 @@ const queue = vi.hoisted(() => ({
 const climbLaterTaps = vi.hoisted(() => ({ toggle: vi.fn(), takeOff: vi.fn() }));
 // The app-wide profile cache: who is looking.
 const profile = vi.hoisted(() => ({ id: 'me' as string | undefined, reads: [] as { enabled?: boolean }[] }));
-const favoriteStatusReads = vi.hoisted(() => [] as { enabled?: boolean }[]);
 
 // A plain double for the native menu that counts mounts and reports each tap.
 vi.mock('../../AppMenu', () => ({
@@ -97,11 +96,6 @@ vi.mock('../../../lib/graphql/hooks', () => ({
     profile.reads.push(options ?? {});
     return { data: profile.id ? { id: profile.id } : undefined };
   },
-  useToggleFavorite: () => ({ mutate: vi.fn() }),
-  useFavoriteStatus: (_board: string, _uuid: string | null, _angle: number, options?: { enabled?: boolean }) => {
-    favoriteStatusReads.push(options ?? {});
-    return { data: false };
-  },
 }));
 vi.mock('../../../hooks/use-share-climb', () => ({ useShareClimb: () => vi.fn(async () => {}) }));
 vi.mock('../../../hooks/use-climb-later-taps', () => ({ useClimbLaterTaps: () => climbLaterTaps }));
@@ -165,7 +159,6 @@ beforeEach(() => {
   menu.props = [];
   queue.activeClimbUuid = null;
   queue.queueUuids = ['slot-2'];
-  favoriteStatusReads.length = 0;
   profile.id = 'me';
   profile.reads = [];
   vi.clearAllMocks();
@@ -231,10 +224,9 @@ describe('PlayDrawerActionsMenu', () => {
     climbLaterStore.reset();
   });
 
-  it('has no Like, and reads no favourite', () => {
+  it('has no Like', () => {
     const { container } = render(createElement(PlayDrawerActionsMenu, makeProps()));
     expect(container.textContent).not.toMatch(/favorite/i);
-    expect(favoriteStatusReads.every((read) => read.enabled === false)).toBe(true);
   });
 
   // Switched off in View options, Mirror and the angle pill live on in ⋯ and

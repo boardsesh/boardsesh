@@ -57,7 +57,7 @@ import {
 } from '../../../../../../scripts/lib/screenshot-fixtures';
 import { fixtureSnapshotDirectory } from '../../../../../../scripts/lib/screenshot-fixture-snapshot';
 import { checkSelectionCoverage } from './fixture-selection-coverage';
-import { containsAuroraDisplay, QUERIES_NO_CAPTURE_SENDS } from './screenshot-unsent-queries';
+import { containsAuroraDisplay, QUERIES_NO_CAPTURE_SENDS, RETIRED_OPERATIONS } from './screenshot-unsent-queries';
 
 const MOBILE_OPERATIONS_PATH = 'packages/mobile/src/lib/graphql/operations.ts';
 const MOBILE_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -473,7 +473,7 @@ describe('the recorded screenshot fixtures', () => {
 
   it('names an operation the app still has, at the document it was recorded with', () => {
     const failures: string[] = [];
-    for (const entry of entries) {
+    for (const entry of entries.filter(({ operationName }) => !RETIRED_OPERATIONS.includes(operationName))) {
       const documents = registry.get(entry.operationName);
       if (!documents) {
         failures.push(
@@ -728,7 +728,7 @@ describe('BATCHED_OPERATIONS', () => {
   const batchedEntries = Object.entries(BATCHED_OPERATIONS);
 
   it.each(batchedEntries)('%s names a document the app still sends', (operationName) => {
-    expect(registry.has(operationName)).toBe(true);
+    expect(registry.has(operationName) || RETIRED_OPERATIONS.includes(operationName)).toBe(true);
   });
 
   it.each(batchedEntries)('%s resolves its id list and item ids in every recorded fixture', (operationName, spec) => {
@@ -886,8 +886,7 @@ const registeredQueryNames = [...registry.entries()]
  *  - DEFAULTED: `REPLAY_DEFAULT_RESPONSES` declares its answer.
  *  - UNSENT: `QUERIES_NO_CAPTURE_SENDS` says no captured screen sends it.
  *
- * Mutations and subscriptions are out of scope: a capture taps almost nothing,
- * and passive subscriptions have their own rule in the replay backend.
+ * Mutations and passive subscriptions are out of scope; the replay backend has their rules.
  */
 describe('queries the capture flows can reach', () => {
   const recorded = new Set(manifest.graphql.map((entry) => entry.operationName));
@@ -939,6 +938,7 @@ describe('queries the capture flows can reach', () => {
       'Remove these from QUERIES_NO_CAPTURE_SENDS: the app no longer sends them as a query, or they are now recorded or defaulted.',
     ).toEqual([]);
     expect([...QUERIES_NO_CAPTURE_SENDS]).toEqual([...declaredUnsent].sort());
+    expect(RETIRED_OPERATIONS.filter((name) => registry.has(name) || !recorded.has(name))).toEqual([]);
   });
 
   it.each(Object.entries(REPLAY_DEFAULT_RESPONSES))(

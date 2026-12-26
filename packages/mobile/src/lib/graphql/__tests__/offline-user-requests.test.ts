@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onlineManager } from '@tanstack/react-query';
 import { GET_TICKS } from '@boardsesh/graphql/operations';
-import { GET_FAVORITES } from '@boardsesh/graphql/operations/favorites';
 import {
   GET_ALL_USER_PLAYLISTS,
   GET_USER_PLAYLISTS,
@@ -15,7 +14,6 @@ import { GET_LIBRARY_PLAYLISTS_WITH_COVER, GET_OWN_PLAYLISTS_WITH_COVER } from '
 
 const readers = vi.hoisted(() => ({
   ticks: vi.fn(),
-  favorites: vi.fn(),
   allPlaylists: vi.fn(),
   allPlaylistsWithCovers: vi.fn(),
   userPlaylists: vi.fn(),
@@ -57,7 +55,6 @@ vi.mock('@boardsesh/offline-sync', async (importOriginal) => ({
   assertLocalUserDataOwner: transport.assertLocalUserDataOwner,
 }));
 vi.mock('../../../db/queries/get-ticks-local', () => ({ getTicksLocal: readers.ticks }));
-vi.mock('../../../db/queries/get-favorite-status-local', () => ({ getFavoriteStatusLocal: readers.favorites }));
 vi.mock('../../../db/queries/get-playlists-local', () => ({
   getAllUserPlaylistsLocal: readers.allPlaylists,
   getAllUserPlaylistsWithCoversLocal: readers.allPlaylistsWithCovers,
@@ -101,7 +98,6 @@ import { createAbortError, createGraphqlTimeoutError } from '../request-timeout'
 
 const fakeDb = { tag: 'user-db' };
 const tickVariables = { input: { boardType: 'kilter', climbUuids: ['climb-1'] } };
-const favoriteVariables = { boardName: 'kilter', climbUuids: ['climb-1'], angle: 25 };
 const localTickResponse = { ticks: [{ uuid: 'tick-1', upvotes: 0, downvotes: 0, commentCount: 0 }] };
 const serverTickResponse = { ticks: [{ uuid: 'tick-1', upvotes: 7, downvotes: 2, commentCount: 4 }] };
 
@@ -122,15 +118,6 @@ const registeredReads = [
     reader: readers.ticks,
     response: localTickResponse,
     family: 'logbook',
-    boardName: 'kilter',
-  },
-  {
-    name: 'favorites',
-    document: GET_FAVORITES,
-    variables: favoriteVariables,
-    reader: readers.favorites,
-    response: { favorites: ['climb-1'] },
-    family: 'favorites',
     boardName: 'kilter',
   },
   {
@@ -296,15 +283,8 @@ describe('actual user-data registrations', () => {
     expect(readers.allPlaylistsWithCovers).toHaveBeenCalledWith(fakeDb, input, 'user-a', 1);
   });
 
-  it('passes the requested UUIDs to the global-identity favorite reader', async () => {
-    setOnline(false);
-    await offlineAwareRequest(GET_FAVORITES, favoriteVariables);
-    expect(readers.favorites).toHaveBeenCalledWith(fakeDb, ['climb-1'], 'user-a');
-  });
-
   it.each([
     { document: GET_TICKS, variables: tickVariables, reader: readers.ticks, empty: { ticks: [] } },
-    { document: GET_FAVORITES, variables: favoriteVariables, reader: readers.favorites, empty: { favorites: [] } },
     {
       document: GET_ALL_USER_PLAYLISTS,
       variables: { input: {} },
