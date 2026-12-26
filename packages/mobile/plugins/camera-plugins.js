@@ -4,17 +4,23 @@
 const CAMERA_PERMISSION =
   'Boardsesh uses your camera to record attempts, scan a board code, and photograph a wall to set climbs.';
 
+const PHOTO_LIBRARY_INFO_PLIST = {
+  NSPhotoLibraryAddUsageDescription: 'Boardsesh saves the cards and stickers you choose to your photo library.',
+  // With access to some videos only, iOS would otherwise ask again by itself on every launch.
+  PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true,
+};
+
 /** @returns {NonNullable<import('expo/config').ExpoConfig['plugins']>} */
 function cameraPlugins() {
   return [
-    // Picking photos and Reel footage uses the library prompt. Saving
-    // artwork has its own iOS add-only prompt in app.config.ts. Android
+    // Linking to videos in the library uses this prompt. Picking alone needs
+    // none. Saving artwork has its own iOS add-only prompt, above. Android
     // uses the system picker without requesting READ_MEDIA_IMAGES.
     [
       'expo-image-picker',
       {
         photosPermission:
-          'Boardsesh lets you pick a profile photo, wall photo, feedback screenshot or videos for your logbook and Reels.',
+          'Boardsesh opens the videos you pick or film right from your library, saves new ones there, and lets you choose photos for your profile, wall or feedback.',
         cameraPermission: CAMERA_PERMISSION,
       },
     ],
@@ -44,4 +50,4 @@ function cameraPlugins() {
   ];
 }
 
-module.exports = { cameraPlugins };
+module.exports = { cameraPlugins, PHOTO_LIBRARY_INFO_PLIST };

@@ -29,8 +29,9 @@ describe('sweepClipLeftovers', () => {
         'handed-over.mp4': { size: 18_000_000, lastModified: NOW - 5 * MINUTE_MS },
       },
       'cache/view-snapshot': { 'sticker.png': { size: 40_000, lastModified: old } },
+      'cache/VideoStills': { 'still.jpg': { size: 30_000, lastModified: old } },
     });
-    expect(await sweepClipLeftovers()).toBe(20_040_000);
+    expect(await sweepClipLeftovers()).toBe(20_070_000);
     expect(namesIn('cache/video-cut')).toEqual(['handed-over.mp4']);
     expect(namesIn('cache/view-snapshot')).toEqual([]);
   });

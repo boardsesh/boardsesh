@@ -1,5 +1,6 @@
 import ExpoModulesCore
 import Foundation
+import VideoIntakeModulePod
 
 private struct FrameRecord: Record {
     @Field var width = 0
@@ -117,7 +118,7 @@ public class VideoCutModule: Module {
         do {
             let files = FileManager.default
             let request = VideoCutRequest(
-                sourceUri: sourceUri, start: start, end: end, muted: muted,
+                sourceUri: sourceUri, opened: OpenVideos.shared.asset(for: sourceUri), start: start, end: end, muted: muted,
                 sourceRoots: files.urls(for: .cachesDirectory, in: .userDomainMask)
                     + files.urls(for: .documentDirectory, in: .userDomainMask),
                 outputFolder: try Self.cacheFolder("video-cut"), maxBytes: reserved.maxBytes,

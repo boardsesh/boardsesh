@@ -149,6 +149,8 @@ export default function SettingsLayout() {
         {/* i18n-ignore-next-line — tester-only screen */}
         <Stack.Screen name="dev-offline-writes" options={{ title: 'Offline Writes' }} />
         {/* i18n-ignore-next-line — tester-only screen */}
+        <Stack.Screen name="dev-video-links" options={{ title: 'Video links' }} />
+        {/* i18n-ignore-next-line — tester-only screen */}
         <Stack.Screen name="sentry-diagnostics" options={{ title: 'Sentry Diagnostics' }} />
         {/* i18n-ignore-next-line — admin-only screen */}
         <Stack.Screen name="outline-editor" options={{ title: 'Hold Outlines' }} />

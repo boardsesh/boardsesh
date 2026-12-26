@@ -49,6 +49,8 @@ export function DeveloperSettingsScreen() {
                 // Hold a real SQLite write lock, inject fault shapes, inspect the
                 // outbox. Same audience as the flag overrides.
                 showOfflineWrites: __DEV__ || isTester,
+                // Times links to videos in the phone's library. Sends nothing.
+                showVideoLinks: __DEV__ || isTester,
                 showQaPicker: __DEV__,
                 // Rewrites the silhouettes every climber's board renders, so
                 // admin-only rather than tester-only. `isAdmin` rides its own
