@@ -143,13 +143,7 @@ describe('AI search crawl cost scope (#8122, #9293)', () => {
     }
   });
   it('keeps other crawlers and human-triggered fetchers allowed on restricted paths', () => {
-    for (const agent of [
-      'OAI-SearchBot',
-      'Claude-User',
-      'Googlebot',
-      'Amzn-SearchBot',
-      'Mozilla/5.0',
-    ]) {
+    for (const agent of ['OAI-SearchBot', 'Claude-User', 'Googlebot', 'Amzn-SearchBot', 'Mozilla/5.0']) {
       expect(isBlockedCrawler(agent, { method: 'GET', pathname: '/b/board/40/view/climb' })).toBe(false);
     }
   });
