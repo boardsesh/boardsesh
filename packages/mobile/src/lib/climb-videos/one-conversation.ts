@@ -84,6 +84,12 @@ export function refreshPlaces(client: QueryClient, places: readonly SocialPlace[
   }
 }
 
+/** The video left `before`, or came to a log, so nobody here can say what an answer counted. */
+function refreshBothSides(client: QueryClient, before: string | undefined, place: SocialPlace): void {
+  const left: SocialPlace[] = before === undefined ? [] : [{ entityType: 'tick', entityId: before }];
+  refreshPlaces(client, [...left, ...placesOf(place)]);
+}
+
 /** A like from any heart, on the log or on one of its videos. It shows everywhere at once, and goes back everywhere. */
 export async function wishLike(
   client: QueryClient,
@@ -105,9 +111,7 @@ export async function wishLike(
   }
   showLikeOnLog(client, before);
   if (logIn(place) !== before) {
-    // The video came to a log, or left one, so nobody here can say what the answer counted.
-    const left: SocialPlace[] = before === undefined ? [] : [{ entityType: 'tick', entityId: before }];
-    refreshPlaces(client, [...left, ...placesOf(place)]);
+    refreshBothSides(client, before, place);
   } else if (result.hasFailed) {
     // It may have arrived all the same, with only the answer lost.
     refreshPlaces(client, placesOf(place));
@@ -126,17 +130,27 @@ export function countComments(
   listed?: number,
 ): (isDone: boolean) => void {
   const account = captureAuthCredentialGeneration();
-  const before = videoCommentCounts.get(place.entityId) ?? listed;
-  const settle = before === undefined ? undefined : videoCommentCounts.change(place.entityId, by, before);
+  const logBefore = logIn(place);
+  const shown = videoCommentCounts.get(place.entityId) ?? listed;
+  const settle = shown === undefined ? undefined : videoCommentCounts.change(place.entityId, by, shown);
   let isOver = false;
   return (isDone) => {
     if (isOver) {
       return;
     }
     isOver = true;
-    settle?.(isDone);
     const logUuid = logIn(place);
-    if (!isDone || logUuid === undefined || !isAuthCredentialGenerationCurrent(account)) {
+    // It was counted on a log that the video is no longer on, and the comment may be at either.
+    const hasLeft = logBefore !== undefined && logUuid !== logBefore;
+    settle?.(isDone && !hasLeft);
+    if (!isDone || !isAuthCredentialGenerationCurrent(account)) {
+      return;
+    }
+    if (hasLeft) {
+      refreshBothSides(client, logBefore, place);
+      return;
+    }
+    if (logUuid === undefined) {
       return;
     }
     patchTickSocial(client, logUuid, { addedReplies: by });
