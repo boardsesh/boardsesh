@@ -442,16 +442,17 @@ describe('the log of each video', () => {
     ]);
   });
 
-  it.each(['before', 'while'])('has to be good still: gone %s its video is made', async (when) => {
+  it.each(['before', 'while', 'after'])('has to be good still: gone %s its video is made', async (when) => {
     const { batch } = setup();
     const first = choice('a');
-    if (when === 'before') {
-      batch.isLogGood.mockImplementation(({ attempt }) => attempt.id === 'b');
-    } else {
+    if (when === 'while') {
       batch.isLogStillGood.mockImplementation(async ({ attempt }) => {
         expect(phone.make.mock.lastCall?.[0].uri).toBe('source-' + attempt.id);
         return attempt.id === 'b';
       });
+    } else {
+      const isGoodUntilAsked = () => when === 'after' && !batch.isLogStillGood.mock.calls.length;
+      batch.isLogGood.mockImplementation(({ attempt }) => attempt.id === 'b' || isGoodUntilAsked());
     }
     await queueSends({ ...batch, selected: [first, choice('b')] });
     expect([posted(), batch.onSkipped.mock.calls]).toEqual([[['log-b', false]], [['a', 'other']]]);
@@ -467,21 +468,6 @@ describe('the log of each video', () => {
     });
     await queueSends({ ...batch, selected: [choice('a')] });
     expect(phone.queue).not.toHaveBeenCalled();
-  });
-
-  it('has to be good still when the row of its video is there, after the server said yes', async () => {
-    const { batch, rows } = setup();
-    let isOpenedUp = false;
-    batch.isLogGood.mockImplementation(() => !isOpenedUp);
-    Object.assign(batch.archive.catalog, {
-      byIds: async ([id]: string[]) => {
-        isOpenedUp = batch.isLogStillGood.mock.calls.length > 0;
-        return [rows.get(id)];
-      },
-    });
-    await queueSends({ ...batch, selected: [choice('a')] });
-    expect(batch.isLogStillGood).toHaveBeenCalledOnce();
-    expect([phone.queue.mock.calls, batch.onSkipped.mock.calls]).toEqual([[], [['a', 'other']]]);
   });
 
   it.each([
