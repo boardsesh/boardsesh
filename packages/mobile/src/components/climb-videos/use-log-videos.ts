@@ -5,18 +5,19 @@ import { logClips } from '../../lib/attempts/log-clips';
 import { goneVideos, isHidden } from '../../lib/climb-videos/gone-videos';
 import { logExtras, type LogExtras } from '../../lib/climb-videos/log-extras';
 import { isBy, joinLogVideos, type LogVideos } from '../../lib/climb-videos/log-videos';
+import { postFates } from '../../lib/climb-videos/post-fates';
 import { shownRow } from '../../lib/climb-videos/shown-video';
 import { logUuidRefusal } from '../../lib/climb-videos/server-refuses';
 import { useLogbookViewOptions } from '../../lib/logbook-view-options';
 import type { ClimbVideo } from '../../lib/video-post/climb-video-requests';
 import type { PostView } from '../../lib/video-post/post-views';
-import { postViews, videoPosts } from '../../lib/video-post/video-posts';
+import { postViews } from '../../lib/video-post/video-posts';
 import { repeatsOf } from '../attempts/log-project';
 import { useClimbVideoAccess } from '../video-post/use-climb-video-access';
 import type { LogbookGroupUnit } from '../you/logbook-list-rows';
 import { useHostedOnClimb } from './use-hosted-on-climb';
 import { useLogExtras } from './use-log-extras';
-import { usePostFates } from './use-post-fates';
+import { toPosts, usePostFates } from './use-post-fates';
 
 /**
  * Which pictures the rows of a logbook have. `saved`: only the climber's own attempts, for one who can't watch
@@ -52,6 +53,15 @@ type FromServer = {
   audience: PrivacyAudience | null;
 };
 
+/**
+ * The queue keeps a post until the app restarts, and it can go to another log meanwhile. So the server's word on
+ * where it is comes first. Null when neither has one.
+ */
+function logOfPost({ id, logUuid }: PostView): string | null {
+  const fate = postFates.get(id);
+  return (fate?.kind === 'there' ? fate.row.logUuid : null) ?? logUuid;
+}
+
 /** What the server says, with what this phone knows: saved attempts, videos on their way, and what was deleted. */
 function useJoined(
   logs: readonly string[],
@@ -62,17 +72,20 @@ function useJoined(
   const clips = useStoreList(isMine ? logClips.subscribe : never, () =>
     isMine ? logs.flatMap((uuid) => logClips.of(uuid)) : [],
   );
-  const { ids, missing } = useMemo(() => {
-    const inRows = new Set(rows.map(({ id }) => id));
-    const posted = clips.flatMap(({ postId }) => postId ?? []);
-    return { ids: new Set([...inRows, ...posted]), missing: posted.filter((id) => !inRows.has(id)) };
-  }, [rows, clips]);
-  // The one place that says which posts of the queue are of this row. Here by their id, so only those of a saved
-  // attempt or that the server listed already.
-  const isOfThisRow = ({ id }: PostView) => ids.has(id);
-  const posts = useStoreList(isMine ? videoPosts.subscribe : never, () =>
-    isMine ? postViews.all().filter(isOfThisRow) : [],
+  const ids = useMemo(
+    () => new Set([...rows.map(({ id }) => id), ...clips.flatMap(({ postId }) => postId ?? [])]),
+    [rows, clips],
   );
+  // The one place that says which posts of the queue are of this row: by their id, or by the log they are on.
+  const isOfThisRow = (post: PostView) => {
+    const log = logOfPost(post);
+    return ids.has(post.id) || (log !== null && logs.includes(log));
+  };
+  const posts = useStoreList(isMine ? toPosts : never, () => (isMine ? postViews.all().filter(isOfThisRow) : []));
+  const missing = useMemo(() => {
+    const inRows = new Set(rows.map(({ id }) => id));
+    return [...new Set([...ids, ...posts.map(({ id }) => id)])].filter((id) => !inRows.has(id));
+  }, [rows, ids, posts]);
   const gone = useSyncExternalStore(goneVideos.subscribe, goneVideos.get, goneVideos.get);
   const fates = usePostFates(missing, isMine && isAnswered);
   return useMemo(

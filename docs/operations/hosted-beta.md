@@ -907,6 +907,9 @@ thread.
   still sending. An answer is kept in memory for 15 minutes. A question that failed is asked again when a list comes in
   or the app comes back. While the server's list isn't in, or came without the names of the logs, the attempt stands on
   its row without a lock. "Posted" in My attempts goes off by the same rule.
+- **A video in this phone's queue** is on the row of its log from the moment it is posted, on the climber's own logbook only.
+  The queue keeps a post until the app restarts, so once the server has said which log a video is on, that counts. One
+  that waits for the server to pick a log is on no row yet.
 - **A post under a new id.** An upload that expired, or **Try again** after our own failure, goes up under a new id. The
   queue keeps the ids before it with the post (`earlierIds`), and `follow-posts.ts` gives the saved attempt the new one,
   also after a restart in between.

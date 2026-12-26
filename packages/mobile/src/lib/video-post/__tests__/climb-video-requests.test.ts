@@ -202,6 +202,14 @@ describe('requests about climb videos, reports and blocks', () => {
     expect(server.sent.map(({ document }) => document.includes('logUuid'))).toEqual([true, false, false]);
   });
 
+  it('trusts the names of the logs again once that server was replaced', async () => {
+    const aWhileAgo = Date.now() - 16 * 60_000;
+    logUuidRefusal.learn(new Error('Cannot query field "logUuid" on type "ClimbVideo".'), aWhileAgo);
+    server.answer = { userVideos: [] };
+    await requests.userVideos('kim', 20, 0);
+    expect(logUuidRefusal.wasRefused()).toBe(false);
+  });
+
   it('does not ask twice when a list fails for another reason', async () => {
     server.answer = Promise.reject(new Error('offline'));
     await expect(requests.climbVideos('kilter', 'abc')).rejects.toThrow('offline');
