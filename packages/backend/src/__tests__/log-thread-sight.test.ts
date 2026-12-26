@@ -310,5 +310,8 @@ it('asks the same number of queries for one log and for many', async () => {
   }
   await expect(world.logExtras(uuids, 'stranger')).resolves.toHaveLength(21);
   expect([await calls('owner'), await calls('stranger')]).toEqual(forOne);
-  expect(Math.max(...forOne)).toBeLessThanOrEqual(14);
+  const [forOwner, forStranger] = forOne;
+  // One more for the owner: which other logs a delete would take along.
+  expect(forOwner).toBeLessThanOrEqual(15);
+  expect(forStranger).toBeLessThanOrEqual(14);
 });

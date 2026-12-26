@@ -13,13 +13,14 @@ import {
   lt,
   lte,
   ne,
+  not,
   notExists,
   or,
   sql,
 } from 'drizzle-orm';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import { QueryBuilder, unionAll } from 'drizzle-orm/pg-core';
-import { climbVideoOnLogCondition, findCanonicalClimbUuid, notAuroraTwinDuplicate } from '@boardsesh/db/queries';
+import { climbVideoOnLogCondition, notAuroraTwinDuplicate } from '@boardsesh/db/queries';
 import {
   boardseshTicks as ticks,
   contentPrivacy,
@@ -29,7 +30,6 @@ import {
 } from '@boardsesh/db/schema';
 import type { DbTransaction } from '../../db/after-commit';
 import { db } from '../../db/client';
-import { climbUuidCondition } from '../../graphql/resolvers/social/climb-log-query';
 import { logger } from '../../utils/logger';
 import { workThrough } from './work-through';
 
@@ -72,12 +72,29 @@ async function howOpen(tx: DbTransaction, entityType: 'tick' | 'beta', entityId:
 type Clip = Pick<HostedBetaRow, 'boardName' | 'climbUuid' | 'angle' | 'isMirror'>;
 type Wanted = { atMost: number; uuid?: string; skipLocked?: true };
 
-/** The logs of the climb in the video, which can have been merged with another one. */
-async function climbCondition(tx: DbTransaction, { boardName, climbUuid }: Clip) {
-  // Without an answer the climb was merged in a circle, which is no reason to refuse a video.
-  const kept = (boardName === 'spray' ? null : await findCanonicalClimbUuid(tx, boardName, climbUuid)) ?? climbUuid;
-  return and(eq(ticks.boardType, boardName), climbUuidCondition(ticks, boardName, kept))!;
-}
+/**
+ * Every uuid of a climb. One that was merged can have been merged again, which happens on
+ * the MoonBoard, so this goes on in both directions until there is nothing new. A list, so
+ * a query for logs can use their index.
+ */
+const climbNames = (boardName: SQLWrapper, climbUuid: SQLWrapper) => sql`ARRAY(
+  WITH RECURSIVE same_climb(uuid) AS (
+    SELECT ${climbUuid}
+    UNION
+    SELECT other.uuid FROM same_climb CROSS JOIN LATERAL (
+      SELECT kept.canonical_uuid AS uuid FROM board_climb_aliases kept
+        WHERE kept.board_type = ${boardName} AND kept.alias_uuid = same_climb.uuid
+      UNION ALL SELECT merged.alias_uuid FROM board_climb_aliases merged
+        WHERE merged.board_type = ${boardName} AND merged.canonical_uuid = same_climb.uuid
+    ) other
+  ) SELECT uuid FROM same_climb)`;
+
+/** The logs of the climb in the video. */
+const isOfClimb = ({ boardName, climbUuid }: Clip) =>
+  and(
+    eq(ticks.boardType, boardName),
+    sql`${ticks.climbUuid} = ANY(${climbNames(sql`${boardName}::text`, sql`${climbUuid}::text`)})`,
+  )!;
 
 /**
  * The log of this climber that a video fits best, held until the transaction ends. The
@@ -93,7 +110,7 @@ async function findFittingLog(tx: DbTransaction, clip: Clip, userId: string, { a
     .where(
       and(
         eq(ticks.userId, userId),
-        await climbCondition(tx, clip),
+        isOfClimb(clip),
         uuid === undefined ? undefined : eq(ticks.uuid, uuid),
         // The logbook shows one of the two, so a video on the other would be nowhere.
         notAuroraTwinDuplicate(),
@@ -266,14 +283,6 @@ const choiceForGoneLog = queryBuilder
       eq(contentPrivacy.ownerId, videos.userId),
     ),
   );
-/** Every uuid of the climb in the video, one merge deep. */
-const climbNames = sql`ARRAY(SELECT ${videos.climbUuid}
-  UNION ALL SELECT merged.canonical_uuid FROM board_climb_aliases merged
-    WHERE merged.board_type = ${videos.boardName} AND merged.alias_uuid = ${videos.climbUuid}
-  UNION ALL SELECT other.alias_uuid FROM board_climb_aliases other
-    WHERE other.board_type = ${videos.boardName} AND other.canonical_uuid = COALESCE((
-      SELECT merged.canonical_uuid FROM board_climb_aliases merged
-      WHERE merged.board_type = ${videos.boardName} AND merged.alias_uuid = ${videos.climbUuid}), ${videos.climbUuid}))`;
 /** The log came after the video, and is of another climb. */
 const strayLog = queryBuilder
   .select({ uuid: ticks.uuid })
@@ -283,14 +292,17 @@ const strayLog = queryBuilder
       climbVideoOnLogCondition(),
       or(
         ne(ticks.boardType, videos.boardName),
-        and(ne(ticks.climbUuid, videos.climbUuid), sql`${ticks.climbUuid} <> ALL(${climbNames})`),
+        and(
+          ne(ticks.climbUuid, videos.climbUuid),
+          sql`${ticks.climbUuid} <> ALL(${climbNames(videos.boardName, videos.climbUuid)})`,
+        ),
       ),
     ),
   );
 /** Good enough to leave out the many videos that have no log to go on. `findFittingLog` decides. */
 const hasSomeLog = sql`EXISTS (SELECT 1 FROM boardsesh_ticks some_log
   WHERE some_log.user_id = ${videos.userId} AND some_log.board_type = ${videos.boardName}
-    AND some_log.climb_uuid = ANY(${climbNames}))`;
+    AND some_log.climb_uuid = ANY(${climbNames(videos.boardName, videos.climbUuid)}))`;
 
 /**
  * Videos that the server should find a log for, out of a stretch of the table around
@@ -333,14 +345,13 @@ async function refitVideo({ id, userId, tickUuid, ...clip }: HostedBetaRow) {
   const audienceNow = (tx: DbTransaction) => howOpen(tx, tickUuid ? 'tick' : 'beta', tickUuid ?? id, userId);
   await db.transaction(async (tx) => {
     // Never wait here. A log that somebody is changing can do without until the next minute.
-    const [stray] = await tx
-      .select({ isOfItsClimb: sql<boolean>`${await climbCondition(tx, clip)}` })
-      .from(ticks)
-      .where(tickUuid ? and(eq(ticks.uuid, tickUuid), eq(ticks.userId, userId)) : sql`false`)
-      .for('key share', { skipLocked: true });
-    if (stray?.isOfItsClimb) {
-      return;
-    }
+    const [stray] = tickUuid
+      ? await tx
+          .select({ uuid: ticks.uuid })
+          .from(ticks)
+          .where(and(eq(ticks.uuid, tickUuid), eq(ticks.userId, userId), not(isOfClimb(clip))))
+          .for('key share', { skipLocked: true })
+      : [];
     const atMost = await audienceNow(tx);
     const log = await findFittingLog(tx, clip, userId, { atMost, skipLocked: true });
     const isUnchanged = and(
