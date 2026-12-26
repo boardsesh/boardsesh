@@ -107,7 +107,7 @@ Node 22.22.2, SQLite in memory on a development Mac during a simulator build. Sy
 
 ## Personal sync operations
 
-Enable the build-time iCloud Documents capability with `BOARDSESH_ATTEMPT_ICLOUD=1` only when signing for the registered `iCloud.com.boardsesh.app` container. The provider is in the native foundation together with device-only storage and the camera permission descriptions. Android's existing SecureStore backup rules allow only shared preferences, excluding the app file tree. The Android provider must support persistent tree access, readback, create, rename and delete. No client secret or Boardsesh storage token is needed.
+iCloud Documents is on in every build (`usesIcloudStorage` in `app.config.ts`), with the container `iCloud.com.boardsesh.app`. The TestFlight build stops before the archive when the app's profile doesn't have it. See [Turning iCloud on](#turning-icloud-on). The provider is in the native foundation together with device-only storage and the camera permission descriptions. Android's existing SecureStore backup rules allow only shared preferences, excluding the app file tree. The Android provider must support persistent tree access, readback, create, rename and delete. No client secret or Boardsesh storage token is needed.
 
 The mobile `attempt-personal-storage` flag offers a choice in Settings → Videos. Consent covers the entire original, audio, trimmed portions and association manifests. Sync starts after selection, on foreground and after edits. The app checks a SHA-256 digest before installing a download. Keep offline saves a persistent copy with no automatic eviction. Free device space verifies the remote movie and exact manifest again before deleting the device copy. Allow enough extra space for one full verification download. Android users should confirm from another phone that the provider has uploaded it.
 
@@ -120,3 +120,12 @@ A truncated local movie can be repaired from the verified provider copy. The app
 Disconnect pauses the queue and releases the access grant. In-flight provider operations may finish. Reconnect the same location to restore. Removal from personal storage requires a verified local original and excludes that item from future uploads here. Other devices keep their copies. A missing provider file, changed account or conflicting unsynced edit stops that item from replacing another copy. Reconnect the original account and export any conflicting local originals before resolving a disagreement manually. Unknown or incomplete manifests are never proof that a clip can be reclaimed. Older metadata revisions remain with the provider until explicit removal. The provider is trusted with readable private files, so do not choose a shared folder.
 
 The optional hosted guard is described in [hosted beta](../operations/hosted-beta.md). Receipt of a submission ID means the post entered the existing queue. The hosted player is authoritative for live availability. A stopped upload, moderation decision or deleted public copy leaves the original in My attempts.
+
+### Turning iCloud on
+
+Once, by somebody with access to the Apple developer account and the GitHub environment. A profile that is older than step 2 can't sign the app any more.
+
+1. Apple developer portal, Identifiers, iCloud Containers: register `iCloud.com.boardsesh.app`.
+2. Identifiers, App IDs, `com.boardsesh.app`: turn on iCloud with CloudKit support and assign that container. Every existing profile of the app becomes invalid.
+3. Profiles: edit the app's App Store profile, keep its certificate, generate and download it. The profiles of the widgets and the share extension stay as they are.
+4. GitHub, environment **Production**: replace `IOS_APP_PROVISIONING_PROFILE_BASE64` with the new file as base64.

@@ -461,6 +461,14 @@ jobs:
               exit 1
             fi
 
+            # app.config.ts turns iCloud on. Signing would only say so after the whole archive.
+            if [ "$expected_bundle_id" = com.boardsesh.app ] &&
+              ! /usr/libexec/PlistBuddy -c 'Print Entitlements:com.apple.developer.icloud-container-identifiers' "$plist_file" |
+                grep -q 'iCloud\.com\.boardsesh\.app'; then
+              echo "::error::$profile_name has no iCloud container. See 'Turning iCloud on' in docs/product/attempt-archive.md."
+              exit 1
+            fi
+
             cp "$profile_file" "$profiles_dir/$profile_uuid.mobileprovision"
             {
               echo "$profile_name_env=$profile_name"
