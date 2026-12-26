@@ -109,27 +109,32 @@ export async function findVideo(
   });
 }
 
-/** What kept most of them out. Null when most of them are simply other videos. */
+/** What kept most of them out. */
 function mostOf(taken: readonly TakenLink[]): NoLinkReason | null {
-  const counts = new Map<NoLinkReason | null, number>();
+  const counts = new Map<NoLinkReason, number>();
   for (const one of taken) {
-    const reason = 'reason' in one ? one.reason : null;
-    if (reason || !('saved' in one && one.saved?.isBack)) {
-      counts.set(reason, (counts.get(reason) ?? 0) + 1);
+    if ('reason' in one) {
+      counts.set(one.reason, (counts.get(one.reason) ?? 0) + 1);
     }
   }
   return [...counts].sort(([, one], [, other]) => other - one)[0]?.[0] ?? null;
 }
 
-export type Found = { found: number; left: number; reason: NoLinkReason | null };
+export type Found = {
+  found: number;
+  left: number;
+  reason: NoLinkReason | null;
+  /** Some could be looked at, and were other videos. */
+  hasOthers: boolean;
+};
 
 /** Many at once, for a new phone. Null when they went back. */
 export async function findVideos(archive: Archive): Promise<Found | null> {
   const { links } = archive;
   const before = await links.countUnmatched();
-  const answer = async (reason: NoLinkReason | null = null) => {
+  const answer = async (reason: NoLinkReason | null = null, hasOthers = false) => {
     const left = await links.countUnmatched();
-    return { found: Math.max(0, before - left), left, reason };
+    return { found: Math.max(0, before - left), left, reason, hasOthers };
   };
   let access = (await videoLibrary?.access()) ?? 'all';
   if (access === 'unasked') {
@@ -155,7 +160,10 @@ export async function findVideos(archive: Archive): Promise<Found | null> {
         // The ones found before that are still found.
       }
     }
-    return answer(mostOf(taken));
+    return answer(
+      mostOf(taken),
+      taken.some((one) => 'saved' in one && !one.saved),
+    );
   });
   return found === 'room' ? answer('room') : found;
 }

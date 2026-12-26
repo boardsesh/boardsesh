@@ -1026,7 +1026,7 @@
     "left_one": "Il en manque encore {{count}}.",
     "left_other": "Il en manque encore {{count}}.",
     "noneFound": "Aucune ne correspond à tes vidéos.",
-    "manyNeedAccess": "Boardsesh ne peut pas ouvrir certaines de ces vidéos. Donne-leur accès et réessaie.",
+    "manyNeedAccess": "Boardsesh ne peut pas ouvrir certaines de ces vidéos. Autorise l’accès à ces vidéos et réessaie.",
     "manyNotOnPhone": "Certaines de ces vidéos ne sont pas encore sur ce téléphone. Télécharge-les d’abord dans ton app photos.",
     "manyUnsupported": "On ne peut pas lier des vidéos depuis cet endroit. Choisis-les sur ce téléphone.",
     "findFailed": "Ça n’a pas marché. Réessaie.",

@@ -71,6 +71,7 @@ export function useCantPlay({ archive, attempt: { id, link }, code, again }: Opt
       const isUnticked = what === 'choose' && !hasTicked.current;
       hasTicked.current ||= isUnticked;
       const repaired = await findVideo(archive, id, { isSure, isUnticked, isHere: () => here.current });
+      hasReturned.current ||= repaired === 'done';
       if (repaired && repaired !== 'done') {
         setNotice(repairProblem(repaired, t));
       }
@@ -97,7 +98,6 @@ export function useCantPlay({ archive, attempt: { id, link }, code, again }: Opt
     } finally {
       // Already dealt with here, so the effect above has nothing left to notice.
       before.current = { access: await refresh(), link: isSolved ? 'here' : before.current.link };
-      hasReturned.current ||= isSolved;
       working.current = false;
       setBusy(false);
     }

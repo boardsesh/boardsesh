@@ -312,6 +312,15 @@ describe('a video that can not play', () => {
     expect(again).toHaveBeenCalledOnce();
   });
 
+  it('still starts by itself after an earlier try that did not help', async () => {
+    const change = await show('unreadable', 'here');
+    await press('actions.retry');
+    again.mockClear();
+    change('gone');
+    change('here');
+    expect(again).toHaveBeenCalledOnce();
+  });
+
   it('says so when the picker does not open', async () => {
     phone.intake.pick.mockRejectedValueOnce(Object.assign(new Error('busy'), { code: 'busy' }));
     links.repair.mockRejectedValueOnce(new VideoLibraryError('unavailable'));
@@ -403,7 +412,7 @@ describe('finding many at once', () => {
     expect(phone.said).toHaveBeenCalledWith('linked.found 1 linked.left 2 linked.manyNotOnPhone');
   });
 
-  it('says that none match when most of them are other videos', async () => {
+  it('says that none match, and what kept the others out', async () => {
     phone.lost = 3;
     links.take.mockResolvedValue([
       { index: 0, saved: null },
@@ -412,7 +421,11 @@ describe('finding many at once', () => {
     ]);
     await list();
     await press('linked.findMany');
-    expect(screen.getByText('linked.noneFound')).toBeTruthy();
+    expect(phone.said).toHaveBeenLastCalledWith('linked.noneFound linked.manyNotOnPhone');
+    links.take.mockResolvedValue([{ index: 0, reason: 'unsupported' }]);
+    await press('linked.findMany');
+    // None of these could be looked at.
+    expect(phone.said).toHaveBeenLastCalledWith('linked.manyUnsupported');
   });
 
   it("keeps what it found when Apple's own selection fails", async () => {

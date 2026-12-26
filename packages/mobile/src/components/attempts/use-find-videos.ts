@@ -47,12 +47,12 @@ export function useFindVideos(archive: Archive | null) {
     try {
       const result = await findVideos(archive);
       if (result) {
-        const { found, left, reason } = result;
+        const { found, left, reason, hasOthers } = result;
         const why = reason && left > 0 && findProblem(reason, t);
         words = (
           found
             ? [t('linked.found', { count: found }), left > 0 && t('linked.left', { count: left }), why]
-            : [why || t('linked.noneFound')]
+            : [(hasOthers || !why) && t('linked.noneFound'), why]
         )
           .filter(Boolean)
           .join(' ');
