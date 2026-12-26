@@ -947,7 +947,7 @@
     "newLine": "A {{angle}}°",
     "newSaves": "{{when}} · Va nel tuo diario quando pubblichi",
     "yours": "Il tuo diario",
-    "fits": "Lo metteremo sulla registrazione giusta.",
+    "fits": "Lo metteremo sulla registrazione giusta. Se non ce n’è una, le tue impostazioni di privacy decidono chi può vederlo.",
     "cameFrom": "Va sulla registrazione da cui arrivi.",
     "inLogbook": "{{when}} · Nel tuo diario",
     "beingSaved": "Salvataggio in corso",

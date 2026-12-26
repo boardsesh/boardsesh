@@ -947,7 +947,7 @@
     "newLine": "At {{angle}}°",
     "newSaves": "{{when}} · Goes in your logbook when you post",
     "yours": "Your logbook",
-    "fits": "We’ll put it on the log that fits.",
+    "fits": "We’ll put it on the log that fits. Without one, your privacy settings decide who can watch.",
     "cameFrom": "It goes on the log you came from.",
     "inLogbook": "{{when}} · In your logbook",
     "beingSaved": "Still being saved",

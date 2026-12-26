@@ -947,7 +947,7 @@
     "newLine": "A {{angle}}°",
     "newSaves": "{{when}} · Se guarda en tu registro al publicar",
     "yours": "Tu registro",
-    "fits": "Lo pondremos en el registro que encaje.",
+    "fits": "Lo pondremos en el registro que encaje. Si no hay ninguno, tus ajustes de privacidad deciden quién puede verlo.",
     "cameFrom": "Va en el registro desde el que has venido.",
     "inLogbook": "{{when}} · En tu registro",
     "beingSaved": "Aún se está guardando",

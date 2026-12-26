@@ -947,7 +947,7 @@
     "newLine": "Bei {{angle}}°",
     "newSaves": "{{when}} · Kommt beim Posten in dein Routenbuch",
     "yours": "Dein Routenbuch",
-    "fits": "Wir legen es zu dem Eintrag, der passt.",
+    "fits": "Wir legen es zu dem Eintrag, der passt. Gibt es keinen, entscheiden deine Privatsphäre-Einstellungen, wer es sehen kann.",
     "cameFrom": "Es kommt zu dem Eintrag, von dem du kommst.",
     "inLogbook": "{{when}} · In deinem Routenbuch",
     "beingSaved": "Wird noch gespeichert",

@@ -43,6 +43,8 @@ const { phone } = vi.hoisted(() => ({
     post: async (): Promise<string> => 'one',
     invalidated: [] as unknown[],
     opened: '',
+    /** How the climb was up, as the step after posting has it. */
+    sentAngle: null as number | null,
   },
 }));
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
@@ -206,7 +208,10 @@ vi.mock('../PostStep', async () => {
 });
 // What it says about a video that is up comes from the server, and has a test of its own.
 vi.mock('../SentStep', () => ({
-  SentStep: ({ sent }: { sent: SentVideo }) => <h1>{`sent, ${sent.log.audience}`}</h1>,
+  SentStep: ({ sent, draft }: { sent: SentVideo; draft: VideoDraft }) => {
+    phone.sentAngle = draft.target.climb.angle;
+    return <h1>{`sent, ${sent.log.audience}`}</h1>;
+  },
 }));
 
 import { climbLog } from '../../../dev/fixtures/climb-logs';
