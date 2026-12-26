@@ -38,8 +38,7 @@ export function ClimbLaterLine({ news, hasLineAbove, onSeeList }: ClimbLaterLine
     }
   };
   const words = resolveWords();
-  // Taking some climbs off a full list is done on the list.
-  const seeList = news === 'saved' || news === 'full' ? t('climbLater.seeList') : null;
+  const seeList = news === 'saved' ? t('climbLater.seeList') : null;
   const spoken = seeList ? `${words}. ${seeList}` : words;
   const reach = (
     <LargeContentViewer title={spoken} onActivate={seeList ? onSeeList : undefined} style={StyleSheet.absoluteFill}>

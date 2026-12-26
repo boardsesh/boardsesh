@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { climbLaterStore } from '@boardsesh/climb-actions';
+import { ADD_FAVORITE } from '@boardsesh/graphql/operations';
 
 const { request, announce } = vi.hoisted(() => ({ request: vi.fn(), announce: vi.fn() }));
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
@@ -35,7 +36,7 @@ vi.mock('../../../hooks/use-climb-later-loss-words', () => ({
 }));
 vi.mock('../use-is-player-in-sight', () => ({ useIsPlayerInSight: () => () => true }));
 vi.mock('../../../db', () => ({ getDatabaseHandle: () => null }));
-vi.mock('../../../hooks/climb-later-offline-writes', () => ({}));
+vi.mock('../../../hooks/favorite-offline-writes', () => ({}));
 vi.mock('../../../hooks/use-offline-mutations', () => ({ scheduleDrain: vi.fn() }));
 vi.mock('../../../offline/offline-write-transport', () => ({ offlineWriteFetch: vi.fn() }));
 vi.mock('../../../lib/graphql/client', () => ({ getHttpClient: () => ({ request }) }));
@@ -105,7 +106,9 @@ describe('before the list has loaded', () => {
     expect(bookmark().querySelector('i')?.dataset.icon).toBe('saved.fill');
     expect(announce).toHaveBeenCalledExactlyOnceWith('climbLater.savedTo');
     await settle();
-    expect(request).toHaveBeenCalledOnce();
+    expect(request).toHaveBeenCalledExactlyOnceWith(ADD_FAVORITE, {
+      input: { boardName: 'kilter', climbUuid: 'crimp', angle: 40 },
+    });
     act(() => climbLaterStore.replaceAll([], readBefore));
     expect(bookmark().getAttribute('aria-pressed')).toBe('true');
   });

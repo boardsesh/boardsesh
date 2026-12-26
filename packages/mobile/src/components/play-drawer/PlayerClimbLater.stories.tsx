@@ -35,7 +35,6 @@ const SCENES: Record<string, Scene> = {
   saidRemoved: { state: 'disconnected', climbLater: { news: 'removed' } },
   saidFailed: { state: 'disconnected', climbLater: { news: 'failed' } },
   saidNotRemoved: { state: 'disconnected', climbLater: { isSaved: true, news: 'notRemoved' } },
-  saidFull: { state: 'disconnected', climbLater: { news: 'full' } },
 };
 
 const stories: StoryModule = {

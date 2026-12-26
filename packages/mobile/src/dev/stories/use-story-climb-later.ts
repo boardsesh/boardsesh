@@ -24,12 +24,12 @@ type StoryTarget = NonNullable<PlayerClimbLater['target']>;
 
 /** The whole list: this climb, or nothing. */
 function fillList(target: StoryTarget, isSaved: boolean) {
-  const { boardType, climbUuid, angle = null, isMirror } = target;
+  const { boardType, climbUuid, angle = null } = target;
   const save: ClimbLaterSave = {
     boardType,
     climbUuid,
     angle,
-    isMirror: isMirror === true,
+    isMirror: false,
     savedAt: '2026-01-01T12:00:00.000Z',
   };
   climbLaterStore.replaceAll(isSaved ? [save] : [], climbLaterStore.getWriteStamp());
