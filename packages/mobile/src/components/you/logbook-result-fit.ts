@@ -24,3 +24,18 @@ const widthOf = (character: string): number => {
  */
 export const fitsBesidePicture = (words: string): boolean =>
   Array.from(words).reduce((width, character) => width + widthOf(character), 0) <= COLUMN_BESIDE_PICTURE;
+
+/** Widths of bold type with figures of one width, as a part of its size, on the wide side. */
+const partOfSize = (character: string): number => {
+  if (/\d/.test(character)) {
+    return 0.64;
+  }
+  if (character === ' ') {
+    return 0.28;
+  }
+  return character === '/' ? 0.4 : 0.7;
+};
+
+/** Whether a grade is one line of type of this size. Also a guess from its letters. */
+export const gradeFits = (label: string, size: number, room: number): boolean =>
+  Array.from(label).reduce((width, character) => width + partOfSize(character), 0) * size <= room;

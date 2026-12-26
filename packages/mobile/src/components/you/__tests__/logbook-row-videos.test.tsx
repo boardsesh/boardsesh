@@ -59,7 +59,11 @@ vi.mock('react-native-gesture-handler/ReanimatedSwipeable', () => ({
 }));
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
 vi.mock('../../../providers/theme-provider', () => ({
-  useTheme: () => ({ systemColors: {}, brandColors: {} }),
+  useTheme: () => ({
+    systemColors: {},
+    brandColors: {},
+    textStyles: { title3: { fontSize: 20 }, caption2: { fontSize: 11 } },
+  }),
 }));
 vi.mock('../../../hooks/use-grade-format', () => ({
   useGradeFormat: () => ({ formatGrade: (grade: string | null) => grade, formatGradeByDifficultyId: () => null }),
@@ -210,6 +214,32 @@ describe('the words behind a picture', () => {
     row({ ...ascent, attemptCount: 3 } as AscentFeedItem);
     expect(crowded.width).toBe(112);
     expect(result().width).toBe(crowded.width);
+  });
+
+  it('has a double grade whole at every text size: on one line, or else one above the other', () => {
+    phone.videos = videos();
+    const both = { ...ascent, difficultyName: 'V14 / 8B+' } as AscentFeedItem;
+    const lines = (fontScale: number, item = both) => {
+      render(
+        <LogbookRow
+          ascent={item}
+          onActivate={onActivate}
+          onEdit={vi.fn()}
+          pictures="all"
+          climberId="alex"
+          fontScale={fontScale}
+        />,
+      );
+      const found = screen.getAllByText(/^V\d|^8B/).map(({ textContent }) => textContent);
+      cleanup();
+      return found;
+    };
+    expect(lines(1)).toEqual(['V14 / 8B+']);
+    expect(lines(1.3)).toEqual(['V14', '8B+']);
+    expect(lines(1.6)).toEqual(['V14', '8B+']);
+    phone.videos = null;
+    expect(lines(1.6)).toEqual(['V14', '8B+']);
+    expect(lines(1.6, { ...ascent, difficultyName: 'V14' } as AscentFeedItem)).toEqual(['V14']);
   });
 
   it('keep the time on a row without one', () => {

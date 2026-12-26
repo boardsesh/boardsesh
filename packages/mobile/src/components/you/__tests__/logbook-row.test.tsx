@@ -241,12 +241,12 @@ vi.mock('../../../theme/ios-colors', () => ({
 vi.mock('../../../theme/tokens', () => ({ spacing: new Proxy({}, { get: () => 8 }), borderRadius: { sm: 4 } }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({
+    textStyles: { title3: { fontSize: 20 }, caption2: { fontSize: 11 } },
     systemColors: {
       background: '#fff',
       secondaryBackground: '#f5f5f5',
       separator: '#ccc',
       secondaryLabel: '#666',
-      tertiaryLabel: '#999',
     },
     brandColors: { warning: '#B45309', success: '#047857' },
   }),

@@ -18,6 +18,7 @@ import { type IconName } from '../icon-map';
 import { Text } from '../Text';
 import { logbookAttemptsText } from './logbook-attempts-label';
 import { COLUMN_BESIDE_PICTURE, fitsBesidePicture } from './logbook-result-fit';
+import { LogbookGrade } from './LogbookGrade';
 import { LogbookSwipeShell } from './LogbookSwipeShell';
 import { resolveLogbookTickGrade } from './logbook-tick-grade';
 
@@ -84,6 +85,9 @@ const STATUS_ICON: Record<AscentFeedItem['status'], IconName> = {
   attempt: 'circle',
 };
 const STATUS_GLYPH_SIZE = 22;
+const TRAILING_WIDTH = 120;
+/** The two marks beside the crowd's small grade, at the largest text too. */
+const CROWD_MARKS = 40;
 const ONE_LINE = { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.8 } as const;
 
 export const LogbookRowView = memo(function LogbookRowView({
@@ -154,6 +158,7 @@ export const LogbookRowView = memo(function LogbookRowView({
   const showTimeInline = fontScale < FONT_SCALE_DROP_TIME;
   const isPictureBelow = fontScale >= FONT_SCALE_PICTURE_BELOW;
   const isBesidePicture = rowVideos !== null && !isPictureBelow;
+  const gradeRoom = isBesidePicture ? COLUMN_BESIDE_PICTURE : TRAILING_WIDTH;
   const withTime = [attemptsLabel, timeLabel].filter(Boolean).join(' · ');
   // A picture leaves room for one short line. The time is the first to go; a screen reader has it anyway.
   const resultMetaText = showTimeInline && (!isBesidePicture || fitsBesidePicture(withTime)) ? withTime : attemptsLabel;
@@ -306,18 +311,27 @@ export const LogbookRowView = memo(function LogbookRowView({
             {hasBetaVideo ? <Icon name="video.fill" size={13} color={brand.primary} /> : null}
             {gradeIsConsensus ? <Icon name="people" size={13} color={systemColors.secondaryLabel} /> : null}
             {gradeLabel ? (
-              <Text variant="title3" numberOfLines={1} style={[styles.gradeText, { color: gradeColor }]}>
-                {gradeLabel}
-              </Text>
+              <LogbookGrade
+                label={gradeLabel}
+                variant="title3"
+                color={gradeColor}
+                room={gradeRoom}
+                fontScale={fontScale}
+                style={styles.gradeText}
+              />
             ) : null}
           </View>
         ) : null}
         {consensusGradeLabel ? (
           <View style={styles.iconGradeRow}>
             <Icon name="people" size={11} color={systemColors.secondaryLabel} />
-            <Text variant="caption2" numberOfLines={1} color={systemColors.secondaryLabel}>
-              {consensusGradeLabel}
-            </Text>
+            <LogbookGrade
+              label={consensusGradeLabel}
+              variant="caption2"
+              color={systemColors.secondaryLabel}
+              room={gradeRoom - CROWD_MARKS}
+              fontScale={fontScale}
+            />
             {deltaDirection ? (
               <Icon
                 name={deltaDirection === 'up' ? 'chevron.up' : 'chevron.down'}
@@ -402,7 +416,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: 1,
     marginStart: spacing[2],
-    maxWidth: 120,
+    maxWidth: TRAILING_WIDTH,
   },
   // The pictures of the rows line up: what stands behind them is as wide on each row.
   trailingAfterPicture: { width: COLUMN_BESIDE_PICTURE, marginStart: 0 },
