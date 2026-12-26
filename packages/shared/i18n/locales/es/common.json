@@ -1535,9 +1535,7 @@
     },
     "errors": {
       "failed": "No se guardó. Inténtalo de nuevo.",
-      "notRemoved": "Sigue guardado. Inténtalo de nuevo.",
-      "full": "Tu lista «Escalar más tarde» está llena. Quita algunos bloques e inténtalo de nuevo.",
-      "fullShort": "Tu lista está llena. Quita algunos bloques."
+      "notRemoved": "Sigue guardado. Inténtalo de nuevo."
     }
   }
 }

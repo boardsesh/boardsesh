@@ -95,19 +95,16 @@ it.each([
   ['saved', ['Saved', 'Kilter'], ['See list']],
   ['failed', ['Climb later', PLACE, FAILED], ['See list']],
   ['not-removed', ['Saved', 'The climb is still saved. Try again.'], ['See list', FAILED]],
-  ['full', ['Climb later', PLACE, 'Your Climb later list is full.', 'See list'], []],
   ['not-saved-alone', ['Climb later'], ['See list']],
   ['just-saved-alone', ['Saved', 'See list'], []],
   ['not-saved-violet', ['Climb later'], ['See list']],
   ['saved-violet', ['Saved'], ['See list']],
   ['in-feed', ['1.2k12CompareClimb later', 'You tried this'], ['See list']],
   ['in-feed-saved', ['1.2k12CompareSaved', 'Saved to Climb laterSee list', 'You tried this'], []],
-  ['in-feed-full', ['Your Climb later list is full.', 'See list', 'You tried this'], []],
   ['in-feed-removed', ['Removed from Climb later', 'Save to Climb later', '1.2k12Compare'], ['See list']],
   ['sheet', ['Save to Climb later'], [FAILED]],
   ['sheet-saved', ['Remove from Climb later'], [FAILED]],
   ['sheet-failed', ['Save to Climb later', FAILED], ['Remove from']],
-  ['sheet-full', ['Save to Climb later', 'Your list is full. Take some climbs off.'], ['Remove from']],
 ])('%s is drawn, and says what it should', (key, there, notThere) => {
   const found = registry.find((story) => story.id === `climb-later-on-video--${key}`);
   const onReady = vi.fn();
@@ -128,7 +125,7 @@ it('is on the rail by itself where the others are hidden', () => {
 });
 
 it('has the board of the climb in every one of them', () => {
-  expect(registry).toHaveLength(18);
+  expect(registry).toHaveLength(15);
   for (const { story } of registry) {
     render(<>{story.render({ onReady: () => {}, onError: () => {} })}</>);
     expect(screen.getAllByTestId('board').length).toBeGreaterThan(0);

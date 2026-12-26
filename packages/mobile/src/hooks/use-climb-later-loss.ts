@@ -11,8 +11,8 @@ const beingTold = new Set<string>();
 
 /**
  * Says why a Climb later tap was lost, for the climb named: a toast where one can
- * be seen, and a dialog where it cannot. That is asked when the reason arrives and
- * not at the tap, which can be hours earlier. Dialogs queue, so a few fast taps on
+ * be seen, and a dialog where it cannot. That is asked when the loss is known and
+ * not at the tap. Dialogs queue, so a few fast taps on
  * one climb get one between them. The same function until the language changes.
  */
 export function useClimbLaterLoss(): (lost: LostClimbLaterTap, climbName: string | undefined) => OnClimbLaterFailure {
@@ -36,8 +36,8 @@ export function useClimbLaterLoss(): (lost: LostClimbLaterTap, climbName: string
     [tell],
   );
   return useCallback(
-    (lost, climbName) => (reason) => {
-      const words = wordsFor(resolveClimbLaterLoss(lost, reason));
+    (lost, climbName) => () => {
+      const words = wordsFor(resolveClimbLaterLoss(lost));
       if (navigationRef.isReady() && isToastInSight(navigationRef.getRootState())) {
         showToast(words, 'error');
       } else {

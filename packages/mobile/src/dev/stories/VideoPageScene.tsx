@@ -28,7 +28,7 @@ import {
   climbLaterButton,
   climbLaterLine,
   problemOf,
-  sheetWords,
+  problemWords,
   type ClimbLaterNews,
 } from '../../components/video-player/climb-later-button';
 import { useIdlePlayback } from '../../components/video-player/use-idle-playback';
@@ -270,7 +270,7 @@ export function VideoPageScene({
           place={where?.place ?? null}
           visible
           isAdded={sheet === 'added'}
-          later={later && { isSaved, problem: problem && sheetWords(common, problem), onPress: noop }}
+          later={later && { isSaved, problem: problem && problemWords(common, problem), onPress: noop }}
           onPutOnBoard={sheet === 'other-board' ? null : noop}
           onAddToQueue={noop}
           onOpenClimb={noop}

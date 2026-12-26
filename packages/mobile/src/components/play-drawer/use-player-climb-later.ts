@@ -6,11 +6,7 @@ import { useClimbLaterLoss } from '../../hooks/use-climb-later-loss';
 import { resolveClimbLaterLoss, useClimbLaterLossWords } from '../../hooks/use-climb-later-loss-words';
 import { announceQueued } from '../../lib/announce-queued';
 import { climbLaterTargetOf } from '../../lib/climb-later/climb-later-target';
-import {
-  toggleClimbLater,
-  type ClimbLaterFailure,
-  type ClimbLaterTarget,
-} from '../../lib/climb-later/climb-later-session';
+import { toggleClimbLater, type ClimbLaterTarget } from '../../lib/climb-later/climb-later-session';
 import { hapticError, hapticSelection } from '../../lib/haptics';
 import { createClimbLaterNews, type ClimbLaterNewsStore } from './climb-later-news';
 import { useIsPlayerInSight } from './use-is-player-in-sight';
@@ -76,14 +72,14 @@ export function usePlayerClimbLater({
     }
     // Read before the tap turns it around.
     const lost = climbLaterStore.getSave(target) ? 'removal' : 'save';
-    const sayLost = (reason: ClimbLaterFailure) => {
+    const sayLost = () => {
       // The top bar says it while the climber can read it there: the player shows
       // this climb still, nothing lies over it, and the line has room. One place only.
       if (shownClimb.current !== climbKey || !news.hasRoom() || !isPlayerInSight()) {
-        sayLoss(lost, climbName)(reason);
+        sayLoss(lost, climbName)();
         return;
       }
-      const loss = resolveClimbLaterLoss(lost, reason);
+      const loss = resolveClimbLaterLoss(lost);
       news.show(climbKey, loss);
       hapticError();
       announceQueued(wordsForLoss(loss));
@@ -91,7 +87,7 @@ export function usePlayerClimbLater({
     const tap = toggleClimbLater(target, 'player', sayLost);
     if (!tap) {
       // The button is there before the phone has read whose list it is, and that read can fail.
-      sayLost('failed');
+      sayLost();
       return;
     }
     hapticSelection();

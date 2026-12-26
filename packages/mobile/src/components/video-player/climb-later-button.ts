@@ -8,26 +8,15 @@ import type { RailButton } from './VideoRail';
  */
 export type ClimbLaterNews = 'saved' | 'removed' | ClimbLaterProblem;
 /** Why the button went back. `notRemoved` is about a climb that is still on the list. */
-export type ClimbLaterProblem = 'full' | 'notSaved' | 'notRemoved';
+export type ClimbLaterProblem = 'notSaved' | 'notRemoved';
 
 export function problemWords(t: TFunction<'common'>, problem: ClimbLaterProblem): string {
-  switch (problem) {
-    case 'full':
-      return t('climbLater.errors.full');
-    case 'notRemoved':
-      return t('climbLater.errors.notRemoved');
-    case 'notSaved':
-      return t('climbLater.errors.failed');
-  }
+  return problem === 'notRemoved' ? t('climbLater.errors.notRemoved') : t('climbLater.errors.failed');
 }
 
 /** What went wrong, for the sheet of the climb. Its own row says the rest. */
 export const problemOf = (news: ClimbLaterNews | null | undefined): ClimbLaterProblem | null =>
   !news || news === 'saved' || news === 'removed' ? null : news;
-
-/** One line on a small phone, which the whole story of a full list is not. That one is read out, and on the page. */
-export const sheetWords = (t: TFunction<'common'>, problem: ClimbLaterProblem): string =>
-  problem === 'full' ? t('climbLater.errors.fullShort') : problemWords(t, problem);
 
 /** The bookmark on the rail. `t` is of `common`. */
 export const climbLaterButton = (t: TFunction<'common'>, isSaved: boolean, onPress: () => void): RailButton => ({
@@ -45,13 +34,11 @@ export const climbLaterButton = (t: TFunction<'common'>, isSaved: boolean, onPre
 });
 
 export function climbLaterLine(t: TFunction<'common'>, news: ClimbLaterNews, onSeeList: () => void): SavedLineProps {
-  const seeList = { label: t('climbLater.seeList'), onPress: onSeeList };
   if (news === 'saved') {
-    return { words: t('climbLater.savedTo'), action: seeList };
+    return { words: t('climbLater.savedTo'), action: { label: t('climbLater.seeList'), onPress: onSeeList } };
   }
   if (news === 'removed') {
     return { words: t('climbLater.removedFrom'), action: null };
   }
-  // Making room on a full list is done there.
-  return { words: problemWords(t, news), isWrong: true, action: news === 'full' ? seeList : null };
+  return { words: problemWords(t, news), isWrong: true, action: null };
 }
