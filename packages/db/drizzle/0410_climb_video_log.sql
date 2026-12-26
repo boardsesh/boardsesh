@@ -1,0 +1,2 @@
+ALTER TABLE "hosted_beta_videos" ADD COLUMN "tick_uuid" text;--> statement-breakpoint
+CREATE INDEX "hosted_beta_videos_tick_idx" ON "hosted_beta_videos" USING btree ("tick_uuid") WHERE "hosted_beta_videos"."tick_uuid" IS NOT NULL;
