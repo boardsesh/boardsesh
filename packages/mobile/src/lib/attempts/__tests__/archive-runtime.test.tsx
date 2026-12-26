@@ -17,6 +17,8 @@ const phone = vi.hoisted(() => ({
   start: vi.fn(),
   follow: vi.fn(),
   unfollow: vi.fn(),
+  remember: vi.fn(),
+  forget: vi.fn(),
   stop: vi.fn(),
 }));
 vi.mock('../../../providers/auth-provider', () => ({
@@ -42,13 +44,14 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('../../video-compare/can-compare', () => ({ canCompareVideos: true }));
 vi.mock('../archive', () => ({ openArchive: phone.open }));
-vi.mock('../follow-posts', () => ({ followPosts: phone.follow }));
+vi.mock('../follow-posts', () => ({ followPosts: phone.follow, rememberPosts: phone.remember }));
 
 beforeEach(() => {
   vi.resetAllMocks();
   phone.personal = undefined;
   phone.start.mockResolvedValue(undefined);
   phone.follow.mockReturnValue(phone.unfollow);
+  phone.remember.mockReturnValue(phone.forget);
   phone.open.mockImplementation(async (current: () => boolean) => {
     const archive = {
       current,
@@ -70,6 +73,15 @@ describe('archive account and cloud lifetimes', () => {
     expect(phone.unfollow).not.toHaveBeenCalled();
     screen.unmount();
     expect(phone.unfollow).toHaveBeenCalledOnce();
+  });
+
+  it('remembers what the queue sends even when the library does not open', async () => {
+    phone.open.mockRejectedValue(new Error('locked'));
+    const screen = render(<ArchiveRuntime />);
+    await waitFor(() => expect(phone.open).toHaveBeenCalled());
+    expect([phone.remember.mock.calls.length, phone.follow.mock.calls.length]).toEqual([1, 0]);
+    screen.unmount();
+    expect(phone.forget).toHaveBeenCalledOnce();
   });
 
   it('allows a camera session to keep its archive when the cloud flag arrives or turns off', async () => {

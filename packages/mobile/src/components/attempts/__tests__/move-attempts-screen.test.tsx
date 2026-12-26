@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { moveAttempts } from '../../../lib/attempts/move-attempts';
 import type { Attempt, AttemptProject } from '../../../lib/attempts/types';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import { myRow } from '../../../lib/climb-videos/__tests__/fixture';
@@ -211,6 +212,16 @@ it('lets it go once that copy is deleted, on this phone or another one', () => {
   open('early', 'posted');
   act(() => postFates.hear([myRow({ id: 'post', state: 'REMOVED' })]));
   expect(screen.queryByText('attempts.move')).not.toBeNull();
+});
+
+it('checks each one again for a public copy while it moves them', async () => {
+  open('early');
+  press('attempts.move');
+  act(() => choice().onChoose(other));
+  await waitFor(() => expect(move).toHaveBeenCalled());
+  const [, , , isPostGone] = move.mock.lastCall as unknown as Parameters<typeof moveAttempts>;
+  act(() => postFates.hear([myRow({ id: 'post', state: 'REMOVED' }), myRow({ id: 'there', logUuid: 'log-1' })]));
+  expect(['post', 'there', 'nobody knows'].map((id) => isPostGone?.(id))).toEqual([true, false, false]);
 });
 
 it('starts with the video that was tapped on its log, and goes back to the list', async () => {

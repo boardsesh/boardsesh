@@ -216,6 +216,19 @@ describe('the videos on a row of a logbook', () => {
   });
 });
 
+it('a row leaves the other videos of this phone’s queue alone, and is not drawn again for them', () => {
+  hear(extras('one', [myRow({ id: 'send' })]));
+  const { result, drawn } = rowOf(log('one'));
+  const before = result.current;
+  drawn.mockClear();
+  for (const percent of [43, 71]) {
+    queue.posts.set('other', post({ id: 'other', percent }));
+    act(() => queue.listeners.forEach((listener) => listener()));
+  }
+  expect([ids(result.current), drawn.mock.calls.length]).toEqual([[['send'], []], 0]);
+  expect(result.current).toBe(before);
+});
+
 describe('who can watch the videos on a row', () => {
   it('is the word of their log, and nothing when the logs behind one row differ', () => {
     hear(extras('one', [myRow({ id: 'a' })], 1, 'followers'), extras('two', [myRow({ id: 'b' })], 1, 'only_me'));
@@ -305,7 +318,7 @@ describe('a saved attempt whose post is not on the list of its log', () => {
   });
 
   it('is not called private when another phone may still have to send it', async () => {
-    clips.byLog.set('one', POSTED);
+    clips.byLog.set('one', [saved('clip', { postId: 'not-sent-yet' }), saved('try')]);
     hear(extras('one', []));
     phone.server.mockResolvedValue(null);
     const { result } = rowOf(log('one'));

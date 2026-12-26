@@ -22,7 +22,7 @@ vi.mock('../../../../modules/attempt-storage/src', () => ({ attemptStorage: null
 import { postFates } from '../../climb-videos/post-fates';
 import { Archive } from '../archive';
 import { parseRow } from '../catalog';
-import { followPosts } from '../follow-posts';
+import { followPosts, rememberPosts } from '../follow-posts';
 
 const post = (id: string, changes: Partial<VideoPost> = {}): VideoPost => ({
   version: 1,
@@ -75,13 +75,15 @@ async function library(...postIds: (string | null)[]) {
 
 let stop = () => {};
 const follow = (archive: Archive) => {
-  stop = followPosts(archive);
+  const stops = [rememberPosts(), followPosts(archive)];
+  stop = () => stops.forEach((each) => each());
 };
 beforeEach(() => {
   queue.posts = [];
 });
 afterEach(() => {
   stop();
+  postFates.renamed([...postFates.newNames('alex').keys(), ...postFates.newNames('kim').keys()]);
   postFates.clear();
 });
 
@@ -127,6 +129,17 @@ describe('a post that goes up again under another id', () => {
     follow(archive);
     await settled();
     expect(await kept()).toEqual(['a']);
+  });
+
+  it('takes one along that only hears of its first id after the second one', async () => {
+    const { archive, clips, kept } = await library(null);
+    queue.posts = [post('a')];
+    follow(archive);
+    tell({ type: 'start-over', id: 'a', newId: 'b' });
+    await settled();
+    await archive.update(clips[0].id, { postId: 'a' });
+    await settled();
+    expect(await kept()).toEqual(['b']);
   });
 
   it('leaves an attempt alone that has moved to another climb since', async () => {

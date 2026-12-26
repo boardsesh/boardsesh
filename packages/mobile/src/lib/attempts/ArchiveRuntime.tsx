@@ -9,7 +9,7 @@ import {
 } from '../auth-store';
 import { canCompareVideos } from '../video-compare/can-compare';
 import { notifyArchive } from './changes';
-import { followPosts } from './follow-posts';
+import { followPosts, rememberPosts } from './follow-posts';
 import { publishArchive, useArchive, type Archive } from './use-archive';
 
 let closing = Promise.resolve();
@@ -58,6 +58,7 @@ export function ArchiveRuntime() {
     };
   }, [generation, isAuthenticated, isLoading]);
 
+  useEffect(() => rememberPosts(), []);
   useEffect(() => (archive ? followPosts(archive) : undefined), [archive]);
 
   // A flag update can arrive during a recording. Only an account change should

@@ -1,5 +1,6 @@
 import { replaceEqualDeep } from '@tanstack/react-query';
 import type { ClimbVideo } from '../video-post/climb-video-requests';
+import { createPostNames } from './post-names';
 import { createPostProofs } from './post-proofs';
 
 // What became of the videos this climber posted, by the id of the video. A saved attempt remembers what it was
@@ -18,7 +19,11 @@ export type AskOwnPost = (id: string) => Promise<ClimbVideo | null | undefined>;
 const REMEMBER_FOR_MS = 15 * 60_000;
 const TRY_AGAIN_MS = 60_000;
 
-export function createPostFates(now: () => number = () => Date.now(), proofs = createPostProofs()) {
+export function createPostFates(
+  now: () => number = () => Date.now(),
+  proofs = createPostProofs(),
+  names = createPostNames(),
+) {
   const known = new Map<string, PostFate>();
   /** When it is worth asking again. */
   const askAgainAt = new Map<string, number>();
@@ -69,8 +74,11 @@ export function createPostFates(now: () => number = () => Date.now(), proofs = c
   };
 
   return {
-    /** The same object until something in it changes. Undefined while nobody knows. */
-    get: (id: string): PostFate | undefined => known.get(id),
+    /**
+     * The same object until something in it changes. Undefined while nobody knows, and for one that went up again
+     * under another id: that the old one is gone says nothing about the video.
+     */
+    get: (id: string): PostFate | undefined => (names.has(id) ? undefined : known.get(id)),
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => {
@@ -105,6 +113,21 @@ export function createPostFates(now: () => number = () => Date.now(), proofs = c
     },
     /** Posts of this phone's own queue. What it no longer sends and the server doesn't have is gone. */
     sentHere: (ids: readonly string[]) => proofs.wereThere(ids),
+    /** Posts of this account that got a new id, by the old one. */
+    sentAgain(owner: string, found: ReadonlyMap<string, string>) {
+      if (names.learn(owner, found)) {
+        tell();
+      }
+    },
+    /** What saved attempts of this account may still go by, and the id that each should have. */
+    newNames: (owner: string) => names.of(owner),
+    /** No attempt goes by these old ids any more. */
+    renamed(ids: readonly string[]) {
+      if (ids.length > 0) {
+        names.drop(new Set(ids));
+        tell();
+      }
+    },
     /** Asks about those that nobody asked about lately, one at a time. */
     look(ids: readonly string[], ask: AskOwnPost) {
       const due = [...new Set(ids)].filter((id) => (askAgainAt.get(id) ?? 0) <= now());
@@ -114,13 +137,15 @@ export function createPostFates(now: () => number = () => Date.now(), proofs = c
         void work(ask);
       }
     },
-    /** For the next account. */
+    /**
+     * For the next account. Which ids were there, and which got another one, stays on the phone: the saved attempts
+     * of this account do too, and they need it when it is back.
+     */
     clear() {
       account += 1;
       waiting = [];
       known.clear();
       askAgainAt.clear();
-      proofs.clear();
       tell();
     },
   };

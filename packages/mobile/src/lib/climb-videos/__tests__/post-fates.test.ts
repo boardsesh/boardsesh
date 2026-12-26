@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ClimbVideo } from '../../video-post/climb-video-requests';
 import { createPostFates, type AskOwnPost } from '../post-fates';
+import { createPostNames } from '../post-names';
 import { createPostProofs } from '../post-proofs';
 import { myRow, row } from './fixture';
 
@@ -14,12 +15,12 @@ function fates(answers: Record<string, ClimbVideo | null | undefined | Error> = 
   const storage = {
     getString: (key: string) => kept.get(key),
     set: (key: string, value: unknown) => void kept.set(key, String(value)),
-    remove: (key: string) => kept.delete(key),
   };
   const open = () =>
     createPostFates(
       () => clock.now,
       createPostProofs(() => storage),
+      createPostNames(() => storage),
     );
   const store = open();
   store.sentHere(sent);
@@ -171,15 +172,67 @@ describe('a video that the server doesn’t have', () => {
     expect(store.get('a')?.kind).toBe('gone');
   });
 
-  it('is nobody’s any more for the next account', async () => {
+  // The sign-out took it back, and its attempt is still in the library when the climber is back.
+  it('was deleted when this phone sent it, also after signing out and back in', async () => {
     const { store, look, open, ask } = fates({ a: null });
     store.clear();
-    await look('a');
     const next = open();
     next.look(['a'], ask);
-    await settled();
-    expect([store.get('a'), next.get('a')]).toEqual([undefined, undefined]);
+    await look('a');
+    expect([store.get('a')?.kind, next.get('a')?.kind]).toEqual(['gone', 'gone']);
   });
+});
+
+describe('a post that went up again under another id', () => {
+  const names = (...pairs: [string, string][]) => new Map(pairs);
+
+  it('is not gone by its old id, whatever the server says about that one, until its attempt has the new one', async () => {
+    const { store, look, open, ask } = fates({ a: null, b: myRow({ id: 'b', state: 'REMOVED' }) });
+    const heard = vi.fn();
+    store.subscribe(heard);
+    await look('a', 'b');
+    expect([store.get('a')?.kind, store.get('b')?.kind]).toEqual(['gone', 'gone']);
+    heard.mockClear();
+    store.sentAgain('alex', names(['a', 'c'], ['b', 'c']));
+    store.sentAgain('alex', names(['a', 'c'], ['b', 'c']));
+    expect([store.get('a'), store.get('b'), heard.mock.calls.length]).toEqual([undefined, undefined, 1]);
+    // Nor after a restart or for whoever signs in again.
+    store.clear();
+    const next = open();
+    next.look(['a', 'b'], ask);
+    await settled();
+    expect([next.get('a'), next.get('b')]).toEqual([undefined, undefined]);
+    next.renamed(['a']);
+    expect([next.get('a')?.kind, next.get('b'), [...next.newNames('alex')]]).toEqual(['gone', undefined, [['b', 'c']]]);
+  });
+
+  it('is known by its newest id, and only to its own account', () => {
+    const { store, open } = fates();
+    store.sentAgain('alex', names(['a', 'b']));
+    store.sentAgain('alex', names(['a', 'c'], ['b', 'c']));
+    store.sentAgain('kim', names(['k', 'l']));
+    expect([...open().newNames('alex')]).toEqual([
+      ['a', 'c'],
+      ['b', 'c'],
+    ]);
+    expect([...open().newNames('kim')]).toEqual([['k', 'l']]);
+  });
+
+  it('is kept for the last five hundred', () => {
+    const { store } = fates();
+    store.sentAgain('alex', new Map(Array.from({ length: 501 }, (_, at) => [`old-${at}`, `new-${at}`])));
+    const kept = store.newNames('alex');
+    expect([kept.size, kept.has('old-0'), kept.has('old-500')]).toEqual([500, false, true]);
+  });
+});
+
+it('starts empty when what the phone kept can not be read', () => {
+  const proofs = createPostProofs(() => ({ getString: () => '{"broken', set: () => {} }));
+  const names = createPostNames(() => ({
+    getString: () => '[["a",7],["b",{"id":"c","owner":"alex"}],3]',
+    set: () => {},
+  }));
+  expect([proofs.isGone('a', 0), [...names.of('alex')]]).toEqual([false, [['b', 'c']]]);
 });
 
 it('tells whoever still wants to know that a list came in', () => {
