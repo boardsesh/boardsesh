@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { logClips } from '../../lib/attempts/log-clips';
 import type { Attempt, AttemptProject } from '../../lib/attempts/types';
 import { goneVideos, isHidden } from '../../lib/climb-videos/gone-videos';
+import { postOf } from '../../lib/climb-videos/log-videos';
 import { shownRow, type ShownVideo } from '../../lib/climb-videos/shown-video';
 import { hapticSelection } from '../../lib/haptics';
 import type { ClimbVideo } from '../../lib/video-post/climb-video-requests';
@@ -11,7 +12,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { PosterCard } from '../climb-videos/LogVideoPicture';
 import { useHostedOnClimb } from '../climb-videos/use-hosted-on-climb';
-import { usePostFates } from '../climb-videos/use-post-fates';
+import { usePostFates, usePostNames } from '../climb-videos/use-post-fates';
 import { useVideoWords } from '../climb-videos/use-video-words';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
@@ -38,14 +39,16 @@ export function PostedRows({ project, filters, clips }: PostedRowsProps) {
   const { thisLog, angle, day, onlySends } = filters;
   const { rows, canWatch, isKnown } = useHostedOnClimb(boardName, climbUuid, true);
   const gone = useSyncExternalStore(goneVideos.subscribe, goneVideos.get, goneVideos.get);
+  const names = usePostNames();
   const missing = useMemo(() => {
     const listed = new Set(rows.map(({ id }) => id));
-    return clips.flatMap(({ postId }) => (postId === null || listed.has(postId) ? [] : [postId]));
-  }, [rows, clips]);
+    return clips.flatMap((clip) => postOf(clip, names) ?? []).filter((id) => !listed.has(id));
+  }, [rows, clips, names]);
   // The rows below read the answers: "Posted" goes off one whose post was deleted.
   usePostFates(missing, canWatch && isKnown);
   // One value for the whole library, so this looks again after each change to it.
-  const saved = useSyncExternalStore(logClips.subscribe, logClips.postIds, logClips.postIds);
+  const library = useSyncExternalStore(logClips.subscribe, logClips.postIds, logClips.postIds);
+  const saved = useMemo(() => library && new Set([...library].map((id) => names.get(id) ?? id)), [library, names]);
   const posted = useMemo(
     () =>
       // They have no day of filming here, and nobody wrote down whether they were the send.

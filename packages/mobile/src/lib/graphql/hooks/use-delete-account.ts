@@ -11,6 +11,7 @@ import { isAuthCredentialGenerationCurrent } from '../../auth-store';
 import { captureAccountDeletionIntent, type AccountDeletionResult } from '../../account-deletion-intent';
 import { forgetSignupConversion } from '../../signup-conversion';
 import { forgetDeviceTokenForAccount } from '../../device-token-store';
+import { postFates } from '../../climb-videos/post-fates';
 
 /**
  * Count of the signed-in user's published climbs, surfaced in the
@@ -57,6 +58,8 @@ export function useDeleteAccount() {
       // for it (#7656). Keyed by the deleted account's id, so it is right even
       // if a newer sign-in already superseded this one; never throws.
       void forgetDeviceTokenForAccount(intent.userId);
+      // Which videos of this account got a new id: that list outlives a sign-out.
+      postFates.forgetAccount(intent.userId);
       if (isAuthCredentialGenerationCurrent(credentialGeneration)) {
         // A delayed/rejected local delete must not block sign-out after server deletion.
         void forgetSignupConversion(intent.userId).catch(() => {});

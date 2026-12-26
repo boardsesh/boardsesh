@@ -59,6 +59,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   goneVideos.clear();
+  postFates.renamed([...postFates.names().keys()]);
   postFates.clear();
 });
 
@@ -70,6 +71,15 @@ describe('posted videos in My attempts', () => {
     expect(rows()[0].getAttribute('aria-label')).toMatch(
       /^Watch Posted · 40°, .* 2026.*, 0:12 · Posted, not on this phone$/,
     );
+  });
+
+  it('leave out one that went up again, whose copy on this phone does not know its new name yet', async () => {
+    phone.saved = new Set(['before']);
+    postFates.sentAgain('alex', new Map([['before', 'here']]));
+    show({}, [saved('a', { postId: 'before' })]);
+    expect(rows()).toHaveLength(1);
+    await act(async () => {});
+    expect(askOwnPost).not.toHaveBeenCalled();
   });
 
   it('wait for the library, so none shows up twice for a moment', () => {

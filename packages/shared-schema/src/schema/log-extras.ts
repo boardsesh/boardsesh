@@ -13,8 +13,9 @@ export const logExtrasTypeDefs = /* GraphQL */ `
     "Comments and replies on the log and its videos that this viewer can read."
     commentCount: Int!
     """
-    How many posted videos are on it. For its own climber: in any state, and also when
-    they can't watch, because deleting the log can take these down.
+    How many posted videos are on it. For its own climber: what deleting the log would take
+    down. So in any state, also when they can't watch, and with the videos on the hidden
+    copies of this log that go with it. That can be more than \`videos\` has.
     """
     videoCount: Int!
     """

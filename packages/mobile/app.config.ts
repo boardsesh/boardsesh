@@ -419,7 +419,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       // App ID in the Apple Developer portal (manual, one-time). App Review
       // requires Apple sign-in whenever a third-party login (Google) is offered.
       usesAppleSignIn: true,
-      ...(process.env.BOARDSESH_ATTEMPT_ICLOUD === '1' ? { usesIcloudStorage: true } : {}),
+      usesIcloudStorage: true, // iCloud.com.boardsesh.app. Needs a profile with it: docs/product/attempt-archive.md
       // iPad gets a first-class adaptive UI (sidebar + panes). `requireFullScreen`
       // is intentionally left unset (false) so Slide Over / Split View work — a
       // narrow split falls back to the phone UI verbatim (see `size-class.ts`).
@@ -585,7 +585,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       './plugins/with-share-intent-app-group-dedup',
       'expo-router',
       './plugins/with-secure-store-and-attempt-transfer',
-      ...(process.env.BOARDSESH_ATTEMPT_ICLOUD === '1' ? ['expo-document-picker'] : []),
+      ['expo-document-picker', { iCloudContainerEnvironment: 'Production' }],
       // Register core glyphs in the binary so they are ready on offline cold
       // starts. Expo fingerprints this font's bytes as a native config input.
       // Keep the icon pack excluded from autolinking: expo-font owns the copy.
