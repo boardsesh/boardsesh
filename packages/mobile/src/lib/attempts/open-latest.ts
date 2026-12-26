@@ -59,7 +59,10 @@ export function openSteady<Key, Now>({ open, before, read, isSame, onProgress }:
 /** Whether a video may come over the network now. It asks the climber when that costs them. */
 export type MayFetch = () => Promise<boolean>;
 
-/** What is on the phone opens at once. Only a video that has to be fetched asks first, and a no is a `cancelled`. */
+/**
+ * What is on the phone opens at once. Only a video that has to come from the climber's photos asks first, and a no
+ * is a `cancelled`. It asks the archive, because one that was filmed here can have become a link since.
+ */
 function openAsking(archive: Archive, id: string, mayFetch: MayFetch): VideoOpening {
   const listeners = new Set<(fraction: number) => void>();
   let isReleased = false;
@@ -72,7 +75,8 @@ function openAsking(archive: Archive, id: string, mayFetch: MayFetch): VideoOpen
         throw failure;
       }
     }
-    if (isReleased || !(await mayFetch()) || isReleased) {
+    const [now] = await archive.run(() => archive.catalog.byIds([id]));
+    if (isReleased || (now?.link && !(await mayFetch())) || isReleased) {
       throw new VideoLibraryError('cancelled');
     }
     opening.release();
@@ -93,7 +97,7 @@ function openAsking(archive: Archive, id: string, mayFetch: MayFetch): VideoOpen
   };
 }
 
-type Known = Pick<Attempt, 'id' | 'link' | 'version'>;
+type Known = Pick<Attempt, 'id' | 'version'>;
 
 /**
  * The video of an attempt, open until `release`. `now` is the attempt the way it is, when its video is in the
@@ -101,19 +105,18 @@ type Known = Pick<Attempt, 'id' | 'link' | 'version'>;
  */
 export function openLatest(
   archive: Archive,
-  { id, link, version }: Known,
+  { id, version }: Known,
   onProgress: (fraction: number) => void,
   mayFetch: MayFetch,
 ) {
-  const isLinked = !!(link || version);
   let answer: Promise<boolean> | undefined;
   const askOnce = () => (answer ??= mayFetch());
   return openSteady<string | undefined, Attempt | undefined>({
-    open: () => (isLinked ? openAsking(archive, id, askOnce) : archive.openVideo(id, { network: true })),
+    open: () => openAsking(archive, id, askOnce),
     before: Promise.resolve({ key: version }),
     read: async () => {
-      const now = isLinked ? await archive.links.latest(id) : undefined;
-      return { key: now?.version, now };
+      const now = await archive.links.latest(id);
+      return now?.link ? { key: now.version, now } : { key: undefined, now: undefined };
     },
     isSame: isSameVideo,
     onProgress,

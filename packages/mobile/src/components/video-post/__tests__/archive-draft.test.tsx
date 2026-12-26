@@ -8,8 +8,10 @@ const phone = vi.hoisted(() => ({
   flags: { 'attempt-publish': true, 'hosted-beta': true },
   canPost: true,
   drop: vi.fn(),
+  letGo: vi.fn(),
+  archive: { owner: 'alex', films: { hold: vi.fn() } },
 }));
-vi.mock('../../../lib/attempts/use-archive', () => ({ useArchive: () => ({ owner: 'alex' }) }));
+vi.mock('../../../lib/attempts/use-archive', () => ({ useArchive: () => phone.archive }));
 vi.mock('../../../providers/feature-flags-provider', () => ({
   useFeatureFlag: (key: keyof typeof phone.flags) => phone.flags[key],
 }));
@@ -25,6 +27,8 @@ beforeEach(() => {
   phone.flags['attempt-publish'] = true;
   phone.flags['hosted-beta'] = true;
   phone.drop.mockClear();
+  phone.letGo.mockClear();
+  phone.archive.films.hold.mockReset().mockReturnValue(phone.letGo);
 });
 afterEach(cleanup);
 
@@ -66,4 +70,19 @@ it('closes a linked video that they may not post any more', () => {
     </ArchiveDraft>,
   );
   expect(release).toHaveBeenCalled();
+});
+
+it('keeps a filmed video in Boardsesh for as long as the editor cuts from its file', () => {
+  const source = { owner: 'alex', edit: defaultEdit(30000), current: () => true, onQueued: vi.fn() };
+  const show = () => (
+    <ArchiveDraft id="draft" source={source} onClose={vi.fn()}>
+      {() => <div>Review</div>}
+    </ArchiveDraft>
+  );
+  const page = render(show());
+  page.rerender(show());
+  expect(phone.archive.films.hold).toHaveBeenCalledOnce();
+  expect(phone.letGo).not.toHaveBeenCalled();
+  page.unmount();
+  expect(phone.letGo).toHaveBeenCalledOnce();
 });

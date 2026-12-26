@@ -15,6 +15,8 @@ describe('a send that stays in their own photos', () => {
       uri: () => null,
       openVideo,
       links: { latest: async () => ({ ...linked, version: undefined, endMs: 9000 }), isSame: async () => true },
+      run: (work: () => unknown) => work(),
+      catalog: { byIds: async () => [linked] },
     });
     const view = render(<Saved clips={[linked]} />);
     tap('Choose sends to post');

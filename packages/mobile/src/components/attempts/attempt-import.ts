@@ -9,6 +9,8 @@ type Destination = Pick<Archive, 'current' | 'importVideo' | 'findRecording'>;
 type Take = {
   /** When the camera started. */
   started?: number;
+  /** Filmed here, and on its way to the climber's photos. */
+  isFilm?: boolean;
   /** Told about a video that is here already, which is then not stored again. */
   onRepeat?: (id: string) => void;
 };
@@ -18,7 +20,7 @@ export async function saveTake(
   archive: Destination,
   project: AttemptProject,
   uri: string,
-  { started, onRepeat }: Take = {},
+  { started, isFilm, onRepeat }: Take = {},
 ) {
   if (!archive.current()) {
     throw new Error('Account changed');
@@ -36,7 +38,7 @@ export async function saveTake(
     onRepeat(known);
     return null;
   }
-  return archive.importVideo(project, { ...source, recordedAt: started ?? filmedMs ?? pickedAt });
+  return archive.importVideo(project, { ...source, recordedAt: started ?? filmedMs ?? pickedAt }, { isFilm });
 }
 
 export function discardCachedVideo(uri: string) {

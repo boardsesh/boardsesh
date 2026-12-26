@@ -11,6 +11,7 @@ const phone = vi.hoisted(() => ({
   canPost: true,
   current: true,
   download: vi.fn(),
+  holdBriefly: vi.fn(),
   update: vi.fn(),
   userVideos: vi.fn(),
   review: vi.fn<(draft: VideoDraft) => void>(),
@@ -49,6 +50,7 @@ vi.mock('../../../lib/attempts/use-archive', () => ({
     owner: 'alex',
     current: () => phone.current,
     download: phone.download,
+    films: { holdBriefly: phone.holdBriefly },
     edit: phone.update,
     openVideo: phone.openVideo,
     links: { latest: phone.latest, isSame: phone.isSame },
@@ -269,6 +271,8 @@ describe('a send that stays in their own photos', () => {
     render(<AttemptPublish attempt={{ ...linked, isKept: true }} />);
     await press();
     expect(phone.download).toHaveBeenCalledWith('1');
+    // The editor holds it from here, and must find the same file.
+    expect(phone.holdBriefly).toHaveBeenCalledBefore(phone.download);
     expect(openings.asked).toEqual([]);
   });
 });

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Platform } from 'react-native';
+import { announceQueued } from '../../lib/announce-queued';
 import type { Archive } from '../../lib/attempts/use-archive';
 
 export type Run = (work: () => Promise<void>, message: string | ((failure: unknown) => string)) => Promise<void>;
@@ -31,6 +33,13 @@ export function useOneAtATime(archive: Archive) {
     },
     [archive],
   );
+
+  // Android reads the text where it stands.
+  useEffect(() => {
+    if (notice && Platform.OS === 'ios') {
+      announceQueued(notice);
+    }
+  }, [notice]);
 
   /** For work that nobody waits for once the screen is gone. Ask for it before the first wait. */
   const begin = useCallback(() => {

@@ -128,6 +128,7 @@ function Review({ attempt, archive }: { attempt: Attempt; archive: Archive }) {
         await reviewLinked();
         return;
       }
+      archive.films.holdBriefly();
       const uri = await archive.download(attempt.id);
       if (!current()) {
         return;

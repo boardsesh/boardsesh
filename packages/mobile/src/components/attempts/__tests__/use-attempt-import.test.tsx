@@ -5,6 +5,7 @@ import type { AttemptProject } from '../../../lib/attempts/types';
 import type { Archive } from '../../../lib/attempts/use-archive';
 
 const phone = vi.hoisted(() => ({ pass: vi.fn(), bringIn: vi.fn(), picker: vi.fn(), room: vi.fn() }));
+vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 vi.mock('react-i18next', () => {
   const words = { t: (key: string, fields?: object) => [key, ...Object.values(fields ?? {})].join(' ') };
   return { useTranslation: () => words };

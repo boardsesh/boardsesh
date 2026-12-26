@@ -2,6 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
 import type { Archive } from './archive';
 import { notifyArchive } from './changes';
+import { markFilm } from './films';
 import { stageReview } from './review';
 import { readProject, validId, validTimestamp, type AttemptProject } from './types';
 
@@ -14,6 +15,8 @@ type Descriptor = {
   started: number;
   bytes: number;
   cameraName: string;
+  /** Missing in one from before filmed videos went to the climber's photos. */
+  isFilm?: boolean;
 };
 
 // Both native recorders generate Camera/<UUID> in this app's cache. Rebuild
@@ -29,7 +32,7 @@ function cameraFile(name: unknown) {
  * Reserve one destination before starting the camera. Expo can finish the movie
  * after sign-out. This closure never uses the retired connection or a new login.
  */
-export function reserveLateTake(archive: Archive, project: AttemptProject, started: number) {
+export function reserveLateTake(archive: Archive, project: AttemptProject, started: number, { isFilm = false } = {}) {
   archive.assertCurrent();
   const { root, key } = archive;
   const target = readProject(project);
@@ -59,6 +62,7 @@ export function reserveLateTake(archive: Archive, project: AttemptProject, start
         started,
         bytes: source.size,
         cameraName: source.name,
+        ...(isFilm ? { isFilm } : {}),
       };
       descriptor.writeSync(JSON.stringify(record));
       // Same-volume rename. Do not open, decode or expose the movie under the new login.
@@ -125,6 +129,9 @@ async function recoverTake(archive: Archive, descriptor: File, id: string) {
       project,
     });
     archive.assertCurrent();
+    if (saved.isFilm === true) {
+      await markFilm(archive.catalog, id);
+    }
     await db.runAsync("UPDATE review SET project=? WHERE id=? AND state='importing'", [JSON.stringify(project), id]);
     archive.assertCurrent();
     movie.moveSync(destination);

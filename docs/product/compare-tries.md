@@ -129,7 +129,7 @@ A side that stays in the climber's own photos also stores the version of that vi
 both one after the other, from iCloud when it has to, and holds them until the screen closes. After an edit in
 their photos the same second is another moment, so `followEdits` (`borrowed.ts`) takes the new trim and length,
 centres the crop and starts the moves again. The size says nothing about such a video, so finding an earlier
-comparison goes by the version.
+comparison goes by the version. A filmed video that went to their photos after it was compared gets its version then, and keeps its moves.
 
 ## What is saved, and where
 

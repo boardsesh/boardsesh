@@ -62,7 +62,8 @@ function newsOf({ id, link }: LinkRow, look: LinkLook | undefined): LinkNews[] {
 export class Links {
   readonly stills: Stills;
   readonly list: LinkList;
-  private readonly openings = new Set<VideoOpening>();
+  /** With the id of the video. */
+  private readonly openings = new Map<VideoOpening, string>();
   /**
    * Android keeps a list of who holds which link, and a link is on it before the archive knows about it. One
    * change to that list at a time, so the sweep never gives back a link that is on its way in.
@@ -78,7 +79,7 @@ export class Links {
     this.list = new LinkList(archive);
   }
 
-  private arrange<Result>(task: () => Promise<Result>): Promise<Result> {
+  arrange<Result>(task: () => Promise<Result>): Promise<Result> {
     const answer = this.arranging.then(task);
     this.arranging = answer.catch(() => {});
     return answer;
@@ -167,6 +168,11 @@ export class Links {
     notifyArchive();
     void this.settle();
     return saved;
+  }
+
+  /** Videos that were filmed here are links now. */
+  added() {
+    void this.settle();
   }
 
   /** What can wait until the videos are on screen. */
@@ -406,8 +412,8 @@ export class Links {
   }
 
   /** Closes with the archive, so nobody else's screen keeps a video of this account open. */
-  track(opening: VideoOpening): VideoOpening {
-    this.openings.add(opening);
+  track(id: string, opening: VideoOpening): VideoOpening {
+    this.openings.set(opening, id);
     return {
       ...opening,
       release: () => {
@@ -417,9 +423,14 @@ export class Links {
     };
   }
 
+  /** Somebody plays, reads or cuts it now. */
+  isOpen(id: string) {
+    return [...this.openings.values()].includes(id);
+  }
+
   close() {
     this.list.close();
-    this.openings.forEach((opening) => opening.release());
+    this.openings.forEach((_, opening) => opening.release());
     this.openings.clear();
   }
 }
