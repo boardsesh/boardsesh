@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ReviewMatch } from '../match-clips';
 import type { ReviewClip } from '../review';
-import { acceptedReadings, groupReadings, readClips } from '../review-groups';
+import { acceptedReadings, groupReadings, nextReviewClip, readClips } from '../review-groups';
 import { bringInto } from '../review-session';
 import type { OutcomeSuggestion } from '../suggest-outcome';
 
@@ -136,4 +136,20 @@ describe('piles in the list', () => {
     bringInto('session', 'x');
     expect(order(noon + 240 * minute, noon + 300 * minute)).toEqual(['m', 'b', 'x', 'a']);
   });
+});
+
+it('wraps from a likely send to unanswered videos without reopening skipped ones', () => {
+  const rows = readClips(
+    [film('a', 1), film('b', 2), film('c', 3), film('d', 4, { missing: true })],
+    new Map(),
+    new Map(),
+  );
+  const hints = new Map([
+    ['c', { possibleSend: true }],
+    ['d', { possibleSend: true }],
+  ]);
+  expect(nextReviewClip(rows, 'a', new Set(), hints)).toBe(rows[2]);
+  expect(nextReviewClip(rows, 'c', new Set(['c']), hints)).toBe(rows[0]);
+  expect(nextReviewClip(rows, 'a', new Set(['a', 'c']), hints)).toBe(rows[1]);
+  expect(nextReviewClip(rows, 'b', new Set(['a', 'b', 'c']), hints)).toBeUndefined();
 });

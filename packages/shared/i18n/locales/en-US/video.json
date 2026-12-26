@@ -820,6 +820,14 @@
     "failed": "Couldn’t open this send. Check your connection and try again."
   },
   "bulk": {
+    "scan": "Check endings on this phone",
+    "stopScan": "Stop checking · {{checked}}/{{total}}",
+    "watchSends": "Review possible sends ({{number}})",
+    "scanNote": "Look for sends and replay the last move. You choose each result.",
+    "endingsFound": "Found endings in {{number}} of {{total}} videos. Tap a video to replay its finish.",
+    "noEndings": "No clear endings found. You can still watch each video.",
+    "possibleSend": "Possible send",
+    "watchEnding": "Watch ending",
     "position": "Video {{index}} of {{total}}",
     "unreviewed": "Not labelled",
     "attempt": "Attempt",

@@ -820,6 +820,14 @@
     "failed": "Impossible d’ouvrir cette vidéo. Vérifie ta connexion et réessaie."
   },
   "bulk": {
+    "scan": "Vérifier les fins sur ce téléphone",
+    "stopScan": "Arrêter · {{checked}}/{{total}}",
+    "watchSends": "Vérifier les croix possibles ({{number}})",
+    "scanNote": "Repère les croix possibles et revois le dernier mouvement. Tu choisis le résultat.",
+    "endingsFound": "Fin repérée dans {{number}} vidéos sur {{total}}. Touche une vidéo pour revoir la fin.",
+    "noEndings": "Aucune fin claire repérée. Tu peux toujours regarder chaque vidéo.",
+    "possibleSend": "Croix possible",
+    "watchEnding": "Revoir la fin",
     "position": "Vidéo {{index}} sur {{total}}",
     "unreviewed": "Sans étiquette",
     "attempt": "Essai",

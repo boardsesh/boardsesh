@@ -4,11 +4,13 @@ import { FlatList, StyleSheet, View, type ListRenderItemInfo } from 'react-nativ
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ReadClip, ReviewGroup } from '../../lib/attempts/review-groups';
 import type { Archive } from '../../lib/attempts/use-archive';
+import type { EndingScan } from '../../lib/attempts/use-ending-scan';
 import { spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
 import { Text } from '../Text';
 import { storyColors as colors } from '../story-player/story-palette';
 import type { ClimbHeadingProps } from './ClimbHeading';
+import { ReviewEndings } from './ReviewEndings';
 import { ReviewGroupHeader } from './ReviewGroupHeader';
 import { ReviewRow } from './ReviewRow';
 import { useReviewText } from './review-text';
@@ -20,6 +22,8 @@ type Props = {
   loading: boolean;
   busy: boolean;
   onOpen: (id: string) => void;
+  endings?: EndingScan;
+  onWatchEnding?: (id: string) => void;
   onFlip: (reading: ReadClip) => void;
   onChange: (ids: readonly string[]) => void;
   Heading?: ComponentType<ClimbHeadingProps>;
@@ -50,7 +54,18 @@ function Intro({ matched, total, loading }: { matched: number; total: number; lo
 }
 
 /** Every video on one screen, piled per climb, so a whole session can be checked at a glance. */
-export function ReviewList({ archive, groups, loading, busy, onOpen, onFlip, onChange, Heading }: Props) {
+export function ReviewList({
+  archive,
+  groups,
+  loading,
+  busy,
+  onOpen,
+  onFlip,
+  onChange,
+  Heading,
+  endings,
+  onWatchEnding,
+}: Props) {
   const { day, isToday } = useReviewText();
   const { bottom } = useSafeAreaInsets();
   const inset = useMemo(() => ({ paddingHorizontal: spacing[4], paddingBottom: bottom + spacing[4] }), [bottom]);
@@ -85,18 +100,20 @@ export function ReviewList({ archive, groups, loading, busy, onOpen, onFlip, onC
       if (item.type === 'group') {
         return <ReviewGroupHeader group={item.group} disabled={busy} onChange={onChange} Heading={Heading} />;
       }
+      const ending = endings?.hints.get(item.key);
       return (
         <ReviewRow
           archive={archive}
           reading={item.reading}
+          ending={ending}
           isLast={item.isLast}
           disabled={busy}
-          onOpen={onOpen}
+          onOpen={ending && onWatchEnding ? onWatchEnding : onOpen}
           onFlip={onFlip}
         />
       );
     },
-    [Heading, archive, busy, onChange, onFlip, onOpen],
+    [Heading, archive, busy, endings?.hints, onChange, onFlip, onOpen, onWatchEnding],
   );
   return (
     <FlatList
@@ -107,7 +124,12 @@ export function ReviewList({ archive, groups, loading, busy, onOpen, onFlip, onC
       initialNumToRender={14}
       maxToRenderPerBatch={8}
       windowSize={5}
-      ListHeaderComponent={<Intro matched={matched} total={total} loading={loading} />}
+      ListHeaderComponent={
+        <>
+          <Intro matched={matched} total={total} loading={loading} />
+          {endings && onWatchEnding ? <ReviewEndings scan={endings} open={onWatchEnding} /> : null}
+        </>
+      }
       testID="review-list"
     />
   );

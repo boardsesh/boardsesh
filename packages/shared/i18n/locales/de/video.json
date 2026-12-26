@@ -820,6 +820,14 @@
     "failed": "Das Video lässt sich nicht öffnen. Prüfe deine Verbindung und versuche es erneut."
   },
   "bulk": {
+    "scan": "Enden auf diesem Gerät prüfen",
+    "stopScan": "Prüfung stoppen · {{checked}}/{{total}}",
+    "watchSends": "Mögliche Durchstiege prüfen ({{number}})",
+    "scanNote": "Finde mögliche Durchstiege und sieh dir den letzten Zug an. Du entscheidest über das Ergebnis.",
+    "endingsFound": "In {{number}} von {{total}} Videos wurde das Ende erkannt. Tippe auf ein Video, um es nochmal zu sehen.",
+    "noEndings": "Kein klares Ende erkannt. Du kannst jedes Video ansehen.",
+    "possibleSend": "Vielleicht getoppt",
+    "watchEnding": "Ende ansehen",
     "position": "Video {{index}} von {{total}}",
     "unreviewed": "Nicht markiert",
     "attempt": "Versuch",

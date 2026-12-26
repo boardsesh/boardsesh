@@ -139,6 +139,7 @@ export function ReviewWatch({ archive, review, reading, focused }: Props) {
         vertical={vertical && !!strip}
         rail={vertical ? strip : undefined}
         initialTime={review.initialTime}
+        endingLoop={review.endingLoop}
         onTime={review.remember}
         autoPlay={review.initialTime === 0 && !reducesMotion}
       />

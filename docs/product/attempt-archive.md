@@ -38,6 +38,14 @@ Choose up to 50 recordings at once. Only the phone's picker copies can move into
 
 **Change climb.** Select videos in My attempts to file them under another climb. It is the same chooser as in the review. `move-attempts.ts` moves all of them or none, gives them the next numbers on the new climb in the order they were filmed, and keeps the files, trims and results. Picking a log also links them to it. A video with a public copy stays where it is, because the copy is on that climb, and My attempts says so. Personal storage takes the new climb over on the other phones, once they run an app that knows this change. Until then they show a sync problem for that video and keep the old climb: the file's digest says it is the same recording.
 
+### Reviewing likely sends on iPhone
+
+On a build with on-device ending detection, tap **Check endings on this phone** after importing a batch. The phone checks unanswered local videos one at a time. Leaving the list, stopping or backgrounding the app cancels the current check. Start again to continue during this review. Results live in memory for this archive only.
+
+**Possible send** means the hand movement before a drop resembles a send. **Watch ending** offers a replay when there is a release cue without a strong suggestion. A conflicting logbook attempt keeps its result and shows **Watch ending**. Open a marked video to loop up to five seconds, with 3.5 seconds before the possible release where available. Drag the playhead or turn off repeat to see the full original. Tapping a result still uses the normal review controls. The model cannot change a saved answer, trim, logbook entry or posting selection. Check the climb and result before saving. Logbook defaults can still be wrong.
+
+[Development evidence and limitations](https://github.com/boardsesh/boardsesh-science/blob/a2b7017344c3703e5b232d839ae2c3b301fba763/evidence/beta-video-finish-detection/ranking.md) cover one album. Vision samples the final 19 seconds at 8 Hz. Multiple detected people, insufficient observations and missing releases can prevent a suggestion. The scan only reads the active owner’s local archive. It passes a possible release time and a ranking score to the review screen. There is no telemetry or training upload for these signals. Older builds, Android and unsupported recordings retain manual review.
+
 ### How matching works
 
 The matcher runs on the phone. One account-checked SQLite read covers older ticks and queued offline logs. When online the ordinary recent log page can fill in names. Wall events come from the current login’s in-memory board feed, bounded to 200 displays and the existing seven-day history window. Opening review online can request up to 100 recent entries for the active wall. These requests never include recording times, filenames, media or clip IDs. A cold start offline relies on local ticks and downloaded board search. Board access denial removes that wall’s cached choices.

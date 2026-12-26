@@ -138,3 +138,19 @@ export function groupReadings(
     project?.sessionId ? project.sessionId === session.id : belongsTo(session, clips[0].clip);
   return [...all.filter(isOwn), ...all.filter((group) => !isOwn(group))];
 }
+
+/** Try likely sends first, wrapping around once without bringing back skipped videos. */
+export function nextReviewClip(
+  ordered: readonly ReadClip[],
+  id: string,
+  skipped: ReadonlySet<string>,
+  hints?: ReadonlyMap<string, { possibleSend: boolean }>,
+) {
+  const here = ordered.findIndex(({ clip }) => clip.id === id);
+  const rest = [...ordered.slice(here + 1), ...ordered.slice(0, here)].filter(
+    ({ clip }) => !clip.missing && !skipped.has(clip.id),
+  );
+  return (
+    rest.find(({ clip }) => !clip.outcome && hints?.get(clip.id)?.possibleSend) ?? rest.find(({ isReady }) => !isReady)
+  );
+}

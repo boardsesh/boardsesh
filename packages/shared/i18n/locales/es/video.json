@@ -820,6 +820,14 @@
     "failed": "No se ha podido abrir este encadene. Comprueba tu conexión y vuelve a intentarlo."
   },
   "bulk": {
+    "scan": "Revisar los finales en este móvil",
+    "stopScan": "Detener · {{checked}}/{{total}}",
+    "watchSends": "Revisar posibles encadenes ({{number}})",
+    "scanNote": "Localiza posibles encadenes y repite el último movimiento. Tú eliges el resultado.",
+    "endingsFound": "Se detectó el final en {{number}} de {{total}} vídeos. Toca un vídeo para ver el final.",
+    "noEndings": "No se detectó ningún final claro. Puedes ver cada vídeo.",
+    "possibleSend": "Posible encadene",
+    "watchEnding": "Ver el final",
     "position": "Vídeo {{index}} de {{total}}",
     "unreviewed": "Sin etiquetar",
     "attempt": "Intento",

@@ -820,6 +820,14 @@
     "failed": "无法打开此视频。检查网络连接后重试。"
   },
   "bulk": {
+    "scan": "在本机检查视频结尾",
+    "stopScan": "停止检查 · {{checked}}/{{total}}",
+    "watchSends": "回看可能完攀的视频（{{number}}）",
+    "scanNote": "查找可能完攀的视频，回看最后一动。每次的结果由你确认。",
+    "endingsFound": "共 {{total}} 个视频，其中 {{number}} 个检测到结束动作。轻点视频即可回看。",
+    "noEndings": "没有检测到明确的结束动作。你仍可逐个查看视频。",
+    "possibleSend": "可能完攀",
+    "watchEnding": "回看结尾",
     "position": "第 {{index}} 个视频，共 {{total}} 个",
     "unreviewed": "未标记",
     "attempt": "尝试",
