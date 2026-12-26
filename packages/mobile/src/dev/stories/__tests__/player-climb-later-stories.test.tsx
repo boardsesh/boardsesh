@@ -141,13 +141,12 @@ describe('the Climb later stories of the player', () => {
     ['saidRemoved', 'connect', 'climbLater', false, 'removed'],
     ['saidFailed', 'connect', 'climbLater', false, 'failed'],
     ['saidNotRemoved', 'connect', 'climbLater', true, 'notRemoved'],
-    ['saidFull', 'connect', 'climbLater', false, 'full'],
   ])('%s', (key, wall, shown, isSaved, news) => {
     expect(open(key)).toEqual({ wall, shown, isSaved, news });
     expect(climbLaterStore.getStatus() === 'unsupported').toBe(key === 'unsupported');
   });
 
   it('has every story here', () => {
-    expect(Object.keys(stories.stories)).toHaveLength(22);
+    expect(Object.keys(stories.stories)).toHaveLength(21);
   });
 });
