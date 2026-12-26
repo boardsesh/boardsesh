@@ -84,20 +84,21 @@ export function useEndingScan(
 
   const checked = results?.owner === archive && archive.current() ? results : undefined;
   const trims = useSuggestedTrims(clips, checked);
-  const pending = useMemo(() => clips.filter((clip) => !clip.missing && clip.outcome === null), [clips]);
+  const readable = useMemo(() => clips.filter((clip) => !clip.missing && !clip.link && clip.outcome === null), [clips]);
+  const remaining = useMemo(() => readable.filter(({ id }) => !checked?.visited.has(id)), [readable, checked]);
   const waiting = useRef(new Set<string>());
   useEffect(() => {
-    waiting.current = new Set(pending.map(({ id }) => id));
-    if (!pending.length) {
+    waiting.current = new Set(remaining.map(({ id }) => id));
+    if (!remaining.length) {
       stop();
     }
-  }, [pending, stop]);
-  const { hints, defaults } = useMemo(() => reconcileEndings(pending, outcomes, checked), [pending, checked, outcomes]);
-  const likely = pending.filter(({ id }) => hints.get(id)?.priority === 'possible');
-  const uncertain = pending.find(({ id }) => hints.get(id)?.priority === 'check');
-  // The check reads files of ours. A video in the climber's own photos is not one.
-  const readable = pending.filter(({ link }) => !link);
-  const remaining = readable.filter(({ id }) => !checked?.visited.has(id));
+  }, [remaining, stop]);
+  const { hints, defaults } = useMemo(
+    () => reconcileEndings(readable, outcomes, checked),
+    [readable, checked, outcomes],
+  );
+  const likely = readable.filter(({ id }) => hints.get(id)?.priority === 'possible');
+  const uncertain = readable.find(({ id }) => hints.get(id)?.priority === 'check');
   const start = async () => {
     if (
       !enabled ||

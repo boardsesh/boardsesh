@@ -353,3 +353,27 @@ it('leaves videos in their own photos out, and has nothing to offer when there i
   rerender({ clips: [linked] });
   expect(result.current).toBeUndefined();
 });
+
+it('stops when the last scannable video is answered while a Photos link remains', async () => {
+  const linked: ReviewClip = { ...clip('linked'), link: 'here' };
+  const last = Promise.withResolvers<EndingReading>();
+  native.reviewEnding
+    .mockResolvedValueOnce({ anchorMs: 10_000, rank: 0.94, trimStartMs: 1000, trimEndMs: 13_000 })
+    .mockReturnValueOnce(last.promise);
+  const { result, rerender } = renderHook((clips: ReviewClip[]) => useEndingScan(archive, clips, true), {
+    initialProps: [clip('a'), clip('b'), linked],
+  });
+  let job: Promise<void> | undefined;
+  await act(async () => {
+    job = result.current?.start();
+  });
+  expect(result.current).toMatchObject({ checked: 1, total: 2, running: true });
+  rerender([clip('a', 'send'), clip('b', 'try'), linked]);
+  expect(native.cancelEnding).toHaveBeenCalledWith('token');
+  expect(result.current).toMatchObject({ checked: 0, total: 0, running: false });
+  expect(result.current?.trims).toBeDefined();
+  await act(async () => {
+    last.resolve({ anchorMs: 3000 });
+    await job;
+  });
+});
