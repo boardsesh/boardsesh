@@ -76,6 +76,8 @@ export function useSentWords({ status, percent, audience, wasInInstagram }: Sent
         followers: t('sent.liveFollowers'),
         wall: t('sent.liveWall'),
         owner: t('sent.liveOwner'),
+        'only-you': t('sent.liveOnlyYou'),
+        'like-log': t('sent.live'),
         unknown: t('sent.live'),
       }[audience];
       return { title: t('sent.posted'), line, note: null, spoken: line };

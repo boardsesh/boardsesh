@@ -26,7 +26,7 @@ import { VideoFrame } from './VideoFrame';
 /** For the moment before the queue has said anything about it. */
 const QUEUED: PostStatus = { kind: 'queued' };
 
-type SentStepProps = {
+export type SentStepProps = {
   draft: VideoDraft;
   sent: SentVideo;
   audience: Audience;

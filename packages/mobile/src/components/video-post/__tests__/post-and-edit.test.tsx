@@ -47,7 +47,10 @@ vi.mock('../../../hooks/use-grade-format', () => ({
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../hooks/use-keyboard-height', () => ({ useKeyboardHeight: () => 0 }));
 vi.mock('../../../lib/analytics', () => ({ track: () => {} }));
-vi.mock('../../../lib/auth-store', () => ({ captureAuthCredentialGeneration: () => 1 }));
+vi.mock('../../../lib/auth-store', () => ({
+  captureAuthCredentialGeneration: () => 1,
+  isAuthCredentialGenerationCurrent: () => true,
+}));
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => {} }));
 vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({ usePrivacySettings: () => ({ data: undefined }) }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {}, hapticSuccess: () => {} }));
@@ -87,6 +90,10 @@ vi.mock('../../LargeContentViewer', () => ({
   LargeContentViewer: ({ children }: { children?: ReactNode }) => children,
 }));
 vi.mock('../use-board-to-post', async () => (await import('./fake-native')).controls.NoBoard);
+vi.mock('../use-log-to-post', async () => (await import('./fake-native')).controls.NoLog);
+vi.mock('../AudienceChoice', () => ({ AudienceChoice: () => null }));
+vi.mock('../use-log-audience', () => ({ useLogAudience: () => ({ audience: 'public', canChange: false }) }));
+vi.mock('../../Stepper', () => ({ Stepper: () => null }));
 vi.mock('../use-reel-share', () => ({
   useReelShare: (source: ReelSource): ReelShare => {
     phone.source = source;
@@ -153,6 +160,7 @@ async function open(sticker: Partial<ClimbHighlight> | null = {}, seconds = 19) 
     },
     video: { uri: 'try.mov', seconds, width: 1080, height: 1920, bytes: 1 },
     bytes: 1,
+    filmedMs: null,
   });
   render(<PostVideoScreen id={`made-${at}`} onClose={onClose} />);
   becomes('try.mov', 'readyToPlay', seconds);

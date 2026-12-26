@@ -61,7 +61,10 @@ vi.mock('../../../hooks/use-unsaved-sheet-guard', () => ({
   useUnsavedSheetGuard: ({ onClose }: { onClose: () => void }) => ({ requestClose: onClose }),
 }));
 vi.mock('../../../lib/analytics', () => ({ track: () => {} }));
-vi.mock('../../../lib/auth-store', () => ({ captureAuthCredentialGeneration: () => 1 }));
+vi.mock('../../../lib/auth-store', () => ({
+  captureAuthCredentialGeneration: () => 1,
+  isAuthCredentialGenerationCurrent: () => true,
+}));
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => {} }));
 vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({ usePrivacySettings: () => ({ data: undefined }) }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {}, hapticSuccess: () => {} }));
@@ -85,6 +88,10 @@ vi.mock('../../highlight-share/render-artwork', () => ({ renderInstagramArtwork:
 vi.mock('../../highlight-share/HighlightBoardThumbnail', () => ({ HighlightBoardThumbnail: () => null }));
 vi.mock('../../highlight-share/StickerPreview', () => ({ StickerPreview: () => null }));
 vi.mock('../use-board-to-post', async () => (await import('./fake-native')).controls.NoBoard);
+vi.mock('../use-log-to-post', async () => (await import('./fake-native')).controls.NoLog);
+vi.mock('../AudienceChoice', () => ({ AudienceChoice: () => null }));
+vi.mock('../use-log-audience', () => ({ useLogAudience: () => ({ audience: 'public', canChange: false }) }));
+vi.mock('../../Stepper', () => ({ Stepper: () => null }));
 vi.mock('../use-video-rules', () => ({ useVideoRules: () => ({ ask: () => {}, sheet: null }) }));
 vi.mock('../use-reel-link-sheet', () => ({ useReelLinkSheet: () => ({ open: () => {}, sheet: null }) }));
 vi.mock('../use-is-hidden', () => ({ useIsHidden: () => phone.isDraft }));
@@ -115,6 +122,7 @@ async function pickVideo(seconds: number, sticker: Partial<ClimbHighlight> | nul
     target: { climb, difficulty: '6a/V3', isHidden: false, sticker: sticker as ClimbHighlight | null, caption: 'V3' },
     video: { uri: 'try.mov', seconds, width: 1080, height: 1920, bytes: 1 },
     bytes: 1,
+    filmedMs: null,
   });
   render(<PostVideoScreen id="draft" onClose={() => {}} />);
   await settled();

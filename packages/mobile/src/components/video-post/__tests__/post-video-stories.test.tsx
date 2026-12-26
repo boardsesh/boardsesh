@@ -51,6 +51,10 @@ vi.mock('../../ModalSheet', () => ({
     );
   },
 }));
+vi.mock('../../Stepper', () => ({
+  Stepper: ({ label, value }: { label: string; value: number }) => `${label} ${value}`,
+}));
+vi.mock('../AudienceChoice', () => ({ AudienceChoice: () => null }));
 vi.mock('../../RadioGroup', async () => (await import('../../video-player/__tests__/fake-sheets')).sheets.RadioGroup);
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
 vi.mock('../../ActivityIndicator', async () => (await import('./fake-native')).controls.ActivityIndicator);
@@ -83,10 +87,19 @@ describe('the stories of posting a video', () => {
     ['home-wall', 'Garage 40Climbers only see Kilter BoardEveryone can watch this'],
     ['crew-board', 'Training room · BlochausClimbers without access only see Kilter BoardEveryone can watch this'],
     ['no-board', 'Which board?OptionalEveryone can watch this'],
+    ['post', 'Sent in 4 · 40°Today, '],
+    ['new-log', 'New log · 40°Goes in your logbook when you postFlashSentAttemptTries 1'],
+    ['only-me-log', 'Only you can watch this on Left Hand First.Same as your log.'],
+    ['followers-log', 'Only your followers can watch this on Left Hand First.Same as your log.'],
+    ['no-logbook-yet', 'Whoever can see your log can watch this on Left Hand First'],
+    ['logs', 'New logSent in 4 · 40°6 tries, no send · 40°Flash · 45°'],
+    ['many-logs', 'Show older logs'],
+    ['logs-offline', 'Try again'],
+    ['change-log', 'Which log?'],
     ['boards', 'Climbers see the board and its gym if both are public.'],
     ['boards-offline', 'Your other boards didn’t load. Check your signal.Try again'],
     ['long', 'Drag to pick up to 60 s'],
-    ['private', 'Followers only'],
+    ['private', 'Only your followers can watch this on Left Hand First.'],
     ['spray', 'Anyone who can see this wall can watch this.'],
     ['stickers', 'only go on your Instagram copy'],
     ['smaller', 'Making a smaller copy to send, 43%. Keep Boardsesh open.'],
@@ -108,5 +121,5 @@ describe('the stories of posting a video', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('covers every story in the file', () => expect(registry).toHaveLength(21));
+  it('covers every story in the file', () => expect(registry).toHaveLength(29));
 });

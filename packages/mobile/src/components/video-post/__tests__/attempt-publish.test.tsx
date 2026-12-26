@@ -22,7 +22,16 @@ vi.mock('../../InlineSheetError', () => ({
   InlineSheetError: ({ visible, message }: { visible: boolean; message: string }) => (visible ? message : null),
 }));
 vi.mock('../../../lib/attempts/use-archive', () => ({
-  useArchive: () => ({ owner: 'alex', current: () => phone.current, download: phone.download, update: phone.update }),
+  currentArchive: () => null,
+  useArchive: () => ({
+    owner: 'alex',
+    current: () => phone.current,
+    download: phone.download,
+    edit: phone.update,
+    change: async (ids: string[], work: (id: string) => Promise<void>) => {
+      await Promise.all(ids.map(work));
+    },
+  }),
 }));
 vi.mock('../../../providers/feature-flags-provider', () => ({ useFeatureFlag: () => phone.enabled }));
 vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => phone.confirm }));
@@ -112,8 +121,25 @@ describe('sharing a library send', () => {
       isMirror: false,
     });
     expect(phone.update).not.toHaveBeenCalled();
-    draft.archive?.onQueued('post');
+    draft.archive?.onQueued('post', null);
     expect(phone.update).toHaveBeenCalledWith(attempt.id, { postId: 'post' });
+  });
+
+  it('hands over the log it is filed under and when it was filmed, and is filed under the one it went on', async () => {
+    render(<AttemptPublish attempt={{ ...attempt, tickUuid: 'log-1' }} />);
+    await press();
+    const [draft] = phone.review.mock.calls[0];
+    expect([draft.target.logUuids, draft.filmedMs]).toEqual([['log-1'], attempt.recordedAt]);
+    draft.archive?.onQueued('post', { uuid: 'log-1', angle: 40, isMirror: false });
+    expect(phone.update).toHaveBeenLastCalledWith(attempt.id, { postId: 'post' });
+    draft.archive?.onQueued('post', { uuid: 'log-2', angle: 45, isMirror: true });
+    expect(phone.update).toHaveBeenLastCalledWith(attempt.id, {
+      postId: 'post',
+      tickUuid: 'log-2',
+      sessionId: null,
+      angle: 45,
+      isMirror: true,
+    });
   });
 
   it('opens the posted video to manage it and never replaces it in the background', async () => {

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useBoardseshGradesActive } from '../../hooks/use-display-grade';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { clampDifficultyId, getBoulderGradeById, resolveCrowdDifficultyId } from '../../lib/boardsesh-grade-display';
+import { isClimbLaterViewer } from '../../lib/climb-later/climb-later-session';
 import { climbLaterTargetOfTick } from '../../lib/climb-later/climb-later-target';
 import { hapticSelection } from '../../lib/haptics';
 import { renderBoardToPlaylistConfig } from '../../lib/playlists/board-details-for-playlist';
@@ -50,13 +51,17 @@ export const SessionTickRow = memo(function SessionTickRow({
     const menuClimb = tickToClimb(tick);
     const config = renderBoardToPlaylistConfig(tick.boardType, tick.layoutId, tick.renderBoard);
     return menuClimb && config
-      ? getClimbActions(menuClimb, {
-          boardName: config.boardName,
-          layoutId: config.layoutId,
-          sizeId: config.sizeId,
-          setIds: config.setIds.join(','),
-          angle: tick.angle,
-        })
+      ? getClimbActions(
+          menuClimb,
+          {
+            boardName: config.boardName,
+            layoutId: config.layoutId,
+            sizeId: config.sizeId,
+            setIds: config.setIds.join(','),
+            angle: tick.angle,
+          },
+          isClimbLaterViewer(tick.userId) ? { logUuids: [tick.uuid] } : undefined,
+        )
       : null;
   }, [tick, getClimbActions]);
 

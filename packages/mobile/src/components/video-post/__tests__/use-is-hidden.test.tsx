@@ -25,7 +25,7 @@ const logged = targetOf({ kind: 'log', key: 'log', log: ascent });
 const OPEN = { enabled: true, isPrivate: false };
 const watchers = (target: VideoPostTarget) => {
   const { result } = renderHook(() => useIsHidden(target));
-  return audienceOf({ climb: target.climb, isHidden: result.current }, OPEN);
+  return audienceOf({ climb: target.climb, isHidden: result.current }, OPEN, 'public');
 };
 
 beforeEach(() => {

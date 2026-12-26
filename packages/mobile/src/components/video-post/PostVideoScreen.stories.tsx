@@ -2,17 +2,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import { buildInstagramCaption } from '@boardsesh/climb-actions';
+import { CLIMB_LOGS, MANY_CLIMB_LOGS } from '../../dev/fixtures/climb-logs';
 import { CREW_BOARD, HOME_WALL, NAMED_BOARD } from '../../dev/fixtures/videos';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import type { ClimbVideoBoard } from '../../lib/video-post/climb-video-requests';
 import type { PostStatus } from '../../lib/video-post/post-queue';
 import { reelPlan } from '../../lib/video-post/reel-plan';
 import { AlwaysDark } from '../../providers/theme-provider';
+import VideoLogSheet, { type VideoLogSheetProps } from '../climb-videos/VideoLogSheet';
 import VideoBoardSheet, { type VideoBoardSheetProps } from '../climb-videos/VideoBoardSheet';
 import type { Audience } from './audience';
 import { GettingVideo } from './GettingVideo';
 import { OnItsWay } from './OnItsWay';
-import { PostForm } from './PostForm';
+import { PostForm, type PostFormProps } from './PostForm';
 import { ReelLinkSheetView } from './ReelLinkSheet';
 import type { ReelShare } from './use-reel-share';
 import { useSentWords } from './use-sent-words';
@@ -50,6 +52,21 @@ type PostStoryProps = {
   clipMs?: number;
   isDrawn?: boolean;
   making?: MakingCopy;
+  log?: Partial<PostFormProps['log']>;
+};
+
+/** The log that the video fits, with others to pick. */
+const ON_A_LOG: PostFormProps['log'] = {
+  audience: 'public',
+  picker: null,
+  row: { on: { kind: 'log', log: CLIMB_LOGS[0] }, onPress: noop },
+  form: null,
+  isWaiting: false,
+};
+const ON_A_NEW_LOG: PostFormProps['log'] = {
+  ...ON_A_LOG,
+  row: { on: { kind: 'new', angle: 40 }, onPress: null },
+  form: { form: { status: 'send', tries: 1 }, onChange: noop },
 };
 
 function PostStory({
@@ -59,6 +76,7 @@ function PostStory({
   clipMs = 24_000,
   isDrawn = false,
   making,
+  log,
 }: PostStoryProps) {
   const editor = useVideoEdit(clipMs, noop);
   const playhead = useSharedValue(editor.edit.trim.startMs);
@@ -67,6 +85,7 @@ function PostStory({
       <PostForm
         target={on}
         audience={audience}
+        log={{ ...ON_A_LOG, ...log }}
         board={board === undefined ? null : { board, boardName: on.climb.boardName, onPress: noop }}
         clipMs={clipMs}
         editor={editor}
@@ -195,6 +214,28 @@ function BoardsStory({ list, onReady }: Pick<VideoBoardSheetProps, 'list'> & Pic
   );
 }
 
+type LogsStoryProps = Pick<VideoLogSheetProps, 'logs' | 'list' | 'newAngle'> & Pick<StoryRenderControls, 'onReady'>;
+
+function LogsStory({ logs, list, newAngle, onReady }: LogsStoryProps) {
+  const [visible, setVisible] = useState(true);
+  const [chosen, setChosen] = useState<string | null>('story-send');
+  const close = useCallback(() => setVisible(false), []);
+  return (
+    <VideoLogSheet
+      logs={logs}
+      list={list}
+      chosenUuid={chosen}
+      newAngle={newAngle}
+      visible={visible}
+      onPick={setChosen}
+      onAskAgain={noop}
+      onClose={close}
+      onFullyDismissed={noop}
+      onPresented={onReady}
+    />
+  );
+}
+
 const stories: StoryModule = {
   title: 'Beta videos / Post a video',
   stories: {
@@ -209,6 +250,58 @@ const stories: StoryModule = {
       render: () => <GettingStory isLastOne />,
     },
     post: { name: 'Post', layout: 'fullscreen', render: () => <PostStory board={NAMED_BOARD} /> },
+    newLog: {
+      name: 'Post: a new log',
+      layout: 'fullscreen',
+      render: () => <PostStory board={NAMED_BOARD} log={ON_A_NEW_LOG} />,
+    },
+    onlyMeLog: {
+      name: 'Post: a log only they see',
+      layout: 'fullscreen',
+      render: () => <PostStory board={NAMED_BOARD} audience="only-you" log={{ audience: 'only_me' }} />,
+    },
+    followersLog: {
+      name: 'Post: a log for followers',
+      layout: 'fullscreen',
+      render: () => <PostStory board={NAMED_BOARD} audience="followers" log={{ audience: 'followers' }} />,
+    },
+    noLogbookYet: {
+      name: 'Post: before the logbook is there',
+      layout: 'fullscreen',
+      render: () => (
+        <PostStory
+          board={NAMED_BOARD}
+          audience="like-log"
+          log={{ audience: 'unknown', row: { on: { kind: 'waiting' }, onPress: null } }}
+        />
+      ),
+    },
+    logs: {
+      name: 'Which log?',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: ({ onReady }) => <LogsStory logs={CLIMB_LOGS} list="ready" newAngle={40} onReady={onReady} />,
+    },
+    manyLogs: {
+      name: 'Which log? A long project',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: ({ onReady }) => <LogsStory logs={MANY_CLIMB_LOGS} list="ready" newAngle={40} onReady={onReady} />,
+    },
+    logsOffline: {
+      name: 'Which log? Without a signal',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: ({ onReady }) => (
+        <LogsStory logs={CLIMB_LOGS.slice(0, 1)} list="failed" newAngle={40} onReady={onReady} />
+      ),
+    },
+    changeLog: {
+      name: 'Change log, for a video that is up',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: ({ onReady }) => <LogsStory logs={CLIMB_LOGS} list="ready" newAngle={null} onReady={onReady} />,
+    },
     long: { name: 'Post: a video of 1:30', layout: 'fullscreen', render: () => <PostStory clipMs={90_000} /> },
     homeWall: {
       name: 'Post: a board others don’t see',

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { reelObstacle, type ReelPlan, type ReelState } from '../../lib/video-post/reel-plan';
@@ -8,11 +8,14 @@ import { ReadableColumn } from '../ReadableColumn';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import type { Audience } from './audience';
+import { AudienceChoice } from './AudienceChoice';
 import { BoardRow, type BoardRowProps } from './BoardRow';
 import { EditPanel, type EditPlayback } from './EditPanel';
+import { LogRow, NewLogStatus, NewLogTries } from './LogRow';
 import { MakingSmaller } from './MakingSmaller';
 import { AudienceRow, usePostHeading } from './PostAudience';
 import { PostPage } from './PostPage';
+import type { LogToPost } from './use-log-to-post';
 import type { MakingCopy } from './use-smaller-copy';
 import type { VideoEditor } from './use-video-edit';
 import type { VideoPostTarget } from './video-post-target';
@@ -20,6 +23,8 @@ import type { VideoPostTarget } from './video-post-target';
 export type PostFormProps = {
   target: VideoPostTarget;
   audience: Audience;
+  /** What it goes on, and what that means for who can watch. */
+  log: Pick<LogToPost, 'audience' | 'picker' | 'row' | 'form' | 'isWaiting'>;
   /** Null when there is no board to name. */
   board: Omit<BoardRowProps, 'disabled'> | null;
   clipMs: number;
@@ -51,6 +56,7 @@ export type PostFormProps = {
 export function PostForm({
   target,
   audience,
+  log,
   board,
   clipMs,
   editor,
@@ -67,6 +73,14 @@ export function PostForm({
 }: PostFormProps) {
   const { t } = useTranslation('video');
   const heading = usePostHeading({ target, audience });
+  const [isChoosing, setChoosing] = useState(false);
+  const { picker } = log;
+  // Their settings changed on another phone, so what they chose here has to be chosen again.
+  const mustChoose = picker?.kind === 'new' && picker.privacy.revisionChanged;
+  const isOpen = picker !== null && (isChoosing || mustChoose);
+  // On a climb that isn't public yet nobody else watches, whatever the log says.
+  const canChoose = picker !== null && audience !== 'owner';
+  const isNarrowLog = log.audience === 'only_me' || log.audience === 'followers';
   const obstacle = reelObstacle(reel.state, reel.plan);
   const onward = reel.hasStickers ? t('post.nextDrawn') : t('post.next');
   const next =
@@ -86,16 +100,34 @@ export function PostForm({
       bar={{
         ...heading,
         leading: { kind: 'cancel', onPress: onCancel, disabled: isPosting && !making?.canStop },
-        trailing: { kind: 'send', label: t('post.post'), prominent: true, loading: isPosting, onPress: onPost },
+        trailing: {
+          kind: 'send',
+          label: t('post.post'),
+          prominent: true,
+          loading: isPosting,
+          disabled: log.isWaiting,
+          onPress: onPost,
+        },
       }}
       status={making ? <MakingSmaller percent={making.percent} /> : <WhyNotPosted problem={problem} />}
       isHeld={isPosting}
     >
       <View style={styles.video}>{video}</View>
       <EditPanel clipMs={clipMs} editor={editor} playback={playback} stills={stills} onEdit={onEdit} />
-      <AudienceRow target={target} audience={audience}>
+      <AudienceRow
+        target={target}
+        audience={audience}
+        isLikeLog={isNarrowLog && audience !== 'owner'}
+        isOpen={isOpen}
+        disabled={isPosting}
+        onPress={canChoose ? () => setChoosing(!isChoosing) : null}
+      >
+        <LogRow {...log.row} disabled={isPosting} />
+        {log.form ? <NewLogStatus {...log.form} /> : null}
+        {log.form && log.form.form.status !== 'flash' ? <NewLogTries {...log.form} /> : null}
         {board ? <BoardRow {...board} disabled={isPosting} /> : null}
       </AudienceRow>
+      {isOpen && canChoose ? <AudienceChoice picker={picker} disabled={isPosting} /> : null}
       {next ? (
         <Text variant="footnote" color={storyColors.secondaryLabel} style={styles.note}>
           {next}

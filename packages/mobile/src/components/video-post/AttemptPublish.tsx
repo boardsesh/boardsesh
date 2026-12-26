@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LONGEST_MS, defaultEdit, moveCover } from '@boardsesh/video-edit';
 import { isVideoCutAvailable } from '../../../modules/video-cut/src';
+import { markPublished } from '../../lib/attempts/published-attempt';
 import type { Attempt } from '../../lib/attempts/types';
 import { useArchive, type Archive } from '../../lib/attempts/use-archive';
 import { shownPost, shownRow } from '../../lib/climb-videos/shown-video';
@@ -86,6 +87,7 @@ function Review({ attempt, archive }: { attempt: Attempt; archive: Archive }) {
     try {
       const { id, boardName, climbUuid, climbName, angle, isMirror, layoutId, durationMs, width, height, bytes } =
         attempt;
+      const { tickUuid, recordedAt } = attempt;
       const pending = queued.find(({ status }) => status.kind !== 'failed' && status.kind !== 'live');
       const existing = pending ? shownPost(pending) : await postedSend(archive.owner, attempt, current);
       if (!current()) {
@@ -111,14 +113,20 @@ function Review({ attempt, archive }: { attempt: Attempt; archive: Archive }) {
       const trim = { startMs: Math.max(attempt.startMs, attempt.endMs - LONGEST_MS), endMs: attempt.endMs };
       const target = targetWithoutClimb({ boardName, uuid: climbUuid, name: climbName, angle, isMirror }, null);
       openPostVideo({
-        target: { ...target, layoutId: layoutId ?? undefined, isFromLog: true },
+        target: {
+          ...target,
+          layoutId: layoutId ?? undefined,
+          isFromLog: true,
+          ...(tickUuid !== null && { logUuids: [tickUuid] }),
+        },
         video: { uri, seconds: durationMs / 1000, width, height, bytes },
         bytes,
+        filmedMs: recordedAt,
         archive: {
           owner: archive.owner,
           edit: moveCover({ ...defaultEdit(durationMs), trim, muted: true }, attempt.coverMs),
           current: () => archive.current(),
-          onQueued: (postId) => void archive.update(id, { postId }).catch(() => {}),
+          onQueued: (postId, log) => void markPublished(archive, attempt, postId, log).catch(() => {}),
         },
       });
     } catch {

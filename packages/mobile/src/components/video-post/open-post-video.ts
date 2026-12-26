@@ -1,6 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import { router } from 'expo-router';
 import type { VideoEdit } from '@boardsesh/video-edit';
+import type { PublishedOn } from '../../lib/attempts/published-attempt';
 import { postScreenOpens } from '../../lib/see-through-screen';
 import type { PickedVideo } from '../../lib/video-compare/new-comparison';
 import type { VideoPostTarget } from './video-post-target';
@@ -10,12 +11,15 @@ export type VideoDraft = {
   target: VideoPostTarget;
   video: PickedVideo;
   bytes: number;
+  /** Null when the file doesn't say. */
+  filmedMs: number | null;
   /** For a library video, keep ownership and its private id out of the upload queue. */
   archive?: {
     owner: string;
     edit: VideoEdit;
     current: () => boolean;
-    onQueued: (postId: string) => void;
+    /** With the log the video went on, when the phone knows which. */
+    onQueued: (postId: string, log: PublishedOn | null) => void;
   };
   /** Whose file it still is until it is posted. Without one it is the Post screen's from the start. */
   lender?: { onPosted: () => void };

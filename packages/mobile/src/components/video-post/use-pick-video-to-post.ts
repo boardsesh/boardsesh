@@ -59,7 +59,8 @@ export function usePickVideoToPost({ draftId, target, onPicked, onClose }: PickT
       }
       if (result.kind === 'picked') {
         setSeeThrough(draftId, false);
-        onPicked({ target, video: result.video, bytes: result.bytes });
+        const { video, bytes, filmedMs } = result;
+        onPicked({ target, video, bytes, filmedMs });
         return;
       }
       if (result.kind === 'failed') {

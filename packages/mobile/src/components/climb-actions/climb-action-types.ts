@@ -28,6 +28,8 @@ export type ClimbListEntryActions = {
   onEditEntry?: () => void;
   /** The Climb later list's own rows: runs in place of the shared row, which could also save. */
   onRemoveFromClimbLater?: () => void;
+  /** The climber's own logs that the row stands for: a video added from its menu goes on one of them. */
+  logUuids?: readonly string[];
 };
 
 /** What only the player's ⋯ is given. */

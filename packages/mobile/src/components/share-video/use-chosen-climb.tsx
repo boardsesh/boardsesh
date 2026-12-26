@@ -21,7 +21,7 @@ import { useVideoRules } from '../video-post/use-video-rules';
 import type { VideoPostTarget } from '../video-post/video-post-target';
 import type { Purpose } from './share-video-step';
 
-type ToPlace = { id: string; video: PickedVideo; bytes: number };
+type ToPlace = { id: string; video: PickedVideo; bytes: number; filmedMs: number | null };
 
 /** Puts the video next to another try of this climb, which they pick now. */
 function useCompareWith({ id, video, bytes }: ToPlace) {
@@ -106,7 +106,7 @@ function useCompareWith({ id, video, bytes }: ToPlace) {
 export function useChosenClimb(toPlace: ToPlace, purpose: Purpose) {
   const { t } = useTranslation('session');
   const { showToast } = useToast();
-  const { id, video, bytes } = toPlace;
+  const { id, video, bytes, filmedMs } = toPlace;
   const rules = useVideoRules();
   const link = useReelLinkSheet();
   const { start: compare, isBusy } = useCompareWith(toPlace);
@@ -126,7 +126,7 @@ export function useChosenClimb(toPlace: ToPlace, purpose: Purpose) {
           return;
         }
         isLeaving.current = true;
-        openPostVideo({ target, video, bytes, lender: { onPosted: () => markVideoUsed(id) } });
+        openPostVideo({ target, video, bytes, filmedMs, lender: { onPosted: () => markVideoUsed(id) } });
       };
       if (rulesAccepted) {
         open();
@@ -134,7 +134,7 @@ export function useChosenClimb(toPlace: ToPlace, purpose: Purpose) {
         ask(open);
       }
     },
-    [id, video, bytes, rulesAccepted, ask],
+    [id, video, bytes, filmedMs, rulesAccepted, ask],
   );
 
   const { open: openLink, isOpen, isAdded } = link;

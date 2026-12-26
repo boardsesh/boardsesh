@@ -26,6 +26,7 @@ const { phone } = vi.hoisted(() => ({
     released: [] as string[],
     tracked: [] as [string, { outcome: string }][],
     reported: 0,
+    settled: 0,
   },
 }));
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
@@ -83,13 +84,17 @@ const settled = () => act(async () => {});
 
 async function open(bytes = 513 * MB, lender?: VideoDraft['lender'], archive?: VideoDraft['archive']) {
   const draft = {
-    target: { climb: { uuid: 'abc' } },
+    target: { climb: { uuid: 'abc', angle: 40, isMirror: false } },
     video: { uri: 'picked.mov', seconds: 60, width: 1728, height: 3072 },
     bytes,
     lender,
     archive,
   } as VideoDraft;
-  const view = renderHook(() => usePosting('draft', draft, 'board-1', 1));
+  const settle = async () => {
+    phone.settled += 1;
+    return { uuid: 'log-1', audience: 'public' as const, target: draft.target };
+  };
+  const view = renderHook(() => usePosting('draft', draft, { boardUuid: 'board-1', settle }, 1));
   const now = () => view.result.current;
   const post = () => act(async () => now().post(edit, player));
   await post();
@@ -114,6 +119,7 @@ beforeEach(() => {
     released: [],
     tracked: [],
     reported: 0,
+    settled: 0,
   });
 });
 afterEach(cleanup);
@@ -129,7 +135,7 @@ describe('publishing a library send', () => {
     expect(phone.posts).toMatchObject([{ uri: 'copy-1.mp4', isCut: true, expectedOwner: 'alex', clipMs: 45_000 }]);
     expect(archive.onQueued).not.toHaveBeenCalled();
     await act(async () => phone.keep[0].done('upload'));
-    expect(archive.onQueued).toHaveBeenCalledWith('upload');
+    expect(archive.onQueued).toHaveBeenCalledWith('upload', { uuid: 'log-1', angle: 40, isMirror: false });
     unmount();
     await settled();
     expect(phone.released).toEqual(['copy-1.mp4']);
@@ -172,8 +178,10 @@ describe('posting a large video', () => {
     expect(phone.posts).toEqual([
       {
         uri: 'copy-1.mp4',
-        climb: { uuid: 'abc' },
+        climb: { uuid: 'abc', angle: 40, isMirror: false },
         boardUuid: 'board-1',
+        logUuid: 'log-1',
+        isBoundToLog: false,
         edit: { ...edit, trim: { startMs: 0, endMs: 45_000 }, coverAtMs: 25_000, layers: [] },
         clipMs: 45_000,
         isCut: true,
@@ -183,7 +191,7 @@ describe('posting a large video', () => {
     expect([now().making, phone.released]).toEqual([{ percent: 100, canStop: false }, []]);
     await act(async () => phone.keep[0].done('one'));
     expect(phone.released).toEqual(['copy-1.mp4']);
-    expect(now().sent).toEqual({ id: 'one', edit, still: 'the cover' });
+    expect(now().sent).toMatchObject({ id: 'one', edit, still: 'the cover' });
     expect(phone.tracked).toMatchObject([
       ['Video Made Smaller', { outcome: 'made', from_mb: 513, to_mb: 100, clip_seconds: 45 }],
     ]);

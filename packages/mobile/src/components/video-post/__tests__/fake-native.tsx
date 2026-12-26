@@ -3,6 +3,8 @@ import { useEffect, type ReactNode, type Ref } from 'react';
 import type { CardActionRowProps } from '../../CardActionRow';
 import type { InsetGroupedActionRowProps } from '../../InsetGroupedActionRow';
 import type { SegmentedControlProps } from '../../SegmentedControl.types';
+import type { LogToPost } from '../use-log-to-post';
+import type { VideoPostTarget } from '../video-post-target';
 
 type AppPhase = 'active' | 'inactive' | 'background';
 type AppStateListener = (state: AppPhase) => void;
@@ -112,6 +114,7 @@ const Words = ({ children, testID, numberOfLines, adjustsFontSizeToFit }: WordsP
 );
 
 type Pressed = {
+  testID?: string;
   children?: ReactNode;
   hitSlop?: unknown;
   style?: Style | readonly Style[];
@@ -127,6 +130,7 @@ type Pressed = {
 };
 /** A right click is a long press, and the pointer going away is the finger leaving. */
 export const Pressable = ({
+  testID,
   children,
   hitSlop,
   style,
@@ -141,6 +145,7 @@ export const Pressable = ({
   onPressOut,
 }: Pressed) => (
   <button
+    data-testid={testID}
     role={accessibilityRole}
     aria-label={accessibilityLabel}
     data-style={JSON.stringify(flat(style))}
@@ -249,6 +254,22 @@ export const controls = {
   ReadableColumn: { ReadableColumn: Box },
   /** A climber without a board that fits. The row and its guess have a test of their own. */
   NoBoard: { useBoardToPost: () => ({ boardUuid: null, row: null, sheet: null }) },
+  /** A climber who has no log of the climb, on a server that finds one. What goes on which log is tested apart. */
+  NoLog: {
+    useLogToPost: (target: VideoPostTarget): LogToPost => {
+      const log = { uuid: null, audience: 'public', target } as const;
+      return {
+        target,
+        audience: 'public',
+        picker: null,
+        row: { on: { kind: 'waiting' }, onPress: null },
+        form: null,
+        isWaiting: false,
+        settle: async () => log,
+        sheet: null,
+      };
+    },
+  },
   InlineSheetError: {
     InlineSheetError: ({ message }: { message: string | null }) => (message ? <p role="alert">{message}</p> : null),
   },
