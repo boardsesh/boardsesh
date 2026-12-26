@@ -4,13 +4,9 @@ import { graphqlErrorRejectsUnknownInputField } from '@boardsesh/offline-sync';
 import { reportHandledError } from '../error-reporting';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../auth-store';
 import { offlineAwareRequest } from './offline-request';
+import { rejectsSelection } from './rejects-selection';
 
 const opinionFields = ['qualityEdited', 'difficultyEdited', 'opinionAt'] as const;
-
-function rejectsSelection(error: unknown, selection: string): boolean {
-  const response = (error as { response?: { errors?: { message?: string }[] } } | null)?.response;
-  return response?.errors?.some(({ message }) => message?.includes(`Cannot query field ${selection}`)) ?? false;
-}
 
 /**
  * A send that went straight to the server is not in SQLite, so the Climb later

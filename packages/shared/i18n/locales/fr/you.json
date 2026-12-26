@@ -294,7 +294,11 @@
         "tickTime": "Heure de chaque bloc",
         "tickTimeHint": "L'en-tête de la séance indique déjà quand tu as commencé et fini.",
         "restoreDefaults": "Rétablir les réglages par défaut"
-      }
+      },
+      "deleteVideos_one": "Sa vidéo disparaît de {{climb}} pour tout le monde. Pour la garder, change-la d’abord d’entrée.",
+      "deleteVideos_other": "Ses {{count}} vidéos disparaissent de {{climb}} pour tout le monde. Pour les garder, change-les d’abord d’entrée.",
+      "deleteAllVideos_one": "La vidéo qui y est liée disparaît de {{climb}} pour tout le monde. Pour la garder, change-la d’abord d’entrée.",
+      "deleteAllVideos_other": "Les {{count}} vidéos qui y sont liées disparaissent de {{climb}} pour tout le monde. Pour les garder, change-les d’abord d’entrée."
     },
     "boardLink": {
       "title": "Vos croix {{boardName}} manquent à l’appel ?",

@@ -20,6 +20,7 @@ describe('a video as a card shows it', () => {
         angle: 40,
         isMirror: false,
       },
+      logUuid: null,
       stage: { kind: 'live' },
       isMine: false,
       climber: { id: 'kim', displayName: 'Kim', avatarUrl: null },
@@ -31,6 +32,13 @@ describe('a video as a card shows it', () => {
       commentCount: 3,
       post: null,
     });
+  });
+
+  it('names its log, in the queue and on the server', () => {
+    expect(shownRow(row({ logUuid: 'log-1' })).logUuid).toBe('log-1');
+    expect(shownPost(post({ logUuid: 'log-1' })).logUuid).toBe('log-1');
+    // The server knows best: it can have found another.
+    expect(shownPost(post({ logUuid: 'log-1' }), myRow({ logUuid: 'log-2' })).logUuid).toBe('log-2');
   });
 
   it('is what the queue says about one the server has not answered about yet', () => {

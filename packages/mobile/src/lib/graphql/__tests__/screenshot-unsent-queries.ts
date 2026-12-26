@@ -197,6 +197,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'HoldHeatmap',
   'HoldOutlines',
   'IncomingFollowRequests',
+  'LogVideoCounts', // Asked when somebody taps Delete on a log, which no capture flow does.
   // Captures use a dev client: expo-updates is disabled, so no rollout lookup runs.
   'MobileReleaseStatus',
   'MyAppBugReports', // Only the user drawer's /bug-reports destination; no capture flow opens it.

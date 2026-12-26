@@ -175,7 +175,7 @@
   "post": {
     "post": "Pubblica",
     "everyone": "Lo vedono tutti",
-    "followers": "Solo i follower",
+    "followers": "Lo vedono solo i tuoi follower",
     "everyoneOn": "Tutti possono vedere questo video su {{climb}}.",
     "followersOn": "Solo i tuoi follower possono vedere questo video su {{climb}}.",
     "wall": "Chi può vedere questa Spraywall può vedere questo video.",
@@ -218,7 +218,12 @@
     "making": "Creazione di una copia più leggera da caricare, {{percent}}%. Tieni aperto Boardsesh.",
     "makingSpoken": "Creazione di una copia più leggera da caricare. Tieni aperto Boardsesh.",
     "notSmaller": "Non siamo riusciti a ridurre abbastanza questo video per caricarlo. Scegli una parte più corta e riprova.",
-    "failed": "Non è stato pubblicato. Riprova."
+    "failed": "Non è stato pubblicato. Riprova.",
+    "onlyYou": "Lo vedi solo tu",
+    "onlyYouOn": "Solo tu puoi vedere questo video su {{climb}}.",
+    "likeLog": "Chi vede la tua registrazione può vedere questo video su {{climb}}.",
+    "sameAsLog": "Come la tua registrazione.",
+    "changeWho": "Cambia chi vede la registrazione e il video"
   },
   "editor": {
     "title": "Modifica",
@@ -348,7 +353,8 @@
     "captionNote": "Su Instagram la didascalia parte vuota. Quando il tuo video è aperto lì, torna qui, tocca «Copia didascalia» e incollala su Instagram.",
     "captionNoteAndroid": "Su Instagram la didascalia parte vuota. Copiamo questa all’apertura, così puoi incollarla lì.",
     "addLink": "Aggiungi il link del reel",
-    "linkAdded": "Link aggiunto"
+    "linkAdded": "Link aggiunto",
+    "liveOnlyYou": "È sul blocco. Lo vedi solo tu."
   },
   "link": {
     "title": "Aggiungi il link di un reel",
@@ -417,7 +423,11 @@
     "openClimb": "Apri il blocco",
     "openGym": "Apri {{gym}}",
     "like": "Mi piace",
-    "likeOffline": "Sei offline. Per mettere mi piace serve segnale."
+    "likeOffline": "Sei offline. Per mettere mi piace serve segnale.",
+    "onlyYou": "Solo tu",
+    "followers": "Follower",
+    "deleteBodyLog": "Sparisce da {{climb}} per tutti. La tua registrazione resta, con i suoi like e commenti. Il tuo reel e il tuo originale restano.",
+    "stopBodyLog": "Non andrà su {{climb}}. La tua registrazione e il video nelle tue foto restano."
   },
   "place": {
     "which": "Quale pannello?",
@@ -890,5 +900,37 @@
     "unlogged_other": "{{count}} ripetizioni non sono nel tuo diario",
     "logSend": "Registra",
     "openSaved": "Apre i video di questo blocco"
+  },
+  "log": {
+    "which": "Quale registrazione?",
+    "change": "Cambia registrazione",
+    "new": "Nuova registrazione",
+    "newAt": "Nuova registrazione · {{angle}}°",
+    "newLine": "A {{angle}}°",
+    "newSaves": "Va nel tuo diario quando pubblichi",
+    "yours": "Il tuo diario",
+    "fits": "Lo metteremo sulla registrazione giusta.",
+    "cameFrom": "Va sulla registrazione da cui arrivi.",
+    "inLogbook": "{{when}} · Nel tuo diario",
+    "beingSaved": "Salvataggio in corso",
+    "resultAt": "{{result}} · {{angle}}°",
+    "when": "{{day}}, {{time}}",
+    "howItWent": "Com’è andata",
+    "flash": "Flash",
+    "sent": "Chiuso",
+    "attempt": "Tentativo",
+    "tries": "Tentativi",
+    "older": "Mostra registrazioni precedenti",
+    "loading": "Caricamento delle tue registrazioni",
+    "failed": "Le tue registrazioni non si sono caricate. Controlla il segnale.",
+    "saving": "Salvataggio della registrazione",
+    "none": "Non hai ancora registrato questo blocco. Registralo prima, poi sceglilo qui.",
+    "notSaved": "La tua registrazione non è stata salvata, quindi il video non è pubblicato. Riprova.",
+    "needsGrade": "Questo blocco non ha ancora un grado. Registra prima la tua ripetizione con un grado, poi pubblica il video su quella.",
+    "cantGo": "Questo video non può andare su quella registrazione. Scegline un’altra.",
+    "whoTitle": "Farlo vedere a più persone?",
+    "opensEveryone": "Tutti possono vedere quella registrazione, quindi tutti potranno vedere questo video.",
+    "opensFollowers": "I tuoi follower possono vedere quella registrazione, quindi potranno vedere questo video.",
+    "opensUnknown": "Non siamo riusciti a controllare chi vede quella registrazione. Chi la vede potrà vedere questo video."
   }
 }

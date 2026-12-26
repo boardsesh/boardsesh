@@ -175,7 +175,7 @@
   "post": {
     "post": "Publier",
     "everyone": "Visible par tous",
-    "followers": "Pour tes abonnés",
+    "followers": "Visible par tes abonnés seulement",
     "everyoneOn": "Tout le monde peut voir cette vidéo sur {{climb}}.",
     "followersOn": "Seuls tes abonnés peuvent voir cette vidéo sur {{climb}}.",
     "wall": "Toute personne qui voit ce Spraywall peut voir cette vidéo.",
@@ -218,7 +218,12 @@
     "making": "Création d’une copie plus légère à envoyer, {{percent}} %. Garde Boardsesh ouvert.",
     "makingSpoken": "Création d’une copie plus légère à envoyer. Garde Boardsesh ouvert.",
     "notSmaller": "On n’a pas réussi à assez alléger cette vidéo pour l’envoyer. Choisis un passage plus court, puis réessaie.",
-    "failed": "La publication n’a pas marché. Réessaie."
+    "failed": "La publication n’a pas marché. Réessaie.",
+    "onlyYou": "Visible par toi seulement",
+    "onlyYouOn": "Il n’y a que toi qui peux voir cette vidéo sur {{climb}}.",
+    "likeLog": "Les personnes qui voient ton entrée pourront voir cette vidéo sur {{climb}}.",
+    "sameAsLog": "Comme ton entrée.",
+    "changeWho": "Change qui voit l’entrée et la vidéo"
   },
   "editor": {
     "title": "Modifier",
@@ -348,7 +353,8 @@
     "captionNote": "Dans Instagram, la légende est vide au départ. Une fois ta vidéo ouverte là-bas, reviens, appuie sur « Copier la légende », puis colle-la dans Instagram.",
     "captionNoteAndroid": "Dans Instagram, la légende est vide au départ. On copie celle-ci à l’ouverture, tu n’as plus qu’à la coller.",
     "addLink": "Ajouter le lien du reel",
-    "linkAdded": "Lien ajouté"
+    "linkAdded": "Lien ajouté",
+    "liveOnlyYou": "Elle est sur le bloc. Il n’y a que toi qui peux la voir."
   },
   "link": {
     "title": "Ajouter le lien d’un reel",
@@ -417,7 +423,11 @@
     "openClimb": "Ouvrir le bloc",
     "openGym": "Ouvrir {{gym}}",
     "like": "J’aime",
-    "likeOffline": "Tu es hors ligne. Il faut du réseau pour aimer une vidéo."
+    "likeOffline": "Tu es hors ligne. Il faut du réseau pour aimer une vidéo.",
+    "onlyYou": "Toi seulement",
+    "followers": "Abonnés",
+    "deleteBodyLog": "Elle disparaît de {{climb}} pour tout le monde. Ton entrée reste, avec ses likes et ses commentaires. Ton reel et ton original restent.",
+    "stopBodyLog": "Elle n’ira pas sur {{climb}}. Ton entrée et la vidéo de tes photos restent."
   },
   "place": {
     "which": "Quelle board ?",
@@ -890,5 +900,37 @@
     "unlogged_other": "{{count}} croix ne sont pas dans ton carnet",
     "logSend": "Enregistrer",
     "openSaved": "Ouvre les vidéos de ce bloc"
+  },
+  "log": {
+    "which": "Quelle entrée ?",
+    "change": "Changer d’entrée",
+    "new": "Nouvelle entrée",
+    "newAt": "Nouvelle entrée · {{angle}}°",
+    "newLine": "À {{angle}}°",
+    "newSaves": "S’ajoute à ton carnet quand tu publies",
+    "yours": "Ton carnet",
+    "fits": "On la mettra sur l’entrée qui correspond.",
+    "cameFrom": "Elle va sur l’entrée d’où tu viens.",
+    "inLogbook": "{{when}} · Dans ton carnet",
+    "beingSaved": "Enregistrement en cours",
+    "resultAt": "{{result}} · {{angle}}°",
+    "when": "{{day}}, {{time}}",
+    "howItWent": "Résultat",
+    "flash": "Flash",
+    "sent": "Enchaîné",
+    "attempt": "Essai",
+    "tries": "Essais",
+    "older": "Voir les entrées plus anciennes",
+    "loading": "Chargement de tes entrées",
+    "failed": "Tes entrées n’ont pas chargé. Vérifie ton réseau.",
+    "saving": "Enregistrement de l’entrée",
+    "none": "Ce bloc n’est pas encore dans ton carnet. Ajoute-le d’abord, puis choisis-le ici.",
+    "notSaved": "Ton entrée n’a pas été enregistrée, donc ta vidéo n’est pas publiée. Réessaie.",
+    "needsGrade": "Ce bloc n’a pas encore de cotation. Note d’abord ta croix avec une cotation, puis publie ta vidéo sur cette entrée.",
+    "cantGo": "Cette vidéo ne peut pas aller sur cette entrée. Choisis-en une autre.",
+    "whoTitle": "La montrer à plus de monde ?",
+    "opensEveryone": "Tout le monde peut voir cette entrée, donc tout le monde pourra voir cette vidéo.",
+    "opensFollowers": "Tes abonnés peuvent voir cette entrée, donc ils pourront voir cette vidéo.",
+    "opensUnknown": "On n’a pas pu vérifier qui voit cette entrée. Les personnes qui la voient pourront voir cette vidéo."
   }
 }

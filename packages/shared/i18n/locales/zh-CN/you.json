@@ -294,7 +294,11 @@
         "tickTime": "每条线路的时间",
         "tickTimeHint": "活动标题已经显示你开始和结束的时间。",
         "restoreDefaults": "恢复默认"
-      }
+      },
+      "deleteVideos_one": "所有人都不会再在 {{climb}} 看到它的视频。想保留视频，请先更换它所在的记录。",
+      "deleteVideos_other": "所有人都不会再在 {{climb}} 看到它的 {{count}} 段视频。想保留视频，请先更换它们所在的记录。",
+      "deleteAllVideos_one": "所有人都不会再在 {{climb}} 看到这些记录上的视频。想保留视频，请先更换它所在的记录。",
+      "deleteAllVideos_other": "所有人都不会再在 {{climb}} 看到这些记录上的 {{count}} 段视频。想保留视频，请先更换它们所在的记录。"
     },
     "boardLink": {
       "title": "找不到你的 {{boardName}} 完攀？",

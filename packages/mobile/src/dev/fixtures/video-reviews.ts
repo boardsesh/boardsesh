@@ -34,6 +34,7 @@ export function reviewItem({
       difficulty: '7a/V6',
       angle: 40,
       isMirror: false,
+      logUuid: null,
       state: 'READY',
       failure: null,
       isMine: false,

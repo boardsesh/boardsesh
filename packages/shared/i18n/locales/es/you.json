@@ -294,7 +294,11 @@
         "tickTime": "Hora de cada bloque",
         "tickTimeHint": "La cabecera de la sesión ya muestra cuándo empezaste y terminaste.",
         "restoreDefaults": "Restablecer"
-      }
+      },
+      "deleteVideos_one": "Su vídeo se quita de {{climb}} para todo el mundo. Para conservarlo, cámbialo antes de registro.",
+      "deleteVideos_other": "Sus {{count}} vídeos se quitan de {{climb}} para todo el mundo. Para conservarlos, cámbialos antes de registro.",
+      "deleteAllVideos_one": "El vídeo que llevan se quita de {{climb}} para todo el mundo. Para conservarlo, cámbialo antes de registro.",
+      "deleteAllVideos_other": "Los {{count}} vídeos que llevan se quitan de {{climb}} para todo el mundo. Para conservarlos, cámbialos antes de registro."
     },
     "boardLink": {
       "title": "¿Te faltan tus encadenes de {{boardName}}?",

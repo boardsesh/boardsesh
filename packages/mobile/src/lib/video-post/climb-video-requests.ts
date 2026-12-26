@@ -14,6 +14,7 @@ import {
   GET_USER_VIDEOS,
   POST_CLIMB_VIDEO,
   SET_CLIMB_VIDEO_BOARD,
+  SET_CLIMB_VIDEO_LOG,
   type ClimbVideo as SchemaClimbVideo,
   type ClimbVideoAccess as SchemaClimbVideoAccess,
   type ClimbVideoBoardChoices as SchemaClimbVideoBoardChoices,
@@ -25,6 +26,7 @@ import {
 import { videoCommentCounts } from '../climb-videos/video-comment-counts';
 import { videoLikes } from '../climb-videos/video-likes';
 import { getHttpClient } from '../graphql/client';
+import { askForVideos } from './ask-for-videos';
 import type { ServerAnswer } from './server-answer';
 
 export type { ClimbVideoFailure, ClimbVideoState } from '@boardsesh/graphql/operations/climb-videos';
@@ -35,10 +37,13 @@ export type {
 } from '@boardsesh/graphql/operations/climb-video-reports';
 
 /**
- * Every field is sent, also one without a value: the same post again has to be the same input. The board is
- * no part of that, and goes along only when there is one.
+ * Every field is sent, also one without a value: the same post again has to be the same input. The board and
+ * the log are no part of that, and go along only when there is one.
  */
-export type PostClimbVideoInput = ServerAnswer<Omit<SchemaPostClimbVideoInput, 'boardUuid'>> & { boardUuid?: string };
+export type PostClimbVideoInput = ServerAnswer<Omit<SchemaPostClimbVideoInput, 'boardUuid' | 'tickUuid'>> & {
+  boardUuid?: string;
+  tickUuid?: string;
+};
 export type ClimbVideoUpload = ServerAnswer<SchemaClimbVideoUpload>;
 /** Anyone but its own climber only ever sees one that is `READY`. */
 export type ClimbVideo = ServerAnswer<SchemaClimbVideo>;
@@ -89,7 +94,7 @@ function listening() {
 /** The climber's own unfinished ones first, then newest first. 50 at most. */
 export async function climbVideos(boardName: string, climbUuid: string): Promise<readonly ClimbVideo[]> {
   const hear = listening();
-  const answer = await getHttpClient().request<{ climbVideos: readonly ClimbVideo[] }>(GET_CLIMB_VIDEOS, {
+  const answer = await askForVideos<{ climbVideos: readonly ClimbVideo[] }>(GET_CLIMB_VIDEOS, {
     boardName,
     climbUuid,
   });
@@ -99,7 +104,7 @@ export async function climbVideos(boardName: string, climbUuid: string): Promise
 /** In the same order. */
 export async function userVideos(userId: string, limit: number, offset: number): Promise<readonly ClimbVideo[]> {
   const hear = listening();
-  const answer = await getHttpClient().request<{ userVideos: readonly ClimbVideo[] }>(GET_USER_VIDEOS, {
+  const answer = await askForVideos<{ userVideos: readonly ClimbVideo[] }>(GET_USER_VIDEOS, {
     userId,
     limit,
     offset,
@@ -110,7 +115,7 @@ export async function userVideos(userId: string, limit: number, offset: number):
 /** Null when there is nothing to show this climber, whatever the reason. Their own is there in every state. */
 export async function climbVideo(id: string): Promise<ClimbVideo | null> {
   const hear = listening();
-  const answer = await getHttpClient().request<{ climbVideo: ClimbVideo | null }>(GET_CLIMB_VIDEO, { id });
+  const answer = await askForVideos<{ climbVideo: ClimbVideo | null }>(GET_CLIMB_VIDEO, { id });
   hear(answer.climbVideo ? [answer.climbVideo] : []);
   return answer.climbVideo;
 }
@@ -125,7 +130,7 @@ export async function climbVideoFeed(
   first?: number,
 ): Promise<ClimbVideoFeed> {
   const askedAt = videoLikes.now();
-  const answer = await getHttpClient().request<{ climbVideoFeed: ClimbVideoFeed }>(GET_CLIMB_VIDEO_FEED, {
+  const answer = await askForVideos<{ climbVideoFeed: ClimbVideoFeed }>(GET_CLIMB_VIDEO_FEED, {
     ...board,
     first,
     after,
@@ -177,9 +182,15 @@ export async function climbVideoBoards(
 
 /** Null takes the board off. So does one the server no longer takes, so go by the board in the answer. */
 export async function setClimbVideoBoard(id: string, boardUuid: string | null): Promise<ClimbVideo> {
-  const answer = await getHttpClient().request<{ setClimbVideoBoard: ClimbVideo }>(SET_CLIMB_VIDEO_BOARD, {
+  const answer = await askForVideos<{ setClimbVideoBoard: ClimbVideo }>(SET_CLIMB_VIDEO_BOARD, {
     id,
     boardUuid,
   });
   return answer.setClimbVideoBoard;
+}
+
+/** Puts a video on another log of theirs of the same climb. Who can read that log can watch it from then on. */
+export async function setClimbVideoLog(id: string, tickUuid: string): Promise<ClimbVideo> {
+  const answer = await askForVideos<{ setClimbVideoLog: ClimbVideo }>(SET_CLIMB_VIDEO_LOG, { id, tickUuid });
+  return answer.setClimbVideoLog;
 }

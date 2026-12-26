@@ -18,6 +18,7 @@ import {
 } from '@boardsesh/graphql/operations/climb-video-reports';
 import { getHttpClient } from '../graphql/client';
 import type { ServerAnswer } from './server-answer';
+import { askForVideos } from './ask-for-videos';
 
 export type { ClimbVideoDecision, ClimbVideoReportOutcome } from '@boardsesh/graphql/operations/climb-video-reports';
 
@@ -53,7 +54,7 @@ export async function removeClimbVideoFromWall(id: string): Promise<boolean> {
 
 /** For admins. The one that waits longest first. */
 export async function climbVideoReports(limit: number, cursor: string | null): Promise<ClimbVideoReviewPage> {
-  const answer = await getHttpClient().request<{ climbVideoReports: ClimbVideoReviewPage }>(GET_CLIMB_VIDEO_REPORTS, {
+  const answer = await askForVideos<{ climbVideoReports: ClimbVideoReviewPage }>(GET_CLIMB_VIDEO_REPORTS, {
     limit,
     cursor,
   });

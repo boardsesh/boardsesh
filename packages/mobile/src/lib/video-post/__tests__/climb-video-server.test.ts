@@ -14,6 +14,8 @@ const post: VideoPost = {
   owner: 'alex',
   climb: { ...CLIMB, isMirror: true },
   boardUuid: null,
+  logUuid: null,
+  isBoundToLog: false,
   edit: { ...moveTrim(defaultEdit(20_000), 20_000, 'end', 12_000), muted: true },
   clipMs: 20_000,
   file: 'video-1.mp4',
@@ -64,6 +66,48 @@ describe('asking to post', () => {
     expect(requests.postClimbVideo.mock.calls[0]?.[0]).not.toHaveProperty('boardUuid');
     await climbVideoServer.post({ ...post, boardUuid: 'board-1' });
     expect(requests.postClimbVideo).toHaveBeenLastCalledWith({ ...input, boardUuid: 'board-1' });
+  });
+
+  describe('on a log', () => {
+    const onLog = { ...post, logUuid: 'log-1' };
+    const names = () => requests.postClimbVideo.mock.calls.map(([input]) => input.tickUuid);
+    /** What GraphQL says about an input field that it never heard of. */
+    const olderServer = Object.assign(new Error('refused'), {
+      response: {
+        errors: [
+          {
+            message:
+              'Variable "$input" got invalid value; Field "tickUuid" is not defined by type "PostClimbVideoInput".',
+          },
+        ],
+      },
+    });
+
+    it('names the log when there is one', async () => {
+      requests.postClimbVideo.mockResolvedValue(upload);
+      await climbVideoServer.post(onLog);
+      await climbVideoServer.post(post);
+      expect(names()).toEqual(['log-1', undefined]);
+      expect(requests.postClimbVideo.mock.calls[1][0]).not.toHaveProperty('tickUuid');
+    });
+
+    it('goes without it to a server that knows no logs', async () => {
+      requests.postClimbVideo.mockRejectedValueOnce(olderServer).mockResolvedValue(upload);
+      await climbVideoServer.post(onLog);
+      expect(names()).toEqual(['log-1', undefined]);
+    });
+
+    it('never does that with a log that not everyone can see: that server would show it to all', async () => {
+      requests.postClimbVideo.mockRejectedValue(olderServer);
+      await expect(climbVideoServer.post({ ...onLog, isBoundToLog: true })).rejects.toBe(olderServer);
+      expect(names()).toEqual(['log-1']);
+    });
+
+    it('tries nothing else after any other answer', async () => {
+      requests.postClimbVideo.mockRejectedValue(serverError('CLIMB_VIDEO_LIMIT'));
+      await expect(climbVideoServer.post(onLog)).rejects.toThrow('refused');
+      expect(names()).toEqual(['log-1']);
+    });
   });
 
   it.each([

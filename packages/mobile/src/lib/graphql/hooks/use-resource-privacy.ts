@@ -7,14 +7,13 @@ import {
   DECLINE_RESOURCE_ACCESS,
   CANCEL_RESOURCE_ACCESS_REQUEST,
   INVITE_RESOURCE_MEMBER,
-  GET_CONTENT_AUDIENCE,
   GET_RESOURCE_PRIVACY,
   UPDATE_RESOURCE_PRIVACY,
-  type PrivacyContentAudience,
   type PrivacyContentType,
   type ResourcePrivacySettings,
 } from '@boardsesh/graphql/operations/privacy';
 import { getHttpClient } from '../client';
+import { contentAudience } from '../content-audience';
 import { FRIENDS_BOARDS_QUERY_KEY } from './use-friends-boards';
 import { BOARDS_BY_SERIAL_NUMBERS_QUERY_KEY, useProfile } from './index';
 import { usePrivacySettings } from './use-privacy';
@@ -26,14 +25,7 @@ export function useContentAudience(entityType: PrivacyContentType, entityId?: st
   const { data: profile } = useProfile();
   return useQuery({
     queryKey: ['contentAudience', profile?.id, settings?.privacyRevision, entityType, entityId],
-    queryFn: async ({ signal }) =>
-      (
-        await getHttpClient().request<{ contentAudience: PrivacyContentAudience }>({
-          document: GET_CONTENT_AUDIENCE,
-          variables: { entityType, entityId },
-          signal,
-        })
-      ).contentAudience,
+    queryFn: ({ signal }) => contentAudience(entityType, entityId ?? '', signal),
     enabled: settings?.enabled === true && !!entityId,
   });
 }

@@ -294,7 +294,11 @@
         "tickTime": "Ora di ogni blocco",
         "tickTimeHint": "L'intestazione della session mostra già quando hai iniziato e finito.",
         "restoreDefaults": "Ripristina predefiniti"
-      }
+      },
+      "deleteVideos_one": "Il suo video sparisce da {{climb}} per tutti. Per tenerlo, cambia prima la sua registrazione.",
+      "deleteVideos_other": "I suoi {{count}} video spariscono da {{climb}} per tutti. Per tenerli, cambia prima la loro registrazione.",
+      "deleteAllVideos_one": "Il video collegato sparisce da {{climb}} per tutti. Per tenerlo, cambia prima la sua registrazione.",
+      "deleteAllVideos_other": "I {{count}} video collegati spariscono da {{climb}} per tutti. Per tenerli, cambia prima la loro registrazione."
     },
     "boardLink": {
       "title": "Ti mancano le ripetizioni su {{boardName}}?",

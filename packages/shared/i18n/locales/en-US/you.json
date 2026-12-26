@@ -294,7 +294,11 @@
         "tickTime": "Time of each climb",
         "tickTimeHint": "The session header already shows when you started and stopped.",
         "restoreDefaults": "Restore defaults"
-      }
+      },
+      "deleteVideos_one": "Its video comes off {{climb}} for everyone. To keep it, change its log first.",
+      "deleteVideos_other": "Its {{count}} videos come off {{climb}} for everyone. To keep them, change their log first.",
+      "deleteAllVideos_one": "The video on them comes off {{climb}} for everyone. To keep it, change its log first.",
+      "deleteAllVideos_other": "The {{count}} videos on them come off {{climb}} for everyone. To keep them, change their log first."
     },
     "boardLink": {
       "title": "Missing your {{boardName}} sends?",

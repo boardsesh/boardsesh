@@ -9,6 +9,8 @@ const saved: VideoPost = {
   owner: 'alex',
   climb: { boardName: 'kilter', uuid: 'climb-1', name: 'Floats Your Boat', angle: 40, isMirror: false },
   boardUuid: 'board-1',
+  logUuid: '9f2504e0-4f89-41d3-9a0c-0305e82c3301',
+  isBoundToLog: true,
   edit: defaultEdit(20_000),
   clipMs: 20_000,
   file: '3f2504e0-4f89-41d3-9a0c-0305e82c3301.mov',
@@ -53,6 +55,19 @@ describe('parseVideoPosts', () => {
     const { boardUuid: _named, ...older } = saved;
     const stored = boardUuid === 'no' ? older : { ...saved, boardUuid };
     expect(parseAll(stored)).toEqual({ posts: [{ ...saved, boardUuid: null }], unread: [] });
+  });
+
+  it.each([['no'], [''], [7], [null], ['temp-1']])(
+    'still sends one with %j for a log, for the server to find it',
+    (logUuid) => {
+      const { logUuid: _named, isBoundToLog: _bound, ...older } = saved;
+      const stored = logUuid === 'no' ? older : { ...older, logUuid };
+      expect(parseAll(stored)).toEqual({ posts: [{ ...saved, logUuid: null, isBoundToLog: false }], unread: [] });
+    },
+  );
+
+  it('stays version 1, so an app from before logs can still send what this one saved', () => {
+    expect(saved.version).toBe(1);
   });
 
   it.each([
