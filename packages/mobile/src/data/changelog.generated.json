@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-26T13:53:53.436Z",
+  "generatedAt": "2026-12-26T14:26:05.085Z",
   "entries": [
+    {
+      "prNumber": 9329,
+      "category": "fixed",
+      "title": "A saved attempt always knows its video was posted, so your logbook doesn't count it twice",
+      "mergedAt": "2026-12-26T14:11:26Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9329"
+    },
     {
       "prNumber": 9311,
       "category": "fixed",
@@ -12518,6 +12525,17 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-26T13:24:49Z",
+      "sha": "b0aee06e31463fadbf9849bb743b6947e2b4dd1e",
+      "platforms": [
+        "android"
+      ],
+      "fingerprints": {
+        "android": "e18b6cef123ac9c435f8851bbc714c75c4cee1ff"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-26T10:50:51Z",
