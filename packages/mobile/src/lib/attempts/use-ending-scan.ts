@@ -12,7 +12,7 @@ export { reviewEnding, type Ending } from './review-groups';
 
 type Reading = {
   sourceRevision?: number;
-  state: 'checked' | 'skipped' | 'interrupted';
+  state: 'checked' | 'skipped' | 'interrupted' | 'cooling';
   bystander: boolean;
   hint?: Ending;
 };
@@ -30,7 +30,7 @@ function currentReadings(clips: readonly ReviewClip[], results?: Results) {
   const hints = new Map<string, Ending>();
   const visited = new Set<string>();
   const skipped = new Set<string>();
-  const interrupted = new Set<string>();
+  const interrupted = new Map<string, 'interrupted' | 'cooling'>();
   const bystanders = new Set<string>();
   for (const clip of clips) {
     const reading = results?.readings.get(clip.id);
@@ -48,7 +48,7 @@ function currentReadings(clips: readonly ReviewClip[], results?: Results) {
     } else if (reading.state === 'skipped') {
       skipped.add(clip.id);
     } else {
-      interrupted.add(clip.id);
+      interrupted.set(clip.id, reading.state);
     }
   }
   return { hints, visited, skipped, interrupted, bystanders };
@@ -200,12 +200,24 @@ export function useEndingScan(
         if (!current()) {
           break;
         }
+        if (reading === 'cooling') {
+          // No new evidence about this version. Keep the verified replay and
+          // any earlier bystander warning through another tap while still hot.
+          readings.set(clip.id, {
+            sourceRevision: clip.sourceRevision,
+            state: 'cooling',
+            bystander: checked.bystanders.has(clip.id),
+            hint: previous,
+          });
+          setResults({ owner: archive, readings: new Map(readings) });
+          break;
+        }
         const raw = reading?.raw;
         const bystander =
           checked.bystanders.has(clip.id) || raw?.reviewOnlyInterrupted === 1 || raw?.reviewOnlyStartMs !== undefined;
         let state: Reading['state'] = reading?.verified ? 'checked' : 'skipped';
         if (raw?.unavailable === 1) {
-          state = 'interrupted';
+          state = raw.cooling === 1 ? 'cooling' : 'interrupted';
         }
         let hint = raw && reviewEnding(raw, clip.durationMs);
         if (checked.bystanders.has(clip.id) && raw?.reviewOnlyStartMs === undefined) {
@@ -215,12 +227,12 @@ export function useEndingScan(
           // A failed check must never restore a logged answer after a bystander warning.
           // Keep the warning alone. The current video may have different timings.
           hint = previous || hint ? { priority: 'check', needsConfirmation: true } : null;
-        } else if (state === 'interrupted' && hint?.priority !== 'check') {
+        } else if (raw?.unavailable === 1 && hint?.priority !== 'check') {
           hint = previous;
         }
         readings.set(clip.id, { sourceRevision: clip.sourceRevision, state, bystander, hint: hint ?? undefined });
         setResults({ owner: archive, readings: new Map(readings) });
-        if (state === 'interrupted') {
+        if (raw?.unavailable === 1) {
           break;
         }
       }
@@ -234,13 +246,15 @@ export function useEndingScan(
   if (!available || !archive.current() || (!readable.length && !trims)) {
     return undefined;
   }
+  const paused = running ? undefined : remaining.find(({ id }) => checked.interrupted.has(id));
   return {
     running,
     isRunning: () => request.current !== null,
     start,
     stop,
     enabled,
-    interrupted: !running && remaining.some(({ id }) => checked.interrupted.has(id)),
+    interrupted: !!paused,
+    cooling: !!paused && checked.interrupted.get(paused.id) === 'cooling',
     trims,
     hints,
     defaults,

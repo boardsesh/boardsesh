@@ -72,8 +72,34 @@ import Vision
         }
     }
 
+    private static func cooling() async throws {
+        for heat: ProcessInfo.ThermalState in [.nominal, .fair, .serious, .critical] {
+            let trim = try AttemptEnding.canSample(heat, optionalScan: true)
+            precondition(trim == (heat == .nominal || heat == .fair))
+            if heat != .critical {
+                let finish = try AttemptEnding.canSample(heat, optionalScan: false)
+                precondition(finish)
+            }
+        }
+        for sawPair in [false, true] {
+            let result = await EndingScanner.result(for: Task {
+                _ = try AttemptEnding.canSample(.critical, optionalScan: false, sawPair: sawPair)
+                fatalError("Critical heat must pause an unfinished ending")
+            })
+            var expected = ["unavailable": 1.0, "cooling": 1.0]
+            if sawPair { expected["reviewOnlyInterrupted"] = 1 }
+            precondition(result == expected)
+        }
+        let partial = try AttemptEnding.reviewPasses { reflected in
+            if reflected { throw PoseError.cooling(sawPair: false) }
+            return SendPreview(anchor: 7, reason: "test", features: nil, score: 0.65)
+        }
+        precondition(partial == ["unavailable": 1, "cooling": 1, "anchorMs": 7000, "rank": 0.65])
+    }
+
     static func main() async throws {
         try orientations()
+        try await cooling()
         try reviewPasses()
         try WideFinishTests.run()
         try AttemptTrimTests.run()

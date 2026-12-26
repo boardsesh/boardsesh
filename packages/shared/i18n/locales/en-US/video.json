@@ -868,6 +868,7 @@
     "retryScan": "Try again",
     "photosSkipped": "Couldn’t scan {{number}} from Photos. If they’re in iCloud, open them on this iPhone and try again.",
     "scanInterrupted": "Checking stopped at {{checked}}/{{total}}. You can still review each video yourself.",
+    "scanCooling": "Paused at {{checked}}/{{total}}. Let your iPhone cool down, then try again.",
     "watchSends": "Review possible sends ({{number}})",
     "scanNote": "Look for possible sends and replay the last move. Some videos also get a suggested trim.",
     "endingFound": "Tap the video to replay the finish.",

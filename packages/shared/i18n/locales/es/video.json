@@ -868,6 +868,7 @@
     "retryScan": "Volver a intentarlo",
     "photosSkipped": "Vídeos sin analizar en Fotos ({{number}}). Si están en iCloud, ábrelos en este iPhone y vuelve a intentarlo.",
     "scanInterrupted": "La revisión se detuvo en {{checked}}/{{total}}. Puedes seguir revisando cada vídeo por tu cuenta.",
+    "scanCooling": "Revisión en pausa ({{checked}}/{{total}}). Espera a que se enfríe el iPhone y vuelve a intentarlo.",
     "watchSends": "Revisar posibles encadenes ({{number}})",
     "scanNote": "Localiza posibles encadenes y vuelve a ver el último movimiento. Algunos vídeos también tienen un recorte sugerido.",
     "endingFound": "Toca el vídeo para volver a ver el final.",
