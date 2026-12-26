@@ -139,6 +139,20 @@ enum LongRecordingTests {
         precondition(nearEnd["trimStartMs"] == 381000 && nearEnd["trimEndMs"] == 418000)
         precondition(nearEnd["rank"] == 0.9 && ranges.count == 1)
 
+        // Only a high score on the verified earlier effort can affect priority.
+        // Keep the trim and discard every field from the weak camera pickup.
+        let weak = ["anchorMs": 414000.0, "rank": 0.2]
+        for score in [0.0, 0.799, 0.8, 1.0, 1.1, .infinity, .nan] {
+            let count = ranges.count
+            let candidate = try AttemptTrim.suggest(weak, ending: ending, duration: duration, detail: {
+                let detail = read($0, $1)
+                return AttemptTrim.Detail(frames: detail.frames, release: detail.release, score: score)
+            }) { lead }
+            var expected = cut
+            if score == 0.8 || score == 1 { expected["earlierSupport"] = 1 }
+            precondition(candidate == expected && ranges.count == count + 1)
+        }
+
         // An unrelated person, another climb, or an incomplete track rules out the edit.
         for incomplete in [Array(ending.dropFirst(2)), Array(ending.dropLast())] {
             let result = try AttemptTrim.suggest([:], ending: incomplete, duration: duration, detail: read) {
@@ -156,7 +170,7 @@ enum LongRecordingTests {
         let previous = ["anchorMs": 414000.0]
         let mismatched = try AttemptTrim.suggest(previous, ending: ending, duration: duration, detail: {
             let frames = read($0, $1).frames
-            return AttemptTrim.Detail(frames: frames, release: release + 2)
+            return AttemptTrim.Detail(frames: frames, release: release + 2, score: 1)
         }) { lead }
         precondition(mismatched == previous)
         for retry: AttemptTrim.ReadDetail in [{ _, _ in nil }, { _, _ in throw PoseError.unreadableVideo }] {

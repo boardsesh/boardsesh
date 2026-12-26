@@ -6,6 +6,7 @@ nonisolated enum AttemptTrim {
   struct Detail {
     let frames: [PoseFrame]
     let release: Double
+    var score: Double? = nil
   }
   typealias ReadDetail = (_ start: Double, _ stop: Double) throws -> Detail?
 
@@ -59,9 +60,11 @@ nonisolated enum AttemptTrim {
       guard let refined = observations(lead: prefix, ending: dense.frames, duration: stop),
         let cut = bounds(lead: prefix, ending: dense.frames, samples: refined, release: release,
                          observedUntil: stop, duration: duration) else { return result }
-      // No score or automatic answer for an earlier effort. Its release time
-      // belongs to the original movie, just like the editable bounds.
-      return proposal(["trimReleaseMs": (release * 1000).rounded()], cut: cut)
+      // Only flag a validated earlier cut. Never carry over the ending's
+      // rank or anchor, which may describe someone picking up the camera.
+      var hint = ["trimReleaseMs": (release * 1000).rounded()]
+      if let score = dense.score, (0.8...1).contains(score) { hint["earlierSupport"] = 1 }
+      return proposal(hint, cut: cut)
     } catch is CancellationError {
       throw CancellationError()
     } catch {

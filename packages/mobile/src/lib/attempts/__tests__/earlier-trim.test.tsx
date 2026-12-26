@@ -41,6 +41,7 @@ const clip: ReviewClip = {
   outcome: null,
 };
 const earlier = { trimStartMs: 191_000, trimReleaseMs: 212_125, trimEndMs: 214_625 };
+const supported = { ...earlier, earlierSupport: 1 } as const;
 const trim = { startMs: earlier.trimStartMs, endMs: earlier.trimEndMs };
 const manual = { priority: 'check', needsConfirmation: true };
 
@@ -69,6 +70,47 @@ it.each(['send', 'try'] as const)(
     expect(toSave(answered).get(clip.id)).toEqual({ project: clip.project, outcome, trim });
   },
 );
+
+it.each(['send', 'try', 'absent'] as const)(
+  'prioritises an earlier finish with a %s log, without preselecting an answer or edit',
+  async (outcome) => {
+    const logs = outcome === 'absent' ? undefined : new Map([[clip.id, { source: 'log', outcome } as const]]);
+    scan.mockResolvedValueOnce(supported);
+    const { result } = renderHook(() => useEndingScan(archive, [clip], true, logs));
+    await act(async () => result.current?.start());
+    const conflict = outcome === 'try';
+    expect(result.current?.hints.get(clip.id)).toMatchObject({
+      priority: conflict ? 'check' : 'possible',
+      needsConfirmation: true,
+      loop: [208.625, 213.625],
+      trim,
+    });
+    expect(result.current?.likely).toEqual(conflict ? [] : [clip]);
+    expect(result.current?.defaults.size).toBe(0);
+    expect(result.current?.trims?.selected.size).toBe(0);
+    act(() => result.current?.trims?.apply());
+    expect(result.current?.trims?.selected.get(clip.id)).toEqual(trim);
+    expect(
+      acceptedReadings(readClips([clip], new Map(), result.current!.defaults), result.current?.trims?.selected).size,
+    ).toBe(0);
+  },
+);
+
+it.each([1_999, 3_250])('accepts native rounding at %i ms of landing padding', (padding) => {
+  const trimReleaseMs = clip.durationMs - 16_498;
+  const trimStartMs = trimReleaseMs - 4_500;
+  const trimEndMs = trimReleaseMs + padding;
+  const reading = { ...supported, trimReleaseMs, trimStartMs, trimEndMs };
+  expect(reviewEnding(reading, clip.durationMs)?.priority).toBe('possible');
+  expect(reviewEnding(reading, clip.durationMs - 1)).toEqual(manual);
+  expect(reviewEnding({ ...reading, trimStartMs: trimStartMs + 1 }, clip.durationMs)).toEqual(manual);
+});
+
+it('can keep the original start when the climb begins immediately', () => {
+  const fromStart = { ...supported, trimStartMs: 0, trimReleaseMs: 2_500, trimEndMs: 4_500 };
+  expect(reviewEnding(fromStart, clip.durationMs)?.priority).toBe('possible');
+  expect(reviewEnding({ ...fromStart, trimReleaseMs: 2_499 }, clip.durationMs)).toEqual(manual);
+});
 
 it('uses the same duration, minimum saving and minimum kept length as a ranked cut', () => {
   const atStart = { trimStartMs: 0, trimReleaseMs: 1_250, trimEndMs: 3_000 };
@@ -100,6 +142,18 @@ it('rejects missing, mixed or malformed earlier boundaries without accepting a l
     { ...earlier, mirrorSupport: 1 },
     { ...earlier, reviewOnlyStartMs: 199_000 },
     { ...earlier, unavailable: 1 },
+    { earlierSupport: 1 },
+    { ...supported, earlierSupport: undefined },
+    { ...supported, earlierSupport: 0 as 1 },
+    { ...supported, trimEndMs: earlier.trimReleaseMs },
+    { ...supported, trimEndMs: earlier.trimReleaseMs + 1_998 },
+    { ...supported, trimEndMs: earlier.trimReleaseMs + 3_251 },
+    { ...supported, trimReleaseMs: earlier.trimStartMs + 1 },
+    { ...supported, trimReleaseMs: 417_000, trimEndMs: 419_000 },
+    { ...supported, anchorMs: 300_000 },
+    { ...supported, rank: 0.99 },
+    { earlierSupport: 1, anchorMs: 300_000, rank: 0.99 },
+    { ...supported, mirrorSupport: 1 },
   ];
   for (const reading of invalid) {
     expect(reviewEnding(reading, clip.durationMs)).toEqual(manual);
@@ -114,7 +168,7 @@ it('rejects missing, mixed or malformed earlier boundaries without accepting a l
 
 it('retains a previous bystander warning on retry even if an earlier trim was found', async () => {
   const logs = new Map([[clip.id, { outcome: 'send', source: 'log' } as const]]);
-  scan.mockResolvedValueOnce({ reviewOnlyInterrupted: 1, unavailable: 1 }).mockResolvedValueOnce(earlier);
+  scan.mockResolvedValueOnce({ reviewOnlyInterrupted: 1, unavailable: 1 }).mockResolvedValueOnce(supported);
   const { result } = renderHook(() => useEndingScan(archive, [clip], true, logs));
   await act(async () => result.current?.start());
   expect(result.current?.interrupted).toBe(true);

@@ -166,8 +166,10 @@ nonisolated enum AttemptEnding {
       let check = try sendPreview(
         frames: frames, width: width, height: height, start: lower, duration: upper - lower,
         fps: 8, revision: VNDetectHumanBodyPoseRequestRevision1)
-      guard let release = check.anchor, check.features != nil else { return nil }
-      return AttemptTrim.Detail(frames: frames, release: release)
+      guard let release = check.anchor, let features = check.features else { return nil }
+      // This is the same dense read used for trimming. A scoring failure must
+      // leave a usable cut available for manual review.
+      return AttemptTrim.Detail(frames: frames, release: release, score: try? model.rank(features))
     }) {
       try sample(asset, track: track, start: 0, stop: start, fps: 2,
                  orientation: orientation, optionalScan: true)
