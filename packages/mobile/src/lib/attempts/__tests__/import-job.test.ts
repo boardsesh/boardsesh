@@ -331,25 +331,35 @@ describe('stopping', () => {
     expect(intake.release).toHaveBeenCalledTimes(1);
   });
 
-  it('tries a good video again when the phone was put away while it was read', async () => {
-    const archive = library();
-    const { intake, load } = camera(1);
-    const goes = (state: string) => {
-      phone.app.currentState = state;
-      phone.app.listeners.forEach((listener) => listener(state));
-    };
-    phone.look.mockImplementationOnce(async () => {
-      goes('background');
-      goes('active');
-      return 'unreadable';
-    });
-    await startImport(archive, async () => intake);
-    load(0).resolve();
-    await settle();
-    expect(asked(intake)).toEqual([0]);
-    expect(archive.importForReview).toHaveBeenCalledTimes(1);
-    expect(importJob()).toBeNull();
-  });
+  it.each([0, 1])(
+    'tries a video again when the phone was put away while reading it, after %i misses',
+    async (misses) => {
+      const archive = library();
+      const { intake, load } = camera(1);
+      if (misses) {
+        phone.look.mockResolvedValueOnce('unreadable');
+      }
+      const goes = (state: string) => {
+        phone.app.currentState = state;
+        phone.app.listeners.forEach((listener) => listener(state));
+      };
+      phone.look.mockImplementationOnce(async () => {
+        goes('background');
+        goes('active');
+        return 'unreadable';
+      });
+      await startImport(archive, async () => intake);
+      load(0).resolve();
+      await settle();
+      if (misses) {
+        retryImport();
+        await settle();
+      }
+      expect(asked(intake)).toEqual([0]);
+      expect(archive.importForReview).toHaveBeenCalledTimes(1);
+      expect(importJob()).toBeNull();
+    },
+  );
 
   it('brings back what the phone cut short in the background', async () => {
     const { intake, load } = camera(1);
