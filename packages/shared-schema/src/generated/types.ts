@@ -8262,9 +8262,9 @@ export type Mutation = {
   /** Take somebody's video off your Spraywall for good. Also true when it is off already. */
   removeClimbVideoFromWall: Scalars['Boolean']['output'];
   /**
-   * Take somebody's comment off your own video. Replies to it stay, under an empty place,
-   * as when its writer deletes it. The writer isn't told. True again after that. NOT_FOUND
-   * for a comment that isn't on a video of yours.
+   * Take somebody's comment off your own video or your own log. Replies to it stay, under an
+   * empty place, as when its writer deletes it. The writer isn't told. True again after that.
+   * NOT_FOUND for a comment that is on neither.
    */
   removeCommentFromClimbVideo: Scalars['Boolean']['output'];
   /** Only while the category is draft or ready. */

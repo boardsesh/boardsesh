@@ -149,14 +149,15 @@ describe('a list of climb videos', () => {
     expect(lengths).toEqual([50, 50, 100, 1]);
   });
 
-  it('takes one query and one for the comments, however many videos, and never asks the Worker', async () => {
+  it('takes the same few queries however many videos there are, and never asks the Worker', async () => {
     await Promise.all(Array.from({ length: 12 }, () => world.addVideo(on)));
     const select = vi.spyOn(db, 'select');
     await expect(onClimb()).resolves.toHaveLength(12);
-    // The third builds the condition inside the count.
-    expect(select).toHaveBeenCalledTimes(3);
-    await expect(onProfile()).resolves.toHaveLength(12);
+    // The videos, the logs they are on, the likes and the comments. Two more only build the
+    // condition inside the comments.
     expect(select).toHaveBeenCalledTimes(6);
+    await expect(onProfile()).resolves.toHaveLength(12);
+    expect(select).toHaveBeenCalledTimes(12);
     expect(workerCalls).not.toHaveBeenCalled();
   });
 

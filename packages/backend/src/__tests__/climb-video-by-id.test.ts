@@ -38,7 +38,7 @@ afterEach(() => {
 
 // Who gets to see which video, for each of these ways, is in climb-video-viewers.test.ts.
 describe('one video by its id', () => {
-  it('is what the lists give, in one query and one for its comments', async () => {
+  it('is what the lists give, in the same few queries', async () => {
     const id = await world.addVideo(on);
     await world.addVideo(on);
     const failed = await world.addVideo(on, { status: 'FAILED', failureReason: 'TOO_LONG' });
@@ -46,8 +46,7 @@ describe('one video by its id', () => {
       const list = await climbVideoQueries.climbVideos(null, on, ctx);
       const select = vi.spyOn(db, 'select');
       await expect(single(id, ctx)).resolves.toEqual(list.find((video) => video.id === id));
-      // The third builds the condition inside the count.
-      expect(select).toHaveBeenCalledTimes(3);
+      expect(select).toHaveBeenCalledTimes(ctx.isAuthenticated ? 6 : 5);
       select.mockRestore();
     }
     await expect(single(failed, climber())).resolves.toMatchObject({ id: failed, state: 'FAILED', posterUrl: null });

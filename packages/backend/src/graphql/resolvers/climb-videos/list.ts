@@ -12,7 +12,13 @@ import { placeKey } from '../shared/social-places';
 import { consensusDifficultyExpr } from '../shared/sql-expressions';
 import { boardsOnVideos, type BoardOnVideo } from './boards';
 
-type Page = { limit: number; offset?: number; hasPosters?: boolean };
+type Page = {
+  limit: number;
+  offset?: number;
+  hasPosters?: boolean;
+  /** For a caller who counted the conversations already, as `videoTotals` gives them. */
+  totals?: ReadonlyMap<string, ThreadTotals>;
+};
 
 /** What `describeClimber` wants of an account. Join `users` and, if they have one, `userProfiles`. */
 export const accountFields = {
@@ -118,7 +124,7 @@ export async function videoTotals(videoIds: string[], viewerId: string | null) {
 export async function listVideos(
   viewerId: string | null,
   scope: SQL | undefined,
-  { limit, offset = 0, hasPosters = true }: Page,
+  { limit, offset = 0, hasPosters = true, totals: counted }: Page,
 ): Promise<ClimbVideo[]> {
   const isWatchable = hasPosters ? climbVideoWatchableCondition(viewerId) : sql<boolean>`false`;
   const rows = await selectVideos(isWatchable, viewerId, openableClimbCondition(viewerId))
@@ -129,7 +135,10 @@ export async function listVideos(
     .limit(limit)
     .offset(offset);
   const watchable = rows.flatMap(({ video, isWatchable }) => (isWatchable ? [video.id] : []));
-  const [boards, totals] = await Promise.all([boardsOnVideos(rows, viewerId), videoTotals(watchable, viewerId)]);
+  const [boards, totals] = await Promise.all([
+    boardsOnVideos(rows, viewerId),
+    counted ?? videoTotals(watchable, viewerId),
+  ]);
   return rows.map((row) =>
     describeVideo(row, viewerId, boards.get(row.video.id), totals.get(placeKey(onVideo(row.video.id)))),
   );

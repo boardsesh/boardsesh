@@ -49,24 +49,27 @@ export async function toggleThreadLike(place: ThreadPlace, userId: string): Prom
     if (thread.length === 0) {
       throw new Error('Content not available');
     }
-    const likes = await ownLikes(tx, thread, userId);
-    if (likes.length > 0) {
-      await holdLikeCounts(tx, likes);
-      await tx.delete(votes).where(
-        inArray(
-          votes.id,
-          likes.map(({ id }) => id),
-        ),
-      );
-      return false;
-    }
+    const isLiked = (await ownLikes(tx, thread, userId)).length > 0;
     // Their other tap can come in between, at this place or at the other end. Then that one
     // counts, and it is the one that tells the climber.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(${LIKER_LOCK}, hashtext(${userId}))`);
-    if ((await ownLikes(tx, thread, userId)).length > 0) {
+    // The whole conversation: a like can move from a video to the log (`moveLikes`).
+    await holdLikeCounts(tx, thread);
+    const likes = await ownLikes(tx, thread, userId);
+    if (likes.length > 0) {
+      if (isLiked) {
+        await tx.delete(votes).where(
+          inArray(
+            votes.id,
+            likes.map(({ id }) => id),
+          ),
+        );
+      }
       return false;
     }
-    await holdLikeCounts(tx, [place]);
+    if (isLiked) {
+      return false;
+    }
     const written = await tx
       .insert(votes)
       .values({ ...place, userId, value: 1 })

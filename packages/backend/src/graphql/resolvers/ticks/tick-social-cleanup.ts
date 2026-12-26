@@ -25,7 +25,7 @@ export async function deleteTickSocialRows(
   // Comment notifications first: their commentId FK is SET NULL, so they would outlive the comments.
   // The comments are held before that, and in this order, as in `removeComment`.
   const tickComments = await tx
-    .select({ id: dbSchema.comments.id })
+    .select({ id: dbSchema.comments.id, uuid: dbSchema.comments.uuid })
     .from(dbSchema.comments)
     .where(and(eq(dbSchema.comments.entityType, 'tick'), inArray(dbSchema.comments.entityId, tickUuids)))
     .orderBy(dbSchema.comments.id)
@@ -33,6 +33,12 @@ export async function deleteTickSocialRows(
   const commentIds = tickComments.map((comment) => comment.id);
   if (commentIds.length > 0) {
     await tx.delete(dbSchema.notifications).where(inArray(dbSchema.notifications.commentId, commentIds));
+    // What hangs off the comments themselves: the likes on them, and the notices about those.
+    // Reports on them stay, with the words, until an admin answers (docs/product/comment-reports.md).
+    const commentUuids = tickComments.map((comment) => comment.uuid);
+    for (const table of [dbSchema.notifications, dbSchema.feedItems, dbSchema.votes, dbSchema.voteCounts] as const) {
+      await tx.delete(table).where(and(eq(table.entityType, 'comment'), inArray(table.entityId, commentUuids)));
+    }
   }
 
   await tx

@@ -5,6 +5,7 @@ import type { PgBoss } from 'pg-boss';
 import { db } from '../../db/client';
 import { logger } from '../../utils/logger';
 import { captureBackendEvent } from '../analytics/posthog';
+import { detachOwnVideo } from './move-thread';
 import { forgetVideo } from './reports';
 import { releaseTakenDownVideos, tellWorkerWhatIsHidden } from './take-down';
 import { workThrough } from './work-through';
@@ -125,17 +126,16 @@ export async function settlePostedVideo(row: HostedBetaRow) {
   return reconcileVideo(row, report);
 }
 
-/** Detaches the video, then removes the files. False when this climber has no such video. */
+/**
+ * Detaches the video, then removes the files. Its likes and comments stay on its log.
+ * False when this climber has no such video.
+ */
 export async function removeOwnVideo(id: string, userId: string) {
-  const [detached] = await db
-    .update(videos)
-    .set({ userId: null })
-    .where(and(eq(videos.id, id), eq(videos.userId, userId)))
-    .returning({ id: videos.id });
-  if (detached) {
-    await purgeDetachedVideo(detached.id);
+  const isDetached = await detachOwnVideo(id, userId);
+  if (isDetached) {
+    await purgeDetachedVideo(id);
   }
-  return Boolean(detached);
+  return isDetached;
 }
 
 // A detached owner is the durable work item. An interrupted request or an

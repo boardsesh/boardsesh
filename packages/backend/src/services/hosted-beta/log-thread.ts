@@ -29,7 +29,7 @@ export const isThreadPlace = (place: SocialPlace): place is ThreadPlace =>
   place.entityType === 'tick' || place.entityType === 'climb_video';
 
 /** The rule a log is read with by its id, the same as for its likes and comments alone. */
-const isReadableLog = (viewerId: ViewerId) => {
+export const isReadableLog = (viewerId: ViewerId) => {
   const climb = { boardType: logs.boardType, climbUuid: logs.climbUuid };
   return and(
     tickPrivacyCondition(viewerId, logs, false, 'by-reference'),
