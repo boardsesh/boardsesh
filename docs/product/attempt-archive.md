@@ -22,6 +22,8 @@ Base 59eece189a. A project belongs to one signed-in account and is keyed by boar
 - **An edit.** `isSameVersion` compares length, size and the edit state. The date of change is no use: marking a favourite moves it.
 - **Saving.** `save` takes a key and writes down the id that Photos reserves before the video is in the library, so a second try after a crash finds the first one.
 - **Errors** carry a code and nothing else, because the phone's own can hold a file name or an id.
+- **Android keeps few links.** The phone holds 512 lasting permissions per app from Android 11, 128 before that, and drops the oldest without a word. `LinkLedger` counts every one the app has, leaves 32 for picks that are open, and `room` tells what is left: 480 or 96. A video saved by `save` needs none. Only videos on the phone itself can be linked: one in Google Photos' cloud answers `cloud`, one from another app `unsupported`. Both are copied.
+- **A new Android phone.** `Paths.document/attempt-index` is the only folder that moves along, and only from phone to phone (`plugins/with-secure-store-and-attempt-transfer.js`). Google's backup leaves it out: above 25 MB Android would save nothing of the app at all.
 
 ## Importing a session from Photos
 
