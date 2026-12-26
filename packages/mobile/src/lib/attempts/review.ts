@@ -3,6 +3,8 @@ import { File } from 'expo-file-system';
 import type { Archive } from './archive';
 import { linkOf, type CatalogDb } from './catalog';
 import { isLinked, linkedAs } from './link-rows';
+import { VideoChanged } from './link-version';
+import { matchesTrimSource, reviewSources } from './review-sources';
 import {
   linkedBytes,
   readClip,
@@ -24,6 +26,8 @@ export type ReviewClip = {
   link?: LinkState;
   /** Tells an edit of a linked video. Opaque. */
   version?: string;
+  /** Opaque for this review. Changes on relink even if the movies have identical dimensions and length. */
+  sourceRevision?: number;
   durationMs: number;
   width: number;
   height: number;
@@ -34,11 +38,12 @@ export type ReviewClip = {
 
 export type ReviewPatch = Partial<Pick<ReviewClip, 'project' | 'outcome'>>;
 /** A trim is only applied when filing the accepted videos, never written to the inbox. */
-export type ReviewSave = ReviewPatch & { trim?: VideoTrim };
+export type ReviewSave = ReviewPatch & { trim?: VideoTrim; trimRevision?: number };
 type ReviewRow = Omit<ReviewClip, 'project' | 'link' | 'version'> & {
   project: string | null;
   link?: LinkState | null;
   copy?: string | null;
+  libraryLink?: string | null;
   version?: string | null;
 };
 const columns = 'id,filmedMs,addedAt,durationMs,width,height,bytes,outcome,project';
@@ -98,10 +103,15 @@ export async function filedSends(db: CatalogDb): Promise<ReadonlyMap<string, num
 
 export async function reviewClips(db: CatalogDb) {
   const rows = await db.getAllAsync<ReviewRow>(
-    `SELECT ${columns},${linkOf('review')} FROM review WHERE ${visible} ORDER BY filmedMs IS NULL,filmedMs,addedAt,rowid`,
+    `SELECT ${columns},${linkOf('review')},(SELECT link FROM sources WHERE id=review.id) AS libraryLink FROM review WHERE ${visible} ORDER BY filmedMs IS NULL,filmedMs,addedAt,rowid`,
     [],
   );
-  return rows.map(decode);
+  const revision = reviewSources(db, rows);
+  return rows.map((row) => {
+    const clip = decode(row);
+    const sourceRevision = revision(row.id);
+    return sourceRevision ? { ...clip, sourceRevision } : clip;
+  });
 }
 
 export async function reviewSummary(db: CatalogDb) {
@@ -170,6 +180,9 @@ export async function fileReview(archive: Archive, id: string, accepted?: Review
     throw new Error('Recording incomplete');
   }
   const trim = accepted?.trim;
+  if (trim && !(await matchesTrimSource(catalog.db, id, accepted.trimRevision))) {
+    throw new VideoChanged();
+  }
   const attempt = readClip({
     ...project,
     ...readMedia(clip),

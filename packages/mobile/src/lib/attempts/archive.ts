@@ -10,6 +10,7 @@ import { recoverLateTakes } from './late-take';
 import { Album } from './album';
 import { Films, markFilm } from './films';
 import { Links } from './links';
+import { VideoChanged } from './link-version';
 import { openVideo, type OpenOptions } from './open-video';
 import { withoutLostCopy } from './copies';
 import { recoverArchive } from './recover';
@@ -346,7 +347,15 @@ export class Archive {
   }
 
   /** Accepted labels and trims land in the same transaction as the filing. */
-  finishReview(ids: readonly string[], accepted?: ReadonlyMap<string, ReviewSave>) {
+  async finishReview(ids: readonly string[], accepted?: ReadonlyMap<string, ReviewSave>) {
+    // Ask Photos outside the transaction. fileReview verifies the version again inside it.
+    const linked = ids.filter((id) => accepted?.get(id)?.trimRevision);
+    if (linked.length) {
+      const seen = await this.links.look(linked);
+      if (linked.some((id) => !seen.has(id))) {
+        throw new VideoChanged();
+      }
+    }
     return this.change(ids, (id) => fileReview(this, id, accepted?.get(id)));
   }
 

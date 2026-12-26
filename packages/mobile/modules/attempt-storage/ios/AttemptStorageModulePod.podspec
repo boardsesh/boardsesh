@@ -15,4 +15,5 @@ Pod::Spec.new do |s|
   s.source_files = '*.swift'
   s.frameworks = 'AVFoundation', 'CoreMedia', 'CoreVideo', 'ImageIO', 'Vision'
   s.dependency 'ExpoModulesCore'
+  s.dependency 'VideoIntakeModulePod'
 end

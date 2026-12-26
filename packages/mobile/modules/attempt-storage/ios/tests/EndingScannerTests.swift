@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Vision
 
@@ -102,6 +103,21 @@ import Vision
         precondition(scanner.start(earlier, owner: "", id: "") == nil)
         scanner.cancel(latest)
         precondition(scanner.start(latest, owner: "", id: "") == nil)
+        precondition(scanner.start(latest, operation: { hint }) == nil)
+        let opening = scanner.reserve()
+        let reading = scanner.start(opening) {
+            try await Task.sleep(nanoseconds: 1_000_000_000)
+            return hint
+        }
+        precondition(scanner.start(opening, owner: "", id: "") == nil)
+        scanner.cancel(opening)
+        let cancelled = await EndingScanner.result(for: reading!)
+        precondition(cancelled == unavailable)
+        do {
+            let remote = AVURLAsset(url: URL(string: "https://example.invalid/recording.mp4")!)
+            _ = try await AttemptEnding.reviewOpened(remote)
+            fatalError("Only local videos can be scanned")
+        } catch AttemptFailure.permission {}
         print("Ending scanner response checks passed.")
     }
 }

@@ -19,7 +19,8 @@ vi.mock('../open-intake', () => ({
 }));
 vi.mock('../use-import-gate', () => ({ useImportGate: () => ({ step: null, pass: vi.fn() }) }));
 vi.mock('../use-link-questions', () => ({ useLinkQuestions: () => vi.fn() }));
-vi.mock('../../../lib/attempts/use-archive', () => ({ useArchiveRevision: () => 0 }));
+const phone = vi.hoisted(() => ({ revision: 0 }));
+vi.mock('../../../lib/attempts/use-archive', () => ({ useArchiveRevision: () => phone.revision }));
 vi.mock('../../../lib/attempts/import-job', () => ({ startImport: vi.fn(), stopImport: vi.fn() }));
 vi.mock('../../../lib/attempts/import-job-state', () => ({
   importJob: () => null,
@@ -30,6 +31,35 @@ vi.mock('../../../lib/attempts/import-job-state', () => ({
 vi.mock('../../../lib/attempts/use-review-matches', () => ({ useReviewMatches: matches }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn(), hapticSuccess: vi.fn() }));
 afterEach(cleanup);
+
+it('forgets the playhead after replacing a Photos link with a movie of the same length', async () => {
+  const clip = { id: 'one', filmedMs: 1, durationMs: 20000, link: 'here', version: 'v1', outcome: null, project: null };
+  matches.mockReturnValue({
+    matches: new Map(),
+    outcomes: new Map(),
+    logs: new Map(),
+    sends: [],
+    recent: [],
+    loading: false,
+    since: 1,
+  });
+  let sourceRevision = 1;
+  const archive = {
+    key: 'owner',
+    current: () => true,
+    reviewClips: async () => [{ ...clip, sourceRevision }],
+  } as unknown as Archive;
+  const { result, rerender } = renderHook(() => useVideoReview({ archive, mode: 'resume' }, true, vi.fn()));
+  await waitFor(() => expect(result.current.isAlone).toBe(true));
+  act(() => result.current.remember(13));
+  rerender();
+  expect(result.current.initialTime).toBe(13);
+  sourceRevision++;
+  phone.revision++;
+  rerender();
+  await waitFor(() => expect(result.current.clips[0]?.sourceRevision).toBe(2));
+  expect(result.current.initialTime).toBe(0);
+});
 
 it('checks an auto-opened recording only on request and keeps the original after undo', async () => {
   const project = { tickUuid: 'tick', climbUuid: 'climb', climbName: 'Slab' };

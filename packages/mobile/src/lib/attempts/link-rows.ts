@@ -199,7 +199,7 @@ export async function saveLinks(
   return saved;
 }
 
-const canStore = (version: VideoVersion) => {
+export const canStore = (version: VideoVersion) => {
   try {
     return !!mediaOf(version);
   } catch {

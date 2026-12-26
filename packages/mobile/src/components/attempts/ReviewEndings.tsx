@@ -36,11 +36,12 @@ export function ReviewEndings({
   single: boolean;
 }) {
   const { t } = useTranslation('video');
-  const { running, enabled, checked, total, likely, uncertain, hints, trims } = scan;
+  const { running, enabled, checked, total, skipped, likely, uncertain, hints, trims } = scan;
   const singleId = single ? trims?.offered.keys().next().value : undefined;
   const showingCut = !!singleId && trims?.selected.has(singleId);
   const canApply = singleId ? !showingCut : (trims?.remaining ?? 0) > 0;
-  const done = checked === total;
+  const done = !running && checked + skipped === total;
+  const showNote = total > 0 && (!done || checked > 0) && !showingCut;
   const first = likely[0];
   const next = first?.id ?? uncertain?.id ?? hints.keys().next().value;
   let label = single ? t('bulk.scanOne') : t('bulk.scan');
@@ -60,7 +61,7 @@ export function ReviewEndings({
     note = t('bulk.scanInterrupted', { checked, total });
   } else if (done && !running) {
     const previews = [...hints.values()].filter((hint) => hint.loop).length;
-    note = previews ? t('bulk.endingsFound', { number: previews, total }) : t('bulk.noEndings');
+    note = previews ? t('bulk.endingsFound', { number: previews, total: checked }) : t('bulk.noEndings');
     if (previews && single) {
       note = t('bulk.endingFound');
     }
@@ -79,10 +80,20 @@ export function ReviewEndings({
       {!done || next ? (
         <ReviewAction label={label} onPress={act} disabled={!enabled && !running} testID="review-endings" />
       ) : null}
-      {total > 0 && !showingCut ? (
+      {showNote ? (
         <Text variant="footnote" color={colors.secondaryLabel} accessibilityLiveRegion="polite">
           {note}
         </Text>
+      ) : null}
+      {skipped > 0 && !running ? (
+        <>
+          <Text variant="footnote" color={colors.secondaryLabel} accessibilityLiveRegion="polite">
+            {t('bulk.photosSkipped', { number: skipped })}
+          </Text>
+          {done ? (
+            <ReviewAction label={t('bulk.retryScan')} disabled={!enabled} onPress={() => void scan.start()} />
+          ) : null}
+        </>
       ) : null}
       {trims && !running && canApply ? (
         <ReviewAction

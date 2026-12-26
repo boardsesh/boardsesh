@@ -2,6 +2,7 @@ import type { VideoTrim } from '@boardsesh/video-edit';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { attemptStorage } from '../../../modules/attempt-storage/src';
+import { readEnding } from './read-ending';
 import type { ReviewClip } from './review';
 import { reconcileEndings, reviewEnding, type Ending } from './review-groups';
 import type { OutcomeSuggestion } from './suggest-outcome';
@@ -9,23 +10,57 @@ import type { Archive } from './use-archive';
 
 export { reviewEnding, type Ending } from './review-groups';
 
-type Results = {
-  owner: Archive;
-  hints: ReadonlyMap<string, Ending>;
-  visited: ReadonlySet<string>;
-  interruptedAt?: string;
+type Reading = {
+  sourceRevision?: number;
+  state: 'checked' | 'skipped' | 'interrupted';
+  bystander: boolean;
+  hint?: Ending;
 };
+type Results = { owner: Archive; readings: ReadonlyMap<string, Reading> };
+
+function scannable(clip: ReviewClip) {
+  return (
+    !clip.missing &&
+    (!clip.link || (clip.link === 'here' && !!clip.sourceRevision && !!attemptStorage?.reviewOpenEnding))
+  );
+}
+
+// An edit in Photos can keep the same inbox ID. Only show results for the version we saw.
+function currentReadings(clips: readonly ReviewClip[], results?: Results) {
+  const hints = new Map<string, Ending>();
+  const visited = new Set<string>();
+  const skipped = new Set<string>();
+  const interrupted = new Set<string>();
+  const bystanders = new Set<string>();
+  for (const clip of clips) {
+    const reading = results?.readings.get(clip.id);
+    if (!reading || !scannable(clip) || reading.sourceRevision !== clip.sourceRevision) {
+      continue;
+    }
+    if (reading.hint) {
+      hints.set(clip.id, reading.hint);
+    }
+    if (reading.bystander) {
+      bystanders.add(clip.id);
+    }
+    if (reading.state === 'checked') {
+      visited.add(clip.id);
+    } else if (reading.state === 'skipped') {
+      skipped.add(clip.id);
+    } else {
+      interrupted.add(clip.id);
+    }
+  }
+  return { hints, visited, skipped, interrupted, bystanders };
+}
 
 /** Accept exactly the completed suggestions on screen. Answering a clip removes its
  * outcome hint but must not drop its trim. A later import or retry needs a new tap. */
-function useSuggestedTrims(clips: readonly ReviewClip[], checked?: Results) {
+function useSuggestedTrims(clips: readonly ReviewClip[], checked: ReturnType<typeof currentReadings>) {
   // Each validated reading owns a fresh trim object. Declining it should survive
   // a later batch action, but never transfer to another reading or archive.
   const [choices, setChoices] = useState<ReadonlyMap<VideoTrim, boolean>>(() => new Map());
   return useMemo(() => {
-    if (!checked) {
-      return undefined;
-    }
     const offered = new Map<string, VideoTrim>();
     const selected = new Map<string, VideoTrim>();
     const remaining: VideoTrim[] = [];
@@ -111,21 +146,26 @@ export function useEndingScan(
     };
   }, [archive, enabled, available, stop]);
 
-  const checked = results?.owner === archive && archive.current() ? results : undefined;
+  const owned = results?.owner === archive && archive.current() ? results : undefined;
+  const checked = useMemo(() => currentReadings(clips, owned), [clips, owned]);
   const trims = useSuggestedTrims(clips, checked);
-  const readable = useMemo(() => clips.filter((clip) => !clip.missing && !clip.link && clip.outcome === null), [clips]);
-  const remaining = useMemo(() => readable.filter(({ id }) => !checked?.visited.has(id)), [readable, checked]);
-  const waiting = useRef(new Set<string>());
+  const readable = useMemo(() => clips.filter((clip) => scannable(clip) && clip.outcome === null), [clips]);
+  const remaining = useMemo(() => readable.filter(({ id }) => !checked.visited.has(id)), [readable, checked]);
+  const waiting = useRef(new Map<string, number | undefined>());
   useEffect(() => {
-    waiting.current = new Set(remaining.map(({ id }) => id));
+    waiting.current = new Map(remaining.map(({ id, sourceRevision }) => [id, sourceRevision]));
     if (!remaining.length) {
       stop();
     }
   }, [remaining, stop]);
-  const { hints, defaults } = useMemo(
-    () => reconcileEndings(readable, outcomes, checked),
-    [readable, checked, outcomes],
-  );
+  const { hints, defaults } = useMemo(() => {
+    const reconciled = reconcileEndings(readable, outcomes, checked);
+    // Keep the manual confirmation requirement without offering to replay a skipped video.
+    for (const id of checked.skipped) {
+      reconciled.hints.delete(id);
+    }
+    return reconciled;
+  }, [readable, checked, outcomes]);
   const likely = readable.filter(({ id }) => hints.get(id)?.priority === 'possible');
   const uncertain = readable.find(({ id }) => hints.get(id)?.priority === 'check');
   const start = async () => {
@@ -144,57 +184,44 @@ export function useEndingScan(
     request.current = controller;
     const current = () => !controller.signal.aborted && archive.current() && AppState.currentState === 'active';
     setRunning(true);
-    const visited = new Set(checked?.visited);
-    const found = new Map(checked?.hints);
+    const readings = new Map(owned?.readings);
     try {
       for (const clip of remaining) {
         if (!current()) {
           break;
         }
-        if (!waiting.current.has(clip.id)) {
+        if (!waiting.current.has(clip.id) || waiting.current.get(clip.id) !== clip.sourceRevision) {
           continue;
         }
         // A second person seen before an interruption still rules out automatic
         // answers and trims. Only an explicitly checked interval can add a loop.
-        const previous = found.get(clip.id);
-        const reviewOnly = previous?.priority === 'check' && previous.needsConfirmation;
-        let hint: Ending | null = reviewOnly ? previous : null;
-        // Check the archive row and size again just before reading its local bytes.
-        if (archive.uri(clip.id)) {
-          try {
-            const token = attemptStorage.reserveEnding();
-            const cancel = () => attemptStorage?.cancelEnding?.(token);
-            controller.signal.addEventListener('abort', cancel, { once: true });
-            try {
-              const raw = await attemptStorage.reviewEnding(token, archive.key, clip.id);
-              if (!reviewOnly || 'reviewOnlyStartMs' in raw) {
-                hint = reviewEnding(raw, clip.durationMs);
-              }
-              if (raw.unavailable === 1) {
-                if (current()) {
-                  if (hint?.priority === 'check') {
-                    found.set(clip.id, hint);
-                  }
-                  setResults({ owner: archive, hints: found, visited, interruptedAt: clip.id });
-                }
-                break;
-              }
-            } finally {
-              controller.signal.removeEventListener('abort', cancel);
-            }
-          } catch {
-            // An unreadable recording stays available for normal review.
-          }
+        const previous = checked.hints.get(clip.id);
+        const reading = await readEnding(archive, clip, controller.signal);
+        if (!current()) {
+          break;
         }
-        if (current()) {
-          // Clear an ordinary provisional replay if the retry found none.
-          if (hint) {
-            found.set(clip.id, hint);
-          } else {
-            found.delete(clip.id);
-          }
-          visited.add(clip.id);
-          setResults({ owner: archive, hints: new Map(found), visited: new Set(visited) });
+        const raw = reading?.raw;
+        const bystander =
+          checked.bystanders.has(clip.id) || raw?.reviewOnlyInterrupted === 1 || raw?.reviewOnlyStartMs !== undefined;
+        let state: Reading['state'] = reading?.verified ? 'checked' : 'skipped';
+        if (raw?.unavailable === 1) {
+          state = 'interrupted';
+        }
+        let hint = raw && reviewEnding(raw, clip.durationMs);
+        if (checked.bystanders.has(clip.id) && raw?.reviewOnlyStartMs === undefined) {
+          hint = previous;
+        }
+        if (!reading?.verified) {
+          // A failed check must never restore a logged answer after a bystander warning.
+          // Keep the warning alone. The current video may have different timings.
+          hint = previous || hint ? { priority: 'check', needsConfirmation: true } : null;
+        } else if (state === 'interrupted' && hint?.priority !== 'check') {
+          hint = previous;
+        }
+        readings.set(clip.id, { sourceRevision: clip.sourceRevision, state, bystander, hint: hint ?? undefined });
+        setResults({ owner: archive, readings: new Map(readings) });
+        if (state === 'interrupted') {
+          break;
         }
       }
     } finally {
@@ -213,7 +240,7 @@ export function useEndingScan(
     start,
     stop,
     enabled,
-    interrupted: !running && remaining.some(({ id }) => id === checked?.interruptedAt),
+    interrupted: !running && remaining.some(({ id }) => checked.interrupted.has(id)),
     trims,
     hints,
     defaults,
@@ -221,6 +248,7 @@ export function useEndingScan(
     uncertain,
     checked: readable.length - remaining.length,
     total: readable.length,
+    skipped: remaining.filter(({ id }) => checked.skipped.has(id)).length,
   };
 }
 

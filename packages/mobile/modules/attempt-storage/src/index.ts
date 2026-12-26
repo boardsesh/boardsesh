@@ -26,6 +26,8 @@ export interface AttemptStorage {
   cancelEnding?(token: string): void;
   /** Empty results need manual review. An interrupted scanner can retry the same clip. */
   reviewEnding?(token: string, owner: string, id: string): Promise<EndingReading>;
+  /** Only a locally open Photos video from video-intake. Keep it open until the check returns. */
+  reviewOpenEnding?(token: string, uri: string): Promise<EndingReading>;
   directory(owner: string): Promise<string>;
   checksum(owner: string, sourceUri: string): Promise<string>;
   /** Explicit picker or iCloud consent only. False means picker dismissed. */
