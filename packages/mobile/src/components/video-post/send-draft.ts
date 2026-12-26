@@ -36,6 +36,7 @@ export function sendDraft(
     filmedMs: recordedAt,
     archive: {
       owner: archive.owner,
+      savedTrim: { startMs: attempt.startMs, endMs: attempt.endMs },
       edit: moveCover({ ...defaultEdit(durationMs), trim, muted: true }, attempt.coverMs),
       current: () => archive.current(),
       ...(attempt.isKept && {

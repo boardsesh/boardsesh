@@ -5,7 +5,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { VideoEdit } from '@boardsesh/video-edit';
+import { defaultEdit, type VideoEdit } from '@boardsesh/video-edit';
 import type { ClimbHighlight } from '../../../lib/climb-share-target';
 import type { PostView } from '../../../lib/video-post/post-views';
 import type { ReelShare, ReelSource } from '../use-reel-share';
@@ -91,6 +91,9 @@ vi.mock('../../LargeContentViewer', () => ({
 }));
 vi.mock('../use-board-to-post', async () => (await import('./fake-native')).controls.NoBoard);
 vi.mock('../use-log-to-post', async () => (await import('./fake-native')).controls.NoLog);
+vi.mock('../ArchiveDraft', () => ({
+  default: ({ source, children }: { source: object; children: (source: object) => ReactNode }) => children(source),
+}));
 vi.mock('../AudienceChoice', () => ({ AudienceChoice: () => null }));
 vi.mock('../use-who-watches', () => ({ useWhoWatches: () => 'everyone' }));
 vi.mock('../../Stepper', () => ({ Stepper: () => null }));
@@ -130,7 +133,7 @@ vi.mock('../../Text', async () => (await import('./fake-native')).controls.Text)
 import { setSetting } from '../../../settings/hooks';
 import { editorTabsStore } from '../../../lib/video-edit/editor-tabs';
 import { becomes, players } from '../../video-compare/__tests__/fake-video';
-import { openPostVideo } from '../open-post-video';
+import { openPostVideo, type VideoDraft } from '../open-post-video';
 import { PostVideoScreen } from '../PostVideoScreen';
 import { native, pins, pressBack, resetNative } from './fake-native';
 
@@ -147,7 +150,7 @@ const tap = async (name: string) => {
 const goTo = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
 const title = () => screen.getByTestId('sheet-top-bar-title').textContent;
 
-async function open(sticker: Partial<ClimbHighlight> | null = {}, seconds = 19) {
+async function open(sticker: Partial<ClimbHighlight> | null = {}, seconds = 19, archive?: VideoDraft['archive']) {
   const at = phone.made + 1;
   openPostVideo({
     target: {
@@ -161,8 +164,12 @@ async function open(sticker: Partial<ClimbHighlight> | null = {}, seconds = 19) 
     video: { uri: 'try.mov', seconds, width: 1080, height: 1920, bytes: 1 },
     bytes: 1,
     filmedMs: null,
+    archive,
   });
   render(<PostVideoScreen id={`made-${at}`} onClose={onClose} />);
+  if (archive) {
+    await act(async () => vi.dynamicImportSettled());
+  }
   becomes('try.mov', 'readyToPlay', seconds);
   await settled();
 }
@@ -179,6 +186,39 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Edit', () => {
+  it('explains a missing finish on a saved send, even after leaving the full editor', async () => {
+    await open(null, 120, {
+      owner: 'alex',
+      edit: { ...defaultEdit(120_000), trim: { startMs: 24_000, endMs: 84_000 }, muted: true },
+      savedTrim: { startMs: 24_000, endMs: 98_000 },
+      current: () => true,
+      onQueued: vi.fn(),
+    });
+    expect(says('This post skips 14 seconds at the end of your saved clip.')).toBe(true);
+    await tap('Edit');
+    await tap('End, 0.1 seconds later');
+    await tap('Done');
+    expect(says('This post skips 0.1 seconds at the start and 13.9 seconds at the end of your saved clip.')).toBe(true);
+    expect(phone.posted).toEqual([]);
+  });
+
+  it.each([20_000, 60_000, 60_001])('avoids a zero-second warning for a saved clip of %i ms', async (duration) => {
+    const savedTrim = { startMs: 40_000, endMs: 40_000 + duration };
+    const trim = { ...savedTrim, startMs: Math.max(savedTrim.startMs, savedTrim.endMs - 60_000) };
+    await open(null, 120, {
+      owner: 'alex',
+      edit: { ...defaultEdit(120_000), trim, muted: true },
+      savedTrim,
+      current: () => true,
+      onQueued: vi.fn(),
+    });
+    expect(says(/your saved clip/)).toBe(false);
+    await tap('Start, 0.1 seconds earlier');
+    expect(says('This post includes footage outside your saved clip.')).toBe(true);
+    await tap('Start, 0.1 seconds later');
+    expect(says(/outside your saved clip/)).toBe(false);
+  });
+
   it('opens on the video that is there, and comes back to Post with what was changed', async () => {
     await open();
     await tap('Edit');

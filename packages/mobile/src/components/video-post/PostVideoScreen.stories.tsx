@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import { buildInstagramCaption } from '@boardsesh/climb-actions';
+import { defaultEdit } from '@boardsesh/video-edit';
 import { CLIMB_LOGS, MANY_CLIMB_LOGS } from '../../dev/fixtures/climb-logs';
 import { CREW_BOARD, HOME_WALL, NAMED_BOARD } from '../../dev/fixtures/videos';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
@@ -50,6 +51,7 @@ type PostStoryProps = {
   on?: VideoPostTarget;
   audience?: Audience;
   clipMs?: number;
+  longSend?: boolean;
   isDrawn?: boolean;
   making?: MakingCopy;
   log?: Partial<PostFormProps['log']>;
@@ -76,11 +78,15 @@ function PostStory({
   on = ON_KILTER,
   audience = 'everyone',
   clipMs = 24_000,
+  longSend = false,
   isDrawn = false,
   making,
   log,
 }: PostStoryProps) {
-  const editor = useVideoEdit(clipMs, noop);
+  // A two-minute recording with the climb saved from 0:24 to 1:38.
+  const savedTrim = longSend ? { startMs: 24_000, endMs: 98_000 } : undefined;
+  const initial = savedTrim ? { ...defaultEdit(savedTrim.endMs), muted: true } : undefined;
+  const editor = useVideoEdit(clipMs, noop, undefined, initial);
   const playhead = useSharedValue(editor.edit.trim.startMs);
   return (
     <AlwaysDark>
@@ -90,6 +96,7 @@ function PostStory({
         log={{ ...ON_A_LOG, ...log }}
         board={board === undefined ? null : { board, boardName: on.climb.boardName, onPress: noop }}
         clipMs={clipMs}
+        savedTrim={savedTrim}
         editor={editor}
         playback={{ isPlaying: false, canPlay: true, playhead, toggle: noop, look: noop, showCard: noop }}
         reel={{
@@ -305,6 +312,11 @@ const stories: StoryModule = {
       render: ({ onReady }) => <LogsStory logs={CLIMB_LOGS} list="ready" newAngle={null} onReady={onReady} />,
     },
     long: { name: 'Post: a video of 1:30', layout: 'fullscreen', render: () => <PostStory clipMs={90_000} /> },
+    longSend: {
+      name: 'Review a saved 74-second send',
+      layout: 'fullscreen',
+      render: () => <PostStory clipMs={120_000} longSend />,
+    },
     homeWall: {
       name: 'Post: a board others don’t see',
       layout: 'fullscreen',

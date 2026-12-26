@@ -202,6 +202,7 @@ export function PostStep({
       log={log}
       board={board}
       clipMs={clipMs}
+      savedTrim={draft.archive?.savedTrim}
       editor={editor}
       playback={playback}
       reel={{ state, plan, hasStickers: isDrawn || (hasBeenEditing && onTop !== 'nothing') }}

@@ -51,7 +51,11 @@ describe('a send that stays in their own photos', () => {
     expect(phone.editor.mock.lastCall?.[0]).toMatchObject({
       bytes: 48_000_000,
       video: { uri: 'file:///photos/far.mov' },
-      archive: { batch: { kind: 'select' }, edit: { trim: { endMs: 9000 } } },
+      archive: {
+        batch: { kind: 'select' },
+        edit: { trim: { endMs: 9000 } },
+        savedTrim: { startMs: 1000, endMs: 9000 },
+      },
     });
     expect(video.release).not.toHaveBeenCalled();
   });

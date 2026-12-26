@@ -1,10 +1,29 @@
 // @vitest-environment jsdom
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { clip, list, open, phone, Saved, select, tap } from './send-batch-harness';
+import { approvedLog, clip, list, open, phone, Saved, select, tap } from './send-batch-harness';
 import { appGoes, pressBack } from './fake-native';
 
 describe('sharing saved videos', () => {
+  it('keeps the saved range separate from the posting minute across reviews', () => {
+    const savedTrim = { startMs: 24_000, endMs: 98_000 };
+    render(<Saved clips={[clip('a', { durationMs: 120_000, coverMs: 40_000, ...savedTrim })]} />);
+    tap('Choose sends to post');
+    tap('Review send for beta');
+    const source = phone.editor.mock.lastCall?.[0].archive;
+    if (!source || source.batch?.kind !== 'select') {
+      throw new Error('Expected the editor');
+    }
+    expect(source.savedTrim).toEqual(savedTrim);
+    expect(source.edit.trim).toEqual({ startMs: 38_000, endMs: 98_000 });
+    const { add } = source.batch;
+    const trim = { startMs: 24_000, endMs: 84_000 };
+    act(() => add({ ...source.edit, trim }, approvedLog('a')));
+    tap('Review send for beta');
+    expect(phone.editor.mock.lastCall?.[0].archive).toMatchObject({ savedTrim, edit: { trim } });
+    expect(phone.queue).not.toHaveBeenCalled();
+  });
+
   it('hides the entry without access or when there are no eligible sends', () => {
     phone.flags = false;
     const view = render(<Saved />);

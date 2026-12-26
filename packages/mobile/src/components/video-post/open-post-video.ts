@@ -1,6 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import { router } from 'expo-router';
-import type { VideoEdit } from '@boardsesh/video-edit';
+import type { VideoEdit, VideoTrim } from '@boardsesh/video-edit';
 import type { PublishedOn } from '../../lib/attempts/post-links';
 import { postScreenOpens } from '../../lib/see-through-screen';
 import type { PickedVideo } from '../../lib/video-compare/new-comparison';
@@ -18,6 +18,8 @@ export type VideoDraft = {
   /** For a library video, keep ownership and its private id out of the upload queue. */
   archive?: {
     owner: string;
+    /** Private bounds stay here, even when a batch reopens a shorter post edit. */
+    savedTrim?: VideoTrim;
     edit: VideoEdit;
     current: () => boolean;
     /** With the log the video went on, when the phone knows which. */
