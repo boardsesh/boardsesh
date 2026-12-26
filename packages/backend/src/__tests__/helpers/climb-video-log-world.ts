@@ -60,7 +60,7 @@ export async function climbVideoLogWorld() {
 export type ClimbVideoLogWorld = Awaited<ReturnType<typeof climbVideoLogWorld>>;
 
 /** What makes two logs of one climb twins. The sync wrote both, and the logbook shows the one with 'a'. */
-export const twin = (first: 'a' | 'b', climbedAt: string, key: string) => ({
+export const twin = (first: 'a' | 'b' | 'c', climbedAt: string, key: string) => ({
   origin: 'aurora_pull' as const,
   auroraId: first + '-' + key,
   climbedAt,

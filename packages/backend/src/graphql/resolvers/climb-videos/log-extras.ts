@@ -9,6 +9,7 @@ import { isReadableLog, onLog, threadsOf } from '../../../services/hosted-beta/l
 import { NO_TOTALS, totalsOf } from '../../../services/hosted-beta/thread-totals';
 import { applyRateLimit, validateInput } from '../shared/helpers';
 import { placeKey } from '../shared/social-places';
+import { findTickMutationTwins } from '../ticks/tick-mutation-group';
 import { canWatch, viewerOf } from './access';
 import { LogUuidsSchema } from './input';
 import { listVideos } from './list';
@@ -16,18 +17,29 @@ import { listVideos } from './list';
 const ASKS_A_MINUTE = 300;
 const VIDEOS_PER_LOG = 10;
 
-/** Everything the climber posted on these logs of theirs, in any state. */
-async function countOwnVideos(logUuids: string[]): Promise<Map<string, number>> {
-  if (logUuids.length === 0) {
+/**
+ * Everything the climber posted on these logs of theirs, in any state. The app says this
+ * number before it deletes a log, so it also counts what is on the other logs that
+ * `deleteTick` takes along.
+ */
+async function countOwnVideos(logUuids: string[], userId: string | null): Promise<Map<string, number>> {
+  if (logUuids.length === 0 || userId === null) {
     return new Map();
   }
+  const twins = await findTickMutationTwins(logUuids, userId);
   const rows = await db
     .select({ logUuid: logs.uuid, total: count() })
     .from(videos)
     .innerJoin(logs, climbVideoOnLogCondition())
-    .where(and(inArray(videos.tickUuid, logUuids), isNotNull(videos.postedAt)))
+    .where(and(inArray(videos.tickUuid, [...logUuids, ...[...twins.values()].flat()]), isNotNull(videos.postedAt)))
     .groupBy(logs.uuid);
-  return new Map(rows.map(({ logUuid, total }) => [logUuid, total]));
+  const onLogs = new Map(rows.map(({ logUuid, total }) => [logUuid, total]));
+  return new Map(
+    logUuids.map((logUuid) => {
+      const deleted = twins.get(logUuid) ?? [logUuid];
+      return [logUuid, deleted.reduce((sum, uuid) => sum + (onLogs.get(uuid) ?? 0), 0)];
+    }),
+  );
 }
 
 /** The ids of the newest videos on each log that a list would show this viewer, and how many there are. */
@@ -78,7 +90,7 @@ export const logExtrasQueries = {
     const own = found.flatMap((log) => (log.isMine ? [log.uuid] : []));
     const [threads, ownCounts, audiences, newest] = await Promise.all([
       threadsOf(open, viewerId, { logsAreReadable: true }),
-      countOwnVideos(own),
+      countOwnVideos(own, viewerId),
       audiencesOfOwnLogs(own, viewerId),
       canWatch(ctx).then((isWatching) => (isWatching ? findNewest(uuids, viewerId) : [])),
     ]);
