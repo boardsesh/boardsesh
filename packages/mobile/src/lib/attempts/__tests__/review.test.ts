@@ -158,25 +158,33 @@ describe('Bulk import inbox', () => {
     await archive.close();
   });
 
-  it('files the climb and result accepted by the save, and keeps neither when one of the batch fails', async () => {
+  it('files only accepted trims with the result, preserves original media and rolls the whole batch back on failure', async () => {
     const { archive } = await phone();
     const first = await archive.importForReview(video);
     const second = await archive.importForReview(video);
+    const original = archive.uri(second.id);
+    const trim = { startMs: 1000, endMs: 9000 };
     const accepted = new Map([
       [first.id, { project, outcome: 'try' as const }],
-      [second.id, { project, outcome: 'send' as const }],
+      [second.id, { project, outcome: 'send' as const, trim }],
     ]);
     await expect(archive.finishReview([first.id, second.id, fixture().id], accepted)).rejects.toThrow();
     expect(await archive.reviewClips()).toEqual([first, second]);
     await archive.finishReview([first.id, second.id], accepted);
     expect(await archive.reviewClips()).toEqual([]);
-    const filed = new Map((await archive.list(project)).map(({ id, outcome }) => [id, outcome]));
-    expect(filed).toEqual(
-      new Map([
-        [first.id, 'try'],
-        [second.id, 'send'],
-      ]),
-    );
+    const filed = new Map((await archive.list(project)).map((item) => [item.id, item]));
+    expect(filed.get(first.id)).toMatchObject({ outcome: 'try', startMs: 0, endMs: video.durationMs, coverMs: 0 });
+    expect(filed.get(second.id)).toMatchObject({
+      ...trim,
+      outcome: 'send',
+      coverMs: 5000,
+      durationMs: video.durationMs,
+      recordedAt: second.addedAt,
+      bytes,
+    });
+    expect(archive.uri(second.id)).toBe(original);
+    await archive.update(second.id, { startMs: 0, endMs: video.durationMs });
+    expect((await archive.list(project)).find(({ id }) => id === second.id)?.endMs).toBe(video.durationMs);
     await archive.close();
   });
 

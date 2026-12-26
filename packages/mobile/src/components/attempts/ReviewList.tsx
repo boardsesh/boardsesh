@@ -107,11 +107,13 @@ export function ReviewList({
         return <ReviewGroupHeader group={item.group} disabled={busy} onChange={onChange} Heading={Heading} />;
       }
       const ending = endings?.hints.get(item.key);
+      const trim = endings?.trims?.selected.get(item.key);
       return (
         <ReviewRow
           archive={archive}
           reading={item.reading}
           ending={ending}
+          trim={trim}
           isLast={item.isLast}
           disabled={busy}
           onOpen={ending && onWatchEnding ? onWatchEnding : onOpen}
@@ -119,7 +121,7 @@ export function ReviewList({
         />
       );
     },
-    [Heading, archive, busy, endings?.hints, onChange, onFlip, onOpen, onWatchEnding],
+    [Heading, archive, busy, endings?.hints, endings?.trims, onChange, onFlip, onOpen, onWatchEnding],
   );
   return (
     <FlatList
