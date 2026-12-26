@@ -43,7 +43,7 @@ export function matchVideos(videos: readonly LinkedVideo[], lost: readonly LostV
     pairs.every((other) => (other.index === index) === (other.id === id));
   const matched = videos.map((): string | null => null);
   const taken = new Set<string>();
-  for (const pair of pairs.toSorted((one, other) => one.distance - other.distance || one.index - other.index)) {
+  for (const pair of [...pairs].sort((one, other) => one.distance - other.distance || one.index - other.index)) {
     const { index, id, distance } = pair;
     if (matched[index] === null && !taken.has(id) && (Number.isFinite(distance) || isOnly(pair))) {
       matched[index] = id;
