@@ -22,6 +22,8 @@ const archive = {
 } as unknown as Archive;
 vi.mock('../use-archive', () => ({ currentArchive: () => (phone.isSignedIn ? archive : null) }));
 
+import { postFates } from '../../climb-videos/post-fates';
+import { postLinks } from '../post-links';
 import { markPublished, movePublishedAttempt } from '../published-attempt';
 
 const CLIMB = { boardName: 'kilter', climbUuid: 'abc' };
@@ -37,6 +39,7 @@ it('keeps what was posted of an attempt, and files it under the log it went on',
   expect(phone.edits).toEqual([
     ['1', { postId: 'post', tickUuid: 'log-2', sessionId: null, angle: 45, isMirror: true }],
   ]);
+  expect(postLinks.ids()).toEqual([]);
 });
 
 it('leaves it where it is filed when that is the log, or when nobody knows the log', async () => {
@@ -54,6 +57,14 @@ it('finds the attempt of a video that went to another log, however many there ar
   await movePublishedAttempt('post', CLIMB, LOG);
   expect(phone.pages).toEqual([0, 50]);
   expect(phone.edits).toEqual([['55', expect.objectContaining({ postId: 'post', tickUuid: 'log-2' })]]);
+});
+
+it('finds it by the new id of its post too, and gives it that one', async () => {
+  phone.attempts = [attempt('1', { postId: 'before' })];
+  postFates.sentAgain('alex', new Map([['before', 'post']]));
+  await movePublishedAttempt('post', CLIMB, LOG);
+  postFates.renamed(['before']);
+  expect(phone.edits).toEqual([['1', expect.objectContaining({ postId: 'post', tickUuid: 'log-2' })]]);
 });
 
 it('changes nothing without such an attempt, without an archive, or after they signed out', async () => {

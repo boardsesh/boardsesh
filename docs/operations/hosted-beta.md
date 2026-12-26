@@ -896,6 +896,7 @@ thread.
 | Joining posted videos, saved attempts and the queue. Pure | `lib/climb-videos/log-videos.ts` |
 | What became of a post that is missing from a list | `lib/climb-videos/post-fates.ts`, `post-proofs.ts`, `ask-own-post.ts` |
 | Giving a saved attempt the new id of its post | `lib/attempts/follow-posts.ts`, `lib/climb-videos/post-names.ts` |
+| Which post a saved attempt became, until the library has it | `lib/attempts/post-links.ts`, `lib/attempts/published-attempt.ts` |
 | The videos of one row | `components/climb-videos/use-log-videos.ts` |
 | The picture, its tap, and what the tap opens | `LogVideoPicture.tsx`, `LogVideoThumb.tsx`, `open-log-videos.ts` next to it |
 
@@ -923,6 +924,11 @@ thread.
   after a restart, a sign-out, or once the queue forgot the live video. Until then everything on the phone reads the
   attempt by the new id. The queue takes the old one off the screens, and that says nothing about the video. Each pair
   has the id of its account with it, so deleting the account on this phone drops them.
+- **An attempt that was just posted.** `markPublished` first notes "this attempt, that post, that log" on the phone
+  (`post-links.ts`) and then writes it to the library. When the library is locked just then, the note stays: the
+  attempt reads as posted everywhere, so its video counts once and it can't be moved or posted again, and
+  `follow-posts.ts` writes it down later, also after a restart or a sign-out. The note is not in the upload queue,
+  which never hears which attempt a video came from. At most 500, by account, gone when the account is deleted here.
 - **The number.** `videoCount` only adds to what the list has when the list is full (10 videos). For the climber it
   counts what deleting the log would take, with the videos on a hidden copy of it, and those open nowhere.
 - **Who sees what.** On their own log a climber sees every video of theirs, whoever else may watch it, and their

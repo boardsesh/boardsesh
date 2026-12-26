@@ -4,6 +4,8 @@ import { videoPosts } from '../video-post/video-posts';
 import type { Archive } from './archive';
 import { parseRow } from './catalog';
 import { archiveRevision, subscribeArchive } from './changes';
+import { postLinks } from './post-links';
+import { linkPosts } from './published-attempt';
 
 /** What a post is called now, by each id it had before. One that is being taken back is no name for another. */
 const newNames = (posts: Posts): ReadonlyMap<string, string> =>
@@ -32,6 +34,9 @@ export function rememberPosts(): () => void {
 }
 
 async function renamePosts(archive: Archive, names: ReadonlyMap<string, string>): Promise<void> {
+  if (names.size === 0) {
+    return;
+  }
   const earlier = [...names.keys()];
   const clips = await archive.run(() =>
     archive.catalog.db.getAllAsync<{ id: string }>(
@@ -58,15 +63,17 @@ async function renamePosts(archive: Archive, names: ReadonlyMap<string, string>)
 
 /**
  * A video that has to go up again gets a new id, and its saved attempt goes by the old one. This gives the attempt
- * the new one. What still has to be done is kept on the phone, so it also happens after a restart, a sign-out, or a
- * library that couldn't be written to until long after the video was live. Returns the way to stop.
+ * the new one, and also the first one if that couldn't be written down when it was posted. What still has to be done
+ * is kept on the phone, so it also happens after a restart, a sign-out, or a library that couldn't be written to
+ * until long after the video was live. Returns the way to stop.
  */
 export function followPosts(archive: Archive): () => void {
   let done = '';
   let isBusy = false;
   const follow = () => {
     const names = postFates.newNames(archive.owner);
-    if (names.size === 0 || isBusy || !archive.current()) {
+    const hasLinks = postLinks.of(archive.owner).length > 0;
+    if ((names.size === 0 && !hasLinks) || isBusy || !archive.current()) {
       return;
     }
     // An attempt gets the id of its post just after the post is queued, so a name is needed for that long.
@@ -74,22 +81,25 @@ export function followPosts(archive: Archive): () => void {
     const settled = [...names].flatMap(([earlier, id]) => (queued.has(id) ? [] : [earlier]));
     // The queue tells about every percent. There is only something to do after another name or another attempt.
     const now = `${archiveRevision()} ${[...names].join(' ')} ${settled.join(' ')}`;
-    if (now === done) {
+    if (now === done && !hasLinks) {
       return;
     }
     isBusy = true;
-    void renamePosts(archive, names).then(
-      () => {
-        isBusy = false;
-        done = now;
-        postFates.renamed(settled);
-        follow();
-      },
-      () => {
-        // The next news of the queue or of the library tries again.
-        isBusy = false;
-      },
-    );
+    // First the links: one of them can still have the old id of a post.
+    void linkPosts(archive)
+      .then(() => renamePosts(archive, names))
+      .then(
+        () => {
+          isBusy = false;
+          done = now;
+          postFates.renamed(settled);
+          follow();
+        },
+        () => {
+          // The next news of the queue or of the library tries again.
+          isBusy = false;
+        },
+      );
   };
   const stops = [videoPosts.subscribe(follow), subscribeArchive(follow)];
   follow();

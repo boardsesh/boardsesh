@@ -1,9 +1,10 @@
+import { postOf } from '../climb-videos/log-videos';
+import { postFates } from '../climb-videos/post-fates';
 import type { Archive } from './archive';
+import { notifyArchive } from './changes';
+import { postLinks, type PostLink, type PublishedOn } from './post-links';
 import type { Attempt, AttemptEdit, AttemptProject, ProjectKey } from './types';
 import { currentArchive } from './use-archive';
-
-/** The log a video went on, and how the climb was up for it. */
-export type PublishedOn = { uuid: string; angle: number; isMirror: boolean };
 
 const AT_ONCE = 50;
 
@@ -14,14 +15,42 @@ function onThatLog(attempt: Pick<Attempt, 'tickUuid'>, log: PublishedOn): Attemp
   return attempt.tickUuid === uuid ? {} : { tickUuid: uuid, sessionId: null, angle, isMirror };
 }
 
-/** Notes that a saved attempt is on the climb now, on that log. Without a log it stays where it was filed. */
-export function markPublished(
+const write = (archive: Archive, attempt: Pick<Attempt, 'id' | 'tickUuid'>, { postId, log }: PostLink) =>
+  archive.change([attempt.id], (id) => archive.edit(id, { postId, ...(log && onThatLog(attempt, log)) }));
+
+/**
+ * Notes that a saved attempt is on the climb now, on that log. Without a log it stays where it was filed. When the
+ * library can't be written to, the attempt reads as posted all the same, and `linkPosts` tries again.
+ */
+export async function markPublished(
   archive: Archive,
   attempt: Pick<Attempt, 'id' | 'tickUuid'>,
   postId: string,
   log: PublishedOn | null,
 ): Promise<void> {
-  return archive.change([attempt.id], (id) => archive.edit(id, { postId, ...(log && onThatLog(attempt, log)) }));
+  const link = { owner: archive.owner, postId, log };
+  postLinks.keep(attempt.id, link);
+  try {
+    await write(archive, attempt, link);
+  } catch (error) {
+    notifyArchive();
+    throw error;
+  }
+  postLinks.settle(attempt.id, link);
+}
+
+/** Writes down what `markPublished` could not. Fails when the library still can't be written to. */
+export async function linkPosts(archive: Archive): Promise<void> {
+  for (const [id, link] of postLinks.of(archive.owner)) {
+    const row = await archive.run(() => archive.catalog.find(id));
+    // The payload itself: `parseRow` already gives the attempt its post.
+    const kept = row && (JSON.parse(row.payload) as Pick<Attempt, 'postId' | 'tickUuid'>);
+    const isWritten = kept?.postId === link.postId && (link.log === null || kept.tickUuid === link.log.uuid);
+    if (kept && !isWritten && postLinks.get(id) === link) {
+      await write(archive, { id, tickUuid: kept.tickUuid }, link);
+    }
+    postLinks.settle(id, link);
+  }
 }
 
 /** Its video went to another log, so the attempt this phone has of it goes along. Most videos have none. */
@@ -32,7 +61,8 @@ export async function movePublishedAttempt(postId: string, climb: ProjectKey, lo
   }
   for (let offset = 0; archive.current(); offset += AT_ONCE) {
     const attempts = await archive.list({ ...climb, limit: AT_ONCE, offset });
-    const published = attempts.find((attempt) => attempt.postId === postId);
+    // The attempt can still go by an id that its post had before.
+    const published = attempts.find((attempt) => postOf(attempt, postFates.names()) === postId);
     if (published) {
       return markPublished(archive, published, postId, log);
     }

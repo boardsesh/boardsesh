@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -52,7 +52,12 @@ let client: QueryClient;
 const wrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={client}>{children}</QueryClientProvider>
 );
-const settled = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 5))));
+/** Until nothing is asked for any more, and what came in has been told: the client does that on a timer of its own. */
+const settled = () =>
+  act(async () => {
+    await vi.waitFor(() => expect(client.isFetching()).toBe(0), { interval: 1 });
+    await new Promise((resolve) => setTimeout(resolve));
+  });
 const onClimb = (enabled?: boolean) =>
   renderHook(() => useBetaVideos('kilter', 'climb-1', enabled), { wrapper }).result;
 const keys = (items: readonly { key: string }[]) => items.map(({ key }) => key);
@@ -128,9 +133,9 @@ describe('the videos of a climb', () => {
     client = new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 50 } } });
     server.climbVideos.mockRejectedValueOnce(new Error('offline'));
     const result = onClimb();
-    await settled();
+    await waitFor(() => expect(client.getQueryCache().getAll()[0]?.state.fetchFailureCount).toBe(1));
     expect([result.current.items.length, result.current.isKnown]).toEqual([1, false]);
-    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 80))));
+    await settled();
     expect([result.current.items.length, result.current.isKnown]).toEqual([2, true]);
     client.clear();
     expect(onClimb(false).current.isKnown).toBe(false);
