@@ -23,6 +23,8 @@ type Watching = {
   id: string;
   /** The only video opens by itself, so leaving it leaves the review. */
   isAlone?: boolean;
+  /** After Undo trim, play from the start until the user leaves this video. */
+  showOriginal?: boolean;
 };
 type Place =
   | { screen: 'list' }
@@ -67,10 +69,11 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     (asked.screen === 'play' && !clips.some((clip) => clip.id === asked.id)) ||
     (asked.screen === 'choose' && !clips.some((clip) => asked.ids.includes(clip.id)));
   const place = isGone ? list : asked;
+  const isAlone = place.screen === 'play' && !!place.isAlone && clips.length === 1;
   const endings = useEndingScan(
     archive,
     clips,
-    focused && place.screen === 'list' && !inbox.busy && !isImporting(job),
+    focused && (place.screen === 'list' || isAlone) && !inbox.busy && !isImporting(job),
     outcomes,
   );
   const defaults = endings?.defaults ?? outcomes;
@@ -86,12 +89,23 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   const selectedTrims = endings?.trims?.selected;
   const preview = reading && selectedTrims?.get(reading.clip.id);
   const ending = reading && endings?.hints.get(reading.clip.id);
-  const endingLoop = preview ? ([preview.startMs / 1000, preview.endMs / 1000] as const) : ending?.loop;
+  const replay = place.screen === 'play' && place.showOriginal ? undefined : ending?.loop;
+  const endingLoop = preview ? ([preview.startMs / 1000, preview.endMs / 1000] as const) : replay;
   // A remembered time from before the scan can be outside a review-only loop.
   const restartLoop = !!preview || (ending?.priority === 'check' && ending.needsConfirmation && !!ending.loop);
   const chosen = place.screen === 'choose' ? ordered.filter(({ clip }) => place.ids.includes(clip.id)) : [];
-  // More videos can land while the only one is open. Then there is a list to go back to.
-  const isAlone = place.screen === 'play' && !!place.isAlone && ordered.length === 1;
+  const trims = endings?.trims;
+  const changeTrim =
+    place.screen === 'play' && reading && trims?.offered.has(reading.clip.id)
+      ? () => {
+          if (!focused || !active() || isLocked()) {
+            return;
+          }
+          times.current.delete(reading.clip.id);
+          setPlace({ ...place, showOriginal: !!preview });
+          trims.choose(reading.clip.id, !preview);
+        }
+      : undefined;
   const count = readings.filter(({ isReady }) => isReady).length;
 
   // A list of one is a detour, so a single video opens at once. Never more than once, and never
@@ -134,6 +148,18 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     [watch, hints],
   );
   const showList = useCallback(() => go(list), [go]);
+  // A fresh single import opens directly in the player. Hand the scan to
+  // the list so stop, retry and preview work exactly as in a batch.
+  const checkSingle =
+    isAlone && endings?.enabled && endings.checked < endings.total
+      ? () => {
+          if (!active() || isLocked()) {
+            return;
+          }
+          showList();
+          void endings.start();
+        }
+      : undefined;
   /** The next video that needs an answer. They land in any order, so it can also sit before this one. */
   const following = (id: string): Place => {
     const next = nextReviewClip(ordered, id, skipped.current, endings?.hints);
@@ -311,6 +337,9 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     watch,
     watchEnding,
     endings,
+    checkSingle,
+    changeTrim,
+    trimmed: !!preview,
     showList,
     flip,
     mark,

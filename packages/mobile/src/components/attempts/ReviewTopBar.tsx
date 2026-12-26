@@ -34,6 +34,8 @@ export function ReviewTopBar({ review }: { review: VideoReview }) {
     );
   }
   if (place.screen === 'play' && reading) {
+    const action = review.changeTrim ?? review.checkSingle;
+    const trimLabel = review.trimmed ? t('bulk.undoTrim') : t('bulk.useTrim');
     return (
       <SheetTopBar
         title={
@@ -41,6 +43,15 @@ export function ReviewTopBar({ review }: { review: VideoReview }) {
         }
         subtitle={ordered.length > 1 ? whenOf(reading.clip) : undefined}
         leading={isAlone ? close : back}
+        trailing={
+          action && {
+            label: review.changeTrim ? trimLabel : t('bulk.scanOne'),
+            kind: 'forward',
+            disabled: busy,
+            onPress: action,
+            testID: 'review-video-action',
+          }
+        }
       />
     );
   }

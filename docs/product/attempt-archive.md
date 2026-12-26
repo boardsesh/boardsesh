@@ -85,7 +85,7 @@ Choose up to 50 recordings at once. The picker of `modules/video-intake` answers
 
 The check reads files of ours. Linked videos are left out of it and of its count.
 
-On a build with on-device ending detection, tap **Check endings on this phone** after importing a batch. The phone checks unanswered local videos one at a time. Leaving the list, stopping or backgrounding the app cancels the current check. Start again to continue during this review. Results live in memory for this archive only.
+On a build with on-device ending detection, tap **Check endings on this phone** after importing a batch. For a single recording, tap **Scan video** in the player or the list. The list shows progress and lets you stop or retry. The phone checks unanswered local videos one at a time. Leaving the list, stopping or backgrounding the app cancels the current check. Start again to continue during this review. Results live in memory for this archive only.
 
 **Possible send** means the hand movement before a drop resembles a send. **Check finish** flags uncertain finishes and logbook results that need a closer look. **Watch ending** offers a replay for other releases. Review starts with possible sends, then uncertain finishes, then the remaining unanswered videos. When a release is visible, the player loops up to five seconds with 3.5 seconds before it where available. Otherwise it opens the full recording. Drag the playhead or turn off repeat to see the original.
 
@@ -103,7 +103,9 @@ If Vision cannot run during an ending check, the review screen receives a fixed 
 
 ### Trimming a batch on iPhone
 
-After **Check endings on this phone**, tap **Use suggested trims** to preview the current suggestions. Each trimmed row shows its new length. Tap a row to loop the proposed cut. **Undo trims** returns the whole batch to its original lengths before Save. Any new suggestions from a later import or retry wait for another tap. Answering Send or Attempt keeps the chosen trim.
+After checking, tap **Use suggested trims** to apply the remaining suggestions together. Each trimmed row shows its new length. Open a video marked **Trim available** and tap **Use trim** to try just that cut. The player loops the selected interval. Tap **Undo trim** in the player to watch the full recording from the beginning. A single recording also has both actions on the list.
+
+An individual **Undo trim** keeps that video in full when you apply other suggestions, even after another import. You can still restore the cut with **Use trim**. **Undo trims** on a batch clears the selected cuts together. Suggestions from a later import or retry wait for another tap. Answering Send or Attempt keeps the chosen trim.
 
 **Save** files only ready videos. It stores the accepted start and end times and a cover inside that interval with each private attempt. The original video stays intact. Adjust the handles in **My attempts → Trim** after saving. Closing the review without saving clears the temporary cuts. The posting editor starts from the saved edit, limited to its last 60 seconds. Always check the preview before sharing.
 

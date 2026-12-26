@@ -124,3 +124,53 @@ it('retains a previous bystander warning on retry even if an earlier trim was fo
   expect(result.current?.defaults.size).toBe(0);
   expect(result.current?.trims).toBeUndefined();
 });
+
+it('keeps one original through a later batch, even with identical times on every clip', async () => {
+  scan.mockResolvedValue(earlier);
+  const clips = [
+    { ...clip, id: 'a' },
+    { ...clip, id: 'b' },
+  ];
+  const { result, rerender } = renderHook((list: ReviewClip[]) => useEndingScan(archive, list, true), {
+    initialProps: clips,
+  });
+  await act(async () => result.current?.start());
+  const first = result.current?.trims;
+  act(() => first?.apply());
+  act(() => result.current?.trims?.choose('b', false));
+  act(() => first?.apply());
+  expect([...result.current!.trims!.selected.keys()]).toEqual(['a']);
+  expect(result.current?.trims?.remaining).toBe(0);
+  rerender([
+    { ...clip, id: 'a', outcome: 'try' },
+    { ...clip, id: 'b', outcome: 'send' },
+    { ...clip, id: 'c' },
+  ]);
+  await act(async () => result.current?.start());
+  expect(result.current?.trims?.remaining).toBe(1);
+  act(() => result.current?.trims?.apply());
+  expect([...result.current!.trims!.selected.keys()]).toEqual(['a', 'c']);
+  act(() => result.current?.trims?.clear());
+  expect(result.current?.trims?.remaining).toBe(2);
+  act(() => result.current?.trims?.apply());
+  expect(result.current?.trims?.selected.has('b')).toBe(false);
+  act(() => result.current?.trims?.choose('b', true));
+  expect(result.current?.trims?.selected.size).toBe(3);
+});
+
+it('keeps the sole video uncut when applying new suggestions after another import', async () => {
+  scan.mockResolvedValue(earlier);
+  const { result, rerender } = renderHook((list: ReviewClip[]) => useEndingScan(archive, list, true), {
+    initialProps: [{ ...clip, id: 'a' }],
+  });
+  await act(async () => result.current?.start());
+  act(() => result.current?.trims?.choose('a', true));
+  act(() => result.current?.trims?.choose('a', false));
+  rerender([
+    { ...clip, id: 'a' },
+    { ...clip, id: 'b' },
+  ]);
+  await act(async () => result.current?.start());
+  act(() => result.current?.trims?.apply());
+  expect([...result.current!.trims!.selected.keys()]).toEqual(['b']);
+});
