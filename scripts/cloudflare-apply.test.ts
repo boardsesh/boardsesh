@@ -2,6 +2,7 @@
 
 import { readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
+import { evaluateCrawlerExpression } from '../infra/cloudflare/testing/evaluate-crawler-expression';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -40,6 +41,7 @@ import {
   desiredR2Buckets,
   BACKEND_BOARD_RENDER_CACHE_RULE_DESCRIPTION,
   BOARD_CONTENT_CHALLENGE_RULE_DESCRIPTION,
+  WINDOWS_BOARD_CHALLENGE_RULE_DESCRIPTION,
   BOARD_RENDER_CACHE_RULE_DESCRIPTION,
   AUTOMATION_DEFAULT_DENY_RULE_DESCRIPTION,
   CACHE_RULE_DESCRIPTION,
@@ -1300,8 +1302,7 @@ describe('www cost-control rules (#4650)', () => {
     expect(challengeRule?.expression).toContain(`http.host eq "${WWW_HOSTNAME}"`);
     expect(challengeRule?.expression).toContain('http.request.uri.path contains "/view/"');
 
-    // Last, because it is the only rule that can catch a real browser string.
-    // Anything we have a verdict on must be judged before it.
+    // Last, so the more specific interactive challenge can run first.
     expect(desired.wafRules.indexOf(challengeRule!)).toBe(desired.wafRules.length - 1);
     expect(desired.wafRules.indexOf(challengeRule!)).toBeGreaterThan(desired.wafRules.indexOf(blockRule!));
   });
@@ -1331,108 +1332,6 @@ describe('www cost-control rules (#4650)', () => {
     expect(blockRule?.action).toBe('block');
   });
 });
-
-/** Interpret the small grammar shipped by these WAF rules, including scoped exceptions. */
-function evaluateCrawlerExpression(
-  expression: string,
-  request: {
-    pathname: string;
-    userAgent: string;
-    method: string;
-    host: string;
-    verified?: boolean;
-    cookie?: string;
-    query?: string;
-    rsc?: boolean;
-    header?: string;
-    accept?: string;
-  },
-): boolean {
-  const quotedStrings = (set: string): string[] => [...set.matchAll(/"([^"]*)"/g)].map(([, text]) => text);
-  let parsed = expression
-    .replaceAll('cf.client.bot', String(!!request.verified))
-    .replace(/any\(http\.request\.headers\["([^"]+)"\]\[\*\] != ""\)/g, (_match, name: string) =>
-      String((name === 'rsc' && !!request.rsc) || request.header === name),
-    )
-    .replaceAll('http.request.uri.query eq ""', String(!request.query))
-    .replace(/http\.request\.method in \{([^}]*)\}/g, (_match, methods: string) =>
-      String(quotedStrings(methods).includes(request.method)),
-    )
-    .replace(/http\.cookie contains "([^"]*)"/g, (_match, name: string) => String(!!request.cookie?.includes(name)))
-    .replace(/http\.request\.uri\.query contains "([^"]*)"/g, (_match, key: string) =>
-      String(!!request.query?.includes(key)),
-    )
-    .replaceAll(
-      'any(http.request.headers["accept"][*] contains "text/html")',
-      String(!!request.accept?.includes('text/html')),
-    )
-    .replace(/substring\(http\.request\.uri\.path, 0, (\d+)\) in \{([^}]*)\}/g, (_match, length: string, set: string) =>
-      String(quotedStrings(set).includes(request.pathname.slice(0, Number(length)))),
-    )
-    .replace(/http\.request\.uri\.path in \{([^}]*)\}/g, (_match, set: string) =>
-      String(quotedStrings(set).includes(request.pathname)),
-    )
-    .replace(/lower\(http\.user_agent\) contains "([^"]*)"/g, (_match, token: string) =>
-      String(request.userAgent.toLowerCase().includes(token)),
-    )
-    .replace(/http\.host eq "([^"]*)"/g, (_match, host: string) => String(request.host === host))
-    .replace(/http\.request\.method eq "([^"]*)"/g, (_match, method: string) => String(request.method === method))
-    .replace(/http\.request\.uri\.path eq "([^"]*)"/g, (_match, path: string) => String(request.pathname === path))
-    .replace(/http\.request\.uri\.path contains "([^"]*)"/g, (_match, segment: string) =>
-      String(request.pathname.includes(segment)),
-    )
-    .replace(/starts_with\(http\.request\.uri\.path, "([^"]*)"\)/g, (_match, prefix: string) =>
-      String(request.pathname.startsWith(prefix)),
-    )
-    .replace(/ends_with\(http\.request\.uri\.path, "([^"]*)"\)/g, (_match, suffix: string) =>
-      String(request.pathname.endsWith(suffix)),
-    );
-  const tokens = parsed.match(/true|false|not|and|or|[()]/g) ?? [];
-  if (tokens.join('') !== parsed.replaceAll(/\s/g, '')) {
-    throw new Error(`Unexpected WAF grammar: ${parsed}`);
-  }
-  let cursor = 0;
-  const atom = (): boolean => {
-    const token = tokens[cursor++];
-    if (token === 'not') {
-      return !atom();
-    }
-    if (token === '(') {
-      const result = disjunction();
-      if (tokens[cursor++] !== ')') {
-        throw new Error('Unbalanced WAF expression');
-      }
-      return result;
-    }
-    if (token !== 'true' && token !== 'false') {
-      throw new Error('Unexpected WAF token');
-    }
-    return token === 'true';
-  };
-  const conjunction = (): boolean => {
-    let result = atom();
-    while (tokens[cursor] === 'and') {
-      cursor++;
-      const next = atom();
-      result = result && next;
-    }
-    return result;
-  };
-  const disjunction = (): boolean => {
-    let result = conjunction();
-    while (tokens[cursor] === 'or') {
-      cursor++;
-      const next = conjunction();
-      result = result || next;
-    }
-    return result;
-  };
-  const result = disjunction();
-  if (cursor !== tokens.length) {
-    throw new Error('Unconsumed WAF tokens');
-  }
-  return result;
-}
 
 describe('automation default-deny (allow-list model)', () => {
   const ruleByDescription = (description: string) => {
@@ -1701,7 +1600,8 @@ describe('automation default-deny (allow-list model)', () => {
 });
 
 describe('Perplexity public-guide bot exception (#8122)', () => {
-  const exception = desired.wafRules.find((rule) => rule.description === PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION)!;
+  const { desired: pro } = resolveCloudflareStateForPlan(declaredCloudflareState, 'pro', MINIMUM_PLAN_BY_RULE);
+  const exception = pro.wafRules.find((rule) => rule.description === PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION)!;
   // Parse only the shipped expression's deliberately small grammar, rather than
   // trusting a second copy of the config's path list to decide what matches.
   const guards = WWW_MARKETING_HTML_CACHE_EXPRESSION.slice(
@@ -1760,9 +1660,9 @@ describe('Perplexity public-guide bot exception (#8122)', () => {
     expect(exception.action).toBe('skip');
     expect(exception.action_parameters).toEqual({ phases: ['http_request_sbfm'] });
     expect(exception.enabled).toBe(true);
-    const allowIndex = desired.wafRules.findIndex((rule) => rule.description === CRAWLER_ALLOW_RULE_DESCRIPTION);
-    expect(desired.wafRules.indexOf(exception)).toBeLessThan(allowIndex);
-    expect(desired.wafRules.length).toBeLessThanOrEqual(5);
+    const allowIndex = pro.wafRules.findIndex((rule) => rule.description === CRAWLER_ALLOW_RULE_DESCRIPTION);
+    expect(pro.wafRules.indexOf(exception)).toBeLessThan(allowIndex);
+    expect(pro.wafRules.length).toBeLessThanOrEqual(ZONE_PLAN_RULE_QUOTAS.pro.customRules);
   });
 });
 
@@ -1785,18 +1685,18 @@ describe('managed rule ordering and foreign-rule safety', () => {
     const { rules, changed } = upsertCacheRule(existing, desired.wafRules);
 
     expect(changed).toBe(true);
+    const enabled = (description: string) => desired.wafRules.some((rule) => rule.description === description);
     expect(rules.map((rule) => rule.description)).toEqual([
-      PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION,
+      ...[PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION, PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION].filter(enabled),
       CRAWLER_ALLOW_RULE_DESCRIPTION,
       CRAWLER_BLOCK_RULE_DESCRIPTION,
       AUTOMATION_DEFAULT_DENY_RULE_DESCRIPTION,
-      // Last on purpose: it is the only rule that can catch an ordinary browser
-      // string, so both UA verdicts must be reached first.
+      ...[WINDOWS_BOARD_CHALLENGE_RULE_DESCRIPTION].filter(enabled),
       BOARD_CONTENT_CHALLENGE_RULE_DESCRIPTION,
     ]);
     // The pre-existing rule keeps its Cloudflare-assigned id rather than being
     // recreated, so its analytics and history survive.
-    expect(rules[2].id).toBe(`${CRAWLER_BLOCK_RULE_DESCRIPTION}-id`);
+    expect(rules.find((rule) => rule.description === CRAWLER_BLOCK_RULE_DESCRIPTION)?.id).toBe(existing[0].id);
   });
 
   it('reports an out-of-order group as drift even when each rule matches', () => {
@@ -2896,6 +2796,35 @@ describe('the apply loop, driven end to end against a stubbed Cloudflare API', (
     expect(requests.every((request) => request.method === 'GET')).toBe(true);
   });
 
+  it('moves from the opposite Free policy in one WAF write without exceeding quota', async () => {
+    const interactive = desired.wafRules.some((rule) => rule.description === WINDOWS_BOARD_CHALLENGE_RULE_DESCRIPTION);
+    const nextMarker = interactive
+      ? WINDOWS_BOARD_CHALLENGE_RULE_DESCRIPTION
+      : PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION;
+    const liveRules = matchingLiveRules(
+      declaredCloudflareState.wafRules.filter(
+        (rule) => rule.description !== nextMarker && rule.description !== PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION,
+      ),
+    );
+    expect(liveRules).toHaveLength(5);
+    const entrypoint = phaseEntrypoint(WAF_RULE_PHASE);
+    const requests = stubCloudflareApi(dnsResponses(liveApexDnsRecord()), undefined, undefined, {
+      [`GET ${entrypoint}`]: Response.json({ success: true, result: { id: 'waf', rules: liveRules } }),
+    });
+    expect(await runCloudflareApply(['--apply'])).toBe(0);
+    const writes = requests.filter((request) => request.method === 'PUT' && request.pathname === entrypoint);
+    expect(writes).toHaveLength(1);
+    const written = writes[0].body?.rules as RulesetRule[];
+    expect(writtenDescriptions(requests, WAF_RULE_PHASE)).toEqual(descriptionsOf(desired.wafRules));
+    expect(written).toContainEqual(
+      expect.objectContaining({
+        description: nextMarker,
+        action: interactive ? 'challenge' : 'skip',
+      }),
+    );
+    expect(diffManagedRules(written, desired.wafRules, 'waf-rule')).toEqual([]);
+  });
+
   it('replaces an already-deployed standalone image rule in the same cache phase write on a paid zone', async () => {
     const cacheRules = matchingLiveRules(desired.cacheRules);
     const shareCard = { ...cacheRules[0], expression: OG_CACHE_EXPRESSION };
@@ -3729,7 +3658,7 @@ describe('Claude search path scope at the edge (#8122)', () => {
     }
   });
   it('preserves the five-rule quota and Free-plan expression limits', () => {
-    expect(desired.wafRules).toHaveLength(5);
+    expect(desired.wafRules.length).toBeLessThanOrEqual(ZONE_PLAN_RULE_QUOTAS[CLOUDFLARE_ZONE_PLAN].customRules);
     for (const rule of desired.wafRules) {
       expect(rule.expression.length).toBeLessThan(4096);
     }
@@ -3997,11 +3926,13 @@ describe('zone plan gate', () => {
         (rule) => rule.description !== PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION,
       ),
     };
-    expect(() => resolveCloudflareStateForPlan(withoutExemption, 'free', {})).toThrowError(
+    const guideGate = { [PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION]: 'pro' } as const;
+    expect(() => resolveCloudflareStateForPlan(withoutExemption, 'free', guideGate)).toThrowError(
       /2 rate-limit rules declared for the free plan, which allows 1/,
     );
     expect(() =>
       resolveCloudflareStateForPlan(declaredWithExampleExemption(), 'free', {
+        ...guideGate,
         [PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION]: 'pro',
       }),
     ).toThrowError(/6 WAF custom rules declared for the free plan, which allows 5/);
@@ -4044,7 +3975,7 @@ describe('zone plan gate', () => {
 
     const changes = buildPlan(proState, liveOnFree, { allowZoneSsl: false });
     expect(changes.map((change) => change.resource)).toEqual(
-      exemptionDeclared ? ['waf-rule', 'rate-limit-rule'] : ['rate-limit-rule'],
+      exemptionDeclared ? ['waf-rule', 'waf-rule', 'rate-limit-rule'] : ['waf-rule', 'rate-limit-rule'],
     );
     expect(changes.at(-1)?.summary).toContain(PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION);
     const rateLimit = upsertCacheRule(liveOnFree.rules['rate-limit-rule'], [...proState.rateLimitRules]);

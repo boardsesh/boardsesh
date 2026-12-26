@@ -88,14 +88,8 @@ export interface SslDesired {
 export interface WafRuleDesired {
   description: string;
   expression: string;
-  /**
-   * `managed_challenge` is the softest of the three and the only one that can
-   * separate a headless fetcher from a person: passing it requires executing
-   * JavaScript, which a real browser does transparently. Unlike the rate-limit
-   * phase — where the Free plan refused it outright (see the note on
-   * RateLimitRuleDesired) — custom rules accept it on every plan.
-   */
-  action: 'block' | 'skip' | 'managed_challenge';
+  /** Interactive challenges require human input. Managed challenges let Cloudflare choose. */
+  action: 'block' | 'skip' | 'challenge' | 'managed_challenge';
   action_parameters?: { ruleset: 'current' } | { phases: ['http_request_sbfm'] } | { phases: ['http_ratelimit'] };
   enabled: boolean;
 }
