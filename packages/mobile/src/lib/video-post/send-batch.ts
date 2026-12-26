@@ -66,6 +66,8 @@ type Batch = {
   mayFetch: MayFetch;
   /** The log is still there, and still for the people it was approved for. */
   isLogGood: (item: ApprovedSend) => boolean;
+  /** The same, asked of the server: getting and cutting a video can take minutes. */
+  isLogStillGood: (item: ApprovedSend) => Promise<boolean>;
   onQueued: (item: QueuedSend) => void;
   /** The log was new and is in the logbook now, whatever becomes of the video. */
   onLogSaved: (id: string, on: LogOfPost) => void;
@@ -89,8 +91,8 @@ async function openSource(archive: Archive, attempt: Attempt, signal: AbortSigna
 }
 
 /** Run only after confirmation. Stop prevents new enqueues. Existing copies belong to the normal queue. */
-export async function queueSends({ archive, selected, generation, signal, mayFetch, isLogGood, ...tell }: Batch) {
-  const { onQueued, onLogSaved, onSkipped } = tell;
+export async function queueSends({ archive, selected, generation, signal, mayFetch, ...tell }: Batch) {
+  const { isLogGood, isLogStillGood, onQueued, onLogSaved, onSkipped } = tell;
   let answer: Promise<boolean> | undefined;
   // One question about mobile data for all of them.
   const askOnce = () => (answer ??= mayFetch());
@@ -158,10 +160,11 @@ export async function queueSends({ archive, selected, generation, signal, mayFet
         continue;
       }
       try {
+        const isStillGood = await isLogStillGood(item);
         const after = await isApproved(item, true);
         const isOurFile = !attempt.link || attempt.isKept;
         const isCutWell = copy.isCut && copy.uri !== uri && !(isOurFile && archive.uri(id) !== uri);
-        if (after !== true || !isCutWell || !isLogGood(item) || !current()) {
+        if (after !== true || !isCutWell || !isStillGood || !current()) {
           skip(id, after);
           continue;
         }

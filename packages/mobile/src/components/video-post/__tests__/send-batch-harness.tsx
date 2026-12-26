@@ -26,6 +26,7 @@ const { phone } = vi.hoisted(() => ({
     queue: vi.fn<typeof queueSends>(),
     confirm: vi.fn<(question: { message?: string }) => Promise<boolean>>(),
     ask: vi.fn<(done: () => void) => void>(),
+    mayFetch: vi.fn<() => Promise<boolean>>(),
     posts: [] as { id: string; uri: string; percent?: number }[],
     notify: new Set<() => void>(),
     still: vi.fn<(id: string) => void>(),
@@ -84,7 +85,7 @@ vi.mock('../../attempts/use-photo-access', () => {
   return { usePhotoAccess: () => access };
 });
 vi.mock('../../attempts/use-may-fetch', () => {
-  const mayFetch = async () => true;
+  const mayFetch = () => phone.mayFetch();
   return { useMayFetch: () => mayFetch };
 });
 vi.mock('../../../lib/video-post/kept-videos', () => ({ keptVideos: { sizeOf: () => 48_000_000 } }));
@@ -217,6 +218,7 @@ beforeEach(() => {
   Object.assign(phone, { account: OPEN, audiences: { 'log-a': 'public', 'log-b': 'public' }, gone: [] });
   phone.asksAgain = async () => {};
   phone.confirm.mockResolvedValue(true);
+  phone.mayFetch.mockResolvedValue(true);
   phone.queue.mockResolvedValue(undefined);
 });
 afterEach(cleanup);
