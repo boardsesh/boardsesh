@@ -204,7 +204,8 @@ jobs:
     # Build SDK 58 with Xcode 27 / iOS 27, matching the native PR CI lane.
     # macos-26 selects Xcode 26 and cannot validate the new SDK's startup.
     runs-on: xcode-27
-    timeout-minutes: 60
+    # The archive alone takes 40 minutes, and a whole build 56 to 60. At 60 one was cut off in the middle of its upload.
+    timeout-minutes: 90
     environment: Production
 
     env:
