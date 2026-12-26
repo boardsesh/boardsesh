@@ -1199,8 +1199,6 @@
       "nextAria": "Bloc suivant",
       "mirrorAria": "Miroir du bloc",
       "unmirrorAria": "Annuler le miroir",
-      "addFavoriteAria": "Ajouter aux favoris",
-      "removeFavoriteAria": "Retirer des favoris",
       "climbActionsAria": "Actions du bloc",
       "moreActionsForAria": "Plus d’actions pour {{name}}",
       "queueCountAria": "File, {{count}} blocs",

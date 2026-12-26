@@ -83,7 +83,7 @@ vi.mock('../../../providers/queue-provider', () => ({
 vi.mock('../../../lib/climb-to-queue-item', () => ({ climbToQueueItem: (climb: unknown) => ({ uuid: 'qi', climb }) }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({
-    actionColors: { success: '#0a0', favorite: '#f00', accent: '#00f', neutral: '#fff', pin: '#6D28D9' },
+    actionColors: { success: '#0a0', accent: '#00f', neutral: '#fff', pin: '#6D28D9' },
   }),
 }));
 vi.mock('../../../hooks/use-share-climb', () => ({ useShareClimb: () => openers.shareClimb }));
@@ -1058,41 +1058,8 @@ describe('useClimbActions create-climb navigation (fork / edit)', () => {
   });
 });
 
-// The player's ⋯ hands over its own heart and reports its own analytics surface.
-// Every other menu keeps a climb with Climb later and has no heart (#6002).
+// The player's ⋯ reports its own analytics surface.
 describe('useClimbActions for the player menu', () => {
-  it('shows a favorite row only for a caller-owned heart, and hands the tap to it', () => {
-    vi.mocked(track).mockClear();
-    const onToggle = vi.fn();
-    const onAfterAction = vi.fn();
-    const { result, rerender } = renderHook(
-      ({ isFavorited }: { isFavorited: boolean }) =>
-        useClimbActions({
-          climb,
-          boardConfig: kilterBoard,
-          isAuthenticated: true,
-          onSelectPlaylist: noopSelectPlaylist,
-          onAfterAction,
-          favoriteControl: { isFavorited, onToggle },
-        }),
-      { initialProps: { isFavorited: false } },
-    );
-    const favorite = () => result.current.find((action) => action.id === 'favorite');
-
-    expect(favorite()).toMatchObject({ title: 'session:playView.actionBar.addFavoriteAria', icon: 'favorite' });
-    act(() => favorite()?.run());
-    expect(onToggle).toHaveBeenCalledTimes(1);
-    expect(onAfterAction).toHaveBeenCalledTimes(1);
-    // The caller tracks its own toggle; a second event here would double-count.
-    expect(track).not.toHaveBeenCalled();
-
-    rerender({ isFavorited: true });
-    expect(favorite()).toMatchObject({
-      title: 'session:playView.actionBar.removeFavoriteAria',
-      icon: 'favorite.fill',
-    });
-  });
-
   it('reports share from the surface it was opened on', () => {
     vi.mocked(track).mockClear();
     const player = renderActions({

@@ -1199,8 +1199,6 @@
       "nextAria": "Siguiente bloque",
       "mirrorAria": "Espejear bloque",
       "unmirrorAria": "Quitar espejo",
-      "addFavoriteAria": "Añadir favorito",
-      "removeFavoriteAria": "Quitar favorito",
       "climbActionsAria": "Acciones del bloque",
       "moreActionsForAria": "Más acciones de {{name}}",
       "queueCountAria": "Cola, {{count}} bloques",

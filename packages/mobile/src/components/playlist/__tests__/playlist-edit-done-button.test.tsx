@@ -20,8 +20,8 @@ vi.mock('../../../providers/theme-provider', () => ({
       // Done glyph uses the `pin` action colour: label on Liquid Glass, brand on Material.
       actionColors:
         ctrl.variant === 'material'
-          ? { neutral: label, success: label, favorite: '#FF3B30', accent: label, pin: '#6D28D9' }
-          : { neutral: label, success: label, favorite: label, accent: label, pin: label },
+          ? { neutral: label, success: label, accent: label, pin: '#6D28D9' }
+          : { neutral: label, success: label, accent: label, pin: label },
     };
   },
 }));

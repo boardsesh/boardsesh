@@ -1199,8 +1199,6 @@
       "nextAria": "Nächster Boulder",
       "mirrorAria": "Boulder spiegeln",
       "unmirrorAria": "Spiegelung aufheben",
-      "addFavoriteAria": "Zu Favoriten hinzufügen",
-      "removeFavoriteAria": "Aus Favoriten entfernen",
       "climbActionsAria": "Boulder-Aktionen",
       "moreActionsForAria": "Weitere Aktionen für {{name}}",
       "queueCountAria": "Warteschlange, {{count}} Boulder",

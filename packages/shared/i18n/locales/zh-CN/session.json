@@ -1199,8 +1199,6 @@
       "nextAria": "下一条线路",
       "mirrorAria": "镜像线路",
       "unmirrorAria": "取消镜像",
-      "addFavoriteAria": "加入收藏",
-      "removeFavoriteAria": "取消收藏",
       "climbActionsAria": "线路操作",
       "moreActionsForAria": "{{name}} 的更多操作",
       "queueCountAria": "队列，{{count}} 条线路",

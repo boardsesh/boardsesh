@@ -43,7 +43,7 @@ vi.mock('../../AppMenu', () => ({
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({
-    actionColors: { success: 'green', favorite: 'pink', accent: 'purple' },
+    actionColors: { success: 'green', accent: 'purple' },
   }),
 }));
 vi.mock('../../../providers/feature-flags-provider', () => ({

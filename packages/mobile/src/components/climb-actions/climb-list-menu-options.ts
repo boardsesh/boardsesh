@@ -9,7 +9,6 @@ export const ALL_BUTTONS_HIDDEN = {
   playNext: true,
   tick: true,
   climbLater: true,
-  favorite: true,
   share: true,
   queue: true,
   mirror: true,

@@ -1199,8 +1199,6 @@
       "nextAria": "Next climb",
       "mirrorAria": "Mirror climb",
       "unmirrorAria": "Unmirror climb",
-      "addFavoriteAria": "Add favorite",
-      "removeFavoriteAria": "Remove favorite",
       "climbActionsAria": "Climb actions",
       "moreActionsForAria": "More actions for {{name}}",
       "queueCountAria": "Queue, {{count}} climbs",

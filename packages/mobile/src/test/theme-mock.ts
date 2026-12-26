@@ -90,7 +90,6 @@ export function makeThemeMock(overrides: Partial<Theme> = {}): Theme {
       accent: systemColors.accent,
       brandSuccess: brand.success,
       brandPrimary: brand.primary,
-      error: systemColors.error,
     }),
     surfaces: resolveSurfaces(systemColors),
     selection: resolveSelectionColors(systemColors, brand.primaryFill, colorScheme),

@@ -29,7 +29,6 @@ export type ClimbMenuArgs = Pick<
   | 'onOpenViewOptions'
   | 'mirrorControl'
   | 'onOpenAngle'
-  | 'favoriteControl'
 >;
 
 export type ClimbMenuState = {
@@ -78,7 +77,6 @@ export function buildClimbMenuItems(
     onOpenViewOptions,
     mirrorControl,
     onOpenAngle,
-    favoriteControl,
   } = args;
   const { t, actionColors, activeClimbUuid, wallArchived, moderationEnabled, isSavedForLater, canReplay } = state;
   if (!climb || !boardConfig) {
@@ -86,7 +84,7 @@ export function buildClimbMenuItems(
   }
 
   const { boardName } = boardConfig;
-  const { success: successColor, favorite: favoriteColor, accent: accentColor } = actionColors;
+  const { success: successColor, accent: accentColor } = actionColors;
   // Fork drops into the create-climb editor, so it only appears on boards that
   // can have climbs set on them, and never on an archived wall (the server
   // refuses every edit and new climb there).
@@ -136,18 +134,6 @@ export function buildClimbMenuItems(
     push('climbLater', t('common:climbLater.save'), 'save', accentColor);
   }
   push('playlist', t('actions.playlist.popover.title'), 'playlist', accentColor);
-  // The player's heart, and only where the player still hands one over. Every
-  // other menu keeps a climb with the Climb later row above.
-  if (favoriteControl) {
-    push(
-      'favorite',
-      favoriteControl.isFavorited
-        ? t('session:playView.actionBar.removeFavoriteAria')
-        : t('session:playView.actionBar.addFavoriteAria'),
-      favoriteControl.isFavorited ? 'favorite.fill' : 'favorite',
-      favoriteColor,
-    );
-  }
   push('tick', t('mobile.climbActions.tick'), 'tick', successColor);
   if (onEditEntry) {
     push('editEntry', t('mobile.climbActions.editEntry'), 'edit', accentColor);

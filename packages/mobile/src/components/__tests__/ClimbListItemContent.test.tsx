@@ -154,7 +154,6 @@ vi.mock('../../providers/theme-provider', () => ({
   useTheme: () => ({
     textStyles: { body: { lineHeight: 22 } },
     systemColors: { secondaryLabel: '#8E8E93' },
-    actionColors: { favorite: '#FF3B30' },
   }),
 }));
 
