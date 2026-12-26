@@ -6,14 +6,7 @@ import { useTell } from '../../hooks/use-tell';
 import { announceQueued } from '../../lib/announce-queued';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import { hapticError, hapticSelection } from '../../lib/haptics';
-import {
-  climbLaterButton,
-  climbLaterLine,
-  problemOf,
-  problemWords,
-  sheetWords,
-  type ClimbLaterNews,
-} from './climb-later-button';
+import { climbLaterButton, climbLaterLine, problemOf, problemWords, type ClimbLaterNews } from './climb-later-button';
 import type { ClimbSheetLater } from './ClimbSheet';
 import type { SavedLineProps } from './SavedLine';
 import type { RailButton } from './VideoRail';
@@ -97,9 +90,8 @@ export function useClimbLaterOnVideo(
         // From ⋯ of a page that went while the menu was open.
         return;
       }
-      const tap: ClimbLaterTap | null = toggle('video', (reason) => {
-        const notWritten = tap?.action === 'removed' ? 'notRemoved' : 'notSaved';
-        const problem = reason === 'full' ? 'full' : notWritten;
+      const tap: ClimbLaterTap | null = toggle('video', () => {
+        const problem = tap?.action === 'removed' ? 'notRemoved' : 'notSaved';
         if (inFront.current !== climbKey || areWordsAway.current) {
           // They went on while it was being saved, or slowed the video down. A line would be on a page they left, or
           // out of sight, as the app's own messages would be. So this names the climb.
@@ -137,7 +129,7 @@ export function useClimbLaterOnVideo(
       return null;
     }
     const problem = problemOf(news);
-    return { isSaved, problem: problem && sheetWords(t, problem), onPress: press };
+    return { isSaved, problem: problem && problemWords(t, problem), onPress: press };
   }, [canSave, news, t, isSaved, press]);
   return { button, line, inSheet };
 }

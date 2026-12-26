@@ -1535,9 +1535,7 @@
     },
     "errors": {
       "failed": "Nicht gespeichert. Versuch es noch mal.",
-      "notRemoved": "Noch gespeichert. Versuch es noch mal.",
-      "full": "„Später klettern“ ist voll. Nimm erst ein paar Boulder raus.",
-      "fullShort": "Deine Liste ist voll. Nimm Boulder raus."
+      "notRemoved": "Noch gespeichert. Versuch es noch mal."
     }
   }
 }

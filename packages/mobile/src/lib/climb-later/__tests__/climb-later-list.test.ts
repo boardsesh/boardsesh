@@ -100,7 +100,7 @@ describe('Remove and Undo', () => {
     const taken = takeOffClimbLater(rowOf(SAVES[0]), 'list', onFailure);
     await expect(taken?.tap.saved).resolves.toBe(false);
     expect(listed()).toEqual(['one', 'two', 'three']);
-    expect(onFailure).toHaveBeenCalledWith('failed');
+    expect(onFailure).toHaveBeenCalledOnce();
   });
 
   it('takes off a climb the phone knows no save of, and never saves it instead', async () => {

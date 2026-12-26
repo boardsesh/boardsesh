@@ -110,7 +110,7 @@ export function useClimbLaterTaps(): ClimbLaterTaps {
         if (tap) {
           saySoftly(tap.action);
         } else {
-          onFailure('failed');
+          onFailure();
         }
         return;
       }
@@ -119,7 +119,7 @@ export function useClimbLaterTaps(): ClimbLaterTaps {
       } else if (toggleClimbLater(target, source, onFailure)) {
         showSaved(target, source);
       } else {
-        onFailure('failed');
+        onFailure();
       }
     };
 
@@ -134,11 +134,7 @@ export function useClimbLaterTaps(): ClimbLaterTaps {
         return;
       }
       const toast = takeBookmarkToast();
-      const onFailure = sayWhy('save', climbName);
-      const tap = toggleClimbLater(target, source, (reason) => {
-        toast?.giveBack();
-        onFailure(reason);
-      });
+      const tap = toggleClimbLater(target, source, sayWhy('save', climbName));
       if (!tap) {
         toast?.giveBack();
         return;

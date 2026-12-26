@@ -314,10 +314,8 @@ describe('Remove from Climb later', () => {
     render(<SmartPlaylistDetail />);
     act(() => listView().entryRows!.onRemove(TENSION_CLIMB));
     const onFailure = mocks.takeOff.mock.calls[0][2];
-    onFailure('failed');
+    onFailure();
     expect(mocks.showToast).toHaveBeenLastCalledWith('climbLater.errors.notRemoved', 'error');
-    onFailure('full');
-    expect(mocks.showToast).toHaveBeenLastCalledWith('climbLater.errors.full', 'error');
   });
 
   it('claims nothing when nobody is signed in to take it off for', () => {

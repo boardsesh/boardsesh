@@ -68,7 +68,7 @@ it.each(['ios', 'android'] as const)(
     await press('Save to Climb later');
     expect(saves.taps.map(({ action, climb }) => [action, climb.climbUuid])).toEqual([['added', 'climb-1']]);
     expect(screen.getByRole('button', { name: 'Remove from Climb later' })).toBeTruthy();
-    lose('failed');
+    lose();
     expect(screen.getByTestId('sheet-top-bar-error').textContent).toBe("That didn't save. Try again.");
     expect(native.said.at(-1)).toBe("That didn't save. Try again.");
     expect(screen.getByRole('button', { name: 'Save to Climb later' })).toBeTruthy();

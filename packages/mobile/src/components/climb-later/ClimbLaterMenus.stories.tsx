@@ -134,7 +134,7 @@ function ClimbRowsStory({ onReady, onError, menu, toast }: MenuStoryProps) {
 /** Long enough to photograph; the app's own toast with a button stays five seconds. */
 const STORY_TOAST_MS = 600_000;
 
-type ToastScene = 'saved' | 'removed' | 'failed' | 'full';
+type ToastScene = 'saved' | 'removed' | 'failed';
 
 function ToastStory({ scene, ...controls }: StoryRenderControls & { scene: ToastScene }) {
   const { t } = useTranslation('common');
@@ -142,7 +142,6 @@ function ToastStory({ scene, ...controls }: StoryRenderControls & { scene: Toast
     saved: { message: t('climbLater.savedTo'), variant: 'success', actionLabel: t('climbLater.seeList') },
     removed: { message: t('climbLater.removedFrom'), variant: 'success', actionLabel: t('climbLater.undo') },
     failed: { message: t('climbLater.errors.failed'), variant: 'error' },
-    full: { message: t('climbLater.errors.full'), variant: 'error' },
   };
   return <ClimbRowsStory {...controls} toast={toasts[scene]} />;
 }
@@ -207,11 +206,6 @@ const stories: StoryModule = {
       ...page,
       name: 'The save was lost',
       render: (controls) => <ToastStory {...controls} scene="failed" />,
-    },
-    'toast-full': {
-      ...page,
-      name: 'The list is full',
-      render: (controls) => <ToastStory {...controls} scene="full" />,
     },
     'discover-tile': {
       name: 'Discover for a new account, before and after',
