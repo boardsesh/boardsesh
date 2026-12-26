@@ -12,6 +12,8 @@ import { useConfirm } from '../../providers/dialog-provider';
 import { useFeatureFlag } from '../../providers/feature-flags-provider';
 import { Button } from '../Button';
 import { FromCloud, type CloudProgress } from '../attempts/FromCloud';
+import { linkedProblem } from '../attempts/linked-problem';
+import { useMayFetch } from '../attempts/use-may-fetch';
 import { InlineSheetError } from '../InlineSheetError';
 import { openVideo } from '../video-player/open-video';
 import { openPostVideo } from './open-post-video';
@@ -35,6 +37,7 @@ function Review({ attempt, archive }: { attempt: Attempt; archive: Archive }) {
   const { canPost, canWatch } = useClimbVideoAccess();
   const { rulesAccepted, ask, sheet } = useVideoRules();
   const confirm = useConfirm();
+  const mayFetch = useMayFetch();
   const queued = useVideoPosts(attempt);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,8 +62,11 @@ function Review({ attempt, archive }: { attempt: Attempt; archive: Archive }) {
     return problem && (problem === 'sideways' ? t('post.sidewaysBody') : t('post.notPortraitBody'));
   };
   const reviewLinked = async () => {
-    const send = openLinkedSend(archive, attempt, (fraction) =>
-      setCloud(fraction < 1 ? { fraction, stop: send.release } : null),
+    const send = openLinkedSend(
+      archive,
+      attempt,
+      (fraction) => setCloud(fraction < 1 ? { fraction, stop: send.release } : null),
+      mayFetch,
     );
     getting.current = send;
     try {
@@ -125,8 +131,8 @@ function Review({ attempt, archive }: { attempt: Attempt; archive: Archive }) {
         return;
       }
       openPostVideo(sendDraft(archive, attempt, uri));
-    } catch {
-      setError(t('archivePublish.failed'));
+    } catch (failure) {
+      setError(linkedProblem(failure, t, attempt) ?? t('archivePublish.failed'));
     } finally {
       waiting.current = false;
       setBusy(false);

@@ -233,7 +233,7 @@ describe('posting sends that stay in their own photos', () => {
       return exported(clip);
     });
     await queueSends(batch);
-    expect(openVideo).toHaveBeenCalledWith('a', { network: true });
+    expect(openVideo).toHaveBeenCalledExactlyOnceWith('a', { network: false });
     expect(phone.make.mock.calls[0][0]).toMatchObject({ uri: 'file:///photos/a.mov', bytes: 48_000_000 });
     expect(phone.queue).toHaveBeenCalledOnce();
     expect(release).toHaveBeenCalled();

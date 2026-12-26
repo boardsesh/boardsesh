@@ -16,7 +16,9 @@ import { PlainVideo } from '../video-compare/PlainVideo';
 import { Icon } from '../Icon';
 import { TransportButton } from '../video-compare/TransportButton';
 import { useOnePlayer } from '../video-compare/use-one-player';
+import { CantPlay } from './CantPlay';
 import { FromCloud, InCloud } from './FromCloud';
+import { useMayFetch } from './use-may-fetch';
 
 type Props = {
   archive: Archive;
@@ -27,6 +29,7 @@ type Props = {
   onTime: (seconds: number) => void;
   autoPlay: boolean;
   vertical?: boolean;
+  onRemove?: () => void;
 };
 
 const NO_MOVES = [] as const;
@@ -52,8 +55,9 @@ export function ReviewPlayer({ rail, ...props }: Props & { rail?: ReactNode }) {
 
 /** One that stays in the climber's own photos. It is open for as long as it is on screen. */
 function LinkedSource(props: Props) {
-  const { archive, clip, vertical } = props;
+  const { archive, clip, vertical, onRemove } = props;
   const { t } = useTranslation('video');
+  const mayFetch = useMayFetch();
   const { video, fetch, stop } = useAttemptVideo(archive, clip.id);
   if (video.state === 'open') {
     return <ReviewSource {...props} source={video.uri} />;
@@ -65,13 +69,17 @@ function LinkedSource(props: Props) {
     if (video.state === 'failed' && (video.code === 'cloud' || video.code === 'offline')) {
       return (
         <InCloud
-          fetch={fetch}
+          fetch={() => void mayFetch().then((may) => may && fetch())}
           problem={video.code === 'offline' ? t('linked.offline') : null}
           color={storyColors.label}
         />
       );
     }
-    return <CompareNotice failed={video.state === 'failed'} loading={t('compare.loadingOne')} />;
+    return video.state === 'failed' ? (
+      <CantPlay archive={archive} attempt={clip} code={video.code} again={stop} onRemove={onRemove} />
+    ) : (
+      <CompareNotice failed={false} loading={t('compare.loadingOne')} />
+    );
   };
   return <View style={[styles.frame, vertical && styles.withRail]}>{content()}</View>;
 }

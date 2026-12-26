@@ -8,6 +8,8 @@ import { formatStorageSize } from '../../lib/format-storage-size';
 import { useConfirm } from '../../providers/dialog-provider';
 import { Button } from '../Button';
 import type { CloudProgress } from './FromCloud';
+import { costsData } from './use-may-fetch';
+import { linkedProblem } from './linked-problem';
 import type { Run } from './use-one-at-a-time';
 
 type Props = {
@@ -37,6 +39,7 @@ export function KeepCopies({ archive, selected, run, tell, begin, clear }: Props
         const ids = clips.map(idOf);
         const stopping = begin();
         const { bytes, inCloud } = await copySizes(archive, ids);
+        const isCostly = inCloud > 0 && (await costsData());
         if (stopping.signal.aborted) {
           return;
         }
@@ -45,6 +48,7 @@ export function KeepCopies({ archive, selected, run, tell, begin, clear }: Props
           message: [
             bytes > 0 && t('copy.size', { size: formatStorageSize(bytes) }),
             inCloud > 0 && t('copy.inCloud', { count: inCloud }),
+            isCostly && t('linked.dataBody'),
             t('copy.stays'),
           ]
             .filter(Boolean)
@@ -73,7 +77,8 @@ export function KeepCopies({ archive, selected, run, tell, begin, clear }: Props
           tell(null);
         }
       },
-      (failure) => (failure instanceof VideoChanged ? t('copy.changed') : t('copy.failed')),
+      (failure) =>
+        failure instanceof VideoChanged ? t('copy.changed') : (linkedProblem(failure, t) ?? t('copy.failed')),
     );
 
   const drop = () =>

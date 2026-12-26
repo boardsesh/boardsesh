@@ -1,13 +1,12 @@
 import { Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { planRemoval, removeConfirmed } from '../../lib/attempts/cleanup';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
-import { formatStorageSize } from '../../lib/format-storage-size';
 import { useConfirm } from '../../providers/dialog-provider';
 import { Button } from '../Button';
 import type { CloudProgress } from './FromCloud';
 import type { Run } from './use-one-at-a-time';
+import { useRemoval } from './use-removal';
 import { KeepCopies } from './KeepCopies';
 
 type Props = {
@@ -63,42 +62,8 @@ export function ManageAttempts({ archive, selected, displayed, run, tell, begin,
       }
     }, t('personal.clipFailed'));
 
-  const remove = (keep: boolean) =>
-    void run(async () => {
-      const { signal } = begin();
-      const plan = await planRemoval(archive, selected, keep, displayed);
-      if (!archive.current() || signal.aborted) {
-        return;
-      }
-      if (plan.length === 0) {
-        throw new Error('No device copies');
-      }
-      const last = plan.filter(({ isLastCopy }) => isLastCopy);
-      const own = plan.filter(({ isElsewhere, isLastCopy }) => !isElsewhere && !isLastCopy);
-      const linked = plan.length - own.length - last.length;
-      const sizeOf = (clips: typeof plan) => formatStorageSize(clips.reduce((sum, { bytes }) => sum + bytes, 0));
-      const yes = await confirm({
-        title: keep ? t('storage.keepSelected') : t('storage.remove'),
-        message: [
-          own.length > 0 &&
-            t('storage.removeBody', {
-              number: own.length,
-              size: sizeOf(own),
-            }),
-          last.length > 0 && t('storage.removeLast', { count: last.length, size: sizeOf(last) }),
-          linked > 0 && t('storage.removeLinked', { count: linked }),
-        ]
-          .filter(Boolean)
-          .join(' '),
-        confirmLabel: t('storage.remove'),
-        cancelLabel: t('storage.keepAll'),
-        destructive: true,
-      });
-      if (yes && archive.current()) {
-        await removeConfirmed(archive, plan);
-        clear();
-      }
-    }, t('storage.removeFailed'));
+  const askRemoval = useRemoval(archive, run, begin);
+  const remove = (keep: boolean) => askRemoval({ selected, displayed, keep, done: clear });
 
   const exportOriginal = () =>
     void run(async () => {

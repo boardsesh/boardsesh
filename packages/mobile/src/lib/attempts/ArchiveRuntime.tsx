@@ -8,7 +8,7 @@ import {
   subscribeAuthCredentialGenerationChanges,
 } from '../auth-store';
 import { canCompareVideos } from '../video-compare/can-compare';
-import { notifyArchive } from './changes';
+import { notifyArchive, subscribeArchive } from './changes';
 import { followPosts } from './follow-posts';
 import { publishArchive, useArchive, type Archive } from './use-archive';
 
@@ -66,12 +66,19 @@ export function ArchiveRuntime() {
       return;
     }
     void archive.links.wake();
+    const { links } = archive;
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        void archive.links.wake();
+        void links.wake();
+      } else if (state === 'background') {
+        void links.list.save();
       }
     });
-    return () => subscription.remove();
+    const stopListing = subscribeArchive(links.list.changed);
+    return () => {
+      stopListing();
+      subscription.remove();
+    };
   }, [archive]);
 
   // A flag update can arrive during a recording. Only an account change should

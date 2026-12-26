@@ -16,6 +16,8 @@ import { useConfirm } from '../../providers/dialog-provider';
 import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
 import { FromCloud, type CloudProgress } from '../attempts/FromCloud';
+import { linkedProblem } from '../attempts/linked-problem';
+import { useMayFetch } from '../attempts/use-may-fetch';
 import { Text } from '../Text';
 import { SendCard, type SkipReason } from './SendCard';
 import { storyColors as colors } from '../story-player/story-palette';
@@ -35,6 +37,7 @@ export function SendBatch({ archive, clips, onClose }: Props) {
   const generation = useAuthGeneration();
   const focused = useIsFocused();
   const confirm = useConfirm();
+  const mayFetch = useMayFetch();
   const { rulesAccepted, ask, sheet } = useVideoRules();
   const [approved, setApproved] = useState<ApprovedSend[]>([]);
   const [receipts, setReceipts] = useState<QueuedSend[]>([]);
@@ -44,7 +47,7 @@ export function SendBatch({ archive, clips, onClose }: Props) {
   const getting = useRef<{ release: () => void } | null>(null);
   const [running, setRunning] = useState(false);
   const { rows, selected, changed, chosen, posted, live, occupied } = useSendBatch(clips, approved, receipts);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const flight = useRef<AbortController | null>(null);
   const mounted = useRef(false);
   const visible = useRef(false);
@@ -130,21 +133,24 @@ export function SendBatch({ archive, clips, onClose }: Props) {
       if (!canStart()) {
         return;
       }
-      setFailed(false);
+      setFailed(null);
       const uri = archive.uri(attempt.id);
       if (uri) {
         edit(sendDraft(archive, attempt, uri), attempt, chosen, queued);
         return;
       }
       if (!attempt.link) {
-        setFailed(true);
+        setFailed(t('archivePublish.failed'));
         return;
       }
       // The post is a file of its own, and stays when its video left their photos or became another one.
       const showPosted = (posted: QueuedSend) =>
         edit(sendDraft(archive, posted.attempt, ''), posted.attempt, undefined, posted);
-      const send = openLinkedSend(archive, attempt, (fraction) =>
-        setCloud(fraction < 1 ? { fraction, stop: send.release } : null),
+      const send = openLinkedSend(
+        archive,
+        attempt,
+        (fraction) => setCloud(fraction < 1 ? { fraction, stop: send.release } : null),
+        mayFetch,
       );
       getting.current = send;
       const done = () => {
@@ -172,12 +178,14 @@ export function SendBatch({ archive, clips, onClose }: Props) {
           if (queued && !wasCancelled(failure) && current() && visible.current) {
             showPosted(queued);
           } else {
-            setFailed(!wasCancelled(failure));
+            setFailed(
+              wasCancelled(failure) ? null : (linkedProblem(failure, t, attempt) ?? t('archivePublish.failed')),
+            );
           }
         },
       );
     },
-    [archive, canStart, current, edit],
+    [archive, canStart, current, edit, mayFetch, t],
   );
 
   const post = async () => {
@@ -186,7 +194,7 @@ export function SendBatch({ archive, clips, onClose }: Props) {
     }
     const controller = new AbortController();
     flight.current = controller;
-    setFailed(false);
+    setFailed(null);
     try {
       const yes = await confirm({
         title: t('sendBatch.post', { number: selected.length }),
@@ -215,7 +223,7 @@ export function SendBatch({ archive, clips, onClose }: Props) {
       });
     } catch {
       if (current() && !controller.signal.aborted) {
-        setFailed(true);
+        setFailed(t('archivePublish.failed'));
       }
     } finally {
       flight.current = null;
@@ -289,7 +297,7 @@ export function SendBatch({ archive, clips, onClose }: Props) {
         ) : null}
         {failed ? (
           <Text color={colors.error} variant="footnote">
-            {t('archivePublish.failed')}
+            {failed}
           </Text>
         ) : null}
         {cloud ? <FromCloud {...cloud} color={colors.label} /> : null}

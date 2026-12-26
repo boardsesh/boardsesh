@@ -31,8 +31,11 @@ import { AttemptRow } from './AttemptRow';
 import { PostedRows } from './PostedRows';
 import { selectionAfterMark, toggleSelection, type AttemptFilters } from './attempt-view';
 import { useAttempts } from './use-attempts';
+import { FindVideos } from './FindVideos';
 import { FromCloud, type CloudProgress } from './FromCloud';
+import { OutOfReach } from './OutOfReach';
 import { useOneAtATime } from './use-one-at-a-time';
+import { useRemoval } from './use-removal';
 import { useWatching } from './use-watching';
 import { WatchAttempt } from './WatchAttempt';
 
@@ -57,9 +60,10 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
   const [attaching, setAttaching] = useState(false);
   const [moving, setMoving] = useState<Attempt[]>();
   const [cloud, setCloud] = useState<CloudProgress | null>(null);
-  const { watching, watch: open, close: stopWatching } = useWatching(archive, setCloud);
+  const { watching, stuck, watch: open, close: stopWatching } = useWatching(archive, setCloud);
   const [camera, setCamera] = useState(false);
   const { run, begin, working, busy, problem, setProblem, notice, setNotice } = useOneAtATime(archive);
+  const askRemoval = useRemoval(archive, run, begin);
   const focused = useIsFocused();
 
   const pick = () => {
@@ -148,7 +152,7 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
     stopWatching();
   }, [cloud, stopWatching]);
   useEffect(() => {
-    if (!focused || !(attaching || busy)) {
+    if (!focused || !(attaching || busy || stuck)) {
       return;
     }
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -156,7 +160,7 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
       return true;
     });
     return () => back.remove();
-  }, [focused, attaching, busy, cancel]);
+  }, [focused, attaching, busy, stuck, cancel]);
 
   const toggle = useCallback((attempt: Attempt) => {
     if (!working.current) {
@@ -196,6 +200,29 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
             );
             cancel();
           }}
+        />
+      );
+    }
+    if (stuck) {
+      const attempt = clips.find(({ id }) => id === stuck.attempt.id) ?? stuck.attempt;
+      return (
+        <OutOfReach
+          archive={archive}
+          attempt={attempt}
+          code={stuck.code}
+          cloud={cloud}
+          busy={busy}
+          again={() => watch(attempt)}
+          onRemove={() =>
+            askRemoval({
+              selected: [attempt],
+              done: () => {
+                setSelected((before) => before.filter(({ id }) => id !== attempt.id));
+                stopWatching();
+              },
+            })
+          }
+          onClose={cancel}
         />
       );
     }
@@ -254,6 +281,7 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
                   testID="import-attempts"
                 />
               </View>
+              {clips.some(({ link }) => link === 'unmatched') ? <FindVideos archive={archive} /> : null}
               <Filters
                 angles={angles}
                 fromLog={project.tickUuid !== null}

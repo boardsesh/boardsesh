@@ -12,7 +12,12 @@ import { ReviewStrip } from '../ReviewStrip';
 
 type Wrapper = { children?: ReactNode };
 const centered = vi.hoisted(() => vi.fn());
-const phone = vi.hoisted(() => ({ goes: (_state: 'active' | 'background') => {}, says: vi.fn() }));
+const phone = vi.hoisted(() => ({
+  goes: (_state: 'active' | 'background') => {},
+  says: vi.fn(),
+  confirm: vi.fn<() => Promise<boolean>>(),
+  network: { type: 'wifi', details: null } as { type: string; details: null },
+}));
 vi.mock('../../../lib/announce-queued', () => ({ announceQueued: phone.says }));
 vi.mock('react-native', () => ({
   View: ({ children }: Wrapper) => <div>{children}</div>,
@@ -59,6 +64,16 @@ vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../LargeContentViewer', () => ({ LargeContentViewer: ({ children }: Wrapper) => children }));
 vi.mock('../../Button', () => ({
   Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
+}));
+vi.mock('@react-native-community/netinfo', () => ({ default: { fetch: async () => phone.network } }));
+vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => phone.confirm }));
+vi.mock('../CantPlay', () => ({
+  CantPlay: ({ code, again, onRemove }: { code: string; again: () => void; onRemove?: () => void }) => (
+    <>
+      <button onClick={again}>{'out of reach: ' + code}</button>
+      <button onClick={onRemove}>remove</button>
+    </>
+  ),
 }));
 vi.mock('../AttemptStill', () => ({ AttemptStill: () => null }));
 vi.mock('../../PressableSurface', () => ({
@@ -285,12 +300,26 @@ describe('review playback', () => {
 });
 
 describe('a video that stays in their own photos', () => {
+  const onRemove = vi.fn();
+  beforeEach(() => {
+    phone.confirm.mockReset();
+    phone.network = { type: 'wifi', details: null };
+    onRemove.mockReset();
+  });
   const linked: ReviewClip = { ...clip, bytes: 1, link: 'here', version: 'first' };
   const show = () => {
     const { asked, openVideo } = fakeOpenings();
     const from = { current, uri: () => null, key: 'mine', openVideo } as unknown as Archive;
     const player = (shown: ReviewClip) => (
-      <ReviewPlayer archive={from} clip={shown} active initialTime={0} autoPlay={false} onTime={onTime} />
+      <ReviewPlayer
+        archive={from}
+        clip={shown}
+        active
+        initialTime={0}
+        autoPlay={false}
+        onTime={onTime}
+        onRemove={onRemove}
+      />
     );
     const view = render(player(linked));
     return { asked, unmount: view.unmount, shows: (next: ReviewClip) => view.rerender(player(next)) };
@@ -300,7 +329,8 @@ describe('a video that stays in their own photos', () => {
     const { asked } = show();
     expect(asked[0].network).toBe(false);
     await act(async () => asked[0].fails('cloud'));
-    fireEvent.click(screen.getByText('linked.fetch'));
+    await act(async () => void fireEvent.click(screen.getByText('linked.fetch')));
+    expect(phone.confirm).not.toHaveBeenCalled();
     expect(asked[1].network).toBe(true);
     phone.says.mockClear();
     act(() => asked[1].progress(0.1));
@@ -312,10 +342,21 @@ describe('a video that stays in their own photos', () => {
     await act(async () => asked[2].fails('cloud'));
     expect(screen.getByText('linked.inCloud')).toBeTruthy();
     // Without signal it says so, out loud too, instead of coming back to the same screen.
-    fireEvent.click(screen.getByText('linked.fetch'));
+    await act(async () => void fireEvent.click(screen.getByText('linked.fetch')));
     await act(async () => asked[3].fails('offline'));
     expect(screen.getByText('linked.offline')).toBeTruthy();
     expect(phone.says).toHaveBeenLastCalledWith('linked.offline');
+  });
+
+  it('does not use mobile data without a yes', async () => {
+    phone.network = { type: 'cellular', details: null };
+    phone.confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const { asked } = show();
+    await act(async () => asked[0].fails('cloud'));
+    await act(async () => void fireEvent.click(screen.getByText('linked.fetch')));
+    expect(asked).toHaveLength(1);
+    await act(async () => void fireEvent.click(screen.getByText('linked.fetch')));
+    expect(asked[1].network).toBe(true);
   });
 
   it('plays it from where it is, opens it anew after an edit and lets go of each', async () => {
@@ -325,9 +366,12 @@ describe('a video that stays in their own photos', () => {
     shows({ ...linked, version: 'second' });
     expect(asked[0].release).toHaveBeenCalled();
     await act(async () => asked[1].fails('gone'));
-    expect(screen.getByText('compare.failed')).toBeTruthy();
+    fireEvent.click(screen.getByText('remove'));
+    expect(onRemove).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByText('out of reach: gone'));
+    expect(asked[2].network).toBe(false);
     unmount();
-    expect(asked[1].release).toHaveBeenCalled();
+    expect(asked[2].release).toHaveBeenCalled();
   });
 });
 

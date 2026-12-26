@@ -68,6 +68,10 @@ vi.mock('../../attempts/FromCloud', () => ({
   ),
 }));
 vi.mock('../../../lib/video-post/kept-videos', () => ({ keptVideos: { sizeOf: () => 48_000_000 } }));
+vi.mock('../../attempts/use-may-fetch', () => {
+  const mayFetch = async () => true;
+  return { useMayFetch: () => mayFetch };
+});
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 42 }));
 vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => phone.confirm }));
@@ -364,6 +368,9 @@ describe('a send that stays in their own photos', () => {
     expect(screen.queryByText(/Couldn’t open this send/)).toBeNull();
     tap('Review send for beta');
     await act(async () => asked[1].fails('offline'));
+    expect(screen.getByText(/Connect to get it/)).toBeTruthy();
+    tap('Review send for beta');
+    await act(async () => asked[2].fails('unreadable'));
     expect(screen.getByText(/Couldn’t open this send/)).toBeTruthy();
     expect(phone.editor).not.toHaveBeenCalled();
   });
