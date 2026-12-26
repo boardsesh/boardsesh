@@ -26,7 +26,7 @@ const { maps, pick, push, stop, show, success } = vi.hoisted(() => {
 });
 vi.mock('../../../lib/attempts/use-ending-scan', () => ({ useEndingScan: () => undefined }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('../open-intake', () => ({ openIntake: () => {} }));
+vi.mock('../open-intake', () => ({ openIntake: () => {}, hadNoPicker: () => false }));
 vi.mock('../../../lib/attempts/use-archive', () => ({ useArchiveRevision: () => show.revision }));
 vi.mock('../../../lib/attempts/import-job', () => ({
   startImport: pick,
