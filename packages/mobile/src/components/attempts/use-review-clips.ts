@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { startImport, stopImport } from '../../lib/attempts/import-job';
 import { hasFailed, isImporting, useImportJob } from '../../lib/attempts/import-job-state';
 import type { ReviewClip } from '../../lib/attempts/review';
-import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
+import { useArchiveRevision } from '../../lib/attempts/use-archive';
 import { hadNoPicker, hadNoRoom, openIntake } from './open-intake';
 import type { ReviewIntent } from './open-review';
 import { useImportGate } from './use-import-gate';
