@@ -98,7 +98,9 @@ export function PostStep({
   const tabs = shownTabs(useEditorTabs(), canDraw);
   const firstSticker = useFirstSticker();
   const [first] = useState(() =>
-    firstStickers(firstSticker, { canDraw, hasBoard: target.sticker !== null && Boolean(target.frames) }),
+    draft.archive?.batch?.kind === 'select' && draft.archive.batch.revisiting
+      ? []
+      : firstStickers(firstSticker, { canDraw, hasBoard: target.sticker !== null && Boolean(target.frames) }),
   );
   // The edit moves the video, and the video plays what the edit keeps.
   const show = useRef<PostPreview['showAt']>(() => {});
@@ -106,6 +108,7 @@ export function PostStep({
     clipMs,
     useCallback((atMs, isDone) => show.current(atMs, isDone), []),
     first,
+    draft.archive?.edit,
   );
   const { read, forget } = editor;
   const { player, isReady, hasFailed, isPlaying, playhead, toggle, pause, showAt, showCard } = usePostPreview(
@@ -200,6 +203,7 @@ export function PostStep({
       problem={problemWords}
       onCancel={cancel}
       onEdit={tabs.length > 0 ? openEditor : null}
+      selecting={draft.archive?.batch?.kind === 'select'}
       onPost={post}
     />
   );

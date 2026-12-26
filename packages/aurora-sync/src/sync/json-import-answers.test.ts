@@ -1,14 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as DbQueries from '@boardsesh/db/queries';
 import type * as InferredSessions from '@boardsesh/db/queries/sessions/inferred';
+import type * as TickWrites from './json-import-tick-writes';
 
 const correctFlashStatusForUser = vi.hoisted(() => vi.fn());
 
 vi.mock('./flash-status-correction', () => ({ correctFlashStatusForUser }));
-vi.mock('./json-import-tick-writes', () => ({
-  BATCH_SIZE: 100,
+vi.mock('./json-import-tick-writes', async (importActual) => ({
+  ...(await importActual<typeof TickWrites>()),
   batchInsertTicks: vi.fn(async () => []),
-  getExistingTickKeys: vi.fn(async () => new Set()),
+  getExistingTickKeys: vi.fn(async () => ({ keys: new Set(), auroraIds: new Set(), climbUuids: new Set() })),
 }));
 vi.mock('@boardsesh/db/queries', async (importActual) => ({
   ...(await importActual<typeof DbQueries>()),

@@ -115,4 +115,54 @@ describe('retained Next assets deployment smoke', () => {
       .mockResolvedValueOnce(health({ [key]: 'next' }));
     await expect(checkRetainedNextAssets(origin, {}, fetchImpl)).rejects.toThrow('Deployment changed');
   });
+
+  const lost: [string, () => Promise<Response>][] = [
+    ['no connection', () => Promise.reject(new TypeError('fetch failed'))],
+    ['the time limit', () => Promise.reject(new DOMException('The operation timed out', 'TimeoutError'))],
+    ['a gateway without an answer', () => Promise.resolve(new Response('no answer', { status: 502 }))],
+    [
+      'an answer that breaks off',
+      () =>
+        Promise.resolve(
+          new Response(new ReadableStream({ start: (stream) => stream.error(new TypeError('terminated')) }), {
+            headers: { 'cache-control': 'no-store' },
+          }),
+        ),
+    ],
+  ];
+
+  it.each(lost)('sends a request again after %s', async (_label, noAnswer) => {
+    const fetchImpl = vi
+      .fn<RetainedAssetFetch>()
+      .mockImplementationOnce(noAnswer)
+      .mockResolvedValueOnce(health())
+      .mockImplementationOnce(noAnswer)
+      .mockImplementationOnce(noAnswer)
+      .mockResolvedValueOnce(redirect())
+      .mockResolvedValueOnce(retained())
+      .mockImplementationOnce(noAnswer)
+      .mockResolvedValueOnce(health());
+    await expect(checkRetainedNextAssets(origin, identity, fetchImpl, { attempts: 3, pauseMs: 0 })).resolves.toEqual(
+      identity,
+    );
+    expect(fetchImpl).toHaveBeenCalledTimes(8);
+    const signals = fetchImpl.mock.calls.map(([, init]) => init?.signal);
+    expect(new Set(signals).size).toBe(signals.length);
+  });
+
+  it.each(lost)('gives up after the last attempt that ends with %s', async (_label, noAnswer) => {
+    const fetchImpl = vi.fn<RetainedAssetFetch>().mockImplementation(noAnswer);
+    await expect(checkRetainedNextAssets(origin, identity, fetchImpl, { attempts: 3, pauseMs: 0 })).rejects.toThrow();
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    ['another release', () => health({ release: 'previous' })],
+    ['a page instead of JSON', () => new Response('<html>', { headers: { 'cache-control': 'no-store' } })],
+    ['an error of the website itself', () => new Response(null, { status: 500 })],
+  ])('never asks again after %s', async (_label, response) => {
+    const fetchImpl = vi.fn<RetainedAssetFetch>().mockImplementation(async () => response());
+    await expect(checkRetainedNextAssets(origin, identity, fetchImpl, { attempts: 3, pauseMs: 0 })).rejects.toThrow();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
 });

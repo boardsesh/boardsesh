@@ -46,6 +46,11 @@ vi.mock('posthog-react-native', () => ({
     return <div data-testid="masked">{children}</div>;
   },
 }));
+vi.mock('../../../lib/attempts/use-archive', () => {
+  const archive = { owner: 'me', current: () => true, uri: (id: string) => 'file:///' + id };
+  return { useArchive: () => archive };
+});
+vi.mock('../use-compare-tries-on', () => ({ useCompareTriesOn: () => true }));
 vi.mock('../../../hooks/use-current-user-id', () => ({
   useStoredUserId: () => ({ userId: phone.userId, isLoading: false }),
 }));
@@ -422,6 +427,36 @@ describe('CompareScreen', () => {
     expect(screen.getByTestId('masked').contains(screen.getByTestId('both'))).toBe(true);
     becomes('mine.mov', 'error');
     expect(screen.getByTestId('masked').contains(screen.getByText('showing compare.you'))).toBe(true);
+  });
+
+  it('plays library trims on relative clocks through seeks, Line up and the one-player fallback', async () => {
+    const { videos } = comparison();
+    await open(
+      comparison({
+        moves: [],
+        rate: 0.5,
+        videos: {
+          a: { ...videos.a, attempt: { id: 'first', startMs: 4000 }, file: '', seconds: 15 },
+          b: { ...videos.b, attempt: { id: 'second', startMs: 2000 }, file: '', seconds: 16 },
+        },
+      }),
+    );
+    becomes('first', 'readyToPlay', 30);
+    becomes('second', 'readyToPlay', 30);
+    const spots = () => [newest('first').currentTime, newest('second').currentTime];
+    expect(spots()).toEqual([4, 2]);
+    fireEvent.click(screen.getByText('drag to the end'));
+    expect(spots()).toEqual([19, 18]);
+    fireEvent.click(screen.getByRole('button', { name: 'lineUp.start' }));
+    fireEvent.click(screen.getByText('stop both'));
+    expect(spots()).toEqual([16, 17]);
+    fireEvent.click(screen.getByRole('button', { name: 'lineUp.here' }));
+    expect(phone.writes.at(-1)).toMatchObject({ moves: [{ at: { a: 12, b: 15 } }] });
+    fireEvent.click(screen.getByRole('button', { name: 'actions.done' }));
+    becomes('second', 'error');
+    becomes('first', 'readyToPlay', 30);
+    fireEvent.click(screen.getByText('drag to the end'));
+    expect(newest('first').currentTime).toBe(19);
   });
 
   it('opens for the account that made it only', async () => {

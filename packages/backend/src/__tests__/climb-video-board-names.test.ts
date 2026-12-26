@@ -232,7 +232,9 @@ describe('the board on a video', () => {
     const list = await climbVideoQueries.climbVideos(null, world.on, world.stranger);
     expect(list).toHaveLength(13);
     expect(list.every((video) => video.board?.uuid === board.uuid)).toBe(true);
-    expect(select).toHaveBeenCalledTimes(2);
+    // The videos, their boards, the logs of the videos, the likes and the comments. Two more
+    // only build the condition inside the comments.
+    expect(select).toHaveBeenCalledTimes(7);
   });
 });
 

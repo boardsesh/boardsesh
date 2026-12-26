@@ -1,0 +1,190 @@
+import { describe, expect, it } from 'vitest';
+import type { ReviewMatch } from '../match-clips';
+import type { ReviewClip } from '../review';
+import {
+  acceptedReadings,
+  groupReadings,
+  nextReviewClip,
+  readClips,
+  reconcileEndings,
+  type Ending,
+} from '../review-groups';
+import { bringInto } from '../review-session';
+import type { OutcomeSuggestion } from '../suggest-outcome';
+
+const minute = 60_000;
+const noon = new Date(2026, 3, 1, 12).getTime();
+const project = {
+  boardName: 'kilter',
+  climbUuid: 'tall',
+  climbName: 'Tall Order',
+  layoutId: 8,
+  angle: 40,
+  isMirror: false,
+  sessionId: 'session',
+  tickUuid: 'tick' as string | null,
+};
+const film = (id: string, at: number | null, patch: Partial<ReviewClip> = {}): ReviewClip => ({
+  id,
+  addedAt: 1,
+  filmedMs: at === null ? null : noon + at * minute,
+  durationMs: 20_000,
+  width: 100,
+  height: 100,
+  bytes: 500,
+  project: null,
+  outcome: null,
+  ...patch,
+});
+const match = (tickAt: number | null, changes = {}): ReviewMatch => {
+  const suggested = { project: { ...project, ...changes }, wallAt: tickAt === null ? noon : null, tickAt };
+  return { suggested, candidates: [suggested] };
+};
+const says = (outcome: 'try' | 'send'): OutcomeSuggestion => ({ outcome, source: 'log' });
+const pile = (clips: ReviewClip[], matches = new Map<string, ReviewMatch>()) =>
+  groupReadings(readClips(clips, matches, new Map()), matches, () => noon).map((group) =>
+    group.clips.map(({ clip }) => clip.id).join(''),
+  );
+
+describe('what one save takes', () => {
+  it('holds a logbook send for a tap when the scan cannot support it, including an absent replay', () => {
+    const clips = ['high', 'low', 'missing-release', 'waiting', 'try', 'conflict', 'no-log'].map((id) => film(id, 0));
+    const matches = new Map(clips.map(({ id }) => [id, match(noon)]));
+    const outcomes = new Map(clips.slice(0, 6).map(({ id }, index) => [id, says(index < 4 ? 'send' : 'try')]));
+    const possible: Ending = { priority: 'possible', loop: [1, 6] };
+    const checked = {
+      visited: new Set(['high', 'low', 'missing-release', 'try', 'conflict', 'no-log']),
+      hints: new Map<string, Ending>([
+        ['high', possible],
+        ['low', { priority: 'replay', loop: [5, 10] }],
+        ['conflict', possible],
+        ['no-log', possible],
+      ]),
+    };
+    const { hints, defaults } = reconcileEndings(clips, outcomes, checked);
+    expect(hints.get('low')).toEqual({ priority: 'check', loop: [5, 10] });
+    expect(hints.get('missing-release')).toEqual({ priority: 'check', loop: undefined });
+    expect(hints.get('conflict')).toEqual({ priority: 'check', loop: [1, 6] });
+    expect(hints.get('no-log')).toEqual(possible);
+    expect([...acceptedReadings(readClips(clips, matches, defaults)).keys()]).toEqual(['high', 'waiting', 'try']);
+    expect(acceptedReadings(readClips(clips, matches, outcomes)).size).toBe(6);
+    const marked = readClips([film('low', 0, { outcome: 'try' })], matches, defaults);
+    expect(acceptedReadings(marked).get('low')?.outcome).toBe('try');
+  });
+
+  it('takes logged matches with a result and answers by hand, never a climb that was only lit', () => {
+    const matches = new Map([
+      ['a', match(noon)],
+      ['b', match(null, { tickUuid: null })],
+      ['c', match(noon)],
+      ['e', match(noon)],
+    ]);
+    const outcomes = new Map([
+      ['a', says('try')],
+      ['b', says('send')],
+      ['e', says('send')],
+    ]);
+    const other = { ...project, climbUuid: 'slab', tickUuid: null };
+    const readings = readClips(
+      [
+        film('a', 0),
+        film('b', 1),
+        film('c', 2),
+        film('d', 3, { project: other, outcome: 'send' }),
+        film('e', 4, { missing: true }),
+      ],
+      matches,
+      outcomes,
+    );
+    expect(readings.map(({ evidence }) => evidence)).toEqual(['log', 'lit', 'log', 'chosen', 'log']);
+    expect([...acceptedReadings(readings)]).toEqual([
+      ['a', { project, outcome: 'try' }],
+      ['d', { project: other, outcome: 'send' }],
+    ]);
+  });
+
+  it('puts a tapped answer over the suggested one', () => {
+    const [reading] = readClips(
+      [film('a', 0, { outcome: 'try' })],
+      new Map([['a', match(noon)]]),
+      new Map([['a', says('send')]]),
+    );
+    expect(reading).toMatchObject({ outcome: 'try', isReady: true });
+  });
+});
+
+describe('piles in the list', () => {
+  it('keeps every try at a climb together and separate logs apart', () => {
+    const matches = new Map([
+      ['a', match(noon)],
+      ['b', match(noon, { climbUuid: 'slab', tickUuid: 'slab' })],
+      ['c', match(noon)],
+      ['d', match(noon, { tickUuid: 'later' })],
+    ]);
+    expect(pile([film('a', 0), film('b', 5), film('c', 10), film('d', 60)], matches)).toEqual(['ac', 'b', 'd']);
+  });
+
+  it('asks once for videos without a climb that were filmed right after each other', () => {
+    const matches = new Map([['m', match(noon)]]);
+    expect(pile([film('a', 0), film('b', 4), film('c', 9), film('d', 20)])).toEqual(['abc', 'd']);
+    expect(pile([film('a', 0), film('m', 1), film('b', 2)], matches)).toEqual(['a', 'm', 'b']);
+    expect(pile([film('x', null), film('y', null)])).toEqual(['x', 'y']);
+  });
+
+  it('keeps a session that ran past midnight together', () => {
+    const matches = new Map([
+      ['a', match(noon)],
+      ['b', match(noon)],
+    ]);
+    const midnight = 12 * 60;
+    expect(pile([film('a', midnight - 2), film('b', midnight + 1)], matches)).toEqual(['ab']);
+    expect(pile([film('a', midnight - 2), film('b', midnight + 1)])).toEqual(['ab']);
+  });
+
+  it('starts with the latest day, so last week never hides today', () => {
+    const week = -7 * 24 * 60;
+    expect(pile([film('a', week), film('b', week + 60), film('c', 0), film('d', 60), film('x', null)])).toEqual([
+      'c',
+      'd',
+      'a',
+      'b',
+      'x',
+    ]);
+  });
+
+  it('starts with the session the climber came from, also when later videos wait', () => {
+    const matches = new Map([['m', match(noon, { sessionId: 'session' })]]);
+    const readings = readClips([film('m', -300), film('a', 0), film('b', 200), film('x', null)], matches, new Map());
+    const order = (startedAt: number | null, endedAt: number | null) =>
+      groupReadings(readings, matches, () => noon, { id: 'session', startedAt, endedAt }).map(({ key, clips }) => {
+        expect(key).toBeTruthy();
+        return clips[0].clip.id;
+      });
+    // Its own log counts whatever the clock says, and so does warming up before the start.
+    expect(order(noon + 30 * minute, noon + 60 * minute)).toEqual(['m', 'a', 'b', 'x']);
+    expect(order(noon + 240 * minute, noon + 300 * minute)).toEqual(['m', 'b', 'a', 'x']);
+    expect(order(null, null)).toEqual(['m', 'a', 'b', 'x']);
+    // Without a recording time, it belongs to the session it was imported from.
+    bringInto('session', 'x');
+    expect(order(noon + 240 * minute, noon + 300 * minute)).toEqual(['m', 'b', 'x', 'a']);
+  });
+});
+
+it('wraps from a likely send to unanswered videos without reopening skipped ones', () => {
+  const rows = readClips(
+    [film('a', 1), film('b', 2), film('c', 3), film('d', 4, { missing: true })],
+    new Map(),
+    new Map(),
+  );
+  const hints = new Map([
+    ['c', { priority: 'possible' as const }],
+    ['d', { priority: 'possible' as const }],
+  ]);
+  expect(nextReviewClip(rows, 'a', new Set(), hints)).toBe(rows[2]);
+  expect(nextReviewClip(rows, 'c', new Set(['c']), hints)).toBe(rows[0]);
+  expect(nextReviewClip(rows, 'a', new Set(['a', 'c']), hints)).toBe(rows[1]);
+  expect(nextReviewClip(rows, 'b', new Set(['a', 'b', 'c']), hints)).toBeUndefined();
+  const mixed = new Map<string, { priority: 'check' | 'possible' }>([...hints, ['b', { priority: 'check' }]]);
+  expect(nextReviewClip(rows, 'a', new Set(), mixed)).toBe(rows[2]);
+  expect(nextReviewClip(rows, 'c', new Set(['c']), mixed)).toBe(rows[1]);
+});

@@ -3,19 +3,23 @@ import { GraphQLError } from 'graphql';
 import { climbVideoPostingStops } from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
+import { videosUnderLog } from '../../../services/hosted-beta/log-thread';
 import { acceptedRulesVersion, countsAsAccepted } from '../../../services/hosted-beta/rules';
-import { areCommentsOpenFor, isWatchingOpenFor, postingSwitch } from '../../../services/hosted-beta/switches';
+import { isWatchingOpenFor, postingSwitch } from '../../../services/hosted-beta/switches';
 
 const refusals = {
   /** Not for this climber, or not on this climb. */
   CLIMB_VIDEO_UNAVAILABLE: 'Video unavailable',
+  CLIMB_VIDEO_SLOT_TAKEN: 'A video already occupies this climb',
   CLIMB_VIDEO_LIMIT: 'Video limit reached',
   CLIMB_VIDEO_ID_REUSED: 'This id belongs to another video',
   /** The Worker did not answer. The same request can work in a moment. */
   CLIMB_VIDEO_BUSY: 'Video service unavailable',
   CLIMB_VIDEO_POSTING_STOPPED: "You can't post videos any more",
-  /** Comments on videos are not on for this climber. */
+  /** They can't watch right now, and comments go with that. */
   CLIMB_VIDEO_COMMENTS_OFF: "You can't comment on videos right now",
+  /** Not theirs, not of the climb of the video, or not here yet. */
+  CLIMB_VIDEO_LOG: 'Pick one of your own logs of this climb',
   /** Not accepted yet, or an older version. Once they accept, the same request works. */
   CLIMB_VIDEO_RULES: 'Accept the video rules first',
   /** Reporting your own video, or taking it off a wall. Deleting it is what they want. */
@@ -38,16 +42,38 @@ export async function isPostingOpen(ctx: ConnectionContext): Promise<boolean> {
 }
 
 export const canWatch = (ctx: ConnectionContext) => isWatchingOpenFor(viewerOf(ctx));
-export const areCommentsOpen = (ctx: ConnectionContext) => areCommentsOpenFor(viewerOf(ctx));
 
 /** What a climber needs before they write on a video, or change what they wrote there. */
 export async function requireVideoCommenting(ctx: ConnectionContext, userId: string) {
-  if (!(await areCommentsOpen(ctx))) {
+  if (!(await canWatch(ctx))) {
     throw refusal('CLIMB_VIDEO_COMMENTS_OFF');
   }
+  await requireNoPostingStop(userId);
+  await requireRules(userId);
+}
+
+/**
+ * What they write on a log is read under the videos on it too, so the same goes for that,
+ * but only on such a log and for whoever has videos at all. The stop also after they
+ * reported each of the videos, or that would be the way around it.
+ */
+export async function requireLogCommenting(logUuid: string, userId: string) {
+  const underVideos = await videosUnderLog(logUuid, userId);
+  if (underVideos) {
+    await requireNoPostingStop(userId);
+  }
+  if (underVideos?.canWatchOne) {
+    await requireRules(userId);
+  }
+}
+
+async function requireNoPostingStop(userId: string) {
   if (await isPostingStopped(userId)) {
     throw refusal('CLIMB_VIDEO_POSTING_STOPPED');
   }
+}
+
+async function requireRules(userId: string) {
   if (!countsAsAccepted(await acceptedRulesVersion(userId))) {
     throw refusal('CLIMB_VIDEO_RULES');
   }

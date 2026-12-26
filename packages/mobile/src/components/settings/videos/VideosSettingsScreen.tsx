@@ -1,3 +1,5 @@
+import { PostHogMaskView } from 'posthog-react-native';
+import { useArchiveSections } from './use-archive-sections';
 import { useCallback, useMemo, useState } from 'react';
 import { Redirect, router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -36,7 +38,7 @@ export function VideosSettingsScreen() {
   return page ? <VideosSettings {...page} /> : null;
 }
 
-/** Settings › Videos. What they watched is on their account, everything else listed here on this phone only. */
+/** Settings › Videos. Keep private storage controls separate from account watch history and analytics. */
 function VideosSettings({ compares, adds, watches }: VideosPage) {
   const { t } = useTranslation('common');
   const { formatGrade } = useGradeFormat();
@@ -133,12 +135,14 @@ function VideosSettings({ compares, adds, watches }: VideosPage) {
       ),
     [t, offerShown, compares, adds, onOfferChange, pairs, listed, onShowMore, bytes, deleting, onOpen, onDeleteAll],
   );
+  const archiveSections = useArchiveSections();
   const whole = useMemo(() => {
     const logbook = model.sections.filter(({ key }) => key === 'offer');
     const saved = model.sections.filter(({ key }) => key !== 'offer');
     return {
       ...model,
       sections: [
+        ...archiveSections,
         // Whether somebody wants their watch history kept is nobody's business, so no `Setting Changed` for it.
         ...(watches ? [buildWatchingSection(t, watching)] : []),
         // Not reported either, and gone while the server says nothing about them.
@@ -150,6 +154,7 @@ function VideosSettings({ compares, adds, watches }: VideosPage) {
         ...saved,
       ],
     };
-  }, [model, editor, adds, watches, watching, notices, rail, t]);
-  return <MoreForm model={whole} />;
+  }, [model, editor, adds, watches, watching, notices, rail, t, archiveSections]);
+  const form = <MoreForm model={whole} />;
+  return archiveSections.length ? <PostHogMaskView style={{ flex: 1 }}>{form}</PostHogMaskView> : form;
 }

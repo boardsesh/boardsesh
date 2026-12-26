@@ -36,10 +36,14 @@ beforeEach(async () => {
     }
   });
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
-function request(action: string, cookie?: string): NextRequest {
+function request(action: string, cookie?: string, method = 'GET'): NextRequest {
   return new NextRequest(`https://www.boardsesh.com/api/auth/${action}`, {
+    method,
     headers: cookie ? { cookie } : {},
   });
 }
@@ -142,15 +146,40 @@ describe('buffered auth response admission', () => {
     expect(response.headers.getSetCookie()).toHaveLength(1);
   });
 
+  // For Google and Apple: provider-cookie-header.test.ts, through the whole route.
   it('withholds fresh callback JWE and every flow cookie on authority unavailability', async () => {
     admission.mockRejectedValue(new CredentialAuthorityUnavailable());
     const response = await withAuthResponseAdmission(
-      request('callback/credentials'),
-      context('callback/credentials'),
+      request('callback/native-oauth', undefined, 'POST'),
+      context('callback/native-oauth'),
       async () => sessionResponse(credentialB),
     );
     expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: 'Credential authority is temporarily unavailable' });
     expect(response.headers.getSetCookie()).toEqual([]);
+  });
+
+  const unfinished = () => Response.json({ url: 'https://www.boardsesh.com/auth/error' }, { status: 503 });
+  it.each([
+    ['a right password in a browser without a login', undefined, () => sessionResponse(credentialB)],
+    ['a right password in a browser with a login', () => credentialA, () => sessionResponse(credentialB)],
+    ['a password that was not checked in a browser with a login', () => credentialA, unfinished],
+  ])('answers the code word when the login can not be confirmed: %s', async (_label, login, answer) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    admission.mockRejectedValue(new CredentialAuthorityUnavailable());
+    const response = await withAuthResponseAdmission(
+      request('callback/credentials', login && `__Secure-next-auth.session-token=${login()}`, 'POST'),
+      context('callback/credentials'),
+      async () => answer(),
+    );
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      url: 'https://www.boardsesh.com/auth/error?error=AuthBackendUnavailable',
+    });
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(response.headers.getSetCookie()).toEqual([]);
+    const line = JSON.stringify({ event: 'auth_sign_in_unavailable', step: 'password_admission' });
+    expect(warn.mock.calls).toEqual([[line]]);
   });
 
   it('does not run a session handler for a known-deleted incoming credential', async () => {

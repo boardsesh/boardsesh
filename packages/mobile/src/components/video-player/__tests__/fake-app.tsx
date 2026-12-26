@@ -70,6 +70,8 @@ const untouched = () => ({
   shared: [] as unknown[],
   dismissed: 'dismissed',
   still: null as string | null,
+  /** "Only you" or "Followers", by the id of the climber's own video. */
+  audiences: new Map<string, string>(),
   me: { username: 'Robin', avatarUrl: 'robin.jpg' },
   isOffline: false,
   reduceMotion: false,
@@ -87,6 +89,8 @@ const untouched = () => ({
   refreshed: [] as string[],
   /** What only has an OK. */
   told: [] as string[],
+  /** The words under those, in the same order. */
+  toldAbout: [] as (string | undefined)[],
   /** What was asked of the server about reports and blocks, and how each of them ends. */
   sent: [] as unknown[][],
   toldSentry: [] as unknown[],
@@ -265,7 +269,10 @@ export const modules = {
       app.asked.push(question);
       return app.answers.shift() ?? false;
     },
-    useChoose: () => async (words: { title: string }) => void app.told.push(words.title),
+    useChoose: () => async (words: { title: string; message?: string }) => {
+      app.told.push(words.title);
+      app.toldAbout.push(words.message);
+    },
   },
   reportRequests: {
     reportClimbVideo: request('reportClimbVideo'),
@@ -285,7 +292,7 @@ export const modules = {
   },
   auth: { useAuth: () => ({ isAuthenticated: app.isSignedIn }) },
   connectivity: { getConnectivitySnapshot: () => ({ effectiveOffline: app.isOffline }) },
-  haptics: { hapticSelection: () => {}, hapticLight: () => void (app.haptics += 1) },
+  haptics: { hapticSelection: () => {}, hapticError: () => {}, hapticLight: () => void (app.haptics += 1) },
   /** So has Change board. */
   changeBoard: {
     useChangeBoard: ({ board, isMine, stage }: ShownVideo) => ({

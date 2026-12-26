@@ -1270,6 +1270,8 @@
     "reply": "回复",
     "showRepliesOne": "显示 1 条回复",
     "showRepliesMany": "显示 {{count}} 条回复",
+    "showMoreReplies": "显示更多回复",
+    "showMoreComments": "显示更多评论",
     "count_one": "{{count}} 条评论",
     "count_other": "{{count}} 条评论",
     "sort": {
@@ -1290,7 +1292,8 @@
       "update": "更新评论失败",
       "delete": "删除评论失败",
       "reply": "发表回复失败",
-      "loadReplies": "加载回复失败"
+      "loadReplies": "加载回复失败",
+      "loadMore": "加载更多评论失败"
     },
     "refused": {
       "words": "这条内容不能发布。换个说法再试一次。",
@@ -1504,7 +1507,8 @@
     "errors": {
       "failed": "保存失败，请重试。",
       "notRemoved": "移除失败，线路仍在清单中。请重试。",
-      "full": "你的“稍后攀爬”清单已满。请先移除一些线路，再重试。"
+      "full": "你的“稍后攀爬”清单已满。请先移除一些线路，再重试。",
+      "fullShort": "你的清单已满。请先移除一些线路。"
     }
   }
 }

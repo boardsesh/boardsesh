@@ -1,3 +1,5 @@
+import { frameSecondsOf } from './frames';
+import { fileTime } from './player-trim';
 import {
   loopAround,
   openAt,
@@ -19,6 +21,7 @@ export const SEEK_PATIENCE_MS = 1000;
 
 /** The parts of an expo-video player the deck uses. */
 export type DeckPlayer = {
+  videoTrack?: { frameRate: number | null } | null;
   currentTime: number;
   playbackRate: number;
   play: () => void;
@@ -143,7 +146,14 @@ export class CompareDeck {
   seek = (to: number) => this.send({ type: 'seek', to });
   setRate = (rate: number) => this.send({ type: 'rate', rate });
 
-  /** Moves the clock by hand, a frame at a time. */
+  /** Track metadata can arrive after loading. Step by the fastest track so neither side skips frames. */
+  stepFrame = (direction: -1 | 1) => {
+    const { a, b } = this.players;
+    const frame = a && b ? Math.min(frameSecondsOf(a), frameSecondsOf(b)) : frameSecondsOf(a ?? b ?? {});
+    this.nudge(direction * frame);
+  };
+
+  /** Moves the clock by hand, in seconds. */
   nudge = (seconds: number) => {
     this.pause();
     this.seek(this.playhead + seconds);
@@ -246,7 +256,7 @@ export class CompareDeck {
     if (command.run === 'pause') {
       player.pause();
     } else if (command.run === 'seek') {
-      player.currentTime = command.to;
+      player.currentTime = fileTime(player, command.to);
     } else {
       player.play();
       // After play(): on iOS, setting the rate of a paused player starts it.

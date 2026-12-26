@@ -118,7 +118,7 @@ vi.mock('@shopify/flash-list', () => ({
 }));
 
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'test-uuid' }));
-vi.mock('expo-router', () => ({ useRouter: () => router }));
+vi.mock('expo-router', () => ({ router: {}, useRouter: () => router }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: { count?: number }) =>

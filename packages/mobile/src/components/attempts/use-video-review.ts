@@ -1,0 +1,350 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { importJob, isImporting } from '../../lib/attempts/import-job-state';
+import type { ReviewClip } from '../../lib/attempts/review';
+import {
+  acceptedReadings,
+  groupReadings,
+  nextReviewClip,
+  readClips,
+  type ReadClip,
+} from '../../lib/attempts/review-groups';
+import type { LoggedSend } from '../../lib/attempts/match-clips';
+import type { Attempt, AttemptProject } from '../../lib/attempts/types';
+import { useEndingScan } from '../../lib/attempts/use-ending-scan';
+import { useReviewMatches } from '../../lib/attempts/use-review-matches';
+import { hapticSelection, hapticSuccess } from '../../lib/haptics';
+import type { ReviewIntent } from './open-review';
+import type { SavedReview } from './ReviewSaved';
+import { useReviewClips } from './use-review-clips';
+
+type Watching = {
+  screen: 'play';
+  id: string;
+  /** The only video opens by itself, so leaving it leaves the review. */
+  isAlone?: boolean;
+};
+type Place =
+  | { screen: 'list' }
+  | Watching
+  | { screen: 'choose'; ids: readonly string[]; from: { screen: 'list' } | Watching }
+  | { screen: 'saved'; saved: SavedReview };
+type Edit = Pick<ReviewClip, 'id' | 'project' | 'outcome'>;
+/** How the videos were, and where the climber was looking at them. */
+type Undo = { edits: readonly Edit[]; from: { screen: 'list' } | Watching };
+const list = { screen: 'list' } as const;
+const choice = { screen: 'choose' } as const;
+/** A second tap of a double tap was never meant for the next video. */
+const doubleTapMs = 400;
+const before = ({ id, project, outcome }: ReviewClip): Edit => ({ id, project, outcome });
+
+export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: () => void) {
+  const { archive, session } = intent;
+  const { t } = useTranslation('video');
+  const inbox = useReviewClips(intent, focused, onClose);
+  const { clips, setClips, loaded, before: known, job, run: write, active, isLocked, clearError, recover } = inbox;
+  const { matches, outcomes, logs, sends, since, loading, recent } = useReviewMatches(archive, clips, session);
+  const [asked, setPlace] = useState<Place>(list);
+  const [manual, setManual] = useState<AttemptProject>();
+  const [last, setLast] = useState<Undo>();
+  const times = useRef(new Map<string, number>());
+  const skipped = useRef(new Set<string>());
+  const settled = useRef(false);
+  /** Sends logged from a saved screen. The logbook on hand can take a while to show them. */
+  const loggedHere = useRef<LoggedSend[]>([]);
+  const movedOn = useRef(-Infinity);
+  const latest = useRef(new Map<string, symbol>());
+  /** From the first answer on, the climber knows their way and no video opens by itself. */
+  const run = useCallback(
+    (operation: () => Promise<void>, failure: string) => {
+      settled.current = true;
+      return write(operation, failure);
+    },
+    [write],
+  );
+
+  const isGone =
+    (asked.screen === 'play' && !clips.some((clip) => clip.id === asked.id)) ||
+    (asked.screen === 'choose' && !clips.some((clip) => asked.ids.includes(clip.id)));
+  const place = isGone ? list : asked;
+  const endings = useEndingScan(
+    archive,
+    clips,
+    focused && place.screen === 'list' && !inbox.busy && !isImporting(job),
+    outcomes,
+  );
+  const defaults = endings?.defaults ?? outcomes;
+  const readings = useMemo(() => readClips(clips, matches, defaults), [clips, matches, defaults]);
+  const groups = useMemo(
+    () => groupReadings(readings, matches, (tickUuid) => logs.get(tickUuid)?.at, session),
+    [readings, matches, logs, session],
+  );
+  /** As the list shows them, so the player and its strip go the same way. */
+  const ordered = useMemo(() => groups.flatMap((group) => group.clips), [groups]);
+  const index = place.screen === 'play' ? ordered.findIndex(({ clip }) => clip.id === place.id) : -1;
+  const reading: ReadClip | undefined = ordered[index];
+  const chosen = place.screen === 'choose' ? ordered.filter(({ clip }) => place.ids.includes(clip.id)) : [];
+  // More videos can land while the only one is open. Then there is a list to go back to.
+  const isAlone = place.screen === 'play' && !!place.isAlone && ordered.length === 1;
+  const count = readings.filter(({ isReady }) => isReady).length;
+
+  // A list of one is a detour, so a single video opens at once. Never more than once, and never
+  // while more are coming.
+  const only = clips.length === 1 ? clips[0] : undefined;
+  useEffect(() => {
+    if (settled.current || !loaded || !clips.length || isImporting(job)) {
+      return;
+    }
+    if (only && known.has(only.id) && !job) {
+      return;
+    }
+    settled.current = true;
+    if (only && !only.missing && !job) {
+      setPlace({ screen: 'play', id: only.id, isAlone: true });
+    }
+  }, [known, clips.length, job, loaded, only]);
+
+  const go = useCallback(
+    (to: Place) => {
+      if (isLocked()) {
+        return;
+      }
+      settled.current = true;
+      clearError();
+      setManual(undefined);
+      setPlace(to);
+    },
+    [clearError, isLocked],
+  );
+  const watch = useCallback((id: string) => go({ screen: 'play', id }), [go]);
+  const hints = endings?.hints;
+  const watchEnding = useCallback(
+    (id: string) => {
+      if (hints?.get(id)?.loop) {
+        times.current.delete(id);
+      }
+      watch(id);
+    },
+    [watch, hints],
+  );
+  const showList = useCallback(() => go(list), [go]);
+  /** The next video that needs an answer. They land in any order, so it can also sit before this one. */
+  const following = (id: string): Place => {
+    const next = nextReviewClip(ordered, id, skipped.current, endings?.hints);
+    return next ? { screen: 'play', id: next.clip.id } : list;
+  };
+
+  const edit = async (ids: readonly string[], patch: Partial<Edit>) => {
+    await archive.updateReview(ids, patch);
+    if (!active()) {
+      return false;
+    }
+    setClips((all) => all.map((clip) => (ids.includes(clip.id) ? { ...clip, ...patch } : clip)));
+    return true;
+  };
+  const failed = t('attempts.changeFailed');
+
+  const mark = (outcome: Attempt['outcome']) => {
+    if (!reading || place.screen !== 'play' || performance.now() - movedOn.current < doubleTapMs) {
+      return;
+    }
+    const { clip, project } = reading;
+    void run(async () => {
+      // The climb on screen is part of the answer, also when it was only suggested.
+      if (await edit([clip.id], { outcome, project })) {
+        setLast({ edits: [before(clip)], from: place });
+        movedOn.current = performance.now();
+        setPlace(project ? following(clip.id) : { ...choice, ids: [clip.id], from: place });
+      }
+    }, failed);
+  };
+  /** Shown at once and written behind it, so a row of quick taps down the list never has to wait. */
+  const flip = useCallback(
+    ({ clip, project, outcome }: ReadClip) => {
+      if (clip.missing || isLocked()) {
+        return;
+      }
+      const { id } = clip;
+      const next = { project, outcome: outcome === 'try' ? ('send' as const) : ('try' as const) };
+      const mine = Symbol(id);
+      const show = () => {
+        // A tap that came later, or a list read before this one was written, has to end up right.
+        if (active() && latest.current.get(id) === mine) {
+          setClips((all) => all.map((item) => (item.id === id ? { ...item, ...next } : item)));
+        }
+      };
+      settled.current = true;
+      latest.current.set(id, mine);
+      hapticSelection();
+      clearError();
+      setLast(undefined);
+      show();
+      void archive.updateReview([id], next).then(show, () => recover(failed));
+    },
+    [active, archive, clearError, failed, isLocked, recover, setClips],
+  );
+  const choose = (project: AttemptProject) => {
+    if (place.screen !== 'choose') {
+      return;
+    }
+    const { ids, from } = place;
+    // The answer that led to this question is taken back together with the climb.
+    const marked =
+      from.screen === 'play' && last?.from.screen === 'play' && last.from.id === from.id ? last : undefined;
+    const undone = marked ?? { edits: chosen.map(({ clip }) => before(clip)), from };
+    void run(async () => {
+      if (!(await edit(ids, { project }))) {
+        return;
+      }
+      setManual(undefined);
+      setLast(undone);
+      const isAnswered = chosen.every(({ clip }) => clip.outcome !== null);
+      setPlace(from.screen === 'play' && isAnswered ? following(from.id) : from);
+    }, failed);
+  };
+  const undo = () => {
+    if (!last) {
+      return;
+    }
+    void run(async () => {
+      for (const { id, project, outcome } of last.edits) {
+        if (!(await edit([id], { project, outcome }))) {
+          return;
+        }
+      }
+      setPlace(last.from);
+      setLast(undefined);
+    }, failed);
+  };
+  const remove = () => {
+    if (!reading) {
+      return;
+    }
+    const { id } = reading.clip;
+    const then = ordered[index + 1] ?? ordered[index - 1];
+    void run(async () => {
+      await archive.discardReview(id);
+      times.current.delete(id);
+      // Read again: more can have landed since the question was asked.
+      const remaining = await inbox.load();
+      if (!remaining) {
+        return;
+      }
+      setLast(undefined);
+      if (!remaining.length && !isImporting(importJob())) {
+        return onClose();
+      }
+      setPlace(then ? { screen: 'play', id: then.clip.id } : list);
+    }, failed);
+  };
+  const finish = () => {
+    // A tap can start the scanner before the disabled button renders.
+    if (endings?.running || endings?.isRunning()) {
+      return;
+    }
+    const accepted = acceptedReadings(readings);
+    if (!accepted.size) {
+      return;
+    }
+    void run(async () => {
+      try {
+        await archive.finishReview([...accepted.keys()], accepted);
+      } catch {
+        // The transaction rolled back. Recheck file availability before another save.
+        await inbox.load();
+        throw new Error('Review not saved');
+      }
+      if (!active()) {
+        return;
+      }
+      const filed = clips.filter(({ id }) => accepted.has(id));
+      filed.forEach(({ id }) => times.current.delete(id));
+      setClips((all) => all.filter(({ id }) => !accepted.has(id)));
+      setLast(undefined);
+      setPlace({
+        screen: 'saved',
+        saved: {
+          ids: filed.map(({ id }) => id),
+          // Only descriptors. The files belong to the archive.
+          covers: filed.slice(0, 3),
+          undated: new Set(filed.filter(({ filmedMs }) => filmedMs === null).map(({ id }) => id)),
+          // Half a logbook would ask for sends that are in the other half.
+          book: { sends: [...sends, ...loggedHere.current], since: loading ? Infinity : since },
+        },
+      });
+      hapticSuccess();
+    }, failed);
+  };
+
+  return {
+    clips,
+    groups,
+    ordered,
+    matches,
+    recent,
+    /** The logbook is still being read, so the suggestions are not complete. */
+    loading,
+    loaded,
+    place,
+    index,
+    reading,
+    chosen,
+    count,
+    job,
+    busy: inbox.busy,
+    error: inbox.error,
+    canAdd: inbox.canAdd,
+    add: inbox.add,
+    stop: () => inbox.stop(place.screen !== 'saved'),
+    manual,
+    setManual,
+    canUndo: !!last,
+    undo,
+    watch,
+    watchEnding,
+    endings,
+    showList,
+    flip,
+    mark,
+    choose,
+    remove,
+    finish,
+    noteLogged: useCallback((send: LoggedSend) => void loggedHere.current.push(send), []),
+    skip: () => {
+      if (reading) {
+        skipped.current.add(reading.clip.id);
+        go(following(reading.clip.id));
+      }
+    },
+    chooseFor: useCallback(
+      (ids: readonly string[]) => go({ ...choice, ids, from: place.screen === 'play' ? place : list }),
+      [go, place],
+    ),
+    endingLoop: reading ? endings?.hints.get(reading.clip.id)?.loop : undefined,
+    initialTime: reading ? (times.current.get(reading.clip.id) ?? 0) : 0,
+    remember: (seconds: number) => {
+      if (reading) {
+        times.current.set(reading.clip.id, seconds);
+      }
+    },
+    isAlone,
+    /** What the video filmed before this one shows, as the list has it. */
+    climbBefore: (id: string) => readings[readings.findIndex(({ clip }) => clip.id === id) - 1]?.project,
+    back: () => {
+      if (isLocked()) {
+        return;
+      }
+      if (manual) {
+        setManual(undefined);
+      } else if (place.screen === 'choose') {
+        go(place.from);
+      } else if (place.screen === 'play' && !isAlone) {
+        go(list);
+      } else {
+        onClose();
+      }
+    },
+  };
+}
+
+export type VideoReview = ReturnType<typeof useVideoReview>;

@@ -33,3 +33,18 @@ it.each(['/auth/verify-request', '/auth/login'])(
     ]);
   },
 );
+
+it('says that a sign-in could not be finished, and not that the password is wrong', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ csrfToken: 'csrf' }))
+    .mockResolvedValueOnce(Response.json({ url: '/auth/error?error=AuthBackendUnavailable' }, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({}));
+  vi.stubGlobal('fetch', fetchMock);
+
+  await expect(signInWithCredentials('climber@example.com', 'password')).resolves.toEqual({
+    success: false,
+    error: 'service_unavailable',
+    status: 503,
+  });
+});

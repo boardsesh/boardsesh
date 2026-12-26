@@ -20,8 +20,6 @@ import {
   normalizePlaylistColor,
 } from '@boardsesh/shared-schema';
 import {
-  mergeCatalogCharacteristicsSql,
-  populateDenormalizedColumns,
   recomputeClimbStatsBulk,
   syncImportedTickOpinions,
   climbOpinionReadsEnabled,
@@ -37,10 +35,20 @@ import {
   upstreamPlaylistSkipLogLine,
 } from '@boardsesh/sync-runtime';
 import { exportClimbNameSchema } from './export-climb-name';
-import { keepOneRowPerClimb, type ImportedClimbRow } from './imported-climb-rows';
+import { generateClimbImportUuid, ranksAsOwnDraft, type ImportedClimbRow } from './imported-climb-rows';
+import { importedPlaceholderConflictPolicy, saveImportedClimbs } from './imported-climb-writes';
+import { findClimbsInCircuits, isClimbOpenTo, matchCircuit, pickClimb, type ClimbNameMatches } from './climbs-in-use';
 import { normalizeTimestamp } from './normalize-timestamp';
 import { correctFlashStatusForUser } from './flash-status-correction';
-import { BATCH_SIZE, batchInsertTicks, getExistingTickKeys } from './json-import-tick-writes';
+import {
+  BATCH_SIZE,
+  batchInsertTicks,
+  generateJsonImportAuroraId,
+  getExistingTickKeys,
+  isLoggedOn,
+  tickKey,
+} from './json-import-tick-writes';
+import { findRenamedClimbs, publishedInBoardsesh } from './published-climbs';
 import { reconcileImportedTicks } from '@boardsesh/db/queries/sessions/inferred';
 
 // Re-exported so existing importers (`@boardsesh/aurora-sync/json-import`, and
@@ -136,6 +144,7 @@ export type ClimbNameResolutionCandidate = {
   isListed: boolean | null;
   isDraft: boolean | null;
   userId: string | null;
+  publishedInBoardsesh?: boolean;
 };
 
 type ClimbNameResolutionMatch = {
@@ -165,38 +174,6 @@ export function readExportBool(value: unknown): boolean {
     return normalized === '1' || normalized === 'true';
   }
   return value === true || value === 1;
-}
-
-/**
- * The synthetic `aurora_id` for an imported tick.
- *
- * FROZEN: the inputs to this hash must not change. Every previously imported
- * tick carries the resulting id in `boardsesh_ticks.aurora_id`, where it is
- * both the ON CONFLICT arbiter for a re-import (see `batchInsertTicks`) and the
- * handle the live Aurora pull uses to claim placeholders (`aurora_id LIKE
- * 'json-import-%'`). Adding a field rewrites every id in place, which severs
- * the upsert channel that in-place corrections depend on — the #3390 quality
- * rescale and the #3301 attempt heal both reached existing rows through it —
- * and orphans rows whose stored climbed_at has since been moved by the live
- * pull. Changing this is a data-integrity event needing a migration and human
- * sign-off, not a refactor; `json-import.test.ts` pins the output to catch it.
- *
- * In particular, mirror is deliberately NOT part of the key (#3521): see the
- * dedup comment in `importJsonExportData` for why the natural key can't carry
- * it either.
- */
-export function generateJsonImportAuroraId(
-  userId: string,
-  climbUuid: string,
-  angle: number,
-  climbedAt: string,
-  type: 'ascents' | 'bids',
-): string {
-  const hash = createHash('sha256')
-    .update(`${userId}:${climbUuid}:${angle}:${climbedAt}:${type}`)
-    .digest('hex')
-    .slice(0, 32);
-  return `json-import-${hash}`;
 }
 
 /**
@@ -234,7 +211,10 @@ export function generateJsonImportCircuitAuroraId(
  * user-sync circuits branch fixes in #4023; extracted so it is testable without
  * a database.
  */
-export function resolveCircuitClimbUuids(climbNames: string[], nameToUuid: Map<string, string>): string[] {
+export function resolveCircuitClimbUuids(
+  climbNames: string[],
+  nameToUuid: { get(name: string): string | undefined },
+): string[] {
   const resolved: string[] = [];
   const seen = new Set<string>();
   for (const name of climbNames) {
@@ -401,7 +381,7 @@ export function isClimbNameResolutionCandidateAllowed(
 
 function getClimbNameResolutionCandidateTier(candidate: ClimbNameResolutionCandidate, userId?: string): number {
   const isNonDraft = candidate.isDraft !== true;
-  if (isNonDraft && candidate.isListed === true) {
+  if (isNonDraft && candidate.isListed === true && !ranksAsOwnDraft(candidate, userId)) {
     return 3;
   }
   if (userId != null && candidate.userId === userId) {
@@ -442,7 +422,7 @@ function addClimbNameResolutionCandidate(
 
   const candidateMatch: ClimbNameResolutionMatch = {
     uuid: candidate.uuid,
-    count: candidate.ascensionistCount ?? 0,
+    count: ranksAsOwnDraft(candidate, userId) ? 0 : (candidate.ascensionistCount ?? 0),
     tier: getClimbNameResolutionCandidateTier(candidate, userId),
   };
   const existingMatch = nameToMatch.get(exportName);
@@ -600,21 +580,7 @@ export function computeEdgesFromHolds(holds: { x: number; y: number }[]): {
   return { edgeLeft: minX, edgeRight: maxX, edgeBottom: minY, edgeTop: maxY };
 }
 
-/** Generate a deterministic UUID for an imported draft climb. */
-export function generateClimbImportUuid(
-  userId: string,
-  boardType: string,
-  layoutId: number,
-  name: string,
-  createdAt: string,
-): string {
-  const hash = createHash('sha256')
-    .update(`${userId}:${boardType}:${layoutId}:${name}:${createdAt}`)
-    .digest('hex')
-    .slice(0, 32);
-  return `json-import-climb-${hash}`;
-}
-
+export { generateClimbImportUuid, generateJsonImportAuroraId, importedPlaceholderConflictPolicy };
 export type { ImportedClimbRow };
 
 /**
@@ -623,7 +589,7 @@ export type { ImportedClimbRow };
  * placeholders — userId-owned and, crucially, is_listed = FALSE. A published
  * placeholder must never surface in catalog search (it is a low-signal duplicate
  * of the real climb the user logged); it exists only to anchor the importer's
- * own ticks, which still resolve via resolveClimbNames' userOwnedFilter. `isDraft`
+ * own ticks, since resolveClimbNames also matches the user's own climbs. `isDraft`
  * is the only difference between the draft and published variants.
  */
 export function buildImportedClimbRow(args: {
@@ -675,23 +641,6 @@ export function publishedClimbKey(layoutId: number, name: string): string {
   return `${layoutId}:${name}`;
 }
 
-/**
- * ON CONFLICT policy for the published-placeholder batch. A uuid conflict can
- * only be a placeholder this same user imported before (generateClimbImportUuid
- * hashes userId+board+layout+name+createdAt), and the update flips the stored
- * row to the current unlisted policy — healing is_listed=true placeholders left
- * behind by imports made before placeholders went unlisted. The setWhere
- * belt-and-suspenders that invariant: only a 'json-import-climb-' row owned by
- * THIS user is ever updated, so a real catalog climb can never be delisted even
- * if a uuid somehow collided. Exported for tests.
- */
-export function importedPlaceholderConflictPolicy(userId: string) {
-  return {
-    setWhere: and(sql`${boardClimbs.uuid} LIKE 'json-import-climb-%'`, eq(boardClimbs.userId, userId)),
-    set: { isListed: sql`excluded.is_listed` },
-  };
-}
-
 // ---------------------------------------------------------------------------
 // Climb name resolution
 // ---------------------------------------------------------------------------
@@ -700,19 +649,40 @@ async function resolveClimbNames(
   db: PgDatabase<PgQueryResultHKT, Record<string, unknown>>,
   boardType: BoardType,
   climbNames: string[],
-  userId?: string,
-): Promise<Map<string, string>> {
+  userId: string,
+  climbsInUse: ReadonlySet<string>,
+): Promise<ClimbNameMatches> {
   if (climbNames.length === 0) {
-    return new Map();
+    return { ranked: new Map(), inUse: new Map(), namesInFile: new Map() };
   }
 
   // Track best match across all chunks.
   const nameToMatch = new Map<string, ClimbNameResolutionMatch>();
+  const inUse = new Map<string, Set<string>>();
+  const namesInFile = new Map<string, string>();
 
-  const eligibleCatalogOrPublicFilter = and(
-    or(eq(boardClimbs.isDraft, false), isNull(boardClimbs.isDraft)),
-    or(eq(boardClimbs.isListed, true), isNull(boardClimbs.userId)),
+  // The file has these under another name. The ranking takes their name in Boardsesh, in the file, for another climb.
+  const renamedClimbs = await findRenamedClimbs(db, userId, boardType, climbNames, climbsInUse);
+  const renamedUuids = new Set(
+    renamedClimbs.filter(({ climb }) => climb.publishedInBoardsesh).map(({ climb }) => climb.uuid),
   );
+
+  const addIfInUse = (nameInFile: string, candidate: ClimbNameResolutionCandidate) => {
+    if (climbsInUse.has(candidate.uuid)) {
+      inUse.set(nameInFile, (inUse.get(nameInFile) ?? new Set()).add(candidate.uuid));
+    }
+  };
+  const addCandidate = (nameInFile: string, candidate: ClimbNameResolutionCandidate) => {
+    addIfInUse(nameInFile, candidate);
+    if (!renamedUuids.has(candidate.uuid)) {
+      addClimbNameResolutionCandidate(nameToMatch, nameInFile, candidate, userId);
+    }
+  };
+
+  // Somebody else can have hidden a climb after this climber logged it. The log is still there,
+  // so the climb counts, but the ranking refuses it (`isClimbNameResolutionCandidateAllowed`).
+  const inUseFilter = inArray(boardClimbs.uuid, [...climbsInUse]);
+  const eligibilityFilter = or(isClimbOpenTo(userId), inUseFilter);
 
   // Batch in chunks of 500 to avoid overly large IN clauses
   const chunkSize = 500;
@@ -723,20 +693,6 @@ async function resolveClimbNames(
     // duplicates exist. Aurora catalog climbs can be delisted after a user
     // logged them, so non-draft catalog rows stay eligible even when
     // is_listed=false.
-    const catalogOrPublicFilter = and(
-      eq(boardClimbs.boardType, boardType),
-      inArray(boardClimbs.name, chunk),
-      eligibleCatalogOrPublicFilter,
-    );
-
-    // Also match the user's own imported/local climbs so ascents/circuits
-    // referencing them resolve.
-    const userOwnedFilter = userId
-      ? and(eq(boardClimbs.boardType, boardType), inArray(boardClimbs.name, chunk), eq(boardClimbs.userId, userId))
-      : undefined;
-
-    const whereClause = userOwnedFilter ? or(catalogOrPublicFilter, userOwnedFilter) : catalogOrPublicFilter;
-
     const results = await db
       .select({
         uuid: boardClimbs.uuid,
@@ -745,45 +701,52 @@ async function resolveClimbNames(
         isListed: boardClimbs.isListed,
         isDraft: boardClimbs.isDraft,
         userId: boardClimbs.userId,
+        publishedInBoardsesh: publishedInBoardsesh(),
       })
       .from(boardClimbs)
       .leftJoin(
         boardClimbStats,
         and(eq(boardClimbStats.climbUuid, boardClimbs.uuid), eq(boardClimbStats.boardType, boardClimbs.boardType)),
       )
-      .where(whereClause);
+      .where(and(eq(boardClimbs.boardType, boardType), inArray(boardClimbs.name, chunk), eligibilityFilter));
 
     for (const row of results) {
-      if (!row.name) {
-        continue;
+      if (row.name) {
+        addCandidate(row.name, row);
       }
-      addClimbNameResolutionCandidate(nameToMatch, row.name, row, userId);
     }
   }
 
-  const unresolvedQuestionNames = climbNames.filter((name) => !nameToMatch.has(name) && name.includes('?'));
-  if (unresolvedQuestionNames.length > 0) {
-    await resolveQuestionPlaceholderClimbNames(
-      db,
-      boardType,
-      unresolvedQuestionNames,
-      eligibleCatalogOrPublicFilter,
-      nameToMatch,
-      userId,
-    );
+  for (const { nameInFile, climb } of renamedClimbs) {
+    if (nameInFile === undefined) {
+      continue;
+    }
+    const candidate = { ...climb, ascensionistCount: null };
+    namesInFile.set(climb.uuid, nameInFile);
+    addIfInUse(nameInFile, candidate);
+    if (climb.publishedInBoardsesh) {
+      addClimbNameResolutionCandidate(nameToMatch, nameInFile, candidate, userId);
+    }
   }
 
-  // Convert to simple name -> uuid map
-  return new Map([...nameToMatch].map(([name, match]) => [name, match.uuid]));
+  const questionNames = climbNames.filter((name) => name.includes('?'));
+  const unresolvedQuestionNames = questionNames.filter((name) => !nameToMatch.has(name));
+  const resolvedQuestionNames = questionNames.filter((name) => nameToMatch.has(name));
+  await resolveQuestionPlaceholderClimbNames(db, boardType, unresolvedQuestionNames, eligibilityFilter, addCandidate);
+  // The climb with the `?` can be newer than the import that put a log on the one with the emoji.
+  if (climbsInUse.size > 0) {
+    await resolveQuestionPlaceholderClimbNames(db, boardType, resolvedQuestionNames, inUseFilter, addIfInUse);
+  }
+
+  return { ranked: new Map([...nameToMatch].map(([name, match]) => [name, match.uuid])), inUse, namesInFile };
 }
 
 async function resolveQuestionPlaceholderClimbNames(
   db: PgDatabase<PgQueryResultHKT, Record<string, unknown>>,
   boardType: BoardType,
   climbNames: string[],
-  eligibleCatalogOrPublicFilter: ReturnType<typeof and>,
-  nameToMatch: Map<string, ClimbNameResolutionMatch>,
-  userId?: string,
+  eligibilityFilter: ReturnType<typeof and>,
+  addMatch: (nameInFile: string, candidate: ClimbNameResolutionCandidate) => void,
 ): Promise<void> {
   const fallbackRequests = climbNames
     .map((name) => ({
@@ -810,10 +773,6 @@ async function resolveQuestionPlaceholderClimbNames(
     }
 
     const namePatternFilters = [...patterns].map((pattern) => ilike(boardClimbs.name, pattern));
-    const userOwnedFilter = userId ? eq(boardClimbs.userId, userId) : undefined;
-    const eligibilityFilter = userOwnedFilter
-      ? or(eligibleCatalogOrPublicFilter, userOwnedFilter)
-      : eligibleCatalogOrPublicFilter;
 
     const results = await db
       .select({
@@ -823,6 +782,7 @@ async function resolveQuestionPlaceholderClimbNames(
         isListed: boardClimbs.isListed,
         isDraft: boardClimbs.isDraft,
         userId: boardClimbs.userId,
+        publishedInBoardsesh: publishedInBoardsesh(),
       })
       .from(boardClimbs)
       .leftJoin(
@@ -840,7 +800,7 @@ async function resolveQuestionPlaceholderClimbNames(
         if (!doesBoardClimbNameMatchAuroraQuestionPlaceholder(request.name, row.name)) {
           continue;
         }
-        addClimbNameResolutionCandidate(nameToMatch, request.name, row, userId);
+        addMatch(request.name, row);
       }
     }
   }
@@ -1138,84 +1098,9 @@ export async function importJsonExportData(
       );
     }
 
-    const climbRows = keepOneRowPerClimb(rowsInFile);
-    result.climbs.skipped += rowsInFile.length - climbRows.length;
-    // A climb the file has as a draft overwrites the one saved earlier, whichever row was kept.
-    const draftUuids = new Set(rowsInFile.filter((row) => row.isDraft).map((row) => row.uuid));
-    const rowsWithDraft = climbRows.filter((row) => draftUuids.has(row.uuid));
-    const publishedOnlyRows = climbRows.filter((row) => !draftUuids.has(row.uuid));
-
-    if (climbRows.length > 0) {
-      await db.transaction(async (tx) => {
-        // Insert climbs with a draft in the file, with upsert (re-import updates them)
-        for (let i = 0; i < rowsWithDraft.length; i += BATCH_SIZE) {
-          const batch = rowsWithDraft.slice(i, i + BATCH_SIZE);
-          await tx
-            .insert(boardClimbs)
-            .values(batch)
-            .onConflictDoUpdate({
-              target: boardClimbs.uuid,
-              set: {
-                name: sql`excluded.name`,
-                setterUsername: sql`excluded.setter_username`,
-                description: sql`excluded.description`,
-                characteristics: mergeCatalogCharacteristicsSql(
-                  boardClimbs.characteristics,
-                  sql`excluded.characteristics`,
-                  [CLIMB_CHARACTERISTICS.NO_MATCH],
-                ),
-                frames: sql`excluded.frames`,
-                isDraft: sql`excluded.is_draft`,
-                isListed: sql`excluded.is_listed`,
-                edgeLeft: sql`excluded.edge_left`,
-                edgeRight: sql`excluded.edge_right`,
-                edgeBottom: sql`excluded.edge_bottom`,
-                edgeTop: sql`excluded.edge_top`,
-              },
-            });
-          result.climbs.imported += batch.length;
-        }
-
-        // Insert published placeholders. On a uuid conflict — a placeholder this
-        // same user imported before — flip the stored row to the current unlisted
-        // policy instead of DO NOTHING, which would preserve is_listed=true
-        // pollution from imports made before placeholders went unlisted. See
-        // importedPlaceholderConflictPolicy for the scoping invariants.
-        for (let i = 0; i < publishedOnlyRows.length; i += BATCH_SIZE) {
-          const batch = publishedOnlyRows.slice(i, i + BATCH_SIZE);
-          // Count actual insertions: rows whose uuid already exists are re-imports
-          // (updated in place), reported as skipped rather than imported. The
-          // SELECT+INSERT pair is not atomic, so these counts are approximate
-          // under concurrent same-user imports; data integrity is unaffected
-          // (the upsert itself is conflict-safe).
-          const preExisting = await tx
-            .select({ uuid: boardClimbs.uuid })
-            .from(boardClimbs)
-            .where(
-              inArray(
-                boardClimbs.uuid,
-                batch.map((row) => row.uuid),
-              ),
-            );
-          await tx
-            .insert(boardClimbs)
-            .values(batch)
-            .onConflictDoUpdate({
-              target: boardClimbs.uuid,
-              ...importedPlaceholderConflictPolicy(userId),
-            });
-          result.climbs.imported += batch.length - preExisting.length;
-          result.climbs.skipped += preExisting.length;
-        }
-
-        // Populate denormalized required_set_ids and compatible_size_ids
-        await populateDenormalizedColumns(
-          tx,
-          boardType,
-          climbRows.map((row) => row.uuid),
-        );
-      });
-    }
+    const savedClimbs = await saveImportedClimbs(db, userId, boardType, rowsInFile);
+    result.climbs.imported += savedClimbs.imported;
+    result.climbs.skipped += savedClimbs.skipped;
 
     onProgress?.({
       type: 'progress',
@@ -1234,13 +1119,23 @@ export async function importJsonExportData(
     ...data.circuits.flatMap((c) => c.climbs),
   ]);
 
-  // Step 3: Resolve climb names to UUIDs (includes user's own drafts)
+  // Step 3: Find the climbs each name can mean (includes user's own drafts)
   onProgress?.({
     type: 'progress',
     step: 'resolving',
     message: `Resolving ${allClimbNames.size} climb names...`,
   });
-  const nameToUuid = await resolveClimbNames(db, boardType, [...allClimbNames], userId);
+  // Read before the tick lock on purpose: holding it while every row is built would make
+  // the climber's live saves wait for that work too. A tick written between this read and
+  // the locked write below is absorbed by the upsert on `aurora_id`, never duplicated.
+  const existingTicks = await getExistingTickKeys(db, userId, boardType);
+  const circuitAuroraIds = data.circuits.map((circuit) =>
+    generateJsonImportCircuitAuroraId(userId, boardType, circuit.name, circuit.created_at),
+  );
+  const climbsInCircuits = await findClimbsInCircuits(db, userId, circuitAuroraIds);
+  const climbsInUse = new Set(existingTicks.climbUuids);
+  climbsInCircuits.forEach((climbUuids) => climbUuids.forEach((climbUuid) => climbsInUse.add(climbUuid)));
+  const climbNameMatches = await resolveClimbNames(db, boardType, [...allClimbNames], userId, climbsInUse);
 
   // Split the `ascents` array into true sends and merged-shape attempts. The
   // live Aurora backend (Tension / TB2) delivers a unified logbook in `ascents`
@@ -1251,6 +1146,22 @@ export async function importJsonExportData(
   const reclassifiedAttempts = data.ascents.filter(isExportAscentActuallyAttempt).map(exportAscentToAttempt);
   const allAttempts = [...data.attempts, ...reclassifiedAttempts];
 
+  // Step 4: Match each log with a climb: the one it is on already, or else the one the ranking picks.
+  onProgress?.({ type: 'progress', step: 'dedup', message: 'Checking for duplicates...' });
+  const climbOfLog = new Map<AuroraExportAscent | AuroraExportAttempt, string>();
+  const matchLog = (log: AuroraExportAscent | AuroraExportAttempt) => {
+    const climbUuid = pickClimb(climbNameMatches, log.climb, (candidateUuid) =>
+      isLoggedOn(existingTicks, userId, candidateUuid, log),
+    );
+    if (climbUuid) {
+      climbOfLog.set(log, climbUuid);
+    }
+    return climbUuid;
+  };
+  const climbsOfCircuits = data.circuits.map((circuit, index) =>
+    matchCircuit(climbNameMatches, circuit.climbs, climbsInCircuits.get(circuitAuroraIds[index])),
+  );
+
   // Track unresolved names, split per-source so the UI can show each section
   // separately (an ascent with an unmatched climb is a different user story
   // from a circuit referencing an unmatched climb).
@@ -1258,18 +1169,18 @@ export async function importJsonExportData(
   const unresolvedAttemptSet = new Set<string>();
   const unresolvedCircuitSet = new Set<string>();
   for (const ascent of trueAscents) {
-    if (!nameToUuid.has(ascent.climb)) {
+    if (!matchLog(ascent)) {
       unresolvedAscentSet.add(ascent.climb);
     }
   }
   for (const attempt of allAttempts) {
-    if (!nameToUuid.has(attempt.climb)) {
+    if (!matchLog(attempt)) {
       unresolvedAttemptSet.add(attempt.climb);
     }
   }
-  for (const circuit of data.circuits) {
+  for (const [index, circuit] of data.circuits.entries()) {
     for (const climbName of circuit.climbs) {
-      if (!nameToUuid.has(climbName)) {
+      if (!climbsOfCircuits[index].has(climbName)) {
         unresolvedCircuitSet.add(climbName);
       }
     }
@@ -1277,20 +1188,15 @@ export async function importJsonExportData(
   result.unresolvedAscentClimbs = [...unresolvedAscentSet].sort();
   result.unresolvedAttemptClimbs = [...unresolvedAttemptSet].sort();
   result.unresolvedCircuitClimbs = [...unresolvedCircuitSet].sort();
-  result.unresolvedClimbs = [...allClimbNames].filter((name) => !nameToUuid.has(name));
-
-  // Step 4: Get existing tick keys for cross-source dedup
-  onProgress?.({ type: 'progress', step: 'dedup', message: 'Checking for duplicates...' });
-  // Read before the tick lock on purpose: holding it while every row is built would make
-  // the climber's live saves wait for that work too. A tick written between this read and
-  // the locked write below is absorbed by the upsert on `aurora_id`, never duplicated.
-  const existingKeys = await getExistingTickKeys(db, userId, boardType);
+  result.unresolvedClimbs = [...allClimbNames].filter(
+    (name) => unresolvedAscentSet.has(name) || unresolvedAttemptSet.has(name) || unresolvedCircuitSet.has(name),
+  );
 
   // Natural keys of the merged-shape attempts, used to heal any send an earlier
   // (pre-#3301) import wrote for the same record (see self-heal below).
   const reclassifiedAttemptKeys: MislabeledAttemptKey[] = [];
   for (const attempt of reclassifiedAttempts) {
-    const climbUuid = nameToUuid.get(attempt.climb);
+    const climbUuid = climbOfLog.get(attempt);
     if (!climbUuid) {
       continue;
     }
@@ -1310,7 +1216,7 @@ export async function importJsonExportData(
     if (!readExportBool(record.is_mirror)) {
       continue;
     }
-    const climbUuid = nameToUuid.get(record.climb);
+    const climbUuid = climbOfLog.get(record);
     if (!climbUuid) {
       continue;
     }
@@ -1335,20 +1241,19 @@ export async function importJsonExportData(
   // in the same second, which Aurora's second-resolution climbed_at makes very
   // rare, and the outcome is a skip, not corruption.
   const ascentRows = trueAscents.reduce<JsonImportTickRow[]>((rows, ascent) => {
-    const climbUuid = nameToUuid.get(ascent.climb);
+    const climbUuid = climbOfLog.get(ascent);
     if (!climbUuid) {
       result.ascents.failed++;
       return rows;
     }
 
-    const climbedAt = normalizeTimestamp(ascent.climbed_at);
-    const tickKey = `${climbUuid}:${ascent.angle}:${climbedAt}`;
-    if (existingKeys.has(tickKey)) {
+    if (isLoggedOn(existingTicks, userId, climbUuid, ascent)) {
       result.ascents.skipped++;
       return rows;
     }
 
-    existingKeys.add(tickKey);
+    const climbedAt = normalizeTimestamp(ascent.climbed_at);
+    existingTicks.keys.add(tickKey(climbUuid, ascent.angle, climbedAt));
     rows.push(buildJsonImportAscentTickRow(userId, boardType, ascent, climbUuid, climbedAt, now));
     return rows;
   }, []);
@@ -1356,20 +1261,19 @@ export async function importJsonExportData(
   // Step 6: Collect attempt rows to insert (both native `attempts` and any
   // merged-shape `is_ascent: false` records pulled out of `ascents` above).
   const attemptRows = allAttempts.reduce<JsonImportTickRow[]>((rows, attempt) => {
-    const climbUuid = nameToUuid.get(attempt.climb);
+    const climbUuid = climbOfLog.get(attempt);
     if (!climbUuid) {
       result.attempts.failed++;
       return rows;
     }
 
-    const climbedAt = normalizeTimestamp(attempt.climbed_at);
-    const tickKey = `${climbUuid}:${attempt.angle}:${climbedAt}`;
-    if (existingKeys.has(tickKey)) {
+    if (isLoggedOn(existingTicks, userId, climbUuid, attempt)) {
       result.attempts.skipped++;
       return rows;
     }
 
-    existingKeys.add(tickKey);
+    const climbedAt = normalizeTimestamp(attempt.climbed_at);
+    existingTicks.keys.add(tickKey(climbUuid, attempt.angle, climbedAt));
     rows.push({
       uuid: randomUUID(),
       userId,
@@ -1478,14 +1382,13 @@ export async function importJsonExportData(
   const savedCircuitIds = new Set<string>();
   for (let ci = 0; ci < data.circuits.length; ci++) {
     const circuit = data.circuits[ci];
-    const resolvedClimbs = resolveCircuitClimbUuids(circuit.climbs, nameToUuid);
-
     // The key is user-scoped (see generateJsonImportCircuitAuroraId), so two
     // importers can no longer collide on the global `playlists_aurora_id_idx`.
     // The ownership guard below is defence in depth for the same class of bug
     // (#3526) — cheap, and the only thing standing between a future
     // key-derivation change and a silent re-run of the 2026-03 incident.
-    const circuitAuroraId = generateJsonImportCircuitAuroraId(userId, boardType, circuit.name, circuit.created_at);
+    const circuitAuroraId = circuitAuroraIds[ci];
+    const resolvedClimbs = resolveCircuitClimbUuids(circuit.climbs, climbsOfCircuits[ci]);
     const formattedColor = normalizePlaylistColor(circuit.color);
     const circuitNow = new Date();
 

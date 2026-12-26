@@ -12,6 +12,12 @@ describe('parseComparison', () => {
     }
   });
 
+  it.each([2, 1, 0.5, 0.25])('restores playback at %s× and ignores unknown speeds', (rate) => {
+    const saved = comparison({ rate });
+    expect(parseComparison(JSON.parse(JSON.stringify(saved)))).toEqual(saved);
+    expect(parseComparison(stored({ rate: 9 }))?.rate).toBeUndefined();
+  });
+
   it('takes a climber whose video came from somewhere else than a reel', () => {
     const { other } = parseComparison(stored({ other: { kind: 'climber', name: 7 } })) ?? {};
     expect(other).toEqual({ kind: 'climber', name: null, reel: null });
@@ -53,6 +59,17 @@ describe('parseComparison', () => {
     for (const file of ['../secret.db', '/etc/passwd.txt', 'a/b.mp4', '..', 'clip']) {
       expect(parseComparison(stored({ videos: { ...videos, b: { ...videos.b, file } } }))).toBeNull();
     }
+  });
+
+  it('allows only an opaque library id with a nonnegative offset and no cache file', () => {
+    const { videos } = comparison();
+    const id = 'accba869-f2ea-4b0e-b97d-f964f7ca2074';
+    const a = { ...videos.a, file: '', attempt: { id, startMs: 1500 } };
+    expect(parseComparison(stored({ videos: { ...videos, a } }))?.videos.a).toEqual(a);
+    for (const attempt of [null, {}, { id: '../a', startMs: 0 }, { id, startMs: -1 }, { id, startMs: Infinity }]) {
+      expect(parseComparison(stored({ videos: { ...videos, a: { ...a, attempt } } }))).toBeNull();
+    }
+    expect(parseComparison(stored({ videos: { ...videos, a: { ...a, file: 'mine.mp4' } } }))).toBeNull();
   });
 
   it('keeps the moves it can use and drops the rest', () => {

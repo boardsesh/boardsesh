@@ -289,15 +289,14 @@ void test('the deploy watchdog never queues a deploy of its own', () => {
     'scripts/production-deploy-watchdog.mjs',
     'scripts/production-deploy-watchdog.test.mjs',
   ]) {
-    assert.deepEqual(classifyChangedFiles([filePath]), {
-      web: false,
-      backend: false,
-      app: false,
-      ota: false,
-      cloudflare: false,
-      staticAssets: false,
-      docs: false,
-    });
+    assert.deepEqual(classifyChangedFiles([filePath]), classifyChangedFiles([]));
+  }
+});
+
+void test('a change to CI alone does not redeploy the website', () => {
+  for (const filePath of ['.github/workflows/ci.yml', '.github/dependabot.yml', '.github/actions/asc-cpp/action.yml']) {
+    assert.deepEqual(classifyChangedFiles([filePath]), classifyChangedFiles([]), filePath);
+    assert.equal(classifyChangedFiles([filePath, 'packages/web/app/page.tsx']).web, true, filePath);
   }
 });
 

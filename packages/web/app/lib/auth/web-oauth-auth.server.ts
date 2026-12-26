@@ -13,6 +13,7 @@ import type {
 import { AuthBackendUnavailableError } from './auth-command-transport.server';
 import { accountEmailProofsEnabled } from '@boardsesh/db/queries/account-email';
 import { providerVerifiedAddress } from './provider-email-proof.server';
+import { signInCheck } from './sign-in-check.server';
 import { createWebOAuthCommandClient, type WebOAuthCommandClient } from './web-oauth-command-client.server';
 
 type ResolvedIdentity = Extract<WebOAuthResolveReply, { outcome: 'resolved' }>;
@@ -198,23 +199,19 @@ export function createWebOAuthIdentityAuthRequest(
               ? { googleAuthentication: { idToken, nonce: webSession.googleNonce } }
               : {}),
           };
-          const reply = await clientFactory().resolve(
-            {
-              provider,
-              flow,
-              actorCookie,
-              subject: account.providerAccountId,
-              email: parameters.user.email ?? null,
-              ...(accountEmailProofsEnabled()
-                ? {
-                    emailVerified: providerVerifiedAddress(parameters.profile, account, parameters.user.email) !== null,
-                  }
-                : {}),
-              name: parameters.user.name ?? null,
-              image: parameters.user.image ?? null,
-            },
-            sessionRequest,
-          );
+          const identity = {
+            provider,
+            flow,
+            actorCookie,
+            subject: account.providerAccountId,
+            email: parameters.user.email ?? null,
+            ...(accountEmailProofsEnabled()
+              ? { emailVerified: providerVerifiedAddress(parameters.profile, account, parameters.user.email) !== null }
+              : {}),
+            name: parameters.user.name ?? null,
+            image: parameters.user.image ?? null,
+          };
+          const reply = await signInCheck('provider_account', () => clientFactory().resolve(identity, sessionRequest));
           if (reply.outcome === 'denied') {
             return ACTIONABLE_DENIAL_REDIRECTS[reply.code] ?? false;
           }

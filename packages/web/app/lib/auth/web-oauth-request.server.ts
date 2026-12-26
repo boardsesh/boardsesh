@@ -13,6 +13,7 @@ import {
   type WebOAuthRequestBinding,
 } from './web-oauth-auth.server';
 import { withSessionLinkGuard, withProviderEmailProof } from './oauth-link-guard.server';
+import { signInCheck } from './sign-in-check.server';
 import { resolvePublicAuthOrigin } from './canonical-auth-url';
 import {
   createWebOAuthCookieScope,
@@ -241,7 +242,8 @@ async function initiationDestination(response: Response): Promise<string | null>
   return destination ?? null;
 }
 
-function unavailableResponse(
+/** A Google or Apple sign-in we could not finish: our error page with the code word, or the app that started it. */
+export function unavailableProviderAuthResponse(
   request: NextRequest,
   json: boolean,
   provider: WebOAuthProvider,
@@ -290,15 +292,15 @@ export async function withWebOAuthIdentity(
   try {
     mode = webOAuthMode();
   } catch {
-    return unavailableResponse(request, false, provider ?? 'google');
+    return unavailableProviderAuthResponse(request, false, provider ?? 'google');
   }
   if (mode === 'legacy') {
     // A provider sign-in under `better-auth` issues a session only through the backend.
     if (browserSession) {
-      return unavailableResponse(request, false, provider ?? 'google');
+      return unavailableProviderAuthResponse(request, false, provider ?? 'google');
     }
     if (webCredentialProofMode(process.env) !== 'off') {
-      return unavailableResponse(request, false, provider ?? 'google');
+      return unavailableProviderAuthResponse(request, false, provider ?? 'google');
     }
     // Only a callback can link an account; a sign-in start never reaches the adapter.
     return invoke(
@@ -307,7 +309,7 @@ export async function withWebOAuthIdentity(
     );
   }
   if (!provider) {
-    return unavailableResponse(request, false, 'google');
+    return unavailableProviderAuthResponse(request, false, 'google');
   }
   if (action === 'signin' && request.method !== 'POST') {
     return invoke(request, base);
@@ -360,7 +362,9 @@ export async function withWebOAuthIdentity(
         }
         flow = googleSessionFlow(nonce);
       }
-      const reply = await createWebOAuthCommandClient().intent({ provider, flow, actorCookie });
+      const reply = await signInCheck('provider_start', () =>
+        createWebOAuthCommandClient().intent({ provider, flow, actorCookie }),
+      );
       if (reply.outcome !== 'recorded') {
         return reject();
       }
@@ -426,7 +430,7 @@ export async function withWebOAuthIdentity(
     const published = delegated.resolved() && delegated.publicationMatches(response);
     const resolveResult = () => {
       if (delegated.unavailable() || (delegated.resolved() && !published) || (browserSession && published && !issued)) {
-        return unavailableResponse(current, false, provider, state);
+        return unavailableProviderAuthResponse(current, false, provider, state);
       }
       if (browserSession && published && issued) {
         return publishProviderSignIn(response, current, browserSession, issued);
@@ -436,7 +440,7 @@ export async function withWebOAuthIdentity(
     const result = resolveResult();
     return finish(result);
   } catch {
-    const response = unavailableResponse(current, json, provider, state);
+    const response = unavailableProviderAuthResponse(current, json, provider, state);
     return finish(response);
   }
 }

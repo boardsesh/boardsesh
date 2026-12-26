@@ -20,6 +20,7 @@ vi.mock('../../video-compare/CompareText', async () => (await import('./fake-app
 
 import { styleOf } from '../../video-post/__tests__/fake-native';
 import { pageLayout } from '../page-layout';
+import type { SavedLineProps } from '../SavedLine';
 import { VideoNames, type VideoNamesProps } from '../VideoNames';
 import { VideoRail } from '../VideoRail';
 
@@ -144,6 +145,28 @@ describe('a finger on what stands over the video', () => {
       expect(gym.touch.to - gym.touch.from).toBe(44);
       expect([gym.touch.to, climb.touch.from]).toEqual([climb.words.from, climb.words.from]);
       expect(climb.touch.to - climb.touch.from).toBeGreaterThanOrEqual(33);
+    }
+  });
+
+  it('has See list above all of them, in a box of its own', () => {
+    const action = { label: 'See list', onPress: () => {} };
+    const all = { gym: GYM, onOpenClimb: () => {}, follow: <button>Follow</button> };
+    const lines: SavedLineProps[] = [
+      { words: 'Saved', action },
+      { words: 'It is full.', isWrong: true, action },
+    ];
+    for (const saved of lines) {
+      const [line, climber] = names({ ...all, saved }).firstElementChild!.children;
+      const list = screen.getByRole('button', { name: 'See list' });
+      expect([line?.contains(list), climber?.contains(screen.getByText('Follow'))]).toEqual([true, true]);
+      // Its touch ends with its box, and no margin pulls that over the climber or over Follow.
+      const slop = JSON.parse(list.getAttribute('data-slop') ?? '{}');
+      const { paddingTop, paddingBottom } = styleOf(list.parentElement);
+      expect([paddingTop, paddingBottom]).toEqual([slop.top, slop.bottom]);
+      expect(slop.top + 18 + slop.bottom).toBeGreaterThanOrEqual(44);
+      const boxes = [line, ...(line?.querySelectorAll('[data-style]') ?? [])].map((each) => styleOf(each ?? null));
+      expect(boxes.flatMap((box) => Object.keys(box)).filter((key) => key.startsWith('margin'))).toEqual([]);
+      cleanup();
     }
   });
 

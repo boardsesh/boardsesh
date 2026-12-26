@@ -41,7 +41,7 @@ import { nowMs } from '../../lib/clock';
 import { clearRelayReceipt, noteRelayReceipt } from '../../lib/relay-receipt';
 import { track } from '../../lib/analytics';
 import { reportHandledError } from '../../lib/error-reporting';
-import type { ToastVariant } from '../../components/Toast';
+import { showSessionOver, type ShowToast } from '../../lib/session-over-toast';
 import { clampSyncedQueue, isAttributionValidationError } from './now-slot-server';
 
 const JOIN_SESSION_RETRY_BACKOFF_MS = [1_000, 2_500, 5_000] as const;
@@ -183,7 +183,7 @@ type UseSessionRealtimeParams = {
   attributionServerRef: React.RefObject<boolean>;
   activeBoardRef: React.RefObject<UserBoard | null | undefined>;
   setActiveBoardRef: React.RefObject<(board: UserBoard) => Promise<boolean>>;
-  showToastRef: React.RefObject<(message: string, variant?: ToastVariant, duration?: number) => void>;
+  showToastRef: React.RefObject<ShowToast>;
   tRef: React.RefObject<(key: string) => string>;
   clearSessionRef: React.RefObject<(options?: { notifyServer?: boolean }) => Promise<void>>;
   playbackEventListenersRef: React.RefObject<Set<(event: PlaybackStateChangedEvent) => void>>;
@@ -669,7 +669,7 @@ export function useSessionRealtime({
             .catch((error: unknown) => {
               reportHandledError(error, { tags: { source: 'integration', op: 'capture-session-end' } });
             });
-          showToastRef.current(tRef.current('mobile.toast.sessionEnded'), 'success');
+          showSessionOver(showToastRef.current, tRef.current, sessionId, 'ended', queryClient);
           return;
         }
         // An outage, not a defect: the connectivity store says we're
@@ -1078,7 +1078,7 @@ export function useSessionRealtime({
                 .catch((error: unknown) => {
                   reportHandledError(error, { tags: { source: 'integration', op: 'capture-session-end' } });
                 });
-              showToastRef.current(tRef.current('mobile.toast.sessionEnded'), 'success');
+              showSessionOver(showToastRef.current, tRef.current, sessionId, 'ended', queryClient);
               return;
             }
 

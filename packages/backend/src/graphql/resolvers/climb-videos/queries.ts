@@ -13,7 +13,7 @@ import { db } from '../../../db/client';
 import { signPlayback } from '../../../services/hosted-beta/playback-links';
 import { acceptedRulesVersion, countsAsAccepted } from '../../../services/hosted-beta/rules';
 import { applyRateLimit, validateInput } from '../shared/helpers';
-import { areCommentsOpen, canWatch, isPostingOpen, isPostingStopped, refusal, viewerOf } from './access';
+import { canWatch, isPostingOpen, isPostingStopped, refusal, viewerOf } from './access';
 import { listFittingBoards, NO_BOARDS } from './boards';
 import { climbVideoFeed } from './feed';
 import { ClimbTargetSchema, ClimbVideoIdSchema, FittingBoardsSchema, PlaybackIdsSchema } from './input';
@@ -49,17 +49,17 @@ export const climbVideoQueries = {
 
   climbVideoAccess: async (_: unknown, _args: unknown, ctx: ConnectionContext): Promise<ClimbVideoAccess> => {
     const viewerId = viewerOf(ctx);
-    const [isOpen, isWatchable, commentsOpen, postingStopped, acceptedVersion] = await Promise.all([
+    const [isOpen, isWatchable, postingStopped, acceptedVersion] = await Promise.all([
       isPostingOpen(ctx),
       canWatch(ctx),
-      areCommentsOpen(ctx),
       viewerId !== null && isPostingStopped(viewerId),
       viewerId === null ? null : acceptedRulesVersion(viewerId),
     ]);
     return {
       canPost: isOpen && !postingStopped,
       canWatch: isWatchable,
-      commentsOpen,
+      // The apps ask for it. Comments go with watching.
+      commentsOpen: isWatchable,
       postingStopped,
       rulesAccepted: countsAsAccepted(acceptedVersion),
       rulesVersion: CLIMB_VIDEO_RULES_VERSION,

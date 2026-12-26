@@ -98,12 +98,32 @@ final class VideoCutJob: @unchecked Sendable {
     private let lock = NSLock()
     private var cancelled = false
     private var exporting: AVAssetExportSession?
+    private var waiting: CheckedContinuation<Void, Never>?
+    /// Starts and stops the export, one after the other: AVFoundation ignores a cancel that lands before the start.
+    private let exports: DispatchQueue
 
+    /// Every cut has a queue of its own: a start that hangs must not hold up the next cut.
+    init(exports: DispatchQueue = DispatchQueue(label: "com.boardsesh.video-cut")) {
+        self.exports = exports
+    }
+
+    /// Never waits for AVFoundation, because JS calls this on its own thread. We have seen a start take 14 seconds.
     func cancel() {
         lock.lock()
-        defer { lock.unlock() }
         cancelled = true
-        exporting?.cancelExport()
+        let session = exporting
+        lock.unlock()
+        if let session { exports.async { session.cancelExport() } }
+        stopWaiting()
+    }
+
+    /// The export has ended, or nobody wants it any more. Whichever comes first.
+    private func stopWaiting() {
+        lock.lock()
+        let done = waiting
+        waiting = nil
+        lock.unlock()
+        done?.resume()
     }
 
     func run(_ request: VideoCutRequest, onProgress: @escaping (Double) -> Void) async throws -> VideoCutResult {
@@ -160,16 +180,18 @@ final class VideoCutJob: @unchecked Sendable {
         defer { progress.cancel() }
 
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
-            // Start and cancel share the lock: AVFoundation ignores a cancel
-            // that lands before the export has started.
             lock.lock()
-            defer { lock.unlock() }
-            guard !cancelled else {
-                done.resume()
-                return
-            }
+            waiting = done
             exporting = session
-            session.exportAsynchronously { done.resume() }
+            lock.unlock()
+            exports.async { [self] in
+                guard !isCancelled else { return stopWaiting() }
+                session.exportAsynchronously { [self] in
+                    // `run` has already deleted the file of a cancelled cut, but the export could still write to it.
+                    if isCancelled { try? FileManager.default.removeItem(at: output) }
+                    stopWaiting()
+                }
+            }
         }
         guard !isCancelled else { throw VideoCutError.cancelled }
         guard session.status == .completed else { throw VideoCutError.from(session.error) }
@@ -301,13 +323,13 @@ struct VideoCutEdit {
                 request.layers.map { $0.later(by: lead.seconds) }, opening: request.opening,
                 frame: target, roots: request.sourceRoots
             )
-            func stretch(_ start: CMTime, _ end: CMTime, of track: CMPersistentTrackID?, first: FirstFrame?) -> LayerInstruction {
+            func stretch(_ start: CMTime, _ end: CMTime, of track: CMPersistentTrackID?, first: FirstFrames?) -> LayerInstruction {
                 LayerInstruction(timeRange: CMTimeRange(start: start, end: end), track: track, clipSize: size,
                                  toFrame: toFrame, frame: target, painter: painter, first: first)
             }
-            let first = try await FirstFrame.read(video, of: composition, at: lead)
+            let first = try await FirstFrames.read(video, of: composition, at: lead)
             // Apart, so that the opening needs no picture of the clip. As one stretch, AVFoundation's export stood
-            // still for ever in 10 of 31 runs of testOpening. Like this it did in none of 31.
+            // still for ever in 62 of 594 runs of testOpening. Like this it did in none of 844.
             videoComposition.instructions = (lead > .zero ? [stretch(.zero, lead, of: nil, first: nil)] : [])
                 + [stretch(lead, composition.duration, of: video.trackID, first: first)]
         }

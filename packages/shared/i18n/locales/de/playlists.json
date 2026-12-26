@@ -204,7 +204,7 @@
         "description": "Boulder, zu denen du zurückkommen willst.",
         "empty": {
           "title": "Nichts für später gespeichert",
-          "supporting": "Speichere einen Boulder, den jemand getoppt hat. Er bleibt hier, bis du ihn toppst.",
+          "supporting": "Speichere einen Boulder aus einem Beta-Video oder einer fremden Begehung. Er bleibt hier, bis du ihn toppst.",
           "sentTitle": "Du hast alle gespeicherten Boulder getoppt",
           "sentSupporting": "Löschst du eine Begehung, kommt ihr Boulder zurück.",
           "notOnPhoneTitle": "Deine gespeicherten Boulder sind nicht auf diesem Handy",

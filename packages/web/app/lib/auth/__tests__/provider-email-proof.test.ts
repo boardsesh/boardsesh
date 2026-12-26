@@ -109,6 +109,25 @@ describe('legacy web provider callbacks', () => {
     expect(database.insert).not.toHaveBeenCalled();
     expect(database.record).not.toHaveBeenCalled();
   });
+  it.each([
+    ['provider_email', 'finding the account of an email', database.holders, 'getUserByEmail'],
+    ['provider_account', 'creating an account', database.holders, 'createUser'],
+    ['provider_account', 'linking a login', database.lock, 'linkAccount'],
+    ['provider_account', 'marking a returning owner', database.locked, 'jwt'],
+  ] as const)('answers one code word and logs the step %s when %s fails', async (step, _label, query, method) => {
+    const printed = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const options = withProviderEmailProof(base);
+    await options.callbacks!.signIn!({ user, account, profile });
+    query.mockRejectedValue(new Error('Failed query: select 1'));
+    const run = {
+      getUserByEmail: async () => options.adapter!.getUserByEmail!(email),
+      createUser: async () => options.adapter!.createUser!(user),
+      linkAccount: async () => options.adapter!.linkAccount!(link),
+      jwt: async () => options.callbacks!.jwt!({ user, account, profile, token: {} }),
+    }[method];
+    await expect(run()).rejects.toThrow(/^AuthBackendUnavailable$/);
+    expect(printed.mock.calls).toEqual([[JSON.stringify({ event: 'auth_sign_in_unavailable', step })]]);
+  });
   it('never reuses proof from another callback or another provider subject', async () => {
     const options = withProviderEmailProof(base);
     await options.callbacks!.signIn!({ user, account, profile });

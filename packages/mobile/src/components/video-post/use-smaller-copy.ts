@@ -12,7 +12,10 @@ export type MakingCopy = {
 export function useSmallerCopy(generation: number) {
   const [making, setMaking] = useState<MakingCopy | null>(null);
   const running = useRef<AbortController | null>(null);
-  /** The phone needs a moment to put away a copy that was stopped. The next one waits for it. */
+  /**
+   * The next copy waits until this one has settled. On Android a stopped copy is gone by then. On iOS it can
+   * still be ending while the next one starts. That does no harm: each has its own file and deletes only that.
+   */
   const last = useRef<Promise<unknown>>(Promise.resolve());
   useEffect(() => () => running.current?.abort(), []);
 

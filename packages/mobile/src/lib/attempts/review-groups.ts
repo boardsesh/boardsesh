@@ -1,0 +1,214 @@
+import type { ReviewCandidate, ReviewMatch } from './match-clips';
+import type { ReviewClip, ReviewPatch } from './review';
+import { belongsTo, type ReviewSession } from './review-session';
+import type { OutcomeSuggestion } from './suggest-outcome';
+import type { Attempt, AttemptProject } from './types';
+
+/** One video as the list shows it: what the climber chose, else what the logbook suggests. */
+export type ReadClip = {
+  clip: ReviewClip;
+  project: AttemptProject | null;
+  outcome: Attempt['outcome'] | null;
+  /** Why this climb. `lit`: it was only on the wall, which never says who climbed it. */
+  evidence: 'chosen' | 'log' | 'lit' | null;
+  /** One Save takes it. */
+  isReady: boolean;
+};
+export type ReviewGroup = {
+  key: string;
+  project: AttemptProject | null;
+  evidence: ReadClip['evidence'];
+  loggedAt: number | null;
+  litAt: number | null;
+  /** Null for videos without a recording time. */
+  day: string | null;
+  clips: ReadClip[];
+};
+
+const sameMoment = 5 * 60_000;
+
+/** Several tries end up in one pile. Two logs of the same climb stay apart. */
+export const projectKey = ({ boardName, layoutId, climbUuid, angle, isMirror, tickUuid }: AttemptProject) =>
+  JSON.stringify([boardName, layoutId, climbUuid, angle, isMirror, tickUuid]);
+
+export function readClips(
+  clips: readonly ReviewClip[],
+  matches: ReadonlyMap<string, ReviewMatch>,
+  outcomes: ReadonlyMap<string, OutcomeSuggestion>,
+): ReadClip[] {
+  return clips.map((clip) => {
+    const suggested = matches.get(clip.id)?.suggested;
+    const project = clip.project ?? suggested?.project ?? null;
+    const outcome = clip.outcome ?? outcomes.get(clip.id)?.outcome ?? null;
+    let evidence: ReadClip['evidence'] = null;
+    if (clip.project) {
+      evidence = 'chosen';
+    } else if (suggested) {
+      evidence = suggested.tickAt === null ? 'lit' : 'log';
+    }
+    return {
+      clip,
+      project,
+      outcome,
+      evidence,
+      isReady: !clip.missing && !!project && !!outcome && evidence !== 'lit',
+    };
+  });
+}
+
+/** Exactly what was on screen, for the save to file. */
+export function acceptedReadings(readings: readonly ReadClip[]): ReadonlyMap<string, ReviewPatch> {
+  return new Map(
+    readings.flatMap(({ clip, project, outcome, isReady }) => (isReady ? [[clip.id, { project, outcome }]] : [])),
+  );
+}
+
+const dayOf = ({ filmedMs }: ReviewClip) => (filmedMs === null ? null : new Date(filmedMs).toDateString());
+
+/**
+ * Piles of videos per climb, the latest day first and each day in the order it was climbed. Videos
+ * without a climb share a pile when they were filmed within five minutes of each other, because one
+ * climb usually explains them all. The session the climber came from goes before everything else.
+ */
+export function groupReadings(
+  readings: readonly ReadClip[],
+  matches: ReadonlyMap<string, ReviewMatch>,
+  loggedAt: (tickUuid: string) => number | undefined,
+  session?: ReviewSession,
+): ReviewGroup[] {
+  const groups: ReviewGroup[] = [];
+  const byClimb = new Map<string, ReviewGroup>();
+  let open: { group: ReviewGroup; until: number } | null = null;
+  for (const reading of readings) {
+    const { clip, project, evidence } = reading;
+    const day = dayOf(clip);
+    if (project) {
+      open = null;
+      // One log is one pile, also when the session ran past midnight.
+      const key = (project.tickUuid ? '' : day) + projectKey(project);
+      const known = byClimb.get(key);
+      if (known) {
+        known.clips.push(reading);
+        continue;
+      }
+      const suggested: ReviewCandidate | null | undefined = matches.get(clip.id)?.suggested;
+      const group: ReviewGroup = {
+        key,
+        project,
+        evidence,
+        loggedAt: (project.tickUuid && loggedAt(project.tickUuid)) || null,
+        litAt: evidence === 'chosen' ? null : (suggested?.wallAt ?? null),
+        day,
+        clips: [reading],
+      };
+      byClimb.set(key, group);
+      groups.push(group);
+      continue;
+    }
+    const until = clip.filmedMs === null ? null : clip.filmedMs + clip.durationMs;
+    if (open && until !== null && clip.filmedMs! - open.until <= sameMoment) {
+      open.group.clips.push(reading);
+      open.until = Math.max(open.until, until);
+      continue;
+    }
+    const group: ReviewGroup = {
+      // The first video names the pile, so it keeps its place when another one lands behind it.
+      key: clip.id,
+      project: null,
+      evidence: null,
+      loggedAt: null,
+      litAt: null,
+      day,
+      clips: [reading],
+    };
+    groups.push(group);
+    open = until === null ? null : { group, until };
+  }
+  const days = new Map<string | null, ReviewGroup[]>();
+  for (const group of groups) {
+    days.set(group.day, [...(days.get(group.day) ?? []), group]);
+  }
+  const undated = days.get(null) ?? [];
+  days.delete(null);
+  const all = [...[...days.values()].reverse().flat(), ...undated];
+  if (!session) {
+    return all;
+  }
+  const isOwn = ({ project, clips }: ReviewGroup) =>
+    project?.sessionId ? project.sessionId === session.id : belongsTo(session, clips[0].clip);
+  return [...all.filter(isOwn), ...all.filter((group) => !isOwn(group))];
+}
+
+export type EndingPriority = 'possible' | 'check' | 'replay';
+
+export type Ending =
+  | { loop: readonly [number, number]; priority: EndingPriority }
+  | { priority: 'check'; loop?: undefined };
+
+type Reading = { anchorMs?: number; rank?: number };
+
+export function reviewEnding({ anchorMs, rank }: Reading, durationMs: number): Ending | null {
+  if (
+    !Number.isSafeInteger(durationMs) ||
+    durationMs <= 0 ||
+    anchorMs === undefined ||
+    !Number.isFinite(anchorMs) ||
+    anchorMs < 0 ||
+    anchorMs >= durationMs
+  ) {
+    return null;
+  }
+  const start = Math.max(0, Math.min(anchorMs - 3500, durationMs - 5000));
+  const score = rank !== undefined && Number.isFinite(rank) && rank <= 1 ? rank : 0;
+  const fallback = score >= 0.5 ? 'check' : 'replay';
+  return {
+    loop: [start / 1000, Math.min(durationMs, start + 5000) / 1000],
+    priority: score >= 0.8 ? 'possible' : fallback,
+  };
+}
+
+/** A scan can withhold a suggestion for review. It can never supply a result. */
+export function reconcileEndings(
+  pending: readonly Pick<ReviewClip, 'id'>[],
+  outcomes: ReadonlyMap<string, OutcomeSuggestion> | undefined,
+  checked?: { visited: ReadonlySet<string>; hints: ReadonlyMap<string, Ending> },
+) {
+  const hints = new Map<string, Ending>();
+  const defaults = new Map(outcomes);
+  if (checked) {
+    for (const { id } of pending) {
+      if (!checked.visited.has(id)) {
+        continue;
+      }
+      const hint = checked.hints.get(id);
+      const proposal = outcomes?.get(id);
+      const likelySend = hint?.priority === 'possible';
+      if (proposal?.source === 'log' && (proposal.outcome === 'send') !== likelySend) {
+        defaults.delete(id);
+        // Without a reliable release time the player opens the original.
+        hints.set(id, { priority: 'check', loop: hint?.loop });
+      } else if (hint) {
+        hints.set(id, hint);
+      }
+    }
+  }
+  return { hints, defaults };
+}
+
+/** Try likely sends first, wrapping around once without bringing back skipped videos. */
+export function nextReviewClip(
+  ordered: readonly ReadClip[],
+  id: string,
+  skipped: ReadonlySet<string>,
+  hints?: ReadonlyMap<string, { priority: EndingPriority }>,
+) {
+  const here = ordered.findIndex(({ clip }) => clip.id === id);
+  const rest = [...ordered.slice(here + 1), ...ordered.slice(0, here)].filter(
+    ({ clip }) => !clip.missing && !skipped.has(clip.id),
+  );
+  return (
+    rest.find(({ clip }) => !clip.outcome && hints?.get(clip.id)?.priority === 'possible') ??
+    rest.find(({ clip }) => !clip.outcome && hints?.get(clip.id)?.priority === 'check') ??
+    rest.find(({ isReady }) => !isReady)
+  );
+}

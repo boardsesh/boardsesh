@@ -2,9 +2,11 @@ import { useCallback, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native';
 import { useGradeFormat } from '../../hooks/use-grade-format';
+import { useProfile } from '../../lib/graphql/hooks';
 import { formatSessionWhen } from '../../lib/format-session-when';
 import { renderBoardToPlaylistConfig } from '../../lib/playlists/board-details-for-playlist';
 import { spacing } from '../../theme/tokens';
+import { SessionVideos } from '../attempts/SessionVideos';
 import { ClimbListThumbnail } from '../ClimbListThumbnail';
 import { SaveToAppleHealthButton } from '../integrations/SaveToAppleHealthButton';
 import { ShareToStravaButton } from '../integrations/ShareToStravaButton';
@@ -22,12 +24,22 @@ type SessionSummaryContentProps = Pick<
 > & {
   /** The screen's one prompt decision (see usePostSessionPrompt). */
   postSessionPrompt: PostSessionPrompt;
+  /** The climber left for their videos, so nothing else should ask for their attention. */
+  onOpenVideos?: () => void;
 };
 
 /** Production adapter for the recap's persistent and external actions. */
-export function SessionSummaryContent({ summary, postSessionPrompt, ...props }: SessionSummaryContentProps) {
+export function SessionSummaryContent({
+  summary,
+  postSessionPrompt,
+  onOpenVideos,
+  ...props
+}: SessionSummaryContentProps) {
   const { t } = useTranslation('session');
   const { formatGrade } = useGradeFormat();
+  const { data: profile } = useProfile();
+  const own = summary.participants.find(({ userId }) => userId === profile?.id);
+  const hasLogs = !!props.pendingTicks || (!!own && own.sends + own.attempts > 0);
   const hardest = summary.hardestClimb;
   const thumbConfig =
     hardest?.frames && hardest.boardType
@@ -62,6 +74,15 @@ export function SessionSummaryContent({ summary, postSessionPrompt, ...props }: 
         ) : undefined
       }
       renderRecap={renderRecap}
+      videos={
+        <SessionVideos
+          sessionId={summary.sessionId}
+          startedAt={summary.startedAt}
+          endedAt={summary.endedAt}
+          hasLogs={hasLogs}
+          onOpen={onOpenVideos}
+        />
+      }
       offlineNudge={
         postSessionPrompt === 'strava' ? (
           <PostSessionStravaPrompt
@@ -90,4 +111,6 @@ export function SessionSummaryContent({ summary, postSessionPrompt, ...props }: 
     />
   );
 }
-const styles = StyleSheet.create({ offlineNudge: { marginBottom: spacing[4] } });
+const styles = StyleSheet.create({
+  offlineNudge: { marginBottom: spacing[4] },
+});

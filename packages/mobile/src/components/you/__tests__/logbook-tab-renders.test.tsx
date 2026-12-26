@@ -14,6 +14,7 @@ vi.mock('../../../providers/logbook-delete-provider', () => ({
   usePendingLogbookDeletes: () => deletes.pending,
   useLogbookDeleteActions: () => deletes.actions,
 }));
+import './helpers/no-log-videos';
 import { act, render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

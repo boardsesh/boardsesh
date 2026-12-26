@@ -77,6 +77,7 @@ vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemC
 vi.mock('../../climb-videos/use-get-video', async () => (await import('./fake-app')).modules.getVideo);
 vi.mock('../../climb-videos/use-hosted-on-climb', async () => (await import('./fake-app')).modules.hosted);
 vi.mock('../../climb-videos/use-own-still', () => ({ useOwnStill: () => null }));
+vi.mock('../../climb-videos/use-own-video-audience', () => ({ useOwnVideoAudience: () => null }));
 vi.mock('../../create-climb/use-player-dismiss-and-wait', () => ({
   usePlayerDismissAndWait: () => async () => ({ status: app.dismissed }),
 }));
@@ -139,6 +140,10 @@ vi.mock('../VideoRail', () => ({ VideoRail: () => null }));
 vi.mock('../RailClimb', () => ({ RailClimb: () => null }));
 vi.mock('../use-video-climb', async () => (await import('./fake-app')).modules.climb.lookup);
 vi.mock('../use-climb-sheet', async () => (await import('./fake-app')).modules.climb.sheet);
+vi.mock('../use-climb-later-on-video', () => ({
+  useClimbLaterOnVideo: () => ({ button: null, line: null, inSheet: null }),
+}));
+vi.mock('../use-open-climb-later-list', async () => (await import('./fake-climb-later')).list);
 vi.mock('../use-compare-video', () => ({ useCompareVideo: () => ({ start: null, isGetting: false }) }));
 vi.mock('../use-share-video', () => ({ useShareVideoLink: () => null, saveVideo: async () => {} }));
 

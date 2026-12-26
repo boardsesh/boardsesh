@@ -17,6 +17,18 @@ export const FEATURE_FLAG_DEFINITIONS = [
     defaultEnabled: false,
   },
   {
+    key: 'attempt-personal-storage',
+    label: 'Personal video storage',
+    description: 'Offer opt-in iCloud Drive or a user-selected Android folder for My attempts.',
+    defaultEnabled: false,
+  },
+  {
+    key: 'attempt-publish',
+    label: 'Review a private send for beta',
+    description: 'Offer the hosted editor only on a selected send. Requires posting access and the local cutter.',
+    defaultEnabled: false,
+  },
+  {
     key: 'hosted-beta',
     label: 'Videos on climbs',
     description:

@@ -12,6 +12,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const liveReads = vi.hoisted(() => ({ useMyGrade: vi.fn(), useEffectiveClimbStats: vi.fn() }));
 
+vi.mock('react-native', () => ({
+  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  StyleSheet: { create: (styles: unknown) => styles },
+  Platform: { OS: 'android', select: (options: { default?: unknown }) => options.default },
+}));
+vi.mock('../../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
+const rowVideos = vi.hoisted(() => ({ asked: null as unknown }));
+vi.mock('../../../climb-videos/use-row-videos', () => ({
+  useRowVideos: (_ascent: unknown, whose: unknown) => {
+    rowVideos.asked = whose;
+    return null;
+  },
+}));
+vi.mock('../../../climb-videos/LogVideoThumb', () => import('../../../../../test/log-videos-stub'));
 vi.mock('../../../../hooks/use-my-grade', () => ({
   useMyGrade: (...args: unknown[]) => {
     liveReads.useMyGrade(...args);
@@ -83,7 +97,7 @@ vi.mock('../../../climb-later/ClimbLaterBookmarkView', () => ({
   rowBodyBeforeBookmark: {},
 }));
 vi.mock('../../../climb-later/ClimbLaterBookmark', () => import('../../../../../test/climb-later-bookmark-stub'));
-vi.mock('../../../climb-actions/ClimbActionsMenu', () => ({ useClimbMenu: () => null }));
+vi.mock('../../../climb-actions/ClimbActionsMenu', () => ({ useClimbMenu: () => ({ rows: [] }) }));
 vi.mock('../../LogbookSwipeShell', () => ({
   LogbookSwipeShell: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
 }));
@@ -97,6 +111,8 @@ vi.mock('../../../session/SessionHistoryRowView', () => ({
   }) => createElement('div', null, wrap(climbContent ?? createElement('span', null, 'fallback'), null)),
 }));
 
+vi.mock('../../../attempts/use-log-menu', () => ({ useLogMenu: (menu: unknown) => menu }));
+vi.mock('../../../attempts/AttemptEntry', () => ({ LogEntry: () => null }));
 import { LogbookSessionTickRow } from '../LogbookSessionTickRow';
 
 function ascent(overrides: Partial<AscentFeedItem> = {}): AscentFeedItem {
@@ -167,4 +183,22 @@ describe('LogbookSessionTickRow grade', () => {
     );
     expect(screen.getByTestId('grade').textContent).toBe('project');
   });
+});
+
+it('counts the attempts on this phone only for a row that is the climber’s own to edit', () => {
+  const row = (onEdit?: () => void) =>
+    render(
+      <LogbookSessionTickRow
+        ascent={ascent()}
+        showTime={false}
+        onActivate={vi.fn()}
+        onEdit={onEdit}
+        climberId="kim"
+        pictures="all"
+      />,
+    );
+  row();
+  expect(rowVideos.asked).toEqual({ isOwn: false, pictures: 'all', climberId: 'kim' });
+  row(vi.fn());
+  expect(rowVideos.asked).toEqual({ isOwn: true, pictures: 'all', climberId: 'kim' });
 });

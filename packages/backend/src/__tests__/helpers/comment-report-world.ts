@@ -8,7 +8,7 @@ import { commentReportMutations, commentReportQueries } from '../../graphql/reso
 import { socialCommentQueries } from '../../graphql/resolvers/social/comments';
 import { climbVideoReviewWorld, type Context } from './climb-video-review-world';
 import { viewer } from './climb-video-world';
-import { switchCommentsOn } from './video-comments';
+import { switchVideosOn } from './video-comments';
 
 type Item = { entityType: SocialEntityType; entityId: string };
 
@@ -16,7 +16,7 @@ type Item = { entityType: SocialEntityType; entityId: string };
 export async function commentReportWorld() {
   await db.delete(schema.commentReports);
   const videos = await climbVideoReviewWorld();
-  switchCommentsOn();
+  switchVideosOn();
   const onClimb: Item = { entityType: 'climb', entityId: videos.on.climbUuid };
 
   /** A comment that is just there, without a check and without telling anybody. */

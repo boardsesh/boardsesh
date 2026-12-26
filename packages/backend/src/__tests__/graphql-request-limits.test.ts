@@ -5,6 +5,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { gzipSync } from 'node:zlib';
 import { createGraphQLClient, execute, INITIAL_RETRY_DELAY_MS } from '@boardsesh/graphql-client';
 import { CLIENT_IDENTITY_CONNECTION_PARAM, CLIENT_IDENTITY_HEADER } from '@boardsesh/shared-schema/client-identity';
+import { getIntrospectionQuery } from 'graphql';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { WebSocket } from 'ws';
 import { logRefusedRequest } from '../graphql/refused-request-log';
@@ -52,6 +53,14 @@ const TOO_LONG = [
     },
   },
 ];
+/** The names of all fields, 30 times. */
+const LARGE_INTROSPECTION = `{ __schema { types {
+  ${Array.from({ length: 30 }, (_, index) => `list${index}: fields { name }`).join(' ')}
+} } }`;
+const INTROSPECTION_ERROR = {
+  message: expect.stringMatching(/^Introspection cost limit of \d+ exceeded$/),
+  extensions: { code: 'GRAPHQL_VALIDATION_FAILED' },
+};
 const TOO_LARGE = { errors: [{ message: 'The request is too large', extensions: { code: 'PAYLOAD_TOO_LARGE' } }] };
 const CHUNK_BYTES = 64 * 1024;
 
@@ -225,6 +234,31 @@ describe('over HTTP', () => {
     expect(await errorsOf(`{ ${conflict} missing }`)).toEqual(['Cannot query field "missing" on type "Query".']);
     expect(await errorsOf(`{ ${conflict} }`)).toEqual([expect.stringContaining('they have differing arguments')]);
   });
+
+  it('names ten conflicts, each with its two fields', async () => {
+    const conflicts = Array.from({ length: 12 }, (_, index) => `a${index}: kind a${index}: name`);
+    const query = `{ __type(name: "Query") {\n${conflicts.join('\n')} } }`;
+    const answer = await post(JSON.stringify({ query }));
+    expect(answer.json).toEqual({
+      errors: conflicts.slice(0, 10).map((conflict, index) => ({
+        message: expect.stringContaining(`Fields "a${index}" conflict because "kind" and "name" are different fields`),
+        locations: [
+          { line: index + 2, column: 1 },
+          { line: index + 2, column: conflict.lastIndexOf(' a') + 2 },
+        ],
+        extensions: { code: 'GRAPHQL_VALIDATION_FAILED' },
+      })),
+    });
+  });
+
+  it('checks the cost of an introspection', async () => {
+    const answer = await post(JSON.stringify({ query: LARGE_INTROSPECTION }));
+    expect(answer.json).toEqual({ errors: [INTROSPECTION_ERROR] });
+    expect(await post(JSON.stringify({ query: getIntrospectionQuery() }))).toMatchObject({
+      status: 200,
+      json: { data: { __schema: { queryType: { name: 'Query' } } } },
+    });
+  });
 });
 
 describe('over the socket', () => {
@@ -321,6 +355,23 @@ describe('over the socket', () => {
     expect(await closed).toBe(1002);
     expect(printed.mock.calls.flat()).toContainEqual(expect.objectContaining({ code: 'WS_ERR_INVALID_OPCODE' }));
     expect(refusals()).toEqual([]);
+  });
+
+  it('checks the cost of an introspection and stays open', async () => {
+    vi.spyOn(logger, 'error').mockImplementation(() => logger);
+    const { socket, reply } = await connectClient();
+    socket.send(subscribe('large', LARGE_INTROSPECTION));
+    expect(await reply(({ id }) => id === 'large')).toEqual({
+      id: 'large',
+      type: 'error',
+      payload: [INTROSPECTION_ERROR],
+    });
+    socket.send(subscribe('full', getIntrospectionQuery()));
+    expect(await reply(({ id }) => id === 'full')).toMatchObject({
+      type: 'next',
+      payload: { data: { __schema: { queryType: { name: 'Query' } } } },
+    });
+    socket.terminate();
   });
 
   it.each(TOO_LONG)(

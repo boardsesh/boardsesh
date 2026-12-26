@@ -7,7 +7,7 @@ import type { RawData, WebSocketServer } from 'ws';
 /**
  * An anonymous socket controls the text of a subscription's validation error
  * (an unknown field name is echoed in the message), so the error log line must be
- * clipped, while the client still gets the whole error it asked for.
+ * clipped. The client gets the message up to its limit of 1,000 characters.
  */
 
 vi.mock('../services/room-manager', () => ({
@@ -90,13 +90,15 @@ describe('websocket subscription error logging', () => {
     });
   }
 
-  it('clips the logged error but sends the client the whole one', async () => {
+  it('clips the logged error more than the one the client gets', async () => {
     const errorLog = vi.spyOn(logger, 'error').mockImplementation(() => logger);
     const fieldName = 'f'.repeat(FIELD_NAME_LENGTH);
 
     const clientFrame = await subscribeWithUnknownField(fieldName);
 
-    expect(clientFrame).toContain(fieldName);
+    const [{ message }] = (JSON.parse(clientFrame) as { payload: { message: string }[] }).payload;
+    expect(message).toHaveLength(1_000);
+    expect(message).toMatch(/^Cannot query field "f+…$/);
     const graphqlErrorCalls = errorLog.mock.calls.filter(([message]) => String(message) === 'GraphQL error:');
     expect(graphqlErrorCalls).toHaveLength(1);
     const loggedBytes = JSON.stringify(graphqlErrorCalls[0]).length;

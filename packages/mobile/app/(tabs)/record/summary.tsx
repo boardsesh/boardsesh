@@ -50,6 +50,10 @@ export default function SessionSummaryScreen() {
     }
 
     const timer = setTimeout(() => {
+      // They opened their videos in the meantime: never ask over that.
+      if (promptedSessionIdRef.current === summary.sessionId) {
+        return;
+      }
       promptedSessionIdRef.current = summary.sessionId;
       void maybeRequestSessionStoreReview(summary);
     }, STORE_REVIEW_PROMPT_DELAY_MS);
@@ -95,6 +99,9 @@ export default function SessionSummaryScreen() {
       workout={workoutState?.workout}
       pendingTicks={workoutState?.pendingTicks}
       offline={workoutState?.offline}
+      onOpenVideos={() => {
+        promptedSessionIdRef.current = summary.sessionId;
+      }}
     />
   );
 }

@@ -12,7 +12,7 @@ import { en } from '../services/comment-filter/lists/en';
 import { acceptRules } from '../services/hosted-beta/rules';
 import { signedOut, viewer } from './helpers/climb-video-world';
 import { climbVideoReviewWorld, refusedWith, type ClimbVideoReviewWorld } from './helpers/climb-video-review-world';
-import { agreeToRules, comment, commentCounts, switchCommentsOn, thread, writeComment } from './helpers/video-comments';
+import { agreeToRules, comment, commentCounts, switchVideosOn, thread, writeComment } from './helpers/video-comments';
 
 const { comments, hostedBetaVideos: videos, userBlocks } = schema;
 const notAvailable = 'Content not available';
@@ -27,7 +27,7 @@ const written = async (videoId: string) =>
 
 beforeEach(async () => {
   world = await climbVideoReviewWorld();
-  switchCommentsOn();
+  switchVideosOn();
   await agreeToRules(Object.values(world.people));
 });
 afterEach(() => {
@@ -58,23 +58,19 @@ describe('comments on a video', () => {
     expect(deep.body).toBe('Nice');
   });
 
-  it('are off without an answer about the switch: nothing to read, no count and a clear no', async () => {
+  it('go with watching: without it nothing to read, no count and a clear no', async () => {
     const id = await world.addVideo();
     const mine = await comment(id, as('stranger'), 'Nice');
     const other = await comment(id, as('stranger'), 'Strong');
     const access = () => climbVideoQueries.climbVideoAccess(null, {}, as('stranger'));
     await expect(access()).resolves.toMatchObject({ commentsOpen: true });
 
-    for (const flags of [
-      'climb-video-posting,climb-video-watching',
-      'climb-video-posting,climb-video-watching,climb-video-comments=false',
-      'climb-video-posting,climb-video-watching=false,climb-video-comments',
-    ]) {
+    for (const flags of ['climb-video-posting', 'climb-video-posting,climb-video-watching=false']) {
       vi.stubEnv('FEATURE_FLAG_OVERRIDES', flags);
       await expect(access()).resolves.toMatchObject({ commentsOpen: false });
       for (const reader of [as('stranger'), as('owner'), signedOut()]) {
         await expect(thread(id, reader)).resolves.toEqual([]);
-        expect(Object.values(await counts(reader))).toEqual(flags.includes('watching=false') ? [] : [0]);
+        expect(Object.values(await counts(reader))).toEqual([]);
         const { subscribe } = socialCommentSubscriptions.commentUpdates;
         const live = subscribe(null, { entityType: 'climb_video', entityId: id }, reader);
         await expect(live.next()).resolves.toMatchObject({ done: true });

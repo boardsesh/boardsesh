@@ -15,11 +15,11 @@ import type { DbTransaction } from '../../db/after-commit';
 import { lockAccounts } from '../lock-accounts';
 import { noticeClimbColumns, setNoticeClimb, type NoticeClimbFields } from '../notice-climbs';
 import { openableClimbCondition } from './admission';
-import { areCommentsOpenFor } from './switches';
+import { isWatchingOpenFor } from './switches';
 
 // Likes on a video (docs/operations/hosted-beta.md, "Likes on a video"). They are votes on the
-// social entity `climb_video`, whose id is the video's id. The vote itself is written
-// where all of them are, in graphql/resolvers/social/votes.ts.
+// social entity `climb_video`, whose id is the video's id. Writing one is in thread-likes.ts,
+// because a video shares its likes with the log it is on.
 
 /**
  * Finds the video only while this climber may like it or comment on it. That is who may
@@ -52,17 +52,6 @@ export async function lockLikeableVideo(tx: DbTransaction, videoId: string, user
   }
 }
 
-/** For a joined select on `hosted_beta_videos`: a plain one drops the table's name. */
-export const videoLikeFields = (viewerId: string | null) => ({
-  // Everyone who liked it, like the count on a log: also who this viewer blocked.
-  likeCount: sql<number>`COALESCE((SELECT video_likes.upvotes FROM ${voteCounts} video_likes
-    WHERE video_likes.entity_type = 'climb_video' AND video_likes.entity_id = ${videos.id}::text), 0)`.mapWith(Number),
-  viewerLiked: viewerId
-    ? sql<boolean>`EXISTS (SELECT 1 FROM ${votes} own_like WHERE own_like.user_id = ${viewerId}
-        AND own_like.entity_type = 'climb_video' AND own_like.entity_id = ${videos.id}::text AND own_like.value = 1)`
-    : sql<boolean>`false`,
-});
-
 type SocialNotice = NoticeClimbFields & {
   uuid: string;
   type: string;
@@ -77,7 +66,7 @@ type SocialNotice = NoticeClimbFields & {
  * Adds the climb to the notices about a like or a comment on a video among these
  * notifications or groups, and which comment it is. The apps that are out open the climb
  * for a like, and the sheet they have for any comments for a reply. The words go while
- * comments are switched off for the receiver.
+ * watching is off for the receiver.
  */
 export async function enrichVideoSocialNotices(targets: SocialNotice[], recipientId: string) {
   const isAboutComment = ({ type, entityType }: SocialNotice) =>
@@ -134,7 +123,7 @@ async function addComments(notices: SocialNotice[], recipientId: string) {
       ),
     );
   const byNotice = new Map(rows.map((row) => [row.noticeUuid, row]));
-  const mayRead = await areCommentsOpenFor(recipientId);
+  const mayRead = await isWatchingOpenFor(recipientId);
   for (const notice of notices) {
     const found = byNotice.get(notice.uuid);
     notice.commentUuid = found?.commentUuid;

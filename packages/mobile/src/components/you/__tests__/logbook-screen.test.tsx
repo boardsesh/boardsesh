@@ -8,6 +8,7 @@ vi.mock('../../../providers/logbook-delete-provider', () => ({
   usePendingLogbookDeletes: () => deletes.pending,
   useLogbookDeleteActions: () => deletes.actions,
 }));
+import './helpers/no-log-videos';
 import { act, render } from '@testing-library/react';
 import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -102,9 +103,7 @@ const publicProfile = vi.hoisted(() => ({
 }));
 
 vi.mock('../../../lib/analytics', () => ({ track: vi.fn() }));
-vi.mock('react-native-safe-area-context', () => ({
-  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
-}));
+vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),

@@ -137,20 +137,20 @@ function callbackFailure(callbackUrl: unknown, responseStatus: number): AuthFail
   }
 
   const parsingBaseUrl = typeof window === 'undefined' ? 'http://localhost/app' : window.location.origin;
-  let parsedCallbackUrl: URL;
+  let errorCode: string | null;
   try {
-    parsedCallbackUrl = new URL(callbackUrl, parsingBaseUrl);
+    errorCode = new URL(callbackUrl, parsingBaseUrl).searchParams.get('error');
   } catch {
     return { success: false, status: responseStatus, error: 'invalid_response' };
   }
-  const errorCode = parsedCallbackUrl.searchParams.get('error');
   if (!errorCode) {
     return null;
   }
   if (errorCode === 'EmailNotVerified') {
     return { success: false, status: 403, error: 'email_not_verified' };
   }
-  return { success: false, status: responseStatus === 200 ? 401 : responseStatus, error: 'invalid_credentials' };
+  const error = responseStatus === 503 ? 'service_unavailable' : 'invalid_credentials';
+  return { success: false, status: responseStatus === 200 ? 401 : responseStatus, error };
 }
 
 type CredentialsCallbackAttempt = {

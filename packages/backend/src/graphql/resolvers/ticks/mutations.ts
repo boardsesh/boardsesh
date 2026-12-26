@@ -4,6 +4,7 @@ import { eq, and, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { aliasedTable } from 'drizzle-orm/alias';
 import { GraphQLError } from 'graphql';
 import { betaLinkIdentity, type ConnectionContext, type TickStatus } from '@boardsesh/shared-schema';
+import type { MutationDeleteTickArgs } from '@boardsesh/shared-schema/generated';
 import { rowsFromResult } from '@boardsesh/db/client';
 import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
@@ -28,7 +29,7 @@ import { publishSocialEvent } from '../../../events';
 import { publishDebouncedSessionStats } from '../sessions/debounced-stats-publisher';
 import { queueClimbStatsRecompute, recomputeClimbStatsNow } from './debounced-climb-stats-publisher';
 import { describeNewBetaLink, validateAndEnrichBetaLinkInsert, type BetaLinkInsertPlan } from './beta-link-insert';
-import { deleteTickSocialRows } from './tick-social-cleanup';
+import { deleteTickSocialRows, deleteVideosOfMissingLog, finishTickRemoval } from './tick-social-cleanup';
 import { lockSprayClimbAgainstDelete } from '../climbs/spray-climb-lock';
 import { insertUserBetaLink } from './insert-beta-link';
 import { canonicalizeBetaVideoUrl } from '../beta-videos/instagram-share-link';
@@ -49,12 +50,15 @@ import {
   retryTickMutationOnChangedSurface,
 } from './tick-mutation-concurrency';
 import {
+  isTickNotFound,
+  selectTickMutationGroupForUpdate,
+  selectTickMutationGroupSnapshot,
+  type TickMutationTransaction,
+} from './tick-mutation-group';
+import {
   climbOpinionReadsEnabled,
   climbOpinionWritesEnabled,
-  isDirectAuroraTwin,
-  isRealAuroraPullRow,
   lockBoardSerialWrite,
-  notAuroraTwinDuplicate,
   resolveCanonicalClimbUuid,
 } from '@boardsesh/db/queries';
 
@@ -496,10 +500,6 @@ function tickResult(tick: dbSchema.BoardseshTick): Record<string, unknown> {
   };
 }
 
-const auroraMutationTwin = aliasedTable(dbSchema.boardseshTicks, 'aurora_mutation_twin');
-
-type TickMutationTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
 /**
  * Convert a client timestamp to the UTC wall-clock text PostgreSQL stores for
  * `timestamp without time zone`, without serializing its fraction through a
@@ -531,115 +531,6 @@ function normalizeClimbedAt(value: string): string {
   const fractionalSeconds = readTimestampFractionalSeconds(value)?.slice(0, 6);
 
   return fractionalSeconds ? `${utcSecond}.${fractionalSeconds}Z` : `${utcSecond}.000Z`;
-}
-
-/**
- * Resolve the exact rows an authenticated tick mutation may affect.
- *
- * Lock order is global and shared by update/delete: per-user advisory lock,
- * addressed row, then direct twins ordered by UUID. The target expands only
- * when it is the currently visible, real Aurora-pull survivor. Hidden/stale
- * UUIDs and every non-Aurora origin deliberately retain single-row semantics.
- * A group is also refused when its pairwise witnesses would join two different
- * real Kilter ids through a NULL-link hub: those are distinct upstream facts.
- */
-async function selectTickMutationGroupForUpdate(
-  tx: TickMutationTransaction,
-  uuid: string,
-  userId: string,
-  action: 'update' | 'delete',
-): Promise<dbSchema.BoardseshTick[]> {
-  const [targetResult] = await tx
-    .select({
-      tick: dbSchema.boardseshTicks,
-      isVisible: sql<boolean>`${notAuroraTwinDuplicate(dbSchema.boardseshTicks)}`,
-      isRealAuroraPull: sql<boolean>`${isRealAuroraPullRow(dbSchema.boardseshTicks)}`,
-    })
-    .from(dbSchema.boardseshTicks)
-    .where(eq(dbSchema.boardseshTicks.uuid, uuid))
-    .for('update');
-
-  if (!targetResult) {
-    throw new GraphQLError('Tick not found', { extensions: { code: 'TICK_NOT_FOUND' } });
-  }
-  if (targetResult.tick.userId !== userId) {
-    const message = action === 'delete' ? 'You can only delete your own ticks' : 'Not authorized to update this tick';
-    throw new GraphQLError(message, { extensions: { code: 'FORBIDDEN' } });
-  }
-
-  if (!targetResult.isVisible || !targetResult.isRealAuroraPull) {
-    return [targetResult.tick];
-  }
-
-  // Directional and pairwise on purpose: the addressed target must itself be
-  // the smaller witness for every member. Never walk through a middle row.
-  const directTwins = await tx
-    .select({ tick: auroraMutationTwin })
-    .from(auroraMutationTwin)
-    .innerJoin(dbSchema.boardseshTicks, eq(dbSchema.boardseshTicks.uuid, uuid))
-    .where(isDirectAuroraTwin(dbSchema.boardseshTicks, auroraMutationTwin))
-    .orderBy(auroraMutationTwin.uuid)
-    .for('update');
-
-  return tickMutationGroup(
-    targetResult.tick,
-    directTwins.map((row) => row.tick),
-  );
-}
-
-async function selectTickMutationGroupSnapshot(
-  tx: TickMutationTransaction,
-  uuid: string,
-  userId: string,
-): Promise<dbSchema.BoardseshTick[]> {
-  const [targetResult] = await tx
-    .select({
-      tick: dbSchema.boardseshTicks,
-      isVisible: sql<boolean>`${notAuroraTwinDuplicate(dbSchema.boardseshTicks)}`,
-      isRealAuroraPull: sql<boolean>`${isRealAuroraPullRow(dbSchema.boardseshTicks)}`,
-    })
-    .from(dbSchema.boardseshTicks)
-    .where(eq(dbSchema.boardseshTicks.uuid, uuid))
-    .limit(1);
-
-  if (!targetResult) {
-    throw new GraphQLError('Tick not found', { extensions: { code: 'TICK_NOT_FOUND' } });
-  }
-  if (targetResult.tick.userId !== userId) {
-    throw new GraphQLError('Not authorized to update this tick', { extensions: { code: 'FORBIDDEN' } });
-  }
-  if (!targetResult.isVisible || !targetResult.isRealAuroraPull) {
-    return [targetResult.tick];
-  }
-
-  const directTwins = await tx
-    .select({ tick: auroraMutationTwin })
-    .from(auroraMutationTwin)
-    .innerJoin(dbSchema.boardseshTicks, eq(dbSchema.boardseshTicks.uuid, uuid))
-    .where(isDirectAuroraTwin(dbSchema.boardseshTicks, auroraMutationTwin))
-    .orderBy(auroraMutationTwin.uuid);
-
-  return tickMutationGroup(
-    targetResult.tick,
-    directTwins.map((row) => row.tick),
-  );
-}
-
-function tickMutationGroup(
-  targetTick: dbSchema.BoardseshTick,
-  directTwins: dbSchema.BoardseshTick[],
-): dbSchema.BoardseshTick[] {
-  const mutationGroup = [targetTick, ...directTwins];
-  const kilterIds = new Set(mutationGroup.flatMap((tick) => (tick.kilterId ? [tick.kilterId] : [])));
-
-  // `isDirectAuroraTwin` intentionally permits one NULL Kilter link. That is
-  // safe pairwise, but a NULL target can individually witness two different
-  // real links. Do not turn that V shape into one mutable logical ascent.
-  if (kilterIds.size > 1) {
-    return [targetTick];
-  }
-
-  return mutationGroup;
 }
 
 async function lockUpdateTickMutationSurface(
@@ -763,18 +654,18 @@ function distinctTickBoards(ticks: dbSchema.BoardseshTick[]): Array<{ boardId: n
 
 export const tickMutations = {
   /** Delete the owner's logical ascent and remember its upstream IDs atomically. */
-  deleteTick: async (_: unknown, { uuid }: { uuid: string }, ctx: ConnectionContext): Promise<boolean> => {
+  deleteTick: async (_: unknown, { uuid, withVideos }: MutationDeleteTickArgs, ctx: ConnectionContext) => {
     requireAuthenticated(ctx);
     const userId = ctx.userId!;
 
-    const mutationResult = await db.transaction(async (tx) => {
+    const deletion = db.transaction(async (tx) => {
       await lockTicksForLiveMutation(tx, userId);
       const affectedTicks = await selectTickMutationGroupForUpdate(tx, uuid, userId, 'delete');
       await rememberDeletedLogs(tx, userId, affectedTicks);
       const affectedUuids = affectedTicks.map((tick) => tick.uuid);
 
       // Social rows other people attached across the logical ascent go first.
-      const { detachedBetaLinks } = await deleteTickSocialRows(tx, affectedUuids);
+      const removedWithTicks = await deleteTickSocialRows(tx, affectedUuids, withVideos === true);
 
       // The trigger writes one offline tombstone per UUID.
       await tx.delete(dbSchema.boardseshTicks).where(inArray(dbSchema.boardseshTicks.uuid, affectedUuids));
@@ -793,10 +684,16 @@ export const tickMutations = {
         await reconcileInferredSessions(tx, userId, parseClimbedAt(climbedAt), { logger });
       }
 
-      return { affectedTicks, touchedStatsKeys, detachedBetaLinks };
+      return { affectedTicks, touchedStatsKeys, removedWithTicks };
+    });
+    const mutationResult = await deletion.catch(async (error: unknown) => {
+      if (withVideos === true && isTickNotFound(error)) {
+        await deleteVideosOfMissingLog(uuid, userId);
+      }
+      throw error;
     });
 
-    const { affectedTicks: deletedTicks, detachedBetaLinks } = mutationResult;
+    const { affectedTicks: deletedTicks, removedWithTicks } = mutationResult;
 
     const targetTick = deletedTicks.find((tick) => tick.uuid === uuid)!;
     logger.info(
@@ -809,11 +706,7 @@ export const tickMutations = {
       }
       queueClimbStatsRecompute(key.boardType, key.climbUuid, key.angle);
     }
-    if (detachedBetaLinks) {
-      invalidateRecentBetaLinksCache().catch((err) => {
-        logger.error('[deleteTick] recent-beta-links cache invalidation failed:', err);
-      });
-    }
+    finishTickRemoval(removedWithTicks);
 
     for (const { boardId, boardType } of distinctTickBoards(deletedTicks)) {
       queueBoardStatsPublish(boardId, boardType);

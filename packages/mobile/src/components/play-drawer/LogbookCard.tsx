@@ -5,6 +5,7 @@ import type { BoardName, Climb } from '@boardsesh/shared-schema';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
 import { spacing } from '../../theme/tokens';
 import { CollapsibleSection } from '../CollapsibleSection';
+import { ProjectEntry } from '../attempts/AttemptEntry';
 import { CompareOffer } from '../video-compare/CompareOffer';
 import { DeferredLogbookBody } from './logbook/DeferredLogbookBody';
 import { LogbookSection } from './LogbookSection';
@@ -51,16 +52,26 @@ export function LogbookCard({
       onToggle={onToggle}
       footer={
         enabled ? (
-          <CompareOffer
-            climb={climb}
-            boardName={boardName}
-            layoutId={layoutId}
-            sizeId={sizeId}
-            setIds={setIds}
-            angle={angle}
-            isMirrored={isMirrored}
-            style={styles.offer}
-          />
+          <>
+            <ProjectEntry
+              boardName={boardName}
+              layoutId={layoutId}
+              climbUuid={climb.uuid}
+              climbName={climb.name}
+              angle={angle}
+              isMirror={isMirrored}
+            />
+            <CompareOffer
+              climb={climb}
+              boardName={boardName}
+              layoutId={layoutId}
+              sizeId={sizeId}
+              setIds={setIds}
+              angle={angle}
+              isMirrored={isMirrored}
+              style={styles.offer}
+            />
+          </>
         ) : undefined
       }
     >
@@ -71,6 +82,7 @@ export function LogbookCard({
       >
         <LogbookSection
           climbUuid={climb.uuid}
+          climbName={climb.name}
           boardName={boardName}
           layoutId={layoutId}
           angle={angle}

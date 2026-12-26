@@ -144,7 +144,7 @@ describe('fields that have to merge', () => {
     );
   });
 
-  it('are read once, however often and deep the text has them', () => {
+  it('are the same in the shorter document', () => {
     const fields = 'scalar ... { scalar ... on Node { child { scalar } ... { child { scalar scalar } } } }';
     const document = documentForMergeRule(parse(`{ node { ${fields} ... on Node { ... on Node { ${fields} } } } }`));
     expect(print(document)).toBe(
@@ -194,7 +194,7 @@ describe('the depth of an introspection', () => {
     expect(validateOperation(schema, document, [MaxIntrospectionDepthRule])).toEqual(expected);
   });
 
-  it('reads a fragment that is used twice once', () => {
+  it('counts the lists of a fragment', () => {
     const document = parse(`{ __schema { types { ...Named ofType { ...Named } } } }
       fragment Named on __Type { name }`);
     const getFragment = vi.spyOn(ValidationContext.prototype, 'getFragment');
@@ -286,7 +286,7 @@ describe.each<[string, () => Promise<typeof import('graphql')>]>([
   ['the CommonJS build', async () => createRequire(import.meta.url)('graphql') as typeof import('graphql')],
   ['the module build', () => import('graphql/index.mjs' as string) as Promise<typeof import('graphql')>],
 ])('the limits with an engine that is %s of graphql-js', (_name, load) => {
-  async function errorsOf(source: string): Promise<string[]> {
+  async function errorsOf(source: string): Promise<unknown[]> {
     const graphql = await load();
     const ownFunctions: Plugin = {
       onParse: ({ setParseFn }) => setParseFn(graphql.parse),
@@ -303,24 +303,42 @@ describe.each<[string, () => Promise<typeof import('graphql')>]>([
       ],
     })();
     try {
-      return engine.validate(engine.schema, engine.parse(source)).map((error: GraphQLError) => error.message);
+      return [...engine.validate(engine.schema, engine.parse(source))];
     } catch (error) {
-      return [error instanceof Error ? error.message : 'not an error'];
+      return [error];
     }
   }
 
   it.each([
     ['takes a valid operation', '{ scalar node { scalar } }', []],
     ['checks the fields that have to merge', '{ same: scalar same: __typename }', ['Fields "same" conflict because']],
+    [
+      'names a conflict when the rest is right',
+      '{ same: scalar same: __typename missing }',
+      ['Cannot query field "missing"'],
+    ],
     ['checks the depth', `{ ${'node { '.repeat(11)}scalar${' }'.repeat(11)} }`, ['Syntax Error: Query depth limit']],
     [
       'checks the depth of an introspection',
       '{ __schema { types { fields { type { fields { type { fields { name } } } } } } } }',
       ['Maximum introspection depth exceeded'],
     ],
+    [
+      'checks the cost of an introspection',
+      `{ __schema { types { ${Array.from({ length: 30 }, (_, index) => `list${index}: fields { name }`).join(' ')} } } }`,
+      ['Introspection cost limit of'],
+    ],
     ['checks the tokens', `{ ${'scalar '.repeat(MAX_OPERATION_TOKENS)} }`, ['The operation is too long: the limit is']],
   ])('%s', async (_what, source, expected) => {
-    const messages = await errorsOf(source);
-    expect(messages.map((message, index) => message.slice(0, expected[index]?.length))).toEqual(expected);
+    const errors = await errorsOf(source);
+    expect(errors).toEqual(expected.map((text) => expect.objectContaining({ message: expect.stringContaining(text) })));
   });
+
+  it.each(['{ missing }', '{ same: scalar same: __typename }'])(
+    'gives the engine its own errors for %s',
+    async (source) => {
+      const { GraphQLError: EngineError } = await load();
+      expect(await errorsOf(source)).toEqual([expect.any(EngineError)]);
+    },
+  );
 });

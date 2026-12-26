@@ -1,0 +1,86 @@
+import ExpoModulesCore
+import Foundation
+
+private let progressEvent = "onVideoIntakeProgress"
+
+public final class VideoIntakeModule: Module {
+    private var picker: VideoPicker?
+
+    private lazy var loads = IntakeLoads(files: IntakeFiles()) { [weak self] job, index, fraction in
+        self?.sendEvent(progressEvent, ["job": job, "index": index, "fraction": fraction, "bytes": nil])
+    }
+
+    public func definition() -> ModuleDefinition {
+        Name("BoardseshVideoIntake")
+
+        Events(progressEvent)
+
+        OnCreate {
+            _ = self.loads
+        }
+
+        // The owner matters on Android only, where a pick can outlive the app.
+        AsyncFunction("pick") { (_: String, limit: Int, promise: Promise) in
+            MainActor.assumeIsolated { self.pick(limit: limit, promise: promise) }
+        }
+        .runOnQueue(.main)
+
+        AsyncFunction("load") { (job: String, index: Int, promise: Promise) in
+            self.loads.load(job: job, index: index) { result in
+                switch result {
+                case .success(let video):
+                    promise.resolve(["uri": video.url.absoluteString, "bytes": video.bytes] as [String: Any])
+                case .failure(let failure):
+                    promise.reject(failure.rawValue, "The video did not load")
+                }
+            }
+        }
+
+        AsyncFunction("cancel") { (job: String, index: Int?) in
+            self.loads.cancel(job: job, index: index)
+        }
+
+        AsyncFunction("release") { (job: String) in
+            self.loads.release(job: job)
+        }
+
+        AsyncFunction("pending") { (_: String) -> [String: Any]? in
+            nil
+        }
+
+        OnDestroy {
+            self.loads.releaseAll()
+            let open = self.picker
+            self.picker = nil
+            Task { @MainActor in open?.close() }
+        }
+    }
+
+    @MainActor
+    private func pick(limit: Int, promise: Promise) {
+        guard picker == nil else {
+            promise.reject("busy", "Another pick is open")
+            return
+        }
+        guard let presenter = appContext?.utilities?.currentViewController() else {
+            promise.reject("unavailable", "The picker could not be shown")
+            return
+        }
+        let opening = VideoPicker { [weak self] answer in
+            guard let self else { return }
+            self.picker = nil
+            switch answer {
+            case .chosen(let providers):
+                // An item provider knows no size, date or length before the file is there.
+                let items = providers.indices.map { ["index": $0] }
+                promise.resolve(["job": self.loads.open(providers), "items": items] as [String: Any])
+            case .dismissed:
+                promise.resolve(nil)
+            case .refused:
+                promise.reject("unavailable", "The picker could not be shown")
+            }
+        }
+        picker = opening
+        opening.open(from: presenter, limit: limit)
+    }
+}

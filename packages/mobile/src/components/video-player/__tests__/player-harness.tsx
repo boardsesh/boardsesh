@@ -25,7 +25,10 @@ vi.mock('expo-video', async () => ({
   ),
 }));
 vi.mock('expo-image', () => ({ Image: () => <img alt="" data-testid="still" /> }));
-vi.mock('expo-linear-gradient', () => ({ LinearGradient: () => <i data-testid="fade" /> }));
+vi.mock('expo-linear-gradient', async () => {
+  const { Box } = await import('../../video-post/__tests__/fake-native');
+  return { LinearGradient: ({ style }: { style: Record<string, unknown>[] }) => <Box testID="fade" style={style} /> };
+});
 vi.mock('expo-router', () => ({
   router: { push: (to: unknown) => void app.pushed.push(to) },
   useIsFocused: () => app.focused,
@@ -50,6 +53,8 @@ vi.mock('../../../hooks/use-grade-format', () => ({
 vi.mock('../../../hooks/use-short-share-link', () => ({
   useShortShareLink: () => async (link: unknown) => void app.shared.push(link),
 }));
+vi.mock('../../../hooks/use-climb-later', async () => (await import('./fake-climb-later')).climbLater);
+vi.mock('../../../hooks/use-climb-later-saves', async () => (await import('./fake-climb-later')).status);
 vi.mock('../../../lib/auth-store', async () => (await import('./fake-app')).modules.authStore);
 vi.mock('../../../lib/climb-share-link', () => ({
   climbShareLink: (climb: Climb, board: { angle: number }) => ({
@@ -73,6 +78,9 @@ vi.mock('../../../providers/party-profile-provider', async () => (await import('
 vi.mock('../../climb-videos/use-get-video', async () => (await import('./fake-app')).modules.getVideo);
 vi.mock('../../climb-videos/use-hosted-on-climb', async () => (await import('./fake-app')).modules.hosted);
 vi.mock('../../climb-videos/use-own-still', () => ({ useOwnStill: () => app.still }));
+vi.mock('../../climb-videos/use-own-video-audience', () => ({
+  useOwnVideoAudience: ({ id }: { id: string }, isOn: boolean) => (isOn ? (app.audiences.get(id) ?? null) : null),
+}));
 vi.mock('../../create-climb/use-player-dismiss-and-wait', () => ({
   usePlayerDismissAndWait: () => async () => ({ status: app.dismissed }),
 }));
@@ -118,6 +126,7 @@ vi.mock('../PageScrubber', async () => (await import('./fake-app')).modules.scru
 vi.mock('../RailClimb', async () => (await import('./fake-app')).modules.climb.RailClimb);
 vi.mock('../use-video-climb', async () => (await import('./fake-app')).modules.climb.lookup);
 vi.mock('../use-climb-sheet', async () => (await import('./fake-app')).modules.climb.sheet);
+vi.mock('../use-open-climb-later-list', async () => (await import('./fake-climb-later')).list);
 vi.mock('../ShareReelStep', () => ({
   ShareReelStep: (source: Record<string, unknown> & { onBack: () => void; onOpened: () => void }) => {
     app.reel = source;

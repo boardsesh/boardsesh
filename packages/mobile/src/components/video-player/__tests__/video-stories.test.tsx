@@ -162,6 +162,7 @@ describe('the stories of the player', () => {
     ['paused', 'Report videoReport MorganBlock Morgan'],
     ['at-gym', '40°Kilter Fullride · BlochausLikeCommentsCompare'],
     ['at-long-gym', 'Kilter Fullride · Boulderhalle am alten Güterbahnhof Berlin-Friedrichshain'],
+    ['yours-only-you', '40°Only you'],
     ['yours-no-board', '40°Kilter BoardLikeCommentsCompare'],
     ['yours-board-failed', 'Which board?That didn’t save. Try again.'],
     ['unnamed', '40°Kilter BoardLikeCommentsCompare'],
@@ -185,7 +186,7 @@ describe('the stories of the player', () => {
     ['like-burst', 'Blochaus13CommentsCompare'],
     ['rail-reordered', 'BlochausComments13Compare'],
     ['rail-one-hidden', 'Blochaus13Comments'],
-    ['rail-all-hidden', 'CloseRemove like, 13 likesCommentsCompareMaximiliana'],
+    ['rail-all-hidden', 'CloseRemove like, 13 likesCommentsCompareSave to Climb laterMaximiliana'],
   ])('%s shows "%s"', (key, words) => expect(read(`video-screen--${key}`)).toContain(words));
 
   it('offer the one thing to do about their own, and Put on board only where it fits', () => {

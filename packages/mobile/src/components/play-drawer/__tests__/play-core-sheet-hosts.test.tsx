@@ -145,7 +145,7 @@ function props(open: boolean): PlayCoreSheetHostsProps {
       closeEveryone: noAction,
       thread: open ? thread : null,
       closeThread: noAction,
-      openOwnThread: noAction,
+      ownLogActions: { onOpenThread: noAction, leaveClimb: noAction },
       cardActions: {
         onSeeAll: noAction,
         onOpenThread: noAction,

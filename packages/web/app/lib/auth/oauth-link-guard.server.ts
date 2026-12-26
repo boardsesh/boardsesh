@@ -12,7 +12,9 @@ import {
   registrationEmailHolders,
 } from '@boardsesh/db/queries/account-email';
 import { accounts, users } from '@boardsesh/db/schema/auth';
+import type { DbInstance } from '@boardsesh/db/client';
 import { providerVerifiedAddress } from './provider-email-proof.server';
+import { signInCheck, SignInRefusedError } from './sign-in-check.server';
 import {
   isLinkGuardedSignIn,
   isSignInGoodForPartnerConsent,
@@ -151,6 +153,13 @@ async function legacyWriter() {
   return getDb();
 }
 
+type AccountTransaction = Parameters<Parameters<DbInstance['transaction']>[0]>[0];
+
+/** One transaction of a provider sign-in. It turns the sign-in down with a `SignInRefusedError`. */
+function writeAccount<Outcome>(write: (transaction: AccountTransaction) => Promise<Outcome>): Promise<Outcome> {
+  return signInCheck('provider_account', async () => (await legacyWriter()).transaction(write));
+}
+
 /** Request-local, legacy NextAuth only. The session link guard wraps this
  * adapter, so it can still refuse an attempt before any link is written. */
 export function withProviderEmailProof(base: NextAuthOptions): NextAuthOptions {
@@ -163,7 +172,9 @@ export function withProviderEmailProof(base: NextAuthOptions): NextAuthOptions {
   const adapter: Adapter = {
     ...base.adapter,
     async getUserByEmail(email) {
-      const holders = await registrationEmailHolders(await legacyWriter(), normalizeAccountEmail(email));
+      const holders = await signInCheck('provider_email', async () =>
+        registrationEmailHolders(await legacyWriter(), normalizeAccountEmail(email)),
+      );
       if (holders.length === 0) {
         return null;
       }
@@ -177,10 +188,10 @@ export function withProviderEmailProof(base: NextAuthOptions): NextAuthOptions {
       if (!proof || normalizeAccountEmail(user.email) !== proof.email) {
         throw new Error('Missing provider email proof');
       }
-      return (await legacyWriter()).transaction(async (transaction) => {
+      return writeAccount(async (transaction) => {
         await lockAccountEmailKey(transaction, proof.email);
         if ((await registrationEmailHolders(transaction, proof.email)).length) {
-          throw new Error('Account email is unavailable');
+          throw new SignInRefusedError('Account email is unavailable');
         }
         const [created] = await transaction
           .insert(users)
@@ -197,9 +208,7 @@ export function withProviderEmailProof(base: NextAuthOptions): NextAuthOptions {
       }
       // The adapter lookup is outside this transaction. Check the selected
       // account still uniquely owns the email before attaching a new login.
-      await (
-        await legacyWriter()
-      ).transaction(async (transaction) => {
+      await writeAccount(async (transaction) => {
         await lockAccountEmailKey(transaction, proof.email);
         const holders = await registrationEmailHolders(transaction, proof.email);
         if (
@@ -207,7 +216,7 @@ export function withProviderEmailProof(base: NextAuthOptions): NextAuthOptions {
           holders[0].id !== account.userId ||
           !(await recordAccountEmailProof(transaction, account.userId, proof.email, proof.provider))
         ) {
-          throw new Error('Provider account changed before linking');
+          throw new SignInRefusedError('Provider account changed before linking');
         }
         await transaction.insert(accounts).values({ ...account, type: 'oauth' });
       });
@@ -228,9 +237,7 @@ export function withProviderEmailProof(base: NextAuthOptions): NextAuthOptions {
         const proof = claim;
         const userId = parameters.user?.id;
         if (proof && userId && !linkedHere) {
-          await (
-            await legacyWriter()
-          ).transaction(async (transaction) => {
+          await writeAccount(async (transaction) => {
             // Follow the identity writer's lock order when racing an unlink.
             await transaction.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update');
             const [owner] = await transaction
@@ -239,7 +246,7 @@ export function withProviderEmailProof(base: NextAuthOptions): NextAuthOptions {
               .where(and(eq(accounts.provider, proof.provider), eq(accounts.providerAccountId, proof.subject)))
               .for('update');
             if (owner?.id !== userId) {
-              throw new Error('Provider account changed before sign-in');
+              throw new SignInRefusedError('Provider account changed before sign-in');
             }
             await recordAccountEmailProof(transaction, userId, proof.email, proof.provider);
           });

@@ -65,6 +65,7 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
   const { rows, sheet } = useReelRows({
     target,
     pickedUri: video.uri,
+    privateSource: !!draft.archive,
     kept,
     edit: sent.edit,
     clipMs: video.seconds * 1000,

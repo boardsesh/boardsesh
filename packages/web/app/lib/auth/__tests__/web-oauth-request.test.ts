@@ -216,6 +216,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
 
@@ -290,7 +291,9 @@ describe('abandoned sign-ins at the two-flow cap', () => {
     const jar = new CookieJar();
     const { oldest, newest } = await twoAbandonedFlows(jar);
     rpc.intent.mockRejectedValueOnce(new Error(privateErrorMarker));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const response = await signIn(jar);
+    expect(warn.mock.calls).toEqual([[JSON.stringify({ event: 'auth_sign_in_unavailable', step: 'provider_start' })]]);
     expect(new URL(response.headers.get('Location') ?? '').searchParams.get('error')).toBe('AuthBackendUnavailable');
     expect(deletionNames(response)).toEqual([]);
     expect([...oldest.names, ...newest.names].every((name) => jar.contents.has(name))).toBe(true);
@@ -383,6 +386,7 @@ describe('validated OAuth flow retirement at the request wrapper', () => {
     const jar = new CookieJar();
     const session = await seedCurrentSession(jar, true);
     terminal = 'unavailable';
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const flow = await start(jar);
       const response = await callback(jar, flow);
@@ -395,6 +399,8 @@ describe('validated OAuth flow retirement at the request wrapper', () => {
     }
     expect(rpc.intent).toHaveBeenCalledTimes(3);
     expect(rpc.resolve).toHaveBeenCalledTimes(3);
+    const line = JSON.stringify({ event: 'auth_sign_in_unavailable', step: 'provider_account' });
+    expect(warn.mock.calls).toEqual([[line], [line], [line]]);
     expect(callbackInvocations).toBe(3);
     expect((await start(jar)).response.status).toBe(302);
   });

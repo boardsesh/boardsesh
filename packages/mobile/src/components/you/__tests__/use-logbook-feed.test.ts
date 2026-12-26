@@ -26,6 +26,8 @@ vi.mock('expo-router', () => {
   const navigation = { isFocused: () => tab.focused };
   return { useNavigation: () => navigation, useFocusEffect: () => {} };
 });
+const refreshed = vi.hoisted(() => vi.fn());
+vi.mock('../../climb-videos/use-log-extras', () => ({ useRefreshLogExtras: () => refreshed }));
 vi.mock('../../../lib/graphql/hooks', () => ({
   useUserAscentsFeed: (userId: string | undefined, input: Record<string, unknown>, options?: { enabled?: boolean }) => {
     feeds.flatCalls.push({ userId, input, enabled: options?.enabled });
@@ -249,6 +251,8 @@ describe('useLogbookFeed', () => {
     act(() => result.current.handleEndReached());
     expect(feeds.grouped.fetchNextPage).toHaveBeenCalledTimes(1);
     act(() => result.current.handleRefresh());
+    // The videos on the logs come along, though they are asked for apart from the rows.
+    expect(refreshed).toHaveBeenCalledTimes(1);
     act(() => result.current.handleRetry());
     expect(feeds.grouped.refetch).toHaveBeenCalledTimes(2);
   });

@@ -1294,6 +1294,8 @@
     "reply": "Antworten",
     "showRepliesOne": "1 Antwort anzeigen",
     "showRepliesMany": "{{count}} Antworten anzeigen",
+    "showMoreReplies": "Mehr Antworten anzeigen",
+    "showMoreComments": "Mehr Kommentare anzeigen",
     "count_one": "{{count}} Kommentar",
     "count_other": "{{count}} Kommentare",
     "sort": {
@@ -1314,7 +1316,8 @@
       "update": "Kommentar konnte nicht aktualisiert werden",
       "delete": "Kommentar konnte nicht gelöscht werden",
       "reply": "Antwort konnte nicht gepostet werden",
-      "loadReplies": "Antworten konnten nicht geladen werden"
+      "loadReplies": "Antworten konnten nicht geladen werden",
+      "loadMore": "Weitere Kommentare konnten nicht geladen werden"
     },
     "refused": {
       "words": "Das kann nicht gepostet werden. Ändere die Wörter und versuch es noch mal.",
@@ -1531,8 +1534,9 @@
     },
     "errors": {
       "failed": "Nicht gespeichert. Versuch es noch mal.",
-      "notRemoved": "Der Boulder ist noch gespeichert. Versuch es noch mal.",
-      "full": "„Später klettern“ ist voll. Nimm erst ein paar Boulder raus."
+      "notRemoved": "Noch gespeichert. Versuch es noch mal.",
+      "full": "„Später klettern“ ist voll. Nimm erst ein paar Boulder raus.",
+      "fullShort": "Deine Liste ist voll. Nimm Boulder raus."
     }
   }
 }

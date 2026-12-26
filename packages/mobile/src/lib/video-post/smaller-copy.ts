@@ -24,7 +24,11 @@ type ClipToPost = {
   /** How long the file is. */
   clipMs: number;
 };
-export type PickedClip = ClipToPost & { bytes: number };
+export type PickedClip = ClipToPost & {
+  bytes: number;
+  /** Only an independent export of the approved interval may leave the private library. */
+  requireCut?: boolean;
+};
 export type ClipToSend = ClipToPost & {
   /** This phone made the file: only what is kept is in it, and no sound when the climber turned that off. */
   isCut: boolean;
@@ -90,18 +94,20 @@ export async function makeSmallerCopy(
 
   const { copy } = attempt;
   const count = (outcome: 'made' | 'kept-original' | 'failed' | 'stopped') =>
+    !clip.requireCut &&
     io.count({ outcome, fromBytes: clip.bytes, toBytes: copy?.bytes ?? null, clipMs: trimLength(clip.edit), tookMs });
   if (signal.aborted) {
     // It can be finished in the moment they stop it.
-    if (copy) {
+    if (copy && copy.uri !== clip.uri) {
       io.discard(copy.uri);
     }
     count('stopped');
     return null;
   }
-  if (copy) {
+  if (copy && copy.uri !== clip.uri) {
     const { uri, seconds, bytes } = copy;
-    if (seconds > 0 && bytes > 0 && bytes < clip.bytes && bytes <= MAX_BYTES) {
+    const usable = clip.requireCut ? seconds * 1000 <= trimLength(clip.edit) + 100 : bytes < clip.bytes;
+    if (seconds > 0 && bytes > 0 && usable && bytes <= MAX_BYTES) {
       count('made');
       const clipMs = seconds * 1000;
       return { uri, edit: editOfCut(clip.edit, clipMs), clipMs, isCut: true, release: () => io.discard(uri) };
@@ -111,8 +117,8 @@ export async function makeSmallerCopy(
 
   const isOriginalGone = io.sizeOf(clip.uri) === null;
   const isFull = !attempt.copy && isPhoneFull(attempt.error);
-  const canSendOriginal = !isOriginalGone && clip.bytes <= MAX_BYTES;
-  if (!attempt.copy && !isOriginalGone && !isFull && !attempt.wasAway) {
+  const canSendOriginal = !clip.requireCut && !isOriginalGone && clip.bytes <= MAX_BYTES;
+  if (!clip.requireCut && !attempt.copy && !isOriginalGone && !isFull && !attempt.wasAway) {
     io.report(attempt.error);
   }
   if (canSendOriginal) {
@@ -120,7 +126,7 @@ export async function makeSmallerCopy(
     const { uri, edit, clipMs } = clip;
     return { uri, edit, clipMs, isCut: false, release: () => {} };
   }
-  if (attempt.copy) {
+  if (!clip.requireCut && attempt.copy) {
     io.report(new Error('The smaller copy of a large video was no use'));
   }
   count('failed');

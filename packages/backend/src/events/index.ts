@@ -23,7 +23,9 @@ import { resolveClimbNoMatch } from '../graphql/resolvers/shared/helpers';
 import { logger } from '../utils/logger';
 import { userIdsNotBlockedWith } from '../services/block-checks';
 import { tellAboutVideoComment } from '../services/hosted-beta/comment-notices';
+import { wasToldAboutLike } from '../services/hosted-beta/like-notices';
 import { enrichVideoSocialNotices } from '../services/hosted-beta/likes';
+import { isThreadPlace } from '../services/hosted-beta/log-thread';
 import { standingComment } from './standing-comment';
 import { writeFollowRequestNotification } from './follow-request-notifications';
 import { climbStatsJoinConditions, resolvedClimbAngleSql } from '../db/queries/util/climb-stats-join';
@@ -171,7 +173,10 @@ async function createInlineNotification(event: SocialEvent): Promise<void> {
       }
       case 'vote.cast': {
         const [voteRecipient] = await resolveVoteRecipients(event.entityType, event.entityId);
-        if (voteRecipient) {
+        if (
+          voteRecipient &&
+          !(isThreadPlace(event) && (await wasToldAboutLike(event.actorId, voteRecipient.recipientId, event)))
+        ) {
           ({ recipientId, notificationType } = voteRecipient);
         }
         break;
@@ -373,8 +378,7 @@ async function writeInlineNotification(
     }
   } else {
     // Deduplicate: check if a similar notification already exists recently.
-    // A row stored unnamed matches too, as in the worker's isDuplicate. For a like
-    // on a video one of any age counts: it comes back by itself (`likeStandsCondition`).
+    // A row stored unnamed matches too, as in the worker's isDuplicate.
     const [existing] = await db
       .select({ id: dbSchema.notifications.id })
       .from(dbSchema.notifications)
@@ -386,9 +390,7 @@ async function writeInlineNotification(
           eq(dbSchema.notifications.recipientId, recipientId),
           eq(dbSchema.notifications.type, notificationType),
           eq(dbSchema.notifications.entityId, event.entityId),
-          notificationType === 'vote_on_climb_video'
-            ? undefined
-            : sql`${dbSchema.notifications.createdAt} > NOW() - INTERVAL '1 hour'`,
+          sql`${dbSchema.notifications.createdAt} > NOW() - INTERVAL '1 hour'`,
         ),
       )
       .limit(1);

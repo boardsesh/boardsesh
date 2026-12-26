@@ -25,6 +25,7 @@ const post: VideoPost = {
   asked: false,
   handedOver: false,
   startedOver: false,
+  earlierIds: [],
   mobileData: 'unasked',
 };
 const upload = {
@@ -103,6 +104,7 @@ describe('asking how it is doing', () => {
 
 describe('explainTrouble', () => {
   it.each([
+    ['CLIMB_VIDEO_SLOT_TAKEN', { kind: 'refused', reason: 'slot-taken' }],
     ['CLIMB_VIDEO_LIMIT', { kind: 'refused', reason: 'limit' }],
     ['CLIMB_VIDEO_RULES', { kind: 'refused', reason: 'rules' }],
     ['CLIMB_VIDEO_POSTING_STOPPED', { kind: 'refused', reason: 'stopped' }],

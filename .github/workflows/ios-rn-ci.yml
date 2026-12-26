@@ -115,6 +115,28 @@ jobs:
             -lz -o "$RUNNER_TEMP/wifi-join-http-tests"
           vp exec "$RUNNER_TEMP/wifi-join-http-tests"
 
+      - name: Test private attempt storage
+        run: |
+          vp exec swiftc -swift-version 5 \
+            -module-cache-path "$RUNNER_TEMP/video-cut-module-cache" \
+            packages/mobile/modules/attempt-storage/ios/AttemptFiles.swift \
+            packages/mobile/modules/attempt-storage/ios/AttemptCloud.swift \
+            packages/mobile/modules/attempt-storage/ios/tests/AttemptFilesTests.swift \
+            -o "$RUNNER_TEMP/attempt-storage-tests"
+          vp exec "$RUNNER_TEMP/attempt-storage-tests"
+
+      - name: Test the video picker's loads
+        run: |
+          vp exec swiftc -swift-version 5 \
+            -module-cache-path "$RUNNER_TEMP/video-cut-module-cache" \
+            packages/mobile/modules/video-intake/ios/IntakeFailure.swift \
+            packages/mobile/modules/video-intake/ios/IntakeFiles.swift \
+            packages/mobile/modules/video-intake/ios/ProgressThrottle.swift \
+            packages/mobile/modules/video-intake/ios/IntakeLoads.swift \
+            packages/mobile/modules/video-intake/ios/tests/VideoIntakeTests.swift \
+            -o "$RUNNER_TEMP/video-intake-tests"
+          vp exec "$RUNNER_TEMP/video-intake-tests"
+
       - name: Test the on-phone video cut
         run: |
           vp exec swiftc -swift-version 5 \

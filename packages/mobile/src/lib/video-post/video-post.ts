@@ -15,6 +15,8 @@ export const POST_FAILURES = [
   'removed',
   /** The server does not take this video now: not on this climb, not from this account, or none at all. */
   'unavailable',
+  /** An existing send must be taken down before posting its replacement. */
+  'slot-taken',
   /** The day's or the account's limit. */
   'limit',
   /** They have to agree to the rules for videos first, or to a new version of them. */
@@ -81,6 +83,8 @@ export type VideoPost = {
   handedOver: boolean;
   /** Went up again by itself under this id, because the server had given up on the one before. */
   startedOver: boolean;
+  /** The ids it went up under before this one, oldest first. A saved attempt can still go by one of them. */
+  earlierIds: readonly string[];
   mobileData: MobileData;
 };
 
@@ -109,6 +113,7 @@ export function canTryAgain(reason: PostFailure): boolean {
   switch (reason) {
     case 'kept-dropping':
     case 'phone-full':
+    case 'slot-taken':
     case 'limit':
     case 'unavailable':
     case 'rules':

@@ -94,5 +94,9 @@ read also returns each page tick's origin, which is all `importedFrom` needs.
 - `packages/shared-schema/src/schema/logbook-sessions.ts` holds the types.
 - Tests: `packages/backend/src/__tests__/logbook-session-summaries.test.ts`.
 
+In the app, the climbs on a session card show the videos of their log under the grade. **Videos** in the
+Logbook's view options turns that off. See
+[the picture on a log](../operations/hosted-beta.md#the-picture-on-a-log).
+
 Imported ticks still arrive without a session until the importers reconcile
 inferred sessions; see [inferred sessions](../data/inferred-sessions.md).

@@ -10,6 +10,7 @@ import { useRailLayout } from '../../lib/video-rail';
 import { usePartyProfile } from '../../providers/party-profile-provider';
 import { useGetVideo } from '../climb-videos/use-get-video';
 import { useOwnStill } from '../climb-videos/use-own-still';
+import { useOwnVideoAudience } from '../climb-videos/use-own-video-audience';
 import { usePlayerDismissAndWait } from '../create-climb/use-player-dismiss-and-wait';
 import { gymPageHref } from '../gym-page/gym-page-route';
 import { climbLine } from '../video-compare/climb-line';
@@ -28,10 +29,12 @@ import type { ReadLimits } from './read-limits';
 import { ShareReelStep } from './ShareReelStep';
 import type { VideoNews } from './turns';
 import { useChangeBoard } from './use-change-board';
+import { useClimbLaterOnVideo } from './use-climb-later-on-video';
 import { useClimbSheet } from './use-climb-sheet';
 import { useCompareVideo } from './use-compare-video';
 import { useDeleteVideo } from './use-delete-video';
 import { useLikeVideo } from './use-like-video';
+import { useOpenClimbLaterList } from './use-open-climb-later-list';
 import { useOwnWords } from './use-own-words';
 import { saveVideo, useShareVideoLink } from './use-share-video';
 import { useVideoClimb } from './use-video-climb';
@@ -88,6 +91,8 @@ export type PagedVideoProps = {
   onTurn: (by: 1 | -1) => void;
   /** Shared by all pages. */
   sound: TransportSound;
+  /** Whether this climber has a Climb later list at all. */
+  offersClimbLater: boolean;
   seen: SeenVideo;
   /** Reported, or its climber blocked. It keeps its page, with nothing on it. */
   isHidden: boolean;
@@ -117,6 +122,7 @@ export const PagedVideo = memo(function PagedVideo({
   hasPrevious,
   onTurn,
   sound: sharedSound,
+  offersClimbLater,
   seen,
   isHidden: isGone,
   askForLinks,
@@ -288,6 +294,7 @@ export const PagedVideo = memo(function PagedVideo({
     }
   }, [isCovered, isActive, place, onNews]);
 
+  const audience = useOwnVideoAudience(video, isActive && !review);
   const own = useOwnWords(video, { isActive, follow, seeRules: trust.seeRules, seeWhy: trust.seeWhy });
   const ownStill = useOwnStill(post);
   const still = useMemo(() => {
@@ -305,12 +312,23 @@ export const PagedVideo = memo(function PagedVideo({
     t,
   );
   const known = useVideoClimb(climb, opened, !review);
+  const seeClimbLater = useOpenClimbLaterList(dismiss, leaveClimb);
+  const areWordsAway = useRef(false);
+  const later = useClimbLaterOnVideo(video, {
+    isWanted: !review,
+    isGone: isHidden || source.kind === 'gone',
+    isActive,
+    isCovered: isCovered || isHidden,
+    areWordsAway,
+    onSeeList: seeClimbLater,
+  });
   const climbSheet = useClimbSheet({
     known,
     name: climb.name ?? '',
     line,
     place: where?.place ?? null,
     isOverClimb: wholeClimb !== undefined,
+    later: later.inSheet,
     look,
     dismiss,
     onClose,
@@ -319,7 +337,7 @@ export const PagedVideo = memo(function PagedVideo({
   const label = isMine ? t('card.yours') : t('card.by', { name });
   const spot = total === null ? t('pager.number', { number }) : t('pager.position', { number, total });
   const spoken = useRef('');
-  spoken.current = [spot, label, climb.name, line, why, own?.line].filter(Boolean).join(', ');
+  spoken.current = [spot, label, climb.name, line, audience, why, own?.line].filter(Boolean).join(', ');
   // A layout effect, to come before what the page has to say about the video.
   useLayoutEffect(() => {
     if (isActive && hasTurned) {
@@ -383,12 +401,14 @@ export const PagedVideo = memo(function PagedVideo({
       sound,
       like: like.onDoubleTap,
       comments: comments.open,
+      areWordsAway,
       names: (
         <VideoNames
           name={isMine ? t('compare.you') : name}
           face={face}
           climbName={climb.name}
           climbLine={line}
+          audience={audience}
           onOpenClimb={climbSheet.open}
           place={where?.place ?? null}
           gym={openGym()}
@@ -396,16 +416,18 @@ export const PagedVideo = memo(function PagedVideo({
           note={isSaidOnStage ? null : note}
           isWrong={own?.isWrong}
           action={own?.action}
+          saved={later.line}
           follow={climber && !isMine && !review ? <FollowOnVideo climber={climber} /> : null}
         />
       ),
       ...railParts(
         railLayout,
-        { comments: comments.isOffered, compare: compare.isOffered },
+        { comments: comments.isOffered, compare: compare.isOffered, climbLater: offersClimbLater },
         {
           like: like.button,
           comments: comments.button,
           compare: startCompare ? compareButton(startCompare, t) : null,
+          climbLater: later.button,
           climb: known && climbSheet.open ? <RailClimb {...known} onPress={climbSheet.open} /> : null,
         },
         menu,

@@ -6,7 +6,7 @@
 // All platform I/O (GraphQL subscription, fetches, mutations) is injected via
 // `BoardPresenceClient`. `react` is a peerDependency.
 
-export { useBoardPresence } from './use-board-presence';
+export { useBoardPresence, isBoardReadDenied } from './use-board-presence';
 export type {
   BoardPresenceActions,
   BoardPresenceCatchUpInfo,
@@ -51,7 +51,12 @@ export type {
 } from './create-board-presence-client';
 
 export { boardHistoryEntryKey, useBoardHistoryPagination } from './use-board-history-pagination';
-export { mergeBoardHistory } from '@boardsesh/board-presence';
+export {
+  BOARD_HISTORY_WINDOW_MS,
+  boardHistoryExpiresAt,
+  isSupportedBoardClimb,
+  mergeBoardHistory,
+} from '@boardsesh/board-presence';
 export type { BoardHistoryPageLoadedInfo, BoardHistoryPagination } from './use-board-history-pagination';
 
 export { useBoardClimbRecentSenders } from './use-board-climb-recent-senders';

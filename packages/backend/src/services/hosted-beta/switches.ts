@@ -50,12 +50,10 @@ function createVideoSwitch(flagKey: string, lastInLine: `system:${string}`) {
 // everyone" is never the answer while only a part of the climbers is let in.
 export const postingSwitch = createVideoSwitch('climb-video-posting', 'system:climb-video-posting:15906');
 export const watchingSwitch = createVideoSwitch('climb-video-watching', 'system:climb-video-watching:197411');
-export const commentsSwitch = createVideoSwitch('climb-video-comments', 'system:climb-video-comments:283476');
 
-/** Without a key for the links there is nothing to watch, so say so. Null when signed out. */
+/**
+ * Watching, and reading and writing comments: those have no switch of their own.
+ * Without a key for the links there is nothing to watch, so say so. Null when signed out.
+ */
 export const isWatchingOpenFor = async (userId: string | null) =>
   canSignPlayback() && (await watchingSwitch.isOnFor(userId));
-
-/** Reading and writing comments on videos. Without watching there is nothing to talk about. */
-export const areCommentsOpenFor = async (userId: string | null) =>
-  (await isWatchingOpenFor(userId)) && (await commentsSwitch.isOnFor(userId));

@@ -3,7 +3,6 @@ import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { hapticSelection } from '../../lib/haptics';
 import { spacing } from '../../theme/tokens';
-import { FRAME_SECONDS } from './frames';
 import { SpeedButton } from './SpeedButton';
 import { TransportButton } from './TransportButton';
 
@@ -16,7 +15,7 @@ type CompareTransportProps = {
   looping: boolean;
   disabled: boolean;
   onToggle: () => void;
-  onNudge: (seconds: number) => void;
+  onNudge: (direction: -1 | 1) => void;
   onRate: (rate: number) => void;
   onLoop: () => void;
   sound?: TransportSound | null;
@@ -47,7 +46,7 @@ export const CompareTransport = memo(function CompareTransport({
         icon="chevron.left"
         label={t('compare.frameBack')}
         disabled={disabled}
-        onPress={() => onNudge(-FRAME_SECONDS)}
+        onPress={() => onNudge(-1)}
       />
       <TransportButton
         icon={main[phase].icon}
@@ -61,7 +60,7 @@ export const CompareTransport = memo(function CompareTransport({
         icon="chevron.right"
         label={t('compare.frameForward')}
         disabled={disabled}
-        onPress={() => onNudge(FRAME_SECONDS)}
+        onPress={() => onNudge(1)}
       />
       <TransportButton
         icon="repeat"

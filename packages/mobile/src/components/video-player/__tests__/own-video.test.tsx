@@ -306,3 +306,20 @@ describe('sharing their own video', () => {
     expect(app.done).toEqual(['stop the download']);
   });
 });
+
+describe('who can watch their own', () => {
+  beforeEach(() => app.audiences.set('video-1', 'Only you'));
+
+  it('is under the climb', async () => {
+    await open(live());
+    const line = screen.getByText('Only you');
+    const climbName = screen.getByText('Floats Your Boat');
+    expect(climbName.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('is not on the video when everyone can', async () => {
+    app.audiences.clear();
+    await open(live());
+    expect(text()).not.toContain('Only you');
+  });
+});

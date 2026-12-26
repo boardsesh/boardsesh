@@ -37,7 +37,7 @@ async function readStill(player: VideoPlayer, edit: VideoEdit): Promise<VideoThu
  * file stays until it is posted, because whoever lent it can pick another climb.
  */
 export function usePosting(draftId: string, draft: VideoDraft, boardUuid: string | null, generation: number) {
-  const { target, video, bytes, lender } = draft;
+  const { target, video, bytes, lender, archive } = draft;
   const { climb } = target;
   const { uri, seconds } = video;
   const [sent, setSent] = useState<SentVideo | null>(null);
@@ -48,7 +48,7 @@ export function usePosting(draftId: string, draft: VideoDraft, boardUuid: string
   const flight = useRef<Promise<unknown> | null>(null);
   /** Android's Instagram can still be reading the picked file. */
   const handedOver = useRef(false);
-  const isOurs = useRef(lender === undefined);
+  const isOurs = useRef(!lender && !archive);
 
   useEffect(
     () => () => {
@@ -70,16 +70,28 @@ export function usePosting(draftId: string, draft: VideoDraft, boardUuid: string
 
   const post = useCallback(
     (edit: VideoEdit, player: VideoPlayer) => {
-      if (isBusy.current) {
+      if (isBusy.current || (archive && !archive.current())) {
         return;
       }
       isBusy.current = true;
       setProblem(null);
       setPosting(true);
       // Boardsesh never gets the stickers, not even as numbers.
-      const picked: PickedClip = { uri, bytes, edit: cleanEdit(edit), clipMs: seconds * 1000 };
-      const send = ({ uri: sentUri, edit: sentEdit, clipMs, isCut }: Omit<ClipToSend, 'release'>) =>
-        videoPostActions.post({ uri: sentUri, climb, boardUuid, edit: sentEdit, clipMs, isCut });
+      const picked: PickedClip = { uri, bytes, edit: cleanEdit(edit), clipMs: seconds * 1000, requireCut: !!archive };
+      const send = ({ uri: sentUri, edit: sentEdit, clipMs, isCut }: Omit<ClipToSend, 'release'>) => {
+        if (archive && (!archive.current() || !isCut || sentUri === uri)) {
+          throw new PostNotQueued('signed-out');
+        }
+        return videoPostActions.post({
+          uri: sentUri,
+          climb,
+          boardUuid,
+          edit: sentEdit,
+          clipMs,
+          isCut,
+          ...(archive && { expectedOwner: archive.owner }),
+        });
+      };
       const sendSmaller = async () => {
         const copy = await make(picked);
         try {
@@ -89,13 +101,16 @@ export function usePosting(draftId: string, draft: VideoDraft, boardUuid: string
         }
       };
       flight.current = Promise.all([
-        isCopiedSmaller(bytes) ? sendSmaller() : send({ ...picked, isCut: false }),
+        archive || isCopiedSmaller(bytes) ? sendSmaller() : send({ ...picked, isCut: false }),
         readStill(player, edit),
       ]).then(
         ([id, still]) => {
           // Null for a copy that was stopped. The page may be posting again by now.
           if (id !== null) {
-            isOurs.current = true;
+            isOurs.current = !archive;
+            if (archive?.current()) {
+              archive.onQueued(id);
+            }
             lender?.onPosted();
             setSent({ id, edit, still });
           }
@@ -105,13 +120,15 @@ export function usePosting(draftId: string, draft: VideoDraft, boardUuid: string
           if (error instanceof PostNotQueued || error instanceof NoSmallerCopy) {
             setProblem(error.reason);
           } else {
-            reportHandledError(error, { tags: { source: 'video-post', op: 'post' } });
+            if (!archive) {
+              reportHandledError(error, { tags: { source: 'video-post', op: 'post' } });
+            }
             setProblem('unknown');
           }
         },
       );
     },
-    [uri, bytes, seconds, climb, boardUuid, make, letGo, lender],
+    [uri, bytes, seconds, climb, boardUuid, make, letGo, lender, archive],
   );
   /** Back to the page as it was. Nothing happens once the video is on its way to the queue. */
   const stop = useCallback(() => {

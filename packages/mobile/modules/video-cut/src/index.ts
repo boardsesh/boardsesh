@@ -222,8 +222,10 @@ function checkOpening({ seconds }: VideoOpening): void {
 
 /**
  * Writes a re-encoded copy of `startSeconds` to `endSeconds`. Rejects only with
- * a `VideoCutError`. An abort settles once the native work has stopped and its
- * partial file is gone. An abort that arrives after the file is finished
+ * a `VideoCutError`, and the caller never has a partial file to delete. On Android
+ * an abort settles once the native work has stopped. On iOS it doesn't wait for
+ * that: the export stops and deletes its file just after, so for a moment it can
+ * overlap with the next one. An abort that arrives after the file is finished
  * resolves as usual, so the caller always learns about a file it has to delete.
  *
  * With a `frame`, `layers` or an `opening` the copy gets that shape and those pictures. A build

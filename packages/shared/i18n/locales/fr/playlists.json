@@ -204,7 +204,7 @@
         "description": "Les blocs que tu as gardés pour y revenir.",
         "empty": {
           "title": "Rien de gardé pour plus tard",
-          "supporting": "Garde pour plus tard un bloc que quelqu'un a enchaîné. Il reste ici jusqu'à ce que tu l'enchaînes.",
+          "supporting": "Garde un bloc depuis une vidéo de beta ou la croix de quelqu'un. Il reste ici jusqu'à ce que tu l'enchaînes.",
           "sentTitle": "Tu as enchaîné tous les blocs que tu avais gardés",
           "sentSupporting": "Supprime une croix et son bloc revient ici.",
           "notOnPhoneTitle": "Tes blocs gardés ne sont pas sur ce téléphone",

@@ -1,4 +1,5 @@
 import { isRetainedNextAssetsEnabled } from './config/retained-next-assets.mjs';
+import { SITE_ICON_HEADER_RULES } from './config/site-icon-headers.mjs';
 import { withSentryConfig } from '@sentry/nextjs';
 import os from 'node:os';
 import path from 'node:path';
@@ -393,9 +394,6 @@ const nextConfig = {
   // scripts/dev-with-tailscale.ts sets DEV_ALLOWED_ORIGINS to the resolved
   // Tailscale hostname; empty outside that flow (localhost stays allowed).
   allowedDevOrigins: process.env.DEV_ALLOWED_ORIGINS ? process.env.DEV_ALLOWED_ORIGINS.split(',') : [],
-  typescript: {
-    // ignoreBuildErrors: true,
-  },
   // Transpile internal monorepo packages from TypeScript source
   // This eliminates the need to pre-build packages before running the web app
   transpilePackages: [
@@ -543,6 +541,7 @@ const nextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         ],
       },
+      ...SITE_ICON_HEADER_RULES,
       // Next preserves matching config headers over Route Handler headers.
       // Keep redirect queries out of Referrers on both public and direct paths.
       ...['/_next/static/:assetPath*', '/api/internal/retained-next-assets/:assetPath*'].map((source) => ({

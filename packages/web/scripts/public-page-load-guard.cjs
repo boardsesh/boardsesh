@@ -11,6 +11,8 @@ const v8 = require('node:v8');
 const INSTALLED = Symbol.for('boardsesh.public-page-load-guard');
 const DEFAULT_MAX_CONCURRENCY = 16;
 const DEFAULT_CRAWLER_CONCURRENCY = 8;
+// Even at full crawler load, leave room for other pages and returning visitors.
+const DEFAULT_ANONYMOUS_BOARD_CONCURRENCY = 6;
 const DEFAULT_TIMEOUT_MS = 10_000;
 const REPORT_INTERVAL_MS = 30_000;
 const PRESSURE_ALERT_MS = 5 * 60_000;
@@ -23,18 +25,29 @@ function positiveInteger(raw, fallback, maximum) {
   return Number.isSafeInteger(parsed) && parsed > 0 && parsed <= maximum ? parsed : fallback;
 }
 
-/** Classify paths rather than headers: neither RSC nor a forged browser may bypass the budget. */
 function isPublicCatalogueRequest(method, requestUrl) {
+  return catalogueRoute(method, requestUrl) !== null;
+}
+
+/** Classify paths rather than headers: neither RSC nor a forged browser may bypass the budget. */
+function catalogueRoute(method, requestUrl) {
   if (method !== 'GET' && method !== 'HEAD') {
-    return false;
+    return null;
   }
   try {
     let pathname = new URL(requestUrl ?? '/', 'http://localhost').pathname;
-    for (let decoding = 0; decoding < 2; decoding += 1) {
+    for (let decoding = 0; decoding <= 2; decoding += 1) {
       // Next matches dynamic segments before decoding their values. Preserve
       // that shape too: an encoded slash in a setter/climb name is still one leaf.
-      if (matchesPublicCataloguePath(pathname)) {
-        return true;
+      const segments = catalogueSegments(pathname);
+      if (segments[0] === 'b' && segments.length === 5 && segments[3] === 'view') {
+        return 'board-climb';
+      }
+      if (matchesPublicCataloguePath(segments)) {
+        return 'catalogue';
+      }
+      if (decoding === 2) {
+        break;
       }
       const decoded = decodeURIComponent(pathname);
       if (decoded === pathname) {
@@ -42,19 +55,23 @@ function isPublicCatalogueRequest(method, requestUrl) {
       }
       pathname = decoded;
     }
-    return matchesPublicCataloguePath(pathname);
+    return null;
   } catch {
     // Malformed paths do no expensive rendering, but must not evade the cap.
-    return true;
+    return 'catalogue';
   }
 }
 
-function matchesPublicCataloguePath(pathname) {
+function catalogueSegments(pathname) {
   const segments = pathname.toLowerCase().replaceAll('\\', '/').split('/').filter(Boolean);
   // Accept every locale-shaped prefix so a newly added locale inherits protection.
   if (/^[a-z]{2}(?:-[a-z]{2})?$/.test(segments[0] ?? '')) {
     segments.shift();
   }
+  return segments;
+}
+
+function matchesPublicCataloguePath(segments) {
   const [family] = segments;
   if (
     ['api', 'auth', 'admin', 'settings', 'app', '_next', 'assets', 'images', 'icons', 'fonts', 'brand'].includes(family)
@@ -77,17 +94,18 @@ function matchesPublicCataloguePath(pathname) {
     return true;
   }
   if (family === 'b') {
-    return (
-      segments.length === 2 ||
-      (segments.length === 4 && segments[3] === 'list') ||
-      (segments.length === 5 && segments[3] === 'view')
-    );
+    return segments.length === 2 || (segments.length === 4 && segments[3] === 'list');
   }
   return (segments.length === 6 && segments[5] === 'list') || (segments.length === 7 && segments[5] === 'view');
 }
 
+// The preload runs before authentication. A nonempty session cookie is only a
+// scheduling hint. It never grants access or exempts a render from the global cap.
+const SESSION_COOKIE =
+  /(?:^|;)\s*(?:__Secure-)?(?:next-auth\.session-token(?:\.\d+)?|boardsesh\.(?:bridged_)?session_token)=[^;\s]+/;
+
 // The standalone preload runs before Next and its TypeScript access policy.
-// Only apply a tighter limit to declared indexers. Headers never grant access
+// Only apply a tighter limit to declared indexers. User-Agent never grants access
 // or extra capacity. Tests check this subset against CRAWLER_ALLOW_TOKENS.
 const INDEXERS = Object.freeze([
   'googlebot',
@@ -153,6 +171,11 @@ function createPublicPageLoadGuard(options = {}) {
     options.maxCrawlerConcurrency ??
       positiveInteger(process.env.WEB_PUBLIC_CRAWLER_MAX_CONCURRENCY, DEFAULT_CRAWLER_CONCURRENCY, 256),
   );
+  const anonymousBoardMaximum = Math.min(
+    maximum,
+    options.maxAnonymousBoardConcurrency ??
+      positiveInteger(process.env.WEB_ANONYMOUS_BOARD_MAX_CONCURRENCY, DEFAULT_ANONYMOUS_BOARD_CONCURRENCY, 256),
+  );
   const timeoutMs =
     options.timeoutMs ?? positiveInteger(process.env.WEB_PUBLIC_RENDER_TIMEOUT_MS, DEFAULT_TIMEOUT_MS, 60_000);
   const readHeap =
@@ -169,6 +192,9 @@ function createPublicPageLoadGuard(options = {}) {
     activeCrawlers: 0,
     peakCrawlers: 0,
     crawlerRejected: 0,
+    activeAnonymousBoards: 0,
+    peakAnonymousBoards: 0,
+    anonymousBoardRejected: 0,
     admitted: 0,
     completed: 0,
     capacity: 0,
@@ -263,12 +289,18 @@ function createPublicPageLoadGuard(options = {}) {
     ) {
       void requestCollection();
     }
-    const activity = counters.admitted + counters.capacity + counters.pressureRejected + counters.crawlerRejected;
+    const activity =
+      counters.admitted +
+      counters.capacity +
+      counters.pressureRejected +
+      counters.crawlerRejected +
+      counters.anonymousBoardRejected;
     if (activity !== lastActivity || counters.active > 0 || pressure) {
       log({
         ...counters,
         maximum,
         crawlerMaximum,
+        anonymousBoardMaximum,
         heapUsedBytes: heap.used,
         heapLimitBytes: heap.limit,
         pressure,
@@ -289,7 +321,8 @@ function createPublicPageLoadGuard(options = {}) {
       const marketing = http.ServerResponse[marketingCacheKey];
       const serve = () => Reflect.apply(handler, this, [request, response]);
       const render = () => (marketing ? marketing.run(request, serve) : serve());
-      if (!isPublicCatalogueRequest(request.method, request.url)) {
+      const route = catalogueRoute(request.method, request.url);
+      if (!route) {
         return render();
       }
       pressureState();
@@ -307,6 +340,16 @@ function createPublicPageLoadGuard(options = {}) {
         counters.crawlerRejected += 1;
         sendRejection(response, 429);
         return;
+      }
+      const anonymousBoard = route === 'board-climb' && !SESSION_COOKIE.test(request.headers.cookie ?? '');
+      if (anonymousBoard && counters.activeAnonymousBoards >= anonymousBoardMaximum) {
+        counters.anonymousBoardRejected += 1;
+        sendRejection(response, 429);
+        return;
+      }
+      if (anonymousBoard) {
+        counters.activeAnonymousBoards += 1;
+        counters.peakAnonymousBoards = Math.max(counters.peakAnonymousBoards, counters.activeAnonymousBoards);
       }
       if (crawler) {
         counters.activeCrawlers += 1;
@@ -328,6 +371,9 @@ function createPublicPageLoadGuard(options = {}) {
         counters.active -= 1;
         if (crawler) {
           counters.activeCrawlers -= 1;
+        }
+        if (anonymousBoard) {
+          counters.activeAnonymousBoards -= 1;
         }
         counters.completed += 1;
       }

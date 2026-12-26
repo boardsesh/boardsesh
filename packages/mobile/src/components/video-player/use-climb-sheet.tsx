@@ -12,6 +12,7 @@ import { useQueueActions } from '../../providers/queue-provider';
 import type { WatchLook } from '../../lib/video-watches/watch-look';
 import type { usePlayerDismissAndWait } from '../create-climb/use-player-dismiss-and-wait';
 import { useLeavingSheet } from './use-leaving-sheet';
+import type { ClimbSheetLater } from './ClimbSheet';
 import type { VideoClimb } from './use-video-climb';
 
 const ClimbSheet = lazy(() => import('./ClimbSheet'));
@@ -25,6 +26,8 @@ type ClimbSheetOptions = {
   place: string | null;
   /** The player lies on the climb's own page, so that is what is under it. */
   isOverClimb: boolean;
+  /** Null when this climb can't be saved. */
+  later: ClimbSheetLater | null;
   /** Hears what they did with the climb. */
   look: Pick<WatchLook, 'did'>;
   dismiss: ReturnType<typeof usePlayerDismissAndWait>;
@@ -36,7 +39,17 @@ type ClimbSheetOptions = {
  * the app's own action. A video never lights a wall by itself: Put on board opens the player on the climb
  * and presses the button there, as the MiniPlayer's bulb does. `sheet` has to be rendered by whoever calls this.
  */
-export function useClimbSheet({ known, name, line, place, isOverClimb, look, dismiss, onClose }: ClimbSheetOptions): {
+export function useClimbSheet({
+  known,
+  name,
+  line,
+  place,
+  isOverClimb,
+  later,
+  look,
+  dismiss,
+  onClose,
+}: ClimbSheetOptions): {
   open: (() => void) | null;
   sheet: ReactNode;
 } {
@@ -111,6 +124,7 @@ export function useClimbSheet({ known, name, line, place, isOverClimb, look, dis
           place={place}
           visible={visible}
           isAdded={isAdded}
+          later={later}
           onPutOnBoard={fitsActiveBoard ? putOnBoard : null}
           // For another board the queue asks first, and that question needs the page to itself.
           onAddToQueue={fitsActiveBoard ? () => void add(sayHere) : () => leaveFor(() => void add(sayAfter))}

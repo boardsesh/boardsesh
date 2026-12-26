@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import type { LogbookPinnableChipKind } from '../../lib/logbook-pinnable-chips';
 import { spacing } from '../../theme/tokens';
+import { ImportEntry } from '../attempts/ImportEntry';
 import { ReadableColumn } from '../ReadableColumn';
 import { FilterTokenRow } from '../search/FilterTokenRow';
 import { ShelfHeader } from '../ShelfHeader';
@@ -150,6 +151,7 @@ export function LogbookControls({
           onUpdateFilters={handleRailFilters}
         />
         <FilterTokenRow tokens={filterTokens} />
+        {viewerIsOwner ? <ImportEntry /> : null}
       </View>
     </ReadableColumn>
   );

@@ -60,6 +60,13 @@ quality, and setters according to the current GraphQL inputs. Grouped and ordina
 feeds use the same filter semantics. Pagination remains bounded and virtualized;
 account-scoped offline behavior follows [offline reads](../../data/offline-reads.md).
 
+A log with videos has a small picture on its row, next to the grade, or under the words at large text sizes. What it
+shows and opens is in [the picture on a log](../../operations/hosted-beta.md#the-picture-on-a-log). It is a
+tap of its own in the swipe row: it goes before the row's, and a swipe or a hold that starts on it is still the row's.
+A screen reader gets it as an action of the row. **Videos** in the view options turns it off. The words
+behind the picture are one line in a column as wide on every row, so the pictures line up. When the result and the
+time don't fit there, the time goes first; a screen reader still says it.
+
 ## The player's Logbook card
 
 The play drawer's `logbook` section is your own newest log on the climb, not a list
@@ -79,6 +86,7 @@ unfolds one. Until then a 96 pt placeholder holds its place.
 - One quiet line under it when that log alone hides more: a send before the try on
   top, or how the original and the mirror stand on a board that mirrors. Over such a
   line a try reads "5 tries", without "no send".
+- The videos of that log, as the same small picture.
 - Its note. With none, the question for that result sits in what looks like an empty
   field ("the gap"). A log still saving has no gap: it has no uuid to edit yet. The
   card shows three lines of a note; VoiceOver and the composer have all of it.
@@ -140,8 +148,8 @@ reorder them.
   marks. A column stops at five marks and gets a "+". Days that do not fit the sheet are left
   out from the oldest, and it says so ("Last 14 of 32 days"): larger text means fewer days.
   With room for fewer than three there is no chart. Screen readers get it as one sentence.
-- The days, newest first. The newest, those with a note and the day of the first send are
-  open; the rest fold into "Days 9 to 11 · 9 tries". Five days or fewer never fold. A tap
+- The days, newest first. The newest, those with a note or a video and the day of the first
+  send are open; the rest fold into "Days 9 to 11 · 9 tries". Five days or fewer never fold. A tap
   opens a run, and it stays open until the sheet closes, also after a note is saved or
   cleared.
 - One question at most, under the newest log when it has no note. Every other open log
@@ -181,6 +189,7 @@ and why the list opens on everybody, is in
 - A climb with no notes shows its newest four logs two to a line. A climber two to a line
   has one line under the name: shared sends, or the result when there are none, then
   "Following". Screen readers hear the result as well.
+- A log with a video has its picture at the end of the row. The logs two to a line have none.
 - Nobody is listed twice, and your own log is not listed. It has the card above.
 - "See all N climbers" opens the Everyone list.
 
@@ -197,7 +206,7 @@ A server with no `climbLogs` query at all has nobody to list, so the section is 
 
 `EveryoneSheet.tsx` is a virtualized list. It opens with no chip on, and one end reach asks
 for one page. Climbers with a note come first, then "Everyone else" two to a line, or one
-at large text sizes. The second read starts only when the notes have no more pages.
+at large text sizes. A log with a video and no note gets a line of its own there, for its picture. The second read starts only when the notes have no more pages.
 
 - Chips: Like you, With notes, the board's angle, and Sends only. They filter on the
   server, and they are off again the next time the list opens. "Like you" is hidden signed
@@ -215,6 +224,7 @@ top. Any log has one, with a note or without. The heart sits on the row as well.
 
 - It opens at the large detent, so the first reply is in view under the log. Comment sheets
   without a log on top still open at half height.
+- The picture of the log's videos is on the line of the heart, at the other end.
 - Likes and replies are read again each time a thread opens. Until the likes are in, it
   shows the numbers of the row you tapped.
 - The bar names the climb, grade first: a long name is cut, the grade never is.

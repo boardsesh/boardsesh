@@ -111,14 +111,27 @@ dialog opens over it. After a failed download the picked try is kept for the nex
   deletes the video, the copy in your pair stays on your phone until the pair goes.
 - Compare is not offered until the video is live, and only when the server knows its length and size.
 
+## From My attempts
+
+With [a local archive](attempt-archive.md) available and Compare tries enabled, select two attempts on one climb
+to compare them, or select one and tap **Compare with beta**. Choose a climber’s posted video from
+the cards. Only their MP4 downloads. The seven-day offer has no bearing on this entry point.
+
+A borrowed side stores the account-scoped attempt ID and trim start with the length of that cut.
+Playback resolves the ID with the current archive and downloads a cloud-only file on demand.
+The clock and Line up count from the start of the cut. An earlier alignment still opens on its
+original trim after an edit. Selecting the new cut starts another comparison. Playback speed,
+layout, flips, crops and lined-up moves survive reopening. If a hosted download has left the cache,
+select that beta in My attempts again to restore it.
+
 ## What is saved, and where
 
 - The record is in AsyncStorage under `boardsesh_comparison:<id>`: climb, layout, crops, flips,
   lined-up moves and, for somebody else's video, their name with the reel's link or the video's id. It carries its owner, and another account on the phone never sees it.
-- The two videos are in `compared-videos/` in the app's cache. The 5 newest pairs keep theirs
+- **Only picker copies and downloaded beta** are in `compared-videos/` in the app's cache. The 5 newest pairs keep theirs
   (`KEPT_WITH_VIDEOS`). Older pairs, and any the system clears, keep their moves and ask for the
   videos again.
-- Signing out or deleting the account removes all of it, as the first step after the token is gone. That
+- Signing out or deleting the account clears the comparison records and their cache, leaving library media alone, as the first step after the token is gone. That
   also goes for a sign-out where the server turns out to have ended the session already. A session that
   only expired removes nothing. Another account signing in removes what the one before left, and never its
   own pairs, also when the clean-up comes late. The videos in the upload queue follow the same rule, in the

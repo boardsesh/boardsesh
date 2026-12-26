@@ -1,0 +1,181 @@
+import { PostHogMaskView } from 'posthog-react-native';
+import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import { AccessibilityInfo, ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
+import { isImporting } from '../../lib/attempts/import-job-state';
+import { AlwaysDark } from '../../providers/theme-provider';
+import { spacing } from '../../theme/tokens';
+import { Button } from '../Button';
+import { Icon } from '../Icon';
+import { ReadableColumn } from '../ReadableColumn';
+import { Text } from '../Text';
+import { storyColors as colors } from '../story-player/story-palette';
+import { ImportStatus, ImportWaiting } from './ImportStatus';
+import type { ReviewIntent } from './open-review';
+import { ReviewAngle } from './ReviewAngle';
+import { ReviewBackdrop } from './ReviewBackdrop';
+import { ReviewChoice } from './ReviewChoice';
+import { ReviewList } from './ReviewList';
+import { ReviewSaved } from './ReviewSaved';
+import { ReviewTopBar } from './ReviewTopBar';
+import { ReviewWatch } from './ReviewWatch';
+import { useReviewText } from './review-text';
+import { useVideoReview } from './use-video-review';
+
+export type ReviewVideosProps = ReviewIntent & { focused: boolean; onClose: () => void };
+
+/** A screen reader stays on a button that is gone when the content swaps. Say what is there now. */
+function useSpokenPlace(text: string, focused: boolean) {
+  const spoken = useRef(text);
+  useEffect(() => {
+    if (focused && spoken.current !== text) {
+      spoken.current = text;
+      AccessibilityInfo.announceForAccessibility(text);
+    }
+  }, [focused, text]);
+}
+
+export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps) {
+  const { archive } = intent;
+  const { t } = useTranslation('video');
+  const { whenOf } = useReviewText();
+  const { top, bottom } = useSafeAreaInsets();
+  const review = useVideoReview(intent, focused, onClose);
+  const { clips, reading, chosen, place, manual, busy, job, error, back } = review;
+  // A locked phone interrupts copying and ending checks.
+  useKeepAwakeWhile(focused && (isImporting(job) || !!review.endings?.running), 'video-import');
+  const isEmpty = !clips.length && place.screen === 'list';
+  const hasStatus = !!job && !isEmpty;
+  const isListShown = place.screen === 'list';
+  // A list runs on under the home indicator and keeps the room inside itself.
+  const isList =
+    (place.screen === 'list' && !isEmpty) || (place.screen === 'choose' && !manual) || place.screen === 'saved';
+  const titles = {
+    list: t('bulk.title'),
+    choose: t('share.title'),
+    saved: place.screen === 'saved' ? t('bulk.saved', { count: place.saved.ids.length }) : '',
+    // With its number, because two videos of one climb can have the same minute.
+    play: reading
+      ? [t('bulk.position', { index: review.index + 1, total: review.ordered.length }), whenOf(reading.clip)].join(', ')
+      : '',
+  };
+  useSpokenPlace(
+    [titles[place.screen], place.screen === 'play' && reading?.project?.climbName].filter(Boolean).join(', '),
+    focused,
+  );
+
+  useEffect(() => {
+    if (!focused || place.screen === 'saved') {
+      return;
+    }
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      back();
+      return true;
+    });
+    return () => listener.remove();
+  }, [focused, back, place.screen]);
+
+  const content = () => {
+    if (place.screen === 'saved') {
+      return (
+        <ReviewSaved
+          archive={archive}
+          saved={place.saved}
+          session={intent.session}
+          onLogged={review.noteLogged}
+          bar={<ReviewTopBar review={review} />}
+          onBack={focused ? back : undefined}
+        />
+      );
+    }
+    if (place.screen === 'choose') {
+      const { clip } = chosen[0];
+      if (manual) {
+        return (
+          <ReviewAngle archive={archive} clip={clip} project={manual} onChange={review.setManual} disabled={busy} />
+        );
+      }
+      return (
+        <ReviewChoice
+          archive={archive}
+          chosen={chosen}
+          match={review.matches.get(clip.id)}
+          recent={review.recent}
+          previous={review.climbBefore(clip.id)}
+          disabled={busy}
+          onChoose={review.choose}
+          onAskAngle={review.setManual}
+        />
+      );
+    }
+    if (reading) {
+      return <ReviewWatch archive={archive} review={review} reading={reading} focused={focused} />;
+    }
+    if (clips.length) {
+      return null;
+    }
+    if (job) {
+      return <ImportWaiting job={job} onStop={review.stop} />;
+    }
+    return error ? (
+      <Button title={t('attempts.import')} onPress={review.add} />
+    ) : (
+      <ActivityIndicator color={colors.accent} style={styles.loading} />
+    );
+  };
+
+  return (
+    <AlwaysDark>
+      <PostHogMaskView style={styles.stage}>
+        <ReviewBackdrop archive={archive} clip={place.screen === 'saved' ? place.saved.covers[0] : reading?.clip} />
+        <ReadableColumn style={[styles.column, { paddingTop: top, paddingBottom: isList ? 0 : bottom }]}>
+          {place.screen !== 'saved' ? <ReviewTopBar review={review} /> : null}
+          {error ? (
+            <View style={styles.error} accessibilityRole="alert">
+              <Icon name="error" size={18} color={colors.error} />
+              <Text variant="body" color={colors.label} style={styles.words}>
+                {error}
+              </Text>
+            </View>
+          ) : null}
+          {hasStatus ? <ImportStatus job={job} onStop={review.stop} /> : null}
+          <View style={styles.column}>
+            {clips.length && place.screen !== 'saved' ? (
+              // Stays under the player and the climb choice, so it is where it was on the way back.
+              <View
+                style={[StyleSheet.absoluteFill, !isListShown && styles.behind]}
+                pointerEvents={isListShown ? 'auto' : 'none'}
+                accessibilityElementsHidden={!isListShown}
+                importantForAccessibility={isListShown ? 'auto' : 'no-hide-descendants'}
+              >
+                <ReviewList
+                  archive={archive}
+                  groups={review.groups}
+                  endings={review.endings}
+                  onWatchEnding={review.watchEnding}
+                  loading={review.loading}
+                  busy={busy}
+                  onOpen={review.watch}
+                  onFlip={review.flip}
+                  onChange={review.chooseFor}
+                />
+              </View>
+            ) : null}
+            {content()}
+          </View>
+        </ReadableColumn>
+      </PostHogMaskView>
+    </AlwaysDark>
+  );
+}
+
+const styles = StyleSheet.create({
+  stage: { flex: 1, backgroundColor: colors.ground },
+  column: { flex: 1 },
+  behind: { opacity: 0 },
+  loading: { flex: 1 },
+  error: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], padding: spacing[4] },
+  words: { flex: 1 },
+});

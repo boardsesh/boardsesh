@@ -295,9 +295,9 @@ export const pushTokenMutations = {
           });
       });
     } catch (error) {
+      // The answer logs and reports the error itself (docs/backend/logging.md).
       logger.error(
-        `[APNs] Failed to register Live Activity token for session ${sessionId} (${describeTokenForLog(token)}):`,
-        error,
+        `[APNs] Failed to register Live Activity token for session ${sessionId} (${describeTokenForLog(token)})`,
       );
       throw error;
     }
@@ -389,9 +389,9 @@ export const pushTokenMutations = {
         .delete(activityPushTokens)
         .where(and(eq(activityPushTokens.token, token), eq(activityPushTokens.sessionId, sessionId)));
     } catch (error) {
+      // The answer logs and reports the error itself (docs/backend/logging.md).
       logger.error(
-        `[APNs] Failed to unregister Live Activity token for session ${sessionId} (${describeTokenForLog(token)}):`,
-        error,
+        `[APNs] Failed to unregister Live Activity token for session ${sessionId} (${describeTokenForLog(token)})`,
       );
       throw error;
     }

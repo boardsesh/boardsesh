@@ -91,6 +91,27 @@ afterEach(() => {
 });
 
 describe('postClimbVideo', () => {
+  it('serializes one hosted slot across devices, angles and mirrors until the owner removes it', async () => {
+    vi.stubEnv('HOSTED_BETA_ONE_SEND_PER_CLIMB', 'true');
+    const inputs = [makeInput(), makeInput({ angle: 45, isMirror: false })];
+    const outcomes = await Promise.allSettled(inputs.map((input) => post(input)));
+    const winner = outcomes.findIndex(({ status }) => status === 'fulfilled');
+    expect(winner).toBeGreaterThanOrEqual(0);
+    expect(outcomes[1 - winner]).toMatchObject({ reason: refusedWith('CLIMB_VIDEO_SLOT_TAKEN') });
+    await expect(post(inputs[winner])).resolves.toMatchObject({ state: 'UPLOADING' });
+    await expect(post(makeInput(), other)).resolves.toMatchObject({ state: 'UPLOADING' });
+    await remove(inputs[winner].id);
+    await expect(post(inputs[1 - winner])).resolves.toMatchObject({ state: 'UPLOADING' });
+  });
+
+  it('leaves failed videos out of the hosted slot', async () => {
+    vi.stubEnv('HOSTED_BETA_ONE_SEND_PER_CLIMB', 'true');
+    const [finished] = await haveReady(1, 0);
+    await expect(post(makeInput())).rejects.toMatchObject(refusedWith('CLIMB_VIDEO_SLOT_TAKEN'));
+    await db.update(videos).set({ status: 'FAILED', failureReason: 'EXPIRED' }).where(eq(videos.id, finished.id));
+    await expect(post(makeInput())).resolves.toMatchObject({ state: 'UPLOADING' });
+  });
+
   it('writes the video down and hands out a link for every part', async () => {
     const input = makeInput();
     const upload = await post(input);

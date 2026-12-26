@@ -399,7 +399,8 @@ removes `Cookie`, `Authorization` and `Referer` before forwarding requests under
 trigger a second browser request carrying domain cookies or a private referring
 page, so the rule covers the destination as well.
 
-On these three hosts, a cache rule applies to GET and HEAD under `/_next/static/`.
+On these three hosts, a cache rule applies to GET and HEAD under `/_next/static/`
+(it also covers the [web app manifest](#site-icon-and-web-app-manifest) of www).
 It respects origin headers for immutable files and the no-store redirect for a
 file missing from the current image. It runs after the general assets rule and
 sets the edge TTL to `-1` for HTTP 400–599 so a failed fetch can be retried
@@ -936,9 +937,8 @@ with the Vercel web deployment; disabling only the new Cloudflare rule is safe
 but sends every image to Railway. Never disable the `ws` proxy to roll this route
 back because GraphQL, WebSockets, and `/og` share that hostname.
 
-- **Crawler rules** — the first two of the four rules in
-  `http_request_firewall_custom`, in this order (the automation default-deny
-  and the climb-view challenge follow them, both described below):
+- **Crawler rules** run first in the Free plan's five custom WAF rules
+  (`http_request_firewall_custom`). The two browser rules run last.
   1. `skip` (all remaining custom rules) for search engines and share-card
      unfurlers. Brave runs its **own** index rather than reselling Bing or
      Google, so it is allowlisted explicitly. **Scoped to `GET`.** `skip` with
@@ -1020,9 +1020,9 @@ back because GraphQL, WebSockets, and `/og` share that hostname.
   of `boardsesh-backend` on 2026-09-10 had Applebot issuing 173 of the 436
   `/graphql` requests on the service.
 
-  3. `managed_challenge` on the scraped surfaces (`/list`, `/setter/`), **last**. Anonymous browser visits to climbs also qualify as described below. This is the only
-     rule that can catch an ordinary browser string, so every agent we have a
-     verdict on has to be judged before it.
+  3. Block self-identified automation outside the exceptions described below.
+  4. Block anonymous Windows Chrome visits to board-specific climb pages.
+  5. Keep the managed challenge last for other anonymous climb visits, lists and setters.
 
   **The challenge exists because the biggest remaining population has no name.**
   A 3.6-minute sample of production on 2026-09-11, taken after the #5385 gates
@@ -1033,18 +1033,17 @@ back because GraphQL, WebSockets, and `/og` share that hostname.
   Free-plan floor of 60 per 10 s (~360/min), and lowering the threshold that far
   would take out a gym behind one NAT.
 
-  What separates it from a person is JavaScript. In that sample those nine
+  In that September sample those nine
   agents fetched 350 HTML pages and **zero** JS — not one `/_next/static` chunk,
   not one Sentry tunnel POST. The single real visitor in the window did the
-  mirror image: 33 chunks, no climb pages. A managed challenge is exactly that
-  test, so it needs no list to maintain.
+  mirror image: 33 chunks, no climb pages. A managed challenge can filter
+  clients without JavaScript. Other automated clients can run JavaScript too.
 
   Two consequences worth knowing. `baiduspider` and `qwantify` had to join the
   allow list in the same change — they send people back (Baidu 7, Qwant 1 over
   30 days) and were relying on passing by default, which ends the moment an
-  unlisted agent gets challenged. And a first-time human landing on a climb page
-  from search now gets one sub-second check before a `cf_clearance` cookie
-  covers them.
+  unlisted agent gets challenged. A `cf_clearance` cookie can cover repeat
+  visits for the managed challenge. The Windows Chrome block still applies.
 
   Note the plan asymmetry: `managed_challenge` is refused in the **rate-limit**
   phase on Free (see below) but accepted on a **custom rule**, which is why the
@@ -1089,8 +1088,8 @@ back because GraphQL, WebSockets, and `/og` share that hostname.
   Compare origin climb volume and 5xx rates with Cloudflare challenge events.
   Check an anonymous matching browser, a signed-in visit and a shared link
   preview. Unknown previews requesting HTML or using a browser signature
-  can be challenged. If previews or navigation break, remove the
-  `anonymousClimbChallenge` branch only and preserve list and setter coverage.
+  can be challenged or blocked. For a Windows-specific regression, use the Free rollback below.
+  The shared `anonymousClimbChallenge` condition applies to both browser rules.
 
   The rule's description string still reads `boardsesh:climb-view-challenge`
   even though it now covers three surfaces. That is the never-rename contract:
@@ -1118,7 +1117,7 @@ installs cleanly and matches nothing. A test pins that too.
 
 **Self-identified automation is default-denied (2026-09-26).** A third WAF rule,
 `boardsesh:automation-default-deny`, sits after the allow rule and the block
-rule and before the challenge. It blocks a `GET` to www or ws whose UA carries a
+rule and before both browser rules. It blocks a `GET` to www or ws whose UA carries a
 generic automation signature (`bot`, `crawler`, `spider`, `scraper`,
 `headless`, `python`, `go-http-client`, `java/`, `libwww`, `wget/`, `curl/`,
 `scrapy`, `httpclient`) unless the agent is on the allow list. The "unless" is
@@ -1158,14 +1157,42 @@ The limits, on purpose:
   the Railway hostname, and Playwright's headless Chromium says
   `HeadlessChrome`. Named crawlers are refused in every environment.
 
-The zone is on the Free plan, which allows 5 custom rules in total. All five
-slots are now used: the Perplexity public-guide exception from #8130 precedes
-the four existing rules. Extend an existing rule where possible; another
-custom rule needs a slot freed or a plan change. A partner API flood exemption
-would be a sixth, so the first partner listed for one needs Pro; see
-[Partner API flood rule](#partner-api-flood-rule). `cf:apply` refuses to start
-if the declared rules outgrow the plan in `CLOUDFLARE_ZONE_PLAN`, and refuses to
-write if dashboard rules plus ours outgrow the live plan.
+#### Windows Chrome board block (December 26, 2026)
+
+On Free, `boardsesh:windows-chrome-board-challenge` uses the fifth available
+[custom rule slot](https://developers.cloudflare.com/waf/custom-rules/).
+Keep the original description so the planner updates the existing rule in place.
+It runs after the crawler rules and before the managed challenge.
+It shares the anonymous climb condition, including the session cookie, verified
+bot and RSC exclusions. It narrows that condition to www GETs matching
+`/b/*/*/view/*` in the root or a supported locale, with Windows NT and Chrome
+tokens. Cloudflare wildcards can span slashes. The rule also excludes requests
+with authorization or additional Next router headers, mobile clients and
+browsers with distinct Edge, Opera, Vivaldi, Yandex, Samsung or Brave tokens.
+Those requests retain their previous treatment. User agents can be imitated.
+Matching visitors get a [403 block](https://developers.cloudflare.com/ruleset-engine/rules-language/actions/)
+even if they have passed a challenge. This includes real signed-out climbers
+and browsers such as Brave that can identify exactly as Chrome. Visitors can
+still open the homepage and sign in. Board privacy, HTML caching and the
+Railway anonymous render limit stay unchanged.
+
+- **Verify** the production Cloudflare job, then compare Railway board view volume,
+  429s, 5xx and successful render latency with the prior ten minutes. Check the
+  block action in Cloudflare Security Events. Expect an anonymous Windows Chrome
+  document GET to return 403 without the [challenge header](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/detect-response/).
+- **Tradeoff** on Free. The planner replaces only the owned Perplexity public-guide
+  exception in the same WAF write. Perplexity remains on the search allowlist,
+  but Cloudflare's bot phase may reject its guide requests again. No dashboard
+  rule is removed. If the phase would exceed the plan quota, the apply stops.
+- **Rollback on Free** by changing the `'pro'` key in `MINIMUM_PLAN_BY_RULE`
+  from `PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION` to
+  `WINDOWS_BOARD_CHALLENGE_RULE_DESCRIPTION`. Keep the replacement planner
+  so the same write restores the guide exception and removes the Windows
+  block. Reverting the entire migration would leave the new marker unmanaged.
+- **Upgrade** only after the account owner has changed the zone plan. Set
+  `CLOUDFLARE_ZONE_PLAN` to `'pro'` in a reviewed change to enable both rules.
+  This also enables the [partner API flood rule](#partner-api-flood-rule).
+  A billing change alone leaves the declared policy in force.
 
 The SEO-scraper tokens on the block rule are now mostly redundant. Keep them for
 one release, then prune them.
@@ -1194,7 +1221,7 @@ policy classification conflict, not a missing repo allowlist entry. Cloudflare
 describes this enforcement for crawlers it considers noncompliant in its
 [Bot Preference Sync explanation](https://blog.cloudflare.com/bot-preference-sync/).
 
-The repo-managed `boardsesh:perplexity-public-guides` custom rule matches only GET
+The now Pro-gated `boardsesh:perplexity-public-guides` custom rule matches only GET
 requests on www identifying as PerplexityBot. The original eleven paths now
 expand to the 78 exact marketing cache paths plus `/robots.txt`, the sitemap
 index and the guide shard. The exception shares the cache rule's query,
@@ -1918,6 +1945,36 @@ Path=/, one year, and Domain=.boardsesh.com on production so www and the Expo
 browser app share the choice. Embeds show no banner and send no product
 analytics; kiosks show no banner and use minimal operational telemetry.
 
+
+### Site icon and web app manifest
+
+www answers `/favicon.ico`, `/icon.png` and `/manifest.webmanifest` with
+`Cache-Control: public, max-age=86400`, so browsers and Cloudflare may keep them
+for a day. That is one day in total: Cloudflare passes on the age of its copy,
+and the browser subtracts it. The rule is in `packages/web/config/site-icon-headers.mjs`,
+which `next.config.mjs` adds to its `headers()`.
+
+- `.ico` and `.png` are on Cloudflare's
+  [default list of cached extensions](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/),
+  so the header is all the edge needs.
+- `.webmanifest` is not on that list, so the cache rule
+  `boardsesh:next-static-edge-cache` names `/manifest.webmanifest` on www. It
+  shares the rule for `/_next/static/` because the Free plan has ten cache rules
+  and all ten are in use. The rule is in `infra/cloudflare/next-static-cache.ts`.
+- A request with an `rsc` header does not get this `Cache-Control`. Next answers
+  `RSC: 1` with a 307 to `?_rsc`, and with a lifetime on it Cloudflare could keep
+  that redirect under the URL of the file. The rule for the manifest leaves
+  these requests out as well, and a rule for another of these paths must do the
+  same: `not (any(http.request.headers["rsc"][*] != ""))`.
+- The link tag of `/favicon.ico` has a content hash in its query, so a new
+  favicon is a new URL. The link tags of `/icon.png` and the manifest have none,
+  so those two and a plain `/favicon.ico` are at most a day behind a deploy. To
+  replace Cloudflare's copy sooner, purge the URL in the dashboard: Caching,
+  Configuration, Custom Purge. A browser that has the old file keeps it until
+  its day is over.
+- A manifest from an earlier deploy keeps working. The icons it names have
+  permanent URLs on the static asset host; see
+  [static-assets.md](static-assets.md#recovery-and-retention).
 
 ### Anonymous marketing HTML (#8140)
 

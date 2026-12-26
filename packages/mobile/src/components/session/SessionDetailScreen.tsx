@@ -4,7 +4,7 @@ import type { BottomSheet } from '../sheet-presentation';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
 import { WEB_BASE_URL } from '../../lib/env';
 import { getSoleBoardType } from '../../lib/grade-label';
@@ -17,6 +17,7 @@ import { useVariantValue } from '../../theme/variants';
 import { SectionHeader } from '../SectionHeader';
 import { ShareIconButton } from '../ShareIconButton';
 import { CommentSheet } from '../you/CommentSheet';
+import { SessionVideos } from '../attempts/SessionVideos';
 import { SessionAnalyticsSection } from './SessionAnalyticsSection';
 import { SessionBetaCarousel } from './SessionBetaCarousel';
 import { SessionClimbsListItem } from './SessionClimbsListItem';
@@ -173,6 +174,7 @@ export default function SessionDetailScreen() {
     );
   }
 
+  const hasOwnLogs = !!profile && session.ticks.some(({ userId }) => userId === profile.id);
   const header = (
     <View>
       <SessionSummaryCard
@@ -183,6 +185,16 @@ export default function SessionDetailScreen() {
         voteSummary={sessionVoteSummary}
         onEditSession={canEdit ? openEdit : undefined}
       />
+
+      {hasOwnLogs && !isDaily ? (
+        <SessionVideos
+          sessionId={session.sessionId}
+          startedAt={session.firstTickAt}
+          endedAt={session.lastTickAt}
+          hasLogs
+          style={styles.videos}
+        />
+      ) : null}
 
       <SessionAnalyticsSection
         gradeDistribution={session.gradeDistribution}
@@ -230,3 +242,5 @@ export default function SessionDetailScreen() {
     />
   );
 }
+
+const styles = StyleSheet.create({ videos: { marginHorizontal: spacing[4], marginTop: spacing[4] } });

@@ -89,6 +89,10 @@ vi.mock('../LogbookSection', () => ({
       createElement('button', { type: 'button', onClick: cardActions.onLogTry }, 'log a try'),
     ),
 }));
+vi.mock('../../attempts/AttemptEntry', () => ({
+  ProjectEntry: ({ climbUuid, angle, isMirror }: { climbUuid: string; angle: number; isMirror: boolean }) =>
+    createElement('div', { 'data-testid': 'attempts' }, [climbUuid, angle, isMirror].join(' ')),
+}));
 vi.mock('../../video-compare/CompareOffer', () => ({
   CompareOffer: ({ climb, boardName, angle }: { climb: Climb; boardName: string; angle: number }) =>
     createElement('div', { 'data-testid': 'compare-offer' }, `${boardName} ${climb.uuid} ${angle}`),
@@ -164,6 +168,7 @@ describe('PlayerSidePanel', () => {
     expect(body.getAttribute('data-active')).toBe('false');
     expect(body.parentElement?.getAttribute('data-hidden')).toBe('true');
     const logbook = screen.getByTestId('logbook');
+    expect(screen.getByTestId('attempts').textContent).toBe('climb-1 40 false');
     expect(screen.getByTestId('compare-offer').textContent).toBe('kilter climb-1 40');
     expect(logbook.getAttribute('data-climb')).toBe('climb-1');
     expect(logbook.getAttribute('data-angle')).toBe('40');

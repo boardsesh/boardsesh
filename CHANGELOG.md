@@ -4,6 +4,28 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-26
+
+### App update
+
+A new version shipped to the App Store and Play Store.
+
+### New
+
+- Find likely sends on your iPhone and replay the last move. ([#9294](https://github.com/boardsesh/boardsesh/pull/9294))
+  Confirm which climb was lit even if you logged it late.
+  Choose the sends you want to post together and share individual clips to Instagram.
+- Tap a bse.sh link and the climb opens straight in the app ([#9300](https://github.com/boardsesh/boardsesh/pull/9300))
+- Import a whole session of videos without waiting for all of them. Your list opens right away, and each video shows up as soon as your phone has it ready. ([#9290](https://github.com/boardsesh/boardsesh/pull/9290))
+- After you save imported videos, go straight to each climb's videos, and log a send you forgot with the date and tries already filled in. Saved a video under the wrong climb? Select it in My attempts and tap Change climb. ([#9289](https://github.com/boardsesh/boardsesh/pull/9289))
+- Finished a session? Import your videos right from the summary and match them to what you climbed. Older sessions have the same button on their page, and your logbook is tidier: hold a log to attach videos to it. ([#9288](https://github.com/boardsesh/boardsesh/pull/9288))
+- See every video of your session at once, sorted by climb. Switch a video between attempt and send with one tap, then save them all together. ([#9286](https://github.com/boardsesh/boardsesh/pull/9286))
+- Import a big batch of climbing videos and start reviewing right away. You can close the screen while the rest come in, and try again only the ones that didn't make it. ([#9285](https://github.com/boardsesh/boardsesh/pull/9285))
+
+### Fixed
+
+- Invitation links on www.boardsesh.com open again ([#9304](https://github.com/boardsesh/boardsesh/pull/9304))
+
 ## 2026-12-25
 
 ### App update
@@ -12,6 +34,20 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Find attempts from different sessions and line up two videos to compare your moves. ([#9223](https://github.com/boardsesh/boardsesh/pull/9223))
+- Pick which buttons show beside a beta video, and put them in your own order. ([#9237](https://github.com/boardsesh/boardsesh/pull/9237))
+  Anything you hide is still in ⋯.
+- Boardsesh remembers which beta videos you've watched. Nobody else can see it. ([#9199](https://github.com/boardsesh/boardsesh/pull/9199))
+  Switch it off or clear it in Settings › Videos.
+- Watch fresh beta from every climb on your board in one feed ([#9234](https://github.com/boardsesh/boardsesh/pull/9234))
+  Each video says why it is there, like a climb you tried or someone you follow
+- Comment on beta videos. Type a time like 0:07 and it jumps right there. ([#9229](https://github.com/boardsesh/boardsesh/pull/9229))
+  Reply to a comment, and keep watching while you read.
+  Report a comment or block its climber, wherever there are comments.
+- Like a beta video: tap the heart, or double tap the video. ([#9194](https://github.com/boardsesh/boardsesh/pull/9194))
+  When someone likes yours, tap the notice to watch it.
+- Tap a notice about a comment and land on it, in the video. ([#9240](https://github.com/boardsesh/boardsesh/pull/9240))
+  Pick which video notices you get: likes, comments, and a push for comments.
 - Pick up the climbs you saved for later right from Home ([#9201](https://github.com/boardsesh/boardsesh/pull/9201))
   Your three newest saves show there, on whatever board they belong to
   Hide or move the section in Customize Home
@@ -39,8 +75,20 @@ A new version shipped to the App Store and Play Store.
 - Stop on the exact frame when you line up two tries: the filmstrips now slide a few seconds at a time instead of squeezing in the whole video. ([#9168](https://github.com/boardsesh/boardsesh/pull/9168))
 - Lining up two tries is easier: mark every move in one go, see them numbered on both videos, and undo a wrong one. ([#9154](https://github.com/boardsesh/boardsesh/pull/9154))
 
+### Improved
+
+- Swipe to the next beta video and it plays right away ([#9212](https://github.com/boardsesh/boardsesh/pull/9212))
+  On mobile data, beta videos load less ahead
+
 ### Fixed
 
+- Tap Cancel while your Instagram video is being made, and the app stays quick ([#9249](https://github.com/boardsesh/boardsesh/pull/9249))
+- If we can't finish your sign-in, we ask you to try again. ([#9255](https://github.com/boardsesh/boardsesh/pull/9255))
+- Climbs you published in Boardsesh stay published when you import your Kilter or Tension logbook again ([#9258](https://github.com/boardsesh/boardsesh/pull/9258))
+- What you're writing under a comment on the website stays when somebody else comments. ([#9238](https://github.com/boardsesh/boardsesh/pull/9238))
+  Long comment threads on the website now show every comment and reply.
+- Fresh beta puts new videos up front again when you pull to refresh. ([#9245](https://github.com/boardsesh/boardsesh/pull/9245))
+  A video that wouldn't play gets a fresh start when you swipe back to it.
 - On iPhone, switching boards stops a connection retry to the previous wall. ([#9244](https://github.com/boardsesh/boardsesh/pull/9244))
 - Kilter or Tension logbook file that wouldn't import? If it listed one of your own climbs twice, it now comes in, with every log on that climb. ([#9235](https://github.com/boardsesh/boardsesh/pull/9235))
 - Pick a long video for a climb and the Post screen opens right away. It tells you your video is on its way, and you can cancel while you wait. ([#9191](https://github.com/boardsesh/boardsesh/pull/9191))

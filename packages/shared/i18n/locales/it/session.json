@@ -774,7 +774,8 @@
     },
     "toast": {
       "sessionEnded": "Session terminata",
-      "leftSession": "Hai lasciato la session"
+      "leftSession": "Hai lasciato la session",
+      "seeSession": "Vedi la session"
     },
     "workoutRunner": {
       "positionWithTry": "{{position}} · Tentativo {{number}}",

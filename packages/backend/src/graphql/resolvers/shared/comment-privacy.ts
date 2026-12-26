@@ -1,6 +1,7 @@
 import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import * as schema from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
+import { isAtPlace, type SocialPlace } from './social-places';
 import { contentVisibilityCondition, entityOwnerCondition, notBlockedCondition } from '../../../services/privacy';
 
 /**
@@ -8,8 +9,11 @@ import { contentVisibilityCondition, entityOwnerCondition, notBlockedCondition }
  * where readers import it from.
  */
 
-/** The one item (tick, climb, session, ...) a statement reads comments on. */
-export type CommentThreadItem = { entityType: string; entityId: string };
+/**
+ * The one item (tick, climb, session, ...) a statement reads comments on. Several for a log
+ * and its videos, which have one thread (`threadsOf`).
+ */
+export type CommentThreadItem = SocialPlace | readonly SocialPlace[];
 
 type CommentPrivacyColumns = {
   uuid: SQLWrapper;
@@ -103,7 +107,10 @@ export function commentPrivacyCondition(
   const ownComment = viewerId ? sql`COALESCE(${comment.userId} = ${viewerId}, false)` : sql`false`;
   // Bound constants, never the outer row: the walk stays uncorrelated.
   const viewerCommentsOnItem = item
-    ? sql` AND privacy_mine.entity_type = ${item.entityType} AND privacy_mine.entity_id = ${item.entityId}`
+    ? sql` AND ${isAtPlace(
+        { entityType: sql`privacy_mine.entity_type`, entityId: sql`privacy_mine.entity_id` },
+        'entityType' in item ? [item] : item,
+      )}`
     : sql``;
   // Every comment above one the viewer wrote, walked up with the same
   // 32-ancestor cap as `privacy_ancestors` (so a cycle stops too). It names no

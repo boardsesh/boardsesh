@@ -11,6 +11,9 @@ import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useWindowDimensions, View } from 'react-native';
 import { buildStoryAscents } from '../../dev/fixtures/ascents';
+import { LOG_VIDEOS } from '../../dev/fixtures/log-videos';
+import { useStoryRowVideos } from '../../dev/stories/StoryLogVideos';
+import type { LogVideos } from '../../lib/climb-videos/log-videos';
 import { useStoryBoardFixture } from '../../dev/stories/story-board-fixture';
 import type { StoryModule } from '../../dev/stories/types';
 import { useNativeRootHeader } from '../../hooks/use-native-root-header';
@@ -34,7 +37,20 @@ const EMPTY_MENU: LogbookRowViewProps['menu'] = {
   onAccessibilityAction: noop,
 };
 const NOW = Date.parse('2026-10-26T12:00:00Z');
-function LogbookStory({ state = 'ready' }: { state?: 'ready' | 'loading' | 'empty' | 'error' | 'offline' }) {
+const VIDEOS_BY_LOG: Partial<Record<string, LogVideos>> = {
+  'story-ascent-0': LOG_VIDEOS.mixed,
+  'story-ascent-1': LOG_VIDEOS.one,
+  'story-ascent-2': LOG_VIDEOS.privatePile,
+};
+const NO_VIDEOS: typeof VIDEOS_BY_LOG = {};
+
+function LogbookStory({
+  state = 'ready',
+  videosByLog = NO_VIDEOS,
+}: {
+  state?: 'ready' | 'loading' | 'empty' | 'error' | 'offline';
+  videosByLog?: typeof VIDEOS_BY_LOG;
+}) {
   const fixture = useStoryBoardFixture();
   const ascents = useMemo(() => buildStoryAscents(fixture), [fixture]);
   const { i18n } = useTranslation('you');
@@ -42,6 +58,7 @@ function LogbookStory({ state = 'ready' }: { state?: 'ready' | 'loading' | 'empt
   const nativeRootHeader = useNativeRootHeader();
   const bottomInset = useStoryBottomInset();
   const { fontScale } = useWindowDimensions();
+  const rowVideosOf = useStoryRowVideos();
   const [headerHeight, setHeaderHeight] = useState(0);
   const [filters, setFilters] = useState<LogbookFilterState>(() => ({
     ...DEFAULT_LOGBOOK_FILTERS,
@@ -90,10 +107,11 @@ function LogbookStory({ state = 'ready' }: { state?: 'ready' | 'loading' | 'empt
           formatGradeByDifficultyId={noDifficultyGrade}
           fontScale={fontScale}
           showBoardInMeta={!item.wallCovered}
+          rowVideos={rowVideosOf(videosByLog[item.item.uuid])}
         />
       );
     },
-    [fontScale],
+    [fontScale, rowVideosOf, videosByLog],
   );
   const controls = (
     <LogbookChipRow
@@ -173,6 +191,12 @@ const stories: StoryModule = {
       layout: 'fullscreen',
       tab: 'profile',
       render: () => <LogbookStory />,
+    },
+    videos: {
+      name: 'Logs with videos, posted and private',
+      layout: 'fullscreen',
+      tab: 'profile',
+      render: () => <LogbookStory videosByLog={VIDEOS_BY_LOG} />,
     },
     empty: {
       name: 'No ascents yet',

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { Logger } from 'winston';
 import { createBackendLogger } from '../logger';
+import { wasErrorReported } from '../sentry-dedupe';
 import { SentryWinstonTransport } from '../sentry-transport';
 
 const SPLAT = Symbol.for('splat');
@@ -160,6 +161,29 @@ describe('SentryWinstonTransport', () => {
     ).resolves.toBeUndefined();
 
     expect(captureExceptionMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('an error that is logged and thrown on', () => {
+  it.each([
+    ['is marked as reported', 'production', () => 'event-id', true],
+    ['is not marked where nothing is captured', 'development', () => 'event-id', false],
+    [
+      'is not marked when the capture fails',
+      'production',
+      () => {
+        throw new Error('no capture');
+      },
+      false,
+    ],
+  ])('%s', async (_label, nodeEnv, capture, marked) => {
+    const error = new Error('publish failed');
+    await runTransport(makeTransport(nodeEnv, vi.fn(capture)), {
+      level: 'error',
+      message: 'Failed',
+      [ERROR_INSTANCE]: error,
+    });
+    expect(wasErrorReported(error)).toBe(marked);
   });
 });
 

@@ -1,0 +1,379 @@
+import { ManageAttempts } from './ManageAttempts';
+import { FlashList } from '@shopify/flash-list';
+import { useIsFocused } from 'expo-router';
+import { PostHogMaskView } from 'posthog-react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getDatabaseHandle } from '../../db';
+import { attachmentSession } from '../../lib/attempts/attachment-session';
+import { moveAttempts } from '../../lib/attempts/move-attempts';
+import { projectKey } from '../../lib/attempts/review-groups';
+import type { Attempt, AttemptProject } from '../../lib/attempts/types';
+import type { Archive } from '../../lib/attempts/use-archive';
+import { isBoardCodeScannerAvailable } from '../../lib/board-code-scanner/camera-module';
+import { useTheme } from '../../providers/theme-provider';
+import { spacing } from '../../theme/tokens';
+import { Button } from '../Button';
+import { isPostGone, useIsPosted } from '../climb-videos/use-post-fates';
+import { ReadableColumn } from '../ReadableColumn';
+import { SheetTopBar } from '../SheetTopBar';
+import { Text } from '../Text';
+import { AttemptPublish } from '../video-post/AttemptPublish';
+import { AttemptCompare } from '../video-compare/AttemptCompare';
+import { RecordAttempts } from './RecordAttempts';
+import { importAttempts } from './attempt-import';
+import { AttachAttempts } from './AttachAttempts';
+import { MoveAttempts } from './MoveAttempts';
+import { Filters } from './AttemptFilters';
+import { AttemptRow } from './AttemptRow';
+import { PostedRows } from './PostedRows';
+import { selectionAfterMark, toggleSelection, type AttemptFilters } from './attempt-view';
+import { useAttempts } from './use-attempts';
+import { WatchAttempt, type Viewing } from './WatchAttempt';
+
+export type MyAttemptsProps = {
+  archive: Archive;
+  project: AttemptProject;
+  /** Starts with this one playing. Back from it is the list. */
+  play?: Attempt;
+  onClose: () => void;
+};
+const key = (attempt: Attempt) => attempt.id;
+
+export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps) {
+  const { t } = useTranslation('video');
+  const { t: session } = useTranslation('session');
+  const { t: common } = useTranslation('common');
+  const { brandColors, systemColors } = useTheme();
+  const { top, bottom } = useSafeAreaInsets();
+  const [filters, setFilters] = useState<AttemptFilters>({ thisLog: project.tickUuid !== null });
+  const { clips, angles, loading, failed, reload, next } = useAttempts(archive, project, filters);
+  const [selected, setSelected] = useState<Attempt[]>([]);
+  const [attaching, setAttaching] = useState(false);
+  const [moving, setMoving] = useState<Attempt[]>();
+  const [notice, setNotice] = useState<string>();
+  const [watching, setWatching] = useState<Viewing | null>(null);
+  const [camera, setCamera] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const working = useRef(false);
+  const focused = useIsFocused();
+
+  const run = useCallback(
+    async (work: () => Promise<void>, message: string) => {
+      if (!archive.current() || working.current) {
+        return;
+      }
+      working.current = true;
+      setBusy(true);
+      setProblem(undefined);
+      setNotice(undefined);
+      try {
+        await work();
+      } catch {
+        setProblem(message);
+      } finally {
+        working.current = false;
+        setBusy(false);
+      }
+    },
+    [archive],
+  );
+
+  const pick = () => {
+    void run(async () => {
+      const { saved, total } = await importAttempts(archive, project);
+      if (saved > 0) {
+        setSelected([]);
+        setFilters({ thisLog: project.tickUuid !== null });
+      }
+      if (saved < total) {
+        setProblem(t('attempts.importPartial', { saved, total }));
+      }
+    }, t('attempts.importFailed'));
+  };
+
+  const watch = useCallback(
+    (attempt: Attempt) => {
+      void run(async () => {
+        const uri = archive.uri(attempt.id) ?? (await archive.download(attempt.id));
+        if (archive.current()) {
+          setWatching({ attempt, uri });
+        }
+      }, t('attempts.unavailable'));
+    },
+    [archive, run, t],
+  );
+
+  const toPlay = useRef(play);
+  useEffect(() => {
+    if (toPlay.current) {
+      watch(toPlay.current);
+      toPlay.current = undefined;
+    }
+  }, [watch]);
+
+  const attach = useCallback(
+    (tickUuid: string | null) => {
+      void run(async () => {
+        const sessionId = await attachmentSession(getDatabaseHandle(), archive.owner, project, selected, tickUuid);
+        await archive.attach(
+          selected.map((clip) => clip.id),
+          tickUuid,
+          sessionId,
+        );
+        setSelected([]);
+        setAttaching(false);
+      }, t('attempts.changeFailed'));
+    },
+    [archive, run, selected, project, t],
+  );
+
+  const stopMoving = useCallback(() => setMoving(undefined), []);
+  const move = (to: AttemptProject) => {
+    if (!moving || moving.every((clip) => projectKey(clip) === projectKey(to))) {
+      return stopMoving();
+    }
+    void run(async () => {
+      try {
+        await moveAttempts(
+          archive,
+          moving.map(({ id }) => id),
+          to,
+          isPostGone,
+        );
+        setSelected([]);
+        const name = to.climbName || session('detail.unknownClimb');
+        setNotice(t('attempts.moved', { count: moving.length, name }));
+      } finally {
+        stopMoving();
+      }
+    }, t('attempts.changeFailed'));
+  };
+
+  const one = selected.length === 1 ? selected[0] : null;
+  const mark = () => {
+    if (!one) {
+      return;
+    }
+    const outcome = one.outcome === 'send' ? 'try' : 'send';
+    void run(async () => {
+      await archive.update(one.id, { outcome });
+      setSelected((current) => selectionAfterMark(current, one.id, outcome, filters));
+    }, t('attempts.changeFailed'));
+  };
+
+  const cancel = useCallback(() => {
+    if (!working.current) {
+      setProblem(undefined);
+      setAttaching(false);
+      setWatching(null);
+    }
+  }, []);
+  useEffect(() => {
+    if (!focused || !(attaching || busy)) {
+      return;
+    }
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      cancel();
+      return true;
+    });
+    return () => back.remove();
+  }, [focused, attaching, busy, cancel]);
+
+  const toggle = useCallback((attempt: Attempt) => {
+    if (!working.current) {
+      setSelected((current) => toggleSelection(current, attempt));
+      setProblem(undefined);
+    }
+  }, []);
+  const checked = useMemo(() => new Set(selected.map(({ id }) => id)), [selected]);
+  const renderRow = useCallback(
+    ({ item }: { item: Attempt }) => (
+      <AttemptRow archive={archive} attempt={item} checked={checked.has(item.id)} onWatch={watch} onToggle={toggle} />
+    ),
+    [archive, checked, toggle, watch],
+  );
+
+  // A posted video shows this climb to others.
+  const isPosted = useIsPosted(selected.map(({ postId }) => postId));
+  const indicator = loading ? <ActivityIndicator accessibilityLabel={common('actions.loading')} /> : null;
+  const content = () => {
+    if (camera) {
+      return <RecordAttempts project={project} archive={archive} onClose={() => setCamera(false)} />;
+    }
+    if (watching) {
+      return (
+        <WatchAttempt
+          {...watching}
+          archive={archive}
+          onClose={cancel}
+          onSaved={(updated) => {
+            setSelected((before) =>
+              selectionAfterMark(
+                before.map((clip) => (clip.id === updated.id ? updated : clip)),
+                updated.id,
+                updated.outcome,
+                filters,
+              ),
+            );
+            cancel();
+          }}
+        />
+      );
+    }
+    if (attaching) {
+      return <AttachAttempts project={project} clips={selected} onLink={attach} onCancel={cancel} busy={busy} />;
+    }
+    return (
+      <>
+        <SheetTopBar
+          title={t('attempts.title')}
+          leading={{ kind: 'close', onPress: onClose, disabled: busy }}
+          trailing={
+            selected.length > 0
+              ? { label: common('actions.clear'), onPress: () => setSelected([]), disabled: busy }
+              : undefined
+          }
+        />
+        <FlashList
+          data={clips}
+          renderItem={renderRow}
+          keyExtractor={key}
+          extraData={checked}
+          contentContainerStyle={styles.content}
+          onEndReached={next}
+          onEndReachedThreshold={0.5}
+          ListHeaderComponent={
+            <View style={styles.stack}>
+              <Text variant="title2" accessibilityRole="header">
+                {project.climbName || session('detail.unknownClimb')}
+              </Text>
+              <Text variant="subheadline" color={systemColors.secondaryLabel}>
+                {t('attempts.private')}
+              </Text>
+              <View style={styles.row}>
+                {isBoardCodeScannerAvailable() ? (
+                  <Button
+                    title={t('attempts.record')}
+                    icon="video"
+                    disabled={busy}
+                    testID="record-attempt"
+                    onPress={() => {
+                      if (!working.current) {
+                        setProblem(undefined);
+                        setFilters({ thisLog: project.tickUuid !== null });
+                        setSelected([]);
+                        setCamera(true);
+                      }
+                    }}
+                  />
+                ) : null}
+                <Button
+                  title={t('attempts.import')}
+                  variant="tonal"
+                  onPress={pick}
+                  disabled={busy}
+                  testID="import-attempts"
+                />
+              </View>
+              <Filters
+                angles={angles}
+                fromLog={project.tickUuid !== null}
+                filters={filters}
+                setFilters={(nextFilters) => {
+                  setSelected([]);
+                  setFilters(nextFilters);
+                }}
+              />
+              <PostedRows project={project} filters={filters} clips={clips} />
+            </View>
+          }
+          ListEmptyComponent={
+            !loading && !failed ? (
+              <Text variant="body">{filters.thisLog ? t('attempts.emptyLog') : t('attempts.empty')}</Text>
+            ) : null
+          }
+          ListFooterComponent={failed ? <Button title={common('actions.retry')} onPress={reload} /> : indicator}
+        />
+        {busy ? <ActivityIndicator accessibilityLabel={common('actions.loading')} /> : null}
+        {selected.length > 0 ? (
+          <ScrollView style={styles.actions} contentContainerStyle={styles.stack} alwaysBounceVertical={false}>
+            <View style={styles.row}>
+              <Text variant="headline" accessibilityLiveRegion="polite">
+                {t('attempts.selected', { number: selected.length })}
+              </Text>
+              <Button title={t('attempts.attach')} variant="tonal" onPress={() => setAttaching(true)} disabled={busy} />
+              {isPosted ? null : (
+                <Button
+                  title={t('attempts.move')}
+                  variant="text"
+                  onPress={() => setMoving([...selected].sort((left, right) => left.recordedAt - right.recordedAt))}
+                  disabled={busy}
+                  testID="move-attempts"
+                />
+              )}
+              {one ? (
+                <Button
+                  title={one.outcome === 'send' ? t('attempts.markTry') : t('attempts.markSend')}
+                  variant="text"
+                  onPress={mark}
+                  disabled={busy}
+                />
+              ) : null}
+            </View>
+            {isPosted ? (
+              <Text variant="footnote" color={systemColors.secondaryLabel}>
+                {t('attempts.movePosted')}
+              </Text>
+            ) : null}
+            {!busy ? (
+              <ManageAttempts
+                archive={archive}
+                displayed={clips}
+                selected={selected}
+                run={run}
+                clear={() => setSelected([])}
+              />
+            ) : null}
+            {selected.length <= 2 && !busy ? <AttemptCompare selected={selected} /> : null}
+            {one?.outcome === 'send' && !busy ? <AttemptPublish attempt={one} /> : null}
+          </ScrollView>
+        ) : null}
+      </>
+    );
+  };
+
+  if (moving) {
+    return <MoveAttempts archive={archive} clips={moving} busy={busy} onMove={move} onClose={stopMoving} />;
+  }
+  return (
+    <PostHogMaskView
+      style={[styles.fill, { backgroundColor: systemColors.background, paddingTop: top, paddingBottom: bottom }]}
+    >
+      <ReadableColumn style={styles.fill}>
+        {problem ? (
+          <Text accessibilityRole="alert" variant="body" color={brandColors.error} style={styles.content}>
+            {problem}
+          </Text>
+        ) : null}
+        {notice ? (
+          <Text accessibilityLiveRegion="polite" variant="subheadline" style={styles.content}>
+            {notice}
+          </Text>
+        ) : null}
+        {content()}
+      </ReadableColumn>
+    </PostHogMaskView>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  stack: { gap: spacing[2], paddingVertical: spacing[3] },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[2] },
+  content: { paddingHorizontal: spacing[4] },
+  actions: { flexGrow: 0, maxHeight: '42%', paddingHorizontal: spacing[4] },
+});

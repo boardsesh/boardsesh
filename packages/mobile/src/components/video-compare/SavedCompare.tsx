@@ -48,6 +48,7 @@ export function SavedCompare({ comparison: first, sources, startLiningUp, onClos
   }, [comparison, first]);
 
   const { climb, other, moves } = comparison;
+  const borrowed = Boolean(comparison.videos.a.attempt || comparison.videos.b.attempt);
   const { picking, pick: pickTries } = useCompareTries({
     climb,
     owner: comparison.owner,
@@ -73,7 +74,7 @@ export function SavedCompare({ comparison: first, sources, startLiningUp, onClos
     const ask = (title: string) =>
       confirm({
         title,
-        message: t('compare.deleteBody'),
+        message: borrowed ? t('archiveCompare.deleteBody') : t('compare.deleteBody'),
         confirmLabel: t('compare.deleteConfirm'),
         cancelLabel: common('actions.cancel'),
         destructive: true,
@@ -90,7 +91,7 @@ export function SavedCompare({ comparison: first, sources, startLiningUp, onClos
         sure = await ask(t('compare.deleteFailed'));
       }
     }
-  }, [confirm, t, common, first, onClose]);
+  }, [confirm, t, common, first, onClose, borrowed]);
   const actions = useMemo<CompareMenuAction[]>(
     () => [
       {
@@ -134,8 +135,14 @@ export function SavedCompare({ comparison: first, sources, startLiningUp, onClos
     (getting ?? (
       <ComparePage {...bar} menu={actions}>
         <ComparePageText alert>{t('compare.missing')}</ComparePageText>
-        {moves.length > 0 ? <ComparePageText>{t('compare.missingMoves')}</ComparePageText> : null}
-        <Button title={t('compare.pickAgain')} onPress={pick} />
+        {borrowed ? (
+          <ComparePageText>{t('archiveCompare.missing')}</ComparePageText>
+        ) : (
+          <>
+            {moves.length > 0 ? <ComparePageText>{t('compare.missingMoves')}</ComparePageText> : null}
+            <Button title={t('compare.pickAgain')} onPress={pick} />
+          </>
+        )}
       </ComparePage>
     ))
   );

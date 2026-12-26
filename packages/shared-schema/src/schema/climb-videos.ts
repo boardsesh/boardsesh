@@ -32,8 +32,8 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     canPost: Boolean!
     canWatch: Boolean!
     """
-    Comments on videos are on for this viewer. Signed out they can be read and not
-    written. Whoever writes one has to accept the rules first, as for a video.
+    The same as canWatch: whoever can watch has the comments. Signed out they can be read
+    and not written. Whoever writes one has to accept the rules first, as for a video.
     """
     commentsOpen: Boolean!
     "Whether they accepted the rules for videos that count now."
@@ -68,6 +68,12 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     request saves it, and setClimbVideoBoard changes it.
     """
     boardUuid: ID
+    """
+    The log the video goes on. The phone may name one that it hasn't sent yet. One that is
+    somebody else's or of another climb is swapped for the log that fits best, or for none.
+    Like the board it is no part of which video this is, and setClimbVideoLog changes it.
+    """
+    tickUuid: ID
   }
 
   "Where the parts go. The links work for a day and give access, so never save them."
@@ -153,6 +159,11 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     may still see that name. board is null then. setClimbVideoBoard takes it off.
     """
     namesLostBoard: Boolean!
+    """
+    The log it is on, when this viewer may read that log. Null without one, and for others
+    when its climber goes unnamed on that wall. The log and its videos share one thread.
+    """
+    logUuid: ID
     "Everyone who liked it. Like and unlike it with vote: entityType climb_video, the id, value 1."
     likeCount: Int!
     "Whether this viewer liked it. False signed out."
@@ -276,10 +287,12 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     deleteClimbVideo(id: ID!): Boolean!
     "Say on which board your video was filmed. Null, or a board that does not fit, leaves it out."
     setClimbVideoBoard(id: ID!, boardUuid: ID): ClimbVideo!
+    "Put your video on another log of yours of the same climb. CLIMB_VIDEO_LOG for any other log."
+    setClimbVideoLog(id: ID!, tickUuid: ID!): ClimbVideo!
     """
-    Take somebody's comment off your own video. Replies to it stay, under an empty place,
-    as when its writer deletes it. The writer isn't told. True again after that. NOT_FOUND
-    for a comment that isn't on a video of yours.
+    Take somebody's comment off your own video or your own log. Replies to it stay, under an
+    empty place, as when its writer deletes it. The writer isn't told. True again after that.
+    NOT_FOUND for a comment that is on neither.
     """
     removeCommentFromClimbVideo(commentUuid: ID!): Boolean!
   }

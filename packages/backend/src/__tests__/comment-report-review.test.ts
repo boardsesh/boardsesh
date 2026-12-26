@@ -191,7 +191,7 @@ describe('an answer', () => {
     // Also with the switches off, and for a video that is hidden meanwhile.
     vi.stubEnv('FEATURE_FLAG_OVERRIDES', '');
     await expect(world.resolve({ commentUuid: rude.uuid, decision: 'REMOVE', upTo })).resolves.toBe(true);
-    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-watching,climb-video-comments');
+    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-watching');
 
     for (const reader of [viewer(author), viewer(world.people.owner), signedOut()]) {
       await expect(world.read(reader, on, answered.uuid)).resolves.toEqual([]);

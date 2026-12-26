@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { parseSetCookie } from 'cookie';
+import { isAuthErrorCode, isRedirect, replaceErrorDestination } from '@/app/lib/auth/auth-error-code';
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from '@/app/lib/i18n/config';
 import {
   MAX_PARTNER_QUERY_LENGTH,
@@ -43,14 +44,6 @@ import {
  * Only that page's path is ever written, never another origin.
  */
 
-/** NextAuth's error hops and the two pages they end on (`pages.signIn`, `pages.error`). */
-const ERROR_DESTINATIONS: ReadonlySet<string> = new Set([
-  '/api/auth/error',
-  '/api/auth/signin',
-  '/auth/login',
-  '/auth/error',
-]);
-
 const CALLBACK_URL_COOKIE_NAMES: readonly string[] = ['__Secure-next-auth.callback-url', 'next-auth.callback-url'];
 /** `scopedWebOAuthCookies` in web-oauth-continuation.server.ts: `<name>.<32 hex>`. */
 const FLOW_SCOPE = /^[a-f0-9]{32}$/;
@@ -62,8 +55,7 @@ const FLOW_END = /^(?:\/[A-Za-z-]{2,5})?\/api\/auth\/callback\/[^/]+\/?$/;
 const LOCALE_SEGMENTS = SUPPORTED_LOCALES.filter((locale) => locale !== DEFAULT_LOCALE);
 const PARTNER_SIGN_IN_PATHNAME = new RegExp(`^(?:/(?:${LOCALE_SEGMENTS.join('|')}))?${PARTNER_SIGN_IN_PATH}$`);
 
-/** NextAuth's codes are words; anything else is passed on as its generic failure. */
-const ERROR_CODE = /^[A-Za-z]{1,64}$/;
+/** Anything but a code word is passed on as NextAuth's generic failure. */
 const GENERIC_ERROR_CODE = 'OAuthCallback';
 
 /** Only parses: tells a relative path from an absolute URL without trusting either. */
@@ -271,22 +263,6 @@ export async function readSignInStartCallbackUrl(request: NextRequest): Promise<
   return typeof callbackUrl === 'string' && callbackUrl ? callbackUrl : null;
 }
 
-/** An error destination NextAuth names, or null. */
-function errorDestination(target: string | null): URL | null {
-  if (!target) {
-    return null;
-  }
-  try {
-    const destination = new URL(target, PARSING_ORIGIN);
-    if (!ERROR_DESTINATIONS.has(destination.pathname)) {
-      return null;
-    }
-    return destination.searchParams.has(SIGN_IN_ERROR_PARAMETER) ? destination : null;
-  } catch {
-    return null;
-  }
-}
-
 /** The partner page path to send the browser to instead, with the error code. */
 function partnerReturnFor(destination: URL, callbackUrl: string | null): string | null {
   const partnerReturn = partnerSignInReturnPath(callbackUrl);
@@ -295,20 +271,8 @@ function partnerReturnFor(destination: URL, callbackUrl: string | null): string 
   }
   const errorCode = destination.searchParams.get(SIGN_IN_ERROR_PARAMETER) ?? '';
   partnerReturn.searchParams.delete(SIGNED_IN_PARAMETER);
-  partnerReturn.searchParams.set(SIGN_IN_ERROR_PARAMETER, ERROR_CODE.test(errorCode) ? errorCode : GENERIC_ERROR_CODE);
+  partnerReturn.searchParams.set(SIGN_IN_ERROR_PARAMETER, isAuthErrorCode(errorCode) ? errorCode : GENERIC_ERROR_CODE);
   return `${partnerReturn.pathname}${partnerReturn.search}`;
-}
-
-async function jsonBody(response: Response): Promise<Record<string, unknown> | null> {
-  if (!/^application\/json(?:\s*;|$)/i.test(response.headers.get('Content-Type') ?? '')) {
-    return null;
-  }
-  try {
-    const body: unknown = await response.clone().json();
-    return typeof body === 'object' && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -325,34 +289,12 @@ export async function withPartnerSignInFailureReturn(
     return response;
   }
 
-  if (response.status >= 300 && response.status < 400) {
-    const destination = errorDestination(response.headers.get('Location'));
-    if (!destination) {
-      return response;
-    }
+  return replaceErrorDestination(response, (destination, target) => {
     const partnerPath = partnerReturnFor(destination, flowCallbackUrl(request, response, leg, startCallbackUrl));
-    if (!partnerPath) {
-      return response;
+    if (!partnerPath || isRedirect(response)) {
+      return partnerPath;
     }
-    const headers = new Headers(response.headers);
-    headers.set('Location', partnerPath);
-    return new Response(null, { status: response.status, headers });
-  }
-
-  // A sign-in start the browser called with `json: true` answers `{ url }`.
-  const body = await jsonBody(response);
-  const url = typeof body?.url === 'string' ? body.url : null;
-  const destination = errorDestination(url);
-  if (!body || !url || !destination) {
-    return response;
-  }
-  const partnerPath = partnerReturnFor(destination, flowCallbackUrl(request, response, leg, startCallbackUrl));
-  if (!partnerPath) {
-    return response;
-  }
-  const headers = new Headers(response.headers);
-  headers.delete('Content-Length');
-  // Absolute, on the origin NextAuth itself named: next-auth/react parses it with `new URL`.
-  const absolute = new URL(partnerPath, URL.canParse(url) ? url : request.url);
-  return Response.json({ ...body, url: absolute.href }, { status: response.status, headers });
+    // Absolute, on the origin NextAuth itself named: next-auth/react parses it with `new URL`.
+    return new URL(partnerPath, URL.canParse(target) ? target : request.url).href;
+  });
 }

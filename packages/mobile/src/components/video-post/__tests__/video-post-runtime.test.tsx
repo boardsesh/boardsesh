@@ -80,6 +80,7 @@ describe('VideoPostRuntime', () => {
       ['climbVideos'],
       ['userVideos'],
       ['climbVideoFeed'],
+      ['logExtras'],
     ]);
     view?.unmount();
     expect(queue.listeners.size).toBe(0);

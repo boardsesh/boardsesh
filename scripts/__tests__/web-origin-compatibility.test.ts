@@ -255,6 +255,27 @@ describe('web origin compatibility', () => {
     },
   );
 
+  it('sends a lost request to the website again, and never one to the platform', async () => {
+    const answers = requests(snapshot());
+    let healthReads = 0;
+    const fetchImpl = vi.fn<RetainedAssetFetch>(async (input, init) => {
+      if (new URL(input).pathname === '/api/health' && ++healthReads < 6) {
+        throw new TypeError('fetch failed');
+      }
+      return answers(input, init);
+    });
+    const retry = { attempts: 6, pauseMs: 0 };
+    await expect(checkWebOriginCompatibility({ ...options, fetchImpl, retry })).resolves.toEqual({
+      deploymentId,
+      release,
+    });
+    expect(healthReads).toBe(7);
+
+    const offline = vi.fn<RetainedAssetFetch>().mockRejectedValue(new TypeError('fetch failed'));
+    await expect(checkWebOriginCompatibility({ ...options, fetchImpl: offline, retry })).rejects.toThrow();
+    expect(offline).toHaveBeenCalledTimes(1);
+  });
+
   it('fences a stale previous ID even when platform and health agree', async () => {
     const fetchImpl = requests(snapshot());
     await expect(checkWebOriginCompatibility({ ...options, fetchImpl, expectedDeploymentId: otherId })).rejects.toThrow(

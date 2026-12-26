@@ -1143,6 +1143,14 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: vp test run --project scripts scripts/__tests__/better-auth-boundary.test.ts scripts/__tests__/ci-auth-mirror-workflow.test.ts scripts/__tests__/ci-auth-web-proof-workflow.test.ts scripts/__tests__/ci-auth-compatibility-workflow.test.ts scripts/__tests__/ci-credential-writer-workflow.test.ts scripts/__tests__/ci-auth-fence-workflow.test.ts --maxWorkers=2 --reporter=agent
 
+      # No path gate and no `--changed`, for the same reason as the step above:
+      # this spec also finds its files with `git ls-files`. #9238 added three web
+      # tests that name next-auth, went green here and turned main red.
+      - name: next-auth-ratchet (no new file references NextAuth)
+        id: next-auth-ratchet
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: vp test run --project scripts scripts/__tests__/next-auth-import-ratchet.test.ts --reporter=agent
+
       # Last on purpose: `vp run codegen` rewrites generated files in the
       # working tree, and no earlier guard should see that.
       #
@@ -1626,13 +1634,13 @@ jobs:
     # sharedDeps filter note in the `changes` job before narrowing that gate.
     if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.sharedDeps == 'true' || needs.changes.outputs.rootCi == 'true'
     runs-on: ubuntu-latest
-    # A complete 12,543-case backend run took 25m17s before its 2m12s
-    # serial pass. PRs run as ONE shard, so a PR touching @boardsesh/db or
-    # shared packages runs the whole suite there: 17,376 cases took 35m50s
-    # before the serial pass on 2026-12-15 (#8771) and hit the old 40-minute
-    # cap. Keep bounded runner/setup variance here; compatibility proofs
-    # have their own independent job below.
-    timeout-minutes: 55
+    # PRs run as ONE shard, so a PR touching the GraphQL server, @boardsesh/db
+    # or shared packages runs the whole suite there: 17,376 cases took 35m50s
+    # on 2026-12-15 (#8771). On 2026-12-25 about 20,900 took 54 minutes, and
+    # the next run of the same PR (#9255) hit the old 55-minute cap in its
+    # serial pass. Main uses two shards; do that for PRs too before raising
+    # this again. Compatibility proofs have their own independent job below.
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       max-parallel: ${{ github.event_name == 'pull_request' && 1 || 2 }}

@@ -10,6 +10,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 
+vi.mock('../logbook/OwnLogVideos', () => import('../../../../test/log-videos-stub'));
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode } & Record<string, unknown>) => createElement('div', null, children),
   ActivityIndicator: () => createElement('i', null),
@@ -73,6 +74,7 @@ describe('LogbookSection for a signed-out reader', () => {
     const { container } = render(
       createElement(LogbookSection, {
         climbUuid: 'climb-1',
+        climbName: 'Slow Burn',
         boardName: 'kilter',
         layoutId: 1,
         angle: 40,
@@ -94,6 +96,7 @@ describe('LogbookSection for a signed-out reader', () => {
     const { container } = render(
       createElement(LogbookSection, {
         climbUuid: 'climb-1',
+        climbName: 'Slow Burn',
         boardName: 'kilter',
         layoutId: 1,
         angle: 40,
@@ -115,6 +118,7 @@ describe('LogbookSection for a signed-out reader', () => {
     const { container } = render(
       createElement(LogbookSection, {
         climbUuid: 'climb-1',
+        climbName: 'Slow Burn',
         boardName: 'kilter',
         layoutId: 1,
         angle: 40,

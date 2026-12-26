@@ -78,6 +78,7 @@ function Page({ isMirror, old }: { isMirror: boolean; old: boolean | undefined }
     line: null,
     place: null,
     isOverClimb: false,
+    later: null,
     look: { did: () => {} },
     dismiss: async () => ({ status: 'dismissed' }),
     onClose: () => {},

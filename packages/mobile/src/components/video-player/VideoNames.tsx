@@ -12,6 +12,7 @@ import { COMPARE_TEXT_SCALE } from '../video-compare/compare-styles';
 import { CompareText } from '../video-compare/CompareText';
 import { overVideo } from './over-video';
 import { UNDER_NAMES } from './page-layout';
+import { SavedLine, type SavedLineProps } from './SavedLine';
 
 const GAP = spacing[1];
 /** Air above and below the line of the climb. */
@@ -32,6 +33,8 @@ export type VideoNamesProps = {
   climbName: string | null;
   /** "V6 · 40°". It never gets shorter: the name of the climb does. */
   climbLine: string | null;
+  /** Who can watch it, for its own climber, when that is not everyone. */
+  audience?: string | null;
   /** Null where nothing can be done with the climb, and then its line is only words. */
   onOpenClimb: (() => void) | null;
   /** The board and its gym, or only the type of board. */
@@ -47,6 +50,8 @@ export type VideoNamesProps = {
   action?: Pick<ButtonProps, 'title' | 'onPress'> | null;
   /** Someone else to follow, in the same spot. */
   follow?: ReactNode;
+  /** News about the climb. It is on top because the names stand on the bottom: nothing moves when it comes or goes. */
+  saved?: SavedLineProps | null;
 };
 
 /** On the video at the bottom: who is climbing, on what, and where. */
@@ -55,6 +60,7 @@ export function VideoNames({
   face,
   climbName,
   climbLine,
+  audience,
   onOpenClimb,
   place,
   gym,
@@ -63,6 +69,7 @@ export function VideoNames({
   isWrong = false,
   action,
   follow,
+  saved,
 }: VideoNamesProps) {
   const { t } = useTranslation('video');
   const where = line ? null : place;
@@ -99,6 +106,7 @@ export function VideoNames({
   );
   return (
     <View style={styles.names}>
+      {saved ? <SavedLine {...saved} /> : null}
       <View style={styles.climber}>
         <View style={styles.who}>
           <Avatar uri={face.avatarUrl} name={face.name} size={32} />
@@ -129,7 +137,7 @@ export function VideoNames({
         <PressableSurface
           onPress={onOpenClimb}
           feedback="opacity"
-          hitSlop={{ top: spacing[2] + CLIMB_AIR, bottom: gymThere ? 0 : UP_TO_CLIMB }}
+          hitSlop={{ top: spacing[2] + CLIMB_AIR, bottom: gymThere && !audience ? 0 : UP_TO_CLIMB }}
           accessibilityRole="button"
           accessibilityLabel={spokenClimb}
           style={styles.climb}
@@ -142,11 +150,18 @@ export function VideoNames({
           {climb}
         </View>
       )}
+      {audience ? (
+        <View style={styles.onlyWords}>
+          <CompareText variant="footnote" color={storyColors.progress} style={overVideo.words}>
+            {audience}
+          </CompareText>
+        </View>
+      ) : null}
       {gymThere ? (
         <PressableSurface
           onPress={gymThere.onOpen}
           feedback="opacity"
-          hitSlop={{ top: UP_TO_CLIMB, bottom: UNDER_NAMES }}
+          hitSlop={{ top: audience ? 0 : UP_TO_CLIMB, bottom: UNDER_NAMES }}
           accessibilityRole="button"
           accessibilityLabel={t('player.openGym', { gym: gymThere.name })}
           accessibilityValue={{ text: where ?? '' }}

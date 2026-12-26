@@ -17,6 +17,7 @@ import { rowsFromResult } from '@boardsesh/db/client';
 import { requireAuthenticated, validateInput, resolveClimbNoMatch } from '../shared/helpers';
 import { fetchOwnerBoards, toTickBoardCandidate } from '../shared/render-board';
 import { resolveRenderBoard, type RenderBoardCandidate } from '@boardsesh/board-config';
+import { logTotals } from '../../../services/hosted-beta/thread-totals';
 import { boardseshDifficultyExpr, boardseshConfidenceExpr, boardseshGradeTickJoin } from '../shared/sql-expressions';
 import { ActivityFeedInputSchema } from '../../../validation/schemas';
 import { encodeOffsetCursor, decodeOffsetCursor } from '../../../utils/feed-cursor';
@@ -313,10 +314,8 @@ export async function getSessionFeed(
             db.total_sends,
             db.total_flashes,
             db.total_attempts,
-            COALESCE(vc.score, 0) AS vote_score,
-            COALESCE(vc.upvotes, 0) AS vote_up,
-            COALESCE(vc.downvotes, 0) AS vote_down,
-            COALESCE(cc.comment_count, 0) AS comment_count,
+            -- The highlight is a log, whose likes and comments are read for the page (logTotals).
+            0 AS vote_score, 0 AS vote_up, 0 AS vote_down, 0 AS comment_count,
             db.user_id AS daily_user_id,
             db.day::text AS daily_date,
             COALESCE(up.display_name, u.name) AS daily_display_name,
@@ -328,14 +327,6 @@ export async function getSessionFeed(
           INNER JOIN daily_hardest dh ON dh.user_id = db.user_id AND dh.day = db.day
           LEFT JOIN users u ON u.id = db.user_id
           LEFT JOIN user_profiles up ON up.user_id = db.user_id
-          LEFT JOIN vote_counts vc
-            ON vc.entity_type = 'tick' AND vc.entity_id = dh.uuid
-          LEFT JOIN (
-            SELECT entity_id, COUNT(*) AS comment_count
-            FROM comments
-            WHERE entity_type = 'tick' AND deleted_at IS NULL AND ${commentPrivacyCondition(ctx?.userId)}
-            GROUP BY entity_id
-          ) cc ON cc.entity_id = dh.uuid
         ),
         `
       : sql``;
@@ -471,7 +462,7 @@ export async function getSessionFeed(
       `),
     );
   } catch (err) {
-    logger.error('[sessionGroupedFeed] SQL error:', err);
+    logger.error('[sessionGroupedFeed] The query failed'); // mask-error.ts reports the error itself.
     throw err;
   }
 
@@ -572,8 +563,14 @@ export async function getSessionFeed(
     sessionsCoMemberIds(coMemberRows, viewerUserId),
   ]);
 
+  const highlightTotals = await logTotals(
+    resultRows.flatMap((row) => row.highlight_tick_uuid ?? []),
+    viewerUserId,
+    { ownLike: false },
+  );
   const sessions: SessionFeedItem[] = await Promise.all(
     resultRows.map(async (row, rowIndex) => {
+      const highlight = highlightTotals.get(row.highlight_tick_uuid ?? '');
       const coMember = (userId: string | null | undefined) => !!userId && coMemberIdRows[rowIndex].has(userId);
       const namedOnBoard = (userId: string | null | undefined) =>
         !!userId && (!anonymousOnBoardRows[rowIndex]?.has(userId) || coMember(userId));
@@ -695,10 +692,10 @@ export async function getSessionFeed(
         durationMinutes,
         goal: isDailyHighlight ? null : sessionMeta?.goal || null,
         notes: isDailyHighlight ? null : sessionMeta?.notes || null,
-        upvotes: Number(row.vote_up),
-        downvotes: Number(row.vote_down),
-        voteScore: Number(row.vote_score),
-        commentCount: Number(row.comment_count),
+        upvotes: highlight?.upvotes ?? Number(row.vote_up),
+        downvotes: highlight?.downvotes ?? Number(row.vote_down),
+        voteScore: highlight ? highlight.upvotes - highlight.downvotes : Number(row.vote_score),
+        commentCount: highlight?.commentCount ?? Number(row.comment_count),
       };
     }),
   );
@@ -929,17 +926,7 @@ export const sessionFeedQueries = {
           );
     const readableTickIds = new Set(readableTickRows.map((row) => row.uuid));
     const noteReadableTickIds = new Set(readableTickRows.filter((row) => row.noteReadable).map((row) => row.uuid));
-    const tickVoteCounts =
-      tickUuids.length > 0
-        ? await dbRead
-            .select({
-              entityId: dbSchema.voteCounts.entityId,
-              upvotes: sql<number>`COALESCE(${dbSchema.voteCounts.upvotes}, 0)`,
-            })
-            .from(dbSchema.voteCounts)
-            .where(and(eq(dbSchema.voteCounts.entityType, 'tick'), inArray(dbSchema.voteCounts.entityId, tickUuids)))
-        : [];
-    const tickVoteMap = new Map(tickVoteCounts.map((v) => [v.entityId, Number(v.upvotes)]));
+    const tickTotals = await logTotals([...readableTickIds], viewerUserId, { ownLike: false, comments: false });
 
     // Batch-fetch the beta videos attached to THIS session's own ticks in one
     // query, keyed by tickUuid so each tick reads an O(1) Map entry. Scoped by
@@ -993,7 +980,7 @@ export const sessionFeedQueries = {
         frames: row.frames || null,
         setterUsername: row.setterUsername || null,
         climbedAt: row.tick.climbedAt,
-        upvotes: tickVoteMap.get(row.tick.uuid) ?? 0,
+        upvotes: tickTotals.get(row.tick.uuid)?.upvotes ?? 0,
         totalAttempts: null,
         boardseshDifficulty: row.boardseshDifficulty == null ? null : Number(row.boardseshDifficulty),
         boardseshConfidence: toConfidenceTier(row.boardseshConfidence),

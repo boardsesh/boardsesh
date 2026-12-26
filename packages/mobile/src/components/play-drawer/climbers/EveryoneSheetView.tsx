@@ -55,6 +55,7 @@ export type EveryoneSheetViewProps = {
   onToggleFilter: (filter: keyof EveryoneFilters) => void;
   onPressEntry: (entry: ClimberEntry) => void;
   renderSocial?: (entry: ClimberEntry) => ReactNode;
+  renderVideos?: (entry: ClimberEntry) => ReactNode;
   renderFollow?: (entry: ClimberEntry) => ReactNode;
   onEndReached: () => void;
   onLoadMore: () => void;
@@ -91,6 +92,7 @@ export const EveryoneSheetView = forwardRef<ManagedSheetHandle, EveryoneSheetVie
     onToggleFilter,
     onPressEntry,
     renderSocial,
+    renderVideos,
     renderFollow,
     onEndReached,
     onLoadMore,
@@ -139,6 +141,7 @@ export const EveryoneSheetView = forwardRef<ManagedSheetHandle, EveryoneSheetVie
               noteLines={NOTE_LINES}
               onPress={onPressEntry}
               renderSocial={renderSocial}
+              renderVideos={renderVideos}
               renderFollow={renderFollow}
             />
           );
@@ -152,6 +155,7 @@ export const EveryoneSheetView = forwardRef<ManagedSheetHandle, EveryoneSheetVie
       onPressEntry,
       renderFollow,
       renderSocial,
+      renderVideos,
       systemColors.secondaryLabel,
       systemColors.separator,
       t,

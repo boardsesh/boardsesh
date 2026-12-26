@@ -2551,6 +2551,11 @@ export type ClimbVideo = {
   /** Everyone who liked it. Like and unlike it with vote: entityType climb_video, the id, value 1. */
   likeCount: Scalars['Int']['output'];
   /**
+   * The log it is on, when this viewer may read that log. Null without one, and for others
+   * when its climber goes unnamed on that wall. The log and its videos share one thread.
+   */
+  logUuid?: Maybe<Scalars['ID']['output']>;
+  /**
    * Only ever true on your own: it names a board that you can't open any more, and others
    * may still see that name. board is null then. setClimbVideoBoard takes it off.
    */
@@ -2582,8 +2587,8 @@ export type ClimbVideoAccess = {
   canPost: Scalars['Boolean']['output'];
   canWatch: Scalars['Boolean']['output'];
   /**
-   * Comments on videos are on for this viewer. Signed out they can be read and not
-   * written. Whoever writes one has to accept the rules first, as for a video.
+   * The same as canWatch: whoever can watch has the comments. Signed out they can be read
+   * and not written. Whoever writes one has to accept the rules first, as for a video.
    */
   commentsOpen: Scalars['Boolean']['output'];
   /** An admin stopped this climber posting. canPost is false too. */
@@ -7407,6 +7412,30 @@ export type LiveSessionUser = {
 
 export type LocationSyncEntityType = 'BOARD' | 'GYM';
 
+/** The likes, comments and videos of one log, for this viewer. */
+export type LogExtras = {
+  __typename?: 'LogExtras';
+  /**
+   * Who can read the log and watch its videos, with the climber's default when the log has
+   * no audience of its own. Null for everybody but its own climber.
+   */
+  audience?: Maybe<PrivacyAudience>;
+  /** Comments and replies on the log and its videos that this viewer can read. */
+  commentCount: Scalars['Int']['output'];
+  /** Climbers who liked the log or a video on it, each counted once. */
+  likeCount: Scalars['Int']['output'];
+  tickUuid: Scalars['ID']['output'];
+  /**
+   * How many posted videos are on it. For its own climber: in any state, and also when
+   * they can't watch, because deleting the log can take these down.
+   */
+  videoCount: Scalars['Int']['output'];
+  /** The newest first, at most 10. Empty for whoever can't watch. */
+  videos: Array<ClimbVideo>;
+  /** Whether this viewer liked either. False signed out. */
+  viewerLiked: Scalars['Boolean']['output'];
+};
+
 /**
  * The imported part of one brand's logbook, for the arrival replay. Every number
  * counts imported ticks only (not ticks logged in Boardsesh).
@@ -7947,7 +7976,7 @@ export type Mutation = {
    * gym on a system-owned wall, or a global admin, who must be able to read it.
    */
   deleteSprayWall: Scalars['Boolean']['output'];
-  /** Delete a tick (climb attempt record). Only the owner can delete. */
+  /** Delete a tick. Only the owner can. Its climb videos stay up unless withVideos is true: tell the climber first. */
   deleteTick: Scalars['Boolean']['output'];
   /**
    * Remove a board from this gym's listing. Gated on edit access to the gym, and
@@ -8238,9 +8267,9 @@ export type Mutation = {
   /** Take somebody's video off your Spraywall for good. Also true when it is off already. */
   removeClimbVideoFromWall: Scalars['Boolean']['output'];
   /**
-   * Take somebody's comment off your own video. Replies to it stay, under an empty place,
-   * as when its writer deletes it. The writer isn't told. True again after that. NOT_FOUND
-   * for a comment that isn't on a video of yours.
+   * Take somebody's comment off your own video or your own log. Replies to it stay, under an
+   * empty place, as when its writer deletes it. The writer isn't told. True again after that.
+   * NOT_FOUND for a comment that is on neither.
    */
   removeCommentFromClimbVideo: Scalars['Boolean']['output'];
   /** Only while the category is draft or ready. */
@@ -8591,6 +8620,8 @@ export type Mutation = {
   setClimbFromLedPositions: ClimbMatchResult;
   /** Say on which board your video was filmed. Null, or a board that does not fit, leaves it out. */
   setClimbVideoBoard: ClimbVideo;
+  /** Put your video on another log of yours of the same climb. CLIMB_VIDEO_LOG for any other log. */
+  setClimbVideoLog: ClimbVideo;
   /** Gives back all three as they are now. What is in the inbox already stays. */
   setClimbVideoNotificationSettings: ClimbVideoNotificationSettings;
   /** For admins. Stop a climber posting videos, or allow it again. Videos that are up stay up. */
@@ -9299,6 +9330,7 @@ export type MutationDeleteSprayWallArgs = {
 /** Root mutation type for all write operations. */
 export type MutationDeleteTickArgs = {
   uuid: Scalars['ID']['input'];
+  withVideos?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 /** Root mutation type for all write operations. */
@@ -10039,6 +10071,12 @@ export type MutationSetClimbFromLedPositionsArgs = {
 export type MutationSetClimbVideoBoardArgs = {
   boardUuid?: InputMaybe<Scalars['ID']['input']>;
   id: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetClimbVideoLogArgs = {
+  id: Scalars['ID']['input'];
+  tickUuid: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -11526,6 +11564,12 @@ export type PostClimbVideoInput = {
   id: Scalars['ID']['input'];
   isMirror: Scalars['Boolean']['input'];
   muted: Scalars['Boolean']['input'];
+  /**
+   * The log the video goes on. The phone may name one that it hasn't sent yet. One that is
+   * somebody else's or of another climb is swapped for the log that fits best, or for none.
+   * Like the board it is no part of which video this is, and setClimbVideoLog changes it.
+   */
+  tickUuid?: InputMaybe<Scalars['ID']['input']>;
   /** Null is the end of the clip. */
   trimEndMs?: InputMaybe<Scalars['Int']['input']>;
   /** Null is the start of the clip. */
@@ -12987,6 +13031,11 @@ export type Query = {
    * Requires authentication.
    */
   isFollowing: Scalars['Boolean']['output'];
+  /**
+   * One read for a page of logs, at most 100. One this viewer can't read is left out, and
+   * never says why. Signed out it works for logs that everybody can read.
+   */
+  logExtras: Array<LogExtras>;
   /** The imported part of one brand's logbook. Null when signed out or nothing was imported for it. */
   logbookArrival?: Maybe<LogbookArrival>;
   /**
@@ -14317,6 +14366,11 @@ export type QueryIntegrationSessionPreviewArgs = {
 /** Root query type for all read operations. */
 export type QueryIsFollowingArgs = {
   userId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryLogExtrasArgs = {
+  tickUuids: Array<Scalars['ID']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -20162,6 +20216,7 @@ export type ResolversTypes = ResolversObject<{
   LiveSessionReason: LiveSessionReason;
   LiveSessionUser: ResolverTypeWrapper<LiveSessionUser>;
   LocationSyncEntityType: LocationSyncEntityType;
+  LogExtras: ResolverTypeWrapper<LogExtras>;
   LogbookArrival: ResolverTypeWrapper<LogbookArrival>;
   LogbookArrivalGradeCount: ResolverTypeWrapper<LogbookArrivalGradeCount>;
   LogbookImportAudience: LogbookImportAudience;
@@ -21015,6 +21070,7 @@ export type ResolversParentTypes = ResolversObject<{
   LiveSessionBoard: LiveSessionBoard;
   LiveSessionClimb: LiveSessionClimb;
   LiveSessionUser: LiveSessionUser;
+  LogExtras: LogExtras;
   LogbookArrival: LogbookArrival;
   LogbookArrivalGradeCount: LogbookArrivalGradeCount;
   LogbookImportOffer: LogbookImportOffer;
@@ -22867,6 +22923,7 @@ export type ClimbVideoResolvers<
   isMirror?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   layoutId?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   likeCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  logUuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
   namesLostBoard?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   postedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   posterUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -25451,6 +25508,20 @@ export type LiveSessionUserResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type LogExtrasResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['LogExtras'] = ResolversParentTypes['LogExtras'],
+> = ResolversObject<{
+  audience?: Resolver<Maybe<ResolversTypes['PrivacyAudience']>, ParentType, ContextType>;
+  commentCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  likeCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  tickUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  videoCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  videos?: Resolver<Array<ResolversTypes['ClimbVideo']>, ParentType, ContextType>;
+  viewerLiked?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type LogbookArrivalResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['LogbookArrival'] = ResolversParentTypes['LogbookArrival'],
@@ -26813,6 +26884,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationSetClimbVideoBoardArgs, 'id'>
+  >;
+  setClimbVideoLog?: Resolver<
+    ResolversTypes['ClimbVideo'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSetClimbVideoLogArgs, 'id' | 'tickUuid'>
   >;
   setClimbVideoNotificationSettings?: Resolver<
     ResolversTypes['ClimbVideoNotificationSettings'],
@@ -29159,6 +29236,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QueryIsFollowingArgs, 'userId'>
+  >;
+  logExtras?: Resolver<
+    Array<ResolversTypes['LogExtras']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryLogExtrasArgs, 'tickUuids'>
   >;
   logbookArrival?: Resolver<
     Maybe<ResolversTypes['LogbookArrival']>,
@@ -32210,6 +32293,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   LiveSessionBoard?: LiveSessionBoardResolvers<ContextType>;
   LiveSessionClimb?: LiveSessionClimbResolvers<ContextType>;
   LiveSessionUser?: LiveSessionUserResolvers<ContextType>;
+  LogExtras?: LogExtrasResolvers<ContextType>;
   LogbookArrival?: LogbookArrivalResolvers<ContextType>;
   LogbookArrivalGradeCount?: LogbookArrivalGradeCountResolvers<ContextType>;
   LogbookImportOffer?: LogbookImportOfferResolvers<ContextType>;

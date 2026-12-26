@@ -1,0 +1,198 @@
+import { readClip, type Attempt, type AttemptQuery, type Clip, type ProjectKey, type ProjectUsage } from './types';
+
+type Bind = string | number | null;
+export type CatalogDb = {
+  getFirstSync<Result>(sql: string, params: Bind[]): Result | null;
+  execAsync(sql: string): Promise<void>;
+  runAsync(sql: string, params: Bind[]): Promise<unknown>;
+  getFirstAsync<Result>(sql: string, params: Bind[]): Promise<Result | null>;
+  getAllAsync<Result>(sql: string, params: Bind[]): Promise<Result[]>;
+};
+
+// Index immutable JSON fields. Replacing one payload updates all indexes in the same statement.
+const SCHEMA = `
+BEGIN IMMEDIATE;
+CREATE TABLE IF NOT EXISTS clips (
+ id TEXT PRIMARY KEY NOT NULL,
+ payload TEXT NOT NULL,
+ revision INTEGER NOT NULL,
+ state TEXT NOT NULL CHECK(state IN ('importing','ready','remote','missing','removing','evicting')),
+ digest TEXT,
+ synced INTEGER,
+ board TEXT AS (json_extract(payload,'$.boardName')) STORED,
+ climb TEXT AS (json_extract(payload,'$.climbUuid')) STORED,
+ tick TEXT AS (json_extract(payload,'$.tickUuid')),
+ filmed INTEGER AS (json_extract(payload,'$.recordedAt')),
+ angle REAL AS (json_extract(payload,'$.angle')),
+ ordinal INTEGER AS (json_extract(payload,'$.attemptNumber')),
+ bytes INTEGER AS (json_extract(payload,'$.bytes')) STORED,
+ sent INTEGER AS (json_extract(payload,'$.outcome')='send') STORED
+);
+CREATE INDEX IF NOT EXISTS project ON clips(board,climb,filmed DESC,id DESC);
+CREATE INDEX IF NOT EXISTS by_tick ON clips(board,climb,tick,filmed DESC,id DESC);
+CREATE INDEX IF NOT EXISTS by_angle ON clips(board,climb,angle,filmed DESC,id DESC);
+CREATE INDEX IF NOT EXISTS by_attempt ON clips(board,climb,ordinal);
+CREATE INDEX IF NOT EXISTS by_state ON clips(state);
+CREATE TABLE IF NOT EXISTS preferences(key TEXT PRIMARY KEY, setting TEXT NOT NULL);
+PRAGMA user_version=1;
+COMMIT;`;
+
+export type RecordState = 'importing' | 'ready' | 'missing' | 'remote' | 'removing' | 'evicting';
+export type ClipRow = {
+  payload: string;
+  revision: number;
+  state: RecordState;
+  digest: string | null;
+  synced: number | null;
+};
+const fields = 'payload,revision,state,digest,synced';
+const visible = "state IN ('ready','remote','missing')";
+export const parseRow = (row: ClipRow): Attempt => ({
+  ...readClip(JSON.parse(row.payload)),
+  local: row.state === 'ready',
+  cloud: row.synced !== null,
+  ...(row.synced === null && row.digest !== null ? { transferPending: true } : {}),
+  ...(row.state === 'ready' && row.synced === row.revision ? { canEvict: true } : {}),
+});
+
+export class Catalog {
+  constructor(readonly db: CatalogDb) {}
+
+  async initialize(ownerKey: string) {
+    const version = await this.db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', []);
+    if (version?.user_version === 0) {
+      await this.db.execAsync(SCHEMA);
+    } else if (version?.user_version !== 1) {
+      throw new Error('Unknown archive version');
+    }
+    await this.db.runAsync("INSERT OR IGNORE INTO preferences VALUES('owner',?)", [ownerKey]);
+    if ((await this.setting('owner')) !== ownerKey) {
+      throw new Error('Archive unavailable');
+    }
+    // Additive to v1 so an older app can still read its library. Inbox files are
+    // invisible to project cleanup and personal sync until a review is committed.
+    // Both tables use the same movie path. Reserve inbox IDs even when a cloud
+    // restore supplies the UUID (including a case change on iOS).
+    await this.db.execAsync(`CREATE TABLE IF NOT EXISTS review (
+      id TEXT PRIMARY KEY NOT NULL,
+      filmedMs INTEGER,
+      addedAt INTEGER NOT NULL,
+      durationMs INTEGER NOT NULL,
+      width INTEGER NOT NULL,
+      height INTEGER NOT NULL,
+      bytes INTEGER NOT NULL,
+      outcome TEXT CHECK(outcome IN ('send','try')),
+      project TEXT,
+      state TEXT NOT NULL CHECK(state IN ('importing','ready','missing','removing'))
+    );
+    CREATE TRIGGER IF NOT EXISTS protect_review_movie BEFORE INSERT ON clips
+      WHEN EXISTS(SELECT 1 FROM review WHERE id=lower(NEW.id))
+      BEGIN SELECT RAISE(ABORT, 'Recording still in review'); END;
+    CREATE TRIGGER IF NOT EXISTS protect_filed_movie BEFORE INSERT ON review
+      WHEN EXISTS(SELECT 1 FROM clips WHERE id=NEW.id)
+      BEGIN SELECT RAISE(ABORT, 'Recording already filed'); END;`);
+  }
+
+  async setting(key: string) {
+    return (await this.db.getFirstAsync<{ setting: string }>('SELECT setting FROM preferences WHERE key=?', [key]))
+      ?.setting;
+  }
+
+  async list(query: AttemptQuery) {
+    const { boardName, climbUuid, tickUuid, angle, from, until, onlySends, limit = 50, offset = 0 } = query;
+    const where = [visible, 'board=?', 'climb=?'];
+    const params: Bind[] = [boardName, climbUuid];
+    if (tickUuid !== undefined) {
+      where.push('tick IS ?');
+      params.push(tickUuid);
+    }
+    if (angle !== undefined) {
+      where.push('angle=?');
+      params.push(angle);
+    }
+    if (from !== undefined) {
+      where.push('filmed>=?');
+      params.push(from);
+    }
+    if (until !== undefined) {
+      where.push('filmed<?');
+      params.push(until);
+    }
+    if (onlySends) {
+      where.push('sent=1');
+    }
+    const rows = await this.db.getAllAsync<ClipRow>(
+      `SELECT ${fields} FROM clips WHERE ${where.join(' AND ')} ORDER BY filmed DESC,id DESC LIMIT ? OFFSET ?`,
+      [...params, Math.max(1, Math.min(limit, 250)), Math.max(0, offset)],
+    );
+    return rows.map(parseRow);
+  }
+
+  async angles({ boardName, climbUuid }: ProjectKey) {
+    const rows = await this.db.getAllAsync<{ angle: number }>(
+      `SELECT DISTINCT angle FROM clips WHERE board=? AND climb=? AND ${visible} ORDER BY angle`,
+      [boardName, climbUuid],
+    );
+    return rows.map(({ angle }) => angle);
+  }
+
+  async nextNumber({ boardName, climbUuid }: ProjectKey) {
+    const last = await this.db.getFirstAsync<{ ordinal: number | null }>(
+      'SELECT MAX(ordinal) AS ordinal FROM clips WHERE board=? AND climb=?',
+      [boardName, climbUuid],
+    );
+    return (last?.ordinal ?? 0) + 1;
+  }
+
+  async byIds(ids: readonly string[]) {
+    const rows = await this.db.getAllAsync<ClipRow>(
+      `SELECT ${fields} FROM clips WHERE id IN (SELECT value FROM json_each(?)) AND ${visible}`,
+      [JSON.stringify(ids)],
+    );
+    return rows.map(parseRow);
+  }
+
+  find(id: string) {
+    return this.db.getFirstAsync<ClipRow>(`SELECT ${fields} FROM clips WHERE id=?`, [id]);
+  }
+
+  async stage(clip: Clip) {
+    await this.db.runAsync("INSERT INTO clips(id,payload,revision,state) VALUES (?,?,?,'importing')", [
+      clip.id,
+      JSON.stringify(readClip(clip)),
+      Date.now(),
+    ]);
+  }
+
+  async change(id: string, clip: Clip, revision: number) {
+    await this.db.runAsync(`UPDATE clips SET payload=?,revision=? WHERE id=? AND ${visible}`, [
+      JSON.stringify(readClip(clip)),
+      revision,
+      id,
+    ]);
+  }
+
+  async setState(id: string, state: RecordState) {
+    await this.db.runAsync('UPDATE clips SET state=? WHERE id=?', [state, id]);
+  }
+
+  pending() {
+    return this.db.getAllAsync<ClipRow>(
+      `SELECT ${fields} FROM clips WHERE state IN ('importing','removing','evicting')`,
+      [],
+    );
+  }
+
+  usage() {
+    return this.db.getAllAsync<ProjectUsage>(
+      `SELECT board AS boardName,climb AS climbUuid,
+      json_extract(payload,'$.climbName') AS climbName, COUNT(*) AS count,
+      SUM(CASE WHEN state='ready' THEN bytes ELSE 0 END) AS localBytes,
+      SUM(CASE WHEN synced IS NOT NULL THEN bytes ELSE 0 END) AS cloudBytes,
+      SUM(sent) AS sends,
+      SUM(CASE WHEN state='ready' AND synced=revision THEN bytes ELSE 0 END) AS reclaimable
+      FROM clips WHERE ${visible} GROUP BY board,climb ORDER BY localBytes DESC,board,climb`,
+      [],
+    );
+  }
+}

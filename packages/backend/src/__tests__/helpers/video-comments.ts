@@ -7,9 +7,8 @@ import { climbVideoQueries } from '../../graphql/resolvers/climb-videos';
 import { socialCommentMutations, socialCommentQueries } from '../../graphql/resolvers/social/comments';
 import { acceptRules } from '../../services/hosted-beta/rules';
 
-/** Comments on videos switched on for everybody, with everything else for videos. */
-export const switchCommentsOn = () =>
-  vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-posting,climb-video-watching,climb-video-comments');
+/** Videos switched on for everybody, and comments with them. */
+export const switchVideosOn = () => vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-posting,climb-video-watching');
 
 /** These people agreed to the rules for videos that count now. */
 export const agreeToRules = (userIds: string[]) =>

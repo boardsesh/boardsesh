@@ -83,6 +83,12 @@ function refetchIntervalOf(query: WsAuthQuery): number | false {
 /** The viewer whose ws-auth answered 401 once already while the session read kept it signed in. */
 let sessionEndedAskedFor: string | null = null;
 
+/** The climber the page shows as signed in. Known before their token is. */
+export function useSessionUserId(): string | null {
+  const { data: session } = useSession();
+  return session?.user?.id ?? null;
+}
+
 /**
  * Hook to get a WebSocket authentication token from the server.
  * Uses TanStack Query for deduplication and caching — all callers

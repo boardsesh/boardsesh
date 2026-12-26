@@ -1,6 +1,163 @@
 {
-  "generatedAt": "2026-12-25T14:01:01.843Z",
+  "generatedAt": "2026-12-26T09:04:46.922Z",
   "entries": [
+    {
+      "prNumber": 9294,
+      "category": "new",
+      "title": "Find likely sends on your iPhone and replay the last move.",
+      "mergedAt": "2026-12-26T08:35:59Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9294",
+      "body": "Confirm which climb was lit even if you logged it late.\nChoose the sends you want to post together and share individual clips to Instagram."
+    },
+    {
+      "prNumber": 9300,
+      "category": "new",
+      "title": "Tap a bse.sh link and the climb opens straight in the app",
+      "mergedAt": "2026-12-26T08:21:29Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9300"
+    },
+    {
+      "prNumber": 9304,
+      "category": "fixed",
+      "title": "Invitation links on www.boardsesh.com open again",
+      "mergedAt": "2026-12-26T08:21:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9304"
+    },
+    {
+      "prNumber": 9290,
+      "category": "new",
+      "title": "Import a whole session of videos without waiting for all of them. Your list opens right away, and each video shows up as soon as your phone has it ready.",
+      "mergedAt": "2026-12-26T05:04:53Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9290"
+    },
+    {
+      "prNumber": 9289,
+      "category": "new",
+      "title": "After you save imported videos, go straight to each climb's videos, and log a send you forgot with the date and tries already filled in. Saved a video under the wrong climb? Select it in My attempts and tap Change climb.",
+      "mergedAt": "2026-12-26T04:26:09Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9289"
+    },
+    {
+      "prNumber": 9288,
+      "category": "new",
+      "title": "Finished a session? Import your videos right from the summary and match them to what you climbed. Older sessions have the same button on their page, and your logbook is tidier: hold a log to attach videos to it.",
+      "mergedAt": "2026-12-26T04:26:00Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9288"
+    },
+    {
+      "prNumber": 9286,
+      "category": "new",
+      "title": "See every video of your session at once, sorted by climb. Switch a video between attempt and send with one tap, then save them all together.",
+      "mergedAt": "2026-12-26T04:25:51Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9286"
+    },
+    {
+      "prNumber": 9285,
+      "category": "new",
+      "title": "Import a big batch of climbing videos and start reviewing right away. You can close the screen while the rest come in, and try again only the ones that didn't make it.",
+      "mergedAt": "2026-12-26T04:25:41Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9285"
+    },
+    {
+      "prNumber": 9249,
+      "category": "fixed",
+      "title": "Tap Cancel while your Instagram video is being made, and the app stays quick",
+      "mergedAt": "2026-12-25T21:09:07Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9249"
+    },
+    {
+      "prNumber": 9255,
+      "category": "fixed",
+      "title": "If we can't finish your sign-in, we ask you to try again.",
+      "mergedAt": "2026-12-25T17:41:21Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9255"
+    },
+    {
+      "prNumber": 9258,
+      "category": "fixed",
+      "title": "Climbs you published in Boardsesh stay published when you import your Kilter or Tension logbook again",
+      "mergedAt": "2026-12-25T17:41:07Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9258"
+    },
+    {
+      "prNumber": 9223,
+      "category": "new",
+      "title": "Find attempts from different sessions and line up two videos to compare your moves.",
+      "mergedAt": "2026-12-25T15:19:46Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9223"
+    },
+    {
+      "prNumber": 9238,
+      "category": "fixed",
+      "title": "What you're writing under a comment on the website stays when somebody else comments.",
+      "mergedAt": "2026-12-25T15:00:03Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9238",
+      "body": "Long comment threads on the website now show every comment and reply."
+    },
+    {
+      "prNumber": 9245,
+      "category": "fixed",
+      "title": "Fresh beta puts new videos up front again when you pull to refresh.",
+      "mergedAt": "2026-12-25T14:39:46Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9245",
+      "body": "A video that wouldn't play gets a fresh start when you swipe back to it."
+    },
+    {
+      "prNumber": 9237,
+      "category": "new",
+      "title": "Pick which buttons show beside a beta video, and put them in your own order.",
+      "mergedAt": "2026-12-25T14:38:50Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9237",
+      "body": "Anything you hide is still in ⋯."
+    },
+    {
+      "prNumber": 9199,
+      "category": "new",
+      "title": "Boardsesh remembers which beta videos you've watched. Nobody else can see it.",
+      "mergedAt": "2026-12-25T14:38:50Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9199",
+      "body": "Switch it off or clear it in Settings › Videos."
+    },
+    {
+      "prNumber": 9234,
+      "category": "new",
+      "title": "Watch fresh beta from every climb on your board in one feed",
+      "mergedAt": "2026-12-25T14:38:50Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9234",
+      "body": "Each video says why it is there, like a climb you tried or someone you follow"
+    },
+    {
+      "prNumber": 9212,
+      "category": "improved",
+      "title": "Swipe to the next beta video and it plays right away",
+      "mergedAt": "2026-12-25T14:38:50Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9212",
+      "body": "On mobile data, beta videos load less ahead"
+    },
+    {
+      "prNumber": 9229,
+      "category": "new",
+      "title": "Comment on beta videos. Type a time like 0:07 and it jumps right there.",
+      "mergedAt": "2026-12-25T14:38:50Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9229",
+      "body": "Reply to a comment, and keep watching while you read.\nReport a comment or block its climber, wherever there are comments."
+    },
+    {
+      "prNumber": 9194,
+      "category": "new",
+      "title": "Like a beta video: tap the heart, or double tap the video.",
+      "mergedAt": "2026-12-25T14:38:50Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9194",
+      "body": "When someone likes yours, tap the notice to watch it."
+    },
+    {
+      "prNumber": 9240,
+      "category": "new",
+      "title": "Tap a notice about a comment and land on it, in the video.",
+      "mergedAt": "2026-12-25T14:38:48Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9240",
+      "body": "Pick which video notices you get: likes, comments, and a push for comments."
+    },
     {
       "prNumber": 9201,
       "category": "new",
@@ -12309,13 +12466,52 @@
   "nativeReleases": [
     {
       "kind": "native-release",
+      "date": "2026-12-26T04:37:44Z",
+      "sha": "169a26b3086722251850796e665738ee4b252503",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "29bc1f556e4ee78baec4f02addec9d6c26bab1c9",
+        "ios": "d444a836393b6aba732c2c52d124f11f7abe8a4b"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-25T21:09:08Z",
+      "sha": "25ae10a512bc0a2eaa65969e072d6eb80f1a6f80",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "f3a5ebd2b7f4388ab8c2315a0c9f0b8b9ce3480c"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-25T14:51:13Z",
+      "sha": "b07ae8444bd3c29ee7abd1c94337c9f35ed8e953",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "6bc3ae9abd24a84a5021215a9c6c7953883d05e7",
+        "ios": "6b41294d37468bc41b8071a4868dfa9e6ce472e2"
+      }
+    },
+    {
+      "kind": "native-release",
       "date": "2026-12-25T10:46:09Z",
       "sha": "06067db1aef84b49532a3fcb05b4f24992af6b8f",
       "platforms": [
-        "android"
+        "android",
+        "ios"
       ],
       "fingerprints": {
-        "android": "107ee32e03c2bef4c5a82b720eecaadcb4b93499"
+        "android": "107ee32e03c2bef4c5a82b720eecaadcb4b93499",
+        "ios": "edd289d3f81454f040ba257771b444c65b097f09"
       }
     },
     {

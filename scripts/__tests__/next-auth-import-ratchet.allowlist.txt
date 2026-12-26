@@ -74,8 +74,6 @@ packages/web/app/components/providers/query-client-provider.tsx
 packages/web/app/components/providers/session-provider.tsx
 packages/web/app/components/site-chrome/__tests__/marketing-header.test.tsx
 packages/web/app/components/site-chrome/marketing-header.tsx
-packages/web/app/components/social/__tests__/comment-section-subscription.test.tsx
-packages/web/app/components/social/comment-section.tsx
 packages/web/app/components/ui/__tests__/account-follow-button.test.tsx
 packages/web/app/components/ui/account-follow-button.tsx
 packages/web/app/developers/apps/__tests__/developer-apps-content.test.tsx

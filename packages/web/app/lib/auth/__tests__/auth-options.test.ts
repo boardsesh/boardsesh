@@ -338,7 +338,7 @@ describe('authOptions.callbacks.signIn', () => {
       });
 
       expect(result).toBe(true);
-      expect(warnSpy).toHaveBeenCalledWith('Failed to mark email as verified during OAuth sign-in:', expect.any(Error));
+      expect(warnSpy).toHaveBeenCalledWith(JSON.stringify({ event: 'auth_email_verified_write_unavailable' }));
       warnSpy.mockRestore();
     });
 

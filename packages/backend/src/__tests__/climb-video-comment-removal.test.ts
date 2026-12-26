@@ -12,7 +12,7 @@ import { socialCommentMutations, socialCommentQueries } from '../graphql/resolve
 import { pubsub } from '../pubsub/index';
 import { signedOut, viewer } from './helpers/climb-video-world';
 import { climbVideoReviewWorld, refusedWith, type ClimbVideoReviewWorld } from './helpers/climb-video-review-world';
-import { agreeToRules, comment, commentCounts, switchCommentsOn, thread, writeComment } from './helpers/video-comments';
+import { agreeToRules, comment, commentCounts, switchVideosOn, thread, writeComment } from './helpers/video-comments';
 
 const { comments, feedItems, hostedBetaVideos: videos, notifications, userBlocks, votes } = schema;
 
@@ -34,7 +34,7 @@ let work: (event: SocialEvent) => Promise<void>;
 
 beforeEach(async () => {
   world = await climbVideoReviewWorld();
-  switchCommentsOn();
+  switchVideosOn();
   await agreeToRules(Object.values(world.people));
   const broker = { startConsumer: (consume: typeof work) => void (work = consume) };
   new NotificationWorker(broker as unknown as EventBroker).start();

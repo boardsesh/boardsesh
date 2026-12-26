@@ -60,6 +60,9 @@ export function explainTrouble(error: unknown): Trouble {
   if (isExpectedAuthError(error) || hasGraphqlErrorCode(error, 'CLIMB_VIDEO_BUSY')) {
     return { kind: 'later', ms: MINUTE };
   }
+  if (hasGraphqlErrorCode(error, 'CLIMB_VIDEO_SLOT_TAKEN')) {
+    return { kind: 'refused', reason: 'slot-taken' };
+  }
   if (hasGraphqlErrorCode(error, 'CLIMB_VIDEO_LIMIT')) {
     return { kind: 'refused', reason: 'limit' };
   }

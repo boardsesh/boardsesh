@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
 import { GettingVideo } from './GettingVideo';
 import { videoDraft, type VideoDraft } from './open-post-video';
@@ -9,6 +9,8 @@ import { usePickVideoToPost } from './use-pick-video-to-post';
 import { usePostAudience } from './use-post-audience';
 import { usePosting } from './use-posting';
 import type { VideoPostTarget } from './video-post-target';
+
+const ArchiveDraft = lazy(() => import('./ArchiveDraft'));
 
 export type PostVideoScreenProps = {
   id: string | undefined;
@@ -32,6 +34,15 @@ export function PostVideoScreen({ id, onClose }: PostVideoScreenProps) {
     return null;
   }
   const draft = opened.video === null ? picked : opened;
+  if (draft?.archive) {
+    return (
+      <Suspense fallback={null}>
+        <ArchiveDraft id={id} source={draft.archive} onClose={onClose}>
+          {(archive) => <OpenDraft id={id} picked={{ ...draft, archive }} onClose={onClose} />}
+        </ArchiveDraft>
+      </Suspense>
+    );
+  }
   return draft ? (
     <OpenDraft id={id} picked={draft} onClose={onClose} />
   ) : (
@@ -62,30 +73,39 @@ function OpenDraft({ id, picked, onClose }: { id: string; picked: VideoDraft; on
     // The server draws no sticker of a draft or a hidden climb, and a log didn't say that it is one.
     return { ...picked, target: { ...target, isHidden, sticker: isHidden ? null : target.sticker } };
   }, [picked, isHidden]);
-  const { boardUuid, row, sheet } = useBoardToPost(draft.target);
+  const { boardUuid, row, sheet } = useBoardToPost(draft.target, !draft.archive?.batch);
   const { sent, isPosting, making, problem, post, stop, markHandedOver } = usePosting(id, draft, boardUuid, generation);
-  if (!sent) {
+  const batch = draft.archive?.batch;
+  const receipt =
+    batch?.kind === 'queued' && draft.archive ? { id: batch.id, edit: draft.archive.edit, still: null } : sent;
+  const select = (edit: Parameters<typeof post>[0]) => {
+    if (batch?.kind === 'select' && draft.archive?.current()) {
+      batch.add(edit);
+      onClose();
+    }
+  };
+  if (!receipt) {
     return (
       <>
         <PostStep
           draft={draft}
           audience={audience}
-          board={row}
+          board={batch ? null : row}
           isPosting={isPosting}
           making={making}
           problem={problem}
-          onPost={post}
+          onPost={batch ? select : post}
           onStop={stop}
           onClose={onClose}
         />
-        {sheet}
+        {batch ? null : sheet}
       </>
     );
   }
   return (
     <SentStep
       draft={draft}
-      sent={sent}
+      sent={receipt}
       audience={audience}
       generation={generation}
       onHandedOver={markHandedOver}

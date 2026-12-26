@@ -18,7 +18,7 @@ import {
 } from '@boardsesh/db/queries';
 import { sprayTickClimbExistsCondition } from '../shared/spray-tick-visibility';
 import { tickPrivacyCondition } from '../shared/activity-privacy';
-import { countComments } from '../shared/comment-counts';
+import { logTotals, NO_TOTALS } from '../../../services/hosted-beta/thread-totals';
 import { commentInSightCondition } from '../shared/comment-privacy';
 import { redactBoardIdentity } from '../../../services/board-session-privacy';
 import { boardIdentityVisibleCondition, canViewUserActivity } from '../../../services/privacy';
@@ -317,22 +317,12 @@ export const tickQueries = {
 
     // Batch social totals to avoid one lookup per tick on unbounded logbooks.
     const tickUuids = results.map((r) => r.tick.uuid);
-    const [voteRows, commentsByTick] =
-      tickUuids.length > 0
-        ? await Promise.all([
-            db
-              .select({
-                entityId: dbSchema.voteCounts.entityId,
-                upvotes: dbSchema.voteCounts.upvotes,
-                downvotes: dbSchema.voteCounts.downvotes,
-              })
-              .from(dbSchema.voteCounts)
-              .where(and(eq(dbSchema.voteCounts.entityType, 'tick'), inArray(dbSchema.voteCounts.entityId, tickUuids))),
-            // The logs are the viewer's own, and whoever owns an item reads every
-            // comment on it, except across a block and the ones they reported.
-            countComments('tick', tickUuids, commentInSightCondition(userId)),
-          ]).catch(logFailedRead)
-        : [[], new Map<string, number>()];
+    const totalsByTick = await logTotals(tickUuids, userId, {
+      ownLike: false,
+      // The logs are the viewer's own, and whoever owns an item reads every
+      // comment on it, except across a block and the ones they reported.
+      readable: commentInSightCondition(userId),
+    }).catch(logFailedRead);
 
     logSlowRead('ticks', startedAt, {
       boardType: input.boardType,
@@ -340,11 +330,9 @@ export const tickQueries = {
       rows: results.length,
     });
 
-    const voteMap = new Map(voteRows.map((v) => [v.entityId, v]));
-
     return results.map((row) => {
       const { tick, layoutId, boardseshDifficulty, boardseshConfidence, effectiveQuality, currentOpinion } = row;
-      const votes = voteMap.get(tick.uuid);
+      const { upvotes, downvotes, commentCount } = totalsByTick.get(tick.uuid) ?? NO_TOTALS;
       return {
         uuid: tick.uuid,
         userId: tick.userId,
@@ -373,9 +361,9 @@ export const tickQueries = {
         // is doublePrecision → real JS number, but coerce defensively.
         boardseshDifficulty: boardseshDifficulty == null ? null : Number(boardseshDifficulty),
         boardseshConfidence: toConfidenceTier(boardseshConfidence),
-        upvotes: votes ? Number(votes.upvotes) : 0,
-        downvotes: votes ? Number(votes.downvotes) : 0,
-        commentCount: commentsByTick.get(tick.uuid) ?? 0,
+        upvotes,
+        downvotes,
+        commentCount,
       };
     });
   },

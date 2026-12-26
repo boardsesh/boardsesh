@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import CredentialsProvider from 'next-auth/providers/credentials';
-import { createPasswordCommandClient } from '../password-command-client.server';
+import { AuthBackendUnavailableError, createPasswordCommandClient } from '../password-command-client.server';
 import type { NextAuthOptions } from 'next-auth';
 import type { PasswordReply } from '@boardsesh/auth-protocol';
 vi.mock('server-only', () => ({}));
@@ -42,7 +42,10 @@ function parameters(userId: string) {
     credentials: {},
   };
 }
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
 describe('request-local backend password verdict', () => {
   it('keeps the legacy authorize and every other option, and needs no transport configuration when disabled', async () => {
@@ -51,7 +54,8 @@ describe('request-local backend password verdict', () => {
     const factory = vi.fn();
     const scoped = createPasswordCommandAuthRequest(original, factory);
     expect(scoped.options.providers[0]).toBe(original.providers[0]);
-    expect(scoped.options.callbacks).toBe(original.callbacks);
+    await expect(scoped.options.callbacks?.signIn?.(parameters('local-fallback'))).resolves.toBe(true);
+    expect(original.callbacks.signIn).toHaveBeenCalledExactlyOnceWith(parameters('local-fallback'));
     await expect(provider(scoped.options).authorize({ email: 'x', password: 'y' }, { headers: {} })).resolves.toEqual({
       id: 'local-fallback',
     });
@@ -194,6 +198,46 @@ describe('request-local backend password verdict', () => {
     ).rejects.toThrow('AuthBackendUnavailable');
     expect(unavailable.unavailable()).toBe(true);
   });
+  it('writes one line when the backend can not be reached', async () => {
+    vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'backend-staging');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const unreachable = async () => {
+      throw new AuthBackendUnavailableError();
+    };
+    const scoped = createPasswordCommandAuthRequest(base(), () => ({ password: unreachable, register: vi.fn() }));
+    await expect(
+      provider(scoped.options).authorize({ email: reply.user.email, password: 'x' }, { headers: {} }),
+    ).rejects.toThrow('AuthBackendUnavailable');
+    expect(warn.mock.calls).toEqual([
+      [
+        JSON.stringify({
+          event: 'auth_sign_in_unavailable',
+          step: 'password',
+          reason: 'AuthBackendUnavailableError',
+        }),
+      ],
+    ]);
+  });
+  it.each([
+    [
+      'password',
+      (options: NextAuthOptions) => provider(options).authorize({ email: 'x', password: 'y' }, { headers: {} }),
+    ],
+    ['password_email', (options: NextAuthOptions) => options.callbacks?.signIn?.(parameters('owner'))],
+  ])('writes the SQLSTATE in the line of the legacy step %s', async (step, take) => {
+    vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'legacy');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const refusedQuery = async () => {
+      throw Object.assign(new Error('permission denied'), { code: '42501' });
+    };
+    const scoped = createPasswordCommandAuthRequest({
+      providers: [CredentialsProvider({ credentials: {}, authorize: refusedQuery })],
+      callbacks: { signIn: refusedQuery },
+    });
+    expect(await take(scoped.options)).toBeFalsy();
+    expect(scoped.unavailable()).toBe(true);
+    expect(warn.mock.calls).toEqual([[JSON.stringify({ event: 'auth_sign_in_unavailable', step, reason: '42501' })]]);
+  });
 });
 
 describe('a login that asks for a first-party web session (#7596)', () => {
@@ -304,10 +348,7 @@ describe('per-client password sign-in limit in legacy mode', () => {
   function fromVisitor(visitor: string) {
     return request({ 'X-Forwarded-For': CLOUDFLARE_EDGE, 'CF-Connecting-IP': visitor });
   }
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-  });
+  afterEach(() => vi.useRealTimers());
 
   it('counts only rejected passwords: 20 right ones pass, the 11th wrong one is limited', () => {
     vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'legacy');

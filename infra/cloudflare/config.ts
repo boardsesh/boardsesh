@@ -6,6 +6,8 @@ import {
   OTA_BACKUP_LIFECYCLE_RULE,
   STORE_CREATIVES_CANDIDATE_LIFECYCLE_RULE,
 } from './r2-lifecycle';
+import { windowsBoardBlock, WINDOWS_BOARD_CHALLENGE_RULE_DESCRIPTION } from './windows-board-challenge';
+import { nextStaticCacheRule } from './next-static-cache';
 import { videoBuckets } from './video-buckets';
 import {
   MARKETING_CACHE_PATHS,
@@ -41,6 +43,7 @@ import {
 } from './desired-state';
 
 export * from './desired-state';
+export { WINDOWS_BOARD_CHALLENGE_RULE_DESCRIPTION };
 
 // Declarative desired-state for the Cloudflare-managed boardsesh.com zone. This
 // is plain typed data — no side effects, no API calls. scripts/cloudflare-apply.ts
@@ -1065,24 +1068,10 @@ const declaredPartnerApiFloodExemptRules = partnerApiFloodExemptRules(
 );
 
 /**
- * Managed-challenge the climb-view surface for anything the allow rule did not
- * already wave through.
- *
- * **Why a challenge and not a UA rule or a tighter rate limit.** The population
- * this exists for rotates user agents: a 3.6-minute sample of production on
- * 2026-09-11 found nine ordinary Chrome, Edge and Safari strings at roughly 45
- * requests each, walking 350 climb pages across all four locales. No allow or
- * block list can name it. The rate limit cannot reach it either — it runs about
- * 12 requests a minute per agent against a Free-plan floor of 60 per 10 s
- * (~360/min), and lowering the threshold far enough to catch it would take out
- * a gym behind one NAT, which is exactly the failure the rate-limit rule's own
- * comment warns about.
- *
- * **What it can be caught by.** In that same sample those nine agents fetched
- * 350 HTML pages and **zero** JavaScript — not one `/_next/static` chunk, not
- * one Sentry tunnel POST. The one real visitor in the window did the mirror
- * image: 33 chunks and no climb pages. A managed challenge is precisely that
- * test, so it separates the two with no list to maintain.
+ * Anonymous browser visits to a climb get a managed challenge by default.
+ * The Windows Chrome subset on /b/ is blocked before the fallback.
+ * Distributing a crawl across many IPs makes per-address limits ineffective.
+ * See docs/operations/cloudflare.md for the traffic measurements.
  *
  * **Who never sees it.** The allow rule is first and its action is `skip` over
  * the current ruleset, so every search engine and share unfurler on
@@ -1180,8 +1169,7 @@ export const ASSETS_CACHE_EXPRESSION =
   `((http.host eq "${ASSETS_HOSTNAME}" or http.host eq "${ASSETS_STAGING_HOSTNAME}") ` +
   `and (starts_with(http.request.uri.path, "/static/v1/") or starts_with(http.request.uri.path, "/_next/static/")))`;
 
-export const NEXT_STATIC_CACHE_RULE_DESCRIPTION =
-  'boardsesh:next-static-edge-cache (managed by scripts/cloudflare-apply.ts)';
+export { NEXT_STATIC_CACHE_RULE_DESCRIPTION } from './next-static-cache';
 export const NEXT_STATIC_REQUEST_HEADER_RULE_DESCRIPTION =
   'boardsesh:next-static-request-headers (managed by scripts/cloudflare-apply.ts)';
 
@@ -1396,6 +1384,8 @@ export const desiredR2Buckets: readonly R2BucketDesired[] = [
  * not declared.
  */
 export type PlanGatedRuleDescription =
+  | typeof PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION
+  | typeof WINDOWS_BOARD_CHALLENGE_RULE_DESCRIPTION
   | typeof PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION
   | typeof PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION;
 
@@ -1404,10 +1394,11 @@ export type PlanGatedRuleDescription =
  *
  * - The flood rate limit is a second rate-limit rule. Free allows 1, which the
  *   climb-view rule holds; Pro allows 2.
- * - The exemption, declared only once an exempt list has an entry, is a sixth
- *   WAF custom rule. Free allows 5, all in use; Pro allows 20.
+ * - Free has room for one of the guide exception and the Windows block.
+ *   Gate the other one here. Pro also has room for the partner exemption.
  */
 export const MINIMUM_PLAN_BY_RULE: Readonly<Partial<Record<PlanGatedRuleDescription, ZonePlan>>> = {
+  [PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION]: 'pro',
   [PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION]: 'pro',
   ...(declaredPartnerApiFloodExemptRules.length > 0 ? { [PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION]: 'pro' } : {}),
 };
@@ -1636,21 +1627,13 @@ export const declaredCloudflareState: CloudflareDesiredState = {
       },
       enabled: true,
     },
-    {
-      // The narrower policy wins when an R2 URL also matches ASSETS_CACHE_EXPRESSION.
-      description: NEXT_STATIC_CACHE_RULE_DESCRIPTION,
-      expression: `(${nextStaticHosts} and http.request.method in {"GET" "HEAD"} and ${nextStaticPath})`,
-      action: 'set_cache_settings',
-      action_parameters: {
-        cache: true,
-        edge_ttl: {
-          mode: 'bypass_by_default',
-          status_code_ttl: [{ status_code_range: { from: 400, to: 599 }, value: -1 }],
-        },
-        browser_ttl: { mode: 'respect_origin' },
-      },
-      enabled: true,
-    },
+    // The narrower policy wins when an R2 URL also matches ASSETS_CACHE_EXPRESSION.
+    nextStaticCacheRule({
+      buildAssetHosts: nextStaticHosts,
+      buildAssetPath: nextStaticPath,
+      wwwHostname: WWW_HOSTNAME,
+      rscRequestHeader: RSC_REQUEST_HEADER_NAME,
+    }),
   ],
   wafRules: [
     // Absent while both exempt lists are empty. Pro and above once declared
@@ -1687,9 +1670,13 @@ export const declaredCloudflareState: CloudflareDesiredState = {
       action: 'block',
       enabled: true,
     },
-    // MUST stay last. It is the only rule here that can catch an ordinary
-    // browser string, so every agent we have an opinion about — allowed or
-    // blocked — has to be judged before it.
+    // Honor the crawler and preview decisions above. Block matching Windows
+    // Chrome requests before the managed challenge can terminate the phase.
+    windowsBoardBlock({
+      hostname: WWW_HOSTNAME,
+      localePrefixes: WWW_HTML_CACHE_LOCALE_PREFIXES,
+      anonymousClimb: anonymousClimbChallenge,
+    }),
     {
       description: BOARD_CONTENT_CHALLENGE_RULE_DESCRIPTION,
       expression: BOARD_CONTENT_CHALLENGE_EXPRESSION,

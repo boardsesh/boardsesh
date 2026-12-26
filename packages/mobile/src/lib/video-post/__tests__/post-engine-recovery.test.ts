@@ -352,6 +352,12 @@ describe('what the server decides', () => {
     app.server.finish(again.id, { state: 'FAILED', failure: 'expired' });
     await wait(4_000);
     expect(app.view(again.id)?.status).toEqual({ kind: 'failed', reason: 'expired', canTryAgain: true });
+
+    // Whatever knows it by an older id can still find it, also after a restart.
+    const last = app.engine.tryAgain(again.id);
+    const earlier = (engine: typeof app.engine) => engine.getState().posts.find((post) => post.id === last)?.earlierIds;
+    expect(earlier(app.engine)).toEqual([id, again.id]);
+    expect(earlier(restart(app).engine)).toEqual([id, again.id]);
   });
 
   it('can still send a video that the server cleared away before all of it was there', async () => {

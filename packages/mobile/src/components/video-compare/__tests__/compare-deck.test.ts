@@ -7,9 +7,10 @@ const seconds = { a: 16, b: 23 };
 const timeline = buildTimeline({ seconds, moves: [move('hold', 10, 10), move('top', 14, 20)] });
 
 /** Writes down what it is told, in order. */
-function fakePlayer(name: string, log: string[]) {
+function fakePlayer(name: string, log: string[], frameRate: number | null = null) {
   let rate = 1;
   return {
+    videoTrack: { frameRate },
     set currentTime(to: number) {
       log.push(`${name} to ${to.toFixed(2)}`);
     },
@@ -111,6 +112,35 @@ describe('CompareDeck', () => {
     deck.toggle();
     land(14, 14);
     expect(views.at(-1)?.waiting).toBe('a');
+  });
+
+  it.each([
+    [24, null, 24],
+    [30, null, 30],
+    [60, null, 60],
+    [24, 60, 60],
+    [60, 30, 60],
+    [24, 24, 24],
+  ] as const)('steps forward and back at the fastest frame rate (%s and %s fps)', (first, second, fastest) => {
+    const a = fakePlayer('a', [], first);
+    const b = fakePlayer('b', [], second);
+    const deck = new CompareDeck(second ? { a, b } : { a }, { onClock: vi.fn(), onView: vi.fn() });
+    deck.load(buildTimeline({ seconds: { a: 10, b: second ? 10 : 0 }, moves: [] }), { at: 2, rate: 0.5 });
+    deck.stepFrame(1);
+    expect(deck.playhead).toBeCloseTo(2 + 1 / fastest, 8);
+    deck.stepFrame(-1);
+    expect(deck.playhead).toBeCloseTo(2, 8);
+  });
+
+  it('uses the current solo track even when its frame rate arrives late', () => {
+    const b = fakePlayer('b', []);
+    const deck = new CompareDeck({ b }, { onClock: vi.fn(), onView: vi.fn() });
+    deck.load(buildTimeline({ seconds: { a: 0, b: 10 }, moves: [] }));
+    deck.stepFrame(1);
+    expect(deck.playhead).toBeCloseTo(1 / 30, 8);
+    b.videoTrack.frameRate = 60;
+    deck.stepFrame(1);
+    expect(deck.playhead).toBeCloseTo(1 / 30 + 1 / 60, 8);
   });
 
   it('steps one frame and stops', () => {

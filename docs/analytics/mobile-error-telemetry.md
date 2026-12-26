@@ -82,6 +82,9 @@ legacy caches. `sendDefaultPii: false` alone does not remove the native installa
 See Sentry's [native initialization guide](https://docs.sentry.io/platforms/react-native/manual-setup/native-init/)
 and [app-start configuration guide](https://docs.sentry.io/platforms/react-native/manual-setup/app-start-error-capture/).
 
+The website's browser SDK, which reports to the same project, sends no sessions
+(`packages/web/instrumentation-client.ts`).
+
 These native changes ship in the next store release from `main`. The current store binary cannot
 receive this change as an OTA; there is no backport. Before release, compile both native targets
 and inspect denied/granted/withdrawn traffic on devices, including queued replay uploads and a
@@ -171,8 +174,10 @@ whole record in Observe. So what both get is a different error, made in
 A resolver error that has to be told apart in the app's reports needs a code. Without
 one it says `status 200`, together with every other refusal of that operation. That is
 common: about 250 places in the server's resolvers throw a plain `Error`, most of them
-with a fixed sentence. The words are in the server's own event, tagged `graphql-yoga` or
-`graphql-ws`, so look there.
+with a fixed sentence. The server does not log or report such a refusal, unless it stops
+a subscription part way
+([which errors it does](../backend/logging.md#dedup-and-db-error-masking)). So log it in
+the resolver when its words are needed.
 
 **Grouping.** Every failed request throws from the same line of the client, so Sentry's
 own grouping made catch-alls of them. They carry a fingerprint now:

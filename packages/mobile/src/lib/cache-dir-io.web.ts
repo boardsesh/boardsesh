@@ -15,6 +15,10 @@ export async function walkCacheDir(): Promise<CacheDirWalk | null> {
   return null;
 }
 
+export function listCacheFolders(): string[] {
+  return [];
+}
+
 export function deleteCacheDirEntries(): string[] {
   return [];
 }

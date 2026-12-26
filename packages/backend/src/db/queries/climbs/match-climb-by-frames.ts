@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { db } from '../../client';
 import { UNIFIED_TABLES, type BoardName } from '../util/table-select';
-import { logger } from '../../../utils/logger';
 
 type MatchedClimb = {
   uuid: string;
@@ -26,41 +25,36 @@ export async function matchClimbByFrames(
 ): Promise<MatchedClimb | null> {
   const tables = UNIFIED_TABLES;
 
-  try {
-    // Query for exact frames match, prioritizing by popularity (ascensionist count)
-    const result = await db
-      .select({
-        uuid: tables.climbs.uuid,
-        name: tables.climbs.name,
-      })
-      .from(tables.climbs)
-      .leftJoin(
-        tables.climbStats,
-        sql`${tables.climbStats.climbUuid} = ${tables.climbs.uuid}
-          AND ${tables.climbStats.boardType} = ${boardName}
-          ${angle !== undefined ? sql`AND ${tables.climbStats.angle} = ${angle}` : sql``}`,
-      )
-      .where(
-        sql`${tables.climbs.boardType} = ${boardName}
-          AND ${tables.climbs.layoutId} = ${layoutId}
-          AND ${tables.climbs.frames} = ${frames}
-          AND ${tables.climbs.framesCount} = 1
-          AND ${tables.climbs.isListed} = true
-          AND ${tables.climbs.isDraft} = false`,
-      )
-      .orderBy(sql`${tables.climbStats.ascensionistCount} DESC NULLS LAST`)
-      .limit(1);
+  // Query for exact frames match, prioritizing by popularity (ascensionist count)
+  const result = await db
+    .select({
+      uuid: tables.climbs.uuid,
+      name: tables.climbs.name,
+    })
+    .from(tables.climbs)
+    .leftJoin(
+      tables.climbStats,
+      sql`${tables.climbStats.climbUuid} = ${tables.climbs.uuid}
+        AND ${tables.climbStats.boardType} = ${boardName}
+        ${angle !== undefined ? sql`AND ${tables.climbStats.angle} = ${angle}` : sql``}`,
+    )
+    .where(
+      sql`${tables.climbs.boardType} = ${boardName}
+        AND ${tables.climbs.layoutId} = ${layoutId}
+        AND ${tables.climbs.frames} = ${frames}
+        AND ${tables.climbs.framesCount} = 1
+        AND ${tables.climbs.isListed} = true
+        AND ${tables.climbs.isDraft} = false`,
+    )
+    .orderBy(sql`${tables.climbStats.ascensionistCount} DESC NULLS LAST`)
+    .limit(1);
 
-    if (result.length === 0) {
-      return null;
-    }
-
-    return {
-      uuid: result[0].uuid,
-      name: result[0].name || '',
-    };
-  } catch (error) {
-    logger.error('[matchClimbByFrames] Error:', error);
-    throw error;
+  if (result.length === 0) {
+    return null;
   }
+
+  return {
+    uuid: result[0].uuid,
+    name: result[0].name || '',
+  };
 }

@@ -8,6 +8,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bookmarkProps } from '../../../../test/climb-later-bookmark-stub';
 
 const shell = vi.hoisted(() => ({ renders: 0 }));
+vi.mock('../../climb-videos/use-row-videos', () => import('../../../../test/log-videos-stub'));
+vi.mock('../../climb-videos/LogVideoThumb', () => import('../../../../test/log-videos-stub'));
+vi.mock('../../climb-videos/use-log-extras', () => import('../../../../test/log-videos-stub'));
+vi.mock('../../climb-videos/use-log-videos', () => import('../../../../test/log-videos-stub'));
 vi.mock('react-native', () => ({
   Platform: { OS: 'android', select: (options: { default?: unknown }) => options.default },
   View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
@@ -17,10 +21,17 @@ vi.mock('react-native', () => ({
 const translation = { t: (key: string) => key, i18n: { language: 'en-US' } };
 vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
 vi.mock('../../../providers/theme-provider', () => ({
-  useTheme: () => ({ systemColors: {}, brandColors: { success: '#0a7' }, chartColors: {} }),
+  useTheme: () => ({
+    systemColors: {},
+    brandColors: { success: '#0a7' },
+    chartColors: {},
+    textStyles: { title3: { fontSize: 20 }, caption2: { fontSize: 11 } },
+  }),
 }));
 vi.mock('../../climb-later/ClimbLaterBookmark', () => import('../../../../test/climb-later-bookmark-stub'));
-vi.mock('../../climb-actions/ClimbActionsMenu', () => ({ useClimbMenu: () => null }));
+vi.mock('../../attempts/use-log-menu', () => ({ useLogMenu: (menu: unknown) => menu }));
+vi.mock('../../attempts/AttemptEntry', () => ({ LogEntry: () => <div data-testid="private-attempts" /> }));
+vi.mock('../../climb-actions/ClimbActionsMenu', () => ({ useClimbMenu: () => ({ rows: [] }) }));
 vi.mock('../LogbookSwipeShell', () => ({
   LogbookSwipeShell: ({
     ascent,
@@ -56,7 +67,7 @@ vi.mock('../../../lib/playlists/board-details-for-playlist', () => ({ renderBoar
 
 // What the two lists need besides their rows.
 vi.mock('../../../lib/playlists/use-tick-list-activation', () => ({ useTickListActivation: () => vi.fn() }));
-vi.mock('../use-logbook-entry-actions', () => ({ useLogbookEntryActions: () => ({}) }));
+vi.mock('../use-logbook-entry-actions', () => ({ useLogbookEntryActions: () => ({ handleEdit: vi.fn() }) }));
 vi.mock('../LogbookDayDivider', () => ({ LogbookDayDivider: () => null, LogbookWallSubDivider: () => null }));
 vi.mock('../LogbookGradeReminder', () => ({ LogbookGradeReminder: () => null }));
 vi.mock('../LogbookEditSheet', () => ({ LogbookEditSheet: () => null }));
@@ -165,7 +176,7 @@ describe('the lists', () => {
       userId: 'someone',
       viewerIsOwner,
       logbookFeed: { listRows: [], viewOptions: {}, sessionIdPages: [], sessionMode: false },
-      entryHandlers: { onActivate, onOpenActions },
+      entryHandlers: { onActivate, onOpenActions, onEdit: viewerIsOwner ? vi.fn() : undefined },
       fontScale: 1,
     } as unknown as Parameters<typeof useLogbookSessionList>[0];
     const { result } = renderHook(() => useLogbookSessionList(options));
@@ -181,8 +192,10 @@ describe('the lists', () => {
     const { queryByTestId, rerender } = render(draw(false) as ReactElement);
     // Whose logbook it is goes along: the flag can be wrong while your own profile loads.
     expect(bookmarkProps(queryByTestId('bookmark') as Element)).toMatchObject({ climberId: 'someone' });
+    expect(queryByTestId('private-attempts')).toBeNull();
     rerender(draw(true) as ReactElement);
     expect(queryByTestId('press-area')).not.toBeNull();
+    expect(queryByTestId('private-attempts')).not.toBeNull();
     expect(queryByTestId('bookmark')).toBeNull();
   });
 });

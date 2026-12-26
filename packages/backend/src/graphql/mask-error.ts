@@ -1,5 +1,6 @@
 import { GraphQLError, Kind } from 'graphql';
 import * as Sentry from '@sentry/node';
+import { isLocalDevelopment, isTestEnvironment } from '@boardsesh/db/client/config';
 import { redactQueryValues } from '@boardsesh/db/client/redact-query-values';
 import { getPostgresErrorCode } from '../utils/postgres-errors';
 import { markErrorReported, wasErrorReported } from '../utils/sentry-dedupe';
@@ -14,6 +15,22 @@ const FAILED_QUERY_PREFIX = 'Failed query:';
 // the plan shape, short enough that a pathological IN (...) list can't bloat the
 // payload past Sentry's per-event limit and get the whole event dropped.
 const MAX_REPORTED_QUERY_LENGTH = 2000;
+
+/**
+ * Where a masked error was answered. It is the `source` tag of the report only:
+ * the fingerprint leaves it out, so one cause stays one issue on both.
+ */
+type MaskSource = 'graphql-yoga-mask' | 'graphql-ws-mask';
+
+/**
+ * Whether callers get our own words instead of a database error. The one place
+ * that decides it, for HTTP (`yoga.ts`) and for the socket
+ * (`websocket/operation-errors.ts`). Local development and tests see the raw
+ * error. Railway leaves NODE_ENV unset, so this can't ask for `production`.
+ */
+export function shouldMaskDatabaseErrors(): boolean {
+  return !isLocalDevelopment() && !isTestEnvironment();
+}
 
 function getOriginalError(error: unknown): unknown {
   if (error && typeof error === 'object' && 'originalError' in error) {
@@ -210,6 +227,73 @@ export function isDatabaseUnavailableCode(pgCode: string | undefined): boolean {
 }
 
 /**
+ * Reports the real cause to Sentry, unless a resolver-level catch already did,
+ * and returns the error the client gets instead.
+ */
+function reportAndMask(error: unknown, source: MaskSource, operationField?: string): GraphQLError {
+  // Resolve the pg code through the GraphQL `originalError` wrapper too, so
+  // it lands on the Sentry tag even when the top-level error is the located
+  // GraphQLError (whose own cause chain doesn't reach the driver error), and
+  // so the response status below can tell an outage from a bad statement.
+  const pgCode = getPostgresErrorCode(getOriginalError(error) ?? error);
+  if (!wasErrorReported(error)) {
+    // We still capture the unwrapped driver error so the event carries the real
+    // pg cause. #4105 attached the field path and the SQL as context, which made
+    // an individual event readable but left grouping alone — and tags and extra
+    // do not affect grouping, so every resolver's DB failures stayed in one
+    // anonymous bucket. `fingerprint` is the half that was missing (#4737): it
+    // splits that bucket by cause, so an issue's title and its impact count
+    // finally describe the same failure. This is server-side only; the client
+    // still gets the generic message below, whatever is reported here.
+    const schemaFieldName = getSchemaFieldName(error) ?? operationField;
+    const responsePath = getResponsePath(error);
+    const failedQuery = getFailedQuery(error);
+    Sentry.captureException(unwrapCause(error), {
+      // Two different questions, so two tags. `graphqlField` is the schema
+      // field — the resolver that failed, identical however the client aliased
+      // it, and the only one safe to group on. `graphqlResponsePath` is the
+      // alias-bearing path, kept because it locates the exact row in a list
+      // ("ticks.3.climb") when reading one event. The old `graphqlPath` name is
+      // gone deliberately: it read as a resolver name while carrying whatever
+      // the client called the field, which would mislead the triage this
+      // fingerprint exists to enable.
+      tags: {
+        source,
+        pgCode: pgCode ?? 'unknown',
+        ...(schemaFieldName ? { graphqlField: schemaFieldName } : {}),
+        ...(responsePath ? { graphqlResponsePath: responsePath } : {}),
+      },
+      fingerprint: databaseErrorFingerprint(pgCode, schemaFieldName),
+      ...(failedQuery ? { extra: { failedQuery } } : {}),
+    });
+    markErrorReported(error);
+  }
+  // A database that could not be reached is an honest 503 on the wire, not a
+  // 200 with an error body: graphql-yoga reads `extensions.http.status` when
+  // it builds the response (issue #4862), the mobile outbox drainer classifies
+  // a 503 as "server unavailable, stop the cycle" rather than a verdict on the
+  // queued write, and reachability probes get a status they can act on without
+  // parsing bodies. The status is deliberately scoped to connection-class
+  // failures: a constraint, data or syntax error is a permanent verdict on THAT
+  // request, and a 503 there would tell every client to retry it forever
+  // (the drainer would never dead-letter it). Those keep the plain masked 200.
+  // Clients read the same `extensions.code` either way; graphql-request wraps
+  // a non-2xx GraphQL body in the same ClientError shape as a 2xx one.
+  const statusOverride = isDatabaseUnavailableCode(pgCode) ? { http: { status: 503 } } : {};
+  return new GraphQLError('Something went wrong on our end. Please try again.', {
+    extensions: { code: 'INTERNAL_SERVER_ERROR', ...statusOverride },
+  });
+}
+
+/** The answer that keeps an error's own words, so intentional resolver messages reach the client verbatim. */
+export function passErrorOn(error: unknown): Error {
+  if (error instanceof Error) {
+    return error;
+  }
+  return new GraphQLError(String(error));
+}
+
+/**
  * graphql-yoga `maskError` that sanitizes ONLY the raw-database-error class so
  * internal SQL and schema never reach clients (issue #3183), while every other
  * error passes through untouched.
@@ -219,72 +303,20 @@ export function isDatabaseUnavailableCode(pgCode: string | undefined): boolean {
  * useless generic string for clients. This targeted mask fixes the info-leak
  * without that regression.
  *
- * The real cause is captured to Sentry (deduped against a resolver-level catch
- * that may have already reported it), then a generic GraphQLError is returned.
+ * Takes the error alone: graphql-yoga passes its own message as a second argument.
  */
 export function maskDatabaseError(error: unknown): Error {
   if (isDatabaseLeakError(error)) {
-    // Resolve the pg code through the GraphQL `originalError` wrapper too, so
-    // it lands on the Sentry tag even when the top-level error is the located
-    // GraphQLError (whose own cause chain doesn't reach the driver error), and
-    // so the response status below can tell an outage from a bad statement.
-    const pgCode = getPostgresErrorCode(getOriginalError(error) ?? error);
-    if (!wasErrorReported(error)) {
-      // We still capture the unwrapped driver error so the event carries the real
-      // pg cause. #4105 attached the field path and the SQL as context, which made
-      // an individual event readable but left grouping alone — and tags and extra
-      // do not affect grouping, so every resolver's DB failures stayed in one
-      // anonymous bucket. `fingerprint` is the half that was missing (#4737): it
-      // splits that bucket by cause, so an issue's title and its impact count
-      // finally describe the same failure. This is server-side only; the client
-      // still gets the generic message below, so #3183's info-leak fix holds.
-      const schemaFieldName = getSchemaFieldName(error);
-      const responsePath = getResponsePath(error);
-      const failedQuery = getFailedQuery(error);
-      Sentry.captureException(unwrapCause(error), {
-        // Two different questions, so two tags. `graphqlField` is the schema
-        // field — the resolver that failed, identical however the client aliased
-        // it, and the only one safe to group on. `graphqlResponsePath` is the
-        // alias-bearing path, kept because it locates the exact row in a list
-        // ("ticks.3.climb") when reading one event. The old `graphqlPath` name is
-        // gone deliberately: it read as a resolver name while carrying whatever
-        // the client called the field, which would mislead the triage this
-        // fingerprint exists to enable.
-        tags: {
-          source: 'graphql-yoga-mask',
-          pgCode: pgCode ?? 'unknown',
-          ...(schemaFieldName ? { graphqlField: schemaFieldName } : {}),
-          ...(responsePath ? { graphqlResponsePath: responsePath } : {}),
-        },
-        fingerprint: databaseErrorFingerprint(pgCode, schemaFieldName),
-        ...(failedQuery ? { extra: { failedQuery } } : {}),
-      });
-      markErrorReported(error);
-    }
-    // A database that could not be reached is an honest 503 on the wire, not a
-    // 200 with an error body: graphql-yoga reads `extensions.http.status` when
-    // it builds the response (issue #4862), the mobile outbox drainer classifies
-    // a 503 as "server unavailable, stop the cycle" rather than a verdict on the
-    // queued write, and reachability probes get a status they can act on without
-    // parsing bodies. The status is deliberately scoped to connection-class
-    // failures: a constraint, data or syntax error is a permanent verdict on THAT
-    // request, and a 503 there would tell every client to retry it forever
-    // (the drainer would never dead-letter it). Those keep the plain masked 200.
-    // Clients read the same `extensions.code` either way; graphql-request wraps
-    // a non-2xx GraphQL body in the same ClientError shape as a 2xx one.
-    const statusOverride = isDatabaseUnavailableCode(pgCode) ? { http: { status: 503 } } : {};
-    return new GraphQLError('Something went wrong on our end. Please try again.', {
-      extensions: { code: 'INTERNAL_SERVER_ERROR', ...statusOverride },
-    });
+    return reportAndMask(error, 'graphql-yoga-mask');
   }
 
-  // Not a DB leak — preserve the pre-existing pass-through behaviour so
-  // intentional resolver messages still reach the client verbatim.
-  if (error instanceof Error) {
-    return error;
-  }
-  if (typeof error === 'string') {
-    return new GraphQLError(error);
-  }
-  return new GraphQLError(String(error));
+  return passErrorOn(error);
+}
+
+/**
+ * The same mask for a database error on the socket. `operationField` names the
+ * field for an error that has lost its own.
+ */
+export function maskSocketDatabaseError(error: unknown, operationField?: string): GraphQLError {
+  return reportAndMask(error, 'graphql-ws-mask', operationField);
 }

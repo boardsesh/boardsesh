@@ -1,4 +1,5 @@
 import { climbVideoCommentMutations } from './comments';
+import { logExtrasQueries } from './log-extras';
 import { climbVideoMutations as posting } from './mutations';
 import { climbVideoNotificationMutations, climbVideoNotificationQueries } from './notification-settings';
 import { climbVideoQueries as watching } from './queries';
@@ -11,6 +12,7 @@ export const climbVideoQueries = {
   ...climbVideoNotificationQueries,
   ...climbVideoReviewQueries,
   ...climbVideoWatchQueries,
+  ...logExtrasQueries,
 };
 export const climbVideoMutations = {
   ...posting,

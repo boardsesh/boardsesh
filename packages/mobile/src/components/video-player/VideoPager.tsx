@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { isHidden } from '../../lib/climb-videos/gone-videos';
 import { isOnServer, type ShownVideo } from '../../lib/climb-videos/shown-video';
+import { useClimbLaterStatus } from '../../hooks/use-climb-later-saves';
 import { useGoneVideos } from '../../lib/climb-videos/use-gone-videos';
 import { useIsMetered } from '../../lib/connectivity/metered';
 import { climbVideoPlayback, climbVideoPlaybacks } from '../../lib/video-post/climb-video-requests';
@@ -48,6 +49,8 @@ export function VideoPager({ opened, generation, list, renderEnd, onClose }: Vid
   const { active } = told;
   const [hasTurned, setHasTurned] = useState(false);
   const isMetered = useIsMetered();
+  // Once here, and not on every page.
+  const offersClimbLater = useClimbLaterStatus() === 'ready';
   const hasEnd = renderEnd !== null;
   const pages = useMemo<readonly Page[]>(() => (hasEnd ? [...videos, END] : videos), [hasEnd, videos]);
   const gone = useGoneVideos();
@@ -153,6 +156,7 @@ export function VideoPager({ opened, generation, list, renderEnd, onClose }: Vid
         hasPrevious={index > 0}
         onTurn={onTurn}
         sound={sound}
+        offersClimbLater={offersClimbLater}
         seen={seenOf(page)}
         isHidden={isAway(page)}
         askForLinks={askForLinks}

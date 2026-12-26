@@ -67,6 +67,22 @@ describe('comparisonFor', () => {
     });
   });
 
+  it('restores the same two borrowed IDs in either order, never a similar video or another trim', () => {
+    const one = { ...first, attempt: { id: 'one', startMs: 800 } };
+    const two = { ...first, attempt: { id: 'two', startMs: 800 } };
+    const result = make([one, two], []);
+    const known = [{ ...result.comparison, rate: 0.5, moves: comparison().moves }];
+    expect(make([two, one], known)).toMatchObject({
+      restored: true,
+      comparison: { rate: 0.5, moves: comparison().moves },
+      pair: { a: one, b: two },
+    });
+    expect(make([one, first], known).restored).toBe(false);
+    expect(make([one, { ...two, attempt: { ...two.attempt, startMs: 1200 } }], known).restored).toBe(false);
+    expect(make([one, { ...two, attempt: { ...two.attempt, id: 'three' } }], known).restored).toBe(false);
+    expect(make([one, two], [{ ...known[0], owner: 'someone-else' }]).restored).toBe(false);
+  });
+
   it('starts a reel beside your own try, because it was filmed from somewhere else', () => {
     const { comparison: made, pair } = make([second, first], [], REEL);
     expect(made).toMatchObject({ other: REEL, mode: 'split', moves: [] });
