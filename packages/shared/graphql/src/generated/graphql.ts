@@ -20868,6 +20868,7 @@ export type ClimbVideoReportsQuery = {
         boardName: string;
         climbUuid: string;
         climbName?: string | null;
+        logUuid?: string | null;
         layoutId?: number | null;
         difficulty?: string | null;
         angle: number;
@@ -21002,6 +21003,7 @@ export type ClimbVideoFieldsFragment = {
   boardName: string;
   climbUuid: string;
   climbName?: string | null;
+  logUuid?: string | null;
   layoutId?: number | null;
   difficulty?: string | null;
   angle: number;
@@ -21046,6 +21048,7 @@ export type ClimbVideosQuery = {
     boardName: string;
     climbUuid: string;
     climbName?: string | null;
+    logUuid?: string | null;
     layoutId?: number | null;
     difficulty?: string | null;
     angle: number;
@@ -21092,6 +21095,7 @@ export type UserVideosQuery = {
     boardName: string;
     climbUuid: string;
     climbName?: string | null;
+    logUuid?: string | null;
     layoutId?: number | null;
     difficulty?: string | null;
     angle: number;
@@ -21136,6 +21140,7 @@ export type ClimbVideoQuery = {
     boardName: string;
     climbUuid: string;
     climbName?: string | null;
+    logUuid?: string | null;
     layoutId?: number | null;
     difficulty?: string | null;
     angle: number;
@@ -21192,6 +21197,7 @@ export type ClimbVideoFeedQuery = {
         boardName: string;
         climbUuid: string;
         climbName?: string | null;
+        logUuid?: string | null;
         layoutId?: number | null;
         difficulty?: string | null;
         angle: number;
@@ -21335,6 +21341,7 @@ export type SetClimbVideoBoardMutation = {
     boardName: string;
     climbUuid: string;
     climbName?: string | null;
+    logUuid?: string | null;
     layoutId?: number | null;
     difficulty?: string | null;
     angle: number;
@@ -21366,6 +21373,67 @@ export type SetClimbVideoBoardMutation = {
     } | null;
   };
 };
+
+export type SetClimbVideoLogMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  tickUuid: Scalars['ID']['input'];
+}>;
+
+export type SetClimbVideoLogMutation = {
+  __typename?: 'Mutation';
+  setClimbVideoLog: {
+    __typename?: 'ClimbVideo';
+    id: string;
+    boardName: string;
+    climbUuid: string;
+    climbName?: string | null;
+    logUuid?: string | null;
+    layoutId?: number | null;
+    difficulty?: string | null;
+    angle: number;
+    isMirror: boolean;
+    state: ClimbVideoState;
+    failure?: ClimbVideoFailure | null;
+    isMine: boolean;
+    postedAt: string;
+    durationMs?: number | null;
+    width?: number | null;
+    height?: number | null;
+    hasAudio?: boolean | null;
+    posterUrl?: string | null;
+    removedReason?: ClimbVideoRemovedReason | null;
+    removedUntil?: string | null;
+    appeal?: ClimbVideoAppeal | null;
+    namesLostBoard: boolean;
+    likeCount: number;
+    viewerLiked: boolean;
+    commentCount: number;
+    climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
+    board?: {
+      __typename?: 'ClimbVideoBoard';
+      uuid: string;
+      name: string;
+      gymUuid?: string | null;
+      gymName?: string | null;
+      seenBy?: ClimbVideoBoardViewers | null;
+    } | null;
+  };
+};
+
+export type LogVideoCountsQueryVariables = Exact<{
+  tickUuids: Array<Scalars['ID']['input']> | Scalars['ID']['input'];
+}>;
+
+export type LogVideoCountsQuery = {
+  __typename?: 'Query';
+  logExtras: Array<{ __typename?: 'LogExtras'; tickUuid: string; videoCount: number }>;
+};
+
+export type DeleteTickWithVideosMutationVariables = Exact<{
+  uuid: Scalars['ID']['input'];
+}>;
+
+export type DeleteTickWithVideosMutation = { __typename?: 'Mutation'; deleteTick: boolean };
 
 export type ReportClimberMutationVariables = Exact<{
   userId: Scalars['ID']['input'];
@@ -26613,6 +26681,7 @@ export const ClimbVideoFieldsFragmentDoc = {
           { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'logUuid' } },
           { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
           { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
           { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
@@ -29884,6 +29953,7 @@ export const ClimbVideoReportsDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'logUuid' } },
           { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
           { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
           { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
@@ -30307,6 +30377,7 @@ export const ClimbVideosDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'logUuid' } },
           { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
           { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
           { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
@@ -30424,6 +30495,7 @@ export const UserVideosDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'logUuid' } },
           { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
           { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
           { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
@@ -30521,6 +30593,7 @@ export const ClimbVideoDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'logUuid' } },
           { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
           { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
           { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
@@ -30680,6 +30753,7 @@ export const ClimbVideoFeedDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'logUuid' } },
           { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
           { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
           { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
@@ -31109,6 +31183,7 @@ export const SetClimbVideoBoardDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
           { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'logUuid' } },
           { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
           { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
           { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
@@ -31160,6 +31235,198 @@ export const SetClimbVideoBoardDocument = {
     },
   ],
 } as unknown as DocumentNode<SetClimbVideoBoardMutation, SetClimbVideoBoardMutationVariables>;
+export const SetClimbVideoLogDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'SetClimbVideoLog' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'tickUuid' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'setClimbVideoLog' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'id' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'tickUuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'tickUuid' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'ClimbVideoFields' } }],
+            },
+          },
+        ],
+      },
+    },
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'ClimbVideoFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbVideo' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'logUuid' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'state' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'failure' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMine' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climber' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'postedAt' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'durationMs' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'width' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'height' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'hasAudio' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'posterUrl' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedReason' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedUntil' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'appeal' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'board' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'seenBy' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'namesLostBoard' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'likeCount' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'viewerLiked' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'commentCount' } },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<SetClimbVideoLogMutation, SetClimbVideoLogMutationVariables>;
+export const LogVideoCountsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'LogVideoCounts' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'tickUuids' } },
+          type: {
+            kind: 'NonNullType',
+            type: {
+              kind: 'ListType',
+              type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'logExtras' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'tickUuids' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'tickUuids' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'tickUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'videoCount' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<LogVideoCountsQuery, LogVideoCountsQueryVariables>;
+export const DeleteTickWithVideosDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'DeleteTickWithVideos' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'uuid' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'deleteTick' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'uuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'uuid' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'withVideos' },
+                value: { kind: 'BooleanValue', value: true },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<DeleteTickWithVideosMutation, DeleteTickWithVideosMutationVariables>;
 export const ReportClimberDocument = {
   kind: 'Document',
   definitions: [
