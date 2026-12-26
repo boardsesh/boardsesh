@@ -29,7 +29,7 @@ const favoriteTarget = ({ boardName, climbUuid }: FavoriteInput) => `${boardName
 
 type TakenOffRow = { angle: number; created_at: string | null };
 
-/** The rows removes took since the app started, for a climb that is saved again before its remove was sent. */
+/** The server's rows that removes took since the app started, for a climb saved again before its remove was sent. */
 const takenOff = new Map<string, TakenOffRow>();
 const takenOffKey = (ownerUserId: string | null, input: FavoriteInput) => `${ownerUserId}:${favoriteTarget(input)}`;
 
@@ -94,7 +94,11 @@ export async function addFavoriteLocal(
   await runOrderedToggle(db, TABLE, favoriteTarget(input), 'create', async (txn) => {
     const ownerUserId = await assertOwnDatabase(txn, userId);
     const cancelledRemoves = await cancelQueuedWrites(txn, 'del', input);
-    const keptByServer = cancelledRemoves > 0 ? takenOff.get(takenOffKey(ownerUserId, input)) : undefined;
+    if (cancelledRemoves === 0) {
+      // The server has that remove by now.
+      takenOff.delete(takenOffKey(ownerUserId, input));
+    }
+    const keptByServer = takenOff.get(takenOffKey(ownerUserId, input));
     await txn.runAsync(
       `INSERT INTO user_favorites
          (board_name, climb_uuid, angle, user_id, created_at, updated_at, canonical_climb_uuid, is_own_write)
@@ -176,18 +180,19 @@ export async function removeFavoriteLocal(
          ORDER BY created_at DESC, angle DESC LIMIT 1`,
         [boardName, removedUuid],
       );
-      // Of a climb with duplicates one remove is still sent when another row of it is
-      // saved again, and takes them all off the server: then the save is a new one.
-      if (row && removedUuids.length === 1) {
-        takenOff.set(takenOffKey(ownerUserId, removal), row);
-      } else {
-        takenOff.delete(takenOffKey(ownerUserId, removal));
-      }
       await txn.runAsync('DELETE FROM user_favorites WHERE board_name = ? AND climb_uuid = ?', [
         boardName,
         removedUuid,
       ]);
-      await cancelQueuedWrites(txn, 'add', removal);
+      const cancelledSaves = await cancelQueuedWrites(txn, 'add', removal);
+      // Of a climb with duplicates one remove is still sent when another row of it is
+      // saved again, and takes them all off the server: then the save is a new one.
+      if (!row || removedUuids.length > 1) {
+        takenOff.delete(takenOffKey(ownerUserId, removal));
+      } else if (cancelledSaves === 0) {
+        takenOff.set(takenOffKey(ownerUserId, removal), row);
+      }
+      // Else the row was never sent. What an earlier remove took, the server still has.
       const enqueueOutcome = newEnqueueOutcome();
       enqueueOutcome.result = await enqueue(txn, TABLE, 'delete', removal, favoriteRemoveKey(removal), {
         reviveDeadLetter: true,

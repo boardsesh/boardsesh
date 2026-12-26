@@ -5,7 +5,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QueryInvalidator } from '../../database';
 import { LATEST_SCHEMA_VERSION, readSchemaCompatibility, runMigrations } from '../../db/migrations';
-import { __resetDrainerStateForTests, drainMutationQueue, setBackgrounded } from '../../mutation-queue/drainer';
+import {
+  __resetDrainerStateForTests,
+  drainMutationQueue,
+  setBackgrounded,
+  setSigningOut,
+} from '../../mutation-queue/drainer';
 import type { GraphQLFetch } from '../../mutation-queue/handlers';
 import { enqueue, markDeadLetter, peekPending } from '../../mutation-queue/queue';
 import { createTestDatabase, type TestSqliteDb } from '../../testing/sqlite-test-db';
@@ -199,8 +204,23 @@ describe('a favourite from before the columns', () => {
     expect(await saved()).toEqual(['climb-1@40', 'climb-2@40']);
   });
 
-  it('stays when the app was put away before the pull ended', async () => {
+  /** Runs this at the moment the pull looks for rows to drop. */
+  const whenDropping = (change: () => void) => {
+    const read = db.getFirstAsync.bind(db);
+    let looked = 0;
+    const spy = vi.spyOn(db, 'getFirstAsync').mockImplementation((async (sql: string, params: never[]) => {
+      if (sql.includes('user_favorites WHERE is_own_write')) {
+        looked += 1;
+        change();
+      }
+      return read(sql, params);
+    }) as unknown as typeof db.getFirstAsync);
+    return { timesLooked: () => looked, stop: () => spy.mockRestore() };
+  };
+
+  it('stays when the app was put away before the pull ended, though it is back by then', async () => {
     await update(['gone']);
+    const drop = whenDropping(() => setBackgrounded(false));
     const answer = server([]).graphqlFetch;
     const putAway = (async (query: string, variables: Record<string, unknown>) => {
       setBackgrounded(query.includes('syncFavorites'));
@@ -208,9 +228,20 @@ describe('a favourite from before the columns', () => {
     }) as unknown as GraphQLFetch;
     await pullSync(db, queryClient, putAway);
     expect(await saved()).toEqual(['gone@40']);
+    drop.stop();
     setBackgrounded(false);
     await pull([]);
     expect(await saved()).toEqual([]);
+  });
+
+  it('stays when a sign-out begins after the last page', async () => {
+    await update(['gone']);
+    const drop = whenDropping(() => setSigningOut(true));
+    await pull([]);
+    drop.stop();
+    setSigningOut(false);
+    expect(drop.timesLooked()).toBe(1);
+    expect(await saved()).toEqual(['gone@40']);
   });
 
   it.each(['pending', 'dead_letter'])('stays when its save was never sent (%s)', async (status) => {
@@ -247,7 +278,7 @@ describe('a favourite from before the columns', () => {
   });
 
   it('is told apart from a tap made since, which no pull drops', async () => {
-    await update([]);
+    await update(['gone']);
     await saveHere('tapped', { isSent: true });
     await pull([]);
     expect(await saved()).toEqual(['tapped@40']);

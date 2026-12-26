@@ -2,6 +2,7 @@
 // included, is in climb-later-server-cases.test.ts.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ClimbLaterStore } from '@boardsesh/climb-actions';
 import {
   clearLocalUserId,
   enqueue,
@@ -84,6 +85,18 @@ describe('the list on this phone', () => {
     await insertSave('one-old', { canonical: 'one' });
     await insertSend('one-old');
     expect((await read())?.sort()).toEqual(['one sent', 'one-old sent']);
+  });
+
+  it('counts a duplicate saved here once, beside the server’s own row for it at another angle', async () => {
+    await insertSave('one');
+    await insertSave('one-old', { canonical: 'one' });
+    // The newest row, and the only one without the link: it waits to be sent.
+    await insertSave('one-old', { angle: 25, savedAt: T2 });
+    await insertSend('one');
+    const store = new ClimbLaterStore();
+    store.replaceAll((await readClimbLaterLocal(db, 'viewer'))!, store.getWriteStamp());
+    expect([store.getCount(), store.getSentCount()]).toEqual([1, 1]);
+    expect(store.getSave({ boardType: 'kilter', climbUuid: 'one-old' })).toMatchObject({ angle: 25, isSent: true });
   });
 
   it('leaves out a climb its board withdrew, and keeps one it has no copy of', async () => {

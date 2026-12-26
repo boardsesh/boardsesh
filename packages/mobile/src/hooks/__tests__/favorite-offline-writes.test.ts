@@ -96,6 +96,24 @@ describe('saving a climb', () => {
     expect(await rows()).toEqual([{ climb_uuid: 'one', angle: 20, created_at: T1 }]);
   });
 
+  it('is a new save when the server never had the one that was taken off', async () => {
+    await addFavoriteLocal(db, climb('one', 40), { userId, savedAt: T1 });
+    await removeFavoriteLocal(db, climb('one'), { userId });
+    await addFavoriteLocal(db, climb('one', 25), { userId, savedAt: T2 });
+    expect(await rows()).toEqual([{ climb_uuid: 'one', angle: 25, created_at: T2 }]);
+    expect(await queued()).toEqual([{ operation: 'create', status: 'pending', ...climb('one', 25) }]);
+  });
+
+  it('forgets the row the server had, once it has the remove', async () => {
+    await pulled('one', { angle: 20 });
+    await removeFavoriteLocal(db, climb('one'), { userId });
+    await db.runAsync('DELETE FROM pending_mutations');
+    await addFavoriteLocal(db, climb('one', 45), { userId, savedAt: T1 });
+    await removeFavoriteLocal(db, climb('one'), { userId });
+    await addFavoriteLocal(db, climb('one', 25), { userId, savedAt: T2 });
+    expect(await rows()).toEqual([{ climb_uuid: 'one', angle: 25, created_at: T2 }]);
+  });
+
   it('is a new save when the remove of its duplicate still goes to the server, whatever was off before', async () => {
     await pulled('one', { angle: 20 });
     await removeFavoriteLocal(db, climb('one'), { userId });

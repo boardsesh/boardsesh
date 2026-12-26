@@ -35,13 +35,20 @@ function toMillisecondText(storedTime: string | null): string {
  * favourite stores when nobody knew the angle, so it reads as none.
  *
  * A climb that was taken out of the catalogue is left out, as on the server.
+ *
+ * The link of a duplicate comes from any row with its uuid: a save made here has
+ * none, and while it waits it can stand beside the server's row at another angle.
  */
 async function readFavorites(db: SqlExecutor, viewerId: string): Promise<ClimbLaterSave[]> {
   const rows = await db.getAllAsync<FavoriteRow>(
     `SELECT f.board_name, f.climb_uuid, f.angle, f.created_at, f.canonical_climb_uuid
-     FROM user_favorites f
+     FROM (
+       SELECT board_name, climb_uuid, angle, created_at,
+         MAX(canonical_climb_uuid) OVER (PARTITION BY board_name, climb_uuid) AS canonical_climb_uuid
+       FROM user_favorites WHERE user_id = ? OR user_id IS NULL
+     ) f
      LEFT JOIN board_climbs c ON c.board_type = f.board_name AND c.uuid = COALESCE(f.canonical_climb_uuid, f.climb_uuid)
-     WHERE (f.user_id = ? OR f.user_id IS NULL) AND (${withdrawnClimbTombstoneSql('c.')}) IS NOT TRUE`,
+     WHERE (${withdrawnClimbTombstoneSql('c.')}) IS NOT TRUE`,
     [viewerId],
   );
   const saves = new Map<string, ClimbLaterSave>();

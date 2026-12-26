@@ -117,7 +117,7 @@ Measured on a test database with 400,000 favorites of 2,000 climbers, 60,000 cli
 
 `myClimbLater` is not paged. At 5,200 saves its answer is 840 KB before compression, and 3.2 MB at 20,000. A phone asks for it once, until its first sync has finished, and reads SQLite from then on. The browser app has no database and asks at every start and again after a save.
 
-On a phone's database with 150,000 climbs and 10,000 sends, 5,200 saves are read in about 7 ms, a page of the list in 23 ms, and a tap changes the store in 1 ms. Those numbers are from a laptop. A phone is several times slower.
+On a phone's database with 150,000 climbs and 10,000 sends, 5,200 saves are read in about 10 ms, a page of the list in 23 ms, and a tap changes the store in 1 ms. Those numbers are from a laptop. A phone is several times slower.
 
 The copy of the old store walks that small table and looks each row up in an index: 14 ms for 1,000 rows, whatever the size of `user_favorites`.
 
@@ -314,7 +314,7 @@ Known limits:
 - A climb saved only under a duplicate's uuid is on the list, but not in the Climbs list with Collection set to Climb later. That search looks for favorites of the very climb it shows, on the server and on the phone.
 - When Home has to ask the server for its three climbs, it asks for the first page only. An unsent climb further down, that this phone has no copy of, is left out.
 
-**After an OTA rollback** the older bundle has the same favorites and the same outbox entries, and ignores the two new columns. A row it pulls again loses its link to the canonical climb, and gets it back only when it is pulled once more: until then a duplicate can count as a climb of its own and miss its Sent mark. Phones that had a test build still hold its `user_climb_later` table. Nothing reads or fills it any more, and its trigger still empties it at sign-out.
+**After an OTA rollback** the older bundle has the same favorites and the same outbox entries, and ignores the two new columns. A row it pulls again loses its link to the canonical climb, and gets it back only when it is pulled once more: until then a duplicate can count as a climb of its own and miss its Sent mark. A climb saved while rolled back can also stay on the phone after it was taken off elsewhere, because rows are marked only when the column is added. Phones that had a test build still hold its `user_climb_later` table. Nothing reads or fills it any more, and its trigger still empties it at sign-out.
 
 ## The shelf on Climbs
 
