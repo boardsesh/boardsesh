@@ -355,7 +355,8 @@
     "addLink": "Añadir el enlace del reel",
     "linkAdded": "Enlace añadido",
     "liveOnlyYou": "Ya está en el bloque. Solo lo puedes ver tú.",
-    "liveUntilLog": "Ya está en el bloque, pero solo lo puedes ver tú hasta que esté en un registro."
+    "liveUntilLog": "Ya está en el bloque, pero solo lo puedes ver tú hasta que esté en un registro.",
+    "liveLogRefused": "Ya está en el bloque, pero tu registro no se ha guardado, así que solo lo puedes ver tú. Para ponerlo en otro registro, abre el vídeo y elige {{change}} en ⋯."
   },
   "link": {
     "title": "Añadir el enlace de un reel",
@@ -427,6 +428,7 @@
     "likeOffline": "No tienes conexión. Para dar me gusta hace falta señal.",
     "onlyYou": "Solo tú",
     "untilLog": "Solo tú hasta que esté en un registro",
+    "logRefused": "Solo tú: tu registro no se ha guardado",
     "followers": "Seguidores",
     "deleteBodyLog": "Se quita de {{climb}} para todo el mundo. Tu registro se queda, con sus me gusta y comentarios. Tu reel y tu original se quedan.",
     "stopBodyLog": "No saldrá en {{climb}}. Tu registro y el vídeo de tus fotos se quedan."

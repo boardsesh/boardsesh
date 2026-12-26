@@ -43,7 +43,7 @@ export function SentStep({ draft, sent, generation, onHandedOver, onClose }: Sen
   const status = post?.status ?? QUEUED;
   const id = post?.id ?? sent.id;
   const isUp = status.kind === 'almost-live' || status.kind === 'live';
-  const audience = useWhoWatches(target, isUp ? id : null);
+  const audience = useWhoWatches(target, isUp ? id : null, sent.log.uuid);
   // Posting doesn't wait for a phone that is slow to read a frame. Its own copy has the same one.
   const ownStill = useOwnStill(sent.still ? null : post);
   const still = sent.still ?? ownStill;

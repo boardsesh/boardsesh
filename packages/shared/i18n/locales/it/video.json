@@ -355,7 +355,8 @@
     "addLink": "Aggiungi il link del reel",
     "linkAdded": "Link aggiunto",
     "liveOnlyYou": "È sul blocco. Lo vedi solo tu.",
-    "liveUntilLog": "È sul blocco, ma lo vedi solo tu finché non è su una registrazione."
+    "liveUntilLog": "È sul blocco, ma lo vedi solo tu finché non è su una registrazione.",
+    "liveLogRefused": "È sul blocco, ma la tua registrazione non è stata salvata, quindi lo vedi solo tu. Per metterlo su un’altra registrazione, apri il video e scegli {{change}} da ⋯."
   },
   "link": {
     "title": "Aggiungi il link di un reel",
@@ -427,6 +428,7 @@
     "likeOffline": "Sei offline. Per mettere mi piace serve segnale.",
     "onlyYou": "Solo tu",
     "untilLog": "Solo tu, finché non è su una registrazione",
+    "logRefused": "Solo tu: la tua registrazione non è stata salvata",
     "followers": "Follower",
     "deleteBodyLog": "Sparisce da {{climb}} per tutti. La tua registrazione resta, con i suoi like e commenti. Il tuo reel e il tuo originale restano.",
     "stopBodyLog": "Non andrà su {{climb}}. La tua registrazione e il video nelle tue foto restano."

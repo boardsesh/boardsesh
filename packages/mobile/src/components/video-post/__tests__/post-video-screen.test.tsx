@@ -107,7 +107,7 @@ vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateCl
 vi.mock('../use-board-to-post', async () => (await import('./fake-native')).controls.NoBoard);
 vi.mock('../use-log-to-post', async () => (await import('./fake-native')).controls.NoLog);
 vi.mock('../AudienceChoice', () => ({ AudienceChoice: () => null }));
-vi.mock('../use-video-audience', () => ({ useVideoAudience: () => 'public' }));
+vi.mock('../use-who-watches', () => ({ useWhoWatches: () => 'everyone' }));
 vi.mock('../../Stepper', () => ({ Stepper: () => null }));
 vi.mock('../use-reel-share', () => ({
   useReelShare: ({ onOpened }: { onOpened: () => void }) => {

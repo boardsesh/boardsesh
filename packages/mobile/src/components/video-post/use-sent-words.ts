@@ -78,6 +78,7 @@ export function useSentWords({ status, percent, audience, wasInInstagram }: Sent
         owner: t('sent.liveOwner'),
         'only-you': t('sent.liveOnlyYou'),
         'no-log': t('sent.liveUntilLog'),
+        refused: t('sent.liveLogRefused', { change: t('log.change') }),
         'like-log': t('sent.live'),
         unknown: t('sent.live'),
       }[audience];

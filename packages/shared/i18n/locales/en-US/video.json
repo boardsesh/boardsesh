@@ -355,7 +355,8 @@
     "addLink": "Add the reel link",
     "linkAdded": "Link added",
     "liveOnlyYou": "It’s on the climb. Only you can watch.",
-    "liveUntilLog": "It’s on the climb, but only you can watch until it’s on a log."
+    "liveUntilLog": "It’s on the climb, but only you can watch until it’s on a log.",
+    "liveLogRefused": "It’s on the climb, but your log didn’t save, so only you can watch. To put it on another log, open the video and pick {{change}} from ⋯."
   },
   "link": {
     "title": "Add a reel link",
@@ -427,6 +428,7 @@
     "likeOffline": "You’re offline. A like needs signal.",
     "onlyYou": "Only you",
     "untilLog": "Only you until it’s on a log",
+    "logRefused": "Only you: your log didn’t save",
     "followers": "Followers",
     "deleteBodyLog": "It comes off {{climb}} for everyone. Your log stays, with its likes and comments. Your reel and your original stay.",
     "stopBodyLog": "It won’t go on {{climb}}. Your log and the one in your photos stay."

@@ -355,7 +355,8 @@
     "addLink": "Ajouter le lien du reel",
     "linkAdded": "Lien ajouté",
     "liveOnlyYou": "Elle est sur le bloc. Il n’y a que toi qui peux la voir.",
-    "liveUntilLog": "Elle est sur le bloc, mais il n’y a que toi qui peux la voir tant qu’elle n’est pas sur une entrée."
+    "liveUntilLog": "Elle est sur le bloc, mais il n’y a que toi qui peux la voir tant qu’elle n’est pas sur une entrée.",
+    "liveLogRefused": "Elle est sur le bloc, mais ton entrée n’a pas été enregistrée, donc il n’y a que toi qui peux la voir. Pour la mettre sur une autre entrée, ouvre la vidéo et choisis {{change}} dans ⋯."
   },
   "link": {
     "title": "Ajouter le lien d’un reel",
@@ -427,6 +428,7 @@
     "likeOffline": "Tu es hors ligne. Il faut du réseau pour aimer une vidéo.",
     "onlyYou": "Toi seulement",
     "untilLog": "Toi seulement, tant qu’elle n’est pas sur une entrée",
+    "logRefused": "Toi seulement : ton entrée n’a pas été enregistrée",
     "followers": "Abonnés",
     "deleteBodyLog": "Elle disparaît de {{climb}} pour tout le monde. Ton entrée reste, avec ses likes et ses commentaires. Ton reel et ton original restent.",
     "stopBodyLog": "Elle n’ira pas sur {{climb}}. Ton entrée et la vidéo de tes photos restent."

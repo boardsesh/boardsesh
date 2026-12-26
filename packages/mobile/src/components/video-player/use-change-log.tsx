@@ -15,6 +15,7 @@ import { useConfirm } from '../../providers/dialog-provider';
 import { useClimbLogs } from '../climb-videos/use-climb-logs';
 import { opensUpTo } from '../climb-videos/who-watches';
 import type { LogAudience } from '../video-post/audience';
+import { useIsLogRefused } from '../video-post/use-is-log-refused';
 import { forgetVideoAudience, useVideoAudience, type VideoAudience } from '../video-post/use-video-audience';
 
 const VideoLogSheet = lazy(() => import('../climb-videos/VideoLogSheet'));
@@ -44,6 +45,7 @@ export function useChangeLog(video: ShownVideo, generation: number, canChange: b
   const { logs, list, askAgain } = useClimbLogs(climb, isMounted === true);
   const { data: account } = usePrivacySettings({ enabled: isTheirs });
   const audience = useVideoAudience(isTheirs ? id : null);
+  const isRefused = useIsLogRefused(climb.uuid, logUuid ?? video.post?.logUuid ?? null, audience === 'no-log');
   const [isSaving, setSaving] = useState(false);
   const isBusy = useRef(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -117,7 +119,7 @@ export function useChangeLog(video: ShownVideo, generation: number, canChange: b
     }
   };
   const whoWatches: Record<VideoAudience, string | null> = {
-    'no-log': t('player.untilLog'),
+    'no-log': isRefused ? t('player.logRefused') : t('player.untilLog'),
     only_me: t('player.onlyYou'),
     followers: t('player.followers'),
     public: null,

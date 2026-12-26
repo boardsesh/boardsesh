@@ -613,6 +613,9 @@ posted video for its current status.
   audience that was chosen before the privacy settings changed. When the phone can't keep the log, nothing is posted. When
   the server refuses it later, only the climber can watch the video. **On its way** and the player get who can watch from the
   server (`useVideoAudience()`), say "Only you" until it's on a log, and look again every 10 seconds.
+  When this phone knows that the log was refused, or ran out of tries (`useIsLogRefused()`), they say that the log didn't
+  save and point at **Change log**. The log itself stays under Sync issues in Settings. The phone never throws away a log it
+  hasn't sent, except when the account signs out. Then the video still says "Only you", and **Change log** is there too.
 - **What is on the page is what is posted.** Once they chose anything there, or tapped Post, a logbook that comes in no
   longer changes the log or who can watch (`pin` and `begin` in `use-log-to-post.tsx`). When the privacy settings change
   after that they have to choose who can see a new log again.

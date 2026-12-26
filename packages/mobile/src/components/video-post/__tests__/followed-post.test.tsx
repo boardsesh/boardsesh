@@ -117,6 +117,9 @@ describe('useSentWords', () => {
     expect(live('owner')).toBe('It’s on the climb. Only you can watch for now.');
     expect(live('unknown')).toBe('It’s on the climb.');
     expect(live('no-log')).toBe('It’s on the climb, but only you can watch until it’s on a log.');
+    expect(live('refused')).toBe(
+      'It’s on the climb, but your log didn’t save, so only you can watch. To put it on another log, open the video and pick Change log from ⋯.',
+    );
   });
 
   it('explains a pause by where the climber was, and warns before one', () => {

@@ -8,7 +8,13 @@ import type { PrivacyContentAudience, PrivacySettings } from '@boardsesh/graphql
 const phone = vi.hoisted(() => ({
   account: undefined as Partial<PrivacySettings> | undefined,
   asked: [] as string[],
+  refused: [] as string[],
   answer: async (): Promise<PrivacyContentAudience> => ({ audience: 'public', isExplicit: true, canEdit: true }),
+}));
+vi.mock('../../../db', () => ({ getDatabaseHandle: () => 'the database' }));
+vi.mock('../../../db/use-offline-schema-ready', () => ({ useOfflineSchemaReady: () => true }));
+vi.mock('../../../db/queries/refused-logs-local', () => ({
+  readRefusedLogsLocal: async (_db: unknown, climbUuid: string) => (climbUuid === 'abc' ? phone.refused : []),
 }));
 vi.mock('../../../lib/graphql/client', () => ({ getHttpClient: () => ({}) }));
 vi.mock('../../../lib/graphql/content-audience', () => ({
@@ -37,11 +43,11 @@ const NOT_THERE = async (): Promise<PrivacyContentAudience> => ({
 const climb = { boardName: 'kilter', uuid: 'abc', name: 'The Slab', angle: 40, isMirror: false };
 let client: QueryClient;
 const passes = (ms = 10) => act(() => vi.advanceTimersByTimeAsync(ms));
-async function look(id: string | null = 'video-1', isHidden = false) {
+async function look(id: string | null = 'video-1', isHidden = false, logUuid: string | null = 'log-1') {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  const { result } = renderHook(() => useWhoWatches({ climb, isHidden }, id), { wrapper });
+  const { result } = renderHook(() => useWhoWatches({ climb, isHidden }, id, logUuid), { wrapper });
   await passes();
   return () => result.current;
 }
@@ -52,6 +58,7 @@ beforeEach(() => {
   Object.assign(phone, {
     account: { enabled: true, isPrivate: true, privacyRevision: 3 },
     asked: [],
+    refused: [],
     answer: async () => ({ audience: 'public', isExplicit: true, canEdit: true }),
   });
 });
@@ -84,6 +91,27 @@ describe('who can watch a video that is up', () => {
     await passes(10_000);
     await passes();
     expect(who()).toBe('followers');
+  });
+
+  it('says so when this phone knows that the server refused the log, until that is sent again', async () => {
+    Object.assign(phone, { answer: NOT_THERE, refused: ['log-1'] });
+    const who = await look();
+    await passes();
+    expect(who()).toBe('refused');
+    phone.refused = [];
+    await passes(10_000);
+    await passes();
+    expect(who()).toBe('no-log');
+  });
+
+  it('goes by the climb for a log whose name the server keeps to itself, and never by another log', async () => {
+    Object.assign(phone, { answer: NOT_THERE, refused: ['log-9'] });
+    const named = await look();
+    await passes();
+    expect(named()).toBe('no-log');
+    const unnamed = await look('video-1', false, null);
+    await passes();
+    expect(unnamed()).toBe('refused');
   });
 
   it('is still its climber alone on a draft, whatever its log', async () => {

@@ -17,6 +17,7 @@ const phone = vi.hoisted(() => ({
   moved: [] as unknown[],
   /** The log of each video, as the server has it. */
   on: {} as Record<string, string>,
+  refused: '',
 }));
 vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
@@ -64,6 +65,9 @@ vi.mock('../../../providers/dialog-provider', () => {
   return { useConfirm: () => confirm };
 });
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {}, brandColors: {} }) }));
+vi.mock('../../video-post/use-is-log-refused', () => ({
+  useIsLogRefused: (_climb: string, logUuid: string | null, enabled: boolean) => enabled && logUuid === phone.refused,
+}));
 vi.mock('../../climb-videos/use-climb-logs', () => ({
   useClimbLogs: () => ({ logs: phone.logs, list: 'ready', askAgain: () => {} }),
 }));
@@ -137,6 +141,7 @@ beforeEach(() => {
     refreshed: 0,
     moved: [],
     on: { 'video-1': 'mine' },
+    refused: '',
   });
 });
 afterEach(cleanup);
@@ -222,6 +227,13 @@ describe('who can watch it then', () => {
     expect(now()).toBe('mine, Only you until it’s on a log');
     await pick(55);
     expect(phone.questions).toHaveLength(1);
+  });
+
+  it('says that the log did not save when this phone knows, and still offers another', () => {
+    Object.assign(phone, { on: { 'video-1': 'refused' }, refused: 'mine' });
+    show();
+    expect(now()).toBe('mine, Only you: your log didn’t save');
+    expect(screen.getByRole('button', { name: 'Change log' })).toBeTruthy();
   });
 
   it('is a question for an open log on a private account too: everyone sees that one', async () => {

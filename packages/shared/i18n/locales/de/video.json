@@ -355,7 +355,8 @@
     "addLink": "Reel-Link hinzufügen",
     "linkAdded": "Link hinzugefügt",
     "liveOnlyYou": "Es ist beim Boulder. Nur du kannst es sehen.",
-    "liveUntilLog": "Es ist beim Boulder, aber nur du kannst es sehen, bis es zu einem Eintrag gehört."
+    "liveUntilLog": "Es ist beim Boulder, aber nur du kannst es sehen, bis es zu einem Eintrag gehört.",
+    "liveLogRefused": "Es ist beim Boulder, aber dein Eintrag wurde nicht gespeichert, deshalb kannst nur du es sehen. Für einen anderen Eintrag öffne das Video und wähle unter ⋯ {{change}}."
   },
   "link": {
     "title": "Reel-Link hinzufügen",
@@ -427,6 +428,7 @@
     "likeOffline": "Du bist offline. Zum Liken brauchst du Empfang.",
     "onlyYou": "Nur du",
     "untilLog": "Nur du, bis es zu einem Eintrag gehört",
+    "logRefused": "Nur du: Dein Eintrag wurde nicht gespeichert",
     "followers": "Follower",
     "deleteBodyLog": "Es ist dann bei {{climb}} für alle weg. Dein Eintrag bleibt, mit seinen Likes und Kommentaren. Dein Reel und dein Original bleiben.",
     "stopBodyLog": "Es kommt nicht zu {{climb}}. Dein Eintrag und das Video in deinen Fotos bleiben."
