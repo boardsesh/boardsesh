@@ -37,10 +37,15 @@ const MORNING = tick('morning');
 const EVENING = tick('evening');
 const GROUP: LogbookGroupUnit = { ...EVENING, groupItems: [EVENING, MORNING], groupTries: 4 };
 
+const openSocial = vi.fn();
+
 function renderActions(viewerIsOwner = true) {
-  const rendered = renderHook((props: { viewerIsOwner: boolean }) => useLogbookEntryActions(props), {
-    initialProps: { viewerIsOwner },
-  });
+  const rendered = renderHook(
+    (props: { viewerIsOwner: boolean }) => useLogbookEntryActions({ ...props, onOpenSocial: openSocial }),
+    {
+      initialProps: { viewerIsOwner },
+    },
+  );
   const sheet = { snapToIndex: vi.fn() };
   rendered.result.current.editSheetRef.current = sheet as unknown as BottomSheet;
   return { ...rendered, sheet };
@@ -55,6 +60,7 @@ async function settle(action: () => void) {
 }
 
 beforeEach(() => {
+  openSocial.mockClear();
   translation.t.mockClear();
   drawer.getClimbActions.mockReset().mockReturnValue({ kind: 'actions' });
   dialog.confirm.mockReset().mockResolvedValue(true);

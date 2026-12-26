@@ -27,6 +27,8 @@ export type LogbookRowViewProps = {
   bookmark?: ReactNode;
   /** The videos on this log, or on any of the logs behind a "Combine repeats" row. */
   rowVideos?: RowVideos | null;
+  /** "2 likes · 1 comment". Null when there is nothing to say. */
+  social?: string | null;
   boardseshActive: boolean;
   formatGrade: (grade: string | null | undefined, board?: string | null) => string | null;
   formatGradeByDifficultyId: (difficulty: number | null | undefined, board?: string | null) => string | null;
@@ -90,6 +92,7 @@ export const LogbookRowView = memo(function LogbookRowView({
   menu,
   bookmark,
   rowVideos = null,
+  social = null,
   boardseshActive,
   formatGrade,
   formatGradeByDifficultyId,
@@ -201,6 +204,7 @@ export const LogbookRowView = memo(function LogbookRowView({
     notePreview ? `${t('mobile.logbook.row.a11yHasNote')}: ${notePreview}` : null,
     hasBetaVideo ? t('mobile.logbook.row.a11yHasBetaVideo') : null,
     ascent.isMirror ? t('mobile.logbook.row.a11yMirrored') : null,
+    social,
     boardAngleLabel,
     namedWall && namedWall !== layoutLabel ? namedWall : null,
     timeLabel,
@@ -284,6 +288,11 @@ export const LogbookRowView = memo(function LogbookRowView({
               {notePreview}
             </Text>
           </View>
+        ) : null}
+        {social ? (
+          <Text variant="caption1" color={systemColors.secondaryLabel}>
+            {social}
+          </Text>
         ) : null}
         {isPictureBelow ? picture : null}
       </View>

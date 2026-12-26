@@ -1,6 +1,7 @@
 // What a Logbook row's gestures do to its entry: swipe to edit, swipe to
 // delete behind a confirm, the day-entries chooser for a row that collapses
-// several same-day ticks, and the long-press climb actions sheet.
+// several same-day ticks, the long-press climb actions sheet, and which log its
+// Likes and comments are of.
 
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -10,14 +11,18 @@ import { tickToClimb } from '../../lib/tick-to-climb';
 import { useConfirm } from '../../providers/dialog-provider';
 import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { useLogbookDeleteActions, usePendingLogbookDeletes } from '../../providers/logbook-delete-provider';
+import { socialOf } from '../climb-videos/use-row-social';
 import type { BottomSheet } from '../sheet-presentation';
 import { logbookDeleteConfirmation } from './logbook-delete-confirmation';
 import type { LogbookGroupUnit } from './logbook-list-rows';
 
 type EntryGestureMethod = 'swipe' | 'a11y';
 
+/** What the climber is choosing one of several same-day entries for. */
+export type LogbookEntryIntent = 'edit' | 'delete' | 'social';
+
 type EntryChooser = {
-  intent: 'edit' | 'delete';
+  intent: LogbookEntryIntent;
   entries: AscentFeedItem[];
   method: EntryGestureMethod;
 };
@@ -25,9 +30,11 @@ type EntryChooser = {
 export type UseLogbookEntryActionsOptions = {
   /** Edit and delete are the owner's; another climber's rows only open their actions. */
   viewerIsOwner: boolean;
+  /** Opens the likes and comments of one log. */
+  onOpenSocial: (entry: AscentFeedItem) => void;
 };
 
-export function useLogbookEntryActions({ viewerIsOwner }: UseLogbookEntryActionsOptions) {
+export function useLogbookEntryActions({ viewerIsOwner, onOpenSocial }: UseLogbookEntryActionsOptions) {
   const { t } = useTranslation('you');
   const { getClimbActions } = useDrawerHost();
   const hiddenTickUuids = usePendingLogbookDeletes();
@@ -175,13 +182,39 @@ export function useLogbookEntryActions({ viewerIsOwner }: UseLogbookEntryActions
         openEditSheet(entry);
         return;
       }
+      if (active.intent === 'social') {
+        setChooser(null);
+        onOpenSocial(entry);
+        return;
+      }
       if (deleteFlowActiveRef.current) {
         return;
       }
       deleteFlowActiveRef.current = true;
       startGuardedDelete([entry], active.method, true);
     },
-    [chooser, openEditSheet, startGuardedDelete],
+    [chooser, openEditSheet, onOpenSocial, startGuardedDelete],
+  );
+
+  // The menu's Likes and comments. Each entry has its own, so a row that collapses several asks which one, unless
+  // only one of them has any.
+  const handleOpenSocial = useCallback(
+    (ascent: AscentFeedItem) => {
+      if (chooserOpenRef.current) {
+        return;
+      }
+      const entries = (ascent as LogbookGroupUnit).groupItems ?? [ascent];
+      const talkedAbout = entries.filter(({ uuid }) => {
+        const { likes, comments } = socialOf([uuid]);
+        return likes + comments > 0;
+      });
+      if (entries.length > 1 && talkedAbout.length !== 1) {
+        setChooser({ intent: 'social', entries, method: 'a11y' });
+        return;
+      }
+      onOpenSocial(talkedAbout[0] ?? ascent);
+    },
+    [onOpenSocial],
   );
 
   // Chooser Delete all → every entry still on the sheet, behind one confirm and
@@ -243,5 +276,6 @@ export function useLogbookEntryActions({ viewerIsOwner }: UseLogbookEntryActions
     handleEdit,
     handleDeleteRequest,
     handleOpenActions,
+    handleOpenSocial,
   };
 }

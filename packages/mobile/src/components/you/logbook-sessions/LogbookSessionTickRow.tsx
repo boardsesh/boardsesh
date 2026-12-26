@@ -25,6 +25,7 @@ import { useRowBookmark } from '../../climb-later/ClimbLaterBookmark';
 import { RowWithBookmark, rowBodyBeforeBookmark } from '../../climb-later/ClimbLaterBookmarkView';
 import { LogVideoThumb } from '../../climb-videos/LogVideoThumb';
 import type { LogPictures } from '../../climb-videos/use-log-videos';
+import { useRowSocial } from '../../climb-videos/use-row-social';
 import { useRowVideos } from '../../climb-videos/use-row-videos';
 import { ClimbListItemContent } from '../../ClimbListItemContent';
 import { SessionHistoryRowView } from '../../session/SessionHistoryRowView';
@@ -49,6 +50,10 @@ export type LogbookSessionTickRowProps = {
   climberId?: string;
   /** Which videos the rows show. The list decides it once for all of them. */
   pictures?: LogPictures;
+  /** View options: how many likes and comments the log has. */
+  showSocial?: boolean;
+  /** Opens the likes and comments of the log. For the row's menu. */
+  onOpenSocial?: (ascent: AscentFeedItem) => void;
 };
 
 export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
@@ -62,14 +67,17 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
   canSaveForLater = false,
   climberId,
   pictures = 'off',
+  showSocial = false,
+  onOpenSocial,
 }: LogbookSessionTickRowProps) {
   const { t, i18n } = useTranslation('you');
   const { formatGrade, formatGradeByDifficultyId } = useGradeFormat();
   const boardseshActive = useBoardseshGradesActive();
   const menuTarget = useMemo(() => onOpenActions?.(ascent) ?? null, [onOpenActions, ascent]);
-  const menu = useLogMenu(useClimbMenu(menuTarget), ascent, !!onEdit);
+  const menu = useLogMenu(useClimbMenu(menuTarget), ascent, !!onEdit, onOpenSocial);
   const { systemColors } = useTheme();
   const rowVideos = useRowVideos(ascent, { isOwn: !!onEdit, pictures, climberId });
+  const social = useRowSocial(ascent, showSocial);
   const picture = useMemo(
     () =>
       rowVideos ? (
@@ -107,7 +115,7 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
     [ascent.climbedAt, i18n.language],
   );
   const notePreview = logbookNoteIsVisible(ascent.comment) ? ascent.comment.trim().replace(/\s+/g, ' ') : null;
-  const detailParts = [attempts.label, showTime ? timeLabel : null, notePreview].filter(
+  const detailParts = [attempts.label, showTime ? timeLabel : null, social, notePreview].filter(
     (part): part is string => !!part,
   );
   const angleLabel = `${ascent.angle}°`;
@@ -140,6 +148,7 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
     attempts.triesSpoken,
     notePreview ? `${t('mobile.logbook.row.a11yHasNote')}: ${notePreview}` : null,
     ascent.isMirror ? t('mobile.logbook.row.a11yMirrored') : null,
+    social,
     boardAngleLabel,
     timeLabel,
   ]
