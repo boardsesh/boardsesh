@@ -13,7 +13,7 @@ import type { LinkState } from '../../../lib/attempts/types';
 const phone = vi.hoisted(() => ({
   access: 'all' as string,
   lost: 0,
-  library: { access: vi.fn(), ask: vi.fn(), extend: vi.fn() },
+  library: { access: vi.fn(), ask: vi.fn(), extend: vi.fn(), room: vi.fn() },
   intake: { pick: vi.fn(), release: vi.fn(), pending: vi.fn() },
   confirm: vi.fn<(question: { title: string }) => Promise<boolean>>(),
   settings: vi.fn(),
@@ -83,9 +83,12 @@ beforeEach(() => {
   phone.lost = 0;
   phone.library.access.mockImplementation(async () => phone.access);
   phone.library.extend.mockResolvedValue({ chosen: [], skipped: 0 });
+  phone.library.room.mockResolvedValue(null);
   phone.intake.pick.mockResolvedValue({ job: 'job', items: [{ index: 0 }] });
   phone.intake.release.mockResolvedValue(undefined);
   links.wake.mockResolvedValue(undefined);
+  links.add.mockResolvedValue([]);
+  links.take.mockResolvedValue([]);
   links.within.mockResolvedValue(new Set());
   links.countUnmatched.mockImplementation(async () => phone.lost);
 });
@@ -106,7 +109,7 @@ describe('a video that can not play', () => {
     await show('gone', 'gone');
     expect(phone.said).toHaveBeenCalledWith('linked.gone');
     await press('linked.pickAgain');
-    expect(phone.intake.pick).toHaveBeenCalledWith({ owner: 'key', limit: 1 });
+    expect(phone.intake.pick).toHaveBeenCalledWith({ owner: 'key/find', limit: 1 });
     // What an import left behind is not the answer to this question.
     expect(phone.intake.pending).not.toHaveBeenCalled();
     expect(links.repair).toHaveBeenCalledExactlyOnceWith('one', 'job');
@@ -135,6 +138,7 @@ describe('a video that can not play', () => {
     ['cloud', 'linked.notOnPhone'],
     ['room', 'linked.room'],
     ['unsupported', 'linked.unsupported'],
+    ['access', 'linked.needsAccess'],
     ['nothing', 'linked.notFound'],
   ])('says why a pick did not help: %s', async (repaired, words) => {
     links.repair.mockResolvedValue(repaired);
@@ -166,20 +170,71 @@ describe('a video that can not play', () => {
     expect(phone.intake.pick).not.toHaveBeenCalled();
     expect(links.add).toHaveBeenCalledWith(['new'], { onlyKnown: true });
     expect(screen.getByText('linked.notFound')).toBeTruthy();
-    // Ticking the same one again brings nothing new, but its link works.
-    phone.library.extend.mockResolvedValue({ chosen: [], skipped: 0 });
-    links.within.mockResolvedValue(new Set(['one']));
+    // That didn't bring it back, so now they point at it.
+    links.repair.mockResolvedValue('done');
     await press('linked.giveAccess');
+    expect(phone.library.extend).toHaveBeenCalledOnce();
+    expect(links.repair).toHaveBeenCalledWith('one', 'job');
     expect(again).toHaveBeenCalledOnce();
+  });
+
+  it('plays again when the same video was ticked again', async () => {
+    allow('limited');
+    links.within.mockResolvedValue(new Set(['one']));
+    await show('access', 'access');
+    await press('linked.giveAccess');
+    expect(phone.intake.pick).not.toHaveBeenCalled();
+    expect(again).toHaveBeenCalledOnce();
+  });
+
+  it('opens the picker first for one from another phone, and gives access to that one while it is open', async () => {
+    allow('limited');
+    links.repair.mockResolvedValueOnce('access').mockResolvedValueOnce('done');
+    phone.library.extend.mockImplementation(async () => {
+      expect(phone.intake.release).not.toHaveBeenCalled();
+      return { chosen: [], skipped: 0 };
+    });
+    await show('gone', 'unmatched');
+    await press('linked.findOne');
+    expect(links.repair.mock.calls).toEqual([
+      ['one', 'job'],
+      ['one', 'job'],
+    ]);
+    expect(phone.library.extend).toHaveBeenCalledOnce();
+    expect(again).toHaveBeenCalledOnce();
+  });
+
+  it('points at the video again where Android took back the access to that one', async () => {
+    links.repair.mockResolvedValue('done');
+    await show('access', 'access');
+    expect(phone.said).toHaveBeenCalledWith('linked.gone');
+    await press('linked.pickAgain');
+    expect(links.repair).toHaveBeenCalledOnce();
+    expect(again).toHaveBeenCalledOnce();
+  });
+
+  it('asks and plays nothing any more once they left', async () => {
+    const repaired = Promise.withResolvers<string>();
+    links.repair.mockReturnValueOnce(repaired.promise);
+    await show('gone', 'gone');
+    await press('linked.pickAgain');
+    cleanup();
+    await act(async () => repaired.resolve('different'));
+    expect(phone.confirm).not.toHaveBeenCalled();
+    expect(links.repair).toHaveBeenCalledOnce();
+    expect(phone.intake.release).toHaveBeenCalledOnce();
+    expect(again).not.toHaveBeenCalled();
   });
 
   it('lets the phone ask, and opens it after a yes', async () => {
     allow('unasked');
-    phone.library.ask.mockImplementation(async () => ({ access: allow('all'), chosen: [] }));
+    phone.library.ask.mockImplementation(async () => ({ access: allow('all'), chosen: ['ticked'] }));
     await show('access', 'access');
     expect(screen.queryByText('bulk.removeAction')).toBeNull();
     await press('linked.continue');
-    expect(phone.library.ask).toHaveBeenCalledWith({ readChosen: false });
+    expect(phone.library.ask).toHaveBeenCalledWith({ readChosen: true });
+    // What they ticked in that question counts, and is no import.
+    expect(links.add).toHaveBeenCalledWith(['ticked'], { onlyKnown: true });
     expect(links.wake).toHaveBeenCalled();
     expect(again).toHaveBeenCalledOnce();
   });
@@ -208,6 +263,10 @@ describe('a video that can not play', () => {
     const change = await show('gone', 'gone');
     change('here');
     expect(again).toHaveBeenCalledOnce();
+    // It still doesn't open, and the list reads an old row for a moment. Trying forever helps nobody.
+    change('gone');
+    change('here');
+    expect(again).toHaveBeenCalledOnce();
   });
 
   it('says so when the picker does not open', async () => {
@@ -232,11 +291,14 @@ describe('finding many at once', () => {
 
   it('takes only what was here before, and says how many it found and how many are left', async () => {
     phone.lost = 300;
-    links.take.mockImplementation(async () => (phone.lost = 2));
+    links.take.mockImplementation(async () => {
+      phone.lost = 2;
+      return [];
+    });
     await list();
     expect(screen.getByText('linked.missing 300')).toBeTruthy();
     await press('linked.findMany');
-    expect(phone.intake.pick).toHaveBeenCalledWith({ owner: 'key', limit: 600 });
+    expect(phone.intake.pick).toHaveBeenCalledWith({ owner: 'key/find', limit: 600 });
     expect(links.take).toHaveBeenCalledWith('job', { onlyKnown: true });
     expect(phone.intake.release).toHaveBeenCalledWith('job');
     expect(phone.said).toHaveBeenCalledWith('linked.found 298 linked.left 2');
@@ -252,6 +314,62 @@ describe('finding many at once', () => {
     await press('linked.findMany');
     expect(phone.intake.pick).not.toHaveBeenCalled();
     expect(phone.said).toHaveBeenCalledWith('linked.found 3');
+  });
+
+  it('opens no second screen after they chose some in the question of the phone', async () => {
+    phone.lost = 3;
+    allow('unasked');
+    phone.library.ask.mockImplementation(async () => ({ access: allow('limited'), chosen: ['one'] }));
+    links.add.mockImplementation(async () => (phone.lost = 2));
+    await list();
+    await press('linked.findMany');
+    expect(phone.library.ask).toHaveBeenCalledWith({ readChosen: true });
+    expect(links.add).toHaveBeenCalledWith(['one'], { onlyKnown: true });
+    expect(phone.library.extend).not.toHaveBeenCalled();
+    expect(phone.intake.pick).not.toHaveBeenCalled();
+    expect(phone.said).toHaveBeenCalledWith('linked.found 1 linked.left 2');
+  });
+
+  it('asks access for the ones it may not read yet, and takes the same pick once more', async () => {
+    phone.lost = 3;
+    allow('limited');
+    links.take.mockResolvedValueOnce([{ index: 0, reason: 'access' }]).mockImplementationOnce(async () => {
+      phone.lost = 0;
+      return [{ index: 0, saved: { id: 'one', isRepeat: true, isBack: true } }];
+    });
+    await list();
+    await press('linked.findMany');
+    expect(phone.library.extend).toHaveBeenCalledOnce();
+    expect(links.take).toHaveBeenCalledTimes(2);
+    expect(phone.said).toHaveBeenCalledWith('linked.found 3');
+  });
+
+  it('says what kept the others out', async () => {
+    phone.lost = 3;
+    links.take.mockImplementation(async () => {
+      phone.lost = 2;
+      return [
+        { index: 0, saved: { id: 'one', isRepeat: true, isBack: true } },
+        { index: 1, reason: 'cloud' },
+        { index: 2, reason: 'cloud' },
+        { index: 3, reason: 'unsupported' },
+      ];
+    });
+    await list();
+    await press('linked.findMany');
+    expect(phone.said).toHaveBeenCalledWith('linked.found 1 linked.left 2 linked.notOnPhone');
+  });
+
+  it('says that the phone keeps no more links when that is why its picker stays closed', async () => {
+    phone.lost = 3;
+    phone.intake.pick.mockRejectedValue(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
+    phone.library.room.mockResolvedValue({ used: 512, most: 512 });
+    await list();
+    await press('linked.findMany');
+    expect(screen.getByText('linked.room')).toBeTruthy();
+    phone.library.room.mockResolvedValue({ used: 4, most: 512 });
+    await press('linked.findMany');
+    expect(screen.getByText('bulk.arriving.noPicker')).toBeTruthy();
   });
 
   it('says when none of them match, and shows the way to Settings without access', async () => {

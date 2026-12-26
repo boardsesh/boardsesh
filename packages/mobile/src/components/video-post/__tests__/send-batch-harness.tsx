@@ -76,6 +76,10 @@ vi.mock('../../attempts/FromCloud', () => ({
     <button onClick={stop}>iCloud {fraction}</button>
   ),
 }));
+vi.mock('../../attempts/use-photo-access', () => {
+  const access = { access: 'all', refresh: async () => 'all' };
+  return { usePhotoAccess: () => access };
+});
 vi.mock('../../attempts/use-may-fetch', () => {
   const mayFetch = async () => true;
   return { useMayFetch: () => mayFetch };

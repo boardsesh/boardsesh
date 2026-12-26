@@ -25,6 +25,7 @@ import { Button } from '../Button';
 import { FromCloud, type CloudProgress } from '../attempts/FromCloud';
 import { linkedProblem } from '../attempts/linked-problem';
 import { useMayFetch } from '../attempts/use-may-fetch';
+import { usePhotoAccess } from '../attempts/use-photo-access';
 import { Text } from '../Text';
 import { SendCard } from './SendCard';
 import { storyColors as colors } from '../story-player/story-palette';
@@ -47,6 +48,9 @@ export function SendBatch({ archive, clips, onClose }: Props) {
   const focused = useIsFocused();
   const confirm = useConfirm();
   const mayFetch = useMayFetch();
+  const { access: photoAccess } = usePhotoAccess();
+  const access = useRef(photoAccess);
+  access.current = photoAccess;
   const { rulesAccepted, ask, sheet } = useVideoRules();
   const [approved, setApproved] = useState<ApprovedSend[]>([]);
   const [receipts, setReceipts] = useState<QueuedSend[]>([]);
@@ -196,7 +200,9 @@ export function SendBatch({ archive, clips, onClose }: Props) {
             showPosted(queued);
           } else {
             setFailed(
-              wasCancelled(failure) ? null : (linkedProblem(failure, t, attempt) ?? t('archivePublish.failed')),
+              wasCancelled(failure)
+                ? null
+                : (linkedProblem(failure, t, access.current, attempt) ?? t('archivePublish.failed')),
             );
           }
         },
@@ -243,6 +249,7 @@ export function SendBatch({ archive, clips, onClose }: Props) {
         selected: asked,
         generation,
         signal: controller.signal,
+        mayFetch,
         isLogGood: ({ attempt }) => !latestLogs.current.get(attempt.id)?.needsReview,
         onLogSaved: (id, on) =>
           setApproved((before) =>

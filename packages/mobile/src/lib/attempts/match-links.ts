@@ -17,12 +17,13 @@ export const isNear = (one: Shape, other: Shape) =>
     (one.width === other.height && one.height === other.width));
 
 /** How far apart they were filmed, or null when they can't be the same video. Infinite when nobody knows when. */
-function apart(lost: LostVideo, { takenMs, version }: LinkedVideo): number | null {
+function apart(lost: LostVideo, { takenMs, version }: LinkedVideo, isSearch: boolean): number | null {
   if (!isNear(lost, version)) {
     return null;
   }
   if (lost.filmedMs === null || takenMs === null) {
-    return Infinity;
+    // When only one of them has a time, it is one of ours only because the climber says that they look for those.
+    return isSearch || lost.filmedMs === takenMs ? Infinity : null;
   }
   const distance = Math.abs(lost.filmedMs - takenMs);
   return distance <= filmedWithinMs ? distance : null;
@@ -31,11 +32,16 @@ function apart(lost: LostVideo, { takenMs, version }: LinkedVideo): number | nul
 /**
  * Which of ours each picked video is, by its length, its size and when it was filmed. The nearest ones first, and
  * each only once. Without a time only the one that nothing else could be: a wrong video is worse than none.
+ * `isSearch`: they are looking for ours, and not bringing in new ones.
  */
-export function matchVideos(videos: readonly LinkedVideo[], lost: readonly LostVideo[]): (string | null)[] {
+export function matchVideos(
+  videos: readonly LinkedVideo[],
+  lost: readonly LostVideo[],
+  isSearch: boolean,
+): (string | null)[] {
   const pairs = videos.flatMap((video, index) =>
     lost.flatMap((one) => {
-      const distance = apart(one, video);
+      const distance = apart(one, video, isSearch);
       return distance === null ? [] : [{ index, id: one.id, distance }];
     }),
   );

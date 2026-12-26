@@ -11,6 +11,7 @@ import type { CloudProgress } from './FromCloud';
 import { costsData } from './use-may-fetch';
 import { linkedProblem } from './linked-problem';
 import type { Run } from './use-one-at-a-time';
+import { usePhotoAccess } from './use-photo-access';
 
 type Props = {
   archive: Archive;
@@ -29,6 +30,7 @@ export function KeepCopies({ archive, selected, run, tell, begin, clear }: Props
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const confirm = useConfirm();
+  const { access } = usePhotoAccess();
   const fresh = selected.filter(({ link, isKept }) => link === 'here' && !isKept);
   const old = selected.filter(({ link, isCopyOld }) => link === 'here' && isCopyOld);
   const kept = selected.filter(({ isKept }) => isKept);
@@ -78,7 +80,7 @@ export function KeepCopies({ archive, selected, run, tell, begin, clear }: Props
         }
       },
       (failure) =>
-        failure instanceof VideoChanged ? t('copy.changed') : (linkedProblem(failure, t) ?? t('copy.failed')),
+        failure instanceof VideoChanged ? t('copy.changed') : (linkedProblem(failure, t, access) ?? t('copy.failed')),
     );
 
   const drop = () =>

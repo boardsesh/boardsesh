@@ -14,6 +14,7 @@ import { Button } from '../Button';
 import { FromCloud, type CloudProgress } from '../attempts/FromCloud';
 import { linkedProblem } from '../attempts/linked-problem';
 import { useMayFetch } from '../attempts/use-may-fetch';
+import { usePhotoAccess } from '../attempts/use-photo-access';
 import { InlineSheetError } from '../InlineSheetError';
 import { openVideo } from '../video-player/open-video';
 import { openPostVideo } from './open-post-video';
@@ -38,6 +39,7 @@ function Review({ attempt, archive }: { attempt: Attempt; archive: Archive }) {
   const { rulesAccepted, ask, sheet } = useVideoRules();
   const confirm = useConfirm();
   const mayFetch = useMayFetch();
+  const { access } = usePhotoAccess();
   const queued = useVideoPosts(attempt);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -132,7 +134,7 @@ function Review({ attempt, archive }: { attempt: Attempt; archive: Archive }) {
       }
       openPostVideo(sendDraft(archive, attempt, uri));
     } catch (failure) {
-      setError(linkedProblem(failure, t, attempt) ?? t('archivePublish.failed'));
+      setError(linkedProblem(failure, t, access, attempt) ?? t('archivePublish.failed'));
     } finally {
       waiting.current = false;
       setBusy(false);

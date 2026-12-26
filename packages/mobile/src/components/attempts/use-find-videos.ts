@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { announceQueued } from '../../lib/announce-queued';
 import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
 import { openAppSettings } from '../../lib/open-app-settings';
 import { findVideos } from './find-videos';
+import { repairProblem } from './linked-problem';
 import { hadNoPicker } from './pick-job';
 import { usePhotoAccess } from './use-photo-access';
 
@@ -14,6 +15,7 @@ export function useFindVideos(archive: Archive | null) {
   const { access, refresh } = usePhotoAccess();
   const [read, setRead] = useState<{ archive: Archive; count: number }>();
   const [busy, setBusy] = useState(false);
+  const working = useRef(false);
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
     if (!archive) {
@@ -31,29 +33,35 @@ export function useFindVideos(archive: Archive | null) {
   const count = read && read.archive === archive ? read.count : 0;
 
   const find = async () => {
-    if (!archive?.current() || busy) {
+    if (!archive?.current() || working.current) {
       return;
     }
     if (access === 'denied') {
       void openAppSettings();
       return;
     }
+    working.current = true;
     setBusy(true);
     setNotice(null);
     let words: string | null = null;
     try {
       const result = await findVideos(archive);
       if (result) {
-        words = result.found
-          ? [t('linked.found', { count: result.found }), result.left > 0 && t('linked.left', { count: result.left })]
-              .filter(Boolean)
-              .join(' ')
-          : t('linked.noneFound');
+        const { found, left, reason } = result;
+        const why = reason && left > 0 && repairProblem(reason, t);
+        words = (
+          found
+            ? [t('linked.found', { count: found }), left > 0 && t('linked.left', { count: left }), why]
+            : [why || t('linked.noneFound')]
+        )
+          .filter(Boolean)
+          .join(' ');
       }
     } catch (failure) {
       words = hadNoPicker(failure) ? t('bulk.arriving.noPicker') : t('linked.findFailed');
     }
     await refresh();
+    working.current = false;
     setBusy(false);
     setNotice(words);
     if (words) {

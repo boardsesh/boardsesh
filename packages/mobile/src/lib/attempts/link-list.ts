@@ -28,6 +28,16 @@ type StoredVideo = {
   project: string | null;
 };
 
+const parse = (words: string) => JSON.parse(words) as { format?: unknown; videos?: unknown } | null;
+function isNewer(words: string): boolean {
+  try {
+    const found = parse(words)?.format;
+    return typeof found === 'number' && found > format;
+  } catch {
+    return false;
+  }
+}
+
 const text = (input: unknown): string | null => (typeof input === 'string' ? input : null);
 
 /** One video of the list, checked like a row of our own. Never a path, and never what it says about storage. */
@@ -122,9 +132,9 @@ export class LinkList {
         continue;
       }
       const words = await file.text();
-      let list: { format?: unknown; videos?: unknown } | null;
+      let list: ReturnType<typeof parse>;
       try {
-        list = JSON.parse(words) as typeof list;
+        list = parse(words);
       } catch {
         // Cut off in the middle of a write. There is nothing in it for any app.
         continue;
@@ -205,7 +215,12 @@ export class LinkList {
     const list = JSON.stringify({ format, videos });
     const file = this.file();
     if (this.written === null && file.exists) {
-      this.written = await file.text();
+      const words = await file.text();
+      if (isNewer(words)) {
+        // A newer app wrote it, and this one can't say everything that is in there. The rows are safe in here.
+        return;
+      }
+      this.written = words;
     }
     if (this.written === list || (!videos.length && !file.exists)) {
       return;

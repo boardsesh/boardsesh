@@ -75,7 +75,12 @@ export function lostVideos(db: CatalogDb): Promise<LostVideo[]> {
 }
 
 /** Which of ours the videos with an unknown address are, by that address. */
-async function matchLost(db: CatalogDb, videos: readonly LinkedVideo[], known: ReadonlyMap<string, { id: string }>) {
+async function matchLost(
+  db: CatalogDb,
+  videos: readonly LinkedVideo[],
+  known: ReadonlyMap<string, { id: string }>,
+  isSearch: boolean,
+) {
   const unknown = videos.filter(({ link }) => !known.has(videoKey(link)));
   if (!unknown.length) {
     return new Map<string, string>();
@@ -83,7 +88,7 @@ async function matchLost(db: CatalogDb, videos: readonly LinkedVideo[], known: R
   // One that is picked at its own address comes back that way.
   const picked = new Set(videos.map(({ link }) => known.get(videoKey(link))?.id));
   const lost = (await lostVideos(db)).filter(({ id }) => !picked.has(id));
-  const ids = matchVideos(unknown, lost);
+  const ids = matchVideos(unknown, lost, isSearch);
   return new Map(unknown.flatMap(({ link }, index) => (ids[index] ? [[videoKey(link), ids[index]] as const] : [])));
 }
 
@@ -105,7 +110,7 @@ export async function saveLinks(
   const known = new Map((await linkRows(db)).map(({ id, link, state }) => [videoKey(link), { id, link, state }]));
   const added: Record<string, unknown>[] = [];
   const seenAgain: (LinkNews & { isMoved: boolean })[] = [];
-  const matches = await matchLost(db, videos, known);
+  const matches = await matchLost(db, videos, known, newId === null);
   const addedAt = Date.now();
   const saved = videos.map(({ link, takenMs, version }): SavedLink | null => {
     const before = known.get(videoKey(link));
@@ -233,8 +238,46 @@ export async function applyNews(catalog: Catalog, news: readonly LinkNews[]) {
   }
 }
 
+/**
+ * Inside a transaction. The climber pointed at the video of this one attempt, so when it was filmed doesn't matter,
+ * and no other attempt changes. One that looks different only takes its place with `evenDifferent`.
+ */
+export async function repairLink(
+  catalog: Catalog,
+  id: string,
+  video: LinkedVideo,
+  evenDifferent: boolean,
+): Promise<'done' | 'taken' | 'different'> {
+  const { db } = catalog;
+  const { link, version } = video;
+  const holder = (await linkRows(db)).find((row) => videoKey(row.link) === videoKey(link));
+  if (holder && holder.id !== id) {
+    return 'taken';
+  }
+  const row = await db.getFirstAsync<{ version: string | null; state: LinkState }>(
+    'SELECT version,state FROM sources WHERE id=?',
+    [id],
+  );
+  if (!row) {
+    throw new Error('Not linked');
+  }
+  const before = readVersion(row.version);
+  if (holder?.link !== link && !(before && isNear(before, version))) {
+    if (!evenDifferent) {
+      return 'different';
+    }
+    await takeOther(catalog, id, video);
+    return 'done';
+  }
+  if (holder?.link !== link) {
+    await db.runAsync('UPDATE sources SET link=?,sharedId=NULL WHERE id=?', [link, id]);
+  }
+  await applyNews(catalog, [{ id, link, state: 'here', version }]);
+  return 'done';
+}
+
 /** Inside a transaction. For an attempt or a video in review: the climber chose a different video for it. */
-export async function useOther(catalog: Catalog, id: string, { link, version }: LinkedVideo) {
+async function takeOther(catalog: Catalog, id: string, { link, version }: LinkedVideo) {
   const { db } = catalog;
   if (!(await followEdit(catalog, id, version))) {
     throw new Error('Nothing that plays');

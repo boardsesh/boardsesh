@@ -20,7 +20,7 @@ export function openLinkedSend(
   archive: Archive,
   attempt: Attempt,
   onProgress: (fraction: number) => void,
-  mayFetch?: MayFetch,
+  mayFetch: MayFetch,
 ) {
   const { opened, release } = openLatest(archive, attempt, onProgress, mayFetch);
   const read = async (): Promise<LinkedSend> => {

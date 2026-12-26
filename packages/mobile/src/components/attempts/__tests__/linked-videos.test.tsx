@@ -43,6 +43,10 @@ vi.mock('../../../lib/attempts/copies', () => ({
 }));
 vi.mock('../../../lib/attempts/cleanup', () => ({ planRemoval: phone.plan, removeConfirmed: phone.remove }));
 vi.mock('../../../lib/format-storage-size', () => ({ formatStorageSize: (bytes: number) => `${bytes}B` }));
+vi.mock('../use-photo-access', () => {
+  const access = { access: 'all', refresh: async () => 'all' };
+  return { usePhotoAccess: () => access };
+});
 vi.mock('@react-native-community/netinfo', () => ({ default: { fetch: async () => phone.network } }));
 vi.mock('../../Icon', () => ({ Icon: () => <i data-testid="placeholder" /> }));
 vi.mock('../../Text', () => ({ Text: ({ children }: { children: ReactNode }) => <p>{children}</p> }));

@@ -22,7 +22,13 @@ export type Trouble =
 
 export const canRead = (access: LibraryAccess) => access === 'all' || access === 'limited';
 
-export function troubleOf(code: LibraryErrorCode, link: LinkState | undefined, access: LibraryAccess): Trouble {
+/** `isPerVideo`: the phone gives access to each video by itself, as Android does. Lost, it only comes back with a pick. */
+export function troubleOf(
+  code: LibraryErrorCode,
+  link: LinkState | undefined,
+  access: LibraryAccess,
+  isPerVideo: boolean,
+): Trouble {
   // The phone found the video before it said one of these.
   if (code === 'cloud' || code === 'offline' || code === 'full') {
     return code;
@@ -38,7 +44,7 @@ export function troubleOf(code: LibraryErrorCode, link: LinkState | undefined, a
   }
   if (code === 'gone' || code === 'access') {
     // With full access again, the next try gets it.
-    const withAll = code === 'gone' ? 'gone' : 'broken';
+    const withAll = code === 'gone' || isPerVideo ? 'gone' : 'broken';
     return access === 'limited' ? 'choose' : withAll;
   }
   return 'broken';

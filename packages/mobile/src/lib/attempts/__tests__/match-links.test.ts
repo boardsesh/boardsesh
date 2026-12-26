@@ -14,7 +14,7 @@ const lost = (id: string, overrides: Partial<LostVideo> = {}): LostVideo => ({
 
 it('knows a video by its length, its size and when it was filmed, each a little off', () => {
   const picked = linked('one', { durationMs: 12_040, width: 1280, height: 720 }, filmedAt - 900);
-  expect(matchVideos([picked], [lost('other', { durationMs: 30_000 }), lost('mine')])).toEqual(['mine']);
+  expect(matchVideos([picked], [lost('other', { durationMs: 30_000 }), lost('mine')], false)).toEqual(['mine']);
 });
 
 it.each([
@@ -22,7 +22,7 @@ it.each([
   ['another size', linked('one', { width: 1080, height: 1920 })],
   ['another time', linked('one', {}, filmedAt + 5_000)],
 ])('leaves a video alone that has %s', (_name, picked) => {
-  expect(matchVideos([picked], [lost('mine')])).toEqual([null]);
+  expect(matchVideos([picked], [lost('mine')], true)).toEqual([null]);
 });
 
 it('gives each of ours to the one that was filmed nearest to it, and only once', () => {
@@ -32,12 +32,19 @@ it('gives each of ours to the one that was filmed nearest to it, and only once',
     linked('a', {}, filmedAt + 100),
     linked('extra', {}, filmedAt + 200),
   ];
-  expect(matchVideos(picked, rows)).toEqual(['second', 'first', null]);
+  expect(matchVideos(picked, rows, false)).toEqual(['second', 'first', null]);
 });
 
 it('only trusts a video without a time when nothing else could be meant', () => {
   const undated = linked('one', {}, null);
-  expect(matchVideos([undated], [lost('mine')])).toEqual(['mine']);
-  expect(matchVideos([undated], [lost('mine'), lost('twin')])).toEqual([null]);
-  expect(matchVideos([undated, linked('two', {}, null)], [lost('mine')])).toEqual([null, null]);
+  expect(matchVideos([undated], [lost('mine')], true)).toEqual(['mine']);
+  expect(matchVideos([undated], [lost('mine'), lost('twin')], true)).toEqual([null]);
+  expect(matchVideos([undated, linked('two', {}, null)], [lost('mine')], true)).toEqual([null, null]);
+});
+
+it('takes a new video for a lost one only when both say as much about when they were filmed', () => {
+  const undated = linked('one', {}, null);
+  expect(matchVideos([undated], [lost('mine')], false)).toEqual([null]);
+  expect(matchVideos([linked('one')], [lost('mine', { filmedMs: null })], false)).toEqual([null]);
+  expect(matchVideos([undated], [lost('mine', { filmedMs: null })], false)).toEqual(['mine']);
 });

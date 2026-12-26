@@ -92,6 +92,7 @@ function setup() {
     selected: [choice('a'), choice('b')],
     generation: 1,
     signal: controller.signal,
+    mayFetch: async () => true,
     isLogGood: vi.fn((_item: ApprovedSend) => true),
     onQueued: vi.fn(),
     onLogSaved: vi.fn(),

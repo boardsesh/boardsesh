@@ -24,7 +24,13 @@ describe('why a linked video can not play', () => {
     ['unreadable', 'here', 'all', 'broken'],
     ['busy', 'here', 'limited', 'broken'],
   ])('%s, link %s, access %s: %s', (code, link, access, trouble) => {
-    expect(troubleOf(code, link, access)).toBe(trouble);
+    expect(troubleOf(code, link, access, false)).toBe(trouble);
+  });
+
+  it('asks for the video itself where the phone gives access to each one, as Android does', () => {
+    expect(troubleOf('access', 'access', 'all', true)).toBe('gone');
+    expect(troubleOf('gone', 'gone', 'all', true)).toBe('gone');
+    expect(troubleOf('unreadable', 'here', 'all', true)).toBe('broken');
   });
 
   it('offers Remove only where the video may never come back', () => {

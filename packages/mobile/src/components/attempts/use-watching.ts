@@ -23,10 +23,20 @@ export function useWatching(archive: Archive, tell: (progress: CloudProgress | n
     stop();
     setStuck(null);
   }, [stop]);
-  useEffect(() => close, [close]);
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+      close();
+    };
+  }, [close]);
 
   const watch = useCallback(
     async (attempt: Attempt) => {
+      if (!here.current) {
+        return;
+      }
       stop();
       setStuck((before) => (before?.attempt.id === attempt.id ? before : null));
       const opening = openLatest(archive, attempt, (fraction) => tell({ fraction, stop }), mayFetch);

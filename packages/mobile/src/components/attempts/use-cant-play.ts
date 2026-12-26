@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LibraryAccess, LibraryErrorCode } from '../../../modules/video-intake/src/library-contract';
-import { canRead, troubleOf, type Trouble } from '../../lib/attempts/cant-play';
-import type { Repaired } from '../../lib/attempts/links';
+import { canRead, type Trouble } from '../../lib/attempts/cant-play';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { openAppSettings } from '../../lib/open-app-settings';
 import { useConfirm } from '../../providers/dialog-provider';
 import { askForPhotos, findVideo } from './find-videos';
+import { repairProblem, troubleHere } from './linked-problem';
 import { hadNoPicker } from './pick-job';
 import { usePhotoAccess } from './use-photo-access';
 
@@ -28,51 +28,51 @@ export function useCantPlay({ archive, attempt: { id, link }, code, again }: Opt
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const working = useRef(false);
-  const trouble = access && troubleOf(code, link, access);
+  const trouble = access && troubleHere(code, link, access);
+  // Whoever left meanwhile gets no question, and no video that starts over another screen.
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  /** Ticking it again didn't help, so the next time they point at it. */
+  const hasTicked = useRef(false);
 
   // They came back from Settings, or the video turned up by itself.
   const before = useRef<{ access: LibraryAccess | null; link: Attempt['link'] }>({ access, link });
+  /** Once. A list that reads itself again shows the old row for a moment, and that is no second return. */
+  const hasReturned = useRef(false);
   useEffect(() => {
     const last = before.current;
     before.current = { access, link };
     const isAllowed = access && last.access && canRead(access) && !canRead(last.access);
-    const isBack = link === 'here' && last.link !== 'here';
+    const isBack = link === 'here' && last.link !== 'here' && !hasReturned.current;
     if ((isAllowed || isBack) && !working.current) {
+      hasReturned.current ||= isBack;
       again();
     }
   }, [access, link, again]);
 
-  const isSure = () =>
+  const isSure = async () =>
+    here.current &&
     confirm({
       title: t('linked.differentTitle'),
       message: t('linked.differentBody'),
       confirmLabel: t('linked.useThis'),
       cancelLabel: common('actions.cancel'),
     });
-  const wordsFor = (repaired: Repaired): string => {
-    switch (repaired) {
-      case 'taken':
-        return t('linked.taken');
-      case 'cloud':
-        return t('linked.notOnPhone');
-      case 'room':
-        return t('linked.room');
-      case 'unsupported':
-        return t('linked.unsupported');
-      case 'access':
-        return t('linked.needsAccess');
-      default:
-        return t('linked.notFound');
-    }
-  };
   const solve = async (what: Trouble) => {
     if (what === 'ask') {
       return canRead(await askForPhotos(archive));
     }
     if (what === 'choose' || what === 'find' || what === 'gone') {
-      const repaired = await findVideo(archive, id, isSure);
+      const isUnticked = what === 'choose' && !hasTicked.current;
+      const repaired = await findVideo(archive, id, { isSure, isUnticked });
+      hasTicked.current ||= isUnticked;
       if (repaired && repaired !== 'done') {
-        setNotice(wordsFor(repaired));
+        setNotice(repairProblem(repaired, t));
       }
       return repaired === 'done';
     }
@@ -100,7 +100,7 @@ export function useCantPlay({ archive, attempt: { id, link }, code, again }: Opt
       working.current = false;
       setBusy(false);
     }
-    if (isSolved && archive.current()) {
+    if (isSolved && here.current && archive.current()) {
       again();
     }
   };

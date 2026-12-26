@@ -27,6 +27,15 @@ vi.mock('../../attempts/FromCloud', () => ({
     <button onClick={stop}>iCloud {fraction}</button>
   ),
 }));
+vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
+vi.mock('../../attempts/use-may-fetch', () => {
+  const mayFetch = async () => true;
+  return { useMayFetch: () => mayFetch };
+});
+vi.mock('../../attempts/use-photo-access', () => {
+  const access = { access: 'all', refresh: async () => 'all' };
+  return { usePhotoAccess: () => access };
+});
 vi.mock('../../../lib/video-post/kept-videos', () => ({ keptVideos: { sizeOf: () => 48_000_000 } }));
 vi.mock('../../Button', () => ({
   Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,

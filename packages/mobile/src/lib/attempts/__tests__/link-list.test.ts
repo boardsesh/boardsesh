@@ -155,6 +155,36 @@ describe('on a new phone', () => {
     expect(await archive.links.countUnmatched()).toBe(2);
   });
 
+  it('takes the video they point at for that attempt alone, also when it was filmed at another time', async () => {
+    const { ids } = await filled();
+    library.videos.clear();
+    const { archive } = await phone();
+    // Exported again, so Photos has a new time for it. It is as long as the second one too, but that is not asked.
+    const found = linked('exported', { durationMs: 11_970 }, 1_800_000_000_000);
+    library.picked = [{ index: 0, video: found }];
+    expect(await archive.links.repair(ids[0], 'job')).toBe('done');
+    const attempts = await archive.list(project);
+    expect(attempts.find(({ id }) => id === ids[0])).toMatchObject({ link: 'here', startMs: 1_000, endMs: 11_970 });
+    expect(attempts.find(({ id }) => id === ids[1])).toMatchObject({ link: 'unmatched', durationMs: 20_000 });
+    // It has a place now, so it can't be the other one as well.
+    expect(await archive.links.repair(ids[1], 'job')).toBe('taken');
+    expect(await archive.links.countUnmatched()).toBe(2);
+  });
+
+  it('never gives a video to another attempt that it looks like', async () => {
+    const { ids } = await filled();
+    library.videos.clear();
+    const { archive } = await phone();
+    library.picked = [{ index: 0, video: linked('of-the-second', { durationMs: 20_000 }) }];
+    expect(await archive.links.repair(ids[0], 'job')).toBe('different');
+    expect(await archive.links.countUnmatched()).toBe(3);
+    expect(await archive.links.repair(ids[0], 'job', { evenDifferent: true })).toBe('done');
+    const attempts = await archive.list(project);
+    // Another video, so where the old one was cut says nothing.
+    expect(attempts.find(({ id }) => id === ids[0])).toMatchObject({ link: 'here', startMs: 0, endMs: 20_000 });
+    expect(attempts.find(({ id }) => id === ids[1])?.link).toBe('unmatched');
+  });
+
   it('repairs a video that comes back through a normal import, instead of adding it twice', async () => {
     const { ids } = await filled();
     library.videos.clear();
@@ -227,6 +257,25 @@ describe('a list that is not as expected', () => {
     files.delete(list);
     const updated = await open();
     expect(updated.links.list.isOurs).toBe(true);
+  });
+
+  it('leaves one alone that a newer app wrote before this one came back', async () => {
+    const { archive, open, catalog } = await phone();
+    const video = linked('one');
+    library.videos.set(video.link, video);
+    await archive.links.add([video]);
+    await settled();
+    await archive.links.list.save();
+    // This phone read its own list long ago, so only the write still finds it.
+    expect(await catalog.setting('linkList')).toBe('yes');
+    const newer = JSON.stringify({ format: 2, videos: [{ more: 'than we know' }] });
+    files.set(list, newer);
+    const rolledBack = await open();
+    await rolledBack.links.add([linked('two', { durationMs: 20_000 })]);
+    await settled();
+    await rolledBack.links.list.save();
+    expect(files.get(list)).toBe(newer);
+    expect(await rolledBack.reviewClips()).toHaveLength(2);
   });
 
   it('takes the one that waits next to it when a write was cut off', async () => {

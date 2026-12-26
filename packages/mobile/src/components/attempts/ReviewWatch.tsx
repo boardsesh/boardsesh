@@ -145,7 +145,8 @@ export function ReviewWatch({ archive, review, reading, focused }: Props) {
       />
       {vertical ? null : strip}
       <Track review={review} reading={reading} remove={remove} />
-      {clip.missing ? (
+      {/* One that stays in their photos says why in the player. */}
+      {clip.missing && !clip.link ? (
         <View style={styles.missing} accessibilityRole="alert">
           <Icon name="error" size={18} color={colors.error} />
           <Text color={colors.label}>{t('attempts.missing')}</Text>

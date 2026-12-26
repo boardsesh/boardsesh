@@ -75,6 +75,7 @@ function openAsking(archive: Archive, id: string, mayFetch: MayFetch): VideoOpen
     if (isReleased || !(await mayFetch()) || isReleased) {
       throw new VideoLibraryError('cancelled');
     }
+    opening.release();
     opening = archive.openVideo(id, { network: true });
     listeners.forEach((listener) => opening.onProgress(listener));
     return opening.opened;
@@ -102,7 +103,7 @@ export function openLatest(
   archive: Archive,
   { id, link, version }: Known,
   onProgress: (fraction: number) => void,
-  mayFetch: MayFetch = async () => true,
+  mayFetch: MayFetch,
 ) {
   const isLinked = !!(link || version);
   let answer: Promise<boolean> | undefined;

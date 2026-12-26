@@ -139,6 +139,23 @@ it('shows which one is out of reach, and opens both again once that is solved', 
   expect(screen.getByText('both play')).toBeTruthy();
 });
 
+it('asks once about mobile data when both are in iCloud', async () => {
+  const { videos, ...rest } = saved();
+  const other = { ...videos.b, attempt: { id: 'other', startMs: 0, version: version(false) } };
+  open({ ...rest, videos: { ...videos, b: other } });
+  await act(async () => openings.asked[0].fails('cloud'));
+  act(() => openings.asked[1].opens('mine.mov'));
+  await settled();
+  await act(async () => openings.asked[2].fails('cloud'));
+  act(() => openings.asked[3].opens('other.mov'));
+  await settled();
+  expect(openings.asked.map(({ network }) => network)).toEqual([false, true, false, true]);
+  // The first try of each has nothing left to hold.
+  expect(openings.asked[0].release).toHaveBeenCalled();
+  expect(phone.mayFetch).toHaveBeenCalledOnce();
+  expect(screen.getByText('both play')).toBeTruthy();
+});
+
 it('does not fetch over mobile data without a yes, and offers it again', async () => {
   phone.mayFetch.mockResolvedValue(false);
   latest.mockResolvedValue({ id: 'mine', link: 'here' });

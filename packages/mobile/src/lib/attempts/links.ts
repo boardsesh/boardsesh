@@ -18,9 +18,9 @@ import {
   linkRows,
   looseSources,
   newsOnly,
+  repairLink,
   saveLinks,
   usedLinks,
-  useOther,
   videoKey,
   type LinkNews,
   type LinkRow,
@@ -141,18 +141,15 @@ export class Links {
         return one.reason;
       }
       const { video } = one;
-      const [saved] = await this.save([video], true);
-      if (saved) {
-        return saved.id === id ? 'done' : 'taken';
-      }
-      if (!evenDifferent) {
-        return 'different';
-      }
       this.saves += 1;
-      await archive.run(() => archive.transaction(() => useOther(archive.catalog, id, video)));
-      notifyArchive();
-      void this.settle();
-      return 'done';
+      const repaired = await archive.run(() =>
+        archive.transaction(() => repairLink(archive.catalog, id, video, evenDifferent)),
+      );
+      if (repaired === 'done') {
+        notifyArchive();
+        void this.settle();
+      }
+      return repaired;
     });
   }
 

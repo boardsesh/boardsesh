@@ -37,16 +37,14 @@ export default function BorrowedCompare(props: Props) {
     let here = true;
     let stuck: Stuck | undefined;
     const openings: { release: () => void }[] = [];
+    // One answer for both videos.
+    let answer: Promise<boolean> | undefined;
+    const askOnce = () => (answer ??= mayFetch());
     const source = async (clip: ComparedVideo) => {
       if (!clip.attempt) {
         return { uri: videoUri(clip), now: undefined };
       }
-      const opening = openLatest(
-        archive,
-        clip.attempt,
-        (done) => here && setFraction(done < 1 ? done : null),
-        mayFetch,
-      );
+      const opening = openLatest(archive, clip.attempt, (done) => here && setFraction(done < 1 ? done : null), askOnce);
       openings.push(opening);
       try {
         return await opening.opened;

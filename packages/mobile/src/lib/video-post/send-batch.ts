@@ -2,6 +2,7 @@ import { cleanEdit, parseVideoEdit, type VideoEdit } from '@boardsesh/video-edit
 import type { ApprovedLog, LogOfPost } from '../../components/video-post/use-log-to-post';
 import { isSameVideo } from '../attempts/link-version';
 import { markPublished } from '../attempts/published-attempt';
+import type { MayFetch } from '../attempts/open-latest';
 import type { Attempt } from '../attempts/types';
 import type { Archive } from '../attempts/use-archive';
 import { LogNotSaved } from './log-not-saved';
@@ -61,6 +62,8 @@ type Batch = {
   selected: readonly ApprovedSend[];
   generation: number;
   signal: AbortSignal;
+  /** The phone can have moved a video to iCloud since they looked at it. */
+  mayFetch: MayFetch;
   /** The log is still there, and still for the people it was approved for. */
   isLogGood: (item: ApprovedSend) => boolean;
   onQueued: (item: QueuedSend) => void;
@@ -70,12 +73,12 @@ type Batch = {
 };
 
 /** Our own file, or the climber's own video for as long as it takes to cut it. */
-async function openSource(archive: Archive, attempt: Attempt, signal: AbortSignal) {
+async function openSource(archive: Archive, attempt: Attempt, signal: AbortSignal, mayFetch: MayFetch) {
   const file = archive.uri(attempt.id);
   if (file || !attempt.link) {
     return { uri: file, bytes: attempt.bytes, release: () => {} };
   }
-  const { opened, release } = openLinkedSend(archive, attempt, () => {});
+  const { opened, release } = openLinkedSend(archive, attempt, () => {}, mayFetch);
   signal.addEventListener('abort', release);
   try {
     const { uri, bytes } = await opened;
@@ -86,7 +89,7 @@ async function openSource(archive: Archive, attempt: Attempt, signal: AbortSigna
 }
 
 /** Run only after confirmation. Stop prevents new enqueues. Existing copies belong to the normal queue. */
-export async function queueSends({ archive, selected, generation, signal, isLogGood, ...tell }: Batch) {
+export async function queueSends({ archive, selected, generation, signal, mayFetch, isLogGood, ...tell }: Batch) {
   const { onQueued, onLogSaved, onSkipped } = tell;
   const current = () => !signal.aborted && archive.current();
   const projects = selected.map(({ attempt }) => attempt);
@@ -136,7 +139,7 @@ export async function queueSends({ archive, selected, generation, signal, isLogG
         skip(id, before);
         continue;
       }
-      source = await openSource(archive, attempt, signal);
+      source = await openSource(archive, attempt, signal, mayFetch);
       const { uri, bytes } = source;
       if (!uri || !current()) {
         skip(id);
