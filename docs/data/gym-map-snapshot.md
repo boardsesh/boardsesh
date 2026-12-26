@@ -195,3 +195,18 @@ than real names, slugs and pins, one gym in fifty with a logo path, and fails
 above 150 KB gzipped
 (`packages/backend/src/__tests__/gym-map-snapshot-size.test.ts`). It prints the
 measured raw and gzip sizes.
+
+## Where the clients show it
+
+On www, `/gyms` and its facet routes always render the map, except claim mode
+(`?claim=1`), which keeps the list: its search card and per-gym Claim buttons
+are the claim flow.
+
+In the app, the full-screen map (`app/gym-map/`) is iOS only for now
+(`packages/mobile/src/lib/gym-map/use-full-screen-gym-map.ts`): Android's map
+markers in expo-maps take neither a colour nor a hue, so every pin would be
+default red. On iOS, Home's Find a gym and My gyms open `/gym-map` directly,
+and `/gyms` links redirect there. Android and Expo web keep the old finder
+(`app/gyms/index.tsx`), and a `/gym-map` link there redirects to it. A backend
+without the snapshot file (404) falls back to the `searchGyms` query for the
+area on screen.

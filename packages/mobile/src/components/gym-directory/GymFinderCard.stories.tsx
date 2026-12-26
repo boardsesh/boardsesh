@@ -15,7 +15,7 @@ import type { FinderGym, GymListRow } from './gym-list-rows';
 import { MapCardList } from './MapCardList';
 import { WallFinderFilterChips } from './WallFinderFilterChips';
 
-// The board picker's in-sheet gym map with `gym-finder-v2` (#8961, pick B1):
+// The board picker's in-sheet gym map on iOS (#8961, pick B1):
 // search, chips, the large map card with ⌖ and Expand, then the rows. The
 // container (GymFinderCardScreen) needs queries; this composes its views.
 
@@ -143,7 +143,7 @@ const stories: StoryModule = {
   title: 'Gym finder card (picker)',
   stories: {
     'picker-v2': {
-      name: 'Picker map card, gym-finder-v2',
+      name: 'Picker map card, iOS',
       layout: 'fullscreen',
       render: () => <PickerCardStory />,
     },

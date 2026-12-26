@@ -4,7 +4,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { GYM_FINDER_COPY, copy as copyRef } from '@boardsesh/gym-finder';
 import { useGymFinderCopy } from '../../lib/gym-map/use-gym-finder-copy';
-import { useGymFinderV2 } from '../../lib/gym-map/use-gym-finder-v2';
+import { useFullScreenGymMap } from '../../lib/gym-map/use-full-screen-gym-map';
 import { gymMapStartParams } from '../../lib/gym-map/gym-map-start';
 import { addBoardRoute } from '../board-discovery/add-board-route';
 import { useKeyboardOverlap } from './panel-keyboard';
@@ -46,7 +46,7 @@ const cardRowType = (row: CardRow) => row.kind;
  * picker, as a pick on the picker itself does. "See gym", the gym editor and
  * the board editor push inside this same stack.
  *
- * With `gym-finder-v2` on iOS (#8961, pick B1) the order is search, chips, map, rows;
+ * Where the full-screen map is served (iOS, #8961, pick B1) the order is search, chips, map, rows;
  * the card is the large one with ⌖, and Expand opens the full-screen
  * `/gym-map` over the picker. A board used there closes both.
  */
@@ -54,10 +54,8 @@ export function GymFinderCardScreen() {
   const { t } = useTranslation('boards');
   const { systemColors, brandColors } = useTheme();
   const headerInset = useTransparentHeaderInset();
-  // Read once on arrival, so a flag that resolves late never moves the page
-  // under the climber. iOS only for now (use-gym-finder-v2.ts).
-  const v2Available = useGymFinderV2();
-  const [mapV2] = useState(v2Available);
+  // iOS only for now (use-full-screen-gym-map.ts).
+  const mapV2 = useFullScreenGymMap();
   const router = useRouter();
   const finderCopy = useGymFinderCopy();
   const { returnTo, source } = useLocalSearchParams<{ returnTo?: string; source?: string }>();
