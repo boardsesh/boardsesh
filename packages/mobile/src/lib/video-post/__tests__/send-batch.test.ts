@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { defaultEdit, editOfCut, trimLength } from '@boardsesh/video-edit';
+import { editOfCut, trimLength } from '@boardsesh/video-edit';
 import { VideoLibraryError } from '../../../../modules/video-intake/src/library-contract';
 import type { Attempt } from '../../attempts/types';
 import { LibraryItem } from '../../attempts/link-version';
@@ -7,6 +7,7 @@ import type { Archive } from '../../attempts/use-archive';
 import type { PickedClip, ClipToSend } from '../smaller-copy';
 import { LogNotSaved } from '../log-not-saved';
 import { queueSends, type ApprovedSend } from '../send-batch';
+import { choice, video } from './approved-send';
 
 const phone = vi.hoisted(() => ({
   posts: vi.fn(),
@@ -21,54 +22,6 @@ vi.mock('../video-posts', () => ({ postViews: { onClimb: phone.local, byId: () =
 vi.mock('../kept-videos', () => ({ keptVideos: { sizeOf: () => 48_000_000 } }));
 vi.mock('../use-video-posts', () => ({ videoPostActions: { post: phone.queue } }));
 
-function video(id: string): Attempt {
-  return {
-    id,
-    boardName: 'kilter',
-    layoutId: 1,
-    climbUuid: 'climb-' + id,
-    climbName: 'Mountain',
-    angle: 35,
-    isMirror: true,
-    tickUuid: null,
-    sessionId: null,
-    recordedAt: 5000,
-    attemptNumber: 2,
-    outcome: 'send',
-    durationMs: 16000,
-    bytes: 4000,
-    width: 720,
-    height: 1280,
-    startMs: 3000,
-    endMs: 10000,
-    coverMs: 5100,
-    local: true,
-    cloud: false,
-    postId: null,
-  };
-}
-/** On a log of its own, which is `log-a` for the video `a`. */
-const choice = (id: string, log: Partial<ApprovedSend['log']> = {}): ApprovedSend => {
-  const { boardName, climbUuid, climbName, angle, isMirror } = video(id);
-  const climb = { boardName, uuid: climbUuid, name: climbName, angle, isMirror };
-  const target = { climb, difficulty: null, isHidden: null, sticker: null, caption: '' };
-  const uuid = `log-${id}`;
-  return {
-    attempt: video(id),
-    edit: { ...defaultEdit(16000), trim: { startMs: 3000, endMs: 10000 }, muted: true },
-    log: {
-      uuid,
-      newUuid: `new-${id}`,
-      form: { status: 'send', tries: 1 },
-      audience: 'public',
-      privacyRevision: 3,
-      isSavedHere: false,
-      target,
-      settle: vi.fn(async () => ({ uuid, audience: 'public' as const, target })),
-      ...log,
-    },
-  };
-};
 const exported = async (clip: PickedClip) => {
   const clipMs = trimLength(clip.edit);
   return { uri: 'cut-' + clip.uri, edit: editOfCut(clip.edit, clipMs), clipMs, isCut: true, release: phone.release };
@@ -262,8 +215,8 @@ describe('posting sends that stay in their own photos', () => {
     const { batch, controller, rows } = setup();
     rows.set('a', linked());
     const release = vi.fn();
-    const openVideo = vi.fn((_id: string, _options: { network: boolean }) => ({
-      opened: Promise.resolve({ uri: 'file:///photos/a.mov' }),
+    const openVideo = vi.fn((id: string, _options: { network: boolean }) => ({
+      opened: Promise.resolve({ uri: `file:///photos/${id}.mov` }),
       onProgress: () => {},
       release,
     }));
@@ -323,31 +276,39 @@ describe('posting sends that stay in their own photos', () => {
     expect(batch.onSkipped).not.toHaveBeenCalled();
   });
 
-  it.each(['before', 'opening', 'cutting'])('rejects a same-length replacement %s and continues', async (phase) => {
-    const { batch, rows, openVideo, release } = setupLinked();
-    const replace = () => rows.set('a', linked({ libraryItem: new LibraryItem('replacement') }));
-    if (phase === 'before') {
-      replace();
-    } else if (phase === 'opening') {
-      openVideo.mockImplementationOnce(() => {
+  it.each(['before', 'opening', 'cutting', 'rechecking the log'])(
+    'rejects a same-length replacement %s and continues',
+    async (phase) => {
+      const { batch, rows, openVideo, release } = setupLinked();
+      const replace = () => rows.set('a', linked({ libraryItem: new LibraryItem('replacement') }));
+      if (phase === 'before') {
         replace();
-        return { opened: Promise.resolve({ uri: 'file:///photos/before.mov' }), onProgress: () => {}, release };
-      });
-    } else {
-      phone.make.mockImplementationOnce((clip) => {
-        replace();
-        return exported(clip);
-      });
-    }
-    const next = linked({ id: 'b', climbUuid: 'climb-b', libraryItem: new LibraryItem('other') });
-    rows.set('b', next);
-    await queueSends({ ...batch, selected: [...batch.selected, { ...choice('b'), attempt: next }] });
-    expect(batch.onSkipped.mock.calls).toEqual([['a', 'changed']]);
-    expect(batch.selected[0].log.settle).not.toHaveBeenCalled();
-    expect(phone.make).toHaveBeenCalledTimes(phase === 'cutting' ? 2 : 1);
-    expect(phone.queue).toHaveBeenCalledOnce();
-    expect(phone.queue.mock.calls[0][0].logUuid).toBe('log-b');
-  });
+      } else if (phase === 'opening') {
+        openVideo.mockImplementationOnce(() => {
+          replace();
+          return { opened: Promise.resolve({ uri: 'file:///photos/before.mov' }), onProgress: () => {}, release };
+        });
+      } else if (phase === 'rechecking the log') {
+        batch.isLogStillGood.mockImplementationOnce(async () => {
+          replace();
+          return true;
+        });
+      } else {
+        phone.make.mockImplementationOnce((clip) => {
+          replace();
+          return exported(clip);
+        });
+      }
+      const next = linked({ id: 'b', climbUuid: 'climb-b', libraryItem: new LibraryItem('other') });
+      rows.set('b', next);
+      await queueSends({ ...batch, selected: [...batch.selected, { ...choice('b'), attempt: next }] });
+      expect(batch.onSkipped.mock.calls).toEqual([['a', 'changed']]);
+      expect(batch.selected[0].log.settle).not.toHaveBeenCalled();
+      expect(phone.make).toHaveBeenCalledTimes(phase === 'opening' || phase === 'before' ? 1 : 2);
+      expect(phone.queue).toHaveBeenCalledOnce();
+      expect(phone.queue.mock.calls[0][0]).toMatchObject({ logUuid: 'log-b', uri: 'cut-file:///photos/b.mov' });
+    },
+  );
 
   it('does not post when the phone can not say whether the video changed during the cut', async () => {
     const { batch, certain } = setupLinked();
