@@ -11,8 +11,10 @@ export type EndingReading = {
   unavailable?: 1;
   /** The phone paused the batch until the climber retries after cooling down. */
   cooling?: 1;
-  /** Earlier climb for manual review. Only trimStartMs and trimEndMs may accompany this. */
+  /** Earlier climb for manual review. Requires both trim boundaries. */
   trimReleaseMs?: number;
+  /** Only with a valid earlier cut. Moves it up the list without accepting a result. */
+  earlierSupport?: 1;
   trimStartMs?: number;
   trimEndMs?: number;
 };
