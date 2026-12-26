@@ -2,6 +2,11 @@ package com.boardsesh.videointake
 
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.Callable
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -24,6 +29,7 @@ class VideoSaverTest {
         var step = 0
         var endsAt = -1
         var isRefusing = false
+        var onWrite = {}
         private var ids = 0
 
         private fun mayEnd() {
@@ -44,6 +50,7 @@ class VideoSaverTest {
         override fun unpublished() = entries.filterValues { it.state == Gallery.State.UNPUBLISHED }.keys.toList()
 
         override fun write(uri: String, source: File) = between {
+            onWrite()
             entries.getValue(uri).text = source.readText().take(2)
             mayEnd()
             if (isRefusing) throw IOException()
@@ -104,6 +111,26 @@ class VideoSaverTest {
             assertEquals("ended at $place", listOf(saved), phone.entries.keys.toList())
             assertEquals("a whole take", phone.published.getValue(saved).text)
         }
+    }
+
+    @Test
+    fun aSaveThatIsAskedForAgainWaitsForTheFirstOne() {
+        val isWriting = CountDownLatch(1)
+        val mayGoOn = CountDownLatch(1)
+        phone.onWrite = {
+            isWriting.countDown()
+            mayGoOn.await(5, TimeUnit.SECONDS)
+        }
+        val pool = Executors.newFixedThreadPool(2)
+        // Each with a saver of its own, as the two modules around a reload of JS have.
+        val first = pool.submit(Callable { saver.save("key", take, 5) })
+        assertTrue(isWriting.await(5, TimeUnit.SECONDS))
+        val again = pool.submit(Callable { saver.save("key", take, 5) })
+        assertThrows(TimeoutException::class.java) { again.get(200, TimeUnit.MILLISECONDS) }
+        mayGoOn.countDown()
+        assertEquals(first.get(5, TimeUnit.SECONDS), again.get(5, TimeUnit.SECONDS))
+        assertEquals(listOf(first.get()), phone.entries.keys.toList())
+        pool.shutdown()
     }
 
     @Test

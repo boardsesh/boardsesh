@@ -4,6 +4,7 @@ import android.net.Uri
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.net.UnknownHostException
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
@@ -128,5 +129,11 @@ class LibraryPartsTest {
         assertEquals("full", LibraryFailure.of(FileNotFoundException()) { 28 }.code)
         assertEquals("unreadable", codeOf(IOException()))
         assertEquals("cancelled", codeOf(LibraryException(LibraryFailure.CANCELLED)))
+        assertEquals("a dead network", "unreadable", codeOf(UnknownHostException("a.example")))
+
+        val codeOfSave = { failure: Throwable -> LibraryFailure.ofSave(failure) { null }.code }
+        assertEquals("unreadable", codeOfSave(FileNotFoundException("/cache/take.mp4")))
+        assertEquals("access", codeOfSave(SecurityException()))
+        assertEquals("full", LibraryFailure.ofSave(FileNotFoundException()) { 28 }.code)
     }
 }

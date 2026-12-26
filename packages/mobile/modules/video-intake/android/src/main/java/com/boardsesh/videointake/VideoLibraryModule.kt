@@ -17,8 +17,6 @@ private const val PROGRESS_EVENT = "onVideoOpenProgress"
 /** The Android side of library-contract.ts. A climber picks every video, so there is no access to ask for. */
 class VideoLibraryModule : Module() {
     private companion object {
-        /** For the whole process: after a reload of JS the save of the last module can still be running. */
-        val saving = Any()
         val links = LinkDesk(VideoPickDesk)
     }
 
@@ -80,7 +78,7 @@ class VideoLibraryModule : Module() {
         }
 
         AsyncFunction("saved") { key: String, promise: Promise ->
-            answer(promise) { context -> synchronized(saving) { saverFor(context).forget(key) } }
+            answer(promise) { context -> saverFor(context).forget(key) }
         }
 
         AsyncFunction("makeAlbum") { _: String, promise: Promise -> promise.refuse(LibraryFailure.UNAVAILABLE) }
@@ -138,11 +136,17 @@ class VideoLibraryModule : Module() {
     private fun save(context: Context, key: String, uri: String, takenMs: Long, holder: String): Map<String, Any?> {
         val source = OwnFiles.find(uri, listOf(context.cacheDir, context.filesDir))
             ?: throw LibraryException(LibraryFailure.UNREADABLE)
-        val saved = synchronized(saving) { saverFor(context).save(key, source, takenMs) }
+        val saved = try {
+            saverFor(context).save(key, source, takenMs)
+        } catch (failure: Exception) {
+            throw LibraryException(LibraryFailure.ofSave(failure, ::errnoOf))
+        }
         links.remember(context, holder, Uri.parse(saved))
         // The start of the take, which the caller knows best. Android lists the date that the file has inside.
         return VideoLibraryReader(context.contentResolver).here(Uri.parse(saved)).copy(takenMs = takenMs).toMap()
     }
+
+    private fun errnoOf(failure: Throwable): Int? = (failure as? ErrnoException)?.errno
 
     private fun saverFor(context: Context): VideoSaver {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) throw LibraryException(LibraryFailure.UNAVAILABLE)
@@ -162,7 +166,7 @@ class VideoLibraryModule : Module() {
                 val result = try {
                     ask(context)
                 } catch (failure: Exception) {
-                    promise.refuse(LibraryFailure.of(failure) { (it as? ErrnoException)?.errno })
+                    promise.refuse(LibraryFailure.of(failure, ::errnoOf))
                     return@execute
                 }
                 promise.resolve(if (result is Unit) null else result)

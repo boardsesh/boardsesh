@@ -25,7 +25,7 @@ internal interface Gallery {
 
 /**
  * Which filmed video went where, from before others can see it until its link is stored elsewhere. A key is a
- * hash. Not safe from more than one thread at a time.
+ * hash. Only [VideoSaver] uses it, which goes one at a time.
  */
 internal class SaveJournal(private val file: File) {
     private companion object {
@@ -48,7 +48,7 @@ internal class SaveJournal(private val file: File) {
 
 /**
  * Puts a video in the library once, wherever the app ends in between. One at a time: an unpublished video that
- * isn't being written is what an earlier run left, and only half of it may be there.
+ * isn't being written is what an earlier run left, and only half of it may be there. Safe from any thread.
  */
 internal class VideoSaver(
     private val gallery: Gallery,
@@ -57,6 +57,9 @@ internal class VideoSaver(
     private val nameFor: (takenMs: Long) -> String,
 ) {
     companion object {
+        /** For the whole process. After a reload of JS the save of the last one can still be running. */
+        private val saving = Any()
+
         fun mimeTypeFor(file: File): String = when (file.extension.lowercase()) {
             "mov" -> "video/quicktime"
             "m4v" -> "video/x-m4v"
@@ -68,7 +71,7 @@ internal class VideoSaver(
     }
 
     /** The address in the library. The file stays. */
-    fun save(key: String, source: File, takenMs: Long): String {
+    fun save(key: String, source: File, takenMs: Long): String = synchronized(saving) {
         val name = PickRecord.ownerKey(key)
         val saves = journal.read()
         saves[name]?.let { if (gallery.stateOf(it) == Gallery.State.PUBLISHED) return it }
@@ -80,14 +83,14 @@ internal class VideoSaver(
             journal.write(saves + (name to uri))
             gallery.write(uri, source)
             if (!gallery.publish(uri)) throw IOException()
-            return uri
+            uri
         } catch (failure: Exception) {
             gallery.dropUnpublished(uri)
             throw failure
         }
     }
 
-    fun forget(key: String) {
+    fun forget(key: String) = synchronized(saving) {
         val saves = journal.read()
         val name = PickRecord.ownerKey(key)
         if (name in saves) journal.write(saves - name)

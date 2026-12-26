@@ -182,6 +182,18 @@ class LinkDeskTest {
     }
 
     @Test
+    fun aReloadClosesOnlyThePicksOfTheOneThatGoes() {
+        val old = OpenPicksForTest(desk, context)
+        val new = OpenPicksForTest(desk, context)
+        val oldJob = old.open(listOf(video(1)))
+        val newJob = new.open(listOf(video(2)))
+        old.close()
+        assertNull(desk.openPick(oldJob))
+        assertEquals(listOf(video(2)), desk.openPick(newJob))
+        assertEquals(setOf(video(2)), readable())
+    }
+
+    @Test
     fun theListNamesNoHolder() {
         links.link(context, "someone", listOf(video(1)))
         val list = File(context.noBackupFilesDir, "video-links")
@@ -208,4 +220,7 @@ private class OpenPicksForTest(private val desk: PickDesk, private val context: 
     }
 
     fun release(job: String) = picks.release(context, job)
+
+    /** What a reload of JS does to the one that goes. */
+    fun close() = picks.close(context)
 }
