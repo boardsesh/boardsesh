@@ -54,14 +54,14 @@ public final class VideoLibraryModule: Module {
             self.perform(on: self.work, promise) { LibraryVideos.look(links) }
         }
 
-        AsyncFunction("still") { (link: String, atMs: Double?, edge: Int) async throws -> [String: Any?] in
+        AsyncFunction("still") { (link: String, atMs: Double?, edge: Int) async throws -> [String: Any] in
             try await self.coded { ["uri": try await LibraryStills.write(link: link, atMs: atMs, edge: edge).absoluteString] }
         }
 
-        AsyncFunction("open") { (handle: String, link: String, network: Bool) async throws -> [String: Any?] in
+        AsyncFunction("open") { (handle: String, link: String, network: Bool) async throws -> [String: Any] in
             try await self.coded {
-                try await OpenVideos.shared.open(handle, link: link, network: network) { [weak self] fraction in
-                    self?.sendEvent(progressEvent, ["handle": handle, "fraction": fraction])
+                try await OpenVideos.shared.open(handle, link: link, network: network) { fraction in
+                    self.sendEvent(progressEvent, ["handle": handle, "fraction": fraction])
                 }
             }
         }

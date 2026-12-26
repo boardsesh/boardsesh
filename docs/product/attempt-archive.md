@@ -13,6 +13,16 @@ Base 59eece189a. A project belongs to one signed-in account and is keyed by boar
 5. **Personal storage.** Separate opt-in flag and explicit owner consent. Run serially on foreground, edits and retry. A file committed to a provider is distinct from an OS backup. Store immutable media plus versioned association sidecars, publish the sidecar last. Reconcile manifests on re-entry, validate owner, IDs, metadata, sizes and content before making a download playable. Retry partial work idempotently. Never evict the local copy on timeout, provider change, lack of space, missing manifests or failed transfer. Keep downloaded clips until deliberate eviction. Restore by signing in, reconnecting the same folder and opening clips as needed. Do not propagate destructive deletes across devices implicitly.
 6. **Posting.** Gate with `attempt-publish`, hosted access and an explicit send selection. Confirm in the existing editor, with an independent, trimmed upload copy. Signing off on a tick, marking a send, or enabling personal storage cannot enqueue a post. Changing the hosted slot is a deliberate action. No production flag, release, rollout or submission in this work.
 
+## Links to the phone's library
+
+`modules/video-intake/src/library.ts` can link to a video in the phone's own library instead of copying it. So far only **Settings › Developer › Video links** uses it, to time it on testers' phones. The import below still copies.
+
+- **What we open.** Only videos that were picked or filmed, by their id. The library is listed in one case: right after iOS's first question was answered with a limited selection, to get the videos just chosen in it. We write a filmed video and our own album, and delete nothing. `video-library-promise.test.ts` fails when code does more.
+- **Playing.** `open` gives a `uri` that plays until `release`. The player, the frame reader and `modules/video-cut` all take it. Slow motion plays at the speed it was filmed, which can need a temporary copy when it was trimmed in Photos.
+- **An edit.** `isSameVersion` compares length, size and the edit state. The date of change is no use: marking a favourite moves it.
+- **Saving.** `save` takes a key and writes down the id that Photos reserves before the video is in the library, so a second try after a crash finds the first one.
+- **Errors** carry a code and nothing else, because the phone's own can hold a file name or an id.
+
 ## Importing a session from Photos
 
 There are four ways in. **Import videos** always opens Photos, and videos that still wait for a climb or a result have their own **Review videos** row next to it.
