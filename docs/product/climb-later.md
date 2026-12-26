@@ -63,7 +63,9 @@ Schema in `packages/shared-schema/src/schema/climb-later.ts`. All of it needs a 
 | `clearClimbLaterList(input)` | Takes off every climb, or only the sent ones, and answers with which. 10 a minute. |
 | `syncFavorites` | The phones' pull. Every row as stored. |
 
-**A clear deletes real favorites, years of them for some climbers.** So the count in its confirm is the server's, and the server decides which climbs are sent. `savedBefore` is the save time of the newest climb counted. A climb whose newest row is later stays whole, so nothing saved after the confirm opened can go. Climbs the list hides stay too, since no confirm counted them. A climb sent between the count and the clear does go with the sent ones, so the answer can be one more than the confirm said.
+**A clear deletes real favorites, years of them for some climbers.** So the count in its confirm is the server's, and the server decides which climbs are sent. `savedBefore` is the save time of the newest climb counted. A climb whose newest row is later stays whole, so nothing saved after the confirm opened can go. Climbs the list hides stay too, since no confirm counted them. The clear also sends the number the climber was told, as `confirmedCount`. When more climbs would go by then, because a send was logged in between or a save was still being written during the count, nothing is taken off, the answer is `confirmAgain`, and the app asks again with the new number. Fewer is fine. Without `confirmedCount` whatever is due goes.
+
+**One writer at a time.** Every write to a climber's favorites, the clear included, takes one lock for that climber (`lockSavedClimbs`). A clear and a removal both delete a climb's rows at several angles and under its duplicates, and could otherwise wait for each other until Postgres ended one of them.
 
 **There is no limit.** The list replaced a store that held 5,000 saves. Nothing a climber hearted is refused, hidden or cut off. What long lists cost is under [What it costs](#what-it-costs).
 
@@ -73,15 +75,34 @@ Schema in `packages/shared-schema/src/schema/climb-later.ts`. All of it needs a 
 
 Apps up to 2.9.1 know the list as Liked Climbs, and the server has to serve them.
 
-- `smartPlaylist(type: LIKED_CLIMBS)`, its count in `mySmartPlaylistCounts` and the profile's `favoriteCount` keep working. The list is the same as `CLIMB_LATER`, sent climbs included.
+- `smartPlaylist(type: LIKED_CLIMBS)`, its count in `mySmartPlaylistCounts` and the profile's `favoriteCount` keep working. The climbs and their order are those of `CLIMB_LATER`, sent climbs included, but each goes by a uuid the climber saved (`likedClimbsListSql`). These apps look a row's heart up by the row's own uuid, 2.9.1 in its own database, so a climb hearted through a duplicate would show an empty heart under its canonical uuid, and a tap would add a second row. A climb saved only under a duplicate that has no climb row of its own is left out there, as it always was, and is on `CLIMB_LATER`.
 - `toggleFavorite` works as before. Taking the heart off now takes every angle and duplicate off, as `removeFavorite` does.
 
-A few test builds had Climb later in a store of its own, `user_climb_later`:
+Test builds had Climb later in a store of its own, `user_climb_later`, and so has the browser app since 25 December 2026, because it deploys from `main`:
 
-- Migration `0410_climb_later_to_favorites.sql` copies its rows into `user_favorites`. It adds the missing ones, changes and deletes none, and can be run again: taking a climb off deletes its row in the old store as well, so a second run brings nothing back. A climb saved by the old server between the migration and the deploy is only in the old store until somebody does run it again.
+- Migration `0410_climb_later_to_favorites.sql` copies its rows into `user_favorites`. It adds the missing ones, and changes and deletes none. It has to be run once more after the deploy: see [Release step](#release-step-run-the-copy-once-more).
 - `addClimbLater` and `removeClimbLater` write favorites. Writes that wait on a phone are queued under those names.
-- `clearClimbLater` is refused with `CLIENT_UPDATE_REQUIRED`. Its confirm counted the few climbs saved in that build, and it would now delete every heart.
+- `clearClimbLater` is refused with `CLIENT_UPDATE_REQUIRED`. Its confirm, in a test build or a browser tab that is still open, counted only the climbs in the old store, and it would now delete every heart.
 - `syncClimbLater` still serves the old table. Nothing writes to it, and dropping it is a later decision.
+
+### Release step: run the copy once more
+
+**A person who may write to the production database does this, once. Not an agent, and not CI.**
+
+The migration runs before the backend is replaced. Until it is, the old server still saves into `user_climb_later`, from the browser app and test builds. Those climbs are missing from the list until the copy runs again.
+
+1. Wait until the backend deploy with migration 0410 is done, and the old instances have stopped.
+2. Run the same statement on the primary, from a checkout of the deployed commit:
+
+   ```bash
+   psql "$DATABASE_URL" --single-transaction -v ON_ERROR_STOP=1 \
+     -f packages/db/drizzle/0410_climb_later_to_favorites.sql
+   ```
+
+   It prints `INSERT 0 n`, with n the climbs saved in the gap. Usually that is 0 or a few.
+3. Run it again. It prints `INSERT 0 0`.
+
+**Side effect.** A climb that was in both stores and had its heart taken off through the old server, after the migration, comes back: the old server left the row in `user_climb_later`. One more tap takes it off for good. A climb taken off through the new server stays off, because `deleteSavedClimb` empties both stores.
 
 ## What it costs
 
@@ -130,14 +151,16 @@ A link opens the reader's own list, whoever sent it. Signed out it asks to sign 
 
 **Remove sent climbs and Clear list** are in the header's ⋯ whenever climbs are held, the first one only when some of them are sent. Both ask first, and the confirm says how many climbs go. Clear list also says how many of those are sent. Neither has an Undo. The logbook stays as it is.
 
+From the tap until the confirm opens the list says it is counting your climbs, and from the confirm on that it is taking them off, until it has been read again. Both stand above the rows and as a spinner in the place of the ⋯, so it is in sight on a scrolled list and there is nothing to tap twice (`climb-later-clear-state.ts`).
+
 Both need a connection: hours later, a queued clear would take off climbs saved in between. The steps (`climb-later-clear.ts`):
 
 1. Send what this phone still has waiting, saves and ticks both, for up to 5 seconds (`CLEAR_WAIT_LIMIT_MS`). The server cannot count a save or a send it has not heard of. When that takes longer, the climber is told that climbs are still syncing, and nothing is asked.
 2. Ask the server for the count, and open the confirm with it.
-3. Clear on the server, up to the time that came with the count.
+3. Clear on the server, up to the time that came with the count and with the number that was confirmed. When more climbs would go by now, start over: the second confirm says that the list has changed.
 4. Drop exactly the climbs the server names, in SQLite, the store and the cached pages. A climb saved again meanwhile, and waiting to be sent, stays. The toast says how many went.
 
-The page says climbs are being taken off until the list has been read again. When the server did not answer, the phone changes nothing and says so. If the server had cleared all the same, the refresh that follows shows it. If the phone cannot write to its own database after the server's clear, the next sync brings the same removals.
+When the server did not answer, the phone changes nothing and says so. If the server had cleared all the same, the refresh that follows shows it. If the phone cannot write to its own database after the server's clear, the next sync brings the same removals.
 
 **Keeping up.** `keepClimbLaterListInStep` edits the cached pages whenever the store changes: a remove, an Undo, or another phone's removals. No request is needed. A send changes no page, since a row reads its mark from the store. A climb the pages never held makes them read again. A save or a remove also makes pages that came from the phone read again once it is written, with no signal or after a request that failed. Pages from the server wait until the outbox has sent it, because the server would answer without it.
 
@@ -274,6 +297,8 @@ With the bulb chosen the bookmark is last in the bulb's row. Beside a MiniPlayer
 
 Known limits:
 
+- A removal still queued on a test build from before the change is sent as `removeClimbLater`. The server ignores the time in it, so it can take off a heart that was put back later, on another phone. The old store compared the two times.
+- `confirmedCount` compares numbers, not climbs. When one climb left the list since the confirm opened and another joined it, the other one goes.
 - A climb on a spray wall that turned private stays marked as saved on the phone. The server leaves it off the list. If it is the only save, the tile says 1 and the list says nothing is saved. It returns to the list if the wall opens again. The tile can be too high by the same climbs on a server that no longer has them.
 - Online, a refresh that was already asked for when Undo is tapped can hide the row again until the outbox has sent the save. So can the read after an Undo on a weak signal, when that request gets through.
 - A session or logbook does not say that a climb is another setter's draft, so its row has a bookmark. The save is kept, but the list never shows it.

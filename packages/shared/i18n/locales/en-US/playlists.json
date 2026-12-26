@@ -228,6 +228,8 @@
           "nothing": "There was nothing to take off.",
           "needsConnection": "Taking climbs off all at once needs a connection.",
           "failed": "Those climbs didn't come off. Try again.",
+          "changed": "Your list has changed in the meantime.",
+          "counting": "Counting your climbs…",
           "running": "Taking climbs off…",
           "syncing": "Some of your climbs are still syncing. Try again in a moment."
         }

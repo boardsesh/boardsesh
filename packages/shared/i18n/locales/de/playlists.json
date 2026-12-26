@@ -228,6 +228,8 @@
           "nothing": "Es gab nichts zu entfernen.",
           "needsConnection": "Um mehrere Boulder auf einmal zu entfernen, brauchst du Netz.",
           "failed": "Die Boulder wurden nicht entfernt. Versuch es noch einmal.",
+          "changed": "Deine Liste hat sich inzwischen geändert.",
+          "counting": "Deine Boulder werden gezählt…",
           "running": "Boulder werden entfernt…",
           "syncing": "Einige deiner Boulder werden noch synchronisiert. Versuch es gleich noch einmal."
         }

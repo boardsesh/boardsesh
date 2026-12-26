@@ -1,6 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client';
+import { favoriteMutations } from '../graphql/resolvers/favorites/mutations';
+import { favoriteQueries } from '../graphql/resolvers/favorites/queries';
 import { playlistQueries } from '../graphql/resolvers/playlists/queries';
 import {
   clearClimbLaterFixtures,
@@ -33,7 +35,7 @@ const WEDNESDAY = '2026-03-04T10:00:00.000Z';
 beforeEach(resetClimbLaterFixtures);
 afterAll(clearClimbLaterFixtures);
 
-/** The list through every read, which must agree. */
+/** The list through every read, which must agree while no climb is saved only through a duplicate. */
 async function everyRead() {
   const [own, smart, liked, named, cards] = await Promise.all([
     listed(),
@@ -159,6 +161,50 @@ it('leaves out a climb that is no longer there, or was turned back into somebody
   await db.execute(sql`DELETE FROM board_climbs WHERE uuid = 'cl-a'`);
   await db.execute(sql`UPDATE board_climbs SET is_draft = true, user_id = ${STRANGER} WHERE uuid = 'cl-b'`);
   expect(await everyRead()).toEqual([]);
+});
+
+describe('LIKED_CLIMBS, on a store app', () => {
+  // Up to 2.9.1 the heart of a row is looked up by the row's own uuid.
+  const liked = async () => (await smartList({ type: 'LIKED_CLIMBS' })).climbs.map((climb) => climb.uuid);
+  const hearts = (climbUuids: string[]) => favoriteQueries.favorites(undefined, { climbUuids }, ctxFor(OWNER));
+  const tapHeart = (climbUuid: string) =>
+    favoriteMutations.toggleFavorite(undefined, { input: { climbUuid } }, ctxFor(OWNER));
+  const counted = async () =>
+    (await playlistQueries.mySmartPlaylistCounts(null, undefined, ctxFor(OWNER))).find(
+      ({ type }) => type === 'LIKED_CLIMBS',
+    )?.count;
+
+  it('names a climb hearted through a duplicate by that duplicate, so its heart is full and one tap takes it off', async () => {
+    await heart({ climbUuid: 'cl-m-old', boardType: 'moonboard', at: TUESDAY });
+    await heart({ climbUuid: 'cl-a', at: MONDAY });
+    expect(await listed()).toEqual(['cl-m', 'cl-a']);
+
+    const rows = await liked();
+    expect(rows).toEqual(['cl-m-old', 'cl-a']);
+    expect((await hearts(rows)).sort()).toEqual([...rows].sort());
+    expect(await setters(OWNER, OWNER, 'LIKED_CLIMBS')).toEqual(await setters(OWNER));
+
+    expect(await tapHeart(rows[0])).toEqual({ favorited: false });
+    expect(await liked()).toEqual(['cl-a']);
+    expect(await storedFavorites()).toEqual(['kilter:cl-a:0']);
+  });
+
+  it('shows a climb hearted as itself and through a duplicate once, and one tap takes both off', async () => {
+    await heart({ climbUuid: 'cl-m', boardType: 'moonboard', at: MONDAY });
+    await heart({ climbUuid: 'cl-m-old', boardType: 'moonboard', at: TUESDAY });
+    expect(await everyRead()).toEqual(['cl-m']);
+    expect(await tapHeart('cl-m')).toEqual({ favorited: false });
+    expect(await storedFavorites()).toEqual([]);
+  });
+
+  it('leaves out, and does not count, a climb hearted only through a duplicate with no climb of its own', async () => {
+    await heart({ climbUuid: 'cl-a-old', at: TUESDAY });
+    await heart({ climbUuid: 'cl-m-old', boardType: 'moonboard', at: MONDAY });
+    expect(await listed()).toEqual(['cl-a', 'cl-m']);
+    expect(await liked()).toEqual(['cl-m-old']);
+    expect(await counted()).toBe(1);
+    expect(await setters(OWNER, OWNER, 'LIKED_CLIMBS')).toEqual([{ username: 'moony', climbCount: 1 }]);
+  });
 });
 
 describe('who can see it', () => {

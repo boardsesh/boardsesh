@@ -96,6 +96,27 @@ describe('a confirmed clear', () => {
     expect(mocks.showToast).toHaveBeenCalledExactlyOnceWith(`${CLEAR}.done(3)`, 'success');
   });
 
+  it('asks again with the new number when more would go by now, and says why', async () => {
+    const secondPlan = planOf(30, 6);
+    mocks.plan.mockResolvedValueOnce(planOf(30, 4)).mockResolvedValueOnce(secondPlan);
+    mocks.clear.mockResolvedValueOnce('changed').mockResolvedValueOnce(6);
+    await choose('SENT');
+    expect(mocks.confirm.mock.calls.map(([asked]) => [asked.title, asked.message])).toEqual([
+      [`${REMOVE_SENT}.title(4)`, `${CLEAR}.message`],
+      [`${REMOVE_SENT}.title(6)`, `${CLEAR}.changed ${CLEAR}.message`],
+    ]);
+    expect(mocks.clear).toHaveBeenLastCalledWith(secondPlan, 'SENT');
+    expect(mocks.showToast).toHaveBeenCalledExactlyOnceWith(`${CLEAR}.done(6)`, 'success');
+  });
+
+  it('takes nothing off when they do not want the new number', async () => {
+    mocks.clear.mockResolvedValueOnce('changed');
+    mocks.confirm.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    await choose('ALL');
+    expect(mocks.clear).toHaveBeenCalledOnce();
+    expect(mocks.showToast).not.toHaveBeenCalled();
+  });
+
   it('says there was nothing left when another phone was first', async () => {
     mocks.clear.mockResolvedValue(0);
     await choose('ALL');

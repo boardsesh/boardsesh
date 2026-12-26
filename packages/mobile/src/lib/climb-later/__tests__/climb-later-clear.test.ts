@@ -46,11 +46,12 @@ import {
   planClimbLaterClear,
   type ClimbLaterClearPlan,
 } from '../climb-later-clear';
+import { isClimbLaterCounting } from '../climb-later-clear-state';
 import { putOnClimbLater, startClimbLaterSession, takeOffClimbLater, toggleClimbLater } from '../climb-later-session';
 
 type WriteInput = { uuid?: string; climbUuid: string; status?: string };
 type Scope = 'ALL' | 'SENT';
-type ClearInput = { scope: Scope; savedBefore: string };
+type ClearInput = { scope: Scope; savedBefore: string; confirmedCount: number };
 
 /** What one write takes on the slow server. */
 let writeMs: number;
@@ -151,12 +152,15 @@ beforeEach(async () => {
       };
     }
     expect(query).toBe(CLEAR_CLIMB_LATER_LIST);
-    const { scope, savedBefore } = variables!.input;
+    const { scope, savedBefore, confirmedCount } = variables!.input;
     const gone = [...onServer].flatMap(([uuid, savedAt]) =>
       savedAt <= Date.parse(savedBefore) && (scope === 'ALL' || sentOnServer.has(uuid)) ? [uuid] : [],
     );
+    if (gone.length > confirmedCount) {
+      return { clearClimbLaterList: { removed: [], confirmAgain: true } };
+    }
     gone.forEach((uuid) => onServer.delete(uuid));
-    return { clearClimbLaterList: { removed: gone.map(refOf) } };
+    return { clearClimbLaterList: { removed: gone.map(refOf), confirmAgain: false } };
   });
   __resetDrainerStateForTests();
   onlineManager.setOnline(true);
@@ -223,6 +227,18 @@ describe('what goes', () => {
     expect(inStore()).toEqual(['delivered', 'waiting']);
   });
 
+  it('takes nothing off when more would go than the climber was told, and is ready to ask again', async () => {
+    const plan = await openConfirm();
+    sentOnServer.add('old');
+    const cleared = clearClimbLater(plan, 'SENT');
+    await pass(100);
+    await expect(cleared).resolves.toBe('changed');
+    expect([onServer.size, await inSqlite(), inStore()]).toEqual([2, ['old', 'old-sent'], ['old', 'old-sent']]);
+    const secondClear = clear('SENT');
+    await pass(1_000);
+    await expect(secondClear).resolves.toBe(2);
+  });
+
   it('counts none and asks for nothing on an empty list', async () => {
     onServer.clear();
     const cleared = clear('ALL');
@@ -254,6 +270,29 @@ describe('writes that wait on this phone', () => {
     await expect(planned).resolves.toBe('syncing');
     expect(mocks.read).not.toHaveBeenCalled();
     expect(inStore()).toEqual(['new', 'old', 'old-sent']);
+  });
+
+  it('hold it back no longer than that when there is no outbox either', async () => {
+    mocks.offline = false;
+    mocks.read.mockImplementationOnce(() => wait(CLEAR_WAIT_LIMIT_MS * 4));
+    void toggleClimbLater({ ...refOf('new'), angle: 40 }, 'video');
+    const planned = planClimbLaterClear();
+    await pass(CLEAR_WAIT_LIMIT_MS + 100);
+    await expect(Promise.race([planned, Promise.resolve('still waiting')])).resolves.toBe('syncing');
+  });
+
+  it('show as counting from the tap until the count is in, whatever comes of it', async () => {
+    writeMs = CLEAR_WAIT_LIMIT_MS * 2;
+    onlineManager.setOnline(false);
+    await save('new');
+    onlineManager.setOnline(true);
+    const planned = planClimbLaterClear();
+    expect(isClimbLaterCounting()).toBe(true);
+    await pass(CLEAR_WAIT_LIMIT_MS - 200);
+    expect(isClimbLaterCounting()).toBe(true);
+    await pass(400);
+    await expect(planned).resolves.toBe('syncing');
+    expect(isClimbLaterCounting()).toBe(false);
   });
 
   it('are not waited for when one can never be sent', async () => {
@@ -363,7 +402,8 @@ describe('the pages on screen', () => {
       hasMore,
     }) as unknown as SmartPlaylistResult;
 
-  it('lose the climbs at once, and it counts as clearing until they are read again', async () => {
+  /** The list is open, and reading it again takes two seconds. */
+  function openList(): () => void {
     queryClient.setQueryData(LIST_KEY, { pages: [page(['old', 'old-sent'], 3, true)], pageParams: [0] });
     const observer = new InfiniteQueryObserver<SmartPlaylistResult>(queryClient, {
       queryKey: LIST_KEY,
@@ -375,7 +415,11 @@ describe('the pages on screen', () => {
       getNextPageParam: () => undefined,
       staleTime: Infinity,
     });
-    const stop = observer.subscribe(() => undefined);
+    return observer.subscribe(() => undefined);
+  }
+
+  it('lose the climbs at once, and it counts as clearing until they are read again', async () => {
+    const close = openList();
     let isDone = false;
     const cleared = clear('ALL').finally(() => (isDone = true));
     await pass(200);
@@ -384,7 +428,20 @@ describe('the pages on screen', () => {
     await pass(2_000);
     await expect(cleared).resolves.toBe(2);
     expect(listed()).toEqual(['deeper']);
-    stop();
+    close();
+  });
+
+  it('keep the climbs when nothing went, and the next question does not wait for them', async () => {
+    const close = openList();
+    const plan = await openConfirm();
+    sentOnServer.add('old');
+    let isDone = false;
+    const cleared = clearClimbLater(plan, 'SENT').finally(() => (isDone = true));
+    await pass(200);
+    expect(isDone).toBe(true);
+    await expect(cleared).resolves.toBe('changed');
+    expect(listed()).toEqual(['old', 'old-sent']);
+    close();
   });
 });
 

@@ -28,4 +28,5 @@ export const RemoveClimbLaterInputSchema = z.object({
 export const ClearClimbLaterListInputSchema = z.object({
   scope: z.enum(['ALL', 'SENT']),
   savedBefore: z.iso.datetime(),
+  confirmedCount: z.number().int().min(0).nullish(),
 });

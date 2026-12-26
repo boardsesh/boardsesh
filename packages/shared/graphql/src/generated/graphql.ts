@@ -1845,6 +1845,12 @@ export type CheckMoonBoardClimbDuplicatesInput = {
 
 /** Input for clearing the caller's Climb later list. */
 export type ClearClimbLaterListInput = {
+  /**
+   * How many climbs the climber was told would go: climbCount, or sentCount for
+   * SENT. When it would be more by now, nothing is taken off and confirmAgain is
+   * true. Leave it out to take off whatever is due.
+   */
+  confirmedCount?: InputMaybe<Scalars['Int']['input']>;
   /** ClimbLaterClearPreview.savedBefore, exactly as it was sent */
   savedBefore: Scalars['String']['input'];
   /** Every climb, or only the sent ones. The server decides which are sent. */
@@ -1854,6 +1860,11 @@ export type ClearClimbLaterListInput = {
 /** What clearClimbLaterList took off. */
 export type ClearClimbLaterListResult = {
   __typename?: 'ClearClimbLaterListResult';
+  /**
+   * More climbs would go than confirmedCount, so none did. Count again and ask the
+   * climber again.
+   */
+  confirmAgain: Scalars['Boolean']['output'];
   /** The climbs taken off */
   removed: Array<ClearedClimbLaterClimb>;
 };
@@ -7717,7 +7728,7 @@ export type Mutation = {
    */
   acceptOAuthClientTerms: OAuthClient;
   /**
-   * addFavorite, under the name test builds and writes still waiting on a phone
+   * addFavorite, under the name earlier builds and writes still waiting on a phone
    * know it by. Always returns true. At most 120 a minute.
    * @deprecated Use addFavorite.
    */
@@ -20718,6 +20729,7 @@ export type ClearClimbLaterListMutation = {
   __typename?: 'Mutation';
   clearClimbLaterList: {
     __typename?: 'ClearClimbLaterListResult';
+    confirmAgain: boolean;
     removed: Array<{ __typename?: 'ClearedClimbLaterClimb'; boardType: string; climbUuid: string }>;
   };
 };
@@ -29619,6 +29631,7 @@ export const ClearClimbLaterListDocument = {
                     ],
                   },
                 },
+                { kind: 'Field', name: { kind: 'Name', value: 'confirmAgain' } },
               ],
             },
           },

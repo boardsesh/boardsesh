@@ -228,6 +228,8 @@
           "nothing": "Non c’era niente da togliere.",
           "needsConnection": "Per togliere più blocchi insieme serve la connessione.",
           "failed": "I blocchi non sono stati tolti. Riprova.",
+          "changed": "Nel frattempo la tua lista è cambiata.",
+          "counting": "Conto i tuoi blocchi…",
           "running": "Tolgo i blocchi…",
           "syncing": "Alcuni dei tuoi blocchi si stanno ancora sincronizzando. Riprova tra un momento."
         }

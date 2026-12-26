@@ -87,6 +87,12 @@ export const climbLaterTypeDefs = /* GraphQL */ `
     scope: ClimbLaterClearScope!
     "ClimbLaterClearPreview.savedBefore, exactly as it was sent"
     savedBefore: String!
+    """
+    How many climbs the climber was told would go: climbCount, or sentCount for
+    SENT. When it would be more by now, nothing is taken off and confirmAgain is
+    true. Leave it out to take off whatever is due.
+    """
+    confirmedCount: Int
   }
 
   """
@@ -105,6 +111,11 @@ export const climbLaterTypeDefs = /* GraphQL */ `
   type ClearClimbLaterListResult {
     "The climbs taken off"
     removed: [ClearedClimbLaterClimb!]!
+    """
+    More climbs would go than confirmedCount, so none did. Count again and ask the
+    climber again.
+    """
+    confirmAgain: Boolean!
   }
 
   extend type Query {
@@ -131,7 +142,7 @@ export const climbLaterTypeDefs = /* GraphQL */ `
 
   extend type Mutation {
     """
-    addFavorite, under the name test builds and writes still waiting on a phone
+    addFavorite, under the name earlier builds and writes still waiting on a phone
     know it by. Always returns true. At most 120 a minute.
     """
     addClimbLater(input: AddClimbLaterInput!): Boolean! @deprecated(reason: "Use addFavorite.")

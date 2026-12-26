@@ -62,6 +62,14 @@ export const clearList = async (scope: 'ALL' | 'SENT', savedBefore: string, user
   return removed.map((climb) => climb.climbUuid).sort();
 };
 
+/** The clear as the app sends it, with the number its confirm said. */
+export const clearCounted = async (scope: 'ALL' | 'SENT', counted: Awaited<ReturnType<typeof preview>>) => {
+  const confirmedCount = scope === 'SENT' ? counted.sentCount : counted.climbCount;
+  const input = { scope, savedBefore: counted.savedBefore!, confirmedCount };
+  const { removed, confirmAgain } = await climbLaterMutations.clearClimbLaterList(undefined, { input }, ctxFor(OWNER));
+  return { removed: removed.map((climb) => climb.climbUuid).sort(), confirmAgain };
+};
+
 /** A favourite as an earlier app left it: at a time, at an angle, on any uuid. */
 export async function heart(input: {
   climbUuid: string;

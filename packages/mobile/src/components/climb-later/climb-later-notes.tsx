@@ -21,6 +21,12 @@ export function ClimbLaterNotOnPhoneNote({ count }: { count: number }) {
   return <Note>{t('library.smart.climbLater.notOnPhone', { count })}</Note>;
 }
 
+/** Above the rows while the climbs that would go are counted, before the confirm. */
+export function ClimbLaterCountingNote() {
+  const { t } = useTranslation('playlists');
+  return <Note>{t('library.smart.climbLater.clear.counting')}</Note>;
+}
+
 /** Above the rows while Clear list or Remove sent climbs takes some off. */
 export function ClimbLaterClearingNote() {
   const { t } = useTranslation('playlists');

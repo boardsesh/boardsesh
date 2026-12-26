@@ -219,7 +219,7 @@ the legacy tick fields and leave other sync tables running.
 
 ### `user_climb_later` — `syncClimbLater` (user data, no longer pulled)
 
-The store behind Climb later before it held the climber's favorites. Only a few test builds pull it. Nothing writes to it
+The store behind Climb later before it held the climber's favorites. Only test builds from before the change pull it. Nothing writes to it
 any more, and the app has no table for it. Its shape: local PK `(board_type, climb_uuid)`, tombstones
 `<board_type>:<climb_uuid>` (2 segs), columns `board_type`, `climb_uuid`, `angle`, `is_mirror`, `saved_at` (always three
 decimals), `user_id`, `created_at`, `updated_at`, `canonical_climb_uuid`. See

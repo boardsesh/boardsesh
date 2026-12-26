@@ -26,7 +26,8 @@ import {
 export type LogbookPlaylistType = 'FIVE_STARS' | 'MOST_REPEATED' | 'PROJECTS';
 /**
  * The climber's favourites, private to them. `LIKED_CLIMBS` is what apps from
- * before the list was renamed ask for: the same climbs in the same order.
+ * before the list was renamed ask for: the same climbs, in the same order, under the
+ * uuids those apps know them by (`likedClimbsListSql`).
  */
 export type ClimbLaterPlaylistType = 'CLIMB_LATER' | 'LIKED_CLIMBS';
 // Catalog-derived recommendations (computed for the user's board) share the

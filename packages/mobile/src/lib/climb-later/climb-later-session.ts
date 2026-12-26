@@ -18,7 +18,7 @@ import { scheduleDrain } from '../../hooks/use-offline-mutations';
 import { offlineWriteFetch } from '../../offline/offline-write-transport';
 import { track } from '../analytics';
 import { getHttpClient } from '../graphql/client';
-import { setClimbLaterClearing } from './climb-later-clear-state';
+import { resetClimbLaterClearState } from './climb-later-clear-state';
 import { keepClimbLaterListInStep } from './climb-later-list-sync';
 import { localClimbLaterQueryKey, myClimbLaterQueryKey } from './climb-later-query-keys';
 import { refreshClimbLaterSearches } from './climb-later-search-refresh';
@@ -75,14 +75,14 @@ const removedBy = new WeakMap<ClimbLaterSave, string>();
 /** Returns the way out, which leaves nothing of the account behind. */
 export function startClimbLaterSession(session: ClimbLaterSession): () => void {
   activeSession = session;
-  setClimbLaterClearing(false);
+  resetClimbLaterClearState();
   climbLaterStore.reset();
   const stopListSync = keepClimbLaterListInStep(session.queryClient);
   return () => {
     stopListSync();
     if (activeSession === session) {
       activeSession = null;
-      setClimbLaterClearing(false);
+      resetClimbLaterClearState();
       climbLaterStore.reset();
     }
   };

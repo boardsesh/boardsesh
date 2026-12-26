@@ -9,8 +9,9 @@ import { useToast } from '../../providers/toast-provider';
 
 /**
  * Clear list and Remove sent climbs, each behind a confirm that says how many
- * climbs go. The server counts them when the confirm opens. What it took off is in
- * the toast: a climb saved on another phone meanwhile is not part of it.
+ * climbs go. The server counts them when the confirm opens, which the list shows
+ * while it lasts (`climb-later-clear-state.ts`). When more would go by the time they
+ * confirm, none do and they are asked again. What went is in the toast.
  */
 export function useClearClimbLater(): (scope: ClimbLaterClearScope) => void {
   const { t } = useTranslation('playlists');
@@ -27,7 +28,7 @@ export function useClearClimbLater(): (scope: ClimbLaterClearScope) => void {
           ? showToast(t('library.smart.climbLater.clear.done', { count }), 'success')
           : showToast(t('library.smart.climbLater.clear.nothing'), 'info');
 
-      const run = async () => {
+      const askAndClear = async (isAskedAgain: boolean): Promise<void> => {
         if (!onlineManager.isOnline()) {
           sayItNeedsConnection();
           return;
@@ -47,14 +48,15 @@ export function useClearClimbLater(): (scope: ClimbLaterClearScope) => void {
           return;
         }
         const isSentOnly = scope === 'SENT';
+        const message =
+          !isSentOnly && sentCount > 0
+            ? t('library.smart.climbLater.clear.messageWithSent', { count: sentCount })
+            : t('library.smart.climbLater.clear.message');
         const confirmed = await confirm({
           title: isSentOnly
             ? t('library.smart.climbLater.removeSent.title', { count })
             : t('library.smart.climbLater.clear.title', { count }),
-          message:
-            !isSentOnly && sentCount > 0
-              ? t('library.smart.climbLater.clear.messageWithSent', { count: sentCount })
-              : t('library.smart.climbLater.clear.message'),
+          message: isAskedAgain ? `${t('library.smart.climbLater.clear.changed')} ${message}` : message,
           confirmLabel: isSentOnly
             ? t('library.smart.climbLater.removeSent.action')
             : t('library.smart.climbLater.clear.action'),
@@ -62,7 +64,9 @@ export function useClearClimbLater(): (scope: ClimbLaterClearScope) => void {
           destructive: true,
         });
         const removedCount = confirmed ? await clearClimbLater(plan, scope) : null;
-        if (removedCount !== null) {
+        if (removedCount === 'changed') {
+          await askAndClear(true);
+        } else if (removedCount !== null) {
           sayHowMany(removedCount);
         }
       };
@@ -71,7 +75,7 @@ export function useClearClimbLater(): (scope: ClimbLaterClearScope) => void {
         return;
       }
       isBusyRef.current = true;
-      void run()
+      void askAndClear(false)
         .catch((error: unknown) => {
           if (isNetworkError(error)) {
             sayItNeedsConnection();

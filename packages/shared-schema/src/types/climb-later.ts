@@ -42,8 +42,12 @@ export type ClimbLaterClearScope = 'ALL' | 'SENT';
 export type ClearClimbLaterListInput = {
   scope: ClimbLaterClearScope;
   savedBefore: string;
+  /** What the climber was told. When more would go by now, nothing does. */
+  confirmedCount?: number | null;
 };
 
 export type ClearClimbLaterListResult = {
   removed: Array<{ boardType: string; climbUuid: string }>;
+  /** More would go than `confirmedCount`, so nothing did. */
+  confirmAgain: boolean;
 };

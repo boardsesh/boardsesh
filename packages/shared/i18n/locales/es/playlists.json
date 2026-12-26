@@ -228,6 +228,8 @@
           "nothing": "No había nada que quitar.",
           "needsConnection": "Para quitar varios bloques a la vez necesitas conexión.",
           "failed": "Los bloques no se quitaron. Inténtalo de nuevo.",
+          "changed": "Tu lista ha cambiado mientras tanto.",
+          "counting": "Contando tus bloques…",
           "running": "Quitando bloques…",
           "syncing": "Algunos de tus bloques aún se están sincronizando. Inténtalo de nuevo en un momento."
         }

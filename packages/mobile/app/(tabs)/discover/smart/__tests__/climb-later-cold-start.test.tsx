@@ -72,6 +72,7 @@ vi.mock('../../../../../src/hooks/use-climb-later-taps', () => ({
 }));
 vi.mock('../../../../../src/components/climb-later/use-clear-climb-later', () => ({ useClearClimbLater: vi.fn() }));
 vi.mock('../../../../../src/components/climb-later/ClimbLaterListMenu', () => ({ ClimbLaterListMenu: () => null }));
+vi.mock('../../../../../src/components/climb-later/ClimbLaterListBusy', () => ({ ClimbLaterListBusy: () => null }));
 vi.mock('../../../../../src/components/climb-later/climb-later-notes', () => ({
   ClimbLaterNotOnPhoneNote: () => null,
   useClimbLaterEmptyState: () => ({ icon: 'save', title: 'nothing-saved' }),

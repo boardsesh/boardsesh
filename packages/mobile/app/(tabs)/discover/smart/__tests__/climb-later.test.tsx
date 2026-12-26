@@ -162,6 +162,9 @@ vi.mock('../../../../../src/components/climb-later/ClimbLaterListMenu', () => ({
   ClimbLaterListMenu: ({ hasSent }: { hasSent: boolean }) =>
     createElement('button', null, hasSent ? 'list-menu with sent' : 'list-menu'),
 }));
+vi.mock('../../../../../src/components/climb-later/ClimbLaterListBusy', () => ({
+  ClimbLaterListBusy: () => createElement('i', null, 'list-busy'),
+}));
 vi.mock('../../../../../src/components/my-climbs/MyClimbsSegmentBar', () => ({ MyClimbsSegmentBar: () => null }));
 vi.mock('../../../../../src/components/my-climbs/use-my-climbs-drafts', () => ({
   useMyClimbsDrafts: () => ({ query: {}, climbs: [], totalCount: 0 }),
@@ -182,7 +185,10 @@ vi.mock('../../../../../src/components/playlist', () => ({
   },
 }));
 
-import { setClimbLaterClearing } from '../../../../../src/lib/climb-later/climb-later-clear-state';
+import {
+  setClimbLaterClearing,
+  setClimbLaterCounting,
+} from '../../../../../src/lib/climb-later/climb-later-clear-state';
 import SmartPlaylistDetail from '../[type]';
 
 const listView = () => mocks.view as PlaylistDetailViewProps;
@@ -352,6 +358,17 @@ describe('an empty Climb later', () => {
     expect(queryByText('library.smart.climbLater.clear.running')).toBeTruthy();
     expect(queryByText('list-menu')).toBeNull();
   });
+});
+
+it('shows that it works from the tap on, in the header and above the rows, with no menu to tap again', () => {
+  const { queryByText } = render(<SmartPlaylistDetail />);
+  expect(queryByText('list-busy')).toBeNull();
+  act(() => setClimbLaterCounting(true));
+  expect(queryByText('library.smart.climbLater.clear.counting')).toBeTruthy();
+  expect(queryByText('list-busy')).toBeTruthy();
+  expect(queryByText('list-menu')).toBeNull();
+  act(() => setClimbLaterCounting(false));
+  expect(queryByText('list-menu')).toBeTruthy();
 });
 
 describe('a climb the climber has sent', () => {

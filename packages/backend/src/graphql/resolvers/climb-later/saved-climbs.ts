@@ -27,6 +27,23 @@ const canonicalClimbUuidSql = (boardType: SQL, climbUuid: SQL) => sql`COALESCE((
 const favoriteColumns = { boardType: sql`${userFavorites.boardName}`, climbUuid: sql`${userFavorites.climbUuid}` };
 const oldSaveColumns = { boardType: sql`${userClimbLater.boardType}`, climbUuid: sql`${userClimbLater.climbUuid}` };
 
+// Separate advisory-lock namespace ("FAVS").
+const SAVED_CLIMBS_LOCK_NAMESPACE = 0x46415653;
+
+/**
+ * One writer at a time for a climber's list, until the transaction ends, across
+ * every backend instance. A removal and a clear both delete a climb's rows at each
+ * angle and under each duplicate, and would otherwise lock them in different orders
+ * and wait for each other. It also keeps two saves of one climb apart where the
+ * database has no unique (user_id, climb_uuid) index yet. A hash collision only
+ * makes one climber wait for another.
+ *
+ * A statement of its own: what comes after it then sees what the last writer did.
+ */
+export async function lockSavedClimbs(database: Pick<SaveDb, 'execute'>, userId: string): Promise<void> {
+  await database.execute(sql`SELECT pg_advisory_xact_lock(${SAVED_CLIMBS_LOCK_NAMESPACE}, hashtext(${userId}))`);
+}
+
 /** Matches a stored row of one climb: under its own uuid or any duplicate's. */
 const standsForClimb = ({ boardType, climbUuid }: { boardType: SQL; climbUuid: SQL }, wantedUuid: string) =>
   sql`${canonicalClimbUuidSql(boardType, climbUuid)} = ${canonicalClimbUuidSql(boardType, sql`${wantedUuid}::text`)}`;
@@ -50,15 +67,15 @@ export async function deleteSavedClimb(database: SaveDb, userId: string, climbUu
 
 /**
  * A climber's Climb later list as a SELECT of `(board_type, climb_uuid, angle,
- * saved_at, stored_uuids)`, unordered: every climb they hearted and can still read. A climb
- * they sent stays on it.
+ * saved_at, stored_uuids, stored_ids)`, unordered: every climb they hearted and can
+ * still read. A climb they sent stays on it.
  *
  * `climb_uuid` is the canonical climb. Favourites are stored under the uuid the
  * client sent, which can be a duplicate's, and one climb can have a row for each
  * angle it was hearted at before favourites became one per climb. All of them are
  * one entry: the newest row's time and angle. An angle of 0 is what a favourite
- * stores when nobody knew the angle, so it reads as none. `stored_uuids` are the
- * uuids behind the entry, one for each row.
+ * stores when nobody knew the angle, so it reads as none. `stored_uuids` and
+ * `stored_ids` are the uuids and the ids of the rows behind the entry.
  *
  * Always read for the climber themselves. The list is private, and every caller
  * checks that before it gets here, so `userId` is also the viewer of the draft
@@ -70,12 +87,13 @@ export function climbLaterListSql(userId: string, boardType?: string): SQL {
 
   return sql`
     SELECT saved.board_type, saved.climb_uuid, NULLIF(saved.angle, 0) AS angle, saved.saved_at,
-      saved.stored_uuids
+      saved.stored_uuids, saved.stored_ids
     FROM (
       SELECT DISTINCT ON (folded.board_type, folded.climb_uuid) folded.*,
-        array_agg(folded.stored_uuid) OVER (PARTITION BY folded.board_type, folded.climb_uuid) AS stored_uuids
+        array_agg(folded.stored_uuid) OVER same_climb AS stored_uuids,
+        array_agg(folded.id) OVER same_climb AS stored_ids
       FROM (
-        SELECT ${userFavorites.boardName} AS board_type,
+        SELECT ${userFavorites.id} AS id, ${userFavorites.boardName} AS board_type,
           COALESCE(${resolvedAliasUuid}, ${userFavorites.climbUuid}) AS climb_uuid,
           ${userFavorites.climbUuid} AS stored_uuid, ${userFavorites.angle} AS angle,
           ${userFavorites.createdAt} AS saved_at
@@ -85,6 +103,7 @@ export function climbLaterListSql(userId: string, boardType?: string): SQL {
           AND board_climb_aliases.alias_uuid = ${userFavorites.climbUuid}
         WHERE ${eq(userFavorites.userId, userId)} ${boardFilter}
       ) folded
+      WINDOW same_climb AS (PARTITION BY folded.board_type, folded.climb_uuid)
       -- The phone folds its own rows in this order too, and knows no row id.
       ORDER BY folded.board_type, folded.climb_uuid,
         date_trunc('milliseconds', folded.saved_at) DESC, folded.stored_uuid COLLATE "C", folded.angle DESC
@@ -92,6 +111,30 @@ export function climbLaterListSql(userId: string, boardType?: string): SQL {
     -- Also drops a climb that no longer exists, on a spray wall or anywhere else.
     WHERE ${climbReferenceReadableCondition(saved, userId)}
       AND ${sprayReferenceVisibilityCondition(saved, userId)}`;
+}
+
+/**
+ * The same list for the apps that call it LIKED_CLIMBS, up to 2.9.1. Its
+ * `climb_uuid` is one the climber saved, not the canonical climb: those apps look a
+ * row's heart up by exactly that uuid, some of them in their own database, so a
+ * canonical climb hearted through a duplicate would show an empty heart, and the
+ * first tap would add a second row.
+ *
+ * Still one row for each climb, because taking a heart off takes all of its rows.
+ * A climb saved only under a duplicate that has no climb row of its own is left
+ * out, as it always was there.
+ */
+export function likedClimbsListSql(userId: string, boardType?: string): SQL {
+  const stored = { boardType: sql`entries.board_type`, climbUuid: sql`uuids.climb_uuid` };
+  return sql`
+    SELECT entries.board_type, stored.climb_uuid, entries.angle, entries.saved_at
+    FROM (${climbLaterListSql(userId, boardType)}) entries
+    CROSS JOIN LATERAL (
+      SELECT uuids.climb_uuid FROM unnest(entries.stored_uuids) AS uuids(climb_uuid)
+      WHERE ${climbReferenceReadableCondition(stored, userId)}
+      ORDER BY uuids.climb_uuid = entries.climb_uuid DESC, uuids.climb_uuid COLLATE "C"
+      LIMIT 1
+    ) stored`;
 }
 
 /**
@@ -116,8 +159,9 @@ export function isSentCondition(rowsAlias: string, userId: string): SQL {
 
 /**
  * Clears the list, or only its sent climbs: one statement that deletes the rows of
- * every climb on the list saved at or before `savedBefore`, and answers with the
- * climbs it took off. The rows of a climb the list hides (somebody's private wall,
+ * every climb on the list saved at or before `savedBefore`, and answers with those
+ * climbs. When they are more than `atMost` it deletes nothing, and still answers with
+ * them, so the caller compares the two. The rows of a climb the list hides (somebody's private wall,
  * a climb that is gone) stay, since no confirm counted them. A climb whose newest
  * row is later than `savedBefore` stays whole.
  *
@@ -125,24 +169,36 @@ export function isSentCondition(rowsAlias: string, userId: string): SQL {
  */
 export function clearSavedClimbsSql(
   userId: string,
-  { savedBefore, onlySent }: { savedBefore: string; onlySent: boolean },
+  { savedBefore, onlySent, atMost }: { savedBefore: string; onlySent: boolean; atMost?: number | null },
 ): SQL {
+  const isWithinCount = atMost == null ? sql`` : sql`AND (SELECT count(*) FROM going) <= ${atMost}`;
   const sentOnly = onlySent ? sql`AND ${isSentCondition('entries', userId)}` : sql``;
-  const { boardType, climbUuid } = favoriteColumns;
+  const oldSave = oldSaveColumns;
+  // The deletes name rows by id. Joining the favourites to `going` on the canonical
+  // climb looked every duplicate up again for each pair of rows when the planner
+  // expected only a few: 6 seconds for 2,600 climbs.
   return sql`
     WITH going AS MATERIALIZED (
-      SELECT entries.board_type, entries.climb_uuid
+      SELECT entries.board_type, entries.climb_uuid, entries.stored_ids
       FROM (${climbLaterListSql(userId)}) entries
       WHERE entries.saved_at <= ${savedBefore}::timestamp ${sentOnly}
     ),
+    old_saves AS MATERIALIZED (
+      SELECT ${userClimbLater.id} AS id, ${oldSave.boardType} AS board_type,
+        ${canonicalClimbUuidSql(oldSave.boardType, oldSave.climbUuid)} AS climb_uuid
+      FROM ${userClimbLater} WHERE ${eq(userClimbLater.userId, userId)}
+    ),
     gone AS (
       DELETE FROM ${userFavorites} WHERE ${eq(userFavorites.userId, userId)}
-        AND (${boardType}, ${canonicalClimbUuidSql(boardType, climbUuid)}) IN (SELECT * FROM going)
+        AND ${userFavorites.id} = ANY(ARRAY(SELECT unnest(stored_ids) FROM going))
+        ${isWithinCount}
     ),
     gone_old_saves AS (
       DELETE FROM ${userClimbLater} WHERE ${eq(userClimbLater.userId, userId)}
-        AND (${oldSaveColumns.boardType}, ${canonicalClimbUuidSql(oldSaveColumns.boardType, oldSaveColumns.climbUuid)})
-          IN (SELECT * FROM going)
+        AND ${userClimbLater.id} = ANY(ARRAY(
+          SELECT id FROM old_saves WHERE (board_type, climb_uuid) IN (SELECT board_type, climb_uuid FROM going)
+        ))
+        ${isWithinCount}
     )
     SELECT board_type, climb_uuid FROM going`;
 }
@@ -175,7 +231,7 @@ export function savedAtIsoSql(savedAt: SQL): SQL {
 export const syncFavoriteColumns = sql`board_name, climb_uuid, angle, user_id, created_at, updated_at,
   NULLIF(${canonicalClimbUuidSql(favoriteColumns.boardType, favoriteColumns.climbUuid)}, climb_uuid) AS canonical_climb_uuid`;
 
-/** The same for `syncClimbLater`, which only test builds from before the change pull. */
+/** The same for `syncClimbLater`, which test builds from before the change pull. */
 export const syncClimbLaterColumns = sql`board_type, climb_uuid, angle, is_mirror,
   ${savedAtIsoSql(sql`saved_at`)} AS saved_at, user_id, created_at, updated_at,
   NULLIF(${canonicalClimbUuidSql(oldSaveColumns.boardType, oldSaveColumns.climbUuid)}, climb_uuid) AS canonical_climb_uuid`;

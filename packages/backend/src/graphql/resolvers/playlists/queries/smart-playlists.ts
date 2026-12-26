@@ -55,7 +55,7 @@ import {
   type SmartPlaylistType,
 } from '../helpers/smart-list-view';
 import { climbLaterViewSource } from '../../climb-later/smart-list';
-import { climbLaterListSql } from '../../climb-later/saved-climbs';
+import { likedClimbsListSql } from '../../climb-later/saved-climbs';
 
 export type { LogbookPlaylistType };
 
@@ -469,7 +469,7 @@ export const smartPlaylist = async (
     if (!viewerUserId || viewerUserId !== input.userId) {
       return { meta: { ...meta, climbCount: 0 }, climbs: [], totalCount: 0, hasMore: false };
     }
-    const source = climbLaterViewSource(viewerUserId, parsedInput);
+    const source = climbLaterViewSource(input.type, viewerUserId, parsedInput);
     const viewPage = await fetchPlaylistView(source, view ?? {}, page, pageSize, viewerUserId);
     const owner = await fetchUserMeta(viewerUserId);
     return viewResult({ ...meta, ...owner }, viewPage);
@@ -668,7 +668,7 @@ export function smartPlaylistCountsSql(userId: string, linkedMappings: readonly 
       )
     ),
     liked_climbs AS (
-      SELECT COUNT(*)::int AS count FROM (${climbLaterListSql(userId)}) saved_climbs
+      SELECT COUNT(*)::int AS count FROM (${likedClimbsListSql(userId)}) saved_climbs
     ),
     created_climbs AS (
       SELECT COUNT(*)::int AS count

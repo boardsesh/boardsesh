@@ -74,7 +74,7 @@ export const playlistSetters = async (
         return [];
       }
       // Joins the catalogue and the logbook, so the serial plan its other reads take.
-      const saved = climbLaterViewSource(userId, { boardName: parsedInput.boardName });
+      const saved = climbLaterViewSource(smartType, userId, { boardName: parsedInput.boardName });
       return withSerialPlan(db, (tx) =>
         fetchPlaylistSetters(saved, parsedInput.search || undefined, PLAYLIST_SETTERS_LIMIT, tx),
       );

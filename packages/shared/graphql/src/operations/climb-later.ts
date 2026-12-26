@@ -56,6 +56,7 @@ export const CLEAR_CLIMB_LATER_LIST = gql`
         boardType
         climbUuid
       }
+      confirmAgain
     }
   }
 `;

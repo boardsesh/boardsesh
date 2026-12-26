@@ -2,8 +2,10 @@ import { afterAll, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client';
 import { climbLaterMutations } from '../graphql/resolvers/climb-later/mutations';
+import { lockSavedClimbs } from '../graphql/resolvers/climb-later/saved-climbs';
 import {
   clearClimbLaterFixtures,
+  clearCounted,
   clearList,
   ctxFor,
   entries,
@@ -19,6 +21,7 @@ import {
   STRANGER,
   tick,
   tombstones,
+  unsave,
   WALL_CLIMB,
 } from './climb-later-fixtures';
 
@@ -118,6 +121,72 @@ describe('Clear list', () => {
   });
 });
 
+describe('when more would go than the confirm said', () => {
+  const everything = ['kilter:cl-a-old:25', 'kilter:cl-a:40', 'kilter:cl-b:0', 'tension:cl-t:0'];
+
+  it('takes nothing off after a send logged meanwhile, and does with the new count', async () => {
+    const counted = await preview();
+    await tick({ uuid: 'cl-since', climbUuid: 'cl-b', climbedAt: TUESDAY });
+    expect(await clearCounted('SENT', counted)).toEqual({ removed: [], confirmAgain: true });
+    expect(await storedFavorites()).toEqual(everything);
+
+    expect(await clearCounted('SENT', await preview())).toEqual({ removed: ['cl-a', 'cl-b'], confirmAgain: false });
+  });
+
+  it('takes nothing off for saves that were still being written during the count', async () => {
+    let counted: Awaited<ReturnType<typeof preview>> | undefined;
+    await db.transaction(async (importing) => {
+      await importing.execute(sql`
+        INSERT INTO user_favorites (user_id, board_name, climb_uuid, angle, created_at)
+        VALUES (${OWNER}, 'moonboard', 'cl-m', 40, ${MONDAY})
+      `);
+      // On another connection, which cannot see the row yet.
+      counted = await preview();
+    });
+    // Older than the newest climb counted, so the time alone would let it go.
+    expect(counted).toMatchObject({ climbCount: 3, savedBefore: '2026-03-03T10:00:00.000000Z' });
+    expect(await clearCounted('ALL', counted!)).toEqual({ removed: [], confirmAgain: true });
+    expect(await storedFavorites()).toHaveLength(5);
+  });
+
+  it('takes off what is left when there are fewer by now', async () => {
+    const counted = await preview();
+    await unsave({ climbUuid: 'cl-b' });
+    expect(await clearCounted('ALL', counted)).toEqual({ removed: ['cl-a', 'cl-t'], confirmAgain: false });
+  });
+
+  it('leaves the old store alone too', async () => {
+    await oldStoreSave({ climbUuid: 'cl-a', savedAt: MONDAY });
+    await clearCounted('ALL', { ...(await preview()), climbCount: 2 });
+    expect(await storedSaves()).toHaveLength(1);
+  });
+});
+
+describe('while another write of the list is under way', () => {
+  // The rows of one climb can be deleted in any order. Two writers that each hold a
+  // row the other wants would wait for each other until Postgres ended one of them.
+  it.each([
+    ['Clear list', () => clearList('ALL', TUESDAY)],
+    // Another climb each time: a clear and a removal can meet on any of them.
+    ['a removal', () => unsave({ climbUuid: 'cl-b' })],
+    ['a removal from another board', () => unsave({ climbUuid: 'cl-t', boardType: 'tension' })],
+    ['a save', () => save({ climbUuid: 'cl-c' })],
+  ])('%s waits for it', async (_label, write) => {
+    let isDone = false;
+    let waiting: Promise<void> | undefined;
+    await db.transaction(async (writer) => {
+      await lockSavedClimbs(writer, OWNER);
+      waiting = write().then(() => void (isDone = true));
+      // Somebody else's list is not held up.
+      await clearList('ALL', TUESDAY, STRANGER);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(isDone).toBe(false);
+    });
+    await waiting;
+    expect(isDone).toBe(true);
+  });
+});
+
 it('refuses an anonymous caller, a scope it does not know and a time without a zone', async () => {
   const badInput = { extensions: { code: 'BAD_USER_INPUT' } };
   await expect(clearList('ALL', TUESDAY, null)).rejects.toThrow(/Authentication required/);
@@ -125,6 +194,9 @@ it('refuses an anonymous caller, a scope it does not know and a time without a z
   await expect(clearList('ALL', '2026-03-03T10:00:00')).rejects.toMatchObject(badInput);
   // Postgres would read the clock time and drop the offset.
   await expect(clearList('ALL', '2026-03-03T10:00:00+10:00')).rejects.toMatchObject(badInput);
+  await expect(clearCounted('ALL', { climbCount: -1, sentCount: 0, savedBefore: TUESDAY })).rejects.toMatchObject(
+    badInput,
+  );
   expect(await listed()).toHaveLength(3);
 });
 

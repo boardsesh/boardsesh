@@ -31,6 +31,9 @@ beforeEach(resetClimbLaterFixtures);
 afterAll(clearClimbLaterFixtures);
 
 it('holds every one of 5,200 favourites that share a time, sent or not', async () => {
+  // So the planner expects a few rows below, as after an import nothing has counted
+  // yet. The clear once compared every pair of rows then.
+  await db.execute(sql`ANALYZE user_favorites, boardsesh_ticks, board_climb_aliases, user_climb_later`);
   await db.execute(sql`
     INSERT INTO board_climbs (uuid, board_type, layout_id, setter_username, name, description, frames, is_listed, is_draft, frames_count)
     SELECT 'cl-fill-' || lpad(n::text, 5, '0'), 'kilter', 1, 'filler', 'Filler', '', 'p1r12', true, false, 1
@@ -58,7 +61,10 @@ it('holds every one of 5,200 favourites that share a time, sent or not', async (
   await unsave({ climbUuid: 'cl-fill-00001' });
   const counted = await preview();
   expect(counted).toMatchObject({ climbCount: CLIMBS - 1, sentCount: CLIMBS / 2 });
+  const clearedAt = performance.now();
   expect(await clearList('SENT', counted.savedBefore!)).toHaveLength(CLIMBS / 2);
+  // 30 ms on a laptop, and 6 seconds for all those pairs.
+  expect(performance.now() - clearedAt).toBeLessThan(2_000);
   expect(await storedFavorites()).toHaveLength(CLIMBS / 2 - 1);
 });
 

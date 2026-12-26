@@ -243,7 +243,7 @@ if (!EXPLAIN_DB_URL) {
           activeSizeId: activeBoard.sizeId,
         };
         const source =
-          type === 'CLIMB_LATER' ? climbLaterViewSource(userId, input) : logbookViewSource(type, input, userId);
+          type === 'CLIMB_LATER' ? climbLaterViewSource(type, userId, input) : logbookViewSource(type, input, userId);
         await assertViewPlans(viewQueries(source, view, userId), label);
       });
     }
