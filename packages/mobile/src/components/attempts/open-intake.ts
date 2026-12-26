@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { videoIntake, type VideoIntake, type VideoPick } from '../../../modules/video-intake/src';
+import { videoIntake, VideoIntakeError, type VideoIntake, type VideoPick } from '../../../modules/video-intake/src';
 import type { Intake } from '../../lib/attempts/import-job-state';
 import { markVideosPicked } from '../../lib/picked-videos';
 import { onceSharedVideoOpens } from '../../lib/share-video/shared-video-store';
@@ -30,32 +30,38 @@ async function openBatch(wanted: () => boolean): Promise<Intake | null> {
   };
 }
 
+type Pick = VideoPick & { isRecovered?: boolean };
+
 /** Null when the climber went back, or when another app shared a video and its screen took the picker's place. */
-async function pick(native: VideoIntake, owner: string, wanted: () => boolean): Promise<VideoPick | null> {
-  // Android can end the app behind its picker. What was chosen then comes first, instead of asking again.
-  const earlier = await native.pending(owner).catch(() => null);
-  if (earlier || !wanted()) {
-    return earlier;
-  }
-  let stop = () => {};
-  const over = new Promise<null>((resolve) => {
-    stop = onceSharedVideoOpens(() => resolve(null));
-  });
-  const picking = native.pick({ owner, limit: most });
+async function pick(native: VideoIntake, owner: string, wanted: () => boolean): Promise<Pick | null> {
   let isOver = false;
-  void picking.then(
-    // Too late: nobody is there to take these any more.
-    (late) => {
-      if (isOver && late) {
-        void native.release(late.job).catch(() => {});
-      }
-    },
-    () => {},
-  );
+  let giveWay = () => {};
+  const over = new Promise<null>((resolve) => {
+    giveWay = () => resolve(null);
+  });
+  const stop = onceSharedVideoOpens(() => {
+    isOver = true;
+    giveWay();
+  });
   try {
-    const picked = await Promise.race([picking, over]);
-    isOver = picked === null;
-    return picked;
+    // Android can end the app behind its picker. What was chosen then comes first, instead of asking again. It is
+    // handed over only once, so it comes in even when this screen is gone by now.
+    const earlier = await native.pending(owner).catch(() => null);
+    if (earlier) {
+      return { ...earlier, isRecovered: true };
+    }
+    if (isOver || !wanted()) {
+      return null;
+    }
+    const picking = native.pick({ owner, limit: most }).then((picked) => {
+      if (isOver && picked) {
+        // Too late: nobody is there to take these any more.
+        void native.release(picked.job).catch(() => {});
+        return null;
+      }
+      return picked;
+    });
+    return await Promise.race([picking, over]);
   } finally {
     stop();
   }
@@ -69,8 +75,9 @@ async function openOneByOne(native: VideoIntake, owner: string, wanted: () => bo
   if (!picked) {
     return null;
   }
-  const { job, items } = picked;
+  const { job, items, isRecovered } = picked;
   return {
+    isRecovered,
     items: items.map(({ bytes, takenMs, durationMs }) => ({ bytes, takenMs, durationMs })),
     // Android copies through one provider, where a second copy only slows the first one down.
     parallel: Platform.OS === 'ios' ? 2 : 1,
@@ -89,6 +96,9 @@ async function openOneByOne(native: VideoIntake, owner: string, wanted: () => bo
     release: () => void native.release(job).catch(() => {}),
   };
 }
+
+/** The phone could not show its picker. Nothing was copied, so free space has nothing to do with it. */
+export const hadNoPicker = (error: unknown) => error instanceof VideoIntakeError;
 
 /** `owner` is the archive's key, so a pick that outlived the app never reaches another login. */
 export const openIntake = (owner: string, wanted: () => boolean) =>

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { VideoIntakeProgress, VideoPick } from '../../../../modules/video-intake/src';
-import { openIntake } from '../open-intake';
+import { VideoIntakeError, type VideoIntakeProgress, type VideoPick } from '../../../../modules/video-intake/src';
+import { hadNoPicker, openIntake } from '../open-intake';
 
 const { picker, phone, native, shared, order } = vi.hoisted(() => {
   const calls: string[] = [];
@@ -30,6 +30,7 @@ vi.mock('../../../../modules/video-intake/src', () => ({
   get videoIntake() {
     return phone.hasPicker ? native : null;
   },
+  VideoIntakeError: class extends Error {},
 }));
 vi.mock('../../../lib/picked-videos', () => ({ markVideosPicked: () => order.push('marked') }));
 vi.mock('../../../lib/share-video/shared-video-store', () => ({
@@ -82,6 +83,10 @@ describe('the picker that answers before it copies', () => {
     expect(native.load).not.toHaveBeenCalled();
     await intake?.load(1);
     expect(native.load).toHaveBeenCalledWith('job', 2);
+    // A repeat or a damaged file goes at once, not when the whole import is over.
+    intake?.discard('file:///cache/VideoIntake/job/2.mov');
+    expect(picker.discard).toHaveBeenCalledWith('file:///cache/VideoIntake/job/2.mov');
+    expect(intake?.isRecovered).toBeUndefined();
     intake?.release();
     expect(native.release).toHaveBeenCalledWith('job');
     expect(shared.stop).toHaveBeenCalled();
@@ -116,8 +121,39 @@ describe('the picker that answers before it copies', () => {
     const intake = await openIntake('me', wanted);
     expect(native.pending).toHaveBeenCalledWith('me');
     expect(native.pick).not.toHaveBeenCalled();
+    expect(intake?.isRecovered).toBe(true);
     await intake?.load(0);
     expect(native.load).toHaveBeenCalledWith('before', 0);
+    // The phone hands it over only once, so a screen that is gone does not lose it.
+    expect((await openIntake('me', () => false))?.isRecovered).toBe(true);
+  });
+
+  it('opens the picker when the phone cannot say what outlived the app', async () => {
+    native.pending.mockRejectedValue(new Error('no'));
+    expect((await openIntake('me', wanted))?.items).toHaveLength(2);
+  });
+
+  it('opens nothing over a video that was shared before the picker was up', async () => {
+    let answer = () => {};
+    native.pending.mockReturnValue(new Promise((resolve) => (answer = () => resolve(null))));
+    const opening = openIntake('me', wanted);
+    shared.opens();
+    answer();
+    expect(await opening).toBeNull();
+    expect(native.pick).not.toHaveBeenCalled();
+    expect(shared.stop).toHaveBeenCalled();
+  });
+
+  it.each(['shared first', 'picked first'])('never keeps nor loses a pick in a dead heat: %s', async (first) => {
+    let answer = () => {};
+    native.pick.mockReturnValue(new Promise<VideoPick>((resolve) => (answer = () => resolve(picked))));
+    const opening = openIntake('me', wanted);
+    await vi.waitFor(() => expect(native.pick).toHaveBeenCalled());
+    const both = [() => shared.opens(), answer];
+    (first === 'shared first' ? both : both.reverse()).forEach((happen) => happen());
+    const isTaken = (await opening) !== null;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(native.release).toHaveBeenCalledTimes(isTaken ? 0 : 1);
   });
 
   it('opens nothing for a screen that is gone, and null when the climber goes back', async () => {
@@ -139,7 +175,9 @@ describe('the picker that answers before it copies', () => {
   });
 
   it('says so when the phone has no picker to show', async () => {
-    native.pick.mockRejectedValue(new Error('unavailable'));
-    await expect(openIntake('me', wanted)).rejects.toThrow('unavailable');
+    native.pick.mockRejectedValue(new VideoIntakeError('unavailable'));
+    const failure = await openIntake('me', wanted).catch((error: unknown) => error);
+    expect(hadNoPicker(failure)).toBe(true);
+    expect(hadNoPicker(new Error('disk'))).toBe(false);
   });
 });

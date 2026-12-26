@@ -103,6 +103,15 @@ describe('bringing videos in', () => {
     expect(intake.discard).toHaveBeenCalledTimes(4);
   });
 
+  it('does not count videos chosen before the app was ended to the session that is open now', async () => {
+    const { intake, load } = camera(1);
+    await startImport(library(), async () => ({ ...intake, isRecovered: true }), 'later');
+    load(0).resolve();
+    await settle();
+    expect(importJob()).toBeNull();
+    expect(broughtInto('later')).toHaveLength(0);
+  });
+
   it('keeps going past a failed video and brings only that one again', async () => {
     const archive = library();
     const { intake, load } = camera(3, 1);
@@ -233,6 +242,32 @@ describe('what is shown while waiting', () => {
     move({ index: 0, fraction: 0.4, bytes: null });
     await vi.advanceTimersByTimeAsync(1_000);
     expect(slot()?.slow).toBe(true);
+  });
+
+  it('lets others pass a video that is stuck, but never more than two of those', async () => {
+    const { intake, load, move } = camera(6, 1);
+    await startImport(library(), async () => intake);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(asked(intake)).toEqual([0, 1]);
+    load(1).resolve();
+    await settle();
+    expect(asked(intake)).toEqual([0, 1, 2]);
+    expect(importJob()?.landed).toEqual(['clip-0']);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(asked(intake)).toEqual([0, 1, 2, 3]);
+    // One moves again: what runs may finish, and nothing new joins.
+    move({ index: 0, fraction: 0.4, bytes: null });
+    load(3).resolve();
+    await settle();
+    expect(asked(intake)).toEqual([0, 1, 2, 3]);
+    [0, 2].forEach((index) => load(index).resolve());
+    await settle();
+    [4, 5].forEach((index) => load(index)?.resolve());
+    await settle();
+    load(5).resolve();
+    await settle();
+    expect(importJob()).toBeNull();
+    expect(intake.release).toHaveBeenCalledTimes(1);
   });
 });
 

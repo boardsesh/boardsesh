@@ -4,7 +4,7 @@ import { startImport, stopImport } from '../../lib/attempts/import-job';
 import { hasFailed, isImporting, useImportJob } from '../../lib/attempts/import-job-state';
 import type { ReviewClip } from '../../lib/attempts/review';
 import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
-import { openIntake } from './open-intake';
+import { hadNoPicker, openIntake } from './open-intake';
 import type { ReviewIntent } from './open-review';
 
 const none: ReadonlySet<string> = new Set();
@@ -91,10 +91,10 @@ export function useReviewClips({ archive, mode, session }: ReviewIntent, focused
           // Backing out of the picker returns to where it was opened, not to last week's videos.
           setCancelled(true);
         }
-      } catch {
+      } catch (failure) {
         if (active()) {
           setLoaded(true);
-          setError(t('attempts.importFailed'));
+          setError(hadNoPicker(failure) ? t('bulk.arriving.noPicker') : t('attempts.importFailed'));
         }
       }
     },
