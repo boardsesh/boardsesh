@@ -3,10 +3,10 @@ package com.boardsesh.videointake
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
 import java.io.File
+import java.io.IOException
 
 internal sealed interface PickAnswer {
     data class Chosen(val uris: List<Uri>) : PickAnswer
@@ -34,8 +34,12 @@ internal open class PickDesk {
     private var waiting: Waiting? = null
     private var isScreenThere = false
     private var ledger: PickLedger? = null
+    private val open = HashMap<String, List<Uri>>()
 
-    /** The returned one can be handed to [forget]. Main thread. */
+    /**
+     * The returned one can be handed to [forget]. No more than Android can keep a permission for: one too many
+     * would cost the climber their oldest link. Main thread.
+     */
     fun ask(activity: Activity, owner: String, limit: Int, answer: (PickAnswer) -> Unit): Waiting? {
         settleAbandoned()
         if (waiting != null) {
@@ -44,8 +48,10 @@ internal open class PickDesk {
         }
         val asked = Waiting(IntakeFiles.newId(), SystemClock.elapsedRealtime(), answer)
         waiting = asked
+        val spare = exclusively(activity) { _, grants, _ -> PhoneGrants.limit - grants.count }
         try {
-            activity.startActivity(VideoPickActivity.intent(activity, asked.pick, owner, limit))
+            val most = limit.coerceAtMost(spare).coerceAtLeast(1)
+            activity.startActivity(VideoPickActivity.intent(activity, asked.pick, owner, most))
         } catch (_: ActivityNotFoundException) {
             settle(PickAnswer.Unavailable)
         } catch (_: SecurityException) {
@@ -106,7 +112,26 @@ internal open class PickDesk {
         }.map(Uri::parse)
     }
 
-    /** Gives back the permission for these, unless another pick holds the same video. */
+    /** A pick that JS knows of, so that the library's module can find its videos. */
+    fun opened(job: String, uris: List<Uri>) = synchronized(this) { open[job] = uris }
+
+    fun closed(job: String) {
+        synchronized(this) { open.remove(job) }
+    }
+
+    fun openPick(job: String): List<Uri>? = synchronized(this) { open[job] }
+
+    /** Whatever reads or changes the lasting links. No pick begins or ends meanwhile. [picked] is what they hold. */
+    fun <Outcome> exclusively(
+        context: Context,
+        work: (links: LinkLedger, grants: PhoneGrants, picked: Set<String>) -> Outcome,
+    ): Outcome = synchronized(this) {
+        // Also gives back what the last run of the app held, so that it isn't counted.
+        val picked = update(context) { it to it.grants.toSet() }
+        work(linksOf(context), PhoneGrants(context.contentResolver), picked)
+    }
+
+    /** Gives back the permission for these, unless another pick or a lasting link holds the same video. */
     fun release(context: Context, uris: List<Uri>) {
         if (uris.isEmpty()) return
         giveBack(context, update(context) { it.releasing(uris.map(Uri::toString)) })
@@ -122,26 +147,27 @@ internal open class PickDesk {
     private fun hold(context: Context, uris: List<Uri>) {
         // Written down first. The first look at the ledger also gives back what the last run of the app held,
         // which can be the same video.
-        update(context) { it.adding(uris.map(Uri::toString)) to Unit }
-        for (uri in uris) {
-            try {
-                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: SecurityException) {
-                // This provider doesn't offer it.
-            }
+        exclusively(context) { _, grants, _ ->
+            val picked = uris.map(Uri::toString)
+            update(context) { it.adding(picked) to Unit }
+            grants.keep(picked)
+            Unit
         }
     }
 
     private fun giveBack(context: Context, uris: Set<String>) {
-        for (uri in uris) {
-            try {
-                context.contentResolver
-                    .releasePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: SecurityException) {
-                // It was never given, or the phone took it back.
-            }
+        if (uris.isEmpty()) return
+        val linked = try {
+            linksOf(context).read().uris
+        } catch (_: IOException) {
+            // One permission too many does no harm. One too few takes a video away from the climber.
+            return
         }
+        val grants = PhoneGrants(context.contentResolver)
+        (uris - linked).forEach(grants::giveBack)
     }
+
+    private fun linksOf(context: Context) = LinkLedger(File(context.noBackupFilesDir, "video-links"))
 
     private fun <Outcome> update(context: Context, change: (PickRecord) -> Pair<PickRecord, Outcome>): Outcome =
         synchronized(this) {

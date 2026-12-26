@@ -25,6 +25,16 @@ internal fun <Opened> openPatiently(pause: (Long) -> Unit = Thread::sleep, open:
         open()
     }
 
+/** Without the option the phone may first make a more compatible copy of an HEVC video. */
+internal fun ContentResolver.openAsFilmed(uri: Uri, signal: CancellationSignal? = null): AssetFileDescriptor {
+    val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        Bundle().apply { putBoolean(MediaStore.EXTRA_ACCEPT_ORIGINAL_MEDIA_FORMAT, true) }
+    } else {
+        null
+    }
+    return openTypedAssetFileDescriptor(uri, "*/*", options, signal) ?: throw FileNotFoundException()
+}
+
 internal class PickedVideo(private val resolver: ContentResolver, private val uri: Uri) : VideoSource {
     val details: VideoDetails by lazy { readDetails() }
 
@@ -33,15 +43,7 @@ internal class PickedVideo(private val resolver: ContentResolver, private val ur
     override fun open(onStop: (() -> Unit) -> Unit): OpenVideo {
         val signal = CancellationSignal()
         onStop(signal::cancel)
-        // As it was filmed. Without this the phone may first make a more compatible copy of an HEVC video.
-        val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            Bundle().apply { putBoolean(MediaStore.EXTRA_ACCEPT_ORIGINAL_MEDIA_FORMAT, true) }
-        } else {
-            null
-        }
-        val descriptor = openPatiently {
-            resolver.openTypedAssetFileDescriptor(uri, "*/*", options, signal) ?: throw FileNotFoundException()
-        }
+        val descriptor = openPatiently { resolver.openAsFilmed(uri, signal) }
         // The signal only ends the opening. Closing ends a read from a pipe. A file that another app serves itself
         // can keep its thread until that app answers, which holds up nothing else.
         onStop {
@@ -80,7 +82,7 @@ private fun AssetFileDescriptor.closeQuietly() {
     }
 }
 
-private fun Cursor.longOrNull(column: String): Long? {
+internal fun Cursor.longOrNull(column: String): Long? {
     val position = getColumnIndex(column)
     if (position < 0 || isNull(position)) return null
     return try {

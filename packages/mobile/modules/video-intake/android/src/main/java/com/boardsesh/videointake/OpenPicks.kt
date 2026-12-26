@@ -18,6 +18,7 @@ internal class OpenPicks(private val loads: IntakeLoads, private val desk: PickD
             if (!isClosed) {
                 held[job] = uris
                 loads.open(job, videos)
+                desk.opened(job, uris)
             }
             !isClosed
         }
@@ -29,6 +30,7 @@ internal class OpenPicks(private val loads: IntakeLoads, private val desk: PickD
     /** Also for a job that isn't open: after a reload its files can still be there. */
     fun release(context: Context?, job: String) {
         loads.release(job)
+        desk.closed(job)
         val uris = synchronized(this) { held.remove(job) } ?: return
         if (context != null) desk.release(context, uris)
     }
