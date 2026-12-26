@@ -1,5 +1,5 @@
 import { FlashList, type FlashListProps } from '@shopify/flash-list';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import type { OfflineQueryState } from '../../hooks/use-offline-query-state';
 import { ScrollEdgeListReset, type ScrollEdgeBackdrop } from '../../hooks/use-scroll-edge-backdrop';
@@ -14,6 +14,8 @@ export type LogbookViewProps = {
   viewerIsOwner: boolean;
   hasComposedHeader: boolean;
   controls: ReactNode;
+  /** Above the first day, on your own logbook. It scrolls with the rows, unlike the controls. */
+  importEntry?: ReactElement | null;
   header?: ReactNode;
   overlays?: ReactNode;
   boardLinkPrompt?: ReactNode;
@@ -39,6 +41,7 @@ export function LogbookView({
   viewerIsOwner,
   hasComposedHeader,
   controls,
+  importEntry,
   header,
   overlays,
   boardLinkPrompt,
@@ -63,13 +66,10 @@ export function LogbookView({
   const renderLogbookLoadState = () => {
     if (logbookShowsPlacard({ userId, offline, feed })) {
       return (
-        <LogbookLoadState
-          userId={userId}
-          offline={offline}
-          feed={feed}
-          topInset={scrollHeaderInset}
-          handleRetry={handleRetry}
-        />
+        <View style={[styles.flex, { paddingTop: scrollHeaderInset }]}>
+          {importEntry}
+          <LogbookLoadState userId={userId} offline={offline} feed={feed} topInset={0} handleRetry={handleRetry} />
+        </View>
       );
     }
     return (
@@ -105,6 +105,7 @@ export function LogbookView({
           refreshControl={
             <RefreshControl refreshing={feed.isRefetching} onRefresh={handleRefresh} tintColor={brandColors.primary} />
           }
+          ListHeaderComponent={importEntry}
           ListFooterComponent={
             feed.isFetchingNextPage ? (
               <View style={styles.footer}>

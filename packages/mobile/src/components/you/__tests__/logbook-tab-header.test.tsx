@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
         scrollIndicatorInsets: { top: number };
         contentInsetAdjustmentBehavior: string;
         maintainVisibleContentPosition?: { disabled: boolean };
+        ListHeaderComponent?: ReactNode;
       }
     | undefined,
 }));
@@ -27,6 +28,9 @@ function flattenStyles(styles: unknown): Record<string, unknown> {
   return Object.assign({}, ...[styles].flat(10).filter(Boolean));
 }
 
+vi.mock('../../attempts/ImportEntry', () => ({
+  ImportEntry: () => createElement('div', { 'data-testid': 'import-entry' }),
+}));
 // The list-play hook has its own suite; here a tap only has to reach it.
 vi.mock('../../climb-videos/use-videos-on-logs', () => import('./no-videos-on-logs'));
 vi.mock('../../../lib/playlists/use-tick-list-activation', () => ({ useTickListActivation: () => vi.fn() }));
@@ -65,7 +69,7 @@ vi.mock('react-native', () => ({
 vi.mock('@shopify/flash-list', () => ({
   FlashList: (props: NonNullable<typeof state.listProps>) => {
     state.listProps = props;
-    return createElement('div', { 'data-testid': 'results' });
+    return createElement('div', { 'data-testid': 'results' }, props.ListHeaderComponent);
   },
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en-US' } }) }));
@@ -195,6 +199,18 @@ describe('Logbook composed profile header', () => {
     expect(getByTestId('capsules')).toBeTruthy();
   });
 
+  // In the header they stayed over the rows that scrolled under it.
+  it('keeps importing videos in the list, so it scrolls away with the rows', () => {
+    const { getByTestId } = render(<LogbookTab userId="me" renderHeader={renderHeader} />);
+    expect(getByTestId('results').contains(getByTestId('import-entry'))).toBe(true);
+    expect(getByTestId('composed-header').contains(getByTestId('import-entry'))).toBe(false);
+  });
+
+  it('offers no import on the logbook of somebody else', () => {
+    const { queryByTestId } = render(<LogbookTab userId="other" viewerIsOwner={false} />);
+    expect(queryByTestId('import-entry')).toBeNull();
+  });
+
   it('reports list scrolling to the floating header and clears it on unmount', () => {
     const scrollEdge = createScrollEdgeBackdrop();
     const { unmount } = render(<LogbookTab userId="me" renderHeader={renderHeader} scrollEdge={scrollEdge} />);
@@ -317,6 +333,10 @@ describe('Logbook composed profile header', () => {
       expect(getByTestId('composed-header').contains(getByTestId('capsules'))).toBe(true);
       expect(queryByTestId('results')).toBeNull();
       act(() => state.measure?.(180));
+      // Videos on this phone can come in without the feed. The entry is under the header, not in it.
+      const entry = getByTestId('import-entry');
+      expect(getByTestId('composed-header').contains(entry)).toBe(false);
+      expect(entry.parentElement!.dataset.style).toContain('"paddingTop":180');
       expect(getByTestId('composed-header')).toBeTruthy();
     },
   );
