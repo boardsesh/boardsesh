@@ -31,6 +31,67 @@ vi.mock('../../../lib/attempts/use-review-matches', () => ({ useReviewMatches: m
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn(), hapticSuccess: vi.fn() }));
 afterEach(cleanup);
 
+it('checks an auto-opened recording only on request and keeps the original after undo', async () => {
+  const project = { tickUuid: 'tick', climbUuid: 'climb', climbName: 'Slab' };
+  const clip = { id: 'long', filmedMs: 1, durationMs: 420_000, project, outcome: null };
+  matches.mockReturnValue({
+    matches: new Map(),
+    outcomes: new Map(),
+    logs: new Map(),
+    sends: [],
+    recent: [],
+    loading: false,
+    since: 1,
+  });
+  const pending = Promise.withResolvers<object>();
+  reviewEnding.mockClear().mockReturnValueOnce(pending.promise);
+  const finishReview = vi.fn(async () => {});
+  const archive = {
+    key: 'owner',
+    current: () => true,
+    uri: () => 'file:///movie.mp4',
+    reviewClips: async () => [clip],
+    finishReview,
+    updateReview: vi.fn(async () => {}),
+  } as unknown as Archive;
+  const intent = { archive, mode: 'resume' } as const;
+  const { result, rerender } = renderHook((focused) => useVideoReview(intent, focused, vi.fn()), {
+    initialProps: true,
+  });
+  await waitFor(() => expect(result.current.isAlone).toBe(true));
+  expect(reviewEnding).not.toHaveBeenCalled();
+  rerender(false);
+  expect(result.current.checkSingle).toBeUndefined();
+  rerender(true);
+  act(() => result.current.checkSingle?.());
+  expect(result.current.place.screen).toBe('list');
+  expect(result.current.endings?.running).toBe(true);
+  expect(reviewEnding).toHaveBeenCalledExactlyOnceWith('token', 'owner', clip.id);
+  await act(async () => {
+    pending.resolve({ trimStartMs: 207000, trimReleaseMs: 226000, trimEndMs: 228000 });
+    await pending.promise;
+  });
+  act(() => result.current.watchEnding(clip.id));
+  expect(result.current.endingLoop).toEqual([222.5, 227.5]);
+  expect(result.current.checkSingle).toBeUndefined();
+  act(() => result.current.changeTrim?.());
+  expect(result.current.trimmed).toBe(true);
+  expect(result.current.endingLoop).toEqual([207, 228]);
+  expect(result.current.count).toBe(0);
+  act(() => result.current.changeTrim?.());
+  expect(result.current.trimmed).toBe(false);
+  expect(result.current.endingLoop).toBeUndefined();
+  expect(result.current.initialTime).toBe(0);
+  act(() => result.current.back());
+  act(() => result.current.watchEnding(clip.id));
+  expect(result.current.endingLoop).toEqual([222.5, 227.5]);
+  await act(async () => result.current.mark('send'));
+  expect(result.current.place.screen).toBe('list');
+  expect(result.current.endings?.trims?.remaining).toBe(0);
+  await act(async () => result.current.finish());
+  expect(finishReview).toHaveBeenCalledExactlyOnceWith([clip.id], new Map([[clip.id, { project, outcome: 'send' }]]));
+});
+
 it('restarts recovered loops on automatic advance and strip navigation after watching the full recording', async () => {
   const project = { tickUuid: 'tick', climbUuid: 'climb', climbName: 'Slab' };
   const clips = ['normal', 'review'].map((id) => ({ id, filmedMs: 1, durationMs: 20_000, project, outcome: null }));

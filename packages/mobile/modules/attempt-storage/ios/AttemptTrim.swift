@@ -2,40 +2,133 @@ import Foundation
 
 /// An editable interval for one continuous climb. It never changes the result or movie.
 nonisolated enum AttemptTrim {
-  // At most 322 extra observations for a single take. Longer recordings need turn splitting.
+  // Search for an earlier drop at 2 Hz. Only a dense read can authorize a cut.
+  struct Detail {
+    let frames: [PoseFrame]
+    let release: Double
+  }
+  typealias ReadDetail = (_ start: Double, _ stop: Double) throws -> Detail?
+
   static func suggest(
     _ result: [String: Double], ending: [PoseFrame], duration: Double,
-    earlier: () throws -> [PoseFrame]?
+    detail: ReadDetail? = nil, earlier: () throws -> [PoseFrame]?
   ) throws -> [String: Double] {
-    guard (4...180).contains(duration), result["unavailable"] == nil,
-      result["rank"] != nil, let anchor = result["anchorMs"], (0..<duration * 1000).contains(anchor)
-    else { return result }
-
-    try Task.checkCancellation()
-    // If the dense ending cannot show even the minimum drop, skip the extra decode.
-    guard landingTime(ending, release: anchor / 1000, initialHip: 0) != nil else { return result }
     let split = max(0, duration - 19)
-    var lead: [PoseFrame] = []
-    if split > 0 {
-      do {
-        guard let samples = try earlier() else { return result }
-        lead = samples
-      } catch is CancellationError {
-        throw CancellationError()
-      } catch {
-        // The ending already succeeded. A failed earlier seek or observation can
-        // only withhold the optional edit; it cannot replace the review decision.
-        try Task.checkCancellation()
-        return result
+    // Match the ranker's completeness check before searching outside its window.
+    guard duration.isFinite, duration >= 4, result["unavailable"] == nil,
+      let first = ending.first, let last = ending.last, first.t >= split,
+      first.t - split < 0.25, duration - last.t < 0.25 else { return result }
+    try Task.checkCancellation()
+
+    let release = result["anchorMs"].map { $0 / 1000 }
+    let landing = release.map {
+      landingTime(ending, release: $0, initialHip: 0) != nil
+    } == true
+    // Keep an existing high-priority finish. A weak ending can be camera
+    // pickup after a long walk-off, far from the actual climb.
+    let rankedLanding = result["rank"] != nil && landing
+    let search = split > 0 && detail != nil && (result["rank"] ?? 0) < 0.5
+    guard rankedLanding || search else { return result }
+
+    do {
+      guard let lead = split > 0 ? try earlier() : [] else { return result }
+      try Task.checkCancellation()
+      guard let samples = observations(lead: lead, ending: ending, duration: duration),
+        let effort = try singleEffort(samples, before: split + 2.5) else { return result }
+      if landing, let release, !effort.agrees(with: release) { return result }
+      if rankedLanding, let release,
+        let cut = bounds(lead: lead, ending: ending, samples: samples, release: release,
+                         observedUntil: duration, duration: duration)
+      {
+        return proposal(result, cut: cut)
+      }
+      guard search, let detail, let candidate = effort.earlierDrop else { return result }
+      // Leave four seconds for the landing. A half-second boundary lets us
+      // reuse the sparse prefix and read at most one extra 19-second window.
+      let stop = floor(candidate * 2) / 2 + 4.5
+      let start = max(0, stop - 19)
+      try Task.checkCancellation()
+      guard let dense = try detail(start, stop) else { return result }
+      try Task.checkCancellation()
+      let release = dense.release
+      guard release.isFinite, abs(release - candidate) <= 1, effort.agrees(with: release),
+        release < split + 2.5,
+        firstReach(in: samples.compactMap(Reach.init).filter { $0.time > release + 2 }) == nil
+      else { return result }
+      let prefix = Array(lead.prefix { $0.t < start })
+      guard let refined = observations(lead: prefix, ending: dense.frames, duration: stop),
+        let cut = bounds(lead: prefix, ending: dense.frames, samples: refined, release: release,
+                         observedUntil: stop, duration: duration) else { return result }
+      // No score or automatic answer for an earlier effort. Its release time
+      // belongs to the original movie, just like the editable bounds.
+      return proposal(["trimReleaseMs": (release * 1000).rounded()], cut: cut)
+    } catch is CancellationError {
+      throw CancellationError()
+    } catch {
+      // An optional seek must not invalidate a completed ending review.
+      try Task.checkCancellation()
+      return result
+    }
+  }
+
+  private static func proposal(_ hint: [String: Double], cut: ClosedRange<Double>) -> [String: Double] {
+    var result = hint
+    result["trimStartMs"] = (cut.lowerBound * 1000).rounded(.down)
+    result["trimEndMs"] = (cut.upperBound * 1000).rounded(.down)
+    return result
+  }
+
+  // A sparse sample selects where to look, never which clip to keep. A hand
+  // may already have left the wall by the last high hip sample. Require two
+  // recent reaches, then two lower observations at distinct times.
+  private struct Effort {
+    let earlierDrop: Double?
+    let observations: [Double]
+
+    // The final descent might be too close to the end to have two lower
+    // sparse samples. Compare even a lone earlier fall to the dense release.
+    func agrees(with release: Double) -> Bool {
+      observations.allSatisfy { abs($0 - release) <= 2.5 }
+    }
+  }
+
+  private static func singleEffort(_ samples: [PoseFrame], before limit: Double) throws -> Effort? {
+    var candidate: Double?
+    var largest = 0.0
+    var drops: [Double] = []
+    for index in samples.indices {
+      if index.isMultiple(of: 64) { try Task.checkCancellation() }
+      let frame = samples[index]
+      guard frame.people == 1, let hip = height(frame.torso) else { continue }
+      let recent = samples[...index].reversed().prefix { frame.t - $0.t <= 1.6 }
+        .compactMap(Reach.init)
+      guard let last = recent.first, frame.t - last.time <= 0.8,
+        recent.contains(where: { last.time - $0.time >= 0.25 }) else { continue }
+      var lower: [(time: Double, hip: Double)] = []
+      for next in samples[(index + 1)...] {
+        let elapsed = next.t - frame.t
+        if elapsed > 1.6 { break }
+        guard elapsed >= 0.3, next.people == 1, let root = height(next.torso) else { continue }
+        if let previous = lower.last, next.t - previous.time < 0.25 {
+          // Two views at the sparse/dense join are only one observation.
+          lower[lower.count - 1].hip = min(previous.hip, root)
+        } else {
+          lower.append((next.t, root))
+        }
+      }
+      guard let low = zip(lower, lower.dropFirst()).map({ min($0.hip, $1.hip) }).max() else { continue }
+      let drop = low - hip
+      // A second distinct effort can have just one visible hand. Never
+      // promote the larger of two falls to a whole-recording edit.
+      guard drop >= 0.09 else { continue }
+      if let first = drops.first, frame.t - first > 2.5 { return nil }
+      drops.append(frame.t)
+      if frame.t < limit, drop >= largest {
+        largest = drop
+        candidate = frame.t
       }
     }
-    try Task.checkCancellation()
-    guard let interval = bounds(lead: lead, ending: ending, release: anchor / 1000, duration: duration)
-    else { return result }
-    var proposal = result
-    proposal["trimStartMs"] = (interval.lowerBound * 1000).rounded(.down)
-    proposal["trimEndMs"] = (interval.upperBound * 1000).rounded(.down)
-    return proposal
+    return Effort(earlierDrop: candidate, observations: drops)
   }
 
   private struct Reach {
@@ -80,13 +173,13 @@ nonisolated enum AttemptTrim {
     return max(0, min(lastSetup, pull - 2))
   }
 
-  private static func bounds(
-    lead: [PoseFrame], ending: [PoseFrame], release: Double, duration: Double
-  ) -> ClosedRange<Double>? {
+  private static func observations(
+    lead: [PoseFrame], ending: [PoseFrame], duration: Double
+  ) -> [PoseFrame]? {
     // Check every observation, including the gaps before the climb. Never infer a
     // cut through a missing chunk, a second person, or a change of time base.
     let split = max(0, duration - 19)
-    var reaches: [Reach] = []
+    var sparse: [PoseFrame] = []
     for (samples, start, stop, gap) in [(lead, 0.0, split, 0.75), (ending, split, duration, 0.25)] {
       guard stop == start || !samples.isEmpty else { return nil }
       var previous: Double?
@@ -99,12 +192,20 @@ nonisolated enum AttemptTrim {
         // Match the lead cadence even for climbs which start inside the dense tail.
         let bin = floor((frame.t - start) * 2 + 1e-8)
         if bin > lastBin {
-          if let reach = Reach(frame) { reaches.append(reach) }
+          sparse.append(frame)
           lastBin = bin
         }
       }
       guard stop - (previous ?? start) <= gap else { return nil }
     }
+    return sparse
+  }
+
+  private static func bounds(
+    lead: [PoseFrame], ending: [PoseFrame], samples: [PoseFrame],
+    release: Double, observedUntil: Double, duration: Double
+  ) -> ClosedRange<Double>? {
+    let reaches = samples.compactMap(Reach.init)
     let climb = reaches.filter { $0.time <= release + 0.001 }
     guard let start = pullOn(climb, release: release),
       let landing = landingTime(ending, release: release, initialHip: start.hip),
@@ -113,6 +214,7 @@ nonisolated enum AttemptTrim {
 
     // Do not link an exit and re-entry even if both people have similar poses.
     let frames = lead + ending
+    guard !separateVisit(frames, before: start.time) else { return nil }
     var visible = start.time
     for frame in frames where frame.t >= start.time && frame.t <= landing && frame.people == 1 {
       guard frame.t - visible <= 1.05 else { return nil }
@@ -121,9 +223,29 @@ nonisolated enum AttemptTrim {
 
     // Leave room for a crouch before the first reach and a step away after landing.
     let lower = leadIn(frames, before: start.time)
-    let upper = min(duration, max(release + 2, landing + 1.25))
+    let upper = min(observedUntil, max(release + 2, landing + 1.25))
+    // The close read can end minutes before the movie. Measure time saved
+    // against the original while keeping both bounds inside observed footage.
     guard upper - lower >= 3, duration - (upper - lower) >= 1 else { return nil }
     return lower...upper
+  }
+
+  // A short or low first try can fail the reach and descent tests. If someone
+  // was clearly visible, left the frame and came back, don't combine those
+  // visits. Require two distinct observations, followed by a full five-second
+  // replay interval off camera. Empty footage before anyone appears is fine.
+  private static func separateVisit(_ frames: [PoseFrame], before pull: Double) -> Bool {
+    var first = -Double.infinity
+    var last = -Double.infinity
+    var confirmed = false
+    for frame in frames where frame.t <= pull && frame.people == 1 {
+      if confirmed, frame.t - last >= 5 { return true }
+      if frame.t - last > 1.05 { first = frame.t }
+      // One isolated detection must not erase an established visit.
+      if frame.t - first >= 0.25 { confirmed = true }
+      last = frame.t
+    }
+    return false
   }
 
   // At least three reaches in 1.6 seconds, including one with both hands up.

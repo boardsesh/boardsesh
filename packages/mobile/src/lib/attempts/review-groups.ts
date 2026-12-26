@@ -157,17 +157,18 @@ export type Ending =
 
 const replayMs = 5_000;
 
-function suggestedTrim(
-  { trimStartMs: startMs, trimEndMs, rank, unavailable }: EndingReading,
+function releaseLoop(anchorMs: number, durationMs: number) {
+  const start = Math.max(0, Math.min(anchorMs - 3500, durationMs - replayMs));
+  return [start / 1000, Math.min(durationMs, start + replayMs) / 1000] as const;
+}
+
+function boundedTrim(
+  { trimStartMs: startMs, trimEndMs }: EndingReading,
   anchorMs: number,
   durationMs: number,
 ): VideoTrim | undefined {
   if (
-    unavailable !== undefined ||
-    rank === undefined ||
-    !Number.isFinite(rank) ||
-    rank < 0 ||
-    rank > 1 ||
+    !Number.isSafeInteger(durationMs) ||
     startMs === undefined ||
     !Number.isSafeInteger(startMs) ||
     startMs < 0 ||
@@ -188,11 +189,11 @@ function suggestedTrim(
 }
 
 export function reviewEnding(reading: EndingReading, durationMs: number): Ending | null {
+  const manual = { priority: 'check', needsConfirmation: true } as const;
   if ('reviewOnlyStartMs' in reading || 'reviewOnlyInterrupted' in reading) {
     // Native checked exactly this interval. Moving the start could bring the
     // ambiguous frame back into view. An interruption still needs a tap.
     const startMs = reading.reviewOnlyStartMs;
-    const manual = { priority: 'check', needsConfirmation: true } as const;
     if (
       Object.keys(reading).length !== 1 ||
       !Number.isSafeInteger(durationMs) ||
@@ -205,7 +206,16 @@ export function reviewEnding(reading: EndingReading, durationMs: number): Ending
     }
     return { ...manual, loop: [startMs / 1000, Math.min(durationMs, startMs + replayMs) / 1000] };
   }
-  const { anchorMs, rank, mirrorSupport } = reading;
+  const { anchorMs, rank, mirrorSupport, trimReleaseMs } = reading;
+  if ('trimReleaseMs' in reading || (anchorMs === undefined && ('trimStartMs' in reading || 'trimEndMs' in reading))) {
+    // Earlier climbs have only their release and two bounds. A partial or
+    // mixed reading cannot authorise a replay, an edit or a logbook default.
+    if (trimReleaseMs === undefined || Object.keys(reading).length !== 3) {
+      return manual;
+    }
+    const trim = boundedTrim(reading, trimReleaseMs, durationMs);
+    return trim ? { ...manual, loop: releaseLoop(trimReleaseMs, durationMs), trim } : manual;
+  }
   if (
     !Number.isSafeInteger(durationMs) ||
     durationMs <= 0 ||
@@ -216,10 +226,10 @@ export function reviewEnding(reading: EndingReading, durationMs: number): Ending
   ) {
     return null;
   }
-  const start = Math.max(0, Math.min(anchorMs - 3500, durationMs - replayMs));
-  const score = rank !== undefined && Number.isFinite(rank) && rank <= 1 ? rank : 0;
-  const loop = [start / 1000, Math.min(durationMs, start + replayMs) / 1000] as const;
-  const trim = suggestedTrim(reading, anchorMs, durationMs);
+  const ranked = rank !== undefined && Number.isFinite(rank) && rank >= 0 && rank <= 1;
+  const score = ranked ? rank : 0;
+  const loop = releaseLoop(anchorMs, durationMs);
+  const trim = ranked && reading.unavailable === undefined ? boundedTrim(reading, anchorMs, durationMs) : undefined;
   if (score >= 0.5 && score < 0.8 && mirrorSupport === 1) {
     return { loop, trim, priority: 'possible', needsConfirmation: true };
   }

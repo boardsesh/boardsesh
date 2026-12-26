@@ -218,6 +218,40 @@ describe('Share to Reels', () => {
     expect(phone.opened).toMatchObject([{ videoUri: 'cache/cut.mp4' }]);
   });
 
+  it('waits for a separate tap and hands off only the early cut from a seven-minute send', async () => {
+    const pickedUri = 'archive/long.mp4';
+    phone.sizes[pickedUri] = 2_200_000_000;
+    const edit = { ...WHOLE, trim: { startMs: 207000, endMs: 228000 }, coverAtMs: 217500, muted: true };
+    const { result, unmount } = renderHook(() =>
+      useReelShare({
+        target,
+        pickedUri,
+        privateSource: true,
+        kept: null,
+        edit,
+        clipMs: 420000,
+        bytes: phone.sizes[pickedUri],
+        generation: 1,
+        startsWith: 'none',
+        onOpened: opens,
+      }),
+    );
+    await act(async () => {});
+    expect(result.current.plan).toEqual({ cut: true, extra: 'none', fit: 'ok' });
+    expect(phone.cuts).toEqual([]);
+    expect(phone.opened).toEqual([]);
+    await act(async () => result.current.share());
+    expect(phone.cuts).toEqual([
+      [
+        { sourceUri: pickedUri, startSeconds: 207, endSeconds: 228, muted: true, maxBytes: 45000000 },
+        expect.anything(),
+      ],
+    ]);
+    expect(phone.opened).toEqual([{ videoUri: 'cache/cut.mp4', stickerUri: undefined, caption: target.caption }]);
+    unmount();
+    expect(phone.released).toEqual([['cache/cut.mp4', true]]);
+  });
+
   it.each(['picked.mov', 'kept/one.mov'])('rejects an exporter returning the original %s', async (uri) => {
     phone.cutting = async () => ({ uri });
     const { share } = await open({ privateSource: true, from: { ...target, sticker: null } });

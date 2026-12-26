@@ -26,6 +26,7 @@ type Props = {
   active: boolean;
   initialTime: number;
   endingLoop?: readonly [number, number];
+  trimmed?: boolean;
   onTime: (seconds: number) => void;
   autoPlay: boolean;
   vertical?: boolean;
@@ -41,7 +42,9 @@ export function ReviewPlayer({ rail, ...props }: Props & { rail?: ReactNode }) {
   const { t } = useTranslation('video');
   return (
     <View style={styles.player}>
-      {source ? <ReviewSource key={archive.key + clip.id} {...props} source={source} /> : null}
+      {source ? (
+        <ReviewSource key={archive.key + clip.id + (props.trimmed ? ':trim' : '')} {...props} source={source} />
+      ) : null}
       {!source && clip.link ? <LinkedSource key={[archive.key, clip.id, clip.version].join(':')} {...props} /> : null}
       {!source && !clip.link ? (
         <View style={[styles.frame, props.vertical && styles.withRail]}>

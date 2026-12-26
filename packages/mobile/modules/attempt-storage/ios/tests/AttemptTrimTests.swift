@@ -80,10 +80,10 @@ enum AttemptTrimTests {
             }
             precondition(unchanged == skip)
         }
-        let long = try AttemptTrim.suggest(result, ending: ending, duration: 181) {
-            fatalError("Long recordings need turn splitting")
+        let wrongClock = try AttemptTrim.suggest(result, ending: ending, duration: 181) {
+            fatalError("The ending timestamps do not match this recording")
         }
-        precondition(long == result)
+        precondition(wrongClock == result)
         let ambiguous = try AttemptTrim.suggest(result, ending: ending, duration: 40) { nil }
         precondition(ambiguous == result)
         for failure in [PoseError.unreadableVideo as Error, NSError(domain: VNErrorDomain, code: 1)] {

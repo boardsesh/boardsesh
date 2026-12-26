@@ -151,6 +151,25 @@ afterEach(() => {
 });
 
 describe('review playback', () => {
+  it('switches from a five-second finish to a cut and back to the original without leaving the player', () => {
+    const { rerender } = render(<ReviewPlayer {...props} endingLoop={[13, 18]} />);
+    const finish = newest('one.mp4');
+    becomes('one.mp4', 'readyToPlay');
+    expect(finish.currentTime).toBe(13);
+    rerender(<ReviewPlayer {...props} trimmed endingLoop={[3, 19]} />);
+    const cut = newest('one.mp4');
+    becomes('one.mp4', 'readyToPlay');
+    expect(finish.heard).toBe(false);
+    expect(cut.currentTime).toBe(3);
+    reports('one.mp4', 3, 18.95, 19.02);
+    expect(cut.currentTime).toBe(3);
+    rerender(<ReviewPlayer {...props} />);
+    becomes('one.mp4', 'readyToPlay');
+    expect(cut.heard).toBe(false);
+    expect(newest('one.mp4').currentTime).toBe(0);
+    expect(screen.queryByRole('button', { name: 'compare.loop' })).toBeNull();
+  });
+
   it('keeps a prior playhead while offering the newly found ending', () => {
     render(<ReviewPlayer {...props} initialTime={4} autoPlay={false} endingLoop={[13, 18]} />);
     const player = newest('one.mp4');

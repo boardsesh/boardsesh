@@ -1,4 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { sendDraft } from '../../../components/video-post/send-draft';
+import { reelPlan } from '../../video-post/reel-plan';
+import { makeSmallerCopy } from '../../video-post/smaller-copy';
+import { acceptedReadings, readClips, reviewEnding } from '../review-groups';
 import { fixture, project, testCatalog } from './fixtures';
 
 const { files, disk } = vi.hoisted(() => ({
@@ -185,6 +189,61 @@ describe('Bulk import inbox', () => {
     expect(archive.uri(second.id)).toBe(original);
     await archive.update(second.id, { startMs: 0, endMs: video.durationMs });
     expect((await archive.list(project)).find(({ id }) => id === second.id)?.endMs).toBe(video.durationMs);
+    await archive.close();
+  });
+
+  it('offers the accepted early cut to both editors and exports only that interval from a large recording', async () => {
+    const { archive } = await phone();
+    disk.availableDiskSpace = 8_000_000_000;
+    files.set(video.uri, 2_200_000_000);
+    const clip = await archive.importForReview({ ...video, durationMs: 420_000, recordedAt: when });
+    const hint = reviewEnding({ trimReleaseMs: 226000, trimStartMs: 207000, trimEndMs: 228000 }, clip.durationMs);
+    if (!hint?.trim) {
+      throw new Error('Expected an editable interval');
+    }
+    await archive.updateReview([clip.id], { project, outcome: 'send' });
+    const readings = readClips(await archive.reviewClips(), new Map(), new Map());
+    const edits = acceptedReadings(readings, new Map([[clip.id, hint.trim]]));
+    await archive.finishReview([clip.id], edits);
+    const [saved] = await archive.list(project);
+    const original = archive.uri(clip.id)!;
+    const draft = sendDraft(archive, saved, original);
+    const picked = { uri: original, edit: draft.archive.edit, clipMs: saved.durationMs, bytes: saved.bytes };
+    expect(picked).toMatchObject({
+      clipMs: 420000,
+      bytes: 2200000000,
+      edit: { trim: hint.trim, coverAtMs: 217500, muted: true },
+    });
+    expect(reelPlan(picked, { canCut: true, isIphone: true })).toEqual({ cut: true, extra: 'none', fit: 'ok' });
+    const cut = vi.fn(async () => ({ uri: 'export.mp4', seconds: 21, bytes: 4000000, width: 720, height: 1280 }));
+    const discard = vi.fn();
+    const copy = await makeSmallerCopy(
+      { ...picked, requireCut: true },
+      { signal: new AbortController().signal, onProgress: vi.fn() },
+      {
+        cut,
+        discard,
+        app: { isActive: () => true, subscribe: () => vi.fn() },
+        sizeOf: () => saved.bytes,
+        count: vi.fn(),
+        report: vi.fn(),
+        now: Date.now,
+      },
+    );
+    expect(cut).toHaveBeenCalledWith(
+      { sourceUri: original, startSeconds: 207, endSeconds: 228, muted: true, maxBytes: 45000000 },
+      expect.anything(),
+    );
+    expect(copy).toMatchObject({
+      uri: 'export.mp4',
+      isCut: true,
+      clipMs: 21000,
+      edit: { trim: { startMs: 0, endMs: 21000 }, coverAtMs: 10500 },
+    });
+    copy?.release();
+    expect(discard).toHaveBeenCalledExactlyOnceWith('export.mp4');
+    expect(archive.uri(clip.id)).toBe(original);
+    expect((await archive.list(project))[0].postId).toBeNull();
     await archive.close();
   });
 

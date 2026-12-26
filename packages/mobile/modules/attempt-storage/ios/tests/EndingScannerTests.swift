@@ -75,6 +75,7 @@ import Vision
         try orientations()
         try reviewPasses()
         try AttemptTrimTests.run()
+        try LongRecordingTests.run()
         try IsolatedReplayTests.run()
         let unavailable = ["unavailable": 1.0]
         for code in [VNErrorCode.internalError, .invalidModel, .outOfMemory, .unsupportedRevision] {
