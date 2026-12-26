@@ -1026,6 +1026,9 @@
     "left_one": "{{count}} is still missing.",
     "left_other": "{{count}} are still missing.",
     "noneFound": "None of those match your videos.",
+    "manyNeedAccess": "Boardsesh can’t open some of those videos. Give access to them and try again.",
+    "manyNotOnPhone": "Some of those videos aren’t on this phone yet. Download them in your photos app first.",
+    "manyUnsupported": "We can’t link videos from there. Pick them from this phone.",
     "findFailed": "That didn’t work. Try again.",
     "dataTitle": "Use mobile data?",
     "dataBody": "Getting videos from iCloud uses your mobile data."

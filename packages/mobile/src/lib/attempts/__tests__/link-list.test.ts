@@ -171,6 +171,14 @@ describe('on a new phone', () => {
     expect(await archive.links.countUnmatched()).toBe(2);
   });
 
+  it.each([null, 1_700_000_000_000])('learns when it was filmed only if nobody knew (%s)', async (before) => {
+    const { archive } = await phone();
+    const [saved] = await archive.links.add([linked('old', {}, before)]);
+    library.picked = [{ index: 0, video: linked('exported', {}, 1_800_000_000_000) }];
+    expect(await archive.links.repair(saved?.id ?? '', 'job')).toBe('done');
+    expect((await archive.reviewClips())[0].filmedMs).toBe(before ?? 1_800_000_000_000);
+  });
+
   it('never gives a video to another attempt that it looks like', async () => {
     const { ids } = await filled();
     library.videos.clear();

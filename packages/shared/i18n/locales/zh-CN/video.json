@@ -1026,6 +1026,9 @@
     "left_one": "还缺 {{count}} 个。",
     "left_other": "还缺 {{count}} 个。",
     "noneFound": "没有与你的视频匹配的。",
+    "manyNeedAccess": "Boardsesh 无法打开其中一些视频。请授予访问权限后重试。",
+    "manyNotOnPhone": "其中一些视频还不在这部手机上。请先在相册应用中下载。",
+    "manyUnsupported": "无法从那里关联视频。请从这部手机中选择。",
     "findFailed": "操作未成功。请重试。",
     "dataTitle": "使用移动数据？",
     "dataBody": "从 iCloud 下载视频会消耗你的移动数据。"

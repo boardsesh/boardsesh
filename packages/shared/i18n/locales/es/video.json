@@ -1026,6 +1026,9 @@
     "left_one": "Todavía falta {{count}}.",
     "left_other": "Todavía faltan {{count}}.",
     "noneFound": "Ninguno coincide con tus vídeos.",
+    "manyNeedAccess": "Boardsesh no puede abrir algunos de esos vídeos. Dales acceso e inténtalo de nuevo.",
+    "manyNotOnPhone": "Algunos de esos vídeos todavía no están en este teléfono. Descárgalos primero en tu app de fotos.",
+    "manyUnsupported": "No podemos enlazar vídeos desde ahí. Elígelos en este teléfono.",
     "findFailed": "No ha funcionado. Inténtalo de nuevo.",
     "dataTitle": "¿Usar datos móviles?",
     "dataBody": "Descargar vídeos de iCloud gasta tus datos móviles."

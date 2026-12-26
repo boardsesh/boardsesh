@@ -249,7 +249,7 @@ export async function repairLink(
   evenDifferent: boolean,
 ): Promise<'done' | 'taken' | 'different'> {
   const { db } = catalog;
-  const { link, version } = video;
+  const { link, takenMs, version } = video;
   const holder = (await linkRows(db)).find((row) => videoKey(row.link) === videoKey(link));
   if (holder && holder.id !== id) {
     return 'taken';
@@ -262,10 +262,15 @@ export async function repairLink(
     throw new Error('Not linked');
   }
   const before = readVersion(row.version);
-  if (holder?.link !== link && !(before && isNear(before, version))) {
-    if (!evenDifferent) {
-      return 'different';
-    }
+  const isDifferent = holder?.link !== link && !(before && isNear(before, version));
+  if (isDifferent && !evenDifferent) {
+    return 'different';
+  }
+  if (validTimestamp(takenMs)) {
+    // Only where we had none. One that was exported again has a new time, and the attempt stays on its own day.
+    await db.runAsync('UPDATE review SET filmedMs=? WHERE id=? AND filmedMs IS NULL', [Math.round(takenMs), id]);
+  }
+  if (isDifferent) {
     await takeOther(catalog, id, video);
     return 'done';
   }

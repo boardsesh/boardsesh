@@ -4,6 +4,7 @@ import {
   VideoLibraryError,
   type LibraryAccess,
   type LibraryErrorCode,
+  type NoLinkReason,
 } from '../../../modules/video-intake/src/library-contract';
 import { troubleOf } from '../../lib/attempts/cant-play';
 import type { Repaired } from '../../lib/attempts/links';
@@ -61,5 +62,19 @@ export function repairProblem(repaired: Exclude<Repaired, 'done'>, t: TFunction<
       return t('linked.needsAccess');
     default:
       return t('linked.notFound');
+  }
+}
+
+/** The same for many that were picked at once. */
+export function findProblem(reason: NoLinkReason, t: TFunction<'video'>): string {
+  switch (reason) {
+    case 'cloud':
+      return t('linked.manyNotOnPhone');
+    case 'room':
+      return t('linked.room');
+    case 'unsupported':
+      return t('linked.manyUnsupported');
+    default:
+      return t('linked.manyNeedAccess');
   }
 }

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultEdit, editOfCut, trimLength } from '@boardsesh/video-edit';
+import { VideoLibraryError } from '../../../../modules/video-intake/src/library-contract';
 import type { Attempt } from '../../attempts/types';
 import type { Archive } from '../../attempts/use-archive';
 import type { PickedClip, ClipToSend } from '../smaller-copy';
@@ -244,7 +245,7 @@ describe('posting sends that stay in their own photos', () => {
     const { batch, controller, rows } = setup();
     rows.set('a', linked());
     const release = vi.fn();
-    const openVideo = vi.fn(() => ({
+    const openVideo = vi.fn((_id: string, _options: { network: boolean }) => ({
       opened: Promise.resolve({ uri: 'file:///photos/a.mov' }),
       onProgress: () => {},
       release,
@@ -316,6 +317,21 @@ describe('posting sends that stay in their own photos', () => {
     expect(phone.release).toHaveBeenCalledOnce();
     expect(batch.selected[0].log.settle).not.toHaveBeenCalled();
     expect(batch.onSkipped.mock.calls).toEqual([['a', 'other']]);
+  });
+
+  it('asks once about mobile data, for all the ones in iCloud', async () => {
+    const { batch, rows, release, openVideo } = setupLinked();
+    const second = linked({ id: 'b', climbUuid: 'climb-b' });
+    rows.set('b', second);
+    openVideo.mockImplementation((_id, { network }) => ({
+      opened: network ? Promise.resolve({ uri: 'file:///cloud.mov' }) : Promise.reject(new VideoLibraryError('cloud')),
+      onProgress: () => {},
+      release,
+    }));
+    const mayFetch = vi.fn(async () => true);
+    await queueSends({ ...batch, mayFetch, selected: [...batch.selected, { ...choice('b'), attempt: second }] });
+    expect(phone.queue).toHaveBeenCalledTimes(2);
+    expect(mayFetch).toHaveBeenCalledOnce();
   });
 
   it('lets go of the video when its log is refused', async () => {

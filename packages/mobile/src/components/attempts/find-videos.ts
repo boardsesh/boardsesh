@@ -21,7 +21,11 @@ async function extendSelection({ links }: Archive) {
 }
 
 /** `null` when they went back. */
-async function withPick<Result>(archive: Archive, limit: number, use: (job: string) => Promise<Result>) {
+async function withPick<Result>(
+  archive: Archive,
+  options: { limit: number; isHere?: () => boolean; recovers?: boolean },
+  use: (job: string) => Promise<Result>,
+) {
   if (!videoIntake) {
     return null;
   }
@@ -30,7 +34,8 @@ async function withPick<Result>(archive: Archive, limit: number, use: (job: stri
   const owner = archive.key + '/find';
   let picked: Awaited<ReturnType<typeof pickJob>>;
   try {
-    picked = await pickJob(native, { owner, limit, wanted: () => archive.current() });
+    const { limit, isHere, recovers } = options;
+    picked = await pickJob(native, { owner, limit, recovers, wanted: () => archive.current() && isHere?.() !== false });
   } catch (failure) {
     if (hadNoPicker(failure) && (await isFull())) {
       return 'room' as const;
@@ -68,23 +73,32 @@ type Finding = {
   isSure: () => Promise<boolean>;
   /** It was among the videos they gave us, so they can tick it again without looking for it first. */
   isUnticked: boolean;
+  /** Whoever left meanwhile gets no other screen of the phone over the one they are on now. */
+  isHere: () => boolean;
 };
 
 /** The climber points at the video of one attempt. Null when they went back. */
 export async function findVideo(
   archive: Archive,
   id: string,
-  { isSure, isUnticked }: Finding,
+  { isSure, isUnticked, isHere }: Finding,
 ): Promise<Repaired | null> {
   const { links } = archive;
   const isLimited = (await videoLibrary?.access()) === 'limited';
-  if (isLimited && isUnticked) {
-    await extendSelection(archive);
-    return (await links.within([id])).has(id) ? 'done' : 'nothing';
+  if (!isHere()) {
+    return null;
   }
-  return withPick(archive, 1, async (job) => {
+  if (isLimited && isUnticked) {
+    const ticked = await extendSelection(archive);
+    if ((await links.within([id])).has(id)) {
+      return 'done';
+    }
+    // Without a new tick they only went back.
+    return ticked ? 'nothing' : null;
+  }
+  return withPick(archive, { limit: 1, isHere }, async (job) => {
     let repaired = await links.repair(id, job);
-    if (repaired === 'access' && isLimited) {
+    if (repaired === 'access' && isLimited && isHere()) {
       await extendSelection(archive);
       repaired = await links.repair(id, job);
     }
@@ -95,12 +109,13 @@ export async function findVideo(
   });
 }
 
-/** What kept most of them out. */
+/** What kept most of them out. Null when most of them are simply other videos. */
 function mostOf(taken: readonly TakenLink[]): NoLinkReason | null {
-  const counts = new Map<NoLinkReason, number>();
+  const counts = new Map<NoLinkReason | null, number>();
   for (const one of taken) {
-    if ('reason' in one) {
-      counts.set(one.reason, (counts.get(one.reason) ?? 0) + 1);
+    const reason = 'reason' in one ? one.reason : null;
+    if (reason || !('saved' in one && one.saved?.isBack)) {
+      counts.set(reason, (counts.get(reason) ?? 0) + 1);
     }
   }
   return [...counts].sort(([, one], [, other]) => other - one)[0]?.[0] ?? null;
@@ -129,11 +144,16 @@ export async function findVideos(archive: Archive): Promise<Found | null> {
     }
   }
   // Room for the ones around them, because nobody remembers exactly which ones they were.
-  const found = await withPick(archive, Math.max(50, before * 2), async (job) => {
+  // What they chose before Android ended the app behind its picker still counts, because nothing new comes in here.
+  const found = await withPick(archive, { limit: Math.max(50, before * 2), recovers: true }, async (job) => {
     let taken = await links.take(job, { onlyKnown: true });
     if (access === 'limited' && taken.some((one) => 'reason' in one && one.reason === 'access')) {
-      await extendSelection(archive);
-      taken = await links.take(job, { onlyKnown: true });
+      try {
+        await extendSelection(archive);
+        taken = await links.take(job, { onlyKnown: true });
+      } catch {
+        // The ones found before that are still found.
+      }
     }
     return answer(mostOf(taken));
   });

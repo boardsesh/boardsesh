@@ -4,7 +4,7 @@ import { announceQueued } from '../../lib/announce-queued';
 import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
 import { openAppSettings } from '../../lib/open-app-settings';
 import { findVideos } from './find-videos';
-import { repairProblem } from './linked-problem';
+import { findProblem } from './linked-problem';
 import { hadNoPicker } from './pick-job';
 import { usePhotoAccess } from './use-photo-access';
 
@@ -48,7 +48,7 @@ export function useFindVideos(archive: Archive | null) {
       const result = await findVideos(archive);
       if (result) {
         const { found, left, reason } = result;
-        const why = reason && left > 0 && repairProblem(reason, t);
+        const why = reason && left > 0 && findProblem(reason, t);
         words = (
           found
             ? [t('linked.found', { count: found }), left > 0 && t('linked.left', { count: left }), why]

@@ -1026,6 +1026,9 @@
     "left_one": "{{count}} fehlt noch.",
     "left_other": "{{count}} fehlen noch.",
     "noneFound": "Keins davon passt zu deinen Videos.",
+    "manyNeedAccess": "Boardsesh kann einige dieser Videos nicht öffnen. Gib Zugriff darauf und versuch es noch einmal.",
+    "manyNotOnPhone": "Einige dieser Videos sind noch nicht auf diesem Handy. Lade sie zuerst in deiner Fotos-App.",
+    "manyUnsupported": "Von dort können wir keine Videos verknüpfen. Wähl sie auf diesem Handy aus.",
     "findFailed": "Das hat nicht geklappt. Versuch es noch mal.",
     "dataTitle": "Mobile Daten nutzen?",
     "dataBody": "Videos aus iCloud zu laden verbraucht deine mobilen Daten."

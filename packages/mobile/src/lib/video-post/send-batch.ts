@@ -91,6 +91,9 @@ async function openSource(archive: Archive, attempt: Attempt, signal: AbortSigna
 /** Run only after confirmation. Stop prevents new enqueues. Existing copies belong to the normal queue. */
 export async function queueSends({ archive, selected, generation, signal, mayFetch, isLogGood, ...tell }: Batch) {
   const { onQueued, onLogSaved, onSkipped } = tell;
+  let answer: Promise<boolean> | undefined;
+  // One question about mobile data for all of them.
+  const askOnce = () => (answer ??= mayFetch());
   const current = () => !signal.aborted && archive.current();
   const projects = selected.map(({ attempt }) => attempt);
   if (
@@ -139,7 +142,7 @@ export async function queueSends({ archive, selected, generation, signal, mayFet
         skip(id, before);
         continue;
       }
-      source = await openSource(archive, attempt, signal, mayFetch);
+      source = await openSource(archive, attempt, signal, askOnce);
       const { uri, bytes } = source;
       if (!uri || !current()) {
         skip(id);
