@@ -119,6 +119,7 @@ vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemC
 vi.mock('../../../theme/tokens', () => ({ spacing: {} }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../Text', () => ({ Text: ({ children }: { children?: ReactNode }) => <p>{children}</p> }));
+vi.mock('../use-climb-later-intro-size', () => import('./intro-size-stub'));
 vi.mock('../../SheetTopBar', () => import('../../../../test/sheet-top-bar-stub'));
 // A sheet that waits to be told: it is up when the phone says so, and gone when its animation has run.
 vi.mock('../../ModalSheet', () => ({

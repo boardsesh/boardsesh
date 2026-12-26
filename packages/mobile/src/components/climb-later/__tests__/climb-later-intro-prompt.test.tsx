@@ -1,16 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { ReactNode } from 'react';
+import type { ClimbLaterIntroSheetProps } from '../ClimbLaterIntroSheet';
 
-type SheetProps = {
-  visible: boolean;
-  header?: ReactNode;
-  onPresented: () => void;
-  onClose: () => void;
-  onFullyDismissed: () => void;
-};
-const sheet = vi.hoisted(() => ({ latest: null as SheetProps | null }));
+const sheet = vi.hoisted(() => ({ latest: null as ClimbLaterIntroSheetProps | null }));
 const track = vi.hoisted(() => vi.fn());
 const push = vi.hoisted(() => vi.fn());
 const markSeen = vi.hoisted(() => vi.fn());
@@ -33,20 +26,15 @@ vi.mock('../../../lib/climb-later/climb-later-intro-state', () => ({
   markClimbLaterIntroSeen: markSeen,
   noteClimbLaterIntroUnseen: noteUnseen,
 }));
-vi.mock('../ClimbLaterIntroView', async () => ({
-  ClimbLaterIntroView: () => null,
-  useClimbLaterIntroTitle: () => 'Favorites are now Climb later',
-  ClimbLaterIntroTopBar: ({ onClose, onSeeList }: { onClose: () => void; onSeeList: () => void }) => (
-    <>
-      <button onClick={onClose}>close</button>
-      <button onClick={onSeeList}>See your list</button>
-    </>
-  ),
-}));
-vi.mock('../../ModalSheet', () => ({
-  ModalSheet: (props: SheetProps) => {
+vi.mock('../ClimbLaterIntroSheet', () => ({
+  ClimbLaterIntroSheet: (props: ClimbLaterIntroSheetProps) => {
     sheet.latest = props;
-    return props.visible ? <div role="dialog">{props.header}</div> : null;
+    return props.visible ? (
+      <div role="dialog">
+        <button onClick={props.onClose}>close</button>
+        <button onClick={props.onSeeList}>See your list</button>
+      </div>
+    ) : null;
   },
 }));
 
@@ -60,7 +48,7 @@ const waitForPhone = () =>
   act(() => {
     vi.advanceTimersByTime(CLIMB_LATER_INTRO_PRESENT_MS);
   });
-const present = () => act(() => sheet.latest?.onPresented());
+const present = () => act(() => sheet.latest?.onPresented?.());
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -91,18 +79,18 @@ it('is seen when a button is tapped on its way up', () => {
 
 it('says that it was swiped away', () => {
   present();
-  act(() => sheet.latest?.onClose());
+  act(() => sheet.latest?.onClosedByPhone?.());
   expect(isUp()).toBe(false);
   expect(track.mock.calls).toEqual([SHOWN, resolved('closed')]);
 });
 
 it.each<[string, () => void]>([
   ['never put up', waitForPhone],
-  ['dropped', () => act(() => sheet.latest?.onClose())],
+  ['dropped', () => act(() => sheet.latest?.onClosedByPhone?.())],
 ])('is not seen when the phone has %s the sheet, and takes it down', (_what, fail) => {
   fail();
   expect(isUp()).toBe(false);
-  act(() => sheet.latest?.onFullyDismissed());
+  act(() => sheet.latest?.onFullyDismissed?.());
   expect(onGone).toHaveBeenCalledOnce();
   expect(noteUnseen).toHaveBeenCalledExactlyOnceWith('ana');
   expect(markSeen).not.toHaveBeenCalled();
@@ -114,7 +102,7 @@ it('opens the list once the sheet is gone, and says so once', () => {
   fireEvent.click(screen.getByText('See your list'));
   expect(isUp()).toBe(false);
   expect(push).not.toHaveBeenCalled();
-  act(() => sheet.latest?.onFullyDismissed());
+  act(() => sheet.latest?.onFullyDismissed?.());
   expect(push.mock.calls).toEqual([
     [
       { pathname: '/(tabs)/discover/smart/[type]', params: { type: 'CLIMB_LATER', source: 'intro' } },

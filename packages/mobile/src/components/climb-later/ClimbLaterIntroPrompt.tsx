@@ -4,9 +4,7 @@ import { useGoToClimbLaterList } from '../../hooks/use-go-to-climb-later-list';
 import { track } from '../../lib/analytics';
 import { markClimbLaterIntroSeen, noteClimbLaterIntroUnseen } from '../../lib/climb-later/climb-later-intro-state';
 import type { ClimbLaterIntroContent } from '../../lib/climb-later/climb-later-intro-rule';
-import { ModalSheet } from '../ModalSheet';
-import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
-import { ClimbLaterIntroTopBar, ClimbLaterIntroView, useClimbLaterIntroTitle } from './ClimbLaterIntroView';
+import { ClimbLaterIntroSheet } from './ClimbLaterIntroSheet';
 
 export type ClimbLaterIntroPromptProps = {
   userId: string;
@@ -32,7 +30,6 @@ export const CLIMB_LATER_INTRO_PRESENT_MS = 4000;
  */
 export function ClimbLaterIntroPrompt({ userId, content, onGone }: ClimbLaterIntroPromptProps) {
   const [isVisible, setVisible] = useState(true);
-  const title = useClimbLaterIntroTitle(content);
   const isShown = useRef(false);
   const isResolved = useRef(false);
   const opensList = useRef(false);
@@ -115,18 +112,15 @@ export function ClimbLaterIntroPrompt({ userId, content, onGone }: ClimbLaterInt
   }, [leave, resolve]);
 
   return (
-    <ModalSheet
+    <ClimbLaterIntroSheet
       visible={isVisible}
-      scrollable
-      snapPoints={MEDIUM_LARGE_SNAP_POINTS}
-      accessibilityLabel={title}
+      content={content}
+      onClose={close}
+      onSeeList={seeList}
+      onClosedByPhone={handleClosedByPhone}
       onPresented={noteShown}
-      onClose={handleClosedByPhone}
       onDisplaced={handleDisplaced}
       onFullyDismissed={handleFullyDismissed}
-      header={<ClimbLaterIntroTopBar onClose={close} onSeeList={seeList} />}
-    >
-      <ClimbLaterIntroView content={content} />
-    </ModalSheet>
+    />
   );
 }
