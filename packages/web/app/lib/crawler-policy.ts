@@ -274,10 +274,7 @@ export const AUTOMATION_DEFAULT_DENY_EXEMPT_PATH_PREFIXES: readonly string[] = [
 /** AI search may index guides, but bulk entity crawls are a cost control (#8122, #9293). */
 export const CLAUDE_SEARCH_CRAWLER_TOKEN = 'claude-searchbot';
 export const PERPLEXITY_SEARCH_CRAWLER_TOKEN = 'perplexitybot';
-export const RESTRICTED_SEARCH_CRAWLER_TOKENS = [
-  CLAUDE_SEARCH_CRAWLER_TOKEN,
-  PERPLEXITY_SEARCH_CRAWLER_TOKEN,
-] as const;
+export const RESTRICTED_SEARCH_CRAWLER_TOKENS = [CLAUDE_SEARCH_CRAWLER_TOKEN, PERPLEXITY_SEARCH_CRAWLER_TOKEN] as const;
 
 // Keep this import-free: the Cloudflare apply tool loads this module directly.
 // A fixture pins these roots to the supported board catalogue plus the short URL tree.
