@@ -27,7 +27,7 @@ start; a `pr-<n>` bundle shows its brief once per branch + bundle: what this PR 
 `## Test plan`, with **Start testing**, **Finish testing**, **Open on GitHub**, **Leave preview**.
 Turning the preference off suppresses both automatic screens. Everyone can still open previews
 and test plans manually. While the one-time Climb later introduction is still owed, the prompt
-stands down and the introduction goes first. `QaTesterGate` checks the preference before doing launch-prompt work;
+waits and the introduction goes first. If that gives up for the launch, the prompt comes up. `QaTesterGate` checks the preference before doing launch-prompt work;
 `decideQaGate` owns the remaining eligibility checks.
 
 The prompt never actually fired between 2.2.0 and #5654: `QaTesterGate`'s `ready` prop was frozen

@@ -1,7 +1,7 @@
 import { getConsentSnapshot } from '../../lib/consent-state';
 import { useConsentSettled } from '../../lib/consent-hooks';
 import { useEffect, useRef } from 'react';
-import { isClimbLaterIntroAhead } from '../../lib/climb-later/climb-later-intro-state';
+import { useClimbLaterIntroAhead } from '../../lib/climb-later/climb-later-intro-state';
 import { wasLaunchPromptShown } from '../../lib/launch-prompts';
 import { scheduleIdleTask } from '../../lib/schedule-idle-task';
 import { router, useSegments } from 'expo-router';
@@ -79,6 +79,7 @@ export function QaTesterGate() {
   // concrete ids resets the decision.
   const { data: profile } = useProfile();
   const userId = profile?.id;
+  const isClimbLaterIntroAhead = useClimbLaterIntroAhead(userId, profile?.createdAt);
   const decidedForUserRef = useRef<string | undefined>(userId);
   if (userId !== undefined && userId !== decidedForUserRef.current) {
     decidedForUserRef.current = userId;
@@ -139,16 +140,15 @@ export function QaTesterGate() {
     if (preflight === 'wait') {
       return;
     }
-    promptedThisSession = true;
-    if (preflight === 'none') {
-      return;
-    }
     // The Climb later introduction goes first, once: this prompt is back at the
     // next launch, and coming up at every one it would never leave a quiet tab.
-    if (
-      wasLaunchPromptShown('climbLaterIntro') ||
-      (userId !== undefined && isClimbLaterIntroAhead(userId, profile?.createdAt))
-    ) {
+    // Wait, and do not decide: when it gives up for this launch, this one is on.
+    const introShown = wasLaunchPromptShown('climbLaterIntro');
+    if (preflight !== 'none' && isClimbLaterIntroAhead && !introShown) {
+      return;
+    }
+    promptedThisSession = true;
+    if (preflight === 'none' || introShown) {
       return;
     }
 
@@ -244,7 +244,16 @@ export function QaTesterGate() {
     };
     // `userId` is here so the effect re-runs after a sign-out / sign-in resets
     // the session guard above — the new account gets its own evaluation.
-  }, [ready, enabled, promptEnabledForSession, surfingBuild, surfingReady, profile?.isTester, userId]);
+  }, [
+    ready,
+    enabled,
+    promptEnabledForSession,
+    surfingBuild,
+    surfingReady,
+    profile?.isTester,
+    userId,
+    isClimbLaterIntroAhead,
+  ]);
 
   return null;
 }

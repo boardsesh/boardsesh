@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLIMB_LATER_INTRO_ACCOUNTS_BEFORE } from '../climb-later-intro-rule';
 import {
+  giveUpClimbLaterIntroForLaunch,
   isClimbLaterIntroAhead,
   isClimbLaterIntroSettled,
   markClimbLaterIntroNotOwed,
@@ -54,6 +55,15 @@ describe('what the phone remembers of the introduction', () => {
     resetClimbLaterIntroStateForTests({ ...phone(), set });
     markClimbLaterIntroSeen('ana');
     expect(isClimbLaterIntroSettled('ana')).toBe(true);
+  });
+
+  it('forgets at the next launch that it gave up in this one', () => {
+    giveUpClimbLaterIntroForLaunch('ana');
+    expect(isClimbLaterIntroSettled('ana')).toBe(true);
+    expect(isClimbLaterIntroAhead('ana', OLD_ACCOUNT)).toBe(false);
+    expect(stored.size).toBe(0);
+    resetClimbLaterIntroStateForTests(phone());
+    expect(isClimbLaterIntroSettled('ana')).toBe(false);
   });
 
   it('is ahead of other prompts only for an account that is still owed it', () => {
