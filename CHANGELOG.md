@@ -12,6 +12,10 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Your video now goes on a log. Pick which one when you post, or log the climb right there ([#9296](https://github.com/boardsesh/boardsesh/pull/9296))
+  Whoever can see your log can watch its video. Change both in one place
+  Posting several videos at once? Each one goes on its own log
+  Posted it on the wrong day? Move your video to another log
 - Likes and comments on your beta video and on your log are now one and the same ([#9303](https://github.com/boardsesh/boardsesh/pull/9303))
   See likes and comments on every climb in your logbook
   Reply to comments on a log, and remove ones you don't want on yours
@@ -29,6 +33,7 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Remove a comment from your own log right from Home ([#9312](https://github.com/boardsesh/boardsesh/pull/9312))
 - Invitation links on www.boardsesh.com open again ([#9304](https://github.com/boardsesh/boardsesh/pull/9304))
 
 ## 2026-12-25
