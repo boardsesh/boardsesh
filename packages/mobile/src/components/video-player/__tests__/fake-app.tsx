@@ -306,9 +306,13 @@ export const modules = {
   },
   /** And Change log. */
   changeLog: {
-    useChangeLog: ({ id, logUuid, isMine, stage }: ShownVideo) => ({
+    useChangeLog: (
+      { id, logUuid, isMine, stage }: ShownVideo,
+      _generation: number,
+      { canChange, isActive }: { canChange: boolean; isActive: boolean },
+    ) => ({
       logUuid,
-      whoWatches: app.audiences.get(id) ?? null,
+      whoWatches: canChange && isActive ? (app.audiences.get(id) ?? null) : null,
       open: isMine && stage.kind === 'live' && app.canChangeLog ? () => app.done.push('change the log') : null,
       isOpen: false,
       sheet: null,

@@ -835,7 +835,7 @@
     "clipFailed": "Vérifie la synchronisation dans Réglages → Vidéos et réessaie."
   },
   "sendBatch": {
-    "noLongerQueued": "Este vídeo ya no está en cola. Revisa tus vídeos antes de volver a publicarlo.",
+    "noLongerQueued": "Cette vidéo n’est plus en attente. Vérifie tes vidéos avant de la publier à nouveau.",
     "choose": "Choisir les croix à publier",
     "note": "Vérifie une vidéo verticale du téléphone par bloc, sa durée et le son. Tu pourras ensuite partager chaque vidéo sur Instagram.",
     "add": "Ajouter à la sélection",
@@ -956,7 +956,7 @@
     "newLine": "À {{angle}}°",
     "newSaves": "{{when}} · S’ajoute à ton carnet quand tu publies",
     "yours": "Ton carnet",
-    "fits": "On la mettra sur l’entrée qui correspond.",
+    "fits": "On la mettra sur l’entrée qui correspond. S’il n’y en a pas, tes réglages de confidentialité décident qui peut la voir.",
     "cameFrom": "Elle va sur l’entrée d’où tu viens.",
     "inLogbook": "{{when}} · Dans ton carnet",
     "beingSaved": "Enregistrement en cours",

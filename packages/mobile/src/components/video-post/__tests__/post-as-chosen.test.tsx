@@ -53,6 +53,18 @@ describe('after they chose something, a logbook that comes in changes nothing', 
     expect(phone.posts).toMatchObject([{ logUuid: 'today', isBoundToLog: true }]);
   });
 
+  it('of a log that was still being saved, once it has a name', async () => {
+    phone.logbook = [log('temp-1', 2.9)];
+    const page = await open(3);
+    await act(async () => phone.pickBoard());
+    phone.audiences = { saved: 'only_me', nearer: 'public' };
+    await comesIn(page, log('saved', 2.9));
+    expect([who(), post().disabled]).toEqual([expect.stringMatching(/^Only you can watch/), false]);
+    await comesIn(page, log('saved', 2.9), log('nearer', 3));
+    await tap('Post');
+    expect(phone.posts).toMatchObject([{ logUuid: 'saved', isBoundToLog: true }]);
+  });
+
   it('of the first log it knows, when they chose before there was any', async () => {
     Object.assign(phone, { logbook: [], fetched: new Set(), audiences: { today: 'only_me', nearer: 'public' } });
     const page = await open(3);
@@ -92,6 +104,29 @@ describe('from the tap on Post', () => {
     isMade();
     await settled();
     expect(phone.posts).toMatchObject([{ logUuid: 'today', isBoundToLog: true }]);
+  });
+
+  it('is the climb at the angle of that log, whatever the logbook does after it was posted', async () => {
+    phone.logbook = [log('steep', 3, { angle: 55 })];
+    phone.audiences = { steep: 'public' };
+    const page = await open(3);
+    await tap('Post');
+    expect([sent(), phone.sentAngle]).toEqual(['sent, public', 55]);
+    await comesIn(page);
+    expect(phone.sentAngle).toBe(55);
+  });
+
+  it('is a guess again when it was left to the server and did not go up', async () => {
+    Object.assign(phone, { fetched: new Set(), post: () => Promise.reject(new Error('full')) });
+    const page = await open(3);
+    await tap('Post');
+    phone.fetched = new Set(['abc']);
+    phone.audiences = { today: 'public' };
+    await comesIn(page, log('today', 3));
+    expect(row()).toContain('Sent in 4 · 40°');
+    phone.post = async () => 'one';
+    await tap('Post');
+    expect(phone.posts.map(({ logUuid }) => logUuid)).toEqual([null, 'today']);
   });
 
   it('is still left to the server when that is what the page said', async () => {

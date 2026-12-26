@@ -104,14 +104,14 @@ describe('who can watch a video that is up', () => {
     expect(who()).toBe('no-log');
   });
 
-  it('goes by the climb for a log whose name the server keeps to itself, and never by another log', async () => {
+  it('never blames another log of the climb, also when nobody can name the one it is on', async () => {
     Object.assign(phone, { answer: NOT_THERE, refused: ['log-9'] });
     const named = await look();
     await passes();
     expect(named()).toBe('no-log');
     const unnamed = await look('video-1', false, null);
     await passes();
-    expect(unnamed()).toBe('refused');
+    expect(unnamed()).toBe('no-log');
   });
 
   it('is still its climber alone on a draft, whatever its log', async () => {
