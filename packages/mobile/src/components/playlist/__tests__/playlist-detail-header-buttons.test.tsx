@@ -98,6 +98,8 @@ it('gives the bar with the name the width the header buttons have, without setti
   expect(seen.buttonsWidth).toBe(0);
 
   const header = render(<>{drawHeader()}</>);
+  // Not measured yet, and never 0 while there are buttons: the most there can be.
+  expect(seen.buttonsWidth).toBe(3 * glassSize.standard);
   measureButtons(132);
   expect(seen.buttonsWidth).toBe(132);
   expect(setHeaderOptions).toHaveBeenCalledTimes(1);

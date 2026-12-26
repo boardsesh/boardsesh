@@ -1,6 +1,10 @@
-import { useCallback, useEffect, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, type ReactNode } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { ButtonSurfaceProvider } from '../Button.surface';
+import { glassSize } from '../../theme/layout';
+
+/** Share, ⋯ (or Save) and Play: the most a list has here once it has scrolled and the name shows. */
+const MOST_BUTTONS_WIDTH = 3 * glassSize.standard;
 
 /**
  * The trailing item of a list's native glass header: ≡, the list's own actions
@@ -22,7 +26,12 @@ export function PlaylistHeaderButtons({
     (event: LayoutChangeEvent) => onWidthChange(event.nativeEvent.layout.width),
     [onWidthChange],
   );
-  useEffect(() => () => onWidthChange(0), [onWidthChange]);
+  // Until they are measured they count as the most there can be, so the name never
+  // starts out under them. A layout effect runs before the first `onLayout`.
+  useLayoutEffect(() => {
+    onWidthChange(MOST_BUTTONS_WIDTH);
+    return () => onWidthChange(0);
+  }, [onWidthChange]);
   return (
     <ButtonSurfaceProvider surface="glass">
       {filterButton}

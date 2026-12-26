@@ -37,16 +37,18 @@ export const PlaylistCollapsedHeaderBar = memo(function PlaylistCollapsedHeaderB
   fadeStyle,
 }: PlaylistCollapsedHeaderBarProps) {
   const { systemColors } = useTheme();
+  // Set as `width` and never as `flexBasis`: React Native keeps the first basis a
+  // view was laid out with, and the buttons are measured after that.
   const buttonsRoom = Math.max(SIDE_ROOM, buttonsWidth > 0 ? buttonsWidth + BUTTONS_SURROUND : 0);
   return (
     <Animated.View pointerEvents="none" style={[styles.bar, { height, paddingTop: topInset }, fadeStyle]}>
       <ProgressiveBlur style={StyleSheet.absoluteFill} />
       <View style={styles.row}>
-        <View style={[styles.buttonsRoom, { flexBasis: buttonsRoom }]} />
+        <View style={[styles.buttonsRoom, { width: buttonsRoom }]} />
         <Text variant="headline" numberOfLines={1} color={systemColors.label} style={styles.name}>
           {name}
         </Text>
-        <View style={[styles.backRoom, { flexBasis: buttonsRoom }]} />
+        <View style={[styles.backRoom, { width: buttonsRoom }]} />
       </View>
     </Animated.View>
   );

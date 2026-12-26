@@ -205,7 +205,7 @@
         },
         "notOnPhone_one": "1 bloque guardado no está en este móvil. Descarga su plafón para verlo sin conexión.",
         "notOnPhone_other": "{{count}} bloques guardados no están en este móvil. Descarga sus plafones para verlos sin conexión.",
-        "savedAt": "Guardado a {{angle}}°",
+        "savedAt": "A {{angle}}° al guardarlo",
         "sent": "Encadenado",
         "removeSent": {
           "action": "Quitar los encadenados",
