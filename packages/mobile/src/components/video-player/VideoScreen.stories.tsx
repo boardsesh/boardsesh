@@ -9,7 +9,7 @@ const player = (
   name: string,
   video: ShownVideo,
   moment: VideoMoment,
-  more: Pick<VideoPageSceneProps, 'at' | 'isKnown' | 'sheet' | 'hasBurst' | 'railLayout'> = {},
+  more: Pick<VideoPageSceneProps, 'at' | 'isKnown' | 'sheet' | 'hasBurst' | 'railLayout' | 'audience'> = {},
 ): ComponentStory => ({
   name,
   layout: 'fullscreen',
@@ -70,6 +70,10 @@ const stories: StoryModule = {
     atLongGym: player('In a gym with a long name', longGym, 'playing', { at }),
     unnamed: player('On a board without a name', theirVideo({ board: null }), 'playing', { at }),
     yours: player('Yours', ownVideo({ kind: 'live' }), 'playing', { at }),
+    yoursOnlyYou: player('Yours: on a log that only you see', ownVideo({ kind: 'live' }), 'playing', {
+      at,
+      audience: 'only_me',
+    }),
     yoursNoBoard: player('Yours: without a board', { ...ownVideo({ kind: 'live' }), board: null }, 'playing', { at }),
     yoursBoardFailed: player('Yours: the new board did not save', ownVideo({ kind: 'live' }), 'paused', {
       at,

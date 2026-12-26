@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import * as schema from '@boardsesh/db/schema';
+import { transactionWithAfterCommit } from '../db/after-commit';
 import { db } from '../db/client';
 import { activityFeedQueries } from '../graphql/resolvers/social/activity-feed';
 import { climbLogsQueries } from '../graphql/resolvers/social/climb-logs';
@@ -9,8 +10,10 @@ import { sessionFeedQueries } from '../graphql/resolvers/social/session-feed';
 import { socialVoteQueries } from '../graphql/resolvers/social/votes';
 import { tickMutations } from '../graphql/resolvers/ticks/mutations';
 import { tickQueries } from '../graphql/resolvers/ticks/queries';
-import { onVideo } from '../services/hosted-beta/log-thread';
+import { onLog, onVideo } from '../services/hosted-beta/log-thread';
 import { watchingSwitch } from '../services/hosted-beta/switches';
+import { holdLikeCounts } from '../services/hosted-beta/thread-likes';
+import { untilWaiting } from './helpers/climber-report-world';
 import { logThreadWorld, type LogThreadWorld } from './helpers/log-thread-world';
 import { keepVoteCounts } from './helpers/video-likes';
 
@@ -112,6 +115,34 @@ describe('one like for the log and its videos', () => {
     },
   );
 
+  it('never asks whether they can watch for a log where they liked no video', async () => {
+    const asked = vi.spyOn(watchingSwitch, 'isOnFor');
+    const plain = onLog(await world.addLog(world.on));
+    await world.giveLike(onVideo(await world.addVideo()), 'stranger');
+    await expect(world.like(plain, 'stranger')).resolves.toMatchObject({ upvotes: 1, userVote: 1 });
+    await expect(world.like(plain, 'stranger')).resolves.toMatchObject({ upvotes: 0, userVote: 0 });
+    expect(asked).not.toHaveBeenCalled();
+    // With a video there, that others liked. Nothing answers, and the like is there already.
+    await world.giveLike(world.video, 'follower');
+    let answer: (isOn: boolean) => void = () => {};
+    asked.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    const liking = world.like(world.log, 'stranger');
+    await vi.waitFor(() => expect(world.likesAt(world.log)).resolves.toEqual([world.people.stranger]), {
+      timeout: 5000,
+    });
+    await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+    answer(false);
+    await expect(liking).resolves.toMatchObject({ upvotes: 1, userVote: 1 });
+  });
+
+  it('is written on the log when they can’t watch any more, and leaves the one on the video', async () => {
+    await world.giveLike(world.video, 'stranger');
+    vi.spyOn(watchingSwitch, 'isOnFor').mockResolvedValue(false);
+    await expect(world.like(world.log, 'stranger')).resolves.toMatchObject({ upvotes: 1, userVote: 1 });
+    await expect(world.likesAt(world.log)).resolves.toEqual([world.people.stranger]);
+    await expect(world.likesAt(world.video)).resolves.toEqual([world.people.stranger]);
+  });
+
   it('is one when they tap both ends at the same moment', async () => {
     for (let round = 0; round < 8; round += 1) {
       await db.delete(votes);
@@ -121,6 +152,49 @@ describe('one like for the log and its videos', () => {
       expect(rows.length).toBeLessThanOrEqual(1);
       await expectCountsRight();
     }
+  });
+
+  describe('and the other tap is through while this one waits', () => {
+    const own = () => and(eq(votes.userId, world.people.stranger), eq(votes.value, 1));
+
+    it('to look: takes that like back, also on a video they had not liked before', async () => {
+      const { stranger } = world.people;
+      const { liking } = await transactionWithAfterCommit(async (tx) => {
+        await tx.select().from(schema.users).where(eq(schema.users.id, stranger)).for('update');
+        const waits = world.like(world.log, 'stranger');
+        await untilWaiting(1);
+        await tx.insert(votes).values({ ...world.video, userId: stranger, value: 1 });
+        return { liking: waits };
+      });
+      await expect(liking).resolves.toMatchObject({ upvotes: 0, userVote: 0 });
+      await expect(db.select().from(votes).where(own())).resolves.toEqual([]);
+    });
+
+    it('to like: that one counts', async () => {
+      const { liking } = await transactionWithAfterCommit(async (tx) => {
+        await holdLikeCounts(tx, [world.log]);
+        const waits = world.like(world.log, 'stranger');
+        await untilWaiting(1);
+        await tx.insert(votes).values({ ...world.video, userId: world.people.stranger, value: 1 });
+        return { liking: waits };
+      });
+      await expect(liking).resolves.toMatchObject({ upvotes: 1, userVote: 1 });
+      await expect(world.likesAt(world.video)).resolves.toEqual([world.people.stranger]);
+      await expect(world.likesAt(world.log)).resolves.toEqual([]);
+    });
+
+    it('to take it back: it stays back', async () => {
+      await world.giveLike(world.video, 'stranger');
+      const { taking } = await transactionWithAfterCommit(async (tx) => {
+        await holdLikeCounts(tx, [world.log]);
+        const waits = world.like(world.log, 'stranger');
+        await untilWaiting(1);
+        await tx.delete(votes).where(own());
+        return { taking: waits };
+      });
+      await expect(taking).resolves.toMatchObject({ upvotes: 0, userVote: 0 });
+      await expect(db.select().from(votes).where(own())).resolves.toEqual([]);
+    });
   });
 
   it('counts everybody who taps at the same moment', async () => {

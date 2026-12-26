@@ -18,6 +18,7 @@ import { EveryoneSheetView, type EveryoneListFooter } from './EveryoneSheetView'
 import { FollowClimberButton } from './FollowClimberButton';
 import { LogThreadSheet } from './LogThreadSheet';
 import { NO_FILTERS, type ClimberEntry, type ClimberLog, type EveryoneFilters } from './climber-log-model';
+import { useClimberVideos } from './use-climber-videos';
 import { trackThreadOpened, type LogThreadTarget } from './use-climbers-sheets';
 import { useClimberCount } from './use-climber-count';
 import { useClimbSubtitle } from './use-climb-subtitle';
@@ -43,6 +44,8 @@ type EveryoneSheetProps = {
   onOpenProfile: (userId: string) => void;
   /** Called once the sheet has finished closing. */
   onSignIn: () => void;
+  /** Closes the player, and then goes somewhere else. For a video opened from here. */
+  leaveClimb: (push: () => void) => void;
 };
 
 export function EveryoneSheet({
@@ -54,6 +57,7 @@ export function EveryoneSheet({
   onClose,
   onOpenProfile,
   onSignIn,
+  leaveClimb,
 }: EveryoneSheetProps) {
   const { t } = useTranslation('session');
   const { t: tCommon } = useTranslation('common');
@@ -81,8 +85,6 @@ export function EveryoneSheet({
 
   const clearFilters = useCallback(() => setChosen(null), []);
   const filtered = Object.values(filters).some(Boolean);
-
-  const logs = useEveryoneLogs({ boardName, climbUuid, angle, filters, isAuthenticated, visible, columns });
 
   const sheetRef = useRef<ManagedSheetHandle>(null);
   const [thread, setThread] = usePrivacyScopedState<LogThreadTarget>(null);
@@ -113,6 +115,23 @@ export function EveryoneSheet({
     onClose();
   }, [onClose, setThread]);
   const { leave, onFullyDismissed } = useLeaveAfterDismiss(closeBoth);
+  const { renderVideos, hasVideo } = useClimberVideos({
+    boardName,
+    climbUuid,
+    enabled: visible,
+    leaveClimb,
+    leaveSheet: leave,
+  });
+  const logs = useEveryoneLogs({
+    boardName,
+    climbUuid,
+    angle,
+    filters,
+    isAuthenticated,
+    visible,
+    columns,
+    hasVideo,
+  });
   const openProfile = useCallback((userId: string) => leave(() => onOpenProfile(userId)), [leave, onOpenProfile]);
   const signIn = useCallback(() => leave(onSignIn), [leave, onSignIn]);
   const handleFullyDismissed = useCallback(() => {
@@ -201,6 +220,7 @@ export function EveryoneSheet({
       onToggleFilter={toggleFilter}
       onPressEntry={pressEntry}
       renderSocial={renderSocial}
+      renderVideos={renderVideos}
       renderFollow={isAuthenticated ? renderFollow : undefined}
       onEndReached={logs.loadMore}
       onLoadMore={logs.loadMore}
@@ -216,6 +236,8 @@ export function EveryoneSheet({
           onClose={closeThread}
           onOpenProfile={openProfile}
           onSignIn={signIn}
+          leaveClimb={leaveClimb}
+          leaveSheet={leave}
         />
       ) : null}
     </EveryoneSheetView>

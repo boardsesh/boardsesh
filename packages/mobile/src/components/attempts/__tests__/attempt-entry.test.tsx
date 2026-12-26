@@ -1,19 +1,15 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { LogbookGroupUnit } from '../../you/logbook-list-rows';
-import { LogEntry } from '../AttemptEntry';
+import { LogEntry, ProjectEntry } from '../AttemptEntry';
 
 type Container = { children: ReactNode };
-const { archive, videos } = vi.hoisted(() => {
-  const videos = new Map<string | undefined, { id: string; recordedAt: number; local: boolean }>();
-  const list = vi.fn(async ({ tickUuid }: { tickUuid?: string }) => {
-    const clip = videos.get(tickUuid);
-    return clip ? [clip] : [];
-  });
-  return { videos, archive: { owner: 'me', current: () => true, list } };
-});
+const { archive, clips } = vi.hoisted(() => ({
+  archive: { owner: 'me', current: () => true, list: vi.fn() },
+  clips: new Map<string, readonly { id: string }[]>(),
+}));
 vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: unknown) => styles },
   Platform: { OS: 'android', select: (options: { default?: unknown }) => options.default },
@@ -22,17 +18,19 @@ vi.mock('react-i18next', () => {
   const words = { i18n: { language: 'en-US' }, t: (key: string) => key };
   return { useTranslation: () => words };
 });
-vi.mock('posthog-react-native', () => ({ PostHogMaskView: ({ children }: Container) => <div>{children}</div> }));
-vi.mock('../../../lib/attempts/use-archive', () => ({ useArchive: () => archive, useArchiveRevision: () => 0 }));
-vi.mock('../../../providers/queue/queue-contexts', () => ({ QueueSessionIdContext: { Provider: null } }));
+vi.mock('../../../lib/attempts/use-archive', () => ({ useArchive: () => archive }));
+vi.mock('../../../lib/attempts/log-clips', () => ({
+  logClips: { subscribe: () => () => {}, of: (uuid: string) => clips.get(uuid) ?? [] },
+}));
+vi.mock('../../../providers/queue/queue-contexts', async () => {
+  const { createContext } = await import('react');
+  return { QueueSessionIdContext: createContext(null) };
+});
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ brandColors: {}, systemColors: {} }) }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../Text', () => ({ Text: ({ children }: Container) => <span>{children}</span> }));
 vi.mock('../../PressableSurface', () => ({
   PressableSurface: ({ children }: Container) => <button>{children}</button>,
-}));
-vi.mock('../AttemptStill', () => ({
-  AttemptStill: ({ attempt }: { attempt: { id: string } }) => <i data-testid="still">{attempt.id}</i>,
 }));
 vi.mock('../open-attempts', () => ({ openAttempts: vi.fn() }));
 vi.mock('../log-project', () => ({
@@ -42,44 +40,36 @@ vi.mock('../log-project', () => ({
 }));
 
 const log = (uuid: string, groupItems?: { uuid: string }[]) => ({ uuid, groupItems }) as unknown as LogbookGroupUnit;
-/** A new object for the same logs, the way the list hands them over after every page. */
-const repeats = () => log('one', [{ uuid: 'one' }, { uuid: 'two' }]);
-const settle = () => act(async () => {});
+const words = () => screen.getByRole('button').textContent;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  videos.clear();
+  clips.clear();
 });
 afterEach(cleanup);
 
-it('stays put when the list builds the same group again', async () => {
-  videos.set('one', { id: 'early', recordedAt: 1, local: true });
-  videos.set('two', { id: 'late', recordedAt: 2, local: true });
-  const { rerender } = render(<LogEntry hasMenu ascent={repeats()} />);
-  await settle();
-  expect(screen.getByTestId('still').textContent).toBe('late');
-  archive.list.mockClear();
-  rerender(<LogEntry hasMenu ascent={repeats()} />);
-  expect(screen.getByTestId('still').textContent).toBe('late');
-  await settle();
-  expect(archive.list).not.toHaveBeenCalled();
-});
-
-it('never shows the videos of another log while it reads', async () => {
-  videos.set('one', { id: 'first', recordedAt: 1, local: true });
-  const { rerender } = render(<LogEntry hasMenu ascent={log('one')} />);
-  await settle();
-  expect(screen.getByTestId('still')).toBeTruthy();
-  rerender(<LogEntry hasMenu ascent={log('two')} />);
-  expect(screen.queryByRole('button')).toBeNull();
-});
-
-it('leaves the first videos to the menu, and offers them where there is no menu', async () => {
-  render(<LogEntry hasMenu ascent={log('one')} />);
-  await settle();
-  expect(screen.queryByRole('button')).toBeNull();
+it('offers to add a video to a log without one, and opens the ones it has', () => {
+  render(<LogEntry ascent={log('one')} />);
+  expect(words()).toBe('attempts.add');
   cleanup();
-  render(<LogEntry hasMenu={false} ascent={log('one')} />);
-  await settle();
-  expect(screen.getByRole('button').textContent).toContain('attempts.add');
+  clips.set('one', [{ id: 'first' }]);
+  render(<LogEntry ascent={log('one')} />);
+  expect(words()).toBe('attempts.title');
+});
+
+it('finds the videos of every log behind a row that stands for several', () => {
+  render(<LogEntry ascent={log('one')} />);
+  expect(words()).toBe('attempts.add');
+  cleanup();
+  clips.set('two', [{ id: 'late' }]);
+  render(<LogEntry ascent={log('one', [{ uuid: 'one' }, { uuid: 'two' }])} />);
+  expect(words()).toBe('attempts.title');
+});
+
+it('leaves the library alone: the pictures are on the logs', () => {
+  render(
+    <ProjectEntry boardName="kilter" layoutId={1} climbUuid="climb" climbName="Moss" angle={40} isMirror={false} />,
+  );
+  render(<LogEntry ascent={log('one')} />);
+  expect(archive.list).not.toHaveBeenCalled();
 });

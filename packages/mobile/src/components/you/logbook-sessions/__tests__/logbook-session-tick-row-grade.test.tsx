@@ -12,6 +12,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const liveReads = vi.hoisted(() => ({ useMyGrade: vi.fn(), useEffectiveClimbStats: vi.fn() }));
 
+vi.mock('react-native', () => ({
+  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  StyleSheet: { create: (styles: unknown) => styles },
+  Platform: { OS: 'android', select: (options: { default?: unknown }) => options.default },
+}));
+vi.mock('../../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
+const rowText = vi.hoisted(() => ({ social: null as string | null, fallback: null as unknown }));
+vi.mock('../../../climb-videos/use-row-social', () => ({ useRowSocial: () => rowText.social }));
+const rowVideos = vi.hoisted(() => ({ asked: null as unknown }));
+vi.mock('../../../climb-videos/use-row-videos', () => ({
+  useRowVideos: (_ascent: unknown, whose: unknown) => {
+    rowVideos.asked = whose;
+    return null;
+  },
+}));
+vi.mock('../../../climb-videos/LogVideoThumb', () => import('../../../../../test/log-videos-stub'));
 vi.mock('../../../../hooks/use-my-grade', () => ({
   useMyGrade: (...args: unknown[]) => {
     liveReads.useMyGrade(...args);
@@ -43,8 +59,10 @@ vi.mock('../../../ClimbListItemContent', async () => {
       climb,
       leaves,
       subtitleDetailParts,
+      subtitleWhole,
     }: {
       subtitleDetailParts: string[];
+      subtitleWhole?: string | null;
       climb: { uuid: string };
       leaves?: { Grade?: Leaf; Subtitle?: Leaf };
     }) => {
@@ -54,6 +72,7 @@ vi.mock('../../../ClimbListItemContent', async () => {
         'div',
         null,
         createElement('span', { 'data-testid': 'details' }, subtitleDetailParts.join(' · ')),
+        createElement('span', { 'data-testid': 'whole' }, subtitleWhole),
         createElement(Grade, { climb, climbUuid: climb.uuid, setAtAngle: null, reserveSetAngleLine: false }),
         createElement(Subtitle, { climbUuid: climb.uuid, place: 'detailLine', showCommunityGrade: true }),
       );
@@ -83,18 +102,23 @@ vi.mock('../../../climb-later/ClimbLaterBookmarkView', () => ({
   rowBodyBeforeBookmark: {},
 }));
 vi.mock('../../../climb-later/ClimbLaterBookmark', () => import('../../../../../test/climb-later-bookmark-stub'));
-vi.mock('../../../climb-actions/ClimbActionsMenu', () => ({ useClimbMenu: () => null }));
+vi.mock('../../../climb-actions/ClimbActionsMenu', () => ({ useClimbMenu: () => ({ rows: [] }) }));
 vi.mock('../../LogbookSwipeShell', () => ({
   LogbookSwipeShell: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
 }));
 vi.mock('../../../session/SessionHistoryRowView', () => ({
   SessionHistoryRowView: ({
     climbContent,
+    fallback,
     wrap,
   }: {
     climbContent?: ReactNode;
+    fallback: { subtitle: string; social?: string | null };
     wrap: (children: ReactNode, style: unknown) => ReactNode;
-  }) => createElement('div', null, wrap(climbContent ?? createElement('span', null, 'fallback'), null)),
+  }) => {
+    rowText.fallback = fallback;
+    return createElement('div', null, wrap(climbContent ?? createElement('span', null, 'fallback'), null));
+  },
 }));
 
 vi.mock('../../../attempts/use-log-menu', () => ({ useLogMenu: (menu: unknown) => menu }));
@@ -169,4 +193,35 @@ describe('LogbookSessionTickRow grade', () => {
     );
     expect(screen.getByTestId('grade').textContent).toBe('project');
   });
+});
+
+it('keeps likes and comments off the line that a long note is cut on', () => {
+  rowText.social = '2 likes · 1 comment';
+  renderRow(ascent({ comment: 'A note that goes on for longer than any phone is wide' }));
+  expect(screen.getByTestId('whole').textContent).toBe('2 likes · 1 comment');
+  expect(screen.getByTestId('details').textContent).toMatch(/any phone is wide$/);
+  expect(screen.getByTestId('details').textContent).not.toContain('likes');
+  expect(rowText.fallback).toMatchObject({
+    subtitle: expect.not.stringContaining('likes'),
+    social: '2 likes · 1 comment',
+  });
+  rowText.social = null;
+});
+
+it('counts the attempts on this phone only for a row that is the climber’s own to edit', () => {
+  const row = (onEdit?: () => void) =>
+    render(
+      <LogbookSessionTickRow
+        ascent={ascent()}
+        showTime={false}
+        onActivate={vi.fn()}
+        onEdit={onEdit}
+        climberId="kim"
+        pictures="all"
+      />,
+    );
+  row();
+  expect(rowVideos.asked).toEqual({ isOwn: false, pictures: 'all', climberId: 'kim' });
+  row(vi.fn());
+  expect(rowVideos.asked).toEqual({ isOwn: true, pictures: 'all', climberId: 'kim' });
 });

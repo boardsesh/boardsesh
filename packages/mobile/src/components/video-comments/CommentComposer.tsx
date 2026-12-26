@@ -6,7 +6,7 @@ import { useTypographyStyles, type TypographyScale } from '../../hooks/use-typog
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { AccessibleTextInput } from '../AccessibleTextInput';
-import { ChromeIconButton } from '../ChromeIconButton';
+import { ReplyingTo } from '../comments/ReplyingTo';
 import { Icon } from '../Icon';
 import { InlineSheetError } from '../InlineSheetError';
 import { PressableSurface } from '../PressableSurface';
@@ -54,19 +54,7 @@ export function CommentComposer({
   return (
     <View style={styles.composer}>
       <InlineSheetError message={trouble} visible scope="comment" />
-      {replyingTo ? (
-        <View style={styles.above}>
-          <Text variant="footnote" tone="secondary" numberOfLines={1} style={styles.replyingTo}>
-            {replyingTo}
-          </Text>
-          <ChromeIconButton
-            icon="close"
-            appearance="bare"
-            onPress={onStopReplying}
-            accessibilityLabel={common('comment.stopReplying')}
-          />
-        </View>
-      ) : null}
+      {replyingTo ? <ReplyingTo words={replyingTo} onStop={onStopReplying} /> : null}
       {time ? (
         <PressableSurface
           onPress={onAddTime}
@@ -113,8 +101,6 @@ const TIME_SLOP = { top: 12, left: 8, right: 8 };
 const createStyles = (textStyles: TypographyScale) =>
   StyleSheet.create({
     composer: { gap: spacing[2], paddingHorizontal: spacing[4], paddingTop: spacing[2] },
-    above: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
-    replyingTo: { flex: 1 },
     time: {
       alignSelf: 'flex-start',
       minHeight: 32,

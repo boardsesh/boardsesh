@@ -12,11 +12,24 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Likes and comments on your beta video and on your log are now one and the same ([#9303](https://github.com/boardsesh/boardsesh/pull/9303))
+  See likes and comments on every climb in your logbook
+  Reply to comments on a log, and remove ones you don't want on yours
+- See which climbs in your logbook have a video, and tap the picture to watch ([#9297](https://github.com/boardsesh/boardsesh/pull/9297))
+  Your saved attempts show there too, stacked with a number
+- Find likely sends on your iPhone and replay the last move. ([#9294](https://github.com/boardsesh/boardsesh/pull/9294))
+  Confirm which climb was lit even if you logged it late.
+  Choose the sends you want to post together and share individual clips to Instagram.
+- Tap a bse.sh link and the climb opens straight in the app ([#9300](https://github.com/boardsesh/boardsesh/pull/9300))
 - Import a whole session of videos without waiting for all of them. Your list opens right away, and each video shows up as soon as your phone has it ready. ([#9290](https://github.com/boardsesh/boardsesh/pull/9290))
 - After you save imported videos, go straight to each climb's videos, and log a send you forgot with the date and tries already filled in. Saved a video under the wrong climb? Select it in My attempts and tap Change climb. ([#9289](https://github.com/boardsesh/boardsesh/pull/9289))
 - Finished a session? Import your videos right from the summary and match them to what you climbed. Older sessions have the same button on their page, and your logbook is tidier: hold a log to attach videos to it. ([#9288](https://github.com/boardsesh/boardsesh/pull/9288))
 - See every video of your session at once, sorted by climb. Switch a video between attempt and send with one tap, then save them all together. ([#9286](https://github.com/boardsesh/boardsesh/pull/9286))
 - Import a big batch of climbing videos and start reviewing right away. You can close the screen while the rest come in, and try again only the ones that didn't make it. ([#9285](https://github.com/boardsesh/boardsesh/pull/9285))
+
+### Fixed
+
+- Invitation links on www.boardsesh.com open again ([#9304](https://github.com/boardsesh/boardsesh/pull/9304))
 
 ## 2026-12-25
 

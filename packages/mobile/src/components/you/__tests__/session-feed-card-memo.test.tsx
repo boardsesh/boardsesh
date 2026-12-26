@@ -98,7 +98,10 @@ vi.mock('../../ClimbListThumbnail', () => ({
   ClimbListThumbnail: ({ sizeId }: { sizeId: number }) => createElement('div', { 'data-thumb': String(sizeId) }),
 }));
 vi.mock('../AvatarGroup', () => ({ AvatarGroup: () => createElement('div', { 'data-avatars': 'true' }) }));
-vi.mock('../FeedSocialRow', () => ({ FeedSocialRow: () => createElement('div', { 'data-social': 'true' }) }));
+vi.mock('../FeedSocialRow', () => ({
+  FeedSocialRow: ({ entityId, onOpenComments }: { entityId: string; onOpenComments: (id: string) => void }) =>
+    createElement('div', { 'data-social': 'true', onClick: () => onOpenComments(entityId) }),
+}));
 vi.mock('../SessionGradeStrip', () => ({ SessionGradeStrip: () => null }));
 vi.mock('../profile-chart-colors', () => ({ gradeBadgeColor: () => '#000' }));
 
@@ -196,6 +199,15 @@ describe('SessionFeedCard React.memo', () => {
     rerender(<SessionFeedCard {...props} voteSummary={{ upvotes: 4, userVote: 1 }} />);
     expect(renderCounter.count).toBe(2);
   });
+});
+
+it('opens the comments with whose day it is', () => {
+  const session = makeSession({ socialEntityType: 'tick', ownerUserId: 'u1' });
+  const { container } = render(
+    <SessionFeedCard session={session} onOpenComments={onOpenComments} onPress={onPress} onOpenClimb={onOpenClimb} />,
+  );
+  fireEvent.click(container.querySelector('[data-social]')!);
+  expect(onOpenComments).toHaveBeenCalledExactlyOnceWith('entity-1', 'tick', 'u1');
 });
 
 describe('SessionFeedCard hero board art', () => {

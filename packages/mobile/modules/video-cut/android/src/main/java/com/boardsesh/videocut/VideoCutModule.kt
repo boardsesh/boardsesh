@@ -106,7 +106,7 @@ class VideoCutModule : Module() {
         val output = File(context.cacheDir, "video-cut/${UUID.randomUUID()}.mp4")
         try {
             val cut = withContext(job) {
-                val source = localFile(sourceUri, ownFolders(context))
+                val source = cutSource(context, sourceUri)
                 output.parentFile?.mkdirs()
                 val whole = edit.copy(opening = reserved.opening)
                 VideoCutter(context).cut(source, output, start, end, muted, whole, reserved.maxBytes) { fraction ->

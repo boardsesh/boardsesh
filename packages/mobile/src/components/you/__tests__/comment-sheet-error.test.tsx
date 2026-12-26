@@ -24,11 +24,13 @@ vi.mock('../../../lib/connectivity/connectivity-store', () => ({
 vi.mock('../../../lib/comments/comment-cache', () => ({
   putIn: () => {},
   refreshThread: () => {},
-  refreshCounts: () => {},
+  refreshAfterComment: () => {},
   commentsHere: () => [],
   hasNewest: () => true,
 }));
 vi.mock('../../../lib/comments/comment-requests', () => ({ readComments: async () => ({ comments: [] }) }));
+vi.mock('../../video-comments/use-comment-thread', async () => (await import('./idle-thread')).idleThread);
+vi.mock('../../comments/use-count-comments', () => ({ useCountComments: () => () => () => {} }));
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({}) }));
 vi.mock('../../../hooks/use-bold-text', () => ({ useBoldText: () => false }));
 vi.mock('../../PressableSurface', async () => {

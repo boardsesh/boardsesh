@@ -172,6 +172,8 @@ class IntakeLoadsTest {
         val job = open(Clip(length = 10, stream = { "short".byteInputStream() }), Clip(""))
         assertEquals(IntakeFailure.UNREADABLE, start(job, 0).failure())
         assertEquals(IntakeFailure.UNREADABLE, start(job, 1).failure())
+        // The answer comes before the clean-up.
+        waitForNoPartials(job)
         assertEquals(emptyList<String>(), filesOf(job))
     }
 

@@ -13,7 +13,7 @@ import { borderRadius, spacing } from '../../../theme/tokens';
 
 type LogbookDayProps = Pick<
   LogbookEntryRowProps,
-  'boardName' | 'dayLabel' | 'onNotePromptSeen' | 'onWriteNote' | 'showMirrorTag'
+  'boardName' | 'dayLabel' | 'onNotePromptSeen' | 'onWriteNote' | 'renderVideos' | 'showMirrorTag'
 > & {
   day: TimelineDay<LogbookEntry>;
   /** False until the whole history is here: the number could still change. */
@@ -35,6 +35,7 @@ export const LogbookDay = memo(function LogbookDay({
   boardName,
   onWriteNote,
   onNotePromptSeen,
+  renderVideos,
 }: LogbookDayProps) {
   const { t } = useTranslation('session');
   const { brandColors, systemColors } = useTheme();
@@ -90,6 +91,7 @@ export const LogbookDay = memo(function LogbookDay({
             asksForNote={entry.uuid === promptUuid}
             onWriteNote={onWriteNote}
             onNotePromptSeen={onNotePromptSeen}
+            renderVideos={renderVideos}
           />
         ))}
       </View>

@@ -10,6 +10,7 @@ import type { LogbookEntry } from '@boardsesh/board-react';
 import type { CardAction } from '../../CardActionRow';
 
 // react-native isn't satisfiable under jsdom; stub the surface the card touches.
+vi.mock('../logbook/OwnLogVideos', () => import('../../../../test/log-videos-stub'));
 vi.mock('react-native', () => ({
   View: ({ children, testID }: { children?: ReactNode; testID?: string }) =>
     createElement('div', { 'data-testid': testID }, children),
@@ -139,6 +140,7 @@ function renderSection(options: RenderOptions = {}) {
   return render(
     createElement(LogbookSection, {
       climbUuid: 'climb-1',
+      climbName: 'Slow Burn',
       boardName: 'kilter',
       layoutId: 1,
       angle: 40,
@@ -243,7 +245,7 @@ describe('LogbookSection: likes and replies on the newest log', () => {
     const { getByTestId } = renderSection({ cardActions });
 
     const social = getByTestId('logbook-social');
-    expect(social.textContent).toBe('mobile.climberLogs.likeCount(count=3) · mobile.climberLogs.replyCount(count=1)');
+    expect(social.textContent).toBe('mobile.climberLogs.likeCount(count=3) · comment.count(count=1)');
     fireEvent.click(social);
     expect(cardActions.onOpenThread).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ uuid: 'tick-1', userId: 'me', comment: 'Left heel.', upvotes: 3, commentCount: 1 }),
@@ -254,7 +256,7 @@ describe('LogbookSection: likes and replies on the newest log', () => {
   it('mentions only what there is', () => {
     logbookState.logbook = [makeEntry({ commentCount: 2 })];
     const { getByTestId } = renderSection({ cardActions: { ...makeCardActions(), onOpenThread: vi.fn() } });
-    expect(getByTestId('logbook-social').textContent).toBe('mobile.climberLogs.replyCount(count=2)');
+    expect(getByTestId('logbook-social').textContent).toBe('comment.count(count=2)');
   });
 
   it.each([

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { acquireUserTickMutationLock } from '@boardsesh/db/queries';
 import * as schema from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { transactionWithAfterCommit } from '../db/after-commit';
@@ -85,6 +86,24 @@ describe('who a video and its log are for', () => {
       await expect(stored(alone)).resolves.toEqual([]);
     },
   );
+
+  it('waits for the logbook only for a log that is there twice', async () => {
+    const [at, key] = [new Date().toISOString(), randomUUID()];
+    const shown = await world.addLog(world.on, twin('a', at, key));
+    const hidden = await world.addLog(world.on, twin('b', at, key));
+    const alone = await world.addLog(world.on);
+    // A sync of this climber, which is on both logs of a pair.
+    await db.transaction(async (sync) => {
+      await acquireUserTickMutationLock(sync, world.people.owner);
+      const answers = [shown, hidden].map((uuid) => setAudience('tick', uuid, 'only_me'));
+      const busy = answers.map((answer) => expect(answer).rejects.toMatchObject(refusedWith('TICK_LOCK_BUSY')));
+      await expect(setAudience('tick', alone, 'only_me')).resolves.toBe(true);
+      await Promise.all(busy);
+    });
+    await expect(stored(alone)).resolves.toEqual([['tick', 'only_me']]);
+    await expect(Promise.all([shown, hidden].map(stored))).resolves.toEqual([[], []]);
+    await expect(setAudience('tick', hidden, 'only_me')).resolves.toBe(true);
+  }, 15_000);
 
   it('leaves the other logs alone when they are of two sends', async () => {
     const [at, key] = [new Date().toISOString(), randomUUID()];

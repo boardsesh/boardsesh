@@ -297,21 +297,18 @@ describe('a reply that went', () => {
 describe('a reply on a log', () => {
   const reply = { entityType: 'tick', entityId: 'b', body: 'Did the heel stay on?' } as const;
 
-  it('adds one everywhere the log is counted', async () => {
+  it('is asked for again, and left to whoever sends it to count', async () => {
     request.mockResolvedValue({ addComment: { uuid: 'reply-1' } });
     const { client, wrapper } = createHarness();
+    client.setQueryData(['comments', 'tick', 'b', 'thread'], { pages: [] });
     const { result } = renderHook(() => useAddComment(), { wrapper });
     await act(async () => {
       await result.current.mutateAsync(reply);
     });
 
     expect(request).toHaveBeenCalledWith(ADD_COMMENT, { input: reply });
-    expect(countsEverywhere(client, 'b')).toEqual([
-      [2, 2],
-      [2, 2],
-      [2, 2],
-      [2, 2],
-    ]);
+    expect(client.getQueryState(['comments', 'tick', 'b', 'thread'])?.isInvalidated).toBe(true);
+    expect(countsEverywhere(client, 'b')[0]).toEqual([2, 1]);
   });
 
   it('counts nothing when it was not saved', async () => {

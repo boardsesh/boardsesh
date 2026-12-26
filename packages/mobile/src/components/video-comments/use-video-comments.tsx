@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { useScreenReaderEnabled } from '../../hooks/use-screen-reader-enabled';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import { useVideoCommentCount } from '../../lib/climb-videos/use-video-comment-count';
-import { videoCommentCounts } from '../../lib/climb-videos/video-comment-counts';
 import { createCommentDraft } from '../../lib/comments/comment-draft';
+import { useCountComments } from '../comments/use-count-comments';
 import { useWriteComment } from '../comments/use-write-comment';
 import { useClimbVideoAccess } from '../video-post/use-climb-video-access';
 import type { CommentsAt } from '../video-player/open-video';
@@ -54,7 +54,7 @@ export function useVideoComments({ video, canComment, isActive, startAt = null, 
 
   const [draft] = useState(createCommentDraft);
   const on = useMemo(() => ({ entityType: 'climb_video', entityId: id }) as const, [id]);
-  const countBy = useCallback((by: number) => videoCommentCounts.change(id, by, listed), [id, listed]);
+  const countBy = useCountComments(on, listed);
   // Not `isOpen`: what went wrong while they were closed is there when they open again.
   const write = useWriteComment({ on, isOpen: true, mayAsk: isOpen, countBy });
   const { closeRules } = write;

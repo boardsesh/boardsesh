@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatTickAbsoluteTime } from '@boardsesh/profile-stats';
+import { videoLogs } from '../../../lib/climb-videos/video-logs';
 import {
   dateTimePickerAndroid,
   firstUpdateVariables,
@@ -449,6 +450,18 @@ describe('LogbookEditSheet', () => {
 
     expect(screen.getByText('mobile.logbook.saveError')).toBeTruthy();
     expect(toast.showToast).not.toHaveBeenCalled();
+  });
+
+  it('lets go of the videos on the log once it is deleted', async () => {
+    const { uuid } = makeAscent();
+    videoLogs.learn([{ id: 'video', state: 'READY', logUuid: uuid }]);
+    renderSheet();
+    fireEvent.click(screen.getByLabelText('mobile.tick.deleteRow'));
+    await vi.waitFor(() => expect(mutations.deleteMutate).toHaveBeenCalledOnce());
+    expect(videoLogs.logOf('video')).toBe(uuid);
+    const [, { onSuccess }] = mutations.deleteMutate.mock.calls[0] as [string, { onSuccess: () => void }];
+    act(onSuccess);
+    expect(videoLogs.logOf('video')).toBeUndefined();
   });
 
   it('prints a failed delete in the same slot', async () => {

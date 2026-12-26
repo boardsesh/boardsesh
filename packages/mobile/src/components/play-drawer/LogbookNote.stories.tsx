@@ -1,8 +1,12 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LogbookEntry } from '@boardsesh/board-react';
+import { LOG_VIDEOS } from '../../dev/fixtures/log-videos';
+import { StoryLogVideos } from '../../dev/stories/StoryLogVideos';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
+import type { LogVideos } from '../../lib/climb-videos/log-videos';
 import { CollapsibleSection } from '../CollapsibleSection';
+import { useSocialWords } from '../comments/use-social-words';
 import { LogbookNewestLog, type NewestLogNote } from './logbook/LogbookNewestLog';
 import { LogbookNoteSheetView } from './logbook/LogbookNoteSheetView';
 import { LogbookUntried } from './logbook/LogbookUntried';
@@ -57,6 +61,7 @@ type LogCardProps = {
   story?: string | null;
   likes?: number;
   replies?: number;
+  videos?: LogVideos;
 };
 
 const ONE_LOG = storyEntry({
@@ -66,19 +71,14 @@ const ONE_LOG = storyEntry({
 });
 
 /** The card as the player draws it, open, with one log on top. */
-function LogCard({ entry, count, sends = 1, tries = 0, story = null, likes = 0, replies = 0 }: LogCardProps) {
+function LogCard({ entry, count, sends = 1, tries = 0, story = null, likes = 0, replies = 0, videos }: LogCardProps) {
   const { t } = useTranslation('session');
   const counts = [
     sends > 0 ? t('mobile.logbook.sendCount', { count: sends }) : null,
     tries > 0 ? t('mobile.logbook.attemptCount', { count: tries }) : null,
   ];
   const summary = ['40°', ...counts.filter((part) => part !== null)].join(' · ');
-  const socialLabel = [
-    likes > 0 ? t('mobile.climberLogs.likeCount', { count: likes }) : null,
-    replies > 0 ? t('mobile.climberLogs.replyCount', { count: replies }) : null,
-  ]
-    .filter((part) => part !== null)
-    .join(' · ');
+  const socialLabel = useSocialWords()(likes, replies);
   const status = logStatus(entry);
   const written = noteText(entry);
   const note: NewestLogNote =
@@ -95,6 +95,7 @@ function LogCard({ entry, count, sends = 1, tries = 0, story = null, likes = 0, 
         place={formatLogPlace(entry, DAY_KEYS, t)}
         story={story}
         note={note}
+        videos={videos ? <StoryLogVideos videos={videos} /> : null}
         social={
           socialLabel
             ? {
@@ -180,6 +181,12 @@ const stories: StoryModule = {
     withNote: {
       name: 'A log with a note',
       render: () => <LogCard entry={SEND_WITH_NOTE} count={4} sends={2} tries={2} />,
+    },
+    videos: {
+      name: 'A log with a posted video and saved attempts',
+      render: () => (
+        <LogCard entry={SEND_WITH_NOTE} count={4} sends={2} tries={2} likes={3} replies={1} videos={LOG_VIDEOS.mixed} />
+      ),
     },
     withLikes: {
       name: 'A log other climbers have liked and replied to',

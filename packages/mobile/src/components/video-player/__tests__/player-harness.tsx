@@ -78,6 +78,9 @@ vi.mock('../../../providers/party-profile-provider', async () => (await import('
 vi.mock('../../climb-videos/use-get-video', async () => (await import('./fake-app')).modules.getVideo);
 vi.mock('../../climb-videos/use-hosted-on-climb', async () => (await import('./fake-app')).modules.hosted);
 vi.mock('../../climb-videos/use-own-still', () => ({ useOwnStill: () => app.still }));
+vi.mock('../../climb-videos/use-own-video-audience', () => ({
+  useOwnVideoAudience: ({ id }: { id: string }, isOn: boolean) => (isOn ? (app.audiences.get(id) ?? null) : null),
+}));
 vi.mock('../../create-climb/use-player-dismiss-and-wait', () => ({
   usePlayerDismissAndWait: () => async () => ({ status: app.dismissed }),
 }));

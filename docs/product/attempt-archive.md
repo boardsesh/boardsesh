@@ -13,6 +13,18 @@ Base 59eece189a. A project belongs to one signed-in account and is keyed by boar
 5. **Personal storage.** Separate opt-in flag and explicit owner consent. Run serially on foreground, edits and retry. A file committed to a provider is distinct from an OS backup. Store immutable media plus versioned association sidecars, publish the sidecar last. Reconcile manifests on re-entry, validate owner, IDs, metadata, sizes and content before making a download playable. Retry partial work idempotently. Never evict the local copy on timeout, provider change, lack of space, missing manifests or failed transfer. Keep downloaded clips until deliberate eviction. Restore by signing in, reconnecting the same folder and opening clips as needed. Do not propagate destructive deletes across devices implicitly.
 6. **Posting.** Gate with `attempt-publish`, hosted access and an explicit send selection. Confirm in the existing editor, with an independent, trimmed upload copy. Signing off on a tick, marking a send, or enabling personal storage cannot enqueue a post. Changing the hosted slot is a deliberate action. No production flag, release, rollout or submission in this work.
 
+## Links to the phone's library
+
+`modules/video-intake/src/library.ts` can link to a video in the phone's own library instead of copying it. So far only **Settings › Developer › Video links** uses it, to time it on testers' phones. The import below still copies.
+
+- **What we open.** Only videos that were picked or filmed, by their id. The library is listed in one case: right after iOS's first question was answered with a limited selection, to get the videos just chosen in it. We write a filmed video and our own album, and delete nothing. `video-library-promise.test.ts` fails when code does more.
+- **Playing.** `open` gives a `uri` that plays until `release`. The player, the frame reader and `modules/video-cut` all take it. Slow motion plays at the speed it was filmed, which can need a temporary copy when it was trimmed in Photos.
+- **An edit.** `isSameVersion` compares length, size and the edit state. The date of change is no use: marking a favourite moves it.
+- **Saving.** `save` takes a key and writes down the id that Photos reserves before the video is in the library, so a second try after a crash finds the first one.
+- **Errors** carry a code and nothing else, because the phone's own can hold a file name or an id.
+- **Android keeps few links.** The phone holds 512 lasting permissions per app from Android 11, 128 before that, and drops the oldest without a word. `LinkLedger` counts every one the app has, leaves 32 for picks that are open, and `room` tells what is left: 480 or 96. A video saved by `save` needs none. Only videos on the phone itself can be linked: one in Google Photos' cloud answers `cloud`, one from another app `unsupported`. Both are copied.
+- **A new Android phone.** `Paths.document/attempt-index` is the only folder that moves along, and only from phone to phone (`plugins/with-secure-store-and-attempt-transfer.js`). Google's backup leaves it out: above 25 MB Android would save nothing of the app at all.
+
 ## Importing a session from Photos
 
 There are four ways in. **Import videos** always opens Photos, and videos that still wait for a climb or a result have their own **Review videos** row next to it.
@@ -23,7 +35,7 @@ There are four ways in. **Import videos** always opens Photos, and videos that s
 
 The session row counts videos filed under one of the session's logs, or filmed from 45 minutes before its start to 45 minutes after its end (`session-videos.ts`). A video without a recording time counts for the session it was imported from, until the app restarts. Older leftovers never stand in for the session on screen. After an import that missed some videos the row says so and leads to their **Try again**. Import videos in the Logbook and in Settings always opens Photos, and the videos that did not come through wait under **Review videos**. The session travels to the review in memory only.
 
-A log shows its videos once it has some. The first ones go in from the row's menu, **Attach videos**, next to Edit. A row without a menu keeps the button in sight.
+A log shows its videos once it has some, saved and posted ones in [one picture](../operations/hosted-beta.md#the-picture-on-a-log). It opens My attempts for that log as soon as one of them is private. "Posted" on an attempt goes off once its post is known to be gone, and it can then be moved to another climb again. A post that another phone may still have to send is not known to be gone. Videos of theirs on the climb that this phone has no copy of are at the top there, for watching only. The first ones go in from the row's menu, **Attach videos**, next to Edit. A row without a menu keeps the button in sight.
 
 Choose up to 50 recordings at once. The picker of `modules/video-intake` answers as soon as it closes, and `open-intake.ts` then asks for one file at a time, two on an iPhone. An app without that module, and the browser, use `expo-image-picker`, which copies the whole batch before it answers. Only the phone's picker copies can move into the archive. The app checks one movie at a time with the same decoder and recording-time reader used by the video share sheet. It removes abandoned picker copies from its own cache. A bad video does not stop the rest of the import.
 
@@ -118,6 +130,15 @@ When upgrading an archive created before markers, the original persisted provide
 A truncated local movie can be repaired from the verified provider copy. The app checks the size and digest before moving the damaged file aside, then retires the temporary file after the new movie is in place. A failed verification leaves the original bytes untouched.
 
 Disconnect pauses the queue and releases the access grant. In-flight provider operations may finish. Reconnect the same location to restore. Removal from personal storage requires a verified local original and excludes that item from future uploads here. Other devices keep their copies. A missing provider file, changed account or conflicting unsynced edit stops that item from replacing another copy. Reconnect the original account and export any conflicting local originals before resolving a disagreement manually. Unknown or incomplete manifests are never proof that a clip can be reclaimed. Older metadata revisions remain with the provider until explicit removal. The provider is trusted with readable private files, so do not choose a shared folder.
+
+## The list of linked videos in iCloud
+
+`attemptLinksCloud` in `modules/attempt-storage` is the native half of sharing the list between an iPhone and an iPad. No screen uses it yet. It holds no videos and has nothing to do with personal storage: its own folder (`<owner>/links`), its own mark (`.icloud-links-<owner>`), its own on and off. Android and the browser don't have it.
+
+- Each video has one record, `<uuid>.json` of at most 64 KB, that is written over. A removal is a record too. A still, `<uuid>.<digits>.jpg` of at most 200 KB, never changes.
+- Two devices can write the same record at the same time. iCloud then [keeps the losing version](https://developer.apple.com/library/archive/technotes/tn2336/_index.html) next to the winning one, because the folder is outside `Documents`. `readRecords` answers all versions or none, `writeRecord` refuses when the record is no longer one of the versions that was read, and `settleRecord` removes only the versions that were read. JavaScript picks the winner.
+- A write doesn't wait for the upload. A full iCloud shows in `trouble` of the next `list`.
+- A file that is missing from the list was not removed. The climber can empty the app's iCloud storage in Settings, and a new device sees files later.
 
 The optional hosted guard is described in [hosted beta](../operations/hosted-beta.md). Receipt of a submission ID means the post entered the existing queue. The hosted player is authoritative for live availability. A stopped upload, moderation decision or deleted public copy leaves the original in My attempts.
 

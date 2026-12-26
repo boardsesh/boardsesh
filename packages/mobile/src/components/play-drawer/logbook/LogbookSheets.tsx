@@ -17,6 +17,8 @@ type LogbookSheetsProps = {
   boardseshActive: boolean;
   onCloseFullLogbook: () => void;
   onCloseNote: () => void;
+  /** Closes the player, and then goes somewhere else. For a video opened from the full logbook. */
+  leaveClimb: (push: () => void) => void;
 };
 
 /**
@@ -38,6 +40,7 @@ export function LogbookSheets({
   boardseshActive,
   onCloseFullLogbook,
   onCloseNote,
+  leaveClimb,
 }: LogbookSheetsProps) {
   const drafts = useNoteDrafts();
   const inFullLogbook = noteTarget?.surface === 'full_logbook';
@@ -58,6 +61,7 @@ export function LogbookSheets({
           boardseshActive={boardseshActive}
           onClose={onCloseFullLogbook}
           onCloseNote={onCloseNote}
+          leaveClimb={leaveClimb}
         />
       ) : null}
       {mountNote ? (

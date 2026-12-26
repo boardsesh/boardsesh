@@ -10,6 +10,7 @@ import { useRailLayout } from '../../lib/video-rail';
 import { usePartyProfile } from '../../providers/party-profile-provider';
 import { useGetVideo } from '../climb-videos/use-get-video';
 import { useOwnStill } from '../climb-videos/use-own-still';
+import { useOwnVideoAudience } from '../climb-videos/use-own-video-audience';
 import { usePlayerDismissAndWait } from '../create-climb/use-player-dismiss-and-wait';
 import { gymPageHref } from '../gym-page/gym-page-route';
 import { climbLine } from '../video-compare/climb-line';
@@ -293,6 +294,7 @@ export const PagedVideo = memo(function PagedVideo({
     }
   }, [isCovered, isActive, place, onNews]);
 
+  const audience = useOwnVideoAudience(video, isActive && !review);
   const own = useOwnWords(video, { isActive, follow, seeRules: trust.seeRules, seeWhy: trust.seeWhy });
   const ownStill = useOwnStill(post);
   const still = useMemo(() => {
@@ -335,7 +337,7 @@ export const PagedVideo = memo(function PagedVideo({
   const label = isMine ? t('card.yours') : t('card.by', { name });
   const spot = total === null ? t('pager.number', { number }) : t('pager.position', { number, total });
   const spoken = useRef('');
-  spoken.current = [spot, label, climb.name, line, why, own?.line].filter(Boolean).join(', ');
+  spoken.current = [spot, label, climb.name, line, audience, why, own?.line].filter(Boolean).join(', ');
   // A layout effect, to come before what the page has to say about the video.
   useLayoutEffect(() => {
     if (isActive && hasTurned) {
@@ -406,6 +408,7 @@ export const PagedVideo = memo(function PagedVideo({
           face={face}
           climbName={climb.name}
           climbLine={line}
+          audience={audience}
           onOpenClimb={climbSheet.open}
           place={where?.place ?? null}
           gym={openGym()}

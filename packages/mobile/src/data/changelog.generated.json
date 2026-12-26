@@ -1,6 +1,44 @@
 {
-  "generatedAt": "2026-12-26T05:36:31.522Z",
+  "generatedAt": "2026-12-26T10:13:21.396Z",
   "entries": [
+    {
+      "prNumber": 9303,
+      "category": "new",
+      "title": "Likes and comments on your beta video and on your log are now one and the same",
+      "mergedAt": "2026-12-26T10:10:26Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9303",
+      "body": "See likes and comments on every climb in your logbook\nReply to comments on a log, and remove ones you don't want on yours"
+    },
+    {
+      "prNumber": 9297,
+      "category": "new",
+      "title": "See which climbs in your logbook have a video, and tap the picture to watch",
+      "mergedAt": "2026-12-26T09:43:33Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9297",
+      "body": "Your saved attempts show there too, stacked with a number"
+    },
+    {
+      "prNumber": 9294,
+      "category": "new",
+      "title": "Find likely sends on your iPhone and replay the last move.",
+      "mergedAt": "2026-12-26T08:35:59Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9294",
+      "body": "Confirm which climb was lit even if you logged it late.\nChoose the sends you want to post together and share individual clips to Instagram."
+    },
+    {
+      "prNumber": 9300,
+      "category": "new",
+      "title": "Tap a bse.sh link and the climb opens straight in the app",
+      "mergedAt": "2026-12-26T08:21:29Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9300"
+    },
+    {
+      "prNumber": 9304,
+      "category": "fixed",
+      "title": "Invitation links on www.boardsesh.com open again",
+      "mergedAt": "2026-12-26T08:21:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9304"
+    },
     {
       "prNumber": 9290,
       "category": "new",
@@ -12442,6 +12480,28 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-26T08:35:59Z",
+      "sha": "c2f347005ec0ceba42cd1e28770c7c57cc4060c6",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "00304d0eeb2b3f76dcf6a89bf354a2b484d6238b"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-26T08:21:29Z",
+      "sha": "719695fde221453421c095f86902f495f98a0c49",
+      "platforms": [
+        "android"
+      ],
+      "fingerprints": {
+        "android": "accafcc0707f77daee48ececcaf67605abe84660"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-26T04:37:44Z",

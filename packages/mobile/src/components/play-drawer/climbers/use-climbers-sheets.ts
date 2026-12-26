@@ -82,6 +82,7 @@ export function useClimbersSheets({
     (log: ClimberLog, drawnClimbUuid: string) => onOpenThread(log, 'own_log', drawnClimbUuid),
     [onOpenThread],
   );
+  const ownLogActions = useMemo(() => ({ onOpenThread: openOwnThread, leaveClimb }), [openOwnThread, leaveClimb]);
   const closeThread = useCallback(() => setThread(null), [setThread]);
   const cardActions = useMemo<ClimbersCardActions>(
     () => ({ onSeeAll, onOpenThread, onOpenProfile, onSignIn, leaveClimb }),
@@ -95,8 +96,8 @@ export function useClimbersSheets({
     closeEveryone,
     thread: openThread,
     closeThread,
-    /** The likes and replies on the viewer's own log, from the Logbook card. */
-    openOwnThread,
+    /** The same for the viewer's own log on the Logbook card: its likes and replies, and its videos. */
+    ownLogActions,
     cardActions,
     /** Something here is open: the player must not be swapped for the pane now. */
     hasOpenSheet: everyoneOpen || openThread !== null,

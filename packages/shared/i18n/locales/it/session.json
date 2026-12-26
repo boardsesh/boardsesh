@@ -399,8 +399,6 @@
       "sharedSends_other": "{{count}} blocchi chiusi in comune",
       "likeCount_one": "{{count}} mi piace",
       "likeCount_other": "{{count}} mi piace",
-      "replyCount_one": "{{count}} risposta",
-      "replyCount_other": "{{count}} risposte",
       "quiet": "Nessuno ha ancora detto com'è da scalare.",
       "likeYouHeading": "Scalano come te",
       "likeYouEmpty": "Qui nessuno ha ancora chiuso gli stessi blocchi che hai chiuso tu.",
@@ -416,7 +414,7 @@
       "filterEmpty": "Nessuna salita corrisponde ai filtri.",
       "followRequested": "Richiesta inviata",
       "rowA11y": "{{name}}, {{result}}. Apre il suo profilo.",
-      "openLogA11y": "{{name}}, {{result}}. Apre la salita e le risposte.",
+      "openLogA11y": "{{name}}, {{result}}. Apre la salita e i commenti.",
       "unknownClimber": "Climber",
       "everyone": {
         "title": "Tutti gli altri",
@@ -427,12 +425,12 @@
         "loadMoreError": "Impossibile caricare altre salite."
       },
       "thread": {
-        "title": "Risposte",
-        "empty": "Ancora nessuna risposta. Chiedi della beta.",
-        "emptyOwn": "Ancora nessuna risposta.",
-        "placeholder": "Scrivi una risposta…",
-        "signIn": "Accedi per mettere mi piace e rispondere.",
-        "openOwnA11y": "{{summary}}. Apre la tua salita e le risposte."
+        "title": "Commenti",
+        "empty": "Ancora nessun commento. Chiedi della beta.",
+        "emptyOwn": "Ancora nessun commento.",
+        "placeholder": "Scrivi un commento…",
+        "signIn": "Accedi per mettere mi piace e commentare.",
+        "openOwnA11y": "{{summary}}. Apre la tua salita e i commenti."
       }
     },
     "anonymous": {

@@ -6,7 +6,7 @@ import { iconMap, type IconName } from '../icon-map';
  * Every row the player's ⋯ can carry: the shared climb actions, plus the
  * player's own Board controls (the board sheet, #7000) and a log's own videos.
  */
-export type PlayDrawerMenuRowId = ClimbActionId | 'boardControls' | 'attempts';
+export type PlayDrawerMenuRowId = ClimbActionId | 'boardControls' | 'attempts' | 'logSocial';
 
 /** What a row is built from. A `ClimbActionItem` is one. */
 export type PlayDrawerMenuItem = { id: PlayDrawerMenuRowId; title: string; icon: IconName; run: () => void };

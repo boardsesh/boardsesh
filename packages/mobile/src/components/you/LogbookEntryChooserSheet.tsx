@@ -8,6 +8,8 @@ import type { AscentFeedItem } from '@boardsesh/graphql/operations';
 import { parseTickTime } from '@boardsesh/profile-stats';
 import { displayedAttemptCount, normalizeLogbookQuality } from '@boardsesh/logbook';
 import { MEDIUM_SNAP_POINTS, androidSafeSnapPoints } from '../sheet-snap-points';
+import { socialOf } from '../climb-videos/use-row-social';
+import { useSocialWords } from '../comments/use-social-words';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
 import { type IconName } from '../icon-map';
@@ -17,6 +19,7 @@ import { iosSystemColors } from '../../theme/ios-colors';
 import { spacing, borderRadius } from '../../theme/tokens';
 import { hapticSelection } from '../../lib/haptics';
 import { useIosSheetBackgroundStyle } from '../use-ios-sheet-background-style';
+import type { LogbookEntryIntent } from './use-logbook-entry-actions';
 
 type LogbookEntryChooserSheetProps = {
   /** The grouped day's entries, newest first. Opens with length > 1 (a
@@ -25,7 +28,7 @@ type LogbookEntryChooserSheetProps = {
   entries: AscentFeedItem[];
   /** What the pick routes to — worded in the title so the climber knows what
    *  tapping an entry will do. */
-  intent: 'edit' | 'delete';
+  intent: LogbookEntryIntent;
   onPick: (entry: AscentFeedItem) => void;
   /** Delete intent only: shown under the list while it holds two or more entries. */
   onDeleteAll?: () => void;
@@ -43,10 +46,12 @@ const STATUS_ICON: Record<AscentFeedItem['status'], IconName> = {
   attempt: 'close',
 };
 
+const INTENT_ICON: Record<LogbookEntryIntent, IconName> = { edit: 'edit', delete: 'delete', social: 'comment' };
+
 /**
- * Day-entries chooser for a grouped logbook row: swipe-edit or swipe-delete on
- * a row that collapses several same-day entries must act on ONE tick, so the
- * climber picks which. Delete also offers "Delete all" under the list; it
+ * Day-entries chooser for a grouped logbook row: swipe-edit, swipe-delete or
+ * Likes and comments on a row that collapses several same-day entries must act
+ * on ONE tick, so the climber picks which. Delete also offers "Delete all" under the list; it
  * goes through its own confirm dialog and one Undo restores every entry.
  */
 export function LogbookEntryChooserSheet({
@@ -57,6 +62,7 @@ export function LogbookEntryChooserSheet({
   onDismiss,
 }: LogbookEntryChooserSheetProps) {
   const { t, i18n } = useTranslation('you');
+  const socialWords = useSocialWords();
   const { systemColors, brandColors } = useTheme();
   const iosBackgroundStyle = useIosSheetBackgroundStyle();
   const windowInsetBottom = useWindowBottomInset();
@@ -89,9 +95,11 @@ export function LogbookEntryChooserSheet({
       const timeLabel = parseTickTime(entry.climbedAt)
         .toDate()
         .toLocaleTimeString(i18n.language, { hour: 'numeric', minute: '2-digit' });
+      const { likes, comments } = socialOf([entry.uuid]);
       const meta = [
         t('mobile.logbook.tries', { count: displayedAttemptCount(entry.attemptCount) }),
         quality != null ? t('mobile.logbook.row.stars', { count: quality }) : null,
+        intent === 'social' ? socialWords(likes, comments) : null,
       ]
         .filter(Boolean)
         .join(' · ');
@@ -116,16 +124,22 @@ export function LogbookEntryChooserSheet({
             </Text>
           </View>
           <Icon
-            name={intent === 'delete' ? 'delete' : 'edit'}
+            name={INTENT_ICON[intent]}
             size={18}
             color={intent === 'delete' ? brandColors.error : systemColors.secondaryLabel}
           />
         </PressableSurface>
       );
     },
-    [brandColors, systemColors, i18n.language, t, intent, handlePick],
+    [brandColors, systemColors, i18n.language, t, socialWords, intent, handlePick],
   );
 
+  const titles = {
+    edit: t('mobile.logbook.chooser.editTitle'),
+    delete: t('mobile.logbook.chooser.deleteTitle'),
+    social: t('mobile.logbook.chooser.commentsTitle'),
+  };
+  const title = titles[intent];
   const showDeleteAll = intent === 'delete' && onDeleteAll != null && entries.length > 1;
   const deleteAllFooter = showDeleteAll ? (
     <PressableSurface
@@ -151,9 +165,7 @@ export function LogbookEntryChooserSheet({
   return (
     <BottomSheetModal
       surfaceSize="list"
-      accessibilityLabel={
-        intent === 'delete' ? t('mobile.logbook.chooser.deleteTitle') : t('mobile.logbook.chooser.editTitle')
-      }
+      accessibilityLabel={title}
       onRequestClose={managed.handle.dismiss}
       ref={sheetRef}
       index={0}
@@ -170,7 +182,7 @@ export function LogbookEntryChooserSheet({
         contentContainerStyle={[styles.content, { paddingBottom: windowInsetBottom + spacing[6] }]}
         ListHeaderComponent={
           <Text variant="headline" style={styles.title}>
-            {intent === 'delete' ? t('mobile.logbook.chooser.deleteTitle') : t('mobile.logbook.chooser.editTitle')}
+            {title}
           </Text>
         }
         renderItem={renderEntry}

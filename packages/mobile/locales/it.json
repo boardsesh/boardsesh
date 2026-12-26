@@ -7,7 +7,7 @@
     "NSLocalNetworkUsageDescription": "Boardsesh si collega al controller LED della tua rete per illuminare le prese della tua Spraywall.",
     "NSLocationWhenInUseUsageDescription": "Boardsesh usa la tua posizione per mostrarti pannelli e palestre vicino a te e per mettere sulla mappa un pannello che aggiungi.",
     "NSCameraUsageDescription": "Boardsesh usa la fotocamera per filmare i tuoi tentativi, scansionare il codice di un pannello e fotografare una Spraywall per tracciarci dei blocchi.",
-    "NSPhotoLibraryUsageDescription": "Boardsesh ti permette di scegliere una foto del profilo, una foto della tua parete, uno screenshot per il feedback o video per il tuo diario e i tuoi reel.",
+    "NSPhotoLibraryUsageDescription": "Boardsesh apre direttamente dalla tua libreria foto i video che scegli o registri, salva lì quelli nuovi e ti fa scegliere foto per il profilo, la parete o il feedback.",
     "NSPhotoLibraryAddUsageDescription": "Boardsesh salva nella tua libreria foto le schede e gli adesivi che scegli."
   }
 }

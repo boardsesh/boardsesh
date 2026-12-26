@@ -49,12 +49,15 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'ClimbVideoAccess',
   'ClimbVideoBoards',
   'ClimbVideoFeed',
+  'ClimbVideoFeedWithLogs',
   'ClimbVideoNotificationSettings',
   'ClimbVideoPlayback',
   'ClimbVideoPlaybacks',
   'ClimbVideoPostingStops',
   'ClimbVideoReports',
+  'ClimbVideoWithLog',
   'ClimbVideos',
+  'ClimbVideosWithLogs',
   // Reports about climbers: only the admins' queue asks.
   'ClimberReports',
   // Reports about comments: only the admins' queue asks.
@@ -200,6 +203,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   // Captures use a dev client: expo-updates is disabled, so no rollout lookup runs.
   'MobileReleaseStatus',
   'MyAppBugReports', // Only the user drawer's /bug-reports destination; no capture flow opens it.
+  'OwnClimbVideo', // A posted attempt on this phone that a list doesn't have (hosted-beta flag, off in every capture).
   'PrivacyRelationship',
   'ProfilePrivacy',
   'ProposalReportReleaseContexts', // Only expanded report reasons for scoped admins.
@@ -235,6 +239,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   // Capture flows never open the nested board picker in the logbook edit sheet.
   'TickBoardOptions',
   'UserVideos', // Videos on climbs (hosted-beta flag, off in every capture).
+  'UserVideosWithLogs',
   'VideoWatchHistory', // What they watched (Settings › Videos, hosted-beta flag, off in every capture).
 ];
 

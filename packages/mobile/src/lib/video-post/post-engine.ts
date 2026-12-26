@@ -419,6 +419,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
           asked: false,
           handedOver: false,
           startedOver: false,
+          earlierIds: [],
           mobileData: 'unasked',
         },
       ]);

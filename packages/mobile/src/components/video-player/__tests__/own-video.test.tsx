@@ -8,6 +8,7 @@ import './player-harness';
 import { defaultEdit } from '@boardsesh/video-edit';
 import { myRow, post, UPLOADING } from '../../../lib/climb-videos/__tests__/fixture';
 import { goneVideos } from '../../../lib/climb-videos/gone-videos';
+import { videoLogs } from '../../../lib/climb-videos/video-logs';
 import { takenDown } from '../../../dev/fixtures/videos';
 import { shownPost, shownRow, type ShownVideo } from '../../../lib/climb-videos/shown-video';
 import type { PostStatus } from '../../../lib/video-post/post-queue';
@@ -195,6 +196,32 @@ describe('taking a video back', () => {
     expect([app.deleted, closed.mock.calls.length]).toEqual([[], 0]);
   });
 
+  it('says that the log it is on stays, with its likes and comments', async () => {
+    videoLogs.learn([{ id: 'video-1', state: 'READY', logUuid: 'log' }]);
+    await open(live());
+    await press('Delete');
+    videoLogs.clear();
+    expect(app.asked.map(({ message }) => message)).toEqual([
+      'It comes off Floats Your Boat for everyone. Your log stays, with its likes and comments. Your reel and your original stay.',
+    ]);
+  });
+
+  it.each([
+    // There a climber can go unnamed, and then their comments go with the video. This phone can't tell.
+    ['on a Spraywall', { boardName: 'spray' }, () => {}],
+    ['while it does not know which board', { boardName: '' }, () => {}],
+    ['once they deleted that log', {}, () => videoLogs.forgetLog('log')],
+  ])('promises nothing about likes and comments %s', async (_when, more, change) => {
+    videoLogs.learn([{ id: 'video-1', state: 'READY', logUuid: 'log' }]);
+    change();
+    await open(shownRow(myRow(more)));
+    await press('Delete');
+    videoLogs.clear();
+    expect(app.asked.map(({ message }) => message)).toEqual([
+      'It comes off Floats Your Boat for everyone. Your reel and your original stay.',
+    ]);
+  });
+
   it('deletes it, takes it off every list on this phone and closes', async () => {
     app.answers = [true];
     await open(live());
@@ -304,5 +331,22 @@ describe('sharing their own video', () => {
     expect(players.some(({ heard }) => heard)).toBe(false);
     await press('Cancel');
     expect(app.done).toEqual(['stop the download']);
+  });
+});
+
+describe('who can watch their own', () => {
+  beforeEach(() => app.audiences.set('video-1', 'Only you'));
+
+  it('is under the climb', async () => {
+    await open(live());
+    const line = screen.getByText('Only you');
+    const climbName = screen.getByText('Floats Your Boat');
+    expect(climbName.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('is not on the video when everyone can', async () => {
+    app.audiences.clear();
+    await open(live());
+    expect(text()).not.toContain('Only you');
   });
 });

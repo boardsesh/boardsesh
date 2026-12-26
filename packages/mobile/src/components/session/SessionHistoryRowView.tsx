@@ -41,8 +41,12 @@ export const SESSION_HISTORY_SEPARATOR_INSET = spacing[3] + STATUS_DISC_SIZE + s
 export type SessionHistoryRowFallback = {
   title: string;
   subtitle: string;
+  /** "2 likes · 1 comment", on a line of its own that is never cut. */
+  social?: string | null;
   gradeLabel: string | null;
   gradeColor: string | undefined;
+  /** The videos of this tick, after the grade. */
+  picture?: ReactNode;
 };
 
 export type SessionHistoryRowViewProps = {
@@ -88,6 +92,11 @@ export const SessionHistoryRowView = memo(function SessionHistoryRowView({
             <Text variant="footnote" color={systemColors.secondaryLabel} numberOfLines={1}>
               {fallback.subtitle}
             </Text>
+            {fallback.social ? (
+              <Text variant="caption1" color={systemColors.secondaryLabel}>
+                {fallback.social}
+              </Text>
+            ) : null}
           </View>
           {fallback.gradeLabel && fallback.gradeColor ? (
             <View style={[styles.gradePill, { backgroundColor: fallback.gradeColor }]}>
@@ -96,6 +105,7 @@ export const SessionHistoryRowView = memo(function SessionHistoryRowView({
               </Text>
             </View>
           ) : null}
+          {fallback.picture}
         </>
       )}
     </>

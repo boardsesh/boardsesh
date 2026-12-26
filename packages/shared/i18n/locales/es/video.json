@@ -397,6 +397,7 @@
     "profile": "Perfil de {{name}}",
     "deleteTitle": "¿Eliminar este vídeo?",
     "deleteBody": "Se quita de {{climb}} para todo el mundo. Tu reel y tu original se quedan.",
+    "deleteBodyLog": "Se quita de {{climb}} para todo el mundo. Tu registro se queda, con sus me gusta y comentarios. Tu reel y tu original se quedan.",
     "takenDown": "Este vídeo se ha retirado.",
     "takenDownBody": "Tu reel y tu original se quedan.",
     "stop": "Dejar de publicar",
@@ -717,9 +718,9 @@
     "cloud": "Solo en la nube",
     "both": "Dispositivo y nube",
     "missing": "Falta el archivo",
-    "shared": "Propuesto como beta",
+    "shared": "Publicado",
     "linked": "En el logbook",
-    "private": "Tus vídeos son privados hasta que decidas compartirlos. Elige dos para compararlos.",
+    "private": "Solo tú ves estos vídeos, salvo los que dicen «Publicado».",
     "angles": "Todos los ángulos",
     "date": "Filtrar por fecha",
     "allDates": "Quitar filtro de fecha",
@@ -761,7 +762,8 @@
     "move": "Cambiar bloque",
     "movePosted": "Un vídeo publicado se queda en su bloque.",
     "moved_one": "{{count}} vídeo movido a {{name}}",
-    "moved_other": "{{count}} vídeos movidos a {{name}}"
+    "moved_other": "{{count}} vídeos movidos a {{name}}",
+    "notHere": "Publicado, no está en este teléfono"
   },
   "archiveCompare": {
     "beta": "Comparar con otra beta",
@@ -921,5 +923,17 @@
     "unlogged_other": "{{count}} encadenes no están en tu logbook",
     "logSend": "Registrar",
     "openSaved": "Abre los vídeos de este bloque"
+  },
+  "log": {
+    "videos_one": "{{count}} vídeo",
+    "videos_other": "{{count}} vídeos",
+    "privateVideos_one": "{{count}} vídeo privado",
+    "privateVideos_other": "{{count}} vídeos privados",
+    "somePrivate_one": "{{videos}}, {{count}} privado",
+    "somePrivate_other": "{{videos}}, {{count}} privados",
+    "onlyYou": "Solo tú",
+    "followers": "Solo seguidores",
+    "play": "Reproducir vídeo",
+    "show": "Ver vídeos"
   }
 }

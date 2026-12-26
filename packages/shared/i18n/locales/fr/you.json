@@ -152,6 +152,7 @@
       "chooser": {
         "editTitle": "Quelle entrée modifier ?",
         "deleteTitle": "Quelle entrée supprimer ?",
+        "commentsTitle": "Les commentaires de quelle entrée ?",
         "deleteAll": "Tout supprimer ({{count}})"
       },
       "boardLabel": "Board",
@@ -293,6 +294,10 @@
         "gradeStripHint": "Une barre par cotation grimpée pendant la séance.",
         "tickTime": "Heure de chaque bloc",
         "tickTimeHint": "L'en-tête de la séance indique déjà quand tu as commencé et fini.",
+        "videos": "Vidéos",
+        "videosHint": "Une petite image sur chaque bloc qui a des vidéos. Touche-la pour regarder.",
+        "social": "J'aime et commentaires",
+        "socialHint": "Combien chaque bloc en a. Appuie longuement sur un bloc pour les lire.",
         "restoreDefaults": "Rétablir les réglages par défaut"
       }
     },

@@ -107,7 +107,7 @@ describe('getting a video from the server', () => {
     const { result } = get();
     await act(() => result.current.get('one', async () => {}));
     expect(phone.asked).toEqual(['This video isn’t available any more.']);
-    expect([phone.signals.length, phone.refreshed]).toEqual([1, 3]);
+    expect([phone.signals.length, phone.refreshed]).toEqual([1, 4]);
   });
 
   it('stops when they say so, and asks nothing after that', async () => {

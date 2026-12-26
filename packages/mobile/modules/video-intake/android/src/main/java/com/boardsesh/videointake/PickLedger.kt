@@ -61,6 +61,13 @@ internal data class PickRecord(val grants: List<String> = emptyList(), val pendi
 
 /** Keeps the record across a restart, outside every backup. Not safe from more than one thread at a time. */
 internal class PickLedger(private val file: File) {
+    /** Whether [read] tells all there is. A file that isn't there tells that nothing was held. */
+    fun isWhole(): Boolean = try {
+        !file.exists() || file.readText().let { PickRecord.decode(it).encode() == it }
+    } catch (_: IOException) {
+        false
+    }
+
     fun read(): PickRecord = try {
         PickRecord.decode(file.readText())
     } catch (_: IOException) {

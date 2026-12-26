@@ -11,10 +11,14 @@ import { spacing } from '../../theme/tokens';
 import type { useClimbMenu } from '../climb-actions/ClimbActionsMenu';
 import { ClimbAttributeIcons } from '../ClimbAttributeIcons';
 import { RowWithBookmark, rowBodyBeforeBookmark } from '../climb-later/ClimbLaterBookmarkView';
+import { LogVideoThumb } from '../climb-videos/LogVideoThumb';
+import type { RowVideos } from '../climb-videos/use-row-videos';
 import { Icon } from '../Icon';
 import { type IconName } from '../icon-map';
 import { Text } from '../Text';
 import { logbookAttemptsText } from './logbook-attempts-label';
+import { COLUMN_BESIDE_PICTURE, fitsBesidePicture } from './logbook-result-fit';
+import { LogbookGrade } from './LogbookGrade';
 import { LogbookSwipeShell } from './LogbookSwipeShell';
 import { resolveLogbookTickGrade } from './logbook-tick-grade';
 
@@ -22,6 +26,10 @@ export type LogbookRowViewProps = {
   menu: ReturnType<typeof useClimbMenu>;
   /** Climb later on another climber's row, beside its press area. */
   bookmark?: ReactNode;
+  /** The videos on this log, or on any of the logs behind a "Combine repeats" row. */
+  rowVideos?: RowVideos | null;
+  /** "2 likes · 1 comment". Null when there is nothing to say. */
+  social?: string | null;
   boardseshActive: boolean;
   formatGrade: (grade: string | null | undefined, board?: string | null) => string | null;
   formatGradeByDifficultyId: (difficulty: number | null | undefined, board?: string | null) => string | null;
@@ -66,6 +74,8 @@ export type LogbookRowViewProps = {
 // Time is secondary to board identity and outcomes; omit it visually at larger
 // type sizes while retaining it in the complete accessibility announcement.
 const FONT_SCALE_DROP_TIME = 1.15;
+// From here up the words need the width, so the picture goes under them.
+const FONT_SCALE_PICTURE_BELOW = 1.35;
 
 // Status is the hero of a logbook entry — a bare ~22pt glyph, shape-first
 // (⚡ flashed, ✓ sent, ○ project) with colour as reinforcement, replacing the
@@ -77,10 +87,16 @@ const STATUS_ICON: Record<AscentFeedItem['status'], IconName> = {
   attempt: 'circle',
 };
 const STATUS_GLYPH_SIZE = 22;
+const TRAILING_WIDTH = 120;
+/** The two marks beside the crowd's small grade, at the largest text too. */
+const CROWD_MARKS = 40;
+const ONE_LINE = { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.8 } as const;
 
 export const LogbookRowView = memo(function LogbookRowView({
   menu,
   bookmark,
+  rowVideos = null,
+  social = null,
   boardseshActive,
   formatGrade,
   formatGradeByDifficultyId,
@@ -123,7 +139,8 @@ export const LogbookRowView = memo(function LogbookRowView({
   // surfaces the climber's own synced star rating. Edit still uses raw quality.
   const quality = normalizeLogbookQuality(ascent.effectiveQuality ?? ascent.quality);
   const hasNote = logbookNoteIsVisible(ascent.comment);
-  const hasBetaVideo = ascent.hasBetaVideo === true;
+  // The picture says it already.
+  const hasBetaVideo = ascent.hasBetaVideo === true && rowVideos === null;
   // Spray names are part of the layout label even under a named day header.
   // Only catalogue boards need a separate personal wall name.
   const layoutLabel = getLayoutDisplayName(ascent.boardType, ascent.layoutId, ascent.boardDisplayName);
@@ -142,7 +159,12 @@ export const LogbookRowView = memo(function LogbookRowView({
   );
 
   const showTimeInline = fontScale < FONT_SCALE_DROP_TIME;
-  const resultMetaText = [attemptsLabel, showTimeInline ? timeLabel : null].filter(Boolean).join(' · ');
+  const isPictureBelow = fontScale >= FONT_SCALE_PICTURE_BELOW;
+  const isBesidePicture = rowVideos !== null && !isPictureBelow;
+  const gradeRoom = isBesidePicture ? COLUMN_BESIDE_PICTURE : TRAILING_WIDTH;
+  const withTime = [attemptsLabel, timeLabel].filter(Boolean).join(' · ');
+  // A picture leaves room for one short line. The time is the first to go; a screen reader has it anyway.
+  const resultMetaText = showTimeInline && (!isBesidePicture || fitsBesidePicture(withTime)) ? withTime : attemptsLabel;
   const notePreview = hasNote ? ascent.comment?.trim().replace(/\s+/g, ' ') : null;
 
   // Rows whose board config can't resolve (frameless MoonBoard ticks) dead-end
@@ -187,12 +209,23 @@ export const LogbookRowView = memo(function LogbookRowView({
     notePreview ? `${t('mobile.logbook.row.a11yHasNote')}: ${notePreview}` : null,
     hasBetaVideo ? t('mobile.logbook.row.a11yHasBetaVideo') : null,
     ascent.isMirror ? t('mobile.logbook.row.a11yMirrored') : null,
+    social,
     boardAngleLabel,
     namedWall && namedWall !== layoutLabel ? namedWall : null,
     timeLabel,
   ]
     .filter(Boolean)
     .join(', ');
+
+  const picture = rowVideos ? (
+    <LogVideoThumb
+      videos={rowVideos.videos}
+      edgeColor={systemColors.secondaryBackground}
+      onOpen={rowVideos.open}
+      label={rowVideos.button}
+      style={isPictureBelow ? styles.pictureBelow : styles.picture}
+    />
+  ) : null;
 
   const row = (
     <LogbookSwipeShell
@@ -203,6 +236,7 @@ export const LogbookRowView = memo(function LogbookRowView({
       onDeleteRequest={onDeleteRequest}
       actionable={actionable}
       accessibilityLabel={accessibilityLabel}
+      rowVideos={rowVideos}
       rowStyle={[
         styles.row,
         bookmark ? rowBodyBeforeBookmark : null,
@@ -260,14 +294,21 @@ export const LogbookRowView = memo(function LogbookRowView({
             </Text>
           </View>
         ) : null}
+        {social ? (
+          <Text variant="caption1" color={systemColors.secondaryLabel}>
+            {social}
+          </Text>
+        ) : null}
+        {isPictureBelow ? picture : null}
       </View>
+      {isPictureBelow ? null : picture}
 
       {/* Grade column — your grade big; the crowd's as a small secondary
                   with the disagreement direction. flexShrink:0 so the title never
                   squeezes the grade. */}
-      <View style={styles.trailing}>
+      <View style={[styles.trailing, isBesidePicture ? styles.trailingAfterPicture : null]}>
         {gradeLabel || starsLabel || hasBetaVideo ? (
-          <View style={styles.iconGradeRow}>
+          <View style={[styles.iconGradeRow, isBesidePicture ? styles.gradeOnItsOwnLine : null]}>
             {/* Your rating + beta marker sit LEFT of the grade (review
                         feedback: the meta line was too crowded to scan them).
                         Camera keeps its filled brand-violet emphasis. */}
@@ -279,18 +320,27 @@ export const LogbookRowView = memo(function LogbookRowView({
             {hasBetaVideo ? <Icon name="video.fill" size={13} color={brand.primary} /> : null}
             {gradeIsConsensus ? <Icon name="people" size={13} color={systemColors.secondaryLabel} /> : null}
             {gradeLabel ? (
-              <Text variant="title3" numberOfLines={1} style={[styles.gradeText, { color: gradeColor }]}>
-                {gradeLabel}
-              </Text>
+              <LogbookGrade
+                label={gradeLabel}
+                variant="title3"
+                color={gradeColor}
+                room={gradeRoom}
+                fontScale={fontScale}
+                style={styles.gradeText}
+              />
             ) : null}
           </View>
         ) : null}
         {consensusGradeLabel ? (
           <View style={styles.iconGradeRow}>
             <Icon name="people" size={11} color={systemColors.secondaryLabel} />
-            <Text variant="caption2" numberOfLines={1} color={systemColors.secondaryLabel}>
-              {consensusGradeLabel}
-            </Text>
+            <LogbookGrade
+              label={consensusGradeLabel}
+              variant="caption2"
+              color={systemColors.secondaryLabel}
+              room={gradeRoom - CROWD_MARKS}
+              fontScale={fontScale}
+            />
             {deltaDirection ? (
               <Icon
                 name={deltaDirection === 'up' ? 'chevron.up' : 'chevron.down'}
@@ -300,7 +350,13 @@ export const LogbookRowView = memo(function LogbookRowView({
             ) : null}
           </View>
         ) : null}
-        <Text variant="caption1" color={systemColors.secondaryLabel} style={styles.resultText}>
+        <Text
+          variant="caption1"
+          color={systemColors.secondaryLabel}
+          style={styles.resultText}
+          // Larger text wraps instead: the column stays as wide.
+          {...(isBesidePicture && showTimeInline ? ONE_LINE : null)}
+        >
           {resultMetaText}
         </Text>
       </View>
@@ -369,8 +425,13 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: 1,
     marginStart: spacing[2],
-    maxWidth: 120,
+    maxWidth: TRAILING_WIDTH,
   },
+  // The pictures of the rows line up: what stands behind them is as wide on each row.
+  trailingAfterPicture: { width: COLUMN_BESIDE_PICTURE, marginStart: 0 },
+  // As tall as the row, its padding too.
+  picture: { alignSelf: 'stretch', marginVertical: -spacing[2] },
+  pictureBelow: { alignSelf: 'flex-start', marginTop: spacing[1] },
   gradeText: {
     fontWeight: '700',
     textAlign: 'right',
@@ -381,6 +442,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 3,
   },
+  // Only when "V14 / 8B+" and the stars are wider than the column together. The grade is never cut.
+  gradeOnItsOwnLine: { flexWrap: 'wrap', justifyContent: 'flex-end' },
   separator: {
     height: StyleSheet.hairlineWidth,
     // Inset to the text column: row padding + status slot + column gap.

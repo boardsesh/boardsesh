@@ -5,7 +5,7 @@ import type { Comment } from '@boardsesh/shared-schema';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { useTell } from '../../hooks/use-tell';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
-import { refreshCounts, refreshThread, takeOut } from '../../lib/comments/comment-cache';
+import { refreshAfterComment, refreshThread, takeOut } from '../../lib/comments/comment-cache';
 import {
   deleteComment,
   removeCommentFromVideo,
@@ -22,16 +22,14 @@ import type { NestedSheet } from '../report-problem/ReportProblemSheet';
 import { useReport } from '../report-problem/use-report';
 import { useBlockClimber, type ClimberToBlock } from '../user-blocks/use-block-climber';
 import type { CommentAction } from './comment-actions';
+import type { CountBy } from './use-count-comments';
 
 const ReportCommentSheet = lazy(() => import('./ReportCommentSheet'));
 
-/** Changes the number of comments on screen, and hears later whether that was right. */
-export type CountBy = (by: number) => (isDone: boolean) => void;
-
 type CommentActionsOptions = {
   on: CommentedOn;
-  /** For what shows how many there are and is no list of comments. */
-  countBy?: CountBy;
+  /** For what shows how many there are and is no list of comments (`useCountComments`). */
+  countBy: CountBy;
   /** For a caller that is on a sheet itself, and has `sheets` inside that. */
   nested?: NestedSheet;
 };
@@ -92,19 +90,19 @@ export function useCommentActions({ on, countBy, nested }: CommentActionsOptions
       });
     let isSure = await ask(words.title);
     while (isSure && isAuthCredentialGenerationCurrent(account)) {
-      const settle = countBy?.(-1);
+      const settle = countBy(-1);
       going.current += 1;
       const putBack = await takeOut(client, on, comment);
       try {
         await (action === 'delete' ? deleteComment : removeCommentFromVideo)(comment.uuid);
         going.current -= 1;
-        settle?.(true);
-        refreshCounts(client, on, -1, going.current === 0);
+        settle(true);
+        refreshAfterComment(client, on, going.current === 0);
         return;
       } catch (error) {
         going.current -= 1;
         reportHandledError(error, { tags: { source: 'comment', op: action } });
-        settle?.(false);
+        settle(false);
         if (!isAuthCredentialGenerationCurrent(account)) {
           return;
         }
@@ -130,7 +128,7 @@ export function useCommentActions({ on, countBy, nested }: CommentActionsOptions
         const { uuid, replyCount } = reported.comment;
         goneComments.hide([uuid]);
         // Its replies are only to be read under it.
-        settleReport.current = countBy?.(-1 - replyCount);
+        settleReport.current = countBy(-1 - replyCount);
       }
     },
     show: () => {
@@ -142,7 +140,7 @@ export function useCommentActions({ on, countBy, nested }: CommentActionsOptions
     refresh: () => {
       settleReport.current?.(true);
       if (reported) {
-        refreshCounts(client, on, -1 - reported.comment.replyCount);
+        refreshAfterComment(client, on);
       }
     },
     climber: reported && authorOf(reported.comment),

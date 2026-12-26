@@ -32,7 +32,7 @@ function MyAttemptsRoute() {
   }, [available, close, focused, id]);
   return available ? (
     <Suspense fallback={null}>
-      <MyAttempts archive={archive} project={visit.project} onClose={close} />
+      <MyAttempts archive={archive} project={visit.project} play={visit.play} onClose={close} />
     </Suspense>
   ) : null;
 }

@@ -191,6 +191,42 @@ describe('a video whose log came later, for something else', () => {
     await expect(world.storedLog(id)).resolves.toBe(tickUuid);
   });
 
+  // One MoonBoard climb went into another, and that one into a third.
+  const names = [0, 1, 2];
+  describe.each(names)('of a climb that was merged twice, filmed under name %i', (filmed) => {
+    it.each(names)('and logged under name %i: finds the log, and stays on it', async (logged) => {
+      const climbs = [];
+      for (const name of names) {
+        climbs[name] = await world.addClimb({ boardType: 'moonboard' });
+      }
+      await world.mergeInto(climbs[1], climbs[0]);
+      await world.mergeInto(climbs[2], climbs[1]);
+      const id = await world.addVideo({}, climbs[filmed]);
+      const log = await world.addLog(climbs[logged], { angle: 20 });
+      await refitVideos();
+      await expect(world.storedLog(id)).resolves.toBe(log);
+      // One that fits better. The sweep doesn't even look.
+      await world.addLog(climbs[filmed]);
+      const looking = vi.spyOn(db, 'transaction');
+      await refitVideos();
+      expect(looking).not.toHaveBeenCalled();
+      await expect(world.storedLog(id)).resolves.toBe(log);
+    });
+  });
+
+  it('is found also when climbs were merged in a circle', async () => {
+    const [one, other] = [
+      await world.addClimb({ boardType: 'moonboard' }),
+      await world.addClimb({ boardType: 'moonboard' }),
+    ];
+    await world.mergeInto(one, other);
+    await world.mergeInto(other, one);
+    const id = await world.addVideo({}, one);
+    const log = await world.addLog(other);
+    await refitVideos();
+    await expect(world.storedLog(id)).resolves.toBe(log);
+  });
+
   it('stays while somebody is changing that log', async () => {
     const tickUuid = await world.addLog(await world.addClimb());
     const id = await world.addVideo({ tickUuid });
@@ -225,6 +261,36 @@ it('gets to every video, wherever it starts', async () => {
 });
 
 describe('at the same moment', () => {
+  /** Does this once the sweep has found a video to look at, and before it holds anything. */
+  function justBefore(work: () => Promise<unknown>) {
+    const transaction = db.transaction.bind(db);
+    vi.spyOn(db, 'transaction').mockImplementationOnce(async (sweep, config) => {
+      await work();
+      return transaction(sweep, config);
+    });
+  }
+
+  it('a climb is merged and the sweep has a video on a log of the other one', async () => {
+    const other = await world.addClimb();
+    const tickUuid = await world.addLog(other);
+    const id = await world.addVideo({ tickUuid });
+    await world.addLog(world.on);
+    justBefore(() => world.mergeInto(world.on, other));
+    await refitVideos();
+    await expect(world.storedLog(id)).resolves.toBe(tickUuid);
+  });
+
+  it('the climber moves a video and the sweep has another log for it', async () => {
+    const id = await world.addVideo({ tickUuid: await world.addLog(await world.addClimb()) });
+    const chosen = await world.addLog(world.on, { angle: 20 });
+    await world.addLog(world.on);
+    justBefore(() =>
+      db.update(schema.hostedBetaVideos).set({ tickUuid: chosen }).where(eq(schema.hostedBetaVideos.id, id)),
+    );
+    await refitVideos();
+    await expect(world.storedLog(id)).resolves.toBe(chosen);
+  });
+
   it('a deleted log and a video that is posted on it', async () => {
     const tickUuid = await world.addLog(world.on);
     await world.setAudience(tickUuid, 'followers');

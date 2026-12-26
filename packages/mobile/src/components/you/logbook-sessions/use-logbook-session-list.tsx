@@ -8,6 +8,7 @@
 import type { FlashListProps } from '@shopify/flash-list';
 import { useCallback, useMemo, useRef } from 'react';
 import { useSessionWorkoutHeadlines } from '../../session/workout/use-session-workout-view';
+import type { LogPictures } from '../../climb-videos/use-log-videos';
 import { LogbookDayDivider, LogbookWallSubDivider } from '../LogbookDayDivider';
 import { LogbookRow } from '../LogbookRow';
 import type { LogbookFeed } from '../use-logbook-feed';
@@ -31,6 +32,8 @@ export type UseLogbookSessionListOptions = {
   viewerIsOwner: boolean;
   entryHandlers: LogbookEntryHandlers;
   fontScale: number;
+  /** Which videos the rows show (`useLogbookList`). */
+  pictures: LogPictures;
 };
 
 const NO_SESSION_SCREEN_ROWS: LogbookSessionScreenRows = { rows: [], stickyHeaderIndices: [] };
@@ -41,6 +44,7 @@ export function useLogbookSessionList({
   viewerIsOwner,
   entryHandlers,
   fontScale,
+  pictures,
 }: UseLogbookSessionListOptions) {
   const { listRows, viewOptions, sessionIdPages, sessionMode } = logbookFeed;
   // The last build, so rows a new page leaves alone keep their objects (and their cells skip the render).
@@ -60,8 +64,8 @@ export function useLogbookSessionList({
   }, [sessionMode, listRows, viewOptions.gradeStrip]);
   const workoutHeadlines = useSessionWorkoutHeadlines(sessionIdPages);
   const { actions, overlay } = useLogbookSessionActions({ viewerIsOwner });
-  const { onActivate, onOpenActions, onEdit, onDeleteRequest } = entryHandlers;
-  const { headerDetails, headerSocial, tickTime } = viewOptions;
+  const { onActivate, onOpenActions, onOpenSocial, onEdit, onDeleteRequest } = entryHandlers;
+  const { headerDetails, headerSocial, tickTime, social: showSocial } = viewOptions;
 
   const renderItem = useCallback<NonNullable<FlashListProps<LogbookSessionScreenRow>['renderItem']>>(
     ({ item: row, target }) => {
@@ -118,6 +122,9 @@ export function useLogbookSessionList({
                 onDeleteRequest={onDeleteRequest}
                 canSaveForLater={!viewerIsOwner}
                 climberId={userId}
+                pictures={pictures}
+                showSocial={showSocial}
+                onOpenSocial={onOpenSocial}
               />
             );
           }
@@ -133,6 +140,9 @@ export function useLogbookSessionList({
                 onDeleteRequest={onDeleteRequest}
                 canSaveForLater={!viewerIsOwner}
                 climberId={userId}
+                pictures={pictures}
+                showSocial={showSocial}
+                onOpenSocial={onOpenSocial}
               />
             </LogbookSessionCardCell>
           );
@@ -142,13 +152,16 @@ export function useLogbookSessionList({
       userId,
       viewerIsOwner,
       fontScale,
+      pictures,
       headerDetails,
       headerSocial,
       tickTime,
+      showSocial,
       actions,
       workoutHeadlines,
       onActivate,
       onOpenActions,
+      onOpenSocial,
       onEdit,
       onDeleteRequest,
     ],
