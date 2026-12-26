@@ -14,8 +14,10 @@ nonisolated enum AttemptTrim {
     detail: ReadDetail? = nil, earlier: () throws -> [PoseFrame]?
   ) throws -> [String: Double] {
     let split = max(0, duration - 19)
+    // Match the ranker's completeness check before searching outside its window.
     guard duration.isFinite, duration >= 4, result["unavailable"] == nil,
-      let first = ending.first, first.t >= split, first.t - split <= 0.25 else { return result }
+      let first = ending.first, let last = ending.last, first.t >= split,
+      first.t - split < 0.25, duration - last.t < 0.25 else { return result }
     try Task.checkCancellation()
 
     let release = result["anchorMs"].map { $0 / 1000 }

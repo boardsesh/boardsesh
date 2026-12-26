@@ -99,6 +99,12 @@ enum LongRecordingTests {
         precondition(nearEnd["rank"] == 0.9 && ranges.count == 1)
 
         // An unrelated person, another climb, or an incomplete track rules out the edit.
+        for incomplete in [Array(ending.dropFirst(2)), Array(ending.dropLast())] {
+            let result = try AttemptTrim.suggest([:], ending: incomplete, duration: duration, detail: read) {
+                fatalError("A quarter-second gap at either edge leaves the ending incomplete")
+            }
+            precondition(result.isEmpty)
+        }
         let second = ending.map { pose($0.t, start: 403, release: 415) }
         let extra = lead.map { $0.t == 310 ? PoseFrame(t: 310, people: 2, left: nil, right: nil, torso: nil) : $0 }
         let gap = lead.filter { !(301..<302).contains($0.t) }
