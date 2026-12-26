@@ -36,6 +36,7 @@ describe('when it takes its turn', () => {
     quiet: true,
     listStatus: 'ready',
     countSettled: true,
+    climbs: 23,
     waitedForList: false,
   };
   const turn = (changes: Partial<ClimbLaterIntroTurnInput> = {}) => decideClimbLaterIntroTurn({ ...QUIET, ...changes });
@@ -74,6 +75,16 @@ describe('when it takes its turn', () => {
     expect(turn({ listStatus: 'loading', waitedForList: true })).toBe('show');
     expect(turn({ countSettled: false, waitedForList: true })).toBe('show');
   });
+
+  it('gives up on a list that is empty and may only not have been pulled yet', () => {
+    const empty = { climbs: 0, countSettled: false };
+    expect(turn(empty)).toBe('wait');
+    expect(turn({ ...empty, waitedForList: true })).toBe('give-up');
+    expect(turn({ ...empty, waitedForList: true, otherPromptShown: true })).toBe('none');
+    expect(turn({ climbs: 0 })).toBe('show');
+    // Nothing answered at all: that says nothing of an empty list.
+    expect(turn({ ...empty, listStatus: 'loading', waitedForList: true })).toBe('show');
+  });
 });
 
 describe('what it can say', () => {
@@ -81,7 +92,7 @@ describe('what it can say', () => {
     expect(climbLaterIntroContent('ready', 23, true)).toEqual({ kind: 'counted', climbs: 23 });
     expect(climbLaterIntroContent('ready', 23, false)).toEqual({ kind: 'unknown' });
     expect(climbLaterIntroContent('ready', 0, true)).toEqual({ kind: 'none' });
-    expect(climbLaterIntroContent('ready', 0, false)).toEqual({ kind: 'none' });
+    expect(climbLaterIntroContent('ready', 0, false)).toEqual({ kind: 'unknown' });
     expect(climbLaterIntroContent('loading', 0, true)).toEqual({ kind: 'unknown' });
   });
 });

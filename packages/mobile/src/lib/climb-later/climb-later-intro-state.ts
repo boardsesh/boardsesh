@@ -79,6 +79,12 @@ export function noteClimbLaterIntroUnseen(userId: string): void {
   tellListeners();
 }
 
+/** Nothing sure to say in this launch. Nothing watches for a quiet moment any more, and the next launch still owes it. */
+export function giveUpClimbLaterIntroForLaunch(userId: string): void {
+  unseenTries.set(userId, MAX_UNSEEN_TRIES);
+  tellListeners();
+}
+
 /** The account was made after the change: its date need not be read again. */
 export function markClimbLaterIntroNotOwed(userId: string): void {
   settle(userId, CLIMB_LATER_INTRO_ACCOUNTS_BEFORE);
@@ -94,6 +100,15 @@ function subscribe(listener: () => void): () => void {
   return () => {
     listeners.delete(listener);
   };
+}
+
+/** `isClimbLaterIntroAhead`, and an answer again when the introduction was seen or gave up. */
+export function useClimbLaterIntroAhead(userId: string | undefined, accountCreatedAt: string | undefined): boolean {
+  const readAhead = useCallback(
+    () => userId !== undefined && isClimbLaterIntroAhead(userId, accountCreatedAt),
+    [userId, accountCreatedAt],
+  );
+  return useSyncExternalStore(subscribe, readAhead, readAhead);
 }
 
 export function useClimbLaterIntroSettled(userId: string): boolean {

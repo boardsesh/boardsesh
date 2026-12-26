@@ -11,6 +11,7 @@ import {
   isQuietTab,
   type ClimbLaterIntroContent,
 } from '../lib/climb-later/climb-later-intro-rule';
+import { giveUpClimbLaterIntroForLaunch } from '../lib/climb-later/climb-later-intro-state';
 import { useConsentSettled } from '../lib/consent-hooks';
 import { noteLaunchPrompt, wasOtherLaunchPromptShown } from '../lib/launch-prompts';
 import { useLogbookImportOnboardingEnabled } from '../lib/logbook-import/logbook-import-flag';
@@ -84,6 +85,7 @@ export function useClimbLaterIntroTurn(userId: string, onTurn: (content: ClimbLa
     let timer: ReturnType<typeof setTimeout>;
     const check = () => {
       const listStatus = climbLaterStore.getStatus();
+      const climbs = climbLaterStore.getCount();
       const countSettled = isClimbLaterCountSettled(queryClient, userId);
       listChecks.current += 1;
       const turn = decideClimbLaterIntroTurn({
@@ -97,13 +99,16 @@ export function useClimbLaterIntroTurn(userId: string, onTurn: (content: ClimbLa
           AppState.currentState === 'active' && !Keyboard.isVisible() && !isAnySheetVisible() && !isAnyDialogOpen(),
         listStatus,
         countSettled,
+        climbs,
         waitedForList: listChecks.current >= CHECKS_FOR_THE_LIST,
       });
       if (turn === 'wait') {
         timer = setTimeout(check, CLIMB_LATER_INTRO_QUIET_MS);
       } else if (turn === 'show') {
         noteLaunchPrompt('climbLaterIntro');
-        onTurnRef.current(climbLaterIntroContent(listStatus, climbLaterStore.getCount(), countSettled));
+        onTurnRef.current(climbLaterIntroContent(listStatus, climbs, countSettled));
+      } else if (turn === 'give-up') {
+        giveUpClimbLaterIntroForLaunch(userId);
       }
     };
     timer = setTimeout(check, CLIMB_LATER_INTRO_QUIET_MS);

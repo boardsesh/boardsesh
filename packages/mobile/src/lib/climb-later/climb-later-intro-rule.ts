@@ -34,12 +34,18 @@ export type ClimbLaterIntroTurnInput = {
   listStatus: ClimbLaterStatus;
   /** Whether the number would still stand a moment later (`isClimbLaterCountSettled`). */
   countSettled: boolean;
+  /** How many climbs the list holds on this phone now. */
+  climbs: number;
   /** The list has had its time to load and settle: open without the number. */
   waitedForList: boolean;
 };
 
-/** `wait`: ask again later. `none`: not this launch. */
-export type ClimbLaterIntroTurn = 'wait' | 'none' | 'show';
+/**
+ * `wait`: ask again later. `none`: something else has this launch. `give-up`:
+ * nothing else has it, but there is nothing sure to say, so stop asking until the
+ * next one.
+ */
+export type ClimbLaterIntroTurn = 'wait' | 'none' | 'give-up' | 'show';
 
 export function decideClimbLaterIntroTurn(input: ClimbLaterIntroTurnInput): ClimbLaterIntroTurn {
   if (input.otherPromptShown || input.logbookOffer === 'shown' || input.openedForSomething) {
@@ -61,14 +67,17 @@ export function decideClimbLaterIntroTurn(input: ClimbLaterIntroTurnInput): Clim
   if ((input.listStatus === 'loading' || !input.countSettled) && !input.waitedForList) {
     return 'wait';
   }
+  // Their favorites may all be on another phone. The sheet for a climber without
+  // any would not tell them where those went, and it only comes once.
+  if (input.listStatus === 'ready' && input.climbs === 0 && !input.countSettled) {
+    return 'give-up';
+  }
   return 'show';
 }
 
 /**
  * What the sheet can say about the climber's own list. `counted` is never zero, and
- * only a number that will not change: the climber can open the list from the sheet.
- * `none` words nothing as "you have no favorites": a list that is empty on this
- * phone can still be filling.
+ * it and `none` are only for a list that will not change by itself.
  */
 export type ClimbLaterIntroContent = { kind: 'counted'; climbs: number } | { kind: 'unknown' } | { kind: 'none' };
 
@@ -77,13 +86,10 @@ export function climbLaterIntroContent(
   climbs: number,
   countSettled: boolean,
 ): ClimbLaterIntroContent {
-  if (listStatus !== 'ready') {
+  if (listStatus !== 'ready' || !countSettled) {
     return { kind: 'unknown' };
   }
-  if (climbs === 0) {
-    return { kind: 'none' };
-  }
-  return countSettled ? { kind: 'counted', climbs } : { kind: 'unknown' };
+  return climbs > 0 ? { kind: 'counted', climbs } : { kind: 'none' };
 }
 
 /** The tabs a prompt may come up on: their first page. Not Record, where a session or a workout is being put together. */

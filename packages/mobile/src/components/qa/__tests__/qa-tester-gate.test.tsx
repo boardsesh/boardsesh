@@ -81,6 +81,7 @@ vi.mock('../../../providers/feature-flags-provider', () => ({
 }));
 
 import {
+  giveUpClimbLaterIntroForLaunch,
   markClimbLaterIntroSeen,
   resetClimbLaterIntroStateForTests,
 } from '../../../lib/climb-later/climb-later-intro-state';
@@ -98,7 +99,7 @@ function branchList(...prNumbers: number[]) {
 beforeEach(() => {
   resetQaGateSessionForTests();
   resetLaunchPromptsForTests();
-  resetClimbLaterIntroStateForTests();
+  resetClimbLaterIntroStateForTests({ getString: () => undefined, set: () => {} });
   profileCtrl.createdAt = undefined;
   pushMock.mockClear();
   trackMock.mockClear();
@@ -157,6 +158,27 @@ describe('QaTesterGate on production', () => {
     resetLaunchPromptsForTests();
     render(<QaTesterGate />);
     await waitFor(() => expect(pushMock).toHaveBeenCalledTimes(1));
+  });
+
+  it('is on in the same launch when the introduction gives up, and only once', async () => {
+    profileCtrl.createdAt = '2025-01-01T00:00:00.000Z';
+    render(<QaTesterGate />);
+    await act(async () => {});
+    expect(pushMock).not.toHaveBeenCalled();
+    await act(async () => giveUpClimbLaterIntroForLaunch('user-a'));
+    await waitFor(() => expect(pushMock).toHaveBeenCalledTimes(1));
+    await act(async () => giveUpClimbLaterIntroForLaunch('user-a'));
+    expect(pushMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays quiet for the launch once the introduction has been seen', async () => {
+    profileCtrl.createdAt = '2025-01-01T00:00:00.000Z';
+    render(<QaTesterGate />);
+    await act(async () => {
+      noteLaunchPrompt('climbLaterIntro');
+      markClimbLaterIntroSeen('user-a');
+    });
+    expect(listPrBranchesMock).not.toHaveBeenCalled();
   });
 
   it('stays quiet when nothing is published', async () => {
