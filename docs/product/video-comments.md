@@ -7,6 +7,49 @@ watched is in [hosted-beta.md](../operations/hosted-beta.md#videos-on-a-climb).
 It is the same `comments` table and the same `addComment`, `comments`, `updateComment` and `deleteComment` as for a log
 or a climb. The entity is `climb_video`, and its `entityId` is the id of the video in lower case.
 
+## One conversation with the log
+
+A video sits on a log, and the two have the same likes and the same comments
+([#9295](https://github.com/boardsesh/boardsesh/issues/9295)). So do several videos on one log. Every like and every
+comment stays where it was written, on the log or on one of the videos. They are put together when somebody reads them,
+in `services/hosted-beta/log-thread.ts` and nowhere else. A list, a number or a check that needs them asks `threadsOf`.
+
+They belong together when the video is on that log (`tick_uuid`), both are the same climber's, and the viewer may know
+that. **On a wall where the climber [goes unnamed](privacy.md) others see two conversations**, because a comment on the video can hold
+the name that the log leaves out. Only the climber sees one there.
+
+- **The audience is the log's, for both.** Whoever can't read the log can't watch the video. `threadsOf` asks for
+  both ends all the same, for each viewer. One that is closed to somebody gives the same answer as one that never was: an
+  empty list, zeros, "Content not available".
+- **A video that is hidden, taken down, not ready or reported by the viewer** has no part in it for them. The log
+  goes on with its own likes and comments. So does it for whoever watching is off for.
+- **A like counts once for each climber**, also when they liked both ends before. Tapping again takes all of them back,
+  wherever they are. The answer of `vote` has the number of the whole conversation, under the id that was asked about.
+- **A reply goes where its comment is**, whichever end it is sent to. `entityType` and `entityId` of a comment in the
+  answer can be those of the other end. There is one level of replies on a log with a video, as under a video.
+- **Live updates** come for the end that is open. What somebody writes at the other end is there the next time the
+  comments are asked for.
+
+What happens to it:
+
+| | At the video | At the log |
+|---|---|---|
+| The video comes on a log, or on another one | Go along with the video | Stay |
+| The video is hidden or taken down | Gone until it is back | Stay |
+| Its climber deletes the video | Move to the log, with the reports and the notices | Stay |
+| The same, but it was hidden, on no log, or the climber goes unnamed there | Go with the video | Stay |
+| A taken-down video runs out after 30 days | Go with the video | Stay |
+| The log is deleted, and the video stays | Stay | Go with the log |
+
+The move is `services/hosted-beta/move-thread.ts`. It happens in the transaction that takes the video from its climber,
+so nobody ever finds the comments at neither end. It leaves one like for each climber, and no notice is told a second time.
+**Whoever writes here takes the account first, then the log, the video, the comments and the notices.** The likes of a place
+are changed by one at a time (`holdLikeCounts`), or `vote_counts` misses one.
+
+`logExtras(tickUuids)` answers the likes, the comments and the videos of up to 100 logs, in as many queries as
+for one. A log that the viewer can't read is left out. `videoCount` is for its climber every video they posted there, whatever became of
+it and also with watching off, and for others the ones they can watch.
+
 ## The switch
 
 Comments have none of their own. Whoever can watch has them, by the flag
@@ -46,18 +89,24 @@ What a write is refused with, in the order they are checked:
 
 Editing a comment asks all of the same. Deleting your own asks nothing.
 
+**On a log with a video that is up** the last ones count too, because it is read under the video: the stop for everybody
+who has videos at all, and the rules for whoever can watch one of those on the log. On any other log neither is asked.
+
 ## The count
 
-`ClimbVideo.commentCount` counts comments and replies that this viewer can read: not the ones that are deleted, that
+`ClimbVideo.commentCount` counts comments and replies that this viewer can read, those on its log and on the other
+videos there included: not the ones that are deleted, that
 they reported or that are across a block, and none when the thread is closed to them. A reply whose comment went with somebody's account
-isn't counted either, because the thread has no place for it. One query for a whole list.
+isn't counted either, because the thread has no place for it. A few queries for a whole list, however long it is
+(`services/hosted-beta/thread-totals.ts`).
 
 ## Taking a comment away
 
 - **Its author** deletes it with `deleteComment`, as everywhere.
-- **The climber who posted the video** takes any comment off it with `removeCommentFromClimbVideo(commentUuid)`. It works
+- **The climber who posted the video** takes any comment off it with `removeCommentFromClimbVideo(commentUuid)`, and off
+  any log of theirs too, with or without a video. It works
   with every switch off, on a video that is hidden, and for a comment of somebody they blocked. The author isn't told.
-  A comment on somebody else's video and one that never was get the same `NOT_FOUND`.
+  A comment on somebody else's video or log and one that never was get the same `NOT_FOUND`.
 
 - **An admin** takes away a comment that was [reported](comment-reports.md#for-admins).
 
@@ -67,13 +116,17 @@ All three do the same thing (`social/comment-removal.ts`), for comments on every
 - Its words leave the inboxes and the feeds, and an open thread drops it live. An event about it that runs late, or
   twice, writes nothing (`events/standing-comment.ts`), and the inbox and the feed look again when they are read.
 
-When a video or an account goes, its comments go with it. `deleteVideoSocialRows` in
-`services/hosted-beta/likes.ts` does that for a video, because nothing in the database links the two. It locks the
+When a video or an account goes, the comments that are still on it go with it. `deleteVideoSocialRows` in
+`services/hosted-beta/likes.ts` does that for a video, and `deleteTickSocialRows` for a log, because nothing in the
+database links the two. It locks the
 comments first, in the order of their ids, and then deletes the notices: the same way round as for one comment.
 
 ## Where a comment on a video never shows
 
 The feed of everybody's comments, the feeds of followers, Discord and the pages for search engines.
+
+That goes by where it was written. A comment on the log is in those feeds as on any log, also when it was read under
+the video. One that moved to the log with a deleted video is a comment on a log from then on.
 
 ## Notices
 
@@ -86,6 +139,10 @@ Issue [#9147](https://github.com/boardsesh/boardsesh/issues/9147). What a tap on
 | `comment_reply` | The author of a comment | A reply to it |
 
 Nobody gets two for one comment. When both are the same person, it is the reply.
+
+A comment on the log is a `comment_on_tick`, whether there is a video on it or not, and a reply to one is about the log. Neither
+sends a push. **A like is told once** for the log and all its videos, however often it is taken back and given again and at
+whichever end (`services/hosted-beta/like-notices.ts`).
 
 - **What it carries.** `entityId` is the video. `commentUuid` and `parentCommentUuid` say where in the thread, and the
   climb is with it. Older apps open that climb, or for a reply the sheet they have for any comments. The
@@ -246,13 +303,16 @@ build.
 
 | | |
 |---|---|
+| What a log and its videos share | `log-thread.ts`, `thread-totals.ts`, `thread-likes.ts`, `like-notices.ts` and `move-thread.ts` in `packages/backend/src/services/hosted-beta` |
+| Reading a thread | `packages/backend/src/graphql/resolvers/social/comment-thread.ts` |
+| `logExtras` | `packages/backend/src/graphql/resolvers/climb-videos/log-extras.ts` |
 | Who may comment | `packages/backend/src/graphql/resolvers/social/comment-target.ts`, `climb-videos/access.ts` |
-| The count, and the climber who posted | `packages/backend/src/graphql/resolvers/climb-videos/comments.ts` |
+| Taking one off your own video or log | `packages/backend/src/graphql/resolvers/climb-videos/comments.ts` |
 | Taking one away | `packages/backend/src/graphql/resolvers/social/comment-removal.ts` |
 | Notices | `packages/backend/src/services/hosted-beta/comment-notices.ts`, and what still stands in `graphql/resolvers/shared/notification-feed-types.ts` |
 | The push and its limits | `packages/backend/src/services/hosted-beta/comment-push.ts` |
 | The settings | `packages/backend/src/services/hosted-beta/notification-settings.ts` |
-| Tests | `climb-video-comments`, `climb-video-comment-removal`, `comment-removal-locks`, `comment-late-events`, `climb-video-comment-notices` and `climb-video-comment-pushes` in `packages/backend/src/__tests__` |
+| Tests | `log-thread-sight`, `log-thread-likes`, `log-thread-comments`, `log-thread-notices`, `log-thread-move`, `log-extras`, `climb-video-comments`, `climb-video-comment-removal`, `comment-removal-locks`, `comment-late-events`, `climb-video-comment-notices` and `climb-video-comment-pushes` in `packages/backend/src/__tests__` |
 | The panel and the button | `packages/mobile/src/components/video-comments/` |
 | The ⋯, sending, one comment, for every kind of comment | `packages/mobile/src/components/comments/`, `packages/mobile/src/lib/comments/` |
 | The number | `packages/mobile/src/lib/climb-videos/video-comment-counts.ts` |
