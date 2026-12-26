@@ -7,7 +7,11 @@ import { createElement, type ComponentProps, type ReactNode } from 'react';
 import type { Climb } from '@boardsesh/queue';
 
 type LayoutEvent = { nativeEvent: { layout: { width: number } } };
-const seen = vi.hoisted(() => ({ buttonsWidth: -1, onButtonsLayout: null as ((event: LayoutEvent) => void) | null }));
+const seen = vi.hoisted(() => ({
+  buttonsWidth: -1,
+  onButtonsLayout: null as ((event: LayoutEvent) => void) | null,
+  scrollTo: null as ((stage: 0 | 1 | 2, before: number) => void) | null,
+}));
 
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios', select: (options: { ios?: unknown }) => options.ios },
@@ -17,7 +21,7 @@ vi.mock('react-native', () => ({
     if (onLayout) {
       seen.onButtonsLayout = onLayout;
     }
-    return createElement('div', null, children);
+    return createElement('div', { 'data-measured': onLayout ? true : undefined }, children);
   },
   StyleSheet: { create: (styles: unknown) => styles, absoluteFill: {}, hairlineWidth: 1 },
   PlatformColor: (name: string) => name,
@@ -27,10 +31,10 @@ vi.mock('react-native-reanimated', () => ({
   default: { View: 'div' },
   useSharedValue: (value: unknown) => ({ value }),
   useAnimatedStyle: () => ({}),
-  useAnimatedReaction: () => {},
+  useAnimatedReaction: (_stage: unknown, react: typeof seen.scrollTo) => {
+    seen.scrollTo = react;
+  },
   runOnJS: (callback: unknown) => callback,
-  interpolate: () => 0,
-  Extrapolation: {},
 }));
 vi.mock('react-native-paper', () => ({ Appbar: {} }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 62 }) }));
@@ -56,7 +60,7 @@ vi.mock('../../Text', () => ({ Text: () => null }));
 vi.mock('../PlaylistAddToQueueRow', () => ({ PlaylistAddToQueueRow: () => null }));
 vi.mock('../PlaylistDetailCover', () => ({ PlaylistDetailCover: () => null }));
 vi.mock('../PlaylistPageHeader', () => ({ PlaylistPageHeader: () => null }));
-vi.mock('../PlaylistFilterHeaderButton', () => ({ PlaylistFilterHeaderButton: () => null }));
+vi.mock('../PlaylistFilterHeaderButton', () => ({ PlaylistFilterHeaderButton: () => '≡' }));
 vi.mock('../PlaylistPlayHeaderButton', () => ({ PlaylistPlayHeaderButton: () => 'play' }));
 vi.mock('../PlaylistCollapsedHeaderBar', () => ({
   PlaylistCollapsedHeaderBar: ({ buttonsWidth }: { buttonsWidth: number }) => {
@@ -65,13 +69,14 @@ vi.mock('../PlaylistCollapsedHeaderBar', () => ({
   },
 }));
 
+import { glassSize } from '../../../theme/layout';
 import { PlaylistDetailPresentation } from '../PlaylistDetailPresentation';
 
 const CLIMBS = [{ uuid: 'climb-1' }] as unknown as Climb[];
 
 afterEach(cleanup);
 
-it('gives the bar with the name the width the header buttons have, without setting the header again', () => {
+function openList(more: Record<string, unknown> = {}) {
   const setHeaderOptions = vi.fn<(options: Record<string, unknown>) => void>();
   const props = {
     hero: { name: 'Climb later', climbCount: 1 },
@@ -80,17 +85,47 @@ it('gives the bar with the name the width the header buttons have, without setti
     wrapList: (list: ReactNode) => list,
     fetchNextPage: vi.fn(),
     onActivateClimb: vi.fn(),
+    ...more,
   } as unknown as ComponentProps<typeof PlaylistDetailPresentation>;
   render(<PlaylistDetailPresentation {...props} />);
+  const drawHeader = () => (setHeaderOptions.mock.lastCall![0].headerRight as () => ReactNode)();
+  return { setHeaderOptions, drawHeader };
+}
+const measureButtons = (width: number) => act(() => seen.onButtonsLayout?.({ nativeEvent: { layout: { width } } }));
+
+it('gives the bar with the name the width the header buttons have, without setting the header again', () => {
+  const { setHeaderOptions, drawHeader } = openList();
   expect(seen.buttonsWidth).toBe(0);
 
-  const headerRight = setHeaderOptions.mock.lastCall![0].headerRight as () => ReactNode;
-  const header = render(<>{headerRight()}</>);
-  act(() => seen.onButtonsLayout?.({ nativeEvent: { layout: { width: 132 } } }));
+  const header = render(<>{drawHeader()}</>);
+  measureButtons(132);
   expect(seen.buttonsWidth).toBe(132);
   expect(setHeaderOptions).toHaveBeenCalledTimes(1);
 
   // The buttons left the header, as when the list turned out empty.
   header.unmount();
+  expect(seen.buttonsWidth).toBe(0);
+});
+
+it('keeps room for ≡ from the start, so the name stays put when it joins further down', () => {
+  const { drawHeader } = openList({ filterBar: 'chips', filterAction: { activeCount: 0, onPress: vi.fn() } });
+  const header = render(<>{drawHeader()}</>);
+  measureButtons(92);
+  expect(header.container.textContent).toBe('play');
+  expect(seen.buttonsWidth).toBe(92 + glassSize.standard);
+
+  act(() => seen.scrollTo?.(2, 1));
+  header.rerender(<>{drawHeader()}</>);
+  expect(header.container.textContent).toBe('≡play');
+  // Not measured with the others: its room is there already.
+  expect(header.container.querySelector('[data-measured]')?.textContent).toBe('play');
+  expect(seen.buttonsWidth).toBe(92 + glassSize.standard);
+});
+
+it('keeps no room for ≡ where it never comes: no filters, or the list is being edited', () => {
+  const filterAction = { activeCount: 0, onPress: vi.fn() };
+  openList({ filterAction });
+  expect(seen.buttonsWidth).toBe(0);
+  openList({ filterBar: 'chips', filterAction, editMode: true });
   expect(seen.buttonsWidth).toBe(0);
 });

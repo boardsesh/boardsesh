@@ -37,9 +37,9 @@ export type AppMenuAction = {
    * draw a normal row.
    *
    * There is room for about 2 short lines under an icon. A row whose `label` is
-   * longer names a short one here: the icon row draws that, VoiceOver still reads
-   * the full `label`, and `selected` as well while `isSelected`. That state never
-   * swaps the icon for a check, as the row's own `selected` does. Wherever the row
+   * longer names a short one here: the icon row draws that and sets the full
+   * `label` as its accessibility label, with the selected trait while
+   * `isSelected`. That state never swaps the icon for a check, as the row's own `selected` does. Wherever the row
    * is drawn full width it keeps its `label`.
    */
   palette?: true | { label: string; isSelected: boolean };
