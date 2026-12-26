@@ -50,6 +50,7 @@ import { spacing } from '../../theme/tokens';
 import { useTheme } from '../../providers/theme-provider';
 import { useToast } from '../../providers/toast-provider';
 import { useConfirm } from '../../providers/dialog-provider';
+import { useVideosOnLogs } from '../climb-videos/use-videos-on-logs';
 import { askToDeleteLogs } from './ask-to-delete-logs';
 
 type TickStatus = 'flash' | 'send' | 'attempt';
@@ -279,12 +280,13 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose, gradeRequired = fa
     updateTick,
   ]);
 
+  const countVideos = useVideosOnLogs();
   const confirmDelete = useCallback(async () => {
     if (!ascent || isMutating) {
       return;
     }
     setIsAsking(true);
-    const confirmed = await askToDeleteLogs([ascent], confirm, t).finally(() => setIsAsking(false));
+    const confirmed = await askToDeleteLogs([ascent], countVideos, confirm, t).finally(() => setIsAsking(false));
     if (!confirmed) {
       return;
     }
@@ -301,7 +303,7 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose, gradeRequired = fa
         setLastError(t('mobile.logbook.deleteError'));
       },
     });
-  }, [ascent, isMutating, confirm, deleteTick, queryClient, sheetRef, t]);
+  }, [ascent, isMutating, countVideos, confirm, deleteTick, queryClient, sheetRef, t]);
 
   const openBoardPicker = useCallback(() => setBoardPickerOpen(true), []);
   const closeBoardPicker = useCallback(() => setBoardPickerOpen(false), []);

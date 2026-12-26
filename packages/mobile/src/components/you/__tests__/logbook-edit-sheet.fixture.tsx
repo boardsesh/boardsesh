@@ -135,8 +135,8 @@ vi.mock('../../../providers/dialog-provider', () => ({
 }));
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => 'the client' }));
 vi.mock('../../../lib/climb-videos/video-lists', () => ({ refreshVideoLists: () => (dialog.refreshed += 1) }));
-vi.mock('../../../lib/climb-videos/videos-on-logs', () => ({
-  videosOnLogs: (uuids: readonly string[]) => dialog.videos(uuids),
+vi.mock('../../climb-videos/use-videos-on-logs', () => ({
+  useVideosOnLogs: () => (uuids: readonly string[]) => dialog.videos(uuids),
 }));
 vi.mock('../../Sheet', () => ({
   Sheet: ({

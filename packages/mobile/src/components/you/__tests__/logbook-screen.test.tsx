@@ -2,7 +2,7 @@
 // The Logbook screen: `Logbook Opened` once per visit, the bar's search on the same debounce as the sheet's,
 // owner-only actions, the privacy placard, a route scope that filters the query but is never saved, and the
 // same list render guarantees as the Profile tab (logbook-tab-renders.test.tsx).
-vi.mock('../../../lib/climb-videos/videos-on-logs', () => ({ videosOnLogs: async () => new Map() }));
+vi.mock('../../climb-videos/use-videos-on-logs', () => import('./no-videos-on-logs'));
 vi.mock('../../../lib/playlists/use-tick-list-activation', () => ({ useTickListActivation: () => tickList.open }));
 vi.mock('../../../providers/logbook-delete-provider', () => ({
   usePendingLogbookDeletes: () => deletes.pending,

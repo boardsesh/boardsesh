@@ -16,11 +16,15 @@ const board = vi.hoisted(() => ({ tickToClimb: vi.fn(), renderBoardToPlaylistCon
 const videos = vi.hoisted(() => ({
   counts: {} as Record<string, number>,
   asked: [] as (readonly string[])[],
+  isOwner: null as boolean | null,
 }));
-vi.mock('../../../lib/climb-videos/videos-on-logs', () => ({
-  videosOnLogs: async (uuids: readonly string[]) => {
-    videos.asked.push(uuids);
-    return new Map(Object.entries(videos.counts).filter(([uuid]) => uuids.includes(uuid)));
+vi.mock('../../climb-videos/use-videos-on-logs', () => ({
+  useVideosOnLogs: (isOwner: boolean) => {
+    videos.isOwner = isOwner;
+    return async (uuids: readonly string[]) => {
+      videos.asked.push(uuids);
+      return new Map(Object.entries(videos.counts).filter(([uuid]) => uuids.includes(uuid)));
+    };
   },
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
@@ -194,6 +198,13 @@ describe('useLogbookEntryActions', () => {
       expect(asked()).toEqual([VIDEOS]);
       expect(translation.t).toHaveBeenCalledWith('mobile.logbook.deleteVideos', { count: 2, climb: 'The Slab' });
       expect(scheduled()).toEqual([{ uuids: ['solo'], withVideos: ['solo'] }]);
+    });
+
+    it('looks for videos in their own logbook only', () => {
+      renderActions(false);
+      expect(videos.isOwner).toBe(false);
+      renderActions();
+      expect(videos.isOwner).toBe(true);
     });
 
     it('takes nothing along when the question said nothing, as without a signal', async () => {

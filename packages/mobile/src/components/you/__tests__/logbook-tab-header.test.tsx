@@ -27,7 +27,7 @@ function flattenStyles(styles: unknown): Record<string, unknown> {
 }
 
 // The list-play hook has its own suite; here a tap only has to reach it.
-vi.mock('../../../lib/climb-videos/videos-on-logs', () => ({ videosOnLogs: async () => new Map() }));
+vi.mock('../../climb-videos/use-videos-on-logs', () => import('./no-videos-on-logs'));
 vi.mock('../../../lib/playlists/use-tick-list-activation', () => ({ useTickListActivation: () => vi.fn() }));
 // ReadableColumn pads by the side safe area; a portrait phone has none.
 vi.mock('react-native-safe-area-context', () => ({

@@ -10,6 +10,7 @@ import { tickToClimb } from '../../lib/tick-to-climb';
 import { useConfirm } from '../../providers/dialog-provider';
 import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { useLogbookDeleteActions, usePendingLogbookDeletes } from '../../providers/logbook-delete-provider';
+import { useVideosOnLogs } from '../climb-videos/use-videos-on-logs';
 import type { BottomSheet } from '../sheet-presentation';
 import { askToDeleteLogs } from './ask-to-delete-logs';
 import type { LogbookGroupUnit } from './logbook-list-rows';
@@ -91,6 +92,7 @@ export function useLogbookEntryActions({ viewerIsOwner }: UseLogbookEntryActions
   // Several deletes can sit in their Undo windows at once: the owner keys them
   // by uuid and gives each its own timer.
   const confirmDialog = useConfirm();
+  const countVideos = useVideosOnLogs(viewerIsOwner);
   // Covers the CONFIRM window only (swipe-commit → dialog resolution): a second
   // swipe there would stack a second dialog. The modal itself blocks touches on
   // both platforms; this flag makes single-flight true by construction rather
@@ -104,7 +106,7 @@ export function useLogbookEntryActions({ viewerIsOwner }: UseLogbookEntryActions
       const originScope = getDeleteScope();
       const targetUuids = entries.map((entry) => entry.uuid);
       const runGuardedDelete = async () => {
-        const confirmed = await askToDeleteLogs(entries, confirmDialog, t);
+        const confirmed = await askToDeleteLogs(entries, countVideos, confirmDialog, t);
         deleteFlowActiveRef.current = false;
         if (!confirmed) {
           return;
@@ -138,7 +140,7 @@ export function useLogbookEntryActions({ viewerIsOwner }: UseLogbookEntryActions
         deleteFlowActiveRef.current = false;
       });
     },
-    [scheduleDelete, getDeleteScope, confirmDialog, t],
+    [scheduleDelete, getDeleteScope, countVideos, confirmDialog, t],
   );
 
   const handleDeleteRequest = useCallback(

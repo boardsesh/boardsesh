@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The list-play hook has its own suite; here a tap only has to reach it.
-vi.mock('../../../lib/climb-videos/videos-on-logs', () => ({ videosOnLogs: async () => new Map() }));
+vi.mock('../../climb-videos/use-videos-on-logs', () => import('./no-videos-on-logs'));
 vi.mock('../../../lib/playlists/use-tick-list-activation', () => ({ useTickListActivation: () => vi.fn() }));
 vi.mock('../../AccessibleTextInput', async () => {
   const { TextInput } = await import('react-native');

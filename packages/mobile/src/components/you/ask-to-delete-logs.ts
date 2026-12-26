@@ -1,7 +1,7 @@
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
 import type { TFunction } from 'i18next';
-import { videosOnLogs } from '../../lib/climb-videos/videos-on-logs';
 import type { ConfirmOptions } from '../../providers/dialog-provider';
+import type { CountVideos } from '../climb-videos/use-videos-on-logs';
 import { logbookDeleteConfirmation } from './logbook-delete-confirmation';
 
 /**
@@ -11,10 +11,11 @@ import { logbookDeleteConfirmation } from './logbook-delete-confirmation';
  */
 export async function askToDeleteLogs(
   entries: readonly AscentFeedItem[],
+  countVideos: CountVideos,
   confirm: (question: ConfirmOptions) => Promise<boolean>,
   t: TFunction<'you'>,
 ): Promise<{ withVideos: ReadonlySet<string> } | null> {
-  const counts = await videosOnLogs(entries.map(({ uuid }) => uuid));
+  const counts = await countVideos(entries.map(({ uuid }) => uuid));
   const withVideos = entries.map(({ uuid }) => uuid).filter((uuid) => (counts.get(uuid) ?? 0) > 0);
   const videoCount = withVideos.reduce((sum, uuid) => sum + (counts.get(uuid) ?? 0), 0);
   const isSure = await confirm(logbookDeleteConfirmation(t, entries, videoCount));
