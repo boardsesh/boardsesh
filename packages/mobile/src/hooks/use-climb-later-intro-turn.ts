@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, Keyboard } from 'react-native';
 import * as Linking from 'expo-linking';
 import { useSegments } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { climbLaterStore } from '@boardsesh/climb-actions';
+import { isClimbLaterCountSettled } from '../lib/climb-later/climb-later-count-settled';
 import {
   climbLaterIntroContent,
   decideClimbLaterIntroTurn,
@@ -33,6 +35,7 @@ const CHECKS_FOR_THE_LIST = 3;
  * `onTurn` with what it can say then. Mounted only for a climber who is owed it.
  */
 export function useClimbLaterIntroTurn(userId: string, onTurn: (content: ClimbLaterIntroContent) => void): void {
+  const queryClient = useQueryClient();
   const launchReady = useLaunchReady();
   const flagsResolved = useFeatureFlagsResolved();
   const consentSettled = useConsentSettled();
@@ -81,6 +84,7 @@ export function useClimbLaterIntroTurn(userId: string, onTurn: (content: ClimbLa
     let timer: ReturnType<typeof setTimeout>;
     const check = () => {
       const listStatus = climbLaterStore.getStatus();
+      const countSettled = isClimbLaterCountSettled(queryClient, userId);
       listChecks.current += 1;
       const turn = decideClimbLaterIntroTurn({
         ready,
@@ -92,16 +96,17 @@ export function useClimbLaterIntroTurn(userId: string, onTurn: (content: ClimbLa
         quiet:
           AppState.currentState === 'active' && !Keyboard.isVisible() && !isAnySheetVisible() && !isAnyDialogOpen(),
         listStatus,
+        countSettled,
         waitedForList: listChecks.current >= CHECKS_FOR_THE_LIST,
       });
       if (turn === 'wait') {
         timer = setTimeout(check, CLIMB_LATER_INTRO_QUIET_MS);
       } else if (turn === 'show') {
         noteLaunchPrompt('climbLaterIntro');
-        onTurnRef.current(climbLaterIntroContent(listStatus, climbLaterStore.getCount()));
+        onTurnRef.current(climbLaterIntroContent(listStatus, climbLaterStore.getCount(), countSettled));
       }
     };
     timer = setTimeout(check, CLIMB_LATER_INTRO_QUIET_MS);
     return () => clearTimeout(timer);
-  }, [ready, isQuiet, page, openedByLink, userId, offerEnabled, offerVerdict, offline]);
+  }, [ready, isQuiet, page, openedByLink, userId, offerEnabled, offerVerdict, offline, queryClient]);
 }

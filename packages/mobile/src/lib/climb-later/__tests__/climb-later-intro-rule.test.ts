@@ -35,6 +35,7 @@ describe('when it takes its turn', () => {
     offline: false,
     quiet: true,
     listStatus: 'ready',
+    countSettled: true,
     waitedForList: false,
   };
   const turn = (changes: Partial<ClimbLaterIntroTurnInput> = {}) => decideClimbLaterIntroTurn({ ...QUIET, ...changes });
@@ -50,6 +51,7 @@ describe('when it takes its turn', () => {
     ['"bring your logbook" has not decided', { logbookOffer: 'pending' }],
     ['something is up', { quiet: false }],
     ['the list is loading', { listStatus: 'loading' }],
+    ['the number can still change', { countSettled: false }],
   ])('waits while %s', (_why, changes) => {
     expect(turn(changes)).toBe('wait');
   });
@@ -70,14 +72,17 @@ describe('when it takes its turn', () => {
 
   it('gives up on the number after a while, and not on the sheet', () => {
     expect(turn({ listStatus: 'loading', waitedForList: true })).toBe('show');
+    expect(turn({ countSettled: false, waitedForList: true })).toBe('show');
   });
 });
 
 describe('what it can say', () => {
-  it('gives a number only when the list has loaded and holds something', () => {
-    expect(climbLaterIntroContent('ready', 23)).toEqual({ kind: 'counted', climbs: 23 });
-    expect(climbLaterIntroContent('ready', 0)).toEqual({ kind: 'none' });
-    expect(climbLaterIntroContent('loading', 0)).toEqual({ kind: 'unknown' });
+  it('gives a number only when the list has loaded, holds something and will not change', () => {
+    expect(climbLaterIntroContent('ready', 23, true)).toEqual({ kind: 'counted', climbs: 23 });
+    expect(climbLaterIntroContent('ready', 23, false)).toEqual({ kind: 'unknown' });
+    expect(climbLaterIntroContent('ready', 0, true)).toEqual({ kind: 'none' });
+    expect(climbLaterIntroContent('ready', 0, false)).toEqual({ kind: 'none' });
+    expect(climbLaterIntroContent('loading', 0, true)).toEqual({ kind: 'unknown' });
   });
 });
 

@@ -8,8 +8,7 @@ const catalog = (locale: string, namespace: string) =>
   );
 
 // The introduction points at two lists by name. If a list is renamed in one language and
-// not here, it sends the climber to a list that isn't there. The first of the two fails until
-// the five-star list is called Liked Climbs: the introduction must not be in an app before that.
+// not here, it sends the climber to a list that isn't there.
 describe.each([...SUPPORTED_LOCALES])('the introduction in %s', (locale) => {
   const { climbLater } = catalog(locale, 'common');
   const { fiveStars } = catalog(locale, 'playlists').library.smart;

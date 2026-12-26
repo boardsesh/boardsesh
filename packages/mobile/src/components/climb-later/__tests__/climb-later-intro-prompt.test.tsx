@@ -17,7 +17,16 @@ const markSeen = vi.hoisted(() => vi.fn());
 const noteUnseen = vi.hoisted(() => vi.fn());
 
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
-vi.mock('expo-router', () => ({ router: { push } }));
+// The app with a tab in front.
+const APP_STACK = { key: 'app', index: 0, routes: [{ name: '(tabs)' }] };
+vi.mock('expo-router', () => {
+  const navigationRef = {
+    isReady: () => true,
+    getCurrentRoute: () => ({ name: 'index' }),
+    getRootState: () => ({ key: 'root', index: 0, routes: [{ name: '__root', state: APP_STACK }] }),
+  };
+  return { useRouter: () => ({ push }), useNavigationContainerRef: () => navigationRef };
+});
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
 vi.mock('../../../lib/analytics', () => ({ track }));
 vi.mock('../../../lib/climb-later/climb-later-intro-state', () => ({

@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { router } from 'expo-router';
 import { climbLaterIntroResolved, climbLaterIntroShown, type ClimbLaterIntroChoice } from '@boardsesh/analytics';
+import { useGoToClimbLaterList } from '../../hooks/use-go-to-climb-later-list';
 import { track } from '../../lib/analytics';
 import { markClimbLaterIntroSeen, noteClimbLaterIntroUnseen } from '../../lib/climb-later/climb-later-intro-state';
 import type { ClimbLaterIntroContent } from '../../lib/climb-later/climb-later-intro-rule';
-import { smartPlaylistHref } from '../../lib/smart-playlists';
 import { ModalSheet } from '../ModalSheet';
 import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
 import { ClimbLaterIntroTopBar, ClimbLaterIntroView, useClimbLaterIntroTitle } from './ClimbLaterIntroView';
@@ -37,6 +36,7 @@ export function ClimbLaterIntroPrompt({ userId, content, onGone }: ClimbLaterInt
   const isShown = useRef(false);
   const isResolved = useRef(false);
   const opensList = useRef(false);
+  const goToList = useGoToClimbLaterList();
 
   const noteShown = useCallback(() => {
     if (isShown.current) {
@@ -105,9 +105,9 @@ export function ClimbLaterIntroPrompt({ userId, content, onGone }: ClimbLaterInt
     // iOS with neither on screen.
     if (opensList.current) {
       opensList.current = false;
-      router.push(smartPlaylistHref('CLIMB_LATER', 'intro'), { withAnchor: true });
+      goToList('intro');
     }
-  }, [leave]);
+  }, [goToList, leave]);
 
   const handleDisplaced = useCallback(() => {
     resolve('replaced');
