@@ -18,7 +18,7 @@ import { Avatar } from '../Avatar';
 import { SheetTopBar } from '../SheetTopBar';
 import { CommentSheetView, type CommentSheetComment } from '../you/CommentSheetView';
 import { formatRelativeTime } from '../../lib/format-relative-time';
-import { LogThreadLead } from './climbers/LogThreadLead';
+import { LogThreadLead, THREAD_PICTURE } from './climbers/LogThreadLead';
 import type { ClimberLog } from './climbers/climber-log-model';
 import { formatClimbSubtitle } from './logbook/log-lines';
 import { useLogWords } from './climbers/use-log-words';
@@ -97,7 +97,7 @@ function Thread({ onReady, log, replies = NO_REPLIES, own = false, subtitle = ST
           log={log}
           words={words}
           onOpenProfile={own ? undefined : noop}
-          videos={videos ? <StoryLogVideos videos={videos} /> : null}
+          videos={videos ? <StoryLogVideos videos={videos} style={THREAD_PICTURE} /> : null}
           social={<StoryLogSocial log={log} inThread />}
         />
       }

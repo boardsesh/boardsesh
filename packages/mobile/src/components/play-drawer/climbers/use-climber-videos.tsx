@@ -1,6 +1,8 @@
 import { useCallback, type ReactNode } from 'react';
+import { isBy } from '../../../lib/climb-videos/log-videos';
 import { ClimbLogVideos } from '../../climb-videos/ClimbLogVideos';
 import { useVideosByLog, type VideosByLog } from '../../climb-videos/use-log-videos';
+import { NOTE_ROW_PICTURE } from './ClimberNoteRow';
 import { isAnonymousLog, type ClimberEntry, type ClimberLog } from './climber-log-model';
 
 /**
@@ -29,7 +31,8 @@ export function useClimberVideos({
   const { byLog } = source;
   const hasVideo = useCallback(
     // A climber who goes unnamed on a wall must not be named by their video.
-    (log: ClimberLog) => byLog.has(log.uuid) && !isAnonymousLog(log, boardName),
+    (log: ClimberLog) =>
+      !isAnonymousLog(log, boardName) && (byLog.get(log.uuid) ?? []).some((row) => isBy(row, log.userId)),
     [byLog, boardName],
   );
   const renderVideos = useCallback(
@@ -41,6 +44,8 @@ export function useClimberVideos({
           source={source}
           leaveClimb={leaveClimb}
           leaveSheet={leaveSheet}
+          about={log.userDisplayName ?? undefined}
+          style={NOTE_ROW_PICTURE}
         />
       ) : null,
     [hasVideo, source, leaveClimb, leaveSheet],

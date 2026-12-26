@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Avatar } from '../../Avatar';
 import { PressableSurface } from '../../PressableSurface';
 import { Text } from '../../Text';
+import { BESIDE_PICTURE } from '../../climb-videos/log-picture-size';
 import type { ClimberEntry } from './climber-log-model';
 import { LOG_LINE_SEPARATOR, type LogWords } from './use-log-words';
 import { formatRelativeTime } from '../../../lib/format-relative-time';
@@ -11,6 +12,14 @@ import { useTheme } from '../../../providers/theme-provider';
 import { spacing } from '../../../theme/tokens';
 
 const AVATAR_SIZE = 44;
+
+/** Under the note and on the line of the buttons, with room around it so it doesn't stick to the next climber. */
+export const NOTE_ROW_PICTURE = {
+  marginLeft: AVATAR_SIZE + spacing[3] - BESIDE_PICTURE,
+  marginRight: 'auto',
+  marginTop: spacing[2],
+  marginBottom: 14,
+} as const;
 
 export type ClimberNoteRowProps = {
   entry: ClimberEntry;
@@ -20,7 +29,10 @@ export type ClimberNoteRowProps = {
   onPress: (entry: ClimberEntry) => void;
   /** Like and reply, for a log that has them. A slot: the buttons read the network, this row does not. */
   renderSocial?: (entry: ClimberEntry) => ReactNode;
-  /** The videos on the log, or null. A slot too: they are a button of their own, which leaves this page. */
+  /**
+   * The videos on the log, or null. A slot too: they are a button of their own, which leaves this page. It takes
+   * `NOTE_ROW_PICTURE`, so there is no room for a picture that isn't there.
+   */
   renderVideos?: (entry: ClimberEntry) => ReactNode;
   /** The Follow button, where the list offers one. */
   renderFollow?: (entry: ClimberEntry) => ReactNode;
@@ -128,7 +140,7 @@ export const ClimberNoteRow = memo(function ClimberNoteRow({
       )}
       {follow || socialRow || videos ? (
         <View style={styles.actions}>
-          {videos ? <View style={styles.videos}>{videos}</View> : null}
+          {videos}
           {follow}
           {socialRow}
         </View>
@@ -170,13 +182,6 @@ const styles = StyleSheet.create({
   },
   note: {
     marginTop: spacing[1],
-  },
-  // Under the note and on the line of the buttons, with room around it so it doesn't stick to the next climber.
-  videos: {
-    marginLeft: AVATAR_SIZE + spacing[3],
-    marginRight: 'auto',
-    marginTop: spacing[2],
-    marginBottom: 14,
   },
   actions: {
     flexDirection: 'row',

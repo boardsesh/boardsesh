@@ -114,3 +114,11 @@ describe('LogbookEntryRow accessibility label', () => {
     expect(rowLabel(renderRow({ tries: 5 }, { leadsDay: false }).container)).toBe('Yesterday, 5 tries at 40°, 7:42pm');
   });
 });
+
+it('hands the picture of its videos what the log is: the result and the day, as on the note button', () => {
+  const { getByText } = renderRow(
+    { ...SENT, tries: 3 },
+    { leadsDay: false, renderVideos: ({ uuid }, about) => <i>{`${uuid}: ${about}`}</i> },
+  );
+  expect(getByText('tick-1: Sent in 3 at 40°, Yesterday')).toBeTruthy();
+});

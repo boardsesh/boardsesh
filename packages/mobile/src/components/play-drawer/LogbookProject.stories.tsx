@@ -18,6 +18,7 @@ import {
   formatNoteQuestion,
   formatNoteStarters,
 } from './logbook/log-lines';
+import { withVideoDays } from './logbook/full-logbook-items';
 import { UNDER_THE_NOTE } from './logbook/use-own-log-videos';
 import { isNoteMissing, logStatus, newestLog, noteText } from './logbook/logbook-note';
 
@@ -150,6 +151,10 @@ function Project({ onReady, logs, mirror = false, history = COMPLETE, writing = 
     },
     [videosByLog],
   );
+  const openedDays = useMemo(
+    () => withVideoDays(timeline.days, opened, ({ uuid }) => videosByLog?.has(uuid) === true),
+    [timeline, opened, videosByLog],
+  );
   const closeNote = useCallback(() => setComposing(null), []);
   return (
     <LogbookFullSheetView
@@ -163,7 +168,7 @@ function Project({ onReady, logs, mirror = false, history = COMPLETE, writing = 
       showMirrorTag={mirror}
       history={history}
       promptUuid={newest && isNoteMissing(newest) ? newest.uuid : null}
-      openedDays={opened}
+      openedDays={openedDays}
       dayKeys={DAY_KEYS}
       onOpenDays={openDays}
       onWriteNote={write}

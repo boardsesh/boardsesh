@@ -12,7 +12,7 @@ import { logOnClimb } from '../../attempts/log-project';
 import { ClimbLogVideos } from '../../climb-videos/ClimbLogVideos';
 import { CommentSheet } from '../../you/CommentSheet';
 import { ClimberLogSocial } from './ClimberLogSocial';
-import { LogThreadLead } from './LogThreadLead';
+import { LogThreadLead, THREAD_PICTURE } from './LogThreadLead';
 import { isAnonymousLog, type ClimberLog } from './climber-log-model';
 import { useClimberVideos } from './use-climber-videos';
 import type { LogThreadTarget } from './use-climbers-sheets';
@@ -129,6 +129,7 @@ export function LogThreadSheet({
                   project={project}
                   leaveClimb={leaveClimb}
                   leaveSheet={leaveSheet ?? leave}
+                  style={THREAD_PICTURE}
                 />
               )
             }

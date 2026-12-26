@@ -140,10 +140,12 @@ export function LogbookFullSheet({
   }, [writing, onCloseNote, onClose]);
 
   const { leave, onFullyDismissed: goOn } = useLeaveAfterDismiss(closeSheet);
-  const renderVideos = useOwnLogVideos({
+  const { renderVideos, openDays: daysOnShow } = useOwnLogVideos({
     boardName,
     layoutId,
     climb: shownClimb,
+    timeline,
+    openedDays,
     enabled: visible,
     leaveClimb,
     leaveSheet: leave,
@@ -165,7 +167,7 @@ export function LogbookFullSheet({
       showMirrorTag={boardSupportsMirroring(boardName, layoutId)}
       history={history}
       promptUuid={promptUuid}
-      openedDays={openedDays}
+      openedDays={daysOnShow}
       dayKeys={ledgerDayKeys(nowMs())}
       onOpenDays={openDays}
       onWriteNote={writeNote}

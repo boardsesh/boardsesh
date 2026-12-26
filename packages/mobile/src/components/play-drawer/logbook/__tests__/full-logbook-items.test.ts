@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { LogbookEntry } from '@boardsesh/board-react';
 import { deriveClimbLedger, deriveClimbTimeline } from '@boardsesh/profile-stats';
-import { buildFullLogbookItems } from '../full-logbook-items';
+import { buildFullLogbookItems, withVideoDays } from '../full-logbook-items';
 import { logStatus, noteText } from '../logbook-note';
 
 function makeEntry(uuid: string, angle: number, climbedAt: string, comment = ''): LogbookEntry {
@@ -51,6 +51,17 @@ describe('buildFullLogbookItems', () => {
       'run:2026-06-03',
       'day:2026-06-01',
     ]);
+  });
+
+  it('never folds a day with a video on one of its logs', () => {
+    const ledger = deriveClimbLedger(SEVEN_DAYS, { currentAngle: 40, statusOf: logStatus });
+    const { days } = deriveClimbTimeline(ledger, { statusOf: logStatus, hasNote: () => false });
+    const opened = new Set(['2026-06-06']);
+    const open = withVideoDays(days, opened, ({ uuid }) => uuid === 'day-2');
+    expect([...open].sort()).toEqual(['2026-06-02', '2026-06-06']);
+    expect(keys(SEVEN_DAYS, open)).toContain('day:2026-06-02');
+    // Nothing to add: the same days, so nothing is drawn again.
+    expect(withVideoDays(days, opened, () => false)).toBe(opened);
   });
 
   it('closes with a line per angle when there is more than one', () => {
