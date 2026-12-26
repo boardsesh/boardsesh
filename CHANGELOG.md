@@ -39,6 +39,7 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Find “Mis playlists” in the Spanish menu and “Editar playlist” when you edit your climbs. ([#9307](https://github.com/boardsesh/boardsesh/pull/9307))
 - A saved attempt always knows its video was posted, so your logbook doesn't count it twice ([#9329](https://github.com/boardsesh/boardsesh/pull/9329))
 - A saved attempt no longer stays "Posted" when signing out stopped its upload ([#9311](https://github.com/boardsesh/boardsesh/pull/9311))
   Your logbook shows the right number of videos on a climb
