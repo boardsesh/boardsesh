@@ -82,9 +82,7 @@ function setup() {
     owner: 'alice',
     current,
     edit: update,
-    change: async (ids: string[], apply: (id: string) => Promise<void>) => {
-      await Promise.all(ids.map(apply));
-    },
+    change: async (ids: string[], apply: (id: string) => Promise<void>) => void (await Promise.all(ids.map(apply))),
     run: async (fn: () => Promise<Attempt[]>) => fn(),
     catalog: { byIds: async ([id]: string[]) => [rows.get(id)] },
     uri: (id: string) => 'source-' + id,
@@ -97,6 +95,7 @@ function setup() {
     signal: controller.signal,
     mayFetch: async () => true,
     isLogGood: vi.fn((_item: ApprovedSend) => true),
+    isLogStillGood: vi.fn(async (_item: ApprovedSend) => true),
     onQueued: vi.fn(),
     onLogSaved: vi.fn(),
     onSkipped: vi.fn(),
@@ -446,13 +445,28 @@ describe('the log of each video', () => {
   it.each(['before', 'while'])('has to be good still: gone %s its video is made', async (when) => {
     const { batch } = setup();
     const first = choice('a');
-    batch.isLogGood.mockImplementation(
-      ({ attempt: { id } }) => id === 'b' || (when === 'while' && phone.make.mock.calls.length === 0),
-    );
+    if (when === 'before') {
+      batch.isLogGood.mockImplementation(({ attempt }) => attempt.id === 'b');
+    } else {
+      batch.isLogStillGood.mockImplementation(async ({ attempt }) => {
+        expect(phone.make.mock.lastCall?.[0].uri).toBe('source-' + attempt.id);
+        return attempt.id === 'b';
+      });
+    }
     await queueSends({ ...batch, selected: [first, choice('b')] });
     expect([posted(), batch.onSkipped.mock.calls]).toEqual([[['log-b', false]], [['a', 'other']]]);
     expect(first.log.settle).not.toHaveBeenCalled();
     expect(phone.make).toHaveBeenCalledTimes(when === 'before' ? 1 : 2);
+  });
+
+  it('is looked up before the video is, which can be filed under another one while the server answers', async () => {
+    const { batch, rows } = setup();
+    batch.isLogStillGood.mockImplementation(async ({ attempt: { id } }) => {
+      rows.set(id, { ...video(id), tickUuid: 'elsewhere' });
+      return true;
+    });
+    await queueSends({ ...batch, selected: [choice('a')] });
+    expect(phone.queue).not.toHaveBeenCalled();
   });
 
   it.each([

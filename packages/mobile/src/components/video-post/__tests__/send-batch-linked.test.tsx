@@ -15,6 +15,8 @@ describe('a send that stays in their own photos', () => {
       uri: () => null,
       openVideo,
       links: { latest: async () => ({ ...linked, version: undefined, endMs: 9000 }), isSame: async () => true },
+      run: (work: () => unknown) => work(),
+      catalog: { byIds: async () => [linked] },
     });
     const view = render(<Saved clips={[linked]} />);
     tap('Choose sends to post');
@@ -50,6 +52,17 @@ describe('a send that stays in their own photos', () => {
     await act(async () => asked[2].fails('unreadable'));
     expect(screen.getByText(/Couldn’t open this send/)).toBeTruthy();
     expect(phone.editor).not.toHaveBeenCalled();
+  });
+
+  it('asks before it is fetched over mobile data, and a no is no failure', async () => {
+    const asked = setUp();
+    phone.mayFetch.mockResolvedValue(false);
+    await act(async () => asked[0].fails('cloud'));
+    expect(phone.mayFetch).toHaveBeenCalledOnce();
+    expect(asked.map(({ network }) => network)).toEqual([false]);
+    expect(phone.editor).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Couldn’t open this send/)).toBeNull();
+    expect(screen.getByText('Review send for beta')).toBeTruthy();
   });
 
   const approve = async (asked: ReturnType<typeof setUp>) => {
@@ -97,6 +110,15 @@ describe('a send that stays in their own photos', () => {
     expect(screen.getByText('The log is full')).toBeTruthy();
     await act(async () => cutting.resolve());
     expect(screen.getByText('The log is full')).toBeTruthy();
+  });
+
+  it('asks about mobile data while posting as well, when it went to iCloud since', async () => {
+    const asked = setUp();
+    await approve(asked);
+    await act(async () => tap('Post selected (1)'));
+    const [{ mayFetch }] = phone.queue.mock.calls[0];
+    phone.mayFetch.mockResolvedValue(false);
+    expect(await mayFetch()).toBe(false);
   });
 
   it('is not posted on a log that nothing is known about', async () => {

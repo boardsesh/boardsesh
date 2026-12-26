@@ -626,8 +626,8 @@ posted video for its current status.
 - **What is on the page is what is posted.** Once they chose anything there, or tapped Post, a logbook that comes in no
   longer changes the log or who can watch (`pin` and `begin` in `use-log-to-post.tsx`). When the privacy settings change
   after that they have to choose who can see a new log again, also when they come back to a video of a selection. **Post
-  selected** asks the server who can see each log right before its question. A log that opens up after the yes keeps its
-  video back until they say yes again, and the others go on.
+  selected** asks the server who can see each log right before its question, and once more when that video is cut. A log
+  that opens up after the yes keeps its video back until they say yes again, and the others go on.
 - **Who can watch** is who can see the log: the two share one setting. The header says it in short and
   the card in full (`audienceOf()`), and a tap opens the app's own picker. For a log that is there it changes that log. For a new one it
   goes along with the save itself, so the log never is open for a moment. A climb that isn't public and a
