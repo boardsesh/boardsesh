@@ -60,8 +60,8 @@ function useJoined(
   );
   const gone = useSyncExternalStore(goneVideos.subscribe, goneVideos.get, goneVideos.get);
   return useMemo(
-    () => (isOn ? joinLogVideos({ rows, notSent, isAnswered, clips, posts, gone, isOwn }) : null),
-    [isOn, rows, notSent, isAnswered, clips, posts, gone, isOwn],
+    () => joinLogVideos({ rows, notSent, isAnswered, clips, posts, gone, isOwn }),
+    [rows, notSent, isAnswered, clips, posts, gone, isOwn],
   );
 }
 

@@ -84,7 +84,11 @@ vi.mock('../attempt-import', () => ({ importAttempts: vi.fn() }));
 vi.mock('../AttachAttempts', () => ({ AttachAttempts: () => null }));
 vi.mock('../ManageAttempts', () => ({ ManageAttempts: () => null }));
 vi.mock('../AttemptFilters', () => ({ Filters: () => null }));
-vi.mock('../WatchAttempt', () => ({ WatchAttempt: () => null }));
+vi.mock('../WatchAttempt', () => ({
+  WatchAttempt: ({ attempt, onClose }: { attempt: Attempt; onClose: () => void }) => (
+    <button onClick={onClose}>{`plays ${attempt.id}`}</button>
+  ),
+}));
 vi.mock('../AttemptRow', () => ({
   AttemptRow: ({ attempt, onToggle }: { attempt: Attempt; onToggle: (attempt: Attempt) => void }) => (
     <button onClick={() => onToggle(attempt)}>{attempt.id}</button>
@@ -129,7 +133,7 @@ const film = (id: string, recordedAt: number, postId: string | null = null): Att
   cloud: false,
   postId,
 });
-const archive = { owner: 'me', current: () => true } as unknown as Archive;
+const archive = { owner: 'me', current: () => true, uri: (id: string) => `file:///${id}` } as unknown as Archive;
 const choice = () => chooser.mock.lastCall?.[0] as Choice;
 const press = (name: string) => fireEvent.click(screen.getByText(name));
 function open(...ids: string[]) {
@@ -189,4 +193,11 @@ it('says so when nothing moved', async () => {
 it('leaves a video with a public copy on its climb', () => {
   open('early', 'posted');
   expect(screen.queryByText('attempts.move')).toBeNull();
+});
+
+it('starts with the video that was tapped on its log, and goes back to the list', async () => {
+  render(<MyAttempts archive={archive} project={project} play={film('late', 9)} onClose={vi.fn()} />);
+  fireEvent.click(await screen.findByText('plays late'));
+  expect(await screen.findByText('early')).toBeTruthy();
+  expect(screen.queryByText('plays late')).toBeNull();
 });

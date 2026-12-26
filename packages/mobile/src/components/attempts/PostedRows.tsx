@@ -68,12 +68,13 @@ export function PostedRows({ project, filters }: PostedRowsProps) {
   );
 }
 
-const PostedRow = memo(function PostedRow({
+/** Drawing only. */
+export const PostedRow = memo(function PostedRow({
   row,
   video,
   onOpen,
 }: {
-  row: ClimbVideo;
+  row: Pick<ClimbVideo, 'angle' | 'isMirror' | 'postedAt'>;
   video: ShownVideo;
   onOpen: (video: ShownVideo) => void;
 }) {

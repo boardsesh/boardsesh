@@ -9,6 +9,7 @@ import { createElement, type ReactElement, type ReactNode } from 'react';
 import { climbLaterStore } from '@boardsesh/climb-actions';
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
 import type { SessionDetailTick, SessionFeedTickHighlight } from '@boardsesh/shared-schema';
+import '../../you/__tests__/helpers/no-log-videos';
 import { flattenStyle } from '../../../../test/flatten-style';
 import { layOutRendered } from '../../../../test/yoga-rendered-layout';
 
