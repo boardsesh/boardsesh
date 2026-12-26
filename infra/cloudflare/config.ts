@@ -6,6 +6,7 @@ import {
   OTA_BACKUP_LIFECYCLE_RULE,
   STORE_CREATIVES_CANDIDATE_LIFECYCLE_RULE,
 } from './r2-lifecycle';
+import { windowsBoardChallenge, WINDOWS_BOARD_CHALLENGE_RULE_DESCRIPTION } from './windows-board-challenge';
 import { nextStaticCacheRule } from './next-static-cache';
 import { videoBuckets } from './video-buckets';
 import {
@@ -42,6 +43,7 @@ import {
 } from './desired-state';
 
 export * from './desired-state';
+export { WINDOWS_BOARD_CHALLENGE_RULE_DESCRIPTION };
 
 // Declarative desired-state for the Cloudflare-managed boardsesh.com zone. This
 // is plain typed data — no side effects, no API calls. scripts/cloudflare-apply.ts
@@ -1066,24 +1068,10 @@ const declaredPartnerApiFloodExemptRules = partnerApiFloodExemptRules(
 );
 
 /**
- * Managed-challenge the climb-view surface for anything the allow rule did not
- * already wave through.
- *
- * **Why a challenge and not a UA rule or a tighter rate limit.** The population
- * this exists for rotates user agents: a 3.6-minute sample of production on
- * 2026-09-11 found nine ordinary Chrome, Edge and Safari strings at roughly 45
- * requests each, walking 350 climb pages across all four locales. No allow or
- * block list can name it. The rate limit cannot reach it either — it runs about
- * 12 requests a minute per agent against a Free-plan floor of 60 per 10 s
- * (~360/min), and lowering the threshold far enough to catch it would take out
- * a gym behind one NAT, which is exactly the failure the rate-limit rule's own
- * comment warns about.
- *
- * **What it can be caught by.** In that same sample those nine agents fetched
- * 350 HTML pages and **zero** JavaScript — not one `/_next/static` chunk, not
- * one Sentry tunnel POST. The one real visitor in the window did the mirror
- * image: 33 chunks and no climb pages. A managed challenge is precisely that
- * test, so it separates the two with no list to maintain.
+ * Anonymous browser visits to a climb get a managed challenge by default.
+ * The Windows Chrome subset on /b/ gets an interactive challenge first.
+ * Distributing a crawl across many IPs makes per-address limits ineffective.
+ * See docs/operations/cloudflare.md for the traffic measurements.
  *
  * **Who never sees it.** The allow rule is first and its action is `skip` over
  * the current ruleset, so every search engine and share unfurler on
@@ -1396,6 +1384,8 @@ export const desiredR2Buckets: readonly R2BucketDesired[] = [
  * not declared.
  */
 export type PlanGatedRuleDescription =
+  | typeof PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION
+  | typeof WINDOWS_BOARD_CHALLENGE_RULE_DESCRIPTION
   | typeof PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION
   | typeof PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION;
 
@@ -1404,10 +1394,11 @@ export type PlanGatedRuleDescription =
  *
  * - The flood rate limit is a second rate-limit rule. Free allows 1, which the
  *   climb-view rule holds; Pro allows 2.
- * - The exemption, declared only once an exempt list has an entry, is a sixth
- *   WAF custom rule. Free allows 5, all in use; Pro allows 20.
+ * - Free has room for one of the guide exception and the Windows challenge.
+ *   Gate the other one here. Pro also has room for the partner exemption.
  */
 export const MINIMUM_PLAN_BY_RULE: Readonly<Partial<Record<PlanGatedRuleDescription, ZonePlan>>> = {
+  [PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION]: 'pro',
   [PARTNER_API_FLOOD_RATE_LIMIT_RULE_DESCRIPTION]: 'pro',
   ...(declaredPartnerApiFloodExemptRules.length > 0 ? { [PARTNER_API_FLOOD_EXEMPT_RULE_DESCRIPTION]: 'pro' } : {}),
 };
@@ -1679,9 +1670,13 @@ export const declaredCloudflareState: CloudflareDesiredState = {
       action: 'block',
       enabled: true,
     },
-    // MUST stay last. It is the only rule here that can catch an ordinary
-    // browser string, so every agent we have an opinion about — allowed or
-    // blocked — has to be judged before it.
+    // Allow and block decisions come first. Challenge actions terminate the
+    // phase, so put the narrower interactive rule before the managed fallback.
+    windowsBoardChallenge({
+      hostname: WWW_HOSTNAME,
+      localePrefixes: WWW_HTML_CACHE_LOCALE_PREFIXES,
+      anonymousClimb: anonymousClimbChallenge,
+    }),
     {
       description: BOARD_CONTENT_CHALLENGE_RULE_DESCRIPTION,
       expression: BOARD_CONTENT_CHALLENGE_EXPRESSION,

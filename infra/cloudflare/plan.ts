@@ -6,14 +6,12 @@
 // scripts/cloudflare-apply.test.ts. The I/O (fetching live state, applying changes)
 // lives in scripts/cloudflare-apply.ts.
 
+import { ruleReplacements } from './rule-replacements';
 import {
-  CACHE_RULE_DESCRIPTION,
   CACHE_RULE_PHASE,
   COMPRESSION_RULE_PHASE,
   CONFIGURATION_RULE_PHASE,
   DYNAMIC_REDIRECT_RULE_PHASE,
-  LEGACY_PARTNER_IMAGES_CACHE_RULE_DESCRIPTION,
-  OG_PARTNER_IMAGES_AND_GYM_MAP_CACHE_EXPRESSION,
   RATE_LIMIT_RULE_PHASE,
   REQUEST_HEADER_RULE_PHASE,
   RESPONSE_HEADER_RULE_PHASE,
@@ -537,17 +535,8 @@ export function upsertCacheRule(
   const desired = Array.isArray(desiredRules) ? desiredRules : [desiredRules];
   const managedDescriptions = new Set(desired.map((rule) => rule.description));
   const isManaged = (rule: RulesetRule) => rule.description !== undefined && managedDescriptions.has(rule.description);
-  const foldsPartnerImages =
-    !managedDescriptions.has(LEGACY_PARTNER_IMAGES_CACHE_RULE_DESCRIPTION) &&
-    desired.some(
-      (rule) =>
-        rule.action === 'set_cache_settings' &&
-        rule.description === CACHE_RULE_DESCRIPTION &&
-        rule.expression === OG_PARTNER_IMAGES_AND_GYM_MAP_CACHE_EXPRESSION,
-    );
-  const retired = foldsPartnerImages
-    ? existingRules.filter((rule) => rule.description === LEGACY_PARTNER_IMAGES_CACHE_RULE_DESCRIPTION)
-    : [];
+  const replacements = ruleReplacements(desired);
+  const retired = existingRules.filter((rule) => rule.description !== undefined && replacements.has(rule.description));
   const retainedRules = retired.length > 0 ? existingRules.filter((rule) => !retired.includes(rule)) : existingRules;
 
   const idByDescription = new Map<string, string>();
@@ -689,10 +678,12 @@ export function diffManagedRules(
       detail: `${desiredRule.action}: ${desiredRule.expression}`,
     });
   }
+  const replacements = ruleReplacements(desiredRules);
   for (const retiredRule of retired) {
+    const replacement = replacements.get(retiredRule.description ?? '');
     changes.push({
       resource,
-      summary: `${label} "${retiredRule.description}" replaced by "${CACHE_RULE_DESCRIPTION}" — will remove standalone rule`,
+      summary: `${label} "${retiredRule.description}" replaced by "${replacement}" — will remove standalone rule`,
       detail: `${retiredRule.action}: ${retiredRule.expression}`,
     });
   }
