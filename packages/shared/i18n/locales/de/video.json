@@ -868,6 +868,7 @@
     "retryScan": "Erneut versuchen",
     "photosSkipped": "Videos aus Fotos ohne Analyse ({{number}}). Falls sie in iCloud liegen, öffne sie auf diesem iPhone und versuch es erneut.",
     "scanInterrupted": "Prüfung bei {{checked}}/{{total}} gestoppt. Du kannst dir die Videos weiterhin selbst ansehen.",
+    "scanCooling": "Prüfung bei {{checked}}/{{total}} pausiert. Lass dein iPhone abkühlen und versuch es erneut.",
     "watchSends": "Mögliche Durchstiege prüfen ({{number}})",
     "scanNote": "Finde mögliche Durchstiege und sieh dir den letzten Zug noch mal an. Für manche Videos bekommst du einen Schnittvorschlag.",
     "endingFound": "Tippe auf das Video, um das Ende noch mal zu sehen.",

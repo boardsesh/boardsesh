@@ -868,6 +868,7 @@
     "retryScan": "Réessayer",
     "photosSkipped": "Vidéos non analysées dans Photos ({{number}}). Si elles sont sur iCloud, ouvre-les sur cet iPhone et réessaie.",
     "scanInterrupted": "Vérification interrompue à {{checked}}/{{total}}. Tu peux toujours regarder chaque vidéo toi-même.",
+    "scanCooling": "Vérification en pause ({{checked}}/{{total}}). Laisse ton iPhone refroidir, puis réessaie.",
     "watchSends": "Vérifier les croix possibles ({{number}})",
     "scanNote": "Repère les croix possibles et revois le dernier mouvement. Une découpe est proposée pour certaines vidéos.",
     "endingFound": "Touche la vidéo pour revoir la fin.",

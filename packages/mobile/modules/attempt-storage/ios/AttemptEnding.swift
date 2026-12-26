@@ -5,6 +5,7 @@ import Vision
 // Never bridge images, poses, file paths or account details to the UI.
 nonisolated enum PoseError: Error {
   case invalidInput, unsupportedTransform, unreadableVideo, interruptedAfterPair
+  case cooling(sawPair: Bool)
 }
 
 nonisolated struct PoseFrame {
@@ -236,6 +237,9 @@ nonisolated enum AttemptEnding {
     } catch where visionInterrupted(error) {
       // Retry later, keeping the first view's uncertainty until then.
       result["unavailable"] = 1
+    } catch PoseError.cooling {
+      result["unavailable"] = 1
+      result["cooling"] = 1
     }
     return result
   }
@@ -245,9 +249,21 @@ nonisolated enum AttemptEnding {
   private static func trackInterruption<T>(sawPair: Bool, _ read: () throws -> T) throws -> T {
     do {
       return try read()
+    } catch PoseError.cooling where sawPair {
+      throw PoseError.cooling(sawPair: true)
     } catch where sawPair && visionInterrupted(error) {
       throw PoseError.interruptedAfterPair
     }
+  }
+
+  // Optional work may yield without losing a finished review. An unfinished
+  // ending, on the other hand, must stay in the retry queue at critical heat.
+  static func canSample(
+    _ heat: ProcessInfo.ThermalState, optionalScan: Bool, sawPair: Bool = false
+  ) throws -> Bool {
+    if optionalScan { return heat != .serious && heat != .critical }
+    if heat == .critical { throw PoseError.cooling(sawPair: sawPair) }
+    return true
   }
 
   static func visionInterrupted(_ error: Error) -> Bool {
@@ -265,6 +281,7 @@ nonisolated enum AttemptEnding {
     orientation: CGImagePropertyOrientation, allowIsolatedPair: Bool = false, optionalScan: Bool = false
   ) throws -> [PoseFrame]? {
     try Task.checkCancellation()
+    guard try canSample(ProcessInfo.processInfo.thermalState, optionalScan: optionalScan) else { return nil }
     let reader = try AVAssetReader(asset: asset)
     reader.timeRange = CMTimeRange(
       start: CMTime(seconds: start, preferredTimescale: 60000),
@@ -290,10 +307,9 @@ nonisolated enum AttemptEnding {
       guard time.isFinite, time >= start, time < stop else { continue }
       let slot = floor((time - start) * fps + 1e-8)
       guard slot > lastSlot else { continue }
-      // On a long read periodically let a hot phone fall back to manual trimming.
-      if optionalScan && frames.count.isMultiple(of: 16) {
-        let heat = ProcessInfo.processInfo.thermalState
-        if heat == .serious || heat == .critical { return nil }
+      if frames.count.isMultiple(of: 16) {
+        guard try canSample(ProcessInfo.processInfo.thermalState, optionalScan: optionalScan, sawPair: sawPair)
+        else { return nil }
       }
       guard let image = sample.imageBuffer else { throw PoseError.unreadableVideo }
       let frame = try trackInterruption(sawPair: sawPair) {
