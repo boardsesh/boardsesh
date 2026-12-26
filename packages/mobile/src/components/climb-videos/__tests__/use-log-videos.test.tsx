@@ -127,6 +127,7 @@ afterEach(() => {
   cleanup();
   logExtras.clear();
   goneVideos.clear();
+  postFates.renamed([...postFates.names().keys()]);
   postFates.clear();
   logUuidRefusal.forget();
 });
@@ -173,10 +174,18 @@ describe('the videos on a row of a logbook', () => {
   });
 
   it('are those of every log behind a row that stands for several', () => {
-    hear(extras('one', [myRow({ id: 'send' })]), extras('two', [myRow({ id: 'again' })], 12));
+    hear(extras('one', [myRow({ id: 'send' })]), extras('two', [myRow({ id: 'again' })]));
     clips.byLog.set('two', [saved('try')]);
     const { result } = rowOf(log('one', 'two'));
-    expect(result.current).toMatchObject({ total: 14, privateCount: 1 });
+    expect(result.current).toMatchObject({ total: 3, privateCount: 1 });
+  });
+
+  it('are counted past the end of a full list, and never when the list has them all', () => {
+    const some = (length: number) => Array.from({ length }, (_, at) => myRow({ id: `video-${at}` }));
+    // The climber's own count has the videos on a hidden copy of the log too, which opens nowhere.
+    hear(extras('one', some(1), 2), extras('nine', some(9), 12), extras('ten', some(10), 12));
+    const totals = ['one', 'nine', 'ten'].map((uuid) => rowOf(log(uuid)).result.current?.total);
+    expect(totals).toEqual([1, 9, 12]);
   });
 
   it('are never those of the log this cell showed before', () => {
@@ -214,6 +223,19 @@ describe('the videos on a row of a logbook', () => {
     act(() => goneVideos.hide(['video-1']));
     expect(result.current).toBeNull();
   });
+});
+
+it('a row leaves the other videos of this phone’s queue alone, and is not drawn again for them', () => {
+  hear(extras('one', [myRow({ id: 'send' })]));
+  const { result, drawn } = rowOf(log('one'));
+  const before = result.current;
+  drawn.mockClear();
+  for (const percent of [43, 71]) {
+    queue.posts.set('other', post({ id: 'other', percent }));
+    act(() => queue.listeners.forEach((listener) => listener()));
+  }
+  expect([ids(result.current), drawn.mock.calls.length]).toEqual([[['send'], []], 0]);
+  expect(result.current).toBe(before);
 });
 
 describe('a video in the queue of this phone, without a saved attempt', () => {
@@ -381,13 +403,37 @@ describe('a saved attempt whose post is not on the list of its log', () => {
   });
 
   it('is not called private when another phone may still have to send it', async () => {
-    clips.byLog.set('one', POSTED);
+    clips.byLog.set('one', [saved('clip', { postId: 'not-sent-yet' }), saved('try')]);
     hear(extras('one', []));
     phone.server.mockResolvedValue(null);
     const { result } = rowOf(log('one'));
     await settled();
     expect(phone.server).toHaveBeenCalledTimes(1);
     expect(result.current).toMatchObject({ total: 1, privateCount: 1, hasUncounted: true });
+  });
+
+  it('counts as the new post when its video went up again, and never as one that only this phone has', () => {
+    clips.byLog.set('one', [saved('clip', { postId: 'before' })]);
+    hear(extras('one', [myRow({ id: 'send' })]));
+    const { result } = rowOf(log('one'));
+    act(() => {
+      postFates.sentAgain('alex', new Map([['before', 'send']]));
+      goneVideos.hide(['before']);
+    });
+    expect(result.current).toMatchObject({ total: 1, privateCount: 0, hasUncounted: false });
+    act(() => goneVideos.hide(['send']));
+    expect(result.current).toMatchObject({ total: 1, privateCount: 1, posted: [] });
+  });
+
+  it('is asked about by the id its post has now', async () => {
+    clips.byLog.set('one', [saved('clip', { postId: 'before' })]);
+    postFates.sentAgain('alex', new Map([['before', 'send']]));
+    hear(extras('one', []));
+    phone.server.mockResolvedValue(myRow({ id: 'send', logUuid: 'one' }));
+    const { result } = rowOf(log('one'));
+    await settled();
+    expect(phone.server.mock.calls).toEqual([['send']]);
+    expect(result.current).toMatchObject({ total: 1, privateCount: 0, posted: [{ id: 'send' }] });
   });
 
   it('is on the row of the log its post is on, and on no other', async () => {

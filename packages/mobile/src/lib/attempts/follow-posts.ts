@@ -5,13 +5,31 @@ import type { Archive } from './archive';
 import { parseRow } from './catalog';
 import { archiveRevision, subscribeArchive } from './changes';
 
-/** What a post is called now, by each id it had before. One that was taken back has no name any more. */
+/** What a post is called now, by each id it had before. One that is being taken back is no name for another. */
 const newNames = (posts: Posts): ReadonlyMap<string, string> =>
   new Map(
     posts.flatMap(({ id, stage, earlierIds }) =>
       stage.kind === 'stopping' ? [] : earlierIds.map((earlier) => [earlier, id] as const),
     ),
   );
+
+/**
+ * Remembers what this phone sent, and under which new id. It does so without the library: that one can fail to open
+ * for as long as the queue still knows. Returns the way to stop.
+ */
+export function rememberPosts(): () => void {
+  const remember = () => {
+    const { posts } = videoPosts.getState();
+    if (posts.length === 0) {
+      return;
+    }
+    postFates.sentHere(posts.map(({ id }) => id));
+    // The queue only ever has the posts of one account.
+    postFates.sentAgain(posts[0].owner, newNames(posts));
+  };
+  remember();
+  return videoPosts.subscribe(remember);
+}
 
 async function renamePosts(archive: Archive, names: ReadonlyMap<string, string>): Promise<void> {
   const earlier = [...names.keys()];
@@ -40,22 +58,23 @@ async function renamePosts(archive: Archive, names: ReadonlyMap<string, string>)
 
 /**
  * A video that has to go up again gets a new id, and its saved attempt goes by the old one. This gives the attempt
- * the new one. The queue keeps the old ids with the post, so it also happens after a restart in between. Returns
- * the way to stop.
+ * the new one. What still has to be done is kept on the phone, so it also happens after a restart, a sign-out, or a
+ * library that couldn't be written to until long after the video was live. Returns the way to stop.
  */
 export function followPosts(archive: Archive): () => void {
   let done = '';
   let isBusy = false;
   const follow = () => {
-    const posts = videoPosts.getState().posts.filter(({ owner }) => owner === archive.owner);
-    if (posts.length === 0 || !archive.current()) {
+    const names = postFates.newNames(archive.owner);
+    if (names.size === 0 || isBusy || !archive.current()) {
       return;
     }
-    postFates.sentHere(posts.map(({ id }) => id));
-    const names = newNames(posts);
+    // An attempt gets the id of its post just after the post is queued, so a name is needed for that long.
+    const queued = new Set(videoPosts.getState().posts.map(({ id }) => id));
+    const settled = [...names].flatMap(([earlier, id]) => (queued.has(id) ? [] : [earlier]));
     // The queue tells about every percent. There is only something to do after another name or another attempt.
-    const now = `${archiveRevision()} ${[...names].join(' ')}`;
-    if (names.size === 0 || isBusy || now === done) {
+    const now = `${archiveRevision()} ${[...names].join(' ')} ${settled.join(' ')}`;
+    if (now === done) {
       return;
     }
     isBusy = true;
@@ -63,6 +82,7 @@ export function followPosts(archive: Archive): () => void {
       () => {
         isBusy = false;
         done = now;
+        postFates.renamed(settled);
         follow();
       },
       () => {

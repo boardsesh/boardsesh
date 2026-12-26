@@ -49,3 +49,4 @@ export * from './cnc-packs';
 export * from './directory-reports';
 export * from './logbook-sessions';
 export * from './gym-picks';
+export * from './log-extras';

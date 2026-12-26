@@ -1,7 +1,7 @@
 import { and, count, desc, eq, inArray, isNotNull, lte, or, sql } from 'drizzle-orm';
 import { climbVideoListedCondition, climbVideoLogCondition, climbVideoOnLogCondition } from '@boardsesh/db/queries';
 import { boardseshTicks as logs, hostedBetaVideos as videos } from '@boardsesh/db/schema';
-import type { ConnectionContext } from '@boardsesh/shared-schema';
+import { LOG_EXTRAS_VIDEO_LIMIT, type ConnectionContext } from '@boardsesh/shared-schema';
 import type { ClimbVideo, LogExtras } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
 import { audiencesOfOwnLogs } from '../../../services/content-audience';
@@ -15,7 +15,6 @@ import { LogUuidsSchema } from './input';
 import { listVideos } from './list';
 
 const ASKS_A_MINUTE = 300;
-const VIDEOS_PER_LOG = 10;
 
 /**
  * Everything the climber posted on these logs of theirs, in any state. The app says this
@@ -58,7 +57,11 @@ async function findNewest(logUuids: string[], viewerId: string | null) {
     .innerJoin(logs, climbVideoLogCondition(viewerId))
     .where(and(inArray(videos.tickUuid, logUuids), climbVideoListedCondition(viewerId)))
     .as('ranked');
-  return db.select().from(ranked).where(lte(ranked.place, VIDEOS_PER_LOG)).orderBy(ranked.logUuid, ranked.place);
+  return db
+    .select()
+    .from(ranked)
+    .where(lte(ranked.place, LOG_EXTRAS_VIDEO_LIMIT))
+    .orderBy(ranked.logUuid, ranked.place);
 }
 
 export const logExtrasQueries = {

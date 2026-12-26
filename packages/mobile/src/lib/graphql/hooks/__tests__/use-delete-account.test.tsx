@@ -37,6 +37,9 @@ vi.mock('../../../signup-conversion', () => ({ forgetSignupConversion: forgetSig
 const forgetDeviceTokenMock = vi.hoisted(() => vi.fn(async (_userId: string): Promise<void> => {}));
 vi.mock('../../../device-token-store', () => ({ forgetDeviceTokenForAccount: forgetDeviceTokenMock }));
 
+const forgetPostsMock = vi.hoisted(() => vi.fn());
+vi.mock('../../../climb-videos/post-fates', () => ({ postFates: { forgetAccount: forgetPostsMock } }));
+
 import { useDeleteAccountInfo, useDeleteAccount } from '../use-delete-account';
 
 function makeWrapper(onMutate?: () => Promise<void>) {
@@ -58,6 +61,7 @@ beforeEach(() => {
   credentials.browserOwner = null;
   forgetSignupConversionMock.mockReset().mockResolvedValue(undefined);
   forgetDeviceTokenMock.mockReset().mockResolvedValue(undefined);
+  forgetPostsMock.mockReset();
 });
 
 function tokenFor(userId: string): string {
@@ -143,6 +147,7 @@ describe('useDeleteAccount', () => {
     await result.current.mutateAsync({ credentialGeneration: 1, input: { removeSetterName: false } });
 
     expect(forgetDeviceTokenMock).toHaveBeenCalledExactlyOnceWith(userId);
+    expect(forgetPostsMock).toHaveBeenCalledExactlyOnceWith(userId);
   });
 
   it('keeps the device token when the server did not delete the account', async () => {
@@ -154,6 +159,7 @@ describe('useDeleteAccount', () => {
     await result.current.mutateAsync({ credentialGeneration: 1, input: { removeSetterName: false } });
 
     expect(forgetDeviceTokenMock).not.toHaveBeenCalled();
+    expect(forgetPostsMock).not.toHaveBeenCalled();
   });
 
   it('retains the account marker when the mutation returns false', async () => {

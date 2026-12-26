@@ -43,6 +43,8 @@ type VideosToJoin = {
   isAnswered: boolean;
   /** Their saved attempts. Only for the climber's own logs. */
   clips?: readonly Attempt[];
+  /** What a post is called now, by an old id that an attempt may still go by. */
+  names?: ReadonlyMap<string, string>;
   /** This phone's queue. One of a saved attempt is on the log of that attempt. */
   posts?: readonly PostView[];
   /** What became of the posts that are not in `rows`, as far as anybody knows. */
@@ -53,9 +55,14 @@ type VideosToJoin = {
 };
 
 const NO_CLIPS: readonly Attempt[] = [];
+const NO_NAMES: ReadonlyMap<string, string> = new Map();
 const NO_POSTS: readonly PostView[] = [];
 const NO_FATES: readonly PostFate[] = [];
 const PEEKING = 2;
+
+/** The video a saved attempt was posted as, by the id that it has now. */
+export const postOf = ({ postId }: Pick<Attempt, 'postId'>, names: ReadonlyMap<string, string>): string | null =>
+  postId === null ? null : (names.get(postId) ?? postId);
 
 /** A video next to a log is by the climber of that log, or it is not shown there. */
 export const isBy = ({ climber }: ClimbVideo, userId: string | null): boolean => climber.id === userId;
@@ -75,6 +82,7 @@ export function joinLogVideos({
   logs,
   isAnswered,
   clips = NO_CLIPS,
+  names = NO_NAMES,
   posts = NO_POSTS,
   fates = NO_FATES,
   gone,
@@ -105,8 +113,9 @@ export function joinLogVideos({
   const posted = [...shown.filter(isLive), ...shown.filter((video) => !isLive(video))];
   const postedIds = new Set(posted.map(({ id }) => id));
 
-  const notPosted = isOwn ? clips.filter(({ postId }) => postId === null || !postedIds.has(postId)) : NO_CLIPS;
-  const isPrivate = ({ postId }: Attempt) => postId === null || goneIds.has(postId);
+  const isIn = (videos: ReadonlySet<string>, clip: Attempt) => videos.has(postOf(clip, names) ?? '');
+  const notPosted = isOwn ? clips.filter((clip) => !isIn(postedIds, clip)) : NO_CLIPS;
+  const isPrivate = (clip: Attempt) => clip.postId === null || isIn(goneIds, clip);
   // Once the server has said what is on this log, a post that isn't there may be on another one. Its attempt must
   // not count on both, and nobody may read here that it is private.
   const saved = notPosted

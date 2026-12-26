@@ -895,7 +895,7 @@ thread.
 | Saved attempts by log, read once after each change to the library | `lib/attempts/log-clips.ts` |
 | Joining posted videos, saved attempts and the queue. Pure | `lib/climb-videos/log-videos.ts` |
 | What became of a post that is missing from a list | `lib/climb-videos/post-fates.ts`, `post-proofs.ts`, `ask-own-post.ts` |
-| Giving a saved attempt the new id of its post | `lib/attempts/follow-posts.ts` |
+| Giving a saved attempt the new id of its post | `lib/attempts/follow-posts.ts`, `lib/climb-videos/post-names.ts` |
 | The videos of one row | `components/climb-videos/use-log-videos.ts` |
 | The picture, its tap, and what the tap opens | `LogVideoPicture.tsx`, `LogVideoThumb.tsx`, `open-log-videos.ts` next to it |
 
@@ -907,7 +907,8 @@ thread.
   was removed, or the server doesn't have it any more (a climber gets their own in every state). That last one counts
   only for a video that this phone saw on Boardsesh or sent itself, or that the server still doesn't have 30 days after
   it first said so. Another phone with the same personal folder can know the id of a post that isn't sent yet. The
-  proof is kept on the phone (`post-proofs.ts`) until the climber signs out.
+  proof is kept on the phone (`post-proofs.ts`), also after a sign-out: that one takes back what was still on its way,
+  while the saved attempt stays. It is a list of ids and says nothing about who or what is in a video.
 - **Until a post is known to be gone** its attempt isn't counted and has no lock, a tap on the row's picture opens My
   attempts, where it is, and a row with nothing else has no picture. Nothing is asked about a post that this phone is
   still sending. An answer is kept in memory for 15 minutes. A question that failed is asked again when a list comes in
@@ -917,8 +918,13 @@ thread.
   The queue keeps a post until the app restarts, so once the server has said which log a video is on, that counts. One
   that waits for the server to pick a log is on no row yet.
 - **A post under a new id.** An upload that expired, or **Try again** after our own failure, goes up under a new id. The
-  queue keeps the ids before it with the post (`earlierIds`), and `follow-posts.ts` gives the saved attempt the new one,
-  also after a restart in between.
+  queue keeps the ids before it with the post (`earlierIds`), and `follow-posts.ts` gives the saved attempt the new one.
+  `post-names.ts` keeps "old id, new id" on the phone until that is done, for at most 500 posts. So it also happens
+  after a restart, a sign-out, or once the queue forgot the live video. Until then everything on the phone reads the
+  attempt by the new id. The queue takes the old one off the screens, and that says nothing about the video. Each pair
+  has the id of its account with it, so deleting the account on this phone drops them.
+- **The number.** `videoCount` only adds to what the list has when the list is full (10 videos). For the climber it
+  counts what deleting the log would take, with the videos on a hidden copy of it, and those open nowhere.
 - **Who sees what.** On their own log a climber sees every video of theirs, whoever else may watch it, and their
   saved attempts. On somebody else's log there are only live videos, and only those that the server gives to this viewer.
 - **The tap.** With posted videos alone the player opens: this log's first, then the climber's videos that come after

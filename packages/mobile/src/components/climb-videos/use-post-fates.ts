@@ -49,8 +49,12 @@ export function usePostFates(missingIds: readonly string[], isOn: boolean): read
   return useStoreList(ids.length > 0 ? postFates.subscribe : never, () => ids.flatMap((id) => postFates.get(id) ?? []));
 }
 
+/** What a post is called now, by each old id that a saved attempt may still go by. */
+export const usePostNames = () => useSyncExternalStore(postFates.subscribe, postFates.names, postFates.names);
+
 /** Whether this phone knows that what was posted is not on Boardsesh any more: then only the attempt is left. */
-export function isPostGone(id: string): boolean {
+export function isPostGone(postId: string): boolean {
+  const id = postFates.names().get(postId) ?? postId;
   const queued = postViews.byId(id)?.status;
   if (goneVideos.get().has(id) || (queued?.kind === 'failed' && queued.reason === 'removed')) {
     return true;

@@ -1,10 +1,11 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import type { PrivacyAudience } from '@boardsesh/graphql/operations/privacy';
+import { LOG_EXTRAS_VIDEO_LIMIT } from '@boardsesh/shared-schema';
 import { useStoreList } from '../../hooks/use-store-list';
 import { logClips } from '../../lib/attempts/log-clips';
 import { goneVideos, isHidden } from '../../lib/climb-videos/gone-videos';
 import { logExtras, type LogExtras } from '../../lib/climb-videos/log-extras';
-import { isBy, joinLogVideos, type LogVideos } from '../../lib/climb-videos/log-videos';
+import { isBy, joinLogVideos, postOf, type LogVideos } from '../../lib/climb-videos/log-videos';
 import { postFates } from '../../lib/climb-videos/post-fates';
 import { shownRow } from '../../lib/climb-videos/shown-video';
 import { logUuidRefusal } from '../../lib/climb-videos/server-refuses';
@@ -16,7 +17,7 @@ import { useClimbVideoAccess } from '../video-post/use-climb-video-access';
 import type { LogbookGroupUnit } from '../you/logbook-list-rows';
 import { useHostedOnClimb } from './use-hosted-on-climb';
 import { useLogExtras } from './use-log-extras';
-import { toPosts, usePostFates } from './use-post-fates';
+import { toPosts, usePostFates, usePostNames } from './use-post-fates';
 import { useRowLogs } from './use-row-logs';
 
 /**
@@ -39,6 +40,13 @@ export function useLogPictures(viewerIsOwner: boolean): LogPictures {
 
 const NO_ROWS: readonly ClimbVideo[] = [];
 const never = () => () => {};
+
+/**
+ * How many videos of a log are past the end of its list. Only a full list can have an end: for the climber the
+ * count also has videos that no row shows, such as those on a hidden copy of the log.
+ */
+const leftOut = ({ videoCount, videos }: LogExtras) =>
+  videos.length < LOG_EXTRAS_VIDEO_LIMIT ? 0 : Math.max(0, videoCount - videos.length);
 
 type FromServer = {
   rows: readonly ClimbVideo[];
@@ -67,9 +75,10 @@ function useJoined(
   const clips = useStoreList(isMine ? logClips.subscribe : never, () =>
     isMine ? logs.flatMap((uuid) => logClips.of(uuid)) : [],
   );
+  const names = usePostNames();
   const ids = useMemo(
-    () => new Set([...rows.map(({ id }) => id), ...clips.flatMap(({ postId }) => postId ?? [])]),
-    [rows, clips],
+    () => new Set([...rows.map(({ id }) => id), ...clips.flatMap((clip) => postOf(clip, names) ?? [])]),
+    [rows, clips, names],
   );
   // The one place that says which posts of the queue are of this row: by their id, or by the log they are on.
   const isOfThisRow = (post: PostView) => {
@@ -84,8 +93,8 @@ function useJoined(
   const gone = useSyncExternalStore(goneVideos.subscribe, goneVideos.get, goneVideos.get);
   const fates = usePostFates(missing, isMine && isAnswered);
   return useMemo(
-    () => joinLogVideos({ rows, notSent, logs, isAnswered, clips, posts, fates, gone, isOwn, audience }),
-    [rows, notSent, logs, isAnswered, clips, posts, fates, gone, isOwn, audience],
+    () => joinLogVideos({ rows, notSent, logs, isAnswered, clips, names, posts, fates, gone, isOwn, audience }),
+    [rows, notSent, logs, isAnswered, clips, names, posts, fates, gone, isOwn, audience],
   );
 }
 
@@ -110,7 +119,7 @@ export function useLogbookRowVideos(
   const fromServer = useMemo(
     () => ({
       rows: extras.flatMap(({ videos }) => videos),
-      notSent: extras.reduce((sum, { videoCount, videos }) => sum + Math.max(0, videoCount - videos.length), 0),
+      notSent: extras.reduce((sum, each) => sum + leftOut(each), 0),
       isAnswered: isAsked && extras.length === logs.length,
       audience: sharedAudience(extras.filter(({ videos }) => videos.length > 0)),
     }),

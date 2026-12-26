@@ -51,7 +51,7 @@ export function clearAccountScopedCaches(): void {
   videoLikes.clear();
   // The videos, likes and comments on logs this account could read.
   logExtras.clear();
-  // What became of the videos this account posted.
+  // What the server said about the videos this account posted.
   postFates.clear();
   // Which comments this account reported, and how many are left on a video after that.
   goneComments.clear();
