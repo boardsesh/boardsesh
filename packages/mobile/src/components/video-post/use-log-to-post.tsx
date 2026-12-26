@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { randomUUID } from 'expo-crypto';
+import type { PrivacyPublicationInput } from '@boardsesh/graphql/operations/privacy';
 import { tickTimeMs } from '@boardsesh/profile-stats';
 import { useDeferredSheetData } from '../../hooks/use-deferred-sheet-data';
 import { nowMs } from '../../lib/clock';
@@ -67,6 +68,14 @@ export type LogToPost = {
   sheet: ReactNode;
 };
 
+/** Who they said could see a new log. Null for a log that was there, or when there was nothing to choose. */
+function audienceChosenFor(before: ApprovedLog | null): PrivacyPublicationInput | null {
+  if (before?.uuid !== null || before.audience === 'unknown' || before.privacyRevision === null) {
+    return null;
+  }
+  return { audience: before.audience, privacyRevision: before.privacyRevision };
+}
+
 /**
  * The log that a new video goes on: a good guess until the climber says otherwise. One of a `selection` is
  * posted later, together with others, so there every video says which log it goes on: nothing is left to the
@@ -124,7 +133,9 @@ export function useLogToPost(
   const asLogged = useMemo(() => targetAt(target, { angle, isMirror }), [target, angle, isMirror]);
 
   const { data: account } = usePrivacySettings();
-  const privacy = usePublicationAudience(newUuid);
+  // With the settings of back then: when those changed since, they have to choose again.
+  const [chosenAudience] = useState(() => audienceChosenFor(before));
+  const privacy = usePublicationAudience(newUuid, true, chosenAudience);
   const ofLog = useLogAudience(chosen ?? null, saved);
   const ofNewLog = (): LogAudience => {
     if (!account) {
@@ -174,18 +185,8 @@ export function useLogToPost(
       settle: () => settle(null),
     };
   };
-  const reopen = () => {
-    // Otherwise the settings changed, and then who can see it has to be chosen again.
-    if (before?.uuid === null && before.privacyRevision === privacy.publication?.privacyRevision) {
-      const { audience: chosenBefore } = before;
-      if (chosenBefore !== 'unknown') {
-        privacy.chooseAudience(chosenBefore);
-      }
-    }
-  };
-  const latest = useRef({ pinTo, begin, approve, reopen });
-  latest.current = { pinTo, begin, approve, reopen };
-  useEffect(() => latest.current.reopen(), []);
+  const latest = useRef({ pinTo, begin, approve });
+  latest.current = { pinTo, begin, approve };
   useEffect(() => {
     // One that is still being saved gets another name in a moment.
     if (isHeld && (!pinned || isPinnedToGone) && !isNameless) {

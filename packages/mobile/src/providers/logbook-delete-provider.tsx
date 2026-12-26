@@ -98,6 +98,8 @@ export function LogbookDeleteProvider({ children }: { children: ReactNode }) {
       if (freshUuids.length === 0) {
         return false;
       }
+      let underWay = 0;
+      let isVideoListOld = false;
       const tasks = freshUuids.map((uuid) => {
         const task: PendingDelete = {
           ...shared,
@@ -112,6 +114,7 @@ export function LogbookDeleteProvider({ children }: { children: ReactNode }) {
               return;
             }
             task.executing = true;
+            underWay += 1;
             setOffer((current) => (current?.tasks.includes(task) ? null : current));
             void transportRef
               .current(task.withVideos ? { uuid: task.uuid, withVideos: true } : task.uuid)
@@ -123,7 +126,7 @@ export function LogbookDeleteProvider({ children }: { children: ReactNode }) {
                   forgetEndedWorkoutTick(task.uuid, nowMs());
                   videoLogs.forgetLog(task.uuid);
                   // Its videos are gone too, or on another log now.
-                  refreshVideoLists(queryClient);
+                  isVideoListOld = true;
                   // UI callbacks belong to the originating scope; the provider's mutation
                   // cache bookkeeping already ran before this promise settled.
                   if (task.scope === scopeRef.current) {
@@ -142,7 +145,15 @@ export function LogbookDeleteProvider({ children }: { children: ReactNode }) {
                   }
                 },
               )
-              .finally(() => retire(task))
+              .finally(() => {
+                underWay -= 1;
+                // Every list on the phone, so once for all of them.
+                if (underWay === 0 && isVideoListOld) {
+                  isVideoListOld = false;
+                  refreshVideoLists(queryClient);
+                }
+                retire(task);
+              })
               .catch(() => {});
           }, LOGBOOK_DELETE_UNDO_MS),
         };

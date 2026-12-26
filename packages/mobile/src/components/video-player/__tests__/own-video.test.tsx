@@ -344,6 +344,11 @@ describe('who can watch their own', () => {
     expect(climbName.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('is for the climber, not for an admin who looks at a report', async () => {
+    await open(live(), { climb, board, review: { askForLinks: async () => ({}) as never } });
+    expect(text()).not.toContain('Only you');
+  });
+
   it('is not on the video when everyone can', async () => {
     app.audiences.clear();
     await open(live());

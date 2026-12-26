@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import type { Attempt } from '../../../lib/attempts/types';
 import { approvedLog, archive, clip, phone, Saved, tap } from './send-batch-harness';
 import { fakeOpenings } from '../../../lib/attempts/__tests__/fake-opening';
 import { versionText } from '../../../lib/attempts/__tests__/linked-phone';
@@ -83,13 +84,31 @@ describe('a send that stays in their own photos', () => {
     await act(async () => tap('Post selected (1)'));
     const isLogGood = () => batch?.isLogGood(batch.selected[0]);
     expect(isLogGood()).toBe(true);
+    const without: Attempt[] = [{ ...linked, link: 'gone', local: false }];
+    asked.view.rerender(<Saved clips={without} />);
+    expect(isLogGood()).toBe(true);
+    // Whatever else goes wrong then isn't about its log.
+    act(() => batch?.onSkipped('far', 'other'));
+    expect(screen.getByText(/^Skipped\. Check/)).toBeTruthy();
     phone.gone = ['log-far'];
-    asked.view.rerender(<Saved clips={[{ ...linked, link: 'gone', local: false }]} />);
+    asked.view.rerender(<Saved clips={without} />);
     expect(isLogGood()).toBe(false);
     act(() => batch?.onSkipped('far', { words: 'The log is full' }));
     expect(screen.getByText('The log is full')).toBeTruthy();
     await act(async () => cutting.resolve());
     expect(screen.getByText('The log is full')).toBeTruthy();
+  });
+
+  it('is not posted on a log that nothing is known about', async () => {
+    const asked = setUp();
+    await approve(asked);
+    await act(async () => tap('Post selected (1)'));
+    const [{ selected, isLogGood, onQueued }] = phone.queue.mock.calls[0];
+    expect(isLogGood(selected[0])).toBe(true);
+    const on = await selected[0].log.settle();
+    // Added to the queue, so its log is not followed any more.
+    act(() => onQueued({ ...selected[0], on, postId: 'sent', queueUri: 'kept' }));
+    expect(isLogGood(selected[0])).toBe(false);
   });
 
   it('takes an approved one off the screen when its video is gone before anything was posted', async () => {

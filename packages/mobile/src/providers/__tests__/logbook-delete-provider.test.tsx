@@ -113,6 +113,32 @@ describe('persistent logbook delete Undo', () => {
     expect(state.refreshed).toHaveBeenCalledWith('the client');
   });
 
+  it('refreshes the video lists once for the lot: after the last one, also when that one fails', async () => {
+    const answers: { yes: (value: boolean) => void; no: (error: Error) => void }[] = [];
+    state.mutation.mockImplementation(() => new Promise((yes, no) => answers.push({ yes, no })));
+    render(
+      <LogbookDeleteProvider>
+        <Route />
+      </LogbookDeleteProvider>,
+    );
+    const deleteLot = async (...uuids: string[]) => {
+      act(() => {
+        actions.scheduleDelete({ originScope: 'account:board', uuids, method: 'swipe' });
+      });
+      await act(() => vi.advanceTimersByTimeAsync(LOGBOOK_DELETE_UNDO_MS));
+      return answers.splice(0);
+    };
+    const [one, two, three] = await deleteLot('one', 'two', 'three');
+    await act(async () => one.yes(true));
+    await act(async () => two.yes(true));
+    expect(state.refreshed).not.toHaveBeenCalled();
+    await act(async () => three.no(new Error('offline')));
+    expect(state.refreshed).toHaveBeenCalledExactlyOnceWith('the client');
+    const [none] = await deleteLot('none');
+    await act(async () => none.no(new Error('offline')));
+    expect(state.refreshed).toHaveBeenCalledTimes(1);
+  });
+
   it('lets go of the videos on a log once the delete lands, and only then', async () => {
     const onLogs = () => ['one', 'two'].map(videoLogs.logOf);
     videoLogs.learn([

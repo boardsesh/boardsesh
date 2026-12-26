@@ -601,8 +601,8 @@ posted video for its current status.
   5. **New log**.
 
   A tap opens **Which log?** with the climber's logs here. The climb then goes up at the angle and the way round of that
-  log, not of the board now. While the logbook hasn't loaded the row says "We’ll put it on the log that fits.", the video
-  goes up without a log, and the server finds it. A log they came from that the server says is gone doesn't count. The
+  log, not of the board now. While the logbook hasn't loaded the row says "We’ll put it on the log that fits. Without
+  one, your privacy settings decide who can watch.", the video goes up without a log, and the server finds it. A log they came from that the server says is gone doesn't count. The
   phone asks, because its own logbook can be older than the list they came from. A log that is still being saved has a name (`temp-…`) that only the
   phone knows, so Post waits for that.
 - **A new log** has **Flash · Sent · Attempt** and the number of tries, and starts at Sent in 1. Post saves it, offline too,
@@ -619,11 +619,15 @@ posted video for its current status.
   the server refuses it later, only the climber can watch the video. **On its way** and the player get who can watch from the
   server (`useVideoAudience()`), say "Only you" until it's on a log, and look again every 10 seconds.
   When this phone knows that the log was refused, or ran out of tries (`useIsLogRefused()`), they say that the log didn't
-  save and point at **Change log**. The log itself stays under Sync issues in Settings. The phone never throws away a log it
+  save and point at **Change log**. The server keeps the name of a log that isn't there to itself, so after a restart
+  nobody can say which one it was, and they only say "Only you until it's on a log".
+  The player asks for the page on screen only. The log itself stays under Sync issues in Settings. The phone never throws away a log it
   hasn't sent, except when the account signs out. Then the video still says "Only you", and **Change log** is there too.
 - **What is on the page is what is posted.** Once they chose anything there, or tapped Post, a logbook that comes in no
   longer changes the log or who can watch (`pin` and `begin` in `use-log-to-post.tsx`). When the privacy settings change
-  after that they have to choose who can see a new log again.
+  after that they have to choose who can see a new log again, also when they come back to a video of a selection. **Post
+  selected** asks the server who can see each log right before its question. A log that opens up after the yes keeps its
+  video back until they say yes again, and the others go on.
 - **Who can watch** is who can see the log: the two share one setting. The header says it in short and
   the card in full (`audienceOf()`), and a tap opens the app's own picker. For a log that is there it changes that log. For a new one it
   goes along with the save itself, so the log never is open for a moment. A climb that isn't public and a

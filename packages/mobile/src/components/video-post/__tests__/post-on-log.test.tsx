@@ -69,7 +69,9 @@ describe('a video of a climb they logged', () => {
   it('has nothing to pick, and lets the server find the log, before the logbook is there', async () => {
     Object.assign(phone, { logbook: [], fetched: new Set() });
     await open(2.5);
-    expect(row()).toBe('Your logbookWe’ll put it on the log that fits.');
+    expect(row()).toBe(
+      'Your logbookWe’ll put it on the log that fits. Without one, your privacy settings decide who can watch.',
+    );
     expect(who()).toMatch(/^Whoever can see your log can watch this on The Slab\./);
     expect(bar()).toBe('V3 · 40°');
     await tap('Post');
