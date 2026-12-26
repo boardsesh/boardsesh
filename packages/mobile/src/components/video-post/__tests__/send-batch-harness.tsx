@@ -14,6 +14,7 @@ import { useSavedPosts } from '../use-saved-posts';
 // this before anything of the app: it is what puts the stand-ins in place.
 
 type List = { data: Attempt[]; ListHeaderComponent: ReactNode; renderItem: (props: { item: Attempt }) => ReactNode };
+type Answers = { audience?: PrivacyAudience; isGone: boolean }[];
 const { phone } = vi.hoisted(() => ({
   phone: {
     focused: true,
@@ -33,8 +34,8 @@ const { phone } = vi.hoisted(() => ({
     audiences: {} as Record<string, PrivacyAudience>,
     gone: [] as string[],
     /** What the server says when it is asked once more. The same, unless a test says otherwise. */
-    asksAgain: async (_uuids: readonly string[], _signal: AbortSignal): Promise<void> => {},
-    answers: new Map<string, { audience?: PrivacyAudience; isGone: boolean }[]>(),
+    asksAgain: async (_uuids: readonly string[], _signal: AbortSignal): Promise<Answers | void> => {},
+    answers: new Map<string, Answers>(),
     list: vi.fn<(data: Attempt[], renderItem: List['renderItem']) => void>(),
   },
 }));
@@ -112,8 +113,8 @@ vi.mock('../../../lib/graphql/hooks/use-resource-privacy', () => ({
     return phone.answers.get(key);
   },
   useAskContentAudiences: () => async (uuids: readonly string[], signal: AbortSignal) => {
-    await phone.asksAgain(uuids, signal);
-    return uuids.map((uuid) => ({ audience: phone.audiences[uuid], isGone: phone.gone.includes(uuid) }));
+    const said = await phone.asksAgain(uuids, signal);
+    return said ?? uuids.map((uuid) => ({ audience: phone.audiences[uuid], isGone: phone.gone.includes(uuid) }));
   },
 }));
 vi.mock('../../../lib/video-post/send-batch', async (importOriginal) => ({

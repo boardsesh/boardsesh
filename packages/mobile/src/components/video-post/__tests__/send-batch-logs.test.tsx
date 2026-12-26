@@ -74,6 +74,26 @@ describe('who can watch', () => {
     expect([phone.confirm.mock.calls, phone.queue.mock.calls]).toEqual([[], []]);
   });
 
+  it('says on the cards at once that their logs are gone when that leaves nothing to ask', async () => {
+    const page = open();
+    select();
+    select(1);
+    const logLines = () => screen.queryAllByText(/Its log or your privacy settings changed/);
+    // The cards go by the last answer until the server is asked for them as well.
+    phone.asksAgain = async (uuids) => uuids.map(() => ({ isGone: true }));
+    expect(logLines()).toHaveLength(0);
+    await act(async () => tap('Post selected (2)'));
+    expect(logLines()).toHaveLength(2);
+    expect([phone.confirm.mock.calls, phone.queue.mock.calls]).toEqual([[], []]);
+    phone.gone = ['log-a', 'log-b'];
+    page.rerender(<Saved />);
+    expect(screen.getByText('Post selected (0)')).toBeTruthy();
+    expect(logLines()).toHaveLength(2);
+    // Another log settles it.
+    select(0, { uuid: 'another' });
+    expect(logLines()).toHaveLength(1);
+  });
+
   it('is no question any more when they stop it while the server is asked', async () => {
     open();
     select();
@@ -113,6 +133,27 @@ describe('who can watch', () => {
     expect(screen.getAllByText(/Its log or your privacy settings changed/)).toHaveLength(1);
     expect(screen.queryByText(/^Skipped\. Check/)).toBeNull();
     expect(await question(2)).toEqual(['Everyone can watch: Mountain a', 'Only you can watch: Mountain b']);
+  });
+
+  const words = 'Your log didn’t save.';
+  it.each([
+    ['its log', 'other', 'public', /Its log or your privacy settings changed/],
+    ['something else', 'other', 'only_me', /^Skipped\. Check/],
+    ['an edit in their photos, whatever its log did', 'changed', 'public', /changed in your photos/],
+    ['its log in the words of the server', { words }, 'public', words],
+  ] as const)('is only why a video was skipped when it was: %s', async (_why, reason, now, line) => {
+    phone.audiences = { 'log-a': 'only_me' };
+    const page = open();
+    select();
+    const adding = Promise.withResolvers<void>();
+    phone.queue.mockReturnValueOnce(adding.promise);
+    await act(async () => tap('Post selected (1)'));
+    phone.audiences = { 'log-a': now };
+    page.rerender(<Saved />);
+    act(() => phone.queue.mock.calls[0][0].onSkipped('a', reason));
+    const lines = screen.getAllByText(/^Skipped\. Check|changed in your photos|Its log or your|Your log didn/);
+    expect(lines).toEqual([screen.getByText(line)]);
+    await act(async () => adding.resolve());
   });
 
   it.each([

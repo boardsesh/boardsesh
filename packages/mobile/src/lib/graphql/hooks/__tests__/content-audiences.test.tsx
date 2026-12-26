@@ -4,7 +4,13 @@ import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const phone = vi.hoisted(() => ({ settings: {}, asked: [] as string[], offline: false, audience: 'only_me' }));
+const phone = vi.hoisted(() => ({
+  settings: {},
+  asked: [] as string[],
+  offline: false,
+  audience: 'only_me',
+  gone: ['gone'],
+}));
 vi.mock('../../client', () => ({ getHttpClient: () => ({}) }));
 vi.mock('../../../connectivity/connectivity-store', () => ({
   getConnectivitySnapshot: () => ({ effectiveOffline: phone.offline }),
@@ -16,8 +22,9 @@ vi.mock('../use-privacy', () => ({ usePrivacySettings: () => ({ data: phone.sett
 vi.mock('../../content-audience', () => ({
   contentAudience: async (_type: string, id: string) => {
     phone.asked.push(id);
-    if (id === 'gone' || id === 'broken') {
-      const code = id === 'gone' ? 'NOT_FOUND' : 'INTERNAL_SERVER_ERROR';
+    const isGone = phone.gone.includes(id);
+    if (isGone || id === 'broken') {
+      const code = isGone ? 'NOT_FOUND' : 'INTERNAL_SERVER_ERROR';
       throw Object.assign(new Error('no'), { response: { errors: [{ message: 'no', extensions: { code } }] } });
     }
     return { audience: phone.audience, canEdit: true };
@@ -37,6 +44,7 @@ beforeEach(() => {
     asked: [],
     offline: false,
     audience: 'only_me',
+    gone: ['gone'],
   });
 });
 
@@ -85,6 +93,15 @@ describe('asking once more', () => {
       { audience: undefined, isGone: true },
     ]);
     await waitFor(() => expect(result.current.seen[0].audience).toBe('public'));
+  });
+
+  it('has whoever shows a log hear that it is gone as well', async () => {
+    client.setDefaultOptions({ queries: { retry: false, staleTime: Infinity } });
+    const result = both();
+    await waitFor(() => expect(result.current.seen[0].audience).toBe('only_me'));
+    phone.gone = ['mine'];
+    expect(await result.current.ask(['mine'], signal)).toEqual([{ audience: undefined, isGone: true }]);
+    await waitFor(() => expect(result.current.seen[0].isGone).toBe(true));
   });
 
   it('goes by the last answer when the server has none, and does not wait for a signal', async () => {

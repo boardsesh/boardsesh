@@ -237,6 +237,9 @@ export function SendBatch({ archive, clips, onClose }: Props) {
         return [{ ...item, log: { ...log, audience: now.audience } }];
       });
       if (!asked.length) {
+        // There is no question to show. The cards hear it from the server later, and the tap wants an answer now.
+        const words = t('sendBatch.logChanged');
+        setSkipped((before) => new Map([...before, ...ready.map(({ attempt }) => [attempt.id, { words }] as const)]));
         return;
       }
       const yes = await confirm({
