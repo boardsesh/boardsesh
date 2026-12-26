@@ -56,8 +56,8 @@ for Back. Playlist and setter links have equivalent aliases into Discover.
 
 Long gym links open in the browser. The iOS association excludes `/gym/*`.
 Android's www associations include boards, playlists, joins, workouts and previews.
-Direct opening of bse.sh links is [deferred](../operations/public-share-links.md).
-The short-link resolver uses the gym UUID for in-app navigation.
+The separate bse.sh associations open supported public shares in new native builds.
+Short gym links use the gym UUID to open the correct screen.
 
 ## Web metadata and compatibility
 

@@ -114,7 +114,7 @@ export function referralUrl(name: string, shortLinks = false) {
 }
 
 export function parseReferralUrl(url: string): string | null {
-  const match = /^https:\/\/(?:www\.boardsesh\.com|bse\.sh)\/r\/([a-z0-9]{1,32})(?:[?#].*)?$/i.exec(url);
+  const match = /^https:\/\/(?:www\.boardsesh\.com|bse\.sh)\/r\/([a-z0-9]{1,32})\/?(?:[?#].*)?$/i.exec(url);
   return match ? match[1].toLowerCase() : null;
 }
 
