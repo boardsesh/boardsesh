@@ -1344,6 +1344,7 @@
     },
     "remove": {
       "action": "Von deinem Video entfernen",
+      "actionLog": "Von deinem Eintrag entfernen",
       "title": "Diesen Kommentar entfernen?",
       "body": "Er verschwindet für alle. {{name}} erfährt davon nichts.",
       "bodyWithReplies": "Er verschwindet für alle. Die Antworten bleiben. {{name}} erfährt davon nichts.",

@@ -168,9 +168,11 @@ describe('requests about climb videos, reports and blocks', () => {
     const document = parse(server.sent[0]?.document ?? '');
     expect(validate(schema, document)).toEqual([]);
     expect(document.definitions[0]).toMatchObject({ selectionSet: { selections: [{ name: { value: field } }] } });
-    // Which log a video is on is only asked for where logs are on the screen.
+    // Which log a video is on is only asked for in the lists and the player.
     expect(leftOut(document).filter((name) => name !== 'ClimbVideo.logUuid')).toEqual([]);
-    expect(server.sent[0]?.document.includes('logUuid')).toBe(field === 'climbVideos');
+    expect(server.sent[0]?.document.includes('logUuid')).toBe(
+      ['climbVideos', 'userVideos', 'climbVideoFeed'].includes(field),
+    );
   });
 
   it.each([

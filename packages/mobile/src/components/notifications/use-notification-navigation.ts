@@ -26,7 +26,10 @@ import { fetchBoardByUuid } from '../../lib/graphql/hooks/fetch-board-by-uuid';
 import { reportError } from '../../lib/error-reporting';
 
 /** Opens the comment thread for an entity. Supplied by the screen, which hosts the sheet. */
-export type OpenCommentThread = (entityType: SocialEntityType, entityId: string) => void;
+export type OpenCommentThread = (entityType: SocialEntityType, entityId: string, isOwnLog: boolean) => void;
+
+/** Only ever sent to whoever the log is of. The thread under a `comment_reply` can be on anybody's. */
+const OWN_LOG_TYPES: ReadonlySet<GroupedNotification['type']> = new Set(['comment_on_tick', 'vote_on_tick']);
 
 /**
  * The types that hang off a comment thread. Tapping one opens the thread rather
@@ -357,7 +360,7 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
       if (THREAD_TYPES.has(notification.type)) {
         const { threadEntityType, threadEntityId } = notification;
         if (threadEntityType && threadEntityId) {
-          openCommentThread(threadEntityType, threadEntityId);
+          openCommentThread(threadEntityType, threadEntityId, OWN_LOG_TYPES.has(notification.type));
           return;
         }
         // No thread resolved — an OTA'd client briefly ahead of the backend

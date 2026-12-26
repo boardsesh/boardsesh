@@ -112,9 +112,9 @@ describe('LogThreadSheet', () => {
   it('shows the log over its replies and names the climb', () => {
     renderThread();
     expect(comments.props).toMatchObject({ visible: true, entityType: 'tick', entityId: 'log-Mika', canComment: true });
-    expect(screen.getByText('Replies: 6b/V4 · Guessing Games')).not.toBeNull();
+    expect(screen.getByText('Comments: 6b/V4 · Guessing Games')).not.toBeNull();
     expect(screen.getByText('Heel hook.')).not.toBeNull();
-    expect(screen.getByText('No replies yet. Ask about their beta.')).not.toBeNull();
+    expect(screen.getByText('No comments yet. Ask about their beta.')).not.toBeNull();
   });
 
   it('works for a log with no note: it can still be liked', () => {
@@ -176,7 +176,7 @@ describe('LogThreadSheet', () => {
   it("reads as the climber's own on their own log: no profile link, no call to ask themselves", () => {
     renderThread({ target: targetFor(serverLog('me', { upvotes: 3 })) });
     expect(screen.queryByRole('button', { name: /Opens their profile/ })).toBeNull();
-    expect(screen.getByText('No replies yet.')).not.toBeNull();
+    expect(screen.getByText('No comments yet.')).not.toBeNull();
   });
 
   describe('the videos on the log', () => {

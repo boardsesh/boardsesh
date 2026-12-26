@@ -187,7 +187,7 @@ describe('the sheet for comments', () => {
   });
 
   it('leaves an empty place for one that was deleted', async () => {
-    server.comments = [comment({ isDeleted: true, body: null })];
+    server.comments = [comment({ isDeleted: true, body: null, replyCount: 1 })];
     await open('tick');
     expect([screen.queryByRole('group'), document.body.textContent?.includes('This comment is gone.')]).toEqual([
       null,

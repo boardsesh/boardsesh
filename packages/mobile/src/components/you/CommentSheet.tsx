@@ -1,14 +1,17 @@
-import { type ReactNode, type RefObject, useCallback, useMemo, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { TextInputInstance } from 'react-native';
 import type { BottomSheet } from '../sheet-presentation';
 import type { Comment, SocialEntityType } from '@boardsesh/shared-schema';
 import { useStoredUserId } from '../../hooks/use-current-user-id';
-import { leftOf } from '../../lib/comments/comment-draft';
+import { createCommentDraft, type CommentDraftStore } from '../../lib/comments/comment-draft';
 import { useGoneComments } from '../../lib/comments/gone-comments';
 import type { ManagedSheetHandle } from '../../providers/sheet-presentation-provider';
 import { commentActions, type CommentAction } from '../comments/comment-actions';
 import { CommentOptions } from '../comments/CommentOptions';
+import { parentFor, useReplyingTo } from '../comments/ReplyingTo';
 import { useCommentActions } from '../comments/use-comment-actions';
 import { useCommentTroubleWords } from '../comments/use-comment-trouble-words';
+import { useCountComments } from '../comments/use-count-comments';
 import { useWriteComment } from '../comments/use-write-comment';
 import { usePublicationAudience } from '../privacy/use-publication-audience';
 import { PublicationAudiencePicker } from '../privacy/PublicationAudiencePicker';
@@ -17,6 +20,8 @@ import { PressableAvatar } from '../PressableAvatar';
 import { useComments } from '../../lib/graphql/hooks';
 import { formatRelativeTime } from '../../lib/format-relative-time';
 import { hapticLight } from '../../lib/haptics';
+import { useCommentThread } from '../video-comments/use-comment-thread';
+import { CommentThread } from './CommentThread';
 import { AVATAR, CommentSheetView, type CommentSheetComment, type CommentSheetViewProps } from './CommentSheetView';
 
 type CommentSheetProps = Pick<
@@ -42,28 +47,44 @@ type CommentSheetProps = Pick<
    *  so the session/tick call sites keep their composer untouched. Playlist
    *  threads are readable while logged out, hence the read-only state. */
   canComment?: boolean;
+  /** A log of theirs, where they decide what stays under it. */
+  isOwnLog?: boolean;
   /** Opens a commenter's profile. Left out, the avatar pushes the route itself. */
   onOpenProfile?: (userId: string) => void;
   onClose: () => void;
 };
 
-/** Comment thread for a social entity (session, tick or playlist), with an inline composer. */
+/**
+ * Comment thread for a social entity (session, tick or playlist), with an inline composer. A log has the same
+ * comments as the videos on it, so there it has what those have: replies, and a way to remove what others wrote.
+ */
 export function CommentSheet({
   sheetRef,
   entityId,
   entityType = 'session',
   canComment = true,
+  isOwnLog = false,
   onOpenProfile,
   onClose,
   ...sheet
 }: CommentSheetProps) {
   // Kept with the thread it was typed in: this sheet stays mounted while the
   // screen under it moves from one thread to the next.
-  const [typed, setTyped] = useState<{ entityId: string; body: string } | null>(null);
-  const draft = typed && typed.entityId === entityId ? typed.body : '';
+  const [drafts] = useState(() => new Map<string, CommentDraftStore>());
+  const draft = useMemo(() => {
+    const kept = (entityId && drafts.get(entityId)) || createCommentDraft();
+    if (entityId) {
+      drafts.set(entityId, kept);
+    }
+    return kept;
+  }, [drafts, entityId]);
+  const { body: typed, replyTo } = useSyncExternalStore(draft.subscribe, draft.get, draft.get);
   const privacy = usePublicationAudience(entityId ?? '', !!entityId);
 
-  const commentsQuery = useComments(entityType, entityId ?? undefined, !!entityId, { freshOnOpen: true });
+  const on = useMemo(() => ({ entityType, entityId: entityId ?? '' }), [entityType, entityId]);
+  const isLog = entityType === 'tick';
+  const thread = useCommentThread(on, isLog && !!entityId);
+  const commentsQuery = useComments(entityType, entityId ?? undefined, !isLog && !!entityId, { freshOnOpen: true });
   const gone = useGoneComments();
   const listed = commentsQuery.data?.comments;
   const comments = useMemo(() => listed?.filter(({ uuid }) => !gone.has(uuid)) ?? [], [listed, gone]);
@@ -80,8 +101,8 @@ export function CommentSheet({
     () => (parentSheetId ? { parentSheetId, presenterGroup: `comment:${parentSheetId}` as const } : undefined),
     [parentSheetId],
   );
-  const on = useMemo(() => ({ entityType, entityId: entityId ?? '' }), [entityType, entityId]);
-  const { act, sheets } = useCommentActions({ on, nested });
+  const countBy = useCountComments(on);
+  const { act, sheets } = useCommentActions({ on, countBy, nested });
   const {
     send,
     isSending,
@@ -91,13 +112,24 @@ export function CommentSheet({
   } = useWriteComment({
     on,
     isOpen: !!entityId,
+    countBy,
     nested,
   });
   const troubleWords = useCommentTroubleWords(trouble);
   const { userId: viewerId } = useStoredUserId(canComment);
 
+  const input = useRef<TextInputInstance>(null);
+  const { openReplies, loadReplies } = thread;
+  const reply = useCallback(
+    (comment: Comment) => {
+      draft.answer(comment);
+      loadReplies(parentFor(comment));
+      input.current?.focus();
+    },
+    [draft, loadReplies],
+  );
   const submit = () => {
-    const body = draft.trim();
+    const body = typed.trim();
     if (!body || !entityId || isSending) {
       return;
     }
@@ -105,11 +137,18 @@ export function CommentSheet({
     hapticLight();
     // The draft only goes once the comment lands, without what they typed after it. When it does not land, the text
     // stays in the composer.
-    send({ body, ...(privacy.publication ? { privacy: privacy.publication } : {}) }, () =>
-      setTyped((current) =>
-        current?.entityId === entityId ? { entityId, body: leftOf(current.body, draft) } : current,
-      ),
-    );
+    const parentCommentUuid = replyTo ? parentFor(replyTo) : undefined;
+    const written = {
+      body,
+      ...(parentCommentUuid ? { parentCommentUuid } : {}),
+      ...(privacy.publication ? { privacy: privacy.publication } : {}),
+    };
+    send(written, () => {
+      draft.takeOut({ body: typed, replyTo });
+      if (parentCommentUuid) {
+        openReplies(parentCommentUuid);
+      }
+    });
   };
   const onAct = useCallback(
     (action: CommentAction, comment: Comment) => {
@@ -120,7 +159,7 @@ export function CommentSheet({
   );
   const renderOptions = useCallback(
     (comment: CommentSheetComment): ReactNode => {
-      const actions = commentActions(comment, { userId: viewerId, hasTheVideo: false });
+      const actions = commentActions(comment, { userId: viewerId, owns: null });
       return actions.length > 0 ? <CommentOptions comment={comment} actions={actions} onAct={onAct} /> : null;
     },
     [viewerId, onAct],
@@ -139,14 +178,34 @@ export function CommentSheet({
     [onOpenProfile],
   );
 
+  const row = useMemo(
+    () => ({
+      viewerId,
+      owns: isOwnLog ? ('log' as const) : null,
+      // A time in a comment is only words here: there can be more than one video, or none.
+      videoSeconds: null,
+      onGoTo: goNowhere,
+      onReply: canComment ? reply : undefined,
+      onAct,
+      onOpenProfile,
+      renderAudience: renderCommentAudience,
+    }),
+    [viewerId, isOwnLog, canComment, reply, onAct, onOpenProfile],
+  );
+  const replyingTo = useReplyingTo(replyTo);
+
   return (
     <CommentSheetView
       {...sheet}
       sheetRef={shownRef}
       comments={comments}
-      loading={commentsQuery.isPending && !!entityId}
+      thread={isLog ? <CommentThread thread={thread} row={row} emptyText={sheet.emptyText} /> : undefined}
+      loading={!isLog && commentsQuery.isPending && !!entityId}
       canComment={canComment}
-      draft={draft}
+      inputRef={input}
+      draft={typed}
+      replyingTo={replyingTo}
+      onStopReplying={() => draft.answer(null)}
       isPending={isSending}
       submitError={troubleWords}
       errorVisible={!!entityId}
@@ -158,7 +217,7 @@ export function CommentSheet({
       formatTime={formatRelativeTime}
       onChangeDraft={(next) => {
         if (entityId) {
-          setTyped({ entityId, body: next });
+          draft.write(next);
         }
         clearTrouble();
       }}
@@ -170,6 +229,7 @@ export function CommentSheet({
     </CommentSheetView>
   );
 }
+const goNowhere = () => {};
 const renderCommentAudience = (comment: CommentSheetComment) => (
   <ContentAudienceControl entityType="comment" entityId={comment.uuid} />
 );

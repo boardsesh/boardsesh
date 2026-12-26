@@ -1344,6 +1344,7 @@
     },
     "remove": {
       "action": "Retirer de ta vidéo",
+      "actionLog": "Retirer de ton entrée",
       "title": "Retirer ce commentaire ?",
       "body": "Il disparaît pour tout le monde. {{name}} ne le saura pas.",
       "bodyWithReplies": "Il disparaît pour tout le monde. Les réponses restent. {{name}} ne le saura pas.",

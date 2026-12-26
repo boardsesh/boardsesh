@@ -245,7 +245,7 @@ describe('LogbookSection: likes and replies on the newest log', () => {
     const { getByTestId } = renderSection({ cardActions });
 
     const social = getByTestId('logbook-social');
-    expect(social.textContent).toBe('mobile.climberLogs.likeCount(count=3) · mobile.climberLogs.replyCount(count=1)');
+    expect(social.textContent).toBe('mobile.climberLogs.likeCount(count=3) · comment.count(count=1)');
     fireEvent.click(social);
     expect(cardActions.onOpenThread).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ uuid: 'tick-1', userId: 'me', comment: 'Left heel.', upvotes: 3, commentCount: 1 }),
@@ -256,7 +256,7 @@ describe('LogbookSection: likes and replies on the newest log', () => {
   it('mentions only what there is', () => {
     logbookState.logbook = [makeEntry({ commentCount: 2 })];
     const { getByTestId } = renderSection({ cardActions: { ...makeCardActions(), onOpenThread: vi.fn() } });
-    expect(getByTestId('logbook-social').textContent).toBe('mobile.climberLogs.replyCount(count=2)');
+    expect(getByTestId('logbook-social').textContent).toBe('comment.count(count=2)');
   });
 
   it.each([

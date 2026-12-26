@@ -152,6 +152,7 @@
       "chooser": {
         "editTitle": "Quale salita vuoi modificare?",
         "deleteTitle": "Quale salita vuoi eliminare?",
+        "commentsTitle": "I commenti di quale salita?",
         "deleteAll": "Elimina tutte e {{count}}"
       },
       "boardLabel": "Pannello",
@@ -295,6 +296,8 @@
         "tickTimeHint": "L'intestazione della session mostra già quando hai iniziato e finito.",
         "videos": "Video",
         "videosHint": "Una piccola immagine su ogni blocco che ha video. Toccala per guardarli.",
+        "social": "Mi piace e commenti",
+        "socialHint": "Quanti ne ha ogni blocco. Tieni premuto un blocco per leggerli.",
         "restoreDefaults": "Ripristina predefiniti"
       }
     },

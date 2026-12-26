@@ -5,6 +5,7 @@ import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { goneVideos } from '../../lib/climb-videos/gone-videos';
 import { isOnServer, type ShownVideo } from '../../lib/climb-videos/shown-video';
 import { refreshVideoLists } from '../../lib/climb-videos/video-lists';
+import { videoLogs } from '../../lib/climb-videos/video-logs';
 import { reportHandledError } from '../../lib/error-reporting';
 import { deleteClimbVideo } from '../../lib/video-post/climb-video-requests';
 import { videoPostActions } from '../../lib/video-post/use-video-posts';
@@ -48,7 +49,12 @@ export function useDeleteVideo(video: ShownVideo, generation: number, onGone: ()
         confirmLabel: t('player.stop'),
       };
     }
-    const bodies = { live: t('player.deleteBody', { climb: climbName }), 'taken-down': t('player.takenDownBody') };
+    // The likes and comments stay with the log it is on. Without a log they go with the video.
+    const live =
+      videoLogs.logOf(now.current.id) === undefined
+        ? t('player.deleteBody', { climb: climbName })
+        : t('player.deleteBodyLog', { climb: climbName });
+    const bodies = { live, 'taken-down': t('player.takenDownBody') };
     const message = stage.kind === 'live' || stage.kind === 'taken-down' ? bodies[stage.kind] : null;
     return {
       title: t('player.deleteTitle'),

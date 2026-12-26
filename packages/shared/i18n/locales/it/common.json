@@ -1344,6 +1344,7 @@
     },
     "remove": {
       "action": "Togli dal tuo video",
+      "actionLog": "Togli dalla tua salita",
       "title": "Togliere questo commento?",
       "body": "Sparisce per tutti. {{name}} non lo saprà.",
       "bodyWithReplies": "Sparisce per tutti. Le risposte restano. {{name}} non lo saprà.",

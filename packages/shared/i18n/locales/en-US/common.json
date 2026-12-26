@@ -1344,6 +1344,7 @@
     },
     "remove": {
       "action": "Remove from your video",
+      "actionLog": "Remove from your log",
       "title": "Remove this comment?",
       "body": "It goes for everyone. {{name}} isn’t told.",
       "bodyWithReplies": "It goes for everyone. The replies stay. {{name}} isn’t told.",

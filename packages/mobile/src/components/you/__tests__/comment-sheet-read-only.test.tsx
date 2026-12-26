@@ -13,6 +13,8 @@ vi.mock('../../../hooks/use-current-user-id', () => ({ useStoredUserId: () => ({
 vi.mock('../../comments/use-write-comment', () => ({
   useWriteComment: () => ({ send: () => {}, isSending: false, trouble: null, clearTrouble: () => {}, sheet: null }),
 }));
+vi.mock('../../video-comments/use-comment-thread', async () => (await import('./idle-thread')).idleThread);
+vi.mock('../../comments/use-count-comments', () => ({ useCountComments: () => () => () => {} }));
 vi.mock('../../../hooks/use-bold-text', () => ({ useBoldText: () => false }));
 vi.mock('../../PressableSurface', async () => {
   const { Pressable } = await import('react-native');

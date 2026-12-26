@@ -244,6 +244,7 @@
     },
     "remove": {
       "action": "Quitar de tu vídeo",
+      "actionLog": "Quitar de tu registro",
       "title": "¿Quitar este comentario?",
       "body": "Desaparece para todo el mundo. No avisamos a {{name}}.",
       "bodyWithReplies": "Desaparece para todo el mundo. Las respuestas se quedan. No avisamos a {{name}}.",
