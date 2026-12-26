@@ -8,6 +8,7 @@ import { memo, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { useGradeFormat } from '../../../hooks/use-grade-format';
+import { isClimbLaterViewer } from '../../../lib/climb-later/climb-later-session';
 import { formatRelativeTime } from '../../../lib/format-relative-time';
 import { hapticSelection } from '../../../lib/haptics';
 import { isMultiFrameClimb } from '../../../lib/is-multi-frame-climb';
@@ -78,19 +79,23 @@ export const SessionHistoryRow = memo(function SessionHistoryRow({
     onPress(tick);
   };
 
-  const tickAngle = tick.angle;
+  const { uuid: tickUuid, userId: tickUserId, angle: tickAngle } = tick;
   const menuTarget = useMemo(
     () =>
       climb && boardConfig
-        ? getClimbActions(climb, {
-            boardName: boardConfig.boardName,
-            layoutId: boardConfig.layoutId,
-            sizeId: boardConfig.sizeId,
-            setIds: boardConfig.setIds.join(','),
-            angle: tickAngle,
-          })
+        ? getClimbActions(
+            climb,
+            {
+              boardName: boardConfig.boardName,
+              layoutId: boardConfig.layoutId,
+              sizeId: boardConfig.sizeId,
+              setIds: boardConfig.setIds.join(','),
+              angle: tickAngle,
+            },
+            isClimbLaterViewer(tickUserId) ? { logUuids: [tickUuid] } : undefined,
+          )
         : null,
-    [climb, boardConfig, tickAngle, getClimbActions],
+    [climb, boardConfig, tickUuid, tickUserId, tickAngle, getClimbActions],
   );
 
   const wrap = (children: ReactNode, style: StyleProp<ViewStyle>) => (

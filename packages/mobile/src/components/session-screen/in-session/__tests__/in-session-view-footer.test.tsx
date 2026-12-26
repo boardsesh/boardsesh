@@ -260,7 +260,7 @@ vi.mock('../../../../hooks/use-bottom-chrome-metrics', () => ({
 }));
 vi.mock('../../../../hooks/use-native-glass', () => ({ useNativeGlass: () => false }));
 vi.mock('../../../../theme/colors', () => ({ withAlpha: (color: string) => color }));
-vi.mock('../../../../theme/ios-colors', () => ({ iosSystemColors: { systemGray: '#999' } }));
+vi.mock('../../../../lib/climb-later/climb-later-session', () => ({ isClimbLaterViewer: () => false }));
 vi.mock('../../../../theme/animations', () => ({ springs: { gentle: {} } }));
 vi.mock('../../../../theme/tokens', () => ({ borderRadius: { lg: 16 }, spacing: { 2: 8, 3: 12, 4: 16, 5: 20 } }));
 vi.mock('../../../you/profile-chart-colors', () => ({ gradeBadgeColor: () => '#fff' }));
