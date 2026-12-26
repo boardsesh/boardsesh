@@ -33,6 +33,10 @@ function uses(files: string[], pattern: RegExp): string[] {
 const swift = ['modules', 'plugins', 'targets'].flatMap((folder) => filesIn(join(MOBILE, folder), /\.(swift|mm?|h)$/));
 const kotlin = ['modules', 'plugins'].flatMap((folder) => filesIn(join(MOBILE, folder), /\.(kt|java)$/));
 const INTAKE = 'modules/video-intake/ios';
+const ANDROID = 'modules/video-intake/android/src/main/java/com/boardsesh/videointake';
+const ANDROID_CARDS =
+  'modules/instagram-share/android/src/main/java/com/boardsesh/instagramshare/InstagramShareModule.kt';
+const ANDROID_FOLDER = 'modules/attempt-storage/android/src/main/java/com/boardsesh/attemptstorage/AttemptTree.kt';
 const CARDS = 'modules/instagram-share/ios/InstagramShareModule.swift';
 
 describe('what we do in the photo library', () => {
@@ -89,6 +93,40 @@ describe('what we do in the photo library', () => {
     const manifests = ['modules', 'plugins'].flatMap((folder) => filesIn(join(MOBILE, folder), /\.(xml|js|ts)$/));
     expect(uses([...manifests, join(MOBILE, 'app.config.ts')], /android\.permission\.READ_MEDIA\w*/g)).toEqual([]);
     expect(uses(kotlin, /createDeleteRequest|createTrashRequest|createWriteRequest/g)).toEqual([]);
+  });
+
+  it('looks up one video at a time on Android, and lists only what a cut-off save left', () => {
+    // `videos` is the whole list, and MediaStoreGallery asks it for unfinished videos of the app itself.
+    expect(uses(kotlin, /resolver\s*\??\.\s*query\([^,]*,/gi)).toEqual([
+      `${ANDROID_FOLDER}: resolver.query(listing,`,
+      `${ANDROID_FOLDER}: resolver.query(uri,`,
+      `${ANDROID}/MediaStoreGallery.kt: resolver.query(MediaStore.setIncludePending(videos),`,
+      `${ANDROID}/MediaStoreGallery.kt: resolver.query(Uri.parse(uri),`,
+      `${ANDROID}/MediaStoreGallery.kt: resolver.query(videos,`,
+      `${ANDROID}/PickedVideo.kt: resolver.query(uri,`,
+      `${ANDROID}/VideoLibraryReader.kt: resolver.query(uri,`,
+    ]);
+    expect(uses(kotlin, /IS_PENDING\}=1 AND [^"]*/g)).toEqual([
+      `${ANDROID}/MediaStoreGallery.kt: IS_PENDING}=1AND\${MediaColumns.OWNER_PACKAGE_NAME}=?`,
+    ]);
+  });
+
+  it('writes to the library on Android for a card and a filmed video, and deletes only what it did not finish', () => {
+    expect(uses(kotlin, /resolver\s*\??\.\s*(?:insert|update|delete|bulkInsert|applyBatch)\([^,]*,/gi)).toEqual([
+      `${ANDROID_CARDS}: resolver.delete(saved,`,
+      `${ANDROID_CARDS}: resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,`,
+      `${ANDROID_CARDS}: resolver.update(saved,`,
+      `${ANDROID}/MediaStoreGallery.kt: resolver.delete(Uri.parse(uri),`,
+      `${ANDROID}/MediaStoreGallery.kt: resolver.insert(videos,`,
+      `${ANDROID}/MediaStoreGallery.kt: resolver.update(Uri.parse(uri),`,
+    ]);
+    // The ways around the names above.
+    expect(
+      uses(
+        kotlin,
+        /acquire\w*ContentProviderClient|resolver\s*\??\.\s*(?:run|apply|let|also)\b|with\(\w*resolver|fun ContentResolver\.\w+|MediaScannerConnection|loaderManager|CursorLoader/gi,
+      ),
+    ).toEqual([`${ANDROID}/PickedVideo.kt: funContentResolver.openAsFilmed`]);
   });
 
   it('has no package that can do any of it for us', () => {
