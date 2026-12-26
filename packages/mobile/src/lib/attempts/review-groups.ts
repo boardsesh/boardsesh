@@ -159,7 +159,13 @@ export function groupReadings(
 export type EndingPriority = 'possible' | 'check' | 'replay';
 
 export type Ending =
-  | { loop: readonly [number, number]; priority: EndingPriority; needsConfirmation?: true; trim?: VideoTrim }
+  | {
+      loop: readonly [number, number];
+      priority: EndingPriority;
+      needsConfirmation?: true;
+      trim?: VideoTrim;
+      earlierSupport?: true;
+    }
   | { priority: 'check'; loop?: undefined; needsConfirmation?: true; trim?: undefined };
 
 const replayMs = 5_000;
@@ -195,6 +201,23 @@ function boundedTrim(
   return { startMs, endMs };
 }
 
+function validEarlierFinish(trim: VideoTrim, releaseMs: number, durationMs: number) {
+  // Native searches up to 2.5s into the final 19s. Allow for Photos and
+  // Swift rounding the duration and release to separate milliseconds.
+  const latestMs = durationMs - 19_000 + 2_500 + 2;
+  // When cutting setup, Swift keeps two seconds before the pull-on.
+  const beforeMs = trim.startMs === 0 ? 2_500 : 4_500;
+  // The end rounds down, so two seconds of padding can read as 1,999ms.
+  const afterMs = trim.endMs - releaseMs;
+  return (
+    durationMs > 19_000 &&
+    releaseMs <= latestMs &&
+    releaseMs - trim.startMs >= beforeMs &&
+    afterMs >= 1_999 &&
+    afterMs <= 3_250
+  );
+}
+
 export function reviewEnding(reading: EndingReading, durationMs: number): Ending | null {
   const manual = { priority: 'check', needsConfirmation: true } as const;
   if ('reviewOnlyStartMs' in reading || 'reviewOnlyInterrupted' in reading) {
@@ -214,14 +237,29 @@ export function reviewEnding(reading: EndingReading, durationMs: number): Ending
     return { ...manual, loop: [startMs / 1000, Math.min(durationMs, startMs + replayMs) / 1000] };
   }
   const { anchorMs, rank, mirrorSupport, trimReleaseMs } = reading;
-  if ('trimReleaseMs' in reading || (anchorMs === undefined && ('trimStartMs' in reading || 'trimEndMs' in reading))) {
-    // Earlier climbs have only their release and two bounds. A partial or
-    // mixed reading cannot authorise a replay, an edit or a logbook default.
-    if (trimReleaseMs === undefined || Object.keys(reading).length !== 3) {
+  if (
+    'trimReleaseMs' in reading ||
+    'earlierSupport' in reading ||
+    (anchorMs === undefined && ('trimStartMs' in reading || 'trimEndMs' in reading))
+  ) {
+    // Only the earlier release, both bounds and an optional priority flag
+    // belong together. A mixed result cannot authorise a logbook default.
+    const supported = 'earlierSupport' in reading;
+    if (
+      trimReleaseMs === undefined ||
+      Object.keys(reading).length !== (supported ? 4 : 3) ||
+      (supported && reading.earlierSupport !== 1)
+    ) {
       return manual;
     }
     const trim = boundedTrim(reading, trimReleaseMs, durationMs);
-    return trim ? { ...manual, loop: releaseLoop(trimReleaseMs, durationMs), trim } : manual;
+    if (!trim || (supported && !validEarlierFinish(trim, trimReleaseMs, durationMs))) {
+      return manual;
+    }
+    const loop = releaseLoop(trimReleaseMs, durationMs);
+    return supported
+      ? { priority: 'possible', needsConfirmation: true, earlierSupport: true, loop, trim }
+      : { ...manual, loop, trim };
   }
   if (
     !Number.isSafeInteger(durationMs) ||
@@ -261,12 +299,17 @@ export function reconcileEndings(
       }
       const proposal = outcomes?.get(id);
       const likelySend = hint?.priority === 'possible';
-      // A second view helps order private review. Even a matching log still needs a tap.
+      // Neither a second view nor an earlier cut can confirm a matching log.
       if (hint?.needsConfirmation) {
         defaults.delete(id);
         // Keep a review-only loop intact even when the log says send.
         if (hint.priority === 'check') {
           hints.set(id, hint);
+          continue;
+        }
+        if (hint.earlierSupport && proposal?.source === 'log' && proposal.outcome === 'try') {
+          // Keep the earlier cut and its loop when the log disagrees.
+          hints.set(id, { ...hint, priority: 'check' });
           continue;
         }
       }
