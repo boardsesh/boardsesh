@@ -37,11 +37,11 @@ export const MOONBOARD_IMPORT_REFRESHED_LIMIT = 20;
 /**
  * What a MoonBoard import fills in beyond what every board import does
  * (`invalidateOwnDataAfterImport`, which already reads the Climb later list and
- * the saves again): the hearts, and a playlist's detail row. The same keys the
- * offline sync refreshes after a pull (`TABLE_INVALIDATE_KEYS` in
- * `@boardsesh/offline-sync`), which the test checks.
+ * the saves again): a playlist's detail row. The offline sync refreshes it after
+ * a pull too (`TABLE_INVALIDATE_KEYS` in `@boardsesh/offline-sync`), which the
+ * test checks.
  */
-export const MOONBOARD_IMPORT_EXTRA_KEYS = [['favoriteStatus'], ['playlist']] as const;
+export const MOONBOARD_IMPORT_EXTRA_KEYS = [['playlist']] as const;
 
 /** The request id of a finished import, or null for anything else. */
 export function completedMoonBoardImportRequestId(status: MoonBoardImportStatus | undefined): string | null {

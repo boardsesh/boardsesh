@@ -317,7 +317,6 @@ export const SHARED_EVENTS = {
   // before it sent), moonboardLightAdjacentHolds). Leave that page out when
   // ranking the Settings root.
   SettingChanged: 'Setting Changed',
-  FavoriteToggle: 'Favorite Toggle',
   MirrorClimb: 'Mirror Climb',
   ClimbShared: 'Climb Shared',
   // Tapped Share on a playlist or setter page. Web sends the same two names with
@@ -1035,10 +1034,7 @@ export const SHARED_EVENTS = {
   FirstRunExposed: 'First Run Exposed',
   FirstRunCardAction: 'First Run Card Action',
   BoardLightsDeclined: 'Board Lights Declined',
-  // Mobile-only (#6002). `Favorite Toggle` gained `connected` (this phone's
-  // Bluetooth link at the tap) on mobile (`mobile_climb_actions`; the player's
-  // `mobile_play_drawer` ended with its heart). Filter on `action = 'added'`.
-  //
+  // Mobile-only (#6002).
   // SmartPlaylistOpened: a smart-playlist detail screen mounted for a known
   // type. `$screen` keeps `/discover/smart/[type]` verbatim, so this is the
   // only event that names the list. Props: { type: the SmartPlaylistType

@@ -81,7 +81,7 @@ export const SYSTEM_KEY_USE: Record<string, string> = {
   separator: 'Hairlines, dividers',
   fill: 'Small control fills (segmented tracks)',
   tertiaryFill: 'Large grouped backgrounds; `fill` is for small controls',
-  error: 'Destructive foreground and selected favourite hearts',
+  error: 'Destructive foreground and the heart on what you liked',
   accent: 'Interactive foreground; on iOS it adapts to Increase Contrast',
 };
 

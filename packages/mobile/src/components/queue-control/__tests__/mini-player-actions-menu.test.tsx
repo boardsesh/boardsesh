@@ -32,7 +32,6 @@ const rootOpeners = vi.hoisted(() => ({
   openAnglePicker: vi.fn(),
 }));
 const bar = vi.hoisted(() => ({
-  favoriteReads: [] as { enabled?: boolean }[],
   isMirrored: false,
   toggleMirror: vi.fn(),
   openQueue: vi.fn(),
@@ -111,11 +110,6 @@ vi.mock('../../../providers/theme-provider', () => ({
 }));
 vi.mock('../../../lib/graphql/hooks', () => ({
   useProfile: () => ({ data: profile.id ? { id: profile.id } : undefined }),
-  useToggleFavorite: () => ({ mutate: vi.fn() }),
-  useFavoriteStatus: (_board: string, _uuid: string | null, _angle: number, options?: { enabled?: boolean }) => {
-    bar.favoriteReads.push(options ?? {});
-    return { data: false };
-  },
 }));
 vi.mock('../../../lib/ble/bluetooth-status-store', () => ({ useBluetoothConnectedStatus: () => false }));
 vi.mock('../../../hooks/use-share-climb', () => ({ useShareClimb: () => vi.fn(async () => {}) }));
@@ -185,7 +179,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   menu.props = null;
   posting.now = null;
-  bar.favoriteReads = [];
   climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp());
   bar.isMirrored = false;
   route.segments = ['(tabs)', 'climbs'];
@@ -206,7 +199,6 @@ describe('MiniPlayerActionsMenu icon row', () => {
   it('has no Like, and reads no favourite', () => {
     const { container } = renderMenu();
     expect(container.textContent).not.toMatch(/favorite/i);
-    expect(bar.favoriteReads.every((read) => read.enabled === false)).toBe(true);
   });
 
   it('holds 2 for a draft, which has no Share', () => {

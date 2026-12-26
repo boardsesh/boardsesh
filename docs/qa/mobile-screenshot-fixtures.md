@@ -650,7 +650,9 @@ batch flushed (`packages/mobile/src/lib/graphql/hooks/use-social.ts` for the
 vote summaries, `fetchClimbStatsForClimbs` in
 `packages/mobile/src/providers/board-adapter.tsx` for the stats, the logbook
 read behind every climb list for `GetTicks`). The app asks for `Favorites` no
-more: its rows read the Climb later list. Replay answers
+more: its rows read the Climb later list. Its row in the table goes with the
+first set recorded without it (`RETIRED_OPERATIONS` in
+`screenshot-unsent-queries.ts` beside the drift test). Replay answers
 instantly, so the app scrolls and flushes on a different schedule than the
 recording did and asks for id subsets the recording never sent as one batch.
 Android run 34240391447 failed on exactly that, and `GetTicks` failed every
@@ -1410,7 +1412,9 @@ notes under "When to re-record" predate #7552.
   `vp run mobile:screenshot-fixtures-pseudonymise` and publish the sanitized snapshot; if the
   set was recorded with `--no-pseudonymise`, do not publish it at all.
 - **"which the app no longer sends"** — a stale fixture for a deleted operation.
-  Delete it, or re-record with `--fresh`.
+  Delete it, or re-record with `--fresh`. If neither can go in the same PR, add
+  the operation to `RETIRED_OPERATIONS`; the test fails there once the
+  pinned set no longer holds it.
 - **"is recorded, but the app can also send a different … document"** — a
   call site imports a second document with the same operation name. Import the
   recorded one there, or delete the unused one. Re-record only if the new

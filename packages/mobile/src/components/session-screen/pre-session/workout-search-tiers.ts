@@ -115,8 +115,8 @@ export function biasDropsFloors(climbBias: ClimbBias): boolean {
 }
 
 /**
- * Whether a climb bias reads your logbook or your hearts, so it needs an
- * account: every bias with a search that sets a personal flag, which is every
+ * Whether a climb bias reads your logbook or your Climb later list, so it
+ * needs an account: every bias with a search that sets a personal flag, which is every
  * bias but Any. Signed out `fetchFilters` turns each of them into Any.
  */
 export function biasNeedsSignIn(climbBias: ClimbBias): boolean {

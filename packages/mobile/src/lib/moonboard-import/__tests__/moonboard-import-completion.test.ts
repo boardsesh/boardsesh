@@ -86,7 +86,6 @@ describe('watchMoonBoardImportCompletion', () => {
         'userPlaylists',
         'playlistClimbs',
         'playlist',
-        'favoriteStatus',
         'myClimbLater',
         'smartPlaylist',
         'mySmartPlaylistCounts',
