@@ -1,0 +1,11 @@
+{
+  "name": "@boardsesh/video-intake",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The phone's video picker, handing over one file at a time",
+  "license": "MIT",
+  "main": "src/index.ts",
+  "peerDependencies": {
+    "expo-modules-core": "*"
+  }
+}
