@@ -36,23 +36,27 @@ export function useDeleteVideo(video: ShownVideo, generation: number, onGone: ()
     };
   }, []);
 
-  const { stage, post, climb } = video;
+  const { stage, post, climb, logUuid } = video;
   const isPosting = post !== null && stage.kind !== 'live' && stage.kind !== 'taken-down' && stage.kind !== 'failed';
   const hasFailedHere = post !== null && stage.kind === 'failed';
   const climbName = climb.name ?? t('card.climb');
+  const stopBody = logUuid ? t('player.stopBodyLog', { climb: climbName }) : t('player.stopBody', { climb: climbName });
   const question = () => {
     if (isPosting) {
       return {
         title: t('player.stopTitle'),
-        message: t('player.stopBody', { climb: climbName }),
+        message: stopBody,
         confirmLabel: t('player.stop'),
       };
     }
-    const bodies = { live: t('player.deleteBody', { climb: climbName }), 'taken-down': t('player.takenDownBody') };
+    const deleteBody = logUuid
+      ? t('player.deleteBodyLog', { climb: climbName })
+      : t('player.deleteBody', { climb: climbName });
+    const bodies = { live: deleteBody, 'taken-down': t('player.takenDownBody') };
     const message = stage.kind === 'live' || stage.kind === 'taken-down' ? bodies[stage.kind] : null;
     return {
       title: t('player.deleteTitle'),
-      message: message ?? t('player.stopBody', { climb: climbName }),
+      message: message ?? stopBody,
       confirmLabel: t('compare.deleteConfirm'),
     };
   };

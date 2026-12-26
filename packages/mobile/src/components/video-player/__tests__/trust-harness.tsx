@@ -125,6 +125,7 @@ vi.mock('../../SwitchRow', async () => (await import('./fake-sheets')).sheets.Sw
 vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
 vi.mock('../../tick', async () => (await import('./fake-sheets')).sheets.tick);
 vi.mock('../ShareReelStep', () => ({ ShareReelStep: () => null }));
+vi.mock('../use-change-log', async () => (await import('./fake-app')).modules.changeLog);
 vi.mock('../VideoPage', async () => (await import('./fake-app')).modules.page);
 vi.mock('../VideoNames', () => ({
   VideoNames: ({ place, line, note, action }: Words & { action: { title: string; onPress: () => void } | null }) => (

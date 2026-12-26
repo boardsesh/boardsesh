@@ -28,6 +28,7 @@ import type { ReadLimits } from './read-limits';
 import { ShareReelStep } from './ShareReelStep';
 import type { VideoNews } from './turns';
 import { useChangeBoard } from './use-change-board';
+import { useChangeLog } from './use-change-log';
 import { useClimbLaterOnVideo } from './use-climb-later-on-video';
 import { useClimbSheet } from './use-climb-sheet';
 import { useCompareVideo } from './use-compare-video';
@@ -155,7 +156,9 @@ export const PagedVideo = memo(function PagedVideo({
 
   const compare = useCompareVideo(video, generation, isActive);
   const { get, isGetting, cancel } = useGetVideo(generation);
-  const remove = useDeleteVideo(video, generation, onClose);
+  const { open: changeLog, logUuid, whoWatches, ...logChange } = useChangeLog(video, generation, !review);
+  const onLog = useMemo(() => ({ ...video, logUuid }), [video, logUuid]);
+  const remove = useDeleteVideo(onLog, generation, onClose);
   const save = useCallback(
     () =>
       void get(id, async (file) => {
@@ -251,9 +254,9 @@ export const PagedVideo = memo(function PagedVideo({
   const where = useVideoPlace(video, boardChange);
   const { board: filmedOn, namesLostBoard } = boardChange;
   useEffect(() => {
-    // With the board they gave it, or a page they come back to would have the old one again.
-    seen.video.current = { ...video, board: filmedOn, namesLostBoard };
-  }, [seen, video, filmedOn, namesLostBoard]);
+    // With the board and the log they gave it, or a page they come back to would have the old ones again.
+    seen.video.current = { ...onLog, board: filmedOn, namesLostBoard };
+  }, [seen, onLog, filmedOn, namesLostBoard]);
   const isSocial = isLive && source.kind !== 'gone' && !review;
   const like = useLikeVideo({ video, canLike: isSocial, isActive, leave });
   const isHidden = trust.isHidden || isGone;
@@ -265,6 +268,7 @@ export const PagedVideo = memo(function PagedVideo({
     shareToReels: canShareReel ? shareToReels : null,
     save: saveIt,
     shareLink: isSocial ? shareLink : null,
+    changeLog,
     changeBoard,
     openProfile,
     report: trust.report,
@@ -276,7 +280,8 @@ export const PagedVideo = memo(function PagedVideo({
 
   const sound = hasSound(video) ? sharedSound : null;
   const isWorking = isGetting || compare.isGetting || remove.isDeleting || trust.working !== null;
-  const isCovered = !useIsFocused() || isWorking || reel !== null || trust.isCovered || boardChange.isOpen;
+  const isCovered =
+    !useIsFocused() || isWorking || reel !== null || trust.isCovered || boardChange.isOpen || logChange.isOpen;
   const isBusy = isActive && (isWorking || reel !== null || comments.open !== null);
   useEffect(() => {
     if (isBusy) {
@@ -335,7 +340,7 @@ export const PagedVideo = memo(function PagedVideo({
   const label = isMine ? t('card.yours') : t('card.by', { name });
   const spot = total === null ? t('pager.number', { number }) : t('pager.position', { number, total });
   const spoken = useRef('');
-  spoken.current = [spot, label, climb.name, line, why, own?.line].filter(Boolean).join(', ');
+  spoken.current = [spot, label, climb.name, line, whoWatches, why, own?.line].filter(Boolean).join(', ');
   // A layout effect, to come before what the page has to say about the video.
   useLayoutEffect(() => {
     if (isActive && hasTurned) {
@@ -381,7 +386,8 @@ export const PagedVideo = memo(function PagedVideo({
     };
     const isSaidOnStage = source.kind === 'nothing';
     // What others see of the board only matters while others see the video.
-    const note = own ? own.note : (where?.note ?? why);
+    const others = [whoWatches, where?.note].filter(Boolean).join(' · ');
+    const note = own ? own.note : others || why;
     const startCompare = canPlay && !review ? compare.start : null;
     const gym = where?.gym;
     // An admin is in the middle of a queue of reports, and would lose their place in it.
@@ -458,6 +464,7 @@ export const PagedVideo = memo(function PagedVideo({
       {trust.sheets}
       {comments.sheet}
       {climbSheet.sheet}
+      {logChange.sheet}
       {boardChange.sheet}
     </>
   );

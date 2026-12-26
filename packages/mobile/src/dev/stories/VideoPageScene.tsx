@@ -142,6 +142,7 @@ export function VideoPageScene({
     shareToReels: canPlay && stage.kind !== 'taken-down' ? noop : null,
     save: canPlay && isLive ? noop : null,
     shareLink: canPlay && isLive ? noop : null,
+    changeLog: isMine && isLive ? noop : null,
     changeBoard: isMine && isLive ? noop : null,
     openProfile: noop,
     report: noop,
