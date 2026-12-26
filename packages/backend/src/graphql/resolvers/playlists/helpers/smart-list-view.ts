@@ -1,14 +1,10 @@
-import { and, eq, not, sql, type SQL } from 'drizzle-orm';
+import { and, eq, sql, type SQL } from 'drizzle-orm';
 import type { Climb } from '@boardsesh/shared-schema';
 import * as dbSchema from '@boardsesh/db/schema';
-import {
-  climbDraftVisibilityCondition,
-  sprayClimbVisibilityCondition,
-  unavailableCatalogClimbCondition,
-  type RecommendationType,
-} from '@boardsesh/db/queries';
+import type { RecommendationType } from '@boardsesh/db/queries';
 import { db } from '../../../../db/client';
 import { UNIFIED_TABLES } from '../../../../db/queries/util/table-select';
+import { playlistClimbVisibilityConditions } from './playlist-climb-visibility';
 import {
   activeBoardFromFields,
   allBoardsHydrateOptions,
@@ -90,14 +86,7 @@ export function smartRowsViewSource(
       eq(climbs.boardType, smartRowsColumn('board_type')),
       eq(climbs.uuid, smartRowsColumn('climb_uuid')),
     )!,
-    where: and(
-      not(unavailableCatalogClimbCondition()),
-      climbDraftVisibilityCondition(
-        { boardType: climbs.boardType, userId: climbs.userId, isDraft: climbs.isDraft },
-        viewerUserId,
-      ),
-      sprayClimbVisibilityCondition({ boardType: climbs.boardType, layoutId: climbs.layoutId }, viewerUserId ?? null),
-    ),
+    where: and(...playlistClimbVisibilityConditions(viewerUserId)),
     refColumns: {
       climbUuid: sql<string>`${smartRowsColumn('climb_uuid')}`,
       playlistAngle: sql<number | null>`${keptAngle}`,
