@@ -27,6 +27,9 @@ vi.mock('../../../lib/video-compare/comparison-store', () => ({
   videoUri: ({ file }: { file: string }) => (phone.missing.includes(file) ? null : file),
 }));
 
+const { library } = vi.hoisted(() => ({ library: { now: null as unknown } }));
+vi.mock('../../../lib/attempts/use-archive', () => ({ currentArchive: () => library.now }));
+
 import { comparison } from '../../../lib/video-compare/__tests__/comparison-fixture';
 import { useComparisons } from '../use-comparisons';
 
@@ -44,6 +47,7 @@ async function read(owner: string | undefined) {
 }
 
 beforeEach(async () => {
+  library.now = null;
   Object.assign(phone, { saved: [comparison()], missing: [], reads: 0, broken: false });
   await changed();
 });
@@ -59,6 +63,20 @@ describe('useComparisons', () => {
       ['one', true],
       ['gone', false],
     ]);
+  });
+
+  it('knows which videos in their own photos can be opened, and asks only about those', async () => {
+    const { a, b } = comparison().videos;
+    const from = (id: string) => ({ ...a, file: '', attempt: { id, startMs: 0 } });
+    phone.saved = [
+      comparison({ videos: { a: from('ours'), b: from('here') } }),
+      comparison({ id: 'gone', videos: { a: from('far'), b } }),
+    ];
+    const within = vi.fn(async () => new Set(['here']));
+    library.now = { owner: 'me', uri: (id: string) => (id === 'ours' ? 'ours.mp4' : null), links: { within } };
+    const { result } = await read('me');
+    expect(within).toHaveBeenCalledExactlyOnceWith(['here', 'far']);
+    expect(result.current?.map(({ playable }) => playable)).toEqual([true, false]);
   });
 
   it('reads the phone once for every climb on screen, and again after a change', async () => {

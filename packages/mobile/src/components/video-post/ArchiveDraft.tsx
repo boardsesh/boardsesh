@@ -31,10 +31,11 @@ export default function ArchiveDraft({ id, source, onClose, children }: Props) {
   }, [allowed]);
   useEffect(() => {
     if (!allowed) {
+      source.linked?.release();
       dropVideoDraft(id);
       onClose();
     }
-  }, [allowed, id, onClose]);
+  }, [allowed, id, onClose, source]);
   const guarded = useMemo(() => ({ ...source, current: () => active.current && source.current() }), [source]);
   return allowed ? children(guarded) : null;
 }

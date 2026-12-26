@@ -13,6 +13,7 @@ import { formatClock } from '../video-compare/format-clock';
 import { AttemptStill } from './AttemptStill';
 import { OutcomeToggle } from './OutcomeToggle';
 import { useReviewText } from './review-text';
+import { reviewStill } from './review-still';
 
 type Props = {
   archive: Archive;
@@ -38,14 +39,14 @@ export const ReviewRow = memo(function ReviewRow({
   const { timeOf } = useReviewText();
   const { width, fontScale } = useWindowDimensions();
   const { clip, outcome } = reading;
-  const { id, durationMs, missing } = clip;
+  const { id, durationMs, missing, link, version } = clip;
   const time = timeOf(clip);
   const labels = { possible: t('bulk.possibleSend'), check: t('bulk.checkFinish'), replay: t('bulk.watchEnding') };
   const hint = !missing && !clip.outcome && ending ? labels[ending.priority] : null;
   const length = formatClock(durationMs / 1000);
   const still = useMemo(
-    () => ({ id, durationMs, coverMs: Math.floor(durationMs / 2), local: !missing }),
-    [id, durationMs, missing],
+    () => reviewStill({ id, durationMs, missing, link, version }),
+    [id, durationMs, missing, link, version],
   );
   const isStacked = fontScale > 1.3 || width < 350;
   return (

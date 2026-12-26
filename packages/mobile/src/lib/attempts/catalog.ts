@@ -1,3 +1,4 @@
+import { isSameVideo } from './link-version';
 import {
   linkedBytes,
   readClip,
@@ -72,16 +73,35 @@ export type ClipRow = {
   synced: number | null;
   link?: LinkState | null;
   copy?: string | null;
+  version?: string | null;
+  copyVersion?: string | null;
 };
+const sourceOf = (table: 'clips' | 'review', column: string) => `(SELECT ${column} FROM sources WHERE id=${table}.id)`;
 export const linkOf = (table: 'clips' | 'review') =>
-  `(SELECT state FROM sources WHERE id=${table}.id) AS link,(SELECT copy FROM sources WHERE id=${table}.id) AS copy`;
+  `${sourceOf(table, 'state')} AS link,${sourceOf(table, 'copy')} AS copy,
+   ${sourceOf(table, 'version')} AS version,${sourceOf(table, 'copyVersion')} AS copyVersion`;
 export const fields = `payload,revision,state,digest,synced,${linkOf('clips')}`;
 const visible = "state IN ('ready','remote','missing')";
+
+function linkFields({ link, copy, version, copyVersion }: ClipRow): Partial<Attempt> {
+  if (!link) {
+    return {};
+  }
+  if (copy !== 'kept') {
+    return { link, ...(version ? { version } : {}) };
+  }
+  return {
+    link,
+    isKept: true,
+    ...(copyVersion ? { version: copyVersion } : {}),
+    ...(isSameVideo(copyVersion, version) ? {} : { isCopyOld: true }),
+  };
+}
+
 export const parseRow = (row: ClipRow): Attempt => ({
   ...readClip(JSON.parse(row.payload)),
   local: row.state === 'ready' && (!row.link || row.link === 'here' || row.copy === 'kept'),
-  ...(row.link ? { link: row.link } : {}),
-  ...(row.link && row.copy === 'kept' ? { isKept: true } : {}),
+  ...linkFields(row),
   cloud: row.synced !== null,
   ...(row.synced === null && row.digest !== null ? { transferPending: true } : {}),
   ...(row.state === 'ready' && row.synced === row.revision ? { canEvict: true } : {}),

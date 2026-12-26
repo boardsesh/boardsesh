@@ -61,7 +61,9 @@ export function useEndingScan(
   const { hints, defaults } = useMemo(() => reconcileEndings(pending, outcomes, checked), [pending, checked, outcomes]);
   const likely = pending.filter(({ id }) => hints.get(id)?.priority === 'possible');
   const uncertain = pending.find(({ id }) => hints.get(id)?.priority === 'check');
-  const remaining = pending.filter(({ id }) => !checked?.visited.has(id));
+  // The check reads files of ours. A video in the climber's own photos is not one.
+  const readable = pending.filter(({ link }) => !link);
+  const remaining = readable.filter(({ id }) => !checked?.visited.has(id));
   const start = async () => {
     if (
       !enabled ||
@@ -125,7 +127,7 @@ export function useEndingScan(
       }
     }
   };
-  if (!available || !archive.current() || !pending.length) {
+  if (!available || !archive.current() || !readable.length) {
     return undefined;
   }
   return {
@@ -139,8 +141,8 @@ export function useEndingScan(
     defaults,
     likely,
     uncertain,
-    checked: pending.length - remaining.length,
-    total: pending.length,
+    checked: readable.length - remaining.length,
+    total: readable.length,
   };
 }
 

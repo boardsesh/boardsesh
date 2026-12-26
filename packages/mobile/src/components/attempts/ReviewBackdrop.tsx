@@ -5,6 +5,7 @@ import type { ReviewClip } from '../../lib/attempts/review';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { storyColors as colors } from '../story-player/story-palette';
 import { AttemptStill } from './AttemptStill';
+import { reviewStill } from './review-still';
 
 const tint = [colors.wash, colors.washClear] as const;
 const shade = [withAlpha(colors.ground, 0.84), withAlpha(colors.ground, 0.85), colors.ground] as const;
@@ -20,13 +21,7 @@ export function ReviewBackdrop({ archive, clip }: { archive: Archive; clip?: Rev
       style={StyleSheet.absoluteFill}
     >
       {clip && !clip.missing ? (
-        <AttemptStill
-          key={clip.id}
-          archive={archive}
-          ambient
-          attempt={{ ...clip, local: true, coverMs: Math.floor(clip.durationMs / 2) }}
-          style={styles.cover}
-        />
+        <AttemptStill key={clip.id} archive={archive} ambient attempt={reviewStill(clip)} style={styles.cover} />
       ) : null}
       <LinearGradient colors={shade} locations={[0, 0.32, 0.82]} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={tint} style={styles.tint} />

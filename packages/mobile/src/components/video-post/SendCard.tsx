@@ -4,7 +4,7 @@ import { coverTime } from '@boardsesh/video-edit';
 import { StyleSheet, View } from 'react-native';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
-import type { ApprovedSend, QueuedSend } from '../../lib/video-post/send-batch';
+import type { ApprovedSend, QueuedSend, SkipReason } from '../../lib/video-post/send-batch';
 import type { Audience } from './audience';
 import { useShortAudience } from './use-short-audience';
 import { borderRadius, spacing } from '../../theme/tokens';
@@ -26,9 +26,7 @@ type Props = Attempt & {
   needsReview: boolean;
   occupied: boolean;
   running: boolean;
-  skipped: boolean;
-  /** Why, when it was about its log. */
-  logProblem: string | null;
+  skipped?: SkipReason;
   review: (attempt: Attempt, chosen?: ApprovedSend, queued?: QueuedSend) => void;
   remove: (id: string) => void;
 };
@@ -42,7 +40,6 @@ export const SendCard = memo(function SendCard({
   needsReview,
   occupied,
   skipped,
-  logProblem,
   running,
   review,
   remove,
@@ -51,6 +48,8 @@ export const SendCard = memo(function SendCard({
   const { t } = useTranslation('video');
   const audiences = useShortAudience();
   const isNewLog = chosen?.log.uuid === null;
+  const problem = skipped === 'changed' ? t('post.changed') : t('sendBatch.skipped');
+  const whySkipped = typeof skipped === 'object' ? skipped.words : problem;
   const edit = receipt?.edit ?? chosen?.edit;
   const trim = edit && [formatMoment(edit.trim.startMs / 1000), formatMoment(edit.trim.endMs / 1000)].join(' – ');
   const title = [item.climbName, item.boardName, item.angle + '°', item.isMirror && t('attempts.mirror')]
@@ -88,7 +87,7 @@ export const SendCard = memo(function SendCard({
           ) : null}
           {skipped && !needsReview ? (
             <Text variant="footnote" color={colors.error}>
-              {logProblem ?? t('sendBatch.skipped')}
+              {whySkipped}
             </Text>
           ) : null}
         </View>

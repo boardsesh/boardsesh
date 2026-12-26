@@ -100,7 +100,7 @@ describe('who can watch', () => {
     let goesOn = () => {};
     phone.queue.mockImplementationOnce(async ({ onSkipped }) => {
       await new Promise<void>((resolve) => (goesOn = resolve));
-      onSkipped('a', null);
+      onSkipped('a', 'other');
     });
     await act(async () => tap('Post selected (2)'));
     const [{ selected, isLogGood }] = phone.queue.mock.calls[0];
@@ -156,7 +156,7 @@ describe('who can watch', () => {
     phone.gone = ['log-a'];
     page.rerender(<Saved />);
     expect(isLogGood(selected[0])).toBe(false);
-    act(() => onSkipped('a', null));
+    act(() => onSkipped('a', 'other'));
     expect(screen.getAllByText(/Its log or your privacy settings changed/)).toHaveLength(1);
     expect(screen.getByText('Post selected (0)')).toBeTruthy();
     // It opens on the log that fits now, with the trim they made.
@@ -190,7 +190,7 @@ describe('the log of an approved video', () => {
     phone.gone = ['new-a'];
     phone.queue.mockImplementationOnce(async ({ selected, onLogSaved, onSkipped }) => {
       onLogSaved('a', { ...(await selected[0].log.settle()), uuid: 'new-a' });
-      onSkipped('a', 'Your log didn’t save.');
+      onSkipped('a', { words: 'Your log didn’t save.' });
     });
     await act(async () => tap('Post selected (1)'));
     expect(screen.getByText('Your log didn’t save.')).toBeTruthy();

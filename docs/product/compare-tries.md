@@ -124,6 +124,12 @@ original trim after an edit. Selecting the new cut starts another comparison. Pl
 layout, flips, crops and lined-up moves survive reopening. If a hosted download has left the cache,
 select that beta in My attempts again to restore it.
 
+A side that stays in the climber's own photos also stores the version of that video. `BorrowedCompare` opens
+both one after the other, from iCloud when it has to, and holds them until the screen closes. After an edit in
+their photos the same second is another moment, so `followEdits` (`borrowed.ts`) takes the new trim and length,
+centres the crop and starts the moves again. The size says nothing about such a video, so finding an earlier
+comparison goes by the version.
+
 ## What is saved, and where
 
 - The record is in AsyncStorage under `boardsesh_comparison:<id>`: climb, layout, crops, flips,

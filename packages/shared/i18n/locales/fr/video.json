@@ -219,6 +219,8 @@
     "makingSpoken": "Création d’une copie plus légère à envoyer. Garde Boardsesh ouvert.",
     "notSmaller": "On n’a pas réussi à assez alléger cette vidéo pour l’envoyer. Choisis un passage plus court, puis réessaie.",
     "failed": "La publication n’a pas marché. Réessaie.",
+    "copyNote": "C’est une copie qui est publiée. Ce que tu changes ensuite dans tes photos n’y change rien.",
+    "changed": "Cette vidéo a changé dans tes photos. Reviens en arrière, vérifie-la et publie-la à nouveau.",
     "onlyYou": "Visible par toi seulement",
     "onlyYouOn": "Il n’y a que toi qui peux voir cette vidéo sur {{climb}}.",
     "likeLog": "Les personnes qui voient ton entrée pourront voir cette vidéo sur {{climb}}.",
@@ -774,7 +776,9 @@
     "movePosted": "Une vidéo publiée reste sur son bloc.",
     "moved_one": "{{count}} vidéo déplacée vers {{name}}",
     "moved_other": "{{count}} vidéos déplacées vers {{name}}",
-    "notHere": "Publiée, absente de ce téléphone"
+    "notHere": "Publiée, absente de ce téléphone",
+    "inPhotos": "Dans tes photos",
+    "kept": "Copie dans Boardsesh"
   },
   "archiveCompare": {
     "beta": "Comparer avec une beta",
@@ -793,10 +797,14 @@
     "keepAll": "Tout garder",
     "remove": "Supprimer de la bibliothèque",
     "removeBody": "Supprimer définitivement {{number}} vidéos ({{size}}) de ce téléphone ? Celles filmées dans Boardsesh n’existent nulle part ailleurs. Photos, les vidéos synchronisées et les publications restent intactes.",
+    "removeLast_one": "{{count}} copie dans Boardsesh ({{size}}) est supprimée définitivement. Sa vidéo est introuvable dans tes photos : c’est peut-être la seule qui reste.",
+    "removeLast_other": "{{count}} copies dans Boardsesh ({{size}}) sont supprimées définitivement. Leurs vidéos sont introuvables dans tes photos : ce sont peut-être les seules qui restent.",
     "removeFailed": "Aucune autre vidéo supprimée. Vérifie celles qui sont uniquement sur cet appareil.",
     "export": "Exporter l’original",
     "exportBody": "L’original inclut les parties coupées et le son enregistré. Choisis un emplacement privé.",
-    "account": "Exporte tes vidéos privées dans Réglages → Vidéos. La suppression du compte bloque l’accès à ta bibliothèque. Les fichiers en ligne restent chez ton fournisseur."
+    "account": "Exporte tes vidéos privées dans Réglages → Vidéos. La suppression du compte bloque l’accès à ta bibliothèque. Les fichiers en ligne restent chez ton fournisseur.",
+    "removeLinked_one": "{{count}} vidéo liée quitte Boardsesh. Rien n’est supprimé dans tes photos.",
+    "removeLinked_other": "{{count}} vidéos liées quittent Boardsesh. Rien n’est supprimé dans tes photos."
   },
   "personal": {
     "sync": "Synchronisation personnelle",
@@ -980,5 +988,26 @@
     "followers": "Abonnés uniquement",
     "play": "Lire la vidéo",
     "show": "Voir les vidéos"
+  },
+  "linked": {
+    "fetching": "Téléchargement depuis iCloud · {{percent}} %",
+    "fetchingSpoken": "Téléchargement depuis iCloud",
+    "inCloud": "Cette vidéo est sur iCloud.",
+    "offline": "Cette vidéo est sur iCloud. Connecte-toi à Internet pour la télécharger.",
+    "fetch": "Télécharger maintenant",
+    "changed": "Cette vidéo a changé dans tes photos. Reviens en arrière et ouvre-la à nouveau."
+  },
+  "copy": {
+    "keep": "Garder une copie dans Boardsesh",
+    "update": "Mettre la copie à jour",
+    "remove": "Retirer la copie",
+    "size": "Prend {{size}} sur cet appareil.",
+    "inCloud_one": "{{count}} vidéo est uniquement sur iCloud. Elle se télécharge d’abord et prend de la place en plus.",
+    "inCloud_other": "{{count}} vidéos sont uniquement sur iCloud. Elles se téléchargent d’abord et prennent de la place en plus.",
+    "stays": "La copie reste telle qu’elle est maintenant, même si tu modifies ou supprimes la vidéo dans tes photos.",
+    "removeBody": "Ça libère {{size}}. La vidéo reste dans tes photos.",
+    "failed": "Impossible de faire la copie. Vérifie ta connexion et l’espace libre, puis réessaie.",
+    "changed": "Cette vidéo a changé dans tes photos pendant la copie. Réessaie.",
+    "removeFailed": "Impossible de retirer la copie. Vérifie que la vidéo est toujours dans tes photos."
   }
 }

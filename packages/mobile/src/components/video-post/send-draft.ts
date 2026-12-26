@@ -2,8 +2,17 @@ import { LONGEST_MS, defaultEdit, moveCover } from '@boardsesh/video-edit';
 import { markPublished } from '../../lib/attempts/published-attempt';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
+import type { LinkedSend } from '../../lib/video-post/open-linked-send';
 import type { VideoDraft } from './open-post-video';
 import { targetWithoutClimb } from './video-post-target';
+
+/** One that stays in the climber's own photos. */
+export const linkedDraft = (archive: Archive, { attempt, uri, bytes, isSame, release }: LinkedSend) => {
+  // The attempt itself doesn't know how large its video is.
+  const draft = sendDraft(archive, { ...attempt, bytes }, uri);
+  draft.archive.linked = { isSame, release };
+  return draft;
+};
 
 /** The lender keeps the original. Only the approved edit can leave the library. */
 export function sendDraft(

@@ -4,18 +4,20 @@ import { isVideoCutAvailable } from '../../../modules/video-cut/src';
 import type { Attempt } from '../../lib/attempts/types';
 import { useArchive, type Archive } from '../../lib/attempts/use-archive';
 import { shownPost, shownRow } from '../../lib/climb-videos/shown-video';
+import { openLinkedSend, wasCancelled } from '../../lib/video-post/open-linked-send';
 import { postedSends, sendSlot } from '../../lib/video-post/posted-sends';
 import { useVideoPosts } from '../../lib/video-post/use-video-posts';
 import { shapeProblem } from '../../lib/video-post/video-shape';
 import { useConfirm } from '../../providers/dialog-provider';
 import { useFeatureFlag } from '../../providers/feature-flags-provider';
 import { Button } from '../Button';
+import { FromCloud, type CloudProgress } from '../attempts/FromCloud';
 import { InlineSheetError } from '../InlineSheetError';
 import { openVideo } from '../video-player/open-video';
 import { openPostVideo } from './open-post-video';
 import { useClimbVideoAccess } from './use-climb-video-access';
 import { useVideoRules } from './use-video-rules';
-import { sendDraft } from './send-draft';
+import { linkedDraft, sendDraft } from './send-draft';
 
 export function AttemptPublish({ attempt }: { attempt: Attempt }) {
   const archive = useArchive();
@@ -36,12 +38,15 @@ function Review({ attempt, archive }: { attempt: Attempt; archive: Archive }) {
   const queued = useVideoPosts(attempt);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cloud, setCloud] = useState<CloudProgress | null>(null);
   const active = useRef(false);
+  const getting = useRef<{ release: () => void } | null>(null);
   const waiting = useRef(false);
   useEffect(() => {
     active.current = canPost && canWatch;
     return () => {
       active.current = false;
+      getting.current?.release();
     };
   }, [canPost, canWatch]);
 
@@ -49,13 +54,41 @@ function Review({ attempt, archive }: { attempt: Attempt; archive: Archive }) {
     return null;
   }
   const current = () => active.current && archive.current();
+  const shapeWords = (video: Attempt) => {
+    const problem = shapeProblem(video);
+    return problem && (problem === 'sideways' ? t('post.sidewaysBody') : t('post.notPortraitBody'));
+  };
+  const reviewLinked = async () => {
+    const send = openLinkedSend(archive, attempt, (fraction) =>
+      setCloud(fraction < 1 ? { fraction, stop: send.release } : null),
+    );
+    getting.current = send;
+    try {
+      const opened = await send.opened;
+      // They can have cropped it in their photos since.
+      const problem = shapeWords(opened.attempt);
+      if (problem || !current()) {
+        send.release();
+        setError(problem);
+        return;
+      }
+      openPostVideo(linkedDraft(archive, opened));
+    } catch (failure) {
+      if (!wasCancelled(failure)) {
+        throw failure;
+      }
+    } finally {
+      getting.current = null;
+      setCloud(null);
+    }
+  };
   const review = async () => {
     if (waiting.current || !current()) {
       return;
     }
-    const problem = shapeProblem(attempt);
+    const problem = shapeWords(attempt);
     if (problem) {
-      setError(problem === 'sideways' ? t('post.sidewaysBody') : t('post.notPortraitBody'));
+      setError(problem);
       return;
     }
     waiting.current = true;
@@ -83,6 +116,10 @@ function Review({ attempt, archive }: { attempt: Attempt; archive: Archive }) {
         return;
       }
 
+      if (attempt.link && !attempt.isKept) {
+        await reviewLinked();
+        return;
+      }
       const uri = await archive.download(attempt.id);
       if (!current()) {
         return;
@@ -98,13 +135,17 @@ function Review({ attempt, archive }: { attempt: Attempt; archive: Archive }) {
 
   return (
     <>
-      <Button
-        title={t('archivePublish.review')}
-        variant="tonal"
-        loading={busy}
-        onPress={() => (rulesAccepted ? void review() : ask(() => void review()))}
-        ignoreContainerSafeArea
-      />
+      {cloud ? (
+        <FromCloud {...cloud} />
+      ) : (
+        <Button
+          title={t('archivePublish.review')}
+          variant="tonal"
+          loading={busy}
+          onPress={() => (rulesAccepted ? void review() : ask(() => void review()))}
+          ignoreContainerSafeArea
+        />
+      )}
       <InlineSheetError message={error ?? ''} visible={error !== null} scope="publish" />
       {sheet}
     </>

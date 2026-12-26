@@ -5,6 +5,7 @@ import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import type { Attempt } from '../../lib/attempts/types';
 import { useArchive } from '../../lib/attempts/use-archive';
 import { shownRow, type ShownVideo } from '../../lib/climb-videos/shown-video';
+import { borrowed } from '../../lib/video-compare/borrowed';
 import { keepPair } from '../../lib/video-compare/keep-pair';
 import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
@@ -15,16 +16,6 @@ import { useHostedOnClimb } from '../climb-videos/use-hosted-on-climb';
 import { openCompare } from './open-compare';
 import { useCompareHosted } from './use-compare-hosted';
 import { useCompareTriesOn } from './use-compare-tries-on';
-
-// A library source has no picker file for Compare to take over.
-const borrow = ({ id, startMs, endMs, width, height, bytes }: Attempt) => ({
-  uri: '',
-  attempt: { id, startMs },
-  seconds: (endMs - startMs) / 1000,
-  width,
-  height,
-  bytes,
-});
 
 const comparedClimb = ({ boardName, climbUuid, climbName, angle }: Attempt) => ({
   boardName,
@@ -76,7 +67,7 @@ function Pair({ first, second }: { first: Attempt; second: Attempt }) {
         owner: archive.owner,
         climb: comparedClimb(first),
         other: { kind: 'try' },
-        picked: [borrow(first), borrow(second)],
+        picked: [borrowed(first), borrowed(second)],
         stillWanted: () => archive.current(),
       });
       if (kept && here.current && archive.current()) {
@@ -121,7 +112,7 @@ function AgainstBeta({ attempt, owner }: { attempt: Attempt; owner: string }) {
         seconds,
         ...size,
         other: { kind: 'climber', name: climber?.displayName ?? null, reel: null, video: id },
-        borrowed: borrow(attempt),
+        borrowed: borrowed(attempt),
       });
     }
   };

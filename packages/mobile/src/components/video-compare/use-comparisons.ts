@@ -10,6 +10,18 @@ export type SavedComparison = { comparison: Comparison; playable: boolean };
 // Every climb a climber swipes past asks for this list, so it is read once and
 // kept until something changes.
 let known: { owner: string; list: Promise<SavedComparison[]> } | null = null;
+
+/** Videos in the climber's own photos that can be opened, among the ones that have no file here. */
+async function linkedWithin(saved: readonly Comparison[], owner: string): Promise<ReadonlySet<string>> {
+  const archive = currentArchive();
+  const ids = saved.flatMap(({ videos: { a, b } }) => [a, b].flatMap(({ attempt }) => (attempt ? [attempt.id] : [])));
+  const elsewhere = archive?.owner === owner ? ids.filter((id) => !archive.uri(id)) : [];
+  if (!archive || elsewhere.length === 0) {
+    return new Set();
+  }
+  return archive.links.within(elsewhere).catch(() => new Set<string>());
+}
+
 const forget = () => {
   known = null;
 };
@@ -19,10 +31,11 @@ subscribeArchive(forget);
 /** This climber's comparisons on this phone, newest first. */
 export function savedComparisons(owner: string): Promise<SavedComparison[]> {
   if (known?.owner !== owner) {
-    const list = listComparisons(owner).then((saved) => {
+    const list = listComparisons(owner).then(async (saved) => {
+      const within = await linkedWithin(saved, owner);
       const archive = currentArchive();
       const present = (clip: ComparedVideo) =>
-        clip.attempt ? Boolean(archive?.uri(clip.attempt.id)) : videoUri(clip) !== null;
+        clip.attempt ? Boolean(archive?.uri(clip.attempt.id)) || within.has(clip.attempt.id) : videoUri(clip) !== null;
       return saved
         .filter(({ videos }) => archive?.owner === owner || (!videos.a.attempt && !videos.b.attempt))
         .map((comparison) => ({
