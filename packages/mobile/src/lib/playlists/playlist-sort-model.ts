@@ -88,7 +88,7 @@ export type ListSortModelConfig<K extends ListSortKey> = {
   singleDirection: readonly K[];
   /**
    * A list's own name for a key, or null for the shared one: a smart list calls
-   * its own order "Recently liked". Return literal-key `t` calls only.
+   * its own order "Recently saved". Return literal-key `t` calls only.
    */
   ownKeyLabel?: (sortBy: K, t: TFunction<'climbs'>) => string | null;
 };

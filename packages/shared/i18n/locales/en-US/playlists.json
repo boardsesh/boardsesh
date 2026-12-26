@@ -180,8 +180,12 @@
     },
     "smart": {
       "fiveStars": {
-        "title": "Five Stars",
-        "description": "Climbs you've rated five stars."
+        "title": "Liked Climbs",
+        "description": "Climbs you gave five stars.",
+        "empty": {
+          "title": "No liked climbs yet",
+          "supporting": "Give a climb five stars when you log it, and it shows up here."
+        }
       },
       "mostRepeated": {
         "title": "Most Repeated",
@@ -190,14 +194,6 @@
       "projects": {
         "title": "Your Projects",
         "description": "Climbs you've logged attempts on but haven't sent."
-      },
-      "likedClimbs": {
-        "title": "Liked Climbs",
-        "description": "All climbs you've hearted.",
-        "empty": {
-          "title": "No likes yet",
-          "supporting": "Tap the heart on a climb to stash it here."
-        }
       },
       "climbLater": {
         "title": "Climb later",

@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, renderHook, waitFor } from '@testing-library/react';
-import type { QueryClient } from '@tanstack/react-query';
+import { act, renderHook } from '@testing-library/react';
 import type { Climb } from '@boardsesh/shared-schema';
 import type { ClimbActionId } from '../use-climb-actions';
 
@@ -9,7 +8,6 @@ import type { ClimbActionId } from '../use-climb-actions';
 // one-action and injected-dismiss handoff end to end.
 const ctrl = vi.hoisted(() => ({
   lightsOn: false,
-  generation: 0,
   wallArchived: false,
   sessionId: null as string | null,
   moderationEnabled: true,
@@ -18,14 +16,8 @@ const ctrl = vi.hoisted(() => ({
   queueItems: [] as Array<{ uuid: string; climb: Climb }>,
   boardMatches: false,
   inSharedSession: false,
-  database: null as object | null,
   // The History row Replay from here would replay; null hides the row (F3).
   replayItem: null as { uuid: string; climb: unknown } | null,
-}));
-const favoriteReads = vi.hoisted(() => ({
-  queryClient: null as QueryClient | null,
-  pendingOverrides: vi.fn(async () => new Map<string, boolean>()),
-  request: vi.fn(async () => ({ favorites: [] as string[] })),
 }));
 const openers = vi.hoisted(() => ({
   openPlayDrawer: vi.fn(),
@@ -37,26 +29,12 @@ const openers = vi.hoisted(() => ({
   playNext: vi.fn(),
   setCurrentClimb: vi.fn(),
   findReplayFromHereItem: vi.fn((_queueItemUuid: string) => ctrl.replayItem),
-  toggleFavoriteMutate: vi.fn(),
   track: vi.fn(),
   push: vi.fn(),
   shareClimb: vi.fn(async () => {}),
   requestDelete: vi.fn(async (_climb: unknown, _boardName: string, _onDeleted?: () => void) => {}),
 }));
 
-vi.mock('@tanstack/react-query', async (importOriginal) => {
-  const original = await importOriginal<typeof import('@tanstack/react-query')>();
-  const client = new original.QueryClient({ defaultOptions: { queries: { retry: false } } });
-  favoriteReads.queryClient = client;
-  return { ...original, useQueryClient: () => client };
-});
-vi.mock('../../../lib/graphql/offline-request', () => ({ offlineAwareRequest: favoriteReads.request }));
-vi.mock('../../../db', () => ({ getDatabaseHandle: () => ctrl.database }));
-vi.mock('../../../db/queries/get-favorite-status-local', () => ({
-  getPendingFavoriteOverridesLocal: favoriteReads.pendingOverrides,
-}));
-vi.mock('../../../lib/privacy/privacy-cache', () => ({ getCredentialGeneration: () => ctrl.generation }));
-vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: vi.fn() }));
 vi.mock('../../play-drawer/use-climb-change-lights', () => ({ isDrivingWall: () => ctrl.lightsOn }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('expo-router', () => ({
@@ -105,21 +83,12 @@ vi.mock('../../../providers/queue-provider', () => ({
 vi.mock('../../../lib/climb-to-queue-item', () => ({ climbToQueueItem: (climb: unknown) => ({ uuid: 'qi', climb }) }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({
-    actionColors: { success: '#0a0', favorite: '#f00', accent: '#00f', neutral: '#fff', pin: '#6D28D9' },
+    actionColors: { success: '#0a0', accent: '#00f', neutral: '#fff', pin: '#6D28D9' },
   }),
-}));
-vi.mock('../../../lib/graphql/hooks', () => ({
-  useToggleFavorite: () => ({ mutate: openers.toggleFavoriteMutate }),
-  useFavoriteStatus: () => ({ data: false }),
 }));
 vi.mock('../../../hooks/use-share-climb', () => ({ useShareClimb: () => openers.shareClimb }));
 vi.mock('../../../hooks/use-climb-later-taps', () => ({ useClimbLaterTaps: () => ({ toggle: vi.fn() }) }));
 vi.mock('../../../lib/analytics', () => ({ track: openers.track }));
-// This phone's Bluetooth link, read only to tag `Favorite Toggle` (#6002).
-const bluetoothCtrl = vi.hoisted(() => ({ connected: false }));
-vi.mock('../../../lib/ble/bluetooth-status-store', () => ({
-  useBluetoothConnectedStatus: () => bluetoothCtrl.connected,
-}));
 // A failed create handoff reports here; the reporting itself has its own tests.
 vi.mock('../../../lib/sentry', () => ({ captureToSentry: vi.fn() }));
 // The delete flow (confirm, mutation, toasts) has its own tests.
@@ -166,22 +135,15 @@ function ids(args: ActionArgs): ClimbActionId[] {
 
 beforeEach(() => {
   ctrl.lightsOn = false;
-  ctrl.generation = 0;
   ctrl.wallArchived = false;
   ctrl.sessionId = null;
   ctrl.currentItem = null;
   ctrl.queueItems = [];
   ctrl.boardMatches = false;
   ctrl.inSharedSession = false;
-  ctrl.database = null;
   ctrl.moderationEnabled = true;
   ctrl.activeClimbUuid = null;
-  bluetoothCtrl.connected = false;
   Object.values(openers).forEach((fn) => fn.mockClear?.());
-  openers.toggleFavoriteMutate.mockReset();
-  favoriteReads.queryClient?.clear();
-  favoriteReads.pendingOverrides.mockReset().mockResolvedValue(new Map());
-  favoriteReads.request.mockReset().mockResolvedValue({ favorites: [] });
 });
 
 describe('useClimbActions gating', () => {
@@ -190,7 +152,6 @@ describe('useClimbActions gating', () => {
       'playNext',
       'queue',
       'playlist',
-      'favorite',
       'tick',
       'fork',
       'share',
@@ -543,7 +504,7 @@ describe('useClimbActions gating', () => {
 
     expect(woodsIds).toContain('fork');
     expect(woodsIds).toContain('edit');
-    expect(woodsIds).toEqual(expect.arrayContaining(['queue', 'playlist', 'favorite', 'tick']));
+    expect(woodsIds).toEqual(expect.arrayContaining(['queue', 'playlist', 'tick']));
   });
 
   // An archived wall keeps its climbs, but takes no new climb and no edit.
@@ -567,11 +528,10 @@ describe('useClimbActions gating', () => {
 });
 
 describe('useClimbActions colours and dispatch', () => {
-  it('colours queue/favorite by role and the rest with the accent', () => {
+  it('colours queue by role and the rest with the accent', () => {
     const { result } = renderActions({ climb, boardConfig: kilterBoard, isAuthenticated: false });
     const byId = Object.fromEntries(result.current.map((action) => [action.id, action.color]));
     expect(byId.queue).toBe('#0a0');
-    expect(byId.favorite).toBe('#f00');
     expect(byId.playlist).toBe('#00f');
   });
 
@@ -592,27 +552,6 @@ describe('useClimbActions colours and dispatch', () => {
     result.current.find((action) => action.id === 'queue')?.run();
     expect(openers.addToQueue).toHaveBeenCalledWith({ uuid: 'queue-uuid', climb });
     expect(onAfterAction).toHaveBeenCalledTimes(1);
-  });
-
-  // A heart added away from the wall is a "save for next session" (#6002), so
-  // the event carries whether this phone was connected at the tap.
-  it.each([
-    ['away from the wall', false],
-    ['connected to a board', true],
-  ])('favorite.run tags the toggle with the Bluetooth link: %s', (_label, connected) => {
-    bluetoothCtrl.connected = connected;
-    const { result } = renderActions({ climb, boardConfig: kilterBoard, isAuthenticated: true });
-
-    result.current.find((action) => action.id === 'favorite')?.run();
-
-    // The toggle tracks the tap, in the direction it really goes.
-    expect(openers.toggleFavoriteMutate).toHaveBeenCalledTimes(1);
-    expect(openers.toggleFavoriteMutate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        currentlyFavorited: false,
-        tracking: { source: 'mobile_climb_actions', layoutId: kilterBoard.layoutId, connected },
-      }),
-    );
   });
 
   it('hides "Play next" for the climb already on the wall', () => {
@@ -1119,51 +1058,8 @@ describe('useClimbActions create-climb navigation (fork / edit)', () => {
   });
 });
 
-// The player's ⋯ owns its own favourite (the bar heart's optimistic state) and
-// reports its own analytics surface. The long-press menu keeps both as they were.
+// The player's ⋯ reports its own analytics surface.
 describe('useClimbActions for the player menu', () => {
-  it('reads and toggles a caller-owned favourite instead of its own mutation', () => {
-    vi.mocked(track).mockClear();
-    const onToggle = vi.fn();
-    const onAfterAction = vi.fn();
-    const { result, rerender } = renderHook(
-      ({ isFavorited }: { isFavorited: boolean }) =>
-        useClimbActions({
-          climb,
-          boardConfig: kilterBoard,
-          isAuthenticated: true,
-          onSelectPlaylist: noopSelectPlaylist,
-          onAfterAction,
-          favoriteControl: { isFavorited, onToggle },
-        }),
-      { initialProps: { isFavorited: false } },
-    );
-    const favorite = () => result.current.find((action) => action.id === 'favorite');
-
-    expect(favorite()).toMatchObject({ title: 'session:playView.actionBar.addFavoriteAria', icon: 'favorite' });
-    act(() => favorite()?.run());
-    expect(onToggle).toHaveBeenCalledTimes(1);
-    expect(onAfterAction).toHaveBeenCalledTimes(1);
-    expect(openers.toggleFavoriteMutate).not.toHaveBeenCalled();
-    // The caller tracks its own toggle; a second event here would double-count.
-    expect(track).not.toHaveBeenCalled();
-
-    rerender({ isFavorited: true });
-    expect(favorite()).toMatchObject({
-      title: 'session:playView.actionBar.removeFavoriteAria',
-      icon: 'favorite.fill',
-    });
-  });
-
-  it('keeps the toggle label and its own mutation without a caller-owned favourite', () => {
-    const { result } = renderActions({ climb, boardConfig: kilterBoard, isAuthenticated: true });
-    const favorite = result.current.find((action) => action.id === 'favorite');
-
-    expect(favorite?.title).toBe('mobile.climbRow.toggleFavorite');
-    act(() => favorite?.run());
-    expect(openers.toggleFavoriteMutate).toHaveBeenCalledTimes(1);
-  });
-
   it('reports share from the surface it was opened on', () => {
     vi.mocked(track).mockClear();
     const player = renderActions({
@@ -1178,246 +1074,6 @@ describe('useClimbActions for the player menu', () => {
     const longPress = renderActions({ climb, boardConfig: kilterBoard, isAuthenticated: true });
     act(() => longPress.result.current.find((action) => action.id === 'share')?.run());
     expect(track).toHaveBeenLastCalledWith(undefined, expect.objectContaining({ source: 'climb_actions_menu' }));
-  });
-});
-
-describe('native menu favorite resolution', () => {
-  const queryKey = ['favoriteStatus', 'kilter', 'climb-1', 40];
-  const args = {
-    climb,
-    boardConfig: kilterBoard,
-    isAuthenticated: true,
-    currentUserId: 'user-1',
-    resolveFavoriteOnAction: true,
-  };
-  const client = () => {
-    if (!favoriteReads.queryClient) {
-      throw new Error('Favorite query client was not initialized');
-    }
-    return favoriteReads.queryClient;
-  };
-
-  it.each([true, false])(
-    'keeps a stale cached %s instead of replacing queued intent with server state',
-    async (favorited) => {
-      client().setQueryData(queryKey, { favorites: favorited ? [climb.uuid] : [] });
-      await client().invalidateQueries({ queryKey, refetchType: 'none' });
-      const { result } = renderActions(args);
-
-      act(() => result.current.find((action) => action.id === 'favorite')?.run());
-
-      await waitFor(() =>
-        expect(openers.toggleFavoriteMutate).toHaveBeenCalledWith(
-          expect.objectContaining({ currentlyFavorited: favorited }),
-        ),
-      );
-      expect(favoriteReads.request).not.toHaveBeenCalled();
-      expect(favoriteReads.pendingOverrides).not.toHaveBeenCalled();
-      expect(client().getQueryData(queryKey)).toEqual({ favorites: favorited ? [climb.uuid] : [] });
-    },
-  );
-
-  it('removes a favorite on the next menu tap while its first add is still queued', async () => {
-    client().setQueryData(queryKey, { favorites: [] });
-    openers.toggleFavoriteMutate.mockImplementation(({ currentlyFavorited }: { currentlyFavorited: boolean }) => {
-      client().setQueryData(queryKey, { favorites: currentlyFavorited ? [] : [climb.uuid] });
-    });
-    const { result } = renderActions(args);
-    const toggle = () => result.current.find((action) => action.id === 'favorite')?.run();
-
-    act(toggle);
-    await waitFor(() => expect(openers.toggleFavoriteMutate).toHaveBeenCalledTimes(1));
-    act(toggle);
-    await waitFor(() => expect(openers.toggleFavoriteMutate).toHaveBeenCalledTimes(2));
-
-    expect(openers.toggleFavoriteMutate.mock.calls.map(([variables]) => variables.currentlyFavorited)).toEqual([
-      false,
-      true,
-    ]);
-    expect(client().getQueryData(queryKey)).toEqual({ favorites: [] });
-    expect(favoriteReads.request).not.toHaveBeenCalled();
-  });
-
-  it.each([true, false])('uses owned cold-cache pending intent %s without a stale server read', async (favorited) => {
-    ctrl.database = {};
-    favoriteReads.pendingOverrides.mockResolvedValueOnce(new Map([[climb.uuid, favorited]]));
-    const { result } = renderActions(args);
-
-    act(() => result.current.find((action) => action.id === 'favorite')?.run());
-
-    await waitFor(() =>
-      expect(openers.toggleFavoriteMutate).toHaveBeenCalledWith(
-        expect.objectContaining({ currentlyFavorited: favorited }),
-      ),
-    );
-    expect(favoriteReads.pendingOverrides).toHaveBeenCalledWith(ctrl.database, [climb.uuid], 'user-1');
-    expect(favoriteReads.request).not.toHaveBeenCalled();
-    expect(client().getQueryData(queryKey)).toEqual({ favorites: favorited ? [climb.uuid] : [] });
-  });
-
-  it('loads a cold favorite from the server when no local intent is pending', async () => {
-    ctrl.database = {};
-    favoriteReads.request.mockResolvedValueOnce({ favorites: [climb.uuid] });
-    const { result } = renderActions(args);
-
-    act(() => result.current.find((action) => action.id === 'favorite')?.run());
-
-    await waitFor(() =>
-      expect(openers.toggleFavoriteMutate).toHaveBeenCalledWith(expect.objectContaining({ currentlyFavorited: true })),
-    );
-    expect(favoriteReads.request).toHaveBeenCalledOnce();
-    expect(client().getQueryData(queryKey)).toEqual({ favorites: [climb.uuid] });
-  });
-
-  it.each([true, false])('replaces an existing cold server read with owned pending intent %s', async (favorited) => {
-    ctrl.database = {};
-    favoriteReads.pendingOverrides.mockResolvedValueOnce(new Map([[climb.uuid, favorited]]));
-    let finishExistingRead = (_response: { favorites: string[] }) => {};
-    const existingQueryFn = vi.fn(
-      () =>
-        new Promise<{ favorites: string[] }>((resolve) => {
-          finishExistingRead = resolve;
-        }),
-    );
-    const existingRead = client()
-      .fetchQuery({ queryKey, queryFn: existingQueryFn })
-      .catch(() => undefined);
-    await waitFor(() => expect(existingQueryFn).toHaveBeenCalledOnce());
-    const { result } = renderActions(args);
-
-    act(() => result.current.find((action) => action.id === 'favorite')?.run());
-
-    await waitFor(() =>
-      expect(openers.toggleFavoriteMutate).toHaveBeenCalledWith(
-        expect.objectContaining({ currentlyFavorited: favorited }),
-      ),
-    );
-    expect(favoriteReads.pendingOverrides).toHaveBeenCalledWith(ctrl.database, [climb.uuid], 'user-1');
-    expect(favoriteReads.request).not.toHaveBeenCalled();
-    await act(async () => {
-      finishExistingRead({ favorites: favorited ? [] : [climb.uuid] });
-      await existingRead;
-    });
-    expect(client().getQueryData(queryKey)).toEqual({ favorites: favorited ? [climb.uuid] : [] });
-    expect(openers.toggleFavoriteMutate).toHaveBeenCalledOnce();
-  });
-
-  it('keeps both cold menu toggles while sharing their pending lookup', async () => {
-    let finishRead = (_response: { favorites: string[] }) => {};
-    favoriteReads.request.mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          finishRead = resolve;
-        }),
-    );
-    openers.toggleFavoriteMutate.mockImplementation(({ currentlyFavorited }: { currentlyFavorited: boolean }) => {
-      void client().cancelQueries({ queryKey });
-      client().setQueryData(queryKey, { favorites: currentlyFavorited ? [] : [climb.uuid] });
-    });
-    const { result } = renderActions(args);
-    const toggle = () => result.current.find((action) => action.id === 'favorite')?.run();
-
-    act(toggle);
-    await waitFor(() => expect(favoriteReads.request).toHaveBeenCalledOnce());
-    act(toggle);
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(favoriteReads.request).toHaveBeenCalledOnce();
-    await act(async () => finishRead({ favorites: [] }));
-
-    await waitFor(() => expect(openers.toggleFavoriteMutate).toHaveBeenCalledTimes(2));
-    expect(openers.toggleFavoriteMutate.mock.calls.map(([variables]) => variables.currentlyFavorited)).toEqual([
-      false,
-      true,
-    ]);
-    expect(client().getQueryData(queryKey)).toEqual({ favorites: [] });
-  });
-
-  it('keeps a newer heart write made while the cold server read is pending', async () => {
-    let finishRead = (_response: { favorites: string[] }) => {};
-    favoriteReads.request.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          finishRead = resolve;
-        }),
-    );
-    const { result } = renderActions(args);
-    act(() => result.current.find((action) => action.id === 'favorite')?.run());
-    await waitFor(() => expect(favoriteReads.request).toHaveBeenCalledOnce());
-
-    void client().cancelQueries({ queryKey });
-    client().setQueryData(queryKey, { favorites: [climb.uuid] });
-    await act(async () => finishRead({ favorites: [] }));
-
-    await waitFor(() =>
-      expect(openers.toggleFavoriteMutate).toHaveBeenCalledWith(expect.objectContaining({ currentlyFavorited: true })),
-    );
-    expect(client().getQueryData(queryKey)).toEqual({ favorites: [climb.uuid] });
-  });
-
-  it('keeps a newer cached write made while pending local intent is being read', async () => {
-    ctrl.database = {};
-    let finishRead = (_overrides: Map<string, boolean>) => {};
-    favoriteReads.pendingOverrides.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          finishRead = resolve;
-        }),
-    );
-    const { result } = renderActions(args);
-    act(() => result.current.find((action) => action.id === 'favorite')?.run());
-    await waitFor(() => expect(favoriteReads.pendingOverrides).toHaveBeenCalledOnce());
-
-    void client().cancelQueries({ queryKey });
-    client().setQueryData(queryKey, { favorites: [climb.uuid] });
-    await act(async () => finishRead(new Map([[climb.uuid, false]])));
-
-    await waitFor(() =>
-      expect(openers.toggleFavoriteMutate).toHaveBeenCalledWith(expect.objectContaining({ currentlyFavorited: true })),
-    );
-    expect(favoriteReads.request).not.toHaveBeenCalled();
-    expect(client().getQueryData(queryKey)).toEqual({ favorites: [climb.uuid] });
-  });
-
-  it('does not request, cache or toggle after credentials change during the outbox read', async () => {
-    ctrl.database = {};
-    let finishRead = (_overrides: Map<string, boolean>) => {};
-    favoriteReads.pendingOverrides.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          finishRead = resolve;
-        }),
-    );
-    const { result } = renderActions(args);
-    act(() => result.current.find((action) => action.id === 'favorite')?.run());
-    await waitFor(() => expect(favoriteReads.pendingOverrides).toHaveBeenCalledOnce());
-
-    ctrl.generation += 1;
-    await act(async () => finishRead(new Map([[climb.uuid, true]])));
-
-    expect(favoriteReads.request).not.toHaveBeenCalled();
-    expect(openers.toggleFavoriteMutate).not.toHaveBeenCalled();
-    expect(client().getQueryData(queryKey)).toBeUndefined();
-  });
-
-  it('does not cache or toggle after credentials change during the server read', async () => {
-    let finishRead = (_response: { favorites: string[] }) => {};
-    favoriteReads.request.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          finishRead = resolve;
-        }),
-    );
-    const { result } = renderActions(args);
-    act(() => result.current.find((action) => action.id === 'favorite')?.run());
-    await waitFor(() => expect(favoriteReads.request).toHaveBeenCalledOnce());
-
-    ctrl.generation += 1;
-    await act(async () => finishRead({ favorites: [climb.uuid] }));
-
-    expect(openers.toggleFavoriteMutate).not.toHaveBeenCalled();
-    expect(client().getQueryData(queryKey)).toBeUndefined();
   });
 });
 

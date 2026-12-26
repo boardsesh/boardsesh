@@ -20,9 +20,9 @@ import { toPlaylistViewInput, type PlaylistViewOptions } from './playlist-view';
 
 /**
  * A smart list's sorts. `position` is the list's own order and the default.
- * "Recently added" is left out: on Liked and Climb later it is the list's own order again, and
- * the other lists have no add of their own, so it would repeat that order under
- * another name.
+ * "Recently added" is left out: on Climb later it is the list's own order again,
+ * and the other lists have no add of their own, so it would repeat that order
+ * under another name.
  */
 export const SMART_LIST_SORT_OPTIONS = [
   'position',
@@ -58,11 +58,9 @@ function smartListSortModel(
 }
 
 // One model per list, built once: the session runs each model's `useLabels` as a hook.
-// Liked: the newest like first.
-const LIKED_SORT_MODEL = smartListSortModel((t) => t('mobile.filter.sort.recentlyLiked'));
 // Climb later: the newest save first.
 const CLIMB_LATER_SORT_MODEL = smartListSortModel((t) => t('mobile.filter.sort.recentlySaved'));
-// Five Stars: the latest five-star tick first.
+// Liked Climbs (FIVE_STARS): the latest five-star tick first.
 const FIVE_STARS_SORT_MODEL = smartListSortModel((t) => t('mobile.filter.sort.recentlyClimbed'));
 // Projects and Most repeated: the most attempts first.
 const MOST_TRIES_SORT_MODEL = smartListSortModel((t) => t('mobile.filter.sort.mostTries'));
@@ -73,7 +71,6 @@ const RECOMMENDED_SORT_MODEL = smartListSortModel(null);
 export function smartListSortModelFor(type: SmartPlaylistType): SessionSortModel<SmartListSortOption> {
   switch (type) {
     case 'LIKED_CLIMBS':
-      return LIKED_SORT_MODEL;
     case 'CLIMB_LATER':
       return CLIMB_LATER_SORT_MODEL;
     case 'FIVE_STARS':
@@ -88,13 +85,13 @@ export function smartListSortModelFor(type: SmartPlaylistType): SessionSortModel
 
 /**
  * The sheet rows each logbook list turns off on top of a playlist's, because
- * every row of the list already passes them: every Liked climb is liked, every
- * Projects climb is tried and not sent, every Five Stars climb has your five
+ * every row of the list already passes them: every climb on Climb later is on it,
+ * every Projects climb is tried and not sent, every Liked climb has your five
  * stars. A hidden option still shows while it is the active value.
  */
 const SMART_LIST_OWN_SECTIONS: Readonly<Record<LogbookSmartType, ClimbFilterSheetSections>> = {
   LIKED_CLIMBS: { liked: false },
-  CLIMB_LATER: {},
+  CLIMB_LATER: { liked: false },
   FIVE_STARS: { myRating: false },
   PROJECTS: { progress: false },
   MOST_REPEATED: {},

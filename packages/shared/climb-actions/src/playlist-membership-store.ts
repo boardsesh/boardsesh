@@ -1,7 +1,6 @@
 /**
  * External store for per-climb playlist membership, enabling per-UUID
- * subscriptions via `useSyncExternalStore`. Sibling to `favorites-store.ts`:
- * each climb row subscribes to only its own membership, so a batch fetch (or a
+ * subscriptions via `useSyncExternalStore`: each climb row subscribes to only its own membership, so a batch fetch (or a
  * single add/remove) re-renders just the rows whose membership actually changed
  * — not the whole list.
  *

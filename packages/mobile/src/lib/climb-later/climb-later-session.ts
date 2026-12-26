@@ -47,16 +47,11 @@ export function isClimbLaterViewer(climberId: string | null | undefined): boolea
 }
 
 /**
- * Why a button went back after a tap.
- *
- * - `failed`: the write was lost: no connection where there is no outbox, or a
- *   phone that could not write to its own database.
- * - `full`: no longer happens. Favourites have no limit.
+ * Told at most once per tap, after the button has gone back: the write was lost.
+ * There was no connection where there is no outbox, or the phone could not write
+ * to its own database.
  */
-export type ClimbLaterFailure = 'full' | 'failed';
-
-/** Told at most once per tap, after the button has gone back. */
-export type OnClimbLaterFailure = (reason: ClimbLaterFailure) => void;
+export type OnClimbLaterFailure = () => void;
 
 export type ClimbLaterTap = {
   action: 'added' | 'removed';
@@ -241,7 +236,7 @@ function writeTap(
       // network one is a lost connection.
       const isStillShown = toggle.settle(false);
       if (!isStillShown && activeSession === session) {
-        onFailure?.('failed');
+        onFailure?.();
       }
       return isStillShown;
     }

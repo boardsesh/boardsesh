@@ -21,6 +21,11 @@ const JUSTIFY: Record<string, Justify> = {
   'flex-end': Justify.FlexEnd,
   'space-between': Justify.SpaceBetween,
 };
+const FLEX_DIRECTION: Record<string, FlexDirection> = {
+  row: FlexDirection.Row,
+  'row-reverse': FlexDirection.RowReverse,
+  column: FlexDirection.Column,
+};
 const EDGES: Record<string, Edge> = {
   Top: Edge.Top,
   Bottom: Edge.Bottom,
@@ -46,7 +51,7 @@ function applyLayout(node: YogaNode, style: Record<string, unknown>) {
         node.setMargin(target, Number(value));
       }
     } else if (key === 'flexDirection') {
-      node.setFlexDirection(value === 'row' ? FlexDirection.Row : FlexDirection.Column);
+      node.setFlexDirection(FLEX_DIRECTION[String(value)] as FlexDirection);
     } else if (key === 'flexWrap') {
       node.setFlexWrap(value === 'wrap' ? Wrap.Wrap : Wrap.NoWrap);
     } else if (key === 'alignItems') {

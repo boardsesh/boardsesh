@@ -180,8 +180,12 @@
     },
     "smart": {
       "fiveStars": {
-        "title": "Cinco estrellas",
-        "description": "Bloques que has valorado con cinco estrellas."
+        "title": "Bloques que te gustan",
+        "description": "Bloques a los que diste cinco estrellas.",
+        "empty": {
+          "title": "Aún no hay bloques que te gusten",
+          "supporting": "Dale cinco estrellas a un bloque al registrarlo y aparecerá aquí."
+        }
       },
       "mostRepeated": {
         "title": "Más repetidos",
@@ -190,14 +194,6 @@
       "projects": {
         "title": "Tus proyectos",
         "description": "Bloques con intentos registrados que aún no has encadenado."
-      },
-      "likedClimbs": {
-        "title": "Bloques favoritos",
-        "description": "Todos los bloques que has marcado con corazón.",
-        "empty": {
-          "title": "Aún no hay favoritos",
-          "supporting": "Toca el corazón de un bloque para guardarlo aquí."
-        }
       },
       "climbLater": {
         "title": "Escalar más tarde",
@@ -209,7 +205,7 @@
         },
         "notOnPhone_one": "1 bloque guardado no está en este móvil. Descarga su plafón para verlo sin conexión.",
         "notOnPhone_other": "{{count}} bloques guardados no están en este móvil. Descarga sus plafones para verlos sin conexión.",
-        "savedAt": "Guardado a {{angle}}°",
+        "savedAt": "A {{angle}}° al guardarlo",
         "sent": "Encadenado",
         "removeSent": {
           "action": "Quitar los encadenados",

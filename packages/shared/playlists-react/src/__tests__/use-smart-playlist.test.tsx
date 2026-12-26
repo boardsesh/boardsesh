@@ -263,20 +263,20 @@ describe('removeClimbFromSmartList', () => {
     });
   }
 
-  it('drops the climb from every cached page of every Liked view and leaves other lists alone', () => {
+  it('drops the climb from every cached page of every Climb later view and leaves other lists alone', () => {
     const client = new QueryClient();
-    const likedKey = smartPlaylistQueryKey({ smartPlaylistType: 'LIKED_CLIMBS', userId: 'u' });
-    const otherBoardKey = smartPlaylistQueryKey({ smartPlaylistType: 'LIKED_CLIMBS', userId: 'u', boardUuid: 'b' });
+    const listKey = smartPlaylistQueryKey({ smartPlaylistType: 'CLIMB_LATER', userId: 'u' });
+    const otherBoardKey = smartPlaylistQueryKey({ smartPlaylistType: 'CLIMB_LATER', userId: 'u', boardUuid: 'b' });
     const logbookKey = smartPlaylistQueryKey({ smartPlaylistType: 'LOGBOOK', userId: 'u' } as never);
-    seed(client, likedKey, [['a', 'b'], ['c']]);
+    seed(client, listKey, [['a', 'b'], ['c']]);
     seed(client, otherBoardKey, [['b']]);
     seed(client, logbookKey, [['b']]);
 
-    removeClimbFromSmartList(client, 'LIKED_CLIMBS', 'b');
+    removeClimbFromSmartList(client, 'CLIMB_LATER', 'b');
 
-    const liked = client.getQueryData<{ pages: { climbs: { uuid: string }[]; totalCount: number }[] }>(likedKey);
-    expect(liked?.pages.map((page) => page.climbs.map((climb) => climb.uuid))).toEqual([['a'], ['c']]);
-    expect(liked?.pages[0].totalCount).toBe(1);
+    const list = client.getQueryData<{ pages: { climbs: { uuid: string }[]; totalCount: number }[] }>(listKey);
+    expect(list?.pages.map((page) => page.climbs.map((climb) => climb.uuid))).toEqual([['a'], ['c']]);
+    expect(list?.pages[0].totalCount).toBe(1);
     const other = client.getQueryData<{ pages: { climbs: unknown[] }[] }>(otherBoardKey);
     expect(other?.pages[0].climbs).toEqual([]);
     const logbook = client.getQueryData<{ pages: { climbs: unknown[] }[] }>(logbookKey);
@@ -285,8 +285,8 @@ describe('removeClimbFromSmartList', () => {
 
   it('drops the list-wide total on every page when the climb sat on a later page', () => {
     const client = new QueryClient();
-    const likedKey = smartPlaylistQueryKey({ smartPlaylistType: 'LIKED_CLIMBS', userId: 'u' });
-    client.setQueryData(likedKey, {
+    const listKey = smartPlaylistQueryKey({ smartPlaylistType: 'CLIMB_LATER', userId: 'u' });
+    client.setQueryData(listKey, {
       pages: [
         { ...smartPage(['a', 'b']).smartPlaylist, totalCount: 3, hasMore: true },
         { ...smartPage(['c']).smartPlaylist, totalCount: 3 },
@@ -294,66 +294,66 @@ describe('removeClimbFromSmartList', () => {
       pageParams: [0, 1],
     });
 
-    removeClimbFromSmartList(client, 'LIKED_CLIMBS', 'c');
+    removeClimbFromSmartList(client, 'CLIMB_LATER', 'c');
 
-    const liked = client.getQueryData<{ pages: { climbs: { uuid: string }[]; totalCount: number }[] }>(likedKey);
-    expect(liked?.pages.map((page) => page.climbs.map((climb) => climb.uuid))).toEqual([['a', 'b'], []]);
-    expect(liked?.pages.map((page) => page.totalCount)).toEqual([2, 2]);
+    const list = client.getQueryData<{ pages: { climbs: { uuid: string }[]; totalCount: number }[] }>(listKey);
+    expect(list?.pages.map((page) => page.climbs.map((climb) => climb.uuid))).toEqual([['a', 'b'], []]);
+    expect(list?.pages.map((page) => page.totalCount)).toEqual([2, 2]);
   });
 
-  it('keeps the Liked key layout the offline-sync invalidation map matches on', () => {
-    expect(smartPlaylistQueryKey({ smartPlaylistType: 'LIKED_CLIMBS', userId: 'u' }).slice(0, 2)).toEqual(
-      smartListKeyPrefix('LIKED_CLIMBS'),
+  it('keeps the Climb later key layout the offline-sync invalidation map matches on', () => {
+    expect(smartPlaylistQueryKey({ smartPlaylistType: 'CLIMB_LATER', userId: 'u' }).slice(0, 2)).toEqual(
+      smartListKeyPrefix('CLIMB_LATER'),
     );
   });
 
   it('puts a removed climb back where it was, once, and only in views still missing it', () => {
     const client = new QueryClient();
-    const likedKey = smartPlaylistQueryKey({ smartPlaylistType: 'LIKED_CLIMBS', userId: 'u' });
-    seed(client, likedKey, [['a', 'b'], ['c']]);
+    const listKey = smartPlaylistQueryKey({ smartPlaylistType: 'CLIMB_LATER', userId: 'u' });
+    seed(client, listKey, [['a', 'b'], ['c']]);
 
-    removeClimbFromSmartList(client, 'LIKED_CLIMBS', 'b');
-    restoreClimbToSmartList(client, 'LIKED_CLIMBS', 'b');
-    restoreClimbToSmartList(client, 'LIKED_CLIMBS', 'b');
+    removeClimbFromSmartList(client, 'CLIMB_LATER', 'b');
+    restoreClimbToSmartList(client, 'CLIMB_LATER', 'b');
+    restoreClimbToSmartList(client, 'CLIMB_LATER', 'b');
 
-    const liked = client.getQueryData<{ pages: { climbs: { uuid: string }[]; totalCount: number }[] }>(likedKey);
-    expect(liked?.pages.map((page) => page.climbs.map((climb) => climb.uuid))).toEqual([['a', 'b'], ['c']]);
-    expect(liked?.pages.map((page) => page.totalCount)).toEqual([2, 1]);
+    const list = client.getQueryData<{ pages: { climbs: { uuid: string }[]; totalCount: number }[] }>(listKey);
+    expect(list?.pages.map((page) => page.climbs.map((climb) => climb.uuid))).toEqual([['a', 'b'], ['c']]);
+    expect(list?.pages.map((page) => page.totalCount)).toEqual([2, 1]);
   });
 
-  it('remembers only the most recent un-liked climbs for a re-like', () => {
+  it('remembers only the most recent removed climbs for a save again', () => {
     const client = new QueryClient();
-    const likedKey = smartPlaylistQueryKey({ smartPlaylistType: 'LIKED_CLIMBS', userId: 'u' });
+    const listKey = smartPlaylistQueryKey({ smartPlaylistType: 'CLIMB_LATER', userId: 'u' });
     const uuids = Array.from({ length: MAX_REMEMBERED_REMOVED_CLIMBS + 1 }, (_, index) => `c${index}`);
-    seed(client, likedKey, [uuids]);
+    seed(client, listKey, [uuids]);
 
     for (const uuid of uuids) {
-      removeClimbFromSmartList(client, 'LIKED_CLIMBS', uuid);
+      removeClimbFromSmartList(client, 'CLIMB_LATER', uuid);
     }
-    restoreClimbToSmartList(client, 'LIKED_CLIMBS', 'c0');
-    restoreClimbToSmartList(client, 'LIKED_CLIMBS', 'c1');
+    restoreClimbToSmartList(client, 'CLIMB_LATER', 'c0');
+    restoreClimbToSmartList(client, 'CLIMB_LATER', 'c1');
 
-    const liked = client.getQueryData<{ pages: { climbs: { uuid: string }[] }[] }>(likedKey);
+    const list = client.getQueryData<{ pages: { climbs: { uuid: string }[] }[] }>(listKey);
     // c0 was the oldest, so it fell past the cap; c1 is still remembered.
-    expect(liked?.pages[0].climbs.map((climb) => climb.uuid)).toEqual(['c1']);
+    expect(list?.pages[0].climbs.map((climb) => climb.uuid)).toEqual(['c1']);
   });
 
-  it('drops the header count to zero with the last liked climb, on every page (#7024)', () => {
+  it('drops the header count to zero with the last saved climb, on every page (#7024)', () => {
     const client = new QueryClient();
-    const likedKey = smartPlaylistQueryKey({ smartPlaylistType: 'LIKED_CLIMBS', userId: 'u' });
-    seed(client, likedKey, [['only']]);
+    const listKey = smartPlaylistQueryKey({ smartPlaylistType: 'CLIMB_LATER', userId: 'u' });
+    seed(client, listKey, [['only']]);
 
-    removeClimbFromSmartList(client, 'LIKED_CLIMBS', 'only');
+    removeClimbFromSmartList(client, 'CLIMB_LATER', 'only');
 
-    const liked = client.getQueryData<{ pages: { climbs: unknown[]; meta: { climbCount: number } }[] }>(likedKey);
-    expect(liked?.pages[0].climbs).toEqual([]);
-    expect(liked?.pages.map((page) => page.meta.climbCount)).toEqual([0]);
+    const list = client.getQueryData<{ pages: { climbs: unknown[]; meta: { climbCount: number } }[] }>(listKey);
+    expect(list?.pages[0].climbs).toEqual([]);
+    expect(list?.pages.map((page) => page.meta.climbCount)).toEqual([0]);
   });
 
   it('drops the unfiltered count of a filtered view and leaves a plain view without one (#7024)', () => {
     const client = new QueryClient();
-    const plainKey = smartPlaylistQueryKey({ smartPlaylistType: 'LIKED_CLIMBS', userId: 'u' });
-    const filteredKey = smartPlaylistQueryKey({ smartPlaylistType: 'LIKED_CLIMBS', userId: 'u', view: HARDEST_FIRST });
+    const plainKey = smartPlaylistQueryKey({ smartPlaylistType: 'CLIMB_LATER', userId: 'u' });
+    const filteredKey = smartPlaylistQueryKey({ smartPlaylistType: 'CLIMB_LATER', userId: 'u', view: HARDEST_FIRST });
     seed(client, plainKey, [['a', 'b']]);
     client.setQueryData(filteredKey, {
       pages: [
@@ -362,7 +362,7 @@ describe('removeClimbFromSmartList', () => {
       pageParams: [0],
     });
 
-    removeClimbFromSmartList(client, 'LIKED_CLIMBS', 'b');
+    removeClimbFromSmartList(client, 'CLIMB_LATER', 'b');
 
     type CachedCounts = { pages: { meta: { climbCount: number }; unfilteredCount: number | null }[] };
     const plain = client.getQueryData<CachedCounts>(plainKey);
@@ -372,7 +372,7 @@ describe('removeClimbFromSmartList', () => {
     expect(filtered?.pages[0].meta.climbCount).toBe(4);
     expect(filtered?.pages[0].unfilteredCount).toBe(4);
 
-    restoreClimbToSmartList(client, 'LIKED_CLIMBS', 'b');
+    restoreClimbToSmartList(client, 'CLIMB_LATER', 'b');
 
     expect(client.getQueryData<CachedCounts>(plainKey)?.pages[0].meta.climbCount).toBe(2);
     expect(client.getQueryData<CachedCounts>(plainKey)?.pages[0].unfilteredCount).toBeNull();
@@ -380,19 +380,19 @@ describe('removeClimbFromSmartList', () => {
     expect(client.getQueryData<CachedCounts>(filteredKey)?.pages[0].unfilteredCount).toBe(5);
   });
 
-  it('hands the screen a header count that follows an un-like and a re-like (#7024)', async () => {
+  it('hands the screen a header count that follows a removal and a save again (#7024)', async () => {
     const execute = vi.fn(async () => smartPage(['only']));
     const { client, wrapper } = renderWithAdapter(execute);
-    const { result } = renderHook(() => useSmartPlaylist({ smartPlaylistType: 'LIKED_CLIMBS', userId: 'climber' }), {
+    const { result } = renderHook(() => useSmartPlaylist({ smartPlaylistType: 'CLIMB_LATER', userId: 'climber' }), {
       wrapper,
     });
     await waitFor(() => expect(result.current.meta?.climbCount).toBe(1));
 
-    removeClimbFromSmartList(client, 'LIKED_CLIMBS', 'only');
+    removeClimbFromSmartList(client, 'CLIMB_LATER', 'only');
     await waitFor(() => expect(result.current.allClimbs).toEqual([]));
     expect(result.current.meta?.climbCount).toBe(0);
 
-    restoreClimbToSmartList(client, 'LIKED_CLIMBS', 'only');
+    restoreClimbToSmartList(client, 'CLIMB_LATER', 'only');
     await waitFor(() => expect(result.current.meta?.climbCount).toBe(1));
     expect(execute).toHaveBeenCalledTimes(1);
     client.clear();
@@ -400,12 +400,12 @@ describe('removeClimbFromSmartList', () => {
 
   it('does nothing for a climb it never removed', () => {
     const client = new QueryClient();
-    const likedKey = smartPlaylistQueryKey({ smartPlaylistType: 'LIKED_CLIMBS', userId: 'u' });
-    seed(client, likedKey, [['a']]);
-    const before = client.getQueryData(likedKey);
+    const listKey = smartPlaylistQueryKey({ smartPlaylistType: 'CLIMB_LATER', userId: 'u' });
+    seed(client, listKey, [['a']]);
+    const before = client.getQueryData(listKey);
 
-    restoreClimbToSmartList(client, 'LIKED_CLIMBS', 'z');
+    restoreClimbToSmartList(client, 'CLIMB_LATER', 'z');
 
-    expect(client.getQueryData(likedKey)).toBe(before);
+    expect(client.getQueryData(listKey)).toBe(before);
   });
 });

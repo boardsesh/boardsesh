@@ -31,9 +31,9 @@ function RowStates() {
       <View style={styles.inset}>
         <InsetGroupedList>
           <ArtRow
-            art={<PlaylistPreviewSquare color="#E11D48" icon="❤️" size={44} />}
+            art={<PlaylistPreviewSquare color="#5B22F2" icon="🔖" size={44} />}
             artSize="regular"
-            title="Liked climbs"
+            title="Climb later"
             subtitle="128 climbs"
             accessory="chevron"
             onPress={noop}

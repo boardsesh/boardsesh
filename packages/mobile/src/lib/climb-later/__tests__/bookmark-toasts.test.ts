@@ -32,19 +32,16 @@ describe('the toasts of the bookmark', () => {
     expect(take(4).map((toast) => toast !== null)).toEqual([true, true, true, false]);
   });
 
-  it('are not used up by a save that is lost, at once or after it was counted', () => {
+  it('are not used up by a save that is lost', () => {
     const storage = memoryStorage();
     resetBookmarkToastsForTests(storage);
-    take(3).forEach((toast) => toast?.giveBack());
-    const [late] = take(1);
-    late?.count();
-    expect(save(2)).toEqual([true, true]);
-    late?.giveBack();
-    // Both the request and the queue may report the same loss.
-    late?.giveBack();
-    late?.count();
+    const lost = take(3);
+    lost.forEach((toast) => toast?.giveBack());
+    // Each toast has one answer: the first.
+    lost.forEach((toast) => toast?.count());
+    lost.forEach((toast) => toast?.giveBack());
     resetBookmarkToastsForTests(storage);
-    expect(save(2)).toEqual([true, false]);
+    expect(save(4)).toEqual([true, true, true, false]);
   });
 
   it('still end when nothing can be stored', () => {

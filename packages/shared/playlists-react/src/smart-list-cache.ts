@@ -1,17 +1,16 @@
-// Editing the cached pages of a smart list the climber keeps by hand: Liked
-// climbs and Climb later. No request here; the writes and the refetches are the
-// caller's.
+// Editing the cached pages of a smart list the climber keeps by hand: Climb
+// later. No request here; the writes and the refetches are the caller's.
 
 import type { InfiniteData, QueryClient, QueryKey } from '@tanstack/react-query';
 import type { SmartPlaylistResult, SmartPlaylistType } from '@boardsesh/graphql/operations/playlists';
 
 /**
- * The smart lists a climber takes climbs off by hand, so a row has to go, and
+ * The smart list a climber takes climbs off by hand, so a row has to go, and
  * come back, the moment it is tapped.
  */
-export type HandKeptSmartList = Extract<SmartPlaylistType, 'LIKED_CLIMBS' | 'CLIMB_LATER'>;
+export type HandKeptSmartList = Extract<SmartPlaylistType, 'CLIMB_LATER'>;
 
-/** The key prefix every view of one of those lists is cached under (any user, board, view). */
+/** The key prefix every view of that list is cached under (any user, board, view). */
 export const smartListKeyPrefix = (type: HandKeptSmartList): QueryKey => ['smartPlaylist', type];
 
 const rowKey = (type: HandKeptSmartList, climbUuid: string) => `${type}:${climbUuid}`;
@@ -23,14 +22,14 @@ type RemovedRow = { queryKey: QueryKey; pageIndex: number; climbIndex: number; c
 
 /**
  * The rows each removal took out, per query client, list and climb. Kept until
- * the climb is put back (a failed un-like, a like again, Undo) so neither needs
- * the network to show it: a refetch can fail for the same reason the un-like did.
- * A confirmed removal keeps its entry too, because a queued re-like has no
+ * the climb is put back (a failed removal, a save again, Undo) so neither needs
+ * the network to show it: a refetch can fail for the same reason the removal did.
+ * A confirmed removal keeps its entry too, because a queued save has no
  * refetch to bring the row back. Only the most recent climbs are kept.
  */
 const removedRows = new WeakMap<QueryClient, Map<string, RemovedRow[]>>();
 
-/** How many removed climbs keep their rows, over both lists; the oldest goes first. */
+/** How many removed climbs keep their rows; the oldest goes first. */
 export const MAX_REMEMBERED_REMOVED_CLIMBS = 50;
 
 function removedRowsFor(queryClient: QueryClient): Map<string, RemovedRow[]> {
@@ -62,7 +61,7 @@ function shiftListCounts(page: SmartPlaylistResult, delta: number): SmartPlaylis
 
 /**
  * Drops one climb, and one from each list-wide count, from every cached page of
- * the list, so an un-like shows the moment it is tapped and a Play started
+ * the list, so a removal shows the moment it is tapped and a Play started
  * right after drains a list without it. No request: the cached pages are edited
  * in place (#5304). The removed rows are kept for `restoreClimbToSmartList`.
  */
@@ -114,7 +113,7 @@ export function removeClimbFromSmartList(queryClient: QueryClient, type: HandKep
 /**
  * Puts a climb `removeClimbFromSmartList` took out back where it was, in every
  * cached view that is still there and does not hold it again. Used when the
- * removal fails and when the climb is liked or saved again, so the row returns
+ * removal fails and when the climb is saved again, so the row returns
  * without a request. False when nothing was removed for the climb.
  */
 export function restoreClimbToSmartList(queryClient: QueryClient, type: HandKeptSmartList, climbUuid: string): boolean {

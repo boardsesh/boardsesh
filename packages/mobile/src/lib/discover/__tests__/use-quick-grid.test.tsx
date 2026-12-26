@@ -38,16 +38,16 @@ describe('useQuickGrid', () => {
     holdSaves([]);
     expect(keys(grid(true, []))).toEqual([
       'smart:CLIMB_LATER',
-      'smart:LIKED_CLIMBS',
       'smart:FIVE_STARS',
       'smart:CREATED_CLIMBS',
+      'smart:PROJECTS',
     ]);
   });
 
   it('keeps the grid as it was drawn when the counts came before the saves', () => {
     const result = grid(true, []);
     const keys = () => result.current.gridTiles.map(quickGridTileKey);
-    const drawn = ['smart:LIKED_CLIMBS', 'smart:FIVE_STARS', 'smart:CREATED_CLIMBS', 'smart:PROJECTS'];
+    const drawn = ['smart:FIVE_STARS', 'smart:CREATED_CLIMBS', 'smart:PROJECTS', 'smart:MOST_REPEATED'];
     expect(keys()).toEqual(drawn);
     holdSaves([]);
     expect(keys()).toEqual(drawn);
@@ -56,6 +56,17 @@ describe('useQuickGrid', () => {
     expect(keys()[0]).toBe('smart:CLIMB_LATER');
     holdSaves([]);
     expect(keys()[0]).toBe('smart:CLIMB_LATER');
+  });
+
+  it('has one tile for the saved climbs: the server still counts the old liked list', () => {
+    const result = grid(true, [
+      { type: 'LIKED_CLIMBS', count: 46 },
+      { type: 'FIVE_STARS', count: 3 },
+    ]);
+    holdSaves([SAVE]);
+    const keys = result.current.gridTiles.map(quickGridTileKey);
+    expect(keys.slice(0, 2)).toEqual(['smart:CLIMB_LATER', 'smart:FIVE_STARS']);
+    expect(keys).not.toContain('smart:LIKED_CLIMBS');
   });
 
   it('starts over with the next grid', () => {

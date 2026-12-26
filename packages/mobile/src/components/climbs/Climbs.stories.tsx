@@ -69,7 +69,7 @@ const leaves: Required<ClimbRowLeaves> = {
   Grade: StoryClimbGrade,
   Subtitle: (props) => <ClimbSubtitleView {...props} communityGrade={null} />,
   AscentStatus: (props) => <ClimbAscentStatusView {...props} ascentStatus={null} mirrorStatus={null} />,
-  Favorite: noContent,
+  SavedForLater: noContent,
   Progress: noContent,
   PlaylistChips: noContent,
 };
@@ -160,7 +160,6 @@ export function ClimbsStory({
             activeClimbUuid: null,
             wallArchived: false,
             moderationEnabled: true,
-            isFavorited: false,
             isSavedForLater: false,
             canReplay: false,
           },

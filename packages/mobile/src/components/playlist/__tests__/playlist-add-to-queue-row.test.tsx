@@ -15,7 +15,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({
     systemColors: { label: '#000', secondaryLabel: '#666' },
-    actionColors: { success: '#34D399', favorite: '#F87171', accent: '#A78BFA' },
+    actionColors: { success: '#34D399', accent: '#A78BFA' },
   }),
 }));
 vi.mock('../../../theme/tokens', () => ({ spacing: { 1: 4, 2: 8, 3: 12 } }));

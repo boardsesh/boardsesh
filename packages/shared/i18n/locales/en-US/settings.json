@@ -370,7 +370,7 @@
       },
       "logbookImport": {
         "title": "Bring your MoonBoard logbook, favorites and lists over",
-        "intro": "Your sends, grades and notes land in your Boardsesh logbook. Favorites stay favorites, and lists become playlists.",
+        "intro": "Your sends, grades and notes land in your Boardsesh logbook. Favorites land on Climb later, and lists become playlists.",
         "points": {
           "login": "We keep your login encrypted, use it for nothing else, and delete the password once everything is copied.",
           "once": "We copy once. It can take a few hours, and everything shows up by itself when it's done.",
@@ -405,18 +405,17 @@
           "queued": "Waiting its turn",
           "copying": "Copying now",
           "retrying": "Hit a snag, trying again",
-          "body": "This can take a while. Your logbook, favorites and playlists fill in when it's done, and you can close this screen."
+          "body": "This can take a while. Your logbook, Climb later and playlists fill in when it's done, and you can close this screen."
         },
         "done": {
           "title": "Your MoonBoard climbs are in",
-          "body": "Your logbook and favorites are in Boardsesh, and your lists are now playlists. We don't need your MoonBoard login any more, so you can unlink it.",
-          "loginDeleted": "Your logbook and favorites are in Boardsesh, and your lists are now playlists. We've deleted your MoonBoard password.",
+          "body": "Your logbook is in Boardsesh, your favorites are on Climb later, and your lists are now playlists. We don't need your MoonBoard login any more, so you can unlink it.",
+          "loginDeleted": "Your logbook is in Boardsesh, your favorites are on Climb later, and your lists are now playlists. We've deleted your MoonBoard password.",
           "close": "Done",
           "copied": {
             "logbook": "Logbook",
             "logbookDetail": "Your sends, grades and notes",
-            "favorites": "Favorites",
-            "favoritesDetail": "Still favorites",
+            "climbLaterDetail": "Your MoonBoard favorites",
             "lists": "Lists",
             "listsDetail": "Now playlists"
           }

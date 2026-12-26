@@ -93,9 +93,9 @@ export { DEFAULT_FILTERS };
  * Which optional rows the sheet shows. Each defaults to on; the Climbs list uses
  * them all. A playlist hides Recent, the Collection's My drafts option and Other
  * angles. With no active board it also hides the rows whose filters need one:
- * Your progress (with My rating), the Collection's Liked option, Following, Hold
+ * Your progress (with My rating), the Collection's Climb later option, Following, Hold
  * types, Board region and Beta videos. A smart list also hides the row its own
- * rows already pass (My rating on Five Stars). A hidden option still shows while
+ * rows already pass (My rating on Liked Climbs, Climb later on that list). A hidden option still shows while
  * it is the active value, so it can be undone.
  */
 export type ClimbFilterSheetSections = {
@@ -698,7 +698,7 @@ export function ClimbFilterSheet({
     [updateFilters],
   );
   // Collection — a single-select over Benchmarks (board filter), My drafts
-  // (status) and Liked (onlyFavorited), which are mutually exclusive. Selecting
+  // (status) and Climb later (onlyFavorited), which are mutually exclusive. Selecting
   // one clears the other two (see collectionPatch).
   const handleCollectionChange = useCallback(
     (collection: CollectionFilter) => {
@@ -729,11 +729,11 @@ export function ClimbFilterSheet({
   const collectionOptions = useMemo(
     () => [
       { key: 'any' as const, label: t('mobile.filter.collection.any') },
-      // My drafts and Liked are auth-only: both are the climber's own climbs.
+      // My drafts and Climb later are auth-only: both are the climber's own climbs.
       ...((isAuthenticated || isSprayWall) && offerDrafts
         ? [{ key: 'drafts' as const, label: isSprayWall ? t('mobile.filter.wallDrafts') : t('mobile.filter.drafts') }]
         : []),
-      ...(isAuthenticated && offerLiked ? [{ key: 'liked' as const, label: t('mobile.filter.collection.liked') }] : []),
+      ...(isAuthenticated && offerLiked ? [{ key: 'liked' as const, label: t('common:climbLater.title') }] : []),
     ],
     [t, isAuthenticated, isSprayWall, offerDrafts, offerLiked],
   );

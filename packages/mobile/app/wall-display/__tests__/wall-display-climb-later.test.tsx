@@ -117,16 +117,9 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
   const client = new original.QueryClient();
   return { ...original, useQueryClient: () => client };
 });
-vi.mock('../../../src/lib/graphql/offline-request', () => ({
-  offlineAwareRequest: vi.fn(async () => ({ favorites: [] })),
-}));
 vi.mock('../../../src/db', () => ({ getDatabaseHandle: () => null }));
-vi.mock('../../../src/db/queries/get-favorite-status-local', () => ({
-  getPendingFavoriteOverridesLocal: vi.fn(async () => new Map<string, boolean>()),
-}));
 vi.mock('../../../src/lib/privacy/privacy-cache', () => ({ getCredentialGeneration: () => 0 }));
 vi.mock('../../../src/hooks/use-privacy-scoped-state', () => ({ usePrivacyScopedState: useState }));
-vi.mock('../../../src/hooks/use-is-climb-favorited', () => ({ useIsClimbFavorited: () => false }));
 vi.mock('../../../src/hooks/use-share-climb', () => ({ useShareClimb: () => vi.fn() }));
 vi.mock('../../../src/lib/error-reporting', () => ({ reportHandledError: vi.fn() }));
 vi.mock('../../../src/components/play-drawer/use-climb-change-lights', () => ({ isDrivingWall: () => false }));
@@ -145,11 +138,6 @@ vi.mock('../../../src/providers/queue-provider', () => ({
   useIsSharedSession: () => false,
 }));
 vi.mock('../../../src/lib/climb-to-queue-item', () => ({ climbToQueueItem: vi.fn() }));
-vi.mock('../../../src/lib/graphql/hooks', () => ({
-  useToggleFavorite: () => ({ mutate: vi.fn() }),
-  useFavoriteStatus: () => ({ data: false }),
-}));
-vi.mock('../../../src/lib/ble/bluetooth-status-store', () => ({ useBluetoothConnectedStatus: () => false }));
 vi.mock('../../../src/lib/sentry', () => ({ captureToSentry: vi.fn() }));
 vi.mock('../../../src/components/video-post/video-posting', () => ({ useVideoPosting: () => null }));
 vi.mock('../../../src/components/climb-actions/use-delete-climb-action', () => ({
@@ -188,11 +176,7 @@ const tick = {
   climbedAt: '2026-06-15T10:00:00.000Z',
 } as SessionDetailTick;
 const row = (
-  <ClimbMenusProvider
-    currentUserId="viewer"
-    isAuthenticated
-    activeBoardConfig={{ boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', angle: 40 }}
-  >
+  <ClimbMenusProvider currentUserId="viewer" isAuthenticated>
     <SessionTickRow tick={tick} isMultiUser={false} onPress={vi.fn()} />
   </ClimbMenusProvider>
 );

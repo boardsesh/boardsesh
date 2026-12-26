@@ -1,10 +1,10 @@
 import { focusManager, hashKey, onlineManager, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { getCredentialGeneration, subscribeToCredentialChanges } from '../privacy/privacy-cache';
 
-export type OfflineUserReadFamily = 'logbook' | 'playlists' | 'favorites';
+export type OfflineUserReadFamily = 'logbook' | 'playlists';
 
 const servedLocally = new Map<OfflineUserReadFamily, Set<string>>();
-const refreshEpochs: Record<OfflineUserReadFamily, number> = { logbook: 0, playlists: 0, favorites: 0 };
+const refreshEpochs: Record<OfflineUserReadFamily, number> = { logbook: 0, playlists: 0 };
 const listeners = new Set<() => void>();
 type MembershipWrite = { pending: number; refreshRequested: boolean; credentialGeneration: number };
 const membershipWrites = new WeakMap<QueryClient, Map<string, MembershipWrite>>();
@@ -112,18 +112,12 @@ export function bindOfflineUserReadRecovery(queryClient: QueryClient): () => voi
           queryClient.removeQueries({ queryKey: ['logbook', boardName] });
         }
       } else {
-        const roots =
-          family === 'favorites'
-            ? ['favoriteStatus']
-            : ['userPlaylists', 'playlist', 'playlistClimbs', 'playlistSetters'];
-        for (const root of roots) {
+        for (const root of ['userPlaylists', 'playlist', 'playlistClimbs', 'playlistSetters']) {
           void queryClient.invalidateQueries({ queryKey: [root] });
         }
-        if (family === 'playlists') {
-          // The one smart list the phone answers for itself.
-          void queryClient.invalidateQueries({ queryKey: ['smartPlaylist', 'CLIMB_LATER'] });
-          refreshPlaylistMemberships(queryClient);
-        }
+        // The one smart list the phone answers for itself.
+        void queryClient.invalidateQueries({ queryKey: ['smartPlaylist', 'CLIMB_LATER'] });
+        refreshPlaylistMemberships(queryClient);
       }
       refreshEpochs[family] += 1;
     }

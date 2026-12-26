@@ -2,7 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { createMMKV } from 'react-native-mmkv';
 import type { AppSettings, SettingsKey } from './types';
 import { DEFAULT_SETTINGS } from './defaults';
-import { migrateAutoDisconnect, migrateLightAutomatically } from './migrations';
+import { migrateAutoDisconnect, migrateLightAutomatically, migrateLikedListSort } from './migrations';
 
 const storage = createMMKV({ id: 'boardsesh-settings' });
 
@@ -152,4 +152,9 @@ try {
   migrateLightAutomatically({ read: readStoredValue, has: hasSetting, set: writeSetting });
 } catch {
   // Always drive the wall stays off if the old switches can't be read.
+}
+try {
+  migrateLikedListSort({ read: readStoredValue, has: hasSetting, set: writeSetting });
+} catch {
+  // Climb later opens on its own order if the old sort can't be read.
 }

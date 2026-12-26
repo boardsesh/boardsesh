@@ -43,7 +43,7 @@ vi.mock('../../AppMenu', () => ({
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({
-    actionColors: { success: 'green', favorite: 'pink', accent: 'purple' },
+    actionColors: { success: 'green', accent: 'purple' },
   }),
 }));
 vi.mock('../../../providers/feature-flags-provider', () => ({
@@ -51,12 +51,10 @@ vi.mock('../../../providers/feature-flags-provider', () => ({
   useFeatureFlag: () => false,
 }));
 vi.mock('../../../lib/spray/use-spray-wall-archive', () => ({ useSprayWallIsArchived: () => false }));
-vi.mock('../../../hooks/use-is-climb-favorited', () => ({ useIsClimbFavorited: () => false }));
 vi.mock('../../../hooks/use-privacy-scoped-state', () => ({ usePrivacyScopedState: useState }));
 vi.mock('../../../lib/privacy/privacy-cache', () => ({ getCredentialGeneration: () => runtime.generation }));
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: vi.fn() }));
 vi.mock('../../../providers/drawer-host-provider', () => ({
-  boardConfigsMatch: (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right),
   useDrawerHost: () => ({ boardConfig: runtime.board, openAddToPlaylist: runtime.openPlaylist }),
 }));
 vi.mock('../../../providers/queue-provider', () => ({
@@ -125,7 +123,7 @@ const CountedRow = React.memo(function CountedRow({ selected }: { selected: Clim
 });
 function CountedRows({ rows }: { rows: ClimbActionsTarget[] }) {
   return (
-    <ClimbMenusProvider currentUserId="viewer" isAuthenticated activeBoardConfig={runtime.board}>
+    <ClimbMenusProvider currentUserId="viewer" isAuthenticated>
       {rows.map((row) => (
         <CountedRow key={row.climb.uuid} selected={row} />
       ))}

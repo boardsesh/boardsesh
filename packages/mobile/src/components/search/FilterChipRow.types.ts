@@ -83,10 +83,10 @@ export type FilterChipRowProps = {
   onChangeProgress: (value: ProgressFilter) => void;
   /** The progress selector is auth-gated (its chip hides), matching the sheet. */
   canFilterProgress: boolean;
-  /** Current "Collection" single-select (Any / My drafts / Liked). */
+  /** Current "Collection" single-select (Any / My drafts / Climb later). */
   collection: CollectionFilter;
   onChangeCollection: (value: CollectionFilter) => void;
-  /** My drafts and Liked are auth-only; their options are dropped from the chip menu when signed out. */
+  /** My drafts and Climb later are auth-only; their options are dropped from the chip menu when signed out. */
   canFilterPersonalCollections: boolean;
   /** A spray wall has no benchmarks, so the Benchmarks chip hides there unless it is already on. */
   isSprayWall: boolean;

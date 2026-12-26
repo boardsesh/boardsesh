@@ -420,9 +420,11 @@ export async function applyMoonBoardLists(
 
   for (const batch of chunks(newFavourites, WRITE_CHUNK)) {
     // No conflict target: the favourite key is moving from four columns to two.
-    // No per-climb favourite lock either: one advisory lock per heart would
-    // overrun the lock table on a large list. A heart tapped mid-import can
-    // land a second angle row for the same climb; one tap removes both.
+    // Not under `lockSavedClimbs` either, the lock every save and removal of a
+    // climber takes: held until this transaction ends, it would make each of their
+    // taps wait for the whole import. As it is, a tap on a climb written here waits
+    // for the commit, with that climber's other taps behind it. One at another
+    // angle can land a second row for the climb; one removal takes both.
     const inserted = await db
       .insert(userFavorites)
       .values(batch.map((favourite) => ({ ...favourite, createdAt: writtenAt(), updatedAt: writtenAt() })))

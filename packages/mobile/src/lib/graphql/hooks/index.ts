@@ -1,5 +1,4 @@
 import { useIsBoardConfigVisible } from '../../../hooks/use-board-visibility';
-import { offlineWriteFetch } from '../../../offline/offline-write-transport';
 import { useQuery, useMutation, useQueryClient, keepPreviousData, onlineManager } from '@tanstack/react-query';
 import type {
   BoardName,
@@ -34,38 +33,19 @@ import {
   type UpdateSessionResponse,
 } from '@boardsesh/graphql/operations';
 import { retireGymReportingReceiptsForGym } from '@boardsesh/graphql';
-import { GET_FAVORITES, type FavoritesQueryResponse } from '@boardsesh/graphql/operations/favorites';
 import { getGradesForBoard, toBoardName } from '@boardsesh/board-config';
-import { useBoardAdapter } from '@boardsesh/board-react';
 import { getSprayWall } from '../../spray/spray-wall-registry';
 import {
   myBoardsQueryKey,
   GYM_BOARDS_QUERY_KEY,
   CLIMB_QUERY_KEY,
   SEARCH_CLIMBS_QUERY_KEY,
-  INFINITE_SEARCH_CLIMBS_QUERY_KEY,
-  SEARCH_CLIMBS_COUNT_QUERY_KEY,
   sessionSummaryQueryKey,
 } from '../query-keys';
-import { getDatabaseHandle } from '../../../db';
 import { offlineAwareRequest } from '../offline-request';
 import { searchClimbsCountQueryKey } from './search-climbs-count-query';
 import { invalidateBoardListReads, invalidateGymFinderQueries } from './directory-invalidation';
 import { invalidateGymListingQueries } from './gym-listing-invalidation';
-import { useOfflineDownloadsEnabled } from '../../../providers/feature-flags-provider';
-import { favoritesStore } from '@boardsesh/climb-actions';
-import { FavoriteToggleOrder, favoriteToggleOrder, ownsFavoriteWrite } from './favorite-toggle-order';
-import { SHARED_EVENTS } from '@boardsesh/analytics';
-import { track } from '../../analytics';
-import { addFavoriteLocal, removeFavoriteLocal } from '../../../hooks/use-offline-mutations';
-import type { GraphQLFetch } from '@boardsesh/offline-sync';
-import {
-  SMART_PLAYLIST_COUNTS_QUERY_KEY,
-  removeClimbFromSmartList,
-  restoreClimbToSmartList,
-  smartListKeyPrefix,
-} from '@boardsesh/playlists-react';
-import { drainMutationQueue } from '../../../offline/offline-sync-adapter';
 import {
   SEARCH_GYMS,
   GET_GYM,
@@ -141,7 +121,6 @@ import {
   GET_SESSION_SUMMARY,
   GET_SESSION_HEALTH_EXPORT,
   END_SESSION,
-  TOGGLE_FAVORITE,
   type GetProfileQueryResponse,
   type UpdateProfileMutationResponse,
   type GetMyBoardsQueryResponse,
@@ -159,8 +138,6 @@ import {
   type GetSessionHealthExportQueryVariables,
   type EndSessionMutationVariables,
   type EndSessionMutationResponse,
-  type ToggleFavoriteMutationVariables,
-  type ToggleFavoriteMutationResponse,
   GET_HOLD_OUTLINES,
   UPSERT_HOLD_OUTLINE_OVERRIDE,
   DELETE_HOLD_OUTLINE_OVERRIDE,
@@ -168,114 +145,6 @@ import {
   type UpsertHoldOutlineOverrideMutationResponse,
   type DeleteHoldOutlineOverrideMutationResponse,
 } from '../operations';
-
-/** What a heart's FavoriteToggle event says beside the climb and the direction. */
-export type FavoriteToggleTracking = {
-  analyticsContext?: import('@boardsesh/analytics').AnalyticsEventProperties;
-  source: string;
-  layoutId: number;
-  /** This phone holds the board's link. */
-  connected: boolean;
-};
-
-type ToggleFavoriteVariables = ToggleFavoriteMutationVariables & {
-  currentlyFavorited?: boolean;
-  /**
-   * Track the tap as FavoriteToggle. The toggle tracks it, not the caller, so
-   * the event names the direction the toggle really went (see
-   * `withCurrentFavorite`).
-   */
-  tracking?: FavoriteToggleTracking;
-};
-
-/** The per-climb heart's cache key: the backend keys a favourite on (board, climb, angle). */
-function favoriteStatusQueryKey(input: ToggleFavoriteVariables['input']) {
-  return ['favoriteStatus', input.boardName, input.climbUuid, input.angle] as const;
-}
-
-/**
- * The newest toggle per heart cache entry: the climb at one board and angle.
- * Separate from `favoriteToggleOrder`, which orders the per-climb list store: a
- * toggle at 25° must not lose the 40° heart's rollback, nor take it over.
- */
-const favoriteStatusToggleOrder = new FavoriteToggleOrder();
-
-function favoriteStatusOrderKey(input: ToggleFavoriteVariables['input']): string {
-  return JSON.stringify(favoriteStatusQueryKey(input));
-}
-
-/**
- * Each toggle's place in `favoriteStatusToggleOrder`, for the one step that
- * runs without the `onMutate` context: the local write in `mutationFn`. React
- * Query hands both the same variables object.
- */
-const favoriteStatusTokens = new WeakMap<ToggleFavoriteVariables, number>();
-
-/**
- * How many toggles on each heart are still out. Only the newest one writes the
- * server's answer, but answers can come back in either order: when the older
- * tap lands last, the newest answer is stale. So the heart re-reads the server
- * once the last toggle on it settles, whichever that was.
- */
-const favoriteStatusTogglesInFlight = new Map<string, number>();
-
-function noteFavoriteStatusToggleStarted(orderKey: string): void {
-  favoriteStatusTogglesInFlight.set(orderKey, (favoriteStatusTogglesInFlight.get(orderKey) ?? 0) + 1);
-}
-
-/** True when this was the last toggle still out on the heart. */
-function noteFavoriteStatusToggleSettled(orderKey: string): boolean {
-  const remaining = (favoriteStatusTogglesInFlight.get(orderKey) ?? 1) - 1;
-  if (remaining > 0) {
-    favoriteStatusTogglesInFlight.set(orderKey, remaining);
-    return false;
-  }
-  favoriteStatusTogglesInFlight.delete(orderKey);
-  return true;
-}
-
-function isNewestFavoriteStatusToggle(variables: ToggleFavoriteVariables, token: number | undefined): boolean {
-  return token !== undefined && favoriteStatusToggleOrder.isLatest(favoriteStatusOrderKey(variables.input), token);
-}
-
-/**
- * What the climb's heart shows right now, read straight from its cache entry:
- * every toggle writes the entry the moment it is tapped, so this is already a
- * second tap's truth while the screens are still drawing the first. `undefined`
- * while nothing has read or written it.
- */
-function readFavoriteStatusCache(
-  queryClient: ReturnType<typeof useQueryClient>,
-  input: ToggleFavoriteVariables['input'],
-): boolean | undefined {
-  return queryClient
-    .getQueryData<FavoritesQueryResponse>(favoriteStatusQueryKey(input))
-    ?.favorites.includes(input.climbUuid);
-}
-
-/** Pins the per-climb heart. The cached shape is the RAW GET_FAVORITES response (select runs on read). */
-function setFavoriteStatusCache(
-  queryClient: ReturnType<typeof useQueryClient>,
-  input: ToggleFavoriteVariables['input'],
-  favorited: boolean,
-) {
-  queryClient.setQueryData(favoriteStatusQueryKey(input), { favorites: favorited ? [input.climbUuid] : [] });
-}
-
-function graphqlFetchFromClient(): GraphQLFetch {
-  return offlineWriteFetch;
-}
-
-function scheduleDrain(
-  db: NonNullable<ReturnType<typeof getDatabaseHandle>>,
-  queryClient: ReturnType<typeof useQueryClient>,
-) {
-  void drainMutationQueue(db, queryClient, graphqlFetchFromClient()).catch((error: unknown) => {
-    if (__DEV__) {
-      console.warn('[MutationQueue] drain failed after local write:', error);
-    }
-  });
-}
 
 // ============================================
 // User Profile
@@ -1276,255 +1145,6 @@ export function useUpdateSession() {
         void queryClient.invalidateQueries({ queryKey: [feed] });
       }
     },
-  });
-}
-
-// ============================================
-// Mutations
-// ============================================
-
-export function useToggleFavorite() {
-  const queryClient = useQueryClient();
-  const offlineEnabled = useOfflineDownloadsEnabled();
-
-  const mutation = useMutation({
-    mutationFn: async (variables: ToggleFavoriteVariables) => {
-      const db = getDatabaseHandle();
-      // Local-first only with the offline flag on; otherwise the plain network
-      // toggle below — pre-offline behavior.
-      if (offlineEnabled && db && typeof variables.currentlyFavorited === 'boolean') {
-        if (variables.currentlyFavorited) {
-          await removeFavoriteLocal(db, variables.input);
-        } else {
-          await addFavoriteLocal(db, variables.input);
-        }
-
-        const favorited = !variables.currentlyFavorited;
-        // Pin the heart again now the local write is in: an ['favoriteStatus']
-        // invalidation that landed during it (the offline read recovery) would
-        // have read the PRE-toggle row. Only the newest tap on this heart pins
-        // it, so a slow first tap can't land over a second. No network refetch:
-        // it would race the queued mutation. The drainer invalidates
-        // ['favoriteStatus'] once the queued write actually lands.
-        if (isNewestFavoriteStatusToggle(variables, favoriteStatusTokens.get(variables))) {
-          void queryClient.cancelQueries({ queryKey: favoriteStatusQueryKey(variables.input) });
-          setFavoriteStatusCache(queryClient, variables.input, favorited);
-        }
-        scheduleDrain(db, queryClient);
-
-        return { toggleFavorite: { favorited }, viaLocalQueue: true as const };
-      }
-
-      return getHttpClient().request<ToggleFavoriteMutationResponse>(TOGGLE_FAVORITE, {
-        input: variables.input,
-      });
-    },
-    // Keep the shared `favoritesStore` in step with the toggle so the climb
-    // list's heart flips the moment you favourite from the play drawer or the
-    // actions sheet — the list's batched fetch only covers uuids it hasn't
-    // already seen, so it would never re-read this one on its own.
-    //
-    // Every write below is gated on this toggle still being the newest one for
-    // the climb: with two taps in flight, whichever settles LAST must own the
-    // heart, whether it succeeded or failed.
-    onMutate: (variables) => {
-      const token = favoriteToggleOrder.begin(variables.input.climbUuid);
-      const statusToken = favoriteStatusToggleOrder.begin(favoriteStatusOrderKey(variables.input));
-      favoriteStatusTokens.set(variables, statusToken);
-      noteFavoriteStatusToggleStarted(favoriteStatusOrderKey(variables.input));
-      if (variables.tracking && typeof variables.currentlyFavorited === 'boolean') {
-        track(SHARED_EVENTS.FavoriteToggle, {
-          ...variables.tracking.analyticsContext,
-          action: variables.currentlyFavorited ? 'removed' : 'added',
-          climbUuid: variables.input.climbUuid,
-          boardName: variables.input.boardName,
-          layoutId: variables.tracking.layoutId,
-          source: variables.tracking.source,
-          connected: variables.tracking.connected,
-        });
-      }
-      // The store is a singleton scoped to one board+angle+user at a time. Note
-      // which scope this toggle belongs to so a slow response can't write a 40°
-      // result into a store the user has since re-scoped to 25°.
-      const contextEpoch = favoritesStore.getContextEpoch();
-      if (typeof variables.currentlyFavorited === 'boolean') {
-        favoritesStore.setIsFavorited(variables.input.climbUuid, !variables.currentlyFavorited);
-        // Every heart on this climb reads the same cache entry (the player's,
-        // the MiniPlayer's, #6940), so they flip together. A fetch already in
-        // flight would land the pre-toggle state over it.
-        void queryClient.cancelQueries({ queryKey: favoriteStatusQueryKey(variables.input) });
-        setFavoriteStatusCache(queryClient, variables.input, !variables.currentlyFavorited);
-      }
-      // Un-liking drops the climb from the cached Liked list now, on both the
-      // queued and the online path (#5304). Liking it again puts back the row an
-      // earlier un-like took out, so a re-like from the play drawer shows on the
-      // Liked list underneath without a refetch (or a signal).
-      if (variables.currentlyFavorited === true) {
-        removeClimbFromSmartList(queryClient, 'LIKED_CLIMBS', variables.input.climbUuid);
-      } else if (variables.currentlyFavorited === false) {
-        restoreClimbToSmartList(queryClient, 'LIKED_CLIMBS', variables.input.climbUuid);
-      }
-      return { token, contextEpoch, statusToken };
-    },
-    onError: (_error, variables, context) => {
-      if (typeof variables.currentlyFavorited !== 'boolean') {
-        return;
-      }
-      // The heart's cache entry goes back unless a newer tap on it has moved it since.
-      if (context && isNewestFavoriteStatusToggle(variables, context.statusToken)) {
-        setFavoriteStatusCache(queryClient, variables.input, variables.currentlyFavorited);
-      }
-      // A newer toggle for this climb owns both the list store and the Liked rows.
-      if (!context || !favoriteToggleOrder.isLatest(variables.input.climbUuid, context.token)) {
-        return;
-      }
-      // The heart store is scoped to one board+angle+user, so only roll it back
-      // while it is still scoped to where this toggle started.
-      if (ownsFavoriteWrite(variables.input.climbUuid, context)) {
-        favoritesStore.setIsFavorited(variables.input.climbUuid, variables.currentlyFavorited);
-      }
-      // Undo onMutate's Liked-list edit from the cache, since a refetch can fail
-      // for the same lost connection that failed the toggle (#5304). A failed
-      // un-like puts the row back; a failed like takes out the row onMutate put
-      // back, and keeps it so a later like can restore it again. This runs even
-      // after a board or angle change: onMutate edited every cached Liked view,
-      // the board-independent one included, so the heart's scope doesn't decide it.
-      if (variables.currentlyFavorited) {
-        restoreClimbToSmartList(queryClient, 'LIKED_CLIMBS', variables.input.climbUuid);
-      } else {
-        removeClimbFromSmartList(queryClient, 'LIKED_CLIMBS', variables.input.climbUuid);
-      }
-    },
-    onSettled: (data, _error, variables, context) => {
-      if (!context) {
-        return;
-      }
-      favoriteToggleOrder.settle(variables.input.climbUuid, context.token);
-      const orderKey = favoriteStatusOrderKey(variables.input);
-      favoriteStatusToggleOrder.settle(orderKey, context.statusToken);
-      // The last toggle out re-reads the heart from the server, so answers that
-      // came back out of order can't leave it wrong for the 5-minute staleTime.
-      // Not on the local-queue path: the server doesn't know about that toggle
-      // yet, and the drainer invalidates once it lands.
-      const lastOut = noteFavoriteStatusToggleSettled(orderKey);
-      if (lastOut && !(data && 'viaLocalQueue' in data)) {
-        void queryClient.invalidateQueries({ queryKey: favoriteStatusQueryKey(variables.input) });
-      }
-    },
-    onSuccess: (data, variables, context) => {
-      // Same ownership test as the rollback above, written the same way round:
-      // write only when this toggle still owns the climb's state. React Query
-      // always hands back the onMutate context, so the null branch is
-      // unreachable — it reads as "no claim, no write" rather than the opposite.
-      if (context && ownsFavoriteWrite(variables.input.climbUuid, context)) {
-        favoritesStore.setIsFavorited(variables.input.climbUuid, data.toggleFavorite.favorited);
-      }
-      void queryClient.invalidateQueries({ queryKey: SEARCH_CLIMBS_QUERY_KEY });
-      void queryClient.invalidateQueries({ queryKey: INFINITE_SEARCH_CLIMBS_QUERY_KEY });
-      void queryClient.invalidateQueries({ queryKey: SEARCH_CLIMBS_COUNT_QUERY_KEY });
-      // Bust the per-climb favorite-status cache so a re-open reflects the new
-      // state from the server, not a stale 5-min-cached value. Skipped on the
-      // local-queue path, where the server does not know about the toggle yet —
-      // the optimistic setQueryData above holds until the drainer's
-      // post-landing invalidation.
-      if (!('viaLocalQueue' in data)) {
-        // Only the newest tap on this heart settles it. An older one landing
-        // between two taps would flip it back for a moment, then forward again.
-        // The re-read from the server waits for the last toggle out (onSettled).
-        if (context && isNewestFavoriteStatusToggle(variables, context.statusToken)) {
-          setFavoriteStatusCache(queryClient, variables.input, data.toggleFavorite.favorited);
-        }
-        // The Liked smart list (and its library count) would otherwise keep an
-        // un-liked climb on screen for its 5-minute staleTime (#5304).
-        // When the server confirms an un-like, the cached pages already lost the
-        // climb in onMutate, so the list only needs marking stale (no refetch of
-        // every loaded page, which would eat the shared smartPlaylist rate limit
-        // Play's drain uses). A like adds a climb the cache may never have held,
-        // so an on-screen Liked list refetches to show it.
-        const unlikeConfirmed = variables.currentlyFavorited === true && !data.toggleFavorite.favorited;
-        void queryClient.invalidateQueries({
-          queryKey: smartListKeyPrefix('LIKED_CLIMBS'),
-          refetchType: unlikeConfirmed ? 'none' : 'active',
-        });
-        void queryClient.invalidateQueries({ queryKey: [SMART_PLAYLIST_COUNTS_QUERY_KEY] });
-      }
-    },
-  });
-
-  // A caller says which way it is toggling from what it last drew, which can be
-  // a tap behind: the heart's cache entry moves at the tap, but screens redraw
-  // from it a moment later. A second tap in that moment would send the first
-  // tap's starting value and toggle the same way twice. So the entry decides
-  // whenever it has an answer, for every caller (the player's heart, its ⋯ row,
-  // the MiniPlayer's heart). A caller that says nothing keeps the plain server
-  // toggle. `onMutate` runs synchronously inside `mutate` and writes the flip,
-  // so the very next call already reads it.
-  const withCurrentFavorite = useCallback(
-    (variables: ToggleFavoriteVariables): ToggleFavoriteVariables => {
-      if (typeof variables.currentlyFavorited !== 'boolean') {
-        return variables;
-      }
-      const cached = readFavoriteStatusCache(queryClient, variables.input);
-      return cached === undefined || cached === variables.currentlyFavorited
-        ? variables
-        : { ...variables, currentlyFavorited: cached };
-    },
-    [queryClient],
-  );
-  const { mutate, mutateAsync } = mutation;
-  const mutateFromCurrent = useCallback<typeof mutate>(
-    (variables, options) => mutate(withCurrentFavorite(variables), options),
-    [mutate, withCurrentFavorite],
-  );
-  const mutateAsyncFromCurrent = useCallback<typeof mutateAsync>(
-    (variables, options) => mutateAsync(withCurrentFavorite(variables), options),
-    [mutateAsync, withCurrentFavorite],
-  );
-  return useMemo(
-    () => ({ ...mutation, mutate: mutateFromCurrent, mutateAsync: mutateAsyncFromCurrent }),
-    [mutation, mutateFromCurrent, mutateAsyncFromCurrent],
-  );
-}
-
-/**
- * Server-side favorite status for a single climb at the given angle. The
- * favorite key is (userId, boardName, climbUuid, angle) on the backend, so the
- * angle matters — favoriting at 40° is distinct from 25°. Disabled until a
- * `climbUuid` is supplied (and via `enabled`, so callers can gate it on a sheet
- * being open). Returns `true` when the climb is favorited at this angle.
- *
- * The session is part of the gate, not just the caller's `enabled`. `favorites`
- * is `requireAuthenticated` server-side, so for a signed-out reader this query
- * has exactly one outcome: an error. That used to be theoretical — nothing
- * signed-out could open the play drawer — and stopped being so when the web
- * export began rendering read-only climb URLs anonymously, where the drawer
- * opens with `enabled: isSheetOpen` and fires a guaranteed rejection on every
- * open. Gating here rather than only at the call site means a future consumer
- * cannot reintroduce it by forgetting.
- *
- * The cost is a provider dependency this hook did not used to have: it reads the
- * session off `useBoardAdapter()`, so it must be called under a
- * `BoardAdapterProvider` — mounted app-wide in `app/_layout.tsx` — and throws at
- * the hook rather than at query time outside one.
- */
-export function useFavoriteStatus(
-  boardName: string,
-  climbUuid: string | null,
-  angle: number,
-  options?: { enabled?: boolean },
-) {
-  const { isAuthenticated } = useBoardAdapter();
-  return useQuery({
-    queryKey: ['favoriteStatus', boardName, climbUuid, angle],
-    queryFn: () =>
-      offlineAwareRequest<FavoritesQueryResponse>(GET_FAVORITES, {
-        boardName,
-        climbUuids: [climbUuid!],
-        angle,
-      }),
-    select: (data) => data.favorites.includes(climbUuid!),
-    enabled: (options?.enabled ?? true) && !!climbUuid && isAuthenticated,
-    staleTime: 5 * 60 * 1000,
   });
 }
 

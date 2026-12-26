@@ -37,12 +37,12 @@ export function resetSaves() {
   });
 }
 /** A tap, the newest unless told, turns out not to have been written, and its button goes back, as the real one does. */
-export const lose = (reason: 'full' | 'failed', which = -1) =>
+export const lose = (which = -1) =>
   act(() => {
     const tap = saves.taps.at(which);
     if (tap) {
       flip(tap.climb.climbUuid);
-      tap.fail(reason);
+      tap.fail();
     }
   });
 

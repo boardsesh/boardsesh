@@ -251,7 +251,7 @@ Every move here is JS-only and ships by OTA from `main`. New data must go in a s
 | C12 setter counts local-only | Already local-first: the followed-setter count is `GET_SETTER_STATS` with `onlyFollowedAuthors`, registered as an offline operation in `packages/mobile/src/lib/graphql/offline-request.ts`. Set `networkPolicy: 'local-only'`. | The "Following" chip. 88% of calls return nothing today (P). | 170–325 (E); C12 gets most of it anyway |
 | Search count local-only | `useSearchClimbsCount` returns null when it cannot serve locally. | The "Show N climbs" preview, probably for most users. | 182–300 (E) |
 | Hold-state search local | Lift the `hasHoldState` decline and answer from the device holds index. | Nothing, unless it is made local-only. | 50–640 uncontended (E) |
-| Favorites reader | A local `user_favorites` reader for `useFavoriteStatus`. User tables sync without a board download. | Nothing on native. | 10–40 (E) |
+| Favorites reader | Done for the app: which climbs are saved is read from the phone's `user_favorites`. Older app versions still ask per climb. | Nothing on native. | 10–40 (E) |
 
 - **Already local:** C2 search (local-first), the C9 popular sort, C11 similar climbs. Server load there comes from boards that are not downloaded, the browser app and www. Turning on `autoOfflineBoards`, or prompting a download on first board open over Wi-Fi, would move more of it. How much is unknown.
 - **C1 alternative (not offline):** the export job publishes the 47-row ranking as JSON next to the snapshot manifest. Nobody loses anything.

@@ -243,7 +243,7 @@ export function getActiveFilterTokens({
     });
   }
 
-  // The Liked collection (#6002). Its own token, since it is not a status.
+  // The Climb later collection (#6002). Its own token, since it is not a status.
   if (filters.onlyFavorited) {
     tokens.push({
       key: 'liked',

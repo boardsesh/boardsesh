@@ -18,7 +18,7 @@ import {
 import type { ClimbFilters } from '../lib/climb-filter-types';
 import type { RecentFilter } from '../lib/recent-filter-store';
 import type { FilterChipKind } from '../lib/pinnable-chips';
-import type { CollectionFilter } from '../lib/collection-filter';
+import { collectionSegments, type CollectionFilter } from '../lib/collection-filter';
 import type { LockedDimensions } from '../lib/dimension-chips';
 import type { SegmentOption } from './SegmentedControl.types';
 import type { ClimbFilterSheetBoardFit, FilterSortControl } from './ClimbFilterSheet';
@@ -293,7 +293,7 @@ export function ClimbFilterSheetContent({
 
             {/* My rating — the stars you gave, at the angle you're browsing.
                     The star row keeps climbs you never rated; the switch drops them.
-                    A list whose rows all carry your stars (Five Stars) hides it,
+                    A list whose rows all carry your stars (Liked Climbs) hides it,
                     unless a rating filter is already on. */}
             {showMyRating ? (
               <>
@@ -327,19 +327,19 @@ export function ClimbFilterSheetContent({
 
         {/* 4 · QUALITY — benchmarks, min rating, popularity (incl. Unrepeated). */}
         <FilterSheetSection title={t('mobile.filter.section.quality')}>
-          {/* Collection — My drafts and Liked are mutually exclusive, and
+          {/* Collection — My drafts and Climb later are mutually exclusive, and
                   offered only when signed in. */}
           <FilterLabelRow label={t('mobile.filter.collection.label')} {...pinProps('collection')} />
           <View style={filterSheetStyles.controlGap} />
           <SegmentedControl
-            options={collectionOptions}
+            options={collectionSegments(collectionOptions, t('common:climbLater.rail'))}
             selectedKey={collectionFilter}
             onSelect={handleCollectionChange}
             accessibilityLabel={t('mobile.filter.collection.label')}
           />
 
           {/* Benchmarks only (Verified only on Kilter) — its own switch, so it
-                  combines with My drafts or Liked. */}
+                  combines with My drafts or Climb later. */}
           {offerBenchmarks ? (
             <>
               <View style={filterSheetStyles.subsectionGap} />

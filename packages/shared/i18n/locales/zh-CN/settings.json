@@ -370,7 +370,7 @@
       },
       "logbookImport": {
         "title": "把你的 MoonBoard 攀爬记录、收藏和清单搬过来",
-        "intro": "你的完攀、难度和备注会进入 Boardsesh 攀爬记录。收藏仍是收藏，清单会变成线路清单。",
+        "intro": "你的完攀、难度和备注会进入 Boardsesh 攀爬记录。收藏会进入“稍后攀爬”，清单会变成线路清单。",
         "points": {
           "login": "你的账号信息加密保存，不作他用，全部复制完成后我们会删除密码。",
           "once": "我们只复制一次。可能需要几个小时，完成后所有内容会自动出现。",
@@ -405,18 +405,17 @@
           "queued": "正在排队",
           "copying": "正在复制",
           "retrying": "遇到问题，正在重试",
-          "body": "可能需要一段时间。完成后你的攀爬记录、收藏和线路清单会补全，你可以先关闭此页面。"
+          "body": "可能需要一段时间。完成后你的攀爬记录、“稍后攀爬”和线路清单会补全，你可以先关闭此页面。"
         },
         "done": {
           "title": "你的 MoonBoard 线路已到",
-          "body": "你的攀爬记录和收藏已在 Boardsesh 中，清单已变成线路清单。我们不再需要你的 MoonBoard 账号，你可以取消关联。",
-          "loginDeleted": "你的攀爬记录和收藏已在 Boardsesh 中，清单已变成线路清单。我们已删除你的 MoonBoard 密码。",
+          "body": "你的攀爬记录已在 Boardsesh 中，收藏已在“稍后攀爬”中，清单已变成线路清单。我们不再需要你的 MoonBoard 账号，你可以取消关联。",
+          "loginDeleted": "你的攀爬记录已在 Boardsesh 中，收藏已在“稍后攀爬”中，清单已变成线路清单。我们已删除你的 MoonBoard 密码。",
           "close": "完成",
           "copied": {
             "logbook": "攀爬记录",
             "logbookDetail": "你的完攀、难度和备注",
-            "favorites": "收藏",
-            "favoritesDetail": "仍是收藏",
+            "climbLaterDetail": "你的 MoonBoard 收藏",
             "lists": "清单",
             "listsDetail": "已变成线路清单"
           }

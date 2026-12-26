@@ -11,9 +11,9 @@ import type { PlaylistPageStamp } from './PlaylistPageHeader';
 
 /** Optional richer empty state (Material branch only). When omitted, the
  *  Material branch falls back to the same generic icon + `emptyMessage` the
- *  glass branch uses, so non-liked playlists keep their existing copy. */
+ *  glass branch uses, so a list without one keeps its copy. */
 export type PlaylistDetailEmptyState = {
-  /** Semantic icon name (e.g. `favorite` for the liked-climbs surface). */
+  /** Semantic icon name (e.g. `saved` on Climb later). */
   icon: IconName;
   /** Headline (already translated). */
   title: string;
@@ -121,7 +121,7 @@ export type PlaylistDetailViewProps = {
    * the playlist icon; Material's `emptyState.icon` still wins there.
    */
   emptyIcon?: IconName;
-  /** Richer Material-branch empty state (e.g. the liked-climbs heart prompt).
+  /** Richer Material-branch empty state (e.g. Climb later's prompt).
    *  Glass branch ignores this and keeps `emptyMessage`. */
   emptyState?: PlaylistDetailEmptyState;
   /** Optional CTA under the empty state (e.g. "Add climbs" on an owner's empty

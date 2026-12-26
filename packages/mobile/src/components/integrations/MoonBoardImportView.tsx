@@ -51,7 +51,7 @@ export type MoonBoardImportViewProps = {
   onRequest: () => void;
   onUnlink: () => void;
   onRetryLoad: () => void;
-  /** Done: open where the copy landed (logbook, favorites, playlists). */
+  /** Done: open where the copy landed (logbook, Climb later, playlists). */
   onOpenCopied: (place: MoonBoardImportPlace) => void;
   onClose: () => void;
 };

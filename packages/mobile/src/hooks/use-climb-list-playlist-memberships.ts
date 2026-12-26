@@ -28,9 +28,8 @@ type UseClimbListPlaylistMembershipsArgs = {
 /**
  * Feed the shared `playlistMembershipStore` with the playlist membership of the
  * currently-visible climbs, so `ClimbPlaylistChips` rows can render tags. The
- * mobile analog of web's incremental `GET_PLAYLISTS_FOR_CLIMBS` fetch, written
- * to the established "fetch the visible UUIDs, write into the external store"
- * pattern (see the favorites note in `use-mobile-climb-actions-data.ts`).
+ * mobile analog of web's incremental `GET_PLAYLISTS_FOR_CLIMBS` fetch: fetch
+ * the visible UUIDs, write into the external store.
  *
  * No-op unless the user enabled the setting AND is signed in. Dedupes via a ref
  * so each climb is requested once; resets the ref and clears the store whenever

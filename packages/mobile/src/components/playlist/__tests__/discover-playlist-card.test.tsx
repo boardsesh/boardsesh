@@ -88,14 +88,14 @@ describe('Discover card callback adapters', () => {
   it('smart cards and tiles open their current smart type', () => {
     const onOpen = vi.fn();
     const card = render(
-      <DiscoverSmartPlaylistCard smartType="LIKED_CLIMBS" name="Liked" size="large" onOpen={onOpen} />,
+      <DiscoverSmartPlaylistCard smartType="FIVE_STARS" name="Liked Climbs" size="large" onOpen={onOpen} />,
     );
     card.rerender(<DiscoverSmartPlaylistCard smartType="PROJECTS" name="Projects" size="large" onOpen={onOpen} />);
     fireEvent.click(card.getByText('Projects'));
     expect(onOpen).toHaveBeenCalledWith('PROJECTS');
 
-    const tile = render(<DiscoverSmartQuickTile smartType="FIVE_STARS" title="Five Stars" onOpen={onOpen} />);
-    fireEvent.click(tile.getByText('Five Stars'));
+    const tile = render(<DiscoverSmartQuickTile smartType="FIVE_STARS" title="Liked Climbs" onOpen={onOpen} />);
+    fireEvent.click(tile.getByText('Liked Climbs'));
     expect(onOpen).toHaveBeenCalledWith('FIVE_STARS');
   });
 
@@ -103,8 +103,8 @@ describe('Discover card callback adapters', () => {
     const onOpen = vi.fn();
     render(<DiscoverPlaylistCard uuid="kids" name="Kids" size="large" color="#808080" onOpen={onOpen} />);
     expect((cardRender.mock.lastCall?.[0] as PlaylistCardProps | undefined)?.coverId).toBe('kids');
-    render(<DiscoverSmartPlaylistCard smartType="LIKED_CLIMBS" name="Liked" size="large" onOpen={onOpen} />);
-    expect((cardRender.mock.lastCall?.[0] as PlaylistCardProps | undefined)?.coverId).toBe('smart:LIKED_CLIMBS');
+    render(<DiscoverSmartPlaylistCard smartType="FIVE_STARS" name="Liked Climbs" size="large" onOpen={onOpen} />);
+    expect((cardRender.mock.lastCall?.[0] as PlaylistCardProps | undefined)?.coverId).toBe('smart:FIVE_STARS');
     render(<DiscoverPlaylistQuickTile uuid="mine" title="Crimps" onOpen={onOpen} />);
     expect((tileRender.mock.lastCall?.[0] as PlaylistQuickTileProps | undefined)?.coverId).toBe('mine');
     render(<DiscoverSmartQuickTile smartType="PROJECTS" title="Projects" onOpen={onOpen} />);

@@ -41,6 +41,7 @@ import {
   truncationMode,
   accessibilityLabel as a11yLabel,
   accessibilityHint as a11yHint,
+  accessibilityAddTraits,
 } from '@expo/ui/swift-ui/modifiers';
 import { Fragment, useMemo, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -50,7 +51,7 @@ import { useTheme } from '../providers/theme-provider';
 import { borderRadius, spacing } from '../theme/tokens';
 import { topBarByVariant } from '../theme/top-bar';
 import { isMenuActionSelectable, paletteRowCount, resolveMenuActions } from './AppMenu.logic';
-import type { AppMenuProps } from './AppMenu.types';
+import type { AppMenuAction, AppMenuProps } from './AppMenu.types';
 import { iconMap } from './icon-map';
 
 // Floor the Host height in RN's layout: the native iOS Host under-reports the glass
@@ -62,6 +63,9 @@ const ANCHOR_MIN_HEIGHT = topBarByVariant.liquidGlass.iconTarget;
 // The glyph inside the 44pt circle: the 17pt every top-bar glyph button draws
 // (ChromeIconButton), so the overflow "…" matches the close beside it.
 const ICON_ANCHOR_GLYPH_SIZE = topBarByVariant.liquidGlass.glyphSize;
+
+/** What a row is called under its icon, where that is not its full label. */
+type IconRowName = Extract<AppMenuAction['palette'], object>;
 
 export function AppMenu(props: AppMenuProps) {
   const { actions, onSelectIndex, maxWidth, accessibilityLabel, accessibilityHint, style } = props;
@@ -167,17 +171,25 @@ export function AppMenu(props: AppMenuProps) {
   // tap on it runs nothing rather than the new target's row at that index.
   const itemKeyPrefix = props.trigger === 'longPress' && props.menuKey != null ? `${props.menuKey}|` : '';
   const anchorMenuKey = props.trigger === 'longPress' ? undefined : props.menuKey;
-  const renderButton = (action: (typeof resolved)[number], index: number) => (
+  const renderButton = (action: (typeof resolved)[number], index: number, iconRowName?: IconRowName) => (
     <Button
       key={`${itemKeyPrefix}${index}-${action.label}`}
-      label={action.label}
+      label={iconRowName?.label ?? action.label}
       // `iosSystemImage` is a plain string; the Button's `systemImage` is the
       // SFSymbol literal union. Derive the cast target from Button itself rather
       // than importing `sf-symbols-typescript` (a transitive @expo/ui dep that
       // isn't directly resolvable here).
       systemImage={action.iosSystemImage as ComponentProps<typeof Button>['systemImage']}
       role={action.isDestructive ? 'destructive' : undefined}
-      modifiers={action.isDisabled ? [disabledModifier(true)] : undefined}
+      modifiers={
+        action.isDisabled || iconRowName
+          ? [
+              ...(action.isDisabled ? [disabledModifier(true)] : []),
+              ...(iconRowName ? [a11yLabel(action.label)] : []),
+              ...(iconRowName?.isSelected ? [accessibilityAddTraits(['isSelected'])] : []),
+            ]
+          : undefined
+      }
       onPress={() => {
         // Asked first: whatever was picked, the menu is closed now.
         const isTooLate = anchorMenuKey !== undefined && isPickedTooLate(anchorMenuKey);
@@ -196,7 +208,10 @@ export function AppMenu(props: AppMenuProps) {
     <>
       {paletteCount > 0 ? (
         <ControlGroup>
-          {resolved.slice(0, paletteCount).map((action, index) => renderButton(action, index))}
+          {resolved.slice(0, paletteCount).map((action, index) => {
+            const { palette } = actions[index];
+            return renderButton(action, index, typeof palette === 'object' ? palette : undefined);
+          })}
         </ControlGroup>
       ) : null}
       {resolved.slice(paletteCount).map((action, offset) => {

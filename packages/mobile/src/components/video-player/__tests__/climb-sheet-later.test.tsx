@@ -97,6 +97,6 @@ it.each(LOCALES)('has words for it that fit on that one line of an iPhone SE, in
   const { errors } = CATALOGS[locale].climbLater;
   // 327 points of footnote. A letter takes about 6.3 of them, and a Chinese one all 13.
   const room = locale === 'zh-CN' ? 24 : 46;
-  const tooLong = [errors.failed, errors.notRemoved, errors.fullShort].filter((words) => words.length > room);
+  const tooLong = [errors.failed, errors.notRemoved].filter((words) => words.length > room);
   expect(tooLong).toEqual([]);
 });

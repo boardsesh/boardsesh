@@ -155,7 +155,7 @@ describe('buildClimbCapsules: every chip pinned and set', () => {
       ['rail', 'grade', 'V4–V6', true],
       ['menu', 'accuracy', 'mobile.filter.accuracy.moderate', true],
       ['menu', 'progress', 'mobile.filter.progress.unsent', true],
-      ['menu', 'collection', 'mobile.filter.collection.liked', true],
+      ['menu', 'collection', 'common:climbLater.title', true],
       ['toggle', 'benchmarks', 'mobile.filter.benchmark', true],
       ['menu', 'climbType', 'mobile.filter.climbType.routes', true],
       ['toggleMenu', 'tall', 'mobile.search.chips.tall', true],
@@ -217,12 +217,12 @@ describe('buildClimbCapsules: every chip pinned and set', () => {
     ]);
   });
 
-  it('labels and selects Liked when it is active', () => {
+  it('labels and selects Climb later when it is active', () => {
     const liked = capsuleByKey(buildClimbCapsules(makeProps({ collection: 'liked' }), mockT), 'collection', 'menu');
-    expect(liked.label).toBe('mobile.filter.collection.liked');
+    expect(liked.label).toBe('common:climbLater.title');
     expect(liked.active).toBe(true);
     expect(liked.selected).toBe('liked');
-    expect(liked.options.find(({ value }) => value === 'liked')?.label).toBe('mobile.filter.collection.liked');
+    expect(liked.options.find(({ value }) => value === 'liked')?.label).toBe('common:climbLater.title');
   });
 });
 

@@ -172,12 +172,12 @@ vi.mock('../ClimbPlaylistChips', () => ({
     createElement('div', { 'data-testid': 'playlist-chips', 'data-climb': climbUuid }),
 }));
 
-import { favoritesStore } from '@boardsesh/climb-actions';
+import { climbLaterStore, loadSaves, saveOf } from './climb-later-saves';
 import {
   ClimbAscentStatusView,
-  ClimbFavoriteView,
   ClimbGradeView,
   ClimbListItemContent,
+  ClimbSavedForLaterView,
   ClimbSubtitleView,
   type ClimbRowLeaves,
 } from '../ClimbListItemContent';
@@ -221,7 +221,7 @@ const sent: StatusEntry = { status: 'send', is_ascent: true, tries: 2, is_mirror
 
 beforeEach(() => {
   resetClimbRowDisplayForTests();
-  favoritesStore.reset();
+  climbLaterStore.reset();
   live.statsCalls = 0;
   live.gradeCalls = 0;
   live.myGradeCalls = 0;
@@ -312,8 +312,8 @@ describe('the default climb row', () => {
     });
   });
 
-  it('draws a loaded Climbs-list row: detail parts, heart, sent mark, your grade, the community’s in the detail line', () => {
-    favoritesStore.setIsFavorited('c1', true);
+  it('draws a loaded Climbs-list row: detail parts, bookmark, sent mark, your grade, the community’s in the detail line', () => {
+    loadSaves(saveOf('c1'));
     live.logbook = { logbookByClimbAngle: new Map([['c1:40', [sent]]]) };
     live.myGrade = { status: 'set', difficultyId: 27, climbedAt: null };
 
@@ -322,7 +322,7 @@ describe('the default climb row', () => {
         climb={{ ...climb, statsAngle: 45 }}
         {...board}
         subtitleDetailParts={['40°', '', '3 tries']}
-        showFavorite
+        showSavedForLater
         showPlaylistChips
       />,
     );
@@ -335,19 +335,19 @@ describe('the default climb row', () => {
       'body:Boulder Problem',
       'footnote:mobile.climbRow.setAngleMarker · V4 · 12 sends · 4.5★ · setterx',
       'caption1:40° · 3 tries',
-      'icon:favorite.fill',
+      'icon:saved.fill',
       'icon:tick.outline',
       'icon:person',
       'title3:V10',
     ]);
     // Glyph sizes and the labels a screen reader composes the row from.
-    expect(container.querySelector('[data-icon="favorite.fill"]')?.getAttribute('data-size')).toBe('16');
+    expect(container.querySelector('[data-icon="saved.fill"]')?.getAttribute('data-size')).toBe('16');
     expect(container.querySelector('[data-icon="tick.outline"]')?.getAttribute('data-size')).toBe('16');
     expect(container.querySelector('[data-icon="person"]')?.getAttribute('data-size')).toBe('13');
     const spoken = (node: Element) => [node.getAttribute('data-role') ?? 'text', node.getAttribute('aria-label')];
     expect([...container.querySelectorAll('[aria-label]')].map(spoken)).toEqual([
       ['text', 'mobile.climbRow.setAngleMarkerAria · mobile.climbRow.communityGradeAria · 12 sends · 4.5★ · setterx'],
-      ['image', 'mobile.climbRow.favorited'],
+      ['image', 'climbLater.savedTo'],
       ['image', 'mobile.climbRow.ascentStatus.send'],
       ['image', 'boardseshGrade.yours.label'],
     ]);
@@ -427,9 +427,9 @@ describe('the default climb row', () => {
 
   it.each([
     ['a plain row', {}],
-    ['the Climbs-list row', { showFavorite: true, showPlaylistChips: true }],
+    ['the Climbs-list row', { showSavedForLater: true, showPlaylistChips: true }],
   ])('draws the same thing for %s whether the default is passed or left out', (_label, surfaceProps) => {
-    favoritesStore.setIsFavorited('c1', true);
+    loadSaves(saveOf('c1'));
     live.logbook = { logbookByClimbAngle: new Map([['c1:40', [sent]]]) };
 
     const implicit = render(<ClimbListItemContent climb={climb} {...board} {...surfaceProps} />);
@@ -622,7 +622,7 @@ describe('staged leaves, for the settings preview', () => {
         reserveLine={reserveLine}
       />
     ),
-    Favorite: () => <ClimbFavoriteView />,
+    SavedForLater: () => <ClimbSavedForLaterView />,
     PlaylistChips: () => <div data-testid="sample-chips" />,
   };
 
@@ -671,7 +671,7 @@ describe('staged leaves, for the settings preview', () => {
       <ClimbListItemContent
         climb={climb}
         {...board}
-        showFavorite
+        showSavedForLater
         showPlaylistChips
         display={{ ...DEFAULT_CLIMB_ROW_DISPLAY, playlistTags: true }}
         leaves={sampleLeaves}
@@ -683,7 +683,7 @@ describe('staged leaves, for the settings preview', () => {
       'body:Boulder Problem',
       'footnote:V4 · 1.2k sends · 4.2★ · sample',
       '#sample-chips',
-      'icon:favorite.fill',
+      'icon:saved.fill',
       'icon:flash',
       'icon:person',
       'title3:V5',
@@ -710,11 +710,11 @@ describe('staged leaves, for the settings preview', () => {
   });
 
   it('draws the same glyphs and text from a view as the live leaf does', () => {
-    favoritesStore.setIsFavorited('c1', true);
+    loadSaves(saveOf('c1'));
     live.logbook = { logbookByClimbAngle: new Map([['c1:40', [{ ...sent, status: 'flash', tries: 1 }]]]) };
-    const liveRow = render(<ClimbListItemContent climb={climb} {...board} showFavorite />);
+    const liveRow = render(<ClimbListItemContent climb={climb} {...board} showSavedForLater />);
 
-    const matchingLeaves: ClimbRowLeaves = {
+    const leaves: ClimbRowLeaves = {
       ...sampleLeaves,
       Subtitle: ({ place, showSends, showRating, showSetter }) => (
         <ClimbSubtitleView
@@ -741,7 +741,7 @@ describe('staged leaves, for the settings preview', () => {
         />
       ),
     };
-    const stagedRow = render(<ClimbListItemContent climb={climb} {...board} showFavorite leaves={matchingLeaves} />);
+    const stagedRow = render(<ClimbListItemContent climb={climb} {...board} showSavedForLater leaves={leaves} />);
 
     expect(stagedRow.container.innerHTML).toBe(liveRow.container.innerHTML);
   });

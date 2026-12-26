@@ -241,7 +241,7 @@ export function useClimbsFilterPresentation(
     (value: ProgressFilter) => patchFilters(progressToFlags(value)),
     [patchFilters],
   );
-  // Collection — Benchmarks (board filter), My drafts (status) and Liked
+  // Collection — Benchmarks (board filter), My drafts (status) and Climb later
   // (onlyFavorited), mutually exclusive: picking one clears the other two.
   const handleChangeCollection = useCallback(
     (value: CollectionFilter) => {

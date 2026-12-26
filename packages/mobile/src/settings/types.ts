@@ -438,6 +438,11 @@ export type AppSettings = {
    */
   playlistSortsV1: { entries: StoredListSort[] } | null;
   /**
+   * One-shot: the sort remembered for the old liked list was carried to Climb
+   * later (`migrateLikedListSort`). Nothing else reads or writes it.
+   */
+  likedListSortMigrated: boolean;
+  /**
    * "Show support asks" in Settings › General. Off hides the Support Boardsesh
    * row in Account and the monthly card on Home. Only offered where those can
    * show at all (`useDonationLinksAllowed`). Per device; survives sign-out.

@@ -4,7 +4,7 @@
 // are doubles. The bar sits over the tabs, so its sheets open through the root
 // openers on `useDrawerHost()`.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement } from 'react';
 import { climbLaterStore } from '@boardsesh/climb-actions';
 import type { Climb } from '@boardsesh/queue';
@@ -32,7 +32,6 @@ const rootOpeners = vi.hoisted(() => ({
   openAnglePicker: vi.fn(),
 }));
 const bar = vi.hoisted(() => ({
-  favoriteReads: [] as { enabled?: boolean }[],
   isMirrored: false,
   toggleMirror: vi.fn(),
   openQueue: vi.fn(),
@@ -107,15 +106,10 @@ vi.mock('../../../providers/queue-provider', () => ({
 }));
 vi.mock('../../../lib/climb-to-queue-item', () => ({ climbToQueueItem: (climb: unknown) => ({ uuid: 'qi', climb }) }));
 vi.mock('../../../providers/theme-provider', () => ({
-  useTheme: () => ({ actionColors: { success: '#0a0', favorite: '#f00', accent: '#00f' } }),
+  useTheme: () => ({ actionColors: { success: '#0a0', accent: '#00f' } }),
 }));
 vi.mock('../../../lib/graphql/hooks', () => ({
   useProfile: () => ({ data: profile.id ? { id: profile.id } : undefined }),
-  useToggleFavorite: () => ({ mutate: vi.fn() }),
-  useFavoriteStatus: (_board: string, _uuid: string | null, _angle: number, options?: { enabled?: boolean }) => {
-    bar.favoriteReads.push(options ?? {});
-    return { data: false };
-  },
 }));
 vi.mock('../../../lib/ble/bluetooth-status-store', () => ({ useBluetoothConnectedStatus: () => false }));
 vi.mock('../../../hooks/use-share-climb', () => ({ useShareClimb: () => vi.fn(async () => {}) }));
@@ -143,6 +137,8 @@ import {
   withWallDisplayRow,
   type MiniPlayerActionsMenuProps,
 } from '../MiniPlayerActionsMenu';
+import { buildPlayDrawerMenuRows } from '../../play-drawer/play-drawer-menu-rows';
+import { iconMap } from '../../icon-map';
 
 const CLIMB = {
   uuid: 'climb-1',
@@ -185,7 +181,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   menu.props = null;
   posting.now = null;
-  bar.favoriteReads = [];
   climbLaterStore.replaceAll([], climbLaterStore.getWriteStamp());
   bar.isMirrored = false;
   route.segments = ['(tabs)', 'climbs'];
@@ -203,10 +198,39 @@ describe('MiniPlayerActionsMenu icon row', () => {
     expect(menu.props!.actions.slice(0, 3).every((action) => action.palette)).toBe(true);
   });
 
+  it("goes by the list's name under its bookmark, and keeps the full action as its label", () => {
+    renderMenu();
+    expect(menu.props!.actions[0]).toMatchObject({
+      label: 'common:climbLater.save',
+      systemIcon: iconMap.save.ios,
+      palette: { label: 'climbLater.title', isSelected: false },
+    });
+    act(() =>
+      climbLaterStore.replaceAll(
+        [{ boardType: 'tension', climbUuid: 'climb-1', angle: 35, isMirror: false, savedAt: '2026-12-01T10:00:00Z' }],
+        climbLaterStore.getWriteStamp(),
+      ),
+    );
+    expect(menu.props!.actions[0]).toMatchObject({
+      label: 'common:climbLater.remove',
+      systemIcon: iconMap['saved.fill'].ios,
+      palette: { label: 'climbLater.title', isSelected: true },
+    });
+  });
+
+  // Only a leading palette row draws in the icon row: every row there keeps its full words.
+  it("is the MiniPlayer's alone: the player's own ⋯ has no icon row", () => {
+    const ids = ['climbLater', 'playlist', 'share', 'openQueue'] as const;
+    const items = ids.map((id) => ({ id, title: id, icon: 'save' as const, run: vi.fn() }));
+    const hidden = miniPlayerMenuHiddenButtons([], everyButton);
+    const rows = buildPlayDrawerMenuRows(items, { hidden, isActiveClimb: true });
+    expect(rows.map((row) => row.id)).toEqual(['openQueue', 'climbLater', 'playlist', 'share']);
+    expect(rows.some((row) => row.palette)).toBe(false);
+  });
+
   it('has no Like, and reads no favourite', () => {
     const { container } = renderMenu();
     expect(container.textContent).not.toMatch(/favorite/i);
-    expect(bar.favoriteReads.every((read) => read.enabled === false)).toBe(true);
   });
 
   it('holds 2 for a draft, which has no Share', () => {

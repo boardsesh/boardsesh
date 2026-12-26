@@ -18,7 +18,7 @@ export type { SortOption };
 
 /**
  * Sanitizes the whole auth-gated "Your progress" section for a signed-out user.
- * That section — the `drafts` status, the Liked collection, the personal
+ * That section — the `drafts` status, the Climb later collection, the personal
  * progress lens (the four per-user tick flags) and the personal rating
  * filters — is hidden when signed
  * out, so a value left over from a prior signed-in session would filter the

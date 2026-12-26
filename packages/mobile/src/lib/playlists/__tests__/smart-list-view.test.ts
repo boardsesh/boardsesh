@@ -51,15 +51,16 @@ describe('smart list views', () => {
   });
 
   it("names each list's own order for what it is", () => {
-    expect(restingLabel('LIKED_CLIMBS')).toBe('mobile.filter.sort.recentlyLiked');
     expect(restingLabel('CLIMB_LATER')).toBe('mobile.filter.sort.recentlySaved');
     expect(restingLabel('FIVE_STARS')).toBe('mobile.filter.sort.recentlyClimbed');
+    // An older bundle's cached list opens as Climb later.
+    expect(smartListSortModelFor('LIKED_CLIMBS')).toBe(smartListSortModelFor('CLIMB_LATER'));
     expect(restingLabel('PROJECTS')).toBe('mobile.filter.sort.mostTries');
     expect(restingLabel('MOST_REPEATED')).toBe('mobile.filter.sort.mostTries');
     // Other keys keep their shared names.
-    const { result } = renderHook(() => smartListSortModelFor('LIKED_CLIMBS').useLabels());
+    const { result } = renderHook(() => smartListSortModelFor('CLIMB_LATER').useLabels());
     expect(result.current.keyLabel('difficulty')).toBe('mobile.filter.sort.difficulty');
-    expect(result.current.directionLabel('position', 'asc')).toBe('mobile.filter.sort.recentlyLiked');
+    expect(result.current.directionLabel('position', 'asc')).toBe('mobile.filter.sort.recentlySaved');
   });
 
   it('hands back the same model for the same list, as the session needs', () => {
@@ -68,8 +69,7 @@ describe('smart list views', () => {
   });
 
   it("turns off the rows each list already passes, on top of a playlist's", () => {
-    expect(smartListSheetSections('LIKED_CLIMBS', true)).toEqual({ ...playlistSheetSections(true), liked: false });
-    expect(smartListSheetSections('CLIMB_LATER', true)).toEqual(playlistSheetSections(true));
+    expect(smartListSheetSections('CLIMB_LATER', true)).toEqual({ ...playlistSheetSections(true), liked: false });
     expect(smartListSheetSections('FIVE_STARS', true)).toEqual({ ...playlistSheetSections(true), myRating: false });
     expect(smartListSheetSections('PROJECTS', true)).toEqual({ ...playlistSheetSections(true), progress: false });
     expect(smartListSheetSections('MOST_REPEATED', true)).toEqual(playlistSheetSections(true));

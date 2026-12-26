@@ -268,7 +268,7 @@ describe('Climb later', () => {
     expect(detailText(HOMEWALL_CLIMB, { board: HOMEWALL, fits: true })).toBe('library.smart.climbLater.savedAt(25)');
     expect(detailText(HOMEWALL_CLIMB, { board: { ...HOMEWALL, angle: 25 }, fits: true })).toBeUndefined();
     expect(detailText(TENSION_CLIMB, { board: tension, fits: false })).toBe(
-      'board:tension · library.smart.climbLater.savedAt(30)',
+      'library.smart.climbLater.savedAt(30) · board:tension',
     );
   });
 
@@ -314,10 +314,8 @@ describe('Remove from Climb later', () => {
     render(<SmartPlaylistDetail />);
     act(() => listView().entryRows!.onRemove(TENSION_CLIMB));
     const onFailure = mocks.takeOff.mock.calls[0][2];
-    onFailure('failed');
+    onFailure();
     expect(mocks.showToast).toHaveBeenLastCalledWith('climbLater.errors.notRemoved', 'error');
-    onFailure('full');
-    expect(mocks.showToast).toHaveBeenLastCalledWith('climbLater.errors.full', 'error');
   });
 
   it('claims nothing when nobody is signed in to take it off for', () => {
@@ -387,7 +385,7 @@ describe('a climb the climber has sent', () => {
     const { detailText } = listView().entryRows!;
     expect(detailText(HOMEWALL_CLIMB, { board: { ...HOMEWALL, angle: 25 }, fits: true })).toBe(SENT);
     expect(detailText(TENSION_CLIMB, { board: tension, fits: false })).toBe(
-      `${SENT} · board:tension · library.smart.climbLater.savedAt(30)`,
+      `${SENT} · library.smart.climbLater.savedAt(30) · board:tension`,
     );
     expect(uuids()).toEqual(before);
   });
@@ -444,8 +442,15 @@ describe('a Climb later link', () => {
   });
 });
 
-it('adds nothing to any other smart list', () => {
+it('opens from a link to the old liked list', () => {
   mocks.params = { type: 'LIKED_CLIMBS' };
+  render(<SmartPlaylistDetail />);
+  expect(mocks.queryOptions).toMatchObject({ smartPlaylistType: 'CLIMB_LATER' });
+  expect(listView().hero).toMatchObject({ name: 'library.smart.climbLater.title', climbCount: 2 });
+});
+
+it('adds nothing to any other smart list', () => {
+  mocks.params = { type: 'FIVE_STARS' };
   render(<SmartPlaylistDetail />);
   expect(listView()).toMatchObject({ entryRows: undefined, actions: undefined, noticeSlot: undefined });
   expect(listView().climbs).toBe(mocks.page.climbs);

@@ -17,7 +17,6 @@ import { VideoScreen } from '../VideoScreen';
 const LATER = 'Climb later';
 const SAVED_TO = 'Saved to Climb later';
 const FAILED = "That didn't save. Try again.";
-const FULL = 'Your Climb later list is full. Take some climbs off, then try again.';
 const STILL_SAVED = 'The climb is still saved. Try again.';
 const page = {
   isWanted: true,
@@ -165,7 +164,7 @@ describe('the line after a tap', () => {
   it('says that it did not save, and the button is back where it was', async () => {
     await watch();
     press(LATER);
-    lose('failed');
+    lose();
     expect(looks()).toEqual([LATER, 'false', VIOLET]);
     expect(text()).toContain(FAILED);
     expect(has('See list')).toBe(false);
@@ -174,20 +173,11 @@ describe('the line after a tap', () => {
     expect(text()).not.toContain(FAILED);
   });
 
-  it('leads to the list when that is full, because that is where to take some off', async () => {
-    await watch();
-    press(LATER);
-    lose('full');
-    expect(text()).toContain(FULL);
-    press('See list');
-    expect(saves.listOpened).toBe(1);
-  });
-
   it('is a dialog when they left before it failed', async () => {
     const { unmount } = await watch();
     press(LATER);
     unmount();
-    lose('failed');
+    lose();
     await settled();
     expect([app.told, app.toldAbout]).toEqual([[FAILED], ['Floats Your Boat']]);
   });
@@ -196,7 +186,7 @@ describe('the line after a tap', () => {
     saves.uuids.add('climb-1');
     await watch();
     press(LATER);
-    lose('failed');
+    lose();
     expect(looks()).toEqual(['Saved', 'true', DARK]);
     expect(text()).toContain(STILL_SAVED);
     expect(native.said.at(-1)).toBe(STILL_SAVED);
@@ -209,7 +199,7 @@ describe('the line after a tap', () => {
     app.focused = false;
     rerender(<VideoScreen id="video-1" onClose={() => {}} />);
     const saidBefore = [...native.said];
-    lose('failed');
+    lose();
     await settled();
     expect([app.told, app.toldAbout, native.said]).toEqual([[FAILED], ['Floats Your Boat'], saidBefore]);
     app.focused = true;
@@ -227,7 +217,7 @@ describe('the line after a tap', () => {
     rerender(theirVideo({ climb: next }));
     act(() => result.current.button?.onPress());
     const saidBefore = [...native.said];
-    lose('failed', 0);
+    lose(0);
     await settled();
     expect([result.current.line?.words, result.current.button?.selected]).toEqual([SAVED_TO, true]);
     expect([app.told, app.toldAbout, native.said]).toEqual([[FAILED], [theirVideo().climb.name], saidBefore]);
@@ -310,10 +300,7 @@ it('says why in the sheet, where the line under it can not be seen', () => {
   const { result } = renderHook(() => useClimbLaterOnVideo(ownVideo({ kind: 'live' }), page));
   act(() => result.current.inSheet?.onPress());
   expect(result.current.inSheet).toMatchObject({ isSaved: true, problem: null });
-  lose('failed');
+  lose();
   expect(result.current.inSheet).toMatchObject({ isSaved: false, problem: FAILED });
-  act(() => result.current.inSheet?.onPress());
-  lose('full');
-  expect(result.current.inSheet?.problem).toBe('Your list is full. Take some climbs off.');
-  expect(native.said.at(-1)).toBe(FULL);
+  expect(native.said.at(-1)).toBe(FAILED);
 });

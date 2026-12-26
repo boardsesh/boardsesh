@@ -25,21 +25,21 @@ beforeEach(() => {
 it('tells a few fast taps on one climb once, from the player and the bar alike, and again after OK', async () => {
   const player = renderHook(() => useClimbLaterLoss()).result.current;
   const bar = renderHook(() => useClimbLaterLoss()).result.current;
-  player('save', 'Crimp Line')('failed');
-  player('save', 'Crimp Line')('failed');
-  bar('save', 'Crimp Line')('failed');
+  player('save', 'Crimp Line')();
+  player('save', 'Crimp Line')();
+  bar('save', 'Crimp Line')();
   expect(mocks.tell.mock.calls).toEqual([[FAILED, 'Crimp Line']]);
 
   await act(async () => mocks.close());
-  player('save', 'Crimp Line')('failed');
+  player('save', 'Crimp Line')();
   expect(mocks.tell).toHaveBeenCalledTimes(2);
 });
 
 it('still tells of another climb, and of another loss of the same one', () => {
   const sayLoss = renderHook(() => useClimbLaterLoss()).result.current;
-  sayLoss('save', 'Crimp Line')('failed');
-  sayLoss('save', 'Sloper Line')('failed');
-  sayLoss('removal', 'Crimp Line')('failed');
+  sayLoss('save', 'Crimp Line')();
+  sayLoss('save', 'Sloper Line')();
+  sayLoss('removal', 'Crimp Line')();
   expect(mocks.tell.mock.calls).toEqual([
     [FAILED, 'Crimp Line'],
     [FAILED, 'Sloper Line'],
