@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2026-12-26T20:13:39.593Z",
+  "generatedAt": "2026-12-26T20:38:50.598Z",
   "entries": [
+    {
+      "prNumber": 9280,
+      "category": "new",
+      "title": "Save a climb for later right in the climb player: the bookmark now sits where the heart was",
+      "mergedAt": "2026-12-26T20:35:54Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9280",
+      "body": "If you moved or hid the heart, the bookmark is in that spot, on or off as you left it\nPut on board is full width again"
+    },
     {
       "prNumber": 9284,
       "category": "new",

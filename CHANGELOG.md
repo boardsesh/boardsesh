@@ -12,6 +12,9 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Save a climb for later right in the climb player: the bookmark now sits where the heart was ([#9280](https://github.com/boardsesh/boardsesh/pull/9280))
+  If you moved or hid the heart, the bookmark is in that spot, on or off as you left it
+  Put on board is full width again
 - Everything you ever hearted is now on your Climb later list ([#9284](https://github.com/boardsesh/boardsesh/pull/9284))
   Sent climbs stay on the list with a Sent mark, until you take them off
   Take every climb you've sent off Climb later in one go
