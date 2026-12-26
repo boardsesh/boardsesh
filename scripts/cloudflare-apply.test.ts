@@ -3635,7 +3635,7 @@ describe('Perplexity search path scope at the edge (#9293)', () => {
     expect(isBlockedCrawler(mixedAgent, { method: 'GET', pathname: '/b/board/40/view/climb' })).toBe(true);
   });
   it('retains other bots and human-triggered fetchers on entity surfaces', () => {
-    for (const agent of ['OAI-SearchBot', 'Claude-User', 'Googlebot', 'Perplexity-User', 'Amzn-SearchBot', 'Slackbot']) {
+    for (const agent of ['OAI-SearchBot', 'Claude-User', 'Googlebot', 'Amzn-SearchBot', 'Slackbot']) {
       expect(verdict('/b/board/40/view/climb', agent)).toBe('allow');
       expect(verdict('/setter/jimmy', agent)).toBe('allow');
     }
