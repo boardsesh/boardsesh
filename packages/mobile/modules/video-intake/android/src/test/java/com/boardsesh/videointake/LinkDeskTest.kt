@@ -243,6 +243,23 @@ class LinkDeskTest {
     }
 
     @Test
+    fun nothingIsGivenBackWhileALineMayBeItsLink() {
+        val (mine, other) = videos(1..2)
+        links.link(context, "me", listOf(mine))
+        val list = File(context.noBackupFilesDir, "video-links")
+        list.appendText("newer someone $other\n")
+        pick(listOf(other))
+        desk.takePending(context, "me")
+        desk.release(context, listOf(other))
+        links.forget(context, "me", listOf(mine.toString()))
+        assertEquals(setOf(mine, other), readable())
+        list.writeText("video-links 1\nlink someone $other\n")
+        restart()
+        assertEquals(emptyList<Uri>(), held())
+        assertEquals("the next good look takes what is left", setOf(other), readable())
+    }
+
+    @Test
     fun aVideoOfTheAppTakesNoRoomAndIsNeverGivenBack() {
         val own = Uri.parse("content://media/external_primary/video/media/7")
         links.remember(context, "me", own)

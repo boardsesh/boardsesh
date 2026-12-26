@@ -163,14 +163,16 @@ internal open class PickDesk {
 
     private fun giveBack(context: Context, uris: Set<String>) {
         if (uris.isEmpty()) return
-        val linked = try {
-            linksOf(context).read().uris
+        val links = try {
+            linksOf(context).read()
         } catch (_: IOException) {
             // One permission too many does no harm. One too few takes a video away from the climber.
             return
         }
+        // Any of these can be the link on a line that can't be read. [giveBackForgotten] gets to them later.
+        if (links.unread.isNotEmpty()) return
         val grants = PhoneGrants(context.contentResolver)
-        (uris - linked).forEach(grants::giveBack)
+        (uris - links.uris).forEach(grants::giveBack)
     }
 
     /**

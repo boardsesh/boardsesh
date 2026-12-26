@@ -65,8 +65,9 @@ internal class LinkDesk(private val desk: PickDesk) {
         val before = ledger.read()
         val after = before.removing(PickRecord.ownerKey(holder), links)
         if (after == before) return@change
-        // First, because a permission that nobody remembers would take its room for good.
-        (before.uris - after.uris - picked).forEach(grants::giveBack)
+        // First, because a permission that nobody remembers takes room until the next start. Not while a line can't
+        // be read: it may be the link of another holder to the same video.
+        if (before.unread.isEmpty()) (before.uris - after.uris - picked).forEach(grants::giveBack)
         ledger.write(after)
     }
 

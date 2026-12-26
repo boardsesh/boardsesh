@@ -41,6 +41,8 @@ export type PickedLink = { index: number; video: LinkedVideo } | { index: number
 
 /**
  * - `gone` can also mean that it left the limited selection, which the phone doesn't tell apart.
+ *   On Android it can pass: after an update of the phone's own media app its picker knows no video until it has
+ *   looked again. So say it, and never remove a link or an attempt because of it.
  * - `unreadable`: not known right now, so keep what is stored and don't offer Remove for it.
  */
 export type LinkLook =
