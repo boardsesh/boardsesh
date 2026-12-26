@@ -4,6 +4,7 @@ import {
   notifyBootstrapMetadataChanged,
   notifyScopeDownloadComplete,
   getSyncStatusSnapshot,
+  wasUserDataPulled,
   __resetSyncStatusForTests,
 } from '../sync-status';
 import { emptyScopeDownloadPhases, type SyncProgress } from '@boardsesh/offline-sync';
@@ -91,6 +92,30 @@ describe('sync-status store', () => {
     const status = getSyncStatusSnapshot();
     expect(status.isSyncing).toBe(true);
     expect(status.lastSyncedAt).toBe(firstSync);
+  });
+
+  it("says when the climber's own tables are in, before the boards are", () => {
+    const at = (phase: SyncProgress['phase'], ending: Partial<SyncProgress> = {}) =>
+      setSyncProgress({ phase, currentTable: null, documentsProcessed: 0, ...ending });
+    at('deletions');
+    at('user_data');
+    expect(wasUserDataPulled()).toBe(false);
+    at('idle', { interrupted: true });
+    at('user_data');
+    at('idle', { failed: true });
+    // A cycle that ends without having reached them says nothing.
+    at('bootstrap');
+    at('idle');
+    expect(wasUserDataPulled()).toBe(false);
+    at('user_data');
+    at('board_data');
+    expect(wasUserDataPulled()).toBe(true);
+    __resetSyncStatusForTests();
+    expect(wasUserDataPulled()).toBe(false);
+    // A climber with no board on the phone.
+    at('user_data');
+    at('idle');
+    expect(wasUserDataPulled()).toBe(true);
   });
 
   it('reset clears progress back to null', () => {

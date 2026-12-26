@@ -106,6 +106,7 @@ import { EarlyUpdatesLaunchSync } from './components/qa/EarlyUpdatesLaunchSync';
 import { SendRecoveryGate } from './components/offline/SendRecoveryGate';
 import { ReferralPromptGate } from './components/referrals/ReferralPromptGate';
 import { ImportInviteGates } from './components/integrations/ImportInviteGates';
+import { ClimbLaterIntroGate } from './components/climb-later/ClimbLaterIntroGate';
 import { MoonBoardImportStatusPoller } from './components/integrations/MoonBoardImportStatusPoller';
 import { FreezeDebugOverlay } from './components/FreezeDebugOverlay';
 import { BottomChromeDebugOverlay } from './components/BottomChromeDebugOverlay';
@@ -696,17 +697,16 @@ function RootLayout() {
                                                             the other: whichever finishes its reads first pushes,
                                                             and the other re-reads the route and stands down on
                                                             it. In practice this notice wins, because its SQLite
-                                                            read beats the QA gate's network round trip. Losing
-                                                            costs either one a launch, nothing more: the note is
-                                                            durable and the brief offers itself again. The route
-                                                            only changes on the render after a push, so two
-                                                            finishes inside one frame could still stack both
-                                                            modals; that takes a tester with owed sends, and each
-                                                            dismisses normally. */}
+                                                            read beats the QA gate's network round trip. The loser
+                                                            offers itself again next launch. The route only changes
+                                                            on the render after a push, so two finishes inside one
+                                                            frame could still stack both modals; that takes a
+                                                            tester with owed sends, and each dismisses normally. */}
                                                                           <SendRecoveryGate />
                                                                           {/* Import invites stand down on the QA and recovery routes. */}
                                                                           <ImportInviteGates />
                                                                           <ReferralPromptGate />
+                                                                          {!integrationSmoke && <ClimbLaterIntroGate />}
                                                                           {/* Polls a MoonBoard import that is under way with its
                                                                           screen closed, so the logbook refreshes when it finishes.
                                                                           Idle (nothing under way in the cache), it asks nothing. */}

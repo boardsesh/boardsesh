@@ -1533,6 +1533,19 @@
       "show": "Afficher « À grimper plus tard »",
       "showDescription": "Une fois par jour, quand un bloc que tu as enregistré va sur ta board."
     },
+    "intro": {
+      "title": "Tes favoris deviennent « À grimper plus tard »",
+      "titleNoFavorites": "Le cœur devient un marque-page",
+      "bookmark": "Le cœur devient un marque-page. Même endroit, même geste.",
+      "bookmarkNoFavorites": "Touche-le pour ajouter un bloc à « À grimper plus tard ».",
+      "allThere": "Tous tes blocs favoris sont dans ta liste.",
+      "allThereCount_one": "Ton bloc favori est dans ta liste.",
+      "allThereCount_other": "Tes {{count}} blocs favoris sont dans ta liste.",
+      "sentStay": "Les blocs enchaînés restent, marqués « Enchaîné », jusqu'à ce que tu les retires.",
+      "likedClimbs": "« Voies aimées » montre maintenant les blocs auxquels tu as mis cinq étoiles.",
+      "onlyYou": "Personne d'autre ne voit ta liste.",
+      "seeList": "Voir ta liste"
+    },
     "errors": {
       "failed": "Ça n'a pas été enregistré. Réessaie.",
       "notRemoved": "Le bloc est toujours enregistré. Réessaie."

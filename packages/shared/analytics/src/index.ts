@@ -450,10 +450,14 @@ export {
 // Saving a climb for later (mobile, #6002). Out of SHARED_EVENTS: www has no save button.
 export {
   CLIMB_LATER_EVENTS,
+  climbLaterIntroResolved,
+  climbLaterIntroShown,
   climbLaterShelfShown,
   climbLaterShelfTapped,
   climbLaterToggled,
   type ClimbLaterEventName,
+  type ClimbLaterIntroChoice,
+  type ClimbLaterIntroShownProps,
   type ClimbLaterShelfShownProps,
   type ClimbLaterShelfTappedProps,
   type ClimbLaterSource,

@@ -57,6 +57,7 @@ vi.mock('../../../providers/feature-flags-provider', () => ({
   useFeatureFlag: () => undefined,
 }));
 
+import { noteLaunchPrompt, resetLaunchPromptsForTests } from '../../../lib/launch-prompts';
 import { getSetting, resetAllSettings } from '../../../settings';
 import { grantAnalyticsForTest } from '../../../../test/consent-fixture';
 import { MoonBoardImportInviteGate, resetMoonBoardImportInviteSessionForTests } from '../MoonBoardImportInviteGate';
@@ -86,6 +87,7 @@ beforeEach(() => {
   grantAnalyticsForTest();
   resetMoonBoardImportInviteSessionForTests();
   resetFirstBoardPickerSessionForTests();
+  resetLaunchPromptsForTests();
   mockStorage.clear();
   resetAllSettings();
   pushMock.mockClear();
@@ -108,6 +110,15 @@ describe('MoonBoardImportInviteGate', () => {
     renderGate();
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith(INVITE));
     expect(getSetting('moonboardImportInviteSeenBy')).toEqual(['user-1']);
+  });
+
+  it('stays off the Climb later introduction, and is still owed', async () => {
+    noteLaunchPrompt('climbLaterIntro');
+    renderGate();
+    await waitFor(() => expect(fetchStatusMock).toHaveBeenCalled());
+    await settle();
+    expect(pushMock).not.toHaveBeenCalled();
+    expect(getSetting('moonboardImportInviteSeenBy')).toEqual([]);
   });
 
   it('shows it once: a later launch for the same account says nothing', async () => {

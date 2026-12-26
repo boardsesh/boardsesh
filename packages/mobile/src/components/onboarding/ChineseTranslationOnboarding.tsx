@@ -9,6 +9,7 @@ import {
 import { useChoose } from '../../providers/dialog-provider';
 import { useLaunchReady } from '../../providers/launch-ready-context';
 import { useConsentSettled } from '../../lib/consent-hooks';
+import { noteLaunchPrompt } from '../../lib/launch-prompts';
 import { hasSeenTip, markTipSeen } from '../../lib/onboarding/onboarding-storage';
 import { openExternalUrl } from '../../lib/open-url';
 import { reportError } from '../../lib/error-reporting';
@@ -57,6 +58,7 @@ export function ChineseTranslationOnboarding({
         return;
       }
       presented.current = true;
+      noteLaunchPrompt('chineseTranslation');
       const choice = await choose({
         title: t('chineseTranslation.title'),
         message: [
