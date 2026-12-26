@@ -213,7 +213,7 @@
     "climbsHeading": "Todos los bloques de {{name}}",
     "empty": "No hay bloques en esta página.",
     "browseBoard": "Ver todos los bloques del plafón {{boardName}}",
-    "browsePlaylists": "Crea una lista con estos bloques",
+    "browsePlaylists": "Crea una playlist con estos bloques",
     "pagination": {
       "aria": "Páginas de bloques",
       "previous": "Bloques anteriores",

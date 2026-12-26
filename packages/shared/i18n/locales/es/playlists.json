@@ -2,7 +2,7 @@
   "metadata": {
     "library": {
       "title": "Playlists de escalada para Kilter, Tension y MoonBoard",
-      "description": "Playlists públicas creadas por escaladores, más las que Boardsesh rehace cada noche. Ábrela en la app y escálala."
+      "description": "Explora las playlists públicas de otros escaladores y las que Boardsesh renueva cada noche. Abre una en la app y escala sus bloques."
     },
     "detail": {
       "fallbackTitle": "Playlist",
@@ -12,8 +12,8 @@
       "generatedDescription_one": "{{count}} bloque de {{board}} en {{name}}. Abre la playlist en Boardsesh y escálalo.",
       "generatedDescription_other": "{{count}} bloques de {{board}} en {{name}}. Abre la playlist en Boardsesh y escálalos.",
       "ogAlt": "La playlist {{name}} en Boardsesh",
-      "ogTitle": "{{name}} · Lista de {{board}}",
-      "ogTitleWithBand": "{{name}} · Lista de {{board}} {{band}}",
+      "ogTitle": "{{name}} · Playlist de {{board}}",
+      "ogTitleWithBand": "{{name}} · Playlist de {{board}} {{band}}",
       "ogDescriptionRange_one": "{{count}} bloque de {{board}} de {{low}} a {{high}}. Pruébalo.",
       "ogDescriptionRange_other": "{{count}} bloques de {{board}} de {{low}} a {{high}}. Elige uno y pruébalo.",
       "ogDescriptionOneGrade_one": "{{count}} bloque de {{board}} de {{grade}}. Pruébalo.",
@@ -75,8 +75,8 @@
       "otherBoardsTitle": "Otros plafones",
       "filterAll": "Todo",
       "mixesTitle": "Mezclas de Boardsesh",
-      "mixesCount_one": "{{count, number}} lista",
-      "mixesCount_other": "{{count, number}} listas",
+      "mixesCount_one": "{{count, number}} playlist",
+      "mixesCount_other": "{{count, number}} playlists",
       "playlistMeta": "Playlist · {{creatorName}}",
       "climberMeta": "Escalador",
       "mixMeta": "Mezcla de Boardsesh · {{board}}",
@@ -114,12 +114,12 @@
       "grades": "Grados {{low}} a {{high}}"
     },
     "allPlaylists": {
-      "title": "Mis listas",
+      "title": "Mis playlists",
       "seeAll": "Ver todas",
       "searchPlaceholder": "Filtrar por título",
       "clearSearch": "Borrar búsqueda",
-      "loadMoreError": "No se pudieron cargar todas tus listas.",
-      "noResults": "Ninguna lista coincide con \"{{query}}\""
+      "loadMoreError": "No se pudieron cargar todas tus playlists.",
+      "noResults": "Ninguna playlist coincide con «{{query}}»"
     },
     "community": {
       "searchPlaceholder": "Buscar playlists",
@@ -208,13 +208,13 @@
           "sentTitle": "Has encadenado todos los bloques que guardaste",
           "sentSupporting": "Si borras un encadene, su bloque vuelve aquí.",
           "notOnPhoneTitle": "Tus bloques guardados no están en este móvil",
-          "unfinishedTitle": "Puede que tu lista aún no esté vacía"
+          "unfinishedTitle": "Puede que tu playlist aún no esté vacía"
         },
         "notOnPhone_one": "1 bloque guardado no está en este móvil. Descarga su plafón para verlo sin conexión.",
         "notOnPhone_other": "{{count}} bloques guardados no están en este móvil. Descarga sus plafones para verlos sin conexión.",
         "savedAt": "Guardado a {{angle}}°",
         "clear": {
-          "action": "Vaciar lista",
+          "action": "Vaciar playlist",
           "title_one": "¿Quitar tu bloque de «Escalar más tarde»?",
           "title_other": "¿Quitar los {{count}} bloques de «Escalar más tarde»?",
           "titleUnknown": "¿Quitar todos los bloques de «Escalar más tarde»?",
@@ -222,10 +222,10 @@
           "messageWithSent_one": "Incluye 1 que ya encadenaste. Tus favoritos y tu logbook se quedan.",
           "messageWithSent_other": "Incluye {{count}} que ya encadenaste. Tus favoritos y tu logbook se quedan.",
           "done": "«Escalar más tarde» vuelve a estar vacía",
-          "needsConnection": "Para vaciar la lista necesitas conexión.",
-          "failed": "La lista no se vació.",
-          "running": "Vaciando la lista…",
-          "unfinished": "Puede que vuelvan bloques que aún se estaban sincronizando. Vacía la lista otra vez para quitarlos."
+          "needsConnection": "Para vaciar la playlist necesitas conexión.",
+          "failed": "No se pudo vaciar la playlist.",
+          "running": "Vaciando la playlist…",
+          "unfinished": "Puede que vuelvan bloques que aún se estaban sincronizando. Vacía la playlist otra vez para quitarlos."
         }
       },
       "crowdFavorites": {
@@ -367,7 +367,7 @@
       "namePlaceholder": "Nombre del bloque",
       "empty": {
         "noMatch": "Ningún bloque de aquí cumple esos filtros.",
-        "allSent": "Ya has encadenado todo lo de esta lista. ¡Bien hecho!",
+        "allSent": "Ya has encadenado todos los bloques de aquí. ¡Bien hecho!",
         "noName": "No hay ningún bloque llamado «{{name}}» en esta playlist.",
         "noBoardFit": "Ninguno de estos bloques encaja en tu plafón."
       }
@@ -399,9 +399,9 @@
     },
     "setterPicker": {
       "showClimbs": "Ver bloques",
-      "error": "No se pudieron cargar los creadores de esta lista."
+      "error": "No se pudieron cargar los setters de esta playlist."
     },
-    "installHelper": "¿Aún no tienes la app? Descárgala gratis y escala esta lista en tu plafón."
+    "installHelper": "¿Aún no tienes la app? Descárgala gratis y elige una playlist para escalar en tu plafón."
   },
   "editClimbs": {
     "done": "Listo",
@@ -418,29 +418,29 @@
     "reorderFailed": "No se pudo guardar el nuevo orden"
   },
   "edit": {
-    "title": "Editar lista",
+    "title": "Editar playlist",
     "fields": {
-      "name": "Nombre de la lista",
+      "name": "Nombre de la playlist",
       "description": "Descripción",
       "color": "Color",
       "icon": "Icono",
       "iconHint": "Escribe cualquier emoji o elige uno abajo",
       "removeIcon": "Quitar",
       "visibility": "Visibilidad",
-      "publicHint": "Las listas públicas pueden ser vistas por cualquiera con el enlace",
-      "privateHint": "Las listas privadas solo son visibles para ti"
+      "publicHint": "Cualquier persona con el enlace puede ver las playlists públicas",
+      "privateHint": "Solo tú puedes ver tus playlists privadas"
     },
     "actions": {
       "save": "Guardar"
     },
     "validation": {
-      "nameRequired": "Introduce un nombre de lista",
+      "nameRequired": "Introduce un nombre para la playlist",
       "nameTooLong": "El nombre debe tener 100 caracteres o menos",
       "descriptionTooLong": "La descripción debe tener 500 caracteres o menos"
     },
     "messages": {
-      "updated": "Lista actualizada correctamente",
-      "updateFailed": "No se pudo actualizar la lista"
+      "updated": "Playlist actualizada",
+      "updateFailed": "No se pudo actualizar la playlist"
     }
   },
   "create": {
@@ -471,9 +471,9 @@
   },
   "directory": {
     "h1": "Playlists para encadenar",
-    "lead_one": "Ábrela en la app y escálala. {{formattedCount}} playlist pública para elegir.",
-    "lead_other": "Ábrela en la app y escálala. {{formattedCount}} playlists públicas para elegir.",
-    "leadNoCount": "Ábrela en la app y escálala.",
+    "lead_one": "Hay {{formattedCount}} playlist pública de la comunidad. Ábrela en la app y escala sus bloques.",
+    "lead_other": "Elige entre {{formattedCount}} playlists públicas de la comunidad. Abre una en la app y escala sus bloques.",
+    "leadNoCount": "Abre una playlist en la app y escala sus bloques.",
     "curated": {
       "title": "Se rehacen cada noche",
       "lead": "Las favoritas, los bloques nuevos y las joyas escondidas de cada plafón, a partir de lo que la gente encadena."

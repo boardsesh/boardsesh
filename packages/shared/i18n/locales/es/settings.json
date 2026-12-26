@@ -1,7 +1,7 @@
 {
   "export": {
     "title": "Exportar datos de escalada",
-    "description": "Guarda tu historial de escalada, listas y bloques en JSON. Elige un tipo de plafón.",
+    "description": "Guarda tu historial de escalada, playlists y bloques en JSON. Elige un tipo de plafón.",
     "weekly": "Preparamos una copia por plafón cada semana UTC. Las descargas reutilizan esa copia hasta la semana siguiente.",
     "expiry": "Los archivos caducan 14 días después de crearse. Cada descarga usa un enlace nuevo que dura 5 minutos.",
     "boardType": "Tipo de plafón",
@@ -9,7 +9,7 @@
     "format": "Formato del archivo",
     "boardseshFormat": "JSON de Boardsesh",
     "auroraFormat": "JSON de Aurora",
-    "boardseshDescription": "Tu archivo completo de escalada de Boardsesh para este tipo de plafón, con tu historial, listas y bloques creados.",
+    "boardseshDescription": "Tu archivo completo de escalada de Boardsesh para este tipo de plafón, con tu historial, playlists y bloques creados.",
     "auroraDescription": "Datos de escalada en formato Aurora para herramientas compatibles o equipos de soporte. Descargar este archivo no transfiere tu historial a la aplicación oficial de un plafón.",
     "signIn": "Inicia sesión para exportar tus datos de escalada.",
     "notRequested": "Todavía no hay una exportación preparada esta semana.",
@@ -210,7 +210,7 @@
       "unlink": "Desvincular",
       "unlinkConfirm": {
         "title": "Quitar vínculo de cuenta",
-        "description": "¿Desvincular tu cuenta de {{boardName}}? Si vuelves a vincularla, podrían reaparecer registros del logbook y listas que eliminaste en Boardsesh.",
+        "description": "¿Desvincular tu cuenta de {{boardName}}? Si vuelves a vincularla, podrían reaparecer registros del logbook y playlists que eliminaste en Boardsesh.",
         "ok": "Sí, desvincular"
       },
       "syncNow": "Sincronizar ahora"
@@ -402,7 +402,7 @@
       },
       "logbookImport": {
         "title": "Trae tu logbook, favoritos y listas de MoonBoard",
-        "intro": "Tus encadenes, grados y notas llegan a tu logbook de Boardsesh. Los favoritos siguen siendo favoritos y las listas pasan a ser listas de Boardsesh.",
+        "intro": "Tus encadenes, grados y notas llegan a tu logbook de Boardsesh. Conservas tus favoritos y tus listas se convierten en playlists.",
         "points": {
           "login": "Guardamos tu cuenta cifrada, no la usamos para nada más y borramos la contraseña en cuanto esté todo copiado.",
           "once": "Copiamos una sola vez. Puede tardar unas horas y todo aparece solo cuando termina.",
@@ -437,12 +437,12 @@
           "queued": "Esperando su turno",
           "copying": "Copiando ahora",
           "retrying": "Hubo un problema, lo intentamos de nuevo",
-          "body": "Puede tardar un rato. Tu logbook, favoritos y listas se completan cuando termina, y puedes cerrar esta pantalla."
+          "body": "La importación puede tardar, pero puedes cerrar esta pantalla. Tu logbook, tus favoritos y tus playlists aparecerán cuando termine."
         },
         "done": {
           "title": "Tus bloques de MoonBoard ya están aquí",
-          "body": "Tu logbook y tus favoritos ya están en Boardsesh, y tus listas ahora son listas de Boardsesh. Ya no necesitamos tu cuenta de MoonBoard, así que puedes desvincularla.",
-          "loginDeleted": "Tu logbook y tus favoritos ya están en Boardsesh, y tus listas ahora son listas de Boardsesh. Ya hemos borrado tu contraseña de MoonBoard.",
+          "body": "Tu logbook y tus favoritos ya están en Boardsesh. Tus listas ahora son playlists. Ya no necesitamos tu cuenta de MoonBoard, así que puedes desvincularla.",
+          "loginDeleted": "Tu logbook y tus favoritos ya están en Boardsesh. Tus listas ahora son playlists. Ya hemos borrado tu contraseña de MoonBoard.",
           "close": "Listo",
           "copied": {
             "logbook": "Logbook",
@@ -450,7 +450,7 @@
             "favorites": "Favoritos",
             "favoritesDetail": "Siguen siendo favoritos",
             "lists": "Listas",
-            "listsDetail": "Ahora son listas de Boardsesh"
+            "listsDetail": "Ahora son playlists"
           }
         },
         "unlink": "Desvincular MoonBoard",

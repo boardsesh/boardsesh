@@ -41,7 +41,7 @@
     "signIn": "Iniciar sesión",
     "nav": {
       "gyms": "Rocódromos",
-      "playlists": "Listas",
+      "playlists": "Playlists",
       "help": "Ayuda",
       "boards": "Plafones",
       "spray": "Spraywalls"
@@ -68,7 +68,7 @@
   "userDrawer": {
     "signIn": "Iniciar sesión",
     "changeBoard": "Cambiar de plafón",
-    "myPlaylists": "Mis listas",
+    "myPlaylists": "Mis playlists",
     "about": "Sobre",
     "whatsNew": "Novedades",
     "newBadge": "Nuevo",
@@ -709,13 +709,13 @@
         "removeAria": "Quitar {{name}} de este teléfono",
         "cancel": "Cancelar",
         "removeTitle": "¿Quitar {{name}}?",
-        "removeMessage": "Libera unos {{size}} y deja de guardar este plafón sin conexión. Tus ascensos y listas se quedan como están: puedes descargarlo otra vez cuando quieras.",
+        "removeMessage": "Libera unos {{size}} y deja de guardar este plafón sin conexión. Tus encadenes y playlists se conservan. Puedes descargarlo de nuevo cuando quieras.",
         "removeConfirm": "Quitar",
         "removeError": "No se pudo quitar ese plafón. Inténtalo de nuevo.",
         "compactFailed": "Se quitaron las vías, pero no se pudo reducir el archivo. Libera algo de espacio e inténtalo de nuevo.",
         "removeAll": "Quitar todas las descargas",
         "removeAllTitle": "¿Quitar todas las descargas?",
-        "removeAllMessage": "Libera unos {{size}} y desactiva las descargas de todos los plafones. Tus ascensos y listas se quedan como están: viven en tu cuenta, no en este teléfono.",
+        "removeAllMessage": "Libera unos {{size}} y desactiva las descargas de todos los plafones. Tus encadenes y playlists se conservan en tu cuenta.",
         "removeAllConfirm": "Quitar todo",
         "emptyTitle": "Todavía no hay nada descargado",
         "emptySubtitle": "Haz que un plafón esté disponible sin conexión y aparecerá aquí.",
@@ -730,7 +730,7 @@
         "cachedImagesNote": "El dibujo del plafón se vuelve a generar mientras navegas y las fotos vuelven cuando tengas conexión, así que borrar esto te cuesta un momento, no tus datos. Tu teléfono también puede borrarlo por su cuenta cuando falte espacio.",
         "clearCachedImages": "Borrar imágenes en caché",
         "clearCachedImagesTitle": "¿Borrar las imágenes en caché?",
-        "clearCachedImagesMessage": "Libera unos {{size}}. El dibujo del plafón se vuelve a generar mientras navegas y las fotos vuelven cuando tengas conexión: tus ascensos, listas y plafones descargados se quedan como están.",
+        "clearCachedImagesMessage": "Libera unos {{size}}. El dibujo del plafón se vuelve a generar mientras navegas y las fotos vuelven cuando tengas conexión. Tus encadenes, playlists y plafones descargados se conservan.",
         "clearCachedImagesConfirm": "Borrar",
         "clearCachedImagesDone": "Imágenes en caché borradas.",
         "clearCachedImagesPartial": "Se borró el dibujo del plafón, pero las fotos siguen ahí. Abre la app e inténtalo de nuevo.",
@@ -873,7 +873,7 @@
       "homeSections": {
         "groupTitle": "En Inicio",
         "customize": "Personalizar Inicio",
-        "description": "Elige qué muestra Inicio y en qué orden. Enfocado muestra tu plafón, tu sesión y tus listas.",
+        "description": "Elige qué muestra Inicio y en qué orden. Enfocado muestra tu plafón, tu sesión y tus playlists.",
         "settingsFooter": "Elige qué muestra Inicio y en qué orden. Personalizar Inicio, en el propio Inicio, cambia la misma lista.",
         "footer": "Los cambios se aplican al momento y solo en este teléfono. No cambian quién puede ver tu escalada.",
         "showAll": "Mostrar todo",
@@ -926,10 +926,10 @@
           "following": "De escaladores que sigues"
         },
         "descriptions": {
-          "yourPlaylists": "Guardadas, creadas por ti y tus listas inteligentes, en accesos rápidos",
-          "pick": "Una lista de Boardsesh para tu plafón, para escalar ya",
-          "moreFromBoardsesh": "Listas que Boardsesh renueva cada noche y otras elegidas para ti",
-          "newBenchmarks": "Listas de Boardsesh con los bloques benchmark más nuevos de tu plafón",
+          "yourPlaylists": "Accesos rápidos a las playlists que guardas, las que creas y las inteligentes",
+          "pick": "Una playlist de Boardsesh lista para escalar en tu plafón",
+          "moreFromBoardsesh": "Playlists que Boardsesh renueva cada noche y otras elegidas para ti",
+          "newBenchmarks": "Playlists de Boardsesh con los bloques benchmark más nuevos de tu plafón",
           "popular": "Las playlists públicas más guardadas",
           "setters": "Setters que abren en tu plafón",
           "new": "Las playlists públicas más recientes",
@@ -951,7 +951,7 @@
         "gradesTitle": "Grados",
         "previewFooter": "Ejemplo. Los encadenes, guardados y etiquetas aparecen en los bloques que los tienen.",
         "gradeFooter": "Elige el grado principal en Ajustes → Bloques y grados.",
-        "personalFooter": "Las marcas personales y listas requieren iniciar sesión y se cargan con conexión.",
+        "personalFooter": "Para ver tus marcas personales y tus playlists necesitas iniciar sesión y tener conexión.",
         "presetsLabel": "Configuración rápida",
         "presets": {
           "namesOnly": "Solo nombres",
@@ -976,7 +976,7 @@
         "samplePlaylistOne": "Proyectos",
         "samplePlaylistTwo": "Calentamiento",
         "playlistTagsDescription": "Mira en qué playlists está cada bloque, directamente en la lista.",
-        "quickActionsDescription": "Añade un botón ⋮ a cada bloque que abre cola, encadene, listas y más. Siempre puedes mantener pulsado en su lugar."
+        "quickActionsDescription": "Añade un botón ⋮ a cada bloque para ponerlo en la cola, registrar un encadene, añadirlo a una playlist y más. También puedes mantener pulsado el bloque."
       },
       "playerButtons": {
         "title": "Botones",
@@ -1028,7 +1028,7 @@
         "valueCustom": "Personalizados",
         "climbsTitle": "Bloques",
         "climbsFooter": "Aparecen sobre la lista de Bloques, en este orden. Un filtro que actives se añade al final.",
-        "playlistsTitle": "Listas",
+        "playlistsTitle": "Playlists",
         "playlistsFooter": "Aparecen sobre cada playlist, playlist inteligente y página de un setter, en este orden.",
         "restoreDefaults": "Restablecer valores predeterminados",
         "footer": "Los cambios se aplican al momento y solo en este teléfono. Todos los filtros siguen en Filtros."
@@ -1181,7 +1181,7 @@
         "offlineSkip": "Ahora no"
       },
       "boardRevealTip": "Toca el reloj para ver qué se ha encendido aquí.",
-      "quickActionsTip": "Mantén pulsado un bloque para ponerlo en la cola, registrarlo o añadirlo a una lista.",
+      "quickActionsTip": "Mantén pulsado un bloque para ponerlo en la cola, registrarlo o añadirlo a una playlist.",
       "tips": {
         "workout": "Móntate un entrenamiento: elige un estilo y un grado, y a escalar.",
         "crew": "¿Escalas con gente? Abre una sesión y comparte una sola cola.",
@@ -1458,7 +1458,7 @@
       "about": "Sobre nosotros",
       "support": "Apoya Boardsesh",
       "help": "Ayuda",
-      "playlists": "Listas",
+      "playlists": "Playlists",
       "auroraMigration": "Trae tu logbook",
       "legal": "Aviso legal",
       "privacy": "Privacidad",
@@ -1518,9 +1518,9 @@
     "remove": "Quitar de «Escalar más tarde»",
     "savedTo": "Guardado en «Escalar más tarde»",
     "removedFrom": "Quitado de «Escalar más tarde»",
-    "seeList": "Ver lista",
+    "seeList": "Ver playlist",
     "undo": "Deshacer",
-    "hint": "Guarda este bloque en tu lista",
+    "hint": "Guarda este bloque en tu playlist",
     "shelf": {
       "caption_one": "{{count}} encaja en {{board}}",
       "caption_other": "{{count}} encajan en {{board}}",
@@ -1535,8 +1535,8 @@
     "errors": {
       "failed": "No se guardó. Inténtalo de nuevo.",
       "notRemoved": "Sigue guardado. Inténtalo de nuevo.",
-      "full": "Tu lista «Escalar más tarde» está llena. Quita algunos bloques e inténtalo de nuevo.",
-      "fullShort": "Tu lista está llena. Quita algunos bloques."
+      "full": "Tu playlist «Escalar más tarde» está llena. Quita algunos bloques e inténtalo de nuevo.",
+      "fullShort": "Tu playlist está llena. Quita algunos bloques."
     }
   }
 }
