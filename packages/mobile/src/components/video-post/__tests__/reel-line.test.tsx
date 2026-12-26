@@ -48,7 +48,10 @@ vi.mock('@boardsesh/video-edit', async (importOriginal) => {
 vi.mock('../../video-compare/pick-videos', () => ({}));
 vi.mock('../../../../modules/video-cut/src', () => ({
   VideoCutError: Error,
-  cutVideo: async () => ({ uri: 'cut.mp4' }),
+  cutVideo: async ({ startSeconds, endSeconds }: { startSeconds: number; endSeconds: number }) => ({
+    uri: 'cut.mp4',
+    seconds: endSeconds - startSeconds,
+  }),
   isVideoCutAvailable: () => phone.canCut,
   isVideoEditAvailable: () => false,
   isVideoOpeningAvailable: () => false,

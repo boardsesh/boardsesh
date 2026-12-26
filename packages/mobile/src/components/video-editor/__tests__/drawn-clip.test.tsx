@@ -9,7 +9,7 @@ const { phone } = vi.hoisted(() => ({
 vi.mock('../../../lib/video-edit/draw-clip', () => ({
   drawClip: async (request: DrawClipRequest) => {
     phone.drawn.push(request);
-    return 'drawn.mp4';
+    return { uri: 'drawn.mp4', seconds: 28 };
   },
 }));
 vi.mock('../sticker-climb', () => ({ useStickerClimb: () => null }));
@@ -43,7 +43,7 @@ it('draws on the file it is given, with the edit for that file', async () => {
   const fitting = editOfCut(edit, 28_000);
   const { signal } = new AbortController();
   const onProgress = () => {};
-  expect(await draw?.('kept.mp4', fitting, { signal, onProgress })).toBe('drawn.mp4');
+  expect(await draw?.('kept.mp4', fitting, { signal, onProgress })).toEqual({ uri: 'drawn.mp4', seconds: 28 });
   expect(phone.drawn).toEqual([
     {
       sourceUri: 'kept.mp4',

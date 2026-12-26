@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VideoEdit } from '@boardsesh/video-edit';
 import type { VideoCutOptions, VideoCutRequest, VideoCutResult } from '../../../../modules/video-cut/src';
-import { makeSmallerCopy, needsSmallerCopy, NoSmallerCopy, type SmallerCopyIO } from '../smaller-copy';
+import {
+  makeSmallerCopy,
+  matchesCutLength,
+  needsSmallerCopy,
+  NoSmallerCopy,
+  type PickedClip,
+  type SmallerCopyIO,
+} from '../smaller-copy';
 
 const MB = 1024 * 1024;
 /** Seconds 15 to 60 of a clip of 60, with the cover at 40. */
@@ -87,7 +94,7 @@ let phone: ReturnType<typeof fakePhone>['phone'];
 let io: SmallerCopyIO;
 let run: AbortController;
 const onProgress = vi.fn();
-const start = (clip = LARGE) => {
+const start = (clip: PickedClip = LARGE) => {
   const copying = makeSmallerCopy(clip, { signal: run.signal, onProgress }, io);
   // A test looks at how it ended later on.
   copying.catch(() => {});
@@ -110,6 +117,43 @@ describe('which videos get a smaller copy', () => {
   ])('%i bytes, on a phone that can cut: %s', (bytes, canCut, isNeeded) =>
     expect(needsSmallerCopy(bytes, canCut)).toBe(isNeeded),
   );
+});
+
+describe('an approved archive trim', () => {
+  it('accepts exactly 100 ms in either direction when the cutter reports fractional seconds', () => {
+    expect(matchesCutLength(4.001 * 1000, 3901)).toBe(true);
+    expect(matchesCutLength(4.004 * 1000, 4104)).toBe(true);
+    expect(matchesCutLength(4.001001 * 1000, 3901)).toBe(false);
+  });
+
+  const approved = {
+    ...FITS,
+    clipMs: 420_000,
+    edit: { ...EDIT, trim: { startMs: 207_000, endMs: 228_000 }, coverAtMs: 217_500 },
+    requireCut: true,
+  };
+
+  it.each([3, 20.899, 21.101, Number.NaN])(
+    'rejects %s seconds for a 21-second trim without using the original',
+    async (seconds) => {
+      phone.copy = { ...COPY, seconds };
+      const copying = start(approved);
+      phone.goes[0].done();
+      await expect(copying).rejects.toBeInstanceOf(NoSmallerCopy);
+      expect(phone.discarded).toEqual(['copy.mp4']);
+      expect([phone.counted, phone.reported]).toEqual([[], []]);
+    },
+  );
+
+  it.each([20.9, 21, 21.1])('allows frame rounding to %s seconds and keeps the chosen cover', async (seconds) => {
+    phone.copy = { ...COPY, seconds };
+    const copying = start(approved);
+    phone.goes[0].done();
+    const copy = await copying;
+    expect(copy).toMatchObject({ isCut: true, uri: COPY.uri, edit: { coverAtMs: 10_500, muted: true } });
+    copy?.release();
+    expect(phone.discarded).toEqual(['copy.mp4']);
+  });
 });
 
 describe('a smaller copy', () => {
