@@ -88,7 +88,7 @@ export function useArchiveSections(): MoreSection[] {
           kind: 'nav',
           key: 'import',
           label: inbox.count ? t('bulk.resume', { number: inbox.count }) : t('attempts.import'),
-          onPress: () => openReview(archive),
+          onPress: () => openReview(archive, inbox.count ? 'resume' : 'add'),
         },
         { kind: 'value', key: 'count', label: t('storage.count'), value: String(total('count') + inbox.count) },
         {

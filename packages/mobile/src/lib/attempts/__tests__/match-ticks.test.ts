@@ -41,8 +41,9 @@ describe('recording review logbook evidence', () => {
           layoutId: 8,
           sessionId: 'session',
           isMirror: true,
+          status: 'attempt',
         }),
-        expect.objectContaining({ uuid: 'offline', climbName: null, layoutId: null, isMirror: false }),
+        expect.objectContaining({ uuid: 'offline', climbName: null, layoutId: null, isMirror: false, status: 'flash' }),
       ]),
     );
   });

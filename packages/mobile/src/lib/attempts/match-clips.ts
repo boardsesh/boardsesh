@@ -1,4 +1,5 @@
 import { tickTimeMs } from '@boardsesh/profile-stats';
+import type { TickStatus } from '@boardsesh/shared-schema';
 import type { VideoTick } from '../../db/queries/video-ticks-local';
 import type { ReviewClip } from './review';
 import { readProject, validTimestamp, type AttemptProject } from './types';
@@ -8,7 +9,18 @@ export type ReviewCandidate = {
   wallAt: number | null;
   tickAt: number | null;
 };
-export type ReviewMatch = { suggested: ReviewCandidate | null; candidates: readonly ReviewCandidate[] };
+export type ReviewMatch = {
+  suggested: ReviewCandidate | null;
+  candidates: readonly ReviewCandidate[];
+  /** The next climb logged in this session, further away than a match may be. Offered by name, never preselected. */
+  next?: ReviewCandidate;
+  /** Every climb logged in the session this recording belongs to, in the order they were logged. */
+  session?: readonly ReviewCandidate[];
+};
+/** What the logbook says about one tick, for working out which recording shows the send. */
+export type LoggedTick = { at: number; status: TickStatus };
+/** The session a review was opened from. Kept in memory and never sent anywhere. */
+export type ReviewSession = { id: string; startedAt: number | null; endedAt: number | null };
 export type WallDisplay = {
   wallUuid: string;
   wallAt: number;
@@ -17,13 +29,16 @@ export type WallDisplay = {
   angleKnown: boolean;
 };
 type Recording = Pick<ReviewClip, 'id' | 'filmedMs' | 'durationMs'>;
-type Evidence = { project: AttemptProject; at: number; wall?: WallDisplay };
+type Evidence = { project: AttemptProject; at: number; status?: TickStatus; wall?: WallDisplay };
 type Ranked = { candidate: ReviewCandidate; distance: number; eligible: boolean };
 
 const minute = 60_000;
 const maxTickGap = 10 * minute;
 const maxWallGap = 5 * minute;
 const closeCall = 90_000;
+/** Warming up before the first log, or filming one more after the last. */
+const sessionMargin = 45 * minute;
+const maxNextGap = 120 * minute;
 
 function tickEvidence(tick: VideoTick): Evidence | null {
   try {
@@ -41,7 +56,7 @@ function tickEvidence(tick: VideoTick): Evidence | null {
       tickUuid: tick.uuid,
       sessionId: tick.sessionId ?? null,
     });
-    return { project, at };
+    return { project, at, status: tick.status };
   } catch {
     // A pending temp ID, bad date or malformed row cannot anchor a recording.
     return null;
@@ -92,6 +107,81 @@ function nearby(events: Evidence[], start: number, end: number) {
     }
   }
   return { ticks, displays: [...before.values(), ...during] };
+}
+
+type LoggedSession = { from: number; until: number; ticks: Evidence[] };
+
+function groupSessions(events: Evidence[], opened?: ReviewSession) {
+  const sessions = new Map<string, LoggedSession>();
+  const unsynced: Evidence[] = [];
+  for (const event of events) {
+    const id = event.project.sessionId;
+    if (event.wall) {
+      continue;
+    }
+    if (!id) {
+      unsynced.push(event);
+      continue;
+    }
+    const session = sessions.get(id) ?? { from: event.at, until: event.at, ticks: [] };
+    session.until = event.at;
+    session.ticks.push(event);
+    sessions.set(id, session);
+  }
+  for (const [id, session] of sessions) {
+    const own = opened?.id === id ? opened : undefined;
+    // An inferred session "starts" at its first log, after the tries that led to it. So known times only widen this.
+    session.from = Math.min(session.from - sessionMargin, own?.startedAt ?? Infinity);
+    session.until = Math.max(session.until + sessionMargin, own?.endedAt ?? 0);
+  }
+  // A log made offline gets its session from the server later. Until then the clock places it.
+  for (const event of unsynced) {
+    const session = sessionOf(sessions, event.at, opened);
+    if (session) {
+      session.ticks.splice(firstAtOrAfter(session.ticks, event.at + 1), 0, event);
+      session.until = Math.max(session.until, event.at + sessionMargin);
+    } else {
+      sessions.set(`unsynced ${event.at}`, {
+        from: event.at - sessionMargin,
+        until: event.at + sessionMargin,
+        ticks: [event],
+      });
+    }
+  }
+  return sessions;
+}
+
+/** Two sessions can overlap in time. The one the climber came from wins, then the one with the closest log. */
+function sessionOf(sessions: Map<string, LoggedSession>, start: number, opened?: ReviewSession) {
+  const holds = (session?: LoggedSession) => !!session && start >= session.from && start <= session.until;
+  const own = opened && sessions.get(opened.id);
+  if (own && holds(own)) {
+    return own;
+  }
+  let best: { session: LoggedSession; distance: number } | undefined;
+  for (const session of sessions.values()) {
+    if (!holds(session)) {
+      continue;
+    }
+    const distance = Math.min(...session.ticks.map(({ at }) => Math.abs(at - start)));
+    if (!best || distance < best.distance) {
+      best = { session, distance };
+    }
+  }
+  return best?.session;
+}
+
+const logged = ({ project, at }: Evidence): ReviewCandidate => ({ project, wallAt: null, tickAt: at });
+
+/** A project is often logged once, after the last try. Point early recordings at that log without choosing it. */
+function nextLog(session: LoggedSession, events: Evidence[], start: number, end: number) {
+  const next = session.ticks.find(({ at }) => at >= end);
+  if (!next || !next.project.climbName || next.at - end > maxNextGap) {
+    return undefined;
+  }
+  const { displays } = nearby(events, start, end);
+  const contradicted = displays.some((wall) => !sameProject(next.project, wall.project, wall));
+  return contradicted ? undefined : logged(next);
 }
 
 function matchRecording(events: Evidence[], clip: Recording): ReviewMatch {
@@ -148,7 +238,11 @@ function matchRecording(events: Evidence[], clip: Recording): ReviewMatch {
   };
 }
 
-export function createReviewMatcher(ticks: readonly VideoTick[], displays: readonly WallDisplay[]) {
+export function createReviewMatcher(
+  ticks: readonly VideoTick[],
+  displays: readonly WallDisplay[],
+  opened?: ReviewSession,
+) {
   // Sort once for the batch. No tick is consumed: ten recordings can belong to one log.
   const events: Evidence[] = displays.map((wall) => ({ wall, at: wall.wallAt, project: wall.project }));
   for (const tick of ticks) {
@@ -158,6 +252,13 @@ export function createReviewMatcher(ticks: readonly VideoTick[], displays: reado
     }
   }
   events.sort((left, right) => left.at - right.at);
+  const sessions = groupSessions(events, opened);
+  const logs = new Map<string, LoggedTick>();
+  for (const { project, at, status } of events) {
+    if (project.tickUuid && status) {
+      logs.set(project.tickUuid, { at, status });
+    }
+  }
   const recent: ReviewCandidate[] = [];
   for (let i = events.length - 1; i >= 0 && recent.length < 20; i--) {
     const { project, wall, at } = events[i];
@@ -174,8 +275,18 @@ export function createReviewMatcher(ticks: readonly VideoTick[], displays: reado
   return (clips: readonly Recording[]) => {
     const matches = new Map<string, ReviewMatch>();
     for (const clip of clips) {
-      matches.set(clip.id, matchRecording(events, clip));
+      const match = matchRecording(events, clip);
+      const start = clip.filmedMs;
+      const session = validTimestamp(start) ? sessionOf(sessions, start, opened) : undefined;
+      if (session && validTimestamp(start)) {
+        match.session = session.ticks.filter(({ project }) => project.climbName).map(logged);
+        // A log close enough to be a candidate already explains the recording.
+        if (!match.candidates.some(({ tickAt }) => tickAt !== null)) {
+          match.next = nextLog(session, events, start, start + clip.durationMs);
+        }
+      }
+      matches.set(clip.id, match);
     }
-    return { matches, recent };
+    return { matches, recent, logs };
   };
 }

@@ -1,18 +1,25 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
+import type { ReviewSession } from '../../lib/attempts/match-clips';
 import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
 
 // In-memory launch intent. Neither deep links nor restored routes should open Photos.
-let pending: Archive | null = null;
-export function openReview(archive: Archive) {
-  if (archive.current() && pending !== archive) {
-    pending = archive;
+export type ReviewIntent = {
+  archive: Archive;
+  /** `add` always opens Photos, even with older videos waiting. `resume` carries on with those. */
+  mode: 'add' | 'resume';
+  session?: ReviewSession;
+};
+let pending: ReviewIntent | null = null;
+export function openReview(archive: Archive, mode: ReviewIntent['mode'], session?: ReviewSession) {
+  if (archive.current() && pending?.archive !== archive) {
+    pending = { archive, mode, session };
     router.push('/review-videos');
   }
 }
 export const reviewIntent = () => pending;
-export function clearIntent(archive: Archive | null) {
-  if (pending === archive) {
+export function clearIntent(intent: ReviewIntent | null) {
+  if (pending === intent) {
     pending = null;
   }
 }

@@ -1,4 +1,5 @@
 import { canServeLocalUserData, getLocalUserId, type SqlExecutor } from '@boardsesh/offline-sync';
+import type { TickStatus } from '@boardsesh/shared-schema';
 import { TICK_GROUP_SQL, VISIBLE_TICK_SQL } from './tick-twins-local';
 
 export type VideoTick = {
@@ -11,6 +12,7 @@ export type VideoTick = {
   isMirror: boolean;
   climbedAt: string;
   sessionId?: string | null;
+  status: TickStatus;
 };
 
 /** One logbook read for the whole inbox, independent of recording dates and downloaded layouts. */
@@ -32,7 +34,7 @@ export async function readVideoTicksLocal(db: SqlExecutor, viewerId: string): Pr
        GROUP BY ${TICK_GROUP_SQL}
      )
      SELECT t.uuid, t.climb_uuid AS climbUuid, t.board_type AS boardType, t.angle, t.is_mirror AS isMirror,
-       t.climbed_at AS climbedAt, t.session_id AS sessionId, c.name AS climbName, c.layout_id AS layoutId
+       t.climbed_at AS climbedAt, t.session_id AS sessionId, t.status, c.name AS climbName, c.layout_id AS layoutId
      FROM visible JOIN boardsesh_ticks t ON t.uuid = visible.uuid
      LEFT JOIN board_climbs c ON c.board_type = t.board_type AND c.uuid = t.climb_uuid`,
     [owner],

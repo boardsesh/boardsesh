@@ -17,6 +17,7 @@ const tick: VideoTick = {
   isMirror: false,
   sessionId: 'session',
   climbedAt: '2026-04-01 03:40:55',
+  status: 'send',
 };
 const event = {
   climbUuid: 'tall',
@@ -105,6 +106,69 @@ describe('suggestions from local timestamps', () => {
     for (const { id } of clips) {
       expect(matches.get(id)?.suggested?.project.tickUuid).toBe(id);
     }
+  });
+});
+
+describe('session logs', () => {
+  const minutes = (count: number) => new Date(now + count * 60_000).toISOString();
+  const slab = { ...tick, uuid: 'slab', climbUuid: 'slab', climbName: 'Slab', climbedAt: minutes(30) };
+  const roof = { ...tick, uuid: 'roof', climbUuid: 'roof', climbName: 'Roof', climbedAt: minutes(50) };
+  const elsewhere = { ...tick, uuid: 'home', sessionId: 'home', climbName: 'Home', climbedAt: minutes(20) };
+
+  it('offers the next log of the session past ten minutes, without preselecting it', () => {
+    const result = match([roof, slab]);
+    expect(result.suggested).toBeNull();
+    expect(result.next?.project.tickUuid).toBe('slab');
+    expect(result.session?.map(({ project }) => project.tickUuid)).toEqual(['slab', 'roof']);
+  });
+
+  it('drops the next log when the wall showed another climb, or when a nearby log already explains the video', () => {
+    expect(match([slab], [display]).next).toBeUndefined();
+    const result = match([tick, slab]);
+    expect(result.suggested?.project.tickUuid).toBe('tick');
+    expect(result.next).toBeUndefined();
+  });
+
+  it('lists the session the review was opened from when two overlap, and none for an unrelated day', () => {
+    const opened = { id: 'session', startedAt: now - 1_000, endedAt: now + 3_600_000 };
+    const sessionOf = (session?: typeof opened, filmedMs = now) =>
+      createReviewMatcher(
+        [slab, elsewhere],
+        [],
+        session,
+      )([{ ...clip, filmedMs }])
+        .matches.get('clip')
+        ?.session?.map(({ project }) => project.tickUuid);
+    expect(sessionOf()).toEqual(['home']);
+    expect(sessionOf(opened)).toEqual(['slab']);
+    expect(sessionOf(opened, now - 86_400_000)).toBeUndefined();
+  });
+
+  it('reaches back to the start of the opened session for a project logged once at the end', () => {
+    const late = { ...slab, climbedAt: minutes(100) };
+    const from = (session?: { id: string; startedAt: number; endedAt: null }) =>
+      createReviewMatcher([late], [], session)([clip]).matches.get('clip')?.next?.project.tickUuid;
+    expect(from()).toBeUndefined();
+    expect(from({ id: 'session', startedAt: now - 60_000, endedAt: null })).toBe('slab');
+  });
+
+  it('keeps the tries before the first log when the session is only known to start there', () => {
+    const start = now + 30 * 60_000;
+    const opened = createReviewMatcher([slab], [], { id: 'session', startedAt: start, endedAt: start })([clip]);
+    expect(opened.matches.get('clip')?.next?.project.tickUuid).toBe('slab');
+  });
+
+  it('places logs that have no session yet by the clock, alone or inside a known session', () => {
+    const waiting = { ...slab, sessionId: null };
+    const ids = (ticks: (typeof tick)[]) => {
+      const result = match(ticks);
+      return [result.next?.project.tickUuid, result.session?.map(({ project }) => project.tickUuid)];
+    };
+    expect(ids([waiting as typeof tick, { ...roof, climbedAt: minutes(40) }])).toEqual(['slab', ['slab', 'roof']]);
+    expect(ids([waiting as typeof tick, { ...roof, sessionId: null } as unknown as typeof tick])).toEqual([
+      'slab',
+      ['slab', 'roof'],
+    ]);
   });
 });
 

@@ -109,6 +109,7 @@ describe('Bulk import inbox', () => {
     expect(attempts.map(({ id }) => id)).toEqual(ids);
     expect(attempts[9]).toMatchObject({ outcome: 'send', attemptNumber: 10, tickUuid: 'local-tick' });
     expect(attempts[0]).toMatchObject({ outcome: 'try', attemptNumber: 1, recordedAt: when });
+    expect(await archive.filedSends()).toEqual(new Map([['local-tick', attempts[9].recordedAt]]));
     expect(files.size).toBe(11);
     expect(ids.map((id) => archive.uri(id))).toEqual(paths);
     expect(await pendingUploads(catalog)).toHaveLength(10);
@@ -138,6 +139,28 @@ describe('Bulk import inbox', () => {
     expect(await archive.reviewClips()).toEqual([]);
     expect(files.has(video.uri)).toBe(true);
     expect(archive.uri(second.id)).toBeNull();
+    await archive.close();
+  });
+
+  it('files the climb and result accepted by the save, and keeps neither when one of the batch fails', async () => {
+    const { archive } = await phone();
+    const first = await archive.importForReview(video);
+    const second = await archive.importForReview(video);
+    const accepted = new Map([
+      [first.id, { project, outcome: 'try' as const }],
+      [second.id, { project, outcome: 'send' as const }],
+    ]);
+    await expect(archive.finishReview([first.id, second.id, fixture().id], accepted)).rejects.toThrow();
+    expect(await archive.reviewClips()).toEqual([first, second]);
+    await archive.finishReview([first.id, second.id], accepted);
+    expect(await archive.reviewClips()).toEqual([]);
+    const filed = new Map((await archive.list(project)).map(({ id, outcome }) => [id, outcome]));
+    expect(filed).toEqual(
+      new Map([
+        [first.id, 'try'],
+        [second.id, 'send'],
+      ]),
+    );
     await archive.close();
   });
 

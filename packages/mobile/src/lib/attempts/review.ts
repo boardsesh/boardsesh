@@ -56,6 +56,14 @@ export async function stageReview(db: CatalogDb, clip: ReviewClip) {
   ]);
 }
 
+export async function filedSends(db: CatalogDb): Promise<ReadonlyMap<string, number>> {
+  const rows = await db.getAllAsync<{ tick: string; filmed: number }>(
+    'SELECT tick,MAX(filmed) AS filmed FROM clips WHERE sent=1 AND tick IS NOT NULL GROUP BY tick',
+    [],
+  );
+  return new Map(rows.map(({ tick, filmed }) => [tick, filmed]));
+}
+
 export async function reviewClips(db: CatalogDb) {
   const rows = await db.getAllAsync<ReviewRow>(
     `SELECT ${columns} FROM review WHERE ${visible} ORDER BY filmedMs IS NULL,filmedMs,addedAt,rowid`,
@@ -94,8 +102,11 @@ export async function editReview(db: CatalogDb, id: string, patch: ReviewPatch) 
 }
 
 /** Called inside the same transaction for every selected recording. The movie never moves. */
-export async function fileReview(archive: Archive, id: string) {
+export async function fileReview(archive: Archive, id: string, accepted?: ReviewPatch) {
   const { catalog } = archive;
+  if (accepted) {
+    await editReview(catalog.db, id, accepted);
+  }
   const clip = await find(catalog.db, id);
   const { project, outcome } = clip;
   const file = archive.movie(id);

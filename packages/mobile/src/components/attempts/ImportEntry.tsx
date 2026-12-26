@@ -24,7 +24,7 @@ export function ImportEntry() {
         style={styles.row}
         accessibilityRole="button"
         accessibilityLabel={label}
-        onPress={() => openReview(archive)}
+        onPress={() => openReview(archive, count ? 'resume' : 'add')}
         testID="import-logbook-videos"
       >
         <Icon name="video" size={20} color={brandColors.primary} />
