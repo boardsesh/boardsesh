@@ -785,6 +785,8 @@
     "keepAll": "Alle behalten",
     "remove": "Aus der Mediathek löschen",
     "removeBody": "{{number}} Videos ({{size}}) endgültig von diesem Handy löschen? Von Videos, die du in Boardsesh gefilmt hast, gibt es keine andere Kopie. Fotos, synchronisierte Videos und Beiträge bleiben erhalten.",
+    "removeLast_one": "{{count}} Kopie in Boardsesh ({{size}}) wird endgültig gelöscht. Das Video dazu haben wir in deinen Fotos nicht gefunden, sie ist also vielleicht die letzte.",
+    "removeLast_other": "{{count}} Kopien in Boardsesh ({{size}}) werden endgültig gelöscht. Die Videos dazu haben wir in deinen Fotos nicht gefunden, sie sind also vielleicht die letzten.",
     "removeFailed": "Keine weiteren Videos gelöscht. Prüfe, welche nur auf diesem Gerät sind.",
     "export": "Original exportieren",
     "exportBody": "Das Original enthält auch weggeschnittene Teile und den aufgenommenen Ton. Wähle ein privates Ziel.",
@@ -943,7 +945,9 @@
   },
   "linked": {
     "fetching": "Wird aus iCloud geladen · {{percent}} %",
+    "fetchingSpoken": "Wird aus iCloud geladen",
     "inCloud": "Dieses Video ist in iCloud.",
+    "offline": "Dieses Video ist in iCloud. Geh online, um es zu laden.",
     "fetch": "Jetzt laden",
     "changed": "Dieses Video hat sich in deinen Fotos geändert. Geh zurück und öffne es noch mal."
   },
@@ -957,6 +961,7 @@
     "stays": "Die Kopie bleibt so, wie sie jetzt ist, auch wenn du das Video in deinen Fotos bearbeitest oder löschst.",
     "removeBody": "Das macht {{size}} frei. Das Video bleibt in deinen Fotos.",
     "failed": "Die Kopie hat nicht geklappt. Prüfe deine Verbindung und den freien Speicher und versuch es noch mal.",
+    "changed": "Dieses Video hat sich beim Kopieren in deinen Fotos geändert. Versuch es noch mal.",
     "removeFailed": "Die Kopie lässt sich nicht entfernen. Prüfe, ob das Video noch in deinen Fotos ist."
   }
 }

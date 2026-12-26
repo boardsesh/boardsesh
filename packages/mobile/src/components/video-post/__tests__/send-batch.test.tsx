@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { Fragment, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeOpenings } from '../../../lib/attempts/__tests__/fake-opening';
+import { versionText } from '../../../lib/attempts/__tests__/linked-phone';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import type { Attempt } from '../../../lib/attempts/types';
 import type { queueSends } from '../../../lib/video-post/send-batch';
@@ -326,7 +327,7 @@ describe('sharing saved videos', () => {
 });
 
 describe('a send that stays in their own photos', () => {
-  const linked = clip('far', { bytes: 1, link: 'here', version: 'first' });
+  const linked = clip('far', { bytes: 1, link: 'here', version: versionText() });
   const setUp = () => {
     const { asked, openVideo } = fakeOpenings();
     Object.assign(archive, {
@@ -334,10 +335,10 @@ describe('a send that stays in their own photos', () => {
       openVideo,
       links: { latest: async () => ({ ...linked, version: undefined, endMs: 9000 }), isSame: async () => true },
     });
-    render(<Saved clips={[linked]} />);
+    const view = render(<Saved clips={[linked]} />);
     tap('Choose sends to post');
     tap('Review send for beta');
-    return asked;
+    return Object.assign(asked, { view });
   };
 
   it('opens the editor once it is here, on the video the way it is now', async () => {
@@ -365,5 +366,45 @@ describe('a send that stays in their own photos', () => {
     await act(async () => asked[1].fails('offline'));
     expect(screen.getByText(/Couldn’t open this send/)).toBeTruthy();
     expect(phone.editor).not.toHaveBeenCalled();
+  });
+
+  const approve = async (asked: ReturnType<typeof setUp>) => {
+    Object.assign(archive.links, { latest: async () => linked });
+    await act(async () => asked[0].opens('file:///photos/far.mov'));
+    const batch = phone.editor.mock.lastCall?.[0].archive?.batch;
+    act(() => batch?.kind === 'select' && batch.add(phone.editor.mock.lastCall![0].archive!.edit));
+  };
+
+  it('says why an approved one left the selection after an edit in their photos', async () => {
+    const asked = setUp();
+    await approve(asked);
+    expect(screen.getByText('Post selected (1)')).toBeTruthy();
+    asked.view.rerender(<Saved clips={[{ ...linked, endMs: 9000, version: versionText({ edited: true }) }]} />);
+    expect(screen.getByText('Post selected (0)')).toBeTruthy();
+    expect(screen.getByText(/changed in your photos/)).toBeTruthy();
+  });
+
+  it.each(['deleted', 'edited'])('still shows a post after its video was %s in their photos', async (what) => {
+    const asked = setUp();
+    await approve(asked);
+    phone.queue.mockImplementation(async ({ selected, onQueued }) =>
+      onQueued({ ...selected[0], postId: 'sent', queueUri: 'kept' }),
+    );
+    phone.posts = [{ id: 'sent', uri: 'kept' }];
+    await act(async () => tap('Post selected (1)'));
+    tap('View post and sharing options');
+    if (what === 'edited') {
+      Object.assign(archive.links, { latest: async () => ({ ...linked, version: versionText({ edited: true }) }) });
+      await act(async () => asked[1].opens('file:///photos/before.mov'));
+      await act(async () => asked[2].opens('file:///photos/far.mov'));
+      expect(asked[2].release).toHaveBeenCalled();
+    } else {
+      await act(async () => asked[1].fails('gone'));
+    }
+    expect(phone.editor.mock.lastCall?.[0]).toMatchObject({
+      video: { uri: '' },
+      archive: { batch: { kind: 'queued', id: 'sent' }, edit: { trim: { endMs: 11000 } } },
+    });
+    expect(screen.queryByText(/Couldn’t open this send/)).toBeNull();
   });
 });

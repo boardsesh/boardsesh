@@ -785,6 +785,8 @@
     "keepAll": "Keep everything",
     "remove": "Delete from library",
     "removeBody": "Permanently delete {{number}} videos ({{size}}) from this phone? Videos you recorded in Boardsesh have no other copy. Photos, synced videos and posted copies stay.",
+    "removeLast_one": "{{count}} copy in Boardsesh ({{size}}) is deleted for good. We couldn’t find its video in your photos, so this may be the only one left.",
+    "removeLast_other": "{{count}} copies in Boardsesh ({{size}}) are deleted for good. We couldn’t find their videos in your photos, so these may be the only ones left.",
     "removeFailed": "No more videos could be removed. Check which copies are on this device only.",
     "export": "Export original",
     "exportBody": "The original includes everything outside your trim and any recorded sound. Choose a private destination.",
@@ -943,7 +945,9 @@
   },
   "linked": {
     "fetching": "Getting it from iCloud · {{percent}}%",
+    "fetchingSpoken": "Getting it from iCloud",
     "inCloud": "This video is in iCloud.",
+    "offline": "This video is in iCloud. Connect to get it.",
     "fetch": "Get it now",
     "changed": "This video changed in your photos. Go back and open it again."
   },
@@ -957,6 +961,7 @@
     "stays": "The copy stays the way it is now, even if you edit or delete the video in your photos.",
     "removeBody": "This frees up {{size}}. The video stays in your photos.",
     "failed": "Couldn’t make the copy. Check your connection and free space, then try again.",
+    "changed": "This video changed in your photos while it was being copied. Try again.",
     "removeFailed": "Couldn’t remove the copy. Check that the video is still in your photos."
   }
 }

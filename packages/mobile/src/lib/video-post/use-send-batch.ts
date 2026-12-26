@@ -1,4 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react';
+import { isSameVideo } from '../attempts/link-version';
 import type { Attempt } from '../attempts/types';
 import { sendSlot } from './posted-sends';
 import { eligibleSend, sameSend, type ApprovedSend, type QueuedSend } from './send-batch';
@@ -73,6 +74,15 @@ export function useSendBatch(
       }),
     [approved, eligible],
   );
+  /** Approved before the climber changed the video in their photos, so it left the selection without a tap. */
+  const changed = useMemo(() => {
+    const now = new Map(clips.map((clip) => [clip.id, clip]));
+    return new Set(
+      approved.flatMap(({ attempt: { id, link, version } }) =>
+        link && now.has(id) && !isSameVideo(version, now.get(id)?.version) ? [id] : [],
+      ),
+    );
+  }, [approved, clips]);
   const chosen = useMemo(() => new Map(selected.map((entry) => [entry.attempt.id, entry])), [selected]);
   const occupied = useMemo(() => {
     const slots = new Map<string, Set<string>>();
@@ -87,5 +97,5 @@ export function useSendBatch(
       return !!ids && (ids.size > 1 || !ids.has(clip.id));
     };
   }, [selected, live]);
-  return { rows, selected, chosen, posted, live, occupied };
+  return { rows, selected, changed, chosen, posted, live, occupied };
 }

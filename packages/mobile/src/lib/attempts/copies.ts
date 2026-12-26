@@ -1,17 +1,19 @@
 import { randomUUID } from 'expo-crypto';
 import { File, Paths } from 'expo-file-system';
-import { VideoLibraryError, type VideoOpening } from '../../../modules/video-intake/src/library';
+import { VideoLibraryError } from '../../../modules/video-intake/src/library';
 import type { Archive } from './archive';
 import { parseRow, type ClipRow } from './catalog';
 import { notifyArchive } from './changes';
 import { isSameVideo, readVersion, VideoChanged } from './link-version';
 import { followEdit, renewStill } from './link-rows';
-import { linkedBytes, readClip } from './types';
+import { openSteady } from './open-latest';
+import { linkedBytes, readClip, validId, type Attempt } from './types';
 
 type Waiting = { signal: AbortSignal; onProgress: (fraction: number) => void };
 type Source = ClipRow & { address: string | null };
 
 const spare = 1024 * 1024;
+const earlierName = '.earlier';
 
 async function source(archive: Archive, id: string): Promise<Source> {
   const row = await archive.catalog.find(id);
@@ -48,14 +50,6 @@ async function follow({ catalog }: Archive, id: string, before: string | null | 
   }
 }
 
-function listen(opening: VideoOpening, { signal, onProgress }: Waiting) {
-  signal.addEventListener('abort', opening.release);
-  opening.onProgress(onProgress);
-  if (signal.aborted) {
-    opening.release();
-  }
-}
-
 function clear(file: File) {
   try {
     if (file.exists) {
@@ -66,21 +60,47 @@ function clear(file: File) {
   }
 }
 
-/** On the archive's queue, with `making` written down. */
-async function install(archive: Archive, id: string, copy: File, now: Source) {
-  const bytes = copy.size;
-  const movie = archive.movie(id);
-  if (movie.exists) {
-    movie.delete();
-  }
-  await copy.move(movie);
+/** Where a copy waits until the one that takes its place is safe. It can be the last one there is of a video. */
+const earlier = (archive: Archive, id: string) => new File(archive.root, id + earlierName);
+
+/** On the archive's queue. The file is in its place, so from here on it is the copy. */
+async function settle(archive: Archive, id: string) {
+  const { size } = archive.movie(id);
   await archive.transaction(async () => {
-    if (now.copy === 'kept') {
-      await follow(archive, id, now.copyVersion, now.version);
+    const row = await archive.catalog.find(id);
+    if (row?.copyVersion) {
+      await follow(archive, id, row.copyVersion, row.version);
     }
-    await setBytes(archive, id, bytes);
+    await setBytes(archive, id, size);
     await archive.catalog.db.runAsync("UPDATE sources SET copy='kept',copyVersion=version WHERE id=?", [id]);
   });
+  clear(earlier(archive, id));
+}
+
+/** On the archive's queue. The way it was before a new copy was made. */
+async function takeBack(archive: Archive, id: string) {
+  const before = earlier(archive, id);
+  const movie = archive.movie(id);
+  if (before.exists) {
+    if (movie.exists) {
+      movie.delete();
+    }
+    await before.move(movie);
+  } else if (!movie.exists || !(await archive.catalog.find(id))?.copyVersion) {
+    // There was none.
+    return finishDrop(archive, id);
+  }
+  await archive.catalog.db.runAsync("UPDATE sources SET copy='kept' WHERE id=?", [id]);
+}
+
+/** On the archive's queue, with `making` written down. */
+async function install(archive: Archive, id: string, copy: File) {
+  const movie = archive.movie(id);
+  if (movie.exists) {
+    await movie.move(earlier(archive, id));
+  }
+  await copy.move(archive.movie(id));
+  await settle(archive, id);
 }
 
 /**
@@ -89,7 +109,20 @@ async function install(archive: Archive, id: string, copy: File, now: Source) {
  */
 export async function keepCopy(archive: Archive, id: string, waiting: Waiting): Promise<void> {
   const { signal } = waiting;
-  const opening = archive.openVideo(id, { network: true, original: true });
+  const read = async () => {
+    const key = await archive.run(() => source(archive, id));
+    return { key, now: key };
+  };
+  const { opened, release } = openSteady<Source, Source>({
+    open: () => archive.openVideo(id, { network: true, original: true }),
+    before: read(),
+    read: async () => {
+      await archive.links.look([id]);
+      return read();
+    },
+    isSame: isSameSource,
+    onProgress: waiting.onProgress,
+  });
   const stopped = () => {
     if (signal.aborted || !archive.current()) {
       throw new VideoLibraryError('cancelled');
@@ -98,11 +131,12 @@ export async function keepCopy(archive: Archive, id: string, waiting: Waiting): 
   // The next start deletes a file with such a name.
   const name = `.transfer-${randomUUID()}`;
   const copy = new File(archive.root, name);
-  listen(opening, waiting);
+  signal.addEventListener('abort', release);
+  if (signal.aborted) {
+    release();
+  }
   try {
-    const { uri } = await opening.opened;
-    await archive.links.look([id]);
-    const before = await archive.run(() => source(archive, id));
+    const { uri, now: before } = await opened;
     const original = new File(uri);
     const bytes = original.size;
     if (bytes <= linkedBytes) {
@@ -116,24 +150,31 @@ export async function keepCopy(archive: Archive, id: string, waiting: Waiting): 
     if (copy.size !== bytes) {
       throw new VideoLibraryError('unreadable');
     }
-    await archive.links.look([id]);
+    if (!(await archive.links.look([id])).has(id)) {
+      throw new VideoLibraryError('unreadable');
+    }
     stopped();
     await archive.run(async () => {
       const now = await source(archive, id);
       if (!isSameSource(before, now)) {
         throw new VideoChanged();
       }
+      const left = earlier(archive, id);
+      if (left.exists) {
+        // Of an update that was done. Later it could pass for the one that this update has to put back.
+        left.delete();
+      }
       await mark(archive, id, 'making');
       try {
-        await install(archive, id, copy, now);
+        await install(archive, id, copy);
       } catch (failure) {
-        await finishDrop(archive, id);
+        await takeBack(archive, id);
         throw failure;
       }
     });
   } finally {
-    signal.removeEventListener('abort', opening.release);
-    opening.release();
+    signal.removeEventListener('abort', release);
+    release();
     clear(new File(archive.root, name));
     notifyArchive();
   }
@@ -151,6 +192,21 @@ async function finishDrop(archive: Archive, id: string) {
     await follow(archive, id, row?.copyVersion, row?.version);
     await archive.catalog.db.runAsync('UPDATE sources SET copy=NULL,copyVersion=NULL WHERE id=?', [id]);
   });
+}
+
+/** On the archive's queue. Without its file it is an ordinary link again, with the edits that the copy kept out. */
+export async function withoutLostCopy(archive: Archive, clip: Attempt): Promise<Attempt> {
+  if (!clip.isKept) {
+    return clip;
+  }
+  const movie = archive.movie(clip.id);
+  if (movie.exists) {
+    // A damaged one doesn't play. It is not deleted here, because a phone that is locked can misread it.
+    return movie.size === clip.bytes ? clip : { ...clip, isKept: undefined, local: clip.link === 'here' };
+  }
+  await finishDrop(archive, clip.id);
+  const [now] = await archive.catalog.byIds([clip.id]);
+  return now ?? clip;
 }
 
 /**
@@ -200,7 +256,10 @@ export async function copySizes(archive: Archive, ids: readonly string[]) {
   return { bytes, inCloud };
 }
 
-/** At the start, for an app that ended in the middle of one of these. The video itself is in the library anyway. */
+/**
+ * At the start, for an app that ended in the middle of one of these. A file only ever gets its place once it is
+ * complete, and nobody asked for it to go, so it stays: the video can have left their photos since.
+ */
 export async function recoverCopies(archive: Archive) {
   const { db } = archive.catalog;
   const rows = await db.getAllAsync<{ id: string; copy: string; copyVersion: string | null }>(
@@ -210,18 +269,26 @@ export async function recoverCopies(archive: Archive) {
   for (const { id, copy, copyVersion } of rows) {
     archive.assertCurrent();
     try {
-      const row = await archive.catalog.find(id);
-      const movie = archive.movie(id);
-      const isStill =
-        copy === 'making' && copyVersion !== null && !!row && movie.exists && movie.size === parseRow(row).bytes;
-      if (isStill) {
-        // The new one had not taken its place yet.
-        await db.runAsync("UPDATE sources SET copy='kept' WHERE id=?", [id]);
-      } else {
+      if (copy === 'removing') {
         await finishDrop(archive, id);
+      } else if (copyVersion === null && archive.movie(id).exists) {
+        await settle(archive, id);
+      } else {
+        await takeBack(archive, id);
       }
     } catch {
       // It stays written down until the file is within reach.
+    }
+  }
+}
+
+/** Every update that was done lets go of the copy before it. This is for one that ended right before that. */
+export async function sweepEarlier(archive: Archive, file: File) {
+  const id = file.name.slice(0, -earlierName.length);
+  if (file.name.endsWith(earlierName) && validId(id)) {
+    const row = await archive.catalog.find(id);
+    if (row?.copy !== 'making') {
+      clear(file);
     }
   }
 }

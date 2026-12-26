@@ -94,9 +94,11 @@ it('starts the moves again when one was edited in their photos, and saves that',
     bytes: 1,
   });
   open();
-  act(() => openings.asked[0].opens('mine.mov'));
+  act(() => openings.asked[0].opens('before.mov'));
   await settled();
-  act(() => openings.asked[1].opens('other.mov'));
+  act(() => openings.asked[1].opens('mine.mov'));
+  await settled();
+  act(() => openings.asked[2].opens('other.mov'));
   await settled();
   const [[{ comparison: shown }]] = phone.shown.mock.calls;
   expect(shown).toMatchObject({ moves: [], videos: { a: { seconds: 9, attempt: { version: version(true) } } } });

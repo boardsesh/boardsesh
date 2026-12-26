@@ -785,6 +785,8 @@
     "keepAll": "Tieni tutto",
     "remove": "Elimina dalla raccolta",
     "removeBody": "Eliminare definitivamente {{number}} video ({{size}}) da questo telefono? Di quelli girati in Boardsesh non esiste un’altra copia. Foto, video sincronizzati e pubblicazioni restano intatti.",
+    "removeLast_one": "{{count}} copia in Boardsesh ({{size}}) viene eliminata per sempre. Non abbiamo trovato il suo video nelle tue foto, quindi potrebbe essere l’unica rimasta.",
+    "removeLast_other": "{{count}} copie in Boardsesh ({{size}}) vengono eliminate per sempre. Non abbiamo trovato i loro video nelle tue foto, quindi potrebbero essere le uniche rimaste.",
     "removeFailed": "Nessun altro video eliminato. Verifica quali sono solo su questo dispositivo.",
     "export": "Esporta originale",
     "exportBody": "L’originale include le parti tagliate e l’audio registrato. Scegli una destinazione privata.",
@@ -943,7 +945,9 @@
   },
   "linked": {
     "fetching": "Download da iCloud · {{percent}}%",
+    "fetchingSpoken": "Download da iCloud",
     "inCloud": "Questo video è su iCloud.",
+    "offline": "Questo video è su iCloud. Connettiti per scaricarlo.",
     "fetch": "Scarica ora",
     "changed": "Questo video è cambiato nelle tue foto. Torna indietro e aprilo di nuovo."
   },
@@ -957,6 +961,7 @@
     "stays": "La copia resta com’è adesso, anche se modifichi o elimini il video nelle tue foto.",
     "removeBody": "Così liberi {{size}}. Il video resta nelle tue foto.",
     "failed": "Impossibile creare la copia. Controlla la connessione e lo spazio libero, poi riprova.",
+    "changed": "Questo video è cambiato nelle tue foto durante la copia. Riprova.",
     "removeFailed": "Impossibile togliere la copia. Controlla che il video sia ancora nelle tue foto."
   }
 }

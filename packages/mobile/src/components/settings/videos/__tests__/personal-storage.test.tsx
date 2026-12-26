@@ -122,6 +122,7 @@ describe('Personal sync consent', () => {
         clear={clear}
         run={run}
         tell={vi.fn()}
+        begin={vi.fn()}
       />
     );
     const view = render(renderClip(false, false));
@@ -160,6 +161,7 @@ it('offers cleanup only with a visible local send and unselected device-only att
       archive={archive}
       run={vi.fn()}
       tell={vi.fn()}
+      begin={vi.fn()}
       clear={vi.fn()}
     />
   );

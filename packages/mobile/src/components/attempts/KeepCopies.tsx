@@ -1,25 +1,29 @@
 import { useTranslation } from 'react-i18next';
 import { VideoLibraryError } from '../../../modules/video-intake/src/library-contract';
 import { copySizes, dropCopy, keepCopy } from '../../lib/attempts/copies';
+import { VideoChanged } from '../../lib/attempts/link-version';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { formatStorageSize } from '../../lib/format-storage-size';
 import { useConfirm } from '../../providers/dialog-provider';
 import { Button } from '../Button';
 import type { CloudProgress } from './FromCloud';
+import type { Run } from './use-one-at-a-time';
 
 type Props = {
   archive: Archive;
   selected: readonly Attempt[];
-  run: (work: () => Promise<void>, message: string) => Promise<void>;
+  run: Run;
   tell: (progress: CloudProgress | null) => void;
+  /** This goes away while it is busy, so whoever shows it stops the copying when the climber leaves. */
+  begin: () => AbortController;
   clear: () => void;
 };
 
 const idOf = ({ id }: Attempt) => id;
 
 /** For videos that stay in the climber's own photos: a copy in Boardsesh, only because they ask for it. */
-export function KeepCopies({ archive, selected, run, tell, clear }: Props) {
+export function KeepCopies({ archive, selected, run, tell, begin, clear }: Props) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const confirm = useConfirm();
@@ -28,43 +32,46 @@ export function KeepCopies({ archive, selected, run, tell, clear }: Props) {
   const kept = selected.filter(({ isKept }) => isKept);
 
   const make = (clips: readonly Attempt[], title: string) =>
-    void run(async () => {
-      const ids = clips.map(idOf);
-      const { bytes, inCloud } = await copySizes(archive, ids);
-      const sure = await confirm({
-        title,
-        message: [
-          bytes > 0 && t('copy.size', { size: formatStorageSize(bytes) }),
-          inCloud > 0 && t('copy.inCloud', { count: inCloud }),
-          t('copy.stays'),
-        ]
-          .filter(Boolean)
-          .join(' '),
-        confirmLabel: title,
-        cancelLabel: common('actions.cancel'),
-      });
-      if (!sure || !archive.current()) {
-        return;
-      }
-      const stopping = new AbortController();
-      const stop = () => stopping.abort();
-      try {
-        for (const id of ids) {
-          await keepCopy(archive, id, {
-            signal: stopping.signal,
-            onProgress: (fraction) => tell(fraction < 1 ? { fraction, stop } : null),
-          });
+    void run(
+      async () => {
+        const ids = clips.map(idOf);
+        const { bytes, inCloud } = await copySizes(archive, ids);
+        const sure = await confirm({
+          title,
+          message: [
+            bytes > 0 && t('copy.size', { size: formatStorageSize(bytes) }),
+            inCloud > 0 && t('copy.inCloud', { count: inCloud }),
+            t('copy.stays'),
+          ]
+            .filter(Boolean)
+            .join(' '),
+          confirmLabel: title,
+          cancelLabel: common('actions.cancel'),
+        });
+        if (!sure || !archive.current()) {
+          return;
+        }
+        const stopping = begin();
+        const stop = () => stopping.abort();
+        try {
+          for (const id of ids) {
+            await keepCopy(archive, id, {
+              signal: stopping.signal,
+              onProgress: (fraction) => tell(fraction < 1 ? { fraction, stop } : null),
+            });
+            tell(null);
+          }
+          clear();
+        } catch (failure) {
+          if (!(failure instanceof VideoLibraryError) || failure.code !== 'cancelled') {
+            throw failure;
+          }
+        } finally {
           tell(null);
         }
-        clear();
-      } catch (failure) {
-        if (!(failure instanceof VideoLibraryError) || failure.code !== 'cancelled') {
-          throw failure;
-        }
-      } finally {
-        tell(null);
-      }
-    }, t('copy.failed'));
+      },
+      (failure) => (failure instanceof VideoChanged ? t('copy.changed') : t('copy.failed')),
+    );
 
   const drop = () =>
     void run(async () => {

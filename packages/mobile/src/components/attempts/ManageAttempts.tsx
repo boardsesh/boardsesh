@@ -7,18 +7,20 @@ import { formatStorageSize } from '../../lib/format-storage-size';
 import { useConfirm } from '../../providers/dialog-provider';
 import { Button } from '../Button';
 import type { CloudProgress } from './FromCloud';
+import type { Run } from './use-one-at-a-time';
 import { KeepCopies } from './KeepCopies';
 
 type Props = {
   archive: Archive;
   selected: Attempt[];
   displayed: readonly Attempt[];
-  run: (work: () => Promise<void>, message: string) => Promise<void>;
+  run: Run;
   tell: (progress: CloudProgress | null) => void;
+  begin: () => AbortController;
   clear: () => void;
 };
 
-export function ManageAttempts({ archive, selected, displayed, run, tell, clear }: Props) {
+export function ManageAttempts({ archive, selected, displayed, run, tell, begin, clear }: Props) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const confirm = useConfirm();
@@ -70,16 +72,20 @@ export function ManageAttempts({ archive, selected, displayed, run, tell, clear 
       if (plan.length === 0) {
         throw new Error('No device copies');
       }
-      const own = plan.filter(({ isElsewhere }) => !isElsewhere);
+      const last = plan.filter(({ isLastCopy }) => isLastCopy);
+      const own = plan.filter(({ isElsewhere, isLastCopy }) => !isElsewhere && !isLastCopy);
+      const linked = plan.length - own.length - last.length;
+      const sizeOf = (clips: typeof plan) => formatStorageSize(clips.reduce((sum, { bytes }) => sum + bytes, 0));
       const yes = await confirm({
         title: keep ? t('storage.keepSelected') : t('storage.remove'),
         message: [
           own.length > 0 &&
             t('storage.removeBody', {
               number: own.length,
-              size: formatStorageSize(own.reduce((sum, clip) => sum + clip.bytes, 0)),
+              size: sizeOf(own),
             }),
-          own.length < plan.length && t('storage.removeLinked', { count: plan.length - own.length }),
+          last.length > 0 && t('storage.removeLast', { count: last.length, size: sizeOf(last) }),
+          linked > 0 && t('storage.removeLinked', { count: linked }),
         ]
           .filter(Boolean)
           .join(' '),
@@ -131,7 +137,7 @@ export function ManageAttempts({ archive, selected, displayed, run, tell, clear 
           />
         </>
       ) : null}
-      <KeepCopies archive={archive} selected={selected} run={run} tell={tell} clear={clear} />
+      <KeepCopies archive={archive} selected={selected} run={run} tell={tell} begin={begin} clear={clear} />
       {one && (!one.link || one.isKept) ? (
         <Button title={t('storage.export')} onPress={exportOriginal} variant="text" />
       ) : null}

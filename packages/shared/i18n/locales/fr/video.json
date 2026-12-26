@@ -785,6 +785,8 @@
     "keepAll": "Tout garder",
     "remove": "Supprimer de la bibliothèque",
     "removeBody": "Supprimer définitivement {{number}} vidéos ({{size}}) de ce téléphone ? Celles filmées dans Boardsesh n’existent nulle part ailleurs. Photos, les vidéos synchronisées et les publications restent intactes.",
+    "removeLast_one": "{{count}} copie dans Boardsesh ({{size}}) est supprimée définitivement. Sa vidéo est introuvable dans tes photos : c’est peut-être la seule qui reste.",
+    "removeLast_other": "{{count}} copies dans Boardsesh ({{size}}) sont supprimées définitivement. Leurs vidéos sont introuvables dans tes photos : ce sont peut-être les seules qui restent.",
     "removeFailed": "Aucune autre vidéo supprimée. Vérifie celles qui sont uniquement sur cet appareil.",
     "export": "Exporter l’original",
     "exportBody": "L’original inclut les parties coupées et le son enregistré. Choisis un emplacement privé.",
@@ -943,7 +945,9 @@
   },
   "linked": {
     "fetching": "Téléchargement depuis iCloud · {{percent}} %",
+    "fetchingSpoken": "Téléchargement depuis iCloud",
     "inCloud": "Cette vidéo est sur iCloud.",
+    "offline": "Cette vidéo est sur iCloud. Connecte-toi à Internet pour la télécharger.",
     "fetch": "Télécharger maintenant",
     "changed": "Cette vidéo a changé dans tes photos. Reviens en arrière et ouvre-la à nouveau."
   },
@@ -957,6 +961,7 @@
     "stays": "La copie reste telle qu’elle est maintenant, même si tu modifies ou supprimes la vidéo dans tes photos.",
     "removeBody": "Ça libère {{size}}. La vidéo reste dans tes photos.",
     "failed": "Impossible de faire la copie. Vérifie ta connexion et l’espace libre, puis réessaie.",
+    "changed": "Cette vidéo a changé dans tes photos pendant la copie. Réessaie.",
     "removeFailed": "Impossible de retirer la copie. Vérifie que la vidéo est toujours dans tes photos."
   }
 }

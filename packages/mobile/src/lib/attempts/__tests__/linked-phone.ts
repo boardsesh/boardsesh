@@ -49,6 +49,8 @@ const version = (overrides: Partial<VideoVersion> = {}): VideoVersion => ({
   bytes: null,
   ...overrides,
 });
+/** What an attempt says about the version of its video. */
+export const versionText = (overrides: Partial<VideoVersion> = {}) => JSON.stringify(version(overrides));
 export const linked = (
   name: string,
   overrides: Partial<VideoVersion> = {},

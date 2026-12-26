@@ -7,7 +7,12 @@ import type { Attempt } from './types';
 
 type Recording = { id: string; revision: number; bytes: number };
 /** `isElsewhere`: removing it here deletes nothing of the climber's, because the video is in their photos. */
-type Removal = Recording & { retainedSend?: Recording; isElsewhere: boolean };
+type Removal = Recording & {
+  retainedSend?: Recording;
+  isElsewhere: boolean;
+  /** Our copy of a video that may have left their photos, so nothing is left after this. */
+  isLastCopy: boolean;
+};
 
 /** The row stands for a video that is there. One in the phone's library is not ours to check, or to delete. */
 async function intact(archive: Archive, clip: Pick<Recording, 'id' | 'bytes'>) {
@@ -31,12 +36,15 @@ function sameView(shown: Attempt | undefined, clip: Attempt) {
 const deviceOnly = (clip: Attempt) => (clip.local || !!clip.link) && !clip.cloud && !clip.transferPending;
 
 /** Freeze the loaded page IDs. No other tick, filter result or later import can enter this plan. */
-export function planRemoval(
+export async function planRemoval(
   archive: Archive,
   selected: readonly Attempt[],
   keepSelected: boolean,
   displayed: readonly Attempt[] = selected,
 ) {
+  // They can have deleted the video in their photos since the list was read. Without an answer it can be gone too.
+  const copies = displayed.flatMap(({ id, isKept }) => (isKept ? [id] : []));
+  const seen = copies.length ? await archive.links.look(copies).catch(() => new Set<string>()) : new Set<string>();
   return archive.run(async () => {
     const [first] = selected;
     const visible = new Map(displayed.map((clip) => [clip.id, clip]));
@@ -78,14 +86,10 @@ export function planRemoval(
           (!keepSelected || (clip.outcome === 'try' && !ids.has(clip.id)))
         );
       })
-      .map(({ id, revision, bytes, link, isKept }) => ({
-        id,
-        revision,
-        bytes,
-        retainedSend,
-        // Once the video left their photos, our copy is the last one.
-        isElsewhere: !!link && (link === 'here' || !isKept),
-      }));
+      .map(({ id, revision, bytes, link, isKept }) => {
+        const isElsewhere = !!link && (!isKept || (link === 'here' && seen.has(id)));
+        return { id, revision, bytes, retainedSend, isElsewhere, isLastCopy: !!link && !isElsewhere };
+      });
   });
 }
 
@@ -96,7 +100,7 @@ export async function finishRemoval(archive: Archive, id: string) {
   if (movie.exists) {
     movie.delete();
   }
-  for (const extension of ['.incoming', '.repair']) {
+  for (const extension of ['.incoming', '.repair', '.earlier']) {
     const partial = new File(archive.root, id + extension);
     if (partial.exists) {
       partial.delete();

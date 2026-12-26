@@ -12,7 +12,8 @@ import { ReviewStrip } from '../ReviewStrip';
 
 type Wrapper = { children?: ReactNode };
 const centered = vi.hoisted(() => vi.fn());
-const phone = vi.hoisted(() => ({ goes: (_state: 'active' | 'background') => {} }));
+const phone = vi.hoisted(() => ({ goes: (_state: 'active' | 'background') => {}, says: vi.fn() }));
+vi.mock('../../../lib/announce-queued', () => ({ announceQueued: phone.says }));
 vi.mock('react-native', () => ({
   View: ({ children }: Wrapper) => <div>{children}</div>,
   ActivityIndicator: () => null,
@@ -301,12 +302,20 @@ describe('a video that stays in their own photos', () => {
     await act(async () => asked[0].fails('cloud'));
     fireEvent.click(screen.getByText('linked.fetch'));
     expect(asked[1].network).toBe(true);
+    phone.says.mockClear();
+    act(() => asked[1].progress(0.1));
     act(() => asked[1].progress(0.5));
     expect(screen.getByText('linked.fetching 50')).toBeTruthy();
+    expect(phone.says.mock.calls).toEqual([['linked.fetchingSpoken']]);
     fireEvent.click(screen.getByText('actions.cancel'));
     expect(asked[1].release).toHaveBeenCalled();
     await act(async () => asked[2].fails('cloud'));
     expect(screen.getByText('linked.inCloud')).toBeTruthy();
+    // Without signal it says so, out loud too, instead of coming back to the same screen.
+    fireEvent.click(screen.getByText('linked.fetch'));
+    await act(async () => asked[3].fails('offline'));
+    expect(screen.getByText('linked.offline')).toBeTruthy();
+    expect(phone.says).toHaveBeenLastCalledWith('linked.offline');
   });
 
   it('plays it from where it is, opens it anew after an edit and lets go of each', async () => {

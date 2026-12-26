@@ -63,7 +63,13 @@ function LinkedSource(props: Props) {
       return <FromCloud fraction={video.fraction} stop={stop} color={storyColors.label} />;
     }
     if (video.state === 'failed' && (video.code === 'cloud' || video.code === 'offline')) {
-      return <InCloud fetch={fetch} color={storyColors.label} />;
+      return (
+        <InCloud
+          fetch={fetch}
+          problem={video.code === 'offline' ? t('linked.offline') : null}
+          color={storyColors.label}
+        />
+      );
     }
     return <CompareNotice failed={video.state === 'failed'} loading={t('compare.loadingOne')} />;
   };

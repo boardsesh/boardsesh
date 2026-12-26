@@ -785,6 +785,8 @@
     "keepAll": "全部保留",
     "remove": "从视频库删除",
     "removeBody": "从本机永久删除 {{number}} 个视频（{{size}}）？在 Boardsesh 中拍摄的视频没有其他副本。「照片」、已同步和已发布的视频不受影响。",
+    "removeLast_one": "将永久删除 Boardsesh 中的 {{count}} 个副本（{{size}}）。我们在你的相册中找不到原视频，这可能是仅存的一份。",
+    "removeLast_other": "将永久删除 Boardsesh 中的 {{count}} 个副本（{{size}}）。我们在你的相册中找不到原视频，这些可能是仅存的副本。",
     "removeFailed": "无法继续删除。请检查哪些视频仅存于本机。",
     "export": "导出原视频",
     "exportBody": "原视频包含已裁剪的部分和录制的声音。请选择私密位置。",
@@ -943,7 +945,9 @@
   },
   "linked": {
     "fetching": "正在从 iCloud 下载 · {{percent}}%",
+    "fetchingSpoken": "正在从 iCloud 下载",
     "inCloud": "这个视频在 iCloud 中。",
+    "offline": "这个视频在 iCloud 中。请联网后下载。",
     "fetch": "立即下载",
     "changed": "这个视频在你的相册中有改动。请返回并重新打开。"
   },
@@ -952,11 +956,12 @@
     "update": "更新副本",
     "remove": "移除副本",
     "size": "将占用本机 {{size}} 空间。",
-    "inCloud_one": "{{count}} 个视频只存在 iCloud。需要先下载，会占用更多空间。",
-    "inCloud_other": "{{count}} 个视频只存在 iCloud。需要先下载，会占用更多空间。",
+    "inCloud_one": "{{count}} 个视频仅存在于 iCloud。需要先下载，会占用更多空间。",
+    "inCloud_other": "{{count}} 个视频仅存在于 iCloud。需要先下载，会占用更多空间。",
     "stays": "即使你在相册中编辑或删除视频，副本也会保持现在的样子。",
     "removeBody": "可释放 {{size}}。视频仍保留在你的相册中。",
     "failed": "无法创建副本。请检查网络和可用空间，然后重试。",
+    "changed": "复制时，这个视频在你的相册中有改动。请重试。",
     "removeFailed": "无法移除副本。请确认视频仍在你的相册中。"
   }
 }

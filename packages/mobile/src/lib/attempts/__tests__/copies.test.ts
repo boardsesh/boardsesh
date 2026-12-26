@@ -5,7 +5,11 @@ import { fakeLibrary, linked } from './linked-phone';
 
 const { files, disk, phoneLibrary } = vi.hoisted(() => ({
   files: new Map<string, number>(),
-  disk: { free: 1_000_000_000, copy: null as null | (() => void), move: null as null | (() => void) },
+  disk: {
+    free: 1_000_000_000,
+    copy: null as null | (() => void),
+    move: null as null | ((from: string) => void),
+  },
   phoneLibrary: { now: null as null | Record<string, unknown> },
 }));
 vi.mock('expo-file-system', () => {
@@ -28,7 +32,7 @@ vi.mock('expo-file-system', () => {
       files.set(to.uri, this.size);
     }
     async move(to: File) {
-      disk.move?.();
+      disk.move?.(this.uri);
       files.set(to.uri, this.size);
       files.delete(this.uri);
       this.uri = to.uri;
@@ -62,6 +66,7 @@ vi.mock('../../../../modules/video-intake/src/library', async () => ({
 }));
 import { VideoLibraryError } from '../../../../modules/video-intake/src/library';
 import { Archive } from '../archive';
+import { planRemoval, removeConfirmed } from '../cleanup';
 import { copySizes, dropCopy, keepCopy } from '../copies';
 
 const original = 'file:///photos/one';
@@ -101,7 +106,12 @@ async function phone() {
   const movie = `private/${id}.mp4`;
   const row = async () => (await archive.list(project))[0];
   const source = () => db.prepare('SELECT copy,copyVersion FROM sources').get();
-  return { archive, catalog, db, id, movie, row, source, open };
+  /** What the phone says when the climber is asked whether to delete everything on the list. */
+  const plan = async () => {
+    const shown = await archive.list(project);
+    return { shown, plan: await planRemoval(archive, shown, false, shown) };
+  };
+  return { archive, catalog, db, id, movie, row, source, open, plan };
 }
 const edit = (durationMs: number) => library.videos.set('ph://one', linked('one', { durationMs, edited: true }));
 
@@ -150,12 +160,35 @@ it('goes by the video in the library again once the old copy is gone', async () 
   expect(await row()).toMatchObject({ durationMs: 6_000, startMs: 0, endMs: 6_000, bytes: 1 });
 });
 
+it('gets the new version when they edit it during a long download', async () => {
+  const { archive, id, row } = await phone();
+  const download = Promise.withResolvers<OpenVideo>();
+  library.open.mockReturnValueOnce({ opened: download.promise, onProgress: () => {}, release });
+  await archive.update(id, { startMs: 2_000, endMs: 9_000, coverMs: 3_000 });
+  const keeping = keepCopy(archive, id, waiting());
+  await vi.waitFor(() => expect(library.open).toHaveBeenCalledOnce());
+  edit(6_000);
+  download.resolve({ uri: 'file:///photos/before', durationMs: 12_000, isCopy: false });
+  await keeping;
+  expect(library.open).toHaveBeenCalledTimes(2);
+  expect(await row()).toMatchObject({ isKept: true, durationMs: 6_000, startMs: 0, endMs: 6_000, bytes: 5_000 });
+  expect(await row()).not.toHaveProperty('isCopyOld');
+});
+
 it('keeps nothing of a video that changes meanwhile', async () => {
   const { archive, id, row, source } = await phone();
   disk.copy = () => edit(6_000);
   await expect(keepCopy(archive, id, waiting())).rejects.toMatchObject({ name: 'VideoChanged' });
   expect(await row()).not.toHaveProperty('isKept');
   expect(source()).toMatchObject({ copy: null });
+  expect([...files.keys()]).toEqual([original]);
+});
+
+it('keeps nothing when the phone can no longer say which video it is', async () => {
+  const { archive, id, row } = await phone();
+  disk.copy = () => library.look.mockResolvedValue([{ state: 'unreadable' }]);
+  await expect(keepCopy(archive, id, waiting())).rejects.toMatchObject({ code: 'unreadable' });
+  expect(await row()).not.toHaveProperty('isKept');
   expect([...files.keys()]).toEqual([original]);
 });
 
@@ -190,11 +223,18 @@ it('never gives up a copy whose original is gone', async () => {
 });
 
 it('is a link again when its copy got lost', async () => {
-  const { archive, id, movie, row } = await phone();
+  const { archive, id, movie, row, source } = await phone();
   await keepCopy(archive, id, waiting());
+  await archive.update(id, { startMs: 2_000, endMs: 9_000, coverMs: 3_000 });
+  const approved = await row();
+  edit(6_000);
+  await archive.links.look();
   files.delete(movie);
-  expect(await row()).toMatchObject({ link: 'here', local: true });
+  // It follows the edit that the copy kept out, also for whoever still has the row from before.
+  expect(approved && (await archive.links.isSame(approved))).toBe(false);
+  expect(await row()).toMatchObject({ link: 'here', local: true, durationMs: 6_000, startMs: 0, endMs: 6_000 });
   expect(await row()).not.toHaveProperty('isKept');
+  expect(source()).toMatchObject({ copy: null });
   expect(await archive.openVideo(id, { network: false }).opened).toMatchObject({ uri: original });
   await keepCopy(archive, id, waiting());
   expect(await row()).toMatchObject({ isKept: true });
@@ -211,9 +251,81 @@ it('plays from the library when the copy never got its place', async () => {
   expect([...files.keys()]).toEqual([original]);
 });
 
+it.each(['.transfer-', '.mp4'])('has the old copy when a move fails halfway an update (%s)', async (name) => {
+  const { archive, id, movie, row } = await phone();
+  await keepCopy(archive, id, waiting());
+  edit(6_000);
+  files.set(original, 3_000);
+  disk.move = (from) => {
+    if (from.includes(name)) {
+      library.videos.delete('ph://one');
+      throw new Error('no');
+    }
+  };
+  await expect(keepCopy(archive, id, waiting())).rejects.toThrow('no');
+  await archive.links.look();
+  expect(await row()).toMatchObject({ isKept: true, link: 'gone', local: true, durationMs: 12_000, bytes: 5_000 });
+  expect(archive.uri(id)).toBe(movie);
+  expect(files.get(movie)).toBe(5_000);
+});
+
+it.each([
+  { when: 'before the new one was there', now: null },
+  { when: 'before it was written down', now: 3_000 },
+])('has the old copy back after an app that was closed $when', async ({ now }) => {
+  const { archive, db, id, movie, row, open } = await phone();
+  await keepCopy(archive, id, waiting());
+  db.prepare("UPDATE sources SET copy='making'").run();
+  files.set(movie.replace('.mp4', '.earlier'), 5_000);
+  files.delete(movie);
+  if (now !== null) {
+    files.set(movie, now);
+  }
+  library.videos.delete('ph://one');
+  await open().recover();
+  expect(await row()).toMatchObject({ isKept: true, bytes: 5_000 });
+  expect([...files]).toEqual([
+    [original, 5_000],
+    [movie, 5_000],
+  ]);
+});
+
+it('keeps a first copy that was complete, also when the video is gone by the next start', async () => {
+  const { db, id, movie, row, open } = await phone();
+  db.prepare("UPDATE sources SET copy='making',state='gone'").run();
+  files.set(movie, 5_000);
+  await open().recover();
+  expect(await row()).toMatchObject({ id, isKept: true, link: 'gone', local: true, bytes: 5_000 });
+});
+
+it('clears the old copy of an update that was done', async () => {
+  const { archive, id, movie, open } = await phone();
+  await keepCopy(archive, id, waiting());
+  files.set(movie.replace('.mp4', '.earlier'), 4_000);
+  await open().recover();
+  expect([...files.keys()]).toEqual([original, movie]);
+});
+
+it.each([
+  { when: 'is still there', isLastCopy: false },
+  { when: 'was deleted while the list was open', isLastCopy: true },
+  { when: 'can not be asked for', isLastCopy: true },
+])('says that a copy is the last one unless the video in their photos is certain: it $when', async (one) => {
+  const { archive, id, movie, plan } = await phone();
+  await keepCopy(archive, id, waiting());
+  if (one.when.startsWith('was')) {
+    library.videos.delete('ph://one');
+  } else if (one.when.startsWith('can')) {
+    library.look.mockRejectedValue(new Error('no answer'));
+  }
+  const { plan: planned } = await plan();
+  expect(planned).toMatchObject([{ id, isLastCopy: one.isLastCopy, isElsewhere: !one.isLastCopy }]);
+  await removeConfirmed(archive, planned);
+  expect(files.has(movie)).toBe(false);
+});
+
 it.each([
   { copy: 'making', size: 5_000, kept: true },
-  { copy: 'making', size: 4_000, kept: false },
   { copy: 'making', size: null, kept: false },
   { copy: 'removing', size: 5_000, kept: false },
   { copy: 'removing', size: null, kept: false },

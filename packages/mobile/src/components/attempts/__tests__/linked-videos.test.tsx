@@ -3,6 +3,8 @@ import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-li
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeOpenings } from '../../../lib/attempts/__tests__/fake-opening';
+import { versionText } from '../../../lib/attempts/__tests__/linked-phone';
+import { VideoChanged } from '../../../lib/attempts/link-version';
 import type { Attempt } from '../../../lib/attempts/types';
 import type { Archive } from '../../../lib/attempts/use-archive';
 
@@ -75,9 +77,10 @@ const film = (changes: Partial<Attempt> = {}): Attempt => ({
   cloud: false,
   postId: null,
   link: 'here',
-  version: 'first',
+  version: versionText(),
   ...changes,
 });
+const edited = versionText({ edited: true });
 const press = (title: string) => act(async () => void fireEvent.click(screen.getByText(title)));
 const settled = () => act(async () => {});
 let openings: ReturnType<typeof fakeOpenings>;
@@ -115,7 +118,7 @@ describe('the picture of a linked video', () => {
     await screen.findByAltText('still');
     const next = Promise.withResolvers<string | null>();
     still.mockReturnValueOnce(next.promise);
-    rerender(<AttemptStill archive={archive} attempt={film({ version: 'second' })} />);
+    rerender(<AttemptStill archive={archive} attempt={film({ version: edited })} />);
     expect(screen.queryByAltText('still')).toBeNull();
     await act(async () => next.resolve('file:///new.jpg'));
     expect(screen.getByAltText('still').getAttribute('src')).toBe('file:///new.jpg');
@@ -136,23 +139,28 @@ describe('watching a linked video', () => {
   const start = () => renderHook(() => useWatching(archive, tell));
 
   it('says how far iCloud is, plays it the way it is now and lets go of it at the end', async () => {
-    latest.mockResolvedValue(film({ version: 'second', endMs: 9_000 }));
+    latest.mockResolvedValue(film({ version: edited, endMs: 9_000 }));
     const { result, unmount } = start();
     const watching = act(async () => result.current.watch(film()));
     const [one] = openings.asked;
     expect(one).toMatchObject({ id: 'one', network: true });
     one.progress(0.4);
     expect(tell).toHaveBeenLastCalledWith({ fraction: 0.4, stop: expect.any(Function) });
-    one.opens('file:///photos/one.mov');
+    // What came from iCloud is the video from before their edit.
+    one.opens('file:///photos/before.mov');
+    await vi.waitFor(() => expect(openings.asked).toHaveLength(2));
+    expect(one.release).toHaveBeenCalled();
+    const [, two] = openings.asked;
+    two.opens('file:///photos/one.mov');
     await watching;
     expect(tell).toHaveBeenLastCalledWith(null);
     expect(result.current.watching).toMatchObject({
       uri: 'file:///photos/one.mov',
-      attempt: { version: 'second', endMs: 9_000 },
+      attempt: { version: edited, endMs: 9_000 },
     });
-    expect(one.release).not.toHaveBeenCalled();
+    expect(two.release).not.toHaveBeenCalled();
     unmount();
-    expect(one.release).toHaveBeenCalled();
+    expect(two.release).toHaveBeenCalled();
   });
 
   it('goes back without an error when they stop it, and passes on any other failure', async () => {
@@ -199,8 +207,13 @@ describe('managing linked videos', () => {
         archive={archive}
         selected={selected}
         displayed={selected}
-        run={async (work, message) => work().catch(() => void failures.push(message))}
+        run={async (work, message) =>
+          work().catch(
+            (failure: unknown) => void failures.push(typeof message === 'string' ? message : message(failure)),
+          )
+        }
         tell={tell}
+        begin={() => new AbortController()}
         clear={clear}
       />,
     );
@@ -237,6 +250,16 @@ describe('managing linked videos', () => {
     expect(clear).not.toHaveBeenCalled();
   });
 
+  it('says why there is no copy when they edited the video meanwhile', async () => {
+    phone.sizes.mockResolvedValue({ bytes: 5000, inCloud: 0 });
+    phone.confirm.mockResolvedValue(true);
+    phone.keep.mockRejectedValueOnce(new VideoChanged()).mockRejectedValueOnce(new VideoLibraryError('full'));
+    show(film());
+    await press('copy.keep');
+    await press('copy.keep');
+    expect(failures).toEqual(['copy.changed', 'copy.failed']);
+  });
+
   it('offers an update for an old copy, and says when the space can not be given back', async () => {
     phone.confirm.mockResolvedValue(true);
     phone.drop.mockRejectedValue(new VideoLibraryError('gone'));
@@ -253,13 +276,16 @@ describe('managing linked videos', () => {
   it('never says that a video in their photos is deleted, and still warns about the last copy', async () => {
     phone.confirm.mockResolvedValue(true);
     phone.plan.mockResolvedValue([
-      { id: 'one', revision: 1, bytes: 1, isElsewhere: true },
-      { id: 'two', revision: 1, bytes: 900, isElsewhere: false },
+      { id: 'one', revision: 1, bytes: 1, isElsewhere: true, isLastCopy: false },
+      { id: 'two', revision: 1, bytes: 900, isElsewhere: false, isLastCopy: true },
+      { id: 'own', revision: 1, bytes: 300, isElsewhere: false, isLastCopy: false },
     ]);
     show(film({ link: 'gone', local: false }), film({ id: 'two', isKept: true, link: 'gone' }));
     expect(screen.queryByText('storage.export')).toBeNull();
     await press('storage.remove');
-    expect(phone.confirm.mock.calls[0][0].message).toBe('storage.removeBody 1 900B storage.removeLinked 1');
+    expect(phone.confirm.mock.calls[0][0].message).toBe(
+      'storage.removeBody 1 300B storage.removeLast 1 900B storage.removeLinked 1',
+    );
     expect(phone.remove).toHaveBeenCalledOnce();
   });
 });

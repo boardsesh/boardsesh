@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeOpenings } from '../../../lib/attempts/__tests__/fake-opening';
+import { versionText } from '../../../lib/attempts/__tests__/linked-phone';
 import type { VideoDraft } from '../open-post-video';
 
 const phone = vi.hoisted(() => ({
@@ -165,20 +166,24 @@ describe('sharing a library send', () => {
 });
 
 describe('a send that stays in their own photos', () => {
-  const linked: Attempt = { ...attempt, bytes: 1, link: 'here', version: 'first' };
+  const linked: Attempt = { ...attempt, bytes: 1, link: 'here', version: versionText() };
+  const edited = versionText({ edited: true });
   let openings: ReturnType<typeof fakeOpenings>;
   beforeEach(() => {
     openings = fakeOpenings();
     phone.openVideo.mockImplementation(openings.openVideo);
-    phone.latest.mockResolvedValue({ ...linked, version: 'second', startMs: 0 });
+    phone.latest.mockResolvedValue({ ...linked, version: edited, startMs: 0 });
   });
 
   it('gets it from iCloud first, and holds it open for the review of how it is now', async () => {
     render(<AttemptPublish attempt={linked} />);
     await press();
-    const [video] = openings.asked;
-    act(() => video.progress(0.4));
+    act(() => openings.asked[0].progress(0.4));
     expect(screen.getByText('iCloud 0.4')).toBeTruthy();
+    // Their edit came in during the download, so it is opened once more.
+    await act(async () => openings.asked[0].opens('file:///photos/before.mov'));
+    expect(openings.asked[0].release).toHaveBeenCalled();
+    const [, video] = openings.asked;
     await act(async () => video.opens('file:///photos/one.mov'));
     const [draft] = phone.review.mock.calls[0];
     expect(draft).toMatchObject({
@@ -192,7 +197,7 @@ describe('a send that stays in their own photos', () => {
     draft.archive?.linked?.release();
     expect(video.release).toHaveBeenCalled();
     await draft.archive?.linked?.isSame();
-    expect(phone.isSame).toHaveBeenCalledWith(expect.objectContaining({ version: 'second' }));
+    expect(phone.isSame).toHaveBeenCalledWith(expect.objectContaining({ version: edited }));
   });
 
   it('goes back to the button when they stop it, without an error', async () => {

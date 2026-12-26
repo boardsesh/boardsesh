@@ -785,6 +785,8 @@
     "keepAll": "Conservar todo",
     "remove": "Eliminar de la biblioteca",
     "removeBody": "¿Eliminar para siempre {{number}} vídeos ({{size}}) de este teléfono? De los que grabaste en Boardsesh no hay otra copia. Se conservan Fotos, los vídeos sincronizados y las publicaciones.",
+    "removeLast_one": "Se elimina para siempre {{count}} copia de Boardsesh ({{size}}). No hemos encontrado su vídeo en tus fotos, así que puede ser la única que queda.",
+    "removeLast_other": "Se eliminan para siempre {{count}} copias de Boardsesh ({{size}}). No hemos encontrado sus vídeos en tus fotos, así que pueden ser las únicas que quedan.",
     "removeFailed": "No se pudieron eliminar más vídeos. Comprueba cuáles están solo en este dispositivo.",
     "export": "Exportar original",
     "exportBody": "El original incluye todo lo recortado y el sonido grabado. Elige un destino privado.",
@@ -943,7 +945,9 @@
   },
   "linked": {
     "fetching": "Descargando de iCloud · {{percent}} %",
+    "fetchingSpoken": "Descargando de iCloud",
     "inCloud": "Este vídeo está en iCloud.",
+    "offline": "Este vídeo está en iCloud. Conéctate para descargarlo.",
     "fetch": "Descargar ahora",
     "changed": "Este vídeo ha cambiado en tus fotos. Vuelve atrás y ábrelo de nuevo."
   },
@@ -957,6 +961,7 @@
     "stays": "La copia se queda como está ahora, aunque edites o borres el vídeo en tus fotos.",
     "removeBody": "Así liberas {{size}}. El vídeo se queda en tus fotos.",
     "failed": "No se ha podido hacer la copia. Comprueba la conexión y el espacio libre, e inténtalo de nuevo.",
+    "changed": "Este vídeo ha cambiado en tus fotos mientras se copiaba. Inténtalo de nuevo.",
     "removeFailed": "No se ha podido quitar la copia. Comprueba que el vídeo siga en tus fotos."
   }
 }

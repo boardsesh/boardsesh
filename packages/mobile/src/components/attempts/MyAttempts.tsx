@@ -32,6 +32,7 @@ import { PostedRows } from './PostedRows';
 import { selectionAfterMark, toggleSelection, type AttemptFilters } from './attempt-view';
 import { useAttempts } from './use-attempts';
 import { FromCloud, type CloudProgress } from './FromCloud';
+import { useOneAtATime } from './use-one-at-a-time';
 import { useWatching } from './use-watching';
 import { WatchAttempt } from './WatchAttempt';
 
@@ -55,35 +56,11 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
   const [selected, setSelected] = useState<Attempt[]>([]);
   const [attaching, setAttaching] = useState(false);
   const [moving, setMoving] = useState<Attempt[]>();
-  const [notice, setNotice] = useState<string>();
   const [cloud, setCloud] = useState<CloudProgress | null>(null);
   const { watching, watch: open, close: stopWatching } = useWatching(archive, setCloud);
   const [camera, setCamera] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string>();
-  const working = useRef(false);
+  const { run, begin, working, busy, problem, setProblem, notice, setNotice } = useOneAtATime(archive);
   const focused = useIsFocused();
-
-  const run = useCallback(
-    async (work: () => Promise<void>, message: string) => {
-      if (!archive.current() || working.current) {
-        return;
-      }
-      working.current = true;
-      setBusy(true);
-      setProblem(undefined);
-      setNotice(undefined);
-      try {
-        await work();
-      } catch {
-        setProblem(message);
-      } finally {
-        working.current = false;
-        setBusy(false);
-      }
-    },
-    [archive],
-  );
 
   const pick = () => {
     void run(async () => {
@@ -335,6 +312,7 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
                 selected={selected}
                 run={run}
                 tell={setCloud}
+                begin={begin}
                 clear={() => setSelected([])}
               />
             ) : null}

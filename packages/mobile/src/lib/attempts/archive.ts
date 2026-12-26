@@ -9,6 +9,7 @@ import { notifyArchive } from './changes';
 import { recoverLateTakes } from './late-take';
 import { Links } from './links';
 import { openVideo, type OpenOptions } from './open-video';
+import { withoutLostCopy } from './copies';
 import { recoverArchive } from './recover';
 import {
   discardReview,
@@ -160,21 +161,17 @@ export class Archive {
   list(query: AttemptQuery) {
     return this.run(async () => {
       const clips = await this.catalog.list(query);
-      for (const clip of clips) {
+      for (const [index, clip] of clips.entries()) {
         if (clip.link && !clip.isKept) {
           continue;
         }
         const file = this.movie(clip.id);
         try {
-          const playable = file.exists && file.size === clip.bytes;
           if (clip.link) {
-            // Without its copy it is an ordinary link again.
-            if (!playable) {
-              delete clip.isKept;
-              clip.local = clip.link === 'here';
-            }
+            clips[index] = await withoutLostCopy(this, clip);
             continue;
           }
+          const playable = file.exists && file.size === clip.bytes;
           if (playable) {
             this.damaged.delete(clip.id);
           } else {

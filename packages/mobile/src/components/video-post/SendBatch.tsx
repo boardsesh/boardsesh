@@ -43,7 +43,7 @@ export function SendBatch({ archive, clips, onClose }: Props) {
   /** A video that is on its way out of the climber's photos. */
   const getting = useRef<{ release: () => void } | null>(null);
   const [running, setRunning] = useState(false);
-  const { rows, selected, chosen, posted, live, occupied } = useSendBatch(clips, approved, receipts);
+  const { rows, selected, changed, chosen, posted, live, occupied } = useSendBatch(clips, approved, receipts);
   const [failed, setFailed] = useState(false);
   const flight = useRef<AbortController | null>(null);
   const mounted = useRef(false);
@@ -140,6 +140,9 @@ export function SendBatch({ archive, clips, onClose }: Props) {
         setFailed(true);
         return;
       }
+      // The post is a file of its own, and stays when its video left their photos or became another one.
+      const showPosted = (posted: QueuedSend) =>
+        edit(sendDraft(archive, posted.attempt, ''), posted.attempt, undefined, posted);
       const send = openLinkedSend(archive, attempt, (fraction) =>
         setCloud(fraction < 1 ? { fraction, stop: send.release } : null),
       );
@@ -155,13 +158,22 @@ export function SendBatch({ archive, clips, onClose }: Props) {
             send.release();
             return;
           }
+          if (queued && !sameSend(queued.attempt, opened.attempt)) {
+            send.release();
+            showPosted(queued);
+            return;
+          }
           // What they picked before belongs to the video the way it was then.
           const earlier = chosen && sameSend(chosen.attempt, opened.attempt) ? chosen : undefined;
           edit(linkedDraft(archive, opened), opened.attempt, earlier, queued);
         },
         (failure: unknown) => {
           done();
-          setFailed(!wasCancelled(failure));
+          if (queued && !wasCancelled(failure) && current() && visible.current) {
+            showPosted(queued);
+          } else {
+            setFailed(!wasCancelled(failure));
+          }
         },
       );
     },
@@ -234,14 +246,14 @@ export function SendBatch({ archive, clips, onClose }: Props) {
           receipt={receipt}
           queued={receipt && live.get(item.id)}
           occupied={occupied(item)}
-          skipped={skipped.get(item.id)}
+          skipped={changed.has(item.id) ? 'changed' : skipped.get(item.id)}
           running={running}
           review={review}
           remove={remove}
         />
       );
     },
-    [archive, chosen, posted, live, occupied, skipped, running, review, remove],
+    [archive, changed, chosen, posted, live, occupied, skipped, running, review, remove],
   );
 
   return (
