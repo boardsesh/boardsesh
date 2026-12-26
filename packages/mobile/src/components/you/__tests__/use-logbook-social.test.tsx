@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
 import { act, cleanup, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 type SheetProps = {
@@ -14,6 +15,7 @@ type SheetProps = {
 const phone = vi.hoisted(() => ({
   account: 1,
   sheet: null as SheetProps | null,
+  held: undefined as unknown,
   opened: vi.fn(),
   pushed: vi.fn(),
   signIn: vi.fn(),
@@ -57,6 +59,9 @@ vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthent
 vi.mock('../../play-drawer/climbers/LogThreadSheet', () => ({
   LogThreadSheet: (props: SheetProps) => {
     phone.sheet = props;
+    // It keeps the last log to draw while it slides away, and so does this one.
+    const [firstLog] = useState(props.target?.log.uuid);
+    phone.held = firstLog;
     return <div data-testid="thread" />;
   },
 }));
@@ -126,9 +131,10 @@ it('closes, and leads to a climber and to signing in', () => {
 it('shows the next account on this phone nothing of the log that was open', () => {
   const { rerender } = render(<Logbook />);
   act(() => openSocial(ascent));
+  expect(phone.held).toBe('log');
   phone.account = 2;
   rerender(<Logbook />);
-  expect(phone.sheet?.target).toBeNull();
+  expect([phone.sheet?.target, phone.held]).toEqual([null, undefined]);
 });
 
 it('opens nothing for a climb it can not draw', () => {

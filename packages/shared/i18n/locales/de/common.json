@@ -1323,6 +1323,7 @@
       "words": "Das kann nicht gepostet werden. Ändere die Wörter und versuch es noch mal.",
       "off": "Kommentare zu Videos sind gerade aus.",
       "stopped": "Du kannst Videos gerade nicht kommentieren.",
+      "stoppedLog": "Du kannst diesen Eintrag gerade nicht kommentieren.",
       "gone": "Du kannst das nicht mehr kommentieren.",
       "parentGone": "Der Kommentar ist weg, du kannst nicht mehr darauf antworten."
     },

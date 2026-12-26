@@ -30,22 +30,32 @@ vi.mock('../../AccessibleBottomSheetTextInput', async () => ({
   AccessibleBottomSheetTextInput: (await import('../../AccessibleTextInput')).AccessibleTextInput,
 }));
 vi.mock('../../privacy/PublicationAudiencePicker', () => ({ PublicationAudiencePicker: () => null }));
-vi.mock('../../privacy/ContentAudienceControl', () => ({ ContentAudienceControl: () => null }));
+vi.mock('../../privacy/ContentAudienceControl', () => ({
+  ContentAudienceControl: ({ entityId }: { entityId: string }) => <i data-testid="audience">{entityId}</i>,
+}));
 const chosen = vi.hoisted(() => ({
   publication: undefined as { audience: string; privacyRevision: number } | undefined,
 }));
 vi.mock('../../privacy/use-publication-audience', () => ({ usePublicationAudience: () => ({ ...chosen }) }));
 
 import { comment } from '../../../dev/fixtures/comments';
+import { invalidateCredentialSnapshots } from '../../../lib/privacy/privacy-cache';
 import { CommentSheet } from '../CommentSheet';
 
 const theirs = comment({ userId: 'story-robin', userDisplayName: 'Robin', body: 'Nice one' });
 const own = comment({ userId: 'me', userDisplayName: 'Alex', body: 'Thanks' });
 
-async function open(entityType: SocialEntityType, isOwnLog?: boolean) {
+async function open(entityType: SocialEntityType, isOwnLog?: boolean, canComment = true) {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <CommentSheet visible entityId="one" entityType={entityType} isOwnLog={isOwnLog} onClose={() => {}} />
+      <CommentSheet
+        visible
+        entityId="one"
+        entityType={entityType}
+        isOwnLog={isOwnLog}
+        canComment={canComment}
+        onClose={() => {}}
+      />
     </QueryClientProvider>,
   );
   await settled();
@@ -54,6 +64,8 @@ const options = () =>
   screen
     .getAllByRole('group')
     .map((menu) => [...menu.querySelectorAll('button')].map((each) => each.textContent).join(', '));
+
+const asksAudienceOf = () => screen.queryAllByTestId('audience').map(({ textContent }) => textContent);
 
 beforeEach(() => {
   resetComments();
@@ -69,6 +81,23 @@ describe.each<SocialEntityType>(['tick', 'session', 'playlist_climb'])('comments
     expect(options()).toEqual(['Report comment, Block Robin', 'Delete']);
     await press('Delete');
     expect(server.sent).toEqual([['delete', own.uuid]]);
+  });
+
+  it('ask who can see them only for their own', async () => {
+    await open(entityType);
+    expect(asksAudienceOf()).toEqual([own.uuid]);
+  });
+
+  it('leave nothing of what they were writing to whoever signs in next', async () => {
+    server.write = refused('CLIMB_VIDEO_RULES');
+    await open(entityType);
+    await types('My words');
+    await press('Post');
+    expect([field().value, screen.queryAllByTestId('rules').length]).toEqual(['My words', 1]);
+    act(invalidateCredentialSnapshots);
+    await settled();
+    // The rules are gone too: a yes would send the words of the one before.
+    expect([field().value, screen.queryAllByTestId('rules').length]).toEqual(['', 0]);
   });
 });
 
@@ -119,6 +148,8 @@ describe('a comment that went up for the wrong people, while its answer got lost
     server.setAudience = async () => true;
     await press('Post');
     expect([server.sent.length, server.written.length, said(), field().value]).toEqual([2, 1, null, '']);
+    // It was found twice, and is still one comment.
+    expect(server.logCounts).toEqual([['one', { addedReplies: 1 }]]);
   });
 
   it('is left alone when they didn’t choose again', async () => {
@@ -211,6 +242,45 @@ describe('the comments on a log', () => {
     await types('Thanks');
     await press('Post');
     expect(server.written).toEqual([{ ...ON_LOG, body: 'Thanks', parentCommentUuid: asked.uuid }]);
+  });
+
+  it('asks who can see a reply only for their own as well', async () => {
+    const mine = comment({ userId: 'me', body: 'Right foot', parentCommentUuid: asked.uuid });
+    server.comments = [{ ...asked, replyCount: 2 }];
+    server.replies = [answer, mine];
+    await open('tick');
+    await press('Show 2 replies');
+    expect(asksAudienceOf()).toEqual([mine.uuid]);
+  });
+
+  it('are not answered by the next climber with the reply of the one before', async () => {
+    server.comments = [asked];
+    await open('tick');
+    await press('Reply, Robin');
+    expect(document.body.textContent).toContain('Replying to Robin');
+    act(invalidateCredentialSnapshots);
+    await settled();
+    expect(document.body.textContent).not.toContain('Replying to Robin');
+  });
+
+  it('can be read signed out, without a Reply that leads nowhere', async () => {
+    const answers = () => screen.queryAllByRole('button', { name: /^Reply/ }).length;
+    await open('tick', false, false);
+    expect([document.body.textContent?.includes('Nice one'), answers()]).toEqual([true, 0]);
+    cleanup();
+    await open('tick');
+    expect(answers()).toBe(2);
+  });
+
+  it('say so in words about a log when they were stopped', async () => {
+    server.write = refused('CLIMB_VIDEO_POSTING_STOPPED');
+    await open('tick');
+    await types('My words');
+    await press('Post');
+    expect([screen.getByRole('alert').textContent, field().value]).toEqual([
+      'You can’t comment on this log right now.',
+      'My words',
+    ]);
   });
 
   it('can be removed from their own log, and from nobody else’s', async () => {

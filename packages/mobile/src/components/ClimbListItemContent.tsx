@@ -30,6 +30,7 @@ import {
   type ClimbPlaylistChip,
   type ClimbRowPlaylistChipsLeafProps,
 } from './ClimbPlaylistChips';
+import { ClimbRowDetailText } from './ClimbRowDetailText';
 import { ClimbRowReservedLine } from './ClimbRowReservedLine';
 import { DirectionStatusPair, formatDirectionPairLabel } from './DirectionStatusPair';
 import {
@@ -240,6 +241,8 @@ type ClimbListItemContentProps = {
   setIds: string;
   angle: number;
   subtitleDetailParts?: readonly string[];
+  /** Under those, on a line of its own that is never cut: "2 likes · 1 comment". */
+  subtitleWhole?: string | null;
   /**
    * Whether to render the trailing ascent-status glyph. Defaults to true. Set
    * false where the host already shows the ascent status (e.g. the in-session
@@ -913,6 +916,7 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
   setIds,
   angle,
   subtitleDetailParts,
+  subtitleWhole,
   showAscentStatus = true,
   primarySubtitleOverride,
   showPlaylistChips = false,
@@ -973,11 +977,6 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
   const textColumnStyle = layout.hasThumbnail
     ? styles.centerColumn
     : [styles.centerColumn, styles.centerColumnWithoutThumbnail];
-
-  const subtitleDetailText = useMemo(() => {
-    const parts = subtitleDetailParts?.filter((part) => part.length > 0) ?? [];
-    return parts.length > 0 ? parts.join(' · ') : null;
-  }, [subtitleDetailParts]);
 
   // Partially-synced peer item whose climb isn't resolved yet (#2527): render an
   // "Unknown Climb" placeholder that keeps the row's blocks so the row
@@ -1176,11 +1175,7 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
         </View>
         {separateAttributesLine ? <View style={styles.attributesRow}>{nameAttributes}</View> : null}
         {resolveClimbListItemContentView2()}
-        {subtitleDetailText ? (
-          <Text tone="secondary" variant="caption1" numberOfLines={1}>
-            {subtitleDetailText}
-          </Text>
-        ) : null}
+        <ClimbRowDetailText parts={subtitleDetailParts} whole={subtitleWhole} />
         {resolveClimbListItemContentView3()}
         {layout.hasTagsLine ? (
           <leaves.PlaylistChips climbUuid={climb.uuid} reserveLine={layout.reservesLateLines} />

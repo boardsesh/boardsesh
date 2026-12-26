@@ -3,6 +3,7 @@ import type { TextInputInstance } from 'react-native';
 import type { BottomSheet } from '../sheet-presentation';
 import type { Comment, SocialEntityType } from '@boardsesh/shared-schema';
 import { useStoredUserId } from '../../hooks/use-current-user-id';
+import { usePrivacyCredentialScope } from '../../hooks/use-privacy-scoped-state';
 import { createCommentDraft, type CommentDraftStore } from '../../lib/comments/comment-draft';
 import { useGoneComments } from '../../lib/comments/gone-comments';
 import type { ManagedSheetHandle } from '../../providers/sheet-presentation-provider';
@@ -58,7 +59,14 @@ type CommentSheetProps = Pick<
  * Comment thread for a social entity (session, tick or playlist), with an inline composer. A log has the same
  * comments as the videos on it, so there it has what those have: replies, and a way to remove what others wrote.
  */
-export function CommentSheet({
+export function CommentSheet(props: CommentSheetProps) {
+  // Whoever signs in next starts with a new one: nothing typed, no comment being answered, and no words that only
+  // wait for a yes to the rules. A screen can keep this sheet for longer than one account.
+  const scope = usePrivacyCredentialScope();
+  return <CommentSheetOfAccount key={scope} {...props} />;
+}
+
+function CommentSheetOfAccount({
   sheetRef,
   entityId,
   entityType = 'session',
@@ -115,8 +123,16 @@ export function CommentSheet({
     countBy,
     nested,
   });
-  const troubleWords = useCommentTroubleWords(trouble);
+  const troubleWords = useCommentTroubleWords(trouble, isLog);
   const { userId: viewerId } = useStoredUserId(canComment);
+  // Each one asks the server about its comment, so it is only there for the one who can change it.
+  const renderAudience = useCallback(
+    (comment: CommentSheetComment): ReactNode =>
+      viewerId !== undefined && comment.userId === viewerId ? (
+        <ContentAudienceControl entityType="comment" entityId={comment.uuid} />
+      ) : null,
+    [viewerId],
+  );
 
   const input = useRef<TextInputInstance>(null);
   const { openReplies, loadReplies } = thread;
@@ -188,9 +204,9 @@ export function CommentSheet({
       onReply: canComment ? reply : undefined,
       onAct,
       onOpenProfile,
-      renderAudience: renderCommentAudience,
+      renderAudience,
     }),
-    [viewerId, isOwnLog, canComment, reply, onAct, onOpenProfile],
+    [viewerId, isOwnLog, canComment, reply, onAct, onOpenProfile, renderAudience],
   );
   const replyingTo = useReplyingTo(replyTo);
 
@@ -212,7 +228,7 @@ export function CommentSheet({
       errorScope={`${entityType}:${entityId ?? ''}`}
       audiencePicker={<PublicationAudiencePicker privacy={privacy} disabled={isSending} />}
       renderAvatar={renderAvatar}
-      renderAudienceControl={renderCommentAudience}
+      renderAudienceControl={renderAudience}
       renderOptions={renderOptions}
       formatTime={formatRelativeTime}
       onChangeDraft={(next) => {
@@ -230,6 +246,3 @@ export function CommentSheet({
   );
 }
 const goNowhere = () => {};
-const renderCommentAudience = (comment: CommentSheetComment) => (
-  <ContentAudienceControl entityType="comment" entityId={comment.uuid} />
-);

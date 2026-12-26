@@ -1323,6 +1323,7 @@
       "words": "This can’t be posted. Change the words and try again.",
       "off": "Comments on videos are off right now.",
       "stopped": "You can’t comment on videos right now.",
+      "stoppedLog": "You can’t comment on this log right now.",
       "gone": "You can’t comment on this any more.",
       "parentGone": "That comment is gone, so you can’t reply to it."
     },

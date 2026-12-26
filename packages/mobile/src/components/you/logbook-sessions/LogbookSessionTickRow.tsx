@@ -5,7 +5,8 @@ import { useLogMenu } from '../../attempts/use-log-menu';
 // name and grade). What it does stays the Logbook's: tap plays the climb from
 // this logbook, long-press opens the climb menu, the owner swipes to edit or
 // delete (LogbookSwipeShell). The detail line carries the tries, the note and,
-// when the climber turned it on, the time. No crew name: one climber's logbook.
+// when the climber turned it on, the time. Likes and comments are the line under
+// it, so a long note never cuts them. No crew name: one climber's logbook.
 
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
 import { logbookNoteIsVisible } from '@boardsesh/logbook';
@@ -115,7 +116,7 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
     [ascent.climbedAt, i18n.language],
   );
   const notePreview = logbookNoteIsVisible(ascent.comment) ? ascent.comment.trim().replace(/\s+/g, ' ') : null;
-  const detailParts = [attempts.label, showTime ? timeLabel : null, social, notePreview].filter(
+  const detailParts = [attempts.label, showTime ? timeLabel : null, notePreview].filter(
     (part): part is string => !!part,
   );
   const angleLabel = `${ascent.angle}°`;
@@ -182,6 +183,7 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
         fallback={{
           title: ascent.climbName,
           subtitle: [boardAngleLabel, ...detailParts].join(' · '),
+          social,
           gradeLabel,
           gradeColor,
           picture,
@@ -197,6 +199,7 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
                 setIds={boardConfig.setIds.join(',')}
                 angle={ascent.angle}
                 subtitleDetailParts={climbDetailParts}
+                subtitleWhole={social}
                 showAscentStatus={false}
                 leaves={LOGBOOK_TICK_ROW_LEAVES}
               />

@@ -34,7 +34,7 @@ export function StoryLogbookSessionRow({
   );
   const boardConfig = renderBoardToPlaylistConfig(ascent.boardType, ascent.layoutId, ascent.renderBoard);
   const attempts = logbookAttemptsText(ascent.status, ascent.attemptCount, groupTries, t);
-  const detailParts = [attempts.label, social, ascent.comment.trim() || null].filter((part): part is string => !!part);
+  const detailParts = [attempts.label, ascent.comment.trim() || null].filter((part): part is string => !!part);
   const wrap = (children: ReactNode, style: StyleProp<ViewStyle>) =>
     bookmark ? (
       <RowWithBookmark bookmark={bookmark}>
@@ -47,7 +47,13 @@ export function StoryLogbookSessionRow({
     <SessionHistoryRowView
       status={ascent.status}
       wrap={wrap}
-      fallback={{ title: ascent.climbName, subtitle: detailParts.join(' · '), gradeLabel: null, gradeColor: undefined }}
+      fallback={{
+        title: ascent.climbName,
+        subtitle: detailParts.join(' · '),
+        social,
+        gradeLabel: null,
+        gradeColor: undefined,
+      }}
       climbContent={
         climb && boardConfig
           ? renderStoryClimbContent({
@@ -58,6 +64,7 @@ export function StoryLogbookSessionRow({
               setIds: boardConfig.setIds.join(','),
               angle: ascent.angle,
               subtitleDetailParts: [`${ascent.angle}°`, ...detailParts],
+              subtitleWhole: social,
               showAscentStatus: false,
             })
           : undefined

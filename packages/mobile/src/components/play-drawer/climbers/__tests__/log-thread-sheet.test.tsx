@@ -38,6 +38,7 @@ type CommentSheetProps = {
   entityId: string | null;
   entityType: string;
   canComment: boolean;
+  isOwnLog: boolean;
   presenterGroup?: string;
   parentSheetId?: string;
   header: ReactNode;
@@ -177,6 +178,15 @@ describe('LogThreadSheet', () => {
     renderThread({ target: targetFor(serverLog('me', { upvotes: 3 })) });
     expect(screen.queryByRole('button', { name: /Opens their profile/ })).toBeNull();
     expect(screen.getByText('No comments yet.')).not.toBeNull();
+  });
+
+  it('lets a climber take comments off their own log, and off nobody else’s', () => {
+    const { update } = renderThread({ target: targetFor(serverLog('me')) });
+    expect(comments.props.isOwnLog).toBe(true);
+    update({ target: targetFor(serverLog('Mika')) });
+    expect(comments.props.isOwnLog).toBe(false);
+    update({ target: targetFor(serverLog('me')), isAuthenticated: false });
+    expect(comments.props.isOwnLog).toBe(false);
   });
 
   describe('the videos on the log', () => {

@@ -71,7 +71,8 @@ A row says how many likes and comments its log has ("2 likes · 1 comment", noth
 comments** in the view options turns that off. The row's menu has **Likes and comments** either way, on your own
 logbook and on anybody else's. It opens [the log's thread](#a-logs-thread). A row that stands for several logs adds
 them up. Its menu opens the only one that has any, or asks which one. A log that is still waiting to sync has neither.
-`useRowSocial` reads the numbers of one row, so one like draws one row again.
+`useRowSocial` reads the numbers of one row, so one like draws one row again. The words have a line of their own, on a
+session card too, and are never cut: a long note is on the line above and gives way there.
 
 ## The player's Logbook card
 
