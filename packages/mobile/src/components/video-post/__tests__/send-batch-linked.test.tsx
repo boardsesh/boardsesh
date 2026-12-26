@@ -68,6 +68,26 @@ describe('a send that stays in their own photos', () => {
     expect(screen.getByText(/changed in your photos/)).toBeTruthy();
   });
 
+  it('keeps asking about the log, and has a place for the answer, when the video leaves during the cut', async () => {
+    const asked = setUp();
+    await approve(asked);
+    let batch: Parameters<typeof phone.queue>[0] | undefined;
+    const cutting = Promise.withResolvers<void>();
+    phone.queue.mockImplementation((started) => {
+      batch = started;
+      return cutting.promise;
+    });
+    await act(async () => tap('Post selected (1)'));
+    const isLogGood = () => batch?.isLogGood(batch.selected[0]);
+    expect(isLogGood()).toBe(true);
+    phone.gone = ['log-far'];
+    asked.view.rerender(<Saved clips={[{ ...linked, link: 'gone', local: false }]} />);
+    expect(isLogGood()).toBe(false);
+    act(() => batch?.onSkipped('far', { words: 'The log is full' }));
+    expect(screen.getByText('The log is full')).toBeTruthy();
+    await act(async () => cutting.resolve());
+  });
+
   it.each(['deleted', 'edited'])('still shows a post after its video was %s in their photos', async (what) => {
     const asked = setUp();
     await approve(asked);

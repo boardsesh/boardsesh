@@ -53,7 +53,8 @@ export function SendBatch({ archive, clips, onClose }: Props) {
   const getting = useRef<{ release: () => void } | null>(null);
   const [running, setRunning] = useState(false);
   const { rows, selected, changed, chosen, posted, live, occupied } = useSendBatch(clips, approved, receipts);
-  const logs = useBatchLogs(selected);
+  // Also of one whose video left their photos: its cut can be on its way, and it still goes on that log.
+  const logs = useBatchLogs(approved);
   const latestLogs = useRef(logs);
   latestLogs.current = logs;
   const audiences = useShortAudience();
@@ -284,7 +285,7 @@ export function SendBatch({ archive, clips, onClose }: Props) {
           archive={archive}
           chosen={chosen.get(item.id)}
           who={logs.get(item.id)?.who}
-          needsReview={logs.get(item.id)?.needsReview === true}
+          needsReview={chosen.has(item.id) && logs.get(item.id)?.needsReview === true}
           receipt={receipt}
           queued={receipt && live.get(item.id)}
           occupied={occupied(item)}
