@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { fakeOpenings } from '../../../lib/attempts/__tests__/fake-opening';
 import { comparison } from '../../../lib/video-compare/__tests__/comparison-fixture';
@@ -10,6 +11,7 @@ const phone = vi.hoisted(() => ({
   archive: {} as Record<string, unknown>,
   shown: vi.fn<(opened: OpenedComparison) => void>(),
   update: vi.fn<(saved: Comparison) => Promise<void>>(),
+  mayFetch: vi.fn<() => Promise<boolean>>(),
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string, fields?: object) => [key, ...Object.values(fields ?? {})].join(' ') }),
@@ -21,10 +23,17 @@ vi.mock('../../../lib/video-compare/comparison-store', () => ({
 }));
 vi.mock('../use-compare-tries-on', () => ({ useCompareTriesOn: () => true }));
 vi.mock('../SavedCompare', () => ({
-  SavedCompare: ({ comparison: saved, sources }: OpenedComparison) => {
+  SavedCompare: ({ comparison: saved, sources, stuck }: OpenedComparison & { stuck?: ReactNode }) => {
     phone.shown({ comparison: saved, sources });
-    return <p>{sources ? 'both play' : 'missing'}</p>;
+    return stuck ?? <p>{sources ? 'both play' : 'missing'}</p>;
   },
+}));
+vi.mock('../../attempts/use-may-fetch', () => ({ useMayFetch: () => phone.mayFetch }));
+vi.mock('../../attempts/AttemptStill', () => ({ AttemptStill: () => <i /> }));
+vi.mock('../../attempts/CantPlay', () => ({
+  CantPlay: ({ attempt, code, again }: { attempt: { id: string }; code: string; again: () => void }) => (
+    <button onClick={again}>{[attempt.id, code].join(' ')}</button>
+  ),
 }));
 vi.mock('../ComparePage', () => ({
   ComparePage: () => null,
@@ -57,6 +66,7 @@ const open = (opened: Comparison = saved()) =>
 beforeEach(() => {
   vi.resetAllMocks();
   phone.update.mockResolvedValue(undefined);
+  phone.mayFetch.mockResolvedValue(true);
   openings = fakeOpenings();
   latest.mockResolvedValue({ id: 'mine', version: version(false) });
   phone.archive = { owner: 'me', current: () => true, openVideo: openings.openVideo, links: { latest } };
@@ -67,7 +77,7 @@ it('gets both one after the other, says how far iCloud is and holds them until i
   const opened = saved();
   const { unmount } = open(opened);
   expect(screen.getByText('offer.getting')).toBeTruthy();
-  expect(openings.asked.map(({ id, network }) => [id, network])).toEqual([['mine', true]]);
+  expect(openings.asked.map(({ id, network }) => [id, network])).toEqual([['mine', false]]);
   act(() => openings.asked[0].progress(0.426));
   fireEvent.click(screen.getByText('linked.fetching 42'));
   expect(onClose).toHaveBeenCalledOnce();
@@ -114,4 +124,43 @@ it('says so when one is out of reach, and lets go of the other', async () => {
   expect(screen.getByText('missing')).toBeTruthy();
   unmount();
   expect(openings.asked[0].release).toHaveBeenCalled();
+});
+
+it('shows which one is out of reach, and opens both again once that is solved', async () => {
+  latest.mockResolvedValueOnce({ id: 'mine', link: 'gone' });
+  open();
+  await act(async () => openings.asked[0].fails('gone'));
+  fireEvent.click(screen.getByText('mine gone'));
+  await settled();
+  act(() => openings.asked[1].opens('mine.mov'));
+  await settled();
+  act(() => openings.asked[2].opens('other.mov'));
+  await settled();
+  expect(screen.getByText('both play')).toBeTruthy();
+});
+
+it('asks once about mobile data when both are in iCloud', async () => {
+  const { videos, ...rest } = saved();
+  const other = { ...videos.b, attempt: { id: 'other', startMs: 0, version: version(false) } };
+  open({ ...rest, videos: { ...videos, b: other } });
+  await act(async () => openings.asked[0].fails('cloud'));
+  act(() => openings.asked[1].opens('mine.mov'));
+  await settled();
+  await act(async () => openings.asked[2].fails('cloud'));
+  act(() => openings.asked[3].opens('other.mov'));
+  await settled();
+  expect(openings.asked.map(({ network }) => network)).toEqual([false, true, false, true]);
+  // The first try of each has nothing left to hold.
+  expect(openings.asked[0].release).toHaveBeenCalled();
+  expect(phone.mayFetch).toHaveBeenCalledOnce();
+  expect(screen.getByText('both play')).toBeTruthy();
+});
+
+it('does not fetch over mobile data without a yes, and offers it again', async () => {
+  phone.mayFetch.mockResolvedValue(false);
+  latest.mockResolvedValue({ id: 'mine', link: 'here' });
+  open();
+  await act(async () => openings.asked[0].fails('cloud'));
+  expect(openings.asked).toHaveLength(1);
+  expect(screen.getByText('mine cloud')).toBeTruthy();
 });

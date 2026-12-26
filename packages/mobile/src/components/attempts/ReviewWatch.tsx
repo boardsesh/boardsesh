@@ -21,11 +21,10 @@ import type { VideoReview } from './use-video-review';
 /** The top bar and the row an import may put under it. */
 const chrome = 56 + 56;
 
-type TrackProps = { review: VideoReview; reading: ReadClip };
+type TrackProps = { review: VideoReview; reading: ReadClip; remove: () => void };
 
-function Track({ review, reading }: TrackProps) {
+function Track({ review, reading, remove }: TrackProps) {
   const { t } = useTranslation('video');
-  const { t: common } = useTranslation('common');
   const { boardOf, evidence } = useReviewText();
   const { busy, groups, loading } = review;
   const { clip, project } = reading;
@@ -33,12 +32,6 @@ function Track({ review, reading }: TrackProps) {
   const reason = group && evidence(group);
   const isSuggested = reading.evidence === 'log' || reading.evidence === 'lit';
   const note = [isSuggested && t('bulk.suggested'), reason].filter(Boolean).join(' · ');
-
-  const remove = () =>
-    Alert.alert(t('bulk.remove'), t('bulk.original'), [
-      { text: common('actions.cancel'), style: 'cancel' },
-      { text: t('bulk.removeAction'), style: 'destructive', onPress: review.remove },
-    ]);
   return (
     <View style={styles.track}>
       <PressableSurface
@@ -105,6 +98,7 @@ type Props = { archive: Archive; review: VideoReview; reading: ReadClip; focused
 /** One video at a time, for when the still does not say enough. */
 export function ReviewWatch({ archive, review, reading, focused }: Props) {
   const { t } = useTranslation('video');
+  const { t: common } = useTranslation('common');
   const { timeOf } = useReviewText();
   const { top, bottom } = useSafeAreaInsets();
   const { height, width, fontScale } = useWindowDimensions();
@@ -118,6 +112,11 @@ export function ReviewWatch({ archive, review, reading, focused }: Props) {
   // sizes leave room for controls to wrap, with the horizontal strip below.
   const fitsRail = available >= 590 && width >= 350 && fontScale <= 1.2 && !error && !clip.missing;
   const vertical = fitsRail && clip.height > clip.width;
+  const remove = () =>
+    Alert.alert(t('bulk.remove'), clip.link ? t('storage.removeLinked', { count: 1 }) : t('bulk.original'), [
+      { text: common('actions.cancel'), style: 'cancel' },
+      { text: t('bulk.removeAction'), style: 'destructive', onPress: review.remove },
+    ]);
   const strip =
     ordered.length > 1 ? (
       <ReviewStrip
@@ -141,11 +140,13 @@ export function ReviewWatch({ archive, review, reading, focused }: Props) {
         initialTime={review.initialTime}
         endingLoop={review.endingLoop}
         onTime={review.remember}
+        onRemove={remove}
         autoPlay={review.initialTime === 0 && !reducesMotion}
       />
       {vertical ? null : strip}
-      <Track review={review} reading={reading} />
-      {clip.missing ? (
+      <Track review={review} reading={reading} remove={remove} />
+      {/* One that stays in their photos says why in the player. */}
+      {clip.missing && !clip.link ? (
         <View style={styles.missing} accessibilityRole="alert">
           <Icon name="error" size={18} color={colors.error} />
           <Text color={colors.label}>{t('attempts.missing')}</Text>

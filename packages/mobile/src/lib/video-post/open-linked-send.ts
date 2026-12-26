@@ -1,5 +1,5 @@
 import { VideoLibraryError } from '../../../modules/video-intake/src/library-contract';
-import { openLatest } from '../attempts/open-latest';
+import { openLatest, type MayFetch } from '../attempts/open-latest';
 import type { Attempt } from '../attempts/types';
 import type { Archive } from '../attempts/use-archive';
 import { keptVideos } from './kept-videos';
@@ -16,8 +16,13 @@ export type LinkedSend = {
 };
 
 /** Holds the video open until `release`, so nothing is copied before the cut. It comes from iCloud when it has to. */
-export function openLinkedSend(archive: Archive, attempt: Attempt, onProgress: (fraction: number) => void) {
-  const { opened, release } = openLatest(archive, attempt, onProgress);
+export function openLinkedSend(
+  archive: Archive,
+  attempt: Attempt,
+  onProgress: (fraction: number) => void,
+  mayFetch: MayFetch,
+) {
+  const { opened, release } = openLatest(archive, attempt, onProgress, mayFetch);
   const read = async (): Promise<LinkedSend> => {
     const { uri, now } = await opened;
     const bytes = keptVideos.sizeOf(uri);

@@ -11,9 +11,10 @@ export type AttemptProject = {
 
 /**
  * Whether the phone still lets us open a linked video. `gone` can pass, and also stands for one that left the
- * climber's limited selection. `access`: they turned our access to their photos off.
+ * climber's limited selection. `access`: they turned our access to their photos off. `unmatched`: the row came
+ * along from another phone, and which video it is here is not known yet.
  */
-export type LinkState = 'here' | 'gone' | 'access';
+export type LinkState = 'here' | 'gone' | 'access' | 'unmatched';
 /**
  * What a row says about the size of a linked video. It takes no space here, and an iPhone doesn't tell. Not
  * zero, because an app from before links refuses a row without a size.

@@ -16,6 +16,7 @@ const phone = vi.hoisted(() => ({
   plan: vi.fn(),
   remove: vi.fn(),
   frames: vi.fn(),
+  network: { type: 'wifi', details: null } as { type: string; details: null },
 }));
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
@@ -42,6 +43,11 @@ vi.mock('../../../lib/attempts/copies', () => ({
 }));
 vi.mock('../../../lib/attempts/cleanup', () => ({ planRemoval: phone.plan, removeConfirmed: phone.remove }));
 vi.mock('../../../lib/format-storage-size', () => ({ formatStorageSize: (bytes: number) => `${bytes}B` }));
+vi.mock('../use-photo-access', () => {
+  const access = { access: 'all', refresh: async () => 'all' };
+  return { usePhotoAccess: () => access };
+});
+vi.mock('@react-native-community/netinfo', () => ({ default: { fetch: async () => phone.network } }));
 vi.mock('../../Icon', () => ({ Icon: () => <i data-testid="placeholder" /> }));
 vi.mock('../../Text', () => ({ Text: ({ children }: { children: ReactNode }) => <p>{children}</p> }));
 vi.mock('../../Button', () => ({
@@ -91,6 +97,7 @@ let isCurrent = true;
 beforeEach(() => {
   vi.resetAllMocks();
   isCurrent = true;
+  phone.network = { type: 'wifi', details: null };
   openings = fakeOpenings();
   latest.mockImplementation(async (id) => film({ id }));
   archive = {
@@ -143,7 +150,7 @@ describe('watching a linked video', () => {
     const { result, unmount } = start();
     const watching = act(async () => result.current.watch(film()));
     const [one] = openings.asked;
-    expect(one).toMatchObject({ id: 'one', network: true });
+    expect(one).toMatchObject({ id: 'one', network: false });
     one.progress(0.4);
     expect(tell).toHaveBeenLastCalledWith({ fraction: 0.4, stop: expect.any(Function) });
     // What came from iCloud is the video from before their edit.
@@ -174,10 +181,50 @@ describe('watching a linked video', () => {
     expect(result.current.watching).toBeNull();
 
     const failing = act(async () => {
-      await expect(result.current.watch(film())).rejects.toMatchObject({ code: 'offline' });
+      await expect(result.current.watch(film({ link: undefined }))).rejects.toMatchObject({ code: 'offline' });
     });
     openings.asked[1].fails('offline');
     await failing;
+    expect(result.current).toMatchObject({ watching: null, stuck: null });
+  });
+
+  it('asks before it uses mobile data, and only for a video that is not on the phone', async () => {
+    phone.network = { type: 'cellular', details: null };
+    phone.confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const { result } = start();
+    const refused = act(async () => result.current.watch(film()));
+    openings.asked[0].fails('cloud');
+    await refused;
+    expect(phone.confirm.mock.calls[0][0].title).toBe('linked.dataTitle');
+    expect(openings.asked).toHaveLength(1);
+    expect(result.current).toMatchObject({ watching: null, stuck: null });
+
+    const watching = act(async () => result.current.watch(film()));
+    openings.asked[1].fails('cloud');
+    await vi.waitFor(() => expect(openings.asked).toHaveLength(3));
+    expect(openings.asked[2].network).toBe(true);
+    openings.asked[2].progress(0.2);
+    expect(tell).toHaveBeenLastCalledWith({ fraction: 0.2, stop: expect.any(Function) });
+    openings.asked[2].opens('file:///photos/one.mov');
+    await watching;
+    expect(result.current.watching?.uri).toBe('file:///photos/one.mov');
+  });
+
+  it('keeps one that is out of reach on screen, with what the phone says now, until it plays', async () => {
+    latest.mockResolvedValue(film({ link: 'gone', local: false }));
+    const { result } = start();
+    const failing = act(async () => result.current.watch(film()));
+    openings.asked[0].fails('gone');
+    await failing;
+    expect(result.current.stuck).toMatchObject({ code: 'gone', attempt: { link: 'gone' } });
+
+    latest.mockResolvedValue(film());
+    const again = act(async () => result.current.watch(film()));
+    expect(result.current.stuck).not.toBeNull();
+    openings.asked[1].opens('file:///photos/one.mov');
+    await again;
+    expect(result.current).toMatchObject({ stuck: null, watching: { uri: 'file:///photos/one.mov' } });
+    act(() => result.current.close());
     expect(result.current.watching).toBeNull();
   });
 
@@ -290,7 +337,7 @@ describe('managing linked videos', () => {
     show(film());
     await press('copy.keep');
     await press('copy.keep');
-    expect(failures).toEqual(['copy.changed', 'copy.failed']);
+    expect(failures).toEqual(['copy.changed', 'linked.full']);
   });
 
   it('offers an update for an old copy, and says when the space can not be given back', async () => {

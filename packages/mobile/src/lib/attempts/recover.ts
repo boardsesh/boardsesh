@@ -43,6 +43,8 @@ export async function recoverArchive(archive: Archive) {
   } catch {
     // A locked scratch file can be retried at next launch.
   }
+  // One that can't be read now stays where it is until the next start.
+  await archive.links.list.restore().catch(() => {});
   await healLinks(archive.catalog.db);
   await recoverCopies(archive);
   const missing = await archive.catalog.db.getAllAsync<{ id: string }>(

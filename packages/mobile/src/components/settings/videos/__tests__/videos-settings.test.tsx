@@ -36,6 +36,7 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('../../../../hooks/use-current-user-id', () => ({ useStoredUserId: () => ({ userId: 'me' }) }));
 vi.mock('../../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ formatGrade: () => 'V5' }) }));
+vi.mock('../../../attempts/use-find-videos', () => ({ useFindVideos: () => ({ count: 0 }) }));
 vi.mock('../../../../lib/analytics', () => ({
   track: (name: string, properties: unknown) => phone.tracked.push([name, properties]),
 }));
