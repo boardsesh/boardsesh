@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { VideoLibraryError } from '../../../../modules/video-intake/src/library-contract';
 import type { moveAttempts } from '../../../lib/attempts/move-attempts';
 import type { Attempt, AttemptProject } from '../../../lib/attempts/types';
 import type { Archive } from '../../../lib/attempts/use-archive';
@@ -18,7 +19,7 @@ type Choice = {
   onAskAngle: (project: AttemptProject) => void;
 };
 const { phone, move, chooser, back } = vi.hoisted(() => ({
-  phone: { clips: [] as unknown[] },
+  phone: { clips: [] as unknown[], plan: vi.fn(), remove: vi.fn() },
   move: vi.fn(async () => {}),
   chooser: vi.fn(),
   back: new Set<() => boolean>(),
@@ -97,6 +98,32 @@ vi.mock('../WatchAttempt', () => ({
     <button onClick={onClose}>{`plays ${attempt.id}`}</button>
   ),
 }));
+vi.mock('../FindVideos', () => ({ FindVideos: () => <p>find videos</p> }));
+vi.mock('../use-may-fetch', () => {
+  const mayFetch = async () => true;
+  return { useMayFetch: () => mayFetch };
+});
+vi.mock('../../../lib/attempts/cleanup', () => ({ planRemoval: phone.plan, removeConfirmed: phone.remove }));
+vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => async () => true }));
+vi.mock('../OutOfReach', () => ({
+  OutOfReach: ({
+    attempt,
+    code,
+    again,
+    onRemove,
+    onClose,
+  }: Record<'again' | 'onRemove' | 'onClose', () => void> & {
+    attempt: Attempt;
+    code: string;
+  }) => (
+    <>
+      <p>{[attempt.id, attempt.link, code].join(' ')}</p>
+      <button onClick={again}>again</button>
+      <button onClick={onRemove}>remove</button>
+      <button onClick={onClose}>back</button>
+    </>
+  ),
+}));
 vi.mock('../AttemptRow', () => ({
   AttemptRow: ({ attempt, onToggle }: { attempt: Attempt; onToggle: (attempt: Attempt) => void }) => (
     <button onClick={() => onToggle(attempt)}>{attempt.id}</button>
@@ -141,7 +168,12 @@ const film = (id: string, recordedAt: number, postId: string | null = null): Att
   cloud: false,
   postId,
 });
-const archive = { owner: 'me', current: () => true, uri: (id: string) => `file:///${id}` } as unknown as Archive;
+const openVideo = (id: string) => ({
+  opened: Promise.resolve({ uri: `file:///${id}` }),
+  onProgress: () => {},
+  release: () => {},
+});
+const archive = { owner: 'me', current: () => true, openVideo } as unknown as Archive;
 const choice = () => chooser.mock.lastCall?.[0] as Choice;
 const press = (name: string) => fireEvent.click(screen.getByText(name));
 function open(...ids: string[]) {
@@ -229,4 +261,41 @@ it('starts with the video that was tapped on its log, and goes back to the list'
   fireEvent.click(await screen.findByText('plays late'));
   expect(await screen.findByText('early')).toBeTruthy();
   expect(screen.queryByText('plays late')).toBeNull();
+});
+
+describe('a linked video that is out of reach', () => {
+  const gone = { ...film('far', 3), link: 'gone' as const, local: false };
+  const opens = vi.fn();
+  const watch = async () => {
+    phone.clips = [gone];
+    const links = { latest: async () => gone };
+    opens.mockImplementation(() => ({
+      opened: Promise.reject(new VideoLibraryError('gone')),
+      onProgress: () => {},
+      release: () => {},
+    }));
+    const lost = { ...archive, openVideo: opens, links } as unknown as Archive;
+    render(<MyAttempts archive={lost} project={project} play={gone} onClose={vi.fn()} />);
+    await screen.findByText('far gone gone');
+  };
+
+  it('has a screen of its own that tries again, and goes back to the list', async () => {
+    await watch();
+    await act(async () => press('again'));
+    expect(opens).toHaveBeenCalledTimes(2);
+    expect(screen.getByText('far gone gone')).toBeTruthy();
+    act(() => void [...back].at(-1)?.());
+    expect(screen.queryByText('far gone gone')).toBeNull();
+    expect(screen.getByText('far')).toBeTruthy();
+  });
+
+  it('can be removed from there', async () => {
+    const plan = [{ id: 'far', revision: 1, bytes: 1, isElsewhere: true, isLastCopy: false }];
+    phone.plan.mockResolvedValue(plan);
+    await watch();
+    await act(async () => press('remove'));
+    expect(phone.plan.mock.calls[0].slice(1)).toEqual([[gone], false, undefined]);
+    expect(phone.remove).toHaveBeenCalledWith(expect.anything(), plan);
+    expect(screen.queryByText('far gone gone')).toBeNull();
+  });
 });

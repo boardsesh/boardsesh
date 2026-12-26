@@ -68,6 +68,7 @@ vi.mock('../AttemptStill', () => ({
     return null;
   },
 }));
+vi.mock('../FindVideos', () => ({ FindVideos: () => <p>find videos</p> }));
 vi.mock('../ClimbHeading', () => ({
   ClimbHeading: ({ project, detail }: { project: AttemptProject; detail: string }) => (
     <span>{[project.climbName, 'V5', detail].join(', ')}</span>

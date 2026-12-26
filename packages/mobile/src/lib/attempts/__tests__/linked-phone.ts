@@ -35,6 +35,7 @@ export function fakeLibrary() {
       throw new Error('no picture');
     }),
     sharedIds: vi.fn(async (links: readonly string[]): Promise<(string | null)[]> => links.map(() => null)),
+    fromSharedIds: vi.fn(async (_ids: readonly string[]): Promise<(string | null)[] | null> => null),
     open: vi.fn(),
   };
   return state;
@@ -49,6 +50,8 @@ const version = (overrides: Partial<VideoVersion> = {}): VideoVersion => ({
   bytes: null,
   ...overrides,
 });
+/** What an attempt says about the version of its video. */
+export const versionText = (overrides: Partial<VideoVersion> = {}) => JSON.stringify(version(overrides));
 export const linked = (
   name: string,
   overrides: Partial<VideoVersion> = {},

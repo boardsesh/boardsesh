@@ -1,21 +1,25 @@
 import { Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { planRemoval, removeConfirmed } from '../../lib/attempts/cleanup';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
-import { formatStorageSize } from '../../lib/format-storage-size';
 import { useConfirm } from '../../providers/dialog-provider';
 import { Button } from '../Button';
+import type { CloudProgress } from './FromCloud';
+import type { Run } from './use-one-at-a-time';
+import { useRemoval } from './use-removal';
+import { KeepCopies } from './KeepCopies';
 
 type Props = {
   archive: Archive;
   selected: Attempt[];
   displayed: readonly Attempt[];
-  run: (work: () => Promise<void>, message: string) => Promise<void>;
+  run: Run;
+  tell: (progress: CloudProgress | null) => void;
+  begin: () => AbortController;
   clear: () => void;
 };
 
-export function ManageAttempts({ archive, selected, displayed, run, clear }: Props) {
+export function ManageAttempts({ archive, selected, displayed, run, tell, begin, clear }: Props) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const confirm = useConfirm();
@@ -58,30 +62,8 @@ export function ManageAttempts({ archive, selected, displayed, run, clear }: Pro
       }
     }, t('personal.clipFailed'));
 
-  const remove = (keep: boolean) =>
-    void run(async () => {
-      const plan = await planRemoval(archive, selected, keep, displayed);
-      if (!archive.current()) {
-        return;
-      }
-      if (plan.length === 0) {
-        throw new Error('No device copies');
-      }
-      const yes = await confirm({
-        title: keep ? t('storage.keepSelected') : t('storage.remove'),
-        message: t('storage.removeBody', {
-          number: plan.length,
-          size: formatStorageSize(plan.reduce((sum, clip) => sum + clip.bytes, 0)),
-        }),
-        confirmLabel: t('storage.remove'),
-        cancelLabel: t('storage.keepAll'),
-        destructive: true,
-      });
-      if (yes && archive.current()) {
-        await removeConfirmed(archive, plan);
-        clear();
-      }
-    }, t('storage.removeFailed'));
+  const askRemoval = useRemoval(archive, run, begin);
+  const remove = (keep: boolean) => askRemoval({ selected, displayed, keep, done: clear });
 
   const exportOriginal = () =>
     void run(async () => {
@@ -121,9 +103,12 @@ export function ManageAttempts({ archive, selected, displayed, run, clear }: Pro
           />
         </>
       ) : null}
-      {one ? <Button title={t('storage.export')} onPress={exportOriginal} variant="text" /> : null}
+      <KeepCopies archive={archive} selected={selected} run={run} tell={tell} begin={begin} clear={clear} />
+      {one && (!one.link || one.isKept) ? (
+        <Button title={t('storage.export')} onPress={exportOriginal} variant="text" />
+      ) : null}
       {canKeep ? <Button title={t('storage.keepSelected')} onPress={() => remove(true)} variant="tonal" /> : null}
-      {selected.every((clip) => clip.local && !clip.cloud && !clip.transferPending) ? (
+      {selected.every((clip) => (clip.local || clip.link) && !clip.cloud && !clip.transferPending) ? (
         <Button title={t('storage.remove')} onPress={() => remove(false)} role="destructive" variant="text" />
       ) : null}
     </>

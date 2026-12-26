@@ -144,6 +144,41 @@ describe('publishing a library send', () => {
     expect(phone.tracked).toEqual([]);
   });
 
+  const link = () => ({ isSame: vi.fn(async () => true), release: vi.fn() });
+
+  it('cuts straight from a linked video, and closes that only once nothing reads it any more', async () => {
+    const linked = link();
+    const { unmount } = await open(5 * MB, undefined, { ...borrow(), linked });
+    expect(cut().request.sourceUri).toBe('picked.mov');
+    await act(async () => cut().done());
+    unmount();
+    await settled();
+    expect(linked.release).not.toHaveBeenCalled();
+    await act(async () => phone.keep[0].done('upload'));
+    expect(linked.release).toHaveBeenCalledOnce();
+    expect(phone.released).toEqual(['copy-1.mp4']);
+  });
+
+  it.each(['before the cut', 'during it', 'and the cut failed'])(
+    'posts nothing when they edited it in their photos %s',
+    async (when) => {
+      const linked = link();
+      if (when === 'before the cut') {
+        linked.isSame.mockResolvedValue(false);
+      }
+      const { now } = await open(5 * MB, undefined, { ...borrow(), linked });
+      if (when !== 'before the cut') {
+        linked.isSame.mockResolvedValue(false);
+        await act(async () => (when === 'during it' ? cut().done() : cut().fail('gone')));
+      }
+      expect(phone.cuts).toHaveLength(when === 'before the cut' ? 0 : 1);
+      expect(phone.posts).toEqual([]);
+      expect(phone.released).toEqual(when === 'during it' ? ['copy-1.mp4'] : []);
+      expect(now()).toMatchObject({ problem: 'changed', isPosting: false });
+      expect(linked.release).not.toHaveBeenCalled();
+    },
+  );
+
   it.each(['error', 'original', 'too-long'])('fails closed on an unsafe cut (%s)', async (reason) => {
     const { unmount } = await open(5 * MB, undefined, borrow());
     await act(async () => {

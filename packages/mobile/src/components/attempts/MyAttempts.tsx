@@ -31,7 +31,13 @@ import { AttemptRow } from './AttemptRow';
 import { PostedRows } from './PostedRows';
 import { selectionAfterMark, toggleSelection, type AttemptFilters } from './attempt-view';
 import { useAttempts } from './use-attempts';
-import { WatchAttempt, type Viewing } from './WatchAttempt';
+import { FindVideos } from './FindVideos';
+import { FromCloud, type CloudProgress } from './FromCloud';
+import { OutOfReach } from './OutOfReach';
+import { useOneAtATime } from './use-one-at-a-time';
+import { useRemoval } from './use-removal';
+import { useWatching } from './use-watching';
+import { WatchAttempt } from './WatchAttempt';
 
 export type MyAttemptsProps = {
   archive: Archive;
@@ -53,34 +59,12 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
   const [selected, setSelected] = useState<Attempt[]>([]);
   const [attaching, setAttaching] = useState(false);
   const [moving, setMoving] = useState<Attempt[]>();
-  const [notice, setNotice] = useState<string>();
-  const [watching, setWatching] = useState<Viewing | null>(null);
+  const [cloud, setCloud] = useState<CloudProgress | null>(null);
+  const { watching, stuck, watch: open, close: stopWatching } = useWatching(archive, setCloud);
   const [camera, setCamera] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string>();
-  const working = useRef(false);
+  const { run, begin, working, busy, problem, setProblem, notice, setNotice } = useOneAtATime(archive);
+  const askRemoval = useRemoval(archive, run, begin);
   const focused = useIsFocused();
-
-  const run = useCallback(
-    async (work: () => Promise<void>, message: string) => {
-      if (!archive.current() || working.current) {
-        return;
-      }
-      working.current = true;
-      setBusy(true);
-      setProblem(undefined);
-      setNotice(undefined);
-      try {
-        await work();
-      } catch {
-        setProblem(message);
-      } finally {
-        working.current = false;
-        setBusy(false);
-      }
-    },
-    [archive],
-  );
 
   const pick = () => {
     void run(async () => {
@@ -96,15 +80,8 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
   };
 
   const watch = useCallback(
-    (attempt: Attempt) => {
-      void run(async () => {
-        const uri = archive.uri(attempt.id) ?? (await archive.download(attempt.id));
-        if (archive.current()) {
-          setWatching({ attempt, uri });
-        }
-      }, t('attempts.unavailable'));
-    },
-    [archive, run, t],
+    (attempt: Attempt) => void run(() => open(attempt), t('attempts.unavailable')),
+    [open, run, t],
   );
 
   const toPlay = useRef(play);
@@ -166,14 +143,16 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
   };
 
   const cancel = useCallback(() => {
-    if (!working.current) {
-      setProblem(undefined);
-      setAttaching(false);
-      setWatching(null);
+    if (working.current) {
+      cloud?.stop();
+      return;
     }
-  }, []);
+    setProblem(undefined);
+    setAttaching(false);
+    stopWatching();
+  }, [cloud, stopWatching]);
   useEffect(() => {
-    if (!focused || !(attaching || busy)) {
+    if (!focused || !(attaching || busy || stuck)) {
       return;
     }
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -181,7 +160,7 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
       return true;
     });
     return () => back.remove();
-  }, [focused, attaching, busy, cancel]);
+  }, [focused, attaching, busy, stuck, cancel]);
 
   const toggle = useCallback((attempt: Attempt) => {
     if (!working.current) {
@@ -221,6 +200,29 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
             );
             cancel();
           }}
+        />
+      );
+    }
+    if (stuck) {
+      const attempt = clips.find(({ id }) => id === stuck.attempt.id) ?? stuck.attempt;
+      return (
+        <OutOfReach
+          archive={archive}
+          attempt={attempt}
+          code={stuck.code}
+          cloud={cloud}
+          busy={busy}
+          again={() => watch(attempt)}
+          onRemove={() =>
+            askRemoval({
+              selected: [attempt],
+              done: () => {
+                setSelected((before) => before.filter(({ id }) => id !== attempt.id));
+                stopWatching();
+              },
+            })
+          }
+          onClose={cancel}
         />
       );
     }
@@ -279,6 +281,7 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
                   testID="import-attempts"
                 />
               </View>
+              {clips.some(({ link }) => link === 'unmatched') ? <FindVideos archive={archive} /> : null}
               <Filters
                 angles={angles}
                 fromLog={project.tickUuid !== null}
@@ -298,7 +301,8 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
           }
           ListFooterComponent={failed ? <Button title={common('actions.retry')} onPress={reload} /> : indicator}
         />
-        {busy ? <ActivityIndicator accessibilityLabel={common('actions.loading')} /> : null}
+        {cloud ? <FromCloud {...cloud} /> : null}
+        {busy && !cloud ? <ActivityIndicator accessibilityLabel={common('actions.loading')} /> : null}
         {selected.length > 0 ? (
           <ScrollView style={styles.actions} contentContainerStyle={styles.stack} alwaysBounceVertical={false}>
             <View style={styles.row}>
@@ -335,6 +339,8 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
                 displayed={clips}
                 selected={selected}
                 run={run}
+                tell={setCloud}
+                begin={begin}
                 clear={() => setSelected([])}
               />
             ) : null}

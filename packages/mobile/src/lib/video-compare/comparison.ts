@@ -10,7 +10,12 @@ export type CompareMode = 'split' | 'ghost';
 
 export type ComparedVideo = {
   /** The library keeps ownership. The same trim reopens the same clock, even if the asset moves. */
-  attempt?: { id: string; startMs: number };
+  attempt?: {
+    id: string;
+    startMs: number;
+    /** Of a video that stays in their own photos. Opaque: another one says that they changed it there. */
+    version?: string;
+  };
   /** A name in the comparison cache, never a path. Empty on a borrowed side. */
   file: string;
   seconds: number;

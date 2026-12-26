@@ -47,9 +47,17 @@ vi.mock('posthog-react-native', () => ({
   },
 }));
 vi.mock('../../../lib/attempts/use-archive', () => {
-  const archive = { owner: 'me', current: () => true, uri: (id: string) => 'file:///' + id };
+  const openVideo = (id: string) => ({
+    opened: Promise.resolve({ uri: 'file:///' + id }),
+    onProgress: () => {},
+    release: () => {},
+  });
+  const archive = { owner: 'me', current: () => true, openVideo };
   return { useArchive: () => archive };
 });
+vi.mock('../../attempts/use-may-fetch', () => ({ useMayFetch: () => async () => true }));
+vi.mock('../../attempts/AttemptStill', () => ({ AttemptStill: () => null }));
+vi.mock('../../attempts/CantPlay', () => ({ CantPlay: () => null }));
 vi.mock('../use-compare-tries-on', () => ({ useCompareTriesOn: () => true }));
 vi.mock('../../../hooks/use-current-user-id', () => ({
   useStoredUserId: () => ({ userId: phone.userId, isLoading: false }),

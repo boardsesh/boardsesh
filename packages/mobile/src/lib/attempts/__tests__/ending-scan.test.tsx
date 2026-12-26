@@ -217,3 +217,17 @@ describe('private ending scans', () => {
     expect(result.current?.likely).toEqual([]);
   });
 });
+
+it('leaves videos in their own photos out, and has nothing to offer when there is no other', async () => {
+  native.reviewEnding.mockResolvedValue({ anchorMs: 5000, rank: 0.9 });
+  const linked: ReviewClip = { ...clip('linked'), link: 'here' };
+  const { result, rerender } = renderHook(({ clips }) => useEndingScan(archive, clips, true), {
+    initialProps: { clips: [linked, clip('ours')] },
+  });
+  expect(result.current).toMatchObject({ checked: 0, total: 1 });
+  await act(async () => result.current?.start());
+  expect(native.reviewEnding.mock.calls).toEqual([['token', 'current', 'ours']]);
+  expect(result.current).toMatchObject({ checked: 1, total: 1 });
+  rerender({ clips: [linked] });
+  expect(result.current).toBeUndefined();
+});

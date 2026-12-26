@@ -5,6 +5,8 @@ import {
   type VideoVersion,
 } from '../../../modules/video-intake/src/library-contract';
 import { parseRow, type Catalog, type CatalogDb } from './catalog';
+import { ordered, readVersion } from './link-version';
+import { isNear, matchVideos, type LostVideo } from './match-links';
 import { linkedBytes, readClip, readMedia, validTimestamp, type Clip, type LinkState } from './types';
 
 /** What the phone said about a link. What it could not say changes nothing, so that has no place here. */
@@ -20,31 +22,13 @@ export type SavedLink = {
   id: string;
   /** It was in the library already. */
   isRepeat: boolean;
+  /** One that was out of reach plays again. */
+  isBack?: true;
 };
 
 const columns = 'id,link,state,version,copy';
 const inLibrary = 'SELECT id FROM clips UNION ALL SELECT id FROM review';
 const exclusion = "'exclude:'||";
-
-/** A new version of the app may have written something this one can't read. Then the next look fills it in. */
-const readVersion = (stored: string | null) =>
-  stored === null ? null : ordered(JSON.parse(stored) as Partial<VideoVersion>);
-
-/** An iPhone gives the fields in another order every time, and what is stored has to compare as text. */
-function ordered(version: Partial<VideoVersion>): VideoVersion | null {
-  return typeof version.durationMs === 'number' &&
-    typeof version.width === 'number' &&
-    typeof version.height === 'number'
-    ? {
-        durationMs: version.durationMs,
-        width: version.width,
-        height: version.height,
-        edited: version.edited === true,
-        editedAtMs: version.editedAtMs ?? null,
-        bytes: version.bytes ?? null,
-      }
-    : null;
-}
 
 const mediaOf = ({ durationMs, width, height }: VideoVersion) =>
   readMedia({ durationMs: Math.round(durationMs), width, height, bytes: linkedBytes });
@@ -79,25 +63,56 @@ export async function usedLinks(db: CatalogDb, links: readonly VideoLink[]): Pro
   return new Set(rows.map(({ link }) => link));
 }
 
+/** The ones that this phone can't open, with what tells which video each of them was. */
+export function lostVideos(db: CatalogDb): Promise<LostVideo[]> {
+  return db.getAllAsync<LostVideo>(
+    `SELECT id,filmedMs,durationMs,width,height FROM review WHERE id IN (SELECT id FROM sources WHERE state<>'here')
+     UNION ALL SELECT id,filmed,${['durationMs', 'width', 'height']
+       .map((name) => `json_extract(payload,'$.${name}')`)
+       .join(',')} FROM clips WHERE state='ready' AND id IN (SELECT id FROM sources WHERE state<>'here')`,
+    [],
+  );
+}
+
+/** Which of ours the videos with an unknown address are, by that address. */
+async function matchLost(
+  db: CatalogDb,
+  videos: readonly LinkedVideo[],
+  known: ReadonlyMap<string, { id: string }>,
+  isSearch: boolean,
+) {
+  const unknown = videos.filter(({ link }) => !known.has(videoKey(link)));
+  if (!unknown.length) {
+    return new Map<string, string>();
+  }
+  // One that is picked at its own address comes back that way.
+  const picked = new Set(videos.map(({ link }) => known.get(videoKey(link))?.id));
+  const lost = (await lostVideos(db)).filter(({ id }) => !picked.has(id));
+  const ids = matchVideos(unknown, lost, isSearch);
+  return new Map(unknown.flatMap(({ link }, index) => (ids[index] ? [[videoKey(link), ids[index]] as const] : [])));
+}
+
 /** Its video is not a file of ours, also when the phone has no address for it yet. */
 export const isLinked = async (db: CatalogDb, id: string) =>
   (await db.getFirstAsync('SELECT 1 FROM sources WHERE id=?', [id])) !== null;
 
 /**
  * Inside a transaction. The rows are complete from the start: without a file there is nothing to recover, and
- * recovery drops an unfinished row that has none.
+ * recovery drops an unfinished row that has none. Without `newId` only links of ours are repaired, and nothing
+ * new comes in.
  */
 export async function saveLinks(
   catalog: Catalog,
   videos: readonly LinkedVideo[],
-  newId: () => string,
+  newId: (() => string) | null,
 ): Promise<(SavedLink | null)[]> {
   const { db } = catalog;
   const known = new Map((await linkRows(db)).map(({ id, link, state }) => [videoKey(link), { id, link, state }]));
   const added: Record<string, unknown>[] = [];
   const seenAgain: (LinkNews & { isMoved: boolean })[] = [];
+  const matches = await matchLost(db, videos, known, newId === null);
   const addedAt = Date.now();
-  const saved = videos.map(({ link, takenMs, version }) => {
+  const saved = videos.map(({ link, takenMs, version }): SavedLink | null => {
     const before = known.get(videoKey(link));
     if (before) {
       // Picking it again is how one that was out of reach comes back, also when it only has a new address.
@@ -106,7 +121,17 @@ export async function saveLinks(
       if (isMoved || before.link === link) {
         seenAgain.push({ id: before.id, link, state: 'here', version, isMoved });
       }
-      return { id: before.id, isRepeat: true };
+      return { id: before.id, isRepeat: true, ...(before.state === 'here' ? {} : { isBack: true }) };
+    }
+    const lost = matches.get(videoKey(link));
+    if (lost) {
+      // Another phone, or picked again after it was deleted here. The same video, so it is no new one.
+      known.set(videoKey(link), { id: lost, link, state: 'here' });
+      seenAgain.push({ id: lost, link, state: 'here', version, isMoved: true });
+      return { id: lost, isRepeat: true, isBack: true };
+    }
+    if (!newId) {
+      return null;
     }
     let media: ReturnType<typeof mediaOf>;
     try {
@@ -165,10 +190,12 @@ const canStore = (version: VideoVersion) => {
 };
 
 const isNews = (before: LinkRow, now: LinkNews) =>
-  before.state !== now.state ||
-  (now.state === 'here' &&
-    canStore(now.version) &&
-    JSON.stringify(before.version) !== JSON.stringify(ordered(now.version)));
+  // The address of another phone says nothing about this one until it leads somewhere.
+  !(before.state === 'unmatched' && now.state !== 'here') &&
+  (before.state !== now.state ||
+    (now.state === 'here' &&
+      canStore(now.version) &&
+      JSON.stringify(before.version) !== JSON.stringify(ordered(now.version))));
 
 /** The ones with something to store, so a look at 300 videos that stayed the same writes nothing. */
 export const newsOnly = (rows: readonly LinkRow[], news: readonly LinkNews[]) => {
@@ -195,19 +222,116 @@ export async function applyNews(catalog: Catalog, news: readonly LinkNews[]) {
     const before = readVersion(row.version);
     const { version } = now;
     if (before && !isSameVersion(before, version)) {
-      // A copy in Boardsesh stays as it was made.
-      if (row.copy === null && !(await followEdit(catalog, now.id, version))) {
-        continue;
+      // A copy in Boardsesh stays as it was made, and so do its trim and its picture.
+      if (row.copy === null) {
+        const isSame = row.state !== 'here' && isNear(before, version);
+        if (
+          !(isSame && (await measureAgain(catalog, now.id, version))) &&
+          !(await followEdit(catalog, now.id, version))
+        ) {
+          continue;
+        }
+        await renewStill(db, now.id);
       }
-      // The old picture stays until there is a new one.
-      await db.runAsync("UPDATE sources SET stillOf='' WHERE id=?", [now.id]);
     }
     await db.runAsync('UPDATE sources SET version=? WHERE id=?', [JSON.stringify(ordered(version)), now.id]);
   }
 }
 
+/**
+ * Inside a transaction. The climber pointed at the video of this one attempt, so when it was filmed doesn't matter,
+ * and no other attempt changes. One that looks different only takes its place with `evenDifferent`.
+ */
+export async function repairLink(
+  catalog: Catalog,
+  id: string,
+  video: LinkedVideo,
+  evenDifferent: boolean,
+): Promise<'done' | 'taken' | 'different'> {
+  const { db } = catalog;
+  const { link, takenMs, version } = video;
+  const holder = (await linkRows(db)).find((row) => videoKey(row.link) === videoKey(link));
+  if (holder && holder.id !== id) {
+    return 'taken';
+  }
+  const row = await db.getFirstAsync<{ version: string | null; state: LinkState }>(
+    'SELECT version,state FROM sources WHERE id=?',
+    [id],
+  );
+  if (!row) {
+    throw new Error('Not linked');
+  }
+  const before = readVersion(row.version);
+  const isDifferent = holder?.link !== link && !(before && isNear(before, version));
+  if (isDifferent && !evenDifferent) {
+    return 'different';
+  }
+  if (validTimestamp(takenMs)) {
+    // Only where we had none. One that was exported again has a new time, and the attempt stays on its own day.
+    await db.runAsync('UPDATE review SET filmedMs=? WHERE id=? AND filmedMs IS NULL', [Math.round(takenMs), id]);
+  }
+  if (isDifferent) {
+    await takeOther(catalog, id, video);
+    return 'done';
+  }
+  if (holder?.link !== link) {
+    await db.runAsync('UPDATE sources SET link=?,sharedId=NULL WHERE id=?', [link, id]);
+  }
+  await applyNews(catalog, [{ id, link, state: 'here', version }]);
+  return 'done';
+}
+
+/** Inside a transaction. For an attempt or a video in review: the climber chose a different video for it. */
+async function takeOther(catalog: Catalog, id: string, { link, version }: LinkedVideo) {
+  const { db } = catalog;
+  if (!(await followEdit(catalog, id, version))) {
+    throw new Error('Nothing that plays');
+  }
+  await renewStill(db, id);
+  await db.runAsync("UPDATE sources SET link=?,sharedId=NULL,state='here',version=? WHERE id=?", [
+    link,
+    JSON.stringify(ordered(version)),
+    id,
+  ]);
+}
+
+/**
+ * The same video, a frame longer or shorter than another phone measured it, so our cut stays. False when so little
+ * would be left of it that it has to start over.
+ */
+async function measureAgain(catalog: Catalog, id: string, version: VideoVersion): Promise<boolean> {
+  if (!canStore(version)) {
+    return false;
+  }
+  const media = mediaOf(version);
+  const { durationMs, width, height } = media;
+  const row = await catalog.find(id);
+  if (!row) {
+    await catalog.db.runAsync('UPDATE review SET durationMs=?,width=?,height=? WHERE id=?', [
+      durationMs,
+      width,
+      height,
+      id,
+    ]);
+    return true;
+  }
+  const before = parseRow(row);
+  const endMs = before.endMs === before.durationMs ? durationMs : Math.min(before.endMs, durationMs);
+  let clip: Clip;
+  try {
+    clip = readClip({ ...before, ...media, endMs, coverMs: Math.min(before.coverMs, endMs) });
+  } catch {
+    return false;
+  }
+  await catalog.change(id, clip, Math.max(Date.now(), row.revision + 1));
+  return true;
+}
+
+/** The old picture stays until there is a new one. */
+export const renewStill = (db: CatalogDb, id: string) => db.runAsync("UPDATE sources SET stillOf='' WHERE id=?", [id]);
+
 /** Another length or another picture, so where our cut began and ended says nothing about this one. */
-async function followEdit(catalog: Catalog, id: string, version: VideoVersion): Promise<boolean> {
+export async function followEdit(catalog: Catalog, id: string, version: VideoVersion): Promise<boolean> {
   if (!canStore(version)) {
     return false;
   }
@@ -234,13 +358,13 @@ async function followEdit(catalog: Catalog, id: string, version: VideoVersion): 
   return true;
 }
 
-/** What an app from before links did to them: it looked for a file and called them missing. */
+/**
+ * What an app from before links did to them: it looked for a file and called them missing. Whether one of them
+ * can be opened is up to its link, also when its copy got lost.
+ */
 export async function healLinks(db: CatalogDb) {
   for (const table of ['clips', 'review']) {
-    await db.runAsync(
-      `UPDATE ${table} SET state='ready' WHERE state='missing' AND id IN (SELECT id FROM sources WHERE copy IS NULL)`,
-      [],
-    );
+    await db.runAsync(`UPDATE ${table} SET state='ready' WHERE state='missing' AND id IN (SELECT id FROM sources)`, []);
   }
 }
 

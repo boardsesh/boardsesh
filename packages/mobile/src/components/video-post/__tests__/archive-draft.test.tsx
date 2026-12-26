@@ -54,3 +54,16 @@ it.each(['attempt-publish', 'hosted-beta', 'canPost'] as const)(
     expect(onClose).toHaveBeenCalledOnce();
   },
 );
+
+it('closes a linked video that they may not post any more', () => {
+  const release = vi.fn();
+  const linked = { isSame: async () => true, release };
+  const source = { owner: 'alex', edit: defaultEdit(30000), current: () => true, onQueued: vi.fn(), linked };
+  phone.canPost = false;
+  render(
+    <ArchiveDraft id="draft" source={source} onClose={vi.fn()}>
+      {() => <div>Review</div>}
+    </ArchiveDraft>,
+  );
+  expect(release).toHaveBeenCalled();
+});

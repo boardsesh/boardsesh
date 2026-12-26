@@ -24,6 +24,7 @@ import { formatClock } from '../video-compare/format-clock';
 import { AttemptStill } from './AttemptStill';
 import { ClimbHeading, type ClimbHeadingProps } from './ClimbHeading';
 import { useReviewText } from './review-text';
+import { reviewStill } from './review-still';
 
 type Props = {
   archive: Archive;
@@ -49,11 +50,7 @@ function Recording({ archive, chosen }: Pick<Props, 'archive' | 'chosen'>) {
   const isOne = chosen.length === 1;
   return (
     <View style={styles.recording} accessible>
-      <AttemptStill
-        archive={archive}
-        attempt={{ ...clip, coverMs: Math.floor(clip.durationMs / 2), local: !clip.missing }}
-        compact
-      />
+      <AttemptStill archive={archive} attempt={reviewStill(clip)} compact />
       <Text variant="headline" numeric color={colors.label} style={styles.words}>
         {join(
           dateOf(clip),

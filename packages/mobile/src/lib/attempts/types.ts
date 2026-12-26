@@ -11,9 +11,10 @@ export type AttemptProject = {
 
 /**
  * Whether the phone still lets us open a linked video. `gone` can pass, and also stands for one that left the
- * climber's limited selection. `access`: they turned our access to their photos off.
+ * climber's limited selection. `access`: they turned our access to their photos off. `unmatched`: the row came
+ * along from another phone, and which video it is here is not known yet.
  */
-export type LinkState = 'here' | 'gone' | 'access';
+export type LinkState = 'here' | 'gone' | 'access' | 'unmatched';
 /**
  * What a row says about the size of a linked video. It takes no space here, and an iPhone doesn't tell. Not
  * zero, because an app from before links refuses a row without a size.
@@ -38,6 +39,10 @@ export type Attempt = AttemptProject & {
   link?: LinkState;
   /** A linked video that also has a copy in Boardsesh. */
   isKept?: true;
+  /** That copy was made before the climber changed the video in their photos. */
+  isCopyOld?: true;
+  /** Tells an edit of a linked video: opaque, and of the copy when there is one, because that is what plays. */
+  version?: string;
   canEvict?: boolean;
   transferPending?: boolean;
   cloud: boolean;
@@ -69,7 +74,10 @@ export type ProjectUsage = ProjectKey & {
   sends: number;
   reclaimable: number;
 };
-export type Clip = Omit<Attempt, 'local' | 'link' | 'isKept' | 'cloud' | 'canEvict' | 'transferPending'>;
+export type Clip = Omit<
+  Attempt,
+  'local' | 'link' | 'isKept' | 'isCopyOld' | 'version' | 'cloud' | 'canEvict' | 'transferPending'
+>;
 
 const bounded = (input: unknown): input is string =>
   typeof input === 'string' && input.length > 0 && input.length <= 1024;

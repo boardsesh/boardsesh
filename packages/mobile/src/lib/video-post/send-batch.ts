@@ -1,10 +1,13 @@
 import { cleanEdit, parseVideoEdit, type VideoEdit } from '@boardsesh/video-edit';
 import type { ApprovedLog, LogOfPost } from '../../components/video-post/use-log-to-post';
+import { isSameVideo } from '../attempts/link-version';
 import { markPublished } from '../attempts/published-attempt';
+import type { MayFetch } from '../attempts/open-latest';
 import type { Attempt } from '../attempts/types';
 import type { Archive } from '../attempts/use-archive';
 import { LogNotSaved } from './log-not-saved';
 import { isBeingSaved } from './log-to-post';
+import { openLinkedSend } from './open-linked-send';
 import { makeSmallerCopyHere } from './phone-copy';
 import { postedSends, sendSlot } from './posted-sends';
 import { videoPostActions } from './use-video-posts';
@@ -18,6 +21,10 @@ export type QueuedSend = ApprovedSend & { on: LogOfPost; postId: string; queueUr
 export const eligibleSend = (attempt: Attempt) =>
   attempt.outcome === 'send' && attempt.local && !attempt.postId && !shapeProblem(attempt);
 
+/** A linked video has no size of its own here. Its version says when it became another one. */
+const isSameFile = (before: Attempt, after: Attempt) =>
+  before.link ? isSameVideo(before.version, after.version) : before.bytes === after.bytes;
+
 /** Another climb, edit or file is another video. */
 export function sameVideo(before: Attempt, after: Attempt) {
   return (
@@ -27,7 +34,7 @@ export function sameVideo(before: Attempt, after: Attempt) {
     before.climbName === after.climbName &&
     before.layoutId === after.layoutId &&
     before.recordedAt === after.recordedAt &&
-    before.bytes === after.bytes &&
+    isSameFile(before, after) &&
     before.durationMs === after.durationMs &&
     before.startMs === after.startMs &&
     before.endMs === after.endMs &&
@@ -37,30 +44,56 @@ export function sameVideo(before: Attempt, after: Attempt) {
   );
 }
 
+/** The post is a file of its own, so it stays theirs to open after they edit the video in their photos. */
+export const isPostOf = (posted: Attempt, clip: Attempt) =>
+  sameVideo(posted, clip) || (!!posted.link && !isSameFile(posted, clip) && sendSlot(posted) === sendSlot(clip));
+
 /** Filed under another log since than the one they approved, other people could watch. That needs fresh consent. */
 export function isStillApproved({ attempt, log }: Pick<ApprovedSend, 'attempt' | 'log'>, now: Attempt) {
   const isOnItsLog = attempt.tickUuid === now.tickUuid || (now.tickUuid !== null && now.tickUuid === log.uuid);
   return isOnItsLog && attempt.angle === now.angle && attempt.isMirror === now.isMirror && sameVideo(attempt, now);
 }
 
+/** `changed`: they edited the video in their photos after they approved it. Words are about its log. */
+export type SkipReason = 'changed' | 'other' | { words: string };
+
 type Batch = {
   archive: Archive;
   selected: readonly ApprovedSend[];
   generation: number;
   signal: AbortSignal;
+  /** The phone can have moved a video to iCloud since they looked at it. */
+  mayFetch: MayFetch;
   /** The log is still there, and still for the people it was approved for. */
   isLogGood: (item: ApprovedSend) => boolean;
   onQueued: (item: QueuedSend) => void;
   /** The log was new and is in the logbook now, whatever becomes of the video. */
   onLogSaved: (id: string, on: LogOfPost) => void;
-  /** With words when it is about the log. */
-  onSkipped: (id: string, words: string | null) => void;
+  onSkipped: (id: string, reason: SkipReason) => void;
 };
 
+/** Our own file, or the climber's own video for as long as it takes to cut it. */
+async function openSource(archive: Archive, attempt: Attempt, signal: AbortSignal, mayFetch: MayFetch) {
+  const file = archive.uri(attempt.id);
+  if (file || !attempt.link) {
+    return { uri: file, bytes: attempt.bytes, release: () => {} };
+  }
+  const { opened, release } = openLinkedSend(archive, attempt, () => {}, mayFetch);
+  signal.addEventListener('abort', release);
+  try {
+    const { uri, bytes } = await opened;
+    return { uri, bytes, release };
+  } finally {
+    signal.removeEventListener('abort', release);
+  }
+}
+
 /** Run only after confirmation. Stop prevents new enqueues. Existing copies belong to the normal queue. */
-export async function queueSends({ archive, selected, generation, signal, ...tell }: Batch) {
-  const { isLogGood, onQueued, onLogSaved } = tell;
-  const onSkipped = (id: string, words: string | null = null) => tell.onSkipped(id, words);
+export async function queueSends({ archive, selected, generation, signal, mayFetch, isLogGood, ...tell }: Batch) {
+  const { onQueued, onLogSaved, onSkipped } = tell;
+  let answer: Promise<boolean> | undefined;
+  // One question about mobile data for all of them.
+  const askOnce = () => (answer ??= mayFetch());
   const current = () => !signal.aborted && archive.current();
   const projects = selected.map(({ attempt }) => attempt);
   if (
@@ -70,33 +103,49 @@ export async function queueSends({ archive, selected, generation, signal, ...tel
     throw new Error('Duplicate selection');
   }
   const occupied = await postedSends(archive.owner, projects, current);
-  async function source(item: ApprovedSend) {
+  /** `false` when it needs another look, and `changed` when that is because of an edit in their photos. */
+  async function isApproved(item: ApprovedSend, isCut = false): Promise<boolean | 'changed'> {
     const { attempt } = item;
     if (!current() || occupied.has(sendSlot(attempt)) || !eligibleSend(attempt)) {
-      return null;
+      return false;
     }
-    const [row] = await archive.run(() => archive.catalog.byIds([attempt.id]));
-    if (!row || !current() || !eligibleSend(row) || !isStillApproved(item, row)) {
-      return null;
+    const row = attempt.link
+      ? await archive.links.certain(attempt.id)
+      : (await archive.run(() => archive.catalog.byIds([attempt.id])))[0];
+    if (!row || !current()) {
+      return false;
     }
-    if (postViews.onClimb(row.boardName, row.climbUuid).some(({ status }) => status.kind !== 'failed')) {
-      return null;
+    if (attempt.link && !isSameFile(attempt, row)) {
+      return 'changed';
     }
-    return archive.uri(row.id);
+    // The cut is all that a post needs. What happens to the video in their photos after it changes nothing.
+    if (!eligibleSend(isCut && row.link ? { ...row, local: true } : row) || !isStillApproved(item, row)) {
+      return false;
+    }
+    return !postViews.onClimb(row.boardName, row.climbUuid).some(({ status }) => status.kind !== 'failed');
   }
+  const skip = (id: string, why?: boolean | 'changed' | { words: string }) => {
+    if (current()) {
+      onSkipped(id, typeof why === 'object' || why === 'changed' ? why : 'other');
+    }
+  };
   for (const item of selected) {
     if (!current()) {
       return;
     }
     const { attempt, edit, log } = item;
-    const { id, durationMs, bytes } = attempt;
+    const { id, durationMs } = attempt;
+    let source: Awaited<ReturnType<typeof openSource>> | null = null;
     try {
-      const uri = await source(item);
-      if (!current()) {
-        return;
+      const before = await isApproved(item);
+      if (before !== true || !parseVideoEdit(edit, durationMs) || !isLogGood(item)) {
+        skip(id, before);
+        continue;
       }
-      if (!uri || !parseVideoEdit(edit, durationMs) || !isLogGood(item)) {
-        onSkipped(id);
+      source = await openSource(archive, attempt, signal, askOnce);
+      const { uri, bytes } = source;
+      if (!uri || !current()) {
+        skip(id);
         continue;
       }
       const copy = await makeSmallerCopyHere(
@@ -105,16 +154,15 @@ export async function queueSends({ archive, selected, generation, signal, ...tel
         { signal, onProgress: () => {} },
       );
       if (!copy) {
-        if (current()) {
-          onSkipped(id);
-        }
+        skip(id);
         continue;
       }
       try {
-        if (!copy.isCut || copy.uri === uri || (await source(item)) !== uri || !isLogGood(item) || !current()) {
-          if (current()) {
-            onSkipped(id);
-          }
+        const after = await isApproved(item, true);
+        const isOurFile = !attempt.link || attempt.isKept;
+        const isCutWell = copy.isCut && copy.uri !== uri && !(isOurFile && archive.uri(id) !== uri);
+        if (after !== true || !isCutWell || !isLogGood(item) || !current()) {
+          skip(id, after);
           continue;
         }
         const on = await log.settle();
@@ -127,7 +175,7 @@ export async function queueSends({ archive, selected, generation, signal, ...tel
         }
         // The server would pick a log by itself, and nobody approved that one.
         if (on.uuid === null || isBeingSaved(on.uuid)) {
-          onSkipped(id);
+          skip(id);
           continue;
         }
         const postId = await videoPostActions.post({
@@ -153,9 +201,14 @@ export async function queueSends({ archive, selected, generation, signal, ...tel
         }
       }
     } catch (error) {
-      if (current()) {
-        onSkipped(id, error instanceof LogNotSaved ? error.words : null);
+      if (error instanceof LogNotSaved) {
+        skip(id, { words: error.words });
+        continue;
       }
+      const isEdited = attempt.link && current() && (await isApproved(item).catch(() => false));
+      skip(id, isEdited);
+    } finally {
+      source?.release();
     }
   }
 }

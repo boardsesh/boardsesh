@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Side } from '@boardsesh/video-compare';
 import { useGradeFormat } from '../../hooks/use-grade-format';
@@ -26,10 +26,19 @@ type SavedCompareProps = OpenedComparison & {
   startLiningUp: boolean;
   onClose: () => void;
   onPicked: (id: string, lineUp: boolean) => void;
+  /** What to do about a video in the climber's photos that didn't open. */
+  stuck?: ReactNode;
 };
 
 /** A comparison from this phone: keeps what the climber changes, swaps its videos or deletes it. */
-export function SavedCompare({ comparison: first, sources, startLiningUp, onClose, onPicked }: SavedCompareProps) {
+export function SavedCompare({
+  comparison: first,
+  sources,
+  startLiningUp,
+  onClose,
+  onPicked,
+  stuck,
+}: SavedCompareProps) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const { formatGrade } = useGradeFormat();
@@ -120,6 +129,14 @@ export function SavedCompare({ comparison: first, sources, startLiningUp, onClos
     ) : null;
   // Both videos stop under the sheet, and are back where they were if it is closed again.
   const underSheet = reelOpen ? <ComparePage {...bar} menu={[]} /> : null;
+  const missing = (
+    <>
+      <ComparePageText alert>{t('compare.missing')}</ComparePageText>
+      {borrowed ? <ComparePageText>{t('archiveCompare.missing')}</ComparePageText> : null}
+      {!borrowed && moves.length > 0 ? <ComparePageText>{t('compare.missingMoves')}</ComparePageText> : null}
+      {borrowed ? null : <Button title={t('compare.pickAgain')} onPress={pick} />}
+    </>
+  );
   const page = sources ? (
     <CompareView
       {...bar}
@@ -134,15 +151,7 @@ export function SavedCompare({ comparison: first, sources, startLiningUp, onClos
   ) : (
     (getting ?? (
       <ComparePage {...bar} menu={actions}>
-        <ComparePageText alert>{t('compare.missing')}</ComparePageText>
-        {borrowed ? (
-          <ComparePageText>{t('archiveCompare.missing')}</ComparePageText>
-        ) : (
-          <>
-            {moves.length > 0 ? <ComparePageText>{t('compare.missingMoves')}</ComparePageText> : null}
-            <Button title={t('compare.pickAgain')} onPress={pick} />
-          </>
-        )}
+        {stuck ?? missing}
       </ComparePage>
     ))
   );

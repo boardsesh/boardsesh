@@ -93,7 +93,12 @@ export function storageLabel(clip: Attempt, isPosted: boolean, t: TFunction<'vid
   const stored = clip.cloud ? t('attempts.both') : t('attempts.device');
   const local = clip.transferPending ? t('personal.pending') : stored;
   const remote = clip.cloud ? t('attempts.cloud') : t('attempts.missing');
-  const where = clip.local ? local : remote;
+  let where = clip.local ? local : remote;
+  if (clip.isKept) {
+    where = t('attempts.kept');
+  } else if (clip.link) {
+    where = clip.link === 'here' ? t('attempts.inPhotos') : t('attempts.missing');
+  }
   return isPosted ? [where, t('attempts.shared')].join(' · ') : where;
 }
 

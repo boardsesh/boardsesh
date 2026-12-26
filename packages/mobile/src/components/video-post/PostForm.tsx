@@ -49,6 +49,8 @@ export type PostFormProps = {
   onCancel: () => void;
   /** Null when there is nothing more to change than what is here. */
   onEdit: (() => void) | null;
+  /** The video is in the climber's own photos, where they can change it later. */
+  isLinked?: boolean;
   selecting?: boolean;
   onPost: () => void;
 };
@@ -70,6 +72,7 @@ export function PostForm({
   problem,
   onCancel,
   onEdit,
+  isLinked,
   selecting,
   onPost,
 }: PostFormProps) {
@@ -143,6 +146,11 @@ export function PostForm({
       {next || selecting ? (
         <Text variant="footnote" color={storyColors.secondaryLabel} style={styles.note}>
           {selecting ? t('sendBatch.private') : next}
+        </Text>
+      ) : null}
+      {isLinked && !selecting ? (
+        <Text variant="footnote" color={storyColors.secondaryLabel} style={styles.note}>
+          {t('post.copyNote')}
         </Text>
       ) : null}
     </PostPage>

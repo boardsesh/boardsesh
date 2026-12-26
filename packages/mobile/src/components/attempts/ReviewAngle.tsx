@@ -17,6 +17,7 @@ import { withCurrentAngle } from '../play-drawer/AngleSlider.logic';
 import { storyColors as colors } from '../story-player/story-palette';
 import { AttemptStill } from './AttemptStill';
 import { useReviewText } from './review-text';
+import { reviewStill } from './review-still';
 
 type Props = {
   archive: Archive;
@@ -53,11 +54,7 @@ export function ReviewAngle({ archive, clip, project, onChange, disabled }: Prop
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <View style={styles.hero}>
-        <AttemptStill
-          archive={archive}
-          attempt={{ ...clip, coverMs: Math.floor(clip.durationMs / 2), local: !clip.missing }}
-          style={styles.poster}
-        />
+        <AttemptStill archive={archive} attempt={reviewStill(clip)} style={styles.poster} />
         <Text variant="footnote" color={colors.secondaryLabel}>
           {timeOf(clip)}
         </Text>

@@ -1,4 +1,5 @@
 import type { Side } from '@boardsesh/video-compare';
+import { isSameVideo as isSameVersion } from '../attempts/link-version';
 import {
   CENTRED_CROP,
   isSameOther,
@@ -33,12 +34,17 @@ export function usableVideo({ uri, width, height, duration, fileSize }: PickerAs
 /**
  * The size in bytes tells apart two clips that were cut to the same length. Without it we can't be
  * sure, and a new comparison is better than moves that were lined up on other footage.
+ * A linked video has no size here that says anything, and its version does the same.
  */
+const isSameFile = (saved: ComparedVideo, picked: PickedVideo) =>
+  saved.attempt?.version || picked.attempt?.version
+    ? isSameVersion(saved.attempt?.version, picked.attempt?.version)
+    : saved.bytes !== null && saved.bytes === picked.bytes;
+
 const isSameVideo = (saved: ComparedVideo, picked: PickedVideo) =>
   saved.attempt?.id === picked.attempt?.id &&
   saved.attempt?.startMs === picked.attempt?.startMs &&
-  saved.bytes !== null &&
-  saved.bytes === picked.bytes &&
+  isSameFile(saved, picked) &&
   Math.abs(saved.seconds - picked.seconds) <= SAME_LENGTH &&
   saved.width === picked.width &&
   saved.height === picked.height;
