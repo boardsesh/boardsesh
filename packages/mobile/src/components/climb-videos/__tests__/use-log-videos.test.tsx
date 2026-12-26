@@ -173,10 +173,18 @@ describe('the videos on a row of a logbook', () => {
   });
 
   it('are those of every log behind a row that stands for several', () => {
-    hear(extras('one', [myRow({ id: 'send' })]), extras('two', [myRow({ id: 'again' })], 12));
+    hear(extras('one', [myRow({ id: 'send' })]), extras('two', [myRow({ id: 'again' })]));
     clips.byLog.set('two', [saved('try')]);
     const { result } = rowOf(log('one', 'two'));
-    expect(result.current).toMatchObject({ total: 14, privateCount: 1 });
+    expect(result.current).toMatchObject({ total: 3, privateCount: 1 });
+  });
+
+  it('are counted past the end of a full list, and never when the list has them all', () => {
+    const some = (length: number) => Array.from({ length }, (_, at) => myRow({ id: `video-${at}` }));
+    // The climber's own count has the videos on a hidden copy of the log too, which opens nowhere.
+    hear(extras('one', some(1), 2), extras('nine', some(9), 12), extras('ten', some(10), 12));
+    const totals = ['one', 'nine', 'ten'].map((uuid) => rowOf(log(uuid)).result.current?.total);
+    expect(totals).toEqual([1, 9, 12]);
   });
 
   it('are never those of the log this cell showed before', () => {

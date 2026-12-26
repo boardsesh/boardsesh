@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import type { PrivacyAudience } from '@boardsesh/graphql/operations/privacy';
+import { LOG_EXTRAS_VIDEO_LIMIT } from '@boardsesh/shared-schema';
 import { useStoreList } from '../../hooks/use-store-list';
 import { logClips } from '../../lib/attempts/log-clips';
 import { goneVideos, isHidden } from '../../lib/climb-videos/gone-videos';
@@ -43,6 +44,13 @@ export const logsOf = (ascent: LogbookGroupUnit): readonly string[] =>
 const NO_LOGS: readonly string[] = [];
 const NO_ROWS: readonly ClimbVideo[] = [];
 const never = () => () => {};
+
+/**
+ * How many videos of a log are past the end of its list. Only a full list can have an end: for the climber the
+ * count also has videos that no row shows, such as those on a hidden copy of the log.
+ */
+const leftOut = ({ videoCount, videos }: LogExtras) =>
+  videos.length < LOG_EXTRAS_VIDEO_LIMIT ? 0 : Math.max(0, videoCount - videos.length);
 
 type FromServer = {
   rows: readonly ClimbVideo[];
@@ -104,7 +112,7 @@ export function useLogbookRowVideos(
   const fromServer = useMemo(
     () => ({
       rows: extras.flatMap(({ videos }) => videos),
-      notSent: extras.reduce((sum, { videoCount, videos }) => sum + Math.max(0, videoCount - videos.length), 0),
+      notSent: extras.reduce((sum, each) => sum + leftOut(each), 0),
       isAnswered: isAsked && extras.length === logs.length,
       audience: sharedAudience(extras.filter(({ videos }) => videos.length > 0)),
     }),

@@ -7426,8 +7426,9 @@ export type LogExtras = {
   likeCount: Scalars['Int']['output'];
   tickUuid: Scalars['ID']['output'];
   /**
-   * How many posted videos are on it. For its own climber: in any state, and also when
-   * they can't watch, because deleting the log can take these down.
+   * How many posted videos are on it. For its own climber: what deleting the log would take
+   * down. So in any state, also when they can't watch, and with the videos on the hidden
+   * copies of this log that go with it. That can be more than `videos` has.
    */
   videoCount: Scalars['Int']['output'];
   /** The newest first, at most 10. Empty for whoever can't watch. */
