@@ -89,6 +89,8 @@ vi.mock('../../video-post/AttemptPublish', () => ({ AttemptPublish: () => null }
 vi.mock('../../video-compare/AttemptCompare', () => ({ AttemptCompare: () => null }));
 vi.mock('../RecordAttempts', () => ({ RecordAttempts: () => null }));
 vi.mock('../use-attempt-import', () => ({ useAttemptImport: () => ({ gate: { step: null }, pick: vi.fn() }) }));
+vi.mock('../use-film-save', () => ({ useFilmSave: () => ({ isAsking: false, answer: async () => {} }) }));
+vi.mock('../FilmGate', () => ({ FilmGate: () => null }));
 vi.mock('../ImportGate', () => ({ ImportGate: () => null }));
 vi.mock('../AttachAttempts', () => ({ AttachAttempts: () => null }));
 vi.mock('../ManageAttempts', () => ({ ManageAttempts: () => null }));

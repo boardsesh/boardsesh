@@ -28,13 +28,15 @@ import { MoveAttempts } from './MoveAttempts';
 import { Filters } from './AttemptFilters';
 import { AttemptRow } from './AttemptRow';
 import { PostedRows } from './PostedRows';
-import { selectionAfterMark, toggleSelection, type AttemptFilters } from './attempt-view';
+import { selectionAfterMark, toggleSelection, withNewLinks, type AttemptFilters } from './attempt-view';
 import { useAttempts } from './use-attempts';
 import { FindVideos } from './FindVideos';
 import { FromCloud, type CloudProgress } from './FromCloud';
+import { FilmGate } from './FilmGate';
 import { ImportGate } from './ImportGate';
 import { OutOfReach } from './OutOfReach';
 import { useAttemptImport } from './use-attempt-import';
+import { useFilmSave } from './use-film-save';
 import { useOneAtATime } from './use-one-at-a-time';
 import { useRemoval } from './use-removal';
 import { useWatching } from './use-watching';
@@ -57,13 +59,15 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
   const { top, bottom } = useSafeAreaInsets();
   const [filters, setFilters] = useState<AttemptFilters>({ thisLog: project.tickUuid !== null });
   const { clips, angles, loading, failed, reload, next } = useAttempts(archive, project, filters);
-  const [selected, setSelected] = useState<Attempt[]>([]);
+  const [ticked, setSelected] = useState<Attempt[]>([]);
+  const selected = useMemo(() => withNewLinks(ticked, clips), [ticked, clips]);
   const [attaching, setAttaching] = useState(false);
   const [moving, setMoving] = useState<Attempt[]>();
   const [cloud, setCloud] = useState<CloudProgress | null>(null);
   const { watching, stuck, watch: open, close: stopWatching } = useWatching(archive, setCloud);
   const [camera, setCamera] = useState(false);
   const { run, begin, working, busy, problem, setProblem, notice, setNotice } = useOneAtATime(archive);
+  const films = useFilmSave(archive, camera, setNotice);
   const askRemoval = useRemoval(archive, run, begin);
   const focused = useIsFocused();
 
@@ -354,6 +358,9 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
 
   if (gate.step) {
     return <ImportGate gate={gate} step={gate.step} />;
+  }
+  if (films.isAsking) {
+    return <FilmGate onAnswer={films.answer} />;
   }
   if (moving) {
     return <MoveAttempts archive={archive} clips={moving} busy={busy} onMove={move} onClose={stopMoving} />;

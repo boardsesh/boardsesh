@@ -77,6 +77,7 @@ function setup() {
   const current = vi.fn(() => true);
   const rows = new Map(['a', 'b'].map((id) => [id, video(id)]));
   const update = vi.fn(async () => {});
+  const letGo = vi.fn();
   const archive = {
     owner: 'alice',
     current,
@@ -87,6 +88,7 @@ function setup() {
     run: async (fn: () => Promise<Attempt[]>) => fn(),
     catalog: { byIds: async ([id]: string[]) => [rows.get(id)] },
     uri: (id: string) => 'source-' + id,
+    films: { hold: () => letGo },
   } as unknown as Archive;
   const batch = {
     archive,
@@ -99,7 +101,7 @@ function setup() {
     onLogSaved: vi.fn(),
     onSkipped: vi.fn(),
   };
-  return { batch, controller, current, rows, update };
+  return { batch, controller, current, rows, update, letGo };
 }
 beforeEach(() => {
   vi.resetAllMocks();
@@ -110,6 +112,20 @@ beforeEach(() => {
 });
 
 describe('posting approved edits', () => {
+  it('keeps filmed videos from moving to their photos until the last one is cut', async () => {
+    const { batch, letGo } = setup();
+    phone.make.mockImplementation(async (clip: PickedClip) => {
+      expect(letGo).not.toHaveBeenCalled();
+      return exported(clip);
+    });
+    await queueSends(batch);
+    expect(phone.make).toHaveBeenCalledTimes(2);
+    expect(letGo).toHaveBeenCalledOnce();
+    phone.posts.mockRejectedValue(new Error('offline'));
+    await expect(queueSends(batch)).rejects.toThrow('offline');
+    expect(letGo).toHaveBeenCalledTimes(2);
+  });
+
   it('queues independent exports serially with the exact climb, trim, owner and sound', async () => {
     const { batch, update } = setup();
     const gate = Promise.withResolvers<string>();

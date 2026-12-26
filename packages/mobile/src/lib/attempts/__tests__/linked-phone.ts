@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import type {
+  LibraryAccess,
   LinkedVideo,
   LinkLook,
   PickedLink,
@@ -15,11 +16,13 @@ export function fakeLibrary() {
     videos,
     heldLinks,
     picked: [] as PickedLink[],
-    access: true,
+    /** What the climber allows. */
+    allows: 'all' as LibraryAccess,
+    access: vi.fn(async () => state.allows),
     look: vi.fn(async (links: readonly string[]): Promise<LinkLook[]> =>
       links.map((link) => {
         const video = videos.get(link);
-        if (!state.access) {
+        if (state.allows !== 'all' && state.allows !== 'limited') {
           return { state: 'access' };
         }
         return video ? { state: 'here', video } : { state: 'gone' };
@@ -37,6 +40,28 @@ export function fakeLibrary() {
     sharedIds: vi.fn(async (links: readonly string[]): Promise<(string | null)[]> => links.map(() => null)),
     fromSharedIds: vi.fn(async (_ids: readonly string[]): Promise<(string | null)[] | null> => null),
     open: vi.fn(),
+    /** Goes by the key, like the phone, so a second try gives the same video. */
+    save: vi.fn(async ({ key, takenMs }: { key: string; uri: string; takenMs: number; holder: string }) => {
+      const video = linked('film-' + key, {}, takenMs);
+      videos.set(video.link, video);
+      heldLinks.add(video.link);
+      return video;
+    }),
+    saved: vi.fn(async (_key: string) => {}),
+    /** Null once they deleted it. */
+    album: null as Set<string> | null,
+    makeAlbum: vi.fn(async (_title: string) => {
+      state.album = new Set();
+      return 'album-1';
+    }),
+    fillAlbum: vi.fn(async (_album: string, { add, remove }: { add: readonly string[]; remove: readonly string[] }) => {
+      if (state.allows !== 'all') {
+        throw new Error('access');
+      }
+      add.forEach((link) => state.album?.add(link));
+      remove.forEach((link) => state.album?.delete(link));
+      return state.album !== null;
+    }),
   };
   return state;
 }

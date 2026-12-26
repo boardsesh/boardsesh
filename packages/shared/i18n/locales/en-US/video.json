@@ -792,6 +792,7 @@
     "projects": "By project",
     "amount": "{{number}} · {{local}} here · {{cloud}} in personal storage",
     "local": "Private videos are excluded from device backups. Export them before uninstalling.",
+    "localLinked": "Linked videos stay in your photos. The others are excluded from device backups, so export them before uninstalling.",
     "review": "Open a project and select its send to review which tries to keep.",
     "keepSelected": "Keep sends and selected tries",
     "keepAll": "Keep everything",
@@ -1032,6 +1033,25 @@
     "findFailed": "That didn’t work. Try again.",
     "dataTitle": "Use mobile data?",
     "dataBody": "Getting videos from iCloud uses your mobile data."
+  },
+  "filmed": {
+    "introTitle": "Videos you film go to Photos",
+    "intro": "They’re saved to this phone’s Photos, whoever is signed in. Boardsesh keeps a link and a small picture of each one.",
+    "introPrivate": "We only open videos you film or pick. We don’t scan or analyse the rest.",
+    "camera": "They’re saved to your photos when you close the camera.",
+    "taken": "Filmed · {{number}}",
+    "keptOff_one": "{{count}} video is only in Boardsesh, because Photos access is off. Select it to export it.",
+    "keptOff_other": "{{count}} videos are only in Boardsesh, because Photos access is off. Select them to export them.",
+    "kept_one": "{{count}} video couldn’t be saved to your photos. It’s still in Boardsesh, and we try again later.",
+    "kept_other": "{{count}} videos couldn’t be saved to your photos. They’re still in Boardsesh, and we try again later."
+  },
+  "album": {
+    "title": "Boardsesh album in Photos",
+    "note": "Groups your linked videos in one album. It takes no extra space. On a new phone it starts as a new album, and you can delete the old one in Photos.",
+    "paused": "Paused: needs access to all photos",
+    "failed": "Couldn’t change the album. Try again.",
+    "accessTitle": "Give access to all photos?",
+    "accessBody": "Apple only lets an app fill an album when it can see all photos. We still only open videos you film or pick."
   },
   "linking": {
     "accessTitle_one": "Boardsesh can’t open {{count}} of these videos",

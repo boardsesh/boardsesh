@@ -36,6 +36,8 @@ export default function ArchiveDraft({ id, source, onClose, children }: Props) {
       onClose();
     }
   }, [allowed, id, onClose, source]);
+  // What was filmed here is still a file, and it stays one while it is being cut.
+  useLayoutEffect(() => archive?.films.hold(), [archive]);
   const guarded = useMemo(() => ({ ...source, current: () => active.current && source.current() }), [source]);
   return allowed ? children(guarded) : null;
 }

@@ -181,7 +181,7 @@ export async function keepCopy(archive: Archive, id: string, waiting: Waiting): 
 }
 
 /** On the archive's queue. Replaying it after the app ended in the middle comes to the same. */
-async function finishDrop(archive: Archive, id: string) {
+export async function finishDrop(archive: Archive, id: string) {
   const movie = archive.movie(id);
   if (movie.exists) {
     movie.delete();

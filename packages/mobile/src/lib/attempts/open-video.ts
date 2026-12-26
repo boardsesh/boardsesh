@@ -66,7 +66,7 @@ export function openVideo(archive: Archive, id: string, { network, original = fa
     return { uri, durationMs, isCopy: false };
   };
 
-  const opening = archive.links.track({
+  const opening = archive.links.track(id, {
     opened: open().catch((failure: unknown) => {
       // The archive closes with the account, and then nobody is waiting for this any more.
       throw archive.current() ? failure : new VideoLibraryError('cancelled');

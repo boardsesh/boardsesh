@@ -231,10 +231,10 @@ describe('what the phone says later', () => {
     await archive.links.wake();
     expect(await archive.list(project)).toMatchObject([{ id, link: 'gone', local: false }]);
     expect((await catalog.find(id))?.state).toBe('ready');
-    library.access = false;
+    library.allows = 'denied';
     await archive.links.wake();
     expect(await archive.list(project)).toMatchObject([{ id, link: 'access', local: false }]);
-    library.access = true;
+    library.allows = 'all';
     here(linked('one'));
     await archive.links.wake();
     expect(await archive.list(project)).toMatchObject([{ id, link: 'here', local: true }]);

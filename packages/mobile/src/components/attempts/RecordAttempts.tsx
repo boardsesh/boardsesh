@@ -19,6 +19,7 @@ import { Text } from '../Text';
 import { formatClock } from '../video-compare/format-clock';
 import type { MyAttemptsProps } from './MyAttempts';
 import { discardCachedVideo, saveTake } from './attempt-import';
+import { useFilmsToPhotos } from './use-films-to-photos';
 
 type Take = { uri: string; started: number; preserve: (uri: string) => void };
 type Stage = 'ready' | 'recording' | 'stopping' | 'saving';
@@ -44,6 +45,7 @@ function Capture({ archive, project, onClose, camera }: MyAttemptsProps & { came
   const { t: common } = useTranslation('common');
   const { brandColors, systemColors } = useTheme();
   const focused = useIsFocused();
+  const isFilm = useFilmsToPhotos();
   const [active, setActive] = useState(AppState.currentState === 'active');
   const cameraRef = useRef<ComponentRef<typeof CameraView>>(null);
   const [ready, setReady] = useState(false);
@@ -61,6 +63,8 @@ function Capture({ archive, project, onClose, camera }: MyAttemptsProps & { came
   // the view at stopRecording rejects the promise before that callback on iOS.
   const mounted = canShow || shooting || stage === 'stopping';
   useKeepAwakeWhile(canShow, 'attempt-camera');
+  // A question from the phone about their photos would end the take.
+  useEffect(() => archive.films.hold(), [archive]);
   const { requestClose } = useUnsavedSheetGuard({
     visible: true,
     dirty: !!pending,
@@ -128,7 +132,7 @@ function Capture({ archive, project, onClose, camera }: MyAttemptsProps & { came
     setStage('saving');
     setPending(take);
     try {
-      await saveTake(archive, project, take.uri, { started: take.started });
+      await saveTake(archive, project, take.uri, { started: take.started, isFilm });
     } catch (error) {
       if (!archive.current()) {
         take.preserve(take.uri);
@@ -159,7 +163,7 @@ function Capture({ archive, project, onClose, camera }: MyAttemptsProps & { came
       setDuration(0);
       setStage('recording');
       const started = nowMs();
-      const preserve = reserveLateTake(archive, project, started);
+      const preserve = reserveLateTake(archive, project, started, { isFilm });
       recording.current = true;
       const take = await cameraRef.current.recordAsync({ maxFileSize: free });
       recording.current = false;
@@ -226,9 +230,8 @@ function Capture({ archive, project, onClose, camera }: MyAttemptsProps & { came
     );
   };
 
-  const status = shooting
-    ? t('attempts.filming', { time: formatClock(duration) })
-    : t('attempts.saved', { number: saved });
+  const taken = isFilm ? t('filmed.taken', { number: saved }) : t('attempts.saved', { number: saved });
+  const status = shooting ? t('attempts.filming', { time: formatClock(duration) }) : taken;
   return (
     <View style={styles.fill}>
       <SheetTopBar
@@ -273,6 +276,11 @@ function Capture({ archive, project, onClose, camera }: MyAttemptsProps & { came
         <Text variant="subheadline" color={systemColors.secondaryLabel}>
           {t('attempts.silent')}
         </Text>
+        {isFilm ? (
+          <Text variant="subheadline" color={systemColors.secondaryLabel}>
+            {t('filmed.camera')}
+          </Text>
+        ) : null}
       </ScrollView>
     </View>
   );

@@ -44,6 +44,21 @@ Base 59eece189a. A project belongs to one signed-in account and is keyed by boar
 - **Personal storage** never gets a linked video. Each one has the `exclude:` mark that also stops an app from before links.
 - **An app from before links** shows these rows as missing files and marks them so. `healLinks` takes that back at the next start of a newer app.
 
+## Videos filmed in Boardsesh
+
+Where the `video-links` flag is on, a video that is filmed here goes to the climber's photos and becomes a link (`films.ts`). Android before 10 is left out, because saving there takes access to every file. Recordings from before this, or with the flag off, stay files in Boardsesh.
+
+- **When.** The camera notes `film:<id>` in `preferences` together with the recording. Once the camera is closed, `useFilmSave` sends them. The first time on an iPhone, `FilmGate` says what happens before the phone asks. It never asks while the camera is open, because that ends a take. The archive tries again at the start and on each return to the app, and then it never asks.
+- **The order.** `save` with the attempt's id as the key, then a look whether the video opens with the same length (500 ms). In one step the attempt becomes a link and the file is marked for removal, then the file goes. An app that ends anywhere in between finishes at the next start and never makes a second video. The film time stays the start of the take, and no place is added.
+- **When it stays here.** Without access, or when the phone doesn't take it, the mark becomes `refused` and the app says so once. Until its save worked, personal storage may have it, and then it stays a file. `exclude:<id>` keeps personal storage away while a video is on its way.
+- **In use.** `films.hold()` stops everything until it is let go. The camera, the post editor and a batch of posts hold, because they work with the file. One that plays is skipped until the next time.
+- **After a sign-out.** A take that ends then waits for its account with the mark in its descriptor, and goes to the photos after that climber has put it on a climb.
+- **Whose photos.** The phone's, whoever is signed in. The screen before the question says so.
+
+### The album
+
+**Settings › Videos** has a switch for a "Boardsesh" album in Photos, on an iPhone or iPad, off at first (`album.ts`). It holds every linked video, takes no extra space and never decides what is in Boardsesh. Apple only allows it with access to all photos. When that is taken away the switch says that it is paused. The table `album` remembers what we put in, so a video that the climber took out stays out. A video that leaves Boardsesh leaves the album and stays in Photos. When they delete the album, the switch goes off. We never delete one. The switch and the album's id don't move to a new phone, so that starts a new one.
+
 ## Importing a session from Photos
 
 There are four ways in. **Import videos** always opens Photos, and videos that still wait for a climb or a result have their own **Review videos** row next to it.

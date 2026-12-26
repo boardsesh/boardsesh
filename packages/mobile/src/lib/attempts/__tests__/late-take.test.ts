@@ -127,6 +127,27 @@ describe('recordings finalized after an account change', () => {
     await returned.close();
   });
 
+  it('still goes to their photos once they are back and put it on a climb', async () => {
+    const original = await phone();
+    reserveLateTake(original, project, when, { isFilm: true })(camera);
+    reserveLateTake(original, project, when)(another);
+    await recoverLateTakes(original);
+    const clips = await original.reviewClips();
+    const film = clips.find(({ id }) => storage.files.get(original.movie(id).uri) === 'first take');
+    expect(clips).toHaveLength(2);
+    // It has no climb yet, so it isn't among the ones that are told about.
+    expect(await original.films.countWaiting()).toBe(0);
+    await original.finishReview(
+      clips.map(({ id }) => id),
+      new Map(clips.map(({ id }) => [id, { project, outcome: 'try' as const }])),
+    );
+    expect(await original.films.countWaiting()).toBe(1);
+    expect((await pendingUploads(original.catalog)).map(({ payload }) => JSON.parse(payload).id)).not.toContain(
+      film?.id,
+    );
+    await original.close();
+  });
+
   it('ignores non-camera assets, invalid names and unexpected paths', async () => {
     const archive = await phone();
     for (const uri of [

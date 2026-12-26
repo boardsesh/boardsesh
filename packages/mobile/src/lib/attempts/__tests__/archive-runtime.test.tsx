@@ -3,10 +3,11 @@ import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ArchiveRuntime } from '../ArchiveRuntime';
 import { currentArchive } from '../use-archive';
-import { subscribeArchive } from '../changes';
+import { notifyArchive, subscribeArchive } from '../changes';
 
 const phone = vi.hoisted(() => ({
   personal: undefined as boolean | undefined,
+  links: undefined as boolean | undefined,
   generation: 0,
   authListeners: new Set<() => void>(),
   open: vi.fn(),
@@ -20,11 +21,15 @@ const phone = vi.hoisted(() => ({
   stop: vi.fn(),
   wake: vi.fn(),
   list: { changed: vi.fn(), save: vi.fn() },
+  album: { changed: vi.fn(), sync: vi.fn() },
+  send: vi.fn(),
 }));
 vi.mock('../../../providers/auth-provider', () => ({
   useAuth: () => ({ isAuthenticated: true, isLoading: false }),
 }));
-vi.mock('../../../providers/feature-flag-context', () => ({ useFeatureFlag: () => phone.personal }));
+vi.mock('../../../providers/feature-flag-context', () => ({
+  useFeatureFlag: (key: string) => (key === 'video-links' ? phone.links : phone.personal),
+}));
 vi.mock('../../auth-store', () => ({
   captureAuthCredentialGeneration: () => phone.generation,
   isAuthCredentialGenerationCurrent: (generation: number) => generation === phone.generation,
@@ -49,6 +54,10 @@ vi.mock('../follow-posts', () => ({ followPosts: phone.follow }));
 beforeEach(() => {
   vi.resetAllMocks();
   phone.personal = undefined;
+  phone.links = undefined;
+  phone.wake.mockResolvedValue(undefined);
+  phone.album.sync.mockResolvedValue(undefined);
+  phone.send.mockResolvedValue({ kept: 0 });
   phone.start.mockResolvedValue(undefined);
   phone.follow.mockReturnValue(phone.unfollow);
   phone.open.mockImplementation(async (current: () => boolean) => {
@@ -56,6 +65,8 @@ beforeEach(() => {
       current,
       close: phone.close,
       links: { wake: phone.wake, list: phone.list },
+      album: phone.album,
+      films: { send: phone.send },
       sync: null as null | { foreground: typeof phone.foreground; stop: typeof phone.stop; start: typeof phone.start },
       enablePersonalStorage() {
         archive.sync = { foreground: phone.foreground, stop: phone.stop, start: phone.start };
@@ -84,6 +95,38 @@ describe('archive account and cloud lifetimes', () => {
     expect(phone.wake).toHaveBeenCalledTimes(2);
     screen.unmount();
     expect(phone.remove).toHaveBeenCalledOnce();
+  });
+
+  it('groups the videos in their album after a look at each link, and after a change here', async () => {
+    const looking = Promise.withResolvers<void>();
+    phone.wake.mockReturnValueOnce(looking.promise);
+    const screen = render(<ArchiveRuntime />);
+    await waitFor(() => expect(phone.wake).toHaveBeenCalledOnce());
+    expect(phone.album.sync).not.toHaveBeenCalled();
+    await act(async () => looking.resolve());
+    expect(phone.album.sync).toHaveBeenCalledOnce();
+    phone.album.changed.mockClear();
+    act(notifyArchive);
+    expect(phone.album.changed).toHaveBeenCalledOnce();
+    screen.unmount();
+    phone.album.changed.mockClear();
+    act(notifyArchive);
+    expect(phone.album.changed).not.toHaveBeenCalled();
+  });
+
+  it('sends what was filmed to their photos at the start and on each return, only for those who have links', async () => {
+    const screen = render(<ArchiveRuntime />);
+    await waitFor(() => expect(phone.wake).toHaveBeenCalledOnce());
+    act(() => phone.state('active'));
+    expect(phone.send).not.toHaveBeenCalled();
+    phone.links = true;
+    phone.send.mockRejectedValueOnce(new Error('Closed'));
+    screen.rerender(<ArchiveRuntime />);
+    expect(phone.send).toHaveBeenCalledOnce();
+    act(() => phone.state('background'));
+    expect(phone.send).toHaveBeenCalledOnce();
+    act(() => phone.state('active'));
+    expect(phone.send).toHaveBeenCalledTimes(2);
   });
 
   it('allows a camera session to keep its archive when the cloud flag arrives or turns off', async () => {

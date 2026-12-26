@@ -792,6 +792,7 @@
     "projects": "Nach Projekt",
     "amount": "{{number}} · {{local}} hier · {{cloud}} im eigenen Speicher",
     "local": "Private Videos fehlen in Gerätesicherungen. Exportiere sie vor der Deinstallation.",
+    "localLinked": "Verknüpfte Videos bleiben in deinen Fotos. Die anderen fehlen in Gerätesicherungen. Exportiere sie vor der Deinstallation.",
     "review": "Öffne ein Projekt und wähle die Begehung aus, um Versuche zu behalten.",
     "keepSelected": "Begehungen und Auswahl behalten",
     "keepAll": "Alle behalten",
@@ -1032,6 +1033,25 @@
     "findFailed": "Das hat nicht geklappt. Versuch es noch mal.",
     "dataTitle": "Mobile Daten nutzen?",
     "dataBody": "Videos aus iCloud zu laden verbraucht deine mobilen Daten."
+  },
+  "filmed": {
+    "introTitle": "Videos, die du filmst, landen in Fotos",
+    "intro": "Sie werden in Fotos auf diesem Gerät gespeichert, egal wer angemeldet ist. Boardsesh behält von jedem einen Link und ein kleines Bild.",
+    "introPrivate": "Wir öffnen nur Videos, die du filmst oder auswählst. Den Rest scannen oder analysieren wir nicht.",
+    "camera": "Sie werden in deinen Fotos gespeichert, sobald du die Kamera schließt.",
+    "taken": "Gefilmt · {{number}}",
+    "keptOff_one": "{{count}} Video ist nur in Boardsesh, weil der Zugriff auf Fotos aus ist. Wähle es aus, um es zu exportieren.",
+    "keptOff_other": "{{count}} Videos sind nur in Boardsesh, weil der Zugriff auf Fotos aus ist. Wähle sie aus, um sie zu exportieren.",
+    "kept_one": "{{count}} Video ließ sich nicht in deinen Fotos speichern. Es ist noch in Boardsesh, und wir versuchen es später erneut.",
+    "kept_other": "{{count}} Videos ließen sich nicht in deinen Fotos speichern. Sie sind noch in Boardsesh, und wir versuchen es später erneut."
+  },
+  "album": {
+    "title": "Boardsesh-Album in Fotos",
+    "note": "Sammelt deine verknüpften Videos in einem Album. Das braucht keinen zusätzlichen Platz. Auf einem neuen Gerät entsteht ein neues Album, und das alte kannst du in Fotos löschen.",
+    "paused": "Pausiert: braucht Zugriff auf alle Fotos",
+    "failed": "Das Album ließ sich nicht ändern. Versuch es noch einmal.",
+    "accessTitle": "Zugriff auf alle Fotos geben?",
+    "accessBody": "Apple lässt eine App nur dann ein Album füllen, wenn sie alle Fotos sehen darf. Wir öffnen trotzdem nur Videos, die du filmst oder auswählst."
   },
   "linking": {
     "accessTitle_one": "Boardsesh kann {{count}} dieser Videos nicht öffnen",

@@ -18,6 +18,10 @@ const phone = vi.hoisted(() => ({
   current: vi.fn(),
   preserve: vi.fn(),
   confirmDiscard: vi.fn(),
+  isFilm: false,
+  reserve: vi.fn(),
+  hold: vi.fn(),
+  letGo: vi.fn(),
 }));
 vi.mock('../../../theme/tokens', () => ({ spacing: {} }));
 vi.mock('expo-file-system', () => ({ Paths: { availableDiskSpace: 1e9 } }));
@@ -39,7 +43,12 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ brandColors: {}, systemColors: {} }) }));
-vi.mock('../../../lib/attempts/late-take', () => ({ reserveLateTake: () => phone.preserve }));
+vi.mock('../../../lib/attempts/late-take', () => ({
+  reserveLateTake: (...take: unknown[]) => {
+    phone.reserve(...take);
+    return phone.preserve;
+  },
+}));
 vi.mock('../../../lib/open-app-settings', () => ({ openAppSettings: () => {} }));
 vi.mock('../../../lib/board-code-scanner/use-recheck-on-foreground', () => ({ useRecheckOnForeground: () => {} }));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
@@ -67,9 +76,10 @@ vi.mock('../../Text', () => ({ Text: ({ children }: Container) => <span>{childre
 vi.mock('../../SheetTopBar', () => ({
   SheetTopBar: ({ leading }: { leading: { onPress: () => void } }) => <button onClick={leading.onPress}>Back</button>,
 }));
+vi.mock('../use-films-to-photos', () => ({ useFilmsToPhotos: () => phone.isFilm }));
 vi.mock('../attempt-import', () => ({ saveTake: phone.save, discardCachedVideo: phone.discard }));
 
-const archive = { current: phone.current } as unknown as Archive;
+const archive = { current: phone.current, films: { hold: phone.hold } } as unknown as Archive;
 const project = { climbName: 'River', angle: 40 } as AttemptProject;
 const close = vi.fn();
 const take = { uri: 'file:///cache/camera/take.mov' };
@@ -78,6 +88,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   phone.focused = true;
   phone.current.mockReturnValue(true);
+  phone.isFilm = false;
+  phone.hold.mockReturnValue(phone.letGo);
 });
 afterEach(cleanup);
 
@@ -110,7 +122,10 @@ describe('recording interruptions', () => {
       expect(screen.getByTestId('camera')).toBe(mounted);
       expect(phone.save).not.toHaveBeenCalled();
       await act(async () => finish(take));
-      expect(phone.save).toHaveBeenCalledWith(archive, project, take.uri, { started: expect.any(Number) });
+      expect(phone.save).toHaveBeenCalledWith(archive, project, take.uri, {
+        started: expect.any(Number),
+        isFilm: false,
+      });
       expect(screen.queryByTestId('camera')).toBeNull();
       phone.focused = true;
       view.rerender(capture());
@@ -193,5 +208,33 @@ describe('recording interruptions', () => {
     expect(phone.save).not.toHaveBeenCalled();
     expect(phone.preserve).toHaveBeenCalledWith(take.uri);
     expect(phone.discard).not.toHaveBeenCalled();
+  });
+});
+
+describe('a take that goes to the photos of the climber', () => {
+  it('is marked as one, also when it ends after they signed out, and nothing moves under the camera', async () => {
+    phone.isFilm = true;
+    phone.record.mockResolvedValue(take);
+    const view = render(capture());
+    expect(phone.hold).toHaveBeenCalledOnce();
+    expect(screen.getByText('filmed.camera')).toBeTruthy();
+    fireEvent.click(screen.getByText('attempts.record'));
+    await waitFor(() =>
+      expect(phone.save).toHaveBeenCalledWith(archive, project, take.uri, {
+        started: expect.any(Number),
+        isFilm: true,
+      }),
+    );
+    expect(phone.reserve).toHaveBeenCalledWith(archive, project, expect.any(Number), { isFilm: true });
+    expect(screen.getByText('filmed.taken')).toBeTruthy();
+    expect(phone.letGo).not.toHaveBeenCalled();
+    view.unmount();
+    expect(phone.letGo).toHaveBeenCalledOnce();
+  });
+
+  it('is not promised where the phone does not take it', () => {
+    render(capture());
+    expect(screen.queryByText('filmed.camera')).toBeNull();
+    expect(screen.getByText('attempts.saved')).toBeTruthy();
   });
 });

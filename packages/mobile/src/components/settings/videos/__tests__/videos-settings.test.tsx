@@ -78,6 +78,7 @@ vi.mock('../../../MoreForm', () => ({
 vi.mock('../use-video-notices', () => ({
   useVideoNotices: (isEnabled: boolean) => (isEnabled ? phone.notices : null),
 }));
+vi.mock('../use-album', () => ({ useAlbum: () => null }));
 vi.mock('../use-watching', () => ({ useWatching: () => ({ kind: 'loading' }) }));
 vi.mock('../use-rail-settings', () => ({ useRailSettings: () => ({ key: 'railButtons', rows: [] }) }));
 vi.mock('../use-editor-settings', () => ({ useEditorSettings: () => [{ key: 'firstSticker', rows: [] }] }));

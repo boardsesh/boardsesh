@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ComponentStory, StoryModule } from '../../../dev/stories/types';
 import { MoreForm } from '../../MoreForm';
+import { buildAlbumSection } from './album-section';
 import { buildVideosModel, type SavedPair } from './videos-model';
 import { buildWatchingSection, type WatchingState } from './watching-section';
 
@@ -23,6 +24,13 @@ const known = (changes: Partial<Known> = {}): Known => ({
   onClear: noop,
   ...changes,
 });
+
+function AlbumPage({ isPaused = false }: { isPaused?: boolean }) {
+  const { t } = useTranslation('common');
+  const [isOn, setIsOn] = useState(true);
+  const album = { isOn, isPaused, hasFailed: false, busy: false, onChange: setIsOn, onOpenSettings: noop };
+  return <MoreForm model={{ sections: [buildAlbumSection(t, album)] }} />;
+}
 
 /** Settings › Videos as `VideosSettingsScreen` puts it together, without the editor's own rows. */
 function Page({ watching, isWatcherOnly = false }: { watching: WatchingState; isWatcherOnly?: boolean }) {
@@ -63,6 +71,8 @@ const stories: StoryModule = {
     loading: page('Asking whether it is on', { kind: 'loading' }),
     neverAnswered: page('No signal, never asked before', { kind: 'offline' }),
     failed: page('Could not ask', { kind: 'failed', onRetry: noop }),
+    album: { name: 'An album in their photos', layout: 'fullscreen', render: () => <AlbumPage /> },
+    albumPaused: { name: 'The album waits for access', layout: 'fullscreen', render: () => <AlbumPage isPaused /> },
     watcherOnly: page('A climber who can only watch', known(), true),
   },
 };

@@ -1,3 +1,4 @@
+import { useAlbum } from './use-album';
 import { usePersonalStorage } from './use-personal-storage';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +8,7 @@ import { formatStorageSize } from '../../../lib/format-storage-size';
 import { openReview, useReviewSummary } from '../../attempts/open-review';
 import { useFindVideos } from '../../attempts/use-find-videos';
 import { openAttempts } from '../../attempts/open-attempts';
+import { useFeatureFlag } from '../../../providers/feature-flags-provider';
 import type { MoreSection, MoreRow } from '../../MoreForm.types';
 
 /** No analytics wrapper. Names and project sizes belong only on this device. */
@@ -19,6 +21,8 @@ export function useArchiveSections(): MoreSection[] {
   const [usage, setUsage] = useState<{ archive: Archive; projects: ProjectUsage[] | null }>();
   const [listed, setListed] = useState(20);
   const lost = useFindVideos(archive);
+  const album = useAlbum(archive);
+  const mayLink = useFeatureFlag('video-links') === true;
   useEffect(() => {
     if (!archive) {
       return;
@@ -102,7 +106,7 @@ export function useArchiveSections(): MoreSection[] {
     {
       key: 'archive',
       title: t('attempts.title'),
-      footer: t('storage.local'),
+      footer: mayLink ? t('storage.localLinked') : t('storage.local'),
       rows: [
         {
           kind: 'nav',
@@ -122,6 +126,9 @@ export function useArchiveSections(): MoreSection[] {
       ],
     },
   ];
+  if (album) {
+    sections.push(album);
+  }
   if (personal) {
     sections.push(personal);
   }
