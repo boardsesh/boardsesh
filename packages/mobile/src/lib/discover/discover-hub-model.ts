@@ -15,11 +15,10 @@ export const QUICK_GRID_EMPTY_FILL = 4;
 
 /**
  * The climber's own smart lists, in the order the grid offers them: what they
- * liked and starred first (the lists they reach for most), then what they set,
- * their projects and their most repeated.
+ * gave five stars first, then what they set, their projects and their most repeated.
+ * Climb later is not here: `buildQuickGridTiles` places it.
  */
 export const PERSONAL_SMART_PLAYLIST_TYPES: readonly SmartPlaylistType[] = [
-  'LIKED_CLIMBS',
   'FIVE_STARS',
   'CREATED_CLIMBS',
   'PROJECTS',
@@ -53,7 +52,7 @@ export function quickGridTileKey<Playlist extends QuickGridPlaylist>(tile: Quick
  * own (a playlist they saved is not repeated, and one of their own with no climbs
  * yet is left for the library), then their smart lists. Smart lists with climbs
  * fill any room left; empty ones only fill up to two rows, so a climber with
- * nothing saved yet still gets their Liked and Five Stars lists to start from.
+ * nothing saved yet still gets Climb later and Liked Climbs to start from.
  */
 export function buildQuickGridTiles<Playlist extends QuickGridPlaylist>({
   climbLaterCount = 0,

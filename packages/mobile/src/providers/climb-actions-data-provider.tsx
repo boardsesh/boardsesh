@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { useClimbLaterLoader } from '../hooks/use-climb-later-loader';
 import { useMobileClimbActionsData } from '../lib/graphql/hooks';
-import { FavoritesProvider } from './favorites-provider';
 import { PlaylistsProvider } from './playlists-provider';
 
 // Fills the Climb later store, which needs no provider: buttons subscribe to it.
@@ -11,15 +10,15 @@ function ClimbLaterLoader() {
   return null;
 }
 
-// Wires real React Query data into FavoritesProvider and PlaylistsProvider.
-// Has to live below AuthProvider (uses auth state) and QueryProvider (uses
-// useQuery), and above the two providers it feeds.
+// Wires real React Query data into PlaylistsProvider. Has to live below
+// AuthProvider (uses auth state) and QueryProvider (uses useQuery), and above
+// the provider it feeds.
 export function ClimbActionsDataWrapper({ children }: { children: ReactNode }) {
-  const { favoritesProviderProps, playlistsProviderProps } = useMobileClimbActionsData();
+  const { playlistsProviderProps } = useMobileClimbActionsData();
   return (
-    <FavoritesProvider {...favoritesProviderProps}>
+    <>
       <ClimbLaterLoader />
       <PlaylistsProvider {...playlistsProviderProps}>{children}</PlaylistsProvider>
-    </FavoritesProvider>
+    </>
   );
 }

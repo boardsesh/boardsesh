@@ -58,7 +58,7 @@ const ClimbListRow = React.memo(function ClimbListRow(props: ClimbListRowProps) 
     [unsupported, onOpenActions, climb, boardName, layoutId, sizeId, setIds, angle],
   );
   const menu = useClimbMenu(menuTarget);
-  const { showPlaylistChips, showProgress, showFavorite, detailText } = props;
+  const { showPlaylistChips, showProgress, showSavedForLater, detailText } = props;
   const subtitleDetailParts = useMemo(() => (detailText ? [detailText] : undefined), [detailText]);
   const renderLiveContent = useCallback(
     (args: ClimbListRowRenderContentArgs) => (
@@ -66,11 +66,11 @@ const ClimbListRow = React.memo(function ClimbListRow(props: ClimbListRowProps) 
         {...args}
         showPlaylistChips={showPlaylistChips}
         showProgress={showProgress}
-        showFavorite={showFavorite}
+        showSavedForLater={showSavedForLater}
         subtitleDetailParts={subtitleDetailParts}
       />
     ),
-    [showPlaylistChips, showProgress, showFavorite, subtitleDetailParts],
+    [showPlaylistChips, showProgress, showSavedForLater, subtitleDetailParts],
   );
   return (
     <ClimbListRowView

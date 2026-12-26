@@ -128,7 +128,7 @@ const BOARD_COVERS: CoverFixture[] = [
 // No grade data: the tamed colour and the emoji, as before.
 const FALLBACK_COVERS: CoverFixture[] = [
   { id: 'empty', label: 'No climbs', boardType: 'kilter', color: '#FF8000', icon: '🧗' },
-  { id: 'smart:LIKED_CLIMBS', label: 'Smart list', boardType: 'kilter', color: '#EC4899', icon: '❤️' },
+  { id: 'smart:FIVE_STARS', label: 'Smart list', boardType: 'kilter', color: '#FBBF24', icon: '⭐' },
   { id: 'ungraded', label: 'No grades', boardType: 'kilter', color: '#0F9F8A', climb: firstClimb('q1') },
   {
     // A graded list whose climb can't draw here: the grades, no plate.

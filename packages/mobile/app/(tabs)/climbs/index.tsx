@@ -55,7 +55,6 @@ import { ClimbListTickDisplayProvider } from '../../../src/providers/climb-list-
 import { useBottomChromeMetrics } from '../../../src/hooks/use-bottom-chrome-metrics';
 import { useDeviceLayout } from '../../../src/hooks/use-device-layout';
 import { useClimbListPlaylistMemberships } from '../../../src/hooks/use-climb-list-playlist-memberships';
-import { useClimbListFavorites } from '../../../src/hooks/use-climb-list-favorites';
 import { useInfiniteSearchClimbs } from '../../../src/lib/graphql/hooks/use-infinite-search-climbs';
 import { climbSearchScrollKey, useSearchGradeSourceActive } from '../../../src/lib/graphql/hooks/search-grade-source';
 import { isOfflineSearchSupported } from '../../../src/db/queries/search-climbs-local';
@@ -396,11 +395,6 @@ function ClimbListInner() {
   );
   useClimbListPlaylistMemberships({ boardName, layoutId, climbUuids: visibleClimbUuids });
 
-  // Same batched shape for the favourite hearts: fetch the visible UUIDs' state
-  // once per board+angle and write it into `favoritesStore`, which each row's
-  // heart subscribes to per-uuid.
-  useClimbListFavorites({ boardName, angle, climbUuids: visibleClimbUuids });
-
   const handleRefresh = useCallback(() => {
     resetPendingFetch();
     return refetch();
@@ -502,7 +496,7 @@ function ClimbListInner() {
         onPlayNext={handlePlayNext}
         showPlaylistChips
         showProgress
-        showFavorite
+        showSavedForLater
         // The row applies the climber's quick-actions setting itself, so a toggle
         // re-renders the rows and leaves this callback alone.
         showMoreButton

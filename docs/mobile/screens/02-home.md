@@ -39,7 +39,7 @@ The climber shows or hides each section and orders all but the feed, which stays
 | ------------- | ------------- | ----------------------------------------------------------------------------------------------- | ------- |
 | `board`       | Your board    | `BoardSummaryCard` (moved from Session): Browse climbs, Change board                            | hidden  |
 | `session`     | Session       | Start a session, or the running session's timer and Open session. Both open the Session tab     | hidden  |
-| `playlists`   | Playlists     | Liked climbs and Projects (smart playlists, with counts), then All playlists on Discover        | hidden  |
+| `playlists`   | Playlists     | At your level, Hidden gems and Fresh (smart lists, with counts), then All playlists on Discover | hidden  |
 | `climbLater`  | Climb later   | The three climbs saved last that the climber has not sent (`HomeClimbLaterSection`); see below   | shown   |
 | `newBenchmarks` | New benchmarks | New benchmarks that fit the climber's boards, their grade first (`HomeNewBenchmarksSection`); see below | shown |
 | `climbingNow` | Climbing now  | `LiveSessionsRail`, unchanged                                                                   | shown   |

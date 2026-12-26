@@ -10,10 +10,9 @@ const { wrapperRenders, reread } = vi.hoisted(() => ({
 vi.mock('../../lib/graphql/hooks', () => ({
   useMobileClimbActionsData: () => {
     wrapperRenders();
-    return { favoritesProviderProps: {}, playlistsProviderProps: {} };
+    return { playlistsProviderProps: {} };
   },
 }));
-vi.mock('../favorites-provider', () => ({ FavoritesProvider: ({ children }: { children: ReactNode }) => children }));
 vi.mock('../playlists-provider', () => ({ PlaylistsProvider: ({ children }: { children: ReactNode }) => children }));
 vi.mock('../../hooks/use-climb-later-loader', async () => {
   const { useState } = await import('react');

@@ -1,26 +1,10 @@
 // @vitest-environment jsdom
-// Delivery metadata is covered by offline-write-context.test.ts; keep these unit tests native-free.
-vi.mock('../../../../offline/offline-write-context', () => ({
-  readOfflineWriteRelease: () => ({
-    platform: 'ios',
-    appVersion: null,
-    runtimeVersion: null,
-    updateId: null,
-    isEmbedded: null,
-    branch: null,
-  }),
-  enqueueMeasuredMutation: async (...args: Parameters<typeof import('@boardsesh/offline-sync').enqueue>) =>
-    (await import('@boardsesh/offline-sync')).enqueue(...args),
-}));
-
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { Playlist } from '@boardsesh/graphql/operations/playlists';
-import { TOGGLE_FAVORITE } from '@boardsesh/graphql/operations/favorites';
-import { favoritesStore } from '@boardsesh/climb-actions';
 import {
   GET_ALL_USER_PLAYLISTS,
   ADD_CLIMB_TO_PLAYLIST,
@@ -47,32 +31,6 @@ vi.mock('../../../../providers/auth-provider', () => ({
 // selected board on each test.
 vi.mock('../../use-active-board', () => ({
   useActiveBoard: vi.fn(),
-}));
-
-// The favorite dual-write path is gated on BOTH the offline-engine feature
-// flag and a live DB handle. Default both off/null so every pre-existing test
-// keeps exercising the plain network toggle; the gating describe below flips
-// them per test.
-let offlineEnabled = false;
-vi.mock('../../../../providers/feature-flags-provider', () => ({
-  useOfflineDownloadsEnabled: () => offlineEnabled,
-}));
-
-const getDatabaseHandleMock = vi.fn((): unknown => null);
-vi.mock('../../../../db', () => ({
-  getDatabaseHandle: () => getDatabaseHandleMock(),
-}));
-
-const addFavoriteLocalMock = vi.fn(async (..._args: unknown[]) => {});
-const removeFavoriteLocalMock = vi.fn(async (..._args: unknown[]) => {});
-vi.mock('../../../../hooks/use-offline-mutations', () => ({
-  addFavoriteLocal: (...args: unknown[]) => addFavoriteLocalMock(...args),
-  removeFavoriteLocal: (...args: unknown[]) => removeFavoriteLocalMock(...args),
-}));
-
-const drainMutationQueueMock = vi.fn(async (..._args: unknown[]) => {});
-vi.mock('../../../../offline/offline-sync-adapter', () => ({
-  drainMutationQueue: (...args: unknown[]) => drainMutationQueueMock(...args),
 }));
 
 import { useMobileClimbActionsData } from '../use-mobile-climb-actions-data';
@@ -161,16 +119,6 @@ describe('useMobileClimbActionsData', () => {
     requestMock.mockReset();
     useAuthMock.mockReset();
     useActiveBoardMock.mockReset();
-    getDatabaseHandleMock.mockReset();
-    getDatabaseHandleMock.mockReturnValue(null);
-    addFavoriteLocalMock.mockClear();
-    removeFavoriteLocalMock.mockClear();
-    drainMutationQueueMock.mockClear();
-    // The toggle reads its "currently favorited" from — and writes its result
-    // back into — the shared singleton store, so a previous test's toggle would
-    // otherwise decide the next one's direction.
-    favoritesStore.reset();
-    offlineEnabled = false;
     signedIn();
     withActiveBoard(kilterBoard);
   });
@@ -196,115 +144,6 @@ describe('useMobileClimbActionsData', () => {
 
       await waitFor(() => expect(result.current.playlistsProviderProps.playlists).toEqual(playlists));
       expect(requestMock).toHaveBeenCalledWith(GET_ALL_USER_PLAYLISTS, { input: { pageSize: 200 } });
-    });
-  });
-
-  describe('toggleFavorite', () => {
-    it('returns false immediately when unauthenticated, without hitting the network', async () => {
-      signedOut();
-      const { Wrapper } = makeWrapper();
-      const { result } = renderHook(() => useMobileClimbActionsData(), { wrapper: Wrapper });
-
-      await expect(result.current.favoritesProviderProps.toggleFavorite('climb-x')).resolves.toBe(false);
-      expect(requestMock).not.toHaveBeenCalled();
-    });
-
-    it('sends boardName + angle from the active board and returns the favorited flag', async () => {
-      // First the playlists query, then the favorite mutation.
-      requestMock.mockResolvedValueOnce({ allUserPlaylists: { playlists: [] } });
-      requestMock.mockResolvedValueOnce({ toggleFavorite: { favorited: true } });
-
-      const { Wrapper } = makeWrapper();
-      const { result } = renderHook(() => useMobileClimbActionsData(), { wrapper: Wrapper });
-      await waitFor(() => expect(requestMock).toHaveBeenCalledWith(GET_ALL_USER_PLAYLISTS, expect.anything()));
-
-      await expect(result.current.favoritesProviderProps.toggleFavorite('climb-x')).resolves.toBe(true);
-      expect(requestMock).toHaveBeenCalledWith(TOGGLE_FAVORITE, {
-        input: { boardName: 'kilter', climbUuid: 'climb-x', angle: 40 },
-      });
-    });
-
-    it('rejects with a helpful error when no active board is selected', async () => {
-      withActiveBoard(null);
-      const { Wrapper } = makeWrapper();
-      const { result } = renderHook(() => useMobileClimbActionsData(), { wrapper: Wrapper });
-
-      await expect(result.current.favoritesProviderProps.toggleFavorite('climb-x')).rejects.toThrow(/no active board/);
-    });
-
-    it('rejects when the active board has no angle (no silent angle-0 fallback)', async () => {
-      // Active board with angle missing — common during a board switch before
-      // the angle picker has been resolved. Defaulting to 0 would silently
-      // file the favorite under the wrong climb variant.
-      withActiveBoard({ ...kilterBoard, angle: null } as unknown as UserBoard);
-      const { Wrapper } = makeWrapper();
-      const { result } = renderHook(() => useMobileClimbActionsData(), { wrapper: Wrapper });
-
-      await expect(result.current.favoritesProviderProps.toggleFavorite('climb-x')).rejects.toThrow(/no angle/);
-      // Server must not have been called with a fabricated angle.
-      expect(requestMock).not.toHaveBeenCalledWith(
-        TOGGLE_FAVORITE,
-        expect.objectContaining({ input: expect.objectContaining({ angle: 0 }) }),
-      );
-    });
-
-    it('offline flag ON + DB handle: writes locally and schedules a drain, no network toggle', async () => {
-      offlineEnabled = true;
-      getDatabaseHandleMock.mockReturnValue({ tag: 'db' });
-      requestMock.mockResolvedValueOnce({ allUserPlaylists: { playlists: [] } });
-
-      const { Wrapper } = makeWrapper();
-      const { result } = renderHook(() => useMobileClimbActionsData(), { wrapper: Wrapper });
-
-      await expect(result.current.favoritesProviderProps.toggleFavorite('climb-x')).resolves.toBe(true);
-      expect(addFavoriteLocalMock).toHaveBeenCalledTimes(1);
-      expect(drainMutationQueueMock).toHaveBeenCalledTimes(1);
-      expect(requestMock).not.toHaveBeenCalledWith(TOGGLE_FAVORITE, expect.anything());
-    });
-
-    it('offline flag OFF + DB handle: hits the network toggle, never the local write (pre-offline behavior)', async () => {
-      offlineEnabled = false;
-      getDatabaseHandleMock.mockReturnValue({ tag: 'db' });
-      requestMock.mockResolvedValueOnce({ allUserPlaylists: { playlists: [] } });
-      requestMock.mockResolvedValueOnce({ toggleFavorite: { favorited: true } });
-
-      const { Wrapper } = makeWrapper();
-      const { result } = renderHook(() => useMobileClimbActionsData(), { wrapper: Wrapper });
-      await waitFor(() => expect(requestMock).toHaveBeenCalledWith(GET_ALL_USER_PLAYLISTS, expect.anything()));
-
-      await expect(result.current.favoritesProviderProps.toggleFavorite('climb-x')).resolves.toBe(true);
-      expect(requestMock).toHaveBeenCalledWith(TOGGLE_FAVORITE, {
-        input: { boardName: 'kilter', climbUuid: 'climb-x', angle: 40 },
-      });
-      expect(addFavoriteLocalMock).not.toHaveBeenCalled();
-      expect(removeFavoriteLocalMock).not.toHaveBeenCalled();
-      expect(drainMutationQueueMock).not.toHaveBeenCalled();
-    });
-
-    // The store holds one board+angle+user at a time. A toggle fired at 40°
-    // that resolves after the user moved to 25° must not paint that list.
-    it('does not write server truth into a store that was re-scoped mid-flight', async () => {
-      requestMock.mockResolvedValueOnce({ allUserPlaylists: { playlists: [] } });
-      let resolveToggle: (value: { toggleFavorite: { favorited: boolean } }) => void = () => {};
-      requestMock.mockImplementationOnce(
-        () =>
-          new Promise((resolve) => {
-            resolveToggle = resolve;
-          }),
-      );
-
-      const { Wrapper } = makeWrapper();
-      const { result } = renderHook(() => useMobileClimbActionsData(), { wrapper: Wrapper });
-      await waitFor(() => expect(requestMock).toHaveBeenCalledWith(GET_ALL_USER_PLAYLISTS, expect.anything()));
-
-      const pending = result.current.favoritesProviderProps.toggleFavorite('climb-x');
-      await waitFor(() => expect(requestMock).toHaveBeenCalledWith(TOGGLE_FAVORITE, expect.anything()));
-
-      favoritesStore.applyContext('kilter:25:1');
-      resolveToggle({ toggleFavorite: { favorited: true } });
-      await pending;
-
-      expect(favoritesStore.getIsFavorited('climb-x')).toBe(false);
     });
   });
 

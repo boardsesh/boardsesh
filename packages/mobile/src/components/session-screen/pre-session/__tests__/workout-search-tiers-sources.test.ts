@@ -39,7 +39,7 @@ describe('Sent: climbs you have sent at this angle', () => {
   });
 });
 
-describe('Liked: climbs you have hearted', () => {
+describe('Climb later, stored as `liked`: climbs you have saved', () => {
   it('is one search, narrowed by each skip switch', () => {
     expect(searchTiers(filtersFor('liked'), true)).toEqual([{ onlyFavorited: true }]);
     expect(searchTiers(filtersFor('liked', { skipSent: true }), true)).toEqual([
@@ -51,7 +51,7 @@ describe('Liked: climbs you have hearted', () => {
     ]);
   });
 
-  it('marks nothing: a liked climb may be new, tried or sent', () => {
+  it('marks nothing: a saved climb may be new, tried or sent', () => {
     expect(tierAscentStatus(filtersFor('liked'), 0)).toBeNull();
     expect(tierAscentStatus(filtersFor('liked', { skipSent: true }), 0)).toBeNull();
   });
@@ -63,7 +63,7 @@ describe('Liked: climbs you have hearted', () => {
 });
 
 describe('which biases drop the crowd floors', () => {
-  it('is Sent and Liked; Attempted keeps them, as it always did', () => {
+  it('is Sent and Climb later; Attempted keeps them, as it always did', () => {
     expect(CLIMB_BIAS_OPTIONS.filter(biasDropsFloors)).toEqual(['sent', 'liked']);
   });
 
@@ -71,13 +71,13 @@ describe('which biases drop the crowd floors', () => {
     expect(CLIMB_BIAS_OPTIONS.filter(biasNeedsSignIn)).toEqual(['unfamiliar', 'attempted', 'sent', 'liked']);
   });
 
-  it('offers every bias on the picker, Sent and Liked between Attempted and Any', () => {
+  it('offers every bias on the picker, Sent and Climb later between Attempted and Any', () => {
     expect(CLIMB_BIAS_OPTIONS).toEqual(['unfamiliar', 'attempted', 'sent', 'liked', 'any']);
   });
 });
 
 describe('fetchFilters for your own climbs', () => {
-  it('drops min ascents and min rating, so a climb you liked counts whatever the crowd made of it', () => {
+  it('drops min ascents and min rating, so a climb you saved counts whatever the crowd made of it', () => {
     expect(fetchFilters(filtersFor('liked'), true)).toEqual(filtersFor('liked', { minAscents: 0, minRating: 0 }));
     expect(fetchFilters(filtersFor('sent', { minAscents: 100, minRating: 4 }), true)).toEqual(
       filtersFor('sent', { minAscents: 0, minRating: 0 }),

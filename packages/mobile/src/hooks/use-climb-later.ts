@@ -2,14 +2,13 @@ import { useCallback } from 'react';
 import type { ClimbLaterSource } from '@boardsesh/analytics';
 import {
   toggleClimbLater,
-  type ClimbLaterFailure,
   type ClimbLaterTap,
   type ClimbLaterTarget,
   type OnClimbLaterFailure,
 } from '../lib/climb-later/climb-later-session';
 import { useClimbLaterSave } from './use-climb-later-saves';
 
-export type { ClimbLaterFailure, ClimbLaterSource, ClimbLaterTap, ClimbLaterTarget, OnClimbLaterFailure };
+export type { ClimbLaterSource, ClimbLaterTap, ClimbLaterTarget, OnClimbLaterFailure };
 
 export type UseClimbLaterResult = {
   /** Whether the climb is on the climber's Climb later list. False until `isReady`. */
@@ -26,7 +25,7 @@ export type UseClimbLaterResult = {
   /**
    * Save the climb, or take it off. The button flips at once. Gives no haptic:
    * the button does that, as the heart's does. Null when nothing was done.
-   * `onFailure` says why a button went back, sometimes long after the tap.
+   * `onFailure` is told when the write was lost and the button went back.
    */
   toggle: (source: ClimbLaterSource, onFailure?: OnClimbLaterFailure) => ClimbLaterTap | null;
 };

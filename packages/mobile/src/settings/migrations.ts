@@ -1,5 +1,5 @@
 import type { KeepLightingChoice, KeepLightingSettingKey } from '../lib/keep-lighting';
-import type { AppSettings, SettingsKey } from './types';
+import type { AppSettings, SettingsKey, StoredListSort } from './types';
 
 // Auto-disconnect gave way to auto stop driving (2.7): the drive Put on board
 // starts stops on its own after the climber's choice, and "Disconnect
@@ -176,4 +176,47 @@ export function migrateLightAutomatically(store: SettingsMigrationStore): boolea
     store.set(write.key, write.value);
   }
   return writes.length > 0;
+}
+
+// The liked list became Climb later (#6002), and each smart list remembers its
+// sort under its own name. A climber who had sorted the liked list finds that
+// sort on Climb later.
+//
+// Runs at the settings store's first import, before the list reads its sort. It
+// has to be a one-time copy: picking the list's own order deletes its entry, so
+// a read that fell back to the old name would bring the old sort back. The old
+// entry stays, so an older bundle (an OTA rollback) still finds it. Nothing is
+// written for a climber who never sorted the liked list.
+
+/** The liked list's name in `playlistSortsV1`. Read only here. */
+export const LEGACY_LIKED_LIST_SORT_KEY = 'smart:LIKED_CLIMBS';
+/** Climb later's name there: `smartSortMemoryKey('CLIMB_LATER')`. */
+export const CLIMB_LATER_SORT_KEY = 'smart:CLIMB_LATER';
+
+/**
+ * Carry the liked list's sort to Climb later, once. A sort already picked on
+ * Climb later stays. The entry is copied as it is: the list checks it when it
+ * reads it, and opens on its own order when it does not offer that sort.
+ * Returns whether anything was written.
+ */
+export function migrateLikedListSort(store: SettingsMigrationStore): boolean {
+  if (store.read('likedListSortMigrated') === true) {
+    return false;
+  }
+  const stored = store.read('playlistSortsV1') as { entries?: unknown } | null | undefined;
+  // Entries of any shape: the ones this does not touch go back as they were.
+  const entries: Partial<StoredListSort>[] = Array.isArray(stored?.entries) ? stored.entries.filter(Boolean) : [];
+  const likedIndex = entries.findIndex((entry) => entry.listKey === LEGACY_LIKED_LIST_SORT_KEY);
+  if (likedIndex === -1) {
+    return false;
+  }
+  if (!entries.some((entry) => entry.listKey === CLIMB_LATER_SORT_KEY)) {
+    // Beside the old entry, so it is dropped no sooner than that one would be.
+    const carried = { ...entries[likedIndex], listKey: CLIMB_LATER_SORT_KEY };
+    const next = [...entries.slice(0, likedIndex), carried, ...entries.slice(likedIndex)] as StoredListSort[];
+    store.set('playlistSortsV1', { entries: next });
+  }
+  // The flag last: a launch killed half-way finds the copy there and leaves it.
+  store.set('likedListSortMigrated', true);
+  return true;
 }

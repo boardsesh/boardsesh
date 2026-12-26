@@ -180,8 +180,12 @@
     },
     "smart": {
       "fiveStars": {
-        "title": "Cinque stelle",
-        "description": "I blocchi a cui hai dato cinque stelle."
+        "title": "Blocchi che ti piacciono",
+        "description": "I blocchi a cui hai dato cinque stelle.",
+        "empty": {
+          "title": "Ancora nessun blocco che ti piace",
+          "supporting": "Dai cinque stelle a un blocco quando lo registri e lo trovi qui."
+        }
       },
       "mostRepeated": {
         "title": "Più ripetuti",
@@ -190,14 +194,6 @@
       "projects": {
         "title": "I tuoi progetti",
         "description": "Blocchi con tentativi registrati che non hai ancora chiuso."
-      },
-      "likedClimbs": {
-        "title": "Blocchi che ti piacciono",
-        "description": "Tutti i blocchi a cui hai messo il cuore.",
-        "empty": {
-          "title": "Ancora nessun mi piace",
-          "supporting": "Tocca il cuore su un blocco per metterlo da parte qui."
-        }
       },
       "climbLater": {
         "title": "Scala più tardi",

@@ -28,9 +28,9 @@ type SmartListEmptyState = {
 
 /**
  * What an empty smart list says. A failed load (a view can be rate limited, and
- * a big Liked list costs more to sort) says so and offers a retry. A list
- * filtered to nothing is worded for the filter, and wins over the Liked heart
- * prompt, which is for a list with no likes at all.
+ * a big list costs more to sort) says so and offers a retry. A list filtered to
+ * nothing is worded for the filter, and wins over the list's own prompt, which is
+ * for a list with no climbs at all.
  */
 export function useSmartListEmptyState({
   type,
@@ -60,6 +60,9 @@ export function useSmartListEmptyState({
         if (ownEmptyState) {
           return ownEmptyState.title;
         }
+        if (type === 'FIVE_STARS') {
+          return t('library.smart.fiveStars.empty.title');
+        }
         return type === 'CREATED_CLIMBS' ? t('library.smart.createdClimbs.empty.title') : t('library.smart.empty');
     }
   }, [failed, emptyKind, queriedName, type, ownEmptyState, t]);
@@ -81,22 +84,27 @@ export function useSmartListEmptyState({
         supporting: t('library.smart.createdClimbs.empty.supporting'),
       };
     }
-    // The liked-climbs surface gets a climber-voice empty state (heart prompt) on
-    // the Material branch; other smart playlists fall back to the generic message.
-    return type === 'LIKED_CLIMBS'
-      ? {
-          icon: 'favorite',
-          title: t('library.smart.likedClimbs.empty.title'),
-          supporting: t('library.smart.likedClimbs.empty.supporting'),
-        }
-      : undefined;
+    // Named Liked Climbs, but nothing on a climb says like: five stars put it here.
+    if (type === 'FIVE_STARS') {
+      return {
+        icon: 'star',
+        title: emptyMessage,
+        supporting: t('library.smart.fiveStars.empty.supporting'),
+        supportingOnGlass: true,
+      };
+    }
+    // The other smart lists fall back to the generic message.
+    return undefined;
   }, [failed, emptyKind, emptyMessage, ownEmptyState, type, t]);
 
   const resolveEmptyIcon = (): IconName | undefined => {
     if (failed) {
       return 'error';
     }
-    return emptyKind ? 'filter' : ownEmptyState?.icon;
+    if (emptyKind) {
+      return 'filter';
+    }
+    return ownEmptyState?.icon ?? (type === 'FIVE_STARS' ? 'star' : undefined);
   };
 
   const emptyAction = useMemo<PlaylistDetailEmptyAction | undefined>(() => {

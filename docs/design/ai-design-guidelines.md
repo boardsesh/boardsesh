@@ -164,7 +164,7 @@ reads these as plain strings for `chartColors` and `sheetSurface`); **Material o
 | `tertiaryLabel`              | `tertiaryLabel`                    | Tertiary text                                                 |
 | `separator`                  | `separator`                        | Hairlines, dividers                                           |
 | `fill`                       | `systemFill`                       | Small control fills (segmented tracks)                        |
-| `error`                      | `systemRed`                        | Destructive foreground and selected favourite hearts          |
+| `error`                      | `systemRed`                        | Destructive foreground and the heart on what you liked        |
 | `tertiaryFill`               | `tertiarySystemFill`               | Large grouped backgrounds; `fill` is for small controls       |
 | `accent`                     | brand tint (DynamicColorIOS)       | Interactive foreground; on iOS it adapts to Increase Contrast |
 

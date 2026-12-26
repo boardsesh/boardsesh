@@ -1,19 +1,5 @@
 import { gql } from 'graphql-request';
 
-export const GET_FAVORITES = gql`
-  query Favorites($boardName: String!, $climbUuids: [String!]!, $angle: Int!) {
-    favorites(boardName: $boardName, climbUuids: $climbUuids, angle: $angle)
-  }
-`;
-
-export const TOGGLE_FAVORITE = gql`
-  mutation ToggleFavorite($input: ToggleFavoriteInput!) {
-    toggleFavorite(input: $input) {
-      favorited
-    }
-  }
-`;
-
 /** The two one-way writes. A repeat of either changes nothing, so a lost answer can be asked for again. */
 export const ADD_FAVORITE = gql`
   mutation AddFavorite($input: AddFavoriteInput!) {
@@ -31,34 +17,6 @@ export type AddFavoriteMutationVariables = { input: { boardName: string; climbUu
 export type AddFavoriteMutationResponse = { addFavorite: boolean };
 export type RemoveFavoriteMutationVariables = { input: { boardName: string; climbUuid: string } };
 export type RemoveFavoriteMutationResponse = { removeFavorite: boolean };
-
-// Type for the favorites query variables
-export type FavoritesQueryVariables = {
-  boardName: string;
-  climbUuids: string[];
-  angle: number;
-};
-
-// Type for the favorites query response
-export type FavoritesQueryResponse = {
-  favorites: string[];
-};
-
-// Type for the toggle favorite mutation variables
-export type ToggleFavoriteMutationVariables = {
-  input: {
-    boardName: string;
-    climbUuid: string;
-    angle: number;
-  };
-};
-
-// Type for the toggle favorite mutation response
-export type ToggleFavoriteMutationResponse = {
-  toggleFavorite: {
-    favorited: boolean;
-  };
-};
 
 // Get user favorites counts per board
 export const GET_USER_FAVORITES_COUNTS = gql`

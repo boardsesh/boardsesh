@@ -29,14 +29,14 @@ describe('createInvalidationBatch', () => {
     const batch = createInvalidationBatch(client);
 
     batch.add([['logbook'], ['searchClimbs']]);
-    batch.add([['favoriteStatus'], ['searchClimbs']]);
+    batch.add([['playlist'], ['searchClimbs']]);
     batch.add([['logbook']]);
     batch.flush();
 
     expect(invalidateQueries.mock.calls).toEqual([
       [{ queryKey: ['logbook'] }],
       [{ queryKey: ['searchClimbs'] }],
-      [{ queryKey: ['favoriteStatus'] }],
+      [{ queryKey: ['playlist'] }],
     ]);
   });
 

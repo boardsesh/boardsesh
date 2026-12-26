@@ -10,7 +10,7 @@ import { resolvePlaylistEmojiIcon } from './playlist-icon';
 
 export type PlaylistCoverProps = {
   /**
-   * The playlist's uuid (`smart:LIKED_CLIMBS` for a smart list). A grey or
+   * The playlist's uuid (`smart:FIVE_STARS` for a smart list). A grey or
    * missing colour takes a palette colour picked by it, so a playlist keeps its
    * colour from one visit to the next.
    */

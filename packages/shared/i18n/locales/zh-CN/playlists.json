@@ -180,8 +180,12 @@
     },
     "smart": {
       "fiveStars": {
-        "title": "五星线路",
-        "description": "你评为五星的线路。"
+        "title": "喜欢的线路",
+        "description": "你给了五星的线路。",
+        "empty": {
+          "title": "还没有喜欢的线路",
+          "supporting": "记录线路时给它五星，它就会出现在这里。"
+        }
       },
       "mostRepeated": {
         "title": "复攀最多",
@@ -190,14 +194,6 @@
       "projects": {
         "title": "你正在磕的线",
         "description": "你已记录尝试但尚未完攀的线路。"
-      },
-      "likedClimbs": {
-        "title": "已点赞线路",
-        "description": "所有你点过爱心的线路。",
-        "empty": {
-          "title": "还没有点赞",
-          "supporting": "在线路上点按爱心，即可收藏到这里。"
-        }
       },
       "climbLater": {
         "title": "稍后攀爬",

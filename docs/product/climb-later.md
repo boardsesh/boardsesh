@@ -65,7 +65,9 @@ Schema in `packages/shared-schema/src/schema/climb-later.ts`. All of it needs a 
 
 **A clear deletes real favorites, years of them for some climbers.** So the count in its confirm is the server's, and the server decides which climbs are sent. `savedBefore` is the save time of the newest climb counted. A climb whose newest row is later stays whole, so nothing saved after the confirm opened can go. Climbs the list hides stay too, since no confirm counted them. The clear also sends the number the climber was told, as `confirmedCount`. When more climbs would go by then, because a send was logged in between or a save was still being written during the count, nothing is taken off, the answer is `confirmAgain`, and the app asks again with the new number. Fewer is fine. Without `confirmedCount` whatever is due goes.
 
-**One writer at a time.** Every write to a climber's favorites, the clear included, takes one lock for that climber (`lockSavedClimbs`). A clear and a removal both delete a climb's rows at several angles and under its duplicates, and could otherwise wait for each other until Postgres ended one of them.
+**One writer at a time.** Every save, removal and clear takes one lock for its climber (`lockSavedClimbs`). A clear and a removal both delete a climb's rows at several angles and under its duplicates, and could otherwise wait for each other until Postgres ended one of them.
+
+Two writers do without that lock, on purpose. The MoonBoard import (`packages/db/src/moonboard/lists.ts`) is one long transaction: with the lock, every tap of that climber would wait for its end. Deleting a climb (`climb-cleanup.ts`) takes it off everyone's list, and would need the lock of each of them. The price: a tap on a climb the import has just written waits until the import commits, and that climber's other taps wait behind it. A tap at another angle can add a second row for the climb, which the next removal takes off too. Rare, and accepted.
 
 **There is no limit.** The list replaced a store that held 5,000 saves. Nothing a climber hearted is refused, hidden or cut off. What long lists cost is under [What it costs](#what-it-costs).
 
@@ -135,15 +137,15 @@ Only the climber, whatever their profile privacy. `smartPlaylist` and `playlistS
 
 ## The list in the app
 
-Climb later is a smart list, on the same screen as Liked Climbs. Three ways in: a tile on Discover, "Climb later (3)" in the Climbs list's ⋯, and See all under [Home's Climb later](../mobile/screens/02-home.md#climb-later), which shows the last three. All come from the phone's own list, and all are hidden when signed out and on a server without Climb later. With climbs in it, the tile comes first, ahead of saved playlists. With nothing saved, Home shows nothing, the ⋯ row loses its number, and the tile is the first of the empty smart lists, which only fill the first four places. When the server's counts were drawn before the phone knew its saves, the empty tile stays away until the grid is drawn again: coming in first would push Projects out. Link to it with `smartPlaylistHref('CLIMB_LATER', source)`.
+Climb later is a smart list, on the same screen as Liked Climbs and Projects. A link to `LIKED_CLIMBS`, the old hearts, opens it (`smartPlaylistByType`). The list called Liked Climbs now is `FIVE_STARS`: the climbs the climber gave five stars when logging them. No page draws both under that name, because `LIKED_CLIMBS` has no title of its own any more and the server's count of it makes no tile. Three ways in: a tile on Discover, "Climb later (3)" in the Climbs list's ⋯, and See all under [Home's Climb later](../mobile/screens/02-home.md#climb-later), which shows the last three. All come from the phone's own list, and all are hidden when signed out and on a server without Climb later. With climbs in it, the tile comes first, ahead of saved playlists. With nothing saved, Home shows nothing, the ⋯ row loses its number, and the tile is the first of the empty smart lists, which only fill the first four places. When the server's counts were drawn before the phone knew its saves, the empty tile stays away until the grid is drawn again: coming in first would push Projects out. Link to it with `smartPlaylistHref('CLIMB_LATER', source)`.
 
 A link opens the reader's own list, whoever sent it. Signed out it asks to sign in, and on a server without Climb later it says there is no such list.
 
-**Order and filters.** "Recently saved" first, every board, with the sorts, filters and "Fits my board" chip of Liked Climbs.
+**Order and filters.** "Recently saved" first, every board, with the sorts, filters and "Fits my board" chip of the other lists. The filter sheet leaves Climb later out of Collection here, because every climb on the list passes it. A sort the climber had picked on the old liked list is copied here once, at the first launch (`migrateLikedListSort` in `settings/migrations.ts`); one already picked on Climb later wins.
 
 **Sent climbs stay in their place.** The row says "Sent" with a check, and a send changes nothing else about it. The mark is on the text, not on the board art, and a screen reader reads the word. The counts on Discover's tile and in the Climbs ⋯ include sent climbs, because they are the number of rows the list opens with. Home shows the last three that are not sent, and nothing when every climb is.
 
-**Angle** (`saved-climb-view.ts`). A climb that fits the board the climber is on opens at that board's angle, so a tick is logged right. Any other opens at the angle it was saved at. The row names the board when it is another one, and the saved angle when it differs from the one the climb opens at. When the grade is from yet another angle, the row's "set at" marker says so. The request always carries the active board, with or without a filter, because the server grades that board type's climbs at the wall's angle.
+**Angle** (`saved-climb-view.ts`). A climb that fits the board the climber is on opens at that board's angle, so a tick is logged right. Any other opens at the angle it was saved at. The row names the board when it is another one, and the saved angle when it differs from the one the climb opens at. The line reads "Sent · Saved at 40° · MoonBoard": the board's name is the longest part and goes last, so on a narrow phone it is cut first. In German and Spanish the words before it can be cut too, so there the angle comes before them ("Bei 40° gespeichert"). When the grade is from yet another angle, the row's "set at" marker says so. The request always carries the active board, with or without a filter, because the server grades that board type's climbs at the wall's angle.
 
 **Tapping and swiping.** Rows of other boards are live here, not dimmed. A climb on another board plays with the saved climbs of that board type.
 
@@ -171,6 +173,15 @@ The Climbs list with Collection set to Climb later is a search, so it is read ag
 **With no signal** the list comes from SQLite (`get-climb-later-list-local.ts`), with the same sorts and filters. Saves whose climb is not on the phone are counted in a line above the rows, and an empty page then says the climbs are not on this phone. It never says nothing is saved.
 
 **Empty states.** Nothing saved and nothing on this phone are two different texts. "Nothing saved" says where to save from: a beta video or someone's send.
+
+## On climb rows, in filters and in workouts
+
+Climb later took the place of the heart (#6002). What a phone stored with the heart keeps working, because only the words changed.
+
+- **Rows of the Climbs list** show a bookmark beside the grade on a climb that is on the list. `SavedForLaterGlyph` in `ClimbListItemContent.tsx` looks its own climb up in `climbLaterStore` by board and uuid, so nothing is asked for the rows on screen, and a save draws one icon again and no row.
+- **The Collection filter** on Climbs has Climb later where Liked was: in the sheet, on its chip, and in the summary. It is still `onlyFavorited` in a filter and `liked` as a chip's value. A recent search is stored with its words, so `recentFiltersForBoard` words one with `onlyFavorited` again when it is read. The sheet's three segments share one row, so there it is the short `climbLater.rail`.
+- **A workout block** can fill from Climb later. The stored bias is still `liked` ([Workout stages](workout-stages.md#climbs-youve-tried-sent-or-saved)).
+- **A MoonBoard import** puts MoonBoard's favorites on Climb later, and its last page links there.
 
 ## On a video
 
@@ -201,7 +212,7 @@ Every climb's hold menu and ⋯ has "Save to Climb later", or "Remove from Climb
 
 **See list** goes through `useGoToClimbLaterList()`, wherever it is offered. From the tabs it pushes the list, with Discover under it for Back. From a page that lies over the tabs, like a profile opened by a notification, it goes back to the tabs, because a push would put a second set of tabs on that page. On the list itself it does nothing. A player or a video that covers the tabs has to be left first, by its own way out.
 
-**In the menu's order** the row sits above the playlist row. In the MiniPlayer's ⋯ it is the first of the three that draw as icons side by side.
+**In the menu's order** the row sits above the playlist row. In the MiniPlayer's ⋯ it is the first of the three that draw as icons side by side on iOS. The full words do not fit under an icon, so there it says "Climb later" under an outline or filled bookmark, with the full action set as its accessibility label and the selected trait once saved (`palette` in `AppMenu.types.ts`). iOS puts both in the accessibility tree of the open menu, read there in English, German and French. Nobody has listened to it with VoiceOver yet. Every other menu, the player's own ⋯ included, draws it full width with the full words.
 
 **Counting.** `source` is `player` from the player, both its bookmark and its ⋯, and from the MiniPlayer's bookmark. It is `climb_menu` from every other menu.
 
@@ -307,7 +318,7 @@ Known limits:
 - A session or logbook does not say that a climb is another setter's draft, so its row has a bookmark. The save is kept, but the list never shows it.
 - A phone whose clock runs fast dates its own saves too late. When such a climb is taken off on another phone, before this one has pulled its own save back, it stays on this phone's list until it is taken off here. Dropping it whatever its time would also drop a climb that was just saved again, for as long as the server holds new rows back.
 - A pull that reads the server just before a tap is written there, and lands just after the phone has noted the answer, shows the older state until the next pull. With a save at another angle, the phone can have two rows for the climb until one is taken off, and shows the newer one's angle and time. When the climb was taken off on another phone in that same moment, it stays on this one until it is taken off here.
-- When the app is restarted between taking a climb off with no signal and saving it again, this phone shows its own angle and time for it. The server keeps the ones it had.
+- With no signal, a restart of the app anywhere between taking a climb off and saving it again can leave this phone showing its own angle and time for it, until everything is downloaded afresh. That includes a restart after the climb was already saved again once, and then taken off once more. The server keeps the angle and time it had. No save is lost.
 - When only the outbox half of a tick could be written, the climb is not marked sent until the next pull brings the tick.
 - A climb deleted on the server can stay on Home while the app runs: Home asks for nothing as long as this phone or the list's cached pages have it. Opening the list, or the next sync of a downloaded board, takes it off.
 - A climb saved only under a duplicate's uuid is on the list, but not in the Climbs list with Collection set to Climb later. That search looks for favorites of the very climb it shows, on the server and on the phone.

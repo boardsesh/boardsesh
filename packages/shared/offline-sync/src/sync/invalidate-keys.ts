@@ -92,11 +92,9 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
   playlist_climbs: [['userPlaylists'], ['playlistClimbs'], ['playlist']],
   user_playlist_pins: [['userPlaylists'], ['playlist']],
 
-  // ['searchClimbs'] / ['infiniteSearchClimbs'] — the heart on each list row.
-  // ['searchClimbsCount'] — the Liked collection's filtered result count.
-  // ['favoriteStatus'] — the per-climb heart, which must refetch AFTER a queued
-  //   favorite lands: the optimistic write at enqueue time can otherwise be
-  //   overwritten by a network refetch that raced the drain.
+  // ['searchClimbs'] / ['infiniteSearchClimbs'] — the climbs a search narrowed to
+  //   Climb later finds.
+  // ['searchClimbsCount'] — that search's result count.
   // ['smartPlaylist', 'CLIMB_LATER'] / ['smartPlaylist', 'LIKED_CLIMBS'] /
   //   ['mySmartPlaylistCounts'] — the Climb later list, under both its names, and
   //   its library-card count, which must drop a climb taken off it once the write
@@ -109,7 +107,6 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
     ['searchClimbs'],
     ['infiniteSearchClimbs'],
     ['searchClimbsCount'],
-    ['favoriteStatus'],
     ['localTicks', 'climbLater'],
     ['smartPlaylist', 'CLIMB_LATER'],
     ['smartPlaylist', 'LIKED_CLIMBS'],

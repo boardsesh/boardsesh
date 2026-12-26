@@ -14,7 +14,7 @@ function menu(args: Partial<ClimbMenuArgs> = {}, state: Partial<ClimbMenuState> 
     { climb, boardConfig: kilter, isAuthenticated: false, ...args },
     {
       t: ((key: string) => key) as unknown as TFunction<'climbs'>,
-      actionColors: { success: 'green', favorite: 'pink', accent: 'purple' } as ClimbMenuState['actionColors'],
+      actionColors: { success: 'green', accent: 'purple' } as ClimbMenuState['actionColors'],
       activeClimbUuid: null,
       wallArchived: false,
       moderationEnabled: true,
@@ -29,7 +29,7 @@ const ids = (...input: Parameters<typeof menu>) => menu(...input).map((item) => 
 
 describe('buildClimbMenuItems', () => {
   it('offers the universal rows for a plain climb, and never a Preview', () => {
-    expect(ids()).toEqual(['playNext', 'queue', 'playlist', 'favorite', 'tick', 'fork', 'share']);
+    expect(ids()).toEqual(['playNext', 'queue', 'playlist', 'tick', 'fork', 'share']);
     // An archived wall keeps its climbs readable but takes no new climb.
     expect(ids({}, { wallArchived: true })).not.toContain('fork');
   });
@@ -75,26 +75,10 @@ describe('buildClimbMenuItems', () => {
     expect(ids()).not.toContain('openInApp');
   });
 
-  it('labels a caller-owned favourite by the way it goes', () => {
-    const favorite = (isFavorited: boolean) =>
-      menu({ favoriteControl: { isFavorited, onToggle: vi.fn() } }).find((item) => item.id === 'favorite');
-    expect(favorite(true)).toMatchObject({
-      title: 'session:playView.actionBar.removeFavoriteAria',
-      icon: 'favorite.fill',
-    });
-    expect(favorite(false)).toMatchObject({ title: 'session:playView.actionBar.addFavoriteAria', icon: 'favorite' });
-  });
-
-  it("names a list menu's favourite by what it knows", () => {
-    const favorite = (isFavorited?: boolean) => menu({}, { isFavorited }).find((item) => item.id === 'favorite');
-    // A favourite the store holds is certain, so the row says it removes it.
-    expect(favorite(true)).toMatchObject({
-      title: 'session:playView.actionBar.removeFavoriteAria',
-      icon: 'favorite.fill',
-    });
-    // A miss may only mean the status hasn't loaded: the label stays neutral.
-    expect(favorite(false)).toMatchObject({ title: 'mobile.climbRow.toggleFavorite', icon: 'favorite' });
-    expect(favorite(undefined)).toMatchObject({ title: 'mobile.climbRow.toggleFavorite', icon: 'favorite' });
+  it('keeps a climb with the one Climb later row', () => {
+    const rows = menu({ isAuthenticated: true }, { isSavedForLater: false });
+    expect(rows.filter((item) => item.icon === 'save').map((item) => item.id)).toEqual(['climbLater']);
+    expect(rows.map((item) => item.icon)).not.toContain('favorite');
   });
 
   it('dispatches the id of the row that was chosen', () => {

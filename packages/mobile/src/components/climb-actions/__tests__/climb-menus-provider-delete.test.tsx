@@ -52,9 +52,7 @@ vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => io.conf
 vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: io.showToast }) }));
 vi.mock('../../../lib/graphql/offline-request', () => ({ offlineAwareRequest: vi.fn() }));
 vi.mock('../../../db', () => ({ getDatabaseHandle: () => null }));
-vi.mock('../../../db/queries/get-favorite-status-local', () => ({ getPendingFavoriteOverridesLocal: vi.fn() }));
 vi.mock('../../../hooks/use-privacy-scoped-state', () => ({ usePrivacyScopedState: useState }));
-vi.mock('../../../hooks/use-is-climb-favorited', () => ({ useIsClimbFavorited: () => false }));
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: vi.fn() }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('expo-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -91,16 +89,11 @@ vi.mock('../../../providers/queue-provider', () => ({
   useIsSharedSession: () => false,
 }));
 vi.mock('../../../providers/theme-provider', () => ({
-  useTheme: () => ({ actionColors: { success: '#0a0', favorite: '#f00', accent: '#00f' } }),
-}));
-vi.mock('../../../lib/graphql/hooks', () => ({
-  useToggleFavorite: () => ({ mutate: vi.fn() }),
-  useFavoriteStatus: () => ({ data: false }),
+  useTheme: () => ({ actionColors: { success: '#0a0', accent: '#00f' } }),
 }));
 vi.mock('../../../hooks/use-share-climb', () => ({ useShareClimb: () => vi.fn(async () => {}) }));
 vi.mock('../../../hooks/use-climb-later-taps', () => ({ useClimbLaterTaps: () => climbLaterTaps }));
 vi.mock('../../../lib/analytics', () => ({ track: vi.fn() }));
-vi.mock('../../../lib/ble/bluetooth-status-store', () => ({ useBluetoothConnectedStatus: () => false }));
 vi.mock('../../../lib/sentry', () => ({ captureToSentry: vi.fn() }));
 // Counts the command host's mounts: the executor mounts this hook only while a
 // selection runs, so the count tells the test the host really went away.
@@ -142,7 +135,7 @@ function renderRows(...targets: ClimbActionsTarget[]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const view = render(
     <QueryClientProvider client={client}>
-      <ClimbMenusProvider currentUserId="viewer" isAuthenticated activeBoardConfig={board}>
+      <ClimbMenusProvider currentUserId="viewer" isAuthenticated>
         {targets.map((target) => (
           <Row key={target.climb.uuid} target={target} />
         ))}

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { SmartPlaylistType } from '@boardsesh/graphql/operations/playlists';
 import { STORY_BOARDS } from '../../dev/fixtures/boards';
 import { StoryClimbArtObserverProvider, renderStoryClimbContent } from '../../dev/stories/StoryClimbRow';
-import { StoryPage, StoryPageLabel, useStoryArtReadiness } from '../../dev/stories/StoryPage';
+import { StoryPage, useStoryArtReadiness } from '../../dev/stories/StoryPage';
 import { StoryBoardFixtureContext, type StoryBoardPresentation } from '../../dev/stories/story-board-fixture';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useSmartPlaylistStoryTiles } from '../../dev/stories/use-smart-playlist-story-tiles';
@@ -53,7 +53,6 @@ function useStoryMenu(place: MenuPlace, isSavedForLater: SavedState): ClimbListR
         activeClimbUuid: null,
         wallArchived: false,
         moderationEnabled: true,
-        isFavorited: false,
         isSavedForLater,
         canReplay: false,
       },
@@ -135,7 +134,7 @@ function ClimbRowsStory({ onReady, onError, menu, toast }: MenuStoryProps) {
 /** Long enough to photograph; the app's own toast with a button stays five seconds. */
 const STORY_TOAST_MS = 600_000;
 
-type ToastScene = 'saved' | 'removed' | 'failed' | 'full';
+type ToastScene = 'saved' | 'removed' | 'failed';
 
 function ToastStory({ scene, ...controls }: StoryRenderControls & { scene: ToastScene }) {
   const { t } = useTranslation('common');
@@ -143,21 +142,16 @@ function ToastStory({ scene, ...controls }: StoryRenderControls & { scene: Toast
     saved: { message: t('climbLater.savedTo'), variant: 'success', actionLabel: t('climbLater.seeList') },
     removed: { message: t('climbLater.removedFrom'), variant: 'success', actionLabel: t('climbLater.undo') },
     failed: { message: t('climbLater.errors.failed'), variant: 'error' },
-    full: { message: t('climbLater.errors.full'), variant: 'error' },
   };
   return <ClimbRowsStory {...controls} toast={toasts[scene]} />;
 }
 
-const NEW_ACCOUNT_BEFORE: readonly SmartPlaylistType[] = ['LIKED_CLIMBS', 'FIVE_STARS', 'CREATED_CLIMBS', 'PROJECTS'];
-const NEW_ACCOUNT_AFTER: readonly SmartPlaylistType[] = ['CLIMB_LATER', ...NEW_ACCOUNT_BEFORE.slice(0, 3)];
+const NEW_ACCOUNT: readonly SmartPlaylistType[] = ['CLIMB_LATER', 'FIVE_STARS', 'CREATED_CLIMBS', 'PROJECTS'];
 
 function DiscoverTilesStory() {
   return (
     <StoryPage ground="plain">
-      <StoryPageLabel>Before</StoryPageLabel>
-      <DiscoverQuickGrid tiles={useSmartPlaylistStoryTiles(NEW_ACCOUNT_BEFORE)} />
-      <StoryPageLabel>After</StoryPageLabel>
-      <DiscoverQuickGrid tiles={useSmartPlaylistStoryTiles(NEW_ACCOUNT_AFTER)} />
+      <DiscoverQuickGrid tiles={useSmartPlaylistStoryTiles(NEW_ACCOUNT)} />
     </StoryPage>
   );
 }
@@ -209,13 +203,8 @@ const stories: StoryModule = {
       name: 'The save was lost',
       render: (controls) => <ToastStory {...controls} scene="failed" />,
     },
-    'toast-full': {
-      ...page,
-      name: 'The list is full',
-      render: (controls) => <ToastStory {...controls} scene="full" />,
-    },
     'discover-tile': {
-      name: 'Discover for a new account, before and after',
+      name: 'Discover for a new account',
       layout: 'fullscreen',
       tab: 'discover',
       render: () => <DiscoverTilesStory />,

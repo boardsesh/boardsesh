@@ -316,10 +316,10 @@ describe('getActiveFilterTokens', () => {
     expect(patchFilters).toHaveBeenCalledWith({ onlyRatedByMe: undefined });
   });
 
-  it('gives the Liked collection a token that clears only onlyFavorited (#6002)', () => {
+  it('gives the Climb later collection a token that clears only onlyFavorited (#6002)', () => {
     const { tokens, patchFilters } = build({ ...DEFAULT_FILTERS, onlyFavorited: true });
     const liked = tokens.find((token) => token.key === 'liked');
-    expect(liked?.label).toBe('mobile.filter.collection.liked');
+    expect(liked?.label).toBe('common:climbLater.title');
     liked?.clear();
     expect(patchFilters).toHaveBeenCalledWith({ onlyFavorited: undefined });
   });

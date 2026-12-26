@@ -95,7 +95,7 @@ const LogbookTickSubtitleLeaf = memo(function LogbookTickSubtitleLeaf(props: Cli
 const NoLeaf = () => null;
 
 /**
- * The session tick row hides the ascent status, favourite and playlist tags
+ * The session tick row hides the ascent status, Climb later bookmark and playlist tags
  * (its leading disc already says how it went), so those leaves draw nothing.
  * The thumbnail stays the live one: it reads no stats.
  */
@@ -103,6 +103,6 @@ export const LOGBOOK_TICK_ROW_LEAVES: ClimbRowLeaves = {
   Grade: LogbookTickGradeLeaf,
   Subtitle: LogbookTickSubtitleLeaf,
   AscentStatus: NoLeaf,
-  Favorite: NoLeaf,
+  SavedForLater: NoLeaf,
   PlaylistChips: NoLeaf,
 };

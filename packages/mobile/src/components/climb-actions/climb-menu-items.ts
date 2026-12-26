@@ -29,7 +29,6 @@ export type ClimbMenuArgs = Pick<
   | 'onOpenViewOptions'
   | 'mirrorControl'
   | 'onOpenAngle'
-  | 'favoriteControl'
 >;
 
 export type ClimbMenuState = {
@@ -38,7 +37,6 @@ export type ClimbMenuState = {
   activeClimbUuid: string | null | undefined;
   wallArchived: boolean;
   moderationEnabled: boolean;
-  isFavorited?: boolean;
   /** Whether the climb is on the Climb later list. Null while that is not known, which hides the row. */
   isSavedForLater: boolean | null;
   /** The menu is for a History slot that Replay from here can step back to. */
@@ -79,7 +77,6 @@ export function buildClimbMenuItems(
     onOpenViewOptions,
     mirrorControl,
     onOpenAngle,
-    favoriteControl,
   } = args;
   const { t, actionColors, activeClimbUuid, wallArchived, moderationEnabled, isSavedForLater, canReplay } = state;
   if (!climb || !boardConfig) {
@@ -87,9 +84,7 @@ export function buildClimbMenuItems(
   }
 
   const { boardName } = boardConfig;
-  const { success: successColor, favorite: favoriteColor, accent: accentColor } = actionColors;
-  // A caller-owned favourite (the player's heart) knows its state for certain.
-  const isFavorited = favoriteControl ? favoriteControl.isFavorited : state.isFavorited;
+  const { success: successColor, accent: accentColor } = actionColors;
   // Fork drops into the create-climb editor, so it only appears on boards that
   // can have climbs set on them, and never on an archived wall (the server
   // refuses every edit and new climb there).
@@ -139,21 +134,6 @@ export function buildClimbMenuItems(
     push('climbLater', t('common:climbLater.save'), 'save', accentColor);
   }
   push('playlist', t('actions.playlist.popover.title'), 'playlist', accentColor);
-  // The label says which way the row goes, for a screen reader as much as for
-  // sight. A caller-owned favourite knows both ways. A menu's own read is sure
-  // only of a favourite: the store holds favourites, so a miss can also mean the
-  // climb's status hasn't loaded, and that row keeps the neutral label.
-  const resolveFavoriteLabel = () => {
-    if (isFavorited) {
-      return t('session:playView.actionBar.removeFavoriteAria');
-    }
-    if (favoriteControl) {
-      return t('session:playView.actionBar.addFavoriteAria');
-    }
-    return t('mobile.climbRow.toggleFavorite');
-  };
-  const favoriteLabel = resolveFavoriteLabel();
-  push('favorite', favoriteLabel, isFavorited ? 'favorite.fill' : 'favorite', favoriteColor);
   push('tick', t('mobile.climbActions.tick'), 'tick', successColor);
   if (onEditEntry) {
     push('editEntry', t('mobile.climbActions.editEntry'), 'edit', accentColor);

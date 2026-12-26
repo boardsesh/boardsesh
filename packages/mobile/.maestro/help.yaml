@@ -378,7 +378,7 @@ name: help screenshots
 - takeScreenshot: 15-board-lighting
 
 # Climb actions — the first climb row lifted above the dimmed list, with its
-# menu under it: Play next, Play last, add to playlist, favourite, log a tick,
+# menu under it: Play next, Play last, add to playlist, Climb later, log a tick,
 # share, and the rest. The most-missed interaction in the app, which is why the
 # help pages teach it and why it needed the param above. Two settles: the list
 # has to have real rows before the menu opens over them, and the menu animates in.

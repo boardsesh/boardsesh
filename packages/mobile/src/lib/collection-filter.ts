@@ -2,14 +2,16 @@ import { applyStatusChange, type ClimbFilterState } from '@boardsesh/climb-filte
 
 // "Collection" is a single-select over two mutually exclusive pools of a
 // climber's own climbs: unpublished My drafts (`status='drafts'`) and the climbs
-// they hearted, Liked (`onlyFavorited`, #6002). Both are auth-only, so they are
-// offered only when signed in. Benchmarks (Verified on Kilter) used to be a third
+// on their Climb later list (`onlyFavorited`, called `liked` here, #6002). The
+// field keeps its old name because recent filters on the phone hold it and an
+// older bundle reads it. Both are auth-only, so they are offered only when
+// signed in. Benchmarks (Verified on Kilter) used to be a third
 // option; it is its own switch now, so it combines with either (#2493).
 export const COLLECTION_VALUES = ['any', 'drafts', 'liked'] as const;
 export type CollectionFilter = (typeof COLLECTION_VALUES)[number];
 
 /**
- * The Collection values a chip menu offers. My drafts and Liked need a signed-in
+ * The Collection values a chip menu offers. My drafts and Climb later need a signed-in
  * user, except a spray wall's drafts, which its builder may see signed out. Same
  * rule as the filter sheet's Collection segment.
  */
@@ -36,6 +38,17 @@ export function visibleCollectionValues(options: {
  */
 export function offersBenchmarksFilter(isSprayWall: boolean, active: boolean): boolean {
   return !isSprayWall || active;
+}
+
+/**
+ * The options as segments of one row: three share it, so Climb later takes its
+ * short name there ("Plus tard"). A menu and the chips have room for the full one.
+ */
+export function collectionSegments<Option extends { key: CollectionFilter; label: string }>(
+  options: readonly Option[],
+  climbLaterShortName: string,
+): Option[] {
+  return options.map((option) => (option.key === 'liked' ? { ...option, label: climbLaterShortName } : option));
 }
 
 /** The options that need an account; hidden from the picker when signed out. */

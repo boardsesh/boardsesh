@@ -30,8 +30,8 @@ function getStorage(): CountStorage | null {
   return storage;
 }
 
-function countShown(change: 1 | -1): void {
-  shownThisRun += change;
+function countShown(): void {
+  shownThisRun += 1;
   try {
     getStorage()?.set(SHOWN_KEY, shownThisRun);
   } catch {
@@ -42,7 +42,7 @@ function countShown(change: 1 | -1): void {
 export type BookmarkToast = {
   /** The save is safe: the toast is used up. */
   count: () => void;
-  /** The save was lost, now or after it was counted: the next save gets the toast. */
+  /** The save was lost: the next save gets the toast. */
   giveBack: () => void;
 };
 
@@ -57,23 +57,23 @@ export function takeBookmarkToast(): BookmarkToast | null {
     return null;
   }
   waiting += 1;
-  let state: 'waiting' | 'counted' | 'given back' = 'waiting';
+  let isWaiting = true;
+  /** One answer per toast. */
+  const settle = (): boolean => {
+    if (!isWaiting) {
+      return false;
+    }
+    isWaiting = false;
+    waiting -= 1;
+    return true;
+  };
   return {
     count: () => {
-      if (state === 'waiting') {
-        state = 'counted';
-        waiting -= 1;
-        countShown(1);
+      if (settle()) {
+        countShown();
       }
     },
-    giveBack: () => {
-      if (state === 'waiting') {
-        waiting -= 1;
-      } else if (state === 'counted') {
-        countShown(-1);
-      }
-      state = 'given back';
-    },
+    giveBack: () => void settle(),
   };
 }
 

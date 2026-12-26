@@ -451,8 +451,7 @@
       "popularity": "热度",
       "collection": {
         "label": "收藏集",
-        "any": "不限",
-        "liked": "已点赞"
+        "any": "不限"
       },
       "pinChip": "将{{name}}固定到顶行",
       "unpinChip": "取消将{{name}}固定到顶行",
@@ -480,7 +479,6 @@
         "name": "名称",
         "popular": "热门",
         "creation": "最新",
-        "recentlyLiked": "最近点赞",
         "recentlySaved": "最近保存",
         "recentlyClimbed": "最近攀爬",
         "mostTries": "尝试最多",
@@ -636,8 +634,6 @@
       "rangeHoldHint": "长按，以所选角度划定范围"
     },
     "climbRow": {
-      "toggleFavorite": "切换收藏",
-      "favorited": "已收藏",
       "share": "分享线路",
       "moreActions": "更多操作",
       "projectFallback": "磕线中",

@@ -764,7 +764,7 @@ every prop the playlist passes:
 
 - `sections` hides rows. A playlist hides Recent, the Collection's My drafts option, Other angles,
   and the Setters, Hold types and Board region rows. With no active board it also hides Your
-  progress, Liked, Following and Beta videos, whose filters pass only active-board climbs.
+  progress, Climb later, Following and Beta videos, whose filters pass only active-board climbs.
   A hidden option still shows while it is the value in force, so it can be undone.
   With all three picker rows hidden, the sheet also skips the hold prewarm and the setter /
   hold / zone handoff listeners.

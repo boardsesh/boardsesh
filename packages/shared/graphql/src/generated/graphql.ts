@@ -21937,23 +21937,6 @@ export type CreateSessionMutation = {
   };
 };
 
-export type FavoritesQueryVariables = Exact<{
-  boardName: Scalars['String']['input'];
-  climbUuids: Array<Scalars['String']['input']> | Scalars['String']['input'];
-  angle: Scalars['Int']['input'];
-}>;
-
-export type FavoritesQuery = { __typename?: 'Query'; favorites: Array<string> };
-
-export type ToggleFavoriteMutationVariables = Exact<{
-  input: ToggleFavoriteInput;
-}>;
-
-export type ToggleFavoriteMutation = {
-  __typename?: 'Mutation';
-  toggleFavorite: { __typename?: 'ToggleFavoriteResult'; favorited: boolean };
-};
-
 export type AddFavoriteMutationVariables = Exact<{
   input: AddFavoriteInput;
 }>;
@@ -32897,105 +32880,6 @@ export const CreateSessionDocument = {
     },
   ],
 } as unknown as DocumentNode<CreateSessionMutation, CreateSessionMutationVariables>;
-export const FavoritesDocument = {
-  kind: 'Document',
-  definitions: [
-    {
-      kind: 'OperationDefinition',
-      operation: 'query',
-      name: { kind: 'Name', value: 'Favorites' },
-      variableDefinitions: [
-        {
-          kind: 'VariableDefinition',
-          variable: { kind: 'Variable', name: { kind: 'Name', value: 'boardName' } },
-          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
-        },
-        {
-          kind: 'VariableDefinition',
-          variable: { kind: 'Variable', name: { kind: 'Name', value: 'climbUuids' } },
-          type: {
-            kind: 'NonNullType',
-            type: {
-              kind: 'ListType',
-              type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
-            },
-          },
-        },
-        {
-          kind: 'VariableDefinition',
-          variable: { kind: 'Variable', name: { kind: 'Name', value: 'angle' } },
-          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } } },
-        },
-      ],
-      selectionSet: {
-        kind: 'SelectionSet',
-        selections: [
-          {
-            kind: 'Field',
-            name: { kind: 'Name', value: 'favorites' },
-            arguments: [
-              {
-                kind: 'Argument',
-                name: { kind: 'Name', value: 'boardName' },
-                value: { kind: 'Variable', name: { kind: 'Name', value: 'boardName' } },
-              },
-              {
-                kind: 'Argument',
-                name: { kind: 'Name', value: 'climbUuids' },
-                value: { kind: 'Variable', name: { kind: 'Name', value: 'climbUuids' } },
-              },
-              {
-                kind: 'Argument',
-                name: { kind: 'Name', value: 'angle' },
-                value: { kind: 'Variable', name: { kind: 'Name', value: 'angle' } },
-              },
-            ],
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<FavoritesQuery, FavoritesQueryVariables>;
-export const ToggleFavoriteDocument = {
-  kind: 'Document',
-  definitions: [
-    {
-      kind: 'OperationDefinition',
-      operation: 'mutation',
-      name: { kind: 'Name', value: 'ToggleFavorite' },
-      variableDefinitions: [
-        {
-          kind: 'VariableDefinition',
-          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
-          type: {
-            kind: 'NonNullType',
-            type: { kind: 'NamedType', name: { kind: 'Name', value: 'ToggleFavoriteInput' } },
-          },
-        },
-      ],
-      selectionSet: {
-        kind: 'SelectionSet',
-        selections: [
-          {
-            kind: 'Field',
-            name: { kind: 'Name', value: 'toggleFavorite' },
-            arguments: [
-              {
-                kind: 'Argument',
-                name: { kind: 'Name', value: 'input' },
-                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
-              },
-            ],
-            selectionSet: {
-              kind: 'SelectionSet',
-              selections: [{ kind: 'Field', name: { kind: 'Name', value: 'favorited' } }],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<ToggleFavoriteMutation, ToggleFavoriteMutationVariables>;
 export const AddFavoriteDocument = {
   kind: 'Document',
   definitions: [

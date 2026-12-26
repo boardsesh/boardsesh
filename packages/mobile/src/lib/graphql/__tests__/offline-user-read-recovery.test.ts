@@ -36,25 +36,16 @@ describe('offline user read recovery', () => {
     expect(client.getQueryData(['logbook', 'tension', 'accumulated'])).toEqual([{ uuid: 'server', upvotes: 8 }]);
   });
 
-  it('refreshes query caches and state-based playlist and favorite readers once', () => {
+  it('refreshes query caches and state-based playlist readers once', () => {
     const playlistEpoch = getUserReadRefreshEpoch('playlists');
-    const favoriteEpoch = getUserReadRefreshEpoch('favorites');
-    for (const root of [
-      'userPlaylists',
-      'playlist',
-      'playlistClimbs',
-      'playlistSetters',
-      'playlistsForClimb',
-      'favoriteStatus',
-    ]) {
+    for (const root of ['userPlaylists', 'playlist', 'playlistClimbs', 'playlistSetters', 'playlistsForClimb']) {
       client.setQueryData([root, 'example'], []);
     }
+    client.setQueryData(['smartPlaylist', 'CLIMB_LATER'], []);
     recordLocalUserRead('playlists', 'all');
     recordLocalUserRead('playlists', 'kilter');
-    recordLocalUserRead('favorites', 'kilter');
     onlineManager.setOnline(true);
     expect(getUserReadRefreshEpoch('playlists')).toBe(playlistEpoch + 1);
-    expect(getUserReadRefreshEpoch('favorites')).toBe(favoriteEpoch + 1);
     for (const query of client.getQueryCache().getAll()) {
       expect(query.state.isInvalidated).toBe(true);
     }

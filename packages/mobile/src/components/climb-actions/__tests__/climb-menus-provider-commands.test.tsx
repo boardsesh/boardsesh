@@ -30,21 +30,8 @@ vi.mock('../../AppMenu', () => ({
       ),
     ),
 }));
-vi.mock('@tanstack/react-query', async (importOriginal) => {
-  const original = await importOriginal<typeof import('@tanstack/react-query')>();
-  const client = new original.QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return { ...original, useQueryClient: () => client };
-});
-vi.mock('../../../lib/graphql/offline-request', () => ({
-  offlineAwareRequest: vi.fn(async () => ({ favorites: [] })),
-}));
-vi.mock('../../../db', () => ({ getDatabaseHandle: () => null }));
-vi.mock('../../../db/queries/get-favorite-status-local', () => ({
-  getPendingFavoriteOverridesLocal: vi.fn(async () => new Map<string, boolean>()),
-}));
 vi.mock('../../../lib/privacy/privacy-cache', () => ({ getCredentialGeneration: () => 0 }));
 vi.mock('../../../hooks/use-privacy-scoped-state', () => ({ usePrivacyScopedState: useState }));
-vi.mock('../../../hooks/use-is-climb-favorited', () => ({ useIsClimbFavorited: () => false }));
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: vi.fn() }));
 vi.mock('../../play-drawer/use-climb-change-lights', () => ({ isDrivingWall: () => false }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
@@ -76,16 +63,11 @@ vi.mock('../../../providers/queue-provider', () => ({
 }));
 vi.mock('../../../lib/climb-to-queue-item', () => ({ climbToQueueItem: (climb: unknown) => ({ uuid: 'qi', climb }) }));
 vi.mock('../../../providers/theme-provider', () => ({
-  useTheme: () => ({ actionColors: { success: '#0a0', favorite: '#f00', accent: '#00f' } }),
-}));
-vi.mock('../../../lib/graphql/hooks', () => ({
-  useToggleFavorite: () => ({ mutate: vi.fn() }),
-  useFavoriteStatus: () => ({ data: false }),
+  useTheme: () => ({ actionColors: { success: '#0a0', accent: '#00f' } }),
 }));
 vi.mock('../../../hooks/use-share-climb', () => ({ useShareClimb: () => vi.fn(async () => {}) }));
 vi.mock('../../../hooks/use-climb-later-taps', () => ({ useClimbLaterTaps: () => climbLaterTaps }));
 vi.mock('../../../lib/analytics', () => ({ track: vi.fn() }));
-vi.mock('../../../lib/ble/bluetooth-status-store', () => ({ useBluetoothConnectedStatus: () => false }));
 vi.mock('../../../lib/sentry', () => ({ captureToSentry: vi.fn() }));
 // Null for whoever can't post a video here.
 const posting = vi.hoisted(() => ({ now: null as { pick: (target: unknown) => void } | null }));
@@ -104,7 +86,7 @@ function Row({ target }: { target: ClimbActionsTarget }) {
 }
 function renderRow(target: ClimbActionsTarget) {
   return render(
-    <ClimbMenusProvider currentUserId="viewer" isAuthenticated activeBoardConfig={board}>
+    <ClimbMenusProvider currentUserId="viewer" isAuthenticated>
       <Row target={target} />
     </ClimbMenusProvider>,
   );

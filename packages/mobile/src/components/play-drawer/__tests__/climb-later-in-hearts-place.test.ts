@@ -61,7 +61,7 @@ describe('the default bar', () => {
 });
 
 describe('⋯', () => {
-  const items = (['climbLater', 'playlist', 'favorite', 'share'] as const).map((id): PlayDrawerMenuItem => ({
+  const items = (['climbLater', 'playlist', 'share'] as const).map((id): PlayDrawerMenuItem => ({
     id,
     title: id,
     icon: 'more',
@@ -74,7 +74,7 @@ describe('⋯', () => {
     visible: { ...DEFAULT_PLAYER_BUTTONS.visible, climbLater: false },
   };
 
-  it('has Climb later only while the bar has not, and never a Like', () => {
+  it('has Climb later only while the bar has not', () => {
     expect(menu({})).toEqual(['playlist']);
     expect(menu({ buttons: switchedOff })).toEqual(['climbLater', 'playlist']);
     expect(menu({ previousNext: true })).toEqual(['climbLater', 'playlist', 'share']);

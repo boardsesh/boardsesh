@@ -17,19 +17,13 @@ import {
 import type { AccessibilityActionEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { buildPlayDrawerMenuRows } from '../play-drawer/play-drawer-menu-rows';
-import {
-  boardConfigsMatch,
-  useDrawerHost,
-  type BoardConfig,
-  type ClimbActionsTarget,
-} from '../../providers/drawer-host-provider';
+import { useDrawerHost, type ClimbActionsTarget } from '../../providers/drawer-host-provider';
 import { useQueueData, useActiveClimbUuid } from '../../providers/queue-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { useClimbModerationEnabled } from '../../providers/feature-flags-provider';
 import { useSprayWallIsArchived } from '../../lib/spray/use-spray-wall-archive';
 import { useIsSavedForLater } from '../../hooks/use-climb-later-saves';
 import { climbLaterTargetOf } from '../../lib/climb-later/climb-later-target';
-import { useIsClimbFavorited } from '../../hooks/use-is-climb-favorited';
 import { reportHandledError } from '../../lib/error-reporting';
 import { getCredentialGeneration } from '../../lib/privacy/privacy-cache';
 import { usePrivacyScopedState } from '../../hooks/use-privacy-scoped-state';
@@ -44,15 +38,14 @@ import { LIST_GROUPS, ALL_BUTTONS_HIDDEN } from './climb-list-menu-options';
 type Selection = { target: ClimbActionsTarget; id: ClimbActionId; nonce: number; credentialGeneration: number };
 
 /**
- * The queue and board state a row's menu reads. It changes on every crew queue
- * edit, so it lives in a store, not in a context value: each row subscribes to
- * the one boolean it needs (is this climb on the wall, can this slot be
- * replayed, is this the stored board), and re-renders only when that flips.
+ * The queue state a row's menu reads. It changes on every crew queue edit,
+ * so it lives in a store, not in a context value: each row subscribes to the
+ * booleans it needs (is this climb on the wall, can this slot be replayed), and
+ * re-renders only when one flips.
  */
 type MenuQueueState = {
   activeClimbUuid: string | null | undefined;
   replayableSlots: ReadonlySet<string>;
-  activeBoardConfig: BoardConfig | null;
 };
 type MenuQueueStore = {
   getState: () => MenuQueueState;
@@ -107,13 +100,10 @@ function useMenuQueueFlag(store: MenuQueueStore | undefined, select: (state: Men
 export function ClimbMenusProvider({
   currentUserId,
   isAuthenticated,
-  activeBoardConfig = null,
   children,
 }: {
   currentUserId: string | null;
   isAuthenticated: boolean;
-  /** The stored active board: a menu on another board can't read its favourite. */
-  activeBoardConfig?: BoardConfig | null;
   children: ReactNode;
 }) {
   const [selection, setSelection] = usePrivacyScopedState<Selection>(null);
@@ -137,8 +127,8 @@ export function ClimbMenusProvider({
     return new Set(queue.slice(0, currentIndex).map((item) => item.uuid));
   }, [queue, currentClimbQueueItem, nowSlotMode]);
   const queueState = useMemo<MenuQueueState>(
-    () => ({ activeClimbUuid, replayableSlots, activeBoardConfig }),
-    [activeClimbUuid, replayableSlots, activeBoardConfig],
+    () => ({ activeClimbUuid, replayableSlots }),
+    [activeClimbUuid, replayableSlots],
   );
   const [queueStore] = useState(() => createMenuQueueStore(queueState));
   // Before paint, so a row never draws a menu one queue state behind.
@@ -297,7 +287,6 @@ function ClimbActionRunner({
     isAuthenticated,
     onSelectPlaylist: selectPlaylist,
     onAfterAction: onComplete,
-    resolveFavoriteOnAction: true,
     requestDeleteClimb,
     onTick: presenters ? () => openPresentedClimbAction(presenters, 'tick', target) : undefined,
     onAddBetaVideo: addBetaVideo(),
@@ -329,7 +318,6 @@ export function useClimbMenu(target: ClimbActionsTarget | null) {
   const { actionColors } = useTheme();
   const moderationEnabled = useClimbModerationEnabled();
   const wallArchived = useSprayWallIsArchived(target?.boardConfig.boardName, target?.boardConfig.layoutId ?? null);
-  const favorited = useIsClimbFavorited(target?.climb.uuid ?? '');
   const isSavedForLater = useIsSavedForLater(target && climbLaterTargetOf(target.climb, target.boardConfig));
   const queueStore = runtime?.queueStore;
   const climbUuid = target?.climb.uuid;
@@ -340,7 +328,6 @@ export function useClimbMenu(target: ClimbActionsTarget | null) {
     queueStore,
     (state) => !!queueItemUuid && state.replayableSlots.has(queueItemUuid),
   );
-  const onActiveBoard = useMenuQueueFlag(queueStore, (state) => boardConfigsMatch(board, state.activeBoardConfig));
   const currentUserId = runtime?.currentUserId ?? null;
   const isAuthenticated = runtime?.isAuthenticated ?? false;
   const execute = runtime?.execute;
@@ -356,7 +343,6 @@ export function useClimbMenu(target: ClimbActionsTarget | null) {
         activeClimbUuid: isActiveClimb ? target.climb.uuid : null,
         wallArchived,
         moderationEnabled,
-        isFavorited: onActiveBoard && favorited,
         isSavedForLater,
         canReplay,
       },
@@ -377,8 +363,6 @@ export function useClimbMenu(target: ClimbActionsTarget | null) {
     isActiveClimb,
     wallArchived,
     moderationEnabled,
-    onActiveBoard,
-    favorited,
     isSavedForLater,
     canReplay,
   ]);

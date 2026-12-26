@@ -43,7 +43,7 @@ import {
   climbRowNameLines,
 } from './climb-row-layout';
 import { isClimbResolved } from '../lib/queue-climb-resolution';
-import { useIsClimbFavorited } from '../hooks/use-is-climb-favorited';
+import { useIsSavedForLater } from '../hooks/use-climb-later-saves';
 import { useClimbRowDisplay } from '../lib/climb-row-display-preference';
 import type { ClimbRowDisplay } from '../lib/climb-row-display';
 import { ASCENT_STATUS_ICON } from './ascent-status-icon';
@@ -61,6 +61,8 @@ const NO_PLAYLIST_CHIPS: readonly ClimbPlaylistChip[] = [];
  */
 export type ClimbListItemClimb = {
   uuid: string;
+  /** The climb's own board: a save on Climb later is kept per board. */
+  boardType?: string | null;
   name: string;
   frames: string;
   /** Multi-frame routes receive a fixed pip, over the picture or beside the name. */
@@ -203,7 +205,7 @@ export type ClimbRowAscentStatusLeafProps = {
   reserveLine: boolean;
 };
 
-export type ClimbRowFavoriteLeafProps = { climbUuid: string };
+export type ClimbRowSavedForLaterLeafProps = { boardType: string; climbUuid: string };
 
 export type ClimbRowThumbnailLeafProps = {
   climbUuid?: string;
@@ -222,7 +224,7 @@ export type ClimbRowLeaves = Readonly<{
   Subtitle: React.ComponentType<ClimbRowSubtitleLeafProps>;
   Grade: React.ComponentType<ClimbRowGradeLeafProps>;
   AscentStatus: React.ComponentType<ClimbRowAscentStatusLeafProps>;
-  Favorite: React.ComponentType<ClimbRowFavoriteLeafProps>;
+  SavedForLater: React.ComponentType<ClimbRowSavedForLaterLeafProps>;
   PlaylistChips: React.ComponentType<ClimbRowPlaylistChipsLeafProps>;
 }>;
 
@@ -270,13 +272,10 @@ type ClimbListItemContentProps = {
   /** Personal progress is opt-in for the three browse feeds; never reorder hosts. */
   showProgress?: boolean;
   /**
-   * Render the favourite heart beside the ascent status. Opt-in per surface
-   * (default off) for the same reason as `showPlaylistChips`: only the main
-   * climb list feeds `favoritesStore` with its visible UUIDs, so a queue or
-   * session row would otherwise show a heart on the climbs you happened to
-   * scroll past and nothing on the rest.
+   * Render the bookmark beside the ascent status on a climb saved for later.
+   * Opt-in per surface, like `showPlaylistChips`: only the main list shows it.
    */
-  showFavorite?: boolean;
+  showSavedForLater?: boolean;
   /** Drag hosts keep names on one line so every reorder step has one height. */
   allowNameWrapping?: boolean;
   /**
@@ -302,33 +301,32 @@ type ClimbListItemContentProps = {
 };
 
 /**
- * Isolated, memoized favourite heart. Same boundary as `AscentStatusGlyph`: the
- * only part of the row subscribed to `favoritesStore`, over a primitive uuid, so
- * favouriting one climb re-renders one 14px icon rather than every visible row.
+ * Isolated, memoized Climb later bookmark. Same boundary as `AscentStatusGlyph`:
+ * the only part of the row subscribed to `climbLaterStore`, over two primitives,
+ * so saving one climb re-renders one 16pt icon rather than every visible row.
+ * The store holds the climber's whole list, so a row looks its climb up in a map
+ * and nothing is fetched for the rows on screen.
  *
- * Same neutral grey and size as the ascent-status glyph it sits beside, for the
- * reason given above `ASCENT_STATUS_ICON`: this cluster carries meaning by glyph
- * SHAPE, leaving colour to mean grade and nothing else. A red heart here would
- * read as a third colour signal next to the colour-coded grade and would carry
- * its meaning in a way colour-blind users can't see. The filled silhouette is
- * what distinguishes it — the actions sheet keeps the red heart, where it's a
- * control rather than a scan-line marker.
- *
- * Renders nothing when the climb isn't favourited, which is the common case, so
- * it costs an unfavourited row nothing but the subscription.
+ * Same neutral grey and size as the ascent-status glyph beside it, for the reason
+ * given above `ASCENT_STATUS_ICON`: this cluster carries meaning by glyph SHAPE,
+ * leaving colour to mean grade. Nothing when the climb isn't saved, the common
+ * case, or while the list is still loading.
  */
-const FavoriteGlyph = React.memo(function FavoriteGlyph({ climbUuid }: ClimbRowFavoriteLeafProps) {
-  return useIsClimbFavorited(climbUuid) ? <ClimbFavoriteView /> : null;
+const SavedForLaterGlyph = React.memo(function SavedForLaterGlyph({
+  boardType,
+  climbUuid,
+}: ClimbRowSavedForLaterLeafProps) {
+  return useIsSavedForLater({ boardType, climbUuid }) ? <ClimbSavedForLaterView /> : null;
 });
 
-/** The heart `FavoriteGlyph` draws on a favourited climb. Props-free: it is either there or not. */
-export const ClimbFavoriteView = React.memo(function ClimbFavoriteView() {
-  const { t } = useTranslation('climbs');
+/** The bookmark `SavedForLaterGlyph` draws on a saved climb. Props-free: it is either there or not. */
+export const ClimbSavedForLaterView = React.memo(function ClimbSavedForLaterView() {
+  const { t } = useTranslation('common');
   const theme = useTheme();
 
   return (
-    <SpokenGlyph label={t('mobile.climbRow.favorited')}>
-      <Icon name="favorite.fill" size={16} color={theme.systemColors.secondaryLabel} />
+    <SpokenGlyph label={t('climbLater.savedTo')}>
+      <Icon name="saved.fill" size={16} color={theme.systemColors.secondaryLabel} />
     </SpokenGlyph>
   );
 });
@@ -880,7 +878,7 @@ const LIVE_CLIMB_ROW_LEAVES: Required<ClimbRowLeaves> = {
   Grade: LiveClimbGrade,
   AscentStatus: AscentStatusGlyph,
   Progress: ClimbProgressLine,
-  Favorite: FavoriteGlyph,
+  SavedForLater: SavedForLaterGlyph,
   PlaylistChips: ClimbPlaylistChips,
 };
 
@@ -921,7 +919,7 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
   primarySubtitleOverride,
   showPlaylistChips = false,
   showProgress = false,
-  showFavorite = false,
+  showSavedForLater = false,
   allowNameWrapping = true,
   knownAscentStatus = null,
   display,
@@ -1182,9 +1180,11 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
         ) : null}
       </View>
 
-      {/* Right: favourite heart + ascent-status glyph + colorized grade */}
+      {/* Right: Climb later bookmark + ascent-status glyph + colorized grade */}
       <View style={styles.rightSection}>
-        {showFavorite ? <leaves.Favorite climbUuid={climb.uuid} /> : null}
+        {showSavedForLater ? (
+          <leaves.SavedForLater boardType={climb.boardType ?? boardName} climbUuid={climb.uuid} />
+        ) : null}
         {layout.sentMarkPlace === 'besideGrade' ? ascentStatus : null}
         <leaves.Grade
           climb={climb}

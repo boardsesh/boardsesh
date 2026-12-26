@@ -19,7 +19,6 @@ import { widenedBoardLabel } from '../discover-scope';
 
 const playlist = (uuid: string) => ({ uuid });
 const SMART_WITH_CLIMBS = [
-  { type: 'LIKED_CLIMBS' as const, count: 46 },
   { type: 'FIVE_STARS' as const, count: 523 },
   { type: 'CREATED_CLIMBS' as const, count: 4 },
   { type: 'PROJECTS' as const, count: 92 },
@@ -37,9 +36,9 @@ describe('buildQuickGridTiles', () => {
       'saved:saved-a',
       'saved:both',
       'own:own-b',
-      'smart:LIKED_CLIMBS',
       'smart:FIVE_STARS',
       'smart:CREATED_CLIMBS',
+      'smart:PROJECTS',
     ]);
   });
 
@@ -65,7 +64,7 @@ describe('buildQuickGridTiles', () => {
       saved: [],
       own: [],
       smart: [
-        { type: 'LIKED_CLIMBS', count: 0 },
+        { type: 'CLIMB_LATER', count: 0 },
         { type: 'FIVE_STARS', count: 1073 },
         { type: 'CREATED_CLIMBS', count: 0 },
         { type: 'PROJECTS', count: 0 },
@@ -74,7 +73,7 @@ describe('buildQuickGridTiles', () => {
     });
     expect(tiles.map(quickGridTileKey)).toEqual([
       'smart:FIVE_STARS',
-      'smart:LIKED_CLIMBS',
+      'smart:CLIMB_LATER',
       'smart:CREATED_CLIMBS',
       'smart:PROJECTS',
     ]);
@@ -84,7 +83,7 @@ describe('buildQuickGridTiles', () => {
     const tiles = buildQuickGridTiles({
       saved: ['a', 'b', 'c', 'd'].map(playlist),
       own: [],
-      smart: [{ type: 'LIKED_CLIMBS', count: 0 }],
+      smart: [{ type: 'CLIMB_LATER', count: 0 }],
     });
     expect(tiles).toHaveLength(4);
   });

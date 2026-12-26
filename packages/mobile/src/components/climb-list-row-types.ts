@@ -54,12 +54,11 @@ export type ClimbListRowProps = {
   showPlaylistChips?: boolean;
   showProgress?: boolean;
   /**
-   * Show the favourite heart beside the ascent status in the default content
-   * layout. Only the main filtered climb list opts in — it's the surface that
-   * feeds `favoritesStore` with its visible UUIDs. Ignored when `renderContent`
-   * supplies a custom layout.
+   * Show the bookmark of a climb on the Climb later list beside the ascent status
+   * in the default content layout. Only the main filtered climb list opts in.
+   * Ignored when `renderContent` supplies a custom layout.
    */
-  showFavorite?: boolean;
+  showSavedForLater?: boolean;
   /**
    * Let this surface show a trailing ⋮ button that opens the row's menu on tap
    * — a visible, discoverable entry point beside the long-press. Only the climbs

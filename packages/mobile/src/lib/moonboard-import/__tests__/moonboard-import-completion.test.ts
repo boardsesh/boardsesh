@@ -74,7 +74,7 @@ describe('watchMoonBoardImportCompletion', () => {
     expect(refreshes()).toBe(1);
   });
 
-  it('refreshes the logbook, totals, playlists and favorites, never the status itself', () => {
+  it('refreshes the logbook, totals, playlists and Climb later, never the status itself', () => {
     const { queryClient, roots } = launch();
     write(queryClient, statusOf('complete'));
     expect(roots()).toEqual(
@@ -86,7 +86,7 @@ describe('watchMoonBoardImportCompletion', () => {
         'userPlaylists',
         'playlistClimbs',
         'playlist',
-        'favoriteStatus',
+        'myClimbLater',
         'smartPlaylist',
         'mySmartPlaylistCounts',
       ]),
@@ -208,7 +208,7 @@ describe('watchMoonBoardImportCompletion', () => {
     const spy = vi.spyOn(queryClient, 'invalidateQueries');
     write(queryClient, statusOf('running'));
     write(queryClient, statusOf('complete'));
-    expect(spy.mock.calls.map(([filters]) => filters?.queryKey?.[0])).toContain('favoriteStatus');
+    expect(spy.mock.calls.map(([filters]) => filters?.queryKey?.[0])).toContain('myClimbLater');
   });
 });
 
@@ -233,13 +233,25 @@ describe('withMoonBoardImportRefreshed', () => {
 });
 
 describe('MOONBOARD_IMPORT_EXTRA_KEYS', () => {
-  it('are keys the offline sync refreshes for favorites and playlists, so each has a reader', () => {
+  it('are keys the offline sync refreshes, so each has a reader', () => {
     const syncKeys = new Set(
-      [...TABLE_INVALIDATE_KEYS.user_favorites, ...TABLE_INVALIDATE_KEYS.playlists].map((key) => JSON.stringify(key)),
+      Object.values(TABLE_INVALIDATE_KEYS)
+        .flat()
+        .map((key) => JSON.stringify(key)),
     );
-    for (const key of MOONBOARD_IMPORT_EXTRA_KEYS) {
-      expect(syncKeys.has(JSON.stringify(key))).toBe(true);
-    }
+    expect(MOONBOARD_IMPORT_EXTRA_KEYS.filter((key) => !syncKeys.has(JSON.stringify(key)))).toEqual([]);
+  });
+
+  it('reads the Climb later list and what is on it again', () => {
+    const queryClient = new QueryClient();
+    clients.push(queryClient);
+    const keys = [
+      ['smartPlaylist', 'CLIMB_LATER'],
+      ['myClimbLater', 'climber-1'],
+    ];
+    keys.forEach((key) => queryClient.setQueryData(key, []));
+    invalidateMoonBoardImportedData(queryClient);
+    expect(keys.map((key) => queryClient.getQueryState(key)?.isInvalidated)).toEqual([true, true]);
   });
 
   it('invalidateMoonBoardImportedData refreshes each extra key once', () => {

@@ -95,7 +95,7 @@ describe('a tap with the local database', () => {
     const tap = toggleClimbLater(CLIMB, 'player', onFailure);
     await expect(tap?.saved).resolves.toBe(false);
     expect(isSaved()).toBe(false);
-    expect(onFailure.mock.calls).toEqual([['failed']]);
+    expect(onFailure).toHaveBeenCalledOnce();
     expect(mocks.scheduleDrain).not.toHaveBeenCalled();
   });
 
@@ -200,7 +200,7 @@ describe('a tap without the local database', () => {
     mocks.request.mockRejectedValueOnce(new Error('timed out'));
     await expect(toggleClimbLater(CLIMB, 'video', onFailure)?.saved).resolves.toBe(false);
     expect(isSaved()).toBe(false);
-    expect(onFailure.mock.calls).toEqual([['failed']]);
+    expect(onFailure).toHaveBeenCalledOnce();
   });
 
   it('saves a climb whose angle nobody knows at 0, which no board stands at', async () => {

@@ -5,8 +5,8 @@
 // title, so the Record tab's block cards and the in-session "Add a block" sheet
 // both get it.
 //
-// Climb bias comes first because it decides what else applies: Sent and Liked
-// are lists you made by sending or hearting, where min ascents and min rating do
+// Climb bias comes first because it decides what else applies: Sent and Climb later
+// are lists you made by sending or saving, where min ascents and min rating do
 // not apply, so those two rows hide below it rather than jump the chip you
 // tapped. Signed out there is no logbook to read, so every bias but Any is off.
 
@@ -45,7 +45,7 @@ function climbBiasLabel(value: ClimbBias, t: Translate): string {
     case 'sent':
       return t('mobile.session.preGeneratorClimbBiasSent');
     case 'liked':
-      return t('mobile.session.preGeneratorClimbBiasLiked');
+      return t('common:climbLater.title');
     case 'any':
       return t('mobile.session.preGeneratorClimbBiasAny');
   }
@@ -77,7 +77,7 @@ function climbBiasDescription(value: ClimbBias, isAuthenticated: boolean, t: Tra
     case 'sent':
       return t('mobile.session.preGeneratorClimbBiasSentDescription');
     case 'liked':
-      return t('mobile.session.preGeneratorClimbBiasLikedDescription');
+      return t('mobile.session.preGeneratorClimbBiasClimbLaterDescription');
     case 'any':
       return t('mobile.session.preGeneratorClimbBiasAnyDescription');
   }
@@ -85,7 +85,7 @@ function climbBiasDescription(value: ClimbBias, isAuthenticated: boolean, t: Tra
 
 /**
  * Whether a block's min ascents and min rating reach the search: not under Sent
- * or Liked (`biasDropsFloors`). Signed out the bias falls back to Any, so they
+ * or Climb later (`biasDropsFloors`). Signed out the bias falls back to Any, so they
  * apply again.
  */
 export function blockAppliesFloors(filters: WorkoutFilters, isAuthenticated: boolean): boolean {
@@ -136,7 +136,7 @@ function skipsSent(filters: WorkoutFilters): boolean {
  * min ascents · stars · climb bias, then Skip tried or Skip sent and Benchmarks
  * when on. Skip tried leaves out sent climbs too, so it stands in for Skip sent.
  * Stars render as filled glyphs (a symbol, not translatable copy); "Any" rating
- * shows nothing so the line stays short. A Sent or Liked block shows no min
+ * shows nothing so the line stays short. A Sent or Climb later block shows no min
  * ascents or stars, which it does not apply. Signed out it names the bias the
  * search applies, Any, with its floors and no skip switch. `isAuthenticated` has
  * no default, so no caller can name a bias the search ignores by leaving it out.

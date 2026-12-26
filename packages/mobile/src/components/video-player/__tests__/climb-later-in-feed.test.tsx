@@ -86,7 +86,7 @@ describe('a save that fails', () => {
     await list.dragsTo(1);
     tap(1);
     const said = [...native.said];
-    lose('failed', 0);
+    lose(0);
     await settled();
     expect([app.told, app.toldAbout, native.said]).toEqual([[FAILED], ['Climb one'], said]);
     expect([text(1).includes(SAVED_TO), text(1).includes(FAILED), isSaved(1)]).toEqual([true, false, true]);
@@ -99,7 +99,7 @@ describe('a save that fails', () => {
     await list.dragsTo(1);
     await list.dragsTo(2);
     expect(screen.queryByTestId('page 0')).toBeNull();
-    lose('full');
+    lose();
     await settled();
     expect(app.toldAbout).toEqual(['Climb one']);
   });
@@ -108,7 +108,7 @@ describe('a save that fails', () => {
     await open(['one', 'one']);
     tap(0);
     await list.dragsTo(1);
-    lose('failed');
+    lose();
     await settled();
     expect([app.toldAbout, text(1).includes(FAILED), isSaved(1)]).toEqual([['Climb one'], false, false]);
   });
@@ -118,7 +118,7 @@ describe('a save that fails', () => {
     tap(0);
     await list.dragsTo(1);
     await list.dragsTo(0);
-    lose('failed');
+    lose();
     expect([app.told, text(0).includes(FAILED), native.said.at(-1)]).toEqual([[], true, FAILED]);
   });
 
@@ -129,13 +129,13 @@ describe('a save that fails', () => {
     press('Climb later');
     press('Half speed');
     expect(words()).toEqual(AWAY);
-    lose('failed');
+    lose();
     press('Normal speed');
     expect([app.told, text(0).includes(FAILED)]).toEqual([[FAILED], false]);
 
     press('Climb later');
     press('Comments');
-    lose('failed');
+    lose();
     expect(app.told).toEqual([FAILED, FAILED]);
   });
 });

@@ -34,7 +34,7 @@ export type FilterSummaryLabels = {
   // callers that expose the personal-rating controls supply these.
   myRating?: (count: number) => string;
   onlyRatedByMe?: () => string;
-  // Only the climber's hearted climbs (auth-gated).
+  // Only the climbs on the climber's Climb later list (auth-gated).
   liked?: () => string;
 };
 
