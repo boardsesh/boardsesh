@@ -26,15 +26,79 @@
  *   where a climber lands between climbs, and the card must not sit between
  *   them and the wall).
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { getSetting, setSetting, useSetting } from '../settings/hooks';
-import { useDonationLinksAllowed } from './donation-links';
+import { useDonationLinksAccess, useDonationLinksAllowed, type DonationLinksAccess } from './donation-links';
 
 /** Both gates the Account row and the Home card share. */
 export function useSupportAsksAllowed(): boolean {
   const linksAllowed = useDonationLinksAllowed();
   const [shown] = useSetting('supportAsksShown');
   return linksAllowed && shown;
+}
+
+// Account opened with no answer on record this app run, and none has landed since.
+let placeHeldThisRun = false;
+
+/** Test seam: what a relaunch does to this module. */
+export function resetSupportRowRunForTests(): void {
+  placeHeldThisRun = false;
+}
+
+/**
+ * The store answer, remembered on the phone (`supportRowExpected`) each time it
+ * is a definite yes or no, so a phone that got a no does not hold a place for
+ * the row while the next launch asks again.
+ */
+export function useRememberedDonationLinksAccess(): DonationLinksAccess {
+  const access = useDonationLinksAccess();
+  useEffect(() => {
+    if (access === 'checking') {
+      return;
+    }
+    placeHeldThisRun = false;
+    const expected = access === 'allowed';
+    if (getSetting('supportRowExpected') !== expected) {
+      setSetting('supportRowExpected', expected);
+    }
+  }, [access]);
+  return access;
+}
+
+/** `inert` draws the row dimmed and not tappable, holding its place. */
+export type AccountSupportRow = 'hidden' | 'inert' | 'ready';
+
+/**
+ * How Account draws its Support Boardsesh row. The row sits at the top, so one
+ * that comes or goes late moves the whole menu. Whether it has a place is
+ * settled when Account opens: yes, unless the answer is a no, now or on record.
+ * While the answer is out the row is dimmed, and a yes turns it on in place. A
+ * no that lands meanwhile leaves it dimmed for this visit and out of the next.
+ * Only a live yes makes it tappable, never the memory. The climber's own switch
+ * stays live, because Settings opens inside Account on iOS.
+ */
+export function useAccountSupportRow(): AccountSupportRow {
+  const access = useRememberedDonationLinksAccess();
+  const [hasPlace] = useState(
+    () =>
+      access === 'allowed' ||
+      (access === 'checking' && (placeHeldThisRun || getSetting('supportRowExpected') !== false)),
+  );
+  // A phone that never gets an answer (PostHog blocked, say) must not show a dead
+  // row at every launch: opening Account with no answer on record stores a no for
+  // the next launch. This run keeps the place, so a quick close and reopen does
+  // not lose the row, and a yes that lands later overwrites the no.
+  useEffect(() => {
+    if (getSetting('supportRowExpected') === null) {
+      placeHeldThisRun = true;
+      setSetting('supportRowExpected', false);
+    }
+  }, []);
+  const [shown] = useSetting('supportAsksShown');
+  if (!hasPlace || !shown) {
+    return 'hidden';
+  }
+  return access === 'allowed' ? 'ready' : 'inert';
 }
 
 /** The last day of each month the card may show on. */

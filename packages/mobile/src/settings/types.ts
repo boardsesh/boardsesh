@@ -437,6 +437,14 @@ export type AppSettings = {
    */
   supportAsksShown: boolean;
   /**
+   * Whether a launch may hold a place for the Support Boardsesh row, dimmed,
+   * while it asks if this phone can show it. The last answer, or `false` once
+   * Account opened with no answer yet; `null` before either. It never makes a
+   * link tappable. Read with `getSetting` and written only by
+   * `lib/support-asks.ts`. Per device; survives sign-out.
+   */
+  supportRowExpected: boolean | null;
+  /**
    * The calendar month (`YYYY-MM`) the Home support card was last closed or
    * tapped in; it stays hidden for the rest of that month. `null` until the
    * first close. Read with `getSetting` on Home's mount and written only by

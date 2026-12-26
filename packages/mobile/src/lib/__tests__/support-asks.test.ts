@@ -13,15 +13,21 @@ vi.mock('react-native-mmkv', () => ({
     clearAll: () => mockStorage.clear(),
   }),
 }));
-const links = vi.hoisted(() => ({ allowed: true }));
-vi.mock('../donation-links', () => ({ useDonationLinksAllowed: () => links.allowed }));
+const links = vi.hoisted(() => ({ access: 'allowed' as 'allowed' | 'denied' | 'checking' }));
+vi.mock('../donation-links', () => ({
+  useDonationLinksAccess: () => links.access,
+  useDonationLinksAllowed: () => links.access === 'allowed',
+}));
 
 import { getSetting, resetAllSettings, setSetting } from '../../settings/hooks';
 import {
   isSupportCardDay,
   planSupportCard,
   readSupportCardRecord,
+  resetSupportRowRunForTests,
   supportCardMonth,
+  useAccountSupportRow,
+  useRememberedDonationLinksAccess,
   useSupportAsksAllowed,
   useSupportCard,
   type SupportCardInput,
@@ -41,7 +47,8 @@ const input = (overrides: Partial<SupportCardInput> = {}): SupportCardInput => (
 beforeEach(() => {
   mockStorage.clear();
   resetAllSettings();
-  links.allowed = true;
+  resetSupportRowRunForTests();
+  links.access = 'allowed';
 });
 
 describe('isSupportCardDay', () => {
@@ -131,7 +138,7 @@ describe('useSupportAsksAllowed', () => {
   });
 
   it('is off where links are not allowed, whatever the switch says', () => {
-    links.allowed = false;
+    links.access = 'denied';
     const { result } = renderHook(() => useSupportAsksAllowed());
     expect(result.current).toBe(false);
   });
@@ -140,6 +147,105 @@ describe('useSupportAsksAllowed', () => {
     const { result } = renderHook(() => useSupportAsksAllowed());
     act(() => setSetting('supportAsksShown', false));
     expect(result.current).toBe(false);
+  });
+});
+
+describe('useAccountSupportRow', () => {
+  it('is ready from the first render when the answer is already in', () => {
+    const { result } = renderHook(() => useAccountSupportRow());
+    expect(result.current).toBe('ready');
+  });
+
+  it.each([null, true])('holds its place and turns on in the same spot (last answer: %s)', (lastAnswer) => {
+    setSetting('supportRowExpected', lastAnswer);
+    links.access = 'checking';
+    const { result, rerender } = renderHook(() => useAccountSupportRow());
+    expect(result.current).toBe('inert');
+    links.access = 'allowed';
+    rerender();
+    expect(result.current).toBe('ready');
+  });
+
+  it('after an earlier no, a late yes waits until Account is opened again', () => {
+    setSetting('supportRowExpected', false);
+    links.access = 'checking';
+    const { result, rerender, unmount } = renderHook(() => useAccountSupportRow());
+    links.access = 'allowed';
+    rerender();
+    expect(result.current).toBe('hidden');
+    unmount();
+
+    const reopened = renderHook(() => useAccountSupportRow());
+    expect(reopened.result.current).toBe('ready');
+  });
+
+  it.each(['checking', 'allowed'] as const)(
+    'a no after %s leaves the row inert, then out of the next open',
+    (before) => {
+      links.access = before;
+      const { result, rerender, unmount } = renderHook(() => useAccountSupportRow());
+      links.access = 'denied';
+      rerender();
+      expect(result.current).toBe('inert');
+      unmount();
+
+      // The next launch, with the answer still out.
+      links.access = 'checking';
+      const relaunched = renderHook(() => useAccountSupportRow());
+      expect(relaunched.result.current).toBe('hidden');
+    },
+  );
+
+  it('has no place when the answer is already a no', () => {
+    links.access = 'denied';
+    const { result } = renderHook(() => useAccountSupportRow());
+    expect(result.current).toBe('hidden');
+  });
+
+  it('keeps its place across a quick close and reopen, then turns on', () => {
+    links.access = 'checking';
+    renderHook(() => useAccountSupportRow()).unmount();
+
+    const { result, rerender } = renderHook(() => useAccountSupportRow());
+    expect(result.current).toBe('inert');
+    links.access = 'allowed';
+    rerender();
+    expect(result.current).toBe('ready');
+    expect(getSetting('supportRowExpected')).toBe(true);
+  });
+
+  it('holds a place for one launch only when no answer ever comes, until a yes', () => {
+    links.access = 'checking';
+    renderHook(() => useAccountSupportRow()).unmount();
+
+    resetSupportRowRunForTests();
+    const relaunched = renderHook(() => useAccountSupportRow());
+    expect(relaunched.result.current).toBe('hidden');
+    relaunched.unmount();
+
+    links.access = 'allowed';
+    renderHook(() => useRememberedDonationLinksAccess()).unmount();
+    resetSupportRowRunForTests();
+    links.access = 'checking';
+    expect(renderHook(() => useAccountSupportRow()).result.current).toBe('inert');
+  });
+
+  it('follows the Show support asks switch both ways while Account stays open', () => {
+    const { result } = renderHook(() => useAccountSupportRow());
+    act(() => setSetting('supportAsksShown', false));
+    expect(result.current).toBe('hidden');
+    act(() => setSetting('supportAsksShown', true));
+    expect(result.current).toBe('ready');
+  });
+});
+
+describe('useRememberedDonationLinksAccess', () => {
+  it('remembers a yes, and keeps it while a later check is still out', () => {
+    const { rerender } = renderHook(() => useRememberedDonationLinksAccess());
+    expect(getSetting('supportRowExpected')).toBe(true);
+    links.access = 'checking';
+    rerender();
+    expect(getSetting('supportRowExpected')).toBe(true);
   });
 });
 
