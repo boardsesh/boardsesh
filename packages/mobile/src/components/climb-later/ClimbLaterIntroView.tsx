@@ -1,24 +1,40 @@
-import { StyleSheet, View } from 'react-native';
+import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { ClimbLaterIntroContent } from '../../lib/climb-later/climb-later-intro-rule';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
 import type { IconName } from '../icon-map';
-import { SheetTopBar } from '../SheetTopBar';
+import {
+  SHEET_TOP_BAR_TARGET,
+  SheetTopBarLayout,
+  SheetTopBarLeadingButton,
+  SheetTopBarTrailingButton,
+} from '../SheetTopBar';
 import { Text } from '../Text';
+import { INTRO_GUTTER, useClimbLaterIntroHeading } from './use-climb-later-intro-size';
 
 const CHANGE_GLYPH = 48;
 const ARROW_GLYPH = 24;
 const LINE_GLYPH = 22;
 
+/** No title on show: the heading under it has the same words, and large text cut it off. */
 export function ClimbLaterIntroTopBar({ onClose, onSeeList }: { onClose: () => void; onSeeList: () => void }) {
   const { t } = useTranslation('common');
   return (
-    <SheetTopBar
-      title={t('climbLater.title')}
-      leading={{ kind: 'close', onPress: onClose }}
-      trailing={{ kind: 'forward', label: t('climbLater.intro.seeList'), onPress: onSeeList, prominent: true }}
+    <SheetTopBarLayout
+      leading={<SheetTopBarLeadingButton kind="close" onPress={onClose} />}
+      center={
+        <View
+          accessible
+          accessibilityRole="header"
+          accessibilityLabel={t('climbLater.title')}
+          style={styles.spokenTitle}
+        />
+      }
+      trailing={
+        <SheetTopBarTrailingButton kind="forward" label={t('climbLater.intro.seeList')} onPress={onSeeList} prominent />
+      }
     />
   );
 }
@@ -33,12 +49,25 @@ export function useClimbLaterIntroTitle(content: ClimbLaterIntroContent): string
  * Favorites are now Climb later: the heart that became a bookmark, and what that
  * means for the climber's list (#6002). Still, with nothing to animate.
  */
-export function ClimbLaterIntroView({ content }: { content: ClimbLaterIntroContent }) {
+export function ClimbLaterIntroView({
+  content,
+  bottomInset,
+  onLayout,
+}: {
+  content: ClimbLaterIntroContent;
+  /** The room the last line leaves for the phone's own bar. */
+  bottomInset: number;
+  onLayout: (event: LayoutChangeEvent) => void;
+}) {
   const { t } = useTranslation('common');
   const { systemColors, brandColors } = useTheme();
-  const title = useClimbLaterIntroTitle(content);
+  const heading = useClimbLaterIntroHeading(useClimbLaterIntroTitle(content));
   return (
-    <View style={styles.page} testID="climb-later-intro">
+    <View
+      style={[styles.page, { paddingBottom: spacing[6] + bottomInset }]}
+      onLayout={onLayout}
+      testID="climb-later-intro"
+    >
       {/* The first line says the same in words. */}
       <View style={styles.change} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Icon name="favorite.fill" size={CHANGE_GLYPH} color={systemColors.secondaryLabel} />
@@ -46,7 +75,7 @@ export function ClimbLaterIntroView({ content }: { content: ClimbLaterIntroConte
         <Icon name="saved.fill" size={CHANGE_GLYPH} color={brandColors.primary} />
       </View>
       <Text variant="title2" accessibilityRole="header" style={styles.title}>
-        {title}
+        {heading}
       </Text>
       <View style={styles.lines}>
         <Line icon="save">
@@ -81,7 +110,8 @@ function Line({ icon, children }: { icon: IconName; children: string }) {
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: spacing[6], paddingTop: spacing[4], paddingBottom: spacing[6], gap: spacing[4] },
+  spokenTitle: { alignSelf: 'stretch', height: SHEET_TOP_BAR_TARGET },
+  page: { paddingHorizontal: INTRO_GUTTER, paddingTop: spacing[4], gap: spacing[4] },
   change: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[4] },
   title: { textAlign: 'center' },
   lines: { gap: spacing[4], paddingTop: spacing[2] },

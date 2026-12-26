@@ -18,7 +18,9 @@ describe.each([...SUPPORTED_LOCALES])('the introduction in %s', (locale) => {
   });
 
   it('calls Climb later what the rest of the app calls it', () => {
-    expect(climbLater.intro.title.toLowerCase()).toContain(climbLater.title.toLowerCase());
+    // With no-break spaces: the heading breaks before the name, not inside it.
+    expect(climbLater.intro.title.toLowerCase()).toContain(climbLater.title.toLowerCase().replaceAll(' ', '\u00A0'));
+    expect(climbLater.intro.title).not.toMatch(/« | »/);
     expect(climbLater.intro.bookmarkNoFavorites.toLowerCase()).toContain(climbLater.title.toLowerCase());
   });
 });

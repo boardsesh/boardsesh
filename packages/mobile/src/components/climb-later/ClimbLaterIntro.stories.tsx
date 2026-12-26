@@ -1,29 +1,15 @@
-import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import type { ClimbLaterIntroContent } from '../../lib/climb-later/climb-later-intro-rule';
-import { ModalSheet } from '../ModalSheet';
-import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
-import { ClimbLaterIntroTopBar, ClimbLaterIntroView, useClimbLaterIntroTitle } from './ClimbLaterIntroView';
+import { ClimbLaterIntroSheet } from './ClimbLaterIntroSheet';
 
 const noop = () => {};
 
 /** The real sheet, without the prompt around it: nothing is stored, sent or opened. */
 function IntroStory({ content, onReady }: { content: ClimbLaterIntroContent } & Pick<StoryRenderControls, 'onReady'>) {
-  const title = useClimbLaterIntroTitle(content);
-  const header = useMemo(() => <ClimbLaterIntroTopBar onClose={noop} onSeeList={noop} />, []);
   return (
     <View style={styles.fill}>
-      <ModalSheet
-        visible
-        scrollable
-        snapPoints={MEDIUM_LARGE_SNAP_POINTS}
-        accessibilityLabel={title}
-        onPresented={onReady}
-        header={header}
-      >
-        <ClimbLaterIntroView content={content} />
-      </ModalSheet>
+      <ClimbLaterIntroSheet visible content={content} onClose={noop} onSeeList={noop} onPresented={onReady} />
     </View>
   );
 }
