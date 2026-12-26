@@ -4,6 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.system.ErrnoException
+import androidx.annotation.OptIn
+import androidx.media3.common.VideoFrameProcessingException
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.transformer.ExportException
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -57,19 +61,23 @@ class VideoCutSourceTest {
         )) assertRefused(other)
     }
 
+    @OptIn(UnstableApi::class)
     @Test
     fun `an error holds codes, and never the name or the address of a video`() {
         val path = "/data/user/0/app/cache/PXL_1234.mp4"
         val refused = SecurityException("Permission denied for $picked")
         for ((failure, code, reason) in listOf(
             Triple(RuntimeException("Asset loader error", IOException("No item at $picked")), "ERR_CUT",
-                "RuntimeException, IOException"),
+                "other, io"),
             Triple(IOException("open failed: $path", ErrnoException("open", 13)), "ERR_CUT",
-                "IOException, ErrnoException 13"),
+                "io, errno 13"),
             Triple(sourceError("The file could not be read as a video", refused), "ERR_SOURCE",
-                "The file could not be read as a video: SecurityException"),
+                "The file could not be read as a video: permission"),
             Triple(RuntimeException(path, layerError(1)), "ERR_LAYER",
                 "The picture of layer 2 is missing or cannot be read"),
+            Triple(VideoFrameProcessingException(OutOfMemoryError(path)), "ERR_CUT", "frame, memory"),
+            Triple(ExportException.createForUnexpected(IllegalStateException(path)), "ERR_CUT",
+                "export ERROR_CODE_FAILED_RUNTIME_CHECK, state"),
             Triple(rangeError("The start is wrong"), "ERR_RANGE", "The start is wrong"),
         )) {
             val told = cutError(failure)
