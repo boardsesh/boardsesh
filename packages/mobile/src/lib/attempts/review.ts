@@ -1,7 +1,7 @@
 import { File } from 'expo-file-system';
 import type { Archive } from './archive';
 import { linkOf, type CatalogDb } from './catalog';
-import { isLinked } from './link-rows';
+import { isLinked, linkedAs } from './link-rows';
 import {
   linkedBytes,
   readClip,
@@ -113,19 +113,24 @@ export async function reviewSummary(db: CatalogDb) {
 
 /**
  * The same size, length and filming time: this video is already here, waiting or saved. One whose file is
- * gone does not count, because picking it again is how it comes back.
+ * gone does not count, because picking it again is how it comes back. The size of a linked one is not known.
  */
-export async function hasRecording(archive: Archive, bytes: number, durationMs: number, filmedMs: number) {
+export async function findRecording(
+  archive: Archive,
+  video: Pick<ReviewClip, 'bytes' | 'width' | 'height' | 'durationMs'> & { filmedMs: number },
+) {
+  const { bytes, durationMs, filmedMs } = video;
   const rows = await archive.catalog.db.getAllAsync<{ id: string; state: string }>(
     `SELECT id,state FROM review WHERE bytes=? AND durationMs=? AND filmedMs=? AND ${visible}
      UNION ALL SELECT id,state FROM clips WHERE bytes=? AND json_extract(payload,'$.durationMs')=? AND filmed=?
        AND state IN ('ready','remote','missing')`,
     [bytes, durationMs, filmedMs, bytes, durationMs, filmedMs],
   );
-  return rows.some(({ id, state }) => {
+  const copy = rows.find(({ id, state }) => {
     const file = archive.movie(id);
     return state === 'remote' || (file.exists && file.size === bytes);
   });
+  return copy?.id ?? linkedAs(archive.catalog.db, video);
 }
 
 async function find(db: CatalogDb, id: string) {

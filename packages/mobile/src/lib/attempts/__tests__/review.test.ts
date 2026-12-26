@@ -73,16 +73,16 @@ describe('Bulk import inbox', () => {
   it('knows a video it has, waiting or saved, and takes one back whose file is gone', async () => {
     const { archive } = await phone();
     const take = { ...video, recordedAt: when };
-    expect(await archive.hasRecording(take)).toBe(false);
+    expect(await archive.findRecording(take)).toBe(null);
     const { id } = await archive.importForReview(take);
-    expect(await archive.hasRecording(take)).toBe(true);
-    expect(await archive.hasRecording({ ...take, recordedAt: when + 1000 })).toBe(false);
-    expect(await archive.hasRecording(video)).toBe(false);
+    expect(await archive.findRecording(take)).toBe(id);
+    expect(await archive.findRecording({ ...take, recordedAt: when + 1000 })).toBe(null);
+    expect(await archive.findRecording(video)).toBe(null);
     await archive.updateReview([id], { project, outcome: 'try' });
     await archive.finishReview([id]);
-    expect(await archive.hasRecording(take)).toBe(true);
+    expect(await archive.findRecording(take)).toBe(id);
     files.delete(archive.movie(id).uri);
-    expect(await archive.hasRecording(take)).toBe(false);
+    expect(await archive.findRecording(take)).toBe(null);
   });
 
   it('retains one movie per picker copy and orders by filming time, with unknown times last', async () => {

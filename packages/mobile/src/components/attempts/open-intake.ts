@@ -1,19 +1,26 @@
 import { Platform } from 'react-native';
 import { videoIntake, type VideoIntake } from '../../../modules/video-intake/src';
+import { videoLibrary } from '../../../modules/video-intake/src/library';
 import type { Intake } from '../../lib/attempts/import-job-state';
+import { linkPicked, mostCopies, type LinkAnswer, type LinkQuestion } from '../../lib/attempts/link-picked';
+import type { Archive } from '../../lib/attempts/use-archive';
 import { markVideosPicked } from '../../lib/picked-videos';
 import { pickVideos } from '../video-compare/pick-videos';
 import { discardCachedVideo } from './attempt-import';
+import type { ImportWay } from './import-way';
 import { pickJob } from './pick-job';
 
-/** As many as the review list takes at once. */
-const most = 50;
+/** A link takes no room, so a whole trip can come in at once. */
+const mostLinks = 300;
 /** An iPhone reports about this much before anything has moved. */
 const notMoving = 0.02;
 
 /** The picker of an app without the newer one. It copies the whole batch before it answers. */
-async function openBatch(wanted: () => boolean): Promise<Intake | null> {
-  const picked = await pickVideos(most, { isWanted: wanted });
+export async function openBatch(
+  wanted: () => boolean,
+  limit: 10 | typeof mostCopies = mostCopies,
+): Promise<Intake | null> {
+  const picked = await pickVideos(limit, { isWanted: wanted });
   const waiting = new Set(picked.map(({ uri }) => uri));
   const discard = (uri: string) => {
     waiting.delete(uri);
@@ -30,17 +37,57 @@ async function openBatch(wanted: () => boolean): Promise<Intake | null> {
   };
 }
 
-/** Answers as soon as the picker closes. Every video is then asked for on its own. */
-async function openOneByOne(native: VideoIntake, owner: string, wanted: () => boolean): Promise<Intake | null> {
+type Opening = {
+  archive: Pick<Archive, 'key' | 'links'>;
+  way: ImportWay;
+  /** False once the climber stopped it or the account changed. */
+  wanted: () => boolean;
+  /** Whoever left before the picker opened gets none. After it the videos come in on any screen. */
+  isHere?: () => boolean;
+  /** What to do with videos that can't be linked. */
+  ask: (question: LinkQuestion) => Promise<LinkAnswer>;
+  limit?: 10;
+  /** Takes what was chosen before Android ended the app behind its picker. */
+  recovers?: boolean;
+};
+
+/** Answers as soon as the picker closes. Every video that is copied is then asked for on its own. */
+async function openOneByOne(native: VideoIntake, opening: Opening): Promise<Intake | null> {
+  const { archive, way, wanted, ask, isHere = () => true, recovers = true } = opening;
+  const isLinking = way.kind === 'link' && videoLibrary !== null;
+  const { limit = isLinking ? mostLinks : mostCopies } = opening;
   // First, so the clean-up after launch leaves the new files alone.
   markVideosPicked();
-  const picked = await pickJob(native, { owner, limit: most, wanted, recovers: true });
+  // The archive's key, so a pick that outlived the app never reaches another login. One that nobody takes back gets
+  // an owner of its own, or a review would find videos in it that were meant for a climb.
+  const owner = recovers ? archive.key : `${archive.key}/climb`;
+  const picked = await pickJob(native, { owner, limit, wanted: () => wanted() && isHere(), recovers });
   if (!picked) {
     return null;
   }
-  const { job, items, isRecovered } = picked;
+  const { job, isRecovered } = picked;
+  const release = () => void native.release(job).catch(() => {});
+  const isLimited = isLinking && (await videoLibrary?.access().catch(() => null)) === 'limited';
+  const linking = isLinking
+    ? await linkPicked({
+        links: archive.links,
+        job,
+        indexes: picked.items.map(({ index }) => index),
+        ask,
+        wanted,
+        giveAccess: isLimited && videoLibrary ? videoLibrary.extend : null,
+      }).catch((failure: unknown) => {
+        release();
+        throw failure;
+      })
+    : null;
+  const toCopy = linking && new Set(linking.toCopy);
+  const items = toCopy ? picked.items.filter(({ index }) => toCopy.has(index)) : picked.items;
+  const reason = way.kind === 'copy' ? way.reason : linking?.copyReason;
   return {
     isRecovered,
+    ...(linking ? { linked: { landed: linking.landed, repeats: linking.repeats } } : {}),
+    ...(reason ? { copyReason: reason } : {}),
     items: items.map(({ bytes, takenMs, durationMs }) => ({ bytes, takenMs, durationMs })),
     // Android copies through one provider, where a second copy only slows the first one down.
     parallel: Platform.OS === 'ios' ? 2 : 1,
@@ -56,12 +103,31 @@ async function openOneByOne(native: VideoIntake, owner: string, wanted: () => bo
       return () => listening.remove();
     },
     discard: discardCachedVideo,
-    release: () => void native.release(job).catch(() => {}),
+    release,
   };
 }
 
-export { hadNoPicker } from './pick-job';
+/** Videos the climber gave us access to a moment ago. */
+async function openChosen({ links }: Opening['archive'], videos: Extract<ImportWay, { kind: 'chosen' }>['videos']) {
+  const saved = await links.add(videos);
+  const idsOf = (isRepeat: boolean) => saved.flatMap((one) => (one?.isRepeat === isRepeat ? [one.id] : []));
+  return {
+    linked: { landed: idsOf(false), repeats: idsOf(true) },
+    items: saved.flatMap((one) => (one ? [] : [{ problem: 'damaged' as const }])),
+    parallel: 1,
+    load: () => Promise.reject(new Error('Nothing to copy')),
+    onProgress: () => () => {},
+    discard: () => {},
+    release: () => {},
+  } satisfies Intake;
+}
 
-/** `owner` is the archive's key, so a pick that outlived the app never reaches another login. */
-export const openIntake = (owner: string, wanted: () => boolean) =>
-  videoIntake ? openOneByOne(videoIntake, owner, wanted) : openBatch(wanted);
+export { hadNoPicker, hadNoRoom } from './pick-job';
+
+export function openIntake(opening: Opening): Promise<Intake | null> {
+  const { archive, way, wanted, isHere = () => true, limit } = opening;
+  if (way.kind === 'chosen') {
+    return openChosen(archive, way.videos);
+  }
+  return videoIntake ? openOneByOne(videoIntake, opening) : openBatch(() => wanted() && isHere(), limit);
+}

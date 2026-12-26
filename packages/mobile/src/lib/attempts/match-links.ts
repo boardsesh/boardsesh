@@ -16,6 +16,13 @@ export const isNear = (one: Shape, other: Shape) =>
   ((one.width === other.width && one.height === other.height) ||
     (one.width === other.height && one.height === other.width));
 
+/** The same video in another place, told by its length, its size and a time that both have. */
+export const isSameFilm = (one: Shape & { filmedMs: number | null }, other: Shape & { filmedMs: number | null }) =>
+  one.filmedMs !== null &&
+  other.filmedMs !== null &&
+  Math.abs(one.filmedMs - other.filmedMs) <= filmedWithinMs &&
+  isNear(one, other);
+
 /** How far apart they were filmed, or null when they can't be the same video. Infinite when nobody knows when. */
 function apart(lost: LostVideo, { takenMs, version }: LinkedVideo, isSearch: boolean): number | null {
   if (!isNear(lost, version)) {

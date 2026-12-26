@@ -40,4 +40,19 @@ describe('what an import says', () => {
     expect(failed('damaged')).toBe('bulk.arriving.unreadable 1');
     expect(say({ repeats: 3 })).toEqual({ text: 'bulk.arriving.repeats 3' });
   });
+
+  it('says why videos are copied while they come in, and once at the end', () => {
+    const slots = [slot({ state: 'loading' })];
+    const coming = (reason: 'access' | 'cloud' | 'unsupported') =>
+      say({ phase: 'importing', slots, copies: { count: 0, reason } }).detail;
+    expect(coming('access')).toBe('linking.copyingOff');
+    expect(coming('cloud')).toBe('linking.copyingCloud');
+    expect(coming('unsupported')).toBe('linking.copying');
+    expect(say({ copies: { count: 2, reason: 'cloud' }, repeats: 1 })).toEqual({
+      text: 'linking.copied 2',
+      detail: 'bulk.arriving.repeats 1',
+    });
+    // With Photos off they know, and heard it while it went on.
+    expect(say({ copies: { count: 2, reason: 'access' }, repeats: 1 }).text).toBe('bulk.arriving.repeats 1');
+  });
 });

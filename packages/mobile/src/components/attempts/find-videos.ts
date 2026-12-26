@@ -3,13 +3,7 @@ import { videoLibrary, type LibraryAccess, type NoLinkReason } from '../../../mo
 import { canRead } from '../../lib/attempts/cant-play';
 import type { Repaired, TakenLink } from '../../lib/attempts/links';
 import type { Archive } from '../../lib/attempts/use-archive';
-import { hadNoPicker, pickJob } from './pick-job';
-
-/** Android keeps no more links than this for one app, and with none left its picker doesn't even open. */
-const isFull = async () => {
-  const room = await videoLibrary?.room().catch(() => null);
-  return !!room && room.used >= room.most;
-};
+import { hadNoRoom, pickJob } from './pick-job';
 
 /** Apple's own screen for a limited selection. Only what was here before: a video ticked just now is no import. */
 async function extendSelection({ links }: Archive) {
@@ -37,7 +31,7 @@ async function withPick<Result>(
     const { limit, isHere, recovers } = options;
     picked = await pickJob(native, { owner, limit, recovers, wanted: () => archive.current() && isHere?.() !== false });
   } catch (failure) {
-    if (hadNoPicker(failure) && (await isFull())) {
+    if (await hadNoRoom(failure)) {
       return 'room' as const;
     }
     throw failure;

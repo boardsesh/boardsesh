@@ -99,10 +99,17 @@ export async function startImport(
     }
     return 'dismissed';
   }
-  if (!intake || !intake.items.length || !wanted()) {
+  const { landed = [], repeats = [] } = intake?.linked ?? {};
+  const isEmpty = !intake?.items.length && !landed.length && !repeats.length;
+  if (!intake || isEmpty || !wanted()) {
+    // Links are in from the start, so Stop comes too late for them. They stay, and still belong to the session.
+    const areKept = landed.length > 0 && archive.current();
+    if (areKept && sessionId && !intake?.isRecovered) {
+      landed.forEach((id) => bringInto(sessionId, id));
+    }
     intake?.release();
     putBack();
-    return 'dismissed';
+    return areKept ? 'started' : 'dismissed';
   }
   held?.stopRunning?.();
   bringIn(archive, intake, {
@@ -126,13 +133,18 @@ function bringIn(archive: ImportArchive, intake: Intake, { wanted, isShown, forg
   let slots: ImportSlot[] = intake.items.map((item, index) => ({
     ...item,
     index,
-    state: 'waiting',
+    state: item.problem ? 'failed' : 'waiting',
     fraction: null,
     received: null,
     slow: false,
   }));
-  const landed: string[] = [];
-  let repeats = 0;
+  const { linked, copyReason } = intake;
+  const landed = [...(linked?.landed ?? [])];
+  const linkedCount = landed.length;
+  if (sessionId) {
+    landed.forEach((id) => bringInto(sessionId, id));
+  }
+  let repeats = linked?.repeats.length ?? 0;
   let running = 0;
   let released = false;
   // One decoder and one archive write at a time, however many files arrive side by side.
@@ -144,11 +156,23 @@ function bringIn(archive: ImportArchive, intake: Intake, { wanted, isShown, forg
   const doubtful = new Set<number>();
   const leftBehind = new Set<number>();
   let timesAway = 0;
-  const total = slots.length;
+  const total = slots.length + landed.length + repeats;
+  const copies = () => {
+    const count = landed.length - linkedCount;
+    return copyReason && (count || slots.length) ? { count, reason: copyReason } : undefined;
+  };
 
   const publish = () => {
     const isRunning = running > 0 || slots.some(({ state }) => state === 'waiting');
-    showImport({ archive, total, repeats, landed: [...landed], slots, phase: isRunning ? 'importing' : 'done' });
+    showImport({
+      archive,
+      total,
+      repeats,
+      landed: [...landed],
+      slots,
+      copies: copies(),
+      phase: isRunning ? 'importing' : 'done',
+    });
   };
   const change = (index: number, patch: Partial<ImportSlot>) => {
     slots = slots.map((slot) => (slot.index === index ? { ...slot, ...patch } : slot));
@@ -224,7 +248,7 @@ function bringIn(archive: ImportArchive, intake: Intake, { wanted, isShown, forg
       durationMs: video.seconds * 1000,
       recordedAt: filmedMs ?? undefined,
     };
-    if (await archive.hasRecording(source)) {
+    if ((await archive.findRecording(source)) !== null) {
       repeats += 1;
       return null;
     }
@@ -304,7 +328,9 @@ function bringIn(archive: ImportArchive, intake: Intake, { wanted, isShown, forg
     }
     if (!running && !slots.length) {
       release();
-      if (!repeats) {
+      const made = copies();
+      // With Photos turned off they know, and they were told while it went on.
+      if (!repeats && (!made || made.reason === 'access')) {
         forget();
         return;
       }

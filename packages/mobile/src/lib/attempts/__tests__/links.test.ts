@@ -153,6 +153,28 @@ describe('bringing links in', () => {
     expect(await archive.reviewClips()).toMatchObject([{ filmedMs: null }]);
   });
 
+  it('does not link a video it has a copy of, and does not copy one it has a link to', async () => {
+    const { archive } = await phone();
+    const filmedAt = 1_700_000_000_000;
+    const film = { uri: 'cache/picked', durationMs: 12_000, width: 720, height: 1280, recordedAt: filmedAt };
+    files.set(film.uri, 4096);
+    const copy = await archive.importForReview(film);
+    // The phone and our own reader round differently.
+    const [again, other] = await archive.links.add([
+      linked('same', { durationMs: 12_030 }, filmedAt + 400),
+      linked('other', { durationMs: 9000 }, filmedAt + 60_000),
+    ]);
+    expect(again).toEqual({ id: copy.id, isRepeat: true });
+    expect(other?.isRepeat).toBe(false);
+    files.set(film.uri, 5000);
+    const otherFilm = { ...film, durationMs: 9010, recordedAt: filmedAt + 60_300 };
+    expect(await archive.findRecording(otherFilm)).toBe(other?.id);
+    expect(await archive.findRecording({ ...otherFilm, durationMs: 9400 })).toBe(null);
+    // One that left Photos can come back as a copy.
+    await archive.links.look([other?.id ?? '']);
+    expect(await archive.findRecording(otherFilm)).toBe(null);
+  });
+
   it('answers in the order of the pick and gives back what it did not save', async () => {
     const { archive } = await phone();
     library.picked = [

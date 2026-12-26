@@ -1,6 +1,6 @@
 import { useCallback, useMemo, type ComponentType, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ReviewClip } from '../../lib/attempts/review';
 import { videoOnClimb, type SavedPile } from '../../lib/attempts/saved-piles';
@@ -16,6 +16,8 @@ import { reviewStill } from './review-still';
 type Props = {
   archive: Archive;
   count: number;
+  /** How many of them stay in the climber's photos. */
+  linked: number;
   postAction?: ReactNode;
   covers: readonly ReviewClip[];
   piles: readonly SavedPile[];
@@ -74,6 +76,7 @@ function orderRows(piles: readonly SavedPile[], logged: ReadonlySet<string>, wai
 export function ReviewSavedView({
   archive,
   count,
+  linked,
   covers,
   piles,
   logged,
@@ -87,6 +90,8 @@ export function ReviewSavedView({
   const { t } = useTranslation('video');
   const { bottom } = useSafeAreaInsets();
   const missing = piles.filter(({ unloggedAt }) => unloggedAt !== null).length;
+  const staying = Platform.OS === 'android' ? t('linking.stayingAndroid') : t('linking.staying');
+  const notes = [...(linked ? [staying] : []), ...(count > linked && !isBackedUp ? [t('bulk.keepOriginals')] : [])];
   const rows = useMemo(() => orderRows(piles, logged, waiting), [piles, logged, waiting]);
   const renderRow = useCallback(
     ({ item }: { item: Row }) => <SavedPileRow {...item} onOpen={onOpen} onLog={onLog} Heading={Heading} />,
@@ -105,13 +110,13 @@ export function ReviewSavedView({
           <Covers archive={archive} covers={covers} />
           <View style={styles.message}>
             <Text variant="title1" emphasized accessibilityRole="alert" color={colors.label} style={styles.center}>
-              {t('bulk.saved', { count })}
+              {linked ? t('linking.saved', { count }) : t('bulk.saved', { count })}
             </Text>
-            {isBackedUp ? null : (
-              <Text variant="subheadline" color={colors.secondaryLabel} style={styles.center}>
-                {t('bulk.keepOriginals')}
+            {notes.map((note) => (
+              <Text key={note} variant="subheadline" color={colors.secondaryLabel} style={styles.center}>
+                {note}
               </Text>
-            )}
+            ))}
           </View>
           {postAction}
           {missing ? (

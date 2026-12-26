@@ -1,4 +1,5 @@
 import type { VideoIntake, VideoPick, VideoPickErrorCode } from '../../../modules/video-intake/src';
+import { videoLibrary } from '../../../modules/video-intake/src/library';
 import { onceSharedVideoOpens } from '../../lib/share-video/shared-video-store';
 
 const noPicker: readonly VideoPickErrorCode[] = ['busy', 'unavailable'];
@@ -6,6 +7,12 @@ const noPicker: readonly VideoPickErrorCode[] = ['busy', 'unavailable'];
 /** The phone could not show its picker. Nothing was copied, so free space has nothing to do with it. */
 export const hadNoPicker = (error: unknown) =>
   error instanceof Error && 'code' in error && noPicker.some((code) => code === error.code);
+
+/** Android keeps no more links than this for one app, and with none left its picker doesn't even open. */
+export async function hadNoRoom(error: unknown) {
+  const room = hadNoPicker(error) ? await videoLibrary?.room().catch(() => null) : null;
+  return !!room && room.used >= room.most;
+}
 
 type Options = {
   /** The archive's key, so a pick that outlived the app never reaches another login. */

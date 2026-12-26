@@ -16,6 +16,8 @@ import { ReviewSavedView } from './ReviewSavedView';
 export type SavedReview = {
   ids: readonly string[];
   covers: readonly ReviewClip[];
+  /** How many of them stay in the climber's photos. */
+  linked: number;
   /** Without a film date there is no day to log a send on. */
   undated: ReadonlySet<string>;
   book: SendBook;
@@ -56,7 +58,7 @@ function useSavedClips(archive: Archive, ids: readonly string[]) {
 
 /** What came of the save: every climb leads to its videos, and a send nobody logged can still be logged. */
 export function ReviewSaved({ archive, saved, session, onLogged, bar, onBack }: Props) {
-  const { ids, covers, undated, book } = saved;
+  const { ids, covers, linked: linkedCount, undated, book } = saved;
   const clips = useSavedClips(archive, ids);
   const posts = useSavedPosts(archive, clips);
   const [logged, setLogged] = useState<ReadonlySet<string>>(new Set());
@@ -122,6 +124,7 @@ export function ReviewSaved({ archive, saved, session, onLogged, bar, onBack }: 
         postAction={posts.action}
         archive={archive}
         count={ids.length}
+        linked={linkedCount}
         covers={covers}
         piles={piles}
         logged={logged}

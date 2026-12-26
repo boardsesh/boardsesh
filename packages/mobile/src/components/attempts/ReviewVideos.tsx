@@ -12,13 +12,14 @@ import { Icon } from '../Icon';
 import { ReadableColumn } from '../ReadableColumn';
 import { Text } from '../Text';
 import { storyColors as colors } from '../story-player/story-palette';
+import { ImportGate } from './ImportGate';
 import { ImportStatus, ImportWaiting } from './ImportStatus';
 import type { ReviewIntent } from './open-review';
 import { ReviewAngle } from './ReviewAngle';
 import { ReviewBackdrop } from './ReviewBackdrop';
 import { ReviewChoice } from './ReviewChoice';
 import { ReviewList } from './ReviewList';
-import { ReviewSaved } from './ReviewSaved';
+import { ReviewSaved, type SavedReview } from './ReviewSaved';
 import { ReviewTopBar } from './ReviewTopBar';
 import { ReviewWatch } from './ReviewWatch';
 import { useReviewText } from './review-text';
@@ -27,12 +28,14 @@ import { useVideoReview } from './use-video-review';
 export type ReviewVideosProps = ReviewIntent & { focused: boolean; onClose: () => void };
 
 /** A screen reader stays on a button that is gone when the content swaps. Say what is there now. */
-function useSpokenPlace(text: string, focused: boolean) {
+function useSpokenPlace(text: string | null, focused: boolean) {
   const spoken = useRef(text);
   useEffect(() => {
     if (focused && spoken.current !== text) {
       spoken.current = text;
-      AccessibilityInfo.announceForAccessibility(text);
+      if (text !== null) {
+        AccessibilityInfo.announceForAccessibility(text);
+      }
     }
   }, [focused, text]);
 }
@@ -52,19 +55,20 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
   // A list runs on under the home indicator and keeps the room inside itself.
   const isList =
     (place.screen === 'list' && !isEmpty) || (place.screen === 'choose' && !manual) || place.screen === 'saved';
+  const savedTitle = ({ ids, linked }: SavedReview) =>
+    linked ? t('linking.saved', { count: ids.length }) : t('bulk.saved', { count: ids.length });
   const titles = {
     list: t('bulk.title'),
     choose: t('share.title'),
-    saved: place.screen === 'saved' ? t('bulk.saved', { count: place.saved.ids.length }) : '',
+    saved: place.screen === 'saved' ? savedTitle(place.saved) : '',
     // With its number, because two videos of one climb can have the same minute.
     play: reading
       ? [t('bulk.position', { index: review.index + 1, total: review.ordered.length }), whenOf(reading.clip)].join(', ')
       : '',
   };
-  useSpokenPlace(
-    [titles[place.screen], place.screen === 'play' && reading?.project?.climbName].filter(Boolean).join(', '),
-    focused,
-  );
+  const spoken = [titles[place.screen], place.screen === 'play' && reading?.project?.climbName];
+  // The screen before the picker says its own title. Null, so that this one is said again after it.
+  useSpokenPlace(review.gate.step ? null : spoken.filter(Boolean).join(', '), focused);
 
   useEffect(() => {
     if (!focused || place.screen === 'saved') {
@@ -126,6 +130,9 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
     );
   };
 
+  if (review.gate.step) {
+    return <ImportGate gate={review.gate} step={review.gate.step} />;
+  }
   return (
     <AlwaysDark>
       <PostHogMaskView style={styles.stage}>

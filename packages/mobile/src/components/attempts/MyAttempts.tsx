@@ -23,7 +23,6 @@ import { Text } from '../Text';
 import { AttemptPublish } from '../video-post/AttemptPublish';
 import { AttemptCompare } from '../video-compare/AttemptCompare';
 import { RecordAttempts } from './RecordAttempts';
-import { importAttempts } from './attempt-import';
 import { AttachAttempts } from './AttachAttempts';
 import { MoveAttempts } from './MoveAttempts';
 import { Filters } from './AttemptFilters';
@@ -33,7 +32,9 @@ import { selectionAfterMark, toggleSelection, type AttemptFilters } from './atte
 import { useAttempts } from './use-attempts';
 import { FindVideos } from './FindVideos';
 import { FromCloud, type CloudProgress } from './FromCloud';
+import { ImportGate } from './ImportGate';
 import { OutOfReach } from './OutOfReach';
+import { useAttemptImport } from './use-attempt-import';
 import { useOneAtATime } from './use-one-at-a-time';
 import { useRemoval } from './use-removal';
 import { useWatching } from './use-watching';
@@ -66,18 +67,17 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
   const askRemoval = useRemoval(archive, run, begin);
   const focused = useIsFocused();
 
-  const pick = () => {
-    void run(async () => {
-      const { saved, total } = await importAttempts(archive, project);
-      if (saved > 0) {
-        setSelected([]);
-        setFilters({ thisLog: project.tickUuid !== null });
-      }
-      if (saved < total) {
-        setProblem(t('attempts.importPartial', { saved, total }));
-      }
-    }, t('attempts.importFailed'));
-  };
+  const { gate, pick } = useAttemptImport({
+    archive,
+    project,
+    run,
+    setProblem,
+    setNotice,
+    onSaved: ({ everyLog }) => {
+      setSelected([]);
+      setFilters({ thisLog: project.tickUuid !== null && !everyLog });
+    },
+  });
 
   const watch = useCallback(
     (attempt: Attempt) => void run(() => open(attempt), t('attempts.unavailable')),
@@ -352,6 +352,9 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
     );
   };
 
+  if (gate.step) {
+    return <ImportGate gate={gate} step={gate.step} />;
+  }
   if (moving) {
     return <MoveAttempts archive={archive} clips={moving} busy={busy} onMove={move} onClose={stopMoving} />;
   }

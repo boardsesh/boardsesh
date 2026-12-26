@@ -4,12 +4,22 @@ import type { AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { nowMs } from '../../lib/clock';
 import { lookAtVideo } from '../../lib/share-video/look-at-video';
-import { pickVideos } from '../video-compare/pick-videos';
 
-type Destination = Pick<Archive, 'current' | 'importVideo'>;
+type Destination = Pick<Archive, 'current' | 'importVideo' | 'findRecording'>;
+type Take = {
+  /** When the camera started. */
+  started?: number;
+  /** Told about a video that is here already, which is then not stored again. */
+  onRepeat?: (id: string) => void;
+};
 
 /** Decode a frame first. Handles camera rotation and reads the original timestamp without Photos permissions. */
-export async function saveTake(archive: Destination, project: AttemptProject, uri: string, started?: number) {
+export async function saveTake(
+  archive: Destination,
+  project: AttemptProject,
+  uri: string,
+  { started, onRepeat }: Take = {},
+) {
   if (!archive.current()) {
     throw new Error('Account changed');
   }
@@ -19,44 +29,14 @@ export async function saveTake(archive: Destination, project: AttemptProject, ur
     throw new Error('Video unavailable');
   }
   const { video, filmedMs } = checked;
-  return archive.importVideo(project, {
-    uri,
-    width: video.width,
-    height: video.height,
-    durationMs: video.seconds * 1000,
-    recordedAt: started ?? filmedMs ?? pickedAt,
-  });
-}
-
-export async function importAttempts(archive: Destination, project: AttemptProject) {
-  const picked = await pickVideos(10, { isWanted: () => archive.current() });
-  // A camera-roll video can be years older than the active board session.
-  const target = project.tickUuid ? project : { ...project, sessionId: null };
-  try {
-    let saved = 0;
-    for (const { uri } of picked) {
-      if (!archive.current()) {
-        break;
-      }
-      try {
-        await saveTake(archive, target, uri);
-        saved += 1;
-      } catch {
-        // One unreadable file need not stop the next. The camera-roll originals stay in place.
-      }
-    }
-    return { saved, total: picked.length };
-  } finally {
-    discardPickerCopies(picked);
+  const source = { uri, width: video.width, height: video.height, durationMs: video.seconds * 1000 };
+  // Only by the time in the file. Without one nothing tells two videos apart.
+  const known = onRepeat && filmedMs !== null ? await archive.findRecording({ ...source, recordedAt: filmedMs }) : null;
+  if (onRepeat && known !== null) {
+    onRepeat(known);
+    return null;
   }
-}
-
-// Both pickers materialize a batch up front, including videos never reached after
-// a switch or interrupted read. A camera take is discarded only on confirmation.
-function discardPickerCopies(picked: readonly { uri: string }[]) {
-  for (const { uri } of picked) {
-    discardCachedVideo(uri);
-  }
+  return archive.importVideo(project, { ...source, recordedAt: started ?? filmedMs ?? pickedAt });
 }
 
 export function discardCachedVideo(uri: string) {

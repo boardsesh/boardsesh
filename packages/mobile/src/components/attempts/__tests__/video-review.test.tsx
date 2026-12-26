@@ -7,15 +7,13 @@ import type { Archive } from '../../../lib/attempts/use-archive';
 import type { LoggedSend, ReviewCandidate, ReviewMatch } from '../../../lib/attempts/match-clips';
 import type { OutcomeSuggestion } from '../../../lib/attempts/suggest-outcome';
 import { useVideoReview } from '../use-video-review';
-import { openReview, clearIntent, reviewIntent } from '../open-review';
 
-const { maps, pick, push, stop, show, success } = vi.hoisted(() => {
+const { maps, pick, stop, show, success } = vi.hoisted(() => {
   const maps = () => ({ matches: new Map(), outcomes: new Map(), logs: new Map() });
   return {
     maps,
     success: vi.fn(),
     pick: vi.fn(),
-    push: vi.fn(),
     stop: vi.fn(),
     show: {
       job: null as ImportJob | null,
@@ -26,7 +24,15 @@ const { maps, pick, push, stop, show, success } = vi.hoisted(() => {
 });
 vi.mock('../../../lib/attempts/use-ending-scan', () => ({ useEndingScan: () => undefined }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('../open-intake', () => ({ openIntake: () => {}, hadNoPicker: () => false }));
+vi.mock('../open-intake', () => ({ openIntake: () => {}, hadNoPicker: () => false, hadNoRoom: async () => false }));
+vi.mock('../use-import-gate', () => {
+  const gate = { step: null, pass: async () => ({ kind: 'copy' }) };
+  return { useImportGate: () => gate };
+});
+vi.mock('../use-link-questions', () => {
+  const ask = async () => 'leave';
+  return { useLinkQuestions: () => ask };
+});
 vi.mock('../../../lib/attempts/use-archive', () => ({ useArchiveRevision: () => show.revision }));
 vi.mock('../../../lib/attempts/import-job', () => ({
   startImport: pick,
@@ -40,7 +46,6 @@ vi.mock('../../../lib/attempts/import-job-state', () => ({
 }));
 vi.mock('../../../lib/attempts/use-review-matches', () => ({ useReviewMatches: () => show.found }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {}, hapticSuccess: success }));
-vi.mock('expo-router', () => ({ router: { push } }));
 
 const project = {
   boardName: 'tension',
@@ -481,20 +486,5 @@ describe('private video review', () => {
     rerender(true);
     expect(close).toHaveBeenCalledTimes(1);
     expect(pick).toHaveBeenCalledTimes(1);
-  });
-
-  it('never routes a retired archive and sends no private parameters to the router', () => {
-    const { archive, database } = phone();
-    const session = { id: 's1', startedAt: 1, endedAt: 2 };
-    openReview(archive, 'add', session);
-    openReview(archive, 'resume');
-    expect(push.mock.calls).toEqual([['/review-videos']]);
-    const intent = reviewIntent();
-    expect(intent).toEqual({ archive, mode: 'add', session });
-    clearIntent(intent);
-    database.current.mockReturnValue(false);
-    openReview(archive, 'add');
-    expect(reviewIntent()).toBeNull();
-    expect(push).toHaveBeenCalledTimes(1);
   });
 });

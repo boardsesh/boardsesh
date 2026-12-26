@@ -12,7 +12,13 @@ vi.mock('../../../../modules/attempt-storage/src', () => ({
   attemptStorage: { reserveEnding: () => 'token', cancelEnding: vi.fn(), reviewEnding },
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('../open-intake', () => ({ openIntake: vi.fn(), hadNoPicker: () => false }));
+vi.mock('../open-intake', () => ({
+  openIntake: vi.fn(),
+  hadNoPicker: () => false,
+  hadNoRoom: async () => false,
+}));
+vi.mock('../use-import-gate', () => ({ useImportGate: () => ({ step: null, pass: vi.fn() }) }));
+vi.mock('../use-link-questions', () => ({ useLinkQuestions: () => vi.fn() }));
 vi.mock('../../../lib/attempts/use-archive', () => ({ useArchiveRevision: () => 0 }));
 vi.mock('../../../lib/attempts/import-job', () => ({ startImport: vi.fn(), stopImport: vi.fn() }));
 vi.mock('../../../lib/attempts/import-job-state', () => ({

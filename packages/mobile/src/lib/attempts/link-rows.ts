@@ -6,7 +6,7 @@ import {
 } from '../../../modules/video-intake/src/library-contract';
 import { parseRow, type Catalog, type CatalogDb } from './catalog';
 import { ordered, readVersion } from './link-version';
-import { isNear, matchVideos, type LostVideo } from './match-links';
+import { isNear, isSameFilm, matchVideos, type LostVideo } from './match-links';
 import { linkedBytes, readClip, readMedia, validTimestamp, type Clip, type LinkState } from './types';
 
 /** What the phone said about a link. What it could not say changes nothing, so that has no place here. */
@@ -63,15 +63,27 @@ export async function usedLinks(db: CatalogDb, links: readonly VideoLink[]): Pro
   return new Set(rows.map(({ link }) => link));
 }
 
-/** The ones that this phone can't open, with what tells which video each of them was. */
-export function lostVideos(db: CatalogDb): Promise<LostVideo[]> {
-  return db.getAllAsync<LostVideo>(
-    `SELECT id,filmedMs,durationMs,width,height FROM review WHERE id IN (SELECT id FROM sources WHERE state<>'here')
+/** What tells one video from another, for the rows in review and in the library that `where` picks. */
+const films = (db: CatalogDb, where: string) =>
+  db.getAllAsync<LostVideo>(
+    `SELECT id,filmedMs,durationMs,width,height FROM review WHERE ${where}
      UNION ALL SELECT id,filmed,${['durationMs', 'width', 'height']
        .map((name) => `json_extract(payload,'$.${name}')`)
-       .join(',')} FROM clips WHERE state='ready' AND id IN (SELECT id FROM sources WHERE state<>'here')`,
+       .join(',')} FROM clips WHERE ${where}`,
     [],
   );
+
+/** The ones that this phone can't open, with what tells which video each of them was. */
+export const lostVideos = (db: CatalogDb) =>
+  films(db, "state='ready' AND id IN (SELECT id FROM sources WHERE state<>'here')");
+
+/** Files of ours. One that is missing is no reason to keep the same video out. */
+const copiedVideos = (db: CatalogDb) => films(db, "state IN ('ready','remote') AND id NOT IN (SELECT id FROM sources)");
+
+/** The video plays from the climber's photos already, so a copy of it is one too many. */
+export async function linkedAs(db: CatalogDb, video: Omit<LostVideo, 'id'>): Promise<string | null> {
+  const linked = await films(db, "state='ready' AND id IN (SELECT id FROM sources WHERE state='here')");
+  return linked.find((one) => isSameFilm(one, video))?.id ?? null;
 }
 
 /** Which of ours the videos with an unknown address are, by that address. */
@@ -111,6 +123,8 @@ export async function saveLinks(
   const added: Record<string, unknown>[] = [];
   const seenAgain: (LinkNews & { isMoved: boolean })[] = [];
   const matches = await matchLost(db, videos, known, newId === null);
+  const isAllKnown = videos.every(({ link }) => known.has(videoKey(link)));
+  const copied = newId && !isAllKnown ? await copiedVideos(db) : [];
   const addedAt = Date.now();
   const saved = videos.map(({ link, takenMs, version }): SavedLink | null => {
     const before = known.get(videoKey(link));
@@ -133,6 +147,11 @@ export async function saveLinks(
     if (!newId) {
       return null;
     }
+    const filmedMs = takenMs === null ? null : Math.round(takenMs);
+    const copy = copied.find((one) => isSameFilm(one, { ...version, filmedMs }));
+    if (copy) {
+      return { id: copy.id, isRepeat: true };
+    }
     let media: ReturnType<typeof mediaOf>;
     try {
       media = mediaOf(version);
@@ -141,7 +160,6 @@ export async function saveLinks(
       return null;
     }
     const id = newId();
-    const filmedMs = takenMs === null ? null : Math.round(takenMs);
     known.set(videoKey(link), { id, link, state: 'here' });
     added.push({
       ...media,
