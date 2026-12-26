@@ -8,7 +8,72 @@ import Vision
         precondition(result == expected)
     }
 
-    static func main() async {
+    private static func reviewPasses() throws {
+        func preview(_ score: Double?, _ time: Double? = 7) -> SendPreview {
+            SendPreview(anchor: time, reason: "test", features: nil, score: score)
+        }
+        for first in [nil, preview(nil, nil), preview(nil), preview(0.49), preview(0.8)] {
+            var calls = [Bool]()
+            let result = try AttemptEnding.reviewPasses { reflected in
+                calls.append(reflected)
+                return first
+            }
+            precondition(calls == [false])
+            precondition(result["rank"] == first?.score && result["mirrorSupport"] == nil)
+            precondition(result["anchorMs"] == first?.anchor.map { $0 * 1000 })
+        }
+        for second in [preview(0.8, 7.25), preview(1, 6.75), preview(0.79),
+                       preview(0.9, 7.251), preview(nil, nil), nil] {
+            var calls = [Bool]()
+            let result = try AttemptEnding.reviewPasses { reflected in
+                calls.append(reflected)
+                return reflected ? second : preview(0.5)
+            }
+            precondition(calls == [false, true])
+            guard let second else {
+                precondition(result.isEmpty)
+                continue
+            }
+            precondition(result["rank"] == 0.5 && result["anchorMs"] == 7000)
+            let supported = second.anchor == 7.25 || second.anchor == 6.75
+            precondition(result["mirrorSupport"] == (supported ? 1 : nil))
+        }
+        let interrupted = try AttemptEnding.reviewPasses { reflected in
+            if reflected { throw NSError(domain: VNErrorDomain, code: VNErrorCode.outOfMemory.rawValue) }
+            return preview(0.65)
+        }
+        precondition(interrupted == ["unavailable": 1, "rank": 0.65, "anchorMs": 7000])
+        do {
+            _ = try AttemptEnding.reviewPasses { reflected in
+                if reflected { throw CancellationError() }
+                return preview(0.79)
+            }
+            fatalError("The retry must propagate cancellation")
+        } catch is CancellationError {}
+    }
+
+    private static func orientations() throws {
+        for (source, original, reflected) in [
+            ([1, 0, 0, 1], CGImagePropertyOrientation.up, CGImagePropertyOrientation.upMirrored),
+            ([-1, 0, 0, -1], .down, .downMirrored),
+            ([0, 1, -1, 0], .right, .leftMirrored),
+            ([0, -1, 1, 0], .left, .rightMirrored)
+        ] {
+            for reverse in [false, true] {
+                let sign: CGFloat = reverse ? -1 : 1
+                let matrix = CGAffineTransform(a: sign * CGFloat(source[0]), b: CGFloat(source[1]),
+                                               c: sign * CGFloat(source[2]), d: CGFloat(source[3]), tx: 640, ty: 0)
+                let normal = try displayOrientation(matrix)
+                let flipped = try displayOrientation(matrix, reflected: true)
+                precondition(normal == (reverse ? reflected : original))
+                precondition(flipped == (reverse ? original : reflected))
+            }
+        }
+    }
+
+    static func main() async throws {
+        try orientations()
+        try reviewPasses()
         let unavailable = ["unavailable": 1.0]
         for code in [VNErrorCode.internalError, .invalidModel, .outOfMemory, .unsupportedRevision] {
             let error = NSError(domain: VNErrorDomain, code: code.rawValue,

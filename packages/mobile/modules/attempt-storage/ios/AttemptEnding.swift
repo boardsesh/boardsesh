@@ -19,10 +19,12 @@ nonisolated struct PoseFrame {
 
 // A pixel buffer is encoded sideways in many portrait movies. Reject arbitrary
 // affine edits: their relation to the board reference frame is not known.
-private nonisolated func displayOrientation(_ transform: CGAffineTransform) throws
+nonisolated func displayOrientation(_ transform: CGAffineTransform, reflected: Bool = false) throws
   -> CGImagePropertyOrientation
 {
-  let matrix = [transform.a, transform.b, transform.c, transform.d]
+  // Reflect display x after the movie transform, including sideways portrait video.
+  let sign: CGFloat = reflected ? -1 : 1
+  let matrix = [sign * transform.a, transform.b, sign * transform.c, transform.d]
   guard matrix.allSatisfy({ abs($0) <= 1.001 && abs($0 - $0.rounded()) < 0.001 }) else {
     throw PoseError.unsupportedTransform
   }
@@ -119,8 +121,50 @@ nonisolated enum AttemptEnding {
     guard stop.isFinite, stop > 0 else { throw PoseError.invalidInput }
     let start = max(0, stop - 19)
     let (size, transform) = try await track.load(.naturalSize, .preferredTransform)
-    let orientation = try displayOrientation(transform)
     let upright = size.applying(transform)
+    return try reviewPasses { reflected in
+      try scan(asset, track: track, start: start, stop: stop, upright: upright,
+               orientation: displayOrientation(transform, reflected: reflected))
+    }
+  }
+
+  // Only an uncertain ending gets a second read. Keep the original score and
+  // replay time. A second view can prioritise a replay but cannot confirm a log.
+  static func reviewPasses(_ scan: (Bool) throws -> SendPreview?) throws -> [String: Double] {
+    guard let first = try scan(false), let anchor = first.anchor else { return [:] }
+    var result = ["anchorMs": (anchor * 1000).rounded()]
+    guard let score = first.score else { return result }
+    result["rank"] = score
+    guard (0.5..<0.8).contains(score) else { return result }
+    try Task.checkCancellation()
+    do {
+      guard let second = try scan(true) else { return [:] }
+      if let other = second.anchor, abs(other - anchor) <= 0.25,
+        let support = second.score, (0.8...1).contains(support)
+      {
+        result["mirrorSupport"] = 1
+      }
+    } catch where visionInterrupted(error) {
+      // Retry later, keeping the first view's uncertainty until then.
+      result["unavailable"] = 1
+    }
+    return result
+  }
+
+  static func visionInterrupted(_ error: Error) -> Bool {
+    let failure = error as NSError
+    guard failure.domain == VNErrorDomain else { return false }
+    switch VNErrorCode(rawValue: failure.code) {
+    case .invalidImage, .invalidFormat: return false
+    default: return true
+    }
+  }
+
+  // nil means a second person appeared. Never combine observations across views.
+  private static func scan(
+    _ asset: AVAsset, track: AVAssetTrack, start: Double, stop: Double, upright: CGSize,
+    orientation: CGImagePropertyOrientation
+  ) throws -> SendPreview? {
     try Task.checkCancellation()
     let reader = try AVAssetReader(asset: asset)
     reader.timeRange = CMTimeRange(
@@ -151,17 +195,13 @@ nonisolated enum AttemptEnding {
         try observe(image, at: time, orientation: orientation, request: request)
       }
       // A bystander makes the whole selection ambiguous. Stop decoding immediately.
-      if frame.people > 1 { return [:] }
+      if frame.people > 1 { return nil }
       frames.append(frame)
       lastSlot = slot
     }
     guard reader.status == .completed else { throw PoseError.unreadableVideo }
-    let preview = try sendPreview(
+    return try sendPreview(
       frames: frames, width: Int(abs(upright.width)), height: Int(abs(upright.height)),
       start: start, duration: stop - start, fps: 8, revision: request.revision, model: model)
-    guard let anchor = preview.anchor else { return [:] }
-    var result = ["anchorMs": (anchor * 1000).rounded()]
-    if let score = preview.score { result["rank"] = score }
-    return result
   }
 }
