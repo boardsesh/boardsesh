@@ -160,17 +160,46 @@ nonisolated enum AttemptTrim {
 
   // If a climber is already on the wall when the camera starts, the first
   // reliable hand estimate may be mid-climb. Only cut across observed setup.
-  private static func leadIn(_ frames: [PoseFrame], before pull: Double) -> Double {
+  private static func leadIn(_ frames: [PoseFrame], before pull: Reach, climb: [Reach]) -> Double {
+    // A walk-up with hands at the waist can precede a sit start. Check that
+    // the hips are lower at pull-on AND on a later two-handed reach. A single
+    // bad estimate or an empty room must not move the start.
+    let pairedHip = climb.lazy.filter { reach in
+      reach.paired && (0.25...1.6).contains(reach.time - pull.time)
+    }.map(\.hip).max()
+    var approach: [Double] = []
+    var uncertainReach: Double?
+    var allowApproach = true
     var lastSetup = 0.0
-    for frame in frames where frame.t < pull {
-      guard let hip = height(frame.torso), frame.people == 1 else { continue }
+    for frame in frames where frame.t < pull.time && frame.people == 1 {
       let hands = handHeights(frame)
+      guard let hip = height(frame.torso) else {
+        // Losing the torso can hide an earlier move. Use the pull-on hip
+        // only to veto the walk-up fallback, never to infer setup.
+        if hands.contains(where: { $0 < pull.hip - 0.08 }) {
+          if let uncertainReach {
+            if frame.t - uncertainReach >= 0.25 { allowApproach = false }
+          } else {
+            uncertainReach = frame.t
+          }
+        }
+        continue
+      }
       if hands.contains(where: { $0 < hip - 0.08 }) { break }
       if hands.count == 2 && hands.allSatisfy({ $0 >= hip - 0.02 }) {
         lastSetup = frame.t
       }
+      guard allowApproach, let pairedHip, pull.time - frame.t <= 2.5,
+        min(pull.hip, pairedHip) - hip >= 0.055, !hands.isEmpty,
+        hands.allSatisfy({ $0 > hip - 0.055 }) else { continue }
+      // Confirm both hands together. Adjacent samples from the sparse and
+      // dense passes may show the very same moment.
+      if hands.count == 2 && approach.contains(where: { (0.25...0.75).contains(frame.t - $0) }) {
+        lastSetup = frame.t
+      }
+      approach.append(frame.t)
     }
-    return max(0, min(lastSetup, pull - 2))
+    return max(0, min(lastSetup, pull.time - 2))
   }
 
   private static func observations(
@@ -222,7 +251,7 @@ nonisolated enum AttemptTrim {
     }
 
     // Leave room for a crouch before the first reach and a step away after landing.
-    let lower = leadIn(frames, before: start.time)
+    let lower = leadIn(frames, before: start, climb: climb)
     let upper = min(observedUntil, max(release + 2, landing + 1.25))
     // The close read can end minutes before the movie. Measure time saved
     // against the original while keeping both bounds inside observed footage.
