@@ -371,7 +371,7 @@ describe('AppMenu (iOS) palette rows', () => {
     };
   };
 
-  it('draws a short name under the icon, and speaks the full action and its state', () => {
+  it('draws a short name under the icon, with the full action and its state set for a screen reader', () => {
     const saved = renderMenu([climbLater(true), { label: 'Share', palette: true }]);
     expect(firstRow(saved.container)).toEqual({
       drawn: 'Climb later',

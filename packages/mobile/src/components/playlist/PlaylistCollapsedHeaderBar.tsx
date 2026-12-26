@@ -16,7 +16,7 @@ type PlaylistCollapsedHeaderBarProps = {
   /** The status-bar inset, above the row with the name. */
   topInset: number;
   height: number;
-  /** The measured width of the header's trailing buttons, 0 while there are none. */
+  /** The width of the header's trailing buttons, room for ≡ included, 0 while there are none. */
   buttonsWidth: number;
   /** Fades the bar in once the hero has scrolled away. */
   fadeStyle: ComponentProps<typeof Animated.View>['style'];
@@ -42,11 +42,11 @@ export const PlaylistCollapsedHeaderBar = memo(function PlaylistCollapsedHeaderB
     <Animated.View pointerEvents="none" style={[styles.bar, { height, paddingTop: topInset }, fadeStyle]}>
       <ProgressiveBlur style={StyleSheet.absoluteFill} />
       <View style={styles.row}>
-        <View style={[styles.backRoom, { flexBasis: buttonsRoom }]} />
+        <View style={[styles.buttonsRoom, { flexBasis: buttonsRoom }]} />
         <Text variant="headline" numberOfLines={1} color={systemColors.label} style={styles.name}>
           {name}
         </Text>
-        <View style={[styles.buttonsRoom, { flexBasis: buttonsRoom }]} />
+        <View style={[styles.backRoom, { flexBasis: buttonsRoom }]} />
       </View>
     </Animated.View>
   );
@@ -61,9 +61,12 @@ const styles = StyleSheet.create({
     zIndex: 1,
     overflow: 'hidden',
   },
+  // Reversed, so that Yoga comes to the name before `backRoom`. The other way
+  // round a name that has to be cut keeps its full width and is drawn under the
+  // buttons. The order means nothing to a screen reader: only the name is text.
   row: {
     flex: 1,
-    flexDirection: 'row',
+    flexDirection: 'row-reverse',
     alignItems: 'center',
   },
   // As wide as the buttons' side, which is what centres the name. It gives way

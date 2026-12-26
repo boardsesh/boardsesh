@@ -4,14 +4,17 @@ import { ButtonSurfaceProvider } from '../Button.surface';
 
 /**
  * The trailing item of a list's native glass header: ≡, the list's own actions
- * and Play. It says how wide they are together, and 0 once they are gone, so
- * `PlaylistCollapsedHeaderBar` can keep the name clear of them. Measured and not
- * counted, because the actions are whatever the screen hands over.
+ * and Play. It says how wide the last two are together, and 0 once they are
+ * gone, so `PlaylistCollapsedHeaderBar` can keep the name clear of them. Measured
+ * and not counted, because the actions are whatever the screen hands over. ≡ is
+ * left out: it comes and goes as the list scrolls, and has one known size.
  */
 export function PlaylistHeaderButtons({
+  filterButton,
   onWidthChange,
   children,
 }: {
+  filterButton: ReactNode;
   onWidthChange: (width: number) => void;
   children: ReactNode;
 }) {
@@ -22,6 +25,7 @@ export function PlaylistHeaderButtons({
   useEffect(() => () => onWidthChange(0), [onWidthChange]);
   return (
     <ButtonSurfaceProvider surface="glass">
+      {filterButton}
       <View onLayout={handleLayout} style={styles.row}>
         {children}
       </View>

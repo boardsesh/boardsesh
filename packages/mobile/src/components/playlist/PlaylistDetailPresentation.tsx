@@ -13,14 +13,7 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import { Appbar } from 'react-native-paper';
-import Animated, {
-  Extrapolation,
-  interpolate,
-  runOnJS,
-  useAnimatedReaction,
-  useAnimatedStyle,
-  useSharedValue,
-} from 'react-native-reanimated';
+import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ownHeaderRight } from '../../hooks/use-header-actions';
 import { usePullRefresh } from '../../hooks/use-pull-refresh';
@@ -52,6 +45,7 @@ import { PlaylistPageHeader } from './PlaylistPageHeader';
 import { PlaylistFilterHeaderButton } from './PlaylistFilterHeaderButton';
 import { PlaylistPlayHeaderButton } from './PlaylistPlayHeaderButton';
 import type { PlaylistDetailEmptyAction, PlaylistDetailViewProps } from './playlist-detail-types';
+import { headerNameOpacity, headerScrollStage } from './playlist-header-scroll';
 
 export type {
   PlaylistDetailEmptyState,
@@ -186,30 +180,13 @@ export function PlaylistDetailPresentation({
     },
     [filterBarBottom],
   );
-  const headerBarStyle = useAnimatedStyle(() => {
-    const banner = heroBannerHeight.value;
-    if (banner <= 0) {
-      return { opacity: 0 };
-    }
-    // Fully opaque once the banner's bottom edge reaches the bar's bottom.
-    const threshold = Math.max(1, banner - headerBarHeight);
-    return { opacity: interpolate(scrollY.value, [threshold - 24, threshold], [0, 1], Extrapolation.CLAMP) };
-  });
+  const headerBarStyle = useAnimatedStyle(() => ({
+    opacity: headerNameOpacity(scrollY.value, heroBannerHeight.value, headerBarHeight),
+  }));
 
-  // How far the list has scrolled, in steps: 0 the hero is in view; 1 the
-  // colour header bar has taken over, so action FABs (e.g. follow) swap to their
-  // compact icon form and Material fades its app-bar title in; 2 the filter bar
-  // under the hero has gone under the header too, so the glass header shows ≡.
   const [scrollStage, setScrollStage] = useState<0 | 1 | 2>(0);
   useAnimatedReaction(
-    (): 0 | 1 | 2 => {
-      const banner = heroBannerHeight.value;
-      if (banner <= 0 || scrollY.value < banner - headerBarHeight) {
-        return 0;
-      }
-      const barBottom = filterBarBottom.value;
-      return barBottom > 0 && scrollY.value >= barBottom - headerBarHeight ? 2 : 1;
-    },
+    () => headerScrollStage(scrollY.value, heroBannerHeight.value, filterBarBottom.value, headerBarHeight),
     (stage, previousStage) => {
       if (stage !== previousStage) {
         runOnJS(setScrollStage)(stage);
@@ -254,7 +231,9 @@ export function PlaylistDetailPresentation({
   }, []);
 
   // The collapsed bar keeps the name clear of however many buttons there are.
+  // ≡ joins them further down: its room is kept from the start, so the name does not move for it.
   const [headerButtonsWidth, setHeaderButtonsWidth] = useState(0);
+  const filterButtonRoom = filterAction && filterBar && !editMode ? glassSize.standard : 0;
   const headerTitle = hero.name;
   useLayoutEffect(() => {
     if (isMaterial) {
@@ -290,8 +269,7 @@ export function PlaylistDetailPresentation({
       ...ownHeaderRight(
         filterButton || actionButtons || playButton
           ? () => (
-              <PlaylistHeaderButtons onWidthChange={setHeaderButtonsWidth}>
-                {filterButton}
+              <PlaylistHeaderButtons filterButton={filterButton} onWidthChange={setHeaderButtonsWidth}>
                 {actionButtons}
                 {playButton}
               </PlaylistHeaderButtons>
@@ -720,7 +698,7 @@ export function PlaylistDetailPresentation({
         name={hero.name}
         topInset={insets.top}
         height={headerBarHeight}
-        buttonsWidth={headerButtonsWidth}
+        buttonsWidth={headerButtonsWidth + filterButtonRoom}
         fadeStyle={headerBarStyle}
       />
     </View>

@@ -212,7 +212,7 @@ Every climb's hold menu and ⋯ has "Save to Climb later", or "Remove from Climb
 
 **See list** goes through `useGoToClimbLaterList()`, wherever it is offered. From the tabs it pushes the list, with Discover under it for Back. From a page that lies over the tabs, like a profile opened by a notification, it goes back to the tabs, because a push would put a second set of tabs on that page. On the list itself it does nothing. A player or a video that covers the tabs has to be left first, by its own way out.
 
-**In the menu's order** the row sits above the playlist row. In the MiniPlayer's ⋯ it is the first of the three that draw as icons side by side on iOS. The full words do not fit under an icon, so there it says "Climb later" under an outline or filled bookmark, and VoiceOver reads the full action, and "selected" once saved (`palette` in `AppMenu.types.ts`). Every other menu, the player's own ⋯ included, draws it full width with the full words.
+**In the menu's order** the row sits above the playlist row. In the MiniPlayer's ⋯ it is the first of the three that draw as icons side by side on iOS. The full words do not fit under an icon, so there it says "Climb later" under an outline or filled bookmark, with the full action set as its accessibility label and the selected trait once saved (`palette` in `AppMenu.types.ts`). What VoiceOver makes of the two inside a system menu has not been tried yet. Every other menu, the player's own ⋯ included, draws it full width with the full words.
 
 **Counting.** `source` is `player` from the player, both its bookmark and its ⋯, and from the MiniPlayer's bookmark. It is `climb_menu` from every other menu.
 
