@@ -5,6 +5,7 @@ import type { PgBoss } from 'pg-boss';
 import { db } from '../../db/client';
 import { logger } from '../../utils/logger';
 import { captureBackendEvent } from '../analytics/posthog';
+import { refitVideos } from './logs';
 import { forgetVideo } from './reports';
 import { releaseTakenDownVideos, tellWorkerWhatIsHidden } from './take-down';
 import { workThrough } from './work-through';
@@ -174,7 +175,7 @@ async function settlePostedVideos() {
 }
 
 export async function runHostedBetaCleanup(now = new Date()) {
-  await Promise.all([settlePostedVideos(), tellWorkerWhatIsHidden()]);
+  await Promise.all([settlePostedVideos(), tellWorkerWhatIsHidden(), refitVideos(now)]);
   await releaseTakenDownVideos(now);
   const rows = await db
     .select()

@@ -2548,6 +2548,11 @@ export type ClimbVideo = {
   /** Everyone who liked it. Like and unlike it with vote: entityType climb_video, the id, value 1. */
   likeCount: Scalars['Int']['output'];
   /**
+   * The log it is on, when this viewer may read that log. Null without one, and for others
+   * when its climber goes unnamed on that wall. The log and its videos share one thread.
+   */
+  logUuid?: Maybe<Scalars['ID']['output']>;
+  /**
    * Only ever true on your own: it names a board that you can't open any more, and others
    * may still see that name. board is null then. setClimbVideoBoard takes it off.
    */
@@ -7944,7 +7949,7 @@ export type Mutation = {
    * gym on a system-owned wall, or a global admin, who must be able to read it.
    */
   deleteSprayWall: Scalars['Boolean']['output'];
-  /** Delete a tick (climb attempt record). Only the owner can delete. */
+  /** Delete a tick. Only the owner can. Its climb videos stay up unless withVideos is true: tell the climber first. */
   deleteTick: Scalars['Boolean']['output'];
   /**
    * Remove a board from this gym's listing. Gated on edit access to the gym, and
@@ -8588,6 +8593,8 @@ export type Mutation = {
   setClimbFromLedPositions: ClimbMatchResult;
   /** Say on which board your video was filmed. Null, or a board that does not fit, leaves it out. */
   setClimbVideoBoard: ClimbVideo;
+  /** Put your video on another log of yours of the same climb. CLIMB_VIDEO_LOG for any other log. */
+  setClimbVideoLog: ClimbVideo;
   /** Gives back all three as they are now. What is in the inbox already stays. */
   setClimbVideoNotificationSettings: ClimbVideoNotificationSettings;
   /** For admins. Stop a climber posting videos, or allow it again. Videos that are up stay up. */
@@ -9296,6 +9303,7 @@ export type MutationDeleteSprayWallArgs = {
 /** Root mutation type for all write operations. */
 export type MutationDeleteTickArgs = {
   uuid: Scalars['ID']['input'];
+  withVideos?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 /** Root mutation type for all write operations. */
@@ -10036,6 +10044,12 @@ export type MutationSetClimbFromLedPositionsArgs = {
 export type MutationSetClimbVideoBoardArgs = {
   boardUuid?: InputMaybe<Scalars['ID']['input']>;
   id: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetClimbVideoLogArgs = {
+  id: Scalars['ID']['input'];
+  tickUuid: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -11523,6 +11537,12 @@ export type PostClimbVideoInput = {
   id: Scalars['ID']['input'];
   isMirror: Scalars['Boolean']['input'];
   muted: Scalars['Boolean']['input'];
+  /**
+   * The log the video goes on. The phone may name one that it hasn't sent yet. One that is
+   * somebody else's or of another climb is swapped for the log that fits best, or for none.
+   * Like the board it is no part of which video this is, and setClimbVideoLog changes it.
+   */
+  tickUuid?: InputMaybe<Scalars['ID']['input']>;
   /** Null is the end of the clip. */
   trimEndMs?: InputMaybe<Scalars['Int']['input']>;
   /** Null is the start of the clip. */

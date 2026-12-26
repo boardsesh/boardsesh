@@ -2871,6 +2871,13 @@
       "when": 1798189541214,
       "tag": "0409_consent_copy_version",
       "breakpoints": true
+    },
+    {
+      "idx": 410,
+      "version": "7",
+      "when": 1798260989299,
+      "tag": "0410_climb_video_log",
+      "breakpoints": true
     }
   ]
 }

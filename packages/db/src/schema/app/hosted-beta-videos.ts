@@ -45,6 +45,11 @@ export const hostedBetaVideos = pgTable(
     // (climbVideoBoardVisibleCondition). A merge of two boards moves it to the one that stays.
     boardId: bigint('board_id', { mode: 'number' }).references(() => userBoards.id, { onDelete: 'set null' }),
 
+    // The log it is on (`boardsesh_ticks.uuid`). No foreign key, because the phone can name
+    // a log that it hasn't sent yet, and a log can go first. It only counts when that log is
+    // there and has the same climber, so never read this column without checking both.
+    tickUuid: text('tick_uuid'),
+
     // What the encoder made, or why it did not. The generation names the folder
     // with the files. An older backend can write a status without these.
     generation: uuid('generation'),
@@ -105,6 +110,10 @@ export const hostedBetaVideos = pgTable(
     index('hosted_beta_videos_board_idx')
       .on(table.boardId)
       .where(sql`${table.boardId} IS NOT NULL`),
+    // The videos of a page of logs, and those of a log that is deleted.
+    index('hosted_beta_videos_tick_idx')
+      .on(table.tickUuid)
+      .where(sql`${table.tickUuid} IS NOT NULL`),
   ],
 );
 
