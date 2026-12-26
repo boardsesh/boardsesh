@@ -178,6 +178,14 @@ Undated videos sort last and have no automatic climb suggestion. They use the im
 4. Confirm in a test environment that requests for wall history and logbook pages contain no clip metadata. Inspect replay masking and confirm no hosted media transfer on Ascent.
 5. On an iPhone, scan a quick match and a one-handed miss after a two-hand rest. Watch both finishes. Check that any newly prioritised clip still needs an answer and that answering Attempt keeps your chosen trim. Review priority alone must never add a tick or start a post.
 
+### Checking a crowded finish on iPhone
+
+1. Import a video with a spotter visible throughout the last move. Choose one where a nearby log suggests **Attempt**. Include a second video with a clear solo finish.
+2. Tap **Check endings on this phone**. When the scan detects both people, the climb stays matched but **Attempt** clears. The second video still gets checked.
+3. Open the crowded row labelled **Check finish**. If there is no verified five-second replay, watch the original and check that no trim is selected.
+4. Go back without labelling it. Give the solo video a climb and result, then tap **Save 1**.
+5. Tap **Review 1** on the saved screen. Open the waiting video, choose **Send** and tap **Save 1**. Check that **My attempts** shows your choice.
+
 ## Platform and failure boundaries
 
 - iOS uses [backup exclusion](https://developer.apple.com/documentation/foundation/optimizing-your-app-s-data-for-icloud-backup) on the private directory. iCloud Documents needs an app-specific signed entitlement. Check [ubiquity identity](https://developer.apple.com/documentation/foundation/filemanager/ubiquityidentitytoken), coordinate reads and writes and request a download for placeholders. A local write may still be waiting for iCloud quota or connectivity.
