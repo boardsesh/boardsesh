@@ -3,6 +3,9 @@ import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+// Noon, before the stories are read: their log is from two hours ago, and just after midnight that is yesterday.
+vi.hoisted(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 5, 22, 12) }));
+
 // The stories draw the real views with no account, no queue and no server, as the story app does.
 vi.mock('react-native', async () => {
   const { reactNative } = await import('./fake-native');

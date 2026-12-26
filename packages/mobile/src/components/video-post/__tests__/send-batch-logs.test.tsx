@@ -117,6 +117,22 @@ describe('who can watch', () => {
     await act(async () => adding.resolve());
   });
 
+  it('stops asking about a video that is cut when they stop', async () => {
+    open();
+    select();
+    const adding = Promise.withResolvers<void>();
+    phone.queue.mockReturnValueOnce(adding.promise);
+    await act(async () => tap('Post selected (1)'));
+    const [{ selected, isLogStillGood }] = phone.queue.mock.calls[0];
+    const signals: AbortSignal[] = [];
+    phone.asksAgain = async (_uuids, signal) => void signals.push(signal);
+    await isLogStillGood(selected[0]);
+    expect(signals.map(({ aborted }) => aborted)).toEqual([false]);
+    await act(async () => tap('Stop adding videos'));
+    expect(signals.map(({ aborted }) => aborted)).toEqual([true]);
+    await act(async () => adding.resolve());
+  });
+
   it('goes by what the screen heard while the server was asked, when that is more', async () => {
     const page = open();
     select(0, { uuid: null });
