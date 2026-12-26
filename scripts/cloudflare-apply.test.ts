@@ -1216,7 +1216,7 @@ describe('www cost-control rules (#4650)', () => {
     // and was measured POSTing 190 of its 253 www requests to the Sentry
     // tunnel on 2026-09-10.
     expect(allowRule?.expression.startsWith('(http.request.method eq "GET" and (')).toBe(true);
-    expect(allowRule?.expression).toContain('and not (lower(http.user_agent) contains "claude-searchbot")');
+    expect(allowRule?.expression).toContain('and not ((lower(http.user_agent) contains "claude-searchbot" or lower(http.user_agent) contains "perplexitybot"))');
     for (const token of CRAWLER_ALLOW_TOKENS) {
       expect(allowRule?.expression).toContain(`lower(http.user_agent) contains "${token}"`);
     }
