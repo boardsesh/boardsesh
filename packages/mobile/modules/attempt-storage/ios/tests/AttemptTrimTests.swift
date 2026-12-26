@@ -96,6 +96,69 @@ enum AttemptTrimTests {
         } catch is CancellationError {}
     }
 
+    // No frame shows both hands below the old standing threshold. Only a
+    // confirmed approach followed by a crouch can shorten this lead-in.
+    private static func sitStart() throws {
+        let result = hint(34)
+        let ending = stride(from: 21.0, to: 40, by: 0.125).map { frame($0, start: 6, drop: 34) }
+        func approach(_ time: Double, left: Bool = false, right: Bool = false) -> PoseFrame {
+            PoseFrame(t: time, people: 1, left: nil, right: nil, torso: [0.5, 0.66, 1],
+                      leftWrist: left ? [0.45, 0.62, 1] : nil, rightWrist: right ? [0.55, 0.63, 1] : nil)
+        }
+        let lead = stride(from: 0.0, to: 21, by: 0.5).map { time -> PoseFrame in
+            if time >= 6 { return frame(time, start: 6, drop: 34) }
+            return approach(time, left: time == 4.5 || time == 5, right: time == 5)
+        }
+        func check(_ frames: [PoseFrame], start: Double = 0) throws {
+            let cut = try AttemptTrim.suggest(result, ending: ending, duration: 40) { frames }
+            precondition(cut["trimStartMs"] == start && cut["trimEndMs"] == 36000)
+            precondition(result.allSatisfy { cut[$0.key] == $0.value })
+        }
+        try check(lead, start: 4000)
+        // One low observation, one hand on each frame, or an earlier reach.
+        try check(lead.map { $0.t == 4.5 ? approach(4.5) : $0 })
+        try check(lead.map { $0.t == 5 ? approach(5, right: true) : $0 })
+        try check(lead.map { $0.t == 2 ? frame(2, start: 2, drop: 34) : $0 })
+        // A sustained earlier reach can remain visible when the torso isn't.
+        try check(lead.map { pose in
+            guard (1...3).contains(pose.t) else { return pose }
+            return PoseFrame(t: pose.t, people: 1, left: nil, right: nil, torso: [0.5, 0.6, 0.1],
+                             leftWrist: [0.4, 0.2, 1], rightWrist: [0.6, 0.25, 1])
+        })
+        // The hip stays high before the climb or during the paired confirmation.
+        try check(lead.map { pose in
+            guard pose.t < 6 else { return pose }
+            return PoseFrame(t: pose.t, people: 1, left: [0.4, 0.73, 1], right: [0.6, 0.73, 1],
+                             torso: [0.5, 0.77, 1])
+        })
+        try check(lead.map { pose in
+            guard pose.t > 6, pose.t <= 7.6 else { return pose }
+            return PoseFrame(t: pose.t, people: 1, left: pose.left, right: nil, torso: pose.torso)
+        })
+
+        // 4.5 and 4.625 straddle the switch from two to eight samples a
+        // second. Require 250...750 ms, so a near-duplicate or a much
+        // earlier hand position cannot stand in for the walk-up.
+        let observations = [
+            (4.5, 4.625, 0.0),
+            (4.5, 4.75, 4125.0),
+            (4.0, 4.625, 4125.0),
+            (4.0, 4.75, 4125.0),
+            (4.0, 4.875, 0.0),
+        ]
+        for (first, second, expected) in observations {
+            let dense = stride(from: 4.625, to: 23.625, by: 0.125).map { time in
+                time < 6 ? approach(time, left: time == second, right: time == second)
+                         : frame(time, start: 6, drop: 18.625)
+            }
+            let prefix = stride(from: 0.0, to: 4.625, by: 0.5).map { time in
+                approach(time, left: time == first)
+            }
+            let cut = try AttemptTrim.suggest(hint(18.625), ending: dense, duration: 23.625) { prefix }
+            precondition(cut["trimStartMs"] == expected)
+        }
+    }
+
     private static func fractionalSplit() throws {
         // The only two-handed reach is at 7.0. The dense pass starts at 7.125.
         let lead = stride(from: 0.0, to: 7.125, by: 0.5).map { frame($0, start: 7, drop: 13.125) }
@@ -135,6 +198,7 @@ enum AttemptTrimTests {
     static func run() throws {
         try pairedAtSplit()
         try fullClimb()
+        try sitStart()
         try fractionalSplit()
         // A short movie reuses the whole ending. Never read the same footage twice for trims.
         for (start, release) in [(1.0, 10.0), (4.0, 14.0), (1.0, 14.0)] {
