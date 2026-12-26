@@ -23,9 +23,11 @@ class IntakeLoadsTest {
 
     private val pool = Executors.newCachedThreadPool()
     private val steps = LinkedBlockingQueue<Pair<Double?, Long>>()
-    private val files by lazy { IntakeFiles(sandbox.root) { Long.MAX_VALUE } }
+    private var free = Long.MAX_VALUE
+    private var isOffline = false
+    private val files by lazy { IntakeFiles(sandbox.root) { free } }
     private val loads by lazy {
-        IntakeLoads(files, pool, { null }, { System.nanoTime() / 1_000_000 }) { _, _, fraction, bytes ->
+        IntakeLoads(files, pool, { null }, { isOffline }, { System.nanoTime() / 1_000_000 }) { _, _, fraction, bytes ->
             steps.add(fraction to bytes)
         }
     }
@@ -173,9 +175,61 @@ class IntakeLoadsTest {
         assertEquals(emptyList<String>(), filesOf(job))
     }
 
+    /** A pipe has no length, so what the provider listed is all there is to compare with. */
+    @Test
+    fun aPipeThatEndsEarlyIsNoVideo() {
+        val clip = { size: Int -> Clip(bytes = 1000, stream = { ByteArray(size).inputStream() }) }
+        val job = open(clip(989), clip(990), clip(1000), clip(2000))
+        assertEquals(IntakeFailure.UNREADABLE, start(job, 0).failure())
+        // Listed sizes are sometimes rounded.
+        assertEquals(990, start(job, 1).video().bytes)
+        assertEquals(1000, start(job, 2).video().bytes)
+        assertEquals(2000, start(job, 3).video().bytes)
+        assertEquals(3, filesOf(job).size)
+    }
+
+    @Test
+    fun whatNoExceptionTellsThePhoneDoes() {
+        val job = open(Clip(stream = { throw IOException() }), Clip(length = 10, stream = { "short".byteInputStream() }))
+        isOffline = true
+        assertEquals(IntakeFailure.OFFLINE, start(job, 0).failure())
+        assertEquals(IntakeFailure.OFFLINE, start(job, 1).failure())
+        val filling = open(
+            Clip(stream = {
+                free = 1
+                throw IOException()
+            }),
+            Clip(stream = { throw SecurityException() }),
+        )
+        assertEquals(IntakeFailure.FULL, start(filling, 0).failure())
+        free = Long.MAX_VALUE
+        assertEquals(IntakeFailure.LOST, start(filling, 1).failure())
+    }
+
+    @Test
+    fun aCopyStopsWhenThePhoneFillsUpMeanwhile() {
+        val size = 200_000_000L
+        free = IntakeFiles.RESERVE + size
+        var given = 0L
+        val endless = object : InputStream() {
+            override fun read() = 0
+
+            override fun read(target: ByteArray, offset: Int, length: Int): Int {
+                given += length
+                // Just what the rest of this copy needs is free, until something else takes a byte.
+                free = IntakeFiles.RESERVE + size - given - if (given > 100_000_000) 1 else 0
+                return length
+            }
+        }
+        val job = open(Clip(bytes = size, stream = { endless }))
+        assertEquals(IntakeFailure.FULL, start(job, 0).failure())
+        assertTrue(given in 100_000_000..(2 * IntakeFiles.CHECK_EVERY + 1_000_000))
+        assertEquals(emptyList<String>(), filesOf(job))
+    }
+
     @Test
     fun aFullPhoneIsNotEvenAsked() {
-        val full = IntakeLoads(IntakeFiles(sandbox.root) { 1 }, pool, { null }, { 0 }) { _, _, _, _ -> }
+        val full = IntakeLoads(IntakeFiles(sandbox.root) { 1 }, pool, { null }, { false }, { 0 }) { _, _, _, _ -> }
         val job = IntakeFiles.newId()
         full.open(job, listOf(Clip(stream = { throw AssertionError("opened") })))
         val answer = LinkedBlockingQueue<LoadResult>()
@@ -187,9 +241,9 @@ class IntakeLoadsTest {
     fun progressIsRealBytesAndAFractionOnlyWithASize() {
         val slow = Slow()
         slow.mayGoOn.countDown()
-        val job = open(Clip(bytes = 4, stream = { slow }), Clip("unknown size"))
+        val job = open(Clip(bytes = 2, stream = { slow }), Clip("unknown size"))
         start(job, 0).video()
-        assertEquals(0.25 to 1L, steps.poll(1, TimeUnit.SECONDS))
+        assertEquals(0.5 to 1L, steps.poll(1, TimeUnit.SECONDS))
         start(job, 1).video()
         val step = steps.poll(1, TimeUnit.SECONDS)
         assertNotNull(step)

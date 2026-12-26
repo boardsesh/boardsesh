@@ -15,12 +15,17 @@ internal sealed interface PickAnswer {
     data object Unavailable : PickAnswer
 }
 
+/** The one of this process. [VideoPickActivity] can only find it here. */
+internal object VideoPickDesk : PickDesk()
+
 /**
  * Between whoever asked for a pick and [VideoPickActivity], for the whole process: the activity can be made
  * again, and the module too, while the phone's picker is in front. An answer that finds nobody is written down.
  */
-internal object VideoPickDesk {
-    private const val OPENS_WITHIN_MS = 3_000L
+internal open class PickDesk {
+    private companion object {
+        const val OPENS_WITHIN_MS = 3_000L
+    }
 
     class Waiting(val pick: String, val askedAt: Long, val answer: (PickAnswer) -> Unit) {
         var hasOpened = false
@@ -82,11 +87,13 @@ internal object VideoPickDesk {
             settle(answer)
             return
         }
-        if (answer !is PickAnswer.Chosen) return
-        val uris = answer.uris.map(Uri::toString)
-        val replaced = update(context) { record ->
-            record.copy(pending = PendingPick(owner, System.currentTimeMillis(), uris)) to record.pending?.uris.orEmpty()
-        }
+        if (answer is PickAnswer.Chosen) keep(context, owner, answer.uris)
+    }
+
+    /** Writes down a pick that nobody can take now, for [takePending]. Its permissions stay held. */
+    fun keep(context: Context, owner: String, uris: List<Uri>) {
+        val pending = PendingPick(owner, System.currentTimeMillis(), uris.map(Uri::toString))
+        val replaced = update(context) { it.copy(pending = pending) to it.pending?.uris.orEmpty() }
         release(context, replaced.map(Uri::parse))
     }
 

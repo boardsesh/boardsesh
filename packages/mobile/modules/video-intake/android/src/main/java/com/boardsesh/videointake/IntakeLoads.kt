@@ -2,6 +2,7 @@ package com.boardsesh.videointake
 
 import java.io.Closeable
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.Executor
 
@@ -13,7 +14,10 @@ internal interface VideoSource {
     fun open(onStop: (() -> Unit) -> Unit): OpenVideo
 }
 
-/** [length] is what the provider promises, null when it doesn't. */
+// What a provider lists can be rounded, or belong to another version of the video.
+private const val LISTED_SIZE_TOLERANCE = 0.01
+
+/** [length] is what the open file promises, null when it doesn't, as with a pipe. */
 internal class OpenVideo(val stream: InputStream, val length: Long?, val extension: String) : Closeable {
     override fun close() = stream.close()
 }
@@ -30,6 +34,7 @@ internal class IntakeLoads(
     private val files: IntakeFiles,
     private val executor: Executor,
     private val errnoOf: (Throwable) -> Int?,
+    private val isOffline: () -> Boolean,
     private val nowMs: () -> Long,
     private val report: (job: String, index: Int, fraction: Double?, bytes: Long) -> Unit,
 ) {
@@ -94,19 +99,19 @@ internal class IntakeLoads(
             val folder = files.folderOf(load.key.job) ?: throw IntakeException(IntakeFailure.LOST)
             files.checkRoom(source.bytes)
             if (!folder.isDirectory && !folder.mkdirs() && !folder.isDirectory) {
-                throw IntakeException(IntakeFailure.UNREADABLE)
+                throw IOException()
             }
             val id = IntakeFiles.newId()
             val writing = File(folder, "$id.part").also { partial = it }
             source.open { stop -> stopWith(load, stop) }.use { video ->
                 val bytes = copy(video, source.bytes, writing, load)
                 val file = File(folder, "$id.${video.extension}")
-                if (!writing.renameTo(file)) throw IntakeException(IntakeFailure.UNREADABLE)
+                if (!writing.renameTo(file)) throw IOException()
                 partial = file
                 LoadResult.Loaded(LoadedVideo(file, bytes))
             }
         } catch (failure: Exception) {
-            LoadResult.Failed(IntakeFailure.classify(failure, errnoOf))
+            LoadResult.Failed(reasonFor(failure))
         }
         val isKept = finish(load, result) && result is LoadResult.Loaded
         if (isKept) return
@@ -115,11 +120,20 @@ internal class IntakeLoads(
         if (synchronized(lock) { load.key.job !in jobs }) files.remove(load.key.job)
     }
 
+    /** An exception that doesn't tell leaves the state of the phone as the likely reason. */
+    private fun reasonFor(failure: Exception): IntakeFailure =
+        IntakeFailure.classify(failure, errnoOf) ?: when {
+            files.isFull() -> IntakeFailure.FULL
+            isOffline() -> IntakeFailure.OFFLINE
+            else -> IntakeFailure.UNREADABLE
+        }
+
     private fun copy(video: OpenVideo, size: Long?, target: File, load: Load): Long {
         val total = video.length ?: size
         val throttle = ProgressThrottle()
         val buffer = ByteArray(256 * 1024)
         var copied = 0L
+        var checkAt = IntakeFiles.CHECK_EVERY
         target.outputStream().use { output ->
             while (true) {
                 val count = video.stream.read(buffer)
@@ -127,15 +141,19 @@ internal class IntakeLoads(
                 if (count < 0) break
                 output.write(buffer, 0, count)
                 copied += count
+                if (copied >= checkAt) {
+                    // Another copy, or another app, can have used what was free at the start.
+                    files.checkRoom(total?.let { maxOf(0, it - copied) })
+                    checkAt = copied + IntakeFiles.CHECK_EVERY
+                }
                 if (throttle.isDue(nowMs())) {
                     report(load.key.job, load.key.index, ProgressThrottle.fraction(copied, total), copied)
                 }
             }
         }
         // A provider that loses its connection can end the stream early without saying so.
-        if (copied == 0L || (video.length != null && copied < video.length)) {
-            throw IntakeException(IntakeFailure.UNREADABLE)
-        }
+        val least = video.length ?: size?.let { it - (it * LISTED_SIZE_TOLERANCE).toLong() } ?: 1
+        if (copied < maxOf(1, least)) throw IOException()
         return copied
     }
 

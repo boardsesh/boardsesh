@@ -22,9 +22,10 @@ internal enum class IntakeFailure(val code: String) {
 
         /**
          * CANCELLED never comes out of an exception: only our own cancel is one, and a video that a provider
-         * gave up on has to stay visible as a failure.
+         * gave up on has to stay visible as a failure. null when the exception doesn't tell: another app's
+         * exception arrives without its cause.
          */
-        fun classify(failure: Throwable, errnoOf: (Throwable) -> Int?): IntakeFailure {
+        fun classify(failure: Throwable, errnoOf: (Throwable) -> Int?): IntakeFailure? {
             for (cause in generateSequence(failure) { it.cause }.take(8)) {
                 val errno = errnoOf(cause)
                 when {
@@ -37,7 +38,7 @@ internal enum class IntakeFailure(val code: String) {
                     cause is SecurityException -> return LOST
                 }
             }
-            return UNREADABLE
+            return null
         }
     }
 }

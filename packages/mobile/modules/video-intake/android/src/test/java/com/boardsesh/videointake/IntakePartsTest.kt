@@ -26,9 +26,9 @@ class IntakePartsTest {
         assertEquals(IntakeFailure.OFFLINE, classify(IOException(Numbered(101))))
         assertEquals(IntakeFailure.OFFLINE, classify(RuntimeException(UnknownHostException("a.example"))))
         assertEquals(IntakeFailure.LOST, classify(SecurityException("no access to content://a/b")))
-        assertEquals(IntakeFailure.UNREADABLE, classify(FileNotFoundException("/a/name.mp4")))
-        assertEquals(IntakeFailure.UNREADABLE, classify(Numbered(5)))
-        assertEquals(IntakeFailure.UNREADABLE, classify(java.util.concurrent.CancellationException()))
+        assertNull(classify(FileNotFoundException("/a/name.mp4")))
+        assertNull(classify(Numbered(5)))
+        assertNull(classify(java.util.concurrent.CancellationException()))
         assertEquals(IntakeFailure.FULL, classify(IntakeException(IntakeFailure.FULL)))
         assertEquals(
             listOf("offline", "full", "unreadable", "cancelled", "lost"),
