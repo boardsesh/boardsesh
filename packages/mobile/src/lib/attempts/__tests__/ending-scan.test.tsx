@@ -9,7 +9,7 @@ const { native, phone } = vi.hoisted(() => ({
   native: {
     reserveEnding: vi.fn(() => 'token'),
     cancelEnding: vi.fn(),
-    reviewEnding: vi.fn<() => Promise<{ anchorMs?: number; rank?: number; unavailable?: 1 }>>(),
+    reviewEnding: vi.fn<() => Promise<{ anchorMs?: number; rank?: number; mirrorSupport?: 1; unavailable?: 1 }>>(),
   },
   phone: {
     background: () => {},
@@ -59,6 +59,40 @@ describe('private ending scans', () => {
     expect(reviewEnding({ anchorMs: -1, rank: 1 }, 20000)).toBeNull();
     expect(reviewEnding({ anchorMs: 20000, rank: 1 }, 20000)).toBeNull();
     expect(reviewEnding({}, 20000)).toBeNull();
+  });
+
+  it('uses a mirrored view only for uncertain releases and never accepts a result from it', async () => {
+    const reading = { anchorMs: 7000, mirrorSupport: 1 } as const;
+    expect(reviewEnding(reading, 20000)?.priority).toBe('replay');
+    expect(reviewEnding({ ...reading, rank: 0.49 }, 20000)?.priority).toBe('replay');
+    expect(reviewEnding({ ...reading, rank: Number.NaN }, 20000)?.priority).toBe('replay');
+    native.reviewEnding.mockResolvedValue({ ...reading, rank: 0.5 });
+    const list = [clip('unlinked'), clip('send'), clip('try'), clip('chosen', 'try')];
+    const { result, rerender } = renderHook(
+      (hasLogs: boolean) =>
+        useEndingScan(
+          archive,
+          list,
+          true,
+          hasLogs
+            ? new Map([
+                ['send', { source: 'log', outcome: 'send' }],
+                ['try', { source: 'log', outcome: 'try' }],
+              ])
+            : undefined,
+        ),
+      { initialProps: false },
+    );
+    await act(async () => {
+      await result.current?.start();
+    });
+    expect(result.current?.likely).toEqual(list.slice(0, 3));
+    rerender(true);
+    expect(result.current?.defaults.size).toBe(0);
+    expect(result.current?.likely).toEqual(list.slice(0, 2));
+    expect(result.current?.uncertain).toEqual(list[2]);
+    expect(result.current?.hints.get('try')).toEqual({ loop: [3.5, 8.5], priority: 'check' });
+    expect(native.reviewEnding).toHaveBeenCalledTimes(3);
   });
 
   it('starts only on demand, skips marked and missing clips and continues after a read failure', async () => {
@@ -154,6 +188,30 @@ describe('private ending scans', () => {
     expect(result.current?.uncertain).toEqual(clips[0]);
     expect(result.current?.hints.get('a')?.loop).toBeUndefined();
     expect([...result.current!.defaults.keys()]).toEqual(['b']);
+  });
+
+  it('withholds a send through interruptions and removes a stale replay after retry', async () => {
+    native.reviewEnding
+      .mockResolvedValueOnce({ anchorMs: 7000, rank: 0.65, unavailable: 1 })
+      .mockResolvedValueOnce({ unavailable: 1 })
+      .mockResolvedValueOnce({});
+    const clips = [clip('a')];
+    const logs = new Map([['a', { source: 'log', outcome: 'send' } as const]]);
+    const { result } = renderHook(() => useEndingScan(archive, clips, true, logs));
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await act(async () => {
+        await result.current?.start();
+      });
+      expect(result.current).toMatchObject({ checked: 0, interrupted: true });
+      expect(result.current?.defaults.size).toBe(0);
+      expect(result.current?.hints.get('a')).toEqual({ priority: 'check', loop: [3.5, 8.5] });
+    }
+    await act(async () => {
+      await result.current?.start();
+    });
+    expect(result.current).toMatchObject({ checked: 1, interrupted: false });
+    expect(result.current?.hints.get('a')).toEqual({ priority: 'check', loop: undefined });
+    expect(result.current?.defaults.size).toBe(0);
   });
 
   it('skips clips answered during scanning and cancels when nothing is left', async () => {

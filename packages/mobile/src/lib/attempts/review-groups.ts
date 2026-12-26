@@ -142,12 +142,12 @@ export function groupReadings(
 export type EndingPriority = 'possible' | 'check' | 'replay';
 
 export type Ending =
-  | { loop: readonly [number, number]; priority: EndingPriority }
-  | { priority: 'check'; loop?: undefined };
+  | { loop: readonly [number, number]; priority: EndingPriority; needsConfirmation?: true }
+  | { priority: 'check'; loop?: undefined; needsConfirmation?: undefined };
 
-type Reading = { anchorMs?: number; rank?: number };
+type Reading = { anchorMs?: number; rank?: number; mirrorSupport?: 1 };
 
-export function reviewEnding({ anchorMs, rank }: Reading, durationMs: number): Ending | null {
+export function reviewEnding({ anchorMs, rank, mirrorSupport }: Reading, durationMs: number): Ending | null {
   if (
     !Number.isSafeInteger(durationMs) ||
     durationMs <= 0 ||
@@ -160,11 +160,12 @@ export function reviewEnding({ anchorMs, rank }: Reading, durationMs: number): E
   }
   const start = Math.max(0, Math.min(anchorMs - 3500, durationMs - 5000));
   const score = rank !== undefined && Number.isFinite(rank) && rank <= 1 ? rank : 0;
+  const loop = [start / 1000, Math.min(durationMs, start + 5000) / 1000] as const;
+  if (score >= 0.5 && score < 0.8 && mirrorSupport === 1) {
+    return { loop, priority: 'possible', needsConfirmation: true };
+  }
   const fallback = score >= 0.5 ? 'check' : 'replay';
-  return {
-    loop: [start / 1000, Math.min(durationMs, start + 5000) / 1000],
-    priority: score >= 0.8 ? 'possible' : fallback,
-  };
+  return { loop, priority: score >= 0.8 ? 'possible' : fallback };
 }
 
 /** A scan can withhold a suggestion for review. It can never supply a result. */
@@ -177,12 +178,17 @@ export function reconcileEndings(
   const defaults = new Map(outcomes);
   if (checked) {
     for (const { id } of pending) {
-      if (!checked.visited.has(id)) {
+      const hint = checked.hints.get(id);
+      // A provisional first view can already rule out a send default during an interruption.
+      if (!checked.visited.has(id) && !hint) {
         continue;
       }
-      const hint = checked.hints.get(id);
       const proposal = outcomes?.get(id);
       const likelySend = hint?.priority === 'possible';
+      // A second view helps order private review. Even a matching log still needs a tap.
+      if (hint?.needsConfirmation) {
+        defaults.delete(id);
+      }
       if (proposal?.source === 'log' && (proposal.outcome === 'send') !== likelySend) {
         defaults.delete(id);
         // Without a reliable release time the player opens the original.

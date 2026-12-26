@@ -32,7 +32,7 @@ vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn(), hapticSuccess
 afterEach(cleanup);
 
 it('saves only ready results after a check and remembers the position in full-length replays', async () => {
-  const ids = ['no-release', 'possible', 'waiting'];
+  const ids = ['no-release', 'possible', 'mirrored', 'waiting'];
   const clips = ids.map((id) => ({ id, filmedMs: 1, durationMs: 20_000, project: null, outcome: null }));
   const project = (id: string) => ({ tickUuid: id, climbUuid: id, climbName: id });
   matches.mockReturnValue({
@@ -48,6 +48,7 @@ it('saves only ready results after a check and remembers the position in full-le
   reviewEnding
     .mockReturnValueOnce(first.promise)
     .mockResolvedValueOnce({ anchorMs: 9000, rank: 0.92 })
+    .mockResolvedValueOnce({ anchorMs: 7100, rank: 0.55, mirrorSupport: 1 })
     .mockResolvedValueOnce({ unavailable: 1 })
     .mockResolvedValueOnce({ anchorMs: 6000, rank: 0.1 });
   const finishReview = vi.fn(async () => {});
@@ -61,7 +62,7 @@ it('saves only ready results after a check and remembers the position in full-le
   const intent = { archive, mode: 'resume' } as const;
   const close = vi.fn();
   const { result } = renderHook(() => useVideoReview(intent, true, close));
-  await waitFor(() => expect(result.current.count).toBe(3));
+  await waitFor(() => expect(result.current.count).toBe(4));
   let job: Promise<void> | undefined;
   act(() => {
     job = result.current.endings?.start();
@@ -74,6 +75,7 @@ it('saves only ready results after a check and remembers the position in full-le
   });
   expect(result.current.endings?.interrupted).toBe(true);
   expect(result.current.count).toBe(2);
+  expect(result.current.endings?.likely.map(({ id }) => id)).toEqual(['possible', 'mirrored']);
   await act(async () => {
     await result.current.endings?.start();
   });
@@ -92,4 +94,40 @@ it('saves only ready results after a check and remembers the position in full-le
     ['possible'],
     new Map([['possible', { project: project('possible'), outcome: 'send' }]]),
   );
+});
+
+it('keeps a logged send out of Save when the second view is interrupted', async () => {
+  const ids = ['ready', 'interrupted'];
+  const clips = ids.map((id) => ({ id, filmedMs: 1, durationMs: 20_000, project: null, outcome: null }));
+  const project = { tickUuid: 'tick', climbUuid: 'climb', climbName: 'Slab' };
+  matches.mockReturnValue({
+    matches: new Map(ids.map((id) => [id, { suggested: { project, tickAt: 2 } }])),
+    outcomes: new Map(ids.map((id) => [id, { outcome: 'send', source: 'log' }])),
+    logs: new Map(),
+    sends: [],
+    recent: [],
+    loading: false,
+    since: 1,
+  });
+  reviewEnding
+    .mockResolvedValueOnce({ anchorMs: 9000, rank: 0.9 })
+    .mockResolvedValueOnce({ anchorMs: 7000, rank: 0.65, unavailable: 1 });
+  const finishReview = vi.fn(async () => {});
+  const archive = {
+    key: 'owner',
+    current: () => true,
+    uri: () => 'file:///movie.mp4',
+    reviewClips: async () => clips,
+    finishReview,
+  } as unknown as Archive;
+  const intent = { archive, mode: 'resume' } as const;
+  const close = vi.fn();
+  const { result } = renderHook(() => useVideoReview(intent, true, close));
+  await waitFor(() => expect(result.current.count).toBe(2));
+  await act(async () => {
+    await result.current.endings?.start();
+  });
+  expect(result.current.endings).toMatchObject({ checked: 1, interrupted: true });
+  await act(async () => result.current.finish());
+  expect(finishReview).toHaveBeenCalledExactlyOnceWith(['ready'], new Map([['ready', { project, outcome: 'send' }]]));
 });

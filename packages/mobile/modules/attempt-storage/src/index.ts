@@ -14,7 +14,7 @@ export interface AttemptStorage {
     token: string,
     owner: string,
     id: string,
-  ): Promise<{ anchorMs?: number; rank?: number; unavailable?: 1 }>;
+  ): Promise<{ anchorMs?: number; rank?: number; mirrorSupport?: 1; unavailable?: 1 }>;
   directory(owner: string): Promise<string>;
   checksum(owner: string, sourceUri: string): Promise<string>;
   /** Explicit picker or iCloud consent only. False means picker dismissed. */

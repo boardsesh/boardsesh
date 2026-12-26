@@ -90,6 +90,7 @@ export function useEndingScan(
         if (!waiting.current.has(clip.id)) {
           continue;
         }
+        let hint: Ending | null = null;
         // Check the archive row and size again just before reading its local bytes.
         if (archive.uri(clip.id)) {
           try {
@@ -98,15 +99,15 @@ export function useEndingScan(
             controller.signal.addEventListener('abort', cancel, { once: true });
             try {
               const raw = await attemptStorage.reviewEnding(token, archive.key, clip.id);
+              hint = reviewEnding(raw, clip.durationMs);
               if (raw.unavailable === 1) {
                 if (current()) {
+                  if (hint?.priority === 'check') {
+                    found.set(clip.id, hint);
+                  }
                   setResults({ owner: archive, hints: found, visited, interruptedAt: clip.id });
                 }
                 break;
-              }
-              const hint = reviewEnding(raw, clip.durationMs);
-              if (hint) {
-                found.set(clip.id, hint);
               }
             } finally {
               controller.signal.removeEventListener('abort', cancel);
@@ -116,6 +117,12 @@ export function useEndingScan(
           }
         }
         if (current()) {
+          // Replace any provisional hint, including when a retry found no usable replay.
+          if (hint) {
+            found.set(clip.id, hint);
+          } else {
+            found.delete(clip.id);
+          }
           visited.add(clip.id);
           setResults({ owner: archive, hints: new Map(found), visited: new Set(visited) });
         }
