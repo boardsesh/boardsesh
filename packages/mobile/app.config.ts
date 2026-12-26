@@ -659,7 +659,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       // relies on below.
       './plugins/with-share-intent-app-group-dedup',
       'expo-router',
-      'expo-secure-store',
+      './plugins/with-secure-store-and-attempt-transfer',
       ...(process.env.BOARDSESH_ATTEMPT_ICLOUD === '1' ? ['expo-document-picker'] : []),
       // Register core glyphs in the binary so they are ready on offline cold
       // starts. Expo fingerprints this font's bytes as a native config input.

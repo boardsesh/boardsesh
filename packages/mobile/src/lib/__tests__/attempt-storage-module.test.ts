@@ -10,11 +10,11 @@ describe('attempt storage on older binaries and Android backups', () => {
   });
 
   it('keeps the Android file directory outside both backup and device transfer', () => {
-    // SecureStore's existing allowlist is also what excludes filesDir/attempt-archive.
-    // Catch any change to that scope before an SDK bump ships.
+    // SecureStore's existing allowlist is also what excludes filesDir/attempt-archive. Our plugin adds one other
+    // folder to it. Catch any change to that scope before an SDK bump ships.
     const mobile = new URL('../../../', import.meta.url);
     const config = readFileSync(new URL('app.config.ts', mobile), 'utf8');
-    expect(config).toContain("'expo-secure-store',");
+    expect(config).toContain("'./plugins/with-secure-store-and-attempt-transfer',");
     const rules = (name: string) =>
       readFileSync(
         new URL(`node_modules/expo-secure-store/android/src/main/res/xml/secure_store_${name}.xml`, mobile),
