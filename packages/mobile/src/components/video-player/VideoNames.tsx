@@ -48,6 +48,8 @@ export type VideoNamesProps = {
   isWrong?: boolean;
   /** The one thing to do about that. */
   action?: Pick<ButtonProps, 'title' | 'onPress'> | null;
+  /** What else there is to do right after posting, under the rest. */
+  more?: readonly Pick<ButtonProps, 'title' | 'onPress'>[];
   /** Someone else to follow, in the same spot. */
   follow?: ReactNode;
   /** News about the climb. It is on top because the names stand on the bottom: nothing moves when it comes or goes. */
@@ -68,6 +70,7 @@ export function VideoNames({
   note,
   isWrong = false,
   action,
+  more = [],
   follow,
   saved,
 }: VideoNamesProps) {
@@ -120,18 +123,7 @@ export function VideoNames({
             {name}
           </CompareText>
         </View>
-        {action ? (
-          <Button
-            {...action}
-            variant="tonal"
-            over="content"
-            size="small"
-            maxFontSizeMultiplier={COMPARE_TEXT_SCALE}
-            minHeight={44}
-          />
-        ) : (
-          follow
-        )}
+        {action ? <SmallButton {...action} /> : follow}
       </View>
       {onOpenClimb ? (
         <PressableSurface
@@ -191,9 +183,27 @@ export function VideoNames({
           ) : null}
         </View>
       ) : null}
+      {more.length > 0 ? (
+        <View style={styles.more}>
+          {more.map((button) => (
+            <SmallButton key={button.title} {...button} />
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
+
+const SmallButton = (button: Pick<ButtonProps, 'title' | 'onPress'>) => (
+  <Button
+    {...button}
+    variant="tonal"
+    over="content"
+    size="small"
+    maxFontSizeMultiplier={COMPARE_TEXT_SCALE}
+    minHeight={44}
+  />
+);
 
 const styles = StyleSheet.create({
   // A finger between the buttons, or on plain words, is on the video.
@@ -201,6 +211,7 @@ const styles = StyleSheet.create({
   climber: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing[2], pointerEvents: 'box-none' },
   who: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[2], pointerEvents: 'none' },
   state: { gap: GAP },
+  more: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2], pointerEvents: 'box-none' },
   onlyWords: { pointerEvents: 'none' },
   climb: { marginVertical: CLIMB_AIR, flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   /** The room of its words and no more: beside them a finger is on the video, and the names stand where they do without a gym. */

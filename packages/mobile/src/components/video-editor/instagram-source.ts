@@ -1,0 +1,27 @@
+import type { VideoEdit, VideoLayout, VideoTrim } from '@boardsesh/video-edit';
+import type { VideoPostTarget } from '../video-post/video-post-target';
+
+/** A video on this phone that can go to Instagram, whether it was posted here or not. */
+export type InstagramSource = {
+  target: VideoPostTarget;
+  uri: string;
+  width: number;
+  height: number;
+  clipMs: number;
+  bytes: number;
+  /** How it opens: the part that is kept, the crop and the sound. The stickers come from what they used last. */
+  edit: VideoEdit;
+  /** The file belongs to the queue or the climber's library, so Instagram only ever gets a copy. */
+  isLent: boolean;
+  /** Whether it is still the video they are looking at. Left out for a file nobody else can change. */
+  isSame?: () => Promise<boolean>;
+  /** Not an attempt, so it can say how the send went. */
+  isSend: boolean;
+  /** On Boardsesh too. Nothing is counted or reported about a video that isn't. */
+  isPosted: boolean;
+  /** Keeps what they changed about its length and its shape for the next time, once Instagram has it. */
+  onTrimCrop?: (trim: VideoTrim | null, layout: VideoLayout | null) => void;
+  /** Instagram has it, and can still be reading the file. */
+  onOpened: () => void;
+  release: () => void;
+};

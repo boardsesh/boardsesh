@@ -31,7 +31,7 @@ function Review({ attempt, archive }: { attempt: Attempt; archive: Archive }) {
         <FromCloud {...cloud} />
       ) : (
         <Button
-          title={t('archivePublish.review')}
+          title={t('post.post')}
           variant="tonal"
           loading={busy}
           onPress={review}

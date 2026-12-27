@@ -9,7 +9,6 @@ import {
   moveTrim,
   newSticker,
   NO_HISTORY,
-  redo,
   remember,
   undo,
   type VideoEdit,
@@ -21,24 +20,17 @@ const trimmed = moveTrim(start, CLIP_MS, 'start', 2_000);
 const covered = moveCover(trimmed, 5_000);
 const stickered = addSticker(covered, newSticker('1', { kind: 'flash' }));
 
-describe('undo and redo', () => {
-  it('goes back through a trim, a cover and a sticker, and forth again', () => {
+describe('undo', () => {
+  it('goes back through a trim, a cover and a sticker', () => {
     let history = remember(NO_HISTORY, start, 'trim', 0);
     history = remember(history, trimmed, 'cover', 10);
     history = remember(history, covered, 'sticker', 20);
     const seen: VideoEdit[] = [];
-    let now = stickered;
-    for (let step = undo(history, now); step; step = undo(history, now)) {
-      ({ history, edit: now } = step);
-      seen.push(now);
+    for (let step = undo(history); step; step = undo(history)) {
+      ({ history } = step);
+      seen.push(step.edit);
     }
     expect(seen).toEqual([covered, trimmed, start]);
-    for (let step = redo(history, now); step; step = redo(history, now)) {
-      ({ history, edit: now } = step);
-      seen.push(now);
-    }
-    expect(seen.slice(3)).toEqual([trimmed, covered, stickered]);
-    expect(redo(history, now)).toBeNull();
   });
 
   it('takes fast taps on one button back in one go, and slow ones or another button on their own', () => {
@@ -50,10 +42,10 @@ describe('undo and redo', () => {
     expect(history.past).toEqual([start, trimmed, covered]);
   });
 
-  it('starts a new step after an undo, and forgets what was taken back', () => {
-    const undone = undo(remember(NO_HISTORY, start, 'start', 0), trimmed);
+  it('starts a new step after an undo', () => {
+    const undone = undo(remember(NO_HISTORY, start, 'start', 0));
     const history = remember(undone!.history, start, 'start', 100);
-    expect(history).toMatchObject({ past: [start], future: [] });
+    expect(history.past).toEqual([start]);
   });
 
   it('keeps a hundred steps', () => {

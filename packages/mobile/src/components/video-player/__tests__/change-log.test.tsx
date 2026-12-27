@@ -101,6 +101,7 @@ vi.mock(
 );
 vi.mock('../../ModalSheet', async () => (await import('./fake-sheets')).sheets.ModalSheet);
 vi.mock('../../RadioGroup', async () => (await import('./fake-sheets')).sheets.RadioGroup);
+vi.mock('../../SectionHeader', () => ({ SectionHeader: () => null }));
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
 vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
 

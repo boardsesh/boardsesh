@@ -1,18 +1,23 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { defaultEdit } from '@boardsesh/video-edit';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
+import { shownPost } from '../../lib/climb-videos/shown-video';
+import { postViews } from '../../lib/video-post/video-posts';
+import type { InstagramSource } from '../video-editor/instagram-source';
+import { openVideo } from '../video-player/open-video';
 import { GettingVideo } from './GettingVideo';
 import { videoDraft, type VideoDraft } from './open-post-video';
 import { PostStep } from './PostStep';
-import { SentStep, type SentStepProps } from './SentStep';
-import { useIsHidden } from './use-is-hidden';
-import { useLogToPost } from './use-log-to-post';
-import { useBoardToPost } from './use-board-to-post';
 import { usePickVideoToPost } from './use-pick-video-to-post';
-import { usePostAudience } from './use-post-audience';
-import { usePosting } from './use-posting';
+import { usePlaceToPost } from './use-place-to-post';
+import { usePosting, type SentVideo } from './use-posting';
+import { useProblemWords } from './use-problem-words';
 import type { VideoPostTarget } from './video-post-target';
 
 const ArchiveDraft = lazy(() => import('./ArchiveDraft'));
+const InstagramClip = lazy(() => import('./InstagramClip'));
+const PostSeveral = lazy(() => import('./PostSeveral'));
 
 export type PostVideoScreenProps = {
   id: string | undefined;
@@ -20,8 +25,9 @@ export type PostVideoScreenProps = {
 };
 
 /**
- * Post, and then On its way. Without a video it opens the phone's picker first. A draft lives only as long as
- * the app does, so an old link closes again.
+ * Post, for one video or for several, and then the page of the video itself. Or Instagram, for a private one.
+ * Without a video it opens the phone's picker first. A draft lives only as long as the app does, so an old link
+ * closes again.
  */
 export function PostVideoScreen({ id, onClose }: PostVideoScreenProps) {
   const [opened] = useState(() => videoDraft(id));
@@ -34,6 +40,20 @@ export function PostVideoScreen({ id, onClose }: PostVideoScreenProps) {
   }, [isGone, onClose]);
   if (opened === null || id === undefined) {
     return null;
+  }
+  if ('several' in opened) {
+    return (
+      <Suspense fallback={null}>
+        <PostSeveral id={id} several={opened.several} onClose={onClose} />
+      </Suspense>
+    );
+  }
+  if ('instagram' in opened) {
+    return (
+      <Suspense fallback={null}>
+        <InstagramClip id={id} clip={opened.instagram} onClose={onClose} />
+      </Suspense>
+    );
   }
   const draft = opened.video === null ? picked : opened;
   if (draft?.archive) {
@@ -60,86 +80,86 @@ type PickVideoProps = Omit<PostVideoScreenProps, 'id'> & {
 
 function PickVideo({ id, target, onPicked, onClose }: PickVideoProps) {
   const stage = usePickVideoToPost({ draftId: id, target, onPicked, onClose });
-  const isHidden = useIsHidden(target);
-  // Which log it goes on also depends on when it was filmed.
-  const audience = usePostAudience({ climb: target.climb, isHidden }, 'unknown');
   return stage === 'hidden' ? null : (
-    <GettingVideo target={target} audience={audience} isLastOne={stage === 'last-one'} onCancel={onClose} />
+    <GettingVideo target={target} isLastOne={stage === 'last-one'} onCancel={onClose} />
   );
 }
 
-function OpenDraft({ id, picked, onClose }: { id: string; picked: VideoDraft; onClose: () => void }) {
+type OpenDraftProps = { id: string; picked: VideoDraft; onClose: () => void };
+
+function OpenDraft({ id, picked, onClose }: OpenDraftProps) {
   // The account that picked it. Nothing here outlives its sign-out.
   const [generation] = useState(captureAuthCredentialGeneration);
-  const batch = picked.archive?.batch;
-  const log = useLogToPost(picked.target, picked.filmedMs, batch?.kind === 'select' ? batch : null);
-  const { target } = log;
-  // The same at any angle, so the one it opened with is what is looked up.
-  const isHidden = useIsHidden(picked.target);
-  const draft = useMemo(
-    // The server draws no sticker of a draft or a hidden climb, and a log didn't say that it is one.
-    () => ({ ...picked, target: { ...target, isHidden, sticker: isHidden ? null : target.sticker } }),
-    [picked, target, isHidden],
-  );
-  const audience = usePostAudience(draft.target, log.audience);
-  const { boardUuid, row, sheet } = useBoardToPost(picked.target, log.pin, !batch);
-  const { sent, isPosting, making, problem, post, stop, markHandedOver } = usePosting(
+  const place = usePlaceToPost(picked);
+  const { target, log, board } = place;
+  const draft = useMemo(() => ({ ...picked, target }), [picked, target]);
+  const { archive, video, bytes } = draft;
+  const { sent, isPosting, making, problem, post, stop, handOver } = usePosting(
     id,
     draft,
-    { boardUuid, begin: log.begin, letGo: log.letGo },
+    { boardUuid: board?.uuid ?? null, begin: log.begin, letGo: log.letGo },
     generation,
   );
-  const receipt =
-    batch?.kind === 'queued' && draft.archive
-      ? { id: batch.id, edit: draft.archive.edit, still: null, log: batch.log }
-      : sent;
-  const select = (edit: Parameters<typeof post>[0]) => {
-    const approved = batch?.kind === 'select' && draft.archive?.current() ? log.approve() : null;
-    if (batch?.kind === 'select' && approved) {
-      batch.add(edit, { ...approved, target: draft.target });
+  const words = useProblemWords(problem);
+  const [opened] = useState(() => archive?.edit ?? defaultEdit(video.seconds * 1000));
+  const { t } = useTranslation('video');
+
+  const showSent = useEffectEvent((posted: SentVideo) => {
+    const view = postViews.byId(posted.id);
+    if (!view) {
       onClose();
+      return;
     }
-  };
-  if (!receipt) {
-    return (
-      <>
-        <PostStep
-          draft={draft}
-          audience={audience}
-          log={log}
-          board={batch ? null : row}
-          isPosting={isPosting}
-          making={making}
-          problem={problem}
-          onPost={batch ? select : post}
-          onStop={stop}
-          onClose={onClose}
-        />
-        {log.sheet}
-        {batch ? null : sheet}
-      </>
-    );
-  }
+    const release = handOver();
+    let isAtInstagram = false;
+    const original: InstagramSource = {
+      // Whatever the logbook does meanwhile: what was posted is on the log it was posted with.
+      target: {
+        ...posted.log.target,
+        isHidden: target.isHidden,
+        sticker: target.isHidden ? null : posted.log.target.sticker,
+      },
+      uri: video.uri,
+      width: video.width,
+      height: video.height,
+      clipMs: video.seconds * 1000,
+      bytes,
+      edit: posted.edit,
+      isLent: !!archive,
+      isSame: archive?.linked?.isSame,
+      isSend: true,
+      isPosted: true,
+      onOpened: () => {
+        isAtInstagram = true;
+      },
+      release: () => release(isAtInstagram),
+    };
+    openVideo({ video: shownPost(view), justPosted: { original } }, { replaces: true });
+  });
+  useEffect(() => {
+    if (sent) {
+      showSent(sent);
+    }
+  }, [sent]);
   return (
-    <Sent
-      draft={draft}
-      sent={receipt}
-      isHidden={isHidden}
-      generation={generation}
-      onHandedOver={markHandedOver}
-      onClose={onClose}
-    />
+    <>
+      <PostStep
+        video={video}
+        edit={opened}
+        place={place}
+        isPosting={isPosting || sent !== null}
+        making={making}
+        canStop={making?.canStop ?? false}
+        problem={words}
+        savedTrim={archive?.savedTrim}
+        isLinked={archive?.linked !== undefined}
+        onward={{ kind: 'send', label: t('post.post') }}
+        onPost={post}
+        onCropped={archive?.saveCrop}
+        onStop={stop}
+        onClose={onClose}
+      />
+      {place.sheet}
+    </>
   );
-}
-
-type SentProps = Omit<SentStepProps, 'draft'> & { draft: VideoDraft; isHidden: boolean | null };
-
-/** Whatever the logbook does meanwhile: what was posted is on the log it was posted with. */
-function Sent({ draft, isHidden, ...step }: SentProps) {
-  const { target } = step.sent.log;
-  const posted = useMemo(
-    () => ({ ...draft, target: { ...target, isHidden, sticker: isHidden ? null : target.sticker } }),
-    [draft, target, isHidden],
-  );
-  return <SentStep {...step} draft={posted} />;
 }

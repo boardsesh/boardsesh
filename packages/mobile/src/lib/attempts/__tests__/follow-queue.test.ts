@@ -97,6 +97,7 @@ function approved(attempt: Attempt): ApprovedSend {
   return {
     attempt,
     edit: defaultEdit(attempt.durationMs),
+    board: null,
     log: {
       ...on,
       newUuid: 'new-log',

@@ -36,12 +36,35 @@ export type CropViewProps = {
   children: ReactNode;
   /** In place of a video that isn't there yet, or never will be. */
   notice?: ReactNode;
+  /** Unless there is more to do here than crop. */
+  title?: string;
+  /** All of the clip in the frame, with bars. Only Instagram gets that, and there is nothing to crop then. */
+  showsAll?: boolean;
+  /** This clip fills the frame by itself, and doesn't go in any further. */
+  canCrop?: boolean;
+  /** What else there is to change, right under the video. */
+  tools?: ReactNode;
+  /** The crop is not what it was. */
+  onMoved?: () => void;
   onCancel: () => void;
   onDone: (layout: VideoLayout) => void;
 };
 
-/** Which part of a video goes up. It always fills 9:16, so there are never any bars, and only that shows. */
-export function CropView({ aspect, first, mostZoom, children, notice, onCancel, onDone }: CropViewProps) {
+/** Which part of a video goes up. On Boardsesh it always fills 9:16, and only that shows. */
+export function CropView({
+  aspect,
+  first,
+  mostZoom,
+  children,
+  notice,
+  title,
+  showsAll = false,
+  canCrop = true,
+  tools,
+  onMoved,
+  onCancel,
+  onDone,
+}: CropViewProps) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const { bottom } = useSafeAreaInsets();
@@ -51,20 +74,27 @@ export function CropView({ aspect, first, mostZoom, children, notice, onCancel, 
   // A button that is held down goes faster than React draws.
   const latest = useRef(start);
   const [crop, setCrop] = useState(start);
-  const take = useCallback((next: VideoCrop) => {
-    latest.current = next;
-    setCrop(next);
-  }, []);
+  const take = useCallback(
+    (next: VideoCrop) => {
+      latest.current = next;
+      setCrop(next);
+      onMoved?.();
+    },
+    [onMoved],
+  );
+  const isStill = showsAll || !canCrop;
   const frame = useMemo(() => fitInside(stage ?? { width: 0, height: 0 }, UPRIGHT), [stage]);
   const { shown, gesture } = useCropGesture({
     frame,
     aspect,
-    isEnabled: stage !== null,
+    isEnabled: stage !== null && !isStill,
     crop,
     mostZoom,
     onCrop: take,
   });
-  const videoStyle = useAnimatedStyle(() => ({ ...fillFrame(frame, aspect, shown.value) }));
+  const videoStyle = useAnimatedStyle(() => ({
+    ...(showsAll ? fitInside(frame, aspect) : fillFrame(frame, aspect, shown.value)),
+  }));
   const step = (x: number, y: number, zoom = 1) => {
     take(cropAfter(frame, aspect, latest.current, { x, y }, zoom, mostZoom));
     if (zoom !== 1) {
@@ -73,6 +103,7 @@ export function CropView({ aspect, first, mostZoom, children, notice, onCancel, 
     }
   };
   const canZoom = mostZoom > 1;
+  const hint = canZoom ? t('crop.hint') : t('crop.hintMove');
   const video = fillFrame(frame, aspect, crop);
   const hidden = {
     left: -video.left,
@@ -86,7 +117,7 @@ export function CropView({ aspect, first, mostZoom, children, notice, onCancel, 
   return (
     <View style={[styles.page, { paddingTop, paddingBottom: Math.max(bottom, spacing[2]) }]}>
       <SheetTopBar
-        title={t('crop.title')}
+        title={title ?? t('crop.title')}
         leading={{ kind: 'cancel', onPress: onCancel }}
         trailing={{ kind: 'confirm', label: common('actions.done'), prominent: true, onPress: finish }}
       />
@@ -103,53 +134,58 @@ export function CropView({ aspect, first, mostZoom, children, notice, onCancel, 
         </View>
       </GestureDetector>
       <ReadableColumn style={styles.controls}>
-        <CompareText variant="footnote" color={storyColors.secondaryLabel} style={styles.hint}>
-          {canZoom ? t('crop.hint') : t('crop.hintMove')}
-        </CompareText>
-        <View style={[styles.buttons, canZoom ? null : styles.onlyMove]}>
-          <View style={styles.group}>
-            <HoldButton
-              icon="arrow.left"
-              label={t('editor.focus.left')}
-              onStep={() => step(STEP, 0)}
-              disabled={hidden.left < AT_THE_EDGE}
-            />
-            <HoldButton
-              icon="arrow.up"
-              label={t('editor.focus.up')}
-              onStep={() => step(0, STEP)}
-              disabled={hidden.up < AT_THE_EDGE}
-            />
-            <HoldButton
-              icon="arrow.down"
-              label={t('editor.focus.down')}
-              onStep={() => step(0, -STEP)}
-              disabled={hidden.down < AT_THE_EDGE}
-            />
-            <HoldButton
-              icon="arrow.right"
-              label={t('editor.focus.right')}
-              onStep={() => step(-STEP, 0)}
-              disabled={hidden.right < AT_THE_EDGE}
-            />
-          </View>
-          {canZoom ? (
-            <View style={styles.group}>
-              <HoldButton
-                icon="minus"
-                label={t('crop.wider')}
-                onStep={() => step(0, 0, 1 / ZOOM_STEP)}
-                disabled={crop.zoom <= 1}
-              />
-              <HoldButton
-                icon="plus"
-                label={t('crop.closer')}
-                onStep={() => step(0, 0, ZOOM_STEP)}
-                disabled={crop.zoom >= mostZoom}
-              />
+        {tools}
+        {canCrop ? (
+          <>
+            <CompareText variant="footnote" color={storyColors.secondaryLabel} style={styles.hint}>
+              {showsAll ? t('editor.allShows') : hint}
+            </CompareText>
+            <View style={[styles.buttons, canZoom ? null : styles.onlyMove]}>
+              <View style={styles.group}>
+                <HoldButton
+                  icon="arrow.left"
+                  label={t('editor.focus.left')}
+                  onStep={() => step(STEP, 0)}
+                  disabled={showsAll || hidden.left < AT_THE_EDGE}
+                />
+                <HoldButton
+                  icon="arrow.up"
+                  label={t('editor.focus.up')}
+                  onStep={() => step(0, STEP)}
+                  disabled={showsAll || hidden.up < AT_THE_EDGE}
+                />
+                <HoldButton
+                  icon="arrow.down"
+                  label={t('editor.focus.down')}
+                  onStep={() => step(0, -STEP)}
+                  disabled={showsAll || hidden.down < AT_THE_EDGE}
+                />
+                <HoldButton
+                  icon="arrow.right"
+                  label={t('editor.focus.right')}
+                  onStep={() => step(-STEP, 0)}
+                  disabled={showsAll || hidden.right < AT_THE_EDGE}
+                />
+              </View>
+              {canZoom ? (
+                <View style={styles.group}>
+                  <HoldButton
+                    icon="minus"
+                    label={t('crop.wider')}
+                    onStep={() => step(0, 0, 1 / ZOOM_STEP)}
+                    disabled={showsAll || crop.zoom <= 1}
+                  />
+                  <HoldButton
+                    icon="plus"
+                    label={t('crop.closer')}
+                    onStep={() => step(0, 0, ZOOM_STEP)}
+                    disabled={showsAll || crop.zoom >= mostZoom}
+                  />
+                </View>
+              ) : null}
             </View>
-          ) : null}
-        </View>
+          </>
+        ) : null}
       </ReadableColumn>
     </View>
   );
@@ -158,7 +194,7 @@ export function CropView({ aspect, first, mostZoom, children, notice, onCancel, 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: storyColors.ground },
   stage: { flex: 1, marginTop: spacing[1], marginHorizontal: spacing[4] },
-  frame: { position: 'absolute', ...cardCorners, overflow: 'hidden' },
+  frame: { position: 'absolute', ...cardCorners, overflow: 'hidden', backgroundColor: '#000000' },
   video: { position: 'absolute' },
   controls: { paddingHorizontal: spacing[4], paddingTop: spacing[3], gap: spacing[2] },
   hint: { textAlign: 'center' },

@@ -1,4 +1,4 @@
-import { parseCrop, type VideoCrop } from '@boardsesh/video-edit';
+import { parseCrop, type ClipCrop } from '@boardsesh/video-edit';
 import type { LibraryItem } from './link-version';
 
 export type AttemptProject = {
@@ -37,7 +37,7 @@ export type Attempt = AttemptProject & {
   endMs: number;
   coverMs: number;
   /** The part that fills an upright frame. Missing until they choose one, and an app from before it leaves it out. */
-  crop?: VideoCrop;
+  crop?: ClipCrop;
   /** Plays without anything being fetched into Boardsesh. */
   local: boolean;
   /** Only for a video that stays in the phone's own library. */

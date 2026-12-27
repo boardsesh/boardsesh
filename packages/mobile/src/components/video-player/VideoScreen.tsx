@@ -46,6 +46,9 @@ function OpenVideos({
     }
   }, [isTheirs, onClose]);
 
+  const original = 'own' in toWatch ? null : toWatch.justPosted?.original;
+  useEffect(() => () => original?.release(), [original]);
+
   if ('own' in toWatch) {
     return (
       <Suspense fallback={null}>

@@ -172,7 +172,7 @@ export function VideoPageScene({
   const menu = useVideoMenu({
     isMine,
     climberName,
-    shareToReels: canPlay && stage.kind !== 'taken-down' ? noop : null,
+    shareToInstagram: canPlay && stage.kind !== 'taken-down' ? noop : null,
     save: canPlay && isLive ? noop : null,
     shareLink: canPlay && isLive ? noop : null,
     changeLog: isMine && isLive ? noop : null,

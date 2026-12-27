@@ -8,13 +8,11 @@ const MOST_STEPS = 100;
 export type EditHistory = {
   /** What it was before each change, the newest last. */
   past: readonly VideoEdit[];
-  /** What was taken back, the next one to bring back last. */
-  future: readonly VideoEdit[];
   /** What the last change was made with, and when. */
   last: { what: string; atMs: number } | null;
 };
 
-export const NO_HISTORY: EditHistory = { past: [], future: [], last: null };
+export const NO_HISTORY: EditHistory = { past: [], last: null };
 
 /** The order of the keys can differ between an edit that was made here and one that was read back. */
 const readable = ({ version, trim, muted, coverAtMs, layers, layout }: VideoEdit) => [
@@ -35,7 +33,6 @@ export function remember(history: EditHistory, before: VideoEdit, what: string, 
   const isOneGo = last !== null && last.what === what && atMs - last.atMs < ONE_GO_MS && past.length > 0;
   return {
     past: isOneGo ? past : [...past, before].slice(-MOST_STEPS),
-    future: [],
     last: { what, atMs },
   };
 }
@@ -43,15 +40,9 @@ export function remember(history: EditHistory, before: VideoEdit, what: string, 
 type Step = { history: EditHistory; edit: VideoEdit };
 
 /** Null when there is nothing to take back. */
-export function undo({ past, future }: EditHistory, now: VideoEdit): Step | null {
+export function undo({ past }: EditHistory): Step | null {
   const before = past.at(-1);
-  return before ? { edit: before, history: { past: past.slice(0, -1), future: [...future, now], last: null } } : null;
-}
-
-/** Null when nothing was taken back. */
-export function redo({ past, future }: EditHistory, now: VideoEdit): Step | null {
-  const after = future.at(-1);
-  return after ? { edit: after, history: { past: [...past, now], future: future.slice(0, -1), last: null } } : null;
+  return before ? { edit: before, history: { past: past.slice(0, -1), last: null } } : null;
 }
 
 export type EditPart = 'trim' | 'sound' | 'cover' | 'layout' | 'stickers' | 'text';

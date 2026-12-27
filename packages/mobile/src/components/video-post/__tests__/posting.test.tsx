@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
-import type { VideoPlayer } from 'expo-video';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultEdit } from '@boardsesh/video-edit';
 
@@ -59,10 +58,6 @@ const draft = {
 } as VideoDraft;
 const ON_A_LOG: LogOfPost = { uuid: 'log-1', audience: 'public', target: draft.target };
 const edit = { ...defaultEdit(19_000), coverAtMs: 7_000 };
-const playerWith = (read: () => Promise<unknown[]>) => {
-  const generateThumbnailsAsync = vi.fn(read);
-  return { player: { generateThumbnailsAsync } as unknown as VideoPlayer, generateThumbnailsAsync };
-};
 const open = (changes: Partial<VideoDraft> = {}) => {
   const opened = { ...draft, ...changes };
   const settle = async () => {
@@ -95,10 +90,9 @@ afterEach(() => {
 describe('usePosting', () => {
   it('hands the file, the climb and the edit to the queue, once for two taps', async () => {
     const { result } = open();
-    const { player, generateThumbnailsAsync } = playerWith(async () => ['the cover']);
     await act(async () => {
-      result.current.post(edit, player);
-      result.current.post(edit, player);
+      result.current.post(edit);
+      result.current.post(edit);
     });
     expect(phone.posts).toEqual([
       {
@@ -116,36 +110,16 @@ describe('usePosting', () => {
     expect([result.current.isPosting, result.current.sent]).toEqual([true, null]);
     phone.finish('one');
     await settled();
-    expect(result.current.sent).toEqual({ id: 'one', edit, still: 'the cover', log: ON_A_LOG });
-    expect(generateThumbnailsAsync).toHaveBeenCalledWith([7], expect.anything());
-  });
-
-  it('does not wait long for a still, or need one', async () => {
-    const { result } = open();
-    await act(async () => result.current.post(edit, playerWith(() => new Promise(() => {})).player));
-    phone.finish('one');
-    await settled();
-    expect(result.current.sent).toBeNull();
-    await act(() => vi.advanceTimersByTimeAsync(1_500));
-    expect(result.current.sent).toEqual({ id: 'one', edit, still: null, log: ON_A_LOG });
-    cleanup();
-    const second = open();
-    await act(async () =>
-      second.result.current.post(edit, playerWith(() => Promise.reject(new Error('codec'))).player),
-    );
-    phone.finish('two');
-    await settled();
-    expect(second.result.current.sent).toMatchObject({ id: 'two', still: null });
+    expect(result.current.sent).toEqual({ id: 'one', edit, log: ON_A_LOG });
   });
 
   it('says why it could not be kept, and lets the climber try again', async () => {
     const { result } = open();
-    const { player } = playerWith(async () => []);
-    await act(async () => result.current.post(edit, player));
+    await act(async () => result.current.post(edit));
     phone.refuse(new PostNotQueued('phone-full'));
     await settled();
     expect([result.current.problem, result.current.isPosting, phone.reported]).toEqual(['phone-full', false, 0]);
-    await act(async () => result.current.post(edit, player));
+    await act(async () => result.current.post(edit));
     expect([result.current.problem, result.current.isPosting]).toEqual([null, true]);
     phone.refuse(new Error('what'));
     await settled();
@@ -155,8 +129,7 @@ describe('usePosting', () => {
   it('posts nothing without the log, says why, and goes on once the log is there', async () => {
     phone.log = () => Promise.reject(new LogNotSaved('Your log didn’t save.'));
     const { result } = open();
-    const { player } = playerWith(async () => []);
-    await act(async () => result.current.post(edit, player));
+    await act(async () => result.current.post(edit));
     expect(phone.posts).toEqual([]);
     expect([result.current.problem, result.current.isPosting, result.current.sent]).toEqual([
       { words: 'Your log didn’t save.' },
@@ -164,7 +137,7 @@ describe('usePosting', () => {
       null,
     ]);
     phone.log = async () => ON_A_LOG;
-    await act(async () => result.current.post(edit, player));
+    await act(async () => result.current.post(edit));
     expect([result.current.problem, phone.posts.length, phone.reported]).toEqual([null, 1, 0]);
   });
 
@@ -176,14 +149,14 @@ describe('usePosting', () => {
   ] as const)('ties the video to a log that is %s: %s', async (audience, isBoundToLog) => {
     phone.log = async () => ({ ...ON_A_LOG, audience });
     const { result } = open();
-    await act(async () => result.current.post(edit, playerWith(async () => []).player));
+    await act(async () => result.current.post(edit));
     expect(phone.posts).toEqual([expect.objectContaining({ logUuid: 'log-1', isBoundToLog })]);
   });
 
   it('leaves the log to the server when this phone could not tell which', async () => {
     phone.log = async () => ({ ...ON_A_LOG, uuid: null, audience: 'unknown' });
     const { result } = open();
-    await act(async () => result.current.post(edit, playerWith(async () => []).player));
+    await act(async () => result.current.post(edit));
     expect(phone.posts).toEqual([expect.objectContaining({ logUuid: null, isBoundToLog: true })]);
   });
 
@@ -191,7 +164,7 @@ describe('usePosting', () => {
     const asLogged = { ...draft.target, climb: { ...draft.target.climb, angle: 45, isMirror: true } };
     phone.log = async () => ({ ...ON_A_LOG, target: asLogged });
     const { result } = open();
-    await act(async () => result.current.post(edit, playerWith(async () => []).player));
+    await act(async () => result.current.post(edit));
     expect(phone.posts).toEqual([expect.objectContaining({ climb: asLogged.climb })]);
   });
 
@@ -201,7 +174,7 @@ describe('usePosting', () => {
       return ON_A_LOG;
     };
     const { result } = open();
-    await act(async () => result.current.post(edit, playerWith(async () => []).player));
+    await act(async () => result.current.post(edit));
     expect([phone.posts, result.current.problem]).toEqual([[], 'signed-out']);
   });
 
@@ -213,7 +186,7 @@ describe('usePosting', () => {
 
   it('never deletes the file while the queue is still copying it', async () => {
     const { result, unmount } = open();
-    await act(async () => result.current.post(edit, playerWith(async () => []).player));
+    await act(async () => result.current.post(edit));
     unmount();
     await settled();
     expect(phone.released).toEqual([]);
@@ -222,12 +195,34 @@ describe('usePosting', () => {
     expect(phone.released).toEqual([['try.mov', 1, false]]);
   });
 
-  it('leaves Android’s Instagram time to read a file it was given', async () => {
-    const { result, unmount } = open();
-    act(() => result.current.markHandedOver());
-    unmount();
-    await settled();
-    expect(phone.released).toEqual([['try.mov', 1, true]]);
+  describe('when the page of the video goes on with the file', () => {
+    it.each([false, true])(
+      'leaves it to that page, which says whether Instagram reads it: %s',
+      async (isAtInstagram) => {
+        const { result, unmount } = open();
+        await act(async () => result.current.post(edit));
+        phone.finish('one');
+        await settled();
+        const release = result.current.handOver();
+        unmount();
+        await settled();
+        expect(phone.released).toEqual([]);
+        release(isAtInstagram);
+        expect(phone.released).toEqual([['try.mov', 1, isAtInstagram]]);
+      },
+    );
+
+    it('never deletes a private video, and closes a linked one only then', async () => {
+      const linked = { isSame: async () => true, release: vi.fn() };
+      const archive = { owner: 'alex', edit, current: () => true, saveCrop: () => {}, onQueued: () => {}, linked };
+      const { result, unmount } = open({ archive });
+      const release = result.current.handOver();
+      unmount();
+      await settled();
+      expect(linked.release).not.toHaveBeenCalled();
+      release(false);
+      expect([linked.release.mock.calls.length, phone.released]).toEqual([1, []]);
+    });
   });
 
   describe('with a file that is lent to it', () => {
@@ -245,7 +240,7 @@ describe('usePosting', () => {
 
     it('leaves it there after a post that failed', async () => {
       const { result, unmount, onPosted } = lend();
-      await act(async () => result.current.post(edit, playerWith(async () => []).player));
+      await act(async () => result.current.post(edit));
       phone.refuse(new PostNotQueued('phone-full'));
       await settled();
       unmount();
@@ -255,7 +250,7 @@ describe('usePosting', () => {
 
     it('says so once it is posted, and cleans the file up from then on', async () => {
       const { result, unmount, onPosted } = lend();
-      await act(async () => result.current.post(edit, playerWith(async () => []).player));
+      await act(async () => result.current.post(edit));
       expect(onPosted).not.toHaveBeenCalled();
       phone.finish('one');
       await settled();
@@ -267,7 +262,7 @@ describe('usePosting', () => {
 
     it('still cleans up a post that lands after the screen has gone', async () => {
       const { result, unmount, onPosted } = lend();
-      await act(async () => result.current.post(edit, playerWith(async () => []).player));
+      await act(async () => result.current.post(edit));
       unmount();
       phone.finish('one');
       await settled();

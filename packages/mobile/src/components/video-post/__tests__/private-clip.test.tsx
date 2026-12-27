@@ -1,0 +1,261 @@
+// @vitest-environment jsdom
+//
+// What can be done with a private video, on its own: straight to Instagram, or on to the Post screen with others.
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Attempt } from '../../../lib/attempts/types';
+import type { Archive } from '../../../lib/attempts/use-archive';
+import type { InstagramScreenProps } from '../../video-editor/InstagramScreen';
+
+const { phone } = vi.hoisted(() => ({
+  phone: {
+    archive: null as Archive | null,
+    canDraw: true,
+    canCut: true,
+    canWatch: true,
+    canPost: true,
+    page: null as InstagramScreenProps | null,
+    pushed: [] as { pathname: string; params: { id: string } }[],
+    linked: async (): Promise<unknown> => null,
+  },
+}));
+vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
+vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
+vi.mock('expo-crypto', () => ({ randomUUID: () => `draft-${phone.pushed.length + 1}` }));
+vi.mock('expo-router', () => ({
+  router: { push: (to: (typeof phone.pushed)[number]) => void phone.pushed.push(to) },
+}));
+vi.mock('../../../../modules/video-cut/src', () => ({ isVideoCutAvailable: () => phone.canCut }));
+vi.mock('../../../lib/see-through-screen', () => ({ postScreenOpens: () => {} }));
+vi.mock('../../../lib/video-edit/exporter', () => ({ canDrawOnVideo: () => phone.canDraw }));
+vi.mock('../../../lib/attempts/use-archive', () => ({ useArchive: () => phone.archive }));
+vi.mock('../../../lib/attempts/published-attempt', () => ({ markPublished: async () => {} }));
+vi.mock('../../../lib/auth-store', () => ({ captureAuthCredentialGeneration: () => 7 }));
+vi.mock('../../../lib/video-post/open-linked-send', () => ({
+  wasCancelled: () => false,
+  openLinkedSend: () => ({ opened: phone.linked(), release: () => {} }),
+}));
+vi.mock('../../../lib/video-post/send-batch', () => ({
+  eligibleSend: ({ outcome, local, postId }: Attempt) => outcome === 'send' && local && !postId,
+  sameVideo: () => true,
+}));
+vi.mock('../../../lib/video-post/climb-video-requests', () => ({}));
+vi.mock('../../attempts/linked-problem', () => ({ linkedProblem: () => null }));
+vi.mock('../../attempts/use-may-fetch', () => ({ useMayFetch: () => phone.linked }));
+vi.mock('../../attempts/use-photo-access', () => ({ usePhotoAccess: () => ({ access: 'all' }) }));
+vi.mock('../use-climb-video-access', () => ({
+  useClimbVideoAccess: () => ({ canWatch: phone.canWatch, canPost: phone.canPost }),
+}));
+vi.mock('../../video-editor/InstagramScreen', () => ({
+  default: (props: InstagramScreenProps) => {
+    phone.page = props;
+    return <p>Instagram</p>;
+  },
+}));
+vi.mock('../OpeningClip', () => ({
+  OpeningClip: ({ opening: { problem, tryAgain } }: { opening: { problem: string | null; tryAgain: () => void } }) =>
+    problem ? <button onClick={tryAgain}>{problem}</button> : <p>opening</p>,
+}));
+vi.mock('../../Button', () => ({
+  Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
+}));
+vi.mock('../../InlineSheetError', () => ({
+  InlineSheetError: ({ visible, message }: { visible: boolean; message: ReactNode }) => (visible ? message : null),
+}));
+
+import { AttemptToInstagram } from '../AttemptToInstagram';
+import InstagramClip from '../InstagramClip';
+import { videoDraft } from '../open-post-video';
+import { PostSaved } from '../PostSaved';
+
+const clip: Attempt = {
+  id: '1',
+  boardName: 'kilter',
+  climbName: 'The ridge',
+  climbUuid: 'climb',
+  angle: 40,
+  isMirror: false,
+  layoutId: 1,
+  tickUuid: 'log',
+  sessionId: null,
+  outcome: 'send',
+  recordedAt: 1_600_000_000_000,
+  attemptNumber: 1,
+  durationMs: 30_000,
+  startMs: 3_000,
+  endMs: 24_000,
+  coverMs: 8_000,
+  bytes: 15_000_000,
+  width: 720,
+  height: 1280,
+  postId: null,
+  local: true,
+  cloud: false,
+};
+const update = vi.fn(async (_id: string, _patch: object) => {});
+const download = vi.fn(async (_id: string) => 'private.mp4');
+const letGo = vi.fn();
+const isSame = vi.fn(async () => true);
+const makeArchive = (owner = 'alex') =>
+  ({
+    owner,
+    current: () => phone.archive?.owner === owner,
+    uri: () => 'private.mp4',
+    update,
+    download,
+    films: { hold: () => letGo },
+    links: { isSame },
+  }) as unknown as Archive;
+const settled = () => act(async () => {});
+const open = async (attempt: Attempt = clip) => {
+  const archive = phone.archive as Archive;
+  const onClose = vi.fn();
+  const page = () => <InstagramClip id="draft" clip={{ archive, attempt }} onClose={onClose} />;
+  const view = render(page());
+  await settled();
+  return { ...view, onClose, again: () => view.rerender(page()) };
+};
+const source = () => (phone.page as InstagramScreenProps).source;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  isSame.mockResolvedValue(true);
+  Object.assign(phone, { canDraw: true, canCut: true, canWatch: true, canPost: true, page: null, pushed: [] });
+  phone.archive = makeArchive();
+});
+afterEach(cleanup);
+
+describe('a private video on the Instagram screen', () => {
+  it('opens with its own trim and crop and without sound, and is not a posted one', async () => {
+    const crop = { focusX: 0.2, focusY: 0.5, zoom: 1.5 };
+    await open({ ...clip, crop });
+    expect(source()).toMatchObject({
+      uri: 'private.mp4',
+      clipMs: 30_000,
+      edit: { trim: { startMs: 3_000, endMs: 24_000 }, layout: { ...crop, fit: 'fill' }, muted: true },
+      // The library keeps the file, so Instagram only gets a copy.
+      isLent: true,
+      isSend: true,
+      isPosted: false,
+    });
+    expect(phone.page?.generation).toBe(7);
+  });
+
+  it('knows an attempt from a send', async () => {
+    await open({ ...clip, outcome: 'try' });
+    expect(source().isSend).toBe(false);
+  });
+
+  it('keeps the trim with the picture in its middle, and the crop, for the next time', async () => {
+    await open();
+    const crop = { focusX: 0.1, focusY: 0.5, zoom: 2 };
+    source().onTrimCrop?.({ startMs: 4_000, endMs: 14_000 }, { ...crop, fit: 'fill' });
+    await settled();
+    expect(update).toHaveBeenCalledWith('1', { startMs: 4_000, endMs: 14_000, coverMs: 9_000, crop });
+  });
+
+  it('keeps nothing when nothing changed, and no bars: those are only for Instagram', async () => {
+    await open();
+    source().onTrimCrop?.(null, null);
+    source().onTrimCrop?.(null, { focusX: 0.5, focusY: 0.5, fit: 'fit' });
+    await settled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('keeps nothing about a video that they edited in their photos meanwhile', async () => {
+    phone.linked = async () => ({ attempt: clip, uri: 'photos.mov', bytes: 1, isSame, release: () => {} });
+    await open({ ...clip, link: { assetId: 'photo' } as unknown as Attempt['link'] });
+    expect(source().uri).toBe('photos.mov');
+    isSame.mockResolvedValue(false);
+    source().onTrimCrop?.({ startMs: 4_000, endMs: 14_000 }, null);
+    await settled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('says so when it doesn’t come out of their photos, and tries again', async () => {
+    phone.linked = async () => Promise.reject(new Error('gone'));
+    await open({ ...clip, link: { assetId: 'photo' } as unknown as Attempt['link'] });
+    expect(phone.page).toBeNull();
+    phone.linked = async () => ({ attempt: clip, uri: 'photos.mov', bytes: 1, isSame, release: () => {} });
+    await act(async () => fireEvent.click(screen.getByRole('button')));
+    expect(source().uri).toBe('photos.mov');
+  });
+
+  it('closes when another account signs in, and lets go of the file', async () => {
+    const { onClose, again } = await open();
+    phone.archive = makeArchive('robin');
+    again();
+    expect([onClose.mock.calls.length, screen.queryByText('Instagram')]).toEqual([1, null]);
+    cleanup();
+    expect(letGo).toHaveBeenCalled();
+  });
+});
+
+describe('Share to Instagram on a private video', () => {
+  const press = () => act(async () => fireEvent.click(screen.getByRole('button', { name: 'Share to Instagram' })));
+
+  it.each(['send', 'try'] as const)('is there for a %s, and for one who may not post on Boardsesh', async (outcome) => {
+    phone.canPost = false;
+    render(<AttemptToInstagram attempt={{ ...clip, outcome }} />);
+    await press();
+    expect(videoDraft(phone.pushed[0].params.id)).toMatchObject({ instagram: { attempt: { outcome } } });
+  });
+
+  it('gets one from their own storage first, and says so when that fails', async () => {
+    download.mockRejectedValueOnce(new Error('offline'));
+    render(<AttemptToInstagram attempt={{ ...clip, local: false, cloud: true }} />);
+    await press();
+    expect(document.body.textContent).toContain('Couldn’t open this video. Check your connection and try again.');
+    expect(phone.pushed).toEqual([]);
+    await press();
+    expect(phone.pushed).toHaveLength(1);
+  });
+
+  it('does not open for an account that signed out meanwhile', async () => {
+    render(<AttemptToInstagram attempt={clip} />);
+    download.mockImplementationOnce(async () => {
+      phone.archive = makeArchive('robin');
+      return 'private.mp4';
+    });
+    await press();
+    expect(phone.pushed).toEqual([]);
+  });
+
+  it('is not there in a build that can’t draw on a video', () => {
+    phone.canDraw = false;
+    render(<AttemptToInstagram attempt={clip} />);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('Post after saving videos', () => {
+  const other = { ...clip, id: '2', climbUuid: 'other' };
+  const offered = (...clips: Attempt[]) => {
+    cleanup();
+    render(<PostSaved archive={phone.archive as Archive} clips={clips} />);
+    return screen.queryByRole('button')?.textContent ?? null;
+  };
+
+  it('counts climbs, because two videos of one send are one post', () => {
+    expect(offered(clip)).toBe('Post');
+    expect(offered(clip, other)).toBe('Post 2');
+    expect(offered(clip, { ...clip, id: '3' })).toBe('Post');
+  });
+
+  it('opens the pages for the sends among them, and leaves the attempts out', () => {
+    offered(clip, other, { ...clip, id: '4', climbUuid: 'third', outcome: 'try' });
+    fireEvent.click(screen.getByRole('button'));
+    expect(videoDraft(phone.pushed[0].params.id)).toMatchObject({ several: { ids: ['1', '2'] } });
+  });
+
+  it('is not there without a send to post, or for one who may not post', () => {
+    expect(offered()).toBeNull();
+    expect(offered({ ...clip, outcome: 'try' }, { ...other, postId: 'up' })).toBeNull();
+    for (const gate of ['canWatch', 'canPost', 'canCut'] as const) {
+      phone[gate] = false;
+      expect(offered(clip)).toBeNull();
+      phone[gate] = true;
+    }
+  });
+});

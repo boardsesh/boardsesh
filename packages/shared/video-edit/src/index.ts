@@ -11,7 +11,6 @@ export {
   isFullScreenPortrait,
   layoutOf,
   MOST_ZOOM,
-  onTopOf,
   placeVideo,
   shownDuring,
   withLayout,
@@ -19,10 +18,9 @@ export {
   type Drawing,
   type DrawnOpening,
   type DrawnSticker,
-  type OnTop,
 } from './drawing';
 export { canCrop, cropOf, isCropped, isSamePost, mostZoomOf, postFrame, withCropFor, type CropTools } from './crop';
-export { changedPart, isSameEdit, NO_HISTORY, redo, remember, undo, type EditHistory, type EditPart } from './history';
+export { changedPart, isSameEdit, NO_HISTORY, remember, undo, type EditHistory, type EditPart } from './history';
 export { parseCrop, parseVideoEdit } from './parse';
 export { toPostInput, type PostedEdit } from './post-input';
 export { spokenControl, spokenTime, type SpokenControl, type SpokenTime } from './spoken';

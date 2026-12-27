@@ -12,23 +12,19 @@ type DrawnClip = {
   edit: Pick<VideoEdit, 'layers'>;
   aspect: number;
   generation: number;
-  /** Nothing is laid out for a video that goes along as it is. */
-  isDrawn: boolean;
 };
 
-const NOTHING_ON_IT = { layers: [] };
-
 /** Makes the copy for Instagram with everything from the editor on it. `sheet` has to be on the screen for that. */
-export function useDrawnClip({ target, edit, aspect, generation, isDrawn }: DrawnClip): {
-  draw: DrawClip | null;
+export function useDrawnClip({ target, edit, aspect, generation }: DrawnClip): {
+  draw: DrawClip;
   sheet: ReactNode;
 } {
   const climb = useStickerClimb(target);
-  const { sheet, waitForStickers } = useStickerSheet(isDrawn ? edit : NOTHING_ON_IT, climb);
+  const { sheet, waitForStickers } = useStickerSheet(edit, climb);
   const draw = useCallback<DrawClip>(
     (sourceUri, fitting, { signal, onProgress }) =>
       drawClip({ sourceUri, edit: fitting, aspect, generation, waitForStickers, signal, onProgress }),
     [aspect, generation, waitForStickers],
   );
-  return isDrawn ? { draw, sheet } : { draw: null, sheet: null };
+  return { draw, sheet };
 }

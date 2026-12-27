@@ -1,59 +1,42 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { drawnLength, trimLength, type VideoEdit } from '@boardsesh/video-edit';
-import type { VideoCutResult, VideoFrame } from '../../../modules/video-cut/src';
-import { copyClipForSharing, releaseClip } from '../../lib/temporary-share-image';
+import type { VideoCutResult } from '../../../modules/video-cut/src';
+import { releaseClip } from '../../lib/temporary-share-image';
 import { keptVideos } from '../../lib/video-post/kept-videos';
 import { cutVideoAgainWhenBack } from '../../lib/video-post/phone-copy';
-import type { PostView } from '../../lib/video-post/post-views';
 import { COPY_MAX_BYTES, matchesCutLength } from '../../lib/video-post/smaller-copy';
+import type { InstagramSource } from '../video-editor/instagram-source';
 
 /** A copy that is ready sooner than this comes without words: they would be gone before anyone read them. */
 const WORTH_SAYING_MS = 1_000;
 
-/** Makes the copy with everything from the editor on it, and gives back its file. `edit` is the one for that source. */
+/** Makes the copy with everything from the editor on it, and gives back its file. */
 export type DrawClip = (
   sourceUri: string,
   edit: VideoEdit,
   options: { signal: AbortSignal; onProgress: (fraction: number) => void },
 ) => Promise<Pick<VideoCutResult, 'uri' | 'seconds'>>;
 
-const cutOut =
-  (frame: VideoFrame | null): DrawClip =>
-  async (sourceUri, { trim, muted }, options) => {
-    const kept = { startSeconds: trim.startMs / 1000, endSeconds: trim.endMs / 1000, muted };
-    return cutVideoAgainWhenBack({ sourceUri, ...kept, maxBytes: COPY_MAX_BYTES, ...(frame && { frame }) }, options);
-  };
+const cutOut: DrawClip = async (sourceUri, { trim, muted }, options) =>
+  cutVideoAgainWhenBack(
+    {
+      sourceUri,
+      startSeconds: trim.startMs / 1000,
+      endSeconds: trim.endMs / 1000,
+      muted,
+      maxBytes: COPY_MAX_BYTES,
+    },
+    options,
+  );
 
-/** Their edit, for the queue's own file. A cropped one has nothing left to crop, and can't show all of the clip. */
-function editOfKept(edit: VideoEdit, { trim, coverAtMs }: VideoEdit, isLaidOutAgain: boolean): VideoEdit {
-  const fitting = { ...edit, trim, coverAtMs };
-  if (!isLaidOutAgain) {
-    return fitting;
-  }
-  if (edit.layout?.fit === 'fit') {
-    throw new Error('Only the cropped video is left');
-  }
-  return { ...fitting, layout: { fit: 'fill', focusX: 0.5, focusY: 0.5 } };
-}
-
-/** The queue's own copy. Of a large video that is only the part that was kept, so it has its own trim. */
-export type KeptClip = Pick<PostView, 'uri' | 'edit' | 'isCut' | 'clipMs'>;
-
-type ReelClipSource = {
-  /** The picker's file, in the cache. It stays for as long as the screen does. */
-  pickedUri: string;
-  isSame?: () => Promise<boolean>;
-  /** The cut that went up, when this phone made one. Any other is for when the phone has cleared the cache. */
-  kept: KeptClip | null;
-  frame?: VideoFrame | null;
-  edit: VideoEdit;
-  /** The account that posts. Whatever is made here never outlives its sign-out. */
+type ReelClipSource = Pick<InstagramSource, 'uri' | 'isLent' | 'isSame'> & {
+  /** The account that shares. Whatever is made here never outlives its sign-out. */
   generation: number;
-  draw: DrawClip | null;
+  draw: DrawClip;
 };
-/** `drawn` has the stickers in it, `cut` only the part that is kept, and `whole` is the file as it was picked. */
+/** `drawn` has the stickers and the layout in it, `cut` only the part that is kept, and `whole` is the file as it is. */
 export type ReelClipKind = 'drawn' | 'cut' | 'whole';
-type Made = { kind: ReelClipKind; uri: string; release: (handedOver: boolean) => void };
+type Made = { kind: ReelClipKind; edit: VideoEdit; uri: string; release: (handedOver: boolean) => void };
 
 /** Tells how far `make` is, in whole percents, from `fromMs` on. Never tells a thing about one that is over by then. */
 async function tellHowFar<Copy>(
@@ -84,7 +67,7 @@ async function tellHowFar<Copy>(
 }
 
 /** The file that Instagram gets, and its clean-up. */
-export function useReelClip({ pickedUri, isSame, kept, frame = null, edit, generation, draw }: ReelClipSource) {
+export function useReelClip({ uri: sourceUri, isLent, isSame, generation, draw }: ReelClipSource) {
   // Made once and used again for "Open Instagram again".
   const made = useRef<Made | null>(null);
   /** Android's Instagram can still be reading it. */
@@ -100,50 +83,24 @@ export function useReelClip({ pickedUri, isSame, kept, frame = null, edit, gener
   );
 
   const clipFor = useCallback(
-    async (wanted: ReelClipKind, signal: AbortSignal): Promise<string> => {
-      // The file as it was picked shows more than what was posted.
-      const kind = wanted === 'whole' && frame ? 'cut' : wanted;
-      if (made.current) {
-        if (made.current.kind === kind && keptVideos.sizeOf(made.current.uri) !== null) {
-          return made.current.uri;
-        }
-        // The phone cleared the cache while they were in Instagram, or they want it without the stickers now.
-        made.current.release(false);
-        made.current = null;
+    async (wanted: ReelClipKind, edit: VideoEdit, signal: AbortSignal): Promise<string> => {
+      // The app may only hand over files in the cache, and nothing of theirs leaves it as it is.
+      const kind = isLent && wanted === 'whole' ? 'cut' : wanted;
+      const last = made.current;
+      if (last?.kind === kind && last.edit === edit && keptVideos.sizeOf(last.uri) !== null) {
+        return last.uri;
       }
+      // The phone cleared the cache while they were in Instagram, or they want another one now.
+      last?.release(wasHandedOver.current);
+      made.current = null;
       const unchanged = () => (isSame ? isSame().catch(() => false) : true);
-      const isPickedHere = !!pickedUri && keptVideos.sizeOf(pickedUri) !== null && (await unchanged());
-      // An older queued export may have ended early. Recut from the approved original when possible.
-      // Use file duration because the editor caps its timeline at one minute.
-      const usable = kept?.isCut && !matchesCutLength(kept.clipMs, trimLength(edit)) ? null : kept;
-      if (!isPickedHere && !usable) {
+      if (keptVideos.sizeOf(sourceUri) === null || !(await unchanged())) {
         throw new Error('The approved video is unavailable');
       }
-      const from =
-        isPickedHere || usable === null ? { uri: pickedUri, edit, frame } : { ...usable, frame: null, isKept: true };
-      if (kind === 'whole' && isPickedHere) {
-        return pickedUri;
+      if (kind === 'whole') {
+        return sourceUri;
       }
-      let usedOriginal = false;
       const make = async () => {
-        if (kind === 'whole') {
-          return copyClipForSharing(from.uri, generation);
-        }
-        if (kind === 'cut' && usable?.isCut) {
-          // What went up is this very cut. Instagram gets a copy of it: the app may only hand over files in the
-          // cache, and the queue deletes its own when it is done with it. Once that is gone, it is cut again.
-          const same = await copyClipForSharing(usable.uri, generation).catch(() => null);
-          if (same) {
-            return same;
-          }
-        }
-        usedOriginal = isPickedHere;
-        const copyIt = kind === 'cut' ? cutOut(from.frame) : draw;
-        if (!copyIt) {
-          throw new Error('There is nothing to draw with');
-        }
-        // The queue knows nothing of what is only for Instagram.
-        const fitting = 'isKept' in from ? editOfKept(edit, from.edit, kind === 'drawn' && frame !== null) : edit;
         // Gone as soon as the file is there: its Cancel would stop nothing while Instagram is being opened.
         const tell = (now: number | null) => {
           if (!signal.aborted) {
@@ -151,7 +108,7 @@ export function useReelClip({ pickedUri, isSame, kept, frame = null, edit, gener
           }
         };
         const { uri, seconds } = await tellHowFar(
-          (onProgress) => copyIt(from.uri, fitting, { signal, onProgress }),
+          (onProgress) => (kind === 'cut' ? cutOut : draw)(sourceUri, edit, { signal, onProgress }),
           kind === 'cut' ? WORTH_SAYING_MS : 0,
           tell,
         ).finally(() => tell(null));
@@ -159,15 +116,15 @@ export function useReelClip({ pickedUri, isSame, kept, frame = null, edit, gener
       };
       const copy = await make();
       // A broken exporter must never hand off or release the archive or queue's own file.
-      if (copy.uri === pickedUri || copy.uri === kept?.uri) {
+      if (copy.uri === sourceUri) {
         throw new Error('Expected a separate copy for sharing');
       }
       const expectedMs = kind === 'drawn' ? drawnLength(edit) : trimLength(edit);
-      if ('seconds' in copy && !matchesCutLength(copy.seconds * 1000, expectedMs)) {
+      if (!matchesCutLength(copy.seconds * 1000, expectedMs)) {
         copy.release(false);
         throw new Error('The exported video length differs from the edit');
       }
-      if (usedOriginal && !(await unchanged())) {
+      if (!(await unchanged())) {
         copy.release(false);
         throw new Error('The video changed during export');
       }
@@ -175,10 +132,10 @@ export function useReelClip({ pickedUri, isSame, kept, frame = null, edit, gener
         copy.release(false);
         throw new Error('The screen is gone');
       }
-      made.current = { kind, ...copy };
+      made.current = { kind, edit, ...copy };
       return copy.uri;
     },
-    [pickedUri, isSame, kept, frame, edit, generation, draw],
+    [sourceUri, isLent, isSame, generation, draw],
   );
   const markHandedOver = useCallback(() => {
     wasHandedOver.current = true;

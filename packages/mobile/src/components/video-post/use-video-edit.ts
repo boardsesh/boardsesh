@@ -11,7 +11,6 @@ import {
   moveTrim,
   NO_HISTORY,
   nudge as nudged,
-  redo,
   remember,
   undo,
   type EditControl,
@@ -29,7 +28,7 @@ const DRAG = 'drag';
 const NO_STICKERS: readonly Sticker[] = [];
 
 /**
- * Everything there is to change about one picked video, with undo and redo. `onShow` gets the moment to
+ * Everything there is to change about one picked video, with undo. `onShow` gets the moment to
  * show while something moves, so the climber sees the very frame they are choosing. The handles follow a
  * finger on every frame, the words at the pace of the video. It starts with the `first` stickers on it.
  */
@@ -120,31 +119,26 @@ export function useVideoEdit(
     [change],
   );
 
-  const step = useCallback(
-    (which: typeof undo): EditPart | null => {
-      const before = latest.current;
-      const taken = which(steps.current, before);
-      if (!taken) {
-        return null;
-      }
-      steps.current = taken.history;
-      setHistory(taken.history);
-      take(taken.edit);
-      setEdit(taken.edit);
-      const part = changedPart(before, taken.edit);
-      if (part === 'trim') {
-        const isStart = before.trim.startMs !== taken.edit.trim.startMs;
-        onShow(controlTime(taken.edit, isStart ? 'start' : 'end'), true);
-      } else if (part === 'cover') {
-        onShow(coverTime(taken.edit), true);
-      }
-      return part;
-    },
-    [take, onShow],
-  );
-  /** Both answer with the part they changed, or null when there was nothing to do. */
-  const goBack = useCallback(() => step(undo), [step]);
-  const goForth = useCallback(() => step(redo), [step]);
+  /** Answers with the part it changed, or null when there was nothing to take back. */
+  const goBack = useCallback((): EditPart | null => {
+    const before = latest.current;
+    const taken = undo(steps.current);
+    if (!taken) {
+      return null;
+    }
+    steps.current = taken.history;
+    setHistory(taken.history);
+    take(taken.edit);
+    setEdit(taken.edit);
+    const part = changedPart(before, taken.edit);
+    if (part === 'trim') {
+      const isStart = before.trim.startMs !== taken.edit.trim.startMs;
+      onShow(controlTime(taken.edit, isStart ? 'start' : 'end'), true);
+    } else if (part === 'cover') {
+      onShow(coverTime(taken.edit), true);
+    }
+    return part;
+  }, [take, onShow]);
   /** Puts back an edit from before, for Cancel. There is nothing to undo after that. */
   const restore = useCallback(
     (before: VideoEdit) => {
@@ -166,9 +160,7 @@ export function useVideoEdit(
     read,
     change,
     undo: goBack,
-    redo: goForth,
     canUndo: history.past.length > 0,
-    canRedo: history.future.length > 0,
     forget,
     restore,
   };

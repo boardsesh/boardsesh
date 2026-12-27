@@ -1,12 +1,21 @@
 // @vitest-environment jsdom
-import { button, hasButton, inBar, onVideo, phone, says, tap } from './editor-harness';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  add,
+  button,
+  choose,
+  edit,
+  hasButton,
+  inBar,
+  ON_A_BOARD,
+  onVideo,
+  open,
+  phone,
+  says,
+  tap,
+} from './editor-harness';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../../providers/theme-provider', () => ({
-  AlwaysDark: ({ children }: { children: unknown }) => children,
-  useTheme: () => ({ systemColors: {}, brandColors: {} }),
-}));
 vi.mock('../../../dev/stories/use-story-photos', () => {
   const photos = ['one', 'two', 'three'];
   return { useStoryPhotos: () => photos };
@@ -20,95 +29,48 @@ vi.mock('expo-image', async () => {
     },
   };
 });
-vi.mock('../../ChromeIconButton', () => ({
-  ChromeIconButton: ({ accessibilityLabel, onPress }: { accessibilityLabel: string; onPress: () => void }) => (
-    <button aria-label={accessibilityLabel} onClick={onPress} />
-  ),
-}));
-vi.mock('../../ModalSheet', async () => (await import('../../video-player/__tests__/fake-sheets')).sheets.ModalSheet);
-vi.mock('../../AppMenu', async () => (await import('../../video-player/__tests__/fake-sheets')).sheets.AppMenu);
-vi.mock(
-  '../../InsetGroupedList',
-  async () => (await import('../../video-post/__tests__/fake-native')).controls.InsetGroupedList,
-);
-
-import { defaultEdit, type VideoEdit } from '@boardsesh/video-edit';
+import { stickersOf } from '@boardsesh/video-edit';
 import { buildStoryRegistry } from '../../../dev/stories/registry-core';
-import { useVideoEdit, type VideoEditor } from '../../video-post/use-video-edit';
-import type { VideoPostTarget } from '../../video-post/video-post-target';
-import { BOARD, ON_A_BOARD } from './editor-harness';
-import { InstagramEditorView } from '../InstagramEditorView';
+import { fingers } from '../../video-post/__tests__/fake-gestures';
+import { native, pressBack } from '../../video-post/__tests__/fake-native';
 import module from '../InstagramEditor.stories';
 
-let editor: VideoEditor;
-const shared = vi.fn();
-const noop = () => {};
-
-function Page({ target, saved, clipMs }: { target: VideoPostTarget; saved: VideoEdit; clipMs: number }) {
-  editor = useVideoEdit(clipMs, noop, [BOARD], saved);
-  return (
-    <InstagramEditorView
-      target={target}
-      aspect={9 / 16}
-      editor={editor}
-      playback={{
-        isPlaying: phone.isPlaying,
-        canPlay: true,
-        playhead: { value: 0, get: () => 0 } as never,
-        toggle: () => void (phone.toggled += 1),
-        look: noop,
-        showCard: noop,
-      }}
-      canOpen
-      tries={6}
-      video={null}
-      onTrimCrop={noop}
-      onShare={shared}
-      onCancel={noop}
-    />
-  );
-}
-const open = ({ target = ON_A_BOARD, clipMs = 20_000 } = {}) =>
-  render(<Page target={target} saved={defaultEdit(clipMs)} clipMs={clipMs} />);
-const kinds = () => editor.read().layers.map(({ kind }) => kind);
-const choose = () => fireEvent.click(onVideo().getByRole('button', { name: 'double tap: sticker-board' }));
+const kinds = () => stickersOf(edit()).map(({ kind }) => kind);
 const share = () => screen.getByTestId<HTMLButtonElement>('sheet-top-bar-trailing');
+const tapVideo = () => act(() => fingers.tap.onEnd({ x: 1, y: 1 }));
 
 describe('the copy for Instagram', () => {
   it('opens ready to share, with two buttons and nothing else under the video', async () => {
     open();
-    expect(hasButton('Add')).toBe(true);
-    expect(hasButton('Trim and crop')).toBe(true);
+    expect([hasButton('Add'), hasButton('Trim and crop')]).toEqual([true, true]);
     for (const gone of ['Undo', 'Redo', 'Sound', 'Remove', 'Options']) {
       expect(hasButton(gone)).toBe(false);
     }
     expect(screen.queryAllByRole('tab')).toHaveLength(0);
+    // No frame of anybody’s video in a session replay.
+    expect(onVideo().getByTestId('frames').closest('[data-testid="masked"]')).toBeTruthy();
     await inBar('trailing');
-    expect(shared).toHaveBeenCalledTimes(1);
+    expect(phone.shared).toBe(1);
   });
 
   it('puts one on the video with one tap, and the sheet is gone', async () => {
     open();
-    await tap('Add');
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Flash' }));
+    await add('Flash');
     expect(kinds()).toEqual(['flash', 'board']);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(hasButton('Add')).toBe(false);
+    expect([screen.queryByRole('dialog'), hasButton('Add')]).toEqual([null, false]);
     await tap('Undo');
-    expect(kinds()).toEqual(['board']);
-    expect(hasButton('Undo')).toBe(false);
+    expect([kinds(), hasButton('Undo')]).toEqual([['board'], false]);
+    expect(native.said.at(-1)).toBe('Undo, Stickers');
   });
 
   it('writes words once the sheet is gone', async () => {
     open();
-    await tap('Add');
-    await tap('Text');
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByTestId('text-entry')).toBeTruthy();
+    await add('Text');
+    expect([screen.queryByRole('dialog'), screen.queryByTestId('text-entry') !== null]).toEqual([null, true]);
   });
 
   it('offers no board on a spray wall', async () => {
-    open({ target: { ...ON_A_BOARD, sticker: null } as unknown as VideoPostTarget });
+    open({ target: { ...ON_A_BOARD, sticker: null }, first: [] });
     await tap('Add');
     const sheet = within(screen.getByRole('dialog'));
     expect(sheet.queryByRole('button', { name: 'Board' })).toBeNull();
@@ -117,28 +79,62 @@ describe('the copy for Instagram', () => {
 
   it('changes the row for a chosen sticker, and back once it is removed', async () => {
     open();
-    choose();
+    await choose('board');
     expect(hasButton('Trim and crop')).toBe(false);
-    await tap('Move, size and turn');
-    await tap('Back to the stickers');
     await tap('Remove');
-    expect(kinds()).toEqual([]);
-    expect(hasButton('Trim and crop')).toBe(true);
-  });
-
-  it('can be played with a screen reader', () => {
-    open();
-    fireEvent.click(button('double tap: stage-play'));
-    expect(phone.toggled).toBe(1);
+    expect([kinds(), hasButton('Trim and crop')]).toEqual([[], true]);
   });
 
   it('says that it is too long only when it is, and does not share it then', async () => {
     open({ clipMs: 60_000 });
     expect(share().disabled).toBe(false);
-    choose();
+    await choose('board');
     await tap('Before');
-    expect(says(/too long for Reels/)).toBe(true);
-    expect(share().disabled).toBe(true);
+    expect([says(/too long for Reels/), share().disabled]).toEqual([true, true]);
+  });
+
+  it('says that it is too short for Reels', () => {
+    open({ clipMs: 2_000 });
+    expect([says(/Reels need at least 3 seconds/), share().disabled]).toEqual([true, true]);
+  });
+
+  it('does with Android’s Back what Cancel does, and leaves it alone under another screen', async () => {
+    native.os = 'android';
+    open();
+    await act(async () => pressBack());
+    expect(phone.left).toBe(1);
+    cleanup();
+    phone.focused = false;
+    open();
+    expect(native.back).toHaveLength(0);
+  });
+});
+
+describe('a tap on the video', () => {
+  it('plays it, and lets go of a chosen sticker first', async () => {
+    open();
+    tapVideo();
+    expect(phone.toggled).toBe(1);
+    await choose('board');
+    tapVideo();
+    expect([hasButton('Remove'), phone.toggled]).toEqual([false, 1]);
+    tapVideo();
+    expect(phone.toggled).toBe(2);
+  });
+
+  it('stops it while it plays, and leaves the chosen sticker alone', async () => {
+    phone.isPlaying = true;
+    open();
+    await choose('board');
+    phone.toggled = 0;
+    tapVideo();
+    expect([hasButton('Remove'), phone.toggled]).toEqual([true, 1]);
+  });
+
+  it('can be done with a screen reader', () => {
+    open();
+    fireEvent.click(button('double tap: stage-play'));
+    expect(phone.toggled).toBe(1);
   });
 });
 

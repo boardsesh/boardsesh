@@ -304,15 +304,18 @@ describe('sharing their own video', () => {
   beforeEach(() => released.mockClear());
 
   it('gives Instagram the file on this phone with its own edit, and stops playing for that long', async () => {
-    const edit = { ...defaultEdit(20_000), trim: { startMs: 4_000, endMs: 10_000 }, coverAtMs: 5_000 };
-    await openPost(UPLOADING, { edit, isCut: true });
+    const edit = { ...defaultEdit(20_000), trim: { startMs: 4_000, endMs: 10_000 } };
+    await openPost(UPLOADING, { edit });
     await loads();
-    await press('Share to Reels');
-    expect(app.reel).toMatchObject({
-      kept: { uri: 'file:///kept/video-1.mp4', edit, isCut: true },
+    await press('Share to Instagram');
+    expect(app.instagram).toMatchObject({
+      uri: 'file:///kept/video-1.mp4',
       edit,
       clipMs: 20_000,
       target: 'climb-1 at 6a/V3, from the climb',
+      // The queue still reads it.
+      isLent: true,
+      isPosted: true,
     });
     expect(players.some(({ heard }) => heard)).toBe(false);
     await press('Back');
@@ -322,12 +325,12 @@ describe('sharing their own video', () => {
 
   it('downloads one that is only on the server, and clears the download up after', async () => {
     await open(live(), {});
-    await press('Share to Reels');
+    await press('Share to Instagram');
     await act(() => app.gets[0].use(download));
-    expect(app.reel).toMatchObject({ pickedUri: 'cache/one.mp4', kept: null, target: 'climb-1, from a profile' });
+    expect(app.instagram).toMatchObject({ uri: 'cache/one.mp4', isLent: false });
     await press('Back');
     expect(released.mock.calls).toEqual([[false]]);
-    await press('Share to Reels');
+    await press('Share to Instagram');
     await act(() => app.gets[1].use(download));
     await press('Instagram opens');
     await press('Back');

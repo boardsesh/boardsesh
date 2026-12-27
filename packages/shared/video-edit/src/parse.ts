@@ -1,6 +1,6 @@
 import { asSticker, isOurs } from './stickers';
 import { MOST_ZOOM } from './drawing';
-import { LONGEST_MS, type VideoCrop, type VideoEdit, type VideoLayer, type VideoLayout, type VideoTrim } from './types';
+import { LONGEST_MS, type ClipCrop, type VideoEdit, type VideoLayer, type VideoLayout, type VideoTrim } from './types';
 
 type Fields = Record<string, unknown>;
 
@@ -51,7 +51,7 @@ function parseLayout(stored: unknown): { layout?: VideoLayout } | null {
 }
 
 /** A crop as it was saved, or null for none and for one that can't be read. */
-export function parseCrop(stored: unknown): VideoCrop | null {
+export function parseCrop(stored: unknown): ClipCrop | null {
   const { layout } = parseLayout(fields(stored) ? { ...(stored as Fields), fit: 'fill' } : undefined) ?? {};
   if (!layout) {
     return null;

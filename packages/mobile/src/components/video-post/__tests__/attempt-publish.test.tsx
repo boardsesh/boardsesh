@@ -136,7 +136,7 @@ describe('sharing a library send', () => {
     const [draft] = phone.review.mock.calls[0];
     expect(draft.archive).toMatchObject({
       owner: 'alex',
-      edit: { trim: { startMs: 3000, endMs: 24000 }, muted: true, coverAtMs: 8000 },
+      edit: { trim: { startMs: 3000, endMs: 24000 }, muted: true, coverAtMs: null },
     });
     expect(draft.target.climb).toEqual({
       boardName: 'kilter',
@@ -248,7 +248,7 @@ describe('a send that stays in their own photos', () => {
     await press();
     act(() => openings.asked[0].progress(0.4));
     await press();
-    expect(screen.getByText('archivePublish.review')).toBeTruthy();
+    expect(screen.getByText('post.post')).toBeTruthy();
     expect(screen.queryByText('archivePublish.failed')).toBeNull();
     expect(phone.review).not.toHaveBeenCalled();
   });

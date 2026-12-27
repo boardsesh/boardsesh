@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { vi } from 'vitest';
 import type { Climb } from '@boardsesh/shared-schema';
+import type { InstagramScreenProps } from '../../video-editor/InstagramScreen';
 import { app } from './fake-app';
 
 // The player with a video in it, and everything around it as a stand-in. Import this before anything of the
@@ -32,7 +33,10 @@ vi.mock('expo-linear-gradient', async () => {
   return { LinearGradient: ({ style }: { style: Record<string, unknown>[] }) => <Box testID="fade" style={style} /> };
 });
 vi.mock('expo-router', () => ({
-  router: { push: (to: unknown) => void app.pushed.push(to) },
+  router: {
+    push: (to: unknown) => void app.pushed.push(to),
+    replace: (to: unknown) => void app.replaced.push(to),
+  },
   useIsFocused: () => app.focused,
 }));
 vi.mock('expo-sharing', () => ({ shareAsync: async (uri: string) => void app.shared.push(uri) }));
@@ -126,13 +130,21 @@ vi.mock('../RailClimb', async () => (await import('./fake-app')).modules.climb.R
 vi.mock('../use-video-climb', async () => (await import('./fake-app')).modules.climb.lookup);
 vi.mock('../use-open-climb', async () => (await import('./fake-app')).modules.climb.open);
 vi.mock('../use-open-climb-later-list', async () => (await import('./fake-climb-later')).list);
-vi.mock('../ShareReelStep', () => ({
-  ShareReelStep: (source: Record<string, unknown> & { onBack: () => void; onOpened: () => void }) => {
-    app.reel = source;
+vi.mock('../../../lib/video-post/kept-videos', () => ({
+  keptVideos: { sizeOf: (uri: string) => app.kept.get(uri) ?? null },
+}));
+vi.mock('../../video-post/use-who-watches', () => ({ useWhoWatches: () => app.whoWatches }));
+vi.mock('../../video-editor/InstagramScreen', () => ({
+  default: ({ source, onOpened, onClose }: InstagramScreenProps) => {
+    app.instagram = source;
+    const opens = () => {
+      source.onOpened();
+      onOpened?.();
+    };
     return (
       <>
-        <button onClick={source.onOpened}>Instagram opens</button>
-        <button onClick={source.onBack}>Back</button>
+        <button onClick={opens}>Instagram opens</button>
+        <button onClick={onClose}>Back</button>
       </>
     );
   },
