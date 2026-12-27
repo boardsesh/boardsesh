@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
+import type { ScanIssue } from '../../../lib/attempts/read-ending';
 import type { ReadClip } from '../../../lib/attempts/review-groups';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import { ReviewRow } from '../ReviewRow';
@@ -50,7 +51,7 @@ afterEach(() => {
 });
 
 const styleOf = (element: Element | null): Style => JSON.parse(element?.getAttribute('data-style') ?? '{}') as Style;
-const show = (fontScale: number, patch: Partial<ReadClip> = {}, width = 402) => {
+const show = (fontScale: number, patch: Partial<ReadClip> = {}, width = 402, scanIssue?: ScanIssue) => {
   cleanup();
   Object.assign(screenSize, { width, fontScale });
   const clip = { id: 'a', filmedMs: 0, addedAt: 0, durationMs: 23_000, width: 9, height: 16, bytes: 1 };
@@ -59,6 +60,7 @@ const show = (fontScale: number, patch: Partial<ReadClip> = {}, width = 402) => 
     <ReviewRow
       archive={{} as Archive}
       reading={reading}
+      scanIssue={scanIssue}
       next="send"
       isLast={false}
       disabled={false}
@@ -134,6 +136,19 @@ it('only stresses the check on a video without a label', () => {
   expect(line('bulk.checkFinish').dataset.strong).toBe('true');
   show(1, { hint: 'check', outcome: 'send' });
   expect(line('bulk.checkFinish').dataset.strong).toBe('false');
+});
+
+it.each([1, 1.25])('keeps the check and the previous cloud miss distinct from a live download at %s', (scale) => {
+  const logged = { hint: 'check', outcome: 'send' } as const;
+  cloud.words = 'iCloud · 42%';
+  show(scale, logged, 375, 'cloud');
+  expect(screen.getByText(/iCloud · 42%/)).toBeTruthy();
+  expect(screen.queryByText(/bulk.neededCloud/)).toBeNull();
+  cloud.words = null;
+  show(scale, logged, 375, 'cloud');
+  expect(line('bulk.checkFinish')).toBeTruthy();
+  expect(screen.getByText(/bulk.neededCloud/)).toBeTruthy();
+  expect(screen.queryByText(/cloud.inCloud/)).toBeNull();
 });
 
 it('says how it stands with iCloud on the line it has, unless the label needs a look', () => {

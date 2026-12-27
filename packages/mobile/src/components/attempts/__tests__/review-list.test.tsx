@@ -190,7 +190,14 @@ describe('the list of imported videos', () => {
     const { rerender } = render(<ReviewList {...props} groups={group(unknown)} />);
     expect(screen.getByText('bulk.nothingReady')).toBeTruthy();
     expect(screen.getByText('bulk.saveNoneHint')).toBeTruthy();
-    const endings = { running: true, hints: new Map(), likely: [], checked: 1, total: 2 } as unknown as EndingScan;
+    const endings = {
+      running: true,
+      hints: new Map(),
+      skipReasons: new Map(),
+      likely: [],
+      checked: 1,
+      total: 2,
+    } as unknown as EndingScan;
     rerender(<ReviewList {...props} groups={group([tried, sent])} endings={endings} onWatchEnding={vi.fn()} />);
     expect(screen.getByText('bulk.scanningSave')).toBeTruthy();
   });
@@ -233,6 +240,7 @@ it('opens possible sends without flipping or saving a result', () => {
     stop: vi.fn(),
     checked: 2,
     skipped: 0,
+    skipReasons: new Map(),
     total: 2,
     trims: undefined,
     likely: [sent],
@@ -313,6 +321,33 @@ it('opens possible sends without flipping or saving a result', () => {
   fireEvent.click(screen.getByTestId('review-endings'));
   expect(open).toHaveBeenLastCalledWith(sent.id);
   expect(actions.onFlip).not.toHaveBeenCalled();
+  const issues = new Map([
+    [tried.id, 'duration'],
+    [sent.id, 'unreadable'],
+  ] as const);
+  const skipped = {
+    ...scan,
+    checked: 0,
+    skipped: 2,
+    skipReasons: issues,
+    likely: [],
+    uncertain: undefined,
+    hints: new Map(),
+  };
+  const disputed = new Map<string, OutcomeSuggestion>([
+    [sent.id, { source: 'log', outcome: 'send', isDisputed: true }],
+  ]);
+  const waiting = groupReadings(readClips([tried, sent], matches, disputed), matches, () => suggested.tickAt);
+  rerender(<ReviewList {...props} groups={waiting} endings={skipped} onWatchEnding={open} />);
+  expect(screen.getByText('bulk.photosSkipped 2')).toBeTruthy();
+  expect(screen.getByText('bulk.timingDiffers')).toBeTruthy();
+  expect(screen.getByText('bulk.scanFailed')).toBeTruthy();
+  expect(screen.getByText('bulk.checkFinish')).toBeTruthy();
+  expect(names('review-row')[1]).toContain('bulk.checkFinish');
+  expect(names('review-row')[0]).toContain('bulk.timingDiffers');
+  expect(names('review-row')[1]).toContain('bulk.scanFailed');
+  fireEvent.click(screen.getAllByTestId('review-row')[0]);
+  expect(props.onOpen).toHaveBeenLastCalledWith(tried.id);
   rerender(
     <ReviewList
       {...props}
@@ -332,6 +367,7 @@ it('offers only trims once every video has a label, and names what a tap does', 
     running: false,
     checked: 0,
     skipped: 0,
+    skipReasons: new Map(),
     total: 2,
     likely: [],
     hints: new Map<string, Ending>([[sent.id, { priority: 'check' }]]),

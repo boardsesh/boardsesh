@@ -8,7 +8,7 @@ import {
   type VideoLibrary,
   type VideoLink,
 } from '../../../modules/video-intake/src/library';
-import { withEndingReservation } from '../attempts/read-ending';
+import { finishDurationMs, withEndingReservation } from '../attempts/read-ending';
 import { finishDecision } from './finish-accuracy';
 import { watchFinishMemory } from './finish-memory';
 import type { FinishGroup, FinishMeasurement, FinishSample } from './finish-summary';
@@ -132,11 +132,8 @@ async function timeVideo(
     if (signal.aborted) {
       return 'stopped';
     }
-    if (
-      !Number.isSafeInteger(movie.durationMs) ||
-      movie.durationMs <= 0 ||
-      Math.abs(movie.durationMs - version.durationMs) > 1
-    ) {
+    const durationMs = finishDurationMs(version.durationMs, movie.durationMs);
+    if (durationMs === undefined) {
       return 'skip';
     }
     const scanStart = performance.now();
@@ -159,8 +156,7 @@ async function timeVideo(
     if (!(await currentVersion(library, video))) {
       return 'skip';
     }
-    const { durationMs } = version;
-    return { durationMs, scanMs, openMs, ...finishDecision(raw, durationMs) };
+    return { durationMs: version.durationMs, scanMs, openMs, ...finishDecision(raw, durationMs, movie.durationMs) };
   } finally {
     signal.removeEventListener('abort', release);
     release();

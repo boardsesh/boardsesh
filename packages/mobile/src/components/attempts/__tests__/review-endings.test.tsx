@@ -50,6 +50,7 @@ const scan = (patch: object = {}) =>
     cooling: false,
     checked: 0,
     skipped: 0,
+    skipReasons: new Map(),
     total: 2,
     likely: [],
     uncertain: undefined,
@@ -81,6 +82,24 @@ const trims = { offered, selected: new Map(), remaining: 1, choose: vi.fn(), app
 const applied = { ...trims, selected: offered, remaining: 0 };
 const hints = new Map<string, Ending>([['a', { priority: 'check', loop: [1, 6] }]]);
 const press = () => fireEvent.click(screen.getByTestId('review-endings'));
+
+it('suggests a download only when Photos reported every skipped video was in iCloud', () => {
+  const skipped = (first: string, second: string) =>
+    show(
+      {
+        skipped: 2,
+        skipReasons: new Map([
+          ['a', first],
+          ['b', second],
+        ]),
+      },
+      true,
+    );
+  expect(skipped('cloud', 'cloud')).toEqual(['bulk.retryScan', 'bulk.scanCloud 2']);
+  expect(skipped('duration', 'duration')).toEqual(['bulk.retryScan', 'bulk.scanTiming 2']);
+  expect(skipped('cloud', 'unreadable')).toEqual(['bulk.retryScan', 'bulk.photosSkipped 2']);
+  expect(skipped('verification', 'unknown')).toEqual(['bulk.retryScan', 'bulk.photosSkipped 2']);
+});
 
 const archive = { current: () => true, key: 'owner', uri: () => 'local' } as unknown as Archive;
 const project = {

@@ -152,6 +152,19 @@ it('times local Photos and the actual scanner separately and ignores group label
   });
 });
 
+it.each([-50, 2])('measures setup cuts against the opened movie (%i ms) and keeps both bounds', async (delta) => {
+  const durationMs = movie.durationMs + delta;
+  photos.open.mockImplementation(() => ({ opened: Promise.resolve({ ...movie, durationMs }), release }));
+  scanner.reviewOpenEnding
+    .mockResolvedValueOnce({ setupStartMs: 3000, setupDurationMs: durationMs })
+    .mockResolvedValueOnce({ setupStartMs: 3000, setupDurationMs: version.durationMs });
+  const { samples } = await run();
+  expect(samples.map(({ trim }) => trim)).toEqual([
+    { startMs: 3000, endMs: Math.min(durationMs, version.durationMs) },
+    undefined,
+  ]);
+});
+
 it('measures the app only during the timed loop and stops on a thrown progress callback', async () => {
   const read = scanner.readFinishMemory.mockReturnValue({ currentBytes: 256, lifetimePeakBytes: 450 });
   const oneVideo = { requested: 1, videos: [one] };
@@ -190,10 +203,22 @@ it('counts both a withheld crowded ending and a safe replay separately from send
 it('skips cloud and incompatible movies without ever passing them to Vision', async () => {
   photos.open
     .mockImplementationOnce(() => ({ opened: Promise.reject(new Error('cloud')), release }))
-    .mockImplementationOnce(() => ({ opened: Promise.resolve({ ...movie, durationMs: 44990 }), release }));
+    .mockImplementationOnce(() => ({ opened: Promise.resolve({ ...movie, durationMs: 44949 }), release }));
   expect(await run()).toMatchObject({ skipped: 3, status: 'complete', samples: [] });
   expect(scanner.reviewOpenEnding).not.toHaveBeenCalled();
   expect(release).toHaveBeenCalledTimes(2);
+});
+
+it('measures the same bounded replay as review when Photos and the movie disagree slightly', async () => {
+  photos.open.mockImplementationOnce(() => ({ opened: Promise.resolve({ ...movie, durationMs: 44990 }), release }));
+  scanner.reviewOpenEnding.mockResolvedValueOnce({ anchorMs: 44_000, rank: 0.92 });
+  const result = await run();
+  expect(result.skipped).toBe(1);
+  expect(result.samples[0]).toMatchObject({
+    durationMs: version.durationMs,
+    priority: 'possible',
+    loop: { startMs: 39_990, endMs: 44_990 },
+  });
 });
 
 it('skips a decoder failure but counts a completed scan without a release', async () => {

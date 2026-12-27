@@ -4,7 +4,7 @@ import type { LinkedVideo } from '../../../modules/video-intake/src/library-cont
 export type LostVideo = { id: string; filmedMs: number | null; durationMs: number; width: number; height: number };
 
 /** Two phones can measure the same video a frame apart. */
-const lengthMs = 50;
+export const withinFrame = (firstMs: number, secondMs: number) => Math.abs(firstMs - secondMs) <= 50;
 /** Some phones only keep whole seconds of when a video was filmed. */
 const filmedWithinMs = 2_000;
 
@@ -12,7 +12,7 @@ type Shape = Pick<LostVideo, 'durationMs' | 'width' | 'height'>;
 
 /** Could be the same video, going by its length and size. */
 export const isNear = (one: Shape, other: Shape) =>
-  Math.abs(one.durationMs - other.durationMs) <= lengthMs &&
+  withinFrame(one.durationMs, other.durationMs) &&
   ((one.width === other.width && one.height === other.height) ||
     (one.width === other.height && one.height === other.width));
 

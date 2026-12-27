@@ -155,6 +155,7 @@ export function ReviewList({
           next={item.next}
           trim={trim}
           trimAvailable={endings?.trims?.offered.has(item.key)}
+          scanIssue={endings?.skipReasons.get(item.key)}
           isLast={item.isLast}
           disabled={busy}
           onOpen={ending && onWatchEnding ? onWatchEnding : onOpen}
@@ -162,7 +163,19 @@ export function ReviewList({
         />
       );
     },
-    [Heading, archive, busy, endings?.hints, endings?.trims, onChange, isReading, onFlip, onOpen, onWatchEnding],
+    [
+      Heading,
+      archive,
+      busy,
+      endings?.hints,
+      endings?.trims,
+      endings?.skipReasons,
+      onChange,
+      isReading,
+      onFlip,
+      onOpen,
+      onWatchEnding,
+    ],
   );
   const coming = comingIn(job);
   return (

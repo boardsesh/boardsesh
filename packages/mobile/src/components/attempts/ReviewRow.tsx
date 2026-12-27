@@ -2,6 +2,7 @@ import { coverTime, type VideoTrim } from '@boardsesh/video-edit';
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import type { ScanIssue } from '../../lib/attempts/read-ending';
 import type { ReadClip } from '../../lib/attempts/review-groups';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
@@ -25,6 +26,7 @@ type Props = {
   next: Attempt['outcome'];
   trim?: VideoTrim;
   trimAvailable?: boolean;
+  scanIssue?: ScanIssue;
   isLast: boolean;
   disabled: boolean;
   onOpen: (id: string) => void;
@@ -38,6 +40,7 @@ export const ReviewRow = memo(function ReviewRow({
   next,
   trim,
   trimAvailable,
+  scanIssue,
   isLast,
   disabled,
   onOpen,
@@ -51,7 +54,21 @@ export const ReviewRow = memo(function ReviewRow({
   const time = timeOf(clip);
   const cloud = useCloudMarkWords(archive, id);
   const labels = { send: t('bulk.possibleSend'), check: t('bulk.checkFinish') };
+  const issueText =
+    scanIssue &&
+    {
+      cloud: t('bulk.neededCloud'),
+      open: t('bulk.openFailed'),
+      duration: t('bulk.timingDiffers'),
+      access: t('bulk.checkAccess'),
+      verification: t('bulk.unverified'),
+      unreadable: t('bulk.scanFailed'),
+      unknown: t('bulk.scanSkipped'),
+    }[scanIssue];
   const hintText = hint && labels[hint];
+  const status = cloud ?? issueText;
+  // A skipped logbook Send still needs "Check the finish" as well as the reason.
+  const extraStatus = hintText && scanIssue ? status : null;
   const clock = formatClock((trim ? trim.endMs - trim.startMs : durationMs) / 1000);
   let length = clock;
   if (trim) {
@@ -68,7 +85,7 @@ export const ReviewRow = memo(function ReviewRow({
   // Beside a label from the logbook the check only asks for a look.
   const isQuiet = hint === 'check' && outcome !== null;
   // One of the two fits beside the length, and a label to look at comes before a download.
-  const beside = hintText ?? cloud;
+  const beside = hintText ?? status;
   const hintLine =
     beside && (hintText || !isLarge) ? (
       <Text
@@ -88,7 +105,7 @@ export const ReviewRow = memo(function ReviewRow({
         style={[styles.open, isStacked ? styles.openStacked : styles.openBeside]}
         feedback="opacity"
         accessibilityRole="button"
-        accessibilityLabel={[time, length, hintText, cloud, missing && t('attempts.missing')]
+        accessibilityLabel={[time, length, hintText, status, missing && t('attempts.missing')]
           .filter(Boolean)
           .join(', ')}
         accessibilityHint={t('bulk.open')}
@@ -97,7 +114,7 @@ export const ReviewRow = memo(function ReviewRow({
         testID="review-row"
       >
         <AttemptStill archive={archive} attempt={still} style={styles.still} />
-        <View style={styles.words}>
+        <View style={[styles.words, extraStatus && !isLarge && styles.compact]}>
           {/* Fits at every size on a 375 point phone. On a smaller one it shrinks before it breaks. */}
           <Text variant="headline" numeric color={colors.label} numberOfLines={1} adjustsFontSizeToFit={isLarge}>
             {time}
@@ -105,12 +122,11 @@ export const ReviewRow = memo(function ReviewRow({
           {isLarge ? (
             <>
               <Text variant="footnote" numeric color={colors.secondaryLabel}>
-                {cloud && !hintText ? `${clock} · ${cloud}` : length}
+                {status && (!hintText || extraStatus) ? `${clock} · ${status}` : length}
               </Text>
               {hintLine}
             </>
           ) : (
-            // One line whatever it says, so a finished check never moves the list.
             <View style={[styles.line, { height: noteHeight(fontScale) }]}>
               {/* Words about the trim have no room beside a hint or iCloud. The player and the header still have them. */}
               <Text variant="footnote" numeric color={colors.secondaryLabel} numberOfLines={1}>
@@ -119,6 +135,11 @@ export const ReviewRow = memo(function ReviewRow({
               {hintLine}
             </View>
           )}
+          {!isLarge && extraStatus ? (
+            <Text variant="caption1" color={colors.secondaryLabel} numberOfLines={1}>
+              {extraStatus}
+            </Text>
+          ) : null}
         </View>
       </PressableSurface>
       {missing ? (
@@ -167,6 +188,7 @@ const styles = StyleSheet.create({
   openStacked: { alignSelf: 'stretch' },
   still: { width: 44, height: 56, borderRadius: borderRadius.md },
   words: { flex: 1, gap: spacing[1] / 2 },
+  compact: { gap: 0 },
   // Without room for both, the hint wraps and pushes the clock out of the one line there is.
   line: {
     flexDirection: 'row',
