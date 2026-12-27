@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-27T08:37:28.875Z",
+  "generatedAt": "2026-12-27T09:41:56.250Z",
   "entries": [
+    {
+      "prNumber": 9356,
+      "category": "new",
+      "title": "Check out the climb in a video, close it, and you're back in the video where you left it",
+      "mergedAt": "2026-12-27T09:29:52Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9356"
+    },
     {
       "prNumber": 9370,
       "category": "new",
@@ -12703,6 +12710,17 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-27T08:21:27Z",
+      "sha": "86b22ae049c9a6d7be0f6f207b0636972afc3c23",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "6c6a6047d4d2b18585fed51b2ccd8044042bfca5"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-27T04:21:45Z",

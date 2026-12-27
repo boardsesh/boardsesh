@@ -12,6 +12,7 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Check out the climb in a video, close it, and you're back in the video where you left it ([#9356](https://github.com/boardsesh/boardsesh/pull/9356))
 - Post a video in one screen: trim it, crop it, pick the log, done. ([#9370](https://github.com/boardsesh/boardsesh/pull/9370))
   Got a few sends to share? Check them one by one, then post them together.
   Share any of your videos to Instagram with the board on it, posted here or not.
