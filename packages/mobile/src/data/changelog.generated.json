@@ -1,6 +1,58 @@
 {
-  "generatedAt": "2026-12-27T13:03:17.201Z",
+  "generatedAt": "2026-12-27T14:13:43.857Z",
   "entries": [
+    {
+      "prNumber": 9357,
+      "category": "new",
+      "title": "Sorting new videos now looks and works like watching beta.",
+      "mergedAt": "2026-12-27T14:09:20Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9357",
+      "body": "Swipe up for the next video, tap Attempt or Send right under it, and use slow motion, frame steps and loop to check the finish."
+    },
+    {
+      "prNumber": 9409,
+      "category": "fixed",
+      "title": "Tap another video in a climb's Beta and it plays straight away, without the page behind flashing up first",
+      "mergedAt": "2026-12-27T14:05:42Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9409"
+    },
+    {
+      "prNumber": 9407,
+      "category": "fixed",
+      "title": "Large text no longer crowds out the buttons at the top of a sheet. Hold the title to read it big.",
+      "mergedAt": "2026-12-27T14:03:43Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9407"
+    },
+    {
+      "prNumber": 9401,
+      "category": "new",
+      "title": "Tick your sends and post them all at once. You only stop at a video that needs a crop, a trim or a log.",
+      "mergedAt": "2026-12-27T14:02:47Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9401"
+    },
+    {
+      "prNumber": 9408,
+      "category": "new",
+      "title": "Trim and crop your videos with your fingers: one filmstrip, no more rows of buttons",
+      "mergedAt": "2026-12-27T13:40:00Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9408",
+      "body": "Drag to move the crop, pinch to zoom, double-tap to see it all"
+    },
+    {
+      "prNumber": 9391,
+      "category": "new",
+      "title": "See what importing your videos gives you before you start",
+      "mergedAt": "2026-12-27T13:37:39Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9391",
+      "body": "Your imported videos land in the list once, already matched to your climbs\nWhen you can't save yet, the list tells you what's missing"
+    },
+    {
+      "prNumber": 9390,
+      "category": "fixed",
+      "title": "Videos matched to a send in your logbook stay marked as sends when you import them",
+      "mergedAt": "2026-12-27T13:16:10Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9390"
+    },
     {
       "prNumber": 9406,
       "category": "fixed",

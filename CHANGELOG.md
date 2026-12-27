@@ -12,6 +12,14 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Sorting new videos now looks and works like watching beta. ([#9357](https://github.com/boardsesh/boardsesh/pull/9357))
+  Swipe up for the next video, tap Attempt or Send right under it, and use slow motion, frame steps and loop to check the finish.
+- Tick your sends and post them all at once. You only stop at a video that needs a crop, a trim or a log. ([#9401](https://github.com/boardsesh/boardsesh/pull/9401))
+- Trim and crop your videos with your fingers: one filmstrip, no more rows of buttons ([#9408](https://github.com/boardsesh/boardsesh/pull/9408))
+  Drag to move the crop, pinch to zoom, double-tap to see it all
+- See what importing your videos gives you before you start ([#9391](https://github.com/boardsesh/boardsesh/pull/9391))
+  Your imported videos land in the list once, already matched to your climbs
+  When you can't save yet, the list tells you what's missing
 - Videos you post look sharper in the hard moves, and 60 fps videos stay smooth on mobile data too ([#9382](https://github.com/boardsesh/boardsesh/pull/9382))
 - Videos you post over Wi-Fi keep more detail ([#9387](https://github.com/boardsesh/boardsesh/pull/9387))
 - All your climbing videos in one tidy list: tap to play, hold to select ([#9394](https://github.com/boardsesh/boardsesh/pull/9394))
@@ -47,6 +55,9 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Tap another video in a climb's Beta and it plays straight away, without the page behind flashing up first ([#9409](https://github.com/boardsesh/boardsesh/pull/9409))
+- Large text no longer crowds out the buttons at the top of a sheet. Hold the title to read it big. ([#9407](https://github.com/boardsesh/boardsesh/pull/9407))
+- Videos matched to a send in your logbook stay marked as sends when you import them ([#9390](https://github.com/boardsesh/boardsesh/pull/9390))
 - On iPad and an open iPhone Duo, tapping the climb on your own video takes you straight back to it ([#9406](https://github.com/boardsesh/boardsesh/pull/9406))
   Deleting an attempt and pressing Back right away no longer closes the screen under the player
 - Videos you saved without signal now find their climb's name ([#9377](https://github.com/boardsesh/boardsesh/pull/9377))
