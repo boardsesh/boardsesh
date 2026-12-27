@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useEffectEvent, type ReactNode } from 'react';
+import { BackHandler, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useIsFocused } from 'expo-router';
 import { spacing } from '../../theme/tokens';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { FromCloud } from '../attempts/FromCloud';
@@ -11,8 +12,10 @@ import { storyColors } from '../story-player/story-palette';
 import { PostPage } from './PostPage';
 import type { useOpenedSend } from './use-opened-send';
 
+type Bar = Parameters<typeof PostPage>[0]['bar'];
+
 type OpeningClipProps = {
-  bar: Parameters<typeof PostPage>[0]['bar'];
+  bar: Bar & { leading: NonNullable<Bar['leading']> };
   opening: Omit<ReturnType<typeof useOpenedSend>, 'opened'>;
   /** What else can be done about it, as rows. */
   children?: ReactNode;
@@ -21,6 +24,19 @@ type OpeningClipProps = {
 /** While a private video comes out of the climber's photos, or when it doesn't. */
 export function OpeningClip({ bar, opening: { cloud, problem, tryAgain }, children }: OpeningClipProps) {
   const { t } = useTranslation('video');
+  const isFocused = useIsFocused();
+  const leave = useEffectEvent(() => bar.leading.onPress());
+  useEffect(() => {
+    if (!isFocused) {
+      return;
+    }
+    // Android's Back would close the whole screen, with what they said yes to on the pages before this one.
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      leave();
+      return true;
+    });
+    return () => back.remove();
+  }, [isFocused]);
   return (
     <PostPage bar={bar}>
       <View style={styles.opening}>

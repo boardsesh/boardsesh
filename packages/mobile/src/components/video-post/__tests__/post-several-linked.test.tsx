@@ -21,6 +21,7 @@ import {
   trim,
 } from './post-several-harness';
 import { fakeOpenings } from '../../../lib/attempts/__tests__/fake-opening';
+import { native, pressBack } from './fake-native';
 import { versionText } from '../../../lib/attempts/__tests__/linked-phone';
 import { LibraryItem } from '../../../lib/attempts/link-version';
 
@@ -82,6 +83,28 @@ describe('a send that stays in their own photos', () => {
   it('is let go again on the way to another page', async () => {
     await openAndAgree();
     expect(asked[0].release).toHaveBeenCalled();
+  });
+
+  it('asks before Android’s Back throws away what they said yes to, also while a video still opens', async () => {
+    native.os = 'android';
+    await openAndAgree();
+    await tap('back');
+    expect([barTitle(), page()]).toEqual(['Mountain far', null]);
+    phone.confirm.mockResolvedValueOnce(false);
+    await act(async () => pressBack());
+    expect([phone.confirm.mock.calls.length, onClose.mock.calls.length]).toEqual([1, 0]);
+    await act(async () => pressBack());
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes back to the page before it with Android’s Back while it opens', async () => {
+    native.os = 'android';
+    Object.assign(archive, { uri: (id: string) => (id === 'a' ? 'private-a' : null) });
+    await open([clip('a'), linked]);
+    await tap('Next');
+    expect([barTitle(), page()]).toEqual(['Mountain far', null]);
+    await act(async () => pressBack());
+    expect([page(), onClose.mock.calls.length, phone.confirm.mock.calls]).toEqual(['Mountain a', 0, []]);
   });
 
   it('can be stopped, says when it can’t be opened, and never keeps the others from being posted', async () => {

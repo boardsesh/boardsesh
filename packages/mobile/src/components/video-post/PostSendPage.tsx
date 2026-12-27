@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { VideoEdit } from '@boardsesh/video-edit';
+import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { isStillApproved, sameVideo, type ApprovedSend } from '../../lib/video-post/send-batch';
@@ -41,7 +42,9 @@ type PostSendPageProps = PageProps & { archive: Archive; clip: Attempt };
 export function PostSendPage({ archive, clip, ...page }: PostSendPageProps) {
   const { t } = useTranslation('video');
   const { opened, ...opening } = useOpenedSend(archive, clip);
-  const { step, onBack, onClose } = page;
+  const { step, onBack, onClose, hasMore } = page;
+  // The page that opens after this one asks by itself.
+  const { requestClose } = useUnsavedSheetGuard({ visible: !opened, dirty: hasMore, onClose });
   if (opened) {
     return <OpenedPage {...page} {...opened} />;
   }
@@ -50,7 +53,7 @@ export function PostSendPage({ archive, clip, ...page }: PostSendPageProps) {
       bar={{
         title: clip.climbName,
         subtitle: step ? t('yours.step', step) : undefined,
-        leading: onBack ? { kind: 'back', onPress: () => onBack(null) } : { kind: 'cancel', onPress: onClose },
+        leading: onBack ? { kind: 'back', onPress: () => onBack(null) } : { kind: 'cancel', onPress: requestClose },
       }}
       opening={opening}
     >
