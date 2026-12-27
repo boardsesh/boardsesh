@@ -181,6 +181,13 @@ export function useReviewMatches(
   }, [named, displays, session]);
   const result = useMemo(() => {
     const found = match(clips);
+    for (const { id, filmedMs } of clips) {
+      const review = found.matches.get(id);
+      // From before the first log on hand: one that the phone doesn't have can be closer, or be the next.
+      if (review && filmedMs !== null && filmedMs < since) {
+        found.matches.set(id, { ...review, next: undefined, nearest: undefined });
+      }
+    }
     if (loading) {
       // A save files the name that is on screen, so a climb waits for its own.
       for (const [id, review] of found.matches) {
@@ -190,7 +197,7 @@ export function useReviewMatches(
       }
     }
     return { ...found, outcomes: suggestOutcomes(clips, found.matches, found.logs, filed.data) };
-  }, [match, clips, filed.data, loading]);
+  }, [match, clips, filed.data, loading, since]);
   if (!enabled) {
     return {
       loading: false,

@@ -105,6 +105,47 @@ describe('useWhichClimb', () => {
     expect(keys()).toEqual(all);
   });
 
+  it('keeps what a shared video had on top while the phone goes over the logbook again', async () => {
+    const { rerender, keys } = ask({ known: near(server.logs[1]) });
+    const all = ['closest', 'offer:climb-match', 'logbook', 'log:next', 'log:morning'];
+    await waitFor(() => expect(keys()).toEqual(all));
+    // The signal is back, and half a logbook says nothing about a shared video.
+    rerender({ known: { ...NOTHING_KNOWN, isMatching: true } });
+    expect(keys()).toEqual(all);
+    rerender({ known: near(server.logs[2]) });
+    expect(keys()).toEqual(['closest', 'offer:climb-next', 'logbook', 'log:match', 'log:morning']);
+  });
+
+  it('keeps the climb of the video before it when another one lands in between', async () => {
+    const [morning, match, next] = server.logs.map((log) => evidence(log).project);
+    const { rerender, keys } = ask({ known: { ...near(server.logs[1]), previous: morning } });
+    const all = [
+      'closest',
+      `offer:${match.climbUuid}`,
+      'previous',
+      `offer:${morning.climbUuid}`,
+      'logbook',
+      'log:next',
+    ];
+    await waitFor(() => expect(keys()).toEqual(all));
+    rerender({ known: { ...near(server.logs[1]), previous: next } });
+    expect(keys()).toEqual(all);
+    rerender({ known: { ...near(server.logs[1]), previous: null } });
+    expect(keys()).toEqual(all);
+  });
+
+  it('puts nothing over what a search found when the phone is done, until they search for something else', async () => {
+    const { rerender, keys } = ask({ known: { ...NOTHING_KNOWN, isMatching: true }, name: 'match' });
+    await waitFor(() => expect(keys()).toEqual(['logbook', 'log:match']));
+    const known = near(server.logs[1]);
+    rerender({ known, name: 'match' });
+    expect(keys()).toEqual(['logbook', 'log:match']);
+    rerender({ known, name: '' });
+    await waitFor(() => expect(keys()).toEqual(['closest', 'offer:climb-match', 'logbook', 'log:next', 'log:morning']));
+    rerender({ known, name: 'match' });
+    await waitFor(() => expect(keys()).toEqual(['closest', 'offer:climb-match']));
+  });
+
   it('finds a climb by its name while the phone is still working out the rest', async () => {
     server.climbs = () => ({ climbs: [{ uuid: 'found' }], hasMore: false });
     const { keys } = ask({ known: { ...NOTHING_KNOWN, isMatching: true }, name: 'match' });

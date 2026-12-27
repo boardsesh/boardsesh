@@ -28,6 +28,8 @@ export type KnownClimbs = {
   isMatching: boolean;
 };
 
+type Matched = Pick<KnownClimbs, 'match' | 'previous' | 'recent'>;
+
 export type WhichClimbList = {
   items: readonly WhichClimbItem[];
   /**
@@ -92,19 +94,28 @@ export function useWhichClimb(known: KnownClimbs, name: string, isOffline: boole
     }
     // Each page counts, because a fast one can come without a render that was still waiting for it.
   }, [isGoingOn, isFetching, pageCount, fetchNextPage]);
-  const { current = null, match, previous = null, recent } = known;
   // Once it has worked that out the rows stay, also when more videos come in and it goes over the logbook again.
-  const [hasMatched, setHasMatched] = useState(false);
-  if (!hasMatched && userId !== undefined && !known.isMatching) {
-    setHasMatched(true);
+  // One of those can have been filmed right before this one, so the climb of the previous video stays as well.
+  const [matched, setMatched] = useState<Matched | null>(null);
+  const isDone = userId !== undefined && !known.isMatching;
+  if (isDone && !(matched && matched.match === known.match && matched.recent === known.recent)) {
+    setMatched({ match: known.match, recent: known.recent, previous: matched ? matched.previous : known.previous });
   }
-  const isMatching = known.isMatching && !hasMatched;
+  const { current = null } = known;
+  const { match, previous = null, recent } = matched ?? known;
+  const isMatching = known.isMatching && !matched;
   const hasNoFeed = !data && isStuck(feed);
   const choices = useMemo(() => {
     // Their logbook has what they logged lately, so those only stand in for it while it can't come.
     const stillToCome = isMatching ? NO_CANDIDATES : recent.filter((candidate) => hasNoFeed || isLit(candidate));
     return climbChoices({ current, match, previous, recent: stillToCome });
   }, [current, match, previous, recent, isMatching, hasNoFeed]);
+  // A search that already shows its rows never gets more on top of them. The next one has what came since.
+  const [early, setEarly] = useState<{ name: string; choices: typeof choices } | null>(null);
+  if (early?.name !== name && (early || (isSearching && isMatching))) {
+    setEarly(isSearching && isMatching ? { name, choices } : null);
+  }
+  const offered = early?.name === name ? early.choices : choices;
   // Never the logbook first and the likeliest climbs after it: the row under a finger would move.
   // Somebody who types a name knows the climb, and doesn't have to wait for what the phone makes of the clock.
   const isHeldBack = userId === undefined || feed.isLoading || (isMatching && !isSearching);
@@ -113,12 +124,12 @@ export function useWhichClimb(known: KnownClimbs, name: string, isOffline: boole
     return isSearching
       ? foundClimbs(
           name,
-          choices,
+          offered,
           { logs: own, hasMore: !isHeldBack && hasNextPage, isLoadingMore: isFetchingNextPage || isGoingOn },
           isHeldBack ? NO_RESULTS : search.results,
         )
-      : suggestedClimbs(choices, own);
-  }, [isSearching, name, choices, isHeldBack, logs, hasNextPage, isFetchingNextPage, isGoingOn, search.results]);
+      : suggestedClimbs(offered, own);
+  }, [isSearching, name, offered, isHeldBack, logs, hasNextPage, isFetchingNextPage, isGoingOn, search.results]);
   const showMoreLogs = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) {
       setTap({ name, climbCount, lastPage: pageCount + PAGES_PER_TAP });
