@@ -28,7 +28,7 @@ it.each([
   ['', 'Unknown Climb'],
   ['The ridge', 'The ridge'],
 ])('a climb called "%s" is shown as %s', (climbName, shown) => {
-  const [{ videos }] = videoDays([{ ...film('one', 1), climbName }], new Set(), 'en-US');
+  const [{ videos }] = videoDays([{ ...film('one', 1), climbName }], new Set(), 'en-US', 'No day');
   const nothing = () => null;
   render(
     <VideoRow

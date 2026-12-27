@@ -7,7 +7,7 @@ import type { ReviewSession } from '../../lib/attempts/review-session';
 import { postScreenOpens } from '../../lib/see-through-screen';
 import type { PickedVideo } from '../../lib/video-compare/new-comparison';
 import type { LinkedSend } from '../../lib/video-post/open-linked-send';
-import type { Attempt } from '../../lib/attempts/types';
+import type { Attempt, Undated } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import type { VideoPostTarget } from './video-post-target';
 
@@ -18,6 +18,8 @@ export type VideoDraft = {
   bytes: number;
   /** Null when the file doesn't say. */
   filmedMs: number | null;
+  /** Of a library video whose file didn't say. Its log is never a guess, and a new one goes in this session. */
+  undated?: Undated;
   /** For a library video, keep ownership and its private id out of the upload queue. */
   archive?: {
     owner: string;

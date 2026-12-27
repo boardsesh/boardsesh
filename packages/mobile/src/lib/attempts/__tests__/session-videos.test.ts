@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { bringInto } from '../review-session';
 import { sessionSendIds, sessionVideos } from '../session-videos';
+import type { Undated } from '../types';
 import { fixture, project, testCatalog } from './fixtures';
 
 vi.mock('expo-file-system', () => ({}));
@@ -11,8 +12,14 @@ const session = { id: 'evening', startedAt: start, endedAt: start + 2 * hour };
 
 async function library() {
   const { db, catalog } = await testCatalog();
-  const save = (recordedAt: number, sessionId: string | null, state = 'ready', outcome: 'send' | 'try' = 'try') => {
-    const clip = fixture({ recordedAt, sessionId, outcome });
+  const save = (
+    recordedAt: number,
+    sessionId: string | null,
+    state = 'ready',
+    outcome: 'send' | 'try' = 'try',
+    undated?: Undated,
+  ) => {
+    const clip = fixture({ recordedAt, sessionId, outcome, undated });
     db.prepare('INSERT INTO clips(id,payload,revision,state) VALUES (?,?,?,?)').run(
       clip.id,
       JSON.stringify(clip),
@@ -45,6 +52,15 @@ it('finds only local send candidates using the same session and recording window
   expect(await sessionSendIds(db, session)).toEqual([explicit, warmup, cooldown]);
   expect(await sessionSendIds(db, { ...session, startedAt: null })).toEqual([explicit]);
   expect(await sessionSendIds(db, { ...session, endedAt: null })).toEqual([explicit]);
+});
+
+it('has the sends that nobody knows a time of after the others, from this session only', async () => {
+  const { db, save } = await library();
+  // By the time it came in it would be the first.
+  const unknown = save(start - 0.5 * hour, null, 'ready', 'send', { sessionId: session.id });
+  const filmed = save(start + hour, null, 'ready', 'send');
+  save(start + hour, null, 'ready', 'send', { sessionId: null });
+  expect(await sessionSendIds(db, session)).toEqual([filmed, unknown]);
 });
 
 it('counts what was filmed during the session and what is filed under it, never older leftovers', async () => {

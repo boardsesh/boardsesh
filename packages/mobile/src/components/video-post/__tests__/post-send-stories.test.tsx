@@ -131,7 +131,7 @@ describe('the stories of Post', () => {
     expect(screen.queryByText(/This post skips/)).toBeNull();
   });
 
-  it('covers every story in the files', () => expect(registry).toHaveLength(33));
+  it('covers every story in the files', () => expect(registry).toHaveLength(34));
 
   it.each([
     ['first-to-check', ['V6 · 40°', '1 of 2 to check · We couldn’t check its log and board. Take a look.']],

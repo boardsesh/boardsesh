@@ -1,4 +1,4 @@
-import type { Attempt } from '../attempts/types';
+import { newestAttemptFirst, type Attempt } from '../attempts/types';
 import type { ClimbVideo } from '../video-post/climb-video-requests';
 import type { PostView } from '../video-post/post-views';
 import type { PrivacyAudience } from '@boardsesh/graphql/operations/privacy';
@@ -18,7 +18,7 @@ export type LogVideos = {
   front: LogVideo;
   /** What peeks out behind it, two at most. */
   behind: readonly LogVideo[];
-  /** Live ones first, each part newest first. */
+  /** Live ones first, each part newest first. A saved one that nobody knows the time of is the last. */
   posted: readonly ShownVideo[];
   saved: readonly Attempt[];
   total: number;
@@ -118,9 +118,7 @@ export function joinLogVideos({
   const isPrivate = (clip: Attempt) => clip.postId === null || isIn(goneIds, clip);
   // Once the server has said what is on this log, a post that isn't there may be on another one. Its attempt must
   // not count on both, and nobody may read here that it is private.
-  const saved = notPosted
-    .filter((attempt) => isPrivate(attempt) || !isAnswered)
-    .sort((left, right) => right.recordedAt - left.recordedAt);
+  const saved = notPosted.filter((attempt) => isPrivate(attempt) || !isAnswered).sort(newestAttemptFirst);
   const [front, ...others]: LogVideo[] = [
     ...posted.map((video) => ({ kind: 'posted', video }) as const),
     ...saved.map((attempt) => ({ kind: 'saved', attempt, isPrivate: isPrivate(attempt) }) as const),

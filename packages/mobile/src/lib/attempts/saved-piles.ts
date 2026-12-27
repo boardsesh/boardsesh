@@ -60,11 +60,15 @@ export function savedPiles(clips: readonly Attempt[], isSettled: (clip: Attempt)
 
 /**
  * What the archive says about the goes before a filmed send, also those of an earlier import. `tries` counts
- * this one and the goes of the same visit that no log has yet. `isTried` when there was any go at all.
+ * this one and the goes of the same visit that no log has yet. `isTried` when there was any go at all. A video that
+ * nobody knows the time of may have been one. `at` is null when nobody knows that of the send, which is in `filmed`.
  */
-export function goesBefore(filmed: readonly Attempt[], { angle, isMirror }: AttemptProject, at: number) {
+export function goesBefore(filmed: readonly Attempt[], { angle, isMirror }: AttemptProject, at: number | null) {
+  if (at === null) {
+    return { tries: 1, isTried: filmed.length > 1 };
+  }
   const earlier = filmed
-    .filter(({ recordedAt }) => recordedAt < at)
+    .filter(({ recordedAt, undated }) => !undated && recordedAt < at)
     .sort((left, right) => right.recordedAt - left.recordedAt);
   let tries = 1;
   let after = at;
@@ -78,7 +82,7 @@ export function goesBefore(filmed: readonly Attempt[], { angle, isMirror }: Atte
     after = clip.recordedAt;
     tries += clip.tickUuid ? 0 : 1;
   }
-  return { tries, isTried: earlier.length > 0 };
+  return { tries, isTried: earlier.length > 0 || filmed.some(({ undated }) => undated) };
 }
 
 /** For a list to look at: every log and visit of a climb at one angle together, in the order they were filmed. */

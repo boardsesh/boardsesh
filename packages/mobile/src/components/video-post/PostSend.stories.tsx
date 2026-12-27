@@ -81,6 +81,11 @@ const stories: StoryModule = {
       place: { on: { kind: 'waiting' }, onPress: null },
       who: 'sendBatch.whoLog',
     }),
+    whichLog: post('Nobody knows when it was filmed, so they say which log', {
+      place: { on: { kind: 'which' } },
+      who: 'sendBatch.whoLog',
+      canPost: false,
+    }),
     beingSaved: post('The log is still being saved', {
       place: { on: { kind: 'log', log: BEING_SAVED } },
       canPost: false,

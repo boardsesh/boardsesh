@@ -35,7 +35,7 @@ export function needsALook(clip: Clip, { log, isChanged }: SendFacts): LookReaso
   return (Object.keys(needs) as LookReason[]).filter((reason) => needs[reason]);
 }
 
-type Filed = Pick<Attempt, 'tickUuid' | 'recordedAt' | 'angle' | 'isMirror'>;
+type Filed = Pick<Attempt, 'tickUuid' | 'recordedAt' | 'undated' | 'angle' | 'isMirror'>;
 
 /** A log can be there twice, from the phone and from the server. */
 const othersThan = (log: ClimbLog, logs: readonly ClimbLog[]) => logs.filter(({ uuid }) => uuid !== log.uuid);
@@ -46,7 +46,7 @@ const othersThan = (log: ClimbLog, logs: readonly ClimbLog[]) => logs.filter(({ 
  * one of two that fit.
  */
 export function logFact(
-  { tickUuid, recordedAt, angle, isMirror }: Filed,
+  { tickUuid, recordedAt, undated, angle, isMirror }: Filed,
   /** Null for a new log. */
   log: ClimbLog | null,
   /** All of theirs on this climb. */
@@ -57,6 +57,10 @@ export function logFact(
   }
   if (tickUuid !== null) {
     return log.uuid === tickUuid ? 'found' : 'none';
+  }
+  // No day to go by, so any log is a guess.
+  if (undated) {
+    return 'none';
   }
   const fits = (one: ClimbLog) => {
     const isOfThatDay = Math.abs(tickTimeMs(one.climbed_at) - recordedAt) <= SAME_DAY_MS;
@@ -82,7 +86,7 @@ export function logOf(clip: Filed, { log, board, boardList, isReady, problem }: 
   }
   const { on } = log;
   if (on.kind !== 'log') {
-    return on.kind === 'new' ? logFact(clip, null, logs) : 'unsure';
+    return on.kind === 'new' || on.kind === 'which' ? logFact(clip, null, logs) : 'unsure';
   }
   const fact = logFact(clip, on.log, logs);
   if (fact === 'none') {

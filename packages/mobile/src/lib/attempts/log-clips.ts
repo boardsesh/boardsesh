@@ -1,13 +1,14 @@
 import { fields, parseRow, type CatalogDb, type ClipRow } from './catalog';
 import { archiveRevision, subscribeArchive } from './changes';
 import { postLinks } from './post-links';
+import { isUndated } from './review-session';
 import type { Attempt } from './types';
 import { currentArchive, type Archive } from './use-archive';
 
 const NO_CLIPS: readonly Attempt[] = [];
 
 export type FiledClips = {
-  /** By the log they are filed under, the newest first. */
+  /** By the log they are filed under, the newest first and those without a recording time last. */
   byLog: ReadonlyMap<string, readonly Attempt[]>;
   /** The posted videos that this library also has, whatever they are filed under. */
   postIds: ReadonlySet<string>;
@@ -20,7 +21,7 @@ export async function filedClips(db: CatalogDb): Promise<FiledClips> {
     `SELECT ${fields} FROM clips
      WHERE state IN ('ready','remote','missing') AND (tick IS NOT NULL OR json_extract(payload,'$.postId') IS NOT NULL
       OR id IN (SELECT value FROM json_each(?)))
-     ORDER BY filmed DESC,id DESC`,
+     ORDER BY ${isUndated},filmed DESC,id DESC`,
     [JSON.stringify(postLinks.ids())],
   );
   const byLog = new Map<string, Attempt[]>();

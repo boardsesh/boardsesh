@@ -7,6 +7,7 @@ import {
 import { storedClip, type Catalog, type CatalogDb } from './catalog';
 import { ordered, readVersion } from './link-version';
 import { isNear, isSameFilm, matchVideos, type LostVideo } from './match-links';
+import { isUndated } from './review-session';
 import { linkedBytes, readClip, readMedia, validTimestamp, type Clip, type LinkState } from './types';
 
 /** What the phone said about a link. What it could not say changes nothing, so that has no place here. */
@@ -67,7 +68,7 @@ export async function usedLinks(db: CatalogDb, links: readonly VideoLink[]): Pro
 const films = (db: CatalogDb, where: string) =>
   db.getAllAsync<LostVideo>(
     `SELECT id,filmedMs,durationMs,width,height FROM review WHERE ${where}
-     UNION ALL SELECT id,filmed,${['durationMs', 'width', 'height']
+     UNION ALL SELECT id,CASE WHEN ${isUndated} THEN NULL ELSE filmed END,${['durationMs', 'width', 'height']
        .map((name) => `json_extract(payload,'$.${name}')`)
        .join(',')} FROM clips WHERE ${where}`,
     [],

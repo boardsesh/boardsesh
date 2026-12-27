@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
+import { filmedMsOf } from '../../lib/attempts/types';
 import { useArchive, type Archive } from '../../lib/attempts/use-archive';
 import type { Leftover } from '../../lib/video-post/post-jobs';
 import { videoPosts } from '../../lib/video-post/video-posts';
@@ -69,7 +70,7 @@ function ResumePost({ archive, leftover, shared }: ResumePostProps) {
     () => ({ ...targetWithoutClimb(climb, null), layoutId, isBenchmark, isHidden, isFromLog: true }),
     [climb, layoutId, isBenchmark, isHidden],
   );
-  const save = useSaveNewLog(target, attempt.recordedAt);
+  const save = useSaveNewLog(target, { filmedMs: filmedMsOf(attempt), undated: attempt.undated });
   const resume = () => {
     const { uuid, newUuid, form, audience, privacyRevision } = log;
     const settle = async (on: string | null) => {

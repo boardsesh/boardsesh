@@ -10,6 +10,8 @@ const { app } = vi.hoisted(() => ({
     save: vi.fn(async (_log: object) => {}),
     logs: new Map<string, { audience: string; needsReview: boolean }>(),
     session: 1,
+    /** What the new log is told about when its video was filmed. */
+    filmed: null as unknown,
   },
 }));
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
@@ -20,7 +22,12 @@ vi.mock('../../../lib/attempts/use-archive', async (original) => ({
   useArchive: () => app.archive,
 }));
 vi.mock('../../attempts/use-may-fetch', () => ({ useMayFetch: () => async () => true }));
-vi.mock('../use-save-new-log', () => ({ useSaveNewLog: () => app.save }));
+vi.mock('../use-save-new-log', () => ({
+  useSaveNewLog: (_target: unknown, filmed: unknown) => {
+    app.filmed = filmed;
+    return app.save;
+  },
+}));
 vi.mock('../use-batch-logs', () => ({ useBatchLogs: () => ({ askAgain: async () => app.logs }) }));
 
 import type { ApprovedLog } from '../use-log-to-post';
@@ -56,10 +63,13 @@ function launch() {
 }
 /** They tapped Post, and the app was closed before the first cut was done. */
 function postAndClose(...logs: Partial<ApprovedLog>[]) {
+  return postVideosAndClose({}, logs);
+}
+function postVideosAndClose(changes: Partial<Attempt>, logs: Partial<ApprovedLog>[]) {
   launch();
   const sends = logs.map((log, index) => {
     const approved = choice(index === 0 ? 'a' : 'b', log);
-    return { ...approved, attempt: { ...approved.attempt, id: uuid(index + 1) } };
+    return { ...approved, attempt: { ...approved.attempt, ...changes, id: uuid(index + 1) } };
   });
   const rows = new Map(sends.map(({ attempt }) => [attempt.id, attempt]));
   current.batch.archive.catalog.byIds = async ([id]) => [rows.get(id)].filter((row): row is Attempt => !!row);
@@ -152,6 +162,17 @@ it('saves the new log that they made for it, for the people they chose', async (
     ],
   ]);
   expect(phone.queue.mock.calls[0][0]).toMatchObject({ logUuid: 'new-a', isBoundToLog: true });
+});
+
+it('still knows after a restart that nobody knows when it was filmed', async () => {
+  const undated = { sessionId: 'evening' };
+  postVideosAndClose({ undated }, [{ uuid: null, audience: 'public', privacyRevision: 3 }]);
+  await open();
+  expect(app.save).toHaveBeenCalledOnce();
+  expect(app.filmed).toEqual({ filmedMs: null, undated });
+  postVideosAndClose({ recordedAt: 70 }, [{}]);
+  await open();
+  expect(app.filmed).toEqual({ filmedMs: 70 });
 });
 
 it.each([

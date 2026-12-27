@@ -15,7 +15,7 @@ it('puts the videos under the day they were filmed on, in the order they came', 
     saved('early', { recordedAt: at(2026, 11, 17, 9) }),
     saved('old', { recordedAt: at(2025, 3, 2, 9) }),
   ];
-  const days = videoDays(clips, none, 'en-US');
+  const days = videoDays(clips, none, 'en-US', 'No day');
   expect(days.map(({ title, videos }) => [title, videos.map(({ id }) => id)])).toEqual([
     ['Tue, Nov 17', ['late', 'early']],
     // The year only when it is another one.
@@ -24,9 +24,29 @@ it('puts the videos under the day they were filmed on, in the order they came', 
   expect(attemptOf(days[0].videos[0])).toBe(late);
 });
 
+it('puts the ones without a recording time under words that say so, and makes up no time for them', () => {
+  const at9 = at(2026, 11, 17, 9);
+  const clips = [
+    saved('filmed', { recordedAt: at9 }),
+    saved('one', { recordedAt: at9, undated: { sessionId: 'evening' } }),
+    saved('two', { recordedAt: at(2026, 11, 3, 9), undated: { sessionId: null } }),
+  ];
+  const days = videoDays(clips, none, 'en-US', 'No day');
+  expect(days.map(({ title, videos }) => [title, videos.map(({ id, when }) => [id, when])])).toEqual([
+    ['Tue, Nov 17', [['filmed', '9:00 AM']]],
+    [
+      'No day',
+      [
+        ['one', ''],
+        ['two', ''],
+      ],
+    ],
+  ]);
+});
+
 it('gives the same row for the same clip, so a next page draws none of them again', () => {
   const clip = saved('clip', { local: true });
-  const rowOf = (posted = none, clips = [clip]) => videoDays(clips, posted, 'en-US')[0].videos[0];
+  const rowOf = (posted = none, clips = [clip]) => videoDays(clips, posted, 'en-US', 'No day')[0].videos[0];
   const before = rowOf();
   expect(rowOf(none, [clip, saved('next')])).toBe(before);
   expect(rowOf(new Set(['clip']))).not.toBe(before);
@@ -35,7 +55,7 @@ it('gives the same row for the same clip, so a next page draws none of them agai
 
 it('says at most one thing about a video: that it is posted, or why it does not play', () => {
   const stateOf = (over: Parameters<typeof saved>[1], posted = none) =>
-    videoDays([saved('clip', over)], posted, 'en-US')[0].videos[0].state;
+    videoDays([saved('clip', over)], posted, 'en-US', 'No day')[0].videos[0].state;
   expect(stateOf({ local: true })).toBeNull();
   expect(stateOf({ local: false, cloud: false })).toBe('missing');
   expect(stateOf({ local: false, cloud: true })).toBe('cloud');

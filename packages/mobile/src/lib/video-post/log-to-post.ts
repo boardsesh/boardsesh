@@ -22,6 +22,8 @@ export type LogQuestion<Log extends ClimbLog> = {
   cameFrom: readonly string[];
   /** When the video was filmed. Null when its file doesn't say. */
   filmedMs: number | null;
+  /** A saved video that nobody knows the time of. Then the climber says which log, and nothing is picked for them. */
+  isUndated?: boolean;
   nowMs: number;
   /** How the climb was up when they started. */
   angle: number;
@@ -29,7 +31,10 @@ export type LogQuestion<Log extends ClimbLog> = {
 };
 
 /** `log` is null while that log is not in the logbook on this phone. */
-export type LogAnswer<Log extends ClimbLog> = { kind: 'log'; uuid: string; log: Log | null } | { kind: 'new' };
+export type LogAnswer<Log extends ClimbLog> =
+  | { kind: 'log'; uuid: string; log: Log | null }
+  | { kind: 'new' }
+  | { kind: 'ask' };
 
 /** Two rows can be the same log: one from the phone and one from the server. The first counts. */
 function onceEach<Log extends ClimbLog>(logs: readonly Log[]): Log[] {
@@ -84,7 +89,8 @@ function closest<Log extends ClimbLog>(logs: readonly Log[], filmedMs: number): 
  * 4. the newest at this angle and this way round, then the newest of any. A send before a try, as the server does;
  * 5. a new one.
  *
- * Coming from a row that stands for several logs, it is always one of those.
+ * Coming from a row that stands for several logs, it is always one of those. For an undated one that has logs to
+ * choose from only the first of these counts.
  */
 export function logToPost<Log extends ClimbLog>(question: LogQuestion<Log>): LogAnswer<Log> {
   const { filmedMs, nowMs, angle, isMirror } = question;
@@ -97,6 +103,9 @@ export function logToPost<Log extends ClimbLog>(question: LogQuestion<Log>): Log
   if (cameFrom.length === 1 || (isFromLogs && theirs.length === 0)) {
     const [log] = theirs;
     return log ? answer(log) : { kind: 'log', uuid: cameFrom[0], log: null };
+  }
+  if (question.isUndated && theirs.length > 0) {
+    return { kind: 'ask' };
   }
   const near = filmedMs === null ? null : closest(theirs, filmedMs);
   if (near) {

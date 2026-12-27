@@ -656,6 +656,10 @@ the server about climb videos is in `lib/video-post/climb-video-requests.ts`, an
   4. the newest log at this angle and this way round, then of any, a send before a try, as the server does;
   5. **New log**.
 
+  A saved video that [nobody knows the filming time of](../product/attempt-archive.md#importing-a-session-from-photos)
+  only has rule 1, and rule 5 when the climb has no logs. In between the row says **Which log?** and Post waits for the
+  climber. The server doesn't pick for it either, so while the logbook loads Post waits too.
+
   The sheet has the climber's logs here. The climb then goes up at the angle and the way round of that log, not of the
   board now. While the logbook hasn't loaded the row says "We’ll put it on the log that fits. Without one, your privacy
   settings decide who can watch.", the video goes up without a log, and the server finds it. A log they came from that
@@ -663,7 +667,8 @@ the server about climb videos is in `lib/video-post/climb-video-requests.ts`, an
   from. A log that is still being saved has a name (`temp-…`) that only the phone knows, so Post waits for that.
 - **A new log** has **Flash · Sent · Attempt** and the number of tries, and starts at Sent in 1. Post saves it, offline
   too, right before the video goes into the queue: at the time the video was filmed or else now, on the board of that
-  row, and in the live session only when it was filmed during it on that board. One uuid per screen
+  row, and in the live session only when it was filmed during it on that board. For a saved video without a filming
+  time it is the day of the session it was imported for, in that session. One uuid per screen
   (`SaveTickInput.uuid`), so two taps or another try never make a second log. After a crash between the two, rule 2
   finds the log that was saved. The server keeps the first log it got under a uuid, so when they changed something
   since a try whose answer got lost, the phone updates the log first, and posts nothing when that fails. When the

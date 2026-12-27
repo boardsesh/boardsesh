@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react';
-import type { Attempt } from '../../lib/attempts/types';
+import { filmedMsOf, type Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { logOf, needsALook, type LookReason } from '../../lib/video-post/needs-a-look';
 import { approvedPlace } from './approved-place';
@@ -50,7 +50,7 @@ export function SendCheck({ archive, clip: listed, onChecked }: SendCheckProps) 
   const [ofItself] = useState(() => needsALook(clip, { log: 'found', isChanged: false }));
   const [isLate, setLate] = useState(false);
   const place = usePlaceToPost(
-    useMemo(() => ({ target: sendTarget(clip), filmedMs: clip.recordedAt }), [clip]),
+    useMemo(() => ({ target: sendTarget(clip), filmedMs: filmedMsOf(clip), undated: clip.undated }), [clip]),
     { approved: null },
   );
   const isChanged = useIsChanged(archive, clip, ofItself.length === 0);

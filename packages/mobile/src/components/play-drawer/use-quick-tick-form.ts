@@ -62,6 +62,8 @@ export type QuickTickFormInput = {
   consensusGradeName?: string;
   /** Opens on this moment instead of now, for a send that was filmed. Keep the same Date while it is open. */
   climbedOn?: Date;
+  /** Only the day of `climbedOn` is known. */
+  isDayOnly?: boolean;
   /** Opens with this many tries. */
   tries?: number;
   /** There was an earlier go that the logbook may not show, so this is no flash. */
@@ -141,6 +143,7 @@ export function useQuickTickForm({
   sessionId,
   consensusGradeName,
   climbedOn,
+  isDayOnly = false,
   tries,
   isTried = false,
   onSaving,
@@ -276,9 +279,9 @@ export function useQuickTickForm({
     setClimbedAt(climbedOn ?? new Date());
     setMaximumClimbedAtDate(new Date());
     markClimbedAtEdited(!!climbedOn);
-    // A film says the time too, not only the day.
-    hasPickedTimeRef.current = !!climbedOn;
-  }, [tickBoardName, climbUuid, markClimbedAtEdited, climbedOn, tries]);
+    // A film says the time too, unless nobody knows more than the day.
+    hasPickedTimeRef.current = !!climbedOn && !isDayOnly;
+  }, [tickBoardName, climbUuid, markClimbedAtEdited, climbedOn, isDayOnly, tries]);
 
   // Keep "now" fresh while the sheet lives on. The picker's upper bound tracks
   // now so a long-open sheet can't select a future minute; and, until the user

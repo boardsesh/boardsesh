@@ -13,7 +13,8 @@ import type { LogAudience } from './audience';
 import type { LogOnPost } from './LogAndBoardRow';
 import type { NewLogFormProps } from './NewLogForm';
 import { useIsLogGone, useLogAudience, type JustSaved } from './use-log-audience';
-import { climbedAtOf, useSaveNewLog, type NewLog } from './use-save-new-log';
+import { useNewLogDay, type Filmed } from './use-new-log-day';
+import { useSaveNewLog, type NewLog } from './use-save-new-log';
 import { targetAt, type VideoPostTarget } from './video-post-target';
 
 /** Someone films what went well, and the first go at it. */
@@ -93,14 +94,17 @@ function audienceChosenFor(before: ApprovedLog | null): PrivacyPublicationInput 
 /**
  * The log that a new video goes on: a good guess until the climber says otherwise. One of a `selection` is
  * posted later, together with others, so there every video says which log it goes on: nothing is left to the
- * server. It opens with what they chose before.
+ * server. It opens with what they chose before. For an undated video of the library nobody guesses either: with logs
+ * to choose from, the climber says which.
  */
 export function useLogToPost(
   target: VideoPostTarget,
-  filmedMs: number | null,
+  filmed: Filmed,
   selection: { chosen: ApprovedLog | null } | null = null,
 ): LogToPost {
   const { climb, logUuids } = target;
+  const { filmedMs } = filmed;
+  const isUndated = !!filmed.undated;
   const { logs, list, askAgain } = useClimbLogs(climb);
   const [openedMs] = useState(nowMs);
   // One name for the log this screen can make, so that a second try is the same log to the server.
@@ -131,7 +135,10 @@ export function useLogToPost(
     }
     const cameFrom = isGone ? [] : (logUuids ?? []);
     const { angle, isMirror } = climb;
-    const answer = logToPost({ logs, cameFrom, filmedMs, nowMs: openedMs, angle, isMirror });
+    const answer = logToPost({ logs, cameFrom, filmedMs, isUndated, nowMs: openedMs, angle, isMirror });
+    if (answer.kind === 'ask') {
+      return undefined;
+    }
     if (list === 'ready' || cameFrom.length > 0) {
       return answer.kind === 'log' ? answer.uuid : null;
     }
@@ -142,7 +149,7 @@ export function useLogToPost(
       filmedMs !== null &&
       Math.abs(tickTimeMs(answer.log.climbed_at) - filmedMs) <= SAME_DAY_MS;
     return isOfThatDay ? answer.uuid : undefined;
-  }, [pinned, isPinnedToGone, isGone, logUuids, climb, logs, list, filmedMs, openedMs]);
+  }, [pinned, isPinnedToGone, isGone, logUuids, climb, logs, list, filmedMs, isUndated, openedMs]);
 
   const log = chosen ? (logs.find(({ uuid }) => uuid === chosen) ?? null) : null;
   const angle = log?.angle ?? climb.angle;
@@ -162,7 +169,8 @@ export function useLogToPost(
   };
   const audience = chosen === null ? ofNewLog() : ofLog.audience;
 
-  const save = useSaveNewLog(target, filmedMs);
+  const save = useSaveNewLog(target, filmed);
+  const newLogDay = useNewLogDay(filmed, openedMs);
   const pinTo = (uuid: string | null | undefined, isPosting = false) => {
     setPinned({ uuid, isPosting });
     // Bound to the settings as they are now. When those change it has to be chosen again.
@@ -184,6 +192,8 @@ export function useLogToPost(
     pinTo(chosen, true);
     return settle;
   };
+  /** The server never picks the log. */
+  const mustName = selection !== null || isUndated;
   const isNameless = chosen === undefined || (chosen !== null && isBeingSaved(chosen));
   const approve = (): ApprovedLog | null => {
     if (isNameless) {
@@ -224,10 +234,13 @@ export function useLogToPost(
   }, []);
   const on = (): LogOnPost => {
     if (chosen === null) {
-      return { kind: 'new', angle: climb.angle, climbedAt: climbedAtOf(filmedMs, openedMs) };
+      return { kind: 'new', angle: climb.angle, ...newLogDay };
     }
     if (chosen === undefined) {
-      return selection ? { kind: 'getting', hasFailed: list === 'failed' } : { kind: 'waiting' };
+      if (isUndated && list === 'ready') {
+        return { kind: 'which' };
+      }
+      return mustName ? { kind: 'getting', hasFailed: list === 'failed' } : { kind: 'waiting' };
     }
     return log ? { kind: 'log', log } : { kind: 'unseen' };
   };
@@ -261,7 +274,7 @@ export function useLogToPost(
     },
     canPick: logs.length > 0 || list === 'failed',
     form: chosen === null ? { form, onChange: change } : null,
-    isWaiting: isNameless && (chosen !== undefined || selection !== null),
+    isWaiting: isNameless && (chosen !== undefined || mustName),
     needsGrade: isNewSend && requiresGrade,
     isChanged:
       (pickedFrom !== null && pickedFrom.uuid !== chosen) ||

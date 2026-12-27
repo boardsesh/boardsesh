@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useTranslation } from 'react-i18next';
 import { NarrowPhone } from '../../dev/stories/NarrowPhone';
 import type { ComponentStory, StoryModule } from '../../dev/stories/types';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
-import { Button } from '../Button';
+import { ChooseSends } from '../video-post/SessionPostOffer';
 import { SessionVideosOffer } from './SessionVideos';
 
 // The row on a session, as it is on the recap and on the page of a session. Only the library behind it is missing.
@@ -23,12 +22,6 @@ function Ground({ children }: { children: ReactNode }) {
 }
 
 function Row({ waiting = 0, saved = 0, hasLogs = true, isOffline = false }: Shown) {
-  const { t } = useTranslation('video');
-  const post = (
-    <View style={styles.post}>
-      <Button variant="tonal" title={t('sendBatch.choose')} onPress={noop} ignoreContainerSafeArea />
-    </View>
-  );
   return (
     <SessionVideosOffer
       waiting={waiting}
@@ -37,7 +30,7 @@ function Row({ waiting = 0, saved = 0, hasLogs = true, isOffline = false }: Show
       isOffline={isOffline}
       open={() => noop}
       onSeeSaved={noop}
-      postAction={saved ? post : null}
+      postAction={saved ? <ChooseSends onPress={noop} /> : null}
     />
   );
 }
@@ -65,5 +58,4 @@ export default stories;
 
 const styles = StyleSheet.create({
   ground: { flex: 1, paddingTop: 96, paddingHorizontal: spacing[4] },
-  post: { marginTop: spacing[2] },
 });

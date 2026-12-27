@@ -230,3 +230,6 @@ packages/docs/content/docs/api/rest/operations/
 # Private crash diagnostics and unstripped owned native symbols.
 packages/mobile/diagnostic-artifacts/
 packages/mobile/modules/**/android/symbols/
+
+# Metro writes one to see whether its file watcher works, and leaves it behind when it is killed.
+.metro-health-check*
