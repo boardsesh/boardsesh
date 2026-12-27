@@ -341,7 +341,8 @@ Per account. The numbers are in `packages/backend/src/graphql/resolvers/climb-vi
 40 is twice the 20 that may stay, so every video of a full day can be redone once. What it can cost, with two
 encoders running side by side:
 
-- 40 minutes of 4K, at 107 seconds each in CI, hold up everybody else for about 36 minutes.
+- 40 minutes of 4K, at 107 seconds each in CI, hold up everybody else for about 36 minutes. That was timed before
+  27 December 2026. The encoder setting since then takes about twice the CPU time, so count on about 70 minutes.
 - 40 clips that each run into the seven-minute limit hold them up for just under three hours. A clip that
   crashes the encoder is tried four times, so on purpose it can be more. Stop that climber posting, or posting
   as a whole.
@@ -1440,16 +1441,18 @@ Next to those, at least once a day in the first two weeks:
 
 #### When the encode queue is too long
 
-**Set `HOSTED_BETA_POSTING_ENABLED=false` when the oldest message in `boardsesh-beta-encode` is older than 60 minutes.**
-Take it out again once that is under 30.
+**Set `HOSTED_BETA_POSTING_ENABLED=false` when the oldest message in `boardsesh-beta-encode` is older than 90 minutes
+and it isn't one climber's doing.**
+Take it out again once that is under 30. If it is one climber's doing, stop only that one.
 
-- **Why 60.** Two videos are encoded at a time. The most that one climber can send in a day holds the queue up for
-  [about 36 minutes](#limits), so an hour is more than one busy climber. From 30 minutes on, look whether it is one
-  climber's doing, and stop that one. A video that isn't done a day after its upload is given up as `INTERNAL`, so 60
-  minutes leaves room to catch up. The 36 come from encodes timed in CI. Nobody has timed the encoder on
-  Cloudflare under load, so change both numbers once there are real ones.
+- **Why 90.** Two videos are encoded at a time. The most that one climber can send in a day holds the queue up for
+  [about 70 minutes](#limits), so more than 90 is more than one busy climber. From 30 minutes on, look whether it is one
+  climber's doing. A video that isn't done a day after its upload is given up as `INTERNAL`, so 90 minutes leaves room
+  to catch up. The 70 is worked out from encodes timed in CI and on a Mac. Nobody has timed the encoder on Cloudflare
+  under load, so change both numbers once there are real ones.
 - **Where to read it.** Ask Cloudflare's [API](https://developers.cloudflare.com/queues/observability/metrics/#realtime-backlog)
-  for `/accounts/{account_id}/queues/{queue_id}/metrics`: now minus `oldest_message_timestamp_ms` is the age. The charts of the queue
+  for `/accounts/{account_id}/queues/{queue_id}/metrics`: now minus `oldest_message_timestamp_ms` is the age. Look at
+  `backlog_count` first: at 0 nothing waits, and Cloudflare doesn't say what the timestamp is then. The charts of the queue
   in the dashboard come from averages, the backlog and the lag, and are enough to see that it grows. Nothing sends an alert.
 - **Go by the age, not by the number of messages.** A video that waits longer than 12 minutes gets a second message from
   the alarm that looks for lost work. That one does nothing once the video is done.
