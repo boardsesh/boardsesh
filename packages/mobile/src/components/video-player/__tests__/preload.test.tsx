@@ -3,7 +3,7 @@ import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from './fake-app';
 import { list } from './fake-list';
-import { alive, mostWhile, press, settled, startOver } from './watching';
+import { alive, mostWhile, pickSpeed, press, settled, startOver } from './watching';
 
 import { post, row } from '../../../lib/climb-videos/__tests__/fixture';
 import { goneVideos } from '../../../lib/climb-videos/gone-videos';
@@ -148,7 +148,7 @@ describe('the next video', () => {
   it('leaves the place and the speed of the one before, for when they swipe back', async () => {
     await open();
     await starts(0);
-    press('Half speed');
+    pickSpeed('Half speed');
     reports(stream(0), 7);
     await list.dragsTo(1);
     await starts(1);

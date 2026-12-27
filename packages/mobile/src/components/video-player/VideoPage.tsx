@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type RefObject } from 'react';
 import type { WatchLook } from '../../lib/video-watches/watch-look';
+import { useSetting } from '../../settings';
 import { FeedPage, type PageParts } from './FeedPage';
 import type { ReadLimits } from './read-limits';
+import { SlowSpeedContext } from './slow-speed';
 import type { VideoNews } from './turns';
 import { useIdlePlayback } from './use-idle-playback';
 import type { UnderFinger } from './use-study';
@@ -92,11 +94,19 @@ export function VideoPage({
   const [visit, setVisit] = useState(0);
   const reopen = useCallback(() => setVisit((last) => last + 1), []);
   const player = useOneAfterAnother(watchable && `${watchable.key}-${visit}`, isActive || isNext);
+  const lastSlow = useContext(SlowSpeedContext) ?? undefined;
+  const [hasAllSpeeds] = useSetting('videoAllSpeeds');
+  const [isHintSeen, setHintSeen] = useSetting('videoDragHintSeen');
+  const onDragHintSeen = useCallback(() => setHintSeen(true), [setHintSeen]);
   const wait = live?.playback.ready && !live.isLoading ? null : 'loading';
   return (
     <FeedPage
       {...page}
       still={live?.isShown ? null : page.still}
+      backdrop={page.still}
+      hasAllSpeeds={hasAllSpeeds}
+      onDragHintSeen={isHintSeen ? null : onDragHintSeen}
+      lastSlow={lastSlow}
       notice={watchable ? wait : notice}
       playback={live?.playback ?? idle}
       finger={finger}

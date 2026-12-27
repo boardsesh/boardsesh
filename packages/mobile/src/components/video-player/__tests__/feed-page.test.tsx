@@ -9,6 +9,7 @@ import {
   AWAY,
   has,
   mostWhile,
+  pickSpeed,
   player,
   plays,
   press,
@@ -37,19 +38,21 @@ beforeEach(startOver);
 afterEach(cleanup);
 
 describe('speed', () => {
-  it('is one tap away, and says which one is chosen', async () => {
+  it('is behind one button, and says which one is chosen', async () => {
     await watch();
     await plays();
     const chosen = () =>
       ['Double speed', 'Normal speed', 'Three-quarter speed', 'Half speed', 'Quarter speed'].filter(
         (name) => screen.getByRole('button', { name }).getAttribute('aria-selected') === 'true',
       );
-    expect(chosen()).toEqual(['Normal speed']);
-    press('Three-quarter speed');
+    expect(screen.getByRole('button', { name: 'Speed' }).dataset.value).toBe('Normal speed');
+    press('Speed');
+    expect([chosen(), player().playing]).toEqual([['Normal speed'], true]);
+    pickSpeed('Three-quarter speed');
     expect([chosen(), player().playbackRate, player().playing]).toEqual([['Three-quarter speed'], 0.75, true]);
-    press('Quarter speed');
+    pickSpeed('Quarter speed');
     expect([chosen(), player().playbackRate]).toEqual([['Quarter speed'], 0.25]);
-    press('Double speed');
+    pickSpeed('Double speed');
     expect([chosen(), player().playbackRate]).toEqual([['Double speed'], 2]);
   });
 
@@ -68,9 +71,9 @@ describe('speed', () => {
         paused.playing = true;
       },
     });
-    press('Half speed');
+    pickSpeed('Half speed');
     expect([paused.playing, rates]).toEqual([false, []]);
-    press('Play');
+    finger.taps();
     expect([paused.playing, rates]).toEqual([true, [0.5]]);
   });
 
@@ -78,10 +81,10 @@ describe('speed', () => {
     await watch();
     await plays();
     expect(words()).toEqual(SHOWN);
-    press('Half speed');
+    pickSpeed('Half speed');
     expect(words()).toEqual(AWAY);
     expect([has('Close'), has('Half speed')]).toEqual([true, true]);
-    press('Normal speed');
+    pickSpeed('Normal speed');
     expect(words()).toEqual(SHOWN);
   });
 
@@ -89,37 +92,24 @@ describe('speed', () => {
     app.screenReader = true;
     await watch();
     await plays();
-    press('Quarter speed');
+    pickSpeed('Quarter speed');
     expect(words()).toEqual(SHOWN);
     expect(has('Floats Your Boat, V3 · 40°')).toBe(true);
   });
 });
 
-describe('the bar', () => {
-  it('has the sound and the time, and what takes a move apart once it is paused or slow', async () => {
-    await watch();
-    await plays();
-    reports(STREAM, 7);
-    const parts = () => ['Turn sound on', 'Play', 'Pause', 'Back one frame', 'Forward one frame'].filter(has);
-    expect(document.body.textContent).toContain('0:07 / 0:20');
-    expect(parts()).toEqual(['Turn sound on']);
-    press('Half speed');
-    expect(parts()).toEqual(['Pause', 'Back one frame', 'Forward one frame']);
-    press('Normal speed');
-    finger.taps();
-    expect(parts()).toEqual(['Play', 'Back one frame', 'Forward one frame']);
-  });
-
-  it('clears the footage for a frame step, until the video plays on', async () => {
+describe('a frame step', () => {
+  it('clears the footage, until the video plays on', async () => {
     await watch();
     await plays();
     reports(STREAM, 7);
     finger.taps();
     expect(words()).toEqual(SHOWN);
+    await screen.findByRole('button', { name: 'Forward one frame' });
     press('Forward one frame');
     expect(player().currentTime).toBeCloseTo(7 + 1 / 30);
     expect(words()).toEqual(AWAY);
-    press('Play');
+    finger.taps();
     expect(words()).toEqual(SHOWN);
   });
 });
@@ -242,7 +232,7 @@ describe('the page around the player', () => {
   it('has the names again when there is something to say instead of a video', async () => {
     await watch();
     await plays();
-    press('Half speed');
+    pickSpeed('Half speed');
     expect(words()).toEqual(AWAY);
     app.links = async () => {
       throw new Error('no signal');
@@ -364,13 +354,13 @@ describe('one page with a player of its own', () => {
     await plays();
     finger.startsToDrag();
     finger.losesDrag(0);
-    press('Quarter speed');
-    press('Play');
+    pickSpeed('Quarter speed');
+    finger.taps();
     finger.taps();
     await rerender(one(true, 'links-2'));
     await plays();
     expect([players.length, player().playing]).toEqual([2, false]);
-    press('Play');
+    finger.taps();
     expect(player().playbackRate).toBe(0.25);
   });
 
@@ -380,7 +370,7 @@ describe('one page with a player of its own', () => {
     finger.holds();
     await rerender(one(true, 'links-2'));
     await plays();
-    press('Quarter speed');
+    pickSpeed('Quarter speed');
     finger.holds();
     finger.letsGo();
     expect(player().playbackRate).toBe(0.25);
@@ -389,11 +379,11 @@ describe('one page with a player of its own', () => {
   it('keeps the speed they picked, and what a hold plays at, for the next player', async () => {
     const { rerender } = await show(one(true));
     await plays();
-    press('Quarter speed');
+    pickSpeed('Quarter speed');
     await rerender(one(true, 'links-2'));
     await plays();
     expect(player().playbackRate).toBe(0.25);
-    press('Normal speed');
+    pickSpeed('Normal speed');
     finger.holds();
     expect(player().playbackRate).toBe(0.25);
     finger.letsGo();
@@ -430,16 +420,24 @@ describe('one page with a player of its own', () => {
     expect(words()).toEqual(SHOWN);
   });
 
-  it('has a bar and a line that do nothing while it is not in front', async () => {
+  it('has controls and a line that do nothing while it is not in front', async () => {
     const { rerender } = await show(one(true));
     await plays();
-    finger.taps();
-    const play = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Play' });
+    const speed = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Speed' });
+    const touch = () => styleOf(screen.getByTestId('study-controls')).pointerEvents;
     const line = () => screen.getByTestId('scrubber').dataset.disabled;
-    expect([play().disabled, line()]).toEqual([false, 'false']);
+    expect([speed().disabled, touch(), line()]).toEqual([false, 'box-none', 'false']);
+    finger.taps();
+    await screen.findByRole('button', { name: 'Forward one frame' });
     await rerender(one(false));
-    expect([play().disabled, line()]).toEqual([true, 'true']);
-    press('Play');
-    expect(player().playing).toBe(false);
+    // What was open closes, and a half of it never comes in with the next swipe.
+    expect(has('Forward one frame')).toBe(false);
+    expect([speed().disabled, touch(), line()]).toEqual([true, 'none', 'true']);
+    // Also for a video that they left slow.
+    await rerender(one(true));
+    pickSpeed('Half speed');
+    expect(has('Forward one frame')).toBe(true);
+    await rerender(one(false));
+    expect(has('Forward one frame')).toBe(false);
   });
 });

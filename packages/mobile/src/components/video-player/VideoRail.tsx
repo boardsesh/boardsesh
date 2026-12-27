@@ -108,5 +108,5 @@ const styles = StyleSheet.create({
   slot: { width: '100%', minHeight: 56, alignItems: 'center', justifyContent: 'center' },
   inSlot: { alignItems: 'center', gap: 2, maxWidth: '100%' },
   /** White on a white wall needs something behind it. */
-  glyph: { shadowColor: '#000', shadowOpacity: 0.6, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
+  glyph: { shadowColor: '#000', shadowOpacity: 0.8, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } },
 });

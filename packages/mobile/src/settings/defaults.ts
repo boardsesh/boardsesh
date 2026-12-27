@@ -65,6 +65,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   logbookCompareOfferShown: true,
   videoEditorTabsV1: null,
   videoRailButtonsV1: null,
+  videoAllSpeeds: false,
+  videoDragHintSeen: false,
   videoFirstSticker: 'board',
   playerMirrorBadge: true,
   playerButtonsPosition: 'below',

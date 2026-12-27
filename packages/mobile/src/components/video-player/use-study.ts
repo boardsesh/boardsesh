@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { hapticLight } from '../../lib/haptics';
 import type { Playback } from '../video-compare/use-deck';
 
 /** How the video was before a finger went down on it, and what that finger does. */
 export type UnderFinger = { does: 'hold' | 'drag'; rate: number; ran: boolean };
 
-/** What a hold plays at until they have picked a slow speed of their own. */
-const FIRST_SLOW = 0.5;
-
 /**
  * Everything they do to look closely: a speed, a hold, a frame, a drag. `isStudying` is when nothing should
- * stand in front of the footage: slower than 1×, and after a frame step or a drag until it plays on.
+ * stand in front of the footage: slower than 1×, and after a frame step or a drag until it plays on. `touch` is the
+ * hold or the drag that is going on.
  *
  * All of it goes through the deck. It never gives a paused player its new speed, because on iPhone that
  * would start it.
@@ -18,9 +17,13 @@ export function useStudy(
   { deck, view }: Pick<Playback, 'deck' | 'view'>,
   /** Whoever makes the next player reads this too: a hold or a drag is nothing to go on with. */
   finger: RefObject<UnderFinger | null>,
+  /** What a hold plays at: the slow speed they picked last, on any video. */
+  lastSlow: RefObject<number>,
 ) {
   const { phase, rate } = view;
-  const [hasMoved, setMoved] = useState(false);
+  // A page starts without a finger on it. Only a story has one there already.
+  const [touch, setTouch] = useState<UnderFinger['does'] | null>(() => finger.current?.does ?? null);
+  const [hasMoved, setMoved] = useState(touch === 'drag');
   useEffect(() => {
     if (phase === 'running') {
       setMoved(false);
@@ -34,6 +37,7 @@ export function useStudy(
     (does: UnderFinger['does']): UnderFinger => {
       const under = { rate: deck.rate, ran: latestPhase.current !== 'paused', ...finger.current, does };
       finger.current = under;
+      setTouch(does);
       return under;
     },
     [deck, finger],
@@ -41,10 +45,12 @@ export function useStudy(
   const lift = useCallback(
     (does: UnderFinger['does']) => {
       const was = finger.current;
-      if (was?.does !== does) {
+      if (was && was.does !== does) {
         return null;
       }
+      // Also when somebody else has already taken it back, as for a page that went out of sight.
       finger.current = null;
+      setTouch(null);
       return was;
     },
     [finger],
@@ -53,12 +59,14 @@ export function useStudy(
   useEffect(
     () => () => {
       finger.current = null;
+      setTouch(null);
     },
     [deck, finger],
   );
 
   /** Takes over from a finger that was holding, slow motion and all. */
   const grab = useCallback(() => {
+    hapticLight();
     const { rate: before } = press('drag');
     deck.pause();
     deck.setRate(before);
@@ -79,7 +87,6 @@ export function useStudy(
     [deck],
   );
 
-  const lastSlow = useRef(rate < 1 ? rate : FIRST_SLOW);
   const setRate = useCallback(
     (next: number) => {
       if (next < 1) {
@@ -87,7 +94,7 @@ export function useStudy(
       }
       deck.setRate(next);
     },
-    [deck],
+    [deck, lastSlow],
   );
 
   /** Nothing while another finger drags, or the two would fight over the video. */
@@ -98,7 +105,7 @@ export function useStudy(
     press('hold');
     deck.setRate(lastSlow.current);
     deck.playOn();
-  }, [finger, press, deck]);
+  }, [finger, press, deck, lastSlow]);
   /** Also called for a finger that never held, and then it does nothing. */
   const letGo = useCallback(() => {
     const was = lift('hold');
@@ -111,5 +118,5 @@ export function useStudy(
     deck.setRate(was.rate);
   }, [lift, deck]);
 
-  return { isStudying: rate < 1 || hasMoved, grab, release, cutOff, nudge, setRate, hold, letGo };
+  return { isStudying: rate < 1 || hasMoved, touch, grab, release, cutOff, nudge, setRate, hold, letGo };
 }
