@@ -51,10 +51,17 @@ introducing public sharing or a shared cache.
 - Sizes are the short side: 360, 720 and 1080, never upscaled, with a long side up to 1920.
   The encoder can do portrait, landscape and square. A video on a climb has to be
   [full-screen portrait](#full-screen-portrait-only).
-- Every size has a keyframe each second and a constant 30 fps. A source of 48 fps or more
-  keeps 60 fps on its largest size.
+- Every size has a keyframe each second and a constant frame rate. Climbing is quick, so a source of
+  48 fps or more keeps its smoothness on every size above 360: 50 fps stays 50, and 60, 120 and 240
+  become 60. The 360 size is for a weak signal and is always 30, unless it is the only size. Slower
+  sources play at 30.
+- The picture is H.264 at a set quality with a ceiling, and not at a fixed bit rate. A still wall takes
+  few bits and a dyno gets up to the ceiling: 900 kbit/s at 360, 3,500 at 720 and 8,000 at 1080, or
+  4,500 and 9,000 at 50 and 60 fps. Sound is 128 kbit/s, and 96 at 360. The numbers are `PROFILES` in
+  `infra/video/encoder/encode.py`, and [what they score](#picture-quality-and-cost) is below.
 - The MP4s hold the same encoded video as the HLS segments. There is no second encode.
-- A full minute at 1080 makes 53 files and about 108 MiB. One file may be up to 64 MiB.
+- A full minute at 1080 makes 53 files. Measured on camera originals, that is about 134 MiB at 30 fps
+  and 165 MiB at 60 fps, and at most about 200 MiB when every second is at the ceiling. One file may be up to 96 MiB.
 
 **The edit** goes from `begin` through the Durable Object to the encoder, in whole milliseconds
 on the source's own clock: `trimStartMs`, `trimEndMs`, `muted` and `coverAtMs`. No edit means
@@ -1465,6 +1472,15 @@ The target is a mean of 93 or more on the 1080 size.
 The measured totals are kept with the research evidence: [hosted video quality and cost, 27 December 2026](https://github.com/boardsesh/boardsesh-science/blob/e8f1469ee6493a9a9c0a0c94d29d7ec2ba016c4c/evidence/hosted-video-quality-2026-12-27/README.md).
 Put new measurements there, not in this file.
 
+What they led to:
+
+- **Both kinds of camera original meet the target now**, phone clips at 30 fps and 3K clips at 60 fps. Storage
+  rises by up to half, and encoding takes about twice the CPU time at 30 fps.
+- **A heavy source**, over 1080 at 50 or 60 fps, keeps the quick preset and gets its quality from bits
+  (`HEAVY_PRESET` and the last column of `PROFILES`). The slower presets scored a little higher but took up to
+  2.5 times the CPU time, and a video that runs out of the seven minutes is lost. #9386 is to time these in
+  the container.
+
 ## Recovery and rollback
 
 Which switch stops what is in [How to go back](#how-to-go-back). `HOSTED_BETA_ENABLED` is the one that denies
@@ -1516,11 +1532,13 @@ requests, and the links it gives out in them last up to two hours.
   deletion marker and runs a second sweep for late writes. If R2 is unavailable, the sweep retries
   every five minutes. Check backend `[HostedBeta]` warnings if rows linger.
 - Watch container runtime, backlog, R2 bytes and operations during the pilot. The
-  [instance](https://developers.cloudflare.com/containers/platform/limits/) is `standard-3`
-  with 2 vCPUs and 8 GiB. Each attempt has a ten-minute request timeout. Inside it the
+  [instance](https://developers.cloudflare.com/containers/platform/limits/) is `standard-4`
+  with 4 vCPUs and 12 GiB. Each attempt has a ten-minute request timeout. Inside it the
   encoder allows 90 seconds for the download and seven minutes for encoding. A slow transfer
   is retried. In CI, on two CPUs, a minute of 4K 30 fps HDR encoded in 107 seconds and
-  36 seconds at 60 fps in 112. That gives no guarantee of live throughput or monthly spend.
+  36 seconds at 60 fps in 112. Those two times are from before 27 December 2026, on two CPUs and a quicker,
+  rougher setting of the encoder. The setting since then took about twice the CPU time on a Mac at 30 fps, and has
+  not been timed on Cloudflare. That gives no guarantee of live throughput or monthly spend.
 
 ## Local verification
 
