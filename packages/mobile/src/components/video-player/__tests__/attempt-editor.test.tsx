@@ -58,6 +58,15 @@ describe('what is saved', () => {
     expect(library.updated).toStrictEqual([['one', { crop: { focusX: 0.2, focusY: 0.5 } }]]);
   });
 
+  it.each([
+    ['1080p goes a little closer', SIDEWAYS, 1.125],
+    ['4K goes as close as it gets', { width: 3840, height: 2160 }, 2],
+    ['720p doesn’t', { width: 1280, height: 720 }, 1],
+  ])('zooms no further than the cutter does: %s', async (_which, size, most) => {
+    await opens(has('one', size));
+    expect(Number(editor()?.dataset.mostZoom)).toBeCloseTo(most);
+  });
+
   it('takes the crop off when they go back to the whole clip', async () => {
     await opens(has('one', { ...SIDEWAYS, crop: { focusX: 0.2, focusY: 0.5 } }));
     expect(editor()?.dataset.fit).toBe('fill');

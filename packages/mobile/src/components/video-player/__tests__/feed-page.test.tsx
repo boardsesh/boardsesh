@@ -119,6 +119,7 @@ describe('a screen reader', () => {
     await watch();
     await plays();
     expect(screen.getByLabelText('Video by Kim').getAttribute('data-role')).toBe('button');
+    expect(screen.queryByRole('button', { name: 'activate: watch-stage' })).toBeNull();
     press('double tap: watch-stage');
     expect(player().playing).toBe(false);
   });

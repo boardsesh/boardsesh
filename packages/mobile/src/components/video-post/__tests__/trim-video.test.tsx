@@ -21,8 +21,8 @@ import { SoundButton, TrimTools } from '../TrimTools';
 import { useStripDrag } from '../use-strip-drag';
 import { useTrimTouch } from '../use-trim-touch';
 import { useVideoEdit } from '../use-video-edit';
-import { fingers } from './fake-gestures';
-import { native, resetNative } from './fake-native';
+import { fingers, touches } from './fake-gestures';
+import { native, resetNative, styleOf } from './fake-native';
 
 const CLIP_MS = 19_000;
 const looks: [atMs: number, isDone: boolean][] = [];
@@ -182,6 +182,40 @@ describe('TrimTools', () => {
     expect(screen.getByTestId('post-end').getAttribute('aria-label')).toBe('End, 19 seconds');
   });
 
+  it('has them after a finger that rested on a handle for as long as it liked', () => {
+    render(<Tools />);
+    act(() => touches('post-strip', { x: 316 }, { ms: 3_000 }));
+    expect(arrows()).toEqual(['End', 'End']);
+    expect(screen.getByTestId('post-end').getAttribute('aria-label')).toBe('End, 19 seconds');
+  });
+
+  it('leaves a swipe up or down over the strip to the page', () => {
+    render(<Tools />);
+    act(() => touches('post-strip', { x: 316 }, { moved: 40 }));
+    expect([arrows(), looks]).toEqual([[], []]);
+  });
+
+  it('keeps them under the finger that taps them, until the handle is touched again', () => {
+    native.widths['small-steps'] = 140;
+    render(<Tools />);
+    const left = () => styleOf(screen.getByTestId('small-steps')).marginLeft;
+    act(() => {
+      fingers.pan.onStart({ x: 312, translationX: -4 });
+      fingers.pan.onUpdate({ x: 166 });
+      fingers.pan.onFinalize({});
+    });
+    expect(screen.getByTestId('post-end').getAttribute('aria-label')).toBe('End, 9.5 seconds');
+    // Half of the 268 points between the gutters, and the middle of the pair is under that.
+    expect(left()).toBeCloseTo(16 + 134 - 70);
+    for (let step = 0; step < 5; step++) {
+      tap('End, 0.1 seconds earlier');
+    }
+    expect(screen.getByTestId('post-end').getAttribute('aria-label')).toBe('End, 9 seconds');
+    expect(left()).toBeCloseTo(80);
+    act(() => touches('post-strip', { x: 158 }));
+    expect(left()).toBeCloseTo(16 + (268 * 9) / 19 - 70);
+  });
+
   it('says where a handle is while a finger has it, and has its small steps after that', () => {
     render(<Tools />);
     act(() => {
@@ -240,13 +274,9 @@ describe('TrimTools', () => {
     expect(native.said).toEqual(['0.5 seconds', '1 second', '18.5 seconds']);
   });
 
-  it('gives TalkBack the value on its own, and leaves the reading to it', () => {
-    native.os = 'android';
-    render(<Tools clipMs={90_000} />);
-    const end = screen.getByTestId('post-end');
-    expect([end.getAttribute('aria-label'), end.dataset.value]).toEqual(['End', '1 minute 30 seconds']);
-    tap('swipe down on post-end');
-    expect([end.dataset.value, native.said]).toEqual(['1 minute 29.5 seconds', []]);
+  it('has nothing for VoiceOver to read out by a raw name', () => {
+    render(<Tools />);
+    expect(screen.queryAllByRole('button', { name: /^(activate|increment|decrement)/ })).toEqual([]);
   });
 });
 

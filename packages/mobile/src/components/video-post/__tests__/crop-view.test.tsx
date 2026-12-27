@@ -55,8 +55,8 @@ import type { VideoLayout } from '@boardsesh/video-edit';
 import { buildStoryRegistry } from '../../../dev/stories/registry-core';
 import module from '../Crop.stories';
 import { CropView, type CropViewProps } from '../CropView';
-import { fingers } from './fake-gestures';
-import { native, resetNative } from './fake-native';
+import { fingers, touches } from './fake-gestures';
+import { native, resetNative, styleOf } from './fake-native';
 
 const registry = buildStoryRegistry([{ path: 'video-post/Crop.stories.tsx', module }]);
 const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
@@ -173,6 +173,16 @@ describe('the crop', () => {
       expect(done().zoom).toBeUndefined();
     });
 
+    it('does nothing where there is nothing to crop', () => {
+      const onMoved = vi.fn();
+      const first = { ...MIDDLE, zoom: 1.6 };
+      const { done } = open({ canCrop: false, first, onMoved });
+      pan(100, 100);
+      pinch(0.5);
+      expect(done()).toBe(first);
+      expect(onMoved).not.toHaveBeenCalled();
+    });
+
     it('says what they do until they have done it', () => {
       open();
       expect(document.body.textContent).toContain('Drag to move, pinch to zoom');
@@ -200,6 +210,14 @@ describe('the crop', () => {
       vi.setSystemTime(51_000);
       tapPicture();
       expect(toggle).toHaveBeenCalledTimes(2);
+    });
+
+    it('takes a quick swipe for no tap', () => {
+      const { toggle } = open({ canCrop: false });
+      touches('crop-picture', {}, { moved: 40 });
+      expect(toggle).not.toHaveBeenCalled();
+      touches('crop-picture', {}, { moved: 4 });
+      expect(toggle).toHaveBeenCalledOnce();
     });
 
     it('goes back out with two quick ones, and plays on as before', () => {
@@ -232,6 +250,14 @@ describe('the crop', () => {
       expect(onShowAll).not.toHaveBeenCalled();
       pinch(0.7);
       expect(onShowAll.mock.calls).toEqual([[true]]);
+    });
+
+    it('has nothing to drag while all of it shows', () => {
+      const onMoved = vi.fn();
+      const { done } = open({ showsAll: true, onShowAll: () => {}, onMoved });
+      pan(100);
+      expect(done()).toBe(MIDDLE);
+      expect(onMoved).not.toHaveBeenCalled();
     });
 
     it('comes back out of a zoom first', () => {
@@ -329,6 +355,13 @@ describe('the crop', () => {
       expect(actions()).not.toContain('double tap');
     });
 
+    it('plays once when the phone sends a double tap as a touch as well', () => {
+      const { toggle } = open();
+      take('double tap');
+      tapPicture();
+      expect(toggle).toHaveBeenCalledOnce();
+    });
+
     it('goes from all of the video to a full frame and back', () => {
       const onShowAll = vi.fn();
       const { change } = open({ showsAll: true, onShowAll });
@@ -351,6 +384,11 @@ describe('the crop', () => {
     pinch(1.2);
     fireEvent.click(screen.getByTestId('sheet-top-bar-leading'));
     expect([onCancel.mock.calls.length, onDone.mock.calls.length]).toEqual([1, 0]);
+  });
+
+  it('is on black, like the player', () => {
+    open();
+    expect(styleOf(screen.getByTestId('crop-stage').parentElement).backgroundColor).toBe('#000');
   });
 
   it('hides the video from recordings', () => {

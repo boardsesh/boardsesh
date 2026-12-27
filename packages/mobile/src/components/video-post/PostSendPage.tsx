@@ -5,6 +5,7 @@ import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { isStillApproved, sameVideo, type ApprovedSend } from '../../lib/video-post/send-batch';
+import { useClimbName } from '../attempts/use-climb-name';
 import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
 import { approvedPlace } from './approved-place';
 import { OpeningClip } from './OpeningClip';
@@ -45,6 +46,7 @@ type PostSendPageProps = PageProps & { archive: Archive; clip: Attempt };
 /** One of several sends. Going on from it is the yes to what the page says. */
 export function PostSendPage({ archive, clip, ...page }: PostSendPageProps) {
   const { t } = useTranslation('video');
+  const nameOf = useClimbName();
   const { opened, ...opening } = useOpenedSend(archive, clip);
   const { step, onBack, onClose, hasChanges } = page;
   const stepWords = useStepWords(step);
@@ -56,7 +58,7 @@ export function PostSendPage({ archive, clip, ...page }: PostSendPageProps) {
   return (
     <OpeningClip
       bar={{
-        title: clip.climbName,
+        title: nameOf(clip.climbName),
         leading: onBack
           ? { kind: 'back', onPress: () => onBack(null, false) }
           : { kind: 'cancel', onPress: requestClose },

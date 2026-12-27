@@ -5,6 +5,11 @@ import { hapticSelection } from '../../lib/haptics';
 import { grabAt, type StripGrab } from './strip-grab';
 import type { VideoEditor } from './use-video-edit';
 
+/** Further up or down than this is the page. */
+const OFF_THE_STRIP = 16;
+/** As long as a finger likes to rest. Without this the phone gives up on it after half a second. */
+const REST_MS = 60_000;
+
 type StripDrag = {
   /** Points the stills take, and the room beside them that takes a finger too. */
   width: number;
@@ -13,7 +18,7 @@ type StripDrag = {
   editor: Pick<VideoEditor, 'read' | 'move'>;
   /** Looks at a moment without changing anything. */
   onLook: (atMs: number, isDone: boolean) => void;
-  /** A tap on a handle picks it, and moves nothing. */
+  /** A finger that lands on a handle and leaves again picks it, and moves nothing. */
   onTouch: (handle: TrimHandle) => void;
 };
 
@@ -37,8 +42,7 @@ export function useStripDrag({ width, gutter, clipMs, editor, onLook, onTouch }:
       .runOnJS(true)
       .enabled(width > 0)
       .activeOffsetX([-4, 4])
-      // Up or down is the page.
-      .failOffsetY([-16, 16])
+      .failOffsetY([-OFF_THE_STRIP, OFF_THE_STRIP])
       .onStart(({ x, translationX }) => {
         const touched = x - translationX - gutter;
         const edit = read();
@@ -63,6 +67,8 @@ export function useStripDrag({ width, gutter, clipMs, editor, onLook, onTouch }:
     const tap = Gesture.Tap()
       .runOnJS(true)
       .enabled(width > 0)
+      .maxDuration(REST_MS)
+      .maxDistance(OFF_THE_STRIP)
       .onEnd(({ x }) => {
         const edit = read();
         const grab = grabAt(x - gutter, width, clipMs, edit.trim);

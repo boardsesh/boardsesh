@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { placeVideo, type VideoLayout } from '@boardsesh/video-edit';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useOneTap } from '../../hooks/use-one-tap';
 import { useScreenReaderEnabled } from '../../hooks/use-screen-reader-enabled';
 import { spacing } from '../../theme/tokens';
 import { COMPARE_TEXT_SCALE } from '../video-compare/compare-styles';
@@ -200,12 +201,13 @@ export function FeedPage({
     },
     [deck, like, burst, clear, left, top],
   );
+  const { onTap, onAccessibilityTap } = useOneTap(toggle);
   const gesture = usePageGestures({
     isEnabled: ready && isActive,
     width: video.width,
     total: timeline.total,
     playhead,
-    onTap: toggle,
+    onTap,
     onTapAgain: panel ? null : like && likeAt,
     onHold: hold,
     onLetGo: letGo,
@@ -277,7 +279,7 @@ export function FeedPage({
         gesture={gesture}
         isActive={isActive}
         turns={panel ? undefined : turns}
-        tap={ready ? { hint: isPaused ? t('compare.play') : t('compare.pause'), run: toggle } : null}
+        tap={ready ? { hint: isPaused ? t('compare.play') : t('compare.pause'), run: onAccessibilityTap } : null}
       >
         {children}
       </WatchStage>

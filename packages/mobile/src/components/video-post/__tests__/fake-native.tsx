@@ -14,6 +14,8 @@ export const native = {
   os: 'ios' as 'ios' | 'android',
   fontScale: 1,
   window: { width: 400, height: 800 },
+  /** How wide a view with this test id is. The others are 300. */
+  widths: {} as Record<string, number>,
   said: [] as string[],
   appState: new Set<AppStateListener>(),
   appIs: 'active' as AppPhase,
@@ -25,6 +27,7 @@ export function resetNative() {
     os: 'ios',
     fontScale: 1,
     window: { width: 400, height: 800 },
+    widths: {},
     said: [],
     back: [],
     appIs: 'active',
@@ -60,10 +63,18 @@ type BoxProps = {
   accessibilityActions?: readonly { name: string; label?: string }[];
   accessibilityElementsHidden?: boolean;
   onAccessibilityAction?: (event: { nativeEvent: { actionName: string } }) => void;
+  onAccessibilityTap?: () => void;
   onLayout?: (event: unknown) => void;
 };
 
-/** A box of 300 by 400. One that a screen reader can adjust gets a button for each way, and for each named action. */
+/** The actions that Android has a gesture for. An iPhone reads them out by these names. */
+const STANDARD = ['activate', 'increment', 'decrement'];
+
+/**
+ * A box of 300 by 400. What a screen reader does with it are buttons: a double tap, a swipe up or down, and one for
+ * each action in its menu. On an iPhone everything that is published is in that menu, by its raw name without a label.
+ * Android's TalkBack only has the gestures that are published.
+ */
 export function Box({
   ref,
   children,
@@ -76,10 +87,17 @@ export function Box({
   accessibilityActions = [],
   accessibilityElementsHidden,
   onAccessibilityAction,
+  onAccessibilityTap,
   onLayout,
 }: BoxProps) {
-  useEffect(() => onLayout?.({ nativeEvent: { layout: { width: 300, height: 400 } } }), [onLayout]);
-  const perform = (actionName: string) => onAccessibilityAction?.({ nativeEvent: { actionName } });
+  const width = native.widths[testID ?? ''] ?? 300;
+  useEffect(() => onLayout?.({ nativeEvent: { layout: { x: 0, y: 0, width, height: 400 } } }), [onLayout, width]);
+  const perform = (actionName: string) => () => onAccessibilityAction?.({ nativeEvent: { actionName } });
+  const isIos = native.os === 'ios';
+  const has = (name: string) => accessibilityActions.some((action) => action.name === name);
+  const doubleTap = isIos ? onAccessibilityTap : has('activate') && perform('activate');
+  const canSwipe = (name: string) => onAccessibilityAction && (isIos ? accessibilityRole === 'adjustable' : has(name));
+  const menu = accessibilityActions.filter(({ name }) => isIos || !STANDARD.includes(name));
   return (
     <div
       ref={ref}
@@ -92,17 +110,14 @@ export function Box({
       aria-hidden={accessibilityElementsHidden || undefined}
     >
       {children}
-      {onAccessibilityAction ? (
-        <>
-          <button onClick={() => perform('increment')}>{`swipe up on ${testID}`}</button>
-          <button onClick={() => perform('decrement')}>{`swipe down on ${testID}`}</button>
-          {accessibilityActions.map(({ name, label }) =>
-            label || name === 'activate' ? (
-              <button key={name} onClick={() => perform(name)}>{`${label ?? 'double tap'}: ${testID}`}</button>
-            ) : null,
-          )}
-        </>
-      ) : null}
+      {doubleTap ? <button onClick={doubleTap}>{`double tap: ${testID}`}</button> : null}
+      {canSwipe('increment') ? <button onClick={perform('increment')}>{`swipe up on ${testID}`}</button> : null}
+      {canSwipe('decrement') ? <button onClick={perform('decrement')}>{`swipe down on ${testID}`}</button> : null}
+      {onAccessibilityAction
+        ? menu.map(({ name, label }) => (
+            <button key={name} onClick={perform(name)}>{`${label ?? name}: ${testID}`}</button>
+          ))
+        : null}
     </div>
   );
 }

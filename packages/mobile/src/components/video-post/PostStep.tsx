@@ -19,6 +19,7 @@ import {
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
 import type { PickedVideo } from '../../lib/video-compare/new-comparison';
+import { useClimbName } from '../attempts/use-climb-name';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { climbLine } from '../video-compare/climb-line';
@@ -123,6 +124,7 @@ export function PostStep({
   onClose,
 }: PostStepProps) {
   const { t } = useTranslation('video');
+  const nameOf = useClimbName();
   const { formatGrade } = useGradeFormat();
   const { climb, difficulty } = place.target;
   const { uri, seconds } = video;
@@ -246,7 +248,7 @@ export function PostStep({
   }
   return (
     <PostSendView
-      climbName={climb.name}
+      climbName={nameOf(climb.name)}
       climbLine={climbLine({ ...climb, difficulty }, formatGrade, t)}
       step={step}
       clipMs={clipMs}

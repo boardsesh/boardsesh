@@ -141,6 +141,8 @@ describe('a tap on the video', () => {
     open();
     fireEvent.click(button('double tap: stage-play'));
     expect(phone.toggled).toBe(1);
+    // Nothing on the video is read out by the raw name of an action.
+    expect(screen.queryAllByRole('button', { name: /^(activate|increment|decrement)/ })).toEqual([]);
   });
 });
 

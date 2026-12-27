@@ -1,5 +1,6 @@
 import { AccessibilityInfo, type AccessibilityActionEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { rowAccessibilityActionsWith } from '../../lib/row-accessibility-actions';
 import type { VideoCrop } from '../../lib/video-compare/comparison';
 import { fillFrame, type Size } from '../video-compare/stage-layout';
 import { toLayout } from './crop-layout';
@@ -56,7 +57,6 @@ export function useCropActions({ frame, aspect, crop, mostZoom, canCrop, isWhole
   const wider = crop.zoom > 1 ? zoomBy(1 / ZOOM) : setWhole && showWhole(true);
   const closer = isWhole ? setWhole && showWhole(false) : crop.zoom < mostZoom && zoomBy(ZOOM);
   const actions = [
-    { name: 'activate', run: play },
     {
       name: 'left',
       label: t('editor.focus.left'),
@@ -76,10 +76,12 @@ export function useCropActions({ frame, aspect, crop, mostZoom, canCrop, isWhole
     { name: 'closer', label: t('crop.closer'), run: canCrop && closer },
     { name: 'wider', label: t('crop.wider'), run: moves && wider },
   ].flatMap(({ name, label, run }) => (run ? [{ name, label, run }] : []));
+  const named = actions.map(({ name, label }) => ({ name, label }));
   return {
-    accessibilityActions: actions.map(({ name, label }) => ({ name, label })),
-    onAccessibilityAction: ({ nativeEvent }: AccessibilityActionEvent) =>
-      actions.find(({ name }) => name === nativeEvent.actionName)?.run(),
+    accessibilityActions: play ? rowAccessibilityActionsWith(...named) : named,
+    onAccessibilityAction: ({ nativeEvent: { actionName } }: AccessibilityActionEvent) =>
+      actionName === 'activate' ? play?.() : actions.find(({ name }) => name === actionName)?.run(),
+    onAccessibilityTap: play ?? undefined,
     accessibilityValue: {
       text: isWhole ? t('editor.allShows') : t('compare.fadeValue', { percent: inPercent(crop.zoom) }),
     },

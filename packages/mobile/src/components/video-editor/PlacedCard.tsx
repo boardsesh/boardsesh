@@ -1,15 +1,14 @@
 import { memo, useCallback } from 'react';
-import { Platform, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { DESIGN_FRAME } from '@boardsesh/video-edit';
+import { ACTIVATE_ACCESSIBILITY_ACTIONS } from '../../lib/row-accessibility-actions';
 import type { Size } from '../video-compare/stage-layout';
 import { BoardCard } from './BoardCard';
 import type { StickerSightings } from './PlacedSticker';
 import type { StickerClimb } from './sticker-climb';
 import { perDesignPoint } from './sticker-geometry';
 import { useStickerNames } from './use-sticker-names';
-
-const ACTIVATE = [{ name: 'activate' }];
 
 type PlacedCardProps = {
   id: string;
@@ -43,14 +42,7 @@ export const PlacedCard = memo(function PlacedCard({
     { scale: perDesignPoint(frame) },
   ];
   const seen = useAnimatedStyle(() => ({ opacity: playhead.value < startMs ? 1 : 0 }));
-  const act = useCallback(
-    ({ nativeEvent: { actionName } }: AccessibilityActionEvent) => {
-      if (actionName === 'activate') {
-        onChoose(id);
-      }
-    },
-    [id, onChoose],
-  );
+  const choose = useCallback(() => onChoose(id), [id, onChoose]);
   const value = `${shows.before}, ${secondsOf(ms).spoken}`;
   // Said the way the stickers on the video say it: on iOS the name carries the value.
   const isIos = Platform.OS === 'ios';
@@ -62,8 +54,9 @@ export const PlacedCard = memo(function PlacedCard({
       accessibilityLabel={isIos ? `${kinds.board}, ${value}` : kinds.board}
       accessibilityValue={isIos ? undefined : { text: value }}
       accessibilityState={{ selected: isChosen }}
-      accessibilityActions={ACTIVATE}
-      onAccessibilityAction={act}
+      accessibilityActions={ACTIVATE_ACCESSIBILITY_ACTIONS}
+      onAccessibilityAction={choose}
+      onAccessibilityTap={choose}
       testID={`sticker-${id}`}
     >
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

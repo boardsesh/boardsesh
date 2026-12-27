@@ -10,6 +10,7 @@ import {
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { handleTime, type TrimHandle } from '@boardsesh/video-edit';
+import { ADJUST_ACCESSIBILITY_ACTIONS, rowAccessibilityActionsWith } from '../../lib/row-accessibility-actions';
 import { storyColors } from '../story-player/story-palette';
 import { CompareText } from '../video-compare/CompareText';
 import { formatMoment } from '../video-compare/format-clock';
@@ -30,7 +31,7 @@ const HELD = 120;
 const PLAYHEAD = 3;
 const EDGE = 3;
 const STEP_MS = 500;
-const ACTIONS = [{ name: 'activate' }, { name: 'increment' }, { name: 'decrement' }];
+const ACTIONS = rowAccessibilityActionsWith(...ADJUST_ACCESSIBILITY_ACTIONS);
 
 type EditStripProps = {
   clipMs: number;
@@ -137,6 +138,7 @@ function Control({ name, control, at, perMs, editor, onTouch, children }: Contro
     },
     [nudge, read, control, onTouch, spoken],
   );
+  const pick = useCallback(() => onTouch(control), [onTouch, control]);
   const now = spoken(handleTime(edit, control));
   // VoiceOver reads a value before a step has changed it, so on iOS the name carries it instead.
   const isIos = Platform.OS === 'ios';
@@ -149,6 +151,7 @@ function Control({ name, control, at, perMs, editor, onTouch, children }: Contro
       accessibilityValue={isIos ? undefined : { text: now }}
       accessibilityActions={ACTIONS}
       onAccessibilityAction={step}
+      onAccessibilityTap={pick}
       testID={`post-${control}`}
     >
       {children}
