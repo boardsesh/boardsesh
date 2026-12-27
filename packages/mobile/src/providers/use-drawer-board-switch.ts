@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { router } from 'expo-router';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { PlayDrawerOpenTarget } from '../components/play-drawer/play-drawer-types';
+import { drawerOverVideo } from '../lib/climb-videos/drawer-over-video';
 import {
   resolveSwitchBoardTarget,
   type SwitchBoardLabels,
@@ -56,8 +57,9 @@ export function useDrawerBoardSwitch({
         return;
       }
       if (target.via === 'picker') {
-        // The picker requires an explicit selection and persists that choice.
-        router.dismiss();
+        // The picker requires an explicit selection and persists that choice. A drawer over the video its climb
+        // was opened from takes that video along, or the video is what they find once the picker closes.
+        router.dismiss(1 + (drawerOverVideo()?.videosUnder() ?? 0));
         router.push({ pathname: '/boards', params: { returnTo: '/(tabs)/home' } });
         return;
       }

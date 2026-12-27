@@ -1,8 +1,9 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useNavigation, useRoute, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SystemBars } from 'react-native-edge-to-edge';
 import { holdUntilLaunchReady } from '../src/components/launch-update/hold-until-launch-ready';
+import { routesFrom } from '../src/lib/climb-videos/drawer-over-video';
 import { storyColors } from '../src/components/story-player/story-palette';
 import { VideoScreen } from '../src/components/video-player/VideoScreen';
 import { WholeScreenContext } from '../src/components/video-post/use-page-top';
@@ -15,16 +16,24 @@ import { AlwaysDark } from '../src/providers/theme-provider';
 function VideoRoute() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const router = useRouter();
+  const navigation = useNavigation();
+  const { key } = useRoute();
+  const isFocused = useIsFocused();
   const close = useCallback(() => {
-    if (router.canGoBack()) {
+    // The climb's drawer can lie over this video. It goes with it.
+    const routes = routesFrom(navigation.getState(), key);
+    if (routes > 1) {
+      router.dismiss(routes);
+    } else if (router.canGoBack()) {
       router.back();
     } else {
       router.replace('/(tabs)/climbs');
     }
-  }, [router]);
+  }, [router, navigation, key]);
   return (
     <View style={styles.backing}>
-      <SystemBars style="light" />
+      {/* Light over the video. Not under the climb's drawer, which has the app's own. */}
+      {isFocused ? <SystemBars style="light" /> : null}
       <AlwaysDark>
         <WholeScreenContext value>
           <VideoScreen id={typeof id === 'string' ? id : undefined} onClose={close} />

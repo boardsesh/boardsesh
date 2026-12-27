@@ -110,6 +110,17 @@ describe('usePlayerDismissAndWait', () => {
     expect(navigation.unsubscribe).toHaveBeenCalledTimes(1);
   });
 
+  it('takes as many routes as the player says, read when it goes: the videos it lies on go along', async () => {
+    let routes = 1;
+    const { result } = renderHook(() => usePlayerDismissAndWait(() => routes));
+    routes = 3;
+    void result.current();
+    platform.OS = 'web';
+    routes = 2;
+    await result.current();
+    expect(router.dismiss.mock.calls).toEqual([[3], [2]]);
+  });
+
   it('does not wait for a native event on web', async () => {
     platform.OS = 'web';
     const { result } = renderHook(() => usePlayerDismissAndWait());

@@ -139,7 +139,9 @@ export const PagedVideo = memo(function PagedVideo({
   const { id, isMine, climb, climber, stage, post, seconds, size, posterUrl } = video;
   const isLive = stage.kind === 'live';
   const counts = isLive && !isMine && !review && !isForWork;
-  const look = useWatchLook({ videoId: id, generation, isActive, counts });
+  const isFocused = useIsFocused();
+  // Under another screen, such as the climb's drawer, it doesn't play, so the look ends there.
+  const look = useWatchLook({ videoId: id, generation, isActive: isActive && isFocused, counts });
   const mayPlay = limits !== null;
   const source = useWatchSource(video, mayPlay && !isGone, askForLinks);
   const onNews = useCallback((news: VideoNews) => tellPager(number - 1, news), [tellPager, number]);
@@ -255,8 +257,7 @@ export const PagedVideo = memo(function PagedVideo({
 
   const sound = hasSound(video) ? sharedSound : null;
   const isWorking = isGetting || compare.isGetting || remove.isDeleting || trust.working !== null;
-  const isCovered =
-    !useIsFocused() || isWorking || isSharing || trust.isCovered || boardChange.isOpen || logChange.isOpen;
+  const isCovered = !isFocused || isWorking || isSharing || trust.isCovered || boardChange.isOpen || logChange.isOpen;
   const isBusy = isActive && (isWorking || isSharing || comments.open !== null);
   useEffect(() => {
     if (isBusy) {

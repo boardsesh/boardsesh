@@ -60,6 +60,20 @@ describe('the page of an attempt', () => {
     expect(within(screen.getByTestId('page-words')).queryByTestId('attempt-pill')).toBeNull();
   });
 
+  it('lets go of its file under another screen, such as its climb, and is back paused where it was', async () => {
+    const view = await openPlayer([has('one')]);
+    await starts('one');
+    reports(fileOf('one'), 7);
+    app.focused = false;
+    await view.again();
+    expect([alive(), releases('one')]).toEqual([[], [1]]);
+    app.focused = true;
+    await view.again();
+    await starts('one');
+    expect(newest(fileOf('one'))).toMatchObject({ playing: false, currentTime: 7 });
+    expect(releases('one')).toEqual([1, 0]);
+  });
+
   it('has nothing on it that needs other people', async () => {
     await openPlayer([has('one', { outcome: 'send' })]);
     await starts('one');

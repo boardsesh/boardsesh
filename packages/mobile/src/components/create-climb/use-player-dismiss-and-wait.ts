@@ -28,9 +28,14 @@ const ABORTED_RESULT: DismissAndWaitResult = { status: 'aborted' };
  * before this helper starts a dismiss aborts the waiter; teardown caused by this
  * helper's own dismiss keeps the ceiling alive, because the native event emitter
  * can disappear before react-native-screens emits transitionEnd.
+ *
+ * `routes`: how many routes go, this one first. `/play` takes the videos it lies on along, because the page that
+ * comes next would open under them (`useWayBackToVideo`). One without it.
  */
-export function usePlayerDismissAndWait(): () => Promise<DismissAndWaitResult> {
+export function usePlayerDismissAndWait(routes?: () => number): () => Promise<DismissAndWaitResult> {
   const router = useRouter();
+  const routesRef = useRef(routes);
+  routesRef.current = routes;
   const navigation = useNavigation() as unknown as NativeStackTransitionNavigation;
   const navigationRef = useRef(navigation);
   navigationRef.current = navigation;
@@ -57,7 +62,7 @@ export function usePlayerDismissAndWait(): () => Promise<DismissAndWaitResult> {
 
     if (Platform.OS === 'web') {
       try {
-        router.dismiss();
+        router.dismiss(routesRef.current?.());
         return Promise.resolve(DISMISSED_RESULT);
       } catch {
         return Promise.resolve(ABORTED_RESULT);
@@ -124,7 +129,7 @@ export function usePlayerDismissAndWait(): () => Promise<DismissAndWaitResult> {
         // Set this before calling router.dismiss(): React can synchronously
         // unmount /play from inside that call, before it returns to this frame.
         dismissRequested = true;
-        router.dismiss();
+        router.dismiss(routesRef.current?.());
       } catch {
         finish(ABORTED_RESULT);
       }

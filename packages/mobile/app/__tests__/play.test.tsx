@@ -94,7 +94,7 @@ vi.mock('expo-router', () => ({
   router: { push: vi.fn() },
 }));
 vi.mock('../../src/components/play-drawer/use-way-back-to-video', () => ({
-  useWayBackToVideo: (token: string | undefined) => (isClosed: boolean) => leaving(token, isClosed),
+  useWayBackToVideo: (token?: string) => ({ onLeaving: (closed: boolean) => leaving(token, closed), closes: () => 2 }),
 }));
 vi.mock('../../src/components/ScreenBackground', () => ({
   ScreenBackground: () => createElement('div', { 'data-testid': 'background' }),
@@ -289,8 +289,8 @@ describe('player swipe dismissal', () => {
     routeTarget.current = { nonce: 1, options: { videoToReturnTo: 'way-back-1' } } as PlayDrawerOpenTarget;
     const { rerender, unmount } = renderPlayer();
     fireEvent.click(screen.getByRole('button', { name: 'Close player' }));
-    expect(router.dismiss).toHaveBeenCalledTimes(1);
-    expect(leaving.mock.calls).toEqual([['way-back-1', true]]);
+    // The videos under it go along when the way back to them is gone.
+    expect([router.dismiss.mock.calls, leaving.mock.calls]).toEqual([[[2]], [['way-back-1', true]]]);
     routeTarget.current = { nonce: 2, climb: { uuid: 'fresh' } } as PlayDrawerOpenTarget;
     rerender(createElement(PlayScreen));
     expect(routeTarget.consumed).toHaveBeenCalledTimes(1);

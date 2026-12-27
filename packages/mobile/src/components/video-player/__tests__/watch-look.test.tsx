@@ -121,6 +121,19 @@ describe('a look', () => {
     expect(looks()).toHaveLength(1);
   });
 
+  it('ends under another screen, such as the drawer of its climb, and counts nothing there', async () => {
+    const { rerender, unmount } = await open();
+    await starts(0);
+    runs(0, 2);
+    app.focused = false;
+    rerender(<VideoScreen id={videos[0].id} onClose={() => {}} />);
+    await settled();
+    expect(looks().map(({ watchedMs }) => watchedMs)).toEqual([2000]);
+    runs(0, 3);
+    unmount();
+    expect(looks().map(({ watchedMs }) => watchedMs)).toEqual([2000]);
+  });
+
   it('counts each time the video starts over', async () => {
     const { unmount } = await open();
     await starts(0);
