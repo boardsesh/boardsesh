@@ -1,6 +1,35 @@
 {
-  "generatedAt": "2026-12-26T23:16:00.131Z",
+  "generatedAt": "2026-12-27T02:36:08.707Z",
   "entries": [
+    {
+      "prNumber": 9345,
+      "category": "new",
+      "title": "On iPhone, trim the wait before you walk in, even when your landing is off camera.",
+      "mergedAt": "2026-12-27T01:33:45Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9345"
+    },
+    {
+      "prNumber": 9326,
+      "category": "fixed",
+      "title": "Replace a saved video and Boardsesh asks you to review it again before posting. Your other selected sends stay ready.",
+      "mergedAt": "2026-12-27T01:19:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9326"
+    },
+    {
+      "prNumber": 9338,
+      "category": "new",
+      "title": "Find more quick two-hand finishes in Possible send when reviewing videos on iPhone.",
+      "mergedAt": "2026-12-27T01:19:20Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9338"
+    },
+    {
+      "prNumber": 9341,
+      "category": "new",
+      "title": "Compare two tries on the same climb, side by side or one over the other",
+      "mergedAt": "2026-12-27T01:17:51Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9341",
+      "body": "Videos you import stay in your Photos, so they don't take up space twice\nKeep your private climbing videos in iCloud Drive, or in a folder you pick on Android\nImport videos no longer covers your logs when you scroll the Logbook"
+    },
     {
       "prNumber": 9281,
       "category": "new",
@@ -12578,6 +12607,28 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-27T01:33:46Z",
+      "sha": "12acbbf71d4821bf4e84b43acb7af38baba7d4e9",
+      "platforms": [
+        "android"
+      ],
+      "fingerprints": {
+        "android": "c5fb29289fcb0283e87841eb8a905c50f3b55f43"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-27T01:19:37Z",
+      "sha": "bd12ac8b1dc872c82c1a0cc2816b23bac2f25f27",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "40030796ff3a611fab9e6358c7fa6b696ade7fc8"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-26T21:58:38Z",

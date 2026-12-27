@@ -49,3 +49,6 @@ export type PlaylistPublishNudgeAccount = {
   /** "Not now" taps, across every playlist. Two and the card stops. */
   notNowCount: number;
 };
+
+/** The tab an ordinary launch opens on (Settings › Home, #6289). */
+export type StartupScreen = 'climbs' | 'home';

@@ -12,23 +12,14 @@ import type {
   OwnedSprayWallPinLedger,
   PlaylistPublishNudgeAccount,
   RememberedSprayWallArchive,
+  StartupScreen,
   StoredDiscoverScope,
   StoredListSort,
   StoredPlaylistSearchRecent,
 } from './stored-values';
 
 // Re-exported so `settings/types` stays the one import for a setting's value shape.
-export type {
-  OwnedSprayWallPinLedger,
-  PlaylistPublishNudgeAccount,
-  RememberedSprayWallArchive,
-  StoredDiscoverScope,
-  StoredListSort,
-  StoredPlaylistSearchRecent,
-} from './stored-values';
-
-/** The tab an ordinary launch opens on (Settings › Home, #6289). */
-export type StartupScreen = 'climbs' | 'home';
+export type * from './stored-values';
 
 export type AppSettings = {
   defaultBoardUuid: string | null;
@@ -448,6 +439,14 @@ export type AppSettings = {
    * show at all (`useDonationLinksAllowed`). Per device; survives sign-out.
    */
   supportAsksShown: boolean;
+  /**
+   * Whether a launch may hold a place for the Support Boardsesh row, dimmed,
+   * while it asks if this phone can show it. The last answer, or `false` once
+   * Account opened with no answer yet; `null` before either. It never makes a
+   * link tappable. Read with `getSetting` and written only by
+   * `lib/support-asks.ts`. Per device; survives sign-out.
+   */
+  supportRowExpected: boolean | null;
   /**
    * The calendar month (`YYYY-MM`) the Home support card was last closed or
    * tapped in; it stays hidden for the rest of that month. `null` until the

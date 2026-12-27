@@ -1,12 +1,13 @@
-import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
+import { memo } from 'react';
 import { StyleSheet, type AccessibilityActionEvent, type AccessibilityActionInfo } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { GestureDetector } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import type { VideoPlayer } from 'expo-video';
 import type { GhostPlacement } from '@boardsesh/video-compare';
 import type { VideoCrop } from '../../lib/video-compare/comparison';
 import { PlainVideo } from './PlainVideo';
-import { cropAfter, fillFrame, fitInside, type Rect } from './stage-layout';
+import { fillFrame, fitInside, type Rect } from './stage-layout';
+import { useCropGesture } from './use-crop-gesture';
 
 /** Laid over the other video: where it sits, and how strongly it shows. */
 export type GhostLook = { placement: SharedValue<GhostPlacement>; strength: SharedValue<number> };
@@ -43,62 +44,7 @@ export const CompareVideo = memo(function CompareVideo({
   actions,
   onAction,
 }: CompareVideoProps) {
-  const shown = useSharedValue(crop);
-  const start = useSharedValue(crop);
-  const pinch = useSharedValue(1);
-  const moved = useSharedValue({ x: 0, y: 0 });
-
-  // A crop that did not come from these fingers, such as after a flip.
-  const own = useRef(crop);
-  useEffect(() => {
-    if (crop !== own.current) {
-      own.current = crop;
-      shown.value = crop;
-    }
-  }, [crop, shown]);
-  const keep = useCallback(
-    (next: VideoCrop) => {
-      own.current = next;
-      onCrop(next);
-    },
-    [onCrop],
-  );
-
-  const gesture = useMemo(() => {
-    const begin = () => {
-      'worklet';
-      start.value = shown.value;
-      pinch.value = 1;
-      moved.value = { x: 0, y: 0 };
-    };
-    const apply = () => {
-      'worklet';
-      shown.value = cropAfter(frame, aspect, start.value, moved.value, pinch.value);
-    };
-    const save = () => {
-      'worklet';
-      runOnJS(keep)(shown.value);
-    };
-    // Every touch begins the pan, also the first finger of a pinch, so it takes the starting point for both.
-    const pan = Gesture.Pan()
-      .enabled(fills)
-      .averageTouches(true)
-      .onBegin(begin)
-      .onUpdate((event) => {
-        moved.value = { x: event.translationX, y: event.translationY };
-        apply();
-      })
-      .onEnd(save);
-    const zoom = Gesture.Pinch()
-      .enabled(fills)
-      .onUpdate((event) => {
-        pinch.value = event.scale;
-        apply();
-      })
-      .onEnd(save);
-    return Gesture.Simultaneous(pan, zoom);
-  }, [frame, aspect, fills, keep, shown, start, pinch, moved]);
-
+  const { shown, gesture } = useCropGesture({ frame, aspect, isEnabled: fills, crop, onCrop });
   const videoStyle = useAnimatedStyle(() => {
     const rect = fills ? fillFrame(frame, aspect, shown.value) : fitInside(frame, aspect);
     const placement = ghost?.placement.value;

@@ -15,8 +15,9 @@ type Action = { label: string; onPress: () => void };
 type Bar = { title: string; leading: { onPress: () => void }; trailing?: Action };
 type Choice = {
   chosen: { clip: { id: string }; project: AttemptProject }[];
+  isBusy: boolean;
   onChoose: (project: AttemptProject) => void;
-  onAskAngle: (project: AttemptProject) => void;
+  onLeave: () => void;
 };
 const { phone, move, chooser, back } = vi.hoisted(() => ({
   phone: { clips: [] as unknown[], focused: true, player: vi.fn() },
@@ -60,7 +61,7 @@ vi.mock('../../../db', () => ({ getDatabaseHandle: () => null }));
 vi.mock('../../../lib/board-code-scanner/camera-module', () => ({ isBoardCodeScannerAvailable: () => false }));
 vi.mock('../../../lib/attempts/move-attempts', () => ({ moveAttempts: move }));
 vi.mock('../../../lib/attempts/use-review-matches', () => ({
-  useReviewMatches: () => ({ matches: new Map(), recent: [] }),
+  useReviewMatches: () => ({ matches: new Map(), logs: new Map(), recent: [], loading: false }),
 }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ brandColors: {}, systemColors: {} }),
@@ -80,13 +81,13 @@ vi.mock('../../SheetTopBar', () => ({
     </header>
   ),
 }));
-vi.mock('../ReviewChoice', () => ({
-  ReviewChoice: (props: Choice) => {
+// How it asks, and the angle after that, is in which-climb-screen.test.tsx.
+vi.mock('../ClimbOfRecordings', () => ({
+  ClimbOfRecordings: (props: Choice) => {
     chooser(props);
     return <p>chooser</p>;
   },
 }));
-vi.mock('../ReviewAngle', () => ({ ReviewAngle: () => <p>angle</p> }));
 vi.mock('../../video-post/AttemptPublish', () => ({ AttemptPublish: () => null }));
 vi.mock('../../video-compare/AttemptCompare', () => ({ AttemptCompare: () => null }));
 vi.mock('../RecordAttempts', () => ({ RecordAttempts: () => null }));
@@ -94,7 +95,7 @@ vi.mock('../use-attempt-import', () => ({ useAttemptImport: () => ({ gate: { ste
 vi.mock('../use-film-save', () => ({ useFilmSave: () => ({ isAsking: false, answer: async () => {} }) }));
 vi.mock('../FilmGate', () => ({ FilmGate: () => null }));
 vi.mock('../ImportGate', () => ({ ImportGate: () => null }));
-vi.mock('../AttachAttempts', () => ({ AttachAttempts: () => null }));
+vi.mock('../use-attempt-log', () => ({ useAttemptLog: () => ({ open: () => {}, sheet: null }) }));
 vi.mock('../ManageAttempts', () => ({ ManageAttempts: () => null }));
 vi.mock('../AttemptFilters', () => ({ Filters: () => null }));
 vi.mock('../FindVideos', () => ({ FindVideos: () => <p>find videos</p> }));
@@ -178,20 +179,13 @@ it('moves the chosen videos in the order they were filmed and says where they we
   expect(screen.queryByText('attempts.move')).toBeNull();
 });
 
-it('asks the angle first when no log says it', async () => {
+it('moves nothing when they go back', () => {
   open('early');
   press('attempts.move');
-  act(() => choice().onAskAngle({ ...other, angle: 45 }));
+  act(() => choice().onLeave());
   expect(move).not.toHaveBeenCalled();
-  expect(screen.getByText('angle')).toBeTruthy();
-  // One step back at a time.
-  act(() => void [...back].at(-1)?.());
-  expect(screen.getByText('chooser')).toBeTruthy();
-  act(() => choice().onAskAngle({ ...other, angle: 45 }));
-  press('actions.done');
-  await waitFor(() =>
-    expect(move).toHaveBeenCalledWith(archive, ['early'], { ...other, angle: 45 }, expect.any(Function)),
-  );
+  expect(screen.queryByText('chooser')).toBeNull();
+  expect(screen.getByText('attempts.move')).toBeTruthy();
 });
 
 it('writes nothing for the climb it is under already, and keeps the selection', () => {

@@ -2,13 +2,15 @@
 // get nothing from it. All copy is hardcoded English, matching the other dev screens.
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { Redirect } from 'expo-router';
+import { Redirect, useIsFocused } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import * as Device from 'expo-device';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { PostHogMaskView } from 'posthog-react-native';
 import { useProfile } from '../../lib/graphql/hooks';
 import { useLinkTimings } from '../../lib/video-links/use-link-timings';
+import { canMeasureFinishes } from '../../lib/video-links/measure-finishes';
+import { FinishCheck } from './FinishCheck';
 import { useTheme } from '../../providers/theme-provider';
 import { Button } from '../Button';
 import { SectionHeader } from '../SectionHeader';
@@ -52,6 +54,8 @@ function LinkTimings() {
   const { systemColors, spacing } = useTheme();
   const timings = useLinkTimings();
   const [playing, setPlaying] = useState(0);
+  const [testingFinishes, setTestingFinishes] = useState(false);
+  const focused = useIsFocused();
   const { lines, videos, opened, isBusy, say } = timings;
   const about = `${Device.modelName ?? 'Unknown phone'}, ${Platform.OS} ${Device.osVersion ?? ''}`;
 
@@ -59,6 +63,10 @@ function LinkTimings() {
     setPlaying(0);
     void work();
   };
+
+  if (testingFinishes) {
+    return focused ? <FinishCheck back={() => setTestingFinishes(false)} /> : null;
+  }
 
   return (
     <ScrollView
@@ -69,6 +77,19 @@ function LinkTimings() {
         Measures how fast videos open straight from your library. It only opens videos you pick here, sends nothing, and
         shows no names, dates or ids.
       </Text>
+
+      {Platform.OS === 'ios' && canMeasureFinishes() ? (
+        <Button
+          title="Time finish checks"
+          variant="tonal"
+          disabled={isBusy}
+          onPress={() => {
+            setPlaying(0);
+            timings.stop();
+            setTestingFinishes(true);
+          }}
+        />
+      ) : null}
 
       <SectionHeader title={`1. Link (${videos.length} linked)`} />
       <Actions
@@ -157,7 +178,7 @@ export default function VideoLinksScreen() {
       <Redirect href="/settings" />
     );
   }
-  return <LinkTimings />;
+  return <LinkTimings key={profile?.id} />;
 }
 
 const styles = StyleSheet.create({

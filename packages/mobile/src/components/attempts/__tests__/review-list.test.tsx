@@ -203,7 +203,7 @@ describe('the list of imported videos', () => {
 });
 
 describe('the bar above the review', () => {
-  const calls = { back: vi.fn(), add: vi.fn(), finish: vi.fn(), showList: vi.fn(), choose: vi.fn() };
+  const calls = { back: vi.fn(), add: vi.fn(), finish: vi.fn(), showList: vi.fn() };
   const say = (patch: object) =>
     ({
       place: { screen: 'list' },
@@ -240,14 +240,6 @@ describe('the bar above the review', () => {
     expect(undo).toHaveBeenCalledTimes(1);
     rerender(<ReviewTopBar review={say({ canUndo: false })} />);
     expect(screen.queryByRole('button', { name: 'bulk.undo' })).toBeNull();
-  });
-
-  it('files the angle only on Done', () => {
-    const { rerender } = render(<ReviewTopBar review={say({ place: { screen: 'choose' } })} />);
-    expect(screen.queryByText('actions.done')).toBeNull();
-    rerender(<ReviewTopBar review={say({ place: { screen: 'choose' }, manual: project })} />);
-    fireEvent.click(button('actions.done'));
-    expect(calls.choose).toHaveBeenCalledWith(project);
   });
 
   it('goes back to what is left after a save, and closes when nothing is', () => {

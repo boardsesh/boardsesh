@@ -51,7 +51,7 @@ const locationMocks = vi.hoisted(() => ({
   request: vi.fn(async () => 'granted' as const),
   requestIfAllowed: vi.fn(async () => 'ask' as const),
 }));
-const platform = vi.hoisted(() => ({ OS: 'ios' }));
+const platform = vi.hoisted(() => ({ OS: 'android' })); // The old finder: iOS opens /gym-map.
 const cameraMocks = vi.hoisted(() => ({ setCenter: vi.fn(), showWorld: vi.fn() }));
 const panelSnapTo = vi.hoisted(() => vi.fn());
 const trackMock = vi.hoisted(() => vi.fn());
@@ -370,7 +370,7 @@ const ATLANTA: PlaceSuggestion = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  platform.OS = 'ios';
+  platform.OS = 'android';
   captured.params = {};
   captured.activateOptions = null;
   captured.analyticsOptions = null;

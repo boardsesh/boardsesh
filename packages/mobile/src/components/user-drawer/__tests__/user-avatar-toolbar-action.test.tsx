@@ -21,9 +21,7 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: { label: '#fff', separator: '#333' } }),
 }));
-vi.mock('../../../lib/graphql/hooks', () => ({
-  useProfile: () => ({ data: { displayName: 'Test User', email: null, avatarUrl: null } }),
-}));
+vi.mock('../use-header-profile', () => ({ useHeaderProfile: () => ({ name: 'Test User', avatarUrl: null }) }));
 vi.mock('../../Avatar', () => ({
   Avatar: ({ size }: { size: number }) => createElement('span', { 'data-avatar-size': String(size) }),
 }));

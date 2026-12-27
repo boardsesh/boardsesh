@@ -11,28 +11,10 @@ export function ReviewTopBar({ review }: { review: VideoReview }) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const { whenOf } = useReviewText();
-  const { place, busy, count, clips, reading, index, ordered, manual, isAlone } = review;
+  const { place, busy, count, clips, reading, index, ordered, isAlone } = review;
   const close = { kind: 'close', onPress: review.back, disabled: busy } as const;
   const back = { kind: 'back', onPress: review.back, disabled: busy } as const;
 
-  if (place.screen === 'choose') {
-    return (
-      <SheetTopBar
-        title={t('share.title')}
-        leading={back}
-        trailing={
-          manual && {
-            label: common('actions.done'),
-            kind: 'confirm',
-            prominent: true,
-            onPress: () => review.choose(manual),
-            disabled: busy,
-            testID: 'review-angle-done',
-          }
-        }
-      />
-    );
-  }
   if (place.screen === 'play' && reading) {
     const action = review.changeTrim ?? review.checkSingle;
     const trimLabel = review.trimmed ? t('bulk.undoTrim') : t('bulk.useTrim');

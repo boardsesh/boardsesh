@@ -1,4 +1,4 @@
-import { memo, useCallback, type ComponentProps, type ReactNode } from 'react';
+import { memo, useCallback, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { SharedValue } from 'react-native-reanimated';
@@ -6,11 +6,11 @@ import { LONGEST_MS, trimLength } from '@boardsesh/video-edit';
 import { hapticSelection } from '../../lib/haptics';
 import { spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
-import type { IconName } from '../icon-map';
 import { PressableSurface } from '../PressableSurface';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { formatClock } from '../video-compare/format-clock';
+import { EditPill } from './EditPill';
 import { EditStrip } from './EditStrip';
 import { StripNudges, useControlNames } from './StripNudges';
 import type { VideoEditor } from './use-video-edit';
@@ -87,7 +87,7 @@ export const EditPanel = memo(function EditPanel({ clipMs, editor, playback, sti
           ) : null}
         </View>
         <View style={styles.pills}>
-          <Pill
+          <EditPill
             icon={edit.muted ? 'sound.off' : 'sound.on'}
             words={edit.muted ? t('post.soundOff') : t('post.soundOn')}
             onPress={pressSound}
@@ -95,33 +95,12 @@ export const EditPanel = memo(function EditPanel({ clipMs, editor, playback, sti
             accessibilityLabel={t('post.sound')}
             accessibilityState={{ checked: !edit.muted }}
           />
-          {onEdit ? <Pill icon="view.options" words={t('editor.title')} onPress={onEdit} /> : null}
+          {onEdit ? <EditPill icon="view.options" words={t('editor.title')} onPress={onEdit} /> : null}
         </View>
       </View>
     </View>
   );
 });
-
-type PillProps = Pick<
-  ComponentProps<typeof PressableSurface>,
-  'accessibilityLabel' | 'accessibilityRole' | 'accessibilityState'
-> & { icon: IconName; words: string; onPress: () => void };
-
-const Pill = ({ icon, words, onPress, ...accessibility }: PillProps) => (
-  <PressableSurface
-    onPress={onPress}
-    feedback="opacity"
-    accessibilityRole="button"
-    accessibilityLabel={words}
-    {...accessibility}
-    style={styles.pill}
-  >
-    <Icon name={icon} size={16} color={storyColors.label} />
-    <Text variant="subheadline" color={storyColors.label}>
-      {words}
-    </Text>
-  </PressableSurface>
-);
 
 const styles = StyleSheet.create({
   panel: { gap: spacing[2] },
@@ -136,13 +115,4 @@ const styles = StyleSheet.create({
   },
   words: { flexShrink: 1 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
-  pill: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-    paddingHorizontal: spacing[4],
-    borderRadius: 22,
-    backgroundColor: storyColors.chromeFill,
-  },
 });

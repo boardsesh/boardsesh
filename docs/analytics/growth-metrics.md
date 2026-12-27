@@ -593,7 +593,7 @@ their thresholds and their volume floor are in `docs/operations/mobile-store-rel
 #### Bluetooth connection retries
 
 Android retries eligible GATT failures once within the same 12 s budget
-(#4143). Native iOS can retry one connection timeout on the same peripheral
+(#4143). Native iOS can retry a timeout or setup drop once on the same peripheral
 [with fresh preparation](../mobile/screens/12-bluetooth.md#connection-ownership).
 The scan and the final outcome keep one attempt ID. On iOS the count measures
 requests to native. If the first cancellation never settles, the second request
@@ -609,6 +609,22 @@ Split by platform and use only `retried = true` for the retry denominator.
 | `retried`          | `true` when the retry ran (`connectAttempts = 2`).                                  |
 | `firstAttemptCode` | The GATT status that set the retry off: 133, 147, or null when Android left it out. |
 | `retrySucceeded`   | The retry connected. On Android this precedes MTU and service discovery.            |
+
+On iOS, `iosFirstConnectMs` measures the first prepared connection request
+from JS dispatch to settlement in milliseconds. It includes bridge time and
+any wait for a previous cancellation. It excludes scanning, the picker, retry
+and first LED write. `iosFirstConnectFailure` is absent on first success.
+New native builds distinguish a confirmed drop (`setup_disconnect`) from
+silence while waiting for the link (`link_timeout`), services
+(`services_timeout`) or write characteristic (`characteristic_timeout`).
+`unclassified_timeout` includes older builds and cancellation waits.
+Other errors use `other`. An absent duration means the timing is unavailable.
+
+To track time to first failure, take the median duration where the failure
+field is present across both final outcomes, including retries that recovered.
+Compare by native build and failure stage. Check the retry rate, final success
+rate and time to success alongside the median so a shorter deadline that
+interrupts healthy connections is visible.
 
 The retry hit rate is `retrySucceeded` over `retried`, across both
 `Bluetooth Connection Success` and `Bluetooth Connection Failed`: a failure

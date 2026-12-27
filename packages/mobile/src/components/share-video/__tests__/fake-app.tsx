@@ -1,6 +1,6 @@
 import { act } from '@testing-library/react';
 import { useEffect, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
-import type { WhichClimbItem } from '../../../lib/share-video/which-climb-list';
+import type { WhichClimbItem } from '../../../lib/which-climb/which-climb-list';
 
 const listeners = new Set<() => void>();
 let isFocused = true;

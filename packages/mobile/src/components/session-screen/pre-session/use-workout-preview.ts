@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getGradesForBoard, toBoardName } from '@boardsesh/board-config';
 import { randomUUID } from 'expo-crypto';
 import {
@@ -123,7 +123,6 @@ export function useWorkoutPreview(
   const [status, setStatus] = useState<WorkoutPreviewStatus>('idle');
   const [items, setItems] = useState<PreviewItem[]>([]);
   const [refreshingUuids, setRefreshingUuids] = useState<ReadonlySet<string>>(() => new Set());
-  const [plannedCount, setPlannedCount] = useState(0);
   const [plannedSlots, setPlannedSlots] = useState<readonly StagedSlot[]>([]);
   const [plannedStages, setPlannedStages] = useState<readonly WorkoutStage[]>(EMPTY_STAGES);
   const [committedPreviewKey, setCommittedPreviewKeyState] = useState<string | null>(null);
@@ -208,7 +207,6 @@ export function useWorkoutPreview(
       committedFetchKeyRef.current = null;
       setCommittedPreviewKey(null);
       setItems([]);
-      setPlannedCount(0);
       setPlannedSlots([]);
       setPlannedStages(EMPTY_STAGES);
       setStatus(nextStatus);
@@ -274,7 +272,6 @@ export function useWorkoutPreview(
           committedFetchKeyRef.current = null;
           setCommittedPreviewKey(nextPreviewKey, nextBoardKey);
           setItems([]);
-          setPlannedCount(0);
           setPlannedSlots([]);
           setPlannedStages(EMPTY_STAGES);
           setStatus('ready');
@@ -309,14 +306,17 @@ export function useWorkoutPreview(
         committedGradesRef.current = borrowScale;
         committedFetchKeyRef.current = fetchKey;
         rowKeyByStageIdRef.current = rowKeyByStageId;
-        setCommittedPreviewKey(nextPreviewKey, nextBoardKey);
-        setItems(nextItems);
-        setPlannedCount(plan.length);
-        setPlannedSlots(plan);
         // The queue cap can cut a late stage off entirely; it gets no heading.
         const stageIdsWithSlots = new Set(plan.map((slot) => slot.stageId));
-        setPlannedStages(workoutPlan.stages.filter((stage) => stageIdsWithSlots.has(stage.id)));
-        setStatus('ready');
+        // A rebuild can replace every row on screen, board art included. As a
+        // transition that render yields to the climber's next tap or scroll.
+        startTransition(() => {
+          setCommittedPreviewKey(nextPreviewKey, nextBoardKey);
+          setItems(nextItems);
+          setPlannedSlots(plan);
+          setPlannedStages(workoutPlan.stages.filter((stage) => stageIdsWithSlots.has(stage.id)));
+          setStatus('ready');
+        });
       } catch {
         if (token !== genTokenRef.current) {
           return;
@@ -493,7 +493,7 @@ export function useWorkoutPreview(
       // the new board, before the debounce effect can replace the old climbs.
       items: hasActivePreviewRequest && committedBoardKey === boardKey ? items : [],
       refreshingUuids,
-      plannedCount: hasActivePreviewRequest && isCommittedPreviewCurrent ? plannedCount : 0,
+      plannedCount: hasActivePreviewRequest && isCommittedPreviewCurrent ? plannedSlots.length : 0,
       plannedSlots: hasActivePreviewRequest && isCommittedPreviewCurrent ? plannedSlots : [],
       // Kept while a rebuild runs, like `items`, so the stage headings over the
       // rows still on screen keep their names.
@@ -513,7 +513,6 @@ export function useWorkoutPreview(
     status,
     items,
     refreshingUuids,
-    plannedCount,
     plannedSlots,
     plannedStages,
     startQueue,

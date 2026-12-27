@@ -1,0 +1,242 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { EndingReading } from '../../../../modules/attempt-storage/src';
+import type { OpenVideo, VideoLink } from '../../../../modules/video-intake/src/library-contract';
+import { canMeasureFinishes, measureFinishes, pickFinishBatch } from '../measure-finishes';
+
+const scanner = vi.hoisted(() => ({
+  endingNeedsCooling: vi.fn(() => false),
+  reserveEnding: vi.fn(() => 'reservation'),
+  cancelEnding: vi.fn(),
+  reviewOpenEnding: vi.fn<() => Promise<EndingReading>>(),
+}));
+const photos = vi.hoisted(() => ({
+  access: vi.fn(),
+  ask: vi.fn(),
+  link: vi.fn(),
+  look: vi.fn(),
+  open: vi.fn(),
+}));
+const picker = vi.hoisted(() => ({ pick: vi.fn(), release: vi.fn() }));
+const battery = vi.hoisted(() => ({ addBatteryStateListener: vi.fn(), getPowerStateAsync: vi.fn() }));
+vi.mock('expo-battery', () => ({ ...battery, BatteryState: { UNPLUGGED: 1 } }));
+vi.mock('../../../../modules/attempt-storage/src', () => ({ attemptStorage: scanner }));
+vi.mock('../../../../modules/video-intake/src', () => ({ videoIntake: picker }));
+vi.mock('../../../../modules/video-intake/src/library', async () => ({
+  ...(await import('../../../../modules/video-intake/src/library-contract')),
+  videoLibrary: photos,
+}));
+
+const version = { durationMs: 45000, width: 1080, height: 1920, edited: false, editedAtMs: null, bytes: null };
+const video = (id: string) => ({ link: ('ph://' + id) as VideoLink, version });
+const one = video('first');
+const two = video('second');
+const movie = { durationMs: 45000, uri: 'file:///IMG_private.mov', isCopy: false };
+const progress = vi.fn();
+const release = vi.fn();
+const remove = vi.fn();
+const here = (link: VideoLink) => [{ state: 'here', video: { link, version, takenMs: 83334333 } }];
+const run = (signal = new AbortController().signal) =>
+  measureFinishes({ requested: 3, videos: [one, two] }, 'attempts', signal, progress);
+
+beforeEach(() => {
+  photos.access.mockResolvedValue('limited');
+  picker.pick.mockResolvedValue({ job: 'job', items: [0, 1, 2, 3, 4].map((index) => ({ index })) });
+  photos.look.mockImplementation(async ([link]: VideoLink[]) => here(link));
+  photos.open.mockImplementation(() => ({ opened: Promise.resolve(movie), release }));
+  scanner.reviewOpenEnding.mockResolvedValue({});
+  battery.addBatteryStateListener.mockReturnValue({ remove });
+  battery.getPowerStateAsync.mockResolvedValue({ batteryLevel: 0.84, batteryState: 1 });
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.resetAllMocks();
+});
+
+it('keeps unique, trackable picks in order without retaining capture dates or the picker job', async () => {
+  expect(canMeasureFinishes()).toBe(true);
+  photos.link.mockResolvedValue([
+    { index: 4, video: { ...two, takenMs: 128 } },
+    { index: 2, video: one },
+    { index: 3, video: { ...video('edit'), version: { ...version, edited: true } } },
+    { index: 0, video: { ...one, takenMs: 3923 } },
+    { index: 1, reason: 'access' },
+  ]);
+  await expect(pickFinishBatch(new AbortController().signal)).resolves.toEqual({ requested: 5, videos: [one, two] });
+  expect(picker.pick).toHaveBeenCalledWith({ owner: 'finish-timings', limit: 50 });
+  expect(photos.link).toHaveBeenCalledWith('job', 'finish-timings');
+  expect(picker.release).toHaveBeenCalledWith('job');
+  expect(photos.open).not.toHaveBeenCalled();
+});
+
+it('ignores the permission selection and asks for a separate batch without saving chosen links', async () => {
+  photos.access.mockResolvedValueOnce('unasked');
+  photos.ask.mockResolvedValueOnce({ access: 'limited', chosen: [one] });
+  photos.link.mockResolvedValueOnce([{ index: 1, video: two }]);
+  await expect(pickFinishBatch(new AbortController().signal)).resolves.toEqual({ requested: 5, videos: [two] });
+  expect(photos.ask).toHaveBeenCalledExactlyOnceWith({ readChosen: false });
+});
+
+it('does not reopen prior videos, re-request denied access, or keep a failed job', async () => {
+  const { signal } = new AbortController();
+  photos.access.mockResolvedValueOnce('denied');
+  await expect(pickFinishBatch(signal)).resolves.toBe('access');
+  expect(picker.pick).not.toHaveBeenCalled();
+  expect(photos.ask).not.toHaveBeenCalled();
+  picker.pick.mockResolvedValueOnce(null);
+  await expect(pickFinishBatch(signal)).resolves.toBeNull();
+  photos.link.mockRejectedValueOnce(new Error('interrupted'));
+  await expect(pickFinishBatch(signal)).rejects.toThrow('interrupted');
+  expect(picker.release).toHaveBeenCalledExactlyOnceWith('job');
+});
+
+it('releases the picker after leaving during a selection', async () => {
+  const controller = new AbortController();
+  picker.pick.mockImplementationOnce(async () => {
+    controller.abort();
+    return { job: 'late', items: [{ index: 0 }] };
+  });
+  await expect(pickFinishBatch(controller.signal)).resolves.toBeNull();
+  expect(picker.release).toHaveBeenCalledWith('late');
+  expect(photos.link).not.toHaveBeenCalled();
+});
+
+it('times local Photos and the actual scanner separately and ignores group labels when ranking', async () => {
+  let clock = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => clock);
+  photos.open.mockImplementation(() => {
+    clock += 10;
+    return { opened: Promise.resolve(movie), release };
+  });
+  scanner.reviewOpenEnding
+    .mockImplementationOnce(async () => {
+      clock += 50;
+      return { anchorMs: 41000, rank: 0.58, mirrorSupport: 1 };
+    })
+    .mockResolvedValueOnce({ setupStartMs: 3000, setupDurationMs: 45000 });
+  battery.getPowerStateAsync.mockResolvedValueOnce({ batteryLevel: 0.87, batteryState: 1 });
+  const result = await run();
+  expect(photos.open.mock.calls).toEqual([
+    [one.link, { network: false }],
+    [two.link, { network: false }],
+  ]);
+  expect(scanner.reviewOpenEnding).toHaveBeenCalledWith('reservation', movie.uri);
+  expect(release).toHaveBeenCalledTimes(2);
+  expect(remove).toHaveBeenCalledOnce();
+  expect(progress.mock.calls).toEqual([[2], [3]]);
+  expect(result).toEqual({
+    group: 'attempts',
+    status: 'complete',
+    requested: 3,
+    skipped: 1,
+    elapsedMs: 70,
+    batteryDrop: 3,
+    samples: [
+      { priority: 'possible', loop: true, trim: false, crowded: false, durationMs: 45000, openMs: 10, scanMs: 50 },
+      { priority: 'manual', loop: false, trim: true, crowded: false, durationMs: 45000, openMs: 10, scanMs: 0 },
+    ],
+  });
+});
+
+it('counts both a withheld crowded ending and a safe replay separately from send suggestions', async () => {
+  scanner.reviewOpenEnding
+    .mockResolvedValueOnce({ reviewOnlyCrowded: 1 })
+    .mockResolvedValueOnce({ reviewOnlyStartMs: 37000 });
+  const { samples } = await run();
+  expect(samples).toMatchObject([
+    { priority: 'check', loop: false, crowded: true },
+    { priority: 'check', loop: true, crowded: true },
+  ]);
+});
+
+it('skips cloud and incompatible movies without ever passing them to Vision', async () => {
+  photos.open
+    .mockImplementationOnce(() => ({ opened: Promise.reject(new Error('cloud')), release }))
+    .mockImplementationOnce(() => ({ opened: Promise.resolve({ ...movie, durationMs: 44990 }), release }));
+  expect(await run()).toMatchObject({ skipped: 3, status: 'complete', samples: [] });
+  expect(scanner.reviewOpenEnding).not.toHaveBeenCalled();
+  expect(release).toHaveBeenCalledTimes(2);
+});
+
+it('discards same-length edits during the scan and does not open a revoked pick', async () => {
+  photos.look
+    .mockResolvedValueOnce(here(one.link))
+    .mockResolvedValueOnce([{ state: 'here', video: { ...one, version: { ...version, editedAtMs: 32 } } }])
+    .mockResolvedValueOnce([{ state: 'access' }]);
+  expect(await run()).toMatchObject({ status: 'complete', skipped: 3, samples: [] });
+  expect(photos.open).toHaveBeenCalledOnce();
+  expect(release).toHaveBeenCalledOnce();
+});
+
+it('cancels an opening immediately and exactly once when leaving', async () => {
+  const controller = new AbortController();
+  const waiting = Promise.withResolvers<OpenVideo>();
+  const started = Promise.withResolvers<void>();
+  photos.open.mockImplementationOnce(() => {
+    started.resolve();
+    return { opened: waiting.promise, release };
+  });
+  const pending = run(controller.signal);
+  await started.promise;
+  controller.abort();
+  expect(release).toHaveBeenCalledOnce();
+  waiting.resolve(movie);
+  expect(await pending).toMatchObject({ status: 'stopped', samples: [] });
+  expect(release).toHaveBeenCalledOnce();
+  expect(scanner.reserveEnding).not.toHaveBeenCalled();
+});
+
+it('cancels the exact reservation and retains the movie until the reader finishes', async () => {
+  const controller = new AbortController();
+  const waiting = Promise.withResolvers<EndingReading>();
+  const started = Promise.withResolvers<void>();
+  scanner.reviewOpenEnding.mockImplementationOnce(() => {
+    started.resolve();
+    return waiting.promise;
+  });
+  const pending = run(controller.signal);
+  await started.promise;
+  controller.abort();
+  expect(scanner.cancelEnding).toHaveBeenCalledExactlyOnceWith('reservation');
+  expect(release).not.toHaveBeenCalled();
+  waiting.resolve({ anchorMs: 23112, rank: 1 });
+  expect(await pending).toMatchObject({ status: 'stopped', samples: [], skipped: 1 });
+  expect(release).toHaveBeenCalledOnce();
+  expect(photos.open).toHaveBeenCalledOnce();
+  expect(progress).not.toHaveBeenCalled();
+});
+
+it('stops before opening when hot and discards a partial optional scan when heat rises', async () => {
+  scanner.endingNeedsCooling.mockReturnValueOnce(true);
+  expect(await run()).toMatchObject({ status: 'cooling', samples: [] });
+  expect(photos.open).not.toHaveBeenCalled();
+  scanner.endingNeedsCooling.mockReturnValueOnce(false).mockReturnValueOnce(true);
+  expect(await run()).toMatchObject({ status: 'cooling', samples: [] });
+  expect(release).toHaveBeenCalledOnce();
+});
+
+it('keeps completed calls separate from interrupted, cooling or failed calls', async () => {
+  scanner.reviewOpenEnding.mockResolvedValueOnce({}).mockResolvedValueOnce({ unavailable: 1 });
+  expect(await run()).toMatchObject({ status: 'interrupted', samples: [{ priority: 'manual' }] });
+  scanner.reviewOpenEnding.mockResolvedValueOnce({ cooling: 1, unavailable: 1 });
+  expect(await run()).toMatchObject({ status: 'cooling', samples: [] });
+  scanner.reviewOpenEnding.mockRejectedValueOnce(new Error(movie.uri));
+  expect(await run()).toMatchObject({ status: 'interrupted', samples: [] });
+  expect(release).toHaveBeenCalledTimes(4);
+});
+
+it('omits battery estimates across charger changes or missing readings', async () => {
+  scanner.reviewOpenEnding.mockImplementationOnce(async () => {
+    const [listener] = battery.addBatteryStateListener.mock.calls[0];
+    listener({ batteryState: 2 });
+    listener({ batteryState: 1 });
+    return {};
+  });
+  expect((await run()).batteryDrop).toBeUndefined();
+  battery.getPowerStateAsync.mockRejectedValueOnce(new Error('unknown'));
+  expect((await run()).batteryDrop).toBeUndefined();
+  battery.addBatteryStateListener.mockImplementationOnce(() => {
+    throw new Error('unavailable');
+  });
+  expect((await run()).batteryDrop).toBeUndefined();
+  expect(remove).toHaveBeenCalledTimes(2);
+});

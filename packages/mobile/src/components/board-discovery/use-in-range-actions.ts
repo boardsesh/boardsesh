@@ -16,7 +16,7 @@ import { setPendingBoardRecognition } from '../../lib/boards/pending-board-recog
 import type { FirstBoardPath } from '../../lib/onboarding/first-board-picker-analytics';
 import { openAppSettings } from '../../lib/open-app-settings';
 import { addBoardRoute } from './add-board-route';
-import { useGymFinderV2 } from '../../lib/gym-map/use-gym-finder-v2';
+import { useFullScreenGymMap } from '../../lib/gym-map/use-full-screen-gym-map';
 import { turnOnBluetooth, watchBluetoothPoweredOn } from './bluetooth-radio';
 import type { UnnamedInRangeRow } from './picker-top-view';
 import { builderSerialForRow } from './quickstart-scan-rows';
@@ -66,7 +66,7 @@ export function useInRangeActions({
   wizardEnabled: boolean;
 }): InRangeActions {
   const { start, stop, listenedLongEnough, retryLookup, lookup } = scan;
-  const fullScreenMap = useGymFinderV2();
+  const fullScreenMap = useFullScreenGymMap();
   const startRef = useRef(start);
   startRef.current = start;
 

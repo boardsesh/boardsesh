@@ -75,6 +75,10 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
     return this.connection.attempts;
   }
 
+  getIosFirstConnectDiagnostics() {
+    return this.connection.firstConnect;
+  }
+
   getLastConnectRetrySucceeded() {
     return this.connection.retrySucceeded;
   }
@@ -84,11 +88,7 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
   // Transport diagnostics of the most recently settled write (#3230): the
   // resolved value on success, the native module's stash after a reject.
   private lastWriteDiagnostics: BleWriteDiagnostics | null = null;
-  // Diagnostics of the most recent failed connect (#3480): the services the
-  // board actually exposed, fetched from the native module's stash after a
-  // rejected connect (an Expo reject can't carry them). Held until the next
-  // connect attempt so both the failure analytics event and the Sentry report
-  // can read it.
+  // Keep services from the native failure stash for analytics and Sentry until the next connect (#3480).
   private lastConnectDiagnostics: BleConnectDiagnostics | null = null;
   // Accepted for signature symmetry with RNBleAdapter, deliberately NOT acted
   // on in JS: a native write's type is decided in Swift
