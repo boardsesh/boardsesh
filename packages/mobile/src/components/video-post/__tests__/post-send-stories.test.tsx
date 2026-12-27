@@ -102,6 +102,7 @@ describe('the stories of Post', () => {
     const found = registry.find(({ id }) => id === 'post-send--long-send');
     render(<>{found?.story.render({ onReady: () => {}, onError: () => {} })}</>);
     const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    tap('double tap: post-end');
     tap('End, 0.1 seconds earlier');
     expect(
       screen.getByText('This post skips 14 seconds at the start and 0.1 seconds at the end of your saved clip.'),

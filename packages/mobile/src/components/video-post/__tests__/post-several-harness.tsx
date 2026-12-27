@@ -102,7 +102,6 @@ vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => phone.c
 vi.mock('../../../../modules/video-cut/src', () => ({
   isVideoCutAvailable: () => true,
   isVideoEditAvailable: () => true,
-  isVideoZoomAvailable: () => true,
 }));
 vi.mock('../../../lib/attempts/use-archive', () => ({
   useArchive: () => archive,

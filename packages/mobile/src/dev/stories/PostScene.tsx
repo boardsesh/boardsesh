@@ -9,7 +9,6 @@ import {
   mostZoomOf,
   withCropFor,
   withLayout,
-  type CropTools,
   type VideoLayout,
 } from '@boardsesh/video-edit';
 import { climbLine } from '../../components/video-compare/climb-line';
@@ -30,7 +29,6 @@ import { useStoryPhotos } from './use-story-photos';
 const noop = () => {};
 const [LOG] = CLIMB_LOGS;
 const UPRIGHT = { width: 1080, height: 1920 };
-const TOOLS: CropTools = { canCrop: true, canZoom: true };
 
 export const NEW_LOG_PLACE = { on: { kind: 'new', angle: 40, climbedAt: LOG.climbed_at } } as const;
 
@@ -40,7 +38,6 @@ export type PostSceneProps = {
   /** The part they kept of a private video, when it is longer than a post. */
   saved?: { startMs: number; endMs: number };
   layout?: VideoLayout;
-  tools?: CropTools;
   /** It opens in Crop, like a video that was filmed sideways. */
   startsInCrop?: boolean;
   place?: Partial<Pick<PostSendViewProps['place'], 'on' | 'board' | 'onPress'>>;
@@ -52,6 +49,7 @@ export type PostSceneProps = {
   problem?: string | null;
   canPost?: boolean;
   notes?: ReactNode;
+  opensOn?: PostSendViewProps['opensOn'];
 };
 
 /** Post with a made-up video. Trim, sound, crop and the new log work here the way they do on the real screen. */
@@ -60,7 +58,6 @@ export function PostScene({
   clipMs = 20_000,
   saved,
   layout,
-  tools = TOOLS,
   startsInCrop = false,
   place,
   who = 'post.everyone',
@@ -69,6 +66,7 @@ export function PostScene({
   problem,
   canPost = true,
   notes,
+  opensOn,
   onReady,
   onError,
 }: PostSceneProps & StoryRenderControls) {
@@ -77,7 +75,7 @@ export function PostScene({
   const photos = useStoryPhotos(onError);
   const [opened] = useState(() => {
     const trim = saved ? { startMs: Math.max(saved.startMs, saved.endMs - LONGEST_MS), endMs: saved.endMs } : null;
-    return withCropFor({ ...defaultEdit(clipMs), ...(trim && { trim }), ...(layout && { layout }) }, clip, tools);
+    return withCropFor({ ...defaultEdit(clipMs), ...(trim && { trim }), ...(layout && { layout }) }, clip);
   });
   const editor = useVideoEdit(clipMs, noop, undefined, opened);
   const playhead = useSharedValue(clipMs / 3);
@@ -89,13 +87,15 @@ export function PostScene({
   }
   const { edit, change } = editor;
   const aspect = clip.width / clip.height;
+  const playback = { isPlaying: false, canPlay: true, playhead, toggle: noop, look: noop, showCard: noop };
   const footage = <StoryFootage photos={photos} shot={1} onDisplay={onReady} onError={onError} />;
   if (isCropping) {
     return (
       <CropView
         aspect={aspect}
         first={cropOf(edit, aspect)}
-        mostZoom={mostZoomOf(clip, tools)}
+        mostZoom={mostZoomOf(clip)}
+        playback={playback}
         onCancel={() => setCropping(false)}
         onDone={(crop) => {
           change((now) => withLayout(now, aspect, crop), 'crop');
@@ -135,7 +135,7 @@ export function PostScene({
       step={index === undefined ? null : { index, total, onLeaveOut: noop }}
       clipMs={clipMs}
       editor={editor}
-      playback={{ isPlaying: false, canPlay: true, playhead, toggle: noop, look: noop, showCard: noop }}
+      playback={playback}
       video={
         <VideoFrame aspect={aspect} crop={isCropped(edit, aspect) ? cropOf(edit, aspect) : null}>
           {footage}
@@ -153,7 +153,8 @@ export function PostScene({
           {notes}
         </>
       }
-      onCrop={tools.canCrop ? () => setCropping(true) : null}
+      onCrop={() => setCropping(true)}
+      opensOn={opensOn}
       leading={{ kind: index !== undefined && index > 1 ? 'back' : 'cancel', onPress: noop }}
       onward={{ ...onward(), disabled: !canPost, onPress: noop }}
     />

@@ -717,7 +717,6 @@
   "attemptPage": {
     "notPosted": "Sin publicar",
     "onlyYou": "Solo tú puedes ver esto",
-    "edit": "Editar",
     "all": "Todos tus vídeos",
     "end": "Ese era el último",
     "noneNext": "No hay vídeos en la siguiente parte de tu logbook",
@@ -1149,6 +1148,9 @@
     "title": "Encuadrar",
     "hint": "Arrastra para mover, pellizca para ampliar",
     "hintMove": "Arrastra para mover",
+    "hintWhole": "Toca dos veces para llenar el encuadre",
+    "across": "A un {{percent}} % de la izquierda",
+    "down": "A un {{percent}} % de la parte de arriba",
     "closer": "Ampliar",
     "wider": "Reducir"
   }

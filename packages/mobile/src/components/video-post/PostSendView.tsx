@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import type { TrimHandle } from '@boardsesh/video-edit';
 import { spacing } from '../../theme/tokens';
 import { InlineSheetError } from '../InlineSheetError';
 import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
@@ -15,6 +16,7 @@ import { NewLogStatus, NewLogTries, type NewLogFormProps } from './NewLogForm';
 import { PostPage } from './PostPage';
 import { SoundButton, TrimTools } from './TrimTools';
 import type { MakingCopy } from './use-smaller-copy';
+import { useTrimTouch } from './use-trim-touch';
 import type { VideoEditor } from './use-video-edit';
 
 export type PostStepOf = { index: number; total: number; onLeaveOut: () => void };
@@ -41,8 +43,10 @@ export type PostSendViewProps = {
   problem?: string | null;
   /** What to know about this video, under everything else. */
   notes?: ReactNode;
-  /** Null when all of the video is posted, or when this build can't crop. */
+  /** Null when there is nothing to crop: an upright video without the pixels for a zoom. */
   onCrop: (() => void) | null;
+  /** The handle whose small steps are there from the start. */
+  opensOn?: TrimHandle;
   /** Back for the second of several. While a copy is being made it stops that. */
   leading: Pick<SheetTopBarLeading, 'kind' | 'onPress' | 'disabled'>;
   /** Post, Next, or Post for all of them on the last one. */
@@ -66,10 +70,12 @@ export function PostSendView({
   problem = null,
   notes,
   onCrop,
+  opensOn,
   leading,
   onward,
 }: PostSendViewProps) {
   const { t } = useTranslation('video');
+  const touch = useTrimTouch(playback.isPlaying, opensOn);
   return (
     <PostPage
       bar={{
@@ -92,8 +98,14 @@ export function PostSendView({
       isHeld={isPosting}
     >
       <View style={styles.video}>{video}</View>
-      <TrimTools clipMs={clipMs} editor={editor} playback={playback} stills={stills}>
-        <SoundButton editor={editor} />
+      <TrimTools
+        clipMs={clipMs}
+        editor={editor}
+        playback={playback}
+        touch={touch}
+        stills={stills}
+        sound={<SoundButton editor={editor} />}
+      >
         {onCrop ? <EditPill icon="crop" words={t('crop.title')} onPress={onCrop} /> : null}
       </TrimTools>
       <InsetGroupedList separatorInset="gutter">
@@ -113,6 +125,6 @@ export function PostSendView({
 
 const styles = StyleSheet.create({
   // Takes the room the rest leaves, and scrolls away with it when that is too little to see anything.
-  video: { flexGrow: 1, flexShrink: 0, flexBasis: 240 },
+  video: { flexGrow: 1, flexShrink: 0, flexBasis: 240, minHeight: 240 },
   problem: { paddingHorizontal: spacing[4] },
 });

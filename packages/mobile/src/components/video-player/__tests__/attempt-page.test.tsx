@@ -36,7 +36,7 @@ const buttons = (index: number) =>
     .map((each) => each.getAttribute('aria-label') ?? each.textContent);
 /** The one on the rail, which comes after its twin in ⋯. */
 const edit = async () => {
-  const button = on(0).getAllByRole('button', { name: 'Edit' }).at(-1);
+  const button = on(0).getAllByRole('button', { name: 'Trim and crop' }).at(-1);
   fireEvent.click(button ?? document.body);
   await settled();
   await settled();
@@ -81,7 +81,7 @@ describe('the page of an attempt', () => {
     for (const word of ['Like', 'Comments', 'Share link', 'Follow', 'Climb later', 'Compare', 'Report', 'Save to']) {
       expect(all).not.toContain(word);
     }
-    expect(all).toContain('Edit');
+    expect(all).toContain('Trim and crop');
   });
 
   it('tells the server nothing: no links, no likes and no watch history', async () => {
@@ -148,9 +148,9 @@ describe('the page of an attempt', () => {
     const opened: string[] = [];
     await openPlayer([has('one')], { seeAttempts: () => opened.push('my attempts') });
     await starts('one');
-    const inMenu = ['Edit', 'Mark as send', 'Share to Instagram', 'All your videos', 'Delete from library'];
+    const inMenu = ['Trim and crop', 'Mark as send', 'Share to Instagram', 'All your videos', 'Delete from library'];
     // Edit is on the rail as well.
-    expect(buttons(0).filter((name) => inMenu.includes(name ?? ''))).toEqual([...inMenu, 'Edit']);
+    expect(buttons(0).filter((name) => inMenu.includes(name ?? ''))).toEqual([...inMenu, 'Trim and crop']);
     press('All your videos');
     await settled();
     expect(opened).toEqual(['my attempts']);
@@ -465,18 +465,18 @@ describe('an attempt that is not on this phone', () => {
     expect(newest(fileOf('far')).playing).toBe(true);
   });
 
-  it('says what is wrong on the page, with ✕ and ⋯ still there and no Edit', async () => {
+  it('says what is wrong on the page, with ✕ and ⋯ still there and no Trim and crop', async () => {
     await openPlayer([has('one', { local: true })]);
     await fails('one', 'unreadable');
     expect(buttons(0)).toContain('Try again');
     expect(buttons(0)).toContain('Close');
     expect(buttons(0)).toContain('All your videos');
-    expect(buttons(0)).not.toContain('Edit');
+    expect(buttons(0)).not.toContain('Trim and crop');
     press('Try again');
     await settled();
     await starts('one');
     expect(newest(fileOf('one')).playing).toBe(true);
-    expect(buttons(0)).toContain('Edit');
+    expect(buttons(0)).toContain('Trim and crop');
   });
 });
 
