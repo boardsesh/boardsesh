@@ -64,6 +64,6 @@ it('says of another try when it was filmed, or that nobody knows', () => {
   const tries = screen.getAllByRole('listitem').map((each) => each.textContent ?? '');
   expect(tries).toHaveLength(2);
   expect(tries[0]).toContain(attemptDate(recordedAt, 'en-US'));
-  expect(tries[1]).toContain('Recording time unknown');
+  expect(tries[1]).toContain('Filmed time unknown');
   expect(tries[1]).not.toContain('2026');
 });
