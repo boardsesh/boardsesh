@@ -7,6 +7,7 @@ import type { AttemptQuery } from '../../lib/attempts/types';
 import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
 import { useTheme } from '../../providers/theme-provider';
 import { cardCorners, spacing } from '../../theme/tokens';
+import { CardActionRow, type CardAction } from '../CardActionRow';
 import { Text } from '../Text';
 import { TextAction } from '../TextAction';
 import { isLargeText } from './review-metrics';
@@ -81,6 +82,13 @@ export function CloudLineView({ stage, onGet, onCancel }: ViewProps) {
   const { words, get, canCancel } = useLineWords(stage);
   // Beside large words an action leaves them a column a few letters wide, so it goes under them.
   const isLarge = isLargeText(useWindowDimensions().fontScale);
+  const fetching: CardAction | null = get
+    ? { title: get, onPress: onGet, variant: 'text', testID: 'cloud-line-get' }
+    : null;
+  const stopping: CardAction | null = canCancel
+    ? { title: common('actions.cancel'), onPress: onCancel, variant: 'text', testID: 'cloud-line-cancel' }
+    : null;
+  const first = fetching ?? stopping;
   return (
     <View style={styles.gutter}>
       <View
@@ -90,12 +98,16 @@ export function CloudLineView({ stage, onGet, onCancel }: ViewProps) {
         <Text variant="subheadline" numeric color={systemColors.label} style={isLarge ? undefined : styles.words}>
           {words}
         </Text>
-        <View style={styles.actions}>
-          {get ? <TextAction label={get} onPress={onGet} testID="cloud-line-get" /> : null}
-          {canCancel ? (
-            <TextAction label={common('actions.cancel')} onPress={onCancel} testID="cloud-line-cancel" />
-          ) : null}
-        </View>
+        {isLarge && first ? (
+          <CardActionRow primary={first} secondary={(fetching && stopping) ?? undefined} />
+        ) : (
+          <View style={styles.actions}>
+            {get ? <TextAction label={get} onPress={onGet} testID="cloud-line-get" /> : null}
+            {canCancel ? (
+              <TextAction label={common('actions.cancel')} onPress={onCancel} testID="cloud-line-cancel" />
+            ) : null}
+          </View>
+        )}
       </View>
     </View>
   );

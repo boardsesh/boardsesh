@@ -60,6 +60,9 @@ vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => phone.c
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
 vi.mock('../../../theme/tokens', () => ({ cardCorners: {}, spacing: {} }));
 vi.mock('../../Text', () => ({ Text: ({ children }: { children?: ReactNode }) => <p>{children}</p> }));
+vi.mock('../../CardActionRow', () => ({
+  CardActionRow: ({ primary }: { primary: { title: string } }) => <p data-testid="card-actions">{primary.title}</p>,
+}));
 vi.mock('../../TextAction', () => ({
   TextAction: ({ label, onPress }: { label: string; onPress: () => void }) => (
     <button onClick={onPress}>{label}</button>
@@ -126,6 +129,8 @@ describe('the line about iCloud over a list', () => {
     render(<CloudLineView stage={{ kind: 'idle', count: 2 }} onGet={() => {}} onCancel={() => {}} />);
     const style = screen.getByTestId('cloud-line').getAttribute('data-style') ?? '';
     expect(style.includes('"flexDirection":"column"')).toBe(isStacked);
+    // From there the shared card row draws the buttons.
+    expect(screen.queryByTestId('card-actions') !== null).toBe(isStacked);
   });
 
   it('counts the videos that are only there, one question at a time and never over the network', async () => {
