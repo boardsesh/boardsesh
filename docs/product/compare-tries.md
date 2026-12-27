@@ -141,15 +141,17 @@ and **More…**, the phone's own share sheet. It is not in the Line up step, nor
 - **Whose video is in it decides** (`isOwnPair`): `other.kind` has to be `try`. With anybody else in it, the button
   stays and a dialog says whose video it is, because a missing button looks like a bug. A video of your own that
   you posted here is stored as a try, so it can be shared. A record that says nothing we know counts as somebody
-  else's. A picked file is whatever they picked: we can't tell a saved reel among two picked "tries".
+  else's. **Known limit**: a video that is picked from Photos, or shared into Boardsesh from another app, counts as
+  their own. We can't tell a saved reel from a try.
 - **What you see is what you share**: Split or Ghost, crops, flips, the ghost's place and visibility, and the waits
   at the moves. It is the whole shared clock at normal speed, without sound. The loop and the speed stay out of it.
-  Longer than 3 minutes is refused, and Reels takes 3 to 60 seconds from here.
+  Longer than 3 minutes is refused, and Reels takes 3 to 60 seconds and 45 MB from here.
 - **1080 × 1920.** Split keeps the shape of the stage on an iPhone, with the climb above it and the names below.
   Ghost fills the frame in the shape of the other video. `export-plan.ts` works all of it out, so it can change
   over the air.
 - **The mark** is the word Boardsesh with the climber's Instagram handle under it, when their profile has one. It
-  is only on comparisons. It jumps between the corners of the stage every 4 seconds, and stays out of the middle
+  is only on comparisons. A link to a post or a reel on their profile is not a handle (`markHandle`), and neither is
+  the profile while it loads: a share before that has the word alone, and the next one is made again with the handle. It jumps between the corners of the stage every 4 seconds, and stays out of the middle
   third and the black bands. It is one picture in many timed layers.
 - **The players let go of their videos** while it is made, because the phone needs its decoders. They come back
   where they were. Cancel, closing the page and signing out all stop it and leave no file.

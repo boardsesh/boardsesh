@@ -6,7 +6,8 @@ import { canSaveVideo, composePair, saveVideo } from '../../../modules/video-cut
 import { isAuthCredentialGenerationCurrent, subscribeAuthCredentialGenerationChanges } from '../../lib/auth-store';
 import { openReelVideo } from '../../lib/instagram-share';
 import { releaseClip } from '../../lib/temporary-share-image';
-import { keepSharedVideo, sharedVideoUri } from '../../lib/video-compare/comparison-store';
+import { isOwnPair, type Comparison } from '../../lib/video-compare/comparison';
+import { keepSharedVideo, sharedVideoSize, sharedVideoUri } from '../../lib/video-compare/comparison-store';
 import { takePicture } from '../../lib/video-edit/exporter';
 import { matchesCutLength } from '../../lib/video-post/smaller-copy';
 import { saveVideo as openShareSheet } from '../video-player/use-share-video';
@@ -18,6 +19,7 @@ export const phoneTools = {
   composePair,
   takePicture,
   kept: sharedVideoUri,
+  sizeOf: sharedVideoSize,
   keep: keepSharedVideo,
   discard: (uri: string, generation: number) => releaseClip(uri, generation, false),
   saveVideo,
@@ -29,7 +31,7 @@ export type ShareTools = typeof phoneTools;
 export type StandingPictures = Record<PlannedPicture, RefObject<ViewInstance | null>>;
 
 type SharedVideoRequest = {
-  id: string;
+  comparison: Pick<Comparison, 'id' | 'other'>;
   look: string;
   plan: ExportPlan;
   sources: Record<Side, string>;
@@ -44,9 +46,12 @@ const PICTURE_WIDTH: Record<PlannedPicture, number> = { words: CANVAS.width, mar
 
 /** Makes the video of a comparison and keeps it with that comparison. Leaves nothing else behind, however it ends. */
 export async function makeSharedVideo(
-  { id, look, plan, sources, pictures, generation, signal, onProgress }: SharedVideoRequest,
+  { comparison, look, plan, sources, pictures, generation, signal, onProgress }: SharedVideoRequest,
   tools: ShareTools,
 ): Promise<string> {
+  if (!isOwnPair(comparison)) {
+    throw new VideoCutError('ERR_SOURCE', 'A comparison with somebody else in it stays on this phone');
+  }
   const stopping = new AbortController();
   const stop = () => stopping.abort();
   signal.addEventListener('abort', stop);
@@ -81,7 +86,7 @@ export async function makeSharedVideo(
       if (made.bytes <= 0 || !matchesCutLength(made.seconds * 1000, plan.seconds * 1000)) {
         throw new VideoCutError('ERR_CUT', 'The finished video is not as long as the comparison');
       }
-      return tools.keep(id, look, made.uri);
+      return tools.keep(comparison.id, look, made.uri);
     } catch (error) {
       tools.discard(made.uri, generation);
       throw error;

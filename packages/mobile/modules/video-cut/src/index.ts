@@ -222,8 +222,13 @@ function checkEdit(frame: VideoFrame | undefined, layers: readonly VideoLayerIma
       throw new VideoCutError('ERR_FRAME', 'The zoom starts at 1');
     }
   }
-  if (layers.length > MAX_LAYERS) {
-    throw new VideoCutError('ERR_LAYER', `A video can have ${MAX_LAYERS} layers, not ${layers.length}`);
+  checkLayers(layers, MAX_LAYERS);
+}
+
+/** The same for the pictures alone, of which a phone takes only so many. */
+export function checkLayers(layers: readonly VideoLayerImage[], most: number): void {
+  if (layers.length > most) {
+    throw new VideoCutError('ERR_LAYER', `A video can have ${most} layers, not ${layers.length}`);
   }
   layers.forEach(({ centerX, centerY, width, rotationDegrees, startSeconds, endSeconds }, index) => {
     const isPlaced = [centerX, centerY, width, rotationDegrees, startSeconds].every(Number.isFinite) && width > 0;

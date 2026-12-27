@@ -6,9 +6,10 @@ import { isTooLongToExport, type Side } from '@boardsesh/video-compare';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { reportHandledError } from '../../lib/error-reporting';
 import { openAppSettings } from '../../lib/open-app-settings';
-import type { Comparison } from '../../lib/video-compare/comparison';
+import { isOwnPair, type Comparison } from '../../lib/video-compare/comparison';
 import { isPhoneFull } from '../../lib/video-post/cut-again';
 import { isTooLongForReels, isTooShortForReels } from '../../lib/video-post/reel-plan';
+import { COPY_MAX_BYTES } from '../../lib/video-post/smaller-copy';
 import { useChoose } from '../../providers/dialog-provider';
 import type { ShownPair } from './CompareTogether';
 import { areStacked, exportPlan, lookOf, type ExportPlan, type ExportWords } from './export-plan';
@@ -103,7 +104,9 @@ export function useShareComparison({
         if (destination === 'more') {
           await tools.openShareSheet(uri);
         } else if (destination === 'reel') {
-          if ((await tools.openReel(uri)) === 'unavailable') {
+          if (tools.sizeOf(uri) > COPY_MAX_BYTES) {
+            await say(t('compareShare.tooLargeForReelsTitle'), t('compareShare.tooLargeForReelsBody'));
+          } else if ((await tools.openReel(uri)) === 'unavailable') {
             await say(t('reel.unopened'));
           }
         } else if ((await tools.saveVideo(uri)) === 'saved') {
@@ -140,7 +143,8 @@ export function useShareComparison({
   const pick = useCallback(
     async (destination: ShareDestination, handle: string | null) => {
       const pair = shown.current;
-      if (!pair) {
+      // The button never gets here with somebody else in it. This is the last word on it.
+      if (!pair || !isOwnPair(comparison)) {
         return;
       }
       pair.pause();
@@ -198,7 +202,7 @@ export function useShareComparison({
       try {
         uri = await makeSharedVideo(
           {
-            id: comparison.id,
+            comparison,
             look,
             plan,
             sources,
@@ -232,7 +236,7 @@ export function useShareComparison({
       over();
       await handOver(uri, destination);
     },
-    [making, comparison.id, sources, generation, tools, say, askAgain, handOver, make, t],
+    [making, comparison, sources, generation, tools, say, askAgain, handOver, make, t],
   );
   const stop = useCallback(() => {
     running.current?.abort();

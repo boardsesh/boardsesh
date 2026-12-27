@@ -56,12 +56,16 @@ vi.mock('../../../providers/dialog-provider', () => {
 // The real tools of the phone. This test brings its own.
 vi.mock('../../../lib/instagram-share', () => ({ openReelVideo: vi.fn() }));
 vi.mock('../../../lib/temporary-share-image', () => ({ releaseClip: vi.fn() }));
-vi.mock('../../../lib/video-compare/comparison-store', () => ({ keepSharedVideo: vi.fn(), sharedVideoUri: vi.fn() }));
+vi.mock('../../../lib/video-compare/comparison-store', () => ({
+  keepSharedVideo: vi.fn(),
+  sharedVideoSize: vi.fn(),
+  sharedVideoUri: vi.fn(),
+}));
 vi.mock('../../../lib/video-edit/exporter', () => ({ takePicture: vi.fn() }));
 vi.mock('../../video-player/use-share-video', () => ({ saveVideo: vi.fn() }));
 
 import { VideoCutError } from '../../../../modules/video-cut/src';
-import type { ShareTools } from '../make-shared-video';
+import { makeSharedVideo, type ShareTools } from '../make-shared-video';
 import { useShareComparison } from '../use-share-comparison';
 
 const OWN = comparison({ other: { kind: 'try' } });
@@ -90,6 +94,7 @@ function createPhone() {
         }),
     ),
     kept: (id: string, look: string) => kept.get(`${id} ${look}`) ?? null,
+    sizeOf: vi.fn(() => 10),
     keep: vi.fn((id: string, look: string, _uri: string) => {
       kept.set(`${id} ${look}`, 'kept');
       return 'kept';
@@ -174,6 +179,49 @@ describe('sharing a comparison', () => {
     expect(phone.tools.composePair).toHaveBeenCalledTimes(1);
     expect(phone.tools.openReel).toHaveBeenCalledWith('kept');
     expect(phone.tools.openShareSheet).toHaveBeenCalledWith('kept');
+  });
+
+  it('makes it again once their handle is known', async () => {
+    const view = show();
+    for (const handle of [null, 'sam', 'sam']) {
+      await act(async () => void view.result.current.pick('more', handle));
+      await standing(view);
+      phone.settle.finish();
+      await flush();
+    }
+    expect(phone.tools.composePair).toHaveBeenCalledTimes(2);
+    expect(phone.tools.openShareSheet).toHaveBeenCalledTimes(3);
+  });
+
+  it('never makes or hands over one with somebody else in it, whatever asks for it', async () => {
+    const theirs = comparison({ other: { kind: 'climber', name: 'Ada', reel: null, video: 'theirs' } });
+    const view = show(theirs);
+    await pick(view, 'more');
+    expect(view.result.current.making).toBeNull();
+    const own = show();
+    await act(async () => void own.result.current.pick('more', null));
+    const { plan, look } = own.result.current.making ?? {};
+    if (!plan || !look) {
+      throw new Error('Nothing planned');
+    }
+    const signal = new AbortController().signal;
+    const request = { look, plan, sources: SOURCES, pictures: PICTURES, generation: 1, signal, onProgress: () => {} };
+    await expect(makeSharedVideo({ ...request, comparison: theirs }, phone.tools)).rejects.toMatchObject({
+      code: 'ERR_SOURCE',
+    });
+    expect(phone.tools.takePicture).not.toHaveBeenCalled();
+    expect(phone.tools.composePair).not.toHaveBeenCalled();
+    expect(phone.tools.openShareSheet).not.toHaveBeenCalled();
+  });
+
+  it('keeps one from Reels that came out too large', async () => {
+    phone.tools.sizeOf.mockReturnValue(45_000_001);
+    const view = show();
+    await pick(view, 'reel');
+    phone.settle.finish();
+    await flush();
+    expect(phone.tools.openReel).not.toHaveBeenCalled();
+    expect(app.asked).toEqual(['compareShare.tooLargeForReelsTitle']);
   });
 
   it('stops at once, and can start over right away', async () => {

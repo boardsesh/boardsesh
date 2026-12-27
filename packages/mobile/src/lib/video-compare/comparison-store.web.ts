@@ -17,6 +17,7 @@ export const onComparisonsChange = (_listener: () => void) => () => {};
 export const comparedVideosSize = (_comparisons: readonly Comparison[]) => 0;
 export const videoUri = (): string | null => null;
 export const sharedVideoUri = (_id: string, _look: string): string | null => null;
+export const sharedVideoSize = (_uri: string) => 0;
 export function keepSharedVideo(_id: string, _look: string, _uri: string): string {
   throw new Error('Sharing a comparison needs the phone app');
 }

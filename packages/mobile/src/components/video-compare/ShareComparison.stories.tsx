@@ -70,6 +70,7 @@ const fakeTools = (ending: Ending): ShareTools => ({
     return { uri: SOURCES.a, seconds, width, height, bytes: 1 };
   },
   kept: () => null,
+  sizeOf: () => 1,
   keep: (_id, _look, uri) => uri,
   saveVideo: async () => 'saved',
   openReel: async () => 'unavailable',

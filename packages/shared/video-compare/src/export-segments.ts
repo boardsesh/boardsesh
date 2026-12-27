@@ -32,9 +32,14 @@ function partsOf(leg: Leg, side: Side): ExportSegment[] {
   ];
 }
 
-/** One stretch where nothing changes at the seam: two waits on one frame, or climbing on past a move. */
+/**
+ * One stretch where nothing changes at the seam: two waits on one frame, or climbing on past a move. Waits too short to
+ * show are left out before this. Climbing on past many of those would get later and later than the clock, so a new
+ * stretch starts as soon as they add up to something.
+ */
 function joined(before: ExportSegment, next: ExportSegment): ExportSegment | null {
-  return isHold(before) === isHold(next) && isSameFrame(before.to, next.from)
+  const isOnTime = isHold(before) || isSameFrame(next.at - before.at, next.from - before.from);
+  return isHold(before) === isHold(next) && isSameFrame(before.to, next.from) && isOnTime
     ? { ...before, seconds: before.seconds + next.seconds, to: isHold(before) ? before.to : next.to }
     : null;
 }

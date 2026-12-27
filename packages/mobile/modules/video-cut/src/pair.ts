@@ -1,5 +1,6 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import {
+  checkLayers,
   isVideoEditAvailable,
   toVideoCutError,
   VideoCutError,
@@ -10,56 +11,82 @@ import {
 
 // Two videos drawn into one. No build has the native half yet: docs/product/compare-export-native.md says what
 // it has to do. It is a plain compositor. Moves, Split and Ghost are worked out before it is called.
+//
+// The finished video has N = max(1, round(seconds * 30)) frames, and frame n is shown at n / 30. Everything about it
+// is worked out for that moment.
 
-/** Shares of a width and a height from the top left, 0 to 1. */
+/**
+ * Shares of a width and a height from the top left, 0 to 1. The edges are not snapped to whole pixels. A platform
+ * that has to snap rounds the four edges, and never the width and the height.
+ */
 export type PairRect = { left: number; top: number; width: number; height: number };
 
 /**
- * One stretch of one video, in seconds. `at` and `seconds` are on the clock of the finished video, `from` and
- * `to` in the source file, from its first frame. `from === to` holds the frame that is on screen at that moment.
- * Otherwise it plays at normal speed: `to - from` is `seconds`, give or take 2 ms.
+ * One stretch of one video, in seconds. `at` and `seconds` are on the clock of the finished video: it covers
+ * `at` up to, and not including, `at + seconds`. The last one also takes every moment after it.
+ *
+ * `from` and `to` are presentation times of the source, the ones that a player reports, so a video track that starts
+ * late counts from the start of the file and not from its first frame. A moment before the first frame shows that
+ * first frame, one after the last frame shows the last.
+ *
+ * The source time at a moment t is `min(to, from + (t - at))`, and what shows is the frame with the largest
+ * presentation time that is not later than that plus 1 ms.
+ *
+ * - `from < to` plays at normal speed: `to - from` is `seconds`, give or take 2 ms.
+ * - `from === to` is a hold. Its first output frame moves on to the frame at `from`, which can be later than the last
+ *   one that played. After that nothing is read until the next segment.
+ * - `from > to` is refused.
  */
 export type PairSegment = { at: number; seconds: number; from: number; to: number };
 
 /**
- * How a video lies on the canvas at a moment of the finished one. Everything glides in a straight line from one
- * keyframe to the next. The first also counts before it, the last after it.
+ * How a video lies on the canvas at a moment of the finished one. All six numbers go in a straight line from one
+ * keyframe to the next, and stand still before the first and after the last. With two at the same `at`, the later
+ * one in the list counts from that moment on.
  */
 export type PairKeyframe = {
   at: number;
-  /** 0 is not there, 1 hides what is below. */
+  /** 0 to 1: 0 is not there, 1 hides what is below. */
   opacity: number;
   /** How far the middle of `frame` is moved: `x` in shares of the canvas width, `y` of its height. */
   x: number;
   y: number;
-  /** Around the middle of `frame`, 1 is as it is. */
+  /** Around the middle of `frame`. More than 0, and 1 is as it is. */
   scale: number;
-  /** Degrees clockwise, around the middle of `frame`. */
+  /** Degrees clockwise, around the middle of `frame`. A plain number on the way too: 350 to 10 goes back through 180. */
   turn: number;
 };
 
 export type PairSide = {
   /** What `cutVideo` takes: a file in our own folders, or a video from the phone's library that is open now. */
   sourceUri: string;
-  /** The part of the picture that shows. Shares of the source the way it is watched, so upright, and not flipped yet. */
+  /**
+   * The part of the picture that shows, before it is flipped. Shares of the upright picture: after the turn or the
+   * mirroring that the file asks for, with its clean aperture and pixel shape applied. That is the size that
+   * `VideoCutResult` reports for a cut of the whole video.
+   */
   crop: PairRect;
-  /** Where on the canvas that part goes. It fills it, and has its shape. Shares of the canvas, and may reach outside. */
+  /**
+   * Where on the canvas that part goes. Shares of the canvas, and may reach outside. The crop is stretched to fill it
+   * exactly. The two have the same shape to within a pixel, which the plan sees to and nothing here can check.
+   */
   frame: PairRect;
   /** Nothing of it is drawn outside of this. It stays where it is when a keyframe moves the picture. */
   clip: PairRect;
   /** Mirrored left to right within `frame`, before a keyframe turns it. */
   flipped: boolean;
-  /** In order, from 0 to the end of the finished video, without a gap. `from` never goes back. At least one. */
+  /** At least one. In order, from 0 to the end of the finished video, without a gap. No `from` is before the last `to`. */
   segments: readonly PairSegment[];
-  /** In order. Without any it is opaque and stays in `frame`. */
+  /** In order. None at all, or an empty list, is a video that is opaque and stays in `frame`. */
   keyframes?: readonly PairKeyframe[];
 };
 
 /**
- * - Colours: SDR BT.709. An HDR source is tone-mapped, every frame of it, also the first one after a hold.
- * - 30 frames a second, H.264 High, 8 Mbit/s or what fits `maxBytes`, no sound track, and nothing of what the
- *   sources say about themselves (place, date, device).
- * - The canvas is black. Then the sides in order, each in its `clip`, then the layers in order.
+ * - Colours: SDR BT.709 in video range, tagged 1-1-1. An HDR source is tone-mapped, every frame of it.
+ * - 30 frames a second, H.264 High, no sound track, and nothing of what the sources say about themselves (place,
+ *   date, device).
+ * - The canvas is black. Then the sides in order, each in its `clip`, then the layers in order. Each goes over what is
+ *   there with ordinary source-over on the gamma-encoded values, as a screen does, and not on linear light.
  */
 export type PairRequest = {
   /** Even numbers, at most 1080 x 1920 either way up. */
@@ -69,18 +96,32 @@ export type PairRequest = {
   seconds: number;
   /** The second one is drawn on top. */
   sides: readonly [PairSide, PairSide];
-  /** As in `cutVideo`, on the clock of the finished video. At most 64: a mark that moves is one for every place. */
+  /**
+   * As in `cutVideo`: PNGs with straight alpha, on the clock of the finished video. They lie over the whole canvas, and
+   * no `clip` touches them. At most 64: a mark that moves is one for every place.
+   */
   layers: readonly VideoLayerImage[];
-  /** About what the file may weigh, in whole bytes. It gives up detail for it, never length. */
+  /**
+   * What the file may weigh at most, in whole bytes. The bitrate is `min(8_000_000, 0.92 * 8 * maxBytes / seconds)`
+   * bits a second, or 8 Mbit/s without a limit. It gives up detail for it, never length. An encoder that still ends up
+   * over it resolves with the real `bytes`, and whoever has a limit looks at those.
+   */
   maxBytes?: number;
 };
 
 type VideoPairNativeModule = {
   reserveCut(): string;
-  /** With an id of `reserveCut`. `cancelCut` stops it, and `onCutProgress` says how far it is. */
+  /** With an id of `reserveCut`. `onCutProgress` says how far it is: frames written out of N. */
   composePair(id: string, request: PairRequest): Promise<VideoCutResult>;
+  /**
+   * Stops it, also before it began. After the end it does nothing and leaves the finished file alone: this is called
+   * after every export, also one that worked.
+   */
   cancelCut(id: string): void;
-  /** Adds a copy to the phone's photos. Rejects with `ERR_PERMISSION` when the climber said no. */
+  /**
+   * Adds a copy to the phone's photos. Rejects with `ERR_PERMISSION` when the climber said no. Only this function has
+   * that code, so it is not a `VideoCutErrorCode`: `saveVideo` below makes it `denied`.
+   */
   saveVideo?(uri: string): Promise<void>;
   addListener(
     event: 'onCutProgress',
@@ -119,18 +160,28 @@ function checkSide({ crop, frame, clip, segments, keyframes = [] }: PairSide, se
   ) {
     throw new VideoCutError('ERR_FRAME', 'A video needs a place with a size');
   }
-  if (
-    !keyframes.every(({ at, opacity, x, y, scale, turn }) => areNumbers(at, opacity, x, y, scale, turn) && scale > 0)
-  ) {
-    throw new VideoCutError('ERR_FRAME', 'A keyframe is not a place');
+  const isPlace = ({ at, opacity, x, y, scale, turn }: PairKeyframe, index: number) =>
+    areNumbers(at, opacity, x, y, scale, turn) &&
+    scale > 0 &&
+    opacity >= 0 &&
+    opacity <= 1 &&
+    (index === 0 || at >= keyframes[index - 1].at);
+  if (!keyframes.every(isPlace)) {
+    throw new VideoCutError('ERR_FRAME', 'Every keyframe needs a place, an opacity from 0 to 1 and its turn in time');
+  }
+  if (segments.length === 0) {
+    throw new VideoCutError('ERR_RANGE', 'A video without parts shows nothing');
   }
   let end = 0;
+  let reached = 0;
   for (const { at, seconds: length, from, to } of segments) {
-    const plays = from === to || Math.abs(to - from - length) <= SLACK;
-    if (!areNumbers(at, length, from, to) || from < 0 || length <= 0 || !plays || Math.abs(at - end) > SLACK) {
+    const isSteady = from === to || (from < to && Math.abs(to - from - length) <= SLACK);
+    const follows = Math.abs(at - end) <= SLACK && from >= reached;
+    if (!areNumbers(at, length, from, to) || length <= 0 || !isSteady || !follows) {
       throw new VideoCutError('ERR_RANGE', 'The parts of a video have to follow each other at normal speed');
     }
     end = at + length;
+    reached = to;
   }
   if (Math.abs(end - seconds) > SLACK) {
     throw new VideoCutError('ERR_RANGE', 'The parts of a video have to fill the finished one');
@@ -145,9 +196,7 @@ function checkPair({ width, height, seconds, sides, layers }: PairRequest): void
   if (!(seconds > 0 && seconds <= MOST_PAIR_SECONDS + SLACK)) {
     throw new VideoCutError('ERR_RANGE', `The finished video can last ${MOST_PAIR_SECONDS} seconds`);
   }
-  if (layers.length > MOST_PAIR_LAYERS) {
-    throw new VideoCutError('ERR_LAYER', `A video can have ${MOST_PAIR_LAYERS} layers, not ${layers.length}`);
-  }
+  checkLayers(layers, MOST_PAIR_LAYERS);
   sides.forEach((side) => checkSide(side, seconds));
 }
 

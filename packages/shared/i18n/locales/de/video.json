@@ -55,6 +55,8 @@
     "tooLongBody": "Ein geteilter Vergleich darf bis zu 3 Minuten dauern. Wähl kürzere Videos.",
     "tooLongForReelsTitle": "Zu lang für Reels",
     "tooLongForReelsBody": "Dieser Vergleich dauert {{length}}. Als Reel gehen von hier bis zu 60 Sekunden.",
+    "tooLargeForReelsTitle": "Zu groß für Reels",
+    "tooLargeForReelsBody": "Sicher es in Fotos und wähl es dort in Instagram aus.",
     "failedTitle": "Das Video ließ sich nicht erstellen",
     "failedBody": "Es wurde nichts gespeichert. Versuch’s noch mal.",
     "awayTitle": "Abgebrochen, als du die App verlassen hast",

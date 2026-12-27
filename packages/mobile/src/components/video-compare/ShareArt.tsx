@@ -11,6 +11,8 @@ import type { StandingPictures } from './make-shared-video';
 // also takes one type scale for both platforms, and not the theme's.
 const HALF = 0.5;
 const WHITE = '#FFFFFF';
+/** Of the mark: faint enough to climb behind. Its shadow comes to 0.3 with this. */
+const MARK_OPACITY = 0.5;
 const SHADOW = {
   textShadowColor: 'rgba(0, 0, 0, 0.6)',
   textShadowOffset: { width: 0, height: 1 },
@@ -64,8 +66,11 @@ export function ShareArt({ words, onStanding }: ShareArtProps) {
         onLayout={onLayout}
         style={[styles.mark, { height: (handle ? MARK.withHandle : MARK.height) * HALF }]}
       >
-        <Line style={styles.wordmark}>Boardsesh</Line>
-        {handle ? <Line style={styles.handle}>{`@${handle}`}</Line> : null}
+        {/* Not on the view that the picture is taken of: iOS leaves out what that one itself has, and Android doesn't. */}
+        <View style={styles.faint}>
+          <Line style={styles.wordmark}>Boardsesh</Line>
+          {handle ? <Line style={styles.handle}>{`@${handle}`}</Line> : null}
+        </View>
       </View>
     </View>
   );
@@ -105,8 +110,8 @@ const styles = StyleSheet.create({
   stacked: { flexDirection: 'column', gap: 4 },
   name: { ...textStyles.headline, fontWeight: '600', textAlign: 'center', paddingHorizontal: 12 },
   half: { flex: 1 },
-  /** Faint enough to climb behind. */
-  mark: { width: MARK.width * HALF, marginTop: 8, opacity: 0.5, justifyContent: 'center' },
+  mark: { width: MARK.width * HALF, marginTop: 8 },
+  faint: { flex: 1, justifyContent: 'center', opacity: MARK_OPACITY },
   wordmark: { ...textStyles.title3, lineHeight: 22, fontWeight: '800', letterSpacing: -0.8, textAlign: 'center' },
   handle: { ...textStyles.caption1, lineHeight: 14, fontWeight: '600', textAlign: 'center' },
 });

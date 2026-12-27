@@ -55,6 +55,8 @@
     "tooLongBody": "A shared comparison can last up to 3 minutes. Pick shorter videos.",
     "tooLongForReelsTitle": "Too long for Reels",
     "tooLongForReelsBody": "This comparison lasts {{length}}. Reels takes up to 60 seconds from here.",
+    "tooLargeForReelsTitle": "Too large for Reels",
+    "tooLargeForReelsBody": "Save it to Photos and pick it in Instagram from there.",
     "failedTitle": "Couldn’t make the video",
     "failedBody": "Nothing was saved. Try again.",
     "awayTitle": "Stopped when you left the app",

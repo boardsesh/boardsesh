@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { extractInstagramHandle } from '@boardsesh/shared-schema';
 import { usePublicProfile } from '../../lib/graphql/hooks/use-social';
 import { isReelVideoAvailable } from '../../lib/instagram-share';
 import { isOwnPair, type Comparison } from '../../lib/video-compare/comparison';
@@ -8,6 +7,7 @@ import { useChoose } from '../../providers/dialog-provider';
 import { AppMenu } from '../AppMenu';
 import { ChromeIconButton } from '../ChromeIconButton';
 import type { CompareMenuAction } from './CompareTopBar';
+import { markHandle } from './mark-handle';
 import type { ShareDestination } from './use-share-comparison';
 
 type CompareShareButtonProps = {
@@ -41,7 +41,9 @@ function OwnPairShareButton({
       here = false;
     };
   }, []);
-  const handle = extractInstagramHandle(profile?.instagramUrl ?? null);
+  // Until their profile is there the mark goes without. The handle is part of the look that a finished video is kept
+  // under, so the next share makes one with it, in place of that one.
+  const handle = markHandle(profile?.instagramUrl);
   const pick = useCallback((destination: ShareDestination) => onPick(destination, handle), [onPick, handle]);
   return <ShareMenu canSave={canSave} hasReels={hasReels} onPick={pick} />;
 }

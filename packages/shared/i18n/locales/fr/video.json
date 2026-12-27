@@ -55,6 +55,8 @@
     "tooLongBody": "Une comparaison partagée peut durer jusqu’à 3 minutes. Choisis des vidéos plus courtes.",
     "tooLongForReelsTitle": "Trop longue pour un reel",
     "tooLongForReelsBody": "Cette comparaison dure {{length}}. D’ici, un reel peut durer jusqu’à 60 secondes.",
+    "tooLargeForReelsTitle": "Trop lourde pour un reel",
+    "tooLargeForReelsBody": "Enregistre-la dans Photos, puis choisis-la dans Instagram.",
     "failedTitle": "Impossible de créer la vidéo",
     "failedBody": "Rien n’a été enregistré. Réessaie.",
     "awayTitle": "Arrêtée quand tu as quitté l’app",

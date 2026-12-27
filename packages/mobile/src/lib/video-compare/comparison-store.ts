@@ -107,6 +107,9 @@ export function sharedVideoUri(id: string, look: string): string | null {
   return kept.exists ? kept.uri : null;
 }
 
+/** In bytes. */
+export const sharedVideoSize = (uri: string): number => new File(uri).size;
+
 /**
  * Takes over the video that a comparison became, in place of an earlier one. It goes with the comparison, and with
  * everything else here at a sign-out.

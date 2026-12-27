@@ -18,12 +18,15 @@ saveVideo(uri: string): Promise<void>;
 out, so they can change without a build. Resist adding a mode.
 
 - **Life cycle**: as `cutEdit`. `reserveCut()` gives the id, `onCutProgress` carries `{ id, fraction }` and never goes
-  back, `cancelCut(id)` stops it, also before it began. A cancel after the end does nothing.
+  back, `cancelCut(id)` stops it, also before it began. `fraction` is the frames written out of N.
+- **A cancel after the end does nothing, and must not delete the finished file.** JS calls `cancelCut` in a `finally`,
+  so it comes after every export, also one that worked.
 - **Result**: a new file in the module's own cache folder, which the caller owns. A failure or a cancel leaves no
   part of a file. `seconds` has to be within 100 ms of `request.seconds`, or JS throws the file away.
 - **Errors**: the codes of `VideoCutErrorCode`. `ERR_SOURCE` for either video that can't be read, `ERR_LAYER` for a
   picture that can't, `ERR_NO_SPACE`, `ERR_CANCELLED`, and `ERR_CUT` when the phone can't decode both or encode.
-  `saveVideo` rejects with `ERR_PERMISSION` when the climber said no, and with `ERR_NO_SPACE`.
+  `saveVideo` rejects with `ERR_PERMISSION` when the climber said no, and with `ERR_NO_SPACE`. Only `saveVideo` has
+  `ERR_PERMISSION`, so it is not in `VideoCutErrorCode`.
 - **Sources**: resolve `sourceUri` the way `cut` does. A side can be a file in our folders or a video that stays in
   the climber's photos. On iOS those are lent through `OpenVideos.shared.asset(for:)`, on Android `VideoCutSource`
   takes the `content://` one. `BorrowedCompare` holds both open while this runs. The same video may be on both sides.
@@ -32,34 +35,53 @@ out, so they can change without a build. Resist adding a mode.
 
 Everything is a share from 0 to 1, with the top left as 0, 0.
 
-1. Turn the source upright. `crop` is a part of that.
+1. Make the source upright: apply `preferredTransform` or the rotation tag, mirrored ones too, and the clean aperture
+   and pixel aspect. The size is then what `VideoCutResult.width` and `height` say for a cut. `crop` is a part of that.
 2. Mirror that part left to right when `flipped`.
-3. Fill `frame` with it. Both have the same shape, give or take a rounded pixel.
+3. Stretch it to fill `frame` exactly. Both have the same shape to within a pixel: `export-plan.test.ts` holds the plan
+   to that. `composePair` can't check it, because a request doesn't say how large the sources are.
 4. Apply the keyframe around the middle of `frame`: scale, then turn clockwise, then move. `x` is a share of the
    canvas width and `y` of its height.
 5. Draw it with the keyframe's opacity, only inside `clip`. The clip stays put.
 
-Order: black, `sides[0]`, `sides[1]`, then the layers. Between two keyframes all six values go in a straight line.
-Before the first and after the last they stand still.
+Rects can fall between pixels. Don't snap them. If a platform has to, it rounds the four edges and not the sizes.
+
+Order: black, `sides[0]`, `sides[1]`, then the layers. Layers go over the whole canvas and no `clip` touches them. They
+are PNGs with straight alpha, as in `cutVideo`.
+
+Between two keyframes all six values go in a straight line. Before the first and after the last they stand still. With
+two at the same `at`, the later one in the list counts from that time on. `turn` is a plain number: 350 to 10 goes back
+through 180 and doesn't wrap. An empty list is the same as none: opaque, and in `frame`.
 
 ### Time
 
-- All times are seconds. `at` is on the clock of the finished video, `from` and `to` in the source from its first
-  frame. A source can start later than 0 on its own track: count from the first frame that is shown.
-- Output frame `n` is at `n / 30`. Find the segment it is in, then the source time
-  `from === to ? from : from + (time - at)`. Show the last source frame that starts at or before it, with 1 ms of slack.
-  That is what a paused player shows, and one frame off looks like a twitch.
-- **A hold keeps the frame that is there.** It does not read, decode or tone-map anything again.
-- `from` never goes back within a side, so a reader that only goes forward is enough.
+- All times are seconds. `at` is on the clock of the finished video. `from` and `to` are presentation times of the
+  source as a player reports them. A video track can start later than 0: don't subtract that. A time before the first
+  frame shows the first frame.
+- There are `N = max(1, round(seconds * 30))` output frames, and frame `n` is at `n / 30`.
+- A segment covers `at` up to, and not including, `at + seconds`. The last one takes everything after it.
+- The source time is `min(to, from + (time - at))`. Show the frame with the largest presentation time that is not later
+  than that plus 1 ms. That is what a paused player shows, and one frame off looks like a twitch.
+- **On the first output frame of a hold, advance to the frame at `from`. After that, read nothing.** The frame at `from`
+  can be later than the last one that played, by a source frame or more. The rest of the hold doesn't read, decode or
+  tone-map again.
+- `from` never goes back within a side, so a reader that only goes forward is enough. `from > to` is refused.
 - `to` can be a few frames past the last one of the file, because containers round. Hold the last frame then.
 - Layers are shown from `startSeconds` up to, and not including, `endSeconds`. `null` is the end of the video. One
   picture comes back in up to 45 layers: decode it once.
 
 ### Picture
 
-SDR BT.709, H.264 High, 30 frames a second, 8 Mbit/s, or less when that would pass `maxBytes`. No sound track, and no
-place, date or device from the sources. An HDR source is tone-mapped on **every** frame, the first one and the one
-after a hold included. A hold that is brighter than what plays before it is the known way to get this wrong.
+SDR BT.709 in video range, tagged 1-1-1, H.264 High, 30 frames a second. No sound track, and no place, date or device
+from the sources. An HDR source is tone-mapped on **every** frame, the first one of a hold and the one after it
+included. A hold that is brighter than what plays before it is the known way to get this wrong.
+
+**Blend as a screen does**: ordinary source-over on the gamma-encoded BT.709 values. A linear working space makes the
+ghost and the mark come out lighter than they are on the phone, so turn it off where the platform has one.
+
+**`maxBytes` is a hard ceiling.** The bitrate is `min(8_000_000, 0.92 * 8 * maxBytes / seconds)` bits a second. When the
+encoder goes over the ceiling anyway, resolve with the real `bytes`: JS looks at the file before it opens Reels, and
+the climber can still save it.
 
 ## iOS
 
@@ -95,17 +117,22 @@ after a hold included. A hold that is brighter than what plays before it is the 
 ## Tests
 
 **Fixtures are 2 seconds long and 360p.** A long hardware encode has taken a Mac down before. Make them with a frame
-number in the picture, one of them turned by its container, one HDR, one without a constant frame rate.
+number in the picture: one turned by its container, one mirrored by it, one HDR, one without a constant frame rate, and
+one whose video track starts 0.5 seconds late.
 
 A test reads the finished file back, frame by frame:
 
-1. Every frame in a hold is the same, and it is the frame that the segment names.
+1. Every frame in a hold is the same, and it is the frame at `from`, also when the play before it stopped a frame short
+   of that.
 2. The frame before and after each hold follows on, for both sides.
 3. A frame's colours in a hold are the ones it had while playing, with the HDR fixture.
 4. Crop, flip, clip, turn and opacity by the colour of single pixels, also when `frame` reaches outside the canvas.
 5. A layer is there from its first frame and gone at its end, and 64 of them work.
 6. Size, frame rate, length and bytes are what was asked. There is no sound track and no place in the file.
-7. A cancel at the start, halfway and at the end leaves no file. So does a source that breaks off.
+7. A cancel at the start and halfway leaves no file. So does a source that breaks off. A cancel after the promise
+   resolved leaves the finished file where it is.
+8. With the late track, a time before its first frame shows that frame, and later times show what a player shows there.
+9. Half opacity over a known colour gives the average of the two encoded values, give or take 3 out of 255.
 
 **Only on a real phone**: two 4K HDR videos (memory, heat, time), leaving the app halfway, the handover to Instagram,
 a side that comes from iCloud, and a cheap Android phone. Compare one Split and one Ghost export with the screen, and

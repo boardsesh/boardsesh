@@ -55,6 +55,8 @@
     "tooLongBody": "分享的对比最长 3 分钟。请选择更短的视频。",
     "tooLongForReelsTitle": "对 Reels 来说太长",
     "tooLongForReelsBody": "这段对比长 {{length}}。从这里分享到 Reels 最长 60 秒。",
+    "tooLargeForReelsTitle": "文件太大，无法分享到 Reels",
+    "tooLargeForReelsBody": "请先保存到照片，再在 Instagram 中选择它。",
     "failedTitle": "视频制作失败",
     "failedBody": "没有保存任何内容，请重试。",
     "awayTitle": "你离开应用时，制作停止了",

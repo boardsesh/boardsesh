@@ -111,6 +111,16 @@ describe('composePair', () => {
     expect(native.module.composePair).toHaveBeenCalledTimes(1);
   });
 
+  it('takes two keyframes at one moment, and none at all', async () => {
+    const { composePair } = await load(native.module);
+    const still = { at: 1, opacity: 1, x: 0, y: 0, scale: 1, turn: 0 };
+    for (const keyframes of [[still, { ...still, x: 0.2 }], []]) {
+      const made = composePair({ ...request, sides: [side, { ...side, keyframes }] });
+      native.finish();
+      await expect(made).resolves.toEqual(written);
+    }
+  });
+
   it('passes on why the phone failed', async () => {
     const { composePair } = await load(native.module);
     const made = composePair(request);
@@ -125,6 +135,7 @@ describe('composePair', () => {
       sides: [side, { ...side, ...changes }],
     });
     const [hold, play] = side.segments;
+    const still = { at: 1, opacity: 1, x: 0, y: 0, scale: 1, turn: 0 };
     const refused: [string, PairRequest][] = [
       ['ERR_FRAME', { ...request, width: 1081 }],
       ['ERR_RANGE', { ...request, seconds: 181 }],
@@ -133,7 +144,13 @@ describe('composePair', () => {
       ['ERR_FRAME', withSide({ clip: { ...WHOLE, width: 0 } })],
       ['ERR_FRAME', withSide({ frame: { ...WHOLE, left: Number.NaN } })],
       ['ERR_FRAME', withSide({ keyframes: [{ at: 0, opacity: 1, x: 0, y: 0, scale: 0, turn: 0 }] })],
+      ['ERR_FRAME', withSide({ keyframes: [{ ...still, opacity: 1.1 }] })],
+      ['ERR_FRAME', withSide({ keyframes: [{ ...still, opacity: -0.1 }] })],
+      ['ERR_FRAME', withSide({ keyframes: [still, { ...still, at: 0.5 }] })],
+      ['ERR_LAYER', { ...request, layers: [{ ...layer, centerX: Number.NaN }] }],
       ['ERR_RANGE', withSide({ segments: [] })],
+      ['ERR_RANGE', withSide({ segments: [hold, { ...play, from: 2, to: 4 }] })],
+      ['ERR_RANGE', withSide({ segments: [hold, play, { at: 3, seconds: 0.001, from: 5.001, to: 5 }] })],
       ['ERR_RANGE', withSide({ segments: [hold] })],
       ['ERR_RANGE', withSide({ segments: [hold, { ...play, at: 1.5 }] })],
       ['ERR_RANGE', withSide({ segments: [hold, { ...play, to: 6 }] })],

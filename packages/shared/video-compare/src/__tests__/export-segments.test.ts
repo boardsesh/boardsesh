@@ -35,6 +35,14 @@ const PAIRS: Record<string, LinedUpPair> = {
   'a move on the last frame of one': pair(10, 15, move(10, 9)),
   'a move at the very end of both': pair(10, 15, move(4, 4), move(10, 15)),
   'odd fractions': pair(17.0333, 23.9667, move(1 / 3, 2 / 7), move(5.1234, 9.8765), move(11.1, 14.4)),
+  'waits too short to show, move after move': pair(
+    20,
+    20,
+    move(1.7823, 1.7831),
+    move(2.882, 2.8832),
+    move(12.1396, 12.1414),
+    move(12.4383, 12.4408),
+  ),
   'one that starts long before the other': pair(60, 10, move(50, 1)),
 };
 
@@ -115,6 +123,50 @@ describe('exportSegments', () => {
 
   it('has nothing for a clock without time on it', () => {
     expect(exported(pair(0, 0))).toEqual({ a: [], b: [] });
+  });
+});
+
+describe('exportSegments of anything that can be lined up', () => {
+  /** The same numbers on every run (mulberry32). */
+  function numbers(seed: number) {
+    let state = seed;
+    return () => {
+      state = (state + 0x6d2b79f5) | 0;
+      let mixed = Math.imul(state ^ (state >>> 15), state | 1);
+      mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+      return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
+    };
+  }
+
+  it('fills the clock for both at normal speed, forwards only, however it was lined up', () => {
+    const next = numbers(9361);
+    for (let round = 0; round < 3000; round += 1) {
+      // From climbers who are exactly as fast as each other to ones who are seconds apart.
+      const apart = [0, 0.0005, 0.0015, 0.05, 6][round % 5];
+      const reached = { a: next() * 3, b: next() * 3 };
+      const moves = Array.from({ length: Math.floor(next() * 16) }, () => {
+        const step = 0.15 + next() * 5;
+        reached.a += step;
+        reached.b += step + next() * apart;
+        return move(reached.a, reached.b);
+      });
+      const timeline = buildTimeline(pair(reached.a + next() * 4, reached.b + next() * 4, ...moves));
+      const segments = exportSegments(timeline);
+      for (const side of SIDES) {
+        let end = 0;
+        let last = 0;
+        for (const { at, seconds, from, to } of segments[side]) {
+          expect(Math.abs(at - end)).toBeLessThan(1e-9);
+          expect(seconds).toBeGreaterThan(0);
+          expect(from).toBeGreaterThanOrEqual(last);
+          // What `composePair` lets through.
+          expect(from === to || (to > from && Math.abs(to - from - seconds) <= 0.002)).toBe(true);
+          end = at + seconds;
+          last = to;
+        }
+        expect(Math.abs(end - timeline.total)).toBeLessThan(1e-9);
+      }
+    }
   });
 });
 
