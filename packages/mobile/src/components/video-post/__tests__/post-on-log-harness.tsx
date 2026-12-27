@@ -140,7 +140,7 @@ vi.mock('../../play-drawer/use-spray-tick-stats', () => ({
 vi.mock('../use-board-to-post', () => ({
   useBoardToPost: (_target: unknown, onPicked: () => void) => {
     phone.pickBoard = onPicked;
-    return { board: { uuid: 'board-1' }, boardName: 'kilter', choices: null };
+    return { board: { uuid: 'board-1' }, boardName: 'kilter', list: 'ready', choices: null };
   },
 }));
 vi.mock('../use-is-hidden', () => ({ useIsHidden: () => false }));
@@ -202,7 +202,7 @@ vi.mock('../PostStep', async () => {
         problem={place.problem ?? problem}
         onCrop={null}
         leading={{ kind: 'cancel', onPress: nothing }}
-        onward={{ ...onward, disabled: !place.isReady, onPress: () => onPost(defaultEdit(19_000)) }}
+        onward={{ ...onward, disabled: !place.isReady, onPress: () => onPost(defaultEdit(19_000), false) }}
       />
     ),
   };
@@ -283,6 +283,7 @@ function OneOfSeveral({ draft, approved, onNext }: OneOfSeveralProps) {
         onStop={next}
         onClose={next}
       />
+      <i data-testid="log-edit">{place.log.isChanged ? 'theirs' : 'as opened'}</i>
       <output>{place.isAsApproved ? 'as approved' : 'changed'}</output>
       {place.sheet}
     </>

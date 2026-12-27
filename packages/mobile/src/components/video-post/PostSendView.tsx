@@ -8,6 +8,8 @@ import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
 import { InsetGroupedList } from '../InsetGroupedList';
 import { ReadableColumn } from '../ReadableColumn';
 import type { SheetTopBarLeading, SheetTopBarTrailing } from '../SheetTopBar';
+import { storyColors } from '../story-player/story-palette';
+import { Text } from '../Text';
 import type { EditPlayback } from './edit-playback';
 import { EditPill } from './EditPill';
 import { LogAndBoardRow, type LogAndBoardRowProps } from './LogAndBoardRow';
@@ -17,9 +19,8 @@ import { PostPage } from './PostPage';
 import { SoundButton, TrimTools } from './TrimTools';
 import type { MakingCopy } from './use-smaller-copy';
 import { useTrimTouch } from './use-trim-touch';
+import { useStepWords, type PostStepOf } from './use-step-words';
 import type { VideoEditor } from './use-video-edit';
-
-export type PostStepOf = { index: number; total: number; onLeaveOut: () => void };
 
 export type PostSendViewProps = {
   climbName: string;
@@ -41,6 +42,8 @@ export type PostSendViewProps = {
   /** The cropped or smaller copy of it, which takes longer than a moment. */
   making?: Pick<MakingCopy, 'percent' | 'isCropping'> | null;
   problem?: string | null;
+  /** Why it needs a look before it goes up. Gives way to a problem. */
+  look?: string | null;
   /** What to know about this video, under everything else. */
   notes?: ReactNode;
   /** Null when there is nothing to crop: an upright video without the pixels for a zoom. */
@@ -68,6 +71,7 @@ export function PostSendView({
   isPosting = false,
   making = null,
   problem = null,
+  look = null,
   notes,
   onCrop,
   opensOn,
@@ -76,11 +80,12 @@ export function PostSendView({
 }: PostSendViewProps) {
   const { t } = useTranslation('video');
   const touch = useTrimTouch(playback.isPlaying, opensOn);
+  const stepWords = useStepWords(step);
   return (
     <PostPage
       bar={{
         title: climbName,
-        subtitle: [step && t('yours.step', step), climbLine].filter(Boolean).join(' · ') || undefined,
+        subtitle: [stepWords, climbLine].filter(Boolean).join(' · ') || undefined,
         leading,
         trailing: { prominent: true, loading: isPosting, ...onward },
       }}
@@ -91,6 +96,11 @@ export function PostSendView({
           <ReadableColumn>
             <View style={styles.problem}>
               <InlineSheetError message={problem} visible scope="post" />
+              {look && !problem ? (
+                <Text variant="footnote" color={storyColors.secondaryLabel}>
+                  {look}
+                </Text>
+              ) : null}
             </View>
           </ReadableColumn>
         )

@@ -85,9 +85,13 @@ describe('a send that stays in their own photos', () => {
     expect(asked[0].release).toHaveBeenCalled();
   });
 
-  it('asks before Android’s Back throws away what they said yes to, also while a video still opens', async () => {
+  it('asks before Android’s Back throws away what they changed on another page, also while a video still opens', async () => {
     native.os = 'android';
-    await openAndAgree();
+    await open([linked, clip('a')]);
+    await opens();
+    await tap('trim it');
+    Object.assign(archive, { uri: (id: string) => (id === 'a' ? 'private-a' : null) });
+    await tap('Next');
     await tap('back');
     expect([barTitle(), page()]).toEqual(['Mountain far', null]);
     phone.confirm.mockResolvedValueOnce(false);

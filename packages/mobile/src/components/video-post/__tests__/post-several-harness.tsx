@@ -6,6 +6,7 @@ import type { Attempt } from '../../../lib/attempts/types';
 import type { queueSends } from '../../../lib/video-post/send-batch';
 import type { PrivacyAudience, PrivacySettings } from '@boardsesh/graphql/operations/privacy';
 import type { VideoEdit } from '@boardsesh/video-edit';
+import type { ClimbVideoBoard } from '../../../lib/video-post/climb-video-requests';
 import type { ApprovedLog } from '../use-log-to-post';
 import type { ApprovedPlace } from '../use-place-to-post';
 import { resetNative } from './fake-native';
@@ -27,8 +28,14 @@ const { phone } = vi.hoisted(() => ({
     revision: 0,
     /** What a page says when it is asked for its log, by climb. */
     logs: {} as Record<string, Partial<ApprovedLog>>,
+    /** The board that a log names. None unless a test says so. */
+    board: null as ClimbVideoBoard | null,
     /** Climbs whose page has another log or board than the one that has the yes. */
     movedOn: [] as string[],
+    /** Climbs whose log and board are there for a video that has no page yet. Otherwise the logbook didn't load. */
+    known: [] as string[],
+    /** Climbs whose log is another one than the page opened with. */
+    relogged: [] as string[],
     /** A log that is still being saved has no name yet. */
     nameless: [] as string[],
     saveCrop: vi.fn(),
@@ -147,10 +154,20 @@ vi.mock('../../../lib/video-post/send-batch', async (importOriginal) => ({
 vi.mock('../use-place-to-post', () => ({
   usePlaceToPost: ({ target }: VideoDraft, { approved }: { approved: ApprovedPlace | null }) => {
     const { uuid } = target.climb;
+    const logs = [climbLog('log-' + uuid, 0, { angle: 35 })];
+    const isKnown = phone.known.includes(uuid);
     return {
       target: approved?.log.target ?? { ...target, isHidden: false },
-      board: null,
+      board: phone.board,
+      boardList: 'ready',
+      isReady: true,
+      problem: null,
       log: {
+        on: isKnown ? { kind: 'log', log: logs[0] } : { kind: 'getting', hasFailed: true },
+        choices: { list: isKnown ? 'ready' : 'failed', logs },
+        isWaiting: false,
+        audience: 'public',
+        isChanged: phone.relogged.includes(uuid),
         approve: () => (phone.nameless.includes(uuid) ? null : (approved?.log ?? approvedLog(uuid, phone.logs[uuid]))),
       },
       isAsApproved: approved === null || !phone.movedOn.includes(uuid),
@@ -162,12 +179,14 @@ vi.mock('../PostStep', () => ({
   PostStep: ({ edit: opened, place, step, savedTrim, approvedEdit, onward, problem, ...on }: Step) => {
     const [edit, setEdit] = useState(opened);
     const { startMs, endMs } = edit.trim;
+    const isChanged = edit !== opened || place.log.isChanged;
     return (
       <section>
         <h1>{place.target.climb.name}</h1>
         {step ? <h2>{`${step.index} of ${step.total}`}</h2> : null}
         <p data-testid="trim">{`${startMs}-${endMs}`}</p>
         <p data-testid="saved">{savedTrim && `${savedTrim.startMs}-${savedTrim.endMs}`}</p>
+        {on.look ? <p data-testid="look">{on.look}</p> : null}
         {problem ? <p role="alert">{problem}</p> : null}
         <button
           onClick={() => {
@@ -181,17 +200,18 @@ vi.mock('../PostStep', () => ({
         </button>
         <button onClick={() => on.onCropped?.({ focusX: 0.2, focusY: 0.5 })}>crop it</button>
         <button onClick={() => on.onCropped?.(null)}>show all of it</button>
-        <button disabled={on.isPosting} onClick={() => on.onPost(edit)}>
+        <button disabled={on.isPosting} onClick={() => on.onPost(edit, isChanged)}>
           {onward.label}
         </button>
         {step ? <button onClick={step.onLeaveOut}>Leave this one out</button> : null}
-        {on.onBack ? <button onClick={() => on.onBack?.(edit)}>back</button> : null}
-        <button onClick={on.onClose}>{on.hasMore ? 'cancel, after a question' : 'cancel'}</button>
+        {on.onBack ? <button onClick={() => on.onBack?.(edit, isChanged)}>back</button> : null}
+        <button onClick={on.onClose}>{on.hasOtherChanges || isChanged ? 'cancel, after a question' : 'cancel'}</button>
       </section>
     );
   },
 }));
 
+import { climbLog } from '../../../dev/fixtures/climb-logs';
 import type { VideoDraft } from '../open-post-video';
 import PostSeveral from '../PostSeveral';
 
@@ -265,6 +285,8 @@ export const page = () => screen.queryByRole('heading', { level: 1 })?.textConte
 export const step = () => screen.queryByRole('heading', { level: 2 })?.textContent ?? null;
 export const trim = () => screen.getByTestId('trim').textContent;
 export const savedTrim = () => screen.getByTestId('saved').textContent;
+/** Why a page is there. */
+export const look = () => screen.queryByTestId('look')?.textContent ?? null;
 export const problem = () => screen.queryByRole('alert')?.textContent ?? null;
 /** The rows after Post, as a screen reader says them. */
 export const result = () => screen.queryByRole('list')?.textContent ?? null;
@@ -318,6 +340,7 @@ beforeEach(() => {
   Object.assign(phone, { focused: true, current: true, canPost: true, accepted: true, posts: [], opened: [] });
   Object.assign(phone, { account: OPEN, audiences: { 'log-a': 'public', 'log-b': 'public' }, gone: [] });
   Object.assign(phone, { logs: {}, movedOn: [], nameless: [], isMetered: true });
+  Object.assign(phone, { known: [], relogged: [], board: null });
   Object.assign(archive, { uri: (id: string) => `private-${id}` });
   phone.asksAgain = async () => {};
   phone.confirm.mockResolvedValue(true);

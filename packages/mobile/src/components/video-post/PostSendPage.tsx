@@ -6,8 +6,9 @@ import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { isStillApproved, sameVideo, type ApprovedSend } from '../../lib/video-post/send-batch';
 import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
+import { approvedPlace } from './approved-place';
 import { OpeningClip } from './OpeningClip';
-import type { PostStepOf } from './PostSendView';
+import { useStepWords, type PostStepOf } from './use-step-words';
 import { PostStep } from './PostStep';
 import { useOpenedSend, type OpenedSend } from './use-opened-send';
 import { usePlaceToPost, type ApprovedPlace } from './use-place-to-post';
@@ -27,12 +28,15 @@ type PageProps = {
   problem: string | null;
   /** Next, or Post for all of them. */
   onward: { kind: 'forward' | 'send'; label: string };
-  /** Leaving throws away what they said yes to. */
-  hasMore: boolean;
-  onApprove: (send: ApprovedSend) => void;
+  /** Why it needs a look, in words. */
+  look: string | null;
+  /** Leaving throws away a trim, a crop or a log that they changed on any of the pages. */
+  hasChanges: boolean;
+  /** `isChanged`: with a trim, a crop or a log that they chose on this page. */
+  onApprove: (send: ApprovedSend, isChanged: boolean) => void;
   onTakeBack: (id: string) => void;
   /** Null on the first one. */
-  onBack: ((unfinished: UnfinishedSend | null) => void) | null;
+  onBack: ((unfinished: UnfinishedSend | null, isChanged: boolean) => void) | null;
   onClose: () => void;
 };
 
@@ -42,9 +46,10 @@ type PostSendPageProps = PageProps & { archive: Archive; clip: Attempt };
 export function PostSendPage({ archive, clip, ...page }: PostSendPageProps) {
   const { t } = useTranslation('video');
   const { opened, ...opening } = useOpenedSend(archive, clip);
-  const { step, onBack, onClose, hasMore } = page;
+  const { step, onBack, onClose, hasChanges } = page;
+  const stepWords = useStepWords(step);
   // The page that opens after this one asks by itself.
-  const { requestClose } = useUnsavedSheetGuard({ visible: !opened, dirty: hasMore, onClose });
+  const { requestClose } = useUnsavedSheetGuard({ visible: !opened, dirty: hasChanges, onClose });
   if (opened) {
     return <OpenedPage {...page} {...opened} />;
   }
@@ -52,8 +57,10 @@ export function PostSendPage({ archive, clip, ...page }: PostSendPageProps) {
     <OpeningClip
       bar={{
         title: clip.climbName,
-        subtitle: step ? t('yours.step', step) : undefined,
-        leading: onBack ? { kind: 'back', onPress: () => onBack(null) } : { kind: 'cancel', onPress: requestClose },
+        subtitle: stepWords,
+        leading: onBack
+          ? { kind: 'back', onPress: () => onBack(null, false) }
+          : { kind: 'cancel', onPress: requestClose },
       }}
       opening={opening}
     >
@@ -74,7 +81,8 @@ function OpenedPage({
   isPosting,
   problem,
   onward,
-  hasMore,
+  look,
+  hasChanges,
   onApprove,
   onTakeBack,
   onBack,
@@ -92,10 +100,6 @@ function OpenedPage({
       onTakeBack(attempt.id);
     }
   }, [isChanged, onTakeBack, attempt.id]);
-  const here = (): ApprovedPlace | null => {
-    const log = place.log.approve();
-    return log && { log: { ...log, target: place.target }, board: place.board };
-  };
   const { archive: source, video } = draft;
   return (
     <>
@@ -105,7 +109,9 @@ function OpenedPage({
         place={place}
         step={step}
         approvedEdit={approved?.edit}
-        hasMore={hasMore}
+        // They have seen it once they said yes.
+        look={approved ? null : look}
+        hasOtherChanges={hasChanges}
         isPosting={isPosting}
         making={null}
         canStop={false}
@@ -113,15 +119,15 @@ function OpenedPage({
         savedTrim={source.savedTrim}
         isLinked={attempt.link !== undefined}
         onward={onward}
-        onPost={(edit) => {
-          const now = here();
+        onPost={(edit, isEdited) => {
+          const now = approvedPlace(place);
           if (now) {
-            onApprove({ ...now, attempt, edit });
+            onApprove({ ...now, attempt, edit }, isEdited);
           }
         }}
         onOther={() => onTakeBack(attempt.id)}
         onCropped={source.saveCrop}
-        onBack={onBack && ((edit) => onBack({ attempt, edit, place: here() }))}
+        onBack={onBack && ((edit, isEdited) => onBack({ attempt, edit, place: approvedPlace(place) }, isEdited))}
         onStop={nothing}
         onClose={onClose}
       />

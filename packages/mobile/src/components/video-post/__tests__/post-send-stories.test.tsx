@@ -39,6 +39,7 @@ vi.mock('../../Stepper', () => ({
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
 vi.mock('../../Icon', async () => (await import('./fake-native')).controls.Icon);
 vi.mock('../../ActivityIndicator', async () => (await import('./fake-native')).controls.ActivityIndicator);
+vi.mock('../../InlineSheetError', async () => (await import('./fake-native')).controls.InlineSheetError);
 vi.mock('../../InsetGroupedActionRow', async () => (await import('./fake-native')).controls.InsetGroupedActionRow);
 vi.mock('../../InsetGroupedList', async () => (await import('./fake-native')).controls.InsetGroupedList);
 vi.mock('../../PressableSurface', async () => (await import('./fake-native')).controls.PressableSurface);
@@ -48,12 +49,16 @@ vi.mock('../../Text', async () => (await import('./fake-native')).controls.Text)
 
 import { buildStoryRegistry } from '../../../dev/stories/registry-core';
 import post from '../PostSend.stories';
+import posted from '../PostedSends.stories';
 import { LogAndBoardRow, type LogAndBoardRowProps } from '../LogAndBoardRow';
 import { STORY_CLIMBS } from '../../../dev/fixtures/climbs';
 import { CLIMB_LOGS } from '../../../dev/fixtures/climb-logs';
 import { HOME_WALL } from '../../../dev/fixtures/videos';
 
-const registry = buildStoryRegistry([{ path: 'video-post/PostSend.stories.tsx', module: post }]);
+const registry = buildStoryRegistry([
+  { path: 'video-post/PostSend.stories.tsx', module: post },
+  { path: 'video-post/PostedSends.stories.tsx', module: posted },
+]);
 
 afterEach(cleanup);
 
@@ -72,7 +77,21 @@ describe('the stories of Post', () => {
     ['post-send--followers', 'Only your followers can watch'],
     ['post-send--only-me', 'Only you can watch'],
     ['post-send--several', 'Leave this one out'],
-    ['post-send--several', '1 of 3'],
+    ['post-send--several', '1 of 3 to check'],
+    ['post-send--first-to-check', '1 of 2 to check'],
+    ['post-send--first-to-check', 'We couldn’t check its log and board. Take a look.'],
+    ['post-send--only-one-to-check', '1 to check'],
+    ['post-send--only-one-to-check', 'No matching log. Check where it goes.'],
+    ['post-send--only-one-to-check', 'Post 3'],
+    ['post-send--needs-crop', 'Needs a crop.'],
+    ['post-send--needs-trim', 'Over 60 seconds. Pick the part.'],
+    ['post-send--changed-in-photos', 'Changed in Photos. Check it.'],
+    ['posted-sends--asking', '3 left to post'],
+    ['posted-sends--asking', 'Kilter Fullride · Blochaus'],
+    ['posted-sends--after-no', 'Post 3'],
+    ['posted-sends--posting', 'Keep Boardsesh open until they’re all on their way.'],
+    ['posted-sends--one-left', '1 left to post'],
+    ['posted-sends--done', 'On its way'],
     ['post-send--last', 'Post 3'],
     ['post-send--long', '1:00'],
     ['post-send--long-send', 'This post skips 14 seconds at the start of your saved clip.'],
@@ -90,7 +109,8 @@ describe('the stories of Post', () => {
   });
 
   it.each([
-    ['post-send--several-coming', STORY_CLIMBS[0].name, 'cancel'],
+    ['post-send--one-coming', STORY_CLIMBS[0].name, 'cancel'],
+    ['post-send--several-coming', 'Post', 'cancel'],
     ['post-send--session-coming', 'Post', 'close'],
   ])('%s waits under "%s"', (id, title, wayOut) => {
     render(<>{registry.find((story) => story.id === id)?.story.render({ onReady: vi.fn(), onError: vi.fn() })}</>);
@@ -114,7 +134,7 @@ describe('the stories of Post', () => {
     expect(screen.queryByText(/This post skips/)).toBeNull();
   });
 
-  it('covers every story in the file', () => expect(registry).toHaveLength(25));
+  it('covers every story in the files', () => expect(registry).toHaveLength(36));
 });
 
 describe('the log and the board in one row', () => {

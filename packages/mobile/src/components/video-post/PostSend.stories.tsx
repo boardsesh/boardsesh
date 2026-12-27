@@ -91,9 +91,15 @@ const stories: StoryModule = {
     crewBoard: post('A board that not everyone can open', { place: onBoard(CREW_BOARD) }),
     followers: post('A log for followers', { who: 'post.followers' }),
     onlyMe: post('A log only they see', { who: 'post.onlyYou' }),
-    several: post('Several sends: the first of three', { index: 1 }),
-    last: post('Several sends: the last of three', { index: 3 }),
-    severalComing: coming('Several sends: the first is still loading', {
+    several: post('Several sends: the first of three to check', { index: 1 }),
+    last: post('Several sends: the last of three to check', { index: 3 }),
+    firstToCheck: post('Two of three need a look: the first', { index: 1, total: 2, look: ['unsure'] }),
+    onlyOneToCheck: post('One of three needs a look', { index: 1, total: 1, look: ['log'], place: NEW_LOG_PLACE }),
+    needsCrop: post('To check: not 9:16', { index: 1, total: 2, look: ['crop'], clip: { width: 1536, height: 2048 } }),
+    needsTrim: post('To check: over a minute', { index: 1, total: 2, look: ['long'], clipMs: 90_000 }),
+    changedInPhotos: post('To check: changed in Photos', { index: 1, total: 2, look: ['changed'] }),
+    oneComing: coming('One of theirs is still loading', { ids: ['one'], climbName: STORY_CLIMBS[0].name }),
+    severalComing: coming('Several sends are still loading', {
       ids: ['one', 'two', 'three'],
       climbName: STORY_CLIMBS[0].name,
     }),
@@ -114,7 +120,7 @@ const stories: StoryModule = {
     },
     narrow: post('One send at 375 points', {}, true),
     narrowNewLog: post('A new log at 375 points', { place: NEW_LOG_PLACE }, true),
-    narrowSeveral: post('Several sends at 375 points', { index: 1 }, true),
+    narrowSeveral: post('Several sends at 375 points', { index: 1, look: ['crop', 'unsure'] }, true),
   },
 };
 export default stories;

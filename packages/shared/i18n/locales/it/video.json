@@ -788,7 +788,16 @@
     "left_other": "Ne restano {{count}} da pubblicare",
     "waiting": "Non ancora pubblicato",
     "keepOpen": "Tieni aperto Boardsesh finché non sono tutti in arrivo.",
-    "changed": "Questo video è cambiato nelle tue foto. Riguardalo."
+    "changed": "Questo video è cambiato nelle tue foto. Riguardalo.",
+    "step": "{{index}} di {{total}} da controllare",
+    "stepOne": "1 da controllare",
+    "look": {
+      "crop": "Da ritagliare.",
+      "long": "Più di 60 secondi. Scegli la parte.",
+      "changed": "Cambiato in Foto. Controllalo.",
+      "log": "Nessuna registrazione corrispondente. Controlla dove va.",
+      "unsure": "Non siamo riusciti a controllare la registrazione e il pannello. Dai un’occhiata."
+    }
   },
   "archivePublish": {
     "existing": "Hai già un video qui",

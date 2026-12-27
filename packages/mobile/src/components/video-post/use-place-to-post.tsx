@@ -6,7 +6,7 @@ import type { Audience } from './audience';
 import type { LogAndBoardRowProps } from './LogAndBoardRow';
 import type { NewLogFormProps } from './NewLogForm';
 import type { VideoDraft } from './open-post-video';
-import { useBoardToPost } from './use-board-to-post';
+import { useBoardToPost, type BoardToPost } from './use-board-to-post';
 import { useIsHidden } from './use-is-hidden';
 import { useLogToPost, type ApprovedLog, type LogToPost } from './use-log-to-post';
 import { usePostAudience } from './use-post-audience';
@@ -24,6 +24,8 @@ export type PlaceToPost = {
   audience: Audience;
   log: LogToPost;
   board: ClimbVideoBoard | null;
+  /** Whether the server has answered about the boards. */
+  boardList: BoardToPost['list'];
   row: Omit<LogAndBoardRowProps, 'disabled'>;
   newLog: NewLogFormProps | null;
   /** Everything there is to know has been said, so it can be posted. */
@@ -60,7 +62,7 @@ export function usePlaceToPost(
   const { pin, picker } = log;
   const approved = several?.approved ?? null;
   const [before] = useState(approved);
-  const { board, boardName, choices } = useBoardToPost(picked, pin, before?.board);
+  const { board, boardName, list: boardList, choices } = useBoardToPost(picked, pin, before?.board);
   // The same at any angle, so the one it opened with is what is looked up.
   const isHidden = useIsHidden(picked);
   const target = useMemo(
@@ -93,6 +95,7 @@ export function usePlaceToPost(
     audience,
     log,
     board,
+    boardList,
     row: {
       on: log.on,
       audience: audiences[audience],

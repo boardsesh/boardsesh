@@ -212,15 +212,25 @@ Open **Choose sends to post** from the session summary or the session in your lo
 
 Boardsesh checks the session again when you open the Post screen. It follows those videos through any log changes made while posting. You can open a queued copy to share it to Instagram separately. Coming back later starts a fresh review. Opening this screen never starts a Photos import.
 
-Session videos appear in recording order. If the session has several takes of one climb, tap **Leave this one out** to see the next take. You can post one video per climb.
+Session videos appear in recording order. If the session has several takes of one climb, the newest goes up. On its page, tap **Leave this one out** to see another take. You can post one video per climb.
 
-When hosted videos and posting from the archive are enabled, **Post** on the saved screen opens the sends among the videos that were just saved, one page for each climb. With several climbs it says how many, **Post 3**. Only local sends without a linked post are eligible, and only [full-screen portrait](../operations/hosted-beta.md#full-screen-portrait-only) ones on a build that can't crop.
+When hosted videos and posting from the archive are enabled, **Post** on the saved screen posts the sends among the videos that were just saved, one for each climb. With several climbs it says how many, **Post 3**. Only local sends without a linked post are eligible, and only [full-screen portrait](../operations/hosted-beta.md#full-screen-portrait-only) ones on a build that can't crop.
 
-Each page is the [Post screen](../operations/hosted-beta.md#posting-a-video-from-a-climb): the crop, the trim, the sound, and the log and the board. Sound starts off. The page says "1 of 3". **Next** is the approval of that video. Going back changes nothing, but changing the trim, the crop, the sound, the log or the board afterwards takes the approval away until Next is tapped there again. **Leave this one out** skips the video and leaves it private. The last page has **Post 3**. Leaving asks first, and discards what wasn't posted.
+**A send only has a page when it needs a look.** `SendCheck` works out the log and the board of each ticked send with the same hook as the page (`use-place-to-post.tsx`), and `needs-a-look.ts` says why somebody has to see it:
+
+- it isn't 9:16 and has no saved crop;
+- the part they kept is longer than 60 seconds;
+- it was changed in Photos since the app last read it, asked of Photos right then;
+- no log is surely the one of this video. That is the log it is filed under, or else a send within a day at the same angle and the same way round;
+- the phone or the server couldn't say, for example without a signal, or after six seconds. A log is never guessed.
+
+The others are approved as they are. When none needs a look, **Post 3** leads straight to the question about all of them. Otherwise only those pages show, "1 of 2 to check" with the reason under the bar, and the question after the last one covers all 3. The server names the board of the newest log of a climb, so a send that is filed under an older log needs a look when a board comes with it. When the server says there is no board, the send goes up without one. **Cancel** in the question leaves a list of the sends with who can watch and the board of each. A tap opens the page of one.
+
+Each page is the [Post screen](../operations/hosted-beta.md#posting-a-video-from-a-climb): the crop, the trim, the sound, and the log and the board. Sound starts off. **Next** is the approval of that video. Going back changes nothing, but changing the trim, the crop, the sound, the log or the board afterwards takes the approval away until Next is tapped there again. **Leave this one out** skips the video and leaves it private. The last page has **Post 3**. Leaving only asks first when a trim, a crop or a log was changed. A page that was looked at is no change, and neither is the sound.
 
 **Check both ends.** A post starts with up to the last 60 seconds of your saved clip. If your clip is longer, the page shows how much the post leaves out at each end, to the nearest tenth of a second. Moving one handle can move the other to keep the post within a minute. If you include footage outside the saved clip, the page flags that instead. Going back to a page keeps your posting edit and still compares it to the private clip. Your saved clip stays the same.
 
-Every video goes on its own log: the one the attempt is filed under, or the one picked or made on its page, as for a single post. **Next** stays off until that log has a name, so the choice is never left to the server. The board starts as the one of the log, and the page names it, so a gym only shows when they saw it. A new log is only saved once it is the turn of its video. If that fails, that video is skipped with the reason and the others go on. Trying again uses the same log.
+Every video goes on its own log: the one the attempt is filed under, or the one picked or made on its page, as for a single post. **Next** stays off until that log has a name, so the choice is never left to the server. The board starts as the one of the log. The page names it, and so does the list for a send without a page. A new log is only saved once it is the turn of its video. If that fails, that video is skipped with the reason and the others go on. Trying again uses the same log.
 
 The log also decides who can watch. Each page says who that is, from the log as it is now, and the confirmation names the videos per audience. Nothing is claimed for a log the phone couldn't ask about. When a log was deleted, or the privacy settings changed under a new log, that video needs its page looked at again and the rest can be posted. The same goes for an attempt that was filed under another log after it was approved.
 

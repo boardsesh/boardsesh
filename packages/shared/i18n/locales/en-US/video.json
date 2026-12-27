@@ -788,7 +788,16 @@
     "left_other": "{{count}} left to post",
     "waiting": "Not posted yet",
     "keepOpen": "Keep Boardsesh open until they’re all on their way.",
-    "changed": "This video changed in your photos. Check it again."
+    "changed": "This video changed in your photos. Check it again.",
+    "step": "{{index}} of {{total}} to check",
+    "stepOne": "1 to check",
+    "look": {
+      "crop": "Needs a crop.",
+      "long": "Over 60 seconds. Pick the part.",
+      "changed": "Changed in Photos. Check it.",
+      "log": "No matching log. Check where it goes.",
+      "unsure": "We couldn’t check its log and board. Take a look."
+    }
   },
   "archivePublish": {
     "existing": "You already have a video here",
