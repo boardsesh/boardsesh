@@ -6,6 +6,7 @@ import { Children, createElement, isValidElement, useEffect, type ReactNode } fr
 type MaterialScreenOptions = {
   lazy?: boolean;
   href?: string | null;
+  tabBarBadge?: string;
   tabBarIcon?: (props: { focused: boolean; color: string; size: number }) => ReactNode;
 };
 
@@ -21,6 +22,7 @@ const cfg = vi.hoisted(() => ({
   // mounts the accessory only when the real resolver also sees the Liquid Glass bar.
   nativeAccessoryActive: true,
   hasCurrentClimb: false,
+  posting: null as 'posting' | 'failed' | null,
   variant: 'liquidGlass' as 'liquidGlass' | 'material',
   // Whether the device can render real iOS 26 glass chrome. The native tab bar
   // mounts for the Liquid Glass variant on every iPhone; glass capability only adds
@@ -104,6 +106,8 @@ vi.mock('../../../src/components/video-compare/CompareReelHost', () => ({ Compar
 vi.mock('../../../src/lib/ble/bluetooth-status-store', () => ({
   useBluetoothConnectedStatus: () => cfg.bluetoothConnected,
 }));
+
+vi.mock('../../../src/lib/video-post/use-posting-now', () => ({ usePostingState: () => cfg.posting }));
 
 vi.mock('../../../src/providers/queue-provider', () => ({
   useQueueSessionId: () => ({ sessionId: cfg.sessionId }),
@@ -381,6 +385,7 @@ describe('TabLayout', () => {
     cfg.jsQueueReserve = 0;
     cfg.fontsLoaded = true;
     cfg.bluetoothConnected = false;
+    cfg.posting = null;
     cfg.sessionId = null;
     cfg.nativeAccessoryActive = true;
     cfg.hasCurrentClimb = false;
@@ -422,6 +427,7 @@ describe('TabLayout', () => {
         }}
         showRecordBadge={false}
         hasLiveSession={false}
+        profileBadge={null}
         tabBarMinimizeBehavior={undefined}
         accessoryNativeProps={undefined}
         prominentClimbsTab={false}
@@ -1391,71 +1397,60 @@ describe('TabLayout', () => {
     expect(container.querySelector('[data-tabs-material="true"]')).toBeNull();
   });
 
-  it('renders the Record badge when a session is active, in the live color', () => {
-    cfg.sessionId = 'session-1';
-    const { container } = render(<TabLayout />);
-    const recordTrigger = container.querySelector('[data-trigger="record"]') as HTMLElement;
-    const badge = recordTrigger.querySelector('[data-badge="true"]');
-
-    expect(badge).not.toBeNull();
-    expect(badge?.getAttribute('data-selected-background-color')).toBe('#FBBF24');
-  });
-
-  it('renders the Record badge when Bluetooth is connected, in the standard (success) color', () => {
-    cfg.bluetoothConnected = true;
-    const { container } = render(<TabLayout />);
-    const recordTrigger = container.querySelector('[data-trigger="record"]') as HTMLElement;
-    const badge = recordTrigger.querySelector('[data-badge="true"]');
-
-    expect(badge).not.toBeNull();
-    expect(badge?.getAttribute('data-selected-background-color')).toBe('#047857');
-  });
-
-  it('shows the live badge color when both Bluetooth is connected and a session is active — live takes priority', () => {
-    cfg.bluetoothConnected = true;
-    cfg.sessionId = 'session-1';
-    const { container } = render(<TabLayout />);
-    const recordTrigger = container.querySelector('[data-trigger="record"]') as HTMLElement;
-    const badge = recordTrigger.querySelector('[data-badge="true"]');
-
-    expect(badge).not.toBeNull();
-    expect(badge?.getAttribute('data-selected-background-color')).toBe('#FBBF24');
-  });
-
   // `NativeTabs.Trigger.Badge`'s `selectedBackgroundColor` only reaches
   // options.selectedBadgeBackgroundColor, which expo-router applies solely to the
   // ['selected','focused'] item states — so it's a no-op for the badge tint while
   // Record is NOT the focused tab (the exact moment a live-session badge needs to
   // be visible from another tab). The normal-state tint must ride the
-  // navigator-level `badgeBackgroundColor` prop instead.
-  it('sets the navigator-level badgeBackgroundColor to the live color so the unfocused badge tint is correct', () => {
-    cfg.sessionId = 'session-1';
+  // navigator-level `badgeBackgroundColor` prop instead, so both are checked.
+  it.each([
+    ['live while a session is active', { sessionId: 'session-1' }, '#FBBF24'],
+    ['standard (success) while Bluetooth is connected', { bluetoothConnected: true }, '#047857'],
+    ['live with both, which takes priority', { sessionId: 'session-1', bluetoothConnected: true }, '#FBBF24'],
+  ])('renders the Record badge in the color for %s', (_state, state, color) => {
+    Object.assign(cfg, state);
     const { container } = render(<TabLayout />);
-    const tabs = container.querySelector('[data-tabs="true"]');
+    const badge = container.querySelector('[data-trigger="record"] [data-badge="true"]');
 
-    expect(tabs?.getAttribute('data-badge-background-color')).toBe('#FBBF24');
-  });
-
-  it('sets the navigator-level badgeBackgroundColor to the standard (success) color when only Bluetooth is connected', () => {
-    cfg.bluetoothConnected = true;
-    const { container } = render(<TabLayout />);
-    const tabs = container.querySelector('[data-tabs="true"]');
-
-    expect(tabs?.getAttribute('data-badge-background-color')).toBe('#047857');
+    expect(badge?.getAttribute('data-selected-background-color')).toBe(color);
+    expect(container.querySelector('[data-tabs="true"]')?.getAttribute('data-badge-background-color')).toBe(color);
   });
 
   // `badgeBackgroundColor` above is a navigator-wide DEFAULT: it tints every
-  // trigger's badge. That's only correct while Record owns the sole badge, so lock
-  // the invariant here — a second badged trigger would silently inherit Record's
-  // session color, and this failing test is the signal to move the color onto
-  // per-trigger styling instead.
-  it('keeps Record as the only badged trigger (the navigator badge color is a shared default)', () => {
+  // trigger's badge, so Profile's dot has Record's colour. A third badged tab would
+  // inherit it as well; this list is where that has to be a decision.
+  it('has a dot on Record and on Profile at most', () => {
     cfg.bluetoothConnected = true;
     cfg.sessionId = 'session-1';
+    cfg.posting = 'posting';
     const { container } = render(<TabLayout />);
-    const badges = container.querySelectorAll('[data-badge="true"]');
+    const badged = [...container.querySelectorAll('[data-badge="true"]')].map((badge) =>
+      badge.closest('[data-trigger]')?.getAttribute('data-trigger'),
+    );
+    expect(badged).toEqual(['record', 'profile']);
+  });
 
-    expect(badges).toHaveLength(1);
-    expect(badges[0].closest('[data-trigger]')?.getAttribute('data-trigger')).toBe('record');
+  it('puts a dot without a number on Profile while a video of theirs is on its way or failed', () => {
+    const profileBadge = (container: HTMLElement) =>
+      container.querySelector('[data-trigger="profile"] [data-badge="true"]');
+    const { container, rerender } = render(<TabLayout />);
+    expect(profileBadge(container)).toBeNull();
+    for (const state of ['posting', 'failed', null] as const) {
+      cfg.posting = state;
+      rerender(<TabLayout key={state} />);
+      expect(profileBadge(container)?.textContent?.trim()).toBe(state ? '' : undefined);
+    }
+  });
+
+  it('gives the JS-Tabs Profile the same dot', () => {
+    cfg.variant = 'material';
+    const badge = () => cfg.materialScreens.find((screen) => screen.name === 'profile')?.options?.tabBarBadge;
+    const { rerender } = render(<TabLayout />);
+    expect(badge()).toBeUndefined();
+    for (const state of ['posting', 'failed'] as const) {
+      cfg.posting = state;
+      rerender(<TabLayout key={state} />);
+      expect(badge()).toBe(state);
+    }
   });
 });

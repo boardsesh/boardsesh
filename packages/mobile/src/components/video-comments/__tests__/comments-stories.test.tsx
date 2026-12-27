@@ -24,7 +24,7 @@ vi.mock('../../video-player/RailClimb', async () => {
   };
 });
 vi.mock('../../video-player/VideoNames', () => ({ VideoNames: () => null }));
-vi.mock('../../video-player/use-own-words', () => ({ useOwnWords: () => null }));
+vi.mock('../../video-player/use-own-words', () => ({ ownButtons: () => ({}), useOwnWords: () => null }));
 vi.mock('../../video-player/use-video-menu', () => ({ useVideoMenu: () => [] }));
 vi.mock('../../video-player/use-video-place', () => ({ useVideoPlace: () => null }));
 vi.mock('../../LargeContentViewer', () => ({

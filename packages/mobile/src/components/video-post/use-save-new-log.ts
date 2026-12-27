@@ -1,18 +1,17 @@
 import { useCallback, useContext, useRef } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { SHARED_EVENTS, boardTypeProperty } from '@boardsesh/analytics';
 import { parseBoardPath, parseNamedBoardPath, toBoardName } from '@boardsesh/board-config';
-import { useSaveTick, useUpdateTick } from '@boardsesh/board-react';
+import { useSaveTick } from '@boardsesh/board-react';
 import type { PrivacyPublicationInput } from '@boardsesh/graphql/operations/privacy';
 import { hasGraphqlErrorCode } from '@boardsesh/offline-sync/error-classification';
 import { clampAttempts } from '@boardsesh/play-view';
-import { useIsOffline } from '../../hooks/use-is-offline';
 import { track } from '../../lib/analytics';
 import { nowMs } from '../../lib/clock';
 import { isSprayFirstSendGradeRequired } from '../../lib/graphql/extract-error-message';
 import { useBoardBySlug, useSessionSummary } from '../../lib/graphql/hooks';
-import { usePrivacySettings } from '../../lib/graphql/hooks/use-privacy';
+import { usePrivacySettingsNow } from '../../lib/graphql/hooks/use-privacy';
 import { sprayWallUuidFor } from '../../lib/spray/spray-wall-registry';
 import { LogNotSaved } from '../../lib/video-post/log-not-saved';
 import { QueueSessionIdContext, useSessionBoardPath } from '../../providers/queue/queue-contexts';
@@ -45,12 +44,6 @@ function useSessionFilmedIn({ climb, layoutId }: VideoPostTarget, filmedMs: numb
 export const climbedAtOf = (filmedMs: number | null, now: number) =>
   new Date(Math.min(filmedMs ?? now, now)).toISOString();
 
-const isSameLog = (left: LogToSave, right: LogToSave) =>
-  left.status === right.status &&
-  left.tries === right.tries &&
-  left.boardUuid === right.boardUuid &&
-  left.privacy?.audience === right.privacy?.audience;
-
 /**
  * Puts the climb in the logbook the way the video shows it. Rejects with `LogNotSaved` when this phone can't
  * keep it. With offline logs it waits in the phone's queue from here on, so the server can still refuse it
@@ -64,11 +57,7 @@ export function useSaveNewLog(target: VideoPostTarget, filmedMs: number | null):
   const { climb, layoutId, isBenchmark = false } = target;
   const sessionId = useSessionFilmedIn(target, filmedMs);
   const { mutateAsync } = useSaveTick(toBoardName(climb.boardName));
-  const { mutateAsync: update } = useUpdateTick();
-  const { data: account } = usePrivacySettings();
-  /** What was sent already. It can have arrived although we heard nothing back. */
-  const sent = useRef<LogToSave[]>([]);
-  const isOffline = useIsOffline();
+  const accountNow = usePrivacySettingsNow();
 
   const why = (error: unknown): string => {
     if (hasGraphqlErrorCode(error, 'PRIVACY_REVISION_CONFLICT')) {
@@ -82,10 +71,11 @@ export function useSaveNewLog(target: VideoPostTarget, filmedMs: number | null):
     if (hasGraphqlErrorCode(error, 'CLIMB_NOT_FOUND')) {
       return climbsT('mobile.logAscent.climbDeletedMessage');
     }
-    return isOffline ? climbsT('mobile.logAscent.offlineErrorMessage') : t('log.notSaved');
+    return !onlineManager.isOnline() ? climbsT('mobile.logAscent.offlineErrorMessage') : t('log.notSaved');
   };
   const save = async (log: LogToSave) => {
     const { uuid, status, tries, boardUuid, privacy } = log;
+    const account = accountNow();
     if (privacy && account && account.privacyRevision !== privacy.privacyRevision) {
       // The server would refuse it, and from the phone's queue nobody would hear.
       throw new LogNotSaved(settingsT('privacy.revisionChanged'));
@@ -94,8 +84,6 @@ export function useSaveNewLog(target: VideoPostTarget, filmedMs: number | null):
     const attemptCount = clampAttempts(tries, status);
     const wallUuid = layoutId === undefined ? undefined : sprayWallUuidFor(climb.boardName, layoutId);
     const onBoard = wallUuid ?? boardUuid;
-    const isChanged = sent.current.some((earlier) => !isSameLog(earlier, log));
-    sent.current.push(log);
     try {
       await mutateAsync({
         uuid,
@@ -118,20 +106,6 @@ export function useSaveNewLog(target: VideoPostTarget, filmedMs: number | null):
         ...(layoutId !== undefined && { layoutId }),
         ...(onBoard && { boardUuid: onBoard }),
       });
-      if (isChanged) {
-        // The server keeps the first one that came in under this uuid, and that one said something else.
-        await update({
-          uuid,
-          input: {
-            status,
-            attemptCount,
-            ...(privacy && { privacy }),
-            boardUuid: onBoard,
-            qualityEdited: false,
-            difficultyEdited: false,
-          },
-        });
-      }
     } catch (error) {
       throw new LogNotSaved(why(error));
     }

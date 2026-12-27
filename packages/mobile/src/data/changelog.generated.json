@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2026-12-27T16:13:30.854Z",
+  "generatedAt": "2026-12-27T17:23:57.824Z",
   "entries": [
+    {
+      "prNumber": 9417,
+      "category": "new",
+      "title": "Tap Post and get back to climbing. Keep Boardsesh open until Your videos says it's posting. Then it goes up by itself.",
+      "mergedAt": "2026-12-27T17:06:39Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9417",
+      "body": "See how your posts are doing in Your videos, and fix one that got stuck."
+    },
     {
       "prNumber": 9419,
       "category": "new",
@@ -12924,6 +12932,28 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-27T15:51:29Z",
+      "sha": "536df7d64c07ab0f86e526a9aefceb3b728d61ec",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "7805455a6bafd6d185b5895922fb74b5b7b4943d"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-27T15:32:58Z",
+      "sha": "90b15986a81c1c340769372ce6fae29953a5372b",
+      "platforms": [
+        "android"
+      ],
+      "fingerprints": {
+        "android": "8fadb840be3661c9cd4583e7ff9d975fe1d1148e"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-27T10:10:02Z",

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReviewSession } from '../../../lib/attempts/review-session';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import type { Attempt, AttemptProject } from '../../../lib/attempts/types';
 import { EVERYTHING, type LibraryFilter } from '../library-filter';
@@ -17,8 +18,8 @@ const someClips = (count: number, from = 0) =>
 const list = vi.fn<Archive['list']>();
 const extent = vi.fn();
 const archive = { list, extent, current: () => true } as unknown as Archive;
-const open = (scope: AttemptProject | null = project) =>
-  renderHook((filter: LibraryFilter) => useLibrary(archive, scope, filter), { initialProps: EVERYTHING });
+const open = (scope: AttemptProject | null = project, session?: ReviewSession) =>
+  renderHook((filter: LibraryFilter) => useLibrary(archive, scope, filter, session), { initialProps: EVERYTHING });
 
 beforeEach(() => {
   library.revision = 1;
@@ -38,6 +39,17 @@ describe('the videos of the library', () => {
     expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ climbUuid: 'climb', offset: 40 }));
     expect(result.current.clips).toHaveLength(41);
     expect(result.current.hasMore).toBe(false);
+  });
+
+  it('reads and counts one session, whichever climbs it has', async () => {
+    const session = { id: 's1', startedAt: 1, endedAt: 2 };
+    list.mockResolvedValue(someClips(3));
+    extent.mockResolvedValue({ count: 3, angles: [40] });
+    const { result } = open(null, session);
+    await waitFor(() => expect([result.current.clips.length, result.current.extent.count]).toEqual([3, 3]));
+    expect(list.mock.calls[0][0]).toMatchObject({ session });
+    expect(list.mock.calls[0][0]).not.toHaveProperty('climbUuid');
+    expect(extent).toHaveBeenCalledWith({ session });
   });
 
   it('ignores a late answer for the filter before', async () => {

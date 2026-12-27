@@ -89,10 +89,22 @@ What a write is refused with, in the order they are checked:
 | `CLIMB_VIDEO_RULES` | They haven't agreed to the [rules](../operations/hosted-beta.md#the-rules) as they are now |
 | "Content not available", no code | The video isn't there for them |
 
-Editing a comment asks all of the same. Deleting your own asks nothing.
+Editing a comment on a video asks all of the same. Deleting your own asks nothing.
 
 **On a log with a video that is up** the last ones count too, because it is read under the video: the stop for everybody
 who has videos at all, and the rules for whoever can watch one of those on the log. On any other log neither is asked.
+
+**The rules are only asked there of an app that can show them.** It says so with `canShowVideoRules: true` in
+`addComment`, and our app does for every comment on a log. Apps from before videos and the comments on www leave it out.
+For them a refusal would be a comment that can never be sent, on a log that looks like any other. Editing on a log never
+asks for the rules, because only www can edit. The stop goes for all of them.
+
+- **What is sent to a video always needs the rules**, whatever the client says, also a reply there to a comment that is
+  on the log.
+- **A reply on www to a comment that sits on the video of a log is still refused** for somebody who never agreed to the
+  rules. It goes [where its comment is](#one-conversation-with-the-log), on the video. www shows that comment on the log
+  with a **Reply** like any other, can't show the rules, and says "Failed to post reply". They can comment on the log
+  itself there, or reply in the app. 2.9.1 and older have no replies on a log.
 
 ## The count
 

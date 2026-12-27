@@ -112,8 +112,6 @@ const stories: StoryModule = {
     }),
     long: post('A video of 1:30', { clipMs: 90_000 }),
     longSend: post('A saved send of 74 seconds', { clipMs: 120_000, saved: { startMs: 24_000, endMs: 98_000 } }),
-    cropping: post('Cropping the video', { making: { percent: 43, isCropping: true } }),
-    smaller: post('Making a smaller copy', { making: { percent: 43, isCropping: false } }),
     notCropped: {
       name: 'The crop didn’t work',
       layout: 'fullscreen',

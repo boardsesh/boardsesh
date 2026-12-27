@@ -7,6 +7,8 @@ export type VideoPosting = {
   pick: (target: VideoPostTarget) => void;
   /** Opens the small sheet for a reel that is on Instagram already. */
   addLink: (target: BetaLinkTarget) => void;
+  /** Everything of theirs that is on its way or didn't make it. */
+  showPosting: () => void;
 };
 
 export const VideoPostingContext = createContext<VideoPosting | null>(null);

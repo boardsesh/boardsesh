@@ -2,6 +2,7 @@
 
 import { PostNotQueued, type PostEngine } from './post-engine-io';
 import { createPostViews } from './post-views';
+import type { VideoPosts } from './posts-with-jobs';
 
 const state: ReturnType<PostEngine['getState']> = {
   posts: [],
@@ -12,7 +13,11 @@ const state: ReturnType<PostEngine['getState']> = {
   pausedWhileAway: new Set(),
 };
 
-export const videoPosts: PostEngine = {
+export const videoPosts: VideoPosts = {
+  add() {},
+  leftovers: () => [],
+  resume() {},
+  giveUp() {},
   setOwner() {},
   post: () => Promise.reject(new PostNotQueued('signed-out')),
   tryAgain: (id) => id,

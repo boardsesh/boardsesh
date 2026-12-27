@@ -21,7 +21,7 @@ export function useFollowedPost(
   const onClimb = useVideoPosts({ boardName, climbUuid: uuid });
   // The new id keeps the phone's copy. Two posts of one clip are as long and as large, but never share a copy.
   const file = last?.status.kind === 'live' ? undefined : (last?.uri ?? uri);
-  const again = known === null && file !== undefined ? onClimb.find((each) => each.uri === file) : undefined;
+  const again = known === null && file ? onClimb.find((each) => each.uri === file) : undefined;
   if (again) {
     follow(again.id);
   }

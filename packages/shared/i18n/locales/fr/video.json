@@ -234,15 +234,10 @@
     "tooLargeBody": "Raccourcis-la d’abord dans tes photos, ou choisis-en une plus courte.",
     "pickFailed": "Cette vidéo ne s’est pas ouverte",
     "signedOut": "Connecte-toi, puis choisis à nouveau ta vidéo.",
-    "making": "Création d’une copie plus légère à envoyer, {{percent}} %. Garde Boardsesh ouvert.",
-    "makingSpoken": "Création d’une copie plus légère à envoyer. Garde Boardsesh ouvert.",
-    "cropping": "Recadrage de ta vidéo, {{percent}} %. Garde Boardsesh ouvert.",
-    "croppingSpoken": "Recadrage de ta vidéo. Garde Boardsesh ouvert.",
     "notSmaller": "On n’a pas réussi à assez alléger cette vidéo pour l’envoyer. Choisis un passage plus court, puis réessaie.",
     "notCropped": "On n’a pas réussi à recadrer cette vidéo, donc rien n’a été publié. Réessaie.",
     "failed": "La publication n’a pas marché. Réessaie.",
     "copyNote": "C’est une copie qui est publiée. Ce que tu changes ensuite dans tes photos n’y change rien.",
-    "changed": "Cette vidéo a changé dans tes photos. Reviens en arrière, vérifie-la et publie-la à nouveau.",
     "onlyYou": "Visible par toi seulement"
   },
   "editor": {
@@ -288,27 +283,21 @@
     "seconds_other": "{{seconds}} secondes"
   },
   "sent": {
-    "title": "En route",
-    "posted": "Publiée",
+    "title": "Publication",
     "failed": "Non publiée",
-    "queued": "C’est la prochaine. Tu peux fermer.",
-    "uploading": "Transfert en cours, {{percent}} %. Tu peux fermer.",
-    "uploadingSpoken": "Transfert en cours. Tu peux fermer.",
+    "queued": "C’est la prochaine.",
+    "uploading": "Transfert en cours, {{percent}} %.",
+    "uploadingSpoken": "Transfert en cours.",
     "noSignal": "En attente de réseau. Ouvre Boardsesh quand tu as de nouveau du réseau.",
-    "wifi": "En attente du Wi-Fi. Ouvre Boardsesh quand tu as du Wi-Fi.",
+    "wifi": "En attente du Wi‑Fi. Ouvre Boardsesh quand tu as du Wi‑Fi.",
     "askTitle": "Utiliser les données mobiles ?",
     "askBody": "Cette vidéo pèse {{size}}.",
-    "waitForWifi": "Attendre le Wi-Fi",
+    "waitForWifi": "Attendre le Wi‑Fi",
     "postNow": "Publier maintenant",
     "paused": "En pause. Ça reprendra tout seul.",
-    "pausedInInstagram": "En pause pendant que tu étais dans Instagram. Ça reprend.",
     "pausedAway": "En pause pendant ton absence. Ça reprend.",
     "keepsOpen": "Ça se met en pause quand tu es dans une autre app.",
     "almostLive": "Préparation en cours.",
-    "liveEveryone": "Elle est sur le bloc. Tout le monde peut la voir.",
-    "liveFollowers": "Elle est sur le bloc. Seuls tes abonnés peuvent la voir.",
-    "liveWall": "Elle est sur le bloc. Toute personne qui voit ce Spraywall peut la voir.",
-    "liveOwner": "Elle est sur le bloc. Pour l’instant, il n’y a que toi qui peux la voir.",
     "live": "Elle est sur le bloc.",
     "reason": {
       "tooLong": "Elle dure plus de 60 secondes. Choisis-la à nouveau et coupe-la.",
@@ -345,11 +334,7 @@
     "captionCopied": "Légende copiée",
     "captionNote": "Dans Instagram, la légende est vide au départ. Une fois ta vidéo ouverte là-bas, reviens, appuie sur « Copier la légende », puis colle-la dans Instagram.",
     "captionNoteAndroid": "Dans Instagram, la légende est vide au départ. On copie celle-ci à l’ouverture, tu n’as plus qu’à la coller.",
-    "addLink": "Ajouter le lien du reel",
-    "linkAdded": "Lien ajouté",
-    "liveOnlyYou": "Elle est sur le bloc. Il n’y a que toi qui peux la voir.",
-    "liveUntilLog": "Elle est sur le bloc, mais il n’y a que toi qui peux la voir tant qu’elle n’est pas sur une entrée.",
-    "liveLogRefused": "Elle est sur le bloc, mais ton entrée n’a pas été enregistrée, donc il n’y a que toi qui peux la voir. Pour la mettre sur une autre entrée, ouvre la vidéo et choisis {{change}} dans ⋯."
+    "preparing": "Création d’une copie à publier. Garde Boardsesh ouvert."
   },
   "link": {
     "title": "Ajouter le lien d’un reel",
@@ -363,9 +348,9 @@
     "posting": "Publication de la tienne, {{percent}} %",
     "postingSpoken": "Publication de la tienne.",
     "queued": "La tienne est la prochaine.",
-    "elsewhere": "La tienne est en route.",
+    "elsewhere": "La tienne est en cours de publication.",
     "noSignal": "En attente de réseau.",
-    "wifi": "En attente du Wi-Fi.",
+    "wifi": "En attente du Wi‑Fi.",
     "askMobileData": "Utiliser {{size}} de données mobiles ?",
     "almostLive": "Presque en ligne. Tu peux fermer Boardsesh.",
     "failed": "La tienne n’a pas été publiée.",
@@ -380,7 +365,7 @@
     "hint": "Lance la vidéo",
     "short": {
       "posting": "Publication, {{percent}} %",
-      "onItsWay": "En route",
+      "onItsWay": "Publication",
       "paused": "En pause",
       "waiting": "En attente",
       "almostLive": "Presque en ligne",
@@ -388,7 +373,8 @@
       "takenDown": "Retirée",
       "hidden": "Masquée"
     },
-    "hidden": "La tienne est masquée le temps qu’on la vérifie."
+    "hidden": "La tienne est masquée le temps qu’on la vérifie.",
+    "preparing": "Préparation de la tienne."
   },
   "player": {
     "soundOn": "Activer le son",
@@ -814,10 +800,8 @@
   "sendBatch": {
     "choose": "Choisir les croix à publier",
     "empty": "Aucune croix à publier depuis ce téléphone pour le moment.",
-    "noLongerQueued": "Cette vidéo n’est plus en attente. Vérifie tes vidéos avant de la publier à nouveau.",
     "confirm": "Vérifie que les personnes reconnaissables sont d’accord. Le partage sur Instagram reste séparé.",
     "skipped": "Celle-ci n’a pas été publiée. Elle est peut-être déjà sur le bloc.",
-    "stop": "Arrêter",
     "whoWall": "Visible par ceux qui voient ce Spraywall",
     "whoLog": "Visible par ceux qui voient ton entrée",
     "whoClimbers": "Visible sur le bloc",
@@ -827,7 +811,6 @@
     "left_one": "Encore {{count}} à publier",
     "left_other": "Encore {{count}} à publier",
     "waiting": "Pas encore publiée",
-    "keepOpen": "Garde Boardsesh ouvert jusqu’à ce qu’elles soient toutes en route.",
     "changed": "Cette vidéo a changé dans tes photos. Regarde-la à nouveau.",
     "step": "{{index}} sur {{total}} à vérifier",
     "stepOne": "1 à vérifier",
@@ -837,7 +820,8 @@
       "changed": "Modifiée dans Photos. Vérifie-la.",
       "log": "Aucune entrée ne correspond. Vérifie où elle va.",
       "unsure": "Impossible de vérifier son entrée et sa board. Jette un œil."
-    }
+    },
+    "offline": "Impossible de vérifier ce bloc. Vérifie ta connexion et réessaie."
   },
   "archivePublish": {
     "existing": "Tu as déjà une vidéo ici",
@@ -976,7 +960,6 @@
       "pick": "Choisis le bloc de chaque vidéo",
       "offline": "Les vidéos absentes de ce téléphone ont besoin d’une connexion",
       "waiting": "Indique essai ou enchaîné pour chacune",
-      "more": "Importer d’autres vidéos",
       "saved_one": "{{count}} vidéo de cette session enregistrée",
       "saved_other": "{{count}} vidéos de cette session enregistrées"
     },
@@ -1213,6 +1196,7 @@
     "newest": "Une par bloc : la plus récente est publiée",
     "private": "Toi seul·e vois ces vidéos.",
     "emptyLog": "Pas encore de vidéos dans cette entrée",
+    "emptySession": "Pas encore de vidéos de cette session",
     "wholeClimb": "Afficher toutes les vidéos de ce bloc",
     "canFind": "Fichier introuvable, touche pour le retrouver",
     "empty": "Pas encore de vidéos",
@@ -1230,5 +1214,30 @@
     "down": "À {{percent}} % du haut",
     "closer": "Zoomer",
     "wider": "Dézoomer"
+  },
+  "postingNow": {
+    "one": "Publication de ta vidéo",
+    "position": "Publication {{number}} sur {{total}}",
+    "wifi": "En attente du Wi‑Fi",
+    "signal": "En attente de réseau",
+    "waiting_one": "{{count}} vidéo",
+    "waiting_other": "{{count}} vidéos",
+    "failed_one": "{{count}} n’a pas été publiée",
+    "failed_other": "{{count}} n’ont pas été publiées",
+    "nothing": "Aucune publication en cours.",
+    "hint": "Affiche ce que tu publies",
+    "toast_one": "Ta vidéo est en ligne",
+    "toast_other": "{{count}} vidéos sont en ligne",
+    "watch": "Regarder",
+    "getting": "Préparation {{number}} sur {{total}}",
+    "gettingOne": "Préparation de ta vidéo",
+    "keepOpen_one": "Garde Boardsesh ouvert jusqu’à ce que le transfert commence.",
+    "keepOpen_other": "Garde Boardsesh ouvert jusqu’à ce que tous les transferts aient commencé.",
+    "keepOpenShort": "Garde Boardsesh ouvert.",
+    "percent": "{{percent}} %",
+    "seeWhy": "Appuie pour voir pourquoi.",
+    "again": "Elle n’a pas été publiée. Publie-la à nouveau.",
+    "onlyYou_one": "Il n’y a que toi qui peux voir ta vidéo. Son entrée n’est pas encore enregistrée.",
+    "onlyYou_other": "Il n’y a que toi qui peux voir {{count}} vidéos. Leurs entrées ne sont pas encore enregistrées."
   }
 }

@@ -11,6 +11,7 @@ import { OfflineState } from '../../../src/components/OfflineState';
 import { useOpenClimberVideo } from '../../../src/components/climb-videos/use-open-climber-video';
 import { useUserVideos, type UserVideoItem } from '../../../src/components/climb-videos/use-user-videos';
 import { VideoGridCell } from '../../../src/components/climb-videos/VideoGridCell';
+import { usePostingSheet } from '../../../src/components/video-post/use-posting-sheet';
 import { useEndReachedWhileFocused } from '../../../src/hooks/use-end-reached-while-focused';
 import { useOfflineQueryState } from '../../../src/hooks/use-offline-query-state';
 import { useBottomChromeMetrics } from '../../../src/hooks/use-bottom-chrome-metrics';
@@ -41,7 +42,8 @@ export default function UserBetaScreen() {
     userId,
     GRID_PAGE_SIZE,
   );
-  const open = useOpenClimberVideo(userId, items, GRID_PAGE_SIZE);
+  const { open: showPosting, sheet } = usePostingSheet();
+  const open = useOpenClimberVideo(userId, items, GRID_PAGE_SIZE, showPosting);
 
   // Solid native header with a title + back button (the root stack defaults to
   // headerShown: false), matching the "See all" playlist screen.
@@ -141,6 +143,7 @@ export default function UserBetaScreen() {
           ) : null
         }
       />
+      {sheet}
     </View>
   );
 }

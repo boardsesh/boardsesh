@@ -94,6 +94,7 @@ const buttons = () => screen.queryAllByRole('button').map((each) => [each.textCo
 const canPost = (): VideoPosting => ({
   pick: (target) => void phone.posted.push(target),
   addLink: () => {},
+  showPosting: () => {},
 });
 const button = (name = 'offer.compare') => screen.queryByRole('button', { name });
 

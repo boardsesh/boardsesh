@@ -71,8 +71,6 @@ export function PostSendPage({ archive, clip, ...page }: PostSendPageProps) {
   );
 }
 
-const nothing = () => {};
-
 function OpenedPage({
   attempt,
   draft,
@@ -115,8 +113,6 @@ function OpenedPage({
         look={approved ? null : look}
         hasOtherChanges={hasChanges}
         isPosting={isPosting}
-        making={null}
-        canStop={false}
         problem={problem}
         savedTrim={source.savedTrim}
         isLinked={attempt.link !== undefined}
@@ -130,7 +126,6 @@ function OpenedPage({
         onOther={() => onTakeBack(attempt.id)}
         onCropped={source.saveCrop}
         onBack={onBack && ((edit, isEdited) => onBack({ attempt, edit, place: approvedPlace(place) }, isEdited))}
-        onStop={nothing}
         onClose={onClose}
       />
       {place.sheet}

@@ -19,7 +19,7 @@ import { getHttpClient } from '../client';
 import { contentAudience } from '../content-audience';
 import { FRIENDS_BOARDS_QUERY_KEY } from './use-friends-boards';
 import { BOARDS_BY_SERIAL_NUMBERS_QUERY_KEY, useProfile } from './index';
-import { usePrivacySettings } from './use-privacy';
+import { usePrivacySettings, usePrivacySettingsNow } from './use-privacy';
 import { refreshAfterOwnPrivacyChange } from '../../privacy/privacy-cache';
 import { getConnectivitySnapshot } from '../../connectivity/connectivity-store';
 
@@ -74,10 +74,11 @@ export function useContentAudiences(entityType: PrivacyContentType, entityIds: r
  */
 export function useAskContentAudiences(entityType: PrivacyContentType) {
   const client = useQueryClient();
-  const { data: settings } = usePrivacySettings();
+  const settingsNow = usePrivacySettingsNow();
   const { data: profile } = useProfile();
-  return (entityIds: readonly string[], signal: AbortSignal): Promise<LastAnswer[]> =>
-    Promise.all(
+  return (entityIds: readonly string[], signal: AbortSignal): Promise<LastAnswer[]> => {
+    const settings = settingsNow();
+    return Promise.all(
       entityIds.map(async (entityId) => {
         const { queryKey, enabled } = contentAudienceQuery(profile?.id, settings, entityType, entityId);
         const isAsked = enabled && !getConnectivitySnapshot().effectiveOffline;
@@ -95,6 +96,7 @@ export function useAskContentAudiences(entityType: PrivacyContentType) {
         return { audience: client.getQueryData<PrivacyContentAudience>(queryKey)?.audience, isGone: false };
       }),
     );
+  };
 }
 
 export function useResourcePrivacy(kind: 'board' | 'session', resourceId?: string) {

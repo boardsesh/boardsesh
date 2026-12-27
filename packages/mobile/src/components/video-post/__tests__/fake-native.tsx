@@ -299,7 +299,6 @@ export const controls = {
         },
         begin: () => async () => log,
         approve: () => null,
-        letGo: () => {},
       };
     },
   },

@@ -1,13 +1,10 @@
 // @vitest-environment jsdom
 import { act, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Attempt } from '../../../lib/attempts/types';
 import {
   archive,
   barTitle,
-  batch,
   clip,
-  holdQueue,
   onClose,
   onward,
   open,
@@ -154,7 +151,7 @@ describe('a send that stays in their own photos', () => {
     expect(onward()).toBe('Next');
     await tap('Next');
     await opens(1);
-    expect([page(), problem(), phone.queue.mock.calls]).toEqual([
+    expect([page(), problem(), phone.add.mock.calls]).toEqual([
       'Mountain far',
       'This video changed in your photos. Check it again.',
       [],
@@ -171,46 +168,6 @@ describe('a send that stays in their own photos', () => {
     expect(trim()).toBe('1000-9000');
   });
 
-  it('keeps asking about the log, and has a place for the answer, when the video leaves during the cut', async () => {
-    const goesOn = holdQueue();
-    const { now } = await alone();
-    await tap('Post');
-    const { selected, isLogGood, onSkipped } = batch();
-    expect(isLogGood(selected[0])).toBe(true);
-    const without: Attempt[] = [{ ...linked, link: 'gone', local: false }];
-    await now(without);
-    expect(isLogGood(selected[0])).toBe(true);
-    // Whatever else goes wrong then isn't about its log.
-    act(() => onSkipped('far', 'other'));
-    expect(result()).toContain('This one didn’t post.');
-    phone.gone = ['log-far'];
-    await now(without);
-    expect(isLogGood(selected[0])).toBe(false);
-    act(() => onSkipped('far', { words: 'The log is full' }));
-    expect(result()).toContain('The log is full');
-    await goesOn();
-  });
-
-  it('asks about mobile data while posting as well, when it went to iCloud since', async () => {
-    await alone();
-    await tap('Post');
-    phone.mayFetch.mockResolvedValue(false);
-    expect(await batch().mayFetch()).toBe(false);
-  });
-
-  it('is not posted on a log that nothing is known about', async () => {
-    const goesOn = holdQueue();
-    await alone();
-    await tap('Post');
-    const { selected, isLogGood, onQueued } = batch();
-    expect(isLogGood(selected[0])).toBe(true);
-    const on = await selected[0].log.settle(null);
-    // Added to the queue, so its log is not followed any more.
-    act(() => onQueued({ ...selected[0], on, postId: 'sent', queueUri: 'kept' }));
-    expect(isLogGood(selected[0])).toBe(false);
-    await goesOn();
-  });
-
   it('takes an approved one out when its video is gone before anything was posted', async () => {
     const { now } = await openAndAgree();
     await now([{ ...linked, link: 'gone', local: false }, clip('a')]);
@@ -220,24 +177,5 @@ describe('a send that stays in their own photos', () => {
     expect(screen.getByText('This one didn’t post. It may be on the climb already.')).toBeTruthy();
     await tap('close');
     expect(onClose).toHaveBeenCalled();
-  });
-
-  it.each([
-    ['deleted', { link: 'gone', local: false }, true],
-    ['edited', { endMs: 9000, version: versionText({ edited: true }) }, false],
-    ['replaced', { isKept: true, libraryItem: new LibraryItem(2) }, false],
-  ])('still leads to its post after the video was %s in their photos', async (_what, changes, hasStill) => {
-    phone.queue.mockImplementation(async ({ selected, onQueued }) =>
-      onQueued({ ...selected[0], on: await selected[0].log.settle(null), postId: 'sent', queueUri: 'kept' }),
-    );
-    phone.posts = [{ id: 'sent', uri: 'kept' }];
-    const { now } = await alone();
-    await tap('Post');
-    expect(screen.getByTestId('still far')).toBeTruthy();
-    await now([{ ...linked, postId: 'sent', ...(changes as Partial<Attempt>) }]);
-    // The picture is of their video, so not of one that is another by now.
-    expect(screen.queryByTestId('still far') !== null).toBe(hasStill);
-    await tap(/^Mountain far, On its way/);
-    expect(phone.opened).toMatchObject([{ video: { id: 'sent' } }]);
   });
 });

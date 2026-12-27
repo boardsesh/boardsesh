@@ -1,73 +1,31 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useMemo, useState } from 'react';
 import type { Attempt } from '../attempts/types';
 import { sendSlot } from './posted-sends';
-import { eligibleSend, isPostOf, isSameFile, isStillApproved, type ApprovedSend, type QueuedSend } from './send-batch';
-import { postViews, videoPosts } from './video-posts';
+import { eligibleSend, isSameFile, isStillApproved, type ApprovedSend } from './send-batch';
+import { postViews } from './video-posts';
 
-/** The list shows queue membership, never progress. Follow a replacement ID by
- * the independent file it kept, and reuse the snapshot while those IDs agree. */
-function receiptReader(receipts: readonly QueuedSend[]) {
-  const byId = new Map(receipts.map((item) => [item.postId, item]));
-  const byFile = new Map<string, QueuedSend>();
-  for (const item of receipts) {
-    if (item.queueUri) {
-      byFile.set(item.queueUri, item);
-    }
-  }
-  let previous = new Map<string, QueuedSend>();
-  return () => {
-    if (!receipts.length) {
-      return previous;
-    }
-    const next = new Map<string, QueuedSend>();
-    let changed = false;
-    for (const post of postViews.all()) {
-      const receipt = byId.get(post.id) ?? byFile.get(post.uri);
-      if (!receipt || next.has(receipt.attempt.id)) {
-        continue;
-      }
-      const key = receipt.attempt.id;
-      const prior = previous.get(key);
-      if (prior?.postId === post.id) {
-        next.set(key, prior);
-      } else {
-        next.set(key, post.id === receipt.postId ? receipt : { ...receipt, postId: post.id });
-        changed = true;
-      }
-    }
-    if (changed || previous.size !== next.size) {
-      previous = next;
-    }
-    return previous;
-  };
-}
+/** Climbs with a video of theirs on its way. */
+const slotsOnTheirWay = () =>
+  new Set(
+    postViews.all().flatMap(({ status, climb }) => {
+      const isMoving = status.kind !== 'failed' && status.kind !== 'live';
+      return isMoving ? [sendSlot({ boardName: climb.boardName, climbUuid: climb.uuid })] : [];
+    }),
+  );
 
 export function useSendBatch(
   clips: readonly Attempt[],
   approved: readonly ApprovedSend[],
-  receipts: readonly QueuedSend[],
-  /** These keep their card without their video, because what became of their post is told there. */
+  /** These keep their card without their video, because why it is not posted is told there. */
   told: ReadonlySet<string>,
 ) {
-  const read = useMemo(() => receiptReader(receipts), [receipts]);
-  const live = useSyncExternalStore(videoPosts.subscribe, read, read);
-  const { rows, eligible, posted } = useMemo(() => {
-    const byAttempt = new Map(receipts.map((entry) => [entry.attempt.id, entry]));
-    const eligible = new Map<string, Attempt>();
-    const posted = new Map<string, QueuedSend>();
-    const rows = clips.filter((clip) => {
-      const receipt = byAttempt.get(clip.id);
-      // Posting it can have filed it under another log, and then it is up at the angle of that one.
-      if (receipt && isPostOf(receipt.attempt, clip)) {
-        posted.set(clip.id, receipt);
-      }
-      if (eligibleSend(clip)) {
-        eligible.set(clip.id, clip);
-      }
-      return posted.has(clip.id) || eligible.has(clip.id) || told.has(clip.id);
-    });
-    return { rows, eligible, posted };
-  }, [clips, receipts, told]);
+  // As it was when they opened this. What they post from here closes it.
+  const [onTheirWay] = useState(slotsOnTheirWay);
+  const eligible = useMemo(
+    () => new Map(clips.flatMap((clip) => (eligibleSend(clip) ? [[clip.id, clip] as const] : []))),
+    [clips],
+  );
+  const rows = useMemo(() => clips.filter(({ id }) => eligible.has(id) || told.has(id)), [clips, eligible, told]);
   const selected = useMemo(
     () =>
       approved.filter((item) => {
@@ -87,18 +45,14 @@ export function useSendBatch(
     );
   }, [approved, clips]);
   const chosen = useMemo(() => new Map(selected.map((entry) => [entry.attempt.id, entry])), [selected]);
+  /** Another video of its climb has the yes, or is on its way. */
   const occupied = useMemo(() => {
-    const slots = new Map<string, Set<string>>();
-    for (const { attempt } of [...selected, ...live.values()]) {
-      const key = sendSlot(attempt);
-      const ids = slots.get(key) ?? new Set<string>();
-      ids.add(attempt.id);
-      slots.set(key, ids);
-    }
+    const bySlot = new Map(selected.map(({ attempt }) => [sendSlot(attempt), attempt.id]));
     return (clip: Attempt) => {
-      const ids = slots.get(sendSlot(clip));
-      return !!ids && (ids.size > 1 || !ids.has(clip.id));
+      const slot = sendSlot(clip);
+      const chosenId = bySlot.get(slot);
+      return onTheirWay.has(slot) || (chosenId !== undefined && chosenId !== clip.id);
     };
-  }, [selected, live]);
-  return { rows, selected, changed, chosen, posted, live, occupied };
+  }, [selected, onTheirWay]);
+  return { rows, selected, changed, chosen, occupied };
 }

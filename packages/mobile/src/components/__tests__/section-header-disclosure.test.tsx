@@ -5,6 +5,7 @@ import { createElement, type ReactNode } from 'react';
 
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+  useWindowDimensions: () => ({ fontScale: 1 }),
   StyleSheet: { create: (styles: unknown) => styles },
   Platform: { OS: 'ios' },
   DynamicColorIOS: (appearances: { light: string }) => appearances.light,

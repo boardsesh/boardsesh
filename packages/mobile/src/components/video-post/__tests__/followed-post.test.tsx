@@ -12,7 +12,6 @@ vi.mock('../../../lib/video-post/use-video-posts', () => ({
 }));
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
 
-import type { WhoWatches } from '../use-who-watches';
 import { useFollowedPost } from '../use-followed-post';
 import { useSentWords } from '../use-sent-words';
 
@@ -68,18 +67,19 @@ describe('useFollowedPost', () => {
 });
 
 describe('useSentWords', () => {
-  type Said = { audience?: WhoWatches; wasInInstagram?: boolean; percent?: number };
-  const say = (status: PostStatus, { audience = 'everyone', wasInInstagram = false, percent = 62 }: Said = {}) =>
-    renderHook(() => useSentWords({ status, percent, audience, wasInInstagram })).result.current;
+  const said = (status: PostStatus, percent = 62) => renderHook(() => useSentWords({ status, percent })).result.current;
+  const say = (status: PostStatus, percent?: number) => {
+    const words = said(status, percent);
+    if (!words) {
+      throw new Error('Nothing was said');
+    }
+    return words;
+  };
 
-  it('uses the words of the design', () => {
-    expect(say(UPLOADING)).toMatchObject({
-      title: 'On its way',
-      line: 'Uploading, 62%. You can close this.',
-      note: null,
-    });
+  it('says in a few words where it is', () => {
+    expect(say({ kind: 'preparing' }).line).toBe('Making a copy to post. Keep Boardsesh open.');
+    expect(say(UPLOADING)).toMatchObject({ line: 'Uploading, 62%.', note: null });
     expect(say({ kind: 'almost-live' }).line).toBe('Getting it ready.');
-    expect(say({ kind: 'live' })).toMatchObject({ title: 'Posted', line: 'It’s on the climb. Everyone can watch.' });
     expect(say({ kind: 'mobile-data-question' }).line).toBe('Use mobile data?');
     expect(say({ kind: 'waiting-for-signal' }).line).toBe(
       'Waiting for signal. Open Boardsesh when you’re back online.',
@@ -87,12 +87,13 @@ describe('useSentWords', () => {
   });
 
   it('never reads a percentage out loud, so it speaks up only when something changes', () => {
-    expect(say(UPLOADING, { percent: 62 }).spoken).toBe(say(UPLOADING, { percent: 63 }).spoken);
+    expect(say(UPLOADING, 62).spoken).toBe(say(UPLOADING, 63).spoken);
     expect(say(UPLOADING).spoken).not.toMatch(/\d/);
   });
 
-  it('says it is there only once it is', () => {
+  it('has words for every state until it is there, and none after that', () => {
     const before: PostStatus[] = [
+      { kind: 'preparing' },
       { kind: 'queued' },
       { kind: 'waiting-for-signal' },
       { kind: 'mobile-data-question' },
@@ -103,45 +104,35 @@ describe('useSentWords', () => {
       ...POST_FAILURES.map((reason): PostStatus => ({ kind: 'failed', reason, canTryAgain: false })),
     ];
     for (const status of before) {
-      const { title, line, spoken } = say(status);
-      expect([title, line, spoken].join(' '), JSON.stringify(status)).not.toMatch(/Posted|on the climb/);
+      const { line, spoken } = say(status);
+      expect([line, spoken].join(' '), JSON.stringify(status)).not.toMatch(/Posted|on the climb/);
       // Every state has words of its own, never a bare key.
       expect(line).not.toMatch(/^(sent|post)\./);
     }
+    expect(said({ kind: 'live' })).toBeNull();
   });
 
-  it('tells who can watch, and nothing it does not know', () => {
-    const live = (audience: WhoWatches) => say({ kind: 'live' }, { audience }).line;
-    expect(live('followers')).toBe('It’s on the climb. Only your followers can watch.');
-    expect(live('wall')).toBe('It’s on the climb. Anyone who can see this wall can watch.');
-    expect(live('owner')).toBe('It’s on the climb. Only you can watch for now.');
-    expect(live('unknown')).toBe('It’s on the climb.');
-    expect(live('no-log')).toBe('It’s on the climb, but only you can watch until it’s on a log.');
-    expect(live('refused')).toBe(
-      'It’s on the climb, but your log didn’t save, so only you can watch. To put it on another log, open the video and pick Change log from ⋯.',
+  it('explains a pause, and warns before one', () => {
+    expect(say({ kind: 'uploading', safeToLeave: false, pausedWhileAway: true }).note).toBe(
+      'Paused while you were away. Carrying on.',
     );
-  });
-
-  it('explains a pause by where the climber was, and warns before one', () => {
-    const paused: PostStatus = { kind: 'uploading', safeToLeave: false, pausedWhileAway: true };
-    expect(say(paused, { wasInInstagram: true }).note).toBe('Paused while you were in Instagram. Carrying on.');
-    expect(say(paused).note).toBe('Paused while you were away. Carrying on.');
     expect(say({ kind: 'uploading', safeToLeave: false, pausedWhileAway: false }).note).toBe(
       'It pauses while you’re in another app.',
     );
   });
 
-  it('says a failed one failed, and why', () => {
+  it('says why one failed, with the words it came with when it never got into the queue', () => {
     expect(say({ kind: 'failed', reason: 'phone-full', canTryAgain: true })).toMatchObject({
-      title: 'Didn’t post',
       line: 'This phone is full. Free up some space and try again.',
       spoken: 'Didn’t post. This phone is full. Free up some space and try again.',
     });
+    const words = 'Your log didn’t save.';
+    expect(say({ kind: 'failed', reason: 'not-queued', words, canTryAgain: true }).line).toBe(words);
+    expect(say({ kind: 'failed', reason: 'not-queued', words: '', canTryAgain: true }).line).toBeTruthy();
   });
 
   it('says one that was deleted on another phone is just that, because it may well have posted', () => {
     expect(say({ kind: 'failed', reason: 'removed', canTryAgain: false })).toMatchObject({
-      title: 'Deleted',
       line: 'This video was deleted.',
       spoken: 'This video was deleted.',
     });

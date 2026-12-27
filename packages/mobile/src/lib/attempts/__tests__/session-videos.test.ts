@@ -28,7 +28,7 @@ async function library() {
         'INSERT INTO review(id,filmedMs,addedAt,durationMs,width,height,bytes,project,state) VALUES (?,?,1,1,1,1,1,?,?)',
       )
       .run(`w${next++}`, filmedMs, sessionId === undefined ? null : JSON.stringify({ ...project, sessionId }), state);
-  return { count: (of = session) => sessionVideos(catalog.db, of), save, wait, db: catalog.db };
+  return { count: (of = session) => sessionVideos(catalog.db, of), save, wait, db: catalog.db, catalog };
 }
 
 it('finds only local send candidates using the same session and recording window as the saved count', async () => {
@@ -63,6 +63,30 @@ it('counts what was filmed during the session and what is filed under it, never 
   save(start + hour, 'other');
   save(start + hour, 'evening', 'removing');
   expect(await count()).toEqual({ waiting: 2, saved: 2 });
+});
+
+it('lists exactly the videos that it counts, with or without known times', async () => {
+  const { catalog, count, save } = await library();
+  const lists = async (of: Parameters<typeof count>[0]) => {
+    const query = { session: of };
+    const ids = (await catalog.list(query)).map(({ id }) => id);
+    expect([(await count(of)).saved, (await catalog.extent(query)).count]).toEqual([ids.length, ids.length]);
+    return ids;
+  };
+  const filmedThen = save(start + hour, null);
+  const filed = save(start - 100 * hour, 'evening');
+  const elsewhere = save(start + 0.5 * hour, 'evening', 'remote', 'send');
+  const missing = save(start + 0.25 * hour, 'evening', 'missing');
+  save(start + hour, 'other');
+  save(start + hour, 'evening', 'removing');
+  save(start + 100 * hour, null);
+  expect(await lists(session)).toEqual([filmedThen, elsewhere, missing, filed]);
+  const unknown = { ...session, startedAt: null as unknown as number };
+  expect(await lists(unknown)).toEqual([elsewhere, missing, filed]);
+  expect(await lists({ ...session, id: 'nothing', startedAt: 1, endedAt: 2 })).toEqual([]);
+  // A filter goes on top of it.
+  expect((await catalog.list({ session, outcome: 'send' })).map(({ id }) => id)).toEqual([elsewhere]);
+  expect((await catalog.list({ session, limit: 1, offset: 1 })).map(({ id }) => id)).toEqual([elsewhere]);
 });
 
 it('counts a video without a recording time for the session it was imported from, and for no other', async () => {

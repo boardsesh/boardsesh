@@ -1,20 +1,7 @@
 // @vitest-environment jsdom
 import { act, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  change,
-  isSent,
-  log,
-  open,
-  OPEN,
-  phone,
-  post,
-  row,
-  sentAngle,
-  serverError,
-  settled,
-  tap,
-} from './post-on-log-harness';
+import { change, isSent, log, open, OPEN, phone, post, problem, row, settled, tap } from './post-on-log-harness';
 
 /** The logbook comes in, or comes in again. */
 type Page = Awaited<ReturnType<typeof open>>;
@@ -124,22 +111,9 @@ describe('from the tap on Post', () => {
     phone.audiences = { steep: 'public' };
     const page = await open(3);
     await tap('Post');
-    expect(sentAngle()).toBe(55);
+    expect(phone.posts[0].climb.angle).toBe(55);
     await comesIn(page);
-    expect(sentAngle()).toBe(55);
-  });
-
-  it('is a guess again when it was left to the server and did not go up', async () => {
-    Object.assign(phone, { fetched: new Set(), post: () => Promise.reject(new Error('full')) });
-    const page = await open(3);
-    await tap('Post');
-    phone.fetched = new Set(['abc']);
-    phone.audiences = { today: 'public' };
-    await comesIn(page, log('today', 3));
-    expect(row()).toContain('Sent in 4 · 40°');
-    phone.post = async () => 'one';
-    await tap('Post');
-    expect(phone.posts.map(({ logUuid }) => logUuid)).toEqual([null, 'today']);
+    expect(phone.posts[0].climb.angle).toBe(55);
   });
 
   it('is still left to the server when that is what the page said', async () => {
@@ -169,7 +143,7 @@ describe('from the tap on Post', () => {
     isMade();
     await settled();
     expect([phone.saves, phone.posts]).toEqual([[], []]);
-    expect(screen.getByRole('alert').textContent).toBeTruthy();
+    expect(problem()).toBeTruthy();
   });
 });
 
@@ -217,50 +191,6 @@ describe('what the server would refuse is said before Post', () => {
   });
 });
 
-describe('a second try after an answer that got lost', () => {
-  const update = (uuid = 'new-2') => ({ uuid, input: expect.objectContaining({ privacy: expect.anything() }) });
-  beforeEach(() => {
-    phone.save = () => Promise.reject(new TypeError('Network request failed'));
-  });
-  const tryAgain = async (choose: () => Promise<void>) => {
-    await open(3);
-    await tap('Post');
-    phone.save = async () => ({});
-    await choose();
-    await tap('Post');
-  };
-
-  it('makes the log say what they say now, before the video goes on it', async () => {
-    await tryAgain(async () => {
-      await change();
-      await tap('Only me');
-      await tap('Tries: 1');
-    });
-    expect(phone.updates).toEqual([update()]);
-    expect(phone.updates[0].input).toMatchObject({
-      status: 'send',
-      attemptCount: 2,
-      boardUuid: 'board-1',
-      privacy: { audience: 'only_me', privacyRevision: 3 },
-    });
-    expect(phone.posts).toMatchObject([{ logUuid: 'new-2', isBoundToLog: true }]);
-  });
-
-  it('posts nothing when that does not work', async () => {
-    phone.update = () => Promise.reject(serverError('INTERNAL_SERVER_ERROR'));
-    await tryAgain(async () => {
-      await change();
-      await tap('Only me');
-    });
-    expect([phone.updates.length, phone.posts, isSent()]).toEqual([1, [], false]);
-  });
-
-  it('changes nothing when they say the same', async () => {
-    await tryAgain(async () => {});
-    expect([phone.updates, phone.posts.length]).toEqual([[], 1]);
-  });
-});
-
 describe('the log they came from is not in their logbook', () => {
   beforeEach(() => {
     phone.logbook = [log('today', 2)];
@@ -292,20 +222,6 @@ describe('the log they came from is not in their logbook', () => {
     await comesIn(page, log('today', 2), log('nearer', 2.4));
     await tap('Post');
     expect(phone.posts).toMatchObject([{ logUuid: 'today' }]);
-  });
-
-  it('stays what the page says while that is being posted, and is another one after it failed', async () => {
-    let fails = () => {};
-    phone.copy = () => new Promise<void>((_resolve, reject) => (fails = () => reject(new Error('full'))));
-    const page = await open(2.5, { logUuids: ['deleted'] });
-    await tap('Post');
-    phone.gone = ['deleted'];
-    page.again();
-    await settled();
-    expect(row()).toContain('Your logbook');
-    fails();
-    await settled();
-    expect(row()).toContain('Sent in 4 · 40°');
   });
 
   it('goes on it when only this phone does not have it yet', async () => {

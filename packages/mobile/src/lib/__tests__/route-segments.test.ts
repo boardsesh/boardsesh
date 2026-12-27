@@ -9,6 +9,7 @@ import {
   isAccessoryHiddenRoute,
   isRestTimerPillHiddenRoute,
   isTabsChromeRoute,
+  isToastInSight,
   isWallDisplayRoute,
 } from '../route-segments';
 
@@ -23,6 +24,23 @@ describe('isTabsRoute', () => {
     expect(isTabsRoute(['auth'])).toBe(false);
     expect(isTabsRoute(['(modal)', 'session'])).toBe(false);
     expect(isTabsRoute([])).toBe(false);
+  });
+});
+
+describe('isToastInSight', () => {
+  it('is true on the tabs and the pages pushed over them, and nowhere else', () => {
+    const inSight = [['(tabs)', 'home'], ['(tabs)', 'profile', 'videos'], ['users', '[userId]'], ['settings']];
+    const covered = [
+      [],
+      ['play'],
+      ['video'],
+      ['post-video'],
+      ['compare'],
+      ['(tabs)', 'record', 'summary'],
+      ['new-one'],
+    ];
+    expect(inSight.map(isToastInSight)).toEqual(inSight.map(() => true));
+    expect(covered.map(isToastInSight)).toEqual(covered.map(() => false));
   });
 });
 

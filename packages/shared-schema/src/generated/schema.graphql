@@ -7824,6 +7824,40 @@ enum UserClimbVisibility {
   DRAFT
 }
 
+"""
+Input for follow/unfollow operations.
+"""
+input FollowInput {
+  "User ID to follow/unfollow"
+  userId: ID!
+}
+
+"""
+Input for listing followers or following.
+"""
+input FollowListInput {
+  "User ID whose followers/following to list"
+  userId: ID!
+  "Maximum number of users to return"
+  limit: Int
+  "Number of users to skip"
+  offset: Int
+}
+
+"""
+Input for searching users.
+"""
+input SearchUsersInput {
+  "Search query (min 2 characters)"
+  query: String!
+  "Optional board type filter"
+  boardType: String
+  "Maximum number of results"
+  limit: Int
+  "Number of results to skip"
+  offset: Int
+}
+
 # ============================================
 # Comments & Votes Types
 # ============================================
@@ -7911,6 +7945,12 @@ input AddCommentInput {
   parentCommentUuid: String
   "Comment body text"
   body: String!
+  """
+  This client can show the rules for climb videos and send acceptClimbVideoRules. Only then is a
+  comment on a log with a video refused with CLIMB_VIDEO_RULES. Clients from before videos leave
+  it out and have no way to agree. A comment on a video itself always needs the rules.
+  """
+  canShowVideoRules: Boolean
 }
 
 """
@@ -7964,40 +8004,6 @@ input BulkVoteSummaryInput {
   entityType: SocialEntityType!
   "List of entity IDs"
   entityIds: [String!]!
-}
-
-"""
-Input for follow/unfollow operations.
-"""
-input FollowInput {
-  "User ID to follow/unfollow"
-  userId: ID!
-}
-
-"""
-Input for listing followers or following.
-"""
-input FollowListInput {
-  "User ID whose followers/following to list"
-  userId: ID!
-  "Maximum number of users to return"
-  limit: Int
-  "Number of users to skip"
-  offset: Int
-}
-
-"""
-Input for searching users.
-"""
-input SearchUsersInput {
-  "Search query (min 2 characters)"
-  query: String!
-  "Optional board type filter"
-  boardType: String
-  "Maximum number of results"
-  limit: Int
-  "Number of results to skip"
-  offset: Int
 }
 
 # ============================================

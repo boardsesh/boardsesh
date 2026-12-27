@@ -7,6 +7,7 @@ import type { Run } from '../attempts/use-one-at-a-time';
 import { usePersonalCopies } from '../attempts/use-personal-copies';
 import { useRemoval } from '../attempts/use-removal';
 import type { CompareMenuAction } from '../video-compare/CompareTopBar';
+import { useMarkSelected } from '../video-player/use-mark-attempt';
 import { shareClip } from '../video-post/use-share-clip';
 import {
   hasCopy,
@@ -41,17 +42,9 @@ export function useSelectionWork(options: Work): Record<SelectionAction, () => v
   const { keep, update, drop } = useCopies({ archive, run, tell, begin, done });
   const { evict, removeRemote, exportOriginal } = usePersonalCopies({ archive, run, done });
   const remove = useRemoval(archive, run, begin);
+  const mark = useMarkSelected({ archive, selected, run, done });
   const [first, second] = selected;
 
-  // Never writes to the logbook: only what this video is called here changes.
-  const mark = (outcome: Attempt['outcome']) =>
-    void run(async () => {
-      await archive.change(
-        selected.map(({ id }) => id),
-        (id) => archive.edit(id, { outcome }),
-      );
-      done();
-    }, t('attempts.changeFailed'));
   const share = () =>
     void run(async () => {
       const { signal } = begin();

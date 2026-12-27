@@ -142,14 +142,15 @@ describe('posting approved edits', () => {
     expect(batch.onSkipped.mock.calls).toEqual([['a', 'other']]);
   });
 
-  it('records the already queued copy when Stop races a queue write and starts no second copy', async () => {
+  it('marks nothing as posted when it is taken back during the queue write, and starts no second copy', async () => {
     const { batch, controller, update } = setup();
     phone.queue.mockReset().mockImplementation(async () => {
       controller.abort();
       return 'sent';
     });
     await queueSends(batch);
-    expect(update).toHaveBeenCalledWith('a', expect.objectContaining({ postId: 'sent' }));
+    expect(update).not.toHaveBeenCalled();
+    expect(batch.onQueued).not.toHaveBeenCalled();
     expect(phone.make).toHaveBeenCalledTimes(1);
   });
 });

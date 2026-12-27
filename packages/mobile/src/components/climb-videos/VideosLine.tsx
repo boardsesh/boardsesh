@@ -1,10 +1,11 @@
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import type { ShownVideo } from '../../lib/climb-videos/shown-video';
+import { isPosting, type ShownVideo } from '../../lib/climb-videos/shown-video';
 import { hapticSelection } from '../../lib/haptics';
 import { videoPostActions } from '../../lib/video-post/use-video-posts';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
+import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { TextAction } from '../TextAction';
 import type { BetaVideos } from './use-beta-videos';
@@ -15,6 +16,8 @@ const LINE_HEIGHT = 20;
 
 type VideosLineProps = Pick<BetaVideos, 'items' | 'inTheLine' | 'isKnown' | 'isError' | 'refetch'> & {
   onSeeWhy: (video: ShownVideo) => void;
+  /** Everything they are posting. The words themselves open it. */
+  onSeePosting?: () => void;
 };
 
 /**
@@ -22,7 +25,7 @@ type VideosLineProps = Pick<BetaVideos, 'items' | 'inTheLine' | 'isKnown' | 'isE
  * replace the count, so the cards under it stay where they are. Words that need more room than one line
  * take it, because a cut sentence says less than cards that move.
  */
-export function VideosLine({ items, inTheLine, isKnown, isError, refetch, onSeeWhy }: VideosLineProps) {
+export function VideosLine({ items, inTheLine, isKnown, isError, refetch, onSeeWhy, onSeePosting }: VideosLineProps) {
   const { t } = useTranslation('session');
   const { t: video } = useTranslation('video');
   const { systemColors } = useTheme();
@@ -53,13 +56,34 @@ export function VideosLine({ items, inTheLine, isKnown, isError, refetch, onSeeW
   const count = isKnown ? t('mobile.betaVideos.videoCount', { count: items.length }) : ' ';
   const failed = isError ? t('mobile.betaVideos.errorTitle') : null;
   const hasHosted = items.some(({ kind }) => kind === 'video');
+  // What one that is on its way needs is on the sheet with all of them.
+  const isAboutPosting = inTheLine !== null && isPosting(inTheLine);
+  const line = (
+    <Text variant="footnote" numeric color={systemColors.secondaryLabel} accessibilityLabel={words?.spoken}>
+      {words?.line ?? failed ?? count}
+    </Text>
+  );
   return (
     <View style={[styles.row, hasHosted && { minHeight: LINE_HEIGHT * fontScale }]}>
-      <View style={styles.words}>
-        <Text variant="footnote" numeric color={systemColors.secondaryLabel} accessibilityLabel={words?.spoken}>
-          {words?.line ?? failed ?? count}
-        </Text>
-      </View>
+      {words && onSeePosting && isAboutPosting ? (
+        <PressableSurface
+          onPress={() => {
+            hapticSelection();
+            onSeePosting();
+          }}
+          feedback="opacity"
+          // The line is one row of small text, and the cards under it have taps of their own.
+          hitSlop={{ top: spacing[3], bottom: spacing[2] }}
+          accessibilityRole="button"
+          accessibilityLabel={words.spoken}
+          accessibilityHint={video('postingNow.hint')}
+          style={styles.words}
+        >
+          {line}
+        </PressableSurface>
+      ) : (
+        <View style={styles.words}>{line}</View>
+      )}
       {action ? (
         <TextAction
           label={action.label}

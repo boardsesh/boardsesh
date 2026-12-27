@@ -217,6 +217,8 @@ export function nextUp(posts: Posts, phone: PhoneState, systemCarriesOn: boolean
 
 /** What the climber is told about a post. */
 export type PostStatus =
+  /** Being cropped or made smaller on this phone, or waiting for its turn at that. */
+  | { kind: 'preparing' }
   /** Behind another video, or still being copied into the app. */
   | { kind: 'queued' }
   | { kind: 'waiting-for-signal' }
@@ -234,7 +236,9 @@ export type PostStatus =
   | { kind: 'paused' }
   | { kind: 'almost-live' }
   | { kind: 'live' }
-  | { kind: 'failed'; reason: PostFailure; canTryAgain: boolean };
+  | { kind: 'failed'; reason: PostFailure; canTryAgain: boolean }
+  /** It never got into the queue. Why depends on the climb, the log and the video, so it comes in words. */
+  | { kind: 'failed'; reason: 'not-queued'; words: string; canTryAgain: boolean };
 
 /** What the engine knows about the one post it is sending, and nobody needs to remember. */
 export type Sending = { id: string | null; allHandedOver: boolean };

@@ -234,15 +234,10 @@
     "tooLargeBody": "请先在照片中裁剪，或选一段更短的。",
     "pickFailed": "视频没能打开",
     "signedOut": "请先登录，再重新选择视频。",
-    "making": "正在制作更小的视频用于上传，{{percent}}%。请不要关闭 Boardsesh。",
-    "makingSpoken": "正在制作更小的视频用于上传。请不要关闭 Boardsesh。",
-    "cropping": "正在裁切视频画面，{{percent}}%。请不要关闭 Boardsesh。",
-    "croppingSpoken": "正在裁切视频画面。请不要关闭 Boardsesh。",
     "notSmaller": "没能把视频压缩到可以上传的大小。请选更短的一段，再试一次。",
     "notCropped": "没能裁切这段视频，所以什么都没有发布。请重试。",
     "failed": "没有发布成功，请重试。",
     "copyNote": "发布的是一份副本。之后在相册中的改动不会影响它。",
-    "changed": "这个视频在你的相册中有改动。请返回检查后重新发布。",
     "onlyYou": "仅自己可看"
   },
   "editor": {
@@ -289,26 +284,20 @@
   },
   "sent": {
     "title": "正在发布",
-    "posted": "已发布",
     "failed": "未能发布",
-    "queued": "马上轮到它，可以关闭此页。",
-    "uploading": "正在上传，{{percent}}%。可以关闭此页。",
-    "uploadingSpoken": "正在上传。可以关闭此页。",
+    "queued": "马上轮到它。",
+    "uploading": "正在上传，{{percent}}%。",
+    "uploadingSpoken": "正在上传。",
     "noSignal": "正在等待网络。恢复联网后请打开 Boardsesh。",
-    "wifi": "正在等待 Wi-Fi。连上 Wi-Fi 后请打开 Boardsesh。",
+    "wifi": "正在等待 Wi‑Fi。连上 Wi‑Fi 后请打开 Boardsesh。",
     "askTitle": "使用移动数据？",
     "askBody": "这段视频有 {{size}}。",
-    "waitForWifi": "等待 Wi-Fi",
+    "waitForWifi": "等待 Wi‑Fi",
     "postNow": "立即发布",
     "paused": "已暂停，会自动继续。",
-    "pausedInInstagram": "你在 Instagram 时上传暂停了，现在继续。",
     "pausedAway": "你离开时上传暂停了，现在继续。",
     "keepsOpen": "切换到其他应用时会暂停。",
     "almostLive": "正在处理。",
-    "liveEveryone": "视频已在线路上，所有人都能看。",
-    "liveFollowers": "视频已在线路上，只有你的关注者能看。",
-    "liveWall": "视频已在线路上，能看到这面 Spraywall 的人都能看。",
-    "liveOwner": "视频已在线路上，目前只有你能看。",
     "live": "视频已在线路上。",
     "reason": {
       "tooLong": "视频超过 60 秒。请重新选择并裁剪。",
@@ -345,11 +334,7 @@
     "captionCopied": "配文已复制",
     "captionNote": "Instagram 打开时配文是空的。视频在那里打开后，请回到这里，点按“复制配文”，再到 Instagram 粘贴。",
     "captionNoteAndroid": "Instagram 打开时配文是空的。打开时我们会复制这段，你只需在那里粘贴。",
-    "addLink": "添加短视频链接",
-    "linkAdded": "链接已添加",
-    "liveOnlyYou": "视频已在线路上，只有你能看。",
-    "liveUntilLog": "视频已在线路上，但在放到某条记录上之前只有你能看。",
-    "liveLogRefused": "视频已在线路上，但记录没有保存成功，所以只有你能看。要放到另一条记录上，请打开视频，在 ⋯ 中选择“{{change}}”。"
+    "preparing": "正在制作用于发布的视频。请不要关闭 Boardsesh。"
   },
   "link": {
     "title": "添加短视频链接",
@@ -365,7 +350,7 @@
     "queued": "马上轮到你的视频。",
     "elsewhere": "你的视频正在发布。",
     "noSignal": "正在等待网络。",
-    "wifi": "正在等待 Wi-Fi。",
+    "wifi": "正在等待 Wi‑Fi。",
     "askMobileData": "使用 {{size}} 移动数据？",
     "almostLive": "马上就好，可以关闭 Boardsesh。",
     "failed": "你的视频未能发布。",
@@ -388,7 +373,8 @@
       "takenDown": "已移除",
       "hidden": "已隐藏"
     },
-    "hidden": "你的视频正在审核，暂时隐藏。"
+    "hidden": "你的视频正在审核，暂时隐藏。",
+    "preparing": "正在准备发布你的视频。"
   },
   "player": {
     "soundOn": "打开声音",
@@ -814,10 +800,8 @@
   "sendBatch": {
     "choose": "选择要发布的完攀视频",
     "empty": "这部手机上暂时没有可发布的完攀视频。",
-    "noLongerQueued": "这段视频已离开上传队列。再次发布前请检查你的视频。",
     "confirm": "请先确认视频中能认出来的人都同意。分享到 Instagram 需另行操作。",
     "skipped": "这个视频没有发布。它可能已经在这条线路上了。",
-    "stop": "停止",
     "whoWall": "能看到这面 Spraywall 的人可看",
     "whoLog": "能看到你这条记录的人可看",
     "whoClimbers": "会出现在线路上",
@@ -827,7 +811,6 @@
     "left_one": "还有 {{count}} 个未发布",
     "left_other": "还有 {{count}} 个未发布",
     "waiting": "尚未发布",
-    "keepOpen": "在全部开始上传之前，请不要关闭 Boardsesh。",
     "changed": "这个视频在你的相册中有改动。请重新查看。",
     "step": "待检查：第 {{index}} 个，共 {{total}} 个",
     "stepOne": "1 个待检查",
@@ -837,7 +820,8 @@
       "changed": "在相册中有改动。请检查。",
       "log": "没有匹配的记录。请确认要发布到哪里。",
       "unsure": "无法核对它的记录和训练板。请查看一下。"
-    }
+    },
+    "offline": "无法检查这条线路。请检查网络后重试。"
   },
   "archivePublish": {
     "existing": "你在这里已经有视频了",
@@ -976,7 +960,6 @@
       "pick": "为每个视频选择线路",
       "offline": "不在这台手机上的视频需要联网",
       "waiting": "标记为尝试或完攀",
-      "more": "导入更多视频",
       "saved_one": "本次攀爬活动已保存 {{count}} 个视频",
       "saved_other": "本次攀爬活动已保存 {{count}} 个视频"
     },
@@ -1213,6 +1196,7 @@
     "newest": "每条线路一个：发布最新的",
     "private": "只有你能看到这些视频。",
     "emptyLog": "这条记录还没有视频",
+    "emptySession": "本次攀爬活动还没有视频",
     "wholeClimb": "显示这条线路的全部视频",
     "canFind": "文件缺失，点按查找",
     "empty": "还没有视频",
@@ -1230,5 +1214,30 @@
     "down": "距顶部 {{percent}}%",
     "closer": "放大",
     "wider": "缩小"
+  },
+  "postingNow": {
+    "one": "正在发布你的视频",
+    "position": "正在发布第 {{number}} 个，共 {{total}} 个",
+    "wifi": "正在等待 Wi‑Fi",
+    "signal": "正在等待网络",
+    "waiting_one": "{{count}} 个视频",
+    "waiting_other": "{{count}} 个视频",
+    "failed_one": "{{count}} 个未能发布",
+    "failed_other": "{{count}} 个未能发布",
+    "nothing": "现在没有正在发布的视频。",
+    "hint": "查看正在发布的视频",
+    "toast_one": "你的视频已发布",
+    "toast_other": "{{count}} 个视频已发布",
+    "watch": "观看",
+    "getting": "正在准备第 {{number}} 个，共 {{total}} 个",
+    "gettingOne": "正在准备你的视频",
+    "keepOpen_one": "开始上传前，请不要关闭 Boardsesh。",
+    "keepOpen_other": "全部开始上传前，请不要关闭 Boardsesh。",
+    "keepOpenShort": "请不要关闭 Boardsesh。",
+    "percent": "{{percent}}%",
+    "seeWhy": "点按查看原因。",
+    "again": "没有发布成功。请重新发布。",
+    "onlyYou_one": "只有你能看到你的视频。它的记录还没有保存。",
+    "onlyYou_other": "只有你能看到 {{count}} 个视频。它们的记录还没有保存。"
   }
 }

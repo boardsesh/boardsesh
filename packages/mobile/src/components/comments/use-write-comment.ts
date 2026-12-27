@@ -133,7 +133,9 @@ export function useWriteComment({ on, isOpen, mayAsk = true, countBy, nested }: 
       }
       attempt = again(attempt, written);
       settle = countBy(1);
-      const comment = await add({ ...on, ...written });
+      // A log can have a video on it, and then the rules come first. Without this the server doesn't ask.
+      const aboutLog = on.entityType === 'tick' ? { canShowVideoRules: true } : null;
+      const comment = await add({ ...on, ...written, ...aboutLog });
       settle?.(true);
       if (isStillThem()) {
         isUp(comment);

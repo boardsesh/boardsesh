@@ -307,6 +307,9 @@ can post.
   have to agree to something new, and everybody is asked again before their next video. A better word doesn't
   need that. An app that is out already sends the number the server names, so it keeps working.
 - Version 2, of 25 December 2026, added comments.
+- A comment on a log with a video asks for them too, but only in an app that can show them: it sends
+  `canShowVideoRules` with `addComment`. 2.9.1 and older and www don't, and their comments on such a log go up without
+  the rules, also under the video. [What that leaves refused](../product/video-comments.md#who-may-read-and-write).
 - A video that the server already has can go on under the version of its day.
 
 ### Limits
@@ -581,7 +584,8 @@ the server about climb videos is in `lib/video-post/climb-video-requests.ts`, an
 - **Ways in.** **+** on Beta Videos opens the phone's own picker, with no sheet before it. The Logbook
   row gets **Add video** for 7 days after a log. ⋯ → **Add beta video** on a climb goes to the picker too,
   from any list. For whoever can't post here, both still open the sheet for links.
-  "Already posted a reel?" under the videos opens a small sheet to paste a link. A video shared from
+  "Already posted a reel?" under the videos opens a small sheet to paste a link. It is not there while a video of
+  theirs is on its way to that climb, and comes back once that one is live. A video shared from
   Photos opens **Which climb?** first
   ([Sharing a video to Boardsesh](../product/instagram-stories-sharing.md#sharing-a-video-to-boardsesh)).
 - **Getting the video.** The phone hands a video over once all of it is copied, which takes a minute for a long
@@ -670,16 +674,46 @@ the server about climb videos is in `lib/video-post/climb-video-requests.ts`, an
   boards that fit, and **Don't show a board**. A climber without a board that fits hears nothing about boards. The
   queue saves the uuids of the board and the log with the video. A record from before has none, and is still sent. The
   version of a record stays 1, so an older app reads it too.
-- **After Post** the page of the video takes the place of this one (`openVideo(…, { replaces: true })`, with
-  `justPosted`), so Close leaves both. The queue owns the upload, so closing stops nothing. That page is the receipt
-  (`use-own-words.ts`): how far it is, the size and **Wait for Wi-Fi** or **Post now**, what went wrong with **Try
-  again**, and once it is up that it is on the climb and who can watch. State changes are read out, percentages are
-  not. After **Wait for Wi-Fi** the upload goes on only while Boardsesh is open on Wi-Fi, so it says to open it then.
-- **Share to Instagram** is a button with words there until Instagram has opened, and an icon after that. It does not
-  wait for the upload. The [Instagram screen](#the-copy-for-instagram) opens with the file that was picked, so the reel
-  is not a copy of a copy. The page gives that file back when it closes.
-- **Files.** The picked file is in the cache and belongs to the screen, and then to the page of the video. It goes when
-  that closes, but never while the queue is copying it. One lent by Which climb? stays until it is posted.
+- **After Post** the screen closes, back to where they came from, for one video and for several. It has nothing more to do:
+  - **One owner.** `videoPosts` has everything from the yes on. What still has to be cut, checked once more and logged is a
+    job in `lib/video-post/post-jobs.ts`, one at a time (`draft-job.ts` for a picked video, `send-jobs.ts` for several
+    sends). A job that is done is in the upload queue under the same id. `withJobs` makes one list of both, so the card,
+    the row, the sheet and the dot all read `postViews`. 
+  - **Closed before the queue has it.** iOS stops a cut in the background and can then close the app, so what is still
+    being made ready is written down (`post-markers.ts`, `jobStorage` in `post-storage.ts`: the queue's own MMKV, a second
+    key per account). A marker has the id, the climb, the log and the edit, and for an archive send the attempt, the log
+    as it was approved and a fingerprint of the video in their photos. No address of a file or a photo. It is written with
+    Post and again when a log was saved or something failed. It goes when the queue has the video, when they remove it
+    and at sign-out. A session that ran out keeps it for the same account.
+  - **The session ran out during a cut.** An archive send waits then, and goes on once they are signed in again. If the app
+    was closed while the queue made its own copy, the half copy goes and the send starts over.
+  - **The next start** (`ResumePosts.tsx`) goes on with archive sends, under the same id and with the same checks: the
+    video is still that one, the log is still there and open to nobody new, and the climb has no video of theirs. If the
+    archive doesn't open within a minute they fail with **Try again**. A picked video is gone with the app: it says
+    "Didn’t go up. Post it again." and can only be removed. The same goes for an archive send whose log was left to the
+    server, because this phone hadn't loaded their logbook.
+  - **What was filmed here** stays a file only while a job is at work on it (`films.hold()`), so a failure that nobody
+    looks at doesn't keep the archive from moving films to their photos.
+  - **A post that can't go into the queue** (its file or its log is gone, the server can't be asked) stays in the list as
+    failed, with the reason and **Try again** where that can help.
+  - **Where they see it** (`posting-now.ts` counts, once per whole percent): one row on top of
+    [Your videos](../product/attempt-archive.md#your-videos), the ring on the card, and a dot on
+    Profile in the tab bar: violet while something is on its way, red when something failed. The native bar has one
+    colour for all its dots, so there it has Record's while Record has one too. While something is still being made ready
+    the row says "Getting 2 of 5 ready" and "Keep Boardsesh open.", and the sheet "Keep Boardsesh open until they’re
+    uploading." The row has a title, one line and the track in every state, so the list under it doesn't move. The phone
+    is kept awake only while a cut runs (`cutting.ts`).
+  - **The sheet** (`PostingSheet.tsx`) has every one of them: the climb, how it is doing, how far, and **Try again**,
+    **Post now**, **Wait for Wi-Fi**, **Stop posting** or **Remove this video**. The row, a card that isn't live yet and
+    the line above the cards open it. The words are those of the player (`use-own-words.ts`). State changes are read
+    out, percentages are not. A live one whose log the server doesn't have says that only they can watch, and
+    **Change log** is right there. After **Wait for Wi-Fi** the upload goes on only while Boardsesh is open on Wi-Fi.
+  - **When the last one is up** there is one message for all of them with **Watch** (`PostedToast.tsx`). Under a cover it
+    could not be seen on an iPhone (`isToastInSight`), so it comes when the cover closes within 30 seconds, and when they
+    are back in the app within a minute. After that it is dropped. For a video that only they can watch, because its log
+    isn't saved, it says that. A failure has no message.
+- **Files.** The picked file is in the cache and belongs to the screen, and from Post on to its job. It goes when the
+  queue has its own copy, or when they remove a post that failed. One lent by Which climb? stays until it is posted.
   The part cut for Instagram goes the same way.
   Android's Instagram can still be reading either of them, so there they stay a little longer. A phone
   that clears its cache takes both. Sharing again then uses the queue's own copy, with the queue's own edit:
@@ -757,8 +791,7 @@ way of its own to run a custom action from a key.
 
 A camera can fill 500 MB with 45 seconds of 3K. The server encodes every video again, so a copy that the phone makes
 first costs detail twice. Over Wi-Fi the picked video therefore goes up as it is when it can. Otherwise the phone makes
-a smaller copy first (#9134). `lib/video-post/smaller-copy.ts` decides, `use-smaller-copy.ts` is what the screen sees
-of it.
+a smaller copy first (#9134), after the screen has closed. `lib/video-post/smaller-copy.ts` decides.
 
 | | Mobile data, or not known | Wi-Fi |
 |---|---|---|
@@ -767,7 +800,7 @@ of it.
 | A copy of a cropped one, or one from the private library | Always | Always |
 | What the copy may weigh | About 45 MB (`COPY_MAX_BYTES`) | Twice what the kept part weighs in the picked file, at least 45 MB and at most 200 MB (`copyLimit()`) |
 
-- **Which connection.** The one at the tap on Post, by `useIsMetered()`. For several sends it is asked before
+- **Which connection.** The one at the tap on Post, by `isMeteredNow()`. For several sends it is asked before
   each cut. Which file goes up is not decided again later.
 - **Leaving the Wi-Fi during the upload.** With Boardsesh in front, the upload stops and the climber is asked, when over
   50 MiB is left. In the background an iPhone finishes the parts that iOS already has over mobile data, without
@@ -776,7 +809,7 @@ of it.
 - **When.** Only a build with the `VideoCut` module makes copies. Such a build takes a video of any size from the
   picker. A build without it still refuses one over 250 MiB, and says to trim it in Photos. Below 100 MiB sending the
   video over mobile data is quicker than waiting for a copy. A picture that is too large for the server never
-  goes up itself: when its copy fails, nothing is posted and the screen says to try again.
+  goes up itself: when its copy fails, nothing is posted and the sheet says to try again.
 - **ProRes.** The server takes only H.264 and HEVC, and the picker doesn't say what is in a file. A camera's own H.264
   or HEVC stays under about 100 Mbit/s and ProRes is well over 120, so over Wi-Fi a video above that gets a copy as well.
   Without a known length there is no such check. AV1, VP9 and MKV picked on Android still go up as picked and are
@@ -792,20 +825,19 @@ of it.
   makes for Instagram. The queue gets that file with the edit that fits it, `editOfCut()`: all of the copy, and
   the cover on the same picture. The server never sees the rest of the clip. The copy for Instagram is made from the
   picked video, for as long as that is there.
-- **On the screen.** A line under the bar says how far it is and to keep Boardsesh open. The phone doesn't lock
-  meanwhile. **Cancel**, and Android's Back, stop the copy and leave the page as it was. For 0.6 seconds after
-  that they do nothing, so a double tap doesn't give up the video. Once the copy is made they do nothing either,
-  as with a small video. If it fails, the reason is where the percentage was.
+- **On the screen.** The row and the sheet say that it is being made ready and to keep Boardsesh open. The phone doesn't
+  lock meanwhile, on any screen (`VideoPostRuntime.tsx`). **Stop posting** stops the copy. If it fails, the reason is on
+  the sheet.
 - **In another app.** iOS stops the work. It starts over by itself when the climber is back, at most twice
   (`cut-again.ts`, which a cut for Instagram uses too).
-- **Memory, on Android.** Many phones give the whole app 192 MB. The preview stays open meanwhile, because the
-  climber can stop the copy and go on. It holds about 40 MiB of the video (`lib/video-read-ahead.ts`). The cutter
+- **Memory, on Android.** Many phones give the whole app 192 MB. A player can be open meanwhile, for example of
+  another video. It holds about 40 MiB of the video (`lib/video-read-ahead.ts`). The cutter
   has a player of its own inside, from media3, which holds about 31 MiB of a file on the phone. expo-video has an
   older copy of that class, without the lower limit for files, so its players need ours (#9171).
 - **When there is no copy**, or it is no smaller, the picked video goes up if it is at most 250 MiB, and never when
-  it was [cropped](#cropping-a-video) or the server would refuse it. If not, the screen says to pick a shorter part, to
+  it was [cropped](#cropping-a-video) or the server would refuse it. If not, the sheet says to pick a shorter part, to
   try again, or that the phone is full.
-- **Clean-up.** The copy goes once the queue has its own, and also after a failure, Cancel, closing the screen and
+- **Clean-up.** The copy goes once the queue has its own, and also after a failure, Stop posting and
   signing out. Signing out during the copy posts nothing.
 
 `vp run mobile:ios-shots -- --story post-send--one` draws the page without an account or a video. Its other states are in
@@ -877,8 +909,8 @@ Cancel, Share, the video as it will be, and one row with **Add** and **Trim and 
   are back, at most twice. When it fails nothing goes to Instagram: a video never goes there silently missing its
   stickers.
 - **The first time** the screen also asks to check that anyone they can recognise is fine with it.
-- **Back from Instagram** there is a page with the caption, **Open Instagram again**, and for a posted video **Add the
-  reel link** (`InstagramAfter.tsx`). Boardsesh only knows that Instagram opened, so it never says that something was
+- **Back from Instagram** there is a page with the caption and **Open Instagram again**
+  (`InstagramAfter.tsx`). Boardsesh only knows that Instagram opened, so it never says that something was
   posted there. On an iPhone the video travels on the clipboard and takes the caption's place there. The caption is
   therefore copied after Instagram has opened.
 - **Files.** Instagram gets the file as it is only when that belongs to nobody else, with nothing on it and nothing cut
@@ -1467,9 +1499,9 @@ The owner decides about the filter, the one that is missing, before step 6 of
    See all. They show links and add links, as before.
 2. Enable one tester. Pick a video that was filmed sideways: it opens in Crop. Move it, zoom in, tap Done and post it.
    What plays on the climb is the part that Crop showed. Do the same with one in HDR. Then post a portrait video larger than 8 MiB. Leave the app and come back, and follow its card until it is live.
-3. Post a video over 250 MB, trimmed. The line above the page counts up. Cancel once,
-   go to another app once, then let it finish. The cover on the climb is the middle of the trim. Share it to
-   Instagram from its page as well. Post one of 150 MB over Wi-Fi: it starts to go up at once, without that line.
+3. Post a video over 250 MB, trimmed. The screen closes, and Your videos has a row for it on top. Open that and
+   stop it once. Post it again, go to another app once, then let it finish. The cover on the climb is the middle of the trim. Share it to
+   Instagram from its page as well. Post one of 150 MB over Wi-Fi: it starts to go up at once.
 4. Watch it on iOS and Android: rotation, sound with music playing, seeking, going to another app and back.
    Leave it paused for more than two hours, then press play.
 5. As another climber, compare it with a try. Cancel once during the download.
@@ -1550,7 +1582,8 @@ key may have leaked. For one video, delete it.
 the admins' queue in apps that already ask for it (`board`, `layoutId` and `likeCount` so far). Fix it forward, or roll
 the app update back first and the backend after it. Below the version that added a type of notice, as
 `comment_on_climb_video`, it breaks the whole inbox of everybody who has one. Fix it forward. The app's inbox also asks for `commentUuid` and
-`parentCommentUuid`, so below the version that has those it breaks for everybody.
+`parentCommentUuid`, so below the version that has those it breaks for everybody. And the app sends
+`canShowVideoRules` with every comment on a log, so below the version that knows it those comments fail.
 
 **Never roll the backend back below `e4f5d47e7271`** (#9298, 26 December 2026), whatever is wrong. Fix it forward.
 A video on a log has no audience of its own: its row is deleted when it goes on the log. The older backend looks

@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { posterOf } from '../../lib/climb-videos/poster';
-import type { ShownVideo } from '../../lib/climb-videos/shown-video';
+import { isPosting, type ShownVideo } from '../../lib/climb-videos/shown-video';
 import { hapticSelection } from '../../lib/haptics';
 import { clockSeconds, formatClock } from '../video-compare/format-clock';
 import { climbLine } from '../video-compare/climb-line';
@@ -108,7 +108,7 @@ export const HostedVideoCard = memo(function HostedVideoCard({
       case 'taken-down':
         return <VideoCardCorner at="trailing" size={size} icon="visibility.off" />;
       default: {
-        const isBusy = stage.kind === 'almost-live' || stage.kind === 'elsewhere';
+        const isBusy = stage.kind === 'preparing' || stage.kind === 'almost-live' || stage.kind === 'elsewhere';
         return (
           <VideoCardCorner at="trailing" size={size}>
             <VideoRing size={badge} percent={isBusy ? null : (post?.percent ?? 0)} />
@@ -131,7 +131,7 @@ export const HostedVideoCard = memo(function HostedVideoCard({
       onPress={open}
       accessibilityRole="button"
       accessibilityLabel={label.filter(Boolean).join(', ')}
-      accessibilityHint={accessibilityHint ?? t('card.hint')}
+      accessibilityHint={accessibilityHint ?? (isPosting(video) ? t('postingNow.hint') : t('card.hint'))}
     >
       {angleTag ? (
         <VideoCardTag at="leading" size={size}>

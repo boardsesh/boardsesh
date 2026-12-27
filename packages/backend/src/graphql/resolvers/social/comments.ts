@@ -373,7 +373,7 @@ export const socialCommentMutations = {
     const userId = ctx.userId!;
     const { target, sharesThread } = await placeForComment(validated, parentCommentUuid, userId);
     const { entityType, entityId } = target;
-    await requireCommenting(ctx, { entityType, entityId }, userId);
+    await requireCommenting(ctx, { entityType, entityId }, userId, validated);
 
     await validateEntityExists(entityType, entityId, userId);
     if (!(await canReadSocialEntity(entityType, entityId, userId))) {

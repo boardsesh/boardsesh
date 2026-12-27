@@ -53,7 +53,6 @@ export type PostSceneProps = {
   total?: number;
   /** Why it needs one. */
   look?: readonly LookReason[];
-  making?: PostSendViewProps['making'];
   problem?: string | null;
   canPost?: boolean;
   notes?: ReactNode;
@@ -73,7 +72,6 @@ export function PostScene({
   index,
   total = SENDS,
   look = [],
-  making = null,
   problem,
   canPost = true,
   notes,
@@ -155,8 +153,6 @@ export function PostScene({
       stills={stills}
       place={{ ...row, audience }}
       newLog={row.on.kind === 'new' ? { form, onChange: setForm } : null}
-      isPosting={making !== null}
-      making={making}
       problem={problem}
       look={lookWords(look)}
       notes={

@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useGradeFormat } from '../../hooks/use-grade-format';
+import { useClimbName } from '../attempts/use-climb-name';
 import { climbLine } from '../video-compare/climb-line';
 import { GettingNote } from './GettingNote';
 import { PostPage } from './PostPage';
@@ -17,12 +18,13 @@ type GettingVideoProps = {
 /** The Post screen before its video is there: the same page, with what the phone is doing where the video goes. */
 export function GettingVideo({ target: { climb, difficulty }, isLastOne, onCancel }: GettingVideoProps) {
   const { t } = useTranslation('video');
+  const nameOf = useClimbName();
   const { formatGrade } = useGradeFormat();
   const { line, why } = useGettingWords();
   return (
     <PostPage
       bar={{
-        title: climb.name,
+        title: nameOf(climb.name),
         leading: { kind: 'cancel', onPress: onCancel },
         trailing: { kind: 'send', label: t('post.post'), prominent: true, disabled: true, onPress: () => {} },
       }}

@@ -3,7 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Attempt } from '../../../lib/attempts/types';
 import type { Archive } from '../../../lib/attempts/use-archive';
-import { archive, clip, onClose, page, phone, tap } from './post-several-harness';
+import { archive, batch, clip, onClose, page, phone, tap } from './post-several-harness';
 import { useSavedClips } from '../../attempts/use-saved-clips';
 import { SessionPostOffer } from '../SessionPostOffer';
 import PostSeveral from '../PostSeveral';
@@ -58,7 +58,7 @@ it('checks the session again on entry and opens only the remaining send', async 
   await waitFor(() => expect(page()).toBe('Mountain b'));
   expect(candidates).toHaveBeenCalledTimes(2);
   expect(phone.confirm).not.toHaveBeenCalled();
-  expect(phone.queue).not.toHaveBeenCalled();
+  expect(phone.add).not.toHaveBeenCalled();
 });
 
 it('keeps session order when the archive returns the clips in a different order', async () => {
@@ -78,10 +78,9 @@ it('can leave out the first take when all the sends are of one climb', async () 
   await waitFor(() => expect(page()).toBe('Mountain a'));
   await tap('Leave this one out');
   expect(screen.getByTestId('saved').textContent).toBe('2500-11000');
-  expect(phone.queue).not.toHaveBeenCalled();
+  expect(phone.add).not.toHaveBeenCalled();
   await tap('Post');
-  const [{ selected }] = phone.queue.mock.calls[0];
-  expect(selected.map(({ attempt }) => attempt.id)).toEqual(['b']);
+  expect(batch().selected.map(({ attempt }) => attempt.id)).toEqual(['b']);
 });
 
 it('hides the offer without access, for ineligible clips or after an account switch', async () => {
@@ -108,32 +107,6 @@ it('hides the offer without access, for ineligible clips or after an account swi
   expect(launch).not.toHaveBeenCalled();
 });
 
-it('keeps a queued post available to share after its log moves, then checks again on the next visit', async () => {
-  const view = render(editor());
-  await waitFor(() => expect(page()).toBe('Mountain a'));
-  await tap('Next');
-  phone.posts = [{ id: 'first', uri: 'kept' }];
-  phone.queue.mockImplementationOnce(async ({ selected, onQueued, onSkipped }) => {
-    const item = selected[0];
-    onQueued({ ...item, on: await item.log.settle(null), postId: 'first', queueUri: 'kept' });
-    onSkipped('b', 'other');
-  });
-  await tap('Post 2');
-  candidates.mockResolvedValue(['b']);
-  byIds.mockResolvedValueOnce([clip('a', { postId: 'first', sessionId: 'elsewhere' }), clip('b')]);
-  phone.revision++;
-  await act(async () => view.rerender(editor()));
-  expect(candidates).toHaveBeenCalledOnce();
-  expect(byIds).toHaveBeenLastCalledWith(['a', 'b']);
-  await tap(/^Mountain a, On its way/);
-  expect(phone.opened).toMatchObject([{ video: { id: 'first' } }]);
-  view.unmount();
-  render(editor());
-  await waitFor(() => expect(page()).toBe('Mountain b'));
-  expect(candidates).toHaveBeenCalledTimes(2);
-  expect(phone.queue).toHaveBeenCalledOnce();
-});
-
 it('keeps an approved page through a temporary archive error', async () => {
   const view = render(editor());
   await waitFor(() => expect(page()).toBe('Mountain a'));
@@ -143,7 +116,7 @@ it('keeps an approved page through a temporary archive error', async () => {
   await act(async () => view.rerender(editor()));
   expect(page()).toBe('Mountain b');
   expect(screen.getByRole('button', { name: 'Post 2' })).toBeTruthy();
-  expect(phone.queue).not.toHaveBeenCalled();
+  expect(phone.add).not.toHaveBeenCalled();
 });
 
 it('explains an empty session and allows leaving without opening Photos', async () => {
@@ -153,7 +126,7 @@ it('explains an empty session and allows leaving without opening Photos', async 
   expect(byIds).not.toHaveBeenCalled();
   await tap('close');
   expect(onClose).toHaveBeenCalledOnce();
-  expect(phone.queue).not.toHaveBeenCalled();
+  expect(phone.add).not.toHaveBeenCalled();
 });
 
 it('can close while the archive is still reading', async () => {
@@ -164,5 +137,5 @@ it('can close while the archive is still reading', async () => {
   expect(onClose).toHaveBeenCalledOnce();
   view.unmount();
   await act(async () => read.resolve(['a']));
-  expect(phone.queue).not.toHaveBeenCalled();
+  expect(phone.add).not.toHaveBeenCalled();
 });

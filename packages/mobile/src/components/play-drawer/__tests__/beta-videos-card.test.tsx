@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const { phone } = vi.hoisted(() => ({
   phone: {
     focused: true,
+    showPosting: vi.fn(),
+    opened: vi.fn(),
     posts: [] as unknown[],
     rows: [] as unknown[],
     links: { data: [] as { link: string }[] | undefined, isLoading: false, isError: false },
@@ -50,16 +52,21 @@ vi.mock('../../../lib/section-expand-store', () => ({
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: { primary: '#123456' } }),
 }));
-vi.mock('../../climb-videos/HostedVideoCard', () => ({ HostedVideoCard: () => <i>a card</i> }));
+vi.mock('../../climb-videos/HostedVideoCard', () => ({
+  HostedVideoCard: ({ video, onOpen }: { video: ShownVideo; onOpen: (video: ShownVideo) => void }) => (
+    <button onClick={() => onOpen(video)}>a card</button>
+  ),
+}));
 vi.mock('../../climb-videos/use-add-video', () => ({ useAddVideo: () => null }));
 vi.mock('../../climb-videos/use-hosted-on-climb', () => ({
   useHostedOnClimb: () => ({ rows: phone.rows, canWatch: true, isWaiting: false, isKnown: true, isError: false }),
 }));
 vi.mock('../BetaVideoCard', () => ({ BETA_CARD_WIDTH: 108, BETA_CARD_HEIGHT: 192 }));
 vi.mock('../../video-compare/ReelCard', () => ({ ReelCard: () => <i>a reel</i> }));
-vi.mock('../../video-player/open-video', () => ({ openVideo: () => {} }));
+vi.mock('../../video-player/open-video', () => ({ openVideo: phone.opened }));
 vi.mock('../../video-post/PostingStoppedLine', () => ({ PostingStoppedLine: () => null }));
-vi.mock('../../video-post/ReelLinkLine', () => ({ ReelLinkLine: () => null }));
+vi.mock('../../video-post/ReelLinkLine', () => ({ ReelLinkLine: () => <i>add a reel link</i> }));
+vi.mock('../../video-post/video-posting', () => ({ useVideoPosting: () => ({ showPosting: phone.showPosting }) }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock(
   '../../PressableSurface',
@@ -70,7 +77,8 @@ vi.mock('../../TextAction', () => ({
   TextAction: ({ label }: { label: string; children?: ReactNode }) => <button>{label}</button>,
 }));
 
-import { myRow, post, UPLOADING } from '../../../lib/climb-videos/__tests__/fixture';
+import { myRow, post, row, UPLOADING } from '../../../lib/climb-videos/__tests__/fixture';
+import type { ShownVideo } from '../../../lib/climb-videos/shown-video';
 import type { PostStatus } from '../../../lib/video-post/post-queue';
 import { native, resetNative } from '../../video-post/__tests__/fake-native';
 import { BetaVideosCard } from '../BetaVideosCard';
@@ -97,6 +105,8 @@ const reel = (name: string) => ({ link: `https://www.instagram.com/reel/${name}/
 
 beforeEach(() => {
   resetNative();
+  phone.showPosting.mockClear();
+  phone.opened.mockClear();
   Object.assign(phone, {
     focused: true,
     posts: [],
@@ -130,6 +140,44 @@ describe('Beta Videos while it is folded', () => {
     render(card());
     expect(header().textContent).toBe('title');
     expect(header().getAttribute('aria-label')).toBe('title');
+  });
+});
+
+describe('a video of their own on the climb', () => {
+  const FAILED: PostStatus = { kind: 'failed', reason: 'expired', canTryAgain: true };
+  const asksForReel = () => {
+    render(card());
+    unfold();
+    const isAsking = screen.queryByText('add a reel link') !== null;
+    cleanup();
+    return isAsking;
+  };
+
+  it('leaves no reel link to ask for while it is on its way, and asks again once it is up', () => {
+    expect(asksForReel()).toBe(true);
+    phone.rows = [row()];
+    expect(asksForReel()).toBe(true);
+    phone.rows = [myRow()];
+    expect(asksForReel()).toBe(true);
+    phone.rows = [];
+    mineIs(UPLOADING);
+    expect(asksForReel()).toBe(false);
+    mineIs({ kind: 'live' });
+    expect(asksForReel()).toBe(true);
+    mineIs(FAILED);
+    expect(asksForReel()).toBe(true);
+  });
+
+  it('opens how it is doing until it is live, and then the player', () => {
+    mineIs(UPLOADING);
+    const { rerender } = render(card());
+    unfold();
+    fireEvent.click(screen.getByText('a card'));
+    expect([phone.showPosting.mock.calls.length, phone.opened.mock.calls.length]).toEqual([1, 0]);
+    mineIs({ kind: 'live' });
+    rerender(card());
+    fireEvent.click(screen.getByText('a card'));
+    expect([phone.showPosting.mock.calls.length, phone.opened.mock.calls.length]).toEqual([1, 1]);
   });
 });
 

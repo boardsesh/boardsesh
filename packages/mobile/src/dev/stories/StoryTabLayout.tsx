@@ -50,7 +50,9 @@ export function StoryTabLayout() {
   const segments = useSegments();
   const params = useGlobalSearchParams<{ storyId?: string | string[] }>();
   const storyId = Array.isArray(params.storyId) ? params.storyId[0] : params.storyId;
-  const tabRoot = !storyId || loadStory(storyId)?.story.tabRoot !== false;
+  const story = storyId ? loadStory(storyId)?.story : undefined;
+  const tabRoot = story?.tabRoot !== false;
+  const profileBadge = story?.profileBadge ?? null;
   const activeSegment = segments[segments.indexOf('story-tabs') + 1] ?? 'home';
   const onNavigate = useCallback((segment: string) => router.navigate(`/dev/story-tabs/${segment}` as Href), []);
   const showDetailPane =
@@ -71,6 +73,7 @@ export function StoryTabLayout() {
         deviceLayout={deviceLayout}
         showRecordBadge={false}
         hasLiveSession={false}
+        profileBadge={profileBadge}
         tabBarMinimizeBehavior={resolveTabBarMinimizeBehavior()}
         accessoryNativeProps={undefined}
         prominentClimbsTab={liquidGlassTabBar && !deviceLayout.isPad && parseInt(String(Platform.Version), 10) >= 27}

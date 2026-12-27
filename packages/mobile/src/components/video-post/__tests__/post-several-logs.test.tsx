@@ -1,23 +1,9 @@
 // @vitest-environment jsdom
-import { act } from '@testing-library/react';
+import { cleanup } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import {
-  batch,
-  clip,
-  holdQueue,
-  onward,
-  OPEN,
-  open,
-  page,
-  phone,
-  problem,
-  question,
-  result,
-  tap,
-} from './post-several-harness';
+import { batch, clip, onward, OPEN, open, page, phone, problem, question, tap } from './post-several-harness';
 
 const LOG_CHANGED = 'Its log or your privacy settings changed. Check this video again.';
-const NOT_POSTED = 'This one didn’t post. It may be on the climb already.';
 /** With a yes for the first one, on the page of the second. */
 async function openBoth() {
   const view = await open([clip('a'), clip('b')]);
@@ -25,7 +11,7 @@ async function openBoth() {
   return view;
 }
 const openOne = () => open([clip('a')]);
-const inQuestion = () => batch(phone.queue.mock.calls.length - 1).selected;
+const inQuestion = () => batch(phone.add.mock.calls.length - 1).selected;
 
 describe('who can watch', () => {
   it('is asked for each video by its own log', async () => {
@@ -84,7 +70,7 @@ describe('who can watch', () => {
     expect(problem()).toBeNull();
     await tap('Post 2');
     expect([page(), problem()]).toEqual(['Mountain b', LOG_CHANGED]);
-    expect([phone.confirm.mock.calls, phone.queue.mock.calls]).toEqual([[], []]);
+    expect([phone.confirm.mock.calls, phone.add.mock.calls]).toEqual([[], []]);
     phone.gone = ['log-a', 'log-b'];
     await now();
     // Another log settles it, and then the other one is next.
@@ -92,55 +78,6 @@ describe('who can watch', () => {
     expect(onward()).toBe('Next');
     await tap('Next');
     expect([page(), problem()]).toEqual(['Mountain a', LOG_CHANGED]);
-  });
-
-  it('is asked once more when a video is cut, about its own log only', async () => {
-    phone.audiences = { 'log-a': 'only_me', 'log-b': 'followers' };
-    const goesOn = holdQueue();
-    await openBoth();
-    await tap('Post 2');
-    const { selected, isLogGood, isLogStillGood, onSkipped } = batch();
-    const about: (readonly string[])[] = [];
-    phone.asksAgain = async (uuids) => {
-      about.push(uuids);
-      return [{ audience: 'followers', isGone: false }];
-    };
-    // Only the server knows that the first one opened up. Its row says why at once.
-    expect([isLogGood(selected[0]), await isLogStillGood(selected[0])]).toEqual([true, false]);
-    act(() => onSkipped('a', 'other'));
-    expect(result()?.split(LOG_CHANGED)).toHaveLength(2);
-    expect(await isLogStillGood(selected[1])).toBe(true);
-    expect(about).toEqual([['log-a'], ['log-b']]);
-    await goesOn();
-  });
-
-  it('stops asking about a video that is cut when they stop', async () => {
-    const goesOn = holdQueue();
-    await openOne();
-    await tap('Post');
-    const { selected, isLogStillGood } = batch();
-    const signals: AbortSignal[] = [];
-    phone.asksAgain = async (_uuids, signal) => void signals.push(signal);
-    await isLogStillGood(selected[0]);
-    expect(signals.map(({ aborted }) => aborted)).toEqual([false]);
-    await tap('cancel');
-    expect(signals.map(({ aborted }) => aborted)).toEqual([true]);
-    await goesOn();
-    // It is still theirs to post.
-    expect([page(), onward()]).toEqual(['Mountain a', 'Post']);
-  });
-
-  it('goes by what the screen heard while the server was asked, when that is more', async () => {
-    phone.logs = { a: { uuid: null } };
-    const goesOn = holdQueue();
-    const { now } = await openOne();
-    await tap('Post');
-    const { selected, isLogStillGood } = batch();
-    expect(await isLogStillGood(selected[0])).toBe(true);
-    phone.account = { ...OPEN, isPrivate: true, privacyRevision: 4 };
-    await now();
-    expect(await isLogStillGood(selected[0])).toBe(false);
-    await goesOn();
   });
 
   it('is no question any more when they leave while the server is asked', async () => {
@@ -159,62 +96,26 @@ describe('who can watch', () => {
     expect([isStopped, phone.confirm.mock.calls]).toEqual([true, []]);
   });
 
-  it('is asked once more for a log that opened up after the question, and the others go on', async () => {
-    phone.audiences = { 'log-a': 'only_me', 'log-b': 'followers' };
-    const { now } = await openBoth();
-    let goesOn = () => {};
-    phone.queue.mockImplementationOnce(async ({ onSkipped }) => {
-      await new Promise<void>((resolve) => (goesOn = resolve));
-      onSkipped('a', 'other');
-    });
+  it('can be asked for each video by itself, long after the screen has closed', async () => {
+    phone.logs = { b: { uuid: null } };
+    await openBoth();
     await tap('Post 2');
-    const { selected, isLogGood } = batch();
-    expect(selected.map((item) => isLogGood(item))).toEqual([true, true]);
-    // The other one goes the other way: whoever is left was in the question.
-    phone.audiences = { 'log-a': 'public', 'log-b': 'only_me' };
-    await now();
-    expect(selected.map((item) => isLogGood(item))).toEqual([false, true]);
-    await act(async () => goesOn());
-    expect([page(), problem()]).toEqual(['Mountain a', LOG_CHANGED]);
-    await tap('Next');
-    expect(await question('Post 2')).toEqual(['Everyone can watch: Mountain a', 'Only you can watch: Mountain b']);
-  });
-
-  const words = 'Your log didn’t save.';
-  it.each([
-    ['its log', 'other', 'public', LOG_CHANGED],
-    ['something else', 'other', 'only_me', NOT_POSTED],
-    ['an edit in their photos, whatever its log did', 'changed', 'public', NOT_POSTED],
-    ['its log in the words of the server', { words }, 'public', words],
-  ] as const)('is only why a video was skipped when it was: %s', async (_why, reason, now, line) => {
-    phone.audiences = { 'log-a': 'only_me' };
-    const goesOn = holdQueue();
-    const view = await openOne();
-    await tap('Post');
-    phone.audiences = { 'log-a': now };
-    await view.now();
-    act(() => batch().onSkipped('a', reason));
-    const said = reason === 'changed' ? 'This video changed in your photos. Check it again.' : line;
-    expect(result()).toContain(said);
-    await goesOn();
-  });
-
-  it.each([
-    ['public', undefined, true],
-    ['only_me', undefined, false],
-    ['followers', 'public', false],
-    [undefined, 'public', false],
-    [undefined, undefined, true],
-  ] as const)('after a yes to %s, a log for %s is still fine: %s', async (asked, now, isFine) => {
-    phone.audiences = { ...(asked && { 'log-a': asked }) };
-    const goesOn = holdQueue();
-    const view = await openOne();
-    await tap('Post');
-    phone.audiences = { ...(now && { 'log-a': now }) };
-    await view.now();
-    const { selected, isLogGood } = batch();
-    expect(isLogGood(selected[0])).toBe(isFine);
-    await goesOn();
+    const { selected, askLogs } = batch();
+    cleanup();
+    const about: (readonly string[])[] = [];
+    phone.asksAgain = async (uuids) => {
+      about.push(uuids);
+      return uuids.map(() => ({ audience: 'followers', isGone: false }));
+    };
+    const { signal } = new AbortController();
+    expect((await askLogs([selected[0]], signal)).get('a')).toMatchObject({
+      audience: 'followers',
+      needsReview: false,
+    });
+    expect(about).toEqual([['log-a']]);
+    // A new log is for the settings of that moment.
+    phone.account = { ...OPEN, isPrivate: true, privacyRevision: 4 };
+    expect((await askLogs([selected[1]], signal)).get('b')).toMatchObject({ needsReview: true });
   });
 
   it('has to be chosen again for a new log when the settings changed', async () => {
@@ -230,26 +131,6 @@ describe('who can watch', () => {
     expect(await question('Post')).toEqual(['Everyone can watch: Mountain b']);
     await tap('Post');
     expect(inQuestion().map(({ attempt }) => attempt.id)).toEqual(['b']);
-  });
-
-  it('waits for another log when that one is gone, with the trim they made', async () => {
-    const goesOn = holdQueue();
-    const { now } = await openOne();
-    await tap('trim it');
-    await tap('Post');
-    const { selected, isLogGood, onSkipped } = batch();
-    phone.gone = ['log-a'];
-    await now();
-    expect(isLogGood(selected[0])).toBe(false);
-    act(() => onSkipped('a', 'other'));
-    expect(result()?.split(LOG_CHANGED)).toHaveLength(2);
-    await goesOn();
-    // Its page opens on the log that fits now.
-    phone.logs = { a: { uuid: 'fits' } };
-    phone.audiences = { fits: 'public' };
-    expect([page(), problem()]).toEqual(['Mountain a', LOG_CHANGED]);
-    await tap('Post');
-    expect(inQuestion()[0]).toMatchObject({ log: { uuid: 'fits' }, edit: { trim: { startMs: 2000 } } });
   });
 });
 
@@ -302,35 +183,5 @@ describe('the log of an approved video', () => {
     await now([clip('a'), other, clip('b')]);
     await tap('Post 2');
     expect(inQuestion().map(({ attempt }) => attempt.id)).toEqual(['c', 'b']);
-  });
-
-  it('is not made twice, also while the server doesn’t have it, and says on its own page why it was refused', async () => {
-    phone.logs = { a: { uuid: null } };
-    phone.gone = ['new-a'];
-    phone.queue.mockImplementationOnce(async ({ selected, onLogSaved, onSkipped }) => {
-      onLogSaved('a', { ...(await selected[0].log.settle(null)), uuid: 'new-a' });
-      onSkipped('a', { words: 'Your log didn’t save.' });
-    });
-    await openOne();
-    await tap('Post');
-    expect(problem()).toBe('Your log didn’t save.');
-    await tap('Post');
-    const [{ log }] = inQuestion();
-    expect(log).toMatchObject({ uuid: 'new-a', audience: 'public' });
-    expect(await log.settle(null)).toMatchObject({ uuid: 'new-a' });
-  });
-
-  it('keeps the receipt of a video that posting filed under a log at another angle', async () => {
-    phone.posts = [{ id: 'one', uri: 'kept' }];
-    phone.queue.mockImplementationOnce(async ({ selected: [item], onQueued }) => {
-      const on = await item.log.settle(null);
-      const climb = { ...on.target.climb, angle: 55, isMirror: true };
-      onQueued({ ...item, on: { ...on, target: { ...on.target, climb } }, postId: 'one', queueUri: 'kept' });
-    });
-    const { now } = await openOne();
-    await tap('Post');
-    await now([clip('a', { postId: 'one', tickUuid: 'log-a', angle: 55, isMirror: true })]);
-    await tap(/^Mountain a, On its way/);
-    expect(phone.opened).toMatchObject([{ video: { id: 'one' } }]);
   });
 });

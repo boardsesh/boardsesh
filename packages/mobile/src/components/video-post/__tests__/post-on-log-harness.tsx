@@ -2,11 +2,11 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { LogbookEntry, SaveTickOptions } from '@boardsesh/board-react';
-import type { UpdateTickVariables } from '@boardsesh/graphql/operations';
 import { defaultEdit } from '@boardsesh/video-edit';
 import type { PrivacyAudience, PrivacySettings } from '@boardsesh/graphql/operations/privacy';
 import type { NewPost } from '../../../lib/video-post/post-engine-io';
-import type { VideoToWatch } from '../../video-player/open-video';
+import type { PostJob } from '../../../lib/video-post/post-jobs';
+import { addJobs, jobProblem, jobsLeft, resetJobs, tryJobAgain } from './fake-jobs';
 
 // The Post screen with the logbook, the save, the account and the queue under it as fakes. Everything between
 // them is real. Import this before anything of the app: it is what puts the stand-ins in place.
@@ -30,8 +30,6 @@ const { phone } = vi.hoisted(() => ({
     isOffline: false,
     saves: [] as SaveTickOptions[],
     save: async (): Promise<unknown> => ({}),
-    updates: [] as UpdateTickVariables[],
-    update: async (): Promise<unknown> => ({}),
     /** The climb is on a Spraywall, and nobody has sent it or given it a grade. */
     needsGrade: false,
     /** A large video waits for this before it goes anywhere. */
@@ -42,8 +40,7 @@ const { phone } = vi.hoisted(() => ({
     post: async (): Promise<string> => 'one',
     invalidated: [] as unknown[],
     opened: '',
-    /** The page of the video, which opens in place of Post. */
-    receipt: null as VideoToWatch | null,
+    isClosed: false,
   },
 }));
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
@@ -66,12 +63,6 @@ vi.mock('@boardsesh/board-react', () => ({
       return phone.save();
     },
   }),
-  useUpdateTick: () => ({
-    mutateAsync: (change: UpdateTickVariables) => {
-      phone.updates.push(change);
-      return phone.update();
-    },
-  }),
 }));
 vi.mock('../../../hooks/use-is-offline', () => ({ useIsOffline: () => phone.isOffline }));
 vi.mock('../../../lib/analytics', () => ({ track: () => {} }));
@@ -79,13 +70,17 @@ vi.mock('../../../lib/auth-store', () => ({
   captureAuthCredentialGeneration: () => 1,
   isAuthCredentialGenerationCurrent: () => true,
 }));
+vi.mock('../../../lib/connectivity/metered', () => ({ isMeteredNow: async () => true }));
 vi.mock('../../../lib/clock', () => ({ nowMs: () => phone.now }));
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => {} }));
 vi.mock('../../../lib/graphql/hooks', () => ({
   useBoardBySlug: () => ({ data: undefined }),
   useSessionSummary: (id: string | null) => ({ data: id === null ? undefined : phone.session }),
 }));
-vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({ usePrivacySettings: () => ({ data: phone.account }) }));
+vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({
+  usePrivacySettings: () => ({ data: phone.account }),
+  usePrivacySettingsNow: () => () => phone.account,
+}));
 vi.mock('../../../lib/graphql/hooks/use-resource-privacy', () => ({
   useContentAudience: (_type: string, uuid: string | undefined) => {
     phone.askedAudience.push(uuid);
@@ -106,15 +101,9 @@ vi.mock('../../../lib/video-post/phone-copy', () => ({
     return { ...clip, isCut: true, release: () => {} };
   },
 }));
-vi.mock('../../../lib/video-post/video-posts', () => ({ postViews: { byId: (id: string) => ({ id }) } }));
-vi.mock('../../../lib/climb-videos/shown-video', () => ({ shownPost: (post: object) => post }));
-vi.mock('../../video-player/open-video', () => ({
-  openVideo: (toWatch: VideoToWatch, { replaces }: { replaces?: boolean } = {}) => {
-    phone.receipt = replaces ? toWatch : null;
-  },
-}));
 vi.mock('../../../lib/video-post/use-video-posts', () => ({
   videoPostActions: {
+    add: (jobs: PostJob[]) => addJobs(jobs),
     post: (input: NewPost) => {
       phone.posts.push(input);
       return phone.post();
@@ -231,7 +220,7 @@ let client: QueryClient;
 function Page() {
   return (
     <QueryClientProvider client={client}>
-      <PostVideoScreen id={phone.opened} onClose={() => {}} />
+      <PostVideoScreen id={phone.opened} onClose={() => (phone.isClosed = true)} />
     </QueryClientProvider>
   );
 }
@@ -252,7 +241,8 @@ const draftOf = (filmedHoursAgo: number | null, target: Partial<VideoDraft['targ
 /** The Post screen, for a video that was filmed so many hours ago, or whenever. */
 export async function open(filmedHoursAgo: number | null, target: Partial<VideoDraft['target']> = {}) {
   openPostVideo(draftOf(filmedHoursAgo, target));
-  phone.receipt = null;
+  phone.isClosed = false;
+  resetJobs();
   const view = render(<Page />);
   await settled();
   return { again: () => view.rerender(<Page />) };
@@ -275,12 +265,9 @@ function OneOfSeveral({ draft, approved, onNext }: OneOfSeveralProps) {
         edit={defaultEdit(19_000)}
         place={place}
         isPosting={false}
-        making={null}
-        canStop={false}
         problem={null}
         onward={{ kind: 'forward', label: 'Next' }}
         onPost={next}
-        onStop={next}
         onClose={next}
       />
       <i data-testid="log-edit">{place.log.isChanged ? 'theirs' : 'as opened'}</i>
@@ -319,9 +306,14 @@ export const tap = async (name: string | RegExp, role = 'button') => {
   await settled();
 };
 export const post = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Post' });
-/** The page of the video took the place of Post. */
-export const isSent = () => phone.receipt !== null;
-export const sentAngle = () => phone.receipt?.justPosted?.original?.target.climb.angle ?? null;
+/** The screen is gone, and the queue has the video. */
+export const isSent = () => phone.isClosed && phone.posts.length > 0 && jobsLeft().length === 0;
+/** Why it is not in the queue, in words. */
+export const problem = jobProblem;
+export const tryAgain = async () => {
+  tryJobAgain();
+  await settled();
+};
 
 beforeEach(() => {
   client = new QueryClient();
@@ -341,14 +333,11 @@ beforeEach(() => {
     isOffline: false,
     saves: [],
     save: async () => ({}),
-    updates: [],
-    update: async () => ({}),
     needsGrade: false,
     copy: null,
     posts: [],
     post: async () => 'one',
     invalidated: [],
-    receipt: null,
   });
 });
 afterEach(cleanup);

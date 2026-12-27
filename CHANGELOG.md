@@ -12,6 +12,8 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Tap Post and get back to climbing. Keep Boardsesh open until Your videos says it's posting. Then it goes up by itself. ([#9417](https://github.com/boardsesh/boardsesh/pull/9417))
+  See how your posts are doing in Your videos, and fix one that got stuck.
 - See which climbs' videos take up space, biggest first. ([#9419](https://github.com/boardsesh/boardsesh/pull/9419))
   Tap a climb in Settings › Videos › Storage to go through its videos.
   Video settings now fit on one short page.

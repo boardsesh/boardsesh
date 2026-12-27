@@ -241,7 +241,27 @@ describe('the comments on a log', () => {
     await press('Reply, Kim');
     await types('Thanks');
     await press('Post');
-    expect(server.written).toEqual([{ ...ON_LOG, body: 'Thanks', parentCommentUuid: asked.uuid }]);
+    expect(server.written).toEqual([
+      { ...ON_LOG, body: 'Thanks', parentCommentUuid: asked.uuid, canShowVideoRules: true },
+    ]);
+  });
+
+  // The server refuses a comment on a log with a video over the rules only when it hears this.
+  it('say that the rules can open, which those on a session do not', async () => {
+    server.write = refused('CLIMB_VIDEO_RULES');
+    await open('tick');
+    await types('My words');
+    await press('Post');
+    expect(screen.queryAllByTestId('rules')).toHaveLength(1);
+    cleanup();
+    server.write = async () => true;
+    await open('session');
+    await types('Good night');
+    await press('Post');
+    expect(server.written).toEqual([
+      { ...ON_LOG, body: 'My words', canShowVideoRules: true },
+      { entityType: 'session', entityId: 'one', body: 'Good night' },
+    ]);
   });
 
   it('asks who can see a reply only for their own as well', async () => {

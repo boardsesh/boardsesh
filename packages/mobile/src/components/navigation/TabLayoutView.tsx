@@ -4,7 +4,12 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, StyleSheet, View, type ColorValue } from 'react-native';
-import { TAB_BADGE_CONNECTED, TAB_BADGE_LIVE } from '../../components/navigation/tab-badge';
+import {
+  TAB_BADGE_CONNECTED,
+  TAB_BADGE_LIVE,
+  tabBadgeColor,
+  type ProfileBadge,
+} from '../../components/navigation/tab-badge';
 import { useTheme } from '../../providers/theme-provider';
 import { WALL_COLUMN_WIDTH } from '../../theme/size-class';
 import { selectByVariant } from '../../theme/variants/select-by-variant';
@@ -49,6 +54,8 @@ export type TabLayoutViewProps = {
   deviceLayout: { isTablet: boolean; isPad: boolean; widthClass: string };
   showRecordBadge: boolean;
   hasLiveSession: boolean;
+  /** A video of theirs is on its way or didn't make it. */
+  profileBadge: ProfileBadge;
   tabBarMinimizeBehavior: ComponentProps<typeof NativeTabs>['minimizeBehavior'];
   accessoryNativeProps: ComponentProps<typeof NativeTabs>['unstable_nativeProps'];
   prominentClimbsTab: boolean;
@@ -71,6 +78,7 @@ export function TabLayoutView({
   deviceLayout,
   showRecordBadge,
   hasLiveSession,
+  profileBadge,
   tabBarMinimizeBehavior,
   accessoryNativeProps,
   prominentClimbsTab,
@@ -145,6 +153,7 @@ export function TabLayoutView({
       options={{
         title: t('mobile.nav.profile'),
         tabBarIcon: materialTabIcon('account-circle', 'account-circle-outline'),
+        tabBarBadge: profileBadge ?? undefined,
       }}
     />,
     // Last, so Climbs is the rightmost tab here too, matching the native bar.
@@ -262,13 +271,10 @@ export function TabLayoutView({
       // `options.badgeBackgroundColor` — applied to normal/focused/selected alike
       // (appearance.ios.js `createStandardAppearanceFromOptions`).
       //
-      // CAUTION: this is a navigator-wide DEFAULT — it tints every
-      // `NativeTabs.Trigger.Badge` here, not just Record's. It's only correct
-      // because Record owns the sole badge (locked by the "keeps Record as the
-      // only badged trigger" test in __tests__/tab-layout.test.tsx). If another
-      // tab ever gains a badge, drop this prop and move the session color onto
-      // per-trigger styling instead of letting the new badge inherit it.
-      badgeBackgroundColor={hasLiveSession ? brandColors.live : brandColors.success}
+      // It is a navigator-wide DEFAULT, so with a dot on Record too, Profile's (a video
+      // on its way, or one that failed) has Record's colour. A trigger's own colour only
+      // counts while its tab is selected.
+      badgeBackgroundColor={brandColors[tabBadgeColor(resolveTabBarBadge() ?? profileBadge)]}
     >
       {accessory != null ? (
         <NativeTabs.BottomAccessory key="queue-bottom-accessory">{accessory}</NativeTabs.BottomAccessory>
@@ -297,6 +303,11 @@ export function TabLayoutView({
       <NativeTabs.Trigger name="profile">
         <NativeTabs.Trigger.Icon sf={TAB_SF_SYMBOLS.profile} md="account_circle" />
         <NativeTabs.Trigger.Label>{t('mobile.nav.profile')}</NativeTabs.Trigger.Label>
+        {profileBadge ? (
+          <NativeTabs.Trigger.Badge selectedBackgroundColor={brandColors[tabBadgeColor(profileBadge)]}>
+            {' '}
+          </NativeTabs.Trigger.Badge>
+        ) : null}
       </NativeTabs.Trigger>
 
       {/* Last, so it is the rightmost tab, like Apple Music's Search tab (HIG Tab

@@ -14,7 +14,6 @@ import { CompareGetting } from '../video-compare/ComparePage';
 import { useVideoComments } from '../video-comments/use-video-comments';
 import type { CompareMenuAction } from '../video-compare/CompareTopBar';
 import type { TransportSound } from '../video-compare/CompareTransport';
-import { useWhoWatches } from '../video-post/use-who-watches';
 import { targetWithoutClimb, videoPostTarget } from '../video-post/video-post-target';
 import type { PageParts } from './FeedPage';
 import { FollowOnVideo } from './FollowOnVideo';
@@ -33,7 +32,7 @@ import { useLeaveVideo } from './use-leave-video';
 import { useLikeVideo } from './use-like-video';
 import { useOpenClimb } from './use-open-climb';
 import { useOpenClimbLaterList } from './use-open-climb-later-list';
-import { useOwnWords } from './use-own-words';
+import { ownButtons, useOwnWords } from './use-own-words';
 import { saveVideo, useShareVideoLink } from './use-share-video';
 import { useVideoClimb } from './use-video-climb';
 import { useVideoMenu } from './use-video-menu';
@@ -197,14 +196,7 @@ export const PagedVideo = memo(function PagedVideo({
       ...(layoutId !== null && { layoutId }),
     };
   }, [climb, wholeClimb, board, t]);
-  const justPosted = isFirst ? opened.justPosted : undefined;
-  const instagram = useVideoOnInstagram(video, {
-    target,
-    original: justPosted?.original ?? null,
-    generation,
-    get,
-    isAlone,
-  });
+  const instagram = useVideoOnInstagram(video, { target, generation, get, isAlone });
   const { isSharing } = instagram;
   const { dismiss, leave, openProfile, openGym, seeAttempts } = useLeaveVideo({
     leaveClimb,
@@ -286,14 +278,11 @@ export const PagedVideo = memo(function PagedVideo({
     }
   }, [isCovered, isActive, hasBeenInFront, place, onNews]);
 
-  const isUp = stage.kind === 'almost-live' || isLive;
-  const audience = useWhoWatches(target, justPosted && isUp ? id : null, logUuid ?? post?.logUuid ?? null);
   const own = useOwnWords(video, {
     isActive,
     follow,
     seeRules: trust.seeRules,
     seeWhy: trust.seeWhy,
-    receipt: justPosted ? { audience, wasInInstagram: instagram.hasOpened } : null,
   });
   const ownStill = useOwnStill(post);
   const still = useMemo(() => {
@@ -387,21 +376,14 @@ export const PagedVideo = memo(function PagedVideo({
           face={face}
           climbName={climb.name}
           climbLine={line}
-          // Right after posting the note says it.
-          audience={own?.line === null ? null : whoWatches}
+          audience={whoWatches}
           onOpenClimb={openClimb}
           place={where?.place ?? null}
           gym={openGym(where?.gym)}
           line={isSaidOnStage ? null : own?.line}
           note={isSaidOnStage ? null : note}
           isWrong={own?.isWrong}
-          action={own?.action}
-          more={[
-            ...(own?.other ? [own.other] : []),
-            ...(justPosted && canShare && !instagram.hasOpened
-              ? [{ title: t('yours.shareInstagram'), onPress: instagram.share }]
-              : []),
-          ]}
+          {...ownButtons(own)}
           saved={later.line}
           follow={climber && !isMine && !review ? <FollowOnVideo climber={climber} /> : null}
         />

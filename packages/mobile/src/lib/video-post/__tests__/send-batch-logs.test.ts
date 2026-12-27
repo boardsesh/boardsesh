@@ -29,7 +29,7 @@ describe('the log of each video', () => {
           );
         }
         if (change === 'audience') {
-          batch.isLogGood.mockImplementation(({ attempt }) => attempt.id !== 'a');
+          batch.isLogStillGood.mockImplementation(async ({ attempt }) => attempt.id !== 'a');
         }
         if (change === 'file') {
           batch.archive.uri = (id) => (id === 'a' ? 'replaced-a' : 'source-' + id);
@@ -124,22 +124,16 @@ describe('the log of each video', () => {
     ]);
   });
 
-  it.each(['before', 'while', 'after'])('has to be good still: gone %s its video is made', async (when) => {
+  it('has to be good still once its video is made', async () => {
     const { batch } = setup();
     const first = choice('a');
-    if (when === 'while') {
-      batch.isLogStillGood.mockImplementation(async ({ attempt }) => {
-        expect(phone.make.mock.lastCall?.[0].uri).toBe('source-' + attempt.id);
-        return attempt.id === 'b';
-      });
-    } else {
-      const isGoodUntilAsked = () => when === 'after' && !batch.isLogStillGood.mock.calls.length;
-      batch.isLogGood.mockImplementation(({ attempt }) => attempt.id === 'b' || isGoodUntilAsked());
-    }
+    batch.isLogStillGood.mockImplementation(async ({ attempt }) => {
+      expect(phone.make.mock.lastCall?.[0].uri).toBe('source-' + attempt.id);
+      return attempt.id === 'b';
+    });
     await queueSends({ ...batch, selected: [first, choice('b')] });
     expect([posted(), batch.onSkipped.mock.calls]).toEqual([[['log-b', false]], [['a', 'other']]]);
     expect(first.log.settle).not.toHaveBeenCalled();
-    expect(phone.make).toHaveBeenCalledTimes(when === 'before' ? 1 : 2);
   });
 
   it('is looked up before the video is, which can be filed under another one while the server answers', async () => {

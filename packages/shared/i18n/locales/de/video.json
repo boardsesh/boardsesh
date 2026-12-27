@@ -234,15 +234,10 @@
     "tooLargeBody": "Kürz es erst in deinen Fotos oder wähl ein kürzeres aus.",
     "pickFailed": "Dieses Video ließ sich nicht öffnen",
     "signedOut": "Melde dich an und wähl dein Video dann noch mal aus.",
-    "making": "Eine kleinere Kopie zum Hochladen wird erstellt, {{percent}} %. Lass Boardsesh offen.",
-    "makingSpoken": "Eine kleinere Kopie zum Hochladen wird erstellt. Lass Boardsesh offen.",
-    "cropping": "Dein Video wird zugeschnitten, {{percent}} %. Lass Boardsesh offen.",
-    "croppingSpoken": "Dein Video wird zugeschnitten. Lass Boardsesh offen.",
     "notSmaller": "Wir konnten dieses Video nicht klein genug zum Hochladen machen. Wähl einen kürzeren Teil aus und versuch es noch mal.",
     "notCropped": "Wir konnten dieses Video nicht zuschneiden, darum wurde nichts gepostet. Versuch es noch mal.",
     "failed": "Das Posten hat nicht geklappt. Versuch es noch mal.",
     "copyNote": "Gepostet wird eine Kopie. Was du später in deinen Fotos änderst, ändert sie nicht.",
-    "changed": "Dieses Video hat sich in deinen Fotos geändert. Geh zurück, sieh es dir an und poste es noch mal.",
     "onlyYou": "Nur du kannst es sehen"
   },
   "editor": {
@@ -288,12 +283,11 @@
     "seconds_other": "{{seconds}} Sekunden"
   },
   "sent": {
-    "title": "Unterwegs",
-    "posted": "Gepostet",
+    "title": "Wird gepostet",
     "failed": "Nicht gepostet",
-    "queued": "Als Nächstes dran. Du kannst das hier schließen.",
-    "uploading": "Wird hochgeladen, {{percent}} %. Du kannst das hier schließen.",
-    "uploadingSpoken": "Wird hochgeladen. Du kannst das hier schließen.",
+    "queued": "Als Nächstes dran.",
+    "uploading": "Wird hochgeladen, {{percent}} %.",
+    "uploadingSpoken": "Wird hochgeladen.",
     "noSignal": "Wartet auf Netz. Öffne Boardsesh, sobald du wieder online bist.",
     "wifi": "Wartet auf WLAN. Öffne Boardsesh, sobald du WLAN hast.",
     "askTitle": "Mobile Daten nutzen?",
@@ -301,14 +295,9 @@
     "waitForWifi": "Auf WLAN warten",
     "postNow": "Jetzt posten",
     "paused": "Pausiert. Es geht von allein weiter.",
-    "pausedInInstagram": "Pausiert, während du in Instagram warst. Geht jetzt weiter.",
     "pausedAway": "Pausiert, während du weg warst. Geht jetzt weiter.",
     "keepsOpen": "Es pausiert, solange du in einer anderen App bist.",
     "almostLive": "Wird vorbereitet.",
-    "liveEveryone": "Es ist beim Boulder. Alle können es sehen.",
-    "liveFollowers": "Es ist beim Boulder. Nur deine Follower können es sehen.",
-    "liveWall": "Es ist beim Boulder. Wer diese Spraywall sehen kann, kann es sehen.",
-    "liveOwner": "Es ist beim Boulder. Vorerst kannst nur du es sehen.",
     "live": "Es ist beim Boulder.",
     "reason": {
       "tooLong": "Es ist länger als 60 Sekunden. Wähl es noch mal aus und kürz es.",
@@ -345,11 +334,7 @@
     "captionCopied": "Bildunterschrift kopiert",
     "captionNote": "Instagram startet ohne Bildunterschrift. Sobald dein Video dort offen ist, komm zurück, tipp auf „Bildunterschrift kopieren“ und füg sie in Instagram ein.",
     "captionNoteAndroid": "Instagram startet ohne Bildunterschrift. Wir kopieren diese hier beim Öffnen, dann kannst du sie dort einfügen.",
-    "addLink": "Reel-Link hinzufügen",
-    "linkAdded": "Link hinzugefügt",
-    "liveOnlyYou": "Es ist beim Boulder. Nur du kannst es sehen.",
-    "liveUntilLog": "Es ist beim Boulder, aber nur du kannst es sehen, bis es zu einem Eintrag gehört.",
-    "liveLogRefused": "Es ist beim Boulder, aber dein Eintrag wurde nicht gespeichert, deshalb kannst nur du es sehen. Für einen anderen Eintrag öffne das Video und wähle unter ⋯ {{change}}."
+    "preparing": "Eine Kopie zum Posten wird erstellt. Lass Boardsesh offen."
   },
   "link": {
     "title": "Reel-Link hinzufügen",
@@ -363,7 +348,7 @@
     "posting": "Deins wird gepostet, {{percent}} %",
     "postingSpoken": "Deins wird gepostet.",
     "queued": "Deins ist als Nächstes dran.",
-    "elsewhere": "Deins ist unterwegs.",
+    "elsewhere": "Deins wird gepostet.",
     "noSignal": "Wartet auf Netz.",
     "wifi": "Wartet auf WLAN.",
     "askMobileData": "{{size}} mobile Daten nutzen?",
@@ -380,7 +365,7 @@
     "hint": "Spielt das Video ab",
     "short": {
       "posting": "Wird gepostet, {{percent}} %",
-      "onItsWay": "Unterwegs",
+      "onItsWay": "Wird gepostet",
       "paused": "Pausiert",
       "waiting": "Wartet",
       "almostLive": "Fast fertig",
@@ -388,7 +373,8 @@
       "takenDown": "Entfernt",
       "hidden": "Ausgeblendet"
     },
-    "hidden": "Deins ist ausgeblendet, solange wir es prüfen."
+    "hidden": "Deins ist ausgeblendet, solange wir es prüfen.",
+    "preparing": "Deins wird zum Posten vorbereitet."
   },
   "player": {
     "soundOn": "Ton einschalten",
@@ -814,10 +800,8 @@
   "sendBatch": {
     "choose": "Durchstiege zum Posten auswählen",
     "empty": "Auf diesem Handy gibt es gerade keine Durchstiege zum Posten.",
-    "noLongerQueued": "Dieses Video ist nicht mehr in der Warteschlange. Prüfe deine Videos vor dem erneuten Posten.",
     "confirm": "Frag alle, die man erkennen kann, ob es für sie okay ist. Auf Instagram teilst du separat.",
     "skipped": "Dieses Video wurde nicht gepostet. Vielleicht ist es schon beim Boulder.",
-    "stop": "Stopp",
     "whoWall": "Für alle, die diese Spraywall sehen können",
     "whoLog": "Für alle, die deinen Eintrag sehen können",
     "whoClimbers": "Beim Boulder zu sehen",
@@ -827,7 +811,6 @@
     "left_one": "{{count}} noch nicht gepostet",
     "left_other": "{{count}} noch nicht gepostet",
     "waiting": "Noch nicht gepostet",
-    "keepOpen": "Lass Boardsesh offen, bis alle unterwegs sind.",
     "changed": "Dieses Video hat sich in deinen Fotos geändert. Sieh es dir noch mal an.",
     "step": "{{index}} von {{total}} zu prüfen",
     "stepOne": "1 zu prüfen",
@@ -837,7 +820,8 @@
       "changed": "In Fotos geändert. Sieh es dir an.",
       "log": "Kein passender Eintrag. Prüf, wo es hingehört.",
       "unsure": "Eintrag und Board ließen sich nicht prüfen. Sieh kurz nach."
-    }
+    },
+    "offline": "Wir konnten diesen Boulder nicht prüfen. Prüfe deine Verbindung und versuch es noch mal."
   },
   "archivePublish": {
     "existing": "Du hast hier schon ein Video",
@@ -976,7 +960,6 @@
       "pick": "Wähle für jedes Video den Boulder",
       "offline": "Videos, die nicht auf diesem Handy liegen, brauchen eine Verbindung",
       "waiting": "Markiere sie als Versuch oder getoppt",
-      "more": "Weitere Videos importieren",
       "saved_one": "{{count}} Video aus dieser Session gespeichert",
       "saved_other": "{{count}} Videos aus dieser Session gespeichert"
     },
@@ -1213,6 +1196,7 @@
     "newest": "Eins pro Boulder: das neueste geht hoch",
     "private": "Nur du siehst diese Videos.",
     "emptyLog": "Noch keine Videos zu diesem Eintrag",
+    "emptySession": "Noch keine Videos aus dieser Session",
     "wholeClimb": "Alle Videos zu diesem Boulder zeigen",
     "canFind": "Datei fehlt, zum Suchen tippen",
     "empty": "Noch keine Videos",
@@ -1230,5 +1214,30 @@
     "down": "{{percent}} % von oben",
     "closer": "Vergrößern",
     "wider": "Verkleinern"
+  },
+  "postingNow": {
+    "one": "Dein Video wird gepostet",
+    "position": "{{number}} von {{total}} wird gepostet",
+    "wifi": "Wartet auf WLAN",
+    "signal": "Wartet auf Netz",
+    "waiting_one": "{{count}} Video",
+    "waiting_other": "{{count}} Videos",
+    "failed_one": "{{count}} wurde nicht gepostet",
+    "failed_other": "{{count}} wurden nicht gepostet",
+    "nothing": "Gerade wird nichts gepostet.",
+    "hint": "Zeigt, was du gerade postest",
+    "toast_one": "Dein Video ist online",
+    "toast_other": "{{count}} Videos sind online",
+    "watch": "Ansehen",
+    "getting": "{{number}} von {{total}} wird vorbereitet",
+    "gettingOne": "Dein Video wird vorbereitet",
+    "keepOpen_one": "Lass Boardsesh offen, bis es hochgeladen wird.",
+    "keepOpen_other": "Lass Boardsesh offen, bis sie hochgeladen werden.",
+    "keepOpenShort": "Lass Boardsesh offen.",
+    "percent": "{{percent}} %",
+    "seeWhy": "Tipp drauf, um zu sehen, warum.",
+    "again": "Nicht gepostet. Poste es noch mal.",
+    "onlyYou_one": "Nur du kannst dein Video sehen. Sein Eintrag ist noch nicht gespeichert.",
+    "onlyYou_other": "Nur du kannst {{count}} Videos sehen. Ihre Einträge sind noch nicht gespeichert."
   }
 }

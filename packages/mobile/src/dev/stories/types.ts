@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { ProfileBadge } from '../../components/navigation/tab-badge';
 
 /**
  * A component story receives data and callbacks as view props, with only
@@ -25,6 +26,8 @@ export type ComponentStory = {
   tab?: 'home' | 'record' | 'discover' | 'profile' | 'climbs';
   /** False for a pushed view whose Material tab bar sits in flow. */
   tabRoot?: boolean;
+  /** The dot on Profile: a video of theirs is on its way, or didn't go up. */
+  profileBadge?: ProfileBadge;
 };
 
 export type Story = ComponentStory;

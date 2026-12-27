@@ -55,14 +55,16 @@ export async function requireVideoCommenting(ctx: ConnectionContext, userId: str
 /**
  * What they write on a log is read under the videos on it too, so the same goes for that,
  * but only on such a log and for whoever has videos at all. The stop also after they
- * reported each of the videos, or that would be the way around it.
+ * reported each of the videos, or that would be the way around it. The rules only for a client
+ * that can show them: the apps from before videos, and www, would refuse the comment for good
+ * and couldn't say why.
  */
-export async function requireLogCommenting(logUuid: string, userId: string) {
+export async function requireLogCommenting(logUuid: string, userId: string, canShowVideoRules: boolean) {
   const underVideos = await videosUnderLog(logUuid, userId);
   if (underVideos) {
     await requireNoPostingStop(userId);
   }
-  if (underVideos?.canWatchOne) {
+  if (underVideos?.canWatchOne && canShowVideoRules) {
     await requireRules(userId);
   }
 }

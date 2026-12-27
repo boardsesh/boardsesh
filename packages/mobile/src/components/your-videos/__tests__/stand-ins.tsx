@@ -1,6 +1,7 @@
 // What the bar, the list and the buttons of the library are made of, as plain elements a test can press.
 import type { ReactNode } from 'react';
 import type { AppMenuAction } from '../../AppMenu.types';
+import type { RowOfVideo } from '../CloudVideoRow';
 
 type Action = { label: string; onPress: () => void };
 type Bar = {
@@ -77,6 +78,29 @@ export const FlashList = ({
   </>
 );
 
+export const InsetGroupedCell = ({ children }: { children?: ReactNode }) => <>{children}</>;
+export const ReadableColumn = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
+export const insetGroupedPosition = () => 'only';
+
+type Row = { onOpen: (() => void) | null };
+export const PostingRow = ({ onOpen }: Row) => (
+  <button disabled={!onOpen} onClick={onOpen ?? undefined}>
+    posting
+  </button>
+);
+export const ToSortRow = ({ count, onOpen }: Row & { count: number }) => (
+  <button disabled={!onOpen} onClick={onOpen ?? undefined}>{`${count} to sort`}</button>
+);
+
 export const LibraryCloudLine = ({ query, loaded }: { query: object; loaded: readonly { id: string }[] }) => (
   <p>{`cloud line ${JSON.stringify(query)} ${loaded.map(({ id }) => id).join(' ')}`}</p>
+);
+
+export const CloudVideoRow = ({ video: { id }, hasClimb, isSelected, onOpen, onSelect }: RowOfVideo) => (
+  <>
+    <button onClick={() => onSelect(id)}>{id}</button>
+    <button onClick={() => onOpen(id)}>{`watch ${id}`}</button>
+    {hasClimb ? <p>{`names the climb of ${id}`}</p> : null}
+    {isSelected ? <p>{`ticked ${id}`}</p> : null}
+  </>
 );

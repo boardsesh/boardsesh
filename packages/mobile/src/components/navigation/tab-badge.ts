@@ -8,13 +8,13 @@
  * per-screen channel available for the state, at the cost of an implicit
  * producer/consumer contract, so both ends go through this module:
  *
- * - producer: the Record `Tabs.Screen` in `app/(tabs)/_layout.tsx`
- * - consumer: `isLiveTabBadge` in `MaterialTabBar.tsx`
+ * - producer: the Record and Profile `Tabs.Screen`s in `TabLayoutView.tsx`
+ * - consumer: `tabBadgeColor` in `MaterialTabBarView.tsx`, and `TabLayoutView.tsx` for the native bar
  *
- * Record is the only screen that sets a badge. If another screen ever needs one,
- * give it a value from here (or extend the union) rather than a bare string — a
- * badge value that isn't `TAB_BADGE_LIVE` renders in the standard colour, and a
- * numeric count would render as a plain dot because this bar draws no badge text.
+ * Record and Profile are the screens that set one. If another ever needs one, give it
+ * a value from here (or extend the union) rather than a bare string: a badge value that
+ * isn't one of these renders in the connected colour, and a numeric count would
+ * render as a plain dot because this bar draws no badge text.
  */
 
 /** A live party session is running. */
@@ -23,10 +23,27 @@ export const TAB_BADGE_LIVE = 'live';
 /** A board is connected over Bluetooth, no live session. */
 export const TAB_BADGE_CONNECTED = 'connected';
 
-export type TabBadgeState = typeof TAB_BADGE_LIVE | typeof TAB_BADGE_CONNECTED;
+/** Profile: a video of theirs is on its way. */
+export const TAB_BADGE_POSTING = 'posting';
 
-/** The single place the live badge value is compared. Any other badge value
- *  (including a future count) keeps the standard connected colour. */
-export function isLiveTabBadge(badge: unknown): boolean {
-  return badge === TAB_BADGE_LIVE;
+/** Profile: one of them didn't go up. */
+export const TAB_BADGE_FAILED = 'failed';
+
+/** What Profile's dot says. Null for none. */
+export type ProfileBadge = typeof TAB_BADGE_POSTING | typeof TAB_BADGE_FAILED | null;
+
+export type TabBadgeState = typeof TAB_BADGE_LIVE | typeof TAB_BADGE_CONNECTED | NonNullable<ProfileBadge>;
+
+type BadgeColor = 'live' | 'success' | 'primary' | 'error';
+const COLORS: Record<TabBadgeState, BadgeColor> = {
+  [TAB_BADGE_LIVE]: 'live',
+  [TAB_BADGE_CONNECTED]: 'success',
+  [TAB_BADGE_POSTING]: 'primary',
+  [TAB_BADGE_FAILED]: 'error',
+};
+
+/** The brand colour of the dot, in the one place that compares badge values. Any other value (including a future
+ *  count) has the connected colour. */
+export function tabBadgeColor(badge: unknown): BadgeColor {
+  return Object.entries(COLORS).find(([state]) => state === badge)?.[1] ?? 'success';
 }

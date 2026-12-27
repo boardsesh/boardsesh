@@ -259,3 +259,16 @@ export function rememberBoardArtTab(segments: Segments, previousTab: string | nu
 export function boardArtFocusedTab(segments: Segments, rememberedTab: string | null): string | null {
   return isPlayerRoute(segments) ? rememberedTab : tabsActiveSegment(segments);
 }
+
+const PUSHED_ROOT_ROUTES: ReadonlySet<string> = new Set(['users', 'settings']);
+
+/**
+ * True where the app's own toasts are drawn over the page: the tabs and the pages pushed over them. On iOS
+ * every modal and cover lies on top of them. A route this doesn't know counts as one of those.
+ */
+export function isToastInSight(segments: Segments): boolean {
+  if (isTabsRoute(segments)) {
+    return !(segments[1] === SESSION_TAB && segments[2] === 'summary');
+  }
+  return PUSHED_ROOT_ROUTES.has(segments[0] ?? '');
+}

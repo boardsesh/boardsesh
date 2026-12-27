@@ -31,6 +31,8 @@ export function useVideoPost(id: string | null): PostView | null {
  * that only acts takes them from here and never draws again for a percentage.
  */
 export const videoPostActions = {
+  /** Hands over everything they said yes to. The screen can close right after. */
+  add: videoPosts.add,
   /** Resolves with the video's id once it is safely copied. Rejects with `PostNotQueued`. */
   post: videoPosts.post,
   /** Returns the id to follow from now on: a video the server gave up on goes up as a new one. */

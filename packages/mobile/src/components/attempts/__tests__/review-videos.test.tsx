@@ -72,7 +72,6 @@ vi.mock('../ReviewArrival', () => ({
     <p>{hasRow ? 'only piles' : moment.step}</p>
   ),
 }));
-vi.mock('../ReviewBackdrop', () => ({ ReviewBackdrop: () => <p>wash</p> }));
 vi.mock('../ClimbOfRecordings', () => ({ ClimbOfRecordings: () => <p>choice</p> }));
 vi.mock('../ReviewSaved', () => ({ ReviewSaved: () => <p>saved</p> }));
 vi.mock('../ReviewTopBar', () => ({ ReviewTopBar: () => <p>review bar</p> }));
