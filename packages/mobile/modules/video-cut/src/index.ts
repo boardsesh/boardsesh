@@ -8,13 +8,15 @@ import { findNodeHandle, type ViewInstance } from 'react-native';
  * - `ERR_CANCELLED`: the signal was aborted.
  * - `ERR_NO_SPACE`: the phone ran out of space while writing.
  * - `ERR_CUT`: the phone could not decode or encode this clip.
- * - `ERR_FRAME`: the frame has an odd edge, is larger than 1080 x 1920 either way up, or its focus is not 0 to 1.
+ * - `ERR_FRAME`: the frame has an odd edge, is larger than 1080 x 1920 either way up, its focus is not 0 to 1, or
+ *   its zoom is below 1.
  * - `ERR_LAYER`: a picture is missing, broken or outside the app's own folders, a layer's numbers make no
  *   sense, or there are more than 20. The opening counts as one of them. The cut fails rather than leave one out.
  * - `ERR_SNAPSHOT`: the view has no size yet, is gone, or holds something that cannot be drawn, or its
  *   picture could not be made or written.
  * - `ERR_UNAVAILABLE`: this build cannot do it. Check `isVideoCutAvailable()` first, `isVideoEditAvailable()`
- *   for a frame, layers or a snapshot, and `isVideoOpeningAvailable()` for an opening.
+ *   for a frame, layers or a snapshot, `isVideoOpeningAvailable()` for an opening, and `isVideoZoomAvailable()` for
+ *   a zoom.
  */
 export type VideoCutErrorCode =
   | 'ERR_SOURCE'
@@ -37,6 +39,12 @@ export type VideoFrame = {
   /** 0 to 1: the part of the clip that stays in view with `fill`. 0.5 is the middle. */
   focusX: number;
   focusY: number;
+  /**
+   * From 1: how much larger than `fill` makes the clip, around the focus. Without one it is 1. The phone stops at 2,
+   * and before fewer than 540 of the clip's own pixels are left across the frame: `zoomFor()` in
+   * `@boardsesh/video-edit` says where. `fit` has no use for it. More than 1 needs `isVideoZoomAvailable()`.
+   */
+  zoom?: number;
 };
 
 /** A picture burned into the video. Places and sizes are shares of the finished frame. */
@@ -127,6 +135,8 @@ type VideoCutNativeModule = {
   limitCut?(id: string, maxBytes: number): void;
   /** For the edit with this id. Builds from before the opening don't have it. */
   openWith?(id: string, imageUri: string, seconds: number): void;
+  /** For the frame of the edit with this id. Builds from before the zoom don't have it. */
+  zoomTo?(id: string, zoom: number): void;
   cut(id: string, sourceUri: string, start: number, end: number, muted: boolean): Promise<VideoCutResult>;
   cancelCut(id: string): void;
   addListener(
@@ -145,7 +155,7 @@ type VideoEditNativeModule = {
     start: number,
     end: number,
     muted: boolean,
-    frame: (Omit<VideoFrame, 'fit'> & { fill: boolean }) | null,
+    frame: (Omit<VideoFrame, 'fit' | 'zoom'> & { fill: boolean }) | null,
     layers: readonly VideoLayerImage[],
   ): Promise<VideoCutResult>;
   snapshotView(tag: number, width: number): Promise<ViewSnapshot>;
@@ -187,6 +197,11 @@ export function isVideoOpeningAvailable(): boolean {
   return isVideoEditAvailable() && typeof nativeModule?.openWith === 'function';
 }
 
+/** Whether this build also takes a `zoom` in the `frame`. */
+export function isVideoZoomAvailable(): boolean {
+  return isVideoEditAvailable() && typeof nativeModule?.zoomTo === 'function';
+}
+
 function toVideoCutError(failure: unknown, otherwise: VideoCutErrorCode = 'ERR_CUT'): VideoCutError {
   const { code, message } = (failure ?? {}) as { code?: unknown; message?: unknown };
   return new VideoCutError(
@@ -201,6 +216,9 @@ function checkEdit(frame: VideoFrame | undefined, layers: readonly VideoLayerIma
     const isShare = (share: number) => share >= 0 && share <= 1;
     if (![frame.width, frame.height].every(Number.isInteger) || ![frame.focusX, frame.focusY].every(isShare)) {
       throw new VideoCutError('ERR_FRAME', 'The frame needs whole edges and a focus from 0 to 1');
+    }
+    if (frame.zoom !== undefined && !(Number.isFinite(frame.zoom) && frame.zoom >= 1)) {
+      throw new VideoCutError('ERR_FRAME', 'The zoom starts at 1');
     }
   }
   if (layers.length > MAX_LAYERS) {
@@ -229,7 +247,7 @@ function checkOpening({ seconds }: VideoOpening): void {
  * resolves as usual, so the caller always learns about a file it has to delete.
  *
  * With a `frame`, `layers` or an `opening` the copy gets that shape and those pictures. A build
- * that does not know one of them rejects with `ERR_UNAVAILABLE`, and never leaves it out.
+ * that does not know one of them, or the `zoom` of a frame, rejects with `ERR_UNAVAILABLE`, and never leaves it out.
  */
 export async function cutVideo(
   { sourceUri, startSeconds, endSeconds, muted, maxBytes, frame, layers = [], opening }: VideoCutRequest,
@@ -242,6 +260,11 @@ export async function cutVideo(
   const editor = isEdit && canEdit(nativeModule) ? nativeModule : null;
   if ((isEdit && !editor) || (opening && !isVideoOpeningAvailable())) {
     throw new VideoCutError('ERR_UNAVAILABLE', 'Drawing on a video needs a newer build of the app');
+  }
+  // 1 is what every build does anyway, so only another one is handed over.
+  const zoom = frame?.fit === 'fill' ? (frame.zoom ?? 1) : 1;
+  if (zoom !== 1 && !isVideoZoomAvailable()) {
+    throw new VideoCutError('ERR_UNAVAILABLE', 'Zooming in on a video needs a newer build of the app');
   }
   if (signal?.aborted) {
     throw new VideoCutError('ERR_CANCELLED', 'The cut was cancelled');
@@ -280,6 +303,9 @@ export async function cutVideo(
     }
     if (opening) {
       cutter.openWith?.(id, opening.imageUri, opening.seconds);
+    }
+    if (zoom !== 1) {
+      cutter.zoomTo?.(id, zoom);
     }
     if (!editor) {
       return await cutter.cut(id, sourceUri, startSeconds, endSeconds, muted);

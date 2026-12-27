@@ -15,6 +15,12 @@ struct VideoFrame {
     let fills: Bool
     /// The part of the clip that stays in view when it is cropped, 0 to 1 from the top left.
     let focus: CGPoint
+    /// How much larger than it takes to fill the frame, around the focus. `zoom(of:)` says how much of it a clip gets.
+    var zoom = 1.0
+
+    private static let mostZoom = 2.0
+    /// This many of the clip's own pixels stay across the frame.
+    private static let leastPixelsAcross = 540.0
 
     var size: CGSize { CGSize(width: width, height: height) }
 
@@ -26,10 +32,17 @@ struct VideoFrame {
         else { throw VideoCutError.frame("The frame must be even and at most 1080 x 1920 either way up") }
     }
 
+    /// At least 1, and never so far in that too few pixels of an upright clip of `clip` size are left.
+    func zoom(of clip: CGSize) -> Double {
+        let pixelsAcross = size.width / max(size.width / clip.width, size.height / clip.height)
+        return max(1, min(zoom, Self.mostZoom, pixelsAcross / Self.leastPixelsAcross))
+    }
+
     /// Moves an upright clip of `clip` size to its place in the frame. Both have their origin at the top left.
+    /// The same sum as `placeVideo()` in packages/shared/video-edit, and tested with the same numbers.
     func placement(of clip: CGSize) -> CGAffineTransform {
         let (across, down) = (size.width / clip.width, size.height / clip.height)
-        let scale = fills ? max(across, down) : min(across, down)
+        let scale = fills ? max(across, down) * zoom(of: clip) : min(across, down)
         // Negative where the clip is cropped, positive where it leaves a bar.
         let spare = CGSize(width: size.width - clip.width * scale, height: size.height - clip.height * scale)
         return CGAffineTransform(

@@ -17,6 +17,11 @@ android {
     versionCode 1
     versionName '0.1.0'
   }
+
+  // The placements that the iOS half and the preview in JS are tested with too.
+  sourceSets {
+    test.resources.srcDirs += file('../../../../shared/video-edit/src/test-cases')
+  }
 }
 
 dependencies {

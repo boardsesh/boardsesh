@@ -15,6 +15,10 @@ export const SHOWN_MS = 3_000;
 export const ALL_OF_IT: VideoLayout = { fit: 'fit', focusX: 0.5, focusY: 0.5 };
 /** Cutting off less than this share of a clip is nothing anyone sees, and thin black bars are. */
 const NEARLY = 0.02;
+/** No crop goes in further than this. */
+export const MOST_ZOOM = 2;
+/** This many of the clip's own pixels stay across the frame. Fewer look soft on a phone. */
+const LEAST_PIXELS_ACROSS = 540;
 
 const isLikeFrame = (aspect: number) => Math.abs((aspect * DRAWN_FRAME.height) / DRAWN_FRAME.width - 1) < NEARLY;
 
@@ -35,12 +39,32 @@ export const defaultLayout = (aspect: number): VideoLayout =>
 export const layoutOf = ({ layout }: Pick<VideoEdit, 'layout'>, aspect: number): VideoLayout =>
   layout ?? defaultLayout(aspect);
 
-/** Where the clip goes in a frame. The same sum as the exporter's, so what the climber sees is what they get. */
-export function placeVideo(frame: Size, aspect: number, { fit, focusX, focusY }: VideoLayout) {
+/**
+ * How far a clip zooms in when it is asked for `wanted`: from 1, where it just fills the frame, up to `MOST_ZOOM`,
+ * and never so far that too few of its pixels are left. `clip` is in its own pixels, after rotation. `frame` may
+ * have any size. The exporter does the same by itself.
+ */
+export function zoomFor(frame: Size, clip: Size, wanted: number): number {
+  'worklet';
+  const pixelsAcross = frame.width / Math.max(frame.width / clip.width, frame.height / clip.height);
+  return Math.max(1, Math.min(wanted, MOST_ZOOM, pixelsAcross / LEAST_PIXELS_ACROSS));
+}
+
+/**
+ * Where the clip goes in a frame. The same sum as the exporter's, so what the climber sees is what they get.
+ * `zoom` comes from `zoomFor`. It enlarges a clip that fills the frame, and the focus stays where it is in the frame.
+ *
+ * `test-cases/placement.json` beside this file holds this sum and the exporter's on both phones to the same numbers.
+ */
+export function placeVideo(
+  frame: Size,
+  aspect: number,
+  { fit, focusX, focusY, zoom = 1 }: VideoLayout & { zoom?: number },
+) {
   'worklet';
   const across = frame.width;
   const down = frame.height * aspect;
-  const width = fit === 'fill' ? Math.max(across, down) : Math.min(across, down);
+  const width = fit === 'fill' ? Math.max(across, down) * zoom : Math.min(across, down);
   const height = width / aspect;
   return {
     left: (frame.width - width) * (fit === 'fill' ? focusX : 0.5),

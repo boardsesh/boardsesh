@@ -151,6 +151,12 @@ runs:
           build "iOS Swift tests changed"
         fi
 
+        # The Swift and Kotlin tests of video-cut read this table, and it sits outside
+        # the native inputs. A changed number must not pass on the JS tests alone.
+        if [ -n "$(changed packages/shared/video-edit/src/test-cases)" ]; then
+          build "shared video placement cases changed"
+        fi
+
         # Path screen: nothing in the canonical native-input set (mirrors the
         # ios-rn-ci Pods cache key) changed → skip without paying for a resolve.
         if [ -z "$(changed \
