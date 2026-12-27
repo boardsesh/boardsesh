@@ -68,7 +68,7 @@ export type PagedAttemptProps = AttemptTurn & {
   /** As the list had it. */
   attempt: Attempt;
   archive: Archive;
-  /** Null when the player lies on My attempts. */
+  /** Null when the player lies on Your videos. */
   seeAttempts: (() => void) | null;
   /** Where they are in it. It outlives this page. */
   place: RefObject<ReadPlace>;

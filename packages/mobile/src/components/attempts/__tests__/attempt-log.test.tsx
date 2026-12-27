@@ -134,7 +134,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('which log a video in My attempts goes on', () => {
+describe('which log a video in Your videos goes on', () => {
   it('has only the logs that fit, says why, and shows what they wrote', async () => {
     await open();
     expect(options()).toEqual(['New log', 'Not on a log', 'Sent in 4 · 40°']);

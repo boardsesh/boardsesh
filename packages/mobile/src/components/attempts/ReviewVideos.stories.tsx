@@ -182,7 +182,7 @@ function Gate({ screen, access }: { screen: 'intro' | 'limited'; access: 'unaske
 const styles = StyleSheet.create({ stage: { flex: 1, backgroundColor: storyColors.ground } });
 
 const stories: StoryModule = {
-  title: 'My attempts / Review videos',
+  title: 'Your videos / Review videos',
   stories: {
     list: {
       name: 'A session, piled per climb',

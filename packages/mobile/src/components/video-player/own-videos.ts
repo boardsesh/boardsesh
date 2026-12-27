@@ -4,7 +4,7 @@ import type { RestOfList } from './use-video-list';
 
 /**
  * One video of the climber's own: posted, or an attempt that only they have. An attempt never passes for a post: a
- * post has an id on the server, and people who like it. `seeAttempts` opens My attempts for the log it is on. A
+ * post has an id on the server, and people who like it. `seeAttempts` opens Your videos for the log it is on. A
  * posted video only has it for an attempt that is on no page. It is null when closing the player is enough.
  */
 export type OwnPage =
@@ -68,7 +68,7 @@ export function ownVideoStore(first: OwnVideos) {
   };
 }
 
-/** All there is, as from My attempts. */
+/** All there is, as from Your videos. */
 export function fixedVideos(owner: string, pages: readonly OwnPage[]): OwnVideoList {
   const { now, subscribe } = ownVideoStore({ pages, rest: 'all', canLoad: false });
   return { owner, start: 0, now, subscribe, loadMore: () => {} };

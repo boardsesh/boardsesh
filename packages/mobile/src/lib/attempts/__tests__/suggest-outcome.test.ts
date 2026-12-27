@@ -56,7 +56,7 @@ describe('attempt or send from the logbook', () => {
     expect(read([take('a', 10), take('b', 95), take('c', 150)], 'attempt')).toEqual({ a: 'try', b: 'try' });
   });
 
-  it('never hands the send of a log to a video left behind once it is in My attempts', () => {
+  it('never hands the send of a log to a video left behind once it is in Your videos', () => {
     expect(read([take('a', 10), take('b', 50), take('d', 98)], 'send', undefined, 95)).toEqual({ a: 'try', b: 'try' });
     expect(read([take('a', 10)], 'flash', undefined, 95)).toEqual({});
   });

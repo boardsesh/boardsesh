@@ -39,12 +39,6 @@ vi.mock('../../attempts/use-photo-access', () => {
   return { usePhotoAccess: () => access };
 });
 vi.mock('../../../lib/video-post/kept-videos', () => ({ keptVideos: { sizeOf: () => 48_000_000 } }));
-vi.mock('../../Button', () => ({
-  Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
-}));
-vi.mock('../../InlineSheetError', () => ({
-  InlineSheetError: ({ visible, message }: { visible: boolean; message: string }) => (visible ? message : null),
-}));
 vi.mock('../../../lib/attempts/use-archive', () => ({
   currentArchive: () => null,
   useArchive: () => ({
@@ -73,10 +67,27 @@ vi.mock('../use-climb-video-access', () => ({
   useClimbVideoAccess: () => ({ canPost: phone.canPost, canWatch: true }),
 }));
 vi.mock('../open-post-video', () => ({ openPostVideo: phone.review }));
-vi.mock('../../video-player/open-video', () => ({ openVideo: phone.player }));
 
 import type { Attempt } from '../../../lib/attempts/types';
-import { AttemptPublish } from '../AttemptPublish';
+import type { Archive } from '../../../lib/attempts/use-archive';
+import { useArchive } from '../../../lib/attempts/use-archive';
+import { FromCloud } from '../../attempts/FromCloud';
+import { useReviewSend } from '../use-review-send';
+
+const openPosted = (video: unknown) => void phone.player({ video });
+/** As the player shows it: a button, or how far iCloud is, and what went wrong. */
+function PostButton({ attempt }: { attempt: Attempt }) {
+  const archive = useArchive() as Archive;
+  const { review, cloud, error, sheet } = useReviewSend(archive, attempt, openPosted);
+  return (
+    <>
+      {review && !cloud ? <button onClick={review}>post</button> : null}
+      {cloud ? <FromCloud {...cloud} /> : null}
+      {error?.words}
+      {sheet}
+    </>
+  );
+}
 
 const attempt: Attempt = {
   id: '1',
@@ -116,14 +127,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('sharing a library send', () => {
-  it('only offers a send to somebody who can post and never starts a request on selection', () => {
-    const view = render(<AttemptPublish attempt={{ ...attempt, outcome: 'try' }} />);
-    expect(screen.queryByRole('button')).toBeNull();
+  it('is only there for somebody who can post, and never starts a request by itself', () => {
     phone.canPost = false;
-    view.rerender(<AttemptPublish attempt={attempt} />);
+    const view = render(<PostButton attempt={attempt} />);
     expect(screen.queryByRole('button')).toBeNull();
     phone.canPost = true;
-    view.rerender(<AttemptPublish attempt={attempt} />);
+    view.rerender(<PostButton attempt={attempt} />);
     expect(screen.getByRole('button')).toBeTruthy();
     expect(phone.userVideos).not.toHaveBeenCalled();
     expect(phone.download).not.toHaveBeenCalled();
@@ -131,7 +140,7 @@ describe('sharing a library send', () => {
   });
 
   it('opens a muted review with the saved trim and sets the post reference only after Post', async () => {
-    render(<AttemptPublish attempt={attempt} />);
+    render(<PostButton attempt={attempt} />);
     await press();
     expect(phone.userVideos).toHaveBeenCalledWith('alex', 100, 0);
     const [draft] = phone.review.mock.calls[0];
@@ -154,7 +163,7 @@ describe('sharing a library send', () => {
   });
 
   it('hands over the log it is filed under and when it was filmed, and is filed under the one it went on', async () => {
-    render(<AttemptPublish attempt={{ ...attempt, tickUuid: 'log-1' }} />);
+    render(<PostButton attempt={{ ...attempt, tickUuid: 'log-1' }} />);
     await press();
     const [draft] = phone.review.mock.calls[0];
     expect([draft.target.logUuids, draft.filmedMs]).toEqual([['log-1'], attempt.recordedAt]);
@@ -175,7 +184,7 @@ describe('sharing a library send', () => {
       .mockResolvedValueOnce(Array.from({ length: 100 }, () => ({ climbUuid: 'another' })))
       .mockResolvedValueOnce([{ id: 'old', state: 'READY', isMine: true, boardName: 'kilter', climbUuid: 'climb' }]);
     phone.confirm.mockResolvedValue(true);
-    render(<AttemptPublish attempt={attempt} />);
+    render(<PostButton attempt={attempt} />);
     await press();
     expect(phone.player).toHaveBeenCalledWith({ video: expect.objectContaining({ id: 'old' }) });
     expect(phone.download).not.toHaveBeenCalled();
@@ -186,7 +195,7 @@ describe('sharing a library send', () => {
     const climb = { boardName: 'kilter', uuid: 'climb', name: 'The ridge', angle: 40, isMirror: false };
     phone.queued = [{ id: 'from-batch', climb, edit: defaultEdit(30_000), clipMs: 30_000, status: { kind } }];
     phone.confirm.mockResolvedValue(false);
-    render(<AttemptPublish attempt={attempt} />);
+    render(<PostButton attempt={attempt} />);
     await press();
     expect(phone.confirm).toHaveBeenCalledOnce();
     expect([phone.download, phone.review].map(({ mock }) => mock.calls)).toEqual([[], []]);
@@ -197,14 +206,14 @@ describe('sharing a library send', () => {
       phone.current = false;
       return 'private.mp4';
     });
-    render(<AttemptPublish attempt={attempt} />);
+    render(<PostButton attempt={attempt} />);
     await press();
     expect(phone.review).not.toHaveBeenCalled();
   });
 
   it('keeps native errors and names private when a download fails', async () => {
     phone.download.mockRejectedValueOnce(new Error('private.mp4'));
-    render(<AttemptPublish attempt={attempt} />);
+    render(<PostButton attempt={attempt} />);
     await press();
     expect(screen.getByText('archivePublish.failed')).toBeTruthy();
     expect(phone.review).not.toHaveBeenCalled();
@@ -222,7 +231,7 @@ describe('a send that stays in their own photos', () => {
   });
 
   it('gets it from iCloud first, and holds it open for the review of how it is now', async () => {
-    render(<AttemptPublish attempt={linked} />);
+    render(<PostButton attempt={linked} />);
     await press();
     act(() => openings.asked[0].progress(0.4));
     expect(screen.getByText('iCloud 0.4')).toBeTruthy();
@@ -247,18 +256,18 @@ describe('a send that stays in their own photos', () => {
   });
 
   it('goes back to the button when they stop it, without an error', async () => {
-    render(<AttemptPublish attempt={linked} />);
+    render(<PostButton attempt={linked} />);
     await press();
     act(() => openings.asked[0].progress(0.4));
     await press();
-    expect(screen.getByText('post.post')).toBeTruthy();
+    expect(screen.getByText('post')).toBeTruthy();
     expect(screen.queryByText('archivePublish.failed')).toBeNull();
     expect(phone.review).not.toHaveBeenCalled();
   });
 
   it('lets go of it when it was cropped to another shape, or when they left', async () => {
     phone.latest.mockResolvedValue({ ...linked, width: 1280, height: 720 });
-    const { unmount } = render(<AttemptPublish attempt={linked} />);
+    const { unmount } = render(<PostButton attempt={linked} />);
     await press();
     await act(async () => openings.asked[0].opens('file:///photos/one.mov'));
     expect(screen.getByText(/post.sidewaysBody/)).toBeTruthy();
@@ -272,14 +281,14 @@ describe('a send that stays in their own photos', () => {
   it('takes any shape on a build that can crop', async () => {
     phone.canCrop = true;
     phone.latest.mockResolvedValue({ ...linked, width: 1280, height: 720 });
-    render(<AttemptPublish attempt={{ ...linked, width: 1280, height: 720 }} />);
+    render(<PostButton attempt={{ ...linked, width: 1280, height: 720 }} />);
     await press();
     await act(async () => openings.asked[0].opens('file:///photos/one.mov'));
     expect(phone.review.mock.calls[0][0].video).toMatchObject({ width: 1280, height: 720 });
   });
 
   it('posts the copy in Boardsesh when there is one', async () => {
-    render(<AttemptPublish attempt={{ ...linked, isKept: true }} />);
+    render(<PostButton attempt={{ ...linked, isKept: true }} />);
     await press();
     expect(phone.download).toHaveBeenCalledWith('1');
     // The editor holds it from here, and must find the same file.

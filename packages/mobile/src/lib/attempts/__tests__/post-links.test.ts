@@ -86,7 +86,7 @@ describe('a video that was posted while the library was locked', () => {
     expect([await written(), await read(), told.mock.calls.length]).toEqual([[null, 'log-1'], 'post', 1]);
     locked.mockRestore();
     await expect(moveAttempts(archive, [clip.id], { ...project, climbUuid: 'other' })).rejects.toThrow();
-    // Also one that is on no log: My attempts would list its video a second time.
+    // Also one that is on no log: Your videos would list its video a second time.
     await archive.edit(clip.id, { postId: null, tickUuid: null });
     expect([...(await filedClips(catalog.db)).postIds]).toEqual(['post']);
   });

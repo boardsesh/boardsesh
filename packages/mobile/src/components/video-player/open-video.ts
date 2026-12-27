@@ -55,7 +55,7 @@ export type VideoToWatch = {
   justPosted?: { original: InstagramSource | null };
 };
 
-/** The climber's own videos, posted and private, from their own logs or from My attempts. */
+/** The climber's own videos, posted and private, from their own logs or from Your videos. */
 export type OwnToWatch = { own: OwnVideoList } & Pick<VideoToWatch, 'leaveClimb' | 'startsAt'>;
 
 // In memory, because a route's address is written to logs and to analytics, and has no room for this.

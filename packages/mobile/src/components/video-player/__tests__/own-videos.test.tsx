@@ -87,14 +87,14 @@ it('says when there was nothing in the next logs, and looks further when they as
   expect(loadMore).toHaveBeenCalledOnce();
 });
 
-it('leads to My attempts from the one video whose log has more, and from no other', async () => {
+it('leads to Your videos from the one video whose log has more, and from no other', async () => {
   const seen = vi.fn();
   const own = listOf([{ ...posted('one', 'One'), seeAttempts: seen }, posted('two', 'Two')]).own;
   await openOwn(own);
   await swipes.dragsTo(1);
-  expect(page(1).queryByRole('button', { name: 'All my attempts' })).toBeNull();
+  expect(page(1).queryByRole('button', { name: 'All your videos' })).toBeNull();
   await swipes.dragsTo(0);
-  fireEvent.click(page(0).getAllByRole('button', { name: 'All my attempts' })[0]);
+  fireEvent.click(page(0).getAllByRole('button', { name: 'All your videos' })[0]);
   await settled();
   expect(seen).toHaveBeenCalledOnce();
 });

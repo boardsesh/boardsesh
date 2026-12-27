@@ -44,7 +44,7 @@ export function ClimbEnd({ opened, from, links, ...page }: ClimbEndProps) {
 
 type OwnEndProps = EndTurns & { rest: OwnVideos['rest']; onLoadMore: () => void };
 
-/** After the last of their own videos. Adding one is done on a log or in My attempts, not from here. */
+/** After the last of their own videos. Adding one is done on a log or in Your videos, not from here. */
 export function OwnEnd({ rest, onLoadMore, ...page }: OwnEndProps) {
   const { t } = useTranslation('video');
   if (rest === 'paused') {

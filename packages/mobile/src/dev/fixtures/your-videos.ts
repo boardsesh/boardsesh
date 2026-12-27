@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { Outcome, SortedVideo, VideoClimb, VideoDay, VideoToSort } from '../../components/your-videos/your-video';
+import type { Outcome, SortedVideo, VideoClimb, VideoDay } from '../../components/your-videos/your-video';
 
 // A climber's own private videos. Names, times and counts are made up.
 
@@ -22,44 +22,6 @@ export function yourVideos(t: TFunction<'video'>, locale: string) {
   const day = (when: Date) => when.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' });
   const logged = (when: Date) => t('bulk.logged', { time: time(when) });
 
-  const toSort: VideoToSort[] = [
-    {
-      id: 'sort-unknown',
-      climb: null,
-      isClimbGuessed: false,
-      when: time(at(11, 19, 15, 51)),
-      seconds: 20,
-      guess: null,
-      answer: null,
-    },
-    {
-      id: 'sort-guess',
-      climb: LONG_NAME,
-      isClimbGuessed: false,
-      when: logged(at(11, 18, 21, 15)),
-      seconds: 13,
-      guess: 'send',
-      answer: null,
-    },
-    {
-      id: 'sort-try',
-      climb: LEFT_HAND_FIRST,
-      isClimbGuessed: false,
-      when: logged(at(11, 18, 19, 19)),
-      seconds: 22,
-      guess: 'try',
-      answer: null,
-    },
-    {
-      id: 'sort-lit',
-      climb: FENDER_BENDER,
-      isClimbGuessed: true,
-      when: t('bulk.wall', { time: time(at(11, 18, 18, 42)) }),
-      seconds: 31,
-      guess: null,
-      answer: null,
-    },
-  ];
   const sorted = (
     id: string,
     of: VideoClimb,
@@ -78,7 +40,7 @@ export function yourVideos(t: TFunction<'video'>, locale: string) {
       videos: [
         sorted('send', LEFT_HAND_FIRST, 'send', tuesday, 20),
         sorted('try', LEFT_HAND_FIRST, 'try', at(11, 17, 21, 35), 16),
-        sorted('unlogged', FENDER_BENDER, 'send', at(11, 17, 20, 58), 24, 'unlogged'),
+        sorted('missing', FENDER_BENDER, 'send', at(11, 17, 20, 58), 24, 'missing'),
         sorted('long', LONG_NAME, 'send', at(11, 17, 20, 31), 41),
       ],
     },
@@ -112,7 +74,6 @@ export function yourVideos(t: TFunction<'video'>, locale: string) {
     },
   ];
   return {
-    toSort,
     days,
     ofOneClimb,
     lines: {

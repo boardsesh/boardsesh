@@ -78,7 +78,7 @@ export function ReviewSaved({ archive, saved, session, onLogged, bar, onBack }: 
       const sessionId = await attachmentSession(getDatabaseHandle(), archive.owner, project, filed, tickUuid);
       await archive.attach(linked, tickUuid, sessionId);
     } catch {
-      // The log is in the logbook. My attempts can still attach the videos to it.
+      // The log is in the logbook. Your videos can still attach the videos to it.
     }
   };
 

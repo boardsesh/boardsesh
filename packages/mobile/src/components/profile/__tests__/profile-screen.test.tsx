@@ -5,13 +5,15 @@ import type { ProfileSummaryData } from '@boardsesh/graphql/operations';
 import { buildProfileSummary } from '@boardsesh/profile-stats';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
-import { createRef, type ReactNode } from 'react';
+import { createRef, type ReactElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { establishedFacts, PROFILE_STORY_NOW } from '../../../dev/fixtures/profile-summary-facts';
 import type { OfflineQueryInput } from '../../../hooks/use-offline-query-state';
 import type { ProfileScreenBody } from '../ProfileScreenView';
+import { ProfileVideosRow } from '../ProfileVideosRow';
 import type { UseProfileScopeMenuInput } from '../use-profile-scope-menu';
 import { graphqlOperationName } from '../../../lib/graphql/__tests__/operation-name';
+import { PROFILE_ANSWERS } from './profile-server-answers';
 
 const net = vi.hoisted(() => ({ offline: false }));
 const flags = vi.hoisted(() => ({ logbookImport: true }));
@@ -55,35 +57,19 @@ vi.mock('../../../lib/graphql/client', () => ({
     request: async (document: unknown) => {
       const name = graphqlOperationName(document);
       server.calls.push(name);
-      switch (name) {
-        case 'GetProfileSummary':
-          if (server.hold) {
-            await server.hold;
-          }
-          if (server.failSummary) {
-            throw server.failSummary;
-          }
-          return { profileSummary: summaryData() };
-        case 'GetPublicProfile':
-          return {
-            publicProfile: {
-              id: 'climber-1',
-              displayName: 'Sam',
-              avatarUrl: null,
-              followerCount: 4,
-              followingCount: 2,
-              isFollowedByMe: false,
-            },
-          };
-        case 'GetUserAscentsFeed':
-          return { userAscentsFeed: { items: [], hasMore: false, totalCount: 0 } };
-        case 'GetSessionGroupedFeed':
-          return { sessionGroupedFeed: { sessions: [], hasMore: false, cursor: null } };
-        case 'GetMyContributionStanding':
-          return { myContributionStanding: null };
-        default:
-          throw new Error(`unexpected request ${name}`);
+      if (name in PROFILE_ANSWERS) {
+        return PROFILE_ANSWERS[name];
       }
+      if (name !== 'GetProfileSummary') {
+        throw new Error(`unexpected request ${name}`);
+      }
+      if (server.hold) {
+        await server.hold;
+      }
+      if (server.failSummary) {
+        throw server.failSummary;
+      }
+      return { profileSummary: summaryData() };
     },
   }),
 }));
@@ -155,6 +141,7 @@ vi.mock('../points/PublicProfilePoints', () => ({ PublicProfilePoints: () => nul
 vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({ usePrivacySettings: () => ({ data: undefined }) }));
 vi.mock('../../you/PublicProfileHeaderBlock', () => ({ FollowButton: () => null }));
 vi.mock('../ProfileCreatedClimbsRow', () => ({ ProfileCreatedClimbsRow: () => null }));
+vi.mock('../ProfileVideosRow', () => ({ ProfileVideosRow: () => null }));
 vi.mock('../ProfileSectionsSheet', () => ({ ProfileSectionsSheet: () => null }));
 vi.mock('../use-profile-scope-menu', () => ({
   useProfileScopeMenu: (input: unknown) => {
@@ -278,7 +265,7 @@ describe('ProfileScreen', () => {
   it("opens someone else's followers, following and every session, and offers the climbs they set", async () => {
     renderScreen('other');
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
-    const { actions, createdClimbs } = readyContent();
+    const { actions, footerLink } = readyContent();
     actions.onSocialPress('followers');
     actions.onSocialPress('following');
     actions.onSeeAllSessions?.();
@@ -287,16 +274,16 @@ describe('ProfileScreen', () => {
       { pathname: '/users/connections', params: { userId: 'climber-1', mode: 'following' } },
       { pathname: '/users/[userId]/sessions', params: { userId: 'climber-1' } },
     ]);
-    expect(createdClimbs).toBeTruthy();
+    expect(footerLink).toBeTruthy();
   });
 
-  it('opens your own sessions the same way, and has no created-climbs link on your own page', async () => {
+  it('opens your own sessions the same way, and links to your own videos instead of the climbs you set', async () => {
     renderScreen();
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
-    const { actions, createdClimbs } = readyContent();
+    const { actions, footerLink } = readyContent();
     actions.onSeeAllSessions?.();
     expect(screen.pushed).toEqual([{ pathname: '/users/[userId]/sessions', params: { userId: 'climber-1' } }]);
-    expect(createdClimbs).toBeUndefined();
+    expect((footerLink as ReactElement).type).toBe(ProfileVideosRow);
   });
 
   it('asks nothing for hidden Logbook, Sessions and Points cards', async () => {

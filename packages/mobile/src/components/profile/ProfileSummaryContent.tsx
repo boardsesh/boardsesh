@@ -93,10 +93,10 @@ export type ProfileSummaryContentProps = {
    */
   contributionStanding?: PublicContributionStanding | null;
   /**
-   * Someone else's profile: the quiet link to the climbs they set, where your own has Edit sections.
-   * A connected row that hides itself when they set none.
+   * The quiet link at the foot: Your videos on your own, above Edit sections, or the climbs that someone else
+   * set. A connected row that hides itself when there is nothing behind it.
    */
-  createdClimbs?: ReactNode;
+  footerLink?: ReactNode;
   actions: ProfileSummaryActions;
   topInset: number;
   bottomInset: number;
@@ -136,7 +136,7 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
   shelves,
   publicPoints,
   contributionStanding = null,
-  createdClimbs,
+  footerLink,
   actions,
   topInset,
   bottomInset,
@@ -338,12 +338,13 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
     () =>
       isOwn ? (
         <View style={styles.footer}>
+          {footerLink}
           <EditSectionsRow onPress={actions.onEditSections} />
         </View>
       ) : (
-        (createdClimbs ?? null)
+        (footerLink ?? null)
       ),
-    [isOwn, actions, createdClimbs],
+    [isOwn, actions, footerLink],
   );
 
   return (

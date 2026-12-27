@@ -66,15 +66,25 @@ export type ImportSource = Pick<Attempt, 'width' | 'height' | 'durationMs'> &
   Partial<Pick<Attempt, 'recordedAt' | 'outcome'>> & { uri: string };
 
 export type ProjectKey = Pick<AttemptProject, 'boardName' | 'climbUuid'>;
-export type AttemptQuery = ProjectKey & {
+/** Nothing of it is with a provider, so taking it out of the library is all there is to do. */
+export const deviceOnly = (clip: Attempt) => (clip.local || !!clip.link) && !clip.cloud && !clip.transferPending;
+
+/** Without a climb it is about every video there is. */
+export type LibraryScope = ProjectKey | { boardName?: undefined; climbUuid?: undefined };
+
+export type AttemptQuery = LibraryScope & {
   tickUuid?: string | null;
   angle?: number;
-  from?: number;
   until?: number;
-  onlySends?: boolean;
+  outcome?: Attempt['outcome'];
+  /** Only what went up on Boardsesh, also when its post is gone by now. Only the caller knows about that. */
+  hasPost?: boolean;
   offset?: number;
   limit?: number;
 };
+
+/** How much there is, for a list that has not read all of it. */
+export type LibraryExtent = { count: number; angles: number[] };
 
 export type ProjectUsage = ProjectKey & {
   climbName: string;

@@ -20,7 +20,7 @@ from climb to climb. Each page names its own climb, grade and angle.
 | The picture on another climber's log | The log's posted videos, then the climber's others | "That's all of Morgan's videos" |
 | The picture on a log in your own logbook | The log's posted videos, then its private attempts, newest first. Then the same for the next log in the list that has any | "That was the last one", after the last log |
 | The picture on your own log in the climb's player | All of your videos of that climb: log by log as listed there, then what is on no log there. Never another climb | "That was the last one" |
-| A row in **My attempts** | The attempts under it in that list, then the ones above it | "That was the last one" |
+| A row in **Your videos** | The attempts under it in that list, then the ones above it | "That was the last one" |
 | A notice about a video | That climb's videos | As for a climb, without **Add video**: a notice doesn't say which board |
 | The admin's list of reports | Nothing | None |
 
@@ -66,12 +66,12 @@ first page closes with a swipe down.
 
 - **One climb, and then it ends** with "That was the last one". It has the logs of the drawer's own logbook, so all
   angles and both directions.
-- **Attempts on no log there** come after the logged ones, in the order of My attempts. They are read from the phone
+- **Attempts on no log there** come after the logged ones, in the order of Your videos. They are read from the phone
   after the player opens, and only go in at the end.
 - **The player can open before the server says what is posted.** Private attempts play meanwhile. Posted videos go at
   the end when the answer comes, and an attempt that was posted waits for its post. Until then, 10 seconds at most, the
   last page has a spinner.
-- **All my attempts** is then only in the ⋯ of an attempt. If they can't be read, a posted video keeps it as well when
+- **All your videos** is then only in the ⋯ of an attempt. If they can't be read, a posted video keeps it as well when
   its log has more.
 
 ## Private attempts
@@ -98,11 +98,11 @@ Changing it is one more tap: **Edit**.
 - **An edit is never lost, and never lands on another video.** Another screen on top, such as one from a notification,
   leaves the editor as it was, with the video still. When they changed the video in their photos after it was opened
   here, **Done** says so and saves nothing. Going back opens the video as it is now.
-- **⋯** has Edit, **Mark as send** or **Mark as attempt**, **Share to Instagram**, **All my attempts** and Delete, with
-  the same question as in My attempts. The video plays on while they mark it. **Share to Instagram** is there for
+- **⋯** has Edit, **Mark as send** or **Mark as attempt**, **Share to Instagram**, **All your videos** and Delete, with
+  the same question as in Your videos. The video plays on while they mark it. **Share to Instagram** is there for
   attempts and sends, also for who can't post, and not in a build that can't draw on a video. A posted video has no Edit.
-  When the log also has an attempt that is [on no page](#your-own-logs), its ⋯ has **All my attempts** too.
-- **Post and Share to Instagram** open the same screens as from My attempts. When one of them can't open the video, every
+  When the log also has an attempt that is [on no page](#your-own-logs), its ⋯ has **All your videos** too.
+- **Post and Share to Instagram** open the same screens as from Your videos. When one of them can't open the video, every
   tap says why, also in the same words as the last one.
 - **The file is open for as long as the page has a turn** (`use-attempt-source.ts`). It is let go of once: after a
   swipe, on closing, under another screen, before it is deleted and in the background. One that opens while they are in
@@ -112,7 +112,7 @@ Changing it is one more tap: **Edit**.
   data that asks first. A video that can't be found says why on the page, with the same way back to it as in My
   attempts.
 - **The sound** is the one all pages share. The library doesn't say which attempts have any, so the button is always there.
-- No Compare from here: it needs a second video, and My attempts is where they pick two.
+- No Compare from here: it needs a second video, and Your videos is where they pick two.
 
 ## Which video plays
 

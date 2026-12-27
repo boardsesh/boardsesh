@@ -108,22 +108,21 @@ describe('Device-only attempts', () => {
 });
 
 import { planRemoval, removeConfirmed } from '../cleanup';
-it('keeps sends and chosen clips and refuses a stale deletion plan', async () => {
-  const { archive, catalog } = await phone();
+it('removes only what was selected, and refuses a plan about a video that changed', async () => {
+  const { archive } = await phone();
   const clips = [];
-  for (const number of [1, 2, 3, 4]) {
+  for (const number of [1, 2, 3]) {
     files.set(video.uri, 2400);
     clips.push(await archive.importVideo(project, { ...video, outcome: number === 1 ? 'send' : 'try' }));
   }
-  await catalog.db.runAsync('UPDATE clips SET synced=revision WHERE id=?', [clips[3].id]);
-  const plan = await planRemoval(archive, clips.slice(0, 2), true, clips);
+  const plan = await planRemoval(archive, [clips[2]]);
   expect(plan.map((clip) => clip.id)).toEqual([clips[2].id]);
   await archive.update(clips[2].id, { outcome: 'send' });
   await expect(removeConfirmed(archive, plan)).rejects.toThrow();
-  expect(files.size).toBe(4);
-  await removeConfirmed(archive, await planRemoval(archive, [clips[1]], false));
   expect(files.size).toBe(3);
-  expect(await archive.list(project)).toHaveLength(3);
+  await removeConfirmed(archive, await planRemoval(archive, [clips[1]]));
+  expect(files.size).toBe(2);
+  expect(await archive.list(project)).toHaveLength(2);
   await archive.close();
 });
 
@@ -151,52 +150,30 @@ it('reclaims only incomplete scratch copies and leaves the rest accessible', asy
   await archive.close();
 });
 
-describe('cleanup within the loaded list', () => {
-  it('never deletes tries in another tick, filter, unloaded page or later import', async () => {
-    const { archive } = await phone();
-    const save = async (recordedAt: number, angle = 40, tickUuid = 'today', outcome: 'send' | 'try' = 'try') => {
+describe('cleanup of a selection', () => {
+  it('takes videos of several climbs, and leaves out one with a provider or that changed since', async () => {
+    const { archive, catalog } = await phone();
+    const save = async (climbUuid: string) => {
       files.set(video.uri, 2400);
-      return archive.importVideo({ ...project, angle, tickUuid }, { ...video, recordedAt, outcome });
+      return archive.importVideo({ ...project, climbUuid }, video);
     };
-    const send = await save(100, 40, 'today', 'send');
-    const visibleTry = await save(90);
-    const nextPage = await save(80);
-    const earlier = await save(20);
-    const otherAngle = await save(110, 50);
-    const otherLog = await save(120, 40, 'other');
-    const displayed = await archive.list({ ...project, tickUuid: 'today', from: 70, limit: 2 });
-    expect(displayed.map((clip) => clip.id)).toEqual([send.id, visibleTry.id]);
-    const late = await save(130);
-    const plan = await planRemoval(archive, [send], true, displayed);
-    expect(plan.map((clip) => clip.id)).toEqual([visibleTry.id]);
+    const [one, other, synced, moved, late] = [
+      await save('climb-1'),
+      await save('climb-2'),
+      await save('climb-2'),
+      await save('climb-3'),
+      await save('climb-1'),
+    ];
+    await catalog.db.runAsync('UPDATE clips SET synced=revision WHERE id=?', [synced.id]);
+    await archive.update(moved.id, { outcome: 'send' });
+    const plan = await planRemoval(archive, [one, other, synced, moved]);
+    expect(plan.map(({ id }) => id).sort()).toEqual([one.id, other.id].sort());
     await removeConfirmed(archive, plan);
-    expect(archive.uri(visibleTry.id)).toBeNull();
-    for (const clip of [send, nextPage, earlier, otherAngle, otherLog, late]) {
+    expect([one, other].map(({ id }) => archive.uri(id))).toEqual([null, null]);
+    for (const clip of [synced, moved, late]) {
       expect(archive.uri(clip.id)).toBeTruthy();
     }
-    await archive.close();
-  });
-
-  it('requires a displayed local send and rejects a stale or missing send before deletion', async () => {
-    const { archive } = await phone();
-    files.set(video.uri, 2400);
-    const send = await archive.importVideo(project, { ...video, outcome: 'send' });
-    files.set(video.uri, 2400);
-    const attempt = await archive.importVideo(project, video);
-    const displayed = [send, attempt];
-    expect(await planRemoval(archive, [send], true, [attempt])).toEqual([]);
-    const unavailable = { ...send, local: false };
-    expect(await planRemoval(archive, [unavailable], true, [unavailable, attempt])).toEqual([]);
-    const plan = await planRemoval(archive, [send], true, displayed);
-    expect(plan).toHaveLength(1);
-    files.delete(archive.movie(send.id).uri);
-    expect(await planRemoval(archive, [send], true, displayed)).toEqual([]);
-    await expect(removeConfirmed(archive, plan)).rejects.toThrow();
-    expect(archive.uri(attempt.id)).toBeTruthy();
-    files.set(archive.movie(send.id).uri, 2400);
-    await archive.update(send.id, { outcome: 'try' });
-    await expect(removeConfirmed(archive, plan)).rejects.toThrow();
-    expect(archive.uri(attempt.id)).toBeTruthy();
+    expect(await planRemoval(archive, [])).toEqual([]);
     await archive.close();
   });
 
@@ -207,7 +184,7 @@ describe('cleanup within the loaded list', () => {
       await archive.importVideo(project, video);
     }
     const selected = await archive.list(project);
-    const plan = await planRemoval(archive, selected, false);
+    const plan = await planRemoval(archive, selected);
     expect(plan).toHaveLength(3);
     await archive.update(plan[2].id, { outcome: 'send' });
     await expect(removeConfirmed(archive, plan)).rejects.toThrow();

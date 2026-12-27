@@ -14,7 +14,7 @@ type Take = { id: string; start: number; outcome: Outcome | null; needsConfirmat
 
 /**
  * One log covers every try at a climb, so only one of its recordings can be the send.
- * `filedSend` is when the one already in My attempts was filmed.
+ * `filedSend` is when the one already in Your videos was filmed.
  */
 function fromLog(takes: Take[], { at, status }: LoggedTick, filedSend?: number) {
   const suggested = new Map<string, Outcome>();

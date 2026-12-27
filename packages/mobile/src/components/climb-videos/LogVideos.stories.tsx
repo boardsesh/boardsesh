@@ -6,8 +6,8 @@ import { StoryLogVideos } from '../../dev/stories/StoryLogVideos';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import type { LogVideos } from '../../lib/climb-videos/log-videos';
 import { spacing } from '../../theme/tokens';
-import { PostedRow } from '../attempts/PostedRows';
 import { Text } from '../Text';
+import { PostedElsewhereRow } from '../your-videos/PostedElsewhereRow';
 
 // The picture of a log's videos by itself, in every state. On the rows it is in the stories of each logbook.
 
@@ -67,16 +67,15 @@ const stories: StoryModule = {
         </WithPosters>
       ),
     },
-    myAttempts: {
-      name: 'My attempts: posted videos this phone has no copy of',
+    yourVideos: {
+      name: 'Your videos: posted videos this phone has no copy of',
       readiness: 'explicit',
       render: (controls) => (
         <WithPosters {...controls}>
           {POSTED.map((video) => (
-            <PostedRow
+            <PostedElsewhereRow
               key={video.id}
-              row={{ angle: 40, isMirror: false, postedAt: '2026-10-26T10:00:00Z' }}
-              video={video}
+              posted={{ video, row: { angle: 40, isMirror: false, postedAt: '2026-10-26T10:00:00Z' } }}
               onOpen={noop}
             />
           ))}

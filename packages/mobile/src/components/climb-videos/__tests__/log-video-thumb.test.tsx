@@ -192,7 +192,7 @@ describe('what a screen reader says', () => {
     expect(icons()).toEqual(['play.fill']);
   });
 
-  it('promises to play the only one, also when My attempts has another', () => {
+  it('promises to play the only one, also when Your videos has another', () => {
     const videos = joined([myRow()], [saved('a', { postId: 'elsewhere' })]);
     expect(said(videos)).toBe('Play video, 1 video');
     show(videos);

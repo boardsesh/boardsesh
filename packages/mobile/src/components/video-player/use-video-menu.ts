@@ -19,7 +19,7 @@ type VideoActions = {
   /** For the owner of the Spraywall it is on. */
   takeOffWall: (() => void) | null;
   remove: { label: string; run: () => void };
-  /** My attempts, for a log with an attempt that is on no page here. */
+  /** Your videos, for a log with an attempt that is on no page here. */
   seeAttempts?: (() => void) | null;
 };
 

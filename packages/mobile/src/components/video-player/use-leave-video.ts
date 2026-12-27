@@ -8,7 +8,7 @@ type UseLeaveVideo = {
   leaveClimb: VideoToWatch['leaveClimb'];
   review: VideoToWatch['review'];
   climberId: string | undefined;
-  /** Opens My attempts. Null for a video that is not on a log with more attempts. */
+  /** Opens Your videos. Null for a video that is not on a log with more attempts. */
   openAttempts: (() => void) | null;
 };
 
@@ -43,7 +43,7 @@ export function useLeaveVideo({ leaveClimb, review, climberId, openAttempts }: U
     }
     return { name: gym.name, onOpen: () => leave(() => router.push(gymPageHref(gym.uuid))) };
   };
-  // My attempts lies on whatever the player lay on, as when a log opens it.
+  // Your videos lies on whatever the player lay on, as when a log opens it.
   const seeAttempts = useMemo(() => openAttempts && (() => void leaveFor(openAttempts)), [openAttempts, leaveFor]);
   return { dismiss, leave, openProfile, openGym, seeAttempts };
 }

@@ -12,21 +12,23 @@ import { loadBoardCodeCamera, type BoardCodeCamera } from '../../lib/board-code-
 import { useRecheckOnForeground } from '../../lib/board-code-scanner/use-recheck-on-foreground';
 import { nowMs } from '../../lib/clock';
 import { openAppSettings } from '../../lib/open-app-settings';
+import type { AttemptProject } from '../../lib/attempts/types';
+import type { Archive } from '../../lib/attempts/use-archive';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
 import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
 import { formatClock } from '../video-compare/format-clock';
-import type { MyAttemptsProps } from './MyAttempts';
 import { discardCachedVideo, saveTake } from './attempt-import';
 import { filmsGoToPhotos } from './films-to-photos';
 import { usePhotoAccess } from './use-photo-access';
 
+type RecordAttemptsProps = { archive: Archive; project: AttemptProject; onClose: () => void };
 type Take = { uri: string; started: number; preserve: (uri: string) => void };
 type Stage = 'ready' | 'recording' | 'stopping' | 'saving';
 
-export function RecordAttempts(props: MyAttemptsProps) {
+export function RecordAttempts(props: RecordAttemptsProps) {
   const camera = loadBoardCodeCamera();
   useEffect(() => {
     if (!camera) {
@@ -39,7 +41,7 @@ export function RecordAttempts(props: MyAttemptsProps) {
 // Leave room for the archive journal. The native recorder also stops at its own disk threshold.
 const RESERVE = 16 * 1024 * 1024;
 
-function Capture({ archive, project, onClose, camera }: MyAttemptsProps & { camera: BoardCodeCamera }) {
+function Capture({ archive, project, onClose, camera }: RecordAttemptsProps & { camera: BoardCodeCamera }) {
   const { CameraView, useCameraPermissions } = camera;
   const [permission, request, getPermission] = useCameraPermissions();
   useRecheckOnForeground(getPermission);

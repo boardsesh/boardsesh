@@ -1,7 +1,7 @@
 import type { LogbookEntry } from '@boardsesh/board-react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Attempt, AttemptProject } from '../../../lib/attempts/types';
-import { attachableLogs, filterProject, selectionAfterMark, toggleSelection, withNewLinks } from '../attempt-view';
+import { attachableLogs, toggleSelection, withNewLinks } from '../attempt-view';
 
 const routing = vi.hoisted(() => ({ generation: 1, push: vi.fn() }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'single-use' }));
@@ -10,7 +10,7 @@ vi.mock('../../../lib/auth-store', () => ({
   captureAuthCredentialGeneration: () => routing.generation,
   isAuthCredentialGenerationCurrent: (generation: number) => generation === routing.generation,
 }));
-import { forgetVisit, openAttempts, readVisit } from '../open-attempts';
+import { forgetVisit, openAllVideos, openAttempts, readVisit } from '../open-attempts';
 
 const project: AttemptProject = {
   boardName: 'tension',
@@ -47,25 +47,11 @@ describe('Private attempt visits', () => {
     expect(readVisit('single-use')).toBeNull();
   });
 
-  it('can return to an old log and keep its day, angle and send filters separate', () => {
-    const day = new Date(2021, 9, 3, 14, 12, 0);
-    expect(filterProject(project, { day, angle: 20, onlySends: true, thisLog: true })).toEqual({
-      climbUuid: project.climbUuid,
-      boardName: project.boardName,
-      tickUuid: 'log',
-      from: new Date(2021, 9, 3).getTime(),
-      until: new Date(2021, 9, 4).getTime(),
-      angle: 20,
-      onlySends: true,
-    });
-    expect(filterProject(project, {}).tickUuid).toBeUndefined();
-  });
-
-  it('drops hidden tries and never restores a selection cleared during the write', () => {
-    const send = { ...clip(1), outcome: 'send' as const };
-    expect(selectionAfterMark([send], send.id, 'try', { onlySends: true })).toEqual([]);
-    expect(selectionAfterMark([], send.id, 'try', {})).toEqual([]);
-    expect(selectionAfterMark([send], send.id, 'try', {})).toEqual([{ ...send, outcome: 'try' }]);
+  it('opens every video without naming a climb, for the same climber only', () => {
+    openAllVideos('climber');
+    expect(readVisit('single-use')).toMatchObject({ project: null, owner: 'climber' });
+    routing.generation++;
+    expect(readVisit('single-use')).toBeNull();
   });
 
   it('follows a filmed video that became a link while it was ticked', () => {

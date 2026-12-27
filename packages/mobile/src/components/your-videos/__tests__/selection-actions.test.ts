@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest';
+import { saved } from '../../../lib/climb-videos/__tests__/saved';
+import {
+  leftOut,
+  selectionActions,
+  sendsToPost,
+  startsGroup,
+  type SelectionAction,
+  type SelectionFacts,
+} from '../selection-actions';
+
+const all: SelectionFacts = {
+  canCompare: true,
+  canWatch: true,
+  canDraw: true,
+  isSyncing: true,
+  isPosted: ({ postId }) => postId !== null,
+};
+type Over = Parameters<typeof saved>[1];
+const send = (id: string, over: Over = {}) => saved(id, { outcome: 'send', local: true, cloud: false, ...over });
+const attempt = (id: string, over: Over = {}) => send(id, { outcome: 'try', ...over });
+const linked: Over = { link: 'here', isKept: undefined };
+
+describe('what can be done with what is selected', () => {
+  it('is nothing for nothing', () => expect(selectionActions([], all)).toEqual([]));
+
+  it('is everything about one video for one', () => {
+    expect(selectionActions([send('a')], all)).toEqual([
+      'compareBeta',
+      'shareInstagram',
+      'changeLog',
+      'changeClimb',
+      'markAttempt',
+      'exportOriginal',
+      'remove',
+    ] satisfies SelectionAction[]);
+    expect(selectionActions([attempt('a')], all)).toContain('markSend');
+  });
+
+  it('compares two attempts of one climb, and never three or two climbs', () => {
+    expect(selectionActions([attempt('a'), attempt('b')], all)).toEqual([
+      'compareTries',
+      'changeLog',
+      'changeClimb',
+      'markSend',
+      'remove',
+    ] satisfies SelectionAction[]);
+    expect(selectionActions([attempt('a'), attempt('b'), attempt('c')], all)).not.toContain('compareTries');
+    expect(selectionActions([attempt('a'), attempt('b', { climbUuid: 'other' })], all)).not.toContain('compareTries');
+  });
+
+  it('marks nothing for a mix, because it would be both for some', () => {
+    const actions = selectionActions([send('a'), attempt('b')], all);
+    expect(actions).not.toContain('markSend');
+    expect(actions).not.toContain('markAttempt');
+  });
+
+  it('files videos of two climbs under no log, but moves them to one climb', () => {
+    const actions = selectionActions([send('a'), send('b', { climbUuid: 'other' })], all);
+    expect(actions).not.toContain('changeLog');
+    expect(actions).toContain('changeClimb');
+  });
+
+  it('leaves a posted video on its climb', () => {
+    const actions = selectionActions([send('a'), send('b', { postId: 'post' })], all);
+    expect(actions).not.toContain('changeClimb');
+    expect(actions).toContain('changeLog');
+  });
+
+  it('needs what this climber and this build can do', () => {
+    const none = { ...all, canCompare: false, canWatch: false, canDraw: false };
+    expect(selectionActions([send('a')], none)).not.toEqual(expect.arrayContaining(['compareBeta']));
+    expect(selectionActions([send('a')], none)).not.toContain('shareInstagram');
+    expect(selectionActions([send('a'), send('b')], none)).not.toContain('compareTries');
+    // Beta is what others posted. Two of their own videos need nobody else.
+    expect(selectionActions([send('a')], { ...all, canWatch: false })).not.toContain('compareBeta');
+  });
+
+  it('keeps, updates and removes a copy of a video that stays in their photos', () => {
+    expect(selectionActions([send('a', linked)], all)).toContain('keepCopy');
+    // Nothing of ours to export, and the original is in their photos.
+    expect(selectionActions([send('a', linked)], all)).not.toContain('exportOriginal');
+    const kept = selectionActions([send('a', { ...linked, isKept: true, isCopyOld: true })], all);
+    expect(kept).toEqual(expect.arrayContaining(['updateCopy', 'removeCopy', 'exportOriginal']));
+    expect(kept).not.toContain('keepCopy');
+    expect(selectionActions([send('a', { link: 'gone', local: false })], all)).not.toContain('keepCopy');
+  });
+
+  it('frees a phone copy only when the other one is checked, and only while sync is on', () => {
+    const both = send('a', { cloud: true });
+    expect(selectionActions([both], all)).toContain('removeRemote');
+    expect(selectionActions([both], all)).not.toContain('evict');
+    expect(selectionActions([{ ...both, canEvict: true }], all)).toContain('evict');
+    expect(selectionActions([{ ...both, canEvict: true }], { ...all, isSyncing: false })).not.toContain('evict');
+    expect(selectionActions([{ ...both, local: false }], all)).not.toContain('removeRemote');
+  });
+
+  it('deletes only what no other phone shares', () => {
+    expect(selectionActions([send('a'), send('b', { cloud: true })], all)).not.toContain('remove');
+    expect(selectionActions([send('a', { transferPending: true })], all)).not.toContain('remove');
+  });
+
+  it('draws a line between the groups, and none above the first', () => {
+    const actions = selectionActions([send('a')], all);
+    expect(actions.filter((action, index) => startsGroup(action, actions[index - 1]))).toEqual([
+      'changeLog',
+      'exportOriginal',
+      'remove',
+    ]);
+  });
+});
+
+describe('Post', () => {
+  const isPostable = ({ outcome, postId }: ReturnType<typeof saved>) => outcome === 'send' && !postId;
+
+  it('counts climbs, because two videos of one send are one post', () => {
+    expect(sendsToPost([send('a'), send('b'), send('c', { climbUuid: 'other' }), attempt('d')], isPostable)).toEqual({
+      sends: [
+        expect.objectContaining({ id: 'a' }),
+        expect.objectContaining({ id: 'b' }),
+        expect.objectContaining({ id: 'c' }),
+      ],
+      number: 2,
+    });
+  });
+  it('is not there without a send to post', () =>
+    expect(sendsToPost([attempt('a'), send('b', { postId: 'post' })], isPostable).number).toBe(0));
+  it('explains what it leaves out, but only next to a send', () => {
+    const mixed = [send('a'), send('b', { postId: 'post' }), attempt('c')];
+    expect(leftOut(mixed, all.isPosted)).toEqual({ attempts: 1, posted: 1 });
+    expect(leftOut([attempt('c')], all.isPosted)).toEqual({ attempts: 0, posted: 0 });
+  });
+});

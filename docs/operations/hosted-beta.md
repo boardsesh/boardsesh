@@ -960,11 +960,11 @@ thread.
   it first said so. Another phone with the same personal folder can know the id of a post that isn't sent yet. The
   proof is kept on the phone (`post-proofs.ts`), also after a sign-out: that one takes back what was still on its way,
   while the saved attempt stays. It is a list of ids and says nothing about who or what is in a video.
-- **Until a post is known to be gone** its attempt isn't counted and has no lock, **All my attempts** in the ⋯ of the log's
+- **Until a post is known to be gone** its attempt isn't counted and has no lock, **All your videos** in the ⋯ of the log's
   videos leads to it, and a row with nothing else has no picture. Nothing is asked about a post that this phone is
   still sending. An answer is kept in memory for 15 minutes. A question that failed is asked again when a list comes in
   or the app comes back. While the server's list isn't in, or came without the names of the logs, the attempt stands on
-  its row without a lock. "Posted" in My attempts goes off by the same rule.
+  its row without a lock. "Posted" in Your videos goes off by the same rule.
 - **A video in this phone's queue** is on the row of its log from the moment it is posted, on the climber's own logbook only.
   The queue keeps a post until the app restarts, so once the server has said which log a video is on, that counts. One
   that waits for the server to pick a log is on no row yet.

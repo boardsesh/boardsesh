@@ -52,7 +52,7 @@ beforeEach(() => {
 it('puts the videos of a log after Edit, by touch and by screen reader', () => {
   const result = show();
   expect(result.current.rows.map(({ id }) => id)).toEqual(['tick', 'editEntry', 'attempts', 'share']);
-  expect(result.current.accessibilityActions[2]).toEqual({ name: 'attempts', label: 'attempts.add' });
+  expect(result.current.accessibilityActions[2]).toEqual({ name: 'attempts', label: 'yours.title' });
   expect(result.current.menuKey).not.toBe(menu.menuKey);
   act(() => result.current.onSelectIndex(2));
   expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ tickUuid: 't1', sessionId: 's1' }), 'me');
@@ -66,7 +66,7 @@ it('puts the videos of a log after Edit, by touch and by screen reader', () => {
 
 it('opens the climb for combined repeats, because no single log stands for them', () => {
   const result = show({ ...ascent, groupItems: [ascent, { ...ascent, uuid: 't2' }] });
-  expect(result.current.rows[2].label).toBe('attempts.title');
+  expect(result.current.rows[2].label).toBe('yours.title');
   act(() => result.current.rows[2].run());
   expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ tickUuid: null }), 'me');
 });

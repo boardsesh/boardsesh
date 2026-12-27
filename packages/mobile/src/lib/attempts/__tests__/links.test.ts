@@ -271,37 +271,13 @@ describe('removing', () => {
     library.videos.clear();
     await archive.links.look();
     const shown = await archive.list(project);
-    await removeConfirmed(archive, await planRemoval(archive, shown, false));
+    await removeConfirmed(archive, await planRemoval(archive, shown));
     await settled();
     expect(await archive.list(project)).toEqual([]);
     expect(files.size).toBe(0);
     expect([...library.heldLinks]).toEqual([]);
     expect(await catalog.db.getAllAsync('SELECT id FROM sources', [])).toEqual([]);
     expect(await catalog.setting('exclude:' + id)).toBeUndefined();
-  });
-
-  it('keeps the send of a climb and removes the goes', async () => {
-    const boardPhone = await phone();
-    const { archive } = boardPhone;
-    const send = await attempt(boardPhone, 'send', 'send');
-    await attempt(boardPhone, 'try');
-    const shown = await archive.list(project);
-    const kept = shown.filter(({ id }) => id === send);
-    await removeConfirmed(archive, await planRemoval(archive, kept, true, shown));
-    expect(await archive.list(project)).toMatchObject([{ id: send }]);
-    // A send that may be gone is no reason to remove the others.
-    await attempt(boardPhone, 'another');
-    library.videos.delete('ph://send');
-    await archive.links.look();
-    const now = await archive.list(project);
-    expect(
-      await planRemoval(
-        archive,
-        now.filter(({ id }) => id === send),
-        true,
-        now,
-      ),
-    ).toEqual([]);
   });
 
   it('discards one from the review', async () => {

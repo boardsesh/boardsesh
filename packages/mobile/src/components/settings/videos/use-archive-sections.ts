@@ -8,18 +8,16 @@ import type { ProjectUsage } from '../../../lib/attempts/types';
 import { formatStorageSize } from '../../../lib/format-storage-size';
 import { openReview, useReviewSummary } from '../../attempts/open-review';
 import { useFindVideos } from '../../attempts/use-find-videos';
-import { openAttempts } from '../../attempts/open-attempts';
+import { openAllVideos } from '../../attempts/open-attempts';
 import type { MoreSection, MoreRow } from '../../MoreForm.types';
 
 /** No analytics wrapper. Names and project sizes belong only on this device. */
 export function useArchiveSections(): MoreSection[] {
   const { t } = useTranslation('video');
-  const { t: session } = useTranslation('session');
   const archive = useArchive();
   const revision = useArchiveRevision();
   const inbox = useReviewSummary(archive);
   const [usage, setUsage] = useState<{ archive: Archive; projects: ProjectUsage[] | null }>();
-  const [listed, setListed] = useState(20);
   const lost = useFindVideos(archive);
   const album = useAlbum(archive);
   useEffect(() => {
@@ -51,38 +49,13 @@ export function useArchiveSections(): MoreSection[] {
     return [
       {
         key: 'archive',
-        rows: [{ kind: 'info', key: 'failure', label: t('attempts.title'), body: t('attempts.unavailable') }],
+        rows: [{ kind: 'info', key: 'failure', label: t('yours.title'), body: t('attempts.unavailable') }],
       },
     ];
   }
   const total = (field: 'count' | 'localBytes' | 'cloudBytes' | 'reclaimable') =>
     projects.reduce((sum, project) => sum + project[field], 0);
 
-  const rows: MoreRow[] = projects
-    .slice(0, listed)
-    .map(({ climbName, boardName, climbUuid, count, localBytes, cloudBytes }, index) => ({
-      key: 'project-' + index,
-      kind: 'nav',
-      label: climbName || session('detail.unknownClimb'),
-      subtitle: t('storage.amount', {
-        number: count,
-        local: formatStorageSize(localBytes),
-        cloud: formatStorageSize(cloudBytes),
-      }),
-      onPress: () => {
-        void archive
-          .list({ boardName, climbUuid, limit: 1 })
-          .then(([latest]) => {
-            if (latest && archive.current()) {
-              openAttempts({ ...latest, sessionId: null, tickUuid: null }, archive.owner);
-            }
-          })
-          .catch(() => {});
-      },
-    }));
-  if (projects.length > listed) {
-    rows.push({ kind: 'button', key: 'more', label: t('settings.showMore'), onPress: () => setListed(listed + 20) });
-  }
   const waiting: MoreRow[] = inbox.isWaiting
     ? [
         {
@@ -104,9 +77,16 @@ export function useArchiveSections(): MoreSection[] {
     ...(find.length ? [{ key: 'find', rows: find }] : []),
     {
       key: 'archive',
-      title: t('attempts.title'),
+      title: t('yours.title'),
       footer: videoLibrary !== null ? t('storage.localLinked') : t('storage.local'),
       rows: [
+        {
+          kind: 'nav',
+          key: 'library',
+          label: t('yours.filterAll'),
+          value: String(total('count')),
+          onPress: () => archive.current() && openAllVideos(archive.owner),
+        },
         {
           kind: 'nav',
           key: 'import',
@@ -114,7 +94,6 @@ export function useArchiveSections(): MoreSection[] {
           onPress: () => openReview(archive, 'add'),
         },
         ...waiting,
-        { kind: 'value', key: 'count', label: t('storage.count'), value: String(total('count') + inbox.count) },
         {
           kind: 'value',
           key: 'local',
@@ -130,9 +109,6 @@ export function useArchiveSections(): MoreSection[] {
   }
   if (personal) {
     sections.push(personal);
-  }
-  if (rows.length) {
-    sections.push({ key: 'projects', title: t('storage.projects'), footer: t('storage.review'), rows });
   }
   return sections;
 }

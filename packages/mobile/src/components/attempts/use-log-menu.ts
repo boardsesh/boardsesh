@@ -6,7 +6,7 @@ import type { useClimbMenu } from '../climb-actions/ClimbActionsMenu';
 import { iconMap } from '../icon-map';
 import type { PlayDrawerMenuRow } from '../play-drawer/play-drawer-menu-rows';
 import type { LogbookGroupUnit } from '../you/logbook-list-rows';
-import { canFileUnder, logProject, repeatsOf } from './log-project';
+import { canFileUnder, logProject } from './log-project';
 import { openAttempts } from './open-attempts';
 
 type ClimbRowMenu = ReturnType<typeof useClimbMenu>;
@@ -39,7 +39,7 @@ export function useLogMenu(
       ofLog.push({
         ...PLAIN,
         id: 'attempts',
-        label: repeatsOf(ascent) ? t('attempts.title') : t('attempts.add'),
+        label: t('yours.title'),
         systemIcon: iconMap.video.ios,
         run: () => archive.current() && openAttempts(logProject(ascent), archive.owner),
       });

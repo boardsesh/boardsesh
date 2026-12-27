@@ -6,6 +6,8 @@ import {
   type Attempt,
   type AttemptQuery,
   type Clip,
+  type LibraryExtent,
+  type LibraryScope,
   type LinkState,
   type ProjectKey,
   type ProjectUsage,
@@ -86,6 +88,14 @@ export const linkOf = (table: 'clips' | 'review') =>
    ${sourceOf(table, 'version')} AS version,${sourceOf(table, 'copyVersion')} AS copyVersion`;
 export const fields = `payload,revision,state,digest,synced,${linkOf('clips')},${sourceOf('clips', 'link')} AS libraryLink`;
 const visible = "state IN ('ready','remote','missing')";
+/** One page of a list is never longer than this. */
+export const LIST_AT_MOST = 250;
+
+function inScope({ boardName, climbUuid }: LibraryScope): { where: string[]; params: Bind[] } {
+  return boardName === undefined
+    ? { where: [visible], params: [] }
+    : { where: [visible, 'board=?', 'climb=?'], params: [boardName, climbUuid] };
+}
 
 function linkFields({ link, libraryLink, copy, version, copyVersion }: ClipRow): Partial<Attempt> {
   if (!link) {
@@ -177,9 +187,8 @@ export class Catalog {
   }
 
   async list(query: AttemptQuery) {
-    const { boardName, climbUuid, tickUuid, angle, from, until, onlySends, limit = 50, offset = 0 } = query;
-    const where = [visible, 'board=?', 'climb=?'];
-    const params: Bind[] = [boardName, climbUuid];
+    const { tickUuid, angle, until, outcome, hasPost, limit = 50, offset = 0 } = query;
+    const { where, params } = inScope(query);
     if (tickUuid !== undefined) {
       where.push('tick IS ?');
       params.push(tickUuid);
@@ -188,30 +197,32 @@ export class Catalog {
       where.push('angle=?');
       params.push(angle);
     }
-    if (from !== undefined) {
-      where.push('filmed>=?');
-      params.push(from);
-    }
     if (until !== undefined) {
       where.push('filmed<?');
       params.push(until);
     }
-    if (onlySends) {
-      where.push('sent=1');
+    if (outcome !== undefined) {
+      where.push('sent=?');
+      params.push(outcome === 'send' ? 1 : 0);
+    }
+    if (hasPost) {
+      where.push("(json_extract(payload,'$.postId') IS NOT NULL OR id IN (SELECT value FROM json_each(?)))");
+      params.push(JSON.stringify(postLinks.ids()));
     }
     const rows = await this.db.getAllAsync<ClipRow>(
       `SELECT ${fields} FROM clips WHERE ${where.join(' AND ')} ORDER BY filmed DESC,id DESC LIMIT ? OFFSET ?`,
-      [...params, Math.max(1, Math.min(limit, 250)), Math.max(0, offset)],
+      [...params, Math.max(1, Math.min(limit, LIST_AT_MOST)), Math.max(0, offset)],
     );
     return rows.map(parseRow);
   }
 
-  async angles({ boardName, climbUuid }: ProjectKey) {
-    const rows = await this.db.getAllAsync<{ angle: number }>(
-      `SELECT DISTINCT angle FROM clips WHERE board=? AND climb=? AND ${visible} ORDER BY angle`,
-      [boardName, climbUuid],
+  async extent(scope: LibraryScope): Promise<LibraryExtent> {
+    const { where, params } = inScope(scope);
+    const rows = await this.db.getAllAsync<{ angle: number; count: number }>(
+      `SELECT angle,COUNT(*) AS count FROM clips WHERE ${where.join(' AND ')} GROUP BY angle ORDER BY angle`,
+      params,
     );
-    return rows.map(({ angle }) => angle);
+    return { count: rows.reduce((sum, { count }) => sum + count, 0), angles: rows.map(({ angle }) => angle) };
   }
 
   async nextNumber({ boardName, climbUuid }: ProjectKey) {
