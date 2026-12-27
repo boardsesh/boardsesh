@@ -37,6 +37,7 @@ const clipboard = vi.hoisted(() => ({ setStringAsync: vi.fn(async (_text: string
 vi.mock('../../lib/analytics', () => ({ track: analytics.track }));
 
 vi.mock('react-native', () => ({
+  useWindowDimensions: () => ({ width: 402, height: 874, fontScale: 1 }),
   View: ({ children, ref, onLayout }: { children?: ReactNode; ref?: unknown; onLayout?: () => void }) => {
     if (onLayout) {
       captured.layouts.push(onLayout);

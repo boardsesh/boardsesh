@@ -5,7 +5,7 @@ import { Icon } from '../Icon';
 import type { IconName } from '../icon-map';
 import { PressableSurface } from '../PressableSurface';
 import { storyColors } from '../story-player/story-palette';
-import { Text } from '../Text';
+import { CompareText } from '../video-compare/CompareText';
 
 type EditPillProps = Pick<
   ComponentProps<typeof PressableSurface>,
@@ -23,9 +23,10 @@ export const EditPill = ({ icon, words, onPress, ...accessibility }: EditPillPro
     style={styles.pill}
   >
     <Icon name={icon} size={16} color={storyColors.label} />
-    <Text variant="subheadline" color={storyColors.label}>
+    {/* Stops growing where the length beside it does. */}
+    <CompareText variant="subheadline" color={storyColors.label}>
       {words}
-    </Text>
+    </CompareText>
   </PressableSurface>
 );
 

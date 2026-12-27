@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { cloudDownloads } from '../../lib/attempts/cloud-downloads';
 import type { CloudVideo } from '../../lib/attempts/cloud-video';
 import type { AttemptQuery } from '../../lib/attempts/types';
@@ -9,6 +9,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { cardCorners, spacing } from '../../theme/tokens';
 import { Text } from '../Text';
 import { TextAction } from '../TextAction';
+import { isLargeText } from './review-metrics';
 import { noIds, useCloudLine, useLineWords, useSameIds, type CloudLineStage } from './use-cloud-line';
 
 type LibraryProps = {
@@ -78,10 +79,15 @@ export function CloudLineView({ stage, onGet, onCancel }: ViewProps) {
   const { t: common } = useTranslation('common');
   const { systemColors } = useTheme();
   const { words, get, canCancel } = useLineWords(stage);
+  // Beside large words an action leaves them a column a few letters wide, so it goes under them.
+  const isLarge = isLargeText(useWindowDimensions().fontScale);
   return (
     <View style={styles.gutter}>
-      <View style={[styles.line, { backgroundColor: systemColors.secondaryGroupedBackground }]} testID="cloud-line">
-        <Text variant="subheadline" numeric color={systemColors.label} style={styles.words}>
+      <View
+        style={[styles.line, isLarge && styles.stacked, { backgroundColor: systemColors.secondaryGroupedBackground }]}
+        testID="cloud-line"
+      >
+        <Text variant="subheadline" numeric color={systemColors.label} style={isLarge ? undefined : styles.words}>
           {words}
         </Text>
         <View style={styles.actions}>
@@ -105,6 +111,8 @@ const styles = StyleSheet.create({
     gap: spacing[3],
     padding: spacing[4],
   },
+  // The actions keep their side: `marginStart: 'auto'` puts them on the trailing one.
+  stacked: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch' },
   words: { flexGrow: 1, flexShrink: 1, flexBasis: 160 },
   /** On the trailing side, also under the words. The gaps keep the tap targets apart. */
   actions: {

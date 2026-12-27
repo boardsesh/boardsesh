@@ -42,8 +42,8 @@ function useCloudWords({ stage, onGet, onCancel }: CloudLineState, wasPutAway: b
 }
 
 /**
- * The block between the line about the review and the first pile. A list with videos that can be in iCloud always has
- * it, at one height, because the phone only says later which of them are.
+ * The block between the line about the review and the first pile, at one height. A list with videos that can be in
+ * iCloud always has it, because the phone only says later which of them are.
  */
 export function ReviewCheck({
   archive,
@@ -74,7 +74,8 @@ export function ReviewCheck({
       single={videos.length === 1}
       hasOpen={hasOpen}
       cloud={cloud}
-      keepsRoom={keepsRoom}
+      // Always: a finished check has no button left, and the first pile must not move up for that.
+      keepsRoom
     />
   );
 }

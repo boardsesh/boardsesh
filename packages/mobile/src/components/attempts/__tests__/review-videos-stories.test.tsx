@@ -177,7 +177,8 @@ describe('the stories of the review', () => {
     expect(settled).toBeGreaterThan(100);
     const others = ['arrival-opening', 'arrival-getting', 'arrival-matching', 'matching', 'nothing-ready'];
     // The check has another name and note where every video has its label already.
-    for (const name of [...others, 'before-scan', 'suggest-trims']) {
+    // `logged-send` has nothing left to do, only a note, and nothing in iCloud to keep room for.
+    for (const name of [...others, 'before-scan', 'suggest-trims', 'logged-send']) {
       cleanup();
       expect(roomAbove(draw(name)), name).toBe(settled);
     }
@@ -233,14 +234,15 @@ describe('the stories of the review', () => {
     expect(heights(draw('arrival-getting'))).toEqual(real);
   });
 
-  it('has one line about the import while videos are copied, at one height too', () => {
+  it('keeps the line about the review under the import row, at the height the arrival kept for it', () => {
     const list = draw('more-coming');
-    expect(screen.queryByTestId('review-status')).toBeNull();
+    expect(screen.getByTestId('review-status')).toBeTruthy();
     expect(screen.getByText('Importing 8 of 9')).toBeTruthy();
     const settled = roomAbove(list);
     cleanup();
     const copying = roomAbove(draw('arrival-copying'));
-    expect(screen.queryByTestId('review-status')).toBeNull();
+    // Its room, with no words that anybody reads.
+    expect(screen.getByTestId('status-kept')).toBeTruthy();
     expect(copying).toBe(settled);
   });
 

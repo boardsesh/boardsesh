@@ -203,7 +203,7 @@ describe('the list of imported videos', () => {
     expect(screen.getAllByText(/^6:\d\d/)).toHaveLength(3);
   });
 
-  it('keeps a place for the videos that are still coming in, and leaves the words to the row above', () => {
+  it('keeps a place for the videos that are still coming in, and still says where the review stands', () => {
     const slot = { fraction: null, received: null, slow: false };
     const job = {
       phase: 'importing',
@@ -214,7 +214,7 @@ describe('the list of imported videos', () => {
       ],
     } as unknown as ImportJob;
     render(<ReviewList {...props} groups={group([tried, sent])} job={job} />);
-    expect(screen.queryByTestId('review-status')).toBeNull();
+    expect(screen.getByTestId('review-status').textContent).toContain('bulk.ready 2 2');
     expect(screen.getAllByTestId('skeleton-row')).toHaveLength(2);
   });
 });
