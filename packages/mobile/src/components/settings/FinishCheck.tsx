@@ -7,7 +7,7 @@ import * as Device from 'expo-device';
 import { PostHogMaskView } from 'posthog-react-native';
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import { compareFinishes, markSends } from '../../lib/video-links/finish-accuracy';
-import { type FinishGroup, summarizeFinishes } from '../../lib/video-links/finish-summary';
+import { type FinishGroup, type FinishMeasurement, summarizeFinishes } from '../../lib/video-links/finish-summary';
 import { type FinishBatch, measureFinishes, pickFinishBatch } from '../../lib/video-links/measure-finishes';
 import { useTheme } from '../../providers/theme-provider';
 import { Button } from '../Button';
@@ -15,7 +15,7 @@ import { SectionHeader } from '../SectionHeader';
 import { Text } from '../Text';
 
 type Run = { group: FinishGroup; reverse: boolean };
-type Report = { group: FinishGroup; complete: boolean; text: string; top?: readonly boolean[] };
+type Report = { text: string; baseline?: FinishMeasurement };
 const groups = [
   ['mixed', 'Mixed or unknown'],
   ['sends', 'All sends'],
@@ -130,12 +130,10 @@ export function FinishCheck({ back }: { back: () => void }) {
         return;
       }
       const label = reverse ? 'Reverse order' : 'Picker order';
-      const comparison = answers ? compareFinishes(answers, result, reverse ? reports[0].top : undefined) : undefined;
+      const comparison = compareFinishes(answers, result, reverse ? reports[0].baseline : undefined);
       const report = {
-        group,
-        complete: result.status === 'complete' && (!answers || !!comparison?.top),
-        text: [label, comparison?.text, summarizeFinishes(result)].filter(Boolean).join('\n'),
-        top: comparison?.top,
+        text: [label, comparison.text, summarizeFinishes(result)].filter(Boolean).join('\n'),
+        baseline: comparison.baseline,
       };
       setReports((current) => (reverse ? [current[0], report] : [report]));
       if (result.status === 'cooling') {
@@ -156,6 +154,7 @@ export function FinishCheck({ back }: { back: () => void }) {
   };
 
   const first = reports[0];
+  const baseline = first?.baseline;
   const sends = answers?.filter(Boolean).length ?? 0;
   const canMark = !started && batch && batch.requested > 1 && batch.requested === batch.videos.length;
   const totals = [version(), ...reports.map(({ text }) => text)].join('\n\n');
@@ -211,12 +210,12 @@ export function FinishCheck({ back }: { back: () => void }) {
                   and never change a prediction.
                 </Text>
                 <View style={{ gap: spacing[2] }}>
-                  {first?.complete ? (
+                  {baseline ? (
                     <Button
                       title="Run in reverse order"
                       variant="tonal"
                       disabled={busy}
-                      onPress={() => void start({ group: first.group, reverse: true })}
+                      onPress={() => void start({ group: baseline.group, reverse: true })}
                     />
                   ) : null}
                   {canMark ? (

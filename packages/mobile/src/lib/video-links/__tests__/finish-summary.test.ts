@@ -6,8 +6,7 @@ const sample = (overrides: Partial<FinishSample> = {}): FinishSample => ({
   scanMs: 1500,
   openMs: 10,
   priority: 'possible',
-  loop: true,
-  trim: false,
+  loop: { startMs: 2057, endMs: 7057 },
   crowded: false,
   ...overrides,
 });
@@ -38,10 +37,10 @@ describe('local finish review summary', () => {
     const privateFields = { id: 'abc', uri: 'ph://123', error: 'IMG_8001.MOV', filmedMs: 1_750_000_000_000 };
     const summary = run(
       [
-        { ...sample({ trim: true }), ...privateFields },
+        { ...sample({ trim: { startMs: 1500, endMs: 23333 } }), ...privateFields },
         sample({ priority: 'check', crowded: true }),
-        sample({ priority: 'manual', loop: false }),
-        sample({ priority: 'replay', durationMs: 10_500, trim: true }),
+        sample({ priority: 'manual', loop: undefined }),
+        sample({ priority: 'replay', durationMs: 10_500, trim: { startMs: 1000, endMs: 8800 } }),
       ],
       { ...privateFields, group: 'sends' },
     );

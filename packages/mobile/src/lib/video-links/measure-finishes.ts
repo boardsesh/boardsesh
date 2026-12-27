@@ -9,7 +9,7 @@ import {
   type VideoLink,
 } from '../../../modules/video-intake/src/library';
 import { withEndingReservation } from '../attempts/read-ending';
-import { openingTrim, reviewEnding } from '../attempts/review-groups';
+import { finishDecision } from './finish-accuracy';
 import { watchFinishMemory } from './finish-memory';
 import type { FinishGroup, FinishMeasurement, FinishSample } from './finish-summary';
 
@@ -160,16 +160,7 @@ async function timeVideo(
       return 'skip';
     }
     const { durationMs } = version;
-    const hint = reviewEnding(raw, durationMs);
-    return {
-      durationMs,
-      scanMs,
-      openMs,
-      priority: hint?.priority ?? 'manual',
-      loop: !!hint?.loop,
-      crowded: raw.reviewOnlyCrowded === 1 || raw.reviewOnlyStartMs !== undefined || raw.reviewOnlyInterrupted === 1,
-      trim: !!(hint?.trim ?? openingTrim(raw, durationMs)),
-    };
+    return { durationMs, scanMs, openMs, ...finishDecision(raw, durationMs) };
   } finally {
     signal.removeEventListener('abort', release);
     release();

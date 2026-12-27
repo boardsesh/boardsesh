@@ -1,3 +1,4 @@
+import type { VideoTrim } from '@boardsesh/video-edit';
 import { describeFinishMemory, type FinishMemory } from './finish-memory';
 
 export type FinishSample = {
@@ -5,8 +6,9 @@ export type FinishSample = {
   scanMs: number;
   openMs: number;
   priority: 'possible' | 'check' | 'replay' | 'manual';
-  loop: boolean;
-  trim: boolean;
+  /** Retained on this screen only. The copied report counts intervals without printing either boundary. */
+  loop?: VideoTrim;
+  trim?: VideoTrim;
   crowded: boolean;
 };
 

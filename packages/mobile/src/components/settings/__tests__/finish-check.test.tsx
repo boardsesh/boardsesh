@@ -84,8 +84,8 @@ const sample = {
   scanMs: 300,
   openMs: 34,
   priority: 'possible',
-  loop: true,
-  trim: true,
+  loop: { startMs: 12345, endMs: 17345 },
+  trim: { startMs: 2601, endMs: 20021 },
   crowded: false,
 };
 const result = {
@@ -159,13 +159,42 @@ it('runs only the new picks, reverses that selection and copies masked totals so
   expect(copied).toContain('Boardsesh 3.0 (55) · iPhone 13 · iOS 18');
   expect(copied).toContain('Picker order');
   expect(copied).toContain('Reverse order');
+  expect(copied).toContain('same top priority decision for 2 of 2 videos');
+  expect(copied).toContain('Replays · 2 on both runs · 0 moved over 250 ms');
+  expect(copied).toContain('Trims · 2 on both runs · 0 moved over 250 ms');
   expect(copied.match(/App memory \(MiB\) · start 100.0 · highest of 6 samples 120.0 · end 100.0/g)).toHaveLength(2);
-  expect(copied).not.toMatch(/ph:|IMG|account-one/);
+  expect(copied).not.toMatch(/ph:|IMG|account-one|12345|17345|2601|20021/);
   expect(screen.getByTestId('masked').textContent).toContain(copied);
   tap('Back to video links');
   tap('Time finish checks');
   expect(screen.queryByText('Copy test totals')).toBeNull();
   expect(screen.queryByText('All sends')).toBeNull();
+});
+
+it('compares unmarked videos to the first pass even when the reverse check is repeated', async () => {
+  await start();
+  const moved = { ...sample, loop: { startMs: 1000, endMs: 6000 }, trim: undefined };
+  const unmarked = { ...result, group: 'mixed' };
+  phone.measure
+    .mockResolvedValueOnce(unmarked)
+    .mockResolvedValueOnce({ ...unmarked, samples: [sample, moved] })
+    .mockResolvedValueOnce(unmarked);
+  tap('Mixed or unknown');
+  await screen.findByText('Run in reverse order');
+  tap('Run in reverse order');
+  await screen.findByText(/Replays · 2 on both runs · 1 moved over 250 ms/);
+  expect(screen.getByText(/Trims · 1 on both runs · 0 moved over 250 ms · 1 lost · 0 gained/)).toBeTruthy();
+  tap('Run in reverse order');
+  await screen.findByText(/Replays · 2 on both runs · 0 moved over 250 ms/);
+  expect(screen.queryByText(/Precision|Recall/)).toBeNull();
+});
+
+it('does not offer a reverse check after a skip on an all-attempt batch', async () => {
+  await start();
+  phone.measure.mockResolvedValueOnce({ ...result, group: 'attempts', samples: [sample], skipped: 1 });
+  tap('All attempts');
+  await screen.findByText(/1 skipped/);
+  expect(screen.queryByText('Run in reverse order')).toBeNull();
 });
 
 it('checks a mixed batch without passing marks to the scanner and copies only one score', async () => {
