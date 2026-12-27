@@ -23,7 +23,7 @@ export {
 } from './drawing';
 export { canCrop, cropOf, isCropped, isSamePost, mostZoomOf, postFrame, withCropFor, type CropTools } from './crop';
 export { changedPart, isSameEdit, NO_HISTORY, redo, remember, undo, type EditHistory, type EditPart } from './history';
-export { parseVideoEdit } from './parse';
+export { parseCrop, parseVideoEdit } from './parse';
 export { toPostInput, type PostedEdit } from './post-input';
 export { spokenControl, spokenTime, type SpokenControl, type SpokenTime } from './spoken';
 export {

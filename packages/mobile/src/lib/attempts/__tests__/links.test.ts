@@ -169,16 +169,19 @@ describe('what the phone says later', () => {
     const boardPhone = await phone();
     const { archive } = boardPhone;
     const id = await attempt(boardPhone);
-    await archive.update(id, { startMs: 1000, endMs: 5000, coverMs: 2000 });
+    const crop = { focusX: 0, focusY: 0.5 };
+    await archive.update(id, { startMs: 1000, endMs: 5000, coverMs: 2000, crop });
     // The phone starts to say when a video was edited, which is no edit.
     here(linked('one', { editedAtMs: 5 }));
     await archive.links.look();
-    expect(await archive.list(project)).toMatchObject([{ startMs: 1000, endMs: 5000, coverMs: 2000 }]);
+    expect(await archive.list(project)).toMatchObject([{ startMs: 1000, endMs: 5000, coverMs: 2000, crop }]);
     here(linked('one', { editedAtMs: 6, edited: true, durationMs: 4000 }));
     await archive.links.look();
     expect(await archive.list(project)).toMatchObject([
       { startMs: 0, endMs: 4000, coverMs: 0, durationMs: 4000, bytes: 1 },
     ]);
+    // Another picture, so another part of it.
+    expect((await archive.list(project))[0]).not.toHaveProperty('crop');
   });
 
   it('follows an edit of one that is still in review', async () => {

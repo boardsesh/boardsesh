@@ -1,4 +1,4 @@
-import { LONGEST_MS, defaultEdit, moveCover } from '@boardsesh/video-edit';
+import { defaultEdit, LONGEST_MS } from '@boardsesh/video-edit';
 import { markPublished } from '../../lib/attempts/published-attempt';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
@@ -21,7 +21,7 @@ export function sendDraft(
   uri: string,
 ): VideoDraft & { archive: NonNullable<VideoDraft['archive']> } {
   const { boardName, climbUuid, climbName, angle, isMirror, layoutId, durationMs, width, height, bytes } = attempt;
-  const { tickUuid, recordedAt } = attempt;
+  const { tickUuid, recordedAt, crop } = attempt;
   const trim = { startMs: Math.max(attempt.startMs, attempt.endMs - LONGEST_MS), endMs: attempt.endMs };
   const target = targetWithoutClimb({ boardName, uuid: climbUuid, name: climbName, angle, isMirror }, null);
   return {
@@ -37,7 +37,7 @@ export function sendDraft(
     archive: {
       owner: archive.owner,
       savedTrim: { startMs: attempt.startMs, endMs: attempt.endMs },
-      edit: moveCover({ ...defaultEdit(durationMs), trim, muted: true }, attempt.coverMs),
+      edit: { ...defaultEdit(durationMs), trim, ...(crop && { layout: { ...crop, fit: 'fill' } }) },
       current: () => archive.current(),
       ...(attempt.isKept && {
         linked: { isSame: () => archive.links.isSame(attempt), release: () => {} },

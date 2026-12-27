@@ -4,12 +4,16 @@ import { coverTime, defaultEdit, moveCover, moveTrim, nudge, reach, toPostInput,
 const edit = (startMs: number, endMs: number, coverAtMs: number | null = null): VideoEdit => ({
   version: 1,
   trim: { startMs, endMs },
-  muted: false,
+  muted: true,
   coverAtMs,
   layers: [],
 });
 
 describe('defaultEdit', () => {
+  it('starts without sound', () => {
+    expect(defaultEdit(22_400).muted).toBe(true);
+  });
+
   it('keeps all of a clip up to 60 seconds', () => {
     expect(defaultEdit(22_400)).toEqual(edit(0, 22_400));
     expect(defaultEdit(60_000)).toEqual(edit(0, 60_000));
@@ -109,14 +113,14 @@ describe('toPostInput', () => {
     expect(toPostInput(defaultEdit(22_400.9), 22_400.9)).toEqual({
       trimStartMs: null,
       trimEndMs: null,
-      muted: false,
+      muted: true,
       coverAtMs: null,
     });
   });
 
   it('sends both ends when either is trimmed', () => {
-    const trimmed = { ...edit(0, 20_000, 4_000), muted: true };
-    expect(toPostInput(trimmed, 30_000)).toEqual({ trimStartMs: 0, trimEndMs: 20_000, muted: true, coverAtMs: 4_000 });
+    const trimmed = { ...edit(0, 20_000, 4_000), muted: false };
+    expect(toPostInput(trimmed, 30_000)).toEqual({ trimStartMs: 0, trimEndMs: 20_000, muted: false, coverAtMs: 4_000 });
     expect(toPostInput(edit(500, 30_000), 30_000)).toMatchObject({ trimStartMs: 500, trimEndMs: 30_000 });
   });
 });

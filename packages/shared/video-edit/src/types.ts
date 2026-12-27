@@ -20,6 +20,9 @@ export type VideoLayout = {
   zoom?: number;
 };
 
+/** Which part of a clip fills an upright frame. What a private clip remembers, because a post always fills it. */
+export type VideoCrop = Omit<VideoLayout, 'fit'>;
+
 /** What to do with a picked clip. The clip itself is never changed: this is applied to it later. */
 export type VideoEdit = {
   version: 1;

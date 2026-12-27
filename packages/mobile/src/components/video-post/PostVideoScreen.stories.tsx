@@ -71,7 +71,7 @@ function PostStory({
 }: PostStoryProps) {
   // A two-minute recording with the climb saved from 0:24 to 1:38.
   const savedTrim = longSend ? { startMs: 24_000, endMs: 98_000 } : undefined;
-  const initial = savedTrim ? { ...defaultEdit(savedTrim.endMs), muted: true } : undefined;
+  const initial = savedTrim ? defaultEdit(savedTrim.endMs) : undefined;
   const editor = useVideoEdit(clipMs, noop, undefined, initial);
   const playhead = useSharedValue(editor.edit.trim.startMs);
   return (

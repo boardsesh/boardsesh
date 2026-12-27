@@ -16,7 +16,7 @@ import { InstagramEditorView, type InstagramEditorViewProps } from './InstagramE
 const noop = () => {};
 const PORTRAIT = 9 / 16;
 const CLIP_MS = 20_000;
-const SOUND_OFF = { ...defaultEdit(CLIP_MS), muted: true };
+const SOUND_OFF = defaultEdit(CLIP_MS);
 const TARGET = videoPostTarget(
   { ...STORY_CLIMBS[0], name: 'Left Hand First', difficulty: '7a/V6' },
   { ...STORY_BOARD },

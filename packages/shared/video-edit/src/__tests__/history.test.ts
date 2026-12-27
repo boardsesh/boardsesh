@@ -74,7 +74,7 @@ describe('what changed', () => {
     ['stickers', stickered, changeSticker(stickered, '1', { show: 'whole' })],
     ['text', start, text],
     ['text', text, changeSticker(text, '2', { look: 'black' })],
-    ['sound', start, { ...start, muted: true }],
+    ['sound', start, { ...start, muted: false }],
     ['layout', start, { ...start, layout: { fit: 'fit', focusX: 0.5, focusY: 0.5 } }],
     [null, start, { ...start }],
   ] as const)('is the %s', (part, from, to) => {

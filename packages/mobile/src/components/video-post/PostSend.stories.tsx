@@ -24,7 +24,7 @@ const noop = () => {};
 const PORTRAIT = 9 / 16;
 const CLIP_MS = 20_000;
 const [LOG] = CLIMB_LOGS;
-const SOUND_OFF = { ...defaultEdit(CLIP_MS), muted: true };
+const SOUND_OFF = defaultEdit(CLIP_MS);
 
 type PostProps = StoryRenderControls & {
   isNewLog?: boolean;

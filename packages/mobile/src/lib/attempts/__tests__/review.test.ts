@@ -212,7 +212,7 @@ describe('Bulk import inbox', () => {
     expect(picked).toMatchObject({
       clipMs: 420000,
       bytes: 2200000000,
-      edit: { trim: hint.trim, coverAtMs: 217500, muted: true },
+      edit: { trim: hint.trim, coverAtMs: null, muted: true },
     });
     expect(reelPlan(picked, { canCut: true, isIphone: true })).toEqual({ cut: true, extra: 'none', fit: 'ok' });
     const cut = vi.fn(async () => ({ uri: 'export.mp4', seconds: 21, bytes: 4000000, width: 720, height: 1280 }));

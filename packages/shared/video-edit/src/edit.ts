@@ -10,13 +10,16 @@ const shortestFor = (length: number) => Math.min(SHORTEST_MS, length);
 
 export const trimLength = ({ trim }: Pick<VideoEdit, 'trim'>): number => trim.endMs - trim.startMs;
 
-/** Where a picked clip starts: all of it, or the last 60 seconds of a longer one, because the send is at the end. */
+/**
+ * Where a picked clip starts: all of it, or the last 60 seconds of a longer one, because the send is at the end.
+ * Without its sound, wherever it came from: a gym is full of people talking.
+ */
 export function defaultEdit(clipMs: number): VideoEdit {
   const endMs = wholeLength(clipMs);
   return {
     version: 1,
     trim: { startMs: Math.max(0, endMs - LONGEST_MS), endMs },
-    muted: false,
+    muted: true,
     coverAtMs: null,
     layers: [],
   };

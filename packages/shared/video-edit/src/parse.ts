@@ -1,6 +1,6 @@
 import { asSticker, isOurs } from './stickers';
 import { MOST_ZOOM } from './drawing';
-import { LONGEST_MS, type VideoEdit, type VideoLayer, type VideoLayout, type VideoTrim } from './types';
+import { LONGEST_MS, type VideoCrop, type VideoEdit, type VideoLayer, type VideoLayout, type VideoTrim } from './types';
 
 type Fields = Record<string, unknown>;
 
@@ -48,6 +48,16 @@ function parseLayout(stored: unknown): { layout?: VideoLayout } | null {
     return { layout: { fit, focusX, focusY } };
   }
   return typeof zoom === 'number' && zoom >= 1 && zoom <= MOST_ZOOM ? { layout: { fit, focusX, focusY, zoom } } : null;
+}
+
+/** A crop as it was saved, or null for none and for one that can't be read. */
+export function parseCrop(stored: unknown): VideoCrop | null {
+  const { layout } = parseLayout(fields(stored) ? { ...(stored as Fields), fit: 'fill' } : undefined) ?? {};
+  if (!layout) {
+    return null;
+  }
+  const { fit: _, ...crop } = layout;
+  return crop;
 }
 
 /** Every layer has its own id, and there is at most one board, with nothing on top of it. */
