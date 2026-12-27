@@ -63,6 +63,11 @@ describe('the video closing itself', () => {
     expect(closes()).toEqual([['back']]);
   });
 
+  it('closes nothing once it is on its way out, as when a delete finishes after Android’s Back', () => {
+    phone.stack = ['tabs'];
+    expect(closes()).toEqual([]);
+  });
+
   it('takes the drawer of its climb along, which lies over it, and leaves the page under it', () => {
     phone.stack = ['tabs', 'video', 'play'];
     phone.isFocused = false;

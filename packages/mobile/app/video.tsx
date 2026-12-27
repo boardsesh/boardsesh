@@ -20,8 +20,14 @@ function VideoRoute() {
   const { key } = useRoute();
   const isFocused = useIsFocused();
   const close = useCallback(() => {
+    const stack = navigation.getState();
+    // Already on its way out, as after Android's Back, while a delete that finishes then still closes it. Going back
+    // now would take the page under it too.
+    if (stack !== undefined && !stack.routes.some((route) => route.key === key)) {
+      return;
+    }
     // The climb's drawer can lie over this video. It goes with it.
-    const routes = routesFrom(navigation.getState(), key);
+    const routes = routesFrom(stack, key);
     if (routes > 1) {
       router.dismiss(routes);
     } else if (router.canGoBack()) {
