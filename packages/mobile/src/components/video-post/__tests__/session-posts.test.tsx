@@ -63,6 +63,7 @@ it('checks the session again on entry and opens only the remaining send', async 
   await waitFor(() => expect(page()).toBe('Mountain b'));
   expect(candidates).toHaveBeenCalledTimes(2);
   expect(phone.confirm).not.toHaveBeenCalled();
+  expect(phone.choose).not.toHaveBeenCalled();
   expect(phone.add).not.toHaveBeenCalled();
 });
 

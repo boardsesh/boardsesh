@@ -5,8 +5,8 @@ import { filmedMsOf } from '../../lib/attempts/types';
 import { useArchive, type Archive } from '../../lib/attempts/use-archive';
 import type { Leftover } from '../../lib/video-post/post-jobs';
 import { videoPosts } from '../../lib/video-post/video-posts';
-import { useMayFetch } from '../attempts/use-may-fetch';
-import { sendJobs, shareAnswers, type SharedAnswers } from './send-jobs';
+import { useBatchFetchPermission } from '../attempts/use-may-fetch';
+import { sendJobs, checkPostsTogether, type CheckPosts } from './send-jobs';
 import { useBatchLogs } from './use-batch-logs';
 import { useSaveNewLog } from './use-save-new-log';
 import { targetWithoutClimb } from './video-post-target';
@@ -34,36 +34,34 @@ export function ResumePosts({ owner }: { owner: string }) {
 }
 
 function Leftovers({ archive, leftovers }: { archive: Archive; leftovers: readonly Leftover[] }) {
-  const mayFetch = useMayFetch();
   const isAnyToCome = leftovers.some(({ isPreparing }) => isPreparing);
   // Before the archive moves what was filmed here to their photos, which it does as soon as it is open.
   useLayoutEffect(() => (isAnyToCome ? archive.films.hold() : undefined), [archive, isAnyToCome]);
   const names = leftovers.map(({ id }) => id).join();
-  const shared = useMemo(
+  const occupied = useMemo(
     () =>
-      shareAnswers(
+      checkPostsTogether(
         archive,
         leftovers.map(({ send }) => send),
-        mayFetch,
       ),
     // Another list for the same ones only says how far they are.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [archive, names, mayFetch],
+    [archive, names],
   );
   return leftovers.map((leftover) => (
-    <ResumePost key={leftover.id} archive={archive} leftover={leftover} shared={shared} />
+    <ResumePost key={leftover.id} archive={archive} leftover={leftover} occupied={occupied} />
   ));
 }
 
-type ResumePostProps = { archive: Archive; leftover: Leftover; shared: SharedAnswers };
+type ResumePostProps = { archive: Archive; leftover: Leftover; occupied: CheckPosts };
 
 /** Stays until its video is in the queue, because a new log is saved with what this knows by then. */
-function ResumePost({ archive, leftover, shared }: ResumePostProps) {
+function ResumePost({ archive, leftover, occupied }: ResumePostProps) {
   const { t } = useTranslation('video');
   const { id, edit, send, isWaiting } = leftover;
   const { attempt, log, boardUuid, source } = send;
   const generation = useAuthGeneration();
-  const mayFetch = useMayFetch();
+  const fetchPermission = useBatchFetchPermission();
   const { askAgain } = useBatchLogs(NONE);
   const { climb, layoutId, isBenchmark, isHidden } = log.target;
   const target = useMemo(
@@ -86,8 +84,16 @@ function ResumePost({ archive, leftover, shared }: ResumePostProps) {
       board: boardUuid === null ? null : { uuid: boardUuid },
       log: { ...log, target, settle },
     };
-    const before = { source, shared };
-    const [job] = sendJobs({ archive, sends: [approved], generation, mayFetch, askLogs: askAgain, t, before });
+    const [job] = sendJobs({
+      archive,
+      sends: [approved],
+      generation,
+      fetchPermission,
+      waitForWifi: send.waitForWifi,
+      askLogs: askAgain,
+      t,
+      before: { source, occupied },
+    });
     videoPosts.resume(id, job);
   };
   useEffect(() => {

@@ -13,29 +13,17 @@ import type { BatchLog } from './use-batch-logs';
 
 type AskLogs = (about: readonly SendToPost[], signal: AbortSignal) => Promise<ReadonlyMap<string, BatchLog>>;
 
-/** What is asked once for all of them. */
-export type SharedAnswers = { mayFetch: MayFetch; occupied: () => ReturnType<typeof postedSends> };
+export type CheckPosts = () => ReturnType<typeof postedSends>;
 
-/**
- * One question about mobile data, and one look through everything they have posted. No answer is no answer: then the
- * next one looks itself.
- */
-export function shareAnswers(
-  archive: Archive,
-  sends: readonly Pick<SendToPost, 'attempt'>[],
-  mayFetch: MayFetch,
-): SharedAnswers {
-  let isFine: Promise<boolean> | undefined;
+/** Look through everything they have posted once. If the lookup fails, the next job tries again. */
+export function checkPostsTogether(archive: Archive, sends: readonly Pick<SendToPost, 'attempt'>[]): CheckPosts {
   let posted: ReturnType<typeof postedSends> | undefined;
   const projects = sends.map(({ attempt }) => attempt);
-  return {
-    mayFetch: () => (isFine ??= mayFetch()),
-    occupied: () =>
-      (posted ??= postedSends(archive.owner, projects, () => archive.current()).catch((error: unknown) => {
-        posted = undefined;
-        throw error;
-      })),
-  };
+  return () =>
+    (posted ??= postedSends(archive.owner, projects, () => archive.current()).catch((error: unknown) => {
+      posted = undefined;
+      throw error;
+    }));
 }
 
 type SendsToQueue = {
@@ -43,11 +31,12 @@ type SendsToQueue = {
   /** What they said yes to, for the people that the question named. */
   sends: readonly SendToPost[];
   generation: number;
-  mayFetch: MayFetch;
+  waitForWifi: boolean;
+  fetchPermission: (count: number) => MayFetch;
   askLogs: AskLogs;
   t: TFunction<'video'>;
   /** For one from before a restart: which video in their photos it was, and what the others of then ask with it. */
-  before?: { source?: PostSource; shared: SharedAnswers };
+  before?: { source?: PostSource; occupied: CheckPosts };
 };
 
 /** Nobody gets to watch whom the question didn't name. */
@@ -60,15 +49,26 @@ function isForThem({ attempt, log: { audience } }: SendToPost, logs: ReadonlyMap
 }
 
 /** One job for each of several sends, so one that goes wrong keeps none of the others back. */
-export function sendJobs({ archive, sends, generation, mayFetch, askLogs, t, before }: SendsToQueue): PostJob[] {
-  const ofAll = before?.shared ?? shareAnswers(archive, sends, mayFetch);
+export function sendJobs({
+  archive,
+  sends,
+  generation,
+  waitForWifi,
+  fetchPermission,
+  askLogs,
+  t,
+  before,
+}: SendsToQueue): PostJob[] {
+  // A restart can bring back sends from unrelated batches. Share the lookup across those, never a data answer.
+  const checkAll = before?.occupied ?? checkPostsTogether(archive, sends);
+  const mayFetchAll = fetchPermission(sends.length);
   const logChanged = { words: t('sendBatch.logChanged'), canTryAgain: false };
 
   return sends.map((approved) => {
     const { attempt, edit, log } = approved;
     // Once its log is saved, a second try is on that one.
     let send = approved;
-    let answers = ofAll;
+    let tried = false;
     return {
       climb: log.target.climb,
       logUuid: log.uuid,
@@ -76,16 +76,17 @@ export function sendJobs({ archive, sends, generation, mayFetch, askLogs, t, bef
       clipMs: attempt.durationMs,
       bytes: attempt.bytes,
       uri: archive.uri(attempt.id) ?? '',
-      saved: () => savedSend(send, before?.source),
+      saved: () => savedSend(send, before?.source, waitForWifi),
       // It only borrows the file, for as long as `run` takes.
       dispose() {},
       async run({ id, signal, keep }) {
         let isDone = false;
         let problem: JobProblem | null = null;
         let isLogChanged = false;
-        const { occupied, mayFetch: mayFetchThis } = answers;
         // A second try is their own tap, so it asks everything again.
-        answers = shareAnswers(archive, [approved], mayFetch);
+        const occupied = tried ? checkPostsTogether(archive, [approved]) : checkAll;
+        const mayFetch = tried ? fetchPermission(1) : mayFetchAll;
+        tried = true;
         // What was filmed here stays a file until it is cut.
         const letGo = archive.films.hold();
         try {
@@ -99,7 +100,8 @@ export function sendJobs({ archive, sends, generation, mayFetch, askLogs, t, bef
             selected: [{ ...send, postId: id }],
             generation,
             signal,
-            mayFetch: mayFetchThis,
+            mayFetch,
+            waitForWifi,
             occupied,
             isMetered: isMeteredNow,
             isLogStillGood: async (item) => {

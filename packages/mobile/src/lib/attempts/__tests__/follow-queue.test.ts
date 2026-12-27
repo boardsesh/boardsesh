@@ -152,6 +152,7 @@ it('a batch post gets its new id too when that comes before the old one is writt
   const batch = queueSends({
     archive,
     selected: [approved(attempt)],
+    waitForWifi: false,
     generation: 1,
     signal: new AbortController().signal,
     mayFetch: async () => true,

@@ -31,17 +31,19 @@ beforeEach(() => {
 });
 
 describe('ticked sends that need no look', () => {
-  it('go straight to the question, and one yes posts them', async () => {
+  it.each(['wifi', 'now'] as const)('asks once and queues all three with %s', async (choice) => {
+    phone.choose.mockResolvedValueOnce(choice);
     await open([send('a'), send('b'), send('f')]);
-    expect(phone.confirm).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: 'Post 3 videos?' }));
-    expect(phone.confirm.mock.lastCall?.[0].message).toContain('Everyone can watch');
+    expect(phone.choose).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: 'Post 3 videos?' }));
+    expect(phone.choose.mock.lastCall?.[0].message).toContain('Everyone can watch');
     expect([page(), ids()]).toEqual([null, ['a', 'b', 'f']]);
+    expect(batch().waits).toEqual(Array(3).fill(choice === 'wifi'));
     expect(batch().selected.map(({ log }) => log.uuid)).toEqual(['log-a', 'log-b', 'log-f']);
   });
 
   it('is the same for one', async () => {
     await open([send('a')]);
-    expect([page(), phone.confirm.mock.calls.length, ids()]).toEqual([null, 1, ['a']]);
+    expect([page(), phone.choose.mock.calls.length, ids()]).toEqual([null, 1, ['a']]);
   });
 
   it('posts the newest take of a climb', async () => {
@@ -52,7 +54,7 @@ describe('ticked sends that need no look', () => {
   it('asks for the rules first, once', async () => {
     phone.accepted = false;
     await open([send('a'), send('b')]);
-    expect([phone.ask.mock.calls.length, phone.confirm.mock.calls.length, page()]).toEqual([1, 0, null]);
+    expect([phone.ask.mock.calls.length, phone.choose.mock.calls.length, page()]).toEqual([1, 0, null]);
   });
 
   it('are checked four at a time, however many there are', async () => {
@@ -62,7 +64,7 @@ describe('ticked sends that need no look', () => {
     Object.assign(phone.audiences, Object.fromEntries(many.map(({ id }) => [`log-${id}`, 'public'])));
     const { now } = await open(many);
     expect([...phone.lookedUp]).toEqual(['m0', 'm1', 'm2', 'm3']);
-    expect(phone.confirm).not.toHaveBeenCalled();
+    expect(phone.choose).not.toHaveBeenCalled();
     // One that takes longer keeps none of the others waiting.
     phone.loading = ['m0'];
     await now();
@@ -79,29 +81,29 @@ describe('ticked sends that need no look', () => {
     expect(onClose).toHaveBeenCalledOnce();
     cleanup();
     await act(async () => {});
-    expect([phone.confirm.mock.calls, phone.add.mock.calls]).toEqual([[], []]);
+    expect([phone.choose.mock.calls, phone.add.mock.calls]).toEqual([[], []]);
   });
 
   it('are a list after a no, which asks nothing by itself, names the board and opens their pages', async () => {
-    phone.confirm.mockResolvedValue(false);
+    phone.choose.mockResolvedValueOnce('cancel');
     phone.board = NAMED_BOARD;
     await open([send('a'), send('b')]);
-    expect([phone.confirm.mock.calls.length, phone.add.mock.calls]).toEqual([1, []]);
+    expect([phone.choose.mock.calls.length, phone.add.mock.calls]).toEqual([1, []]);
     expect([barTitle(), page()]).toEqual(['2 left to post', null]);
     expect(result()).toContain('Everyone can watch · Kilter Fullride · Blochaus');
     await tap(/^Mountain b,/);
     expect([page(), look()]).toEqual(['Mountain b', null]);
     await tap('back');
     expect(barTitle()).toBe('2 left to post');
-    await question('Post 2', true);
+    await tap('Post 2');
     expect(ids()).toEqual(['a', 'b']);
   });
 
   it('never have an empty name, in the question or in the list, and get the real one once it is found', async () => {
-    phone.confirm.mockResolvedValue(false);
+    phone.choose.mockResolvedValueOnce('cancel');
     phone.board = NAMED_BOARD;
     const { now } = await open([send('a', { climbName: '' }), send('b')]);
-    expect(phone.confirm.mock.lastCall?.[0].message).toContain('Everyone can watch: Unknown Climb (Kilter Fullride');
+    expect(phone.choose.mock.lastCall?.[0].message).toContain('Everyone can watch: Unknown Climb (Kilter Fullride');
     expect(result()).toContain('Unknown ClimbEveryone can watch');
     await now([send('a'), send('b')]);
     expect(result()).not.toContain('Unknown Climb');
@@ -109,10 +111,11 @@ describe('ticked sends that need no look', () => {
   });
 
   it('leave without a question after a no', async () => {
-    phone.confirm.mockResolvedValueOnce(false);
+    phone.choose.mockResolvedValueOnce('cancel');
     await open([send('a'), send('b')]);
     await tap('close');
-    expect([phone.confirm.mock.calls.length, onClose.mock.calls.length]).toEqual([1, 1]);
+    expect([phone.choose.mock.calls.length, onClose.mock.calls.length]).toEqual([1, 1]);
+    expect(phone.confirm).not.toHaveBeenCalled();
   });
 });
 
@@ -121,7 +124,7 @@ describe('ticked sends of which some need a look', () => {
     phone.board = NAMED_BOARD;
     await open([send('a'), send('b', SIDEWAYS)]);
     await tap('Post 2');
-    expect(phone.confirm.mock.lastCall?.[0].message).toContain(
+    expect(phone.choose.mock.lastCall?.[0].message).toContain(
       'Everyone can watch: Mountain a (Kilter Fullride · Blochaus), Mountain b (Kilter Fullride · Blochaus)',
     );
   });
@@ -140,9 +143,9 @@ describe('ticked sends of which some need a look', () => {
     expect([page(), step(), onward(), look()]).toEqual(['Mountain b', '1 of 2', 'Next', 'Needs a crop.']);
     await tap('Next');
     expect([page(), step(), onward()]).toEqual(['Mountain f', '2 of 2', 'Post 3']);
-    expect([look(), phone.confirm.mock.calls]).toEqual(['Over 60 seconds. Pick the part.', []]);
+    expect([look(), phone.choose.mock.calls]).toEqual(['Over 60 seconds. Pick the part.', []]);
     await tap('Post 3');
-    expect(phone.confirm.mock.lastCall?.[0].title).toBe('Post 3 videos?');
+    expect(phone.choose.mock.lastCall?.[0].title).toBe('Post 3 videos?');
     expect(ids()).toEqual(['a', 'b', 'f']);
   });
 
@@ -159,13 +162,13 @@ describe('ticked sends of which some need a look', () => {
   it('has a page for one whose log has no name yet', async () => {
     phone.nameless = ['a'];
     await open([send('a'), send('b')]);
-    expect([page(), step(), phone.confirm.mock.calls]).toEqual(['Mountain a', '1 of 1', []]);
+    expect([page(), step(), phone.choose.mock.calls]).toEqual(['Mountain a', '1 of 1', []]);
   });
 
   it('goes on with the rest when the one with a page is left out', async () => {
     await open([send('a'), send('b', SIDEWAYS)]);
     await tap('Leave this one out');
-    expect(phone.confirm.mock.lastCall?.[0].title).toBe('Post 1 video?');
+    expect(phone.choose.mock.lastCall?.[0].title).toBe('Post 1 video?');
     expect(ids()).toEqual(['a']);
   });
 });
@@ -203,7 +206,7 @@ describe('leaving several sends', () => {
 
   it('asks from the list too, when one was changed on its page', async () => {
     native.os = 'android';
-    phone.confirm.mockResolvedValueOnce(false);
+    phone.choose.mockResolvedValueOnce('cancel');
     await open([send('a'), send('b')]);
     await tap(/^Mountain a,/);
     await tap('trim it');

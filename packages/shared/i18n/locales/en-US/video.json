@@ -802,7 +802,8 @@
   "sendBatch": {
     "choose": "Choose sends to post",
     "empty": "No sends are available to post from this phone right now.",
-    "confirm": "Check anyone you can recognise is fine with it. Instagram stays separate.",
+    "confirm": "Check anyone you can recognise is fine with it. Instagram stays separate. Posting now may use mobile data.",
+    "postOnWifi": "Post on Wi-Fi",
     "skipped": "This one didn’t post. It may be on the climb already.",
     "whoWall": "Anyone who can see this wall can watch",
     "whoLog": "Whoever can see your log can watch",

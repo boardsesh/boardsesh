@@ -12,9 +12,9 @@ import { sendSlot } from '../../lib/video-post/posted-sends';
 import { eligibleSend, type ApprovedSend } from '../../lib/video-post/send-batch';
 import { useSendBatch } from '../../lib/video-post/use-send-batch';
 import { videoPostActions } from '../../lib/video-post/use-video-posts';
-import { useConfirm } from '../../providers/dialog-provider';
+import { useChoose } from '../../providers/dialog-provider';
 import { useClimbName } from '../attempts/use-climb-name';
-import { useMayFetch } from '../attempts/use-may-fetch';
+import { useBatchFetchPermission } from '../attempts/use-may-fetch';
 import { sendJobs } from './send-jobs';
 import { useBatchLogs } from './use-batch-logs';
 import { useShortAudience } from './use-short-audience';
@@ -36,8 +36,8 @@ export function useSendsToPost(
   const nameOf = useClimbName();
   const generation = useAuthGeneration();
   const focused = useIsFocused();
-  const confirm = useConfirm();
-  const mayFetch = useMayFetch();
+  const choose = useChoose();
+  const fetchPermission = useBatchFetchPermission();
   const { rulesAccepted, ask: askRules, sheet: rulesSheet } = useVideoRules();
   const [approved, setApproved] = useState<ApprovedSend[]>([]);
   /** Left out of the question, because its log or who can see that changed right before it. */
@@ -131,17 +131,22 @@ export function useSendsToPost(
       names.set(who, [...(names.get(who) ?? []), place ? `${name} (${place})` : name]);
       return [{ ...item, log: { ...log, audience: now.audience } }];
     });
-    const isYes =
-      asked.length > 0 &&
-      (await confirm({
-        title: t('sendBatch.title', { count: asked.length }),
-        message: [...[...names].map(([who, climbs]) => `${who}: ${climbs.join(', ')}`), t('sendBatch.confirm')].join(
-          '\n\n',
-        ),
-        confirmLabel: t('post.post'),
-        cancelLabel: common('actions.cancel'),
-      }));
-    return { asked, isYes };
+    if (!asked.length) {
+      return { asked, choice: 'cancel' };
+    }
+    const choice = await choose({
+      title: t('sendBatch.title', { count: asked.length }),
+      message: [...[...names].map(([who, climbs]) => `${who}: ${climbs.join(', ')}`), t('sendBatch.confirm')].join(
+        '\n\n',
+      ),
+      options: [
+        { value: 'cancel', label: common('actions.cancel'), cancel: true },
+        { value: 'wifi', label: t('sendBatch.postOnWifi') },
+        { value: 'now', label: t('sent.postNow') },
+      ],
+      cancelValue: 'cancel',
+    });
+    return { asked, choice };
   };
   const post = async () => {
     if (!canStart() || !rulesAccepted || !ready.length) {
@@ -156,21 +161,22 @@ export function useSendsToPost(
       if (!current() || signal.aborted) {
         return;
       }
-      const { asked, isYes } = await askAbout(ready, latest);
+      const { asked, choice } = await askAbout(ready, latest);
       if (!asked.length) {
         // There is no question to show. The pages hear it from the server later, and the tap wants an answer now.
         setLogChanged(new Set(ready.map(({ attempt }) => attempt.id)));
         return;
       }
-      if (!isYes || !current() || signal.aborted) {
+      if ((choice !== 'now' && choice !== 'wifi') || !current() || signal.aborted) {
         return;
       }
       trackVideoImport(videoPostConfirmed({ count: asked.length, surface }));
-      const jobs = sendJobs({ archive, sends: asked, generation, mayFetch, askLogs: askAgain, t });
+      const batch = { archive, generation, fetchPermission, waitForWifi: choice === 'wifi', askLogs: askAgain, t };
+      const jobs = sendJobs({ ...batch, sends: asked });
       // Their yes was about all of them, so one that the question couldn't name doesn't go without a word.
       const isAsked = new Set(asked.map(({ attempt }) => attempt.id));
       const others = ready.filter(({ attempt }) => !isAsked.has(attempt.id));
-      const left = sendJobs({ archive, sends: others, generation, mayFetch, askLogs: askAgain, t });
+      const left = sendJobs({ ...batch, sends: others });
       const problem = { words: t('sendBatch.logChanged'), canTryAgain: false };
       videoPostActions.add([...jobs, ...left.map((job) => ({ ...job, problem }))]);
       onPosted();

@@ -82,3 +82,45 @@ it('recovers only the approved cuts when the phone restarts before a batch uploa
   expect(resumed.reported).toEqual([]);
   resumed.close();
 });
+
+it.each([true, false])(
+  'holds small and large exports for Wi-Fi across restart (background uploads %s)',
+  async (systemCarriesOn) => {
+    vi.useFakeTimers();
+    const { batch } = setup();
+    const owner = batch.archive.owner;
+    const phoneState = { metered: true };
+    const app = signedIn({ systemCarriesOn, phone: phoneState }, owner);
+    phone.queue.mockReset().mockImplementation(app.engine.post);
+    phone.make.mockImplementation(async (clip) => {
+      const cut = await exported(clip);
+      // Leave Wi-Fi during the first cut. The second gets the mobile size limit.
+      app.disk.picked.set(cut.uri, clip.isMetered ? 32 * MB : 200_000_000);
+      return cut;
+    });
+    await queueSends({ ...batch, isMetered: async () => phone.make.mock.calls.length > 0, waitForWifi: true });
+    await wait(60_000);
+    expect(batch.onQueued).toHaveBeenCalledTimes(2);
+    expect([...app.disk.kept.values()]).toEqual([200_000_000, 32 * MB]);
+    expect(app.server.asked).toEqual([]);
+    const ids = app.engine.getState().posts.map(({ id }) => id);
+    expect(ids.map(app.status)).toEqual(['waiting-for-wifi', 'waiting-for-wifi']);
+    app.close();
+
+    const resumed = signedIn({ systemCarriesOn, disk: app.disk, server: app.server, phone: phoneState }, owner);
+    await wait(60_000);
+    expect(resumed.server.asked).toEqual([]);
+    resumed.setPhone({ metered: false });
+    await settle();
+    expect(resumed.sending.size).toBe(2);
+    expect([...resumed.sending.values()].every(({ alone }) => !alone)).toBe(true);
+    resumed.setPhone({ metered: true });
+    await settle();
+    expect(resumed.sending.size).toBe(0);
+    expect(ids.map(resumed.status)).toEqual(['waiting-for-wifi', 'waiting-for-wifi']);
+    resumed.setPhone({ metered: false });
+    await wait(PART_MS * 30);
+    expect(ids.map(resumed.status)).toEqual(['almost-live', 'almost-live']);
+    resumed.close();
+  },
+);

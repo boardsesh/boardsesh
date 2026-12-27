@@ -19,13 +19,18 @@ export function useDataQuestion() {
   const { t: common } = useTranslation('common');
   const confirm = useConfirm();
   /** `count` is null for all of a list, when nobody knows yet how many that are. */
-  return (count: number | null) => {
-    const some = count === null ? t('cloud.dataAll') : t('cloud.dataBody', { count });
-    const isOne = count === 1;
+  return (count: number | null | 'batch') => {
+    // Only Photos knows which of the remaining sends will need a download.
+    let message: string;
+    if (count === 'batch' || count === 1) {
+      message = t('linked.dataBody');
+    } else {
+      message = count === null ? t('cloud.dataAll') : t('cloud.dataBody', { count });
+    }
     return confirm({
       title: t('linked.dataTitle'),
-      message: isOne ? t('linked.dataBody') : some,
-      confirmLabel: isOne ? t('linked.fetch') : t('cloud.getAll'),
+      message,
+      confirmLabel: count === 1 ? t('linked.fetch') : t('cloud.getAll'),
       cancelLabel: common('actions.cancel'),
     });
   };
@@ -62,6 +67,30 @@ const always = () => true;
 export function useMayFetch(): MayFetch {
   const ask = useAskForData();
   return useCallback(async (isWanted = always) => (await ask(isWanted, 1)) !== 'no', [ask]);
+}
+
+// Recheck the connection for each iCloud copy until the climber actually answers.
+// An answer covers just this posting batch and never grants data to the background queue.
+export function useBatchFetchPermission(): (count: number) => MayFetch {
+  const question = useDataQuestion();
+  return (count) => {
+    let answer: Promise<boolean> | undefined;
+    return async (isWanted = always) => {
+      if (!answer) {
+        const network = await NetInfo.refresh();
+        // Never authorise a Photos request on a disconnected Wi-Fi network.
+        // The download could begin on mobile data after the handover.
+        if (!isWanted() || network.type === 'none' || network.isConnected === false) {
+          return false;
+        }
+        if (!isMetered(network)) {
+          return true;
+        }
+        answer ??= question(count === 1 ? 1 : 'batch');
+      }
+      return (await answer) && isWanted();
+    };
+  };
 }
 
 /** Puts videos in the iCloud queue, after a question when that costs them. False when nothing was asked for. */

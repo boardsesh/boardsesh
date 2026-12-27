@@ -28,7 +28,7 @@ const askLogs = vi.fn(async (about: readonly SendToPost[], _signal: AbortSignal)
 const mayFetch = vi.fn(async () => true);
 
 /** Hands them over the way Post does. Nothing of the screen is left after that. */
-function post(archive: Archive, sends: readonly SendToPost[]) {
+function post(archive: Archive, sends: readonly SendToPost[], waitForWifi = false) {
   let made = 0;
   const jobs = createPostJobs({
     makeId: () => `post-${(made += 1)}`,
@@ -38,7 +38,7 @@ function post(archive: Archive, sends: readonly SendToPost[]) {
     dropUncopied: () => {},
     session: () => 1,
   });
-  jobs.add(sendJobs({ archive, sends, generation: 1, mayFetch, askLogs, t }));
+  jobs.add(sendJobs({ archive, sends, generation: 1, fetchPermission: () => mayFetch, waitForWifi, askLogs, t }));
   const left = () =>
     jobs
       .views()
@@ -67,9 +67,9 @@ describe('sends they said yes to', () => {
     ]);
     await isDone();
     expect(left()).toEqual([]);
-    expect(phone.queue.mock.calls.map(([sent]) => [sent.id, sent.climb.uuid])).toEqual([
-      ['post-1', 'climb-a'],
-      ['post-2', 'climb-b'],
+    expect(phone.queue.mock.calls.map(([sent]) => [sent.id, sent.climb.uuid, sent.waitForWifi])).toEqual([
+      ['post-1', 'climb-a', false],
+      ['post-2', 'climb-b', false],
     ]);
     // Its file is held for as long as each is at work, and once more while it is cut.
     expect(letGo).toHaveBeenCalledTimes(4);
@@ -151,13 +151,16 @@ describe('sends they said yes to', () => {
     const { target } = choice('a').log;
     const settle = vi.fn(async () => ({ uuid: 'log-a', audience: 'public' as const, target }));
     phone.queue.mockRejectedValueOnce(new Error('disk'));
-    const { jobs, left, isDone } = post(batch.archive, [choice('a', { uuid: null, settle })]);
+    const { jobs, left, isDone } = post(batch.archive, [choice('a', { uuid: null, settle })], true);
     await isDone();
     expect(left()).toHaveLength(1);
     jobs.tryAgain('post-1');
     await isDone();
     expect(left()).toEqual([]);
     expect(settle).toHaveBeenCalledTimes(1);
-    expect(phone.queue.mock.lastCall?.[0]).toMatchObject({ logUuid: 'log-a' });
+    expect(phone.queue.mock.calls.map(([sent]) => [sent.logUuid, sent.waitForWifi])).toEqual([
+      ['log-a', true],
+      ['log-a', true],
+    ]);
   });
 });

@@ -58,6 +58,8 @@ export type NewPost = Partial<Pick<VideoPost, 'id'>> &
   Pick<VideoPost, 'climb' | 'boardUuid' | 'logUuid' | 'isBoundToLog' | 'edit' | 'clipMs' | 'isCut'> & {
     /** Check before taking a copy. Never persisted or sent to the server. */
     expectedOwner?: string;
+    /** Wait for Wi-Fi even when this upload alone is small. */
+    waitForWifi?: boolean;
     /** The picked video, wherever the picker put it, or the copy that was made of it. */
     uri: string;
   };

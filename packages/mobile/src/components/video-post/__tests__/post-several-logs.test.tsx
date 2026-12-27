@@ -60,7 +60,7 @@ describe('who can watch', () => {
       Object.assign(phone, { audiences: { 'log-a': 'public' }, gone: ['log-b'] });
     };
     expect(await question('Post 2')).toEqual(['Everyone can watch: Mountain a']);
-    expect(phone.confirm.mock.lastCall?.[0]).toMatchObject({ title: 'Post 1 video?' });
+    expect(phone.choose.mock.lastCall?.[0]).toMatchObject({ title: 'Post 1 video?' });
   });
 
   it('says on the pages at once that their logs are gone when that leaves nothing to ask', async () => {
@@ -70,7 +70,7 @@ describe('who can watch', () => {
     expect(problem()).toBeNull();
     await tap('Post 2');
     expect([page(), problem()]).toEqual(['Mountain b', LOG_CHANGED]);
-    expect([phone.confirm.mock.calls, phone.add.mock.calls]).toEqual([[], []]);
+    expect([phone.choose.mock.calls, phone.add.mock.calls]).toEqual([[], []]);
     phone.gone = ['log-a', 'log-b'];
     await now();
     // Another log settles it, and then the other one is next.
@@ -93,7 +93,7 @@ describe('who can watch', () => {
     await tap('Post');
     phone.focused = false;
     await now();
-    expect([isStopped, phone.confirm.mock.calls]).toEqual([true, []]);
+    expect([isStopped, phone.choose.mock.calls]).toEqual([true, []]);
   });
 
   it('can be asked for each video by itself, long after the screen has closed', async () => {
@@ -168,7 +168,7 @@ describe('the log of an approved video', () => {
     expect(page()).toBe('Mountain a');
     await tap('Next');
     await tap('Post 2');
-    expect(phone.confirm.mock.lastCall?.[0].message).toContain('Mountain a');
+    expect(phone.choose.mock.lastCall?.[0].message).toContain('Mountain a');
     expect(inQuestion().map(({ log }) => log.uuid)).toEqual(['log-a', 'log-b']);
   });
 
