@@ -124,13 +124,13 @@ describe('ticked sends of which some need a look', () => {
     expect(look()).toBe('Needs a crop.');
     await tap('Leave this one out');
     expect(look()).toBe('Check this is your send.');
-    expect(phone.queue).not.toHaveBeenCalled();
+    expect(phone.add).not.toHaveBeenCalled();
   });
 
   it('shows just the disputed send and can leave it out before confirming the rest', async () => {
     await open([send('a'), send('b', { checkFinishBeforePost: true }), send('f')]);
     expect([page(), look()]).toEqual(['Mountain b', 'Check this is your send.']);
-    expect(phone.queue).not.toHaveBeenCalled();
+    expect(phone.add).not.toHaveBeenCalled();
     await tap('Leave this one out');
     expect(ids()).toEqual(['a', 'f']);
   });
