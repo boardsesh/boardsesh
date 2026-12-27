@@ -58,6 +58,27 @@ class PairPlanTest {
     }
 
     @Test
+    fun `looks for another frame to start from only when a segment skips more than a second`() {
+        val skipping = side(listOf(PairSegment(0.0, 1.0, 0.0, 1.0), PairSegment(1.0, 1.0, 8.0, 9.0)))
+        // Decoders are fed a few frames ahead.
+        val jumps = (0 until 60).filter { isJump(it * 1_000_000L / 30 + 100_000, skipping.latestFrameUs(it / 30.0)) }
+        assertEquals((30 until 60).toList(), jumps)
+        assertFalse(isJump(readUs = 500_000, latestUs = 1_500_000))
+        assertTrue(isJump(readUs = 500_000, latestUs = 1_501_000))
+    }
+
+    @Test
+    fun `a frame on the way to a later one isn't drawn, and the last ones before it are`() {
+        val latest = 8_001_000L
+        assertTrue(isPassedBy(7_000_000, 7_033_333, latest))
+        // The next one is due too, but this near a decoder may still leave it out.
+        assertFalse(isPassedBy(7_966_667, 8_000_000, latest))
+        // This one stays up for a second and a half, or nobody knows yet what follows.
+        assertFalse(isPassedBy(7_000_000, 8_500_000, latest))
+        assertFalse(isPassedBy(7_000_000, null, latest))
+    }
+
+    @Test
     fun `there are 30 frames a second and never none`() {
         assertEquals(1, request(0.001).frames)
         assertEquals(60, request(2.0).frames)

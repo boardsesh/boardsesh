@@ -83,6 +83,16 @@ internal data class PairRequest(
     }
 }
 
+/** Whether to look for a frame to start from again, instead of decoding everything on the way. */
+internal fun isJump(readUs: Long, latestUs: Long): Boolean = latestUs - readUs > JUMP_US
+
+/**
+ * Whether a frame need not be drawn, because `followingUs`, which is in the decoder already, is due as well. Close to
+ * the goal all are drawn: should a decoder leave one out, then the one before it is there.
+ */
+internal fun isPassedBy(frameUs: Long, followingUs: Long?, latestUs: Long): Boolean =
+    followingUs != null && followingUs <= latestUs && latestUs - frameUs > PASSED_BY_US
+
 /** Exactly 30 a second: the times don't add up their own rounding. */
 internal fun pairFrameUs(frame: Int): Long = (frame * MICROS / PAIR_FRAMES_PER_SECOND).roundToLong()
 
@@ -162,6 +172,8 @@ internal fun shrinksALot(side: PairSide, keptWidth: Int, canvasWidth: Int): Bool
 internal val IN_PLACE = PairKeyframe(at = 0.0, opacity = 1.0, x = 0.0, y = 0.0, scale = 1.0, turn = 0.0)
 private const val MICROS = 1_000_000.0
 private const val FRAME_SLACK_US = 1_000L
+private const val JUMP_US = 1_000_000L
+private const val PASSED_BY_US = 100_000L
 private const val MOST_BITS_PER_SECOND = 8_000_000.0
 
 /** The times come from sums in JS, which can put the start of a segment a hair after the frame that is on it. */

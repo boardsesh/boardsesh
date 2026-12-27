@@ -22,10 +22,18 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import kotlin.concurrent.thread
 
-/** Slower, but no phone runs out of these. */
-internal val inSoftware = MediaCodecSelector { mimeType, secure, tunneling ->
-    MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling).filter { !it.hardwareAccelerated }
-}
+/** Those in software are slower, but no phone runs out of them. */
+internal fun phoneDecoders(context: Context, software: Boolean): Codec.DecoderFactory =
+    DefaultDecoderFactory.Builder(context)
+        .setEnableDecoderFallback(true)
+        .setMediaCodecSelector { mimeType, secure, tunneling ->
+            MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling)
+                .filter { !software || !it.hardwareAccelerated }
+        }
+        .build()
+
+/** A decoder is why an export failed, the one of this side. */
+private class SideFailed(val side: Int, override val cause: Exception) : Exception(cause)
 
 /**
  * Draws two videos into one. Not with media3's own compositor: that takes the frame of the second video that is
@@ -36,9 +44,10 @@ internal val inSoftware = MediaCodecSelector { mimeType, secure, tunneling ->
  */
 internal class PairComposer(
     private val context: Context,
+    private val decoderStallsAfterMs: Long = 10_000,
     /** The decoders of a side, given which side and whether it may only be software. */
-    private val decodersOf: (side: Int, software: Boolean) -> MediaCodecSelector =
-        { _, software -> if (software) inSoftware else MediaCodecSelector.DEFAULT },
+    private val decodersOf: (side: Int, software: Boolean) -> Codec.DecoderFactory =
+        { _, software -> phoneDecoders(context, software) },
 ) {
     /** Writes `output`. The caller removes that file when this throws, a cancel included. */
     suspend fun compose(request: PairRequest, output: File, onProgress: (Double) -> Unit): VideoCutResult {
@@ -58,12 +67,16 @@ internal class PairComposer(
         try {
             // Decodes every picture, so a broken one stops this before it starts.
             withContext(Dispatchers.IO) { request.layers.indices.forEach(painter::picture) }
-            try {
-                run(Export(request, sources, painter, output, software = false, report))
-            } catch (failure: ExportException) {
-                // Two at once were promised and then refused. The phone's processor can still do the second one.
-                if (failure.errorCode !in DECODER_FAILED) throw failure
-                run(Export(request, sources, painter, output, software = true, report))
+            val software = mutableSetOf<Int>()
+            while (true) {
+                try {
+                    run(Export(request, sources, painter, output, software.toSet(), report))
+                    break
+                } catch (failure: SideFailed) {
+                    // Two at once were promised and then refused. The phone's processor can still do this one, and
+                    // each side gets that chance once.
+                    if (!software.add(failure.side)) throw failure.cause
+                }
             }
         } finally {
             painter.close()
@@ -80,8 +93,10 @@ internal class PairComposer(
         thread(name = "video-pair") {
             try {
                 export.write()
+                export.dropWhenStopped()
                 finished.complete(Unit)
             } catch (failure: Throwable) {
+                export.dropWhenStopped()
                 finished.completeExceptionally(failure)
             }
         }
@@ -102,7 +117,7 @@ internal class PairComposer(
 
     private inner class Export(
         private val request: PairRequest, private val sources: List<Uri>, private val painter: LayerPainter,
-        private val output: File, private val software: Boolean, private val onProgress: (Double) -> Unit
+        private val output: File, private val software: Set<Int>, private val onProgress: (Double) -> Unit
     ) {
         @Volatile var isStopped = false
         @Volatile var lastBeat = System.nanoTime()
@@ -113,6 +128,20 @@ internal class PairComposer(
         private fun beat() {
             lastBeat = System.nanoTime()
             if (isStopped) throw cancelledError()
+        }
+
+        /** Nobody waits for it any more, and its file may have come after the caller deleted it. */
+        fun dropWhenStopped() {
+            if (isStopped) output.delete()
+        }
+
+        /** Says which side it was when a decoder is why this fails. */
+        private inline fun <Value> decoding(side: Int, decode: () -> Value): Value = try {
+            decode()
+        } catch (failure: ExportException) {
+            throw if (failure.errorCode in DECODER_FAILED) SideFailed(side, failure) else failure
+        } catch (failure: DecoderStalled) {
+            throw SideFailed(side, failure)
         }
 
         fun write() {
@@ -135,8 +164,11 @@ internal class PairComposer(
                 .releasedBy(PairCanvas::release)
             val keepers = request.sides.mapIndexed { index, side -> canvas.createKeeper(side, opened[index]) }
             val readers = keepers.mapIndexed { index, keeper ->
-                PairReader(opened[index], keeper.arriving, Handler(callbacks.looper), ::beat) { format, surface ->
-                    decoders(index).createForVideoDecoding(format, surface, false, null)
+                decoding(index) {
+                    val handler = Handler(callbacks.looper)
+                    PairReader(opened[index], keeper.arriving, handler, ::beat, decoderStallsAfterMs) { format, surface ->
+                        decodersOf(index, index in software).createForVideoDecoding(format, surface, false, null)
+                    }
                 }.releasedBy(PairReader::release)
             }
             val layers = if (request.layers.isEmpty()) null else Layers(canvas)
@@ -145,7 +177,8 @@ internal class PairComposer(
                 val time = frame / PAIR_FRAMES_PER_SECOND.toDouble()
                 readers.forEachIndexed { index, reader ->
                     val keeper = keepers[index]
-                    if (reader.advanceTo(request.sides[index].latestFrameUs(time), keeper.matrix)) keeper.keep()
+                    val latestUs = request.sides[index].latestFrameUs(time)
+                    if (decoding(index) { reader.advanceTo(latestUs, keeper.matrix) }) keeper.keep()
                 }
                 canvas.clear()
                 request.sides.forEachIndexed { index, side ->
@@ -162,11 +195,6 @@ internal class PairComposer(
             beat()
             writer.finish()
         }
-
-        private fun decoders(side: Int): Codec.DecoderFactory = DefaultDecoderFactory.Builder(context)
-            .setEnableDecoderFallback(true)
-            .setMediaCodecSelector(decodersOf(side, software && side == 1))
-            .build()
 
         /** All layers of a moment as one picture, painted again only when others are due. */
         private inner class Layers(private val canvas: PairCanvas) {

@@ -112,18 +112,30 @@ the climber can still save it.
 - Each side is a decoder that draws on a `SurfaceTexture`. A new frame is drawn once into a texture of at most 1920 on
   the long edge, upright, cropped and in its final colours. The next frame waits in the decoder. A hold draws the same
   texture again.
-- **The second decoder gets a second chance.** When the phone refuses it, or stops it halfway, all of it starts over
-  with that side decoded in software. Progress waits until it is past where it was.
+- **A part that skips more than a second ahead** goes on from the last key frame before its start. The frames between
+  that one and the goal are decoded and not drawn.
+- **Either side gets one second chance.** When the phone refuses its decoder, stops it halfway or gets nothing out of it
+  for 10 seconds, all of it starts over with that side decoded in software. So it starts over twice at most. Progress
+  waits until it is past where it was.
+- **A source that ends before `to` holds its last frame**, however much is missing. Only an MP4 whose index names frames
+  that aren't in the file counts as broken off, and is `ERR_SOURCE`.
 - **A phone that writes no upright video of this size** writes it on its side, with a quarter turn in the file. Media3
   does this for every upright cut.
 - H.264 High where the encoder has it. Media3 asks for Baseline on Android 7, and some encoders have nothing else.
-- Nothing waits for ever: 10 seconds without a frame from a codec is `ERR_CUT`, and so is a codec that doesn't come back
-  from a call within 20.
-- A phone without `GL_EXT_YUV_target` can't tone-map, so an HDR video is `ERR_CUT` there. A cut has the same limit.
+- Nothing waits for ever: 10 seconds without a frame in software as well is `ERR_CUT`, and so is a codec that doesn't
+  come back from a call within 20.
+- **`ERR_UNSUPPORTED`: this phone cannot export this video**, so there is no use in trying again. Either the video is HDR
+  and the phone has no `GL_EXT_YUV_target` to tone-map it with, or its encoder takes the size neither upright nor on its
+  side. Only `composePair` has it.
+- The shader for HDR is Media3's with a repair, in `boardsesh_pair_hdr_to_sdr_es3.glsl`. In HDR10 the original divides
+  by the green of a pixel, which is 0 in black and in red or blue gym light. A cut still has the original, because
+  Media3 loads it by itself. No real HDR10 video has been exported yet.
+- Videos are written in `video-cut-unfinished` in the cache, and move to `video-cut` when they are whole. The module
+  empties the first one when it starts, except for what is being written.
 - `saveVideo`: `MediaStore`, into Movies/Boardsesh. Only Android 9 and older ask for permission, and JS doesn't: the
   module asks.
 
-`PairPlanTest.kt` has the sums and runs in CI. `PairComposerTest.kt` runs real codecs and needs an emulator or a phone:
+`PairPlanTest.kt` has the sums and runs in CI. `PairComposerTest.kt` and `PairHdrTest.kt` need an emulator or a phone:
 `:…video-cut:connectedDebugAndroidTest`.
 
 ## Tests

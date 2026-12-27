@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.concurrent.thread
 import kotlin.coroutines.resume
 
 internal class FrameRecord : Record {
@@ -57,6 +58,11 @@ class VideoCutModule : Module() {
         Name("BoardseshVideoCut")
 
         Events("onCutProgress")
+
+        OnCreate {
+            val cache = appContext.reactContext?.cacheDir ?: return@OnCreate
+            thread(name = "video-cut-sweep") { runCatching { UnfinishedVideos.sweep(cache) } }
+        }
 
         // Synchronous, so a cut can be cancelled before its async call has started.
         Function("reserveCut") {
@@ -135,23 +141,23 @@ class VideoCutModule : Module() {
         val reserved = cuts[id] ?: throw cancelledError()
         val job = reserved.job
         val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-        val output = File(context.cacheDir, "video-cut/${UUID.randomUUID()}.mp4")
+        val output = UnfinishedVideos.start(context)
         try {
             val cut = withContext(job) {
-                output.parentFile?.mkdirs()
                 make(context, output, reserved) { fraction ->
                     sendEvent("onCutProgress", mapOf("id" to id, "fraction" to fraction))
                 }
             }
+            val whole = UnfinishedVideos.finish(context, output)
             return mapOf(
-                "uri" to Uri.fromFile(cut.file).toString(),
+                "uri" to Uri.fromFile(whole).toString(),
                 "seconds" to cut.clip.seconds,
                 "width" to cut.clip.width,
                 "height" to cut.clip.height,
-                "bytes" to cut.file.length(),
+                "bytes" to whole.length(),
             )
         } catch (failure: Throwable) {
-            output.delete()
+            UnfinishedVideos.drop(output)
             throw if (failure is CancellationException || job.isCancelled) cancelledError() else cutError(failure)
         } finally {
             cuts.remove(id)

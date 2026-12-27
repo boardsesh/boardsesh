@@ -6,23 +6,39 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.media.metrics.LogSessionId
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.opengl.EGL14
+import android.os.Handler
+import android.os.HandlerThread
+import android.view.Surface
 import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.util.GlUtil
+import androidx.media3.common.util.MediaFormatUtil
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.decoder.DecoderInputBuffer
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
-import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.muxer.BufferInfo
+import androidx.media3.muxer.FragmentedMp4Muxer
+import androidx.media3.transformer.Codec
+import androidx.media3.transformer.DefaultDecoderFactory
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.channels.Channels
 import kotlin.math.abs
 
 /**
@@ -163,7 +179,7 @@ class PairComposerTest {
         val asked = mutableListOf<Pair<Int, Boolean>>()
         val composer = PairComposer(context) { side, software ->
             asked += side to software
-            if (software) inSoftware else if (side == 1) refused else MediaCodecSelector.DEFAULT
+            if (!software && side == 1) refused else phoneDecoders(context, software)
         }
         val held = side(video, right, PairSegment(0.0, 0.8, 1.0, 1.0))
         val export = compose(request(0.8, side(video, left, *playHoldPlay), held), composer)
@@ -182,7 +198,7 @@ class PairComposerTest {
         }
     }
 
-    private val refused = MediaCodecSelector { mimeType, _, _ ->
+    private val refused = DefaultDecoderFactory.Builder(context).setMediaCodecSelector { mimeType, _, _ ->
         listOf(
             MediaCodecInfo.newInstance(
                 "no.such.decoder", mimeType, mimeType, /* capabilities= */ null, /* hardwareAccelerated= */ true,
@@ -190,6 +206,124 @@ class PairComposerTest {
                 /* forceSecure= */ false
             )
         )
+    }.build()
+
+    /** Gives `frames` frames and then nothing. */
+    private class Stalling(private val decoder: Codec, private var frames: Int) : Codec by decoder {
+        override fun getMaxPendingFrameCount() = decoder.maxPendingFrameCount
+        override fun getOutputBufferInfo() = if (frames > 0) decoder.outputBufferInfo else null
+        override fun releaseOutputBuffer(render: Boolean) = decoder.releaseOutputBuffer(render).also { frames-- }
+    }
+
+    private fun decodersThat(change: (Codec) -> Codec) = phoneDecoders(context, software = false).let { real ->
+        object : Codec.DecoderFactory by real {
+            override fun createForVideoDecoding(
+                format: Format, surface: Surface, toSdr: Boolean, session: LogSessionId?
+            ) = change(real.createForVideoDecoding(format, surface, toSdr, session))
+        }
+    }
+
+    @Test
+    fun eitherSideStartsOverInSoftwareOnceWhenItsDecoderStalls() {
+        val video = numbered()
+        val asked = mutableListOf<Pair<Int, Boolean>>()
+        // The first one stops halfway, and with that one replaced the second one does.
+        val composer = PairComposer(context, decoderStallsAfterMs = 3_000) { side, software ->
+            asked += side to software
+            if (software) phoneDecoders(context, true) else decodersThat { Stalling(it, frames = 10 + 8 * side) }
+        }
+        val other = side(video, right, PairSegment(0.0, 0.8, 0.0, 0.8))
+        val export = compose(request(0.8, side(video, left, *playHoldPlay), other), composer)
+        assertEquals(listOf(0 to false, 1 to false, 0 to true, 1 to false, 0 to true, 1 to true), asked)
+        assertEquals(shownThen, export.numbers(0, 180))
+        assertEquals((0 until 24).toList(), export.numbers(180, 360))
+
+        val hopeless = PairComposer(context, decoderStallsAfterMs = 200) { _, _ -> decodersThat { Stalling(it, 0) } }
+        assertThrows(DecoderStalled::class.java) { compose(request(0.8, other, other), hopeless) }
+    }
+
+    @Test
+    fun aPartThatSkipsAheadDecodesOnlyFromTheFrameBeforeIt() {
+        val video = numbered()
+        val skipping = side(video, left, PairSegment(0.0, 0.1, 0.0, 0.1), PairSegment(0.1, 0.2, 1.7, 1.9))
+        val export = compose(request(0.3, skipping, side(video, right, PairSegment(0.0, 0.3, 0.0, 0.3))))
+        assertEquals((listOf(0, 1, 2) + (51..56)).map { it % 32 }, export.numbers(0, 180))
+        assertEquals((0..8).toList(), export.numbers(180, 360))
+
+        var fed = 0
+        var drawn = 0
+        val display = GlUtil.getDefaultEglDisplay()
+        val gl = GlUtil.createEglContext(EGL14.EGL_NO_CONTEXT, display, 3, GlUtil.EGL_CONFIG_ATTRIBUTES_RGBA_8888)
+        GlUtil.createFocusedPlaceholderEglSurface(gl, display)
+        val callbacks = HandlerThread("frames").apply { start() }
+        val source = PairSource(context, Uri.fromFile(video), 0)
+        val reader = PairReader(
+            source, GlUtil.createExternalTexture(), Handler(callbacks.looper), beat = {}
+        ) { format, surface ->
+            val real = phoneDecoders(context, false).createForVideoDecoding(format, surface, false, null)
+            object : Codec by real {
+                override fun getMaxPendingFrameCount() = real.maxPendingFrameCount
+                override fun queueInputBuffer(buffer: DecoderInputBuffer) = real.queueInputBuffer(buffer).also { fed++ }
+                override fun releaseOutputBuffer(render: Boolean) {
+                    if (render) drawn++
+                    real.releaseOutputBuffer(render)
+                }
+            }
+        }
+        val matrix = FloatArray(16)
+        assertTrue(reader.advanceTo(1_000, matrix))
+        val before = fed
+        assertTrue(reader.advanceTo(1_901_000, matrix))
+        assertFalse(reader.advanceTo(1_901_000, matrix))
+        // A key frame every second. All of it is 60 frames, of which the last second is 30.
+        assertTrue("fed ${fed - before} after the first $before", fed - before <= 31 && before < 30)
+        assertTrue("drew $drawn", drawn in 2..6)
+        reader.release()
+        source.release()
+        callbacks.quitSafely()
+        GlUtil.destroyEglContext(display, gl)
+    }
+
+    /** The same samples in an MP4 of fragments, which doesn't say beforehand what is in it. */
+    private fun fragmented(video: File) = File(folder, "fragmented.mp4").also { file ->
+        val from = MediaExtractor().apply { setDataSource(video.path); selectTrack(0) }
+        file.outputStream().use { output ->
+            val muxer = FragmentedMp4Muxer.Builder(Channels.newChannel(output)).build()
+            val track = muxer.addTrack(MediaFormatUtil.createFormatFromMediaFormat(from.getTrackFormat(0)))
+            val buffer = ByteBuffer.allocateDirect(1 shl 20)
+            while (true) {
+                buffer.clear()
+                val size = from.readSampleData(buffer, 0)
+                if (size < 0) break
+                val isKey = from.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0
+                muxer.writeSampleData(
+                    track, buffer, BufferInfo(from.sampleTime, size, if (isKey) C.BUFFER_FLAG_KEY_FRAME else 0)
+                )
+                from.advance()
+            }
+            muxer.close()
+        }
+        from.release()
+    }
+
+    @Test
+    fun aVideoThatIsShorterThanAskedHoldsItsLastFrameAndABrokenOneIsRefused() {
+        val video = numbered()
+        val tooLong = PairSegment(0.0, 1.6, 1.8, 3.4)
+        val export = compose(request(1.6, side(video, left, tooLong), side(fragmented(video), right, tooLong)))
+        val wanted = (54..59).map { it % 32 } + List(42) { 59 % 32 }
+        assertEquals(wanted, export.numbers(0, 180))
+        assertEquals(wanted, export.numbers(180, 360))
+
+        val bytes = video.readBytes()
+        val index = String(bytes, Charsets.ISO_8859_1).indexOf("moov")
+        assertTrue("the index has to come first for this", index in 0 until bytes.size / 2)
+        val broken = File(folder, "broken.mp4").apply { writeBytes(bytes.copyOf(bytes.size / 2)) }
+        val all = PairSegment(0.0, 2.0, 0.0, 2.0)
+        val refused = assertThrows(VideoCutException::class.java) {
+            compose(request(2.0, side(video, left, all), side(broken, right, all)))
+        }
+        assertEquals("ERR_SOURCE", refused.code)
     }
 
     @Test

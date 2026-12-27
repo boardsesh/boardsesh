@@ -19,16 +19,28 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.decoder.DecoderInputBuffer
 import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.Extractor
+import androidx.media3.extractor.ExtractorOutput
+import androidx.media3.extractor.mp4.Mp4Extractor
 import androidx.media3.inspector.MediaExtractorCompat
 import androidx.media3.transformer.Codec
 import java.io.IOException
+import java.util.TreeSet
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
+import kotlin.math.max
 
 /** Opens a video as `cut` does, at the first frame that shows. Everything after that stays on the caller's thread. */
 internal class PairSource(context: Context, uri: Uri, firstUs: Long) {
     private val file = WatchedSource.Factory(DefaultDataSource.Factory(context))
-    private val extractor = MediaExtractorCompat(DefaultExtractorsFactory(), file)
+    private var hasFullIndex = false
+    private val extractor = MediaExtractorCompat(
+        { DefaultExtractorsFactory().createExtractors().map(::ChosenExtractor).toTypedArray() }, file
+    )
+    /** The times of what the decoder has and hasn't given back. */
+    private val decoding = TreeSet<Long>()
+    private var furthestUs = Long.MIN_VALUE
+    private var hasEnded = false
     val format: Format
     val isHdr: Boolean get() = ColorInfo.isTransferHdr(format.colorInfo)
 
@@ -58,21 +70,58 @@ internal class PairSource(context: Context, uri: Uri, firstUs: Long) {
                 buffer.data = null
                 buffer.setFlags(C.BUFFER_FLAG_END_OF_STREAM)
                 decoder.queueInputBuffer(buffer)
+                hasEnded = true
                 return true
             }
             extractor.readSampleData(checkNotNull(buffer.data), 0)
             buffer.timeUs = extractor.sampleTime
+            decoding.add(buffer.timeUs)
+            furthestUs = max(furthestUs, buffer.timeUs)
             decoder.queueInputBuffer(buffer)
             extractor.advance()
         }
         return hasFed
     }
 
-    /** The parser takes a file that was cut short for one that is over. Nothing asks a whole MP4 for more than it has. */
-    val breaksOff get() = file.reachedEnd
+    /** The next frame that comes out of the decoder after the one at `frameUs`, as far as it has been fed. */
+    fun followingUs(frameUs: Long): Long? {
+        decoding.headSet(frameUs, /* inclusive= */ true).clear()
+        return if (decoding.isEmpty()) null else decoding.first()
+    }
+
+    /** Leaves out what a jump passes: goes on with the last frame before `latestUs` that needs no other one. */
+    fun jumpTowards(latestUs: Long) {
+        if (hasEnded || furthestUs == Long.MIN_VALUE || !isJump(furthestUs, latestUs)) return
+        if (extractor.sampleTrackIndex < 0) return
+        val unreadUs = extractor.sampleTime
+        extractor.seekTo(latestUs, MediaExtractorCompat.SEEK_TO_PREVIOUS_SYNC)
+        if (extractor.sampleTime > furthestUs) return
+        // There is none, so back to where it was. The decoder must not get a frame twice.
+        while (extractor.sampleTrackIndex >= 0 && extractor.sampleTime != unreadUs) extractor.advance()
+    }
+
+    /**
+     * The parser takes a file that was cut short for one that is over. Nothing asks for more than there is of an MP4
+     * that says at its start or end where each frame lies. One in fragments, and any other kind, is read to its end.
+     */
+    val breaksOff get() = hasFullIndex && file.reachedEnd
+
+    private inner class ChosenExtractor(private val extractor: Extractor) : Extractor by extractor {
+        override fun init(output: ExtractorOutput) {
+            hasFullIndex = extractor.underlyingImplementation is Mp4Extractor
+            extractor.init(output)
+        }
+
+        // Kotlin's delegation skips default methods of a Java interface.
+        override fun getUnderlyingImplementation(): Extractor = extractor.underlyingImplementation
+        override fun getSniffFailureDetails() = extractor.sniffFailureDetails
+    }
 
     fun release() = extractor.release()
 }
+
+/** A decoder that gives nothing for so long will not come back. */
+internal class DecoderStalled(message: String) : IllegalStateException(message)
 
 /**
  * The frames of one side, forward only. The newest one that is due lies in a texture, and the next one waits in the
@@ -80,6 +129,8 @@ internal class PairSource(context: Context, uri: Uri, firstUs: Long) {
  */
 internal class PairReader(
     private val source: PairSource, texture: Int, callbacks: Handler, private val beat: () -> Unit,
+    /** For one frame. */
+    private val stalledMs: Long = STALLED_MS,
     createDecoder: (Format, Surface) -> Codec
 ) {
     private val arrived = Semaphore(0)
@@ -104,6 +155,7 @@ internal class PairReader(
      */
     fun advanceTo(latestUs: Long, matrix: FloatArray): Boolean {
         var hasMoved = false
+        source.jumpTowards(latestUs)
         while (true) {
             val nextUs = nextUs()
             if (nextUs == null) {
@@ -112,9 +164,16 @@ internal class PairReader(
                 break
             }
             if (nextUs > latestUs && shownUs != null) break
+            if (isPassedBy(nextUs, source.followingUs(nextUs), latestUs)) {
+                decoder.releaseOutputBuffer(false)
+                beat()
+                continue
+            }
             decoder.releaseOutputBuffer(true)
             // Each is taken in before the next one: a surface that is full drops frames on some phones.
-            check(arrived.tryAcquire(STALLED_MS, TimeUnit.MILLISECONDS)) { "A frame never came out of the decoder" }
+            if (!arrived.tryAcquire(stalledMs, TimeUnit.MILLISECONDS)) {
+                throw DecoderStalled("A frame never came out of the decoder")
+            }
             images.updateTexImage()
             shownUs = nextUs
             hasMoved = true
@@ -126,12 +185,12 @@ internal class PairReader(
 
     /** When the frame shows that waits in the decoder. null at the end. */
     private fun nextUs(): Long? {
-        val giveUpAt = System.nanoTime() + STALLED_MS * 1_000_000
+        val giveUpAt = System.nanoTime() + stalledMs * 1_000_000
         while (true) {
             decoder.outputBufferInfo?.let { return it.presentationTimeUs }
             if (decoder.isEnded) return null
             if (!source.feed(decoder, buffer)) Thread.sleep(1)
-            check(System.nanoTime() < giveUpAt) { "The decoder has stopped" }
+            if (System.nanoTime() > giveUpAt) throw DecoderStalled("The decoder has stopped")
         }
     }
 
@@ -142,7 +201,6 @@ internal class PairReader(
     }
 
     private companion object {
-        /** For one frame. A decoder that takes this long will not come back. */
         const val STALLED_MS = 10_000L
 
         /** A container's length can be a few frames more than there is. */

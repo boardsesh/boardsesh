@@ -173,9 +173,9 @@ internal class PairKeeper(context: Context, side: PairSide, source: PairSource, 
         GlUtil.checkGlError()
     }
 
-    private companion object {
+    internal companion object {
         /** The phone's own way from a decoder's colours to RGB, as in a cut. */
-        const val COPY = """#extension GL_OES_EGL_image_external : require
+        private const val COPY = """#extension GL_OES_EGL_image_external : require
 precision highp float;
 uniform samplerExternalOES uTexSampler;
 varying vec2 vTexSamplingCoord;
@@ -183,7 +183,7 @@ void main() {
   gl_FragColor = vec4(texture2D(uTexSampler, vTexSamplingCoord).rgb, 1.0);
 }
 """
-        const val COPY_CORNERS = """attribute vec4 aFramePosition;
+        private const val COPY_CORNERS = """attribute vec4 aFramePosition;
 uniform mat4 uTexTransformationMatrix;
 varying vec2 vTexSamplingCoord;
 void main() {
@@ -192,29 +192,32 @@ void main() {
 }
 """
 
-        fun copier() = GlProgram(COPY_CORNERS, COPY)
+        private fun copier() = GlProgram(COPY_CORNERS, COPY)
 
         // From media3's DefaultShaderProgram, which keeps them to itself.
-        val FROM_FULL_RANGE = floatArrayOf(1f, 1f, 1f, 0f, -0.1646f, 1.8814f, 1.4746f, -0.5714f, 0f)
-        val FROM_VIDEO_RANGE = floatArrayOf(1.1689f, 1.1689f, 1.1689f, 0f, -0.1881f, 2.1502f, 1.6853f, -0.653f, 0f)
+        private val FROM_FULL_RANGE = floatArrayOf(1f, 1f, 1f, 0f, -0.1646f, 1.8814f, 1.4746f, -0.5714f, 0f)
+        private val FROM_VIDEO_RANGE = floatArrayOf(1.1689f, 1.1689f, 1.1689f, 0f, -0.1881f, 2.1502f, 1.6853f, -0.653f, 0f)
 
-        /** The shader that tone-maps a cut, out of media3's own files, so an export has the colours of a cut. */
-        fun toneMapper(context: Context, colors: ColorInfo): GlProgram {
+        /** media3's own shader, which tone-maps a cut too, except for its answer where a colour has no green. */
+        const val HDR_TO_SDR = "shaders/boardsesh_pair_hdr_to_sdr_es3.glsl"
+
+        private fun toneMapper(context: Context, colors: ColorInfo): GlProgram {
             if (!GlUtil.isYuvTargetExtensionSupported()) {
-                throw VideoCutException("ERR_CUT", "The phone can't draw an HDR video in the colours of a normal one")
+                throw VideoCutException("ERR_UNSUPPORTED", "The phone can't draw an HDR video in the colours of a normal one")
             }
             return GlProgram(
                 context, "shaders/vertex_shader_transformation_es3.glsl",
-                "shaders/fragment_shader_transformation_external_yuv_es3.glsl"
-            ).apply {
-                val isFull = colors.colorRange == C.COLOR_RANGE_FULL
-                setFloatsUniform("uYuvToRgbColorTransform", if (isFull) FROM_FULL_RANGE else FROM_VIDEO_RANGE)
-                setFloatsUniform("uRgbMatrix", GlUtil.create4x4IdentityMatrix())
-                setFloatsUniform("uTransformationMatrix", GlUtil.create4x4IdentityMatrix())
-                setIntUniform("uInputColorTransfer", colors.colorTransfer)
-                setIntUniform("uApplyHdrToSdrToneMapping", GLES20.GL_TRUE)
-                setIntUniform("uOutputColorTransfer", C.COLOR_TRANSFER_GAMMA_2_2)
-            }
+                HDR_TO_SDR
+            ).also { setToneMapping(it, colors.colorRange == C.COLOR_RANGE_FULL, colors.colorTransfer) }
+        }
+
+        fun setToneMapping(program: GlProgram, isFullRange: Boolean, transfer: Int) {
+            program.setFloatsUniform("uYuvToRgbColorTransform", if (isFullRange) FROM_FULL_RANGE else FROM_VIDEO_RANGE)
+            program.setFloatsUniform("uRgbMatrix", GlUtil.create4x4IdentityMatrix())
+            program.setFloatsUniform("uTransformationMatrix", GlUtil.create4x4IdentityMatrix())
+            program.setIntUniform("uInputColorTransfer", transfer)
+            program.setIntUniform("uApplyHdrToSdrToneMapping", GLES20.GL_TRUE)
+            program.setIntUniform("uOutputColorTransfer", C.COLOR_TRANSFER_GAMMA_2_2)
         }
     }
 }

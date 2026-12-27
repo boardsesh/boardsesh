@@ -33,7 +33,7 @@ internal class PairWriter(context: Context, private val output: File, private va
         val upright = createEncoder(context, request.width, request.height)
         isTurned = upright == null && request.height > request.width
         encoder = upright ?: (if (isTurned) createEncoder(context, request.height, request.width) else null)
-            ?: throw VideoCutException("ERR_CUT", "The phone can't write a video of this size")
+            ?: throw VideoCutException("ERR_UNSUPPORTED", "The phone can't write a video of this size")
     }
 
     /** media3 takes the nearest size that the phone has. A comparison of another size is not what was asked. */
