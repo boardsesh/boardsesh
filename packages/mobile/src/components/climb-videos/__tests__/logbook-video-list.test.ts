@@ -199,6 +199,43 @@ describe('the next page of the logbook', () => {
     expect(list.now().rest).toBe('all');
   });
 
+  it('adds what the server names later on logs above the tapped one at the end, so nothing moves', () => {
+    phone.clips.set('mon', [saved('mon-try')]);
+    serverSays('tue', 'tue-post');
+    const list = tap([entry('sun'), entry('mon'), entry('tue')], 'tue');
+    expect([keys(list), list.start, list.now().rest]).toEqual([['attempt-mon-try', 'tue-post'], 1, 'coming']);
+    list.subscribe(() => {});
+    serverSays('mon', 'mon-post');
+    serverSays('sun', 'sun-post');
+    expect([keys(list), list.now().rest]).toEqual([['attempt-mon-try', 'tue-post', 'mon-post', 'sun-post'], 'all']);
+  });
+
+  it('finds the videos of repeats that the next page adds to a row that is there already', async () => {
+    serverSays('mon', 'mon-post');
+    serverSays('mon-again', 'again-post');
+    serverSays('tue', 'tue-post');
+    phone.clips.set('mon-again', [saved('again-try')]);
+    // With Combine repeats on, the logs of one row can be split over two pages.
+    const loadMore = async () => ({ rows: [entry('mon', 'mon-again'), entry('tue')], hasMore: false });
+    const list = tap([entry('mon')], 'mon', { loadMore, hasMore: true });
+    list.loadMore();
+    await soon();
+    expect([keys(list), list.now().rest]).toEqual([['mon-post', 'again-post', 'attempt-again-try', 'tue-post'], 'all']);
+  });
+
+  it('waits for the server on such a repeat as on any other log, and adds its posted video when it comes', async () => {
+    serverSays('mon', 'mon-post');
+    serverSays('tue', 'tue-post');
+    const loadMore = async () => ({ rows: [entry('mon', 'mon-again'), entry('tue')], hasMore: false });
+    const list = tap([entry('mon')], 'mon', { loadMore, hasMore: true });
+    list.loadMore();
+    await soon();
+    expect(keys(list)).toEqual(['mon-post']);
+    serverSays('mon-again', 'again-post');
+    await soon();
+    expect([keys(list), list.now().rest]).toEqual([['mon-post', 'again-post', 'tue-post'], 'all']);
+  });
+
   it('is not the same video twice when an attempt is there before its own post', async () => {
     vi.useFakeTimers();
     const rows = first();

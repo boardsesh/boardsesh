@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   archive,
@@ -193,6 +193,55 @@ describe('the page of an attempt', () => {
     await view.again();
     expect(closed).toHaveBeenCalled();
     expect(releases('one')).toEqual([1]);
+  });
+
+  it('closes once when the sign-out takes the library and the account away together', async () => {
+    const view = await openPlayer([has('one')]);
+    library.archive = Object.assign({}, archive(), { owner: 'kim' });
+    app.account = 2;
+    await view.again();
+    expect(closed).toHaveBeenCalledOnce();
+  });
+
+  it('closes once when the sign-out takes the library first and the account after it', async () => {
+    const view = await openPlayer([has('one')]);
+    library.archive = Object.assign({}, archive(), { owner: 'kim' });
+    await view.again();
+    app.account = 2;
+    await view.again();
+    expect(closed).toHaveBeenCalledOnce();
+  });
+});
+
+describe('leaving while it is deleted', () => {
+  /** They said yes, and the library is still at it. */
+  async function deleting() {
+    const view = await openPlayer([has('one')]);
+    await starts('one');
+    library.plan.mockResolvedValue([{ id: 'one', bytes: 1, isElsewhere: false, isLastCopy: true }]);
+    app.answers = [true];
+    let finish = () => {};
+    library.remove.mockImplementation(() => new Promise<void>((resolve) => void (finish = resolve)));
+    press('Delete from library');
+    await settled();
+    expect(library.remove).toHaveBeenCalledOnce();
+    return { view, finish: () => act(async () => finish()) };
+  }
+
+  it('closes once after ✕, and never the screen under the player', async () => {
+    const { view, finish } = await deleting();
+    press('Close');
+    expect(closed).toHaveBeenCalledOnce();
+    view.unmount();
+    await finish();
+    expect(closed).toHaveBeenCalledOnce();
+  });
+
+  it('closes nothing more after Back on Android', async () => {
+    const { view, finish } = await deleting();
+    view.unmount();
+    await finish();
+    expect(closed).not.toHaveBeenCalled();
   });
 });
 

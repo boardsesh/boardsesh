@@ -49,7 +49,7 @@ first page closes with a swipe down.
 **From the logbook** (`logbook-video-list.ts`), as days or as sessions, and from the thread of a log opened there:
 
 - **The list on screen decides**, with its filters and its order. Only its rows count, and a row without a video is not
-  in it. For a row with several logs, all of them are.
+  in it. For a row with several logs, all of them are, also those the next page adds to it.
 - **It runs on into the next logs of the logbook.** More are asked for with two videos to go, one request per end, by
   the same `loadMoreEntries` as the list itself.
 - **Private attempts play at once.** They are on the phone, so a log that has any goes in straight away.
@@ -57,7 +57,7 @@ first page closes with a swipe down.
   without a private attempt on this phone waits for it, and so do the logs after it. At the end of what is there the
   list waits up to 3 seconds, then goes on with what the phone has.
 - **What turns up later goes at the end**, so nothing moves under the finger. That is a posted video on a log whose
-  attempts are already in, or on a log the list stopped waiting for.
+  attempts are already in, on a log above the one they tapped, or on a log the list stopped waiting for.
 - **At most three pages of logs without a video**, or a climber who films once a year would load years of logs. Then the
   last page says "No videos in the next part of your logbook" and has **Keep looking**. When a page did not load, it
   has **Try again**.

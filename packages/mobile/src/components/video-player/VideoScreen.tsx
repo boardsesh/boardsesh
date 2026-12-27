@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
 import { VideoPostHost } from '../video-post/VideoPostHost';
@@ -15,7 +15,8 @@ const OwnVideosPager = lazy(() => import('./OwnVideosPager'));
 export type VideoScreenProps = { id: string | undefined; onClose: () => void };
 
 /** The videos posted here, from the one they tapped. What they are lives only as long as the app does, so an old link closes again. */
-export function VideoScreen({ id, onClose }: VideoScreenProps) {
+export function VideoScreen({ id, onClose: close }: VideoScreenProps) {
+  const onClose = useCloseOnce(close);
   const [toWatch] = useState(() => videoToWatch(id));
   const isGone = toWatch === null;
   useEffect(() => {
@@ -35,6 +36,20 @@ export function VideoScreen({ id, onClose }: VideoScreenProps) {
       <OpenVideos toWatch={toWatch} onClose={onClose} />
     </PlayerVisitContext>
   ) : null;
+}
+
+/**
+ * More than one thing can end the player at the same time: a sign-out takes the library and the account, and a delete
+ * can finish after ✕. Only the first closes it, or the screen under the player would go as well.
+ */
+function useCloseOnce(close: () => void): () => void {
+  const isClosed = useRef(false);
+  return useCallback(() => {
+    if (!isClosed.current) {
+      isClosed.current = true;
+      close();
+    }
+  }, [close]);
 }
 
 function OpenVideos({
