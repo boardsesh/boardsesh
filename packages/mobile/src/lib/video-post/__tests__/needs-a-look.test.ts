@@ -12,6 +12,7 @@ describe('whether a ticked send needs a look before it goes up', () => {
     ['nothing', {}, {}, []],
     ['a smaller upright video', { width: 720, height: 1280 }, {}, []],
     ['exactly a minute', { endMs: 60_000 }, {}, []],
+    ['an uncertain logged send', { checkFinishBeforePost: true }, {}, ['finish']],
     ['a minute out of a longer video', { startMs: 30_000, endMs: 90_000 }, {}, []],
     ['more than a minute', { endMs: 60_001 }, {}, ['long']],
     ['sideways', { width: 1920, height: 1080 }, {}, ['crop']],
@@ -24,9 +25,9 @@ describe('whether a ticked send needs a look before it goes up', () => {
     ['a phone that can’t say if it was edited', {}, { isChanged: null }, ['unsure']],
     [
       'all of it',
-      { width: 1, height: 1, endMs: 90_000 },
+      { width: 1, height: 1, endMs: 90_000, checkFinishBeforePost: true },
       { log: 'none', isChanged: true },
-      ['crop', 'long', 'changed', 'log'],
+      ['finish', 'crop', 'long', 'changed', 'log'],
     ],
   ])('%s', (_what, clip, facts, reasons) => {
     expect(needsALook({ ...UPRIGHT, ...clip }, { ...FINE, ...facts })).toEqual(reasons);

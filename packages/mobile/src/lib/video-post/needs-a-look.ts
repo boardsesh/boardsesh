@@ -9,7 +9,7 @@ import { SAME_DAY_MS, type ClimbLog } from './log-to-post';
  * Why a send can't be posted from its tick alone. `log`: none that is surely the one of this video. `unsure`: the
  * phone or the server couldn't say something that has to be known first.
  */
-export type LookReason = 'crop' | 'long' | 'changed' | 'log' | 'unsure';
+export type LookReason = 'finish' | 'crop' | 'long' | 'changed' | 'log' | 'unsure';
 
 /** `found` is the log of this video, `none` that there isn't one, and `unsure` that nobody could say. */
 export type LogFact = 'found' | 'none' | 'unsure';
@@ -21,16 +21,20 @@ export type SendFacts = {
 };
 
 /** What the video itself needs. The frame of the post is upright, and a crop they saved says which part fills it. */
-type Clip = Pick<Attempt, 'width' | 'height' | 'startMs' | 'endMs' | 'crop' | 'isResetByEdit'>;
+type Clip = Pick<
+  Attempt,
+  'width' | 'height' | 'startMs' | 'endMs' | 'crop' | 'isResetByEdit' | 'checkFinishBeforePost'
+>;
 
-/** Everything the climber has to see before this one goes up. Empty for one that is fine as it is. */
-export function needsALook(clip: Clip, { log, isChanged }: SendFacts): LookReason[] {
+/** Without the phone and log checks, give just the reasons known from the saved video. */
+export function needsALook(clip: Clip, facts?: SendFacts): LookReason[] {
   const needs: Record<LookReason, boolean> = {
+    finish: clip.checkFinishBeforePost === true,
     crop: clip.crop === undefined && isCropped({}, clip.width / clip.height),
     long: clip.endMs - clip.startMs > LONGEST_MS,
-    changed: isChanged === true || clip.isResetByEdit === true,
-    log: log === 'none',
-    unsure: log === 'unsure' || isChanged === null,
+    changed: facts?.isChanged === true || clip.isResetByEdit === true,
+    log: facts?.log === 'none',
+    unsure: facts?.log === 'unsure' || facts?.isChanged === null,
   };
   return (Object.keys(needs) as LookReason[]).filter((reason) => needs[reason]);
 }

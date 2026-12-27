@@ -49,6 +49,8 @@ export type Attempt = AttemptProject & {
   crop?: ClipCrop;
   /** An edit in their photos put the trim and the crop back to all of it, and they haven't looked at it since. */
   isResetByEdit?: true;
+  /** Show this take before bulk posting. Only the importing phone knows about the prompt. */
+  checkFinishBeforePost?: true;
   /** Plays without anything being fetched into Boardsesh. */
   local: boolean;
   /** Only for a video that stays in the phone's own library. */
@@ -126,7 +128,16 @@ export type ProjectUsage = ProjectKey & {
 };
 export type Clip = Omit<
   Attempt,
-  'local' | 'link' | 'libraryItem' | 'isKept' | 'isCopyOld' | 'version' | 'cloud' | 'canEvict' | 'transferPending'
+  | 'local'
+  | 'link'
+  | 'libraryItem'
+  | 'isKept'
+  | 'isCopyOld'
+  | 'version'
+  | 'cloud'
+  | 'canEvict'
+  | 'transferPending'
+  | 'checkFinishBeforePost'
 >;
 
 const bounded = (input: unknown): input is string =>

@@ -4,6 +4,19 @@ import { isNameless } from '../catalog';
 import { linkedBytes, readClip, type Attempt, type AttemptQuery } from '../types';
 
 describe('Private video index', () => {
+  it('opens a v1 library from before finish reminders without marking old videos', async () => {
+    const { catalog, db } = await testCatalog();
+    db.exec('DROP TRIGGER forget_post_finish_check; DROP TABLE post_finish_checks');
+    const clip = fixture({ outcome: 'send' });
+    await catalog.stage(clip);
+    await catalog.setState(clip.id, 'ready');
+    const original = db.prepare('SELECT payload,revision FROM clips').get();
+    await catalog.initialize('owner');
+    expect(await catalog.byIds([clip.id])).toEqual([{ ...clip, local: true, cloud: false }]);
+    expect(db.prepare('SELECT payload,revision FROM clips').get()).toEqual(original);
+    db.close();
+  });
+
   it('survives re-opening and rejects another owner and future schemas without resetting', async () => {
     const { db, catalog } = await testCatalog();
     const clip = fixture();

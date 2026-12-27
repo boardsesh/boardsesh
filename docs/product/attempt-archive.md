@@ -135,7 +135,7 @@ From **Continue** to the list there is one screen with one line on top, which is
 
 ### Reviewing likely sends on iPhone
 
-On a build with on-device ending detection, tap **Find the sends** after importing a batch. When every video has a label, the same button reads **Suggest trims**. The check is the same, and logged sends keep their label. For a single recording, tap **Scan video** in the player’s ⋯. The list shows progress and lets you stop or retry. The phone checks unanswered local videos one at a time. Leaving the list, stopping or backgrounding the app cancels the current check. Start again to continue during this review. Results live in memory for this archive only.
+On a build with on-device ending detection, tap **Find the sends** after importing a batch. When every video has a label, the same button reads **Suggest trims**. The check is the same, and logged sends keep their label. For a single recording, tap **Scan video** in the player’s ⋯. The list shows progress and lets you stop or retry. The phone checks unanswered local videos one at a time. Leaving the list, stopping or backgrounding the app cancels the current check. Start again to continue during this review. The scan and replay times stay in memory. Saving a logged send marked **Check the finish** also keeps a local reminder to look at the video before posting.
 
 Videos linked from Photos can use the same check and trim suggestions on iPhone. The scan only opens selected videos available on this phone. It never requests an iCloud download. If a video is in iCloud, **Get all** over the list brings it to the phone first. If the two players would use different timing, such as some slow-motion footage, review that video yourself.
 
@@ -228,7 +228,11 @@ Session videos appear in recording order. If the session has several takes of on
 
 When hosted videos and posting from the archive are enabled, **Post** on the saved screen posts the sends among the videos that were just saved, one for each climb. With several climbs it says how many, **Post 3**. Only local sends without a linked post are eligible, and only [full-screen portrait](../operations/hosted-beta.md#full-screen-portrait-only) ones on a build that can't crop.
 
-**A send only has a page when it needs a look.** `SendCheck` works out the log and the board of each ticked send with the same hook as the page (`use-place-to-post.tsx`), and `needs-a-look.ts` says why somebody has to see it:
+**Check this is your send.** A log tells you which climb you sent, but several videos can match it. If you saved a logged send with **Check the finish** still showing, Post opens that video before asking about the batch. You can watch it, leave it out of a batch or approve it. The private label and your log stay as they were.
+
+The importing phone keeps only the video ID in `post_finish_checks` in the private archive. It stays there across restarts until you explicitly mark the result or remove the video. It never enters personal sync or the upload. Other devices and videos saved before this change have no reminder. See the [logbook timing study](https://github.com/boardsesh/boardsesh-science/blob/7dc32b8e2f9666975ad14ce799e2c2ecd79a0d6a/evidence/beta-video-finish-detection/logged-sends.md) for the limits of matching.
+
+**A send only has a page when it needs a look.** `SendCheck` works out the log and the board of each ticked send with the same hook as the page (`use-place-to-post.tsx`). Alongside the finish reminder, `needs-a-look.ts` checks these reasons for opening the video.
 
 - it isn't 9:16 and has no saved crop;
 - the part they kept is longer than 60 seconds;

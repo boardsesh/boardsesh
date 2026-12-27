@@ -820,6 +820,7 @@
       "crop": "Needs a crop.",
       "long": "Over 60 seconds. Pick the part.",
       "changed": "Changed in Photos. Check it.",
+      "finish": "Check this is your send.",
       "log": "No matching log. Check where it goes.",
       "unsure": "We couldn’t check its log and board. Take a look."
     },

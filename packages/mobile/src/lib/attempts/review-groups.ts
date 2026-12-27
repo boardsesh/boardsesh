@@ -92,10 +92,14 @@ export function acceptedReadings(
   trims?: ReadonlyMap<string, VideoTrim>,
 ): ReadonlyMap<string, ReviewSave> {
   const accepted = new Map<string, ReviewSave>();
-  for (const { clip, project, outcome, isReady } of readings) {
+  for (const { clip, project, outcome, hint, isReady } of readings) {
     if (isReady) {
       const trim = trims?.get(clip.id);
       const save: ReviewSave = { project, outcome };
+      // A logged send can be right about the climb and wrong about which take to share.
+      if (outcome === 'send' && hint === 'check') {
+        save.checkFinishBeforePost = true;
+      }
       if (trim) {
         save.trim = trim;
         if (clip.link) {

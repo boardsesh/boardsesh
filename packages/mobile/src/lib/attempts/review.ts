@@ -41,7 +41,11 @@ export type ReviewClip = {
 
 export type ReviewPatch = Partial<Pick<ReviewClip, 'project' | 'outcome'>>;
 /** A trim is only applied when filing the accepted videos, never written to the inbox. */
-export type ReviewSave = ReviewPatch & { trim?: VideoTrim; trimRevision?: number };
+export type ReviewSave = ReviewPatch & {
+  trim?: VideoTrim;
+  trimRevision?: number;
+  checkFinishBeforePost?: true;
+};
 type ReviewRow = Omit<ReviewClip, 'project' | 'link' | 'version' | 'needsConfirmation'> & {
   isTurn?: number;
   project: string | null;
@@ -232,6 +236,9 @@ export async function fileReview(archive: Archive, id: string, accepted?: Review
   });
   await catalog.db.runAsync('DELETE FROM review WHERE id=?', [id]);
   await catalog.stage(attempt);
+  if (outcome === 'send' && accepted?.checkFinishBeforePost) {
+    await catalog.db.runAsync('INSERT INTO post_finish_checks(id) VALUES (?)', [id]);
+  }
   await catalog.setState(id, 'ready');
 }
 

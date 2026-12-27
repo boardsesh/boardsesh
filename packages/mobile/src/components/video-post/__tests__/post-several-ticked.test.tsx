@@ -117,6 +117,24 @@ describe('ticked sends that need no look', () => {
 });
 
 describe('ticked sends of which some need a look', () => {
+  it('keeps the finish reminder when an earlier take replaces the newest one', async () => {
+    const earlier = send('a', { checkFinishBeforePost: true });
+    const newest = send('b', { ...SIDEWAYS, climbUuid: 'a', tickUuid: 'log-a', recordedAt: 2 });
+    await open([earlier, newest]);
+    expect(look()).toBe('Needs a crop.');
+    await tap('Leave this one out');
+    expect(look()).toBe('Check this is your send.');
+    expect(phone.queue).not.toHaveBeenCalled();
+  });
+
+  it('shows just the disputed send and can leave it out before confirming the rest', async () => {
+    await open([send('a'), send('b', { checkFinishBeforePost: true }), send('f')]);
+    expect([page(), look()]).toEqual(['Mountain b', 'Check this is your send.']);
+    expect(phone.queue).not.toHaveBeenCalled();
+    await tap('Leave this one out');
+    expect(ids()).toEqual(['a', 'f']);
+  });
+
   it('names the board of each in the question, also of one without a page', async () => {
     phone.board = NAMED_BOARD;
     await open([send('a'), send('b', SIDEWAYS)]);

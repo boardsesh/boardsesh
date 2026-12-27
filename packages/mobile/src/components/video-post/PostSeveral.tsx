@@ -239,7 +239,7 @@ function Sends({ archive, surface, clips, waiting: stillChecking, onClose }: Sen
         isPosting={isAsking}
         problem={problemOf(page.id)}
         onward={goesOnTo ? { kind: 'forward', label: t('yours.next') } : { kind: 'send', label: postLabel }}
-        look={lookWords(reasonsOf(page.id))}
+        look={lookWords(reasonsOf(page))}
         hasChanges={hasChanges}
         onApprove={agree}
         onTakeBack={takeBack}

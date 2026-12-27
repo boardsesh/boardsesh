@@ -100,12 +100,14 @@ export type ClipRow = {
   version?: string | null;
   copyVersion?: string | null;
   foundName?: string | null;
+  checkFinishBeforePost?: number;
 };
 const sourceOf = (table: 'clips' | 'review', column: string) => `(SELECT ${column} FROM sources WHERE id=${table}.id)`;
 export const linkOf = (table: 'clips' | 'review') =>
   `${sourceOf(table, 'state')} AS link,${sourceOf(table, 'copy')} AS copy,
    ${sourceOf(table, 'version')} AS version,${sourceOf(table, 'copyVersion')} AS copyVersion`;
 export const fields = `payload,revision,state,digest,synced,${linkOf('clips')},${sourceOf('clips', 'link')} AS libraryLink,
+  EXISTS(SELECT 1 FROM post_finish_checks WHERE id=clips.id) AS checkFinishBeforePost,
   ${foundName('payload')}`;
 const visible = "state IN ('ready','remote','missing')";
 /** The latest first. Those without a recording time come after all the others, as while they are being sorted. */
@@ -186,6 +188,7 @@ export function parseRow(row: ClipRow): Attempt {
   return {
     ...clip,
     climbName: row.foundName ?? clip.climbName,
+    ...(row.checkFinishBeforePost && clip.outcome === 'send' ? { checkFinishBeforePost: true } : {}),
     ...source,
     ...(link && matchesPost(link, clip.id, source) ? { postId: link.postId } : {}),
     local: row.state === 'ready' && (!row.link || row.link === 'here' || row.copy === 'kept'),
@@ -228,6 +231,9 @@ export class Catalog {
     CREATE TABLE IF NOT EXISTS review_turns (id TEXT PRIMARY KEY NOT NULL);
     CREATE TRIGGER IF NOT EXISTS forget_review_turn AFTER DELETE ON review
       BEGIN DELETE FROM review_turns WHERE id=OLD.id; END;
+    CREATE TABLE IF NOT EXISTS post_finish_checks (id TEXT PRIMARY KEY NOT NULL);
+    CREATE TRIGGER IF NOT EXISTS forget_post_finish_check AFTER DELETE ON clips
+      BEGIN DELETE FROM post_finish_checks WHERE id=OLD.id; END;
     CREATE TRIGGER IF NOT EXISTS protect_review_movie BEFORE INSERT ON clips
       WHEN EXISTS(SELECT 1 FROM review WHERE id=lower(NEW.id))
       BEGIN SELECT RAISE(ABORT, 'Recording still in review'); END;
