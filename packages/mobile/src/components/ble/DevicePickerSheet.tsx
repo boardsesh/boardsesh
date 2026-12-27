@@ -473,7 +473,7 @@ export function DevicePickerSheet({
             </View>
           )}
 
-          {/* Above the tips, which can run past a medium detent. */}
+          {/* Above the tips or location hint, which can run past a medium detent. */}
           {browseForNow}
           {hints}
         </BottomSheetScrollView>
