@@ -304,11 +304,14 @@ export function reviewEnding(reading: EndingReading, durationMs: number): Ending
   const ordinary = !('setupStartMs' in reading || 'setupDurationMs' in reading);
   const trim =
     ranked && ordinary && reading.unavailable === undefined ? boundedTrim(reading, anchorMs, durationMs) : undefined;
-  if (score >= 0.5 && score < 0.8 && mirrorSupport === 1) {
-    return { loop, trim, priority: 'possible', needsConfirmation: true };
+  if (score >= 0.5 && score < 0.8) {
+    // An uncertain finish needs a choice even if the logbook suggests an attempt.
+    // A second view can change the review order, never the answer.
+    return mirrorSupport === 1
+      ? { loop, trim, priority: 'possible', needsConfirmation: true }
+      : { ...manual, loop, trim };
   }
-  const fallback = score >= 0.5 ? 'check' : 'replay';
-  return { loop, trim, priority: score >= 0.8 ? 'possible' : fallback };
+  return { loop, trim, priority: score >= 0.8 ? 'possible' : 'replay' };
 }
 
 /** A scan can withhold a suggestion for review. It can never supply a result. */
@@ -322,16 +325,16 @@ export function reconcileEndings(
   if (checked) {
     for (const { id } of pending) {
       const hint = checked.hints.get(id);
-      // A provisional first view can already rule out a send default during an interruption.
+      // An uncertain first view can block either default during an interruption.
       if (!checked.visited.has(id) && !hint) {
         continue;
       }
       const proposal = outcomes?.get(id);
       const likelySend = hint?.priority === 'possible';
-      // Neither a second view nor an earlier cut can confirm a matching log.
+      // Keep uncertain finishes, second views and earlier cuts out of the saved batch.
       if (hint?.needsConfirmation) {
         defaults.delete(id);
-        // Keep a review-only loop intact even when the log says send.
+        // Preserve the replay and any suggested trim while the result is open.
         if (hint.priority === 'check') {
           hints.set(id, hint);
           continue;

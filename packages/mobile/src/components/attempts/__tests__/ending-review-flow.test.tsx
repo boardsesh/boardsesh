@@ -214,6 +214,13 @@ it('plays an opening-only trim to the original end, then restores the whole vide
 });
 
 it.each([
+  {
+    kind: 'logged attempt',
+    response: { anchorMs: 9000, rank: 0.65 },
+    loop: [5.5, 10.5],
+    durationMs: 20_000,
+    logged: 'try',
+  },
   { kind: 'isolated bystander', response: { reviewOnlyStartMs: 12_250 }, loop: [12.25, 17.25], durationMs: 20_000 },
   {
     kind: 'possible earlier finish',
@@ -223,12 +230,12 @@ it.each([
   },
 ])(
   'restarts a $kind loop on automatic advance and strip navigation after watching the full recording',
-  async ({ response, loop, durationMs }) => {
+  async ({ response, loop, durationMs, logged = 'send' }) => {
     const project = { tickUuid: 'tick', climbUuid: 'climb', climbName: 'Slab' };
     const clips = ['normal', 'review'].map((id) => ({ id, filmedMs: 1, durationMs, project, outcome: null }));
     matches.mockReturnValue({
       matches: new Map(),
-      outcomes: new Map([['review', { outcome: 'send', source: 'log' }]]),
+      outcomes: new Map([['review', { outcome: logged, source: 'log' }]]),
       logs: new Map(),
       sends: [],
       recent: [],
@@ -268,7 +275,7 @@ it.each([
   },
 );
 
-it('previews the chosen cut after watching the finish, then keeps it through an explicit Send and Save', async () => {
+it.each([0.65, 0.92])('keeps the chosen cut through an explicit Send and Save at rank %s', async (rank) => {
   const id = 'long';
   const project = { tickUuid: 'tick', climbUuid: 'climb', climbName: 'Slab' };
   const clips = [id, 'short'].map((id) => ({ id, filmedMs: 1, durationMs: 45_000, project, outcome: null }));
@@ -282,7 +289,7 @@ it('previews the chosen cut after watching the finish, then keeps it through an 
     since: 1,
   });
   reviewEnding
-    .mockResolvedValueOnce({ anchorMs: 32_000, rank: 0.92, trimStartMs: 4000, trimEndMs: 36_000 })
+    .mockResolvedValueOnce({ anchorMs: 32_000, rank, trimStartMs: 4000, trimEndMs: 36_000 })
     .mockResolvedValueOnce({});
   const finishReview = vi.fn(async () => {});
   const updateReview = vi.fn(async () => {});
@@ -400,13 +407,13 @@ it('saves only ready results after a check and remembers the position in full-le
   );
 });
 
-it('keeps a logged send out of Save when the second view is interrupted', async () => {
+it.each(['try', 'send'])('keeps a logged %s out of Save when the second view is interrupted', async (outcome) => {
   const ids = ['ready', 'interrupted'];
   const clips = ids.map((id) => ({ id, filmedMs: 1, durationMs: 20_000, project: null, outcome: null }));
   const project = { tickUuid: 'tick', climbUuid: 'climb', climbName: 'Slab' };
   matches.mockReturnValue({
     matches: new Map(ids.map((id) => [id, { suggested: { project, tickAt: 2 } }])),
-    outcomes: new Map(ids.map((id) => [id, { outcome: 'send', source: 'log' }])),
+    outcomes: new Map(ids.map((id) => [id, { outcome: id === 'ready' ? 'send' : outcome, source: 'log' }])),
     logs: new Map(),
     sends: [],
     recent: [],
