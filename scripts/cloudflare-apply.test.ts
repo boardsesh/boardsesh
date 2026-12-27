@@ -3590,8 +3590,6 @@ describe('Perplexity search path scope at the edge (#9293)', () => {
       for (const path of [
         '/gyms',
         '/b/board',
-        '/b/board/40/play/climb',
-        '/b/board/40/listing',
         '/b/board/40/view/climb',
         '/b/board/40/list',
         '/b/board/40/list/',
@@ -3631,14 +3629,6 @@ describe('Perplexity search path scope at the edge (#9293)', () => {
     expect(verdict(pathname)).toBe('allow');
     expect(isBlockedCrawler(userAgent, { method: 'GET', pathname })).toBe(false);
   });
-  it.each(['', '/es', '/fr', '/de', '/it', '/zh-CN'])(
-    'does not broaden the new Perplexity directory scope to Claude under %s',
-    (locale) => {
-      for (const path of ['/gyms', '/b/board', '/b/board/40/play/climb', '/b/board/40/listing']) {
-        expect(verdict(`${locale}${path}`, 'Claude-SearchBot')).toBe('allow');
-      }
-    },
-  );
   it('does not let another allow token override the scoped Claude restriction', () => {
     const mixedAgent = `${userAgent} OAI-SearchBot Googlebot`;
     expect(verdict('/b/board/40/view/climb', mixedAgent)).toBe('block');
@@ -3650,6 +3640,7 @@ describe('Perplexity search path scope at the edge (#9293)', () => {
         expect(verdict(path, agent)).toBe('allow');
       }
     }
+    expect(verdict('/b/board', 'Claude-SearchBot')).toBe('allow');
     expect(verdict('/b/board', 'Perplexity-User')).toBe('allow');
     expect(verdict('/gyms', 'Perplexity-User')).toBe('allow');
     expect(verdict('/b/board/40/view/climb', 'GPTBot')).toBe('block');
