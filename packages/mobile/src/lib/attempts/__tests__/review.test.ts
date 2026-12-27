@@ -3,6 +3,7 @@ import { sendDraft } from '../../../components/video-post/send-draft';
 import { reelPlan } from '../../video-post/reel-plan';
 import { makeSmallerCopy } from '../../video-post/smaller-copy';
 import { acceptedReadings, readClips, reviewEnding } from '../review-groups';
+import { suggestOutcomes } from '../suggest-outcome';
 import { fixture, project, testCatalog } from './fixtures';
 
 const { files, disk } = vi.hoisted(() => ({
@@ -129,12 +130,36 @@ describe('Bulk import inbox', () => {
     expect(attempts.map(({ id }) => id)).toEqual(ids);
     expect(attempts[9]).toMatchObject({ outcome: 'send', attemptNumber: 10, tickUuid: 'local-tick' });
     expect(attempts[0]).toMatchObject({ outcome: 'try', attemptNumber: 1, recordedAt: when });
-    expect(await archive.filedSends()).toEqual(new Map([['local-tick', attempts[9].recordedAt]]));
+    expect(await archive.filedOutcomes()).toEqual(new Map([['local-tick', { send: attempts[9].recordedAt }]]));
     expect(files.size).toBe(11);
     expect(ids.map((id) => archive.uri(id))).toEqual(paths);
     expect(await pendingUploads(catalog)).toHaveLength(10);
     await expect(archive.discardReview(ids[0])).rejects.toThrow();
     expect(archive.uri(ids[0])).toBe(paths[0]);
+    await archive.close();
+  });
+
+  it('keeps a tied copy unanswered after saving only the attempt and reopening the inbox', async () => {
+    const { archive, catalog } = await phone();
+    const target = { ...project, tickUuid: 'tick' };
+    const original = await archive.importForReview({ ...video, recordedAt: when });
+    const edit = await archive.importForReview({ ...video, recordedAt: when, durationMs: 9000 });
+    await archive.updateReview([original.id, edit.id], { project: target });
+    await archive.updateReview([original.id], { outcome: 'try' });
+    await archive.finishReview([original.id]);
+    await catalog.initialize('owner');
+    await archive.recover();
+    const pending = await archive.reviewClips();
+    expect(pending.map(({ id }) => id)).toEqual([edit.id]);
+    const saved = await archive.filedOutcomes();
+    for (const status of ['send', 'flash'] as const) {
+      const logs = new Map([['tick', { status, at: when + 20_000 }]]);
+      const outcomes = suggestOutcomes(pending, new Map(), logs, saved);
+      expect(acceptedReadings(readClips(pending, new Map(), outcomes)).size).toBe(0);
+      expect(
+        suggestOutcomes([{ ...pending[0], filmedMs: when + 1 }], new Map(), logs, saved).get(edit.id)?.outcome,
+      ).toBe('send');
+    }
     await archive.close();
   });
 

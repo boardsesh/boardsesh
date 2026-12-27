@@ -32,7 +32,7 @@ const take = (id: string, filmedMs: number | null, patch: Partial<ReviewClip> = 
 });
 const read = (clips: ReviewClip[], status: TickStatus, predict?: OutcomePredictor, filed?: number) => {
   const logs = new Map([['tick', { at: 100, status }]]);
-  const sends = new Map(filed === undefined ? [] : [['tick', filed]]);
+  const sends = new Map(filed === undefined ? [] : [['tick', { send: filed }]]);
   return Object.fromEntries(
     [...suggestOutcomes(clips, new Map(), logs, sends, predict)].map(([id, { outcome }]) => [id, outcome]),
   );
@@ -72,6 +72,28 @@ describe('attempt or send from the logbook', () => {
 
   it('never calls an earlier video a failed try on a flash', () => {
     expect(read([take('a', 10), take('b', 50)], 'flash')).toEqual({ b: 'send' });
+  });
+
+  it('leaves every video tied for the latest start open, in either pick order', () => {
+    const clips = [take('earlier', 10), take('a', 100), take('b', 100), take('c', 100), take('later', 110)];
+    for (const order of [clips, clips.toReversed()]) {
+      expect(read(order, 'send')).toEqual({ earlier: 'try' });
+      expect(read(order, 'flash')).toEqual({});
+      expect(read(order, 'attempt')).toEqual({ earlier: 'try', a: 'try', b: 'try', c: 'try' });
+    }
+  });
+
+  it('does not pass a send to the other copy when a tied video is answered', () => {
+    for (const outcome of ['try', 'send'] as const) {
+      const clips = [take('answered', 90, { outcome }), take('other', 90)];
+      expect(read(clips, 'send')).toEqual({});
+    }
+  });
+
+  it('still picks a unique last start when only earlier videos tie', () => {
+    const clips = [take('a', 20), take('b', 20), take('last', 21)];
+    expect(read(clips, 'send')).toEqual({ a: 'try', b: 'try', last: 'send' });
+    expect(read(clips, 'flash')).toEqual({ last: 'send' });
   });
 
   it('keeps answers already given and never hands their send to another video', () => {

@@ -4,7 +4,7 @@ import type { Archive } from './archive';
 import { foundName, linkOf, type CatalogDb } from './catalog';
 import { isLinked, linkedAs } from './link-rows';
 import { VideoChanged } from './link-version';
-import { bringAlong, sessionItCameFrom } from './review-session';
+import { bringAlong, isUndated, sessionItCameFrom } from './review-session';
 import { matchesTrimSource, reviewSources } from './review-sources';
 import {
   linkedBytes,
@@ -125,12 +125,28 @@ export async function stageTurn(archive: Archive, clip: ReviewClip, turn: Review
   }
 }
 
-export async function filedSends(db: CatalogDb): Promise<ReadonlyMap<string, number>> {
-  const rows = await db.getAllAsync<{ tick: string; filmed: number }>(
-    'SELECT tick,MAX(filmed) AS filmed FROM clips WHERE sent=1 AND tick IS NOT NULL GROUP BY tick',
+export type FiledLog = { send?: number; attempts?: ReadonlySet<number> };
+
+/** Keep the latest send per log and only those attempt times that can tie a video still in review. */
+export async function filedOutcomes(db: CatalogDb): Promise<ReadonlyMap<string, FiledLog>> {
+  const rows = await db.getAllAsync<{ tick: string; filmed: number; sent: number }>(
+    `SELECT tick,filmed,sent FROM clips WHERE tick IS NOT NULL AND
+      (sent=1 OR (filmed IN (SELECT filmedMs FROM review WHERE ${visible} AND filmedMs IS NOT NULL)
+        AND NOT (${isUndated})))`,
     [],
   );
-  return new Map(rows.map(({ tick, filmed }) => [tick, filmed]));
+  const filed = new Map<string, { send?: number; attempts?: Set<number> }>();
+  for (const { tick, filmed, sent } of rows) {
+    const log = filed.get(tick) ?? {};
+    if (sent) {
+      log.send = Math.max(log.send ?? filmed, filmed);
+    } else {
+      log.attempts ??= new Set();
+      log.attempts.add(filmed);
+    }
+    filed.set(tick, log);
+  }
+  return filed;
 }
 
 export async function reviewClips(db: CatalogDb) {
