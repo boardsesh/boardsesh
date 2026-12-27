@@ -12,6 +12,11 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Split a long video into separate tries on iPhone. Check the breaks, choose your clips and keep the original. ([#9346](https://github.com/boardsesh/boardsesh/pull/9346))
+- Beta videos fill your screen, with floating buttons instead of a bar ([#9354](https://github.com/boardsesh/boardsesh/pull/9354))
+  Tap 1× for slow motion, frame steps and the loop
+  Drag sideways anywhere on a video to find the move
+  Want every speed on screen? Turn it on in Settings › Videos
 - Crop a video before you post it, even one you filmed sideways ([#9352](https://github.com/boardsesh/boardsesh/pull/9352))
 - Pick the climb for a video the same way everywhere, with the likeliest ones on top ([#9349](https://github.com/boardsesh/boardsesh/pull/9349))
   Log a send straight from its video in My attempts
@@ -28,6 +33,8 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Session and Profile now match the other tabs on Android, with one background from top to bottom ([#9110](https://github.com/boardsesh/boardsesh/pull/9110))
+- When a finish is unclear, choose Send or Attempt before saving. A nearby log can still suggest the climb. ([#9360](https://github.com/boardsesh/boardsesh/pull/9360))
 - Fixed an Android crash after leaving Home while your crew's feed was still loading ([#9104](https://github.com/boardsesh/boardsesh/pull/9104))
   Editing a workout on the Session tab responds faster
 - The Account menu no longer jumps down just after you open it ([#9115](https://github.com/boardsesh/boardsesh/pull/9115))

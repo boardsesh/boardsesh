@@ -1,6 +1,35 @@
 {
-  "generatedAt": "2026-12-27T03:38:30.598Z",
+  "generatedAt": "2026-12-27T04:55:51.437Z",
   "entries": [
+    {
+      "prNumber": 9110,
+      "category": "fixed",
+      "title": "Session and Profile now match the other tabs on Android, with one background from top to bottom",
+      "mergedAt": "2026-12-27T04:49:48Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9110"
+    },
+    {
+      "prNumber": 9360,
+      "category": "fixed",
+      "title": "When a finish is unclear, choose Send or Attempt before saving. A nearby log can still suggest the climb.",
+      "mergedAt": "2026-12-27T04:49:29Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9360"
+    },
+    {
+      "prNumber": 9346,
+      "category": "new",
+      "title": "Split a long video into separate tries on iPhone. Check the breaks, choose your clips and keep the original.",
+      "mergedAt": "2026-12-27T04:21:44Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9346"
+    },
+    {
+      "prNumber": 9354,
+      "category": "new",
+      "title": "Beta videos fill your screen, with floating buttons instead of a bar",
+      "mergedAt": "2026-12-27T04:21:22Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9354",
+      "body": "Tap 1× for slow motion, frame steps and the loop\nDrag sideways anywhere on a video to find the move\nWant every speed on screen? Turn it on in Settings › Videos"
+    },
     {
       "prNumber": 9352,
       "category": "new",
@@ -12651,6 +12680,17 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-27T02:36:46Z",
+      "sha": "649c714aed53b886398bebc06146fdc81a2d4e8c",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "5cccdf8baf468a305fb634279bc4c496977b649e"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-27T01:33:46Z",
