@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { deviceOnly, isWithinReach, type Attempt } from '../../lib/attempts/types';
+import { deviceOnly, isWithinReach, newestAttemptFirst, type Attempt } from '../../lib/attempts/types';
 
 /** In the order of the menu. A line goes between the groups. */
 const GROUPS = {
@@ -83,7 +83,7 @@ export function sendsToPost(clips: readonly Attempt[], isPostable: (clip: Attemp
   const newest = new Map<string, Attempt>();
   for (const clip of postable) {
     const before = newest.get(climbKey(clip));
-    if (!before || clip.recordedAt > before.recordedAt) {
+    if (!before || newestAttemptFirst(clip, before) < 0) {
       newest.set(climbKey(clip), clip);
     }
   }

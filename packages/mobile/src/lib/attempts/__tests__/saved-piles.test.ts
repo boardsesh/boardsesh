@@ -113,4 +113,16 @@ describe('the goes before a send', () => {
     const again = [film('one', 0), film('sent', 5, { outcome: 'send' }), film('lap', 20)];
     expect(goesBefore(again, project, at + 30 * minute).tries).toBe(2);
   });
+
+  it('never counts one that nobody knows the time of, and never calls the send a flash next to it', () => {
+    const undated = film('unknown', 50, { undated: { sessionId: null } });
+    expect(goesBefore([undated], project, at + hour)).toEqual({ tries: 1, isTried: true });
+    expect(goesBefore([undated, film('one', 40)], project, at + hour)).toEqual({ tries: 2, isTried: true });
+  });
+
+  it('knows nothing of the goes before a send without a time, beyond that there are other videos', () => {
+    const undated = film('sent', 50, { undated: { sessionId: null }, outcome: 'send' });
+    expect(goesBefore([undated], project, null)).toEqual({ tries: 1, isTried: false });
+    expect(goesBefore([undated, film('one', 40)], project, null)).toEqual({ tries: 1, isTried: true });
+  });
 });

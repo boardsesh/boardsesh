@@ -6,7 +6,7 @@ import { nowMs } from '../../lib/clock';
 import type { ClimbVideoBoard } from '../../lib/video-post/climb-video-requests';
 import { isBeingSaved } from '../../lib/video-post/log-to-post';
 import { spacing } from '../../theme/tokens';
-import { logTime, logWords } from '../climb-videos/log-words';
+import { logDay, logTime, logWords } from '../climb-videos/log-words';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { storyColors } from '../story-player/story-palette';
@@ -17,7 +17,10 @@ export type LogOnPost =
   | { kind: 'log'; log: LogbookEntry }
   /** One they came from, before the logbook has it. */
   | { kind: 'unseen' }
-  | { kind: 'new'; angle: number; climbedAt: string }
+  /** `climbedAt` is null while its day is not known, and `isDayOnly` when nobody knows the time. */
+  | { kind: 'new'; angle: number; climbedAt: string | null; isDayOnly?: boolean }
+  /** Theirs to say. Until then nobody knows who can watch. */
+  | { kind: 'which' }
   | { kind: 'waiting' }
   /** The same where the server can't pick, so they wait for the logbook, or make a new log. */
   | { kind: 'getting'; hasFailed: boolean };
@@ -45,12 +48,18 @@ function useLogOnPost(on: LogOnPost): { title: string; about: string; isSentence
         ? sentence(t('log.beingSaved'), title)
         : { title, about: when, isSentence: false };
     }
-    case 'new':
-      return {
-        title: t('log.newAt', { angle: on.angle }),
-        about: logTime(on.climbedAt, nowMs(), t, sessionT),
-        isSentence: false,
+    case 'new': {
+      const { angle, climbedAt, isDayOnly } = on;
+      const when = () => {
+        if (climbedAt === null) {
+          return '';
+        }
+        return isDayOnly ? logDay(climbedAt, nowMs(), sessionT) : logTime(climbedAt, nowMs(), t, sessionT);
       };
+      return { title: t('log.newAt', { angle }), about: when(), isSentence: false };
+    }
+    case 'which':
+      return sentence('', t('log.which'));
     case 'unseen':
       return sentence(t('log.cameFrom'));
     case 'waiting':
@@ -75,10 +84,12 @@ export function LogAndBoardRow({ on, audience, board, disabled = false, onPress 
       ...(isForEveryone ? [] : [whatOthersSee(picked, boardName, t) ?? t('place.unsure')]),
     ];
   };
-  const heading = `${title} · ${audience}`;
+  const heading = on.kind === 'which' ? title : `${title} · ${audience}`;
   const place = where();
   // Only names and times fit on one line with the board.
-  const lines = isSentence ? [about, place.join(' · ')].filter(Boolean) : [[about, ...place].join(' · ')];
+  const lines = (isSentence ? [about, place.join(' · ')] : [[about, ...place].filter(Boolean).join(' · ')]).filter(
+    Boolean,
+  );
   const content = (
     <View style={styles.words}>
       <Text variant="body" color={storyColors.label}>

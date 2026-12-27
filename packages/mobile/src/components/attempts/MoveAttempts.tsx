@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ReadClip } from '../../lib/attempts/review-groups';
-import { readProject, type Attempt, type AttemptProject } from '../../lib/attempts/types';
+import { filmedMsOf, readProject, type Attempt, type AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { useReviewMatches } from '../../lib/attempts/use-review-matches';
 import { AlwaysDark } from '../../providers/theme-provider';
@@ -15,7 +15,7 @@ import { ClimbOfRecordings } from './ClimbOfRecordings';
 
 type Props = {
   archive: Archive;
-  /** In the order they were filmed. */
+  /** In the order they were filmed, those that nobody knows the time of last. */
   clips: readonly Attempt[];
   busy: boolean;
   onMove: (project: AttemptProject) => void;
@@ -30,11 +30,18 @@ export function MoveAttempts({ archive, clips, busy, onMove, onClose }: Props) {
   const chosen = useMemo(
     () =>
       clips.map((attempt): ReadClip => {
-        const { id, recordedAt, undated, durationMs, width, height, bytes, outcome, local, link, version } = attempt;
+        const { id, recordedAt, durationMs, width, height, bytes, outcome, local, link, version } = attempt;
         const project = readProject(attempt);
         const media = { durationMs, width, height, bytes, link, version };
-        const filmedMs = undated ? null : recordedAt;
-        const clip = { id, filmedMs, addedAt: recordedAt, ...media, missing: !local, outcome, project };
+        const clip = {
+          id,
+          filmedMs: filmedMsOf(attempt),
+          addedAt: recordedAt,
+          ...media,
+          missing: !local,
+          outcome,
+          project,
+        };
         return { clip, project, outcome, hint: null, evidence: 'chosen', isReady: true };
       }),
     [clips],

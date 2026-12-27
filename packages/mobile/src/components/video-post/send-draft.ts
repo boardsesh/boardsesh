@@ -1,6 +1,6 @@
 import { defaultEdit, LONGEST_MS, type ClipCrop, type VideoEdit } from '@boardsesh/video-edit';
 import { markPublished } from '../../lib/attempts/published-attempt';
-import type { Attempt } from '../../lib/attempts/types';
+import { filmedMsOf, type Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import type { LinkedSend } from '../../lib/video-post/open-linked-send';
 import type { VideoDraft } from './open-post-video';
@@ -37,7 +37,7 @@ export function sendDraft(
   attempt: Attempt,
   uri: string,
 ): VideoDraft & { archive: NonNullable<VideoDraft['archive']> } {
-  const { durationMs, width, height, bytes, recordedAt } = attempt;
+  const { durationMs, width, height, bytes, undated } = attempt;
   const saveCrop = async (kept: ClipCrop | null) => {
     // Picked on this video. After an edit in their photos it says nothing.
     if (!lent.linked || (await lent.linked.isSame())) {
@@ -62,7 +62,8 @@ export function sendDraft(
     target: sendTarget(attempt),
     video: { uri, seconds: durationMs / 1000, width, height, bytes },
     bytes,
-    filmedMs: recordedAt,
+    filmedMs: filmedMsOf(attempt),
+    ...(undated && { undated }),
     archive: lent,
   };
 }

@@ -7,8 +7,13 @@ import type { PlaceToPost } from '../use-place-to-post';
 
 // Whether a ticked send can go up without its page, for everything the log, the board and the phone can say.
 
-const { phone } = vi.hoisted(() => ({ phone: { place: {} as unknown } }));
-vi.mock('../use-place-to-post', () => ({ usePlaceToPost: () => phone.place }));
+const { phone } = vi.hoisted(() => ({ phone: { place: {} as unknown, draft: null as unknown } }));
+vi.mock('../use-place-to-post', () => ({
+  usePlaceToPost: (draft: unknown) => {
+    phone.draft = draft;
+    return phone.place;
+  },
+}));
 
 import { climbLog } from '../../../dev/fixtures/climb-logs';
 import { NAMED_BOARD } from '../../../dev/fixtures/videos';
@@ -103,6 +108,20 @@ describe('a ticked send', () => {
   ])('needs a look for %s', async (_what, changes, patch, reasons) => {
     await check(changes, patch);
     expect(answer()).toEqual({ reasons });
+  });
+
+  it('without a filming time goes on no log by itself, not even on the one of the day it came in', async () => {
+    const undated = { sessionId: 'evening' };
+    await check({ log: { on: { kind: 'which' }, isWaiting: true } }, { tickUuid: null, undated });
+    expect(phone.draft).toMatchObject({ filmedMs: null, undated });
+    expect(answer()).toEqual({ reasons: ['log'] });
+    cleanup();
+    await check({}, { tickUuid: null, undated });
+    expect(answer()).toEqual({ reasons: ['log'] });
+    cleanup();
+    // The one it is on is no guess.
+    await check({}, { undated });
+    expect(answer()).toMatchObject({ place: { log: { uuid: 'newest' } } });
   });
 
   it.each([

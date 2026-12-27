@@ -37,7 +37,8 @@ export type PostMarker = Pick<PostView, 'id' | 'climb' | 'logUuid' | 'edit' | 'c
 /** Field by field, so that nothing new on an attempt or a log is written down without a thought. */
 function savedAttempt(attempt: Attempt): SavedSend['attempt'] {
   const { id, boardName, climbUuid, climbName, layoutId, angle, isMirror, sessionId, tickUuid } = attempt;
-  const { recordedAt, attemptNumber, outcome, durationMs, width, height, bytes, startMs, endMs, coverMs } = attempt;
+  const { recordedAt, undated, attemptNumber, outcome, durationMs, width, height, bytes, startMs, endMs, coverMs } =
+    attempt;
   const { crop, isResetByEdit, local, link, isKept, isCopyOld, version, cloud, postId } = attempt;
   return {
     id,
@@ -62,6 +63,7 @@ function savedAttempt(attempt: Attempt): SavedSend['attempt'] {
     local,
     cloud,
     postId,
+    ...(undated && { undated }),
     ...(crop && { crop }),
     ...(isResetByEdit && { isResetByEdit }),
     ...(link && { link }),

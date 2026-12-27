@@ -137,7 +137,8 @@ function matching(query: AttemptQuery) {
     params.push(angle);
   }
   if (until !== undefined) {
-    where.push('filmed<?');
+    // One that nobody knows the time of may be from before.
+    where.push(`(filmed<? OR ${isUndated})`);
     params.push(until);
   }
   if (outcome !== undefined) {

@@ -51,6 +51,8 @@ describe('whether a log is surely the one of a video', () => {
     ['a try of that day', filed, climbLog('mine', 2, { is_ascent: false }), [], 'none'],
     ['the send at another angle', { ...filed, angle: 45 }, log, [], 'none'],
     ['the send the other way round', { ...filed, isMirror: true }, log, [], 'none'],
+    ['the send of the day an undated one came in', { ...filed, undated: { sessionId: null } }, log, [], 'none'],
+    ['the one an undated one is on', { ...filed, undated: { sessionId: null }, tickUuid: 'mine' }, log, [], 'found'],
   ])('%s', (_what, clip, found, others, fact) => {
     expect(logFact(clip, found, found ? [found, ...others] : others)).toBe(fact);
   });

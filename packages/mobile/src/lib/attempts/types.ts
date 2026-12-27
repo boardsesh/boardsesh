@@ -67,6 +67,16 @@ export type Attempt = AttemptProject & {
   postId: string | null;
 };
 
+/** When it was filmed, or null when nobody knows. For anything that a filming time decides. */
+export const filmedMsOf = ({ recordedAt, undated }: Pick<Attempt, 'recordedAt' | 'undated'>): number | null =>
+  undated ? null : recordedAt;
+/** The newest first. Those that nobody knows the time of come after all others, the last that came in first. */
+export const newestAttemptFirst = (left: Attempt, right: Attempt): number =>
+  Number(!!left.undated) - Number(!!right.undated) || right.recordedAt - left.recordedAt;
+/** In the order they were filmed. Those that nobody knows the time of come last here too. */
+export const oldestAttemptFirst = (left: Attempt, right: Attempt): number =>
+  Number(!!left.undated) - Number(!!right.undated) || left.recordedAt - right.recordedAt;
+
 export type AttemptEdit = Partial<
   Pick<
     Attempt,

@@ -151,6 +151,16 @@ describe('Post', () => {
       expect([sends.map(({ id }) => id), isNewestOnly]).toEqual([['newer', 'c'], true]);
     }
   });
+  it('takes one with a time before one that only came in last', () => {
+    const known = send('known', { recordedAt: 1 });
+    const unknown = send('unknown', { recordedAt: 9, undated: { sessionId: null } });
+    for (const pair of [
+      [known, unknown],
+      [unknown, known],
+    ]) {
+      expect(sendsToPost(pair, isPostable).sends.map(({ id }) => id)).toEqual(['known']);
+    }
+  });
   it('takes all of them when each has its own climb', () => {
     const { sends, isNewestOnly } = sendsToPost([send('a'), send('c', { climbUuid: 'other' })], isPostable);
     expect([sends.length, isNewestOnly]).toEqual([2, false]);

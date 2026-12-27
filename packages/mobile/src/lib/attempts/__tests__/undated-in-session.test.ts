@@ -135,6 +135,18 @@ it('lists it after the ones with a time, on every page', async () => {
   expect([await page(0), await page(1), await page(2)]).toEqual([[late], [early], [unknown]]);
 });
 
+it('may have been a go before any send, whichever moment is asked about', async () => {
+  const { archive, bringIn, save } = await phone();
+  const unknown = await bringIn();
+  const early = await bringIn(start);
+  for (const id of [unknown, early, await bringIn(start + hour)]) {
+    await save(id);
+  }
+  const { boardName, climbUuid } = project;
+  const before = await archive.catalog.list({ boardName, climbUuid, until: start + 1 });
+  expect(before.map(({ id }) => id)).toEqual([early, unknown]);
+});
+
 it('takes the parts cut from it along', async () => {
   const { archive, seenIn, bringIn, save } = await phone();
   const originalId = await bringIn(undefined, 'evening');

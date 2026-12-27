@@ -5,7 +5,7 @@ import { getDatabaseHandle } from '../../db';
 import { useDeferredSheetData } from '../../hooks/use-deferred-sheet-data';
 import { useLocalClimbTicks } from '../../hooks/use-local-climb-ticks';
 import { attachmentSession } from '../../lib/attempts/attachment-session';
-import type { Attempt, AttemptProject } from '../../lib/attempts/types';
+import { filmedMsOf, newestAttemptFirst, type Attempt, type AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { isBeingSaved } from '../../lib/video-post/log-to-post';
 import { useClimbLogs } from '../climb-videos/use-climb-logs';
@@ -38,7 +38,7 @@ const NO_CLIMB: AttemptProject = {
   tickUuid: null,
   sessionId: null,
 };
-type NewLog = { project: AttemptProject; at: number; clips: readonly Attempt[] };
+type NewLog = { project: AttemptProject; at: number | null; sessionId: string | null; clips: readonly Attempt[] };
 
 /** The one value that all of them have, or undefined when they differ. */
 const shared = <Value,>(values: readonly Value[]): Value | undefined =>
@@ -115,12 +115,16 @@ export function useAttemptLog({ archive, project: selectedOn, selected, run, bus
     if (isMixed) {
       return;
     }
-    const newest = clips.reduce((last, clip) => (clip.recordedAt > last.recordedAt ? clip : last));
-    const filmed = clips.find(({ outcome }) => outcome === 'send') ?? newest;
+    // The day comes from a video that says it. When none does, it is the day of the session they were imported for.
+    const dated = clips.filter(({ undated }) => !undated);
+    const known = dated.length > 0 ? dated : clips;
+    const filmed = known.find(({ outcome }) => outcome === 'send') ?? [...known].sort(newestAttemptFirst)[0];
+    const importedFor = shared(known.map(({ undated }) => undated?.sessionId ?? null)) ?? null;
     const { layoutId } = filmed;
     wanted.current = {
       project: { ...project, layoutId, angle, isMirror, tickUuid: null, sessionId: null },
-      at: filmed.recordedAt,
+      at: filmedMsOf(filmed),
+      sessionId: importedFor,
       clips,
     };
     close();
@@ -174,7 +178,7 @@ export function useAttemptLog({ archive, project: selectedOn, selected, run, bus
             archive={archive}
             project={logging.project}
             at={logging.at}
-            sessionId={null}
+            sessionId={logging.sessionId}
             onShown={() => setLogShown(true)}
             onSaving={() => {}}
             onLogged={(tickUuid) => {

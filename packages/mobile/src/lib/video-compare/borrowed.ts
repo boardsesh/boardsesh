@@ -1,19 +1,22 @@
 import type { Side } from '@boardsesh/video-compare';
 import { isSameVideo, readVersion } from '../attempts/link-version';
-import type { Attempt } from '../attempts/types';
+import { filmedMsOf, type Attempt } from '../attempts/types';
 import { CENTRED_CROP, type ComparedVideo, type Comparison } from './comparison';
 import { SAME_LENGTH_MEASURED_AGAIN, type PickedVideo } from './new-comparison';
 
 /** An attempt as a video to compare. The library keeps the file, so there is none for Compare to take over. */
-export const borrowed = ({ id, recordedAt, startMs, endMs, width, height, bytes, version }: Attempt) => ({
-  uri: '',
-  attempt: { id, startMs, ...(version === undefined ? {} : { version }) },
-  seconds: (endMs - startMs) / 1000,
-  width,
-  height,
-  bytes,
-  filmedMs: recordedAt,
-});
+export const borrowed = (attempt: Attempt) => {
+  const { id, startMs, endMs, width, height, bytes, version } = attempt;
+  return {
+    uri: '',
+    attempt: { id, startMs, ...(version === undefined ? {} : { version }) },
+    seconds: (endMs - startMs) / 1000,
+    width,
+    height,
+    bytes,
+    filmedMs: filmedMsOf(attempt),
+  };
+};
 
 /**
  * What we filmed goes to their photos unedited. Without a version from before, it was changed since when the phone

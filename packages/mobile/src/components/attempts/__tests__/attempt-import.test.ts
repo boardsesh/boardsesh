@@ -156,3 +156,10 @@ it('stores one that is here already again only where nobody looks for it', async
   expect(await saveTake(archive, project, 'photo', { onRepeat })).not.toBeNull();
   expect(archive.findRecording).toHaveBeenCalledOnce();
 });
+
+it('leaves the time open of a video that doesn’t say it, unless the camera here made it', async () => {
+  picker.inspect.mockResolvedValue({ ...measured, filmedMs: null });
+  await saveTake(archive, project, 'photo');
+  await saveTake(archive, project, 'camera', { started: 70 });
+  expect(archive.importVideo.mock.calls.map(([, { recordedAt }]) => recordedAt)).toEqual([undefined, 70]);
+});

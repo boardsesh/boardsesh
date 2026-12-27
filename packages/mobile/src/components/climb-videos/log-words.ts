@@ -14,18 +14,22 @@ export type LogWords = {
   when: string;
 };
 
-/** "Today, 6:42 PM" */
-export function logTime(climbedAt: string, nowMs: number, t: TFunction<'video'>, sessionT: TFunction<'session'>) {
-  const at = parseTickTime(climbedAt);
-  const dayKey = at.format('YYYY-MM-DD');
+/** "Today" */
+export function logDay(climbedAt: string, nowMs: number, sessionT: TFunction<'session'>) {
+  const dayKey = parseTickTime(climbedAt).format('YYYY-MM-DD');
   const { todayKey, yesterdayKey } = ledgerDayKeys(nowMs);
   const named: Record<string, string> = {
     [todayKey]: sessionT('mobile.logbook.dayToday'),
     [yesterdayKey]: sessionT('mobile.logbook.dayYesterday'),
   };
+  return named[dayKey] ?? formatLedgerDate(dayKey, todayKey);
+}
+
+/** "Today, 6:42 PM" */
+export function logTime(climbedAt: string, nowMs: number, t: TFunction<'video'>, sessionT: TFunction<'session'>) {
   return t('log.when', {
-    day: named[dayKey] ?? formatLedgerDate(dayKey, todayKey),
-    time: getCachedDateTimeFormat(undefined, TIME_OF_DAY).format(at.toDate()),
+    day: logDay(climbedAt, nowMs, sessionT),
+    time: getCachedDateTimeFormat(undefined, TIME_OF_DAY).format(parseTickTime(climbedAt).toDate()),
   });
 }
 
