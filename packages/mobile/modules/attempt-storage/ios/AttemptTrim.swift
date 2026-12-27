@@ -217,15 +217,15 @@ nonisolated enum AttemptTrim {
     for index in ending.indices.dropFirst() {
       let frame = ending[index]
       let previous = ending[index - 1]
-      guard let reach = Reach(frame), reach.paired,
-        frame.t - previous.t <= 0.2,
-        let prior = Reach(previous), prior.paired, abs(prior.hip - reach.hip) <= 0.04,
+      guard let reach = Reach(frame), frame.t - previous.t <= 0.2,
+        let prior = Reach(previous), abs(prior.hip - reach.hip) <= 0.04,
         dropsFromWall(ending[index...], hip: reach.hip)
       else { continue }
-      // Check for a second fall even if it came from lower on the wall.
+      // One hand can rule out a unique fall even lower on the wall.
+      // Only two consecutive paired reaches can select a replacement.
       if let firstDrop, frame.t - firstDrop > 1 { return proposal }
       if firstDrop == nil { firstDrop = frame.t }
-      if drop == nil, reach.hip <= highest + 0.04 { drop = frame.t }
+      if drop == nil, prior.paired, reach.paired, reach.hip <= highest + 0.04 { drop = frame.t }
     }
     guard let drop, let start = pullOn(reaches.filter { $0.time <= drop }, release: drop),
       visibleThroughout(ending, from: start.time, until: drop) else { return proposal }

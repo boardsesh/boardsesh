@@ -241,7 +241,8 @@ enum AttemptTrimTests {
             precondition(AttemptTrim.checkReplay(existing, ending: frames) == existing)
         }
         for change in ["no hip drop", "hands high", "alternating", "bystander", "gap",
-                       "second drop", "lower second drop", "separate visits"] {
+                       "second drop", "lower second drop", "one hand on second drop",
+                       "one hand on first drop", "separate visits"] {
             let altered = frames.map { sample -> PoseFrame in
                 let t = sample.t
                 if change == "bystander" && t == 4 {
@@ -250,10 +251,14 @@ enum AttemptTrimTests {
                 if change == "second drop" && (8.0..<10).contains(t) {
                     return frame(t, start: 8, drop: 9.25)
                 }
-                if change == "lower second drop" && (8.0..<10).contains(t) {
+                if change == "one hand on first drop" && (5.5..<8).contains(t) {
+                    return PoseFrame(t: t, people: 1, left: sample.left, right: nil, torso: sample.torso)
+                }
+                if ["lower second drop", "one hand on second drop"].contains(change) && (8.0..<10).contains(t) {
                     let hip = t > 9.25 ? 0.72 : 0.78 - 0.26 * (t - 8) / 1.25
                     let hand = t > 9.25 ? 0.75 : hip - 0.15
-                    return PoseFrame(t: t, people: 1, left: [0.4, hand, 1],
+                    let left = change == "lower second drop" ? [0.4, hand, 1] : nil
+                    return PoseFrame(t: t, people: 1, left: left,
                                      right: [0.6, hand, 1], torso: [0.5, hip, 1])
                 }
                 if change == "separate visits" && (4.0..<5.75).contains(t) {
