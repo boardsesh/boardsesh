@@ -76,7 +76,7 @@ export type MoreNavRow = {
   value?: string;
   /**
    * Android only: `'below'` puts the value under the label, for text of any
-   * length (a gym's name) that would squeeze the label. Default `'trailing'`.
+   * length (a gym's or setter's name) that would squeeze the label. Default `'trailing'`.
    */
   valuePlacement?: 'trailing' | 'below';
   /**
