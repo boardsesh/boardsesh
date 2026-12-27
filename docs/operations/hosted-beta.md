@@ -930,7 +930,7 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
 
 The cards and the player are drawn without a server in `VideoCards.stories.tsx` and
 `VideoScreen.stories.tsx`: `vp run mobile:ios-shots -- --story video-cards--posting` and
-`--story video-screen--expired`. `video-screen--slow`, `--paused`, `--attempt-send` and `--long-names` are the ones
+`--story video-screen--expired`. `video-screen--slow`, `--paused`, `--climb` and `--long-names` are the ones
 to look at after a change to the page.
 
 ### The picture on a log
