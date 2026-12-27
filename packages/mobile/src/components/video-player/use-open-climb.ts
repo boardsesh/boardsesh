@@ -22,7 +22,10 @@ import type { VideoClimb } from './use-video-climb';
 type OpenClimbOptions = {
   /** Null where this phone doesn't know enough about the climb to open it. */
   known: VideoClimb | null;
-  /** The climb's own drawer opened the video, and handed the climb over. */
+  /**
+   * The climb's own drawer opened the video, and handed the climb over. A list of their own videos says so itself
+   * (`OwnToWatch.isFromClimb`), for a posted video and an attempt alike.
+   */
   isFromClimb: boolean;
   /** Hears that they went to the climb. */
   look: Pick<WatchLook, 'did'>;
@@ -42,6 +45,10 @@ function whatIsUnder(rootState: unknown): { page: string | undefined; videos: nu
   const at = below.findLastIndex((name) => name !== 'video');
   return { page: below[at], videos: below.length - 1 - at, hasPlayer: below.includes('play') };
 }
+
+/** Their own videos of one climb, opened from that climb's own drawer. */
+const isOwnFromClimb = ({ toWatch }: PlayerVisit): boolean =>
+  toWatch !== null && 'own' in toWatch && toWatch.isFromClimb === true;
 
 /** The video in front, and the climb whose videos they swipe through, for a video that opens from the drawer. */
 function videoInFront({ toWatch, pager }: PlayerVisit): VideoUnder {
@@ -85,7 +92,7 @@ export function useOpenClimb({ known, isFromClimb, look, dismiss }: OpenClimbOpt
       page === 'play'
         ? readRoutePlayerSnapshot()?.climbUuid === climb.uuid
         : // A drawer beside a list is not a page and doesn't say what it shows, but it was that climb when it opened this.
-          isFromClimb && hasPane;
+          (isFromClimb || isOwnFromClimb(visit)) && hasPane;
     if (!isUnder && !(await drawerOpensClimb(climb, board, isBoardVisible))) {
       void tell(t('player.climbNotOpened'));
       return;

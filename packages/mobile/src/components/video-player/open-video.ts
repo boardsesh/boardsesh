@@ -57,7 +57,11 @@ export type VideoToWatch = {
 };
 
 /** The climber's own videos, posted and private, from their own logs or from Your videos. */
-export type OwnToWatch = { own: OwnVideoList } & Pick<VideoToWatch, 'leaveClimb' | 'startsAt'>;
+export type OwnToWatch = {
+  own: OwnVideoList;
+  /** From the climb's own drawer, so every video in it is of that climb. Left out everywhere else. */
+  isFromClimb?: true;
+} & Pick<VideoToWatch, 'leaveClimb' | 'startsAt'>;
 
 // In memory, because a route's address is written to logs and to analytics, and has no room for this.
 const videos = new Map<string, VideoToWatch | OwnToWatch>();

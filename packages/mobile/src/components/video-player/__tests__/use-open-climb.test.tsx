@@ -66,6 +66,7 @@ import { forgetWayBack, isWayBackKept, takeWayBack, videoUnder } from '../../../
 import { PLAYER_DISMISS_CEILING_MS } from '../../../lib/player-dismiss-timing';
 import { registerRoutePlayer } from '../../play-drawer/route-player-handoff';
 import { openVideo, videoToWatch } from '../open-video';
+import { fixedVideos } from '../own-videos';
 import { PlayerVisitContext, type PagerNow, type PlayerVisit } from '../player-visit';
 import { useOpenClimb } from '../use-open-climb';
 import type { VideoClimb } from '../use-video-climb';
@@ -222,6 +223,21 @@ describe('with a drawer under the video', () => {
     phone.done = [];
     // From the feed nobody knows what that drawer shows.
     await tap();
+    expect(phone.done).toEqual([WENT, CLOSE, opened(KILTER)]);
+  });
+
+  it.each([
+    ['beside the list of a tablet', { usesDetailPane: true }],
+    ['of an open iPhone Duo', { isPhoneSplit: true }],
+  ])('only closes their own videos that the drawer %s opened, posted or not', async (_where, how) => {
+    Object.assign(phone, how);
+    const own = fixedVideos('alex', []);
+    const fromDrawer: PlayerVisit = { toWatch: { own, isFromClimb: true }, pager: { current: null } };
+    await tap(KILTER, { visit: fromDrawer });
+    expect(phone.done).toEqual([WENT, CLOSE]);
+    phone.done = [];
+    // From the logbook it is anybody's guess.
+    await tap(KILTER, { visit: { toWatch: { own }, pager: { current: null } } });
     expect(phone.done).toEqual([WENT, CLOSE, opened(KILTER)]);
   });
 });

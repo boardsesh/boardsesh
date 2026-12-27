@@ -140,8 +140,9 @@ export const PagedVideo = memo(function PagedVideo({
   const isLive = stage.kind === 'live';
   const counts = isLive && !isMine && !review && !isForWork;
   const isFocused = useIsFocused();
-  // Under another screen, such as the climb's drawer, it doesn't play, so the look ends there.
-  const look = useWatchLook({ videoId: id, generation, isActive: isActive && isFocused, counts });
+  // Under another screen, such as the climb's drawer, it has no player and counts nothing. The look waits there,
+  // so one viewing is one look, and still ends in the background or when the page goes.
+  const look = useWatchLook({ videoId: id, generation, isActive, counts });
   const mayPlay = limits !== null;
   const source = useWatchSource(video, mayPlay && !isGone, askForLinks);
   const onNews = useCallback((news: VideoNews) => tellPager(number - 1, news), [tellPager, number]);

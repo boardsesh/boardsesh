@@ -194,6 +194,7 @@ export const PagedAttempt = memo(function PagedAttempt({
   );
   const known = useVideoClimb(climb, NO_CLIMB, true);
   const line = climbLine({ ...climb, difficulty: known?.climb.difficulty ?? null }, formatGrade, t);
+  // Only the list knows whether the climb's own drawer opened it, and it says so itself.
   const openClimb = useOpenClimb({ known, isFromClimb: false, look: NO_LOOK, dismiss });
 
   const edit = useCallback(() => setEditing(true), []);

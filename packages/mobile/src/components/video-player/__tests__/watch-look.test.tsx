@@ -2,6 +2,7 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { allowAnalytics, app } from './fake-app';
+import { finger } from './fake-gestures';
 import { list } from './fake-list';
 import { settled, startOver } from './watching';
 
@@ -121,17 +122,47 @@ describe('a look', () => {
     expect(looks()).toHaveLength(1);
   });
 
-  it('ends under another screen, such as the drawer of its climb, and counts nothing there', async () => {
-    const { rerender, unmount } = await open();
-    await starts(0);
-    runs(0, 2);
-    app.focused = false;
-    rerender(<VideoScreen id={videos[0].id} onClose={() => {}} />);
-    await settled();
-    expect(looks().map(({ watchedMs }) => watchedMs)).toEqual([2000]);
-    runs(0, 3);
-    unmount();
-    expect(looks().map(({ watchedMs }) => watchedMs)).toEqual([2000]);
+  describe('under another screen, such as the drawer of its climb', () => {
+    const covers = async (view: Awaited<ReturnType<typeof open>>, isCovered: boolean) => {
+      app.focused = !isCovered;
+      view.rerender(<VideoScreen id={videos[0].id} onClose={() => {}} />);
+      await settled();
+    };
+
+    it('waits, counts nothing there, and goes on as the same look once they are back', async () => {
+      const view = await open();
+      await starts(0);
+      runs(0, 2);
+      await covers(view, true);
+      runs(0, 3);
+      expect(looks()).toEqual([]);
+      await covers(view, false);
+      await starts(0);
+      // Back from there it is paused, until they tap.
+      finger.taps();
+      await settled();
+      runs(0, 1);
+      view.unmount();
+      expect(looks().map(({ watchedMs }) => watchedMs)).toEqual([3000]);
+    });
+
+    it('still ends in the background, and sends at once', async () => {
+      const view = await open();
+      await starts(0);
+      runs(0, 2);
+      await covers(view, true);
+      goes('background');
+      expect([looks().map(({ watchedMs }) => watchedMs), app.flushes]).toEqual([[2000], 1]);
+    });
+
+    it('still ends when the video goes while it is covered', async () => {
+      const view = await open();
+      await starts(0);
+      runs(0, 2);
+      await covers(view, true);
+      view.unmount();
+      expect(looks().map(({ watchedMs }) => watchedMs)).toEqual([2000]);
+    });
   });
 
   it('counts each time the video starts over', async () => {

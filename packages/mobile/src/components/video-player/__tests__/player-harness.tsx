@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { vi } from 'vitest';
 import type { Climb } from '@boardsesh/shared-schema';
 import type { InstagramScreenProps } from '../../video-editor/InstagramScreen';
@@ -40,9 +40,16 @@ vi.mock('expo-router', () => ({
   useIsFocused: () => app.focused,
 }));
 vi.mock('expo-sharing', () => ({ shareAsync: async (uri: string) => void app.shared.push(uri) }));
-vi.mock('posthog-react-native', () => ({
-  PostHogMaskView: ({ children }: { children?: ReactNode }) => <div data-testid="masked">{children}</div>,
-}));
+vi.mock('posthog-react-native', async () => {
+  const { Box } = await import('../../video-post/__tests__/fake-native');
+  return {
+    PostHogMaskView: ({ children, style }: Pick<ComponentProps<typeof Box>, 'children' | 'style'>) => (
+      <Box testID="masked" style={style}>
+        {children}
+      </Box>
+    ),
+  };
+});
 vi.mock('@tanstack/react-query', () => {
   const client = {
     invalidateQueries: async ({ queryKey }: { queryKey: string[] }) => void app.refreshed.push(queryKey[0]),
