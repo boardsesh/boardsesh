@@ -20,6 +20,7 @@ it.skipIf(process.platform !== 'darwin')(
       const sources = [
         'AttemptFiles',
         'AttemptEnding',
+        'AttemptFall',
         'AttemptTrim',
         'AttemptTurns',
         'WideFinish',
@@ -27,6 +28,7 @@ it.skipIf(process.platform !== 'darwin')(
         'SendRanker',
         'EndingScanner',
         'FinishMemory',
+        'tests/AttemptFallTests',
         'tests/AttemptTrimTests',
         'tests/AttemptTurnsTests',
         'tests/LongRecordingTests',
