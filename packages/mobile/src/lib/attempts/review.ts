@@ -28,6 +28,8 @@ export type ReviewClip = {
   version?: string;
   /** Opaque for this review. Changes on relink even if the movies have identical dimensions and length. */
   sourceRevision?: number;
+  /** Originals and separate turns need the climber's own answer, even after reopening the inbox. */
+  needsConfirmation?: true;
   durationMs: number;
   width: number;
   height: number;
@@ -39,7 +41,8 @@ export type ReviewClip = {
 export type ReviewPatch = Partial<Pick<ReviewClip, 'project' | 'outcome'>>;
 /** A trim is only applied when filing the accepted videos, never written to the inbox. */
 export type ReviewSave = ReviewPatch & { trim?: VideoTrim; trimRevision?: number };
-type ReviewRow = Omit<ReviewClip, 'project' | 'link' | 'version'> & {
+type ReviewRow = Omit<ReviewClip, 'project' | 'link' | 'version' | 'needsConfirmation'> & {
+  isTurn?: number;
   project: string | null;
   link?: LinkState | null;
   copy?: string | null;
@@ -70,6 +73,9 @@ function checked(clip: ReviewClip): ReviewClip {
 function decode(row: ReviewRow): ReviewClip {
   const { link, copy, version, ...stored } = row;
   const clip = checked({ ...stored, project: row.project === null ? null : JSON.parse(row.project) });
+  if (row.isTurn) {
+    clip.needsConfirmation = true;
+  }
   return link
     ? {
         ...clip,
@@ -93,6 +99,28 @@ export async function stageReview(db: CatalogDb, clip: ReviewClip) {
   ]);
 }
 
+export type ReviewTurn = { originalId: string; matchesOriginal: () => Promise<boolean>; signal: AbortSignal };
+
+/** Journal both markers with the new row. Recovery can make the movie visible without another UI visit. */
+export async function stageTurn(archive: Archive, clip: ReviewClip, turn: ReviewTurn) {
+  const db = archive.catalog.db;
+  const staged = await archive.transaction(async () => {
+    if (!(await turn.matchesOriginal())) {
+      return false;
+    }
+    archive.assertCurrent();
+    if (turn.signal.aborted) {
+      throw new Error('Import cancelled');
+    }
+    await stageReview(db, clip);
+    await db.runAsync('INSERT OR IGNORE INTO review_turns(id) VALUES (?),(?)', [turn.originalId, clip.id]);
+    return true;
+  });
+  if (!staged) {
+    throw new VideoChanged();
+  }
+}
+
 export async function filedSends(db: CatalogDb): Promise<ReadonlyMap<string, number>> {
   const rows = await db.getAllAsync<{ tick: string; filmed: number }>(
     'SELECT tick,MAX(filmed) AS filmed FROM clips WHERE sent=1 AND tick IS NOT NULL GROUP BY tick',
@@ -103,7 +131,9 @@ export async function filedSends(db: CatalogDb): Promise<ReadonlyMap<string, num
 
 export async function reviewClips(db: CatalogDb) {
   const rows = await db.getAllAsync<ReviewRow>(
-    `SELECT ${columns},${linkOf('review')},(SELECT link FROM sources WHERE id=review.id) AS libraryLink FROM review WHERE ${visible} ORDER BY filmedMs IS NULL,filmedMs,addedAt,rowid`,
+    `SELECT ${columns},${linkOf('review')},(SELECT link FROM sources WHERE id=review.id) AS libraryLink,
+      EXISTS(SELECT 1 FROM review_turns WHERE id=review.id) AS isTurn
+     FROM review WHERE ${visible} ORDER BY filmedMs IS NULL,filmedMs,addedAt,rowid`,
     [],
   );
   const revision = reviewSources(db, rows);

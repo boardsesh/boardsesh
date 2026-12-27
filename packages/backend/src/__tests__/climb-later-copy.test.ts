@@ -18,14 +18,15 @@ import {
   unsave,
 } from './climb-later-fixtures';
 
-// Migration 0411 (real DB): the climbs saved before Climb later became the
-// climber's favourites are copied into them, once or as often as it is run.
+// Migrations 0411 and 0412 (real DB): the climbs saved before Climb later became
+// the climber's favourites are copied into them, and once more after the deploy.
 
-const COPY_SQL = readFileSync(
-  new URL('../../../db/drizzle/0411_climb_later_to_favorites.sql', import.meta.url),
-  'utf8',
-);
-const runCopy = () => db.execute(sql.raw(COPY_SQL));
+const readMigration = (name: string) =>
+  readFileSync(new URL(`../../../db/drizzle/${name}.sql`, import.meta.url), 'utf8');
+const FIRST_COPY = readMigration('0411_climb_later_to_favorites');
+const COPY_AFTER_DEPLOY = readMigration('0412_climb_later_copy_after_deploy');
+const runCopy = () => db.execute(sql.raw(FIRST_COPY));
+const runCopyAgain = () => db.execute(sql.raw(COPY_AFTER_DEPLOY));
 
 const MONDAY = '2026-03-02T10:00:00.000Z';
 const TUESDAY = '2026-03-03T10:00:00.120Z';
@@ -68,17 +69,23 @@ describe('run again', () => {
 
   it('changes nothing', async () => {
     const before = await db.execute(sql`SELECT * FROM user_favorites WHERE user_id = ${OWNER} ORDER BY id`);
-    await runCopy();
+    await runCopyAgain();
     expect(await db.execute(sql`SELECT * FROM user_favorites WHERE user_id = ${OWNER} ORDER BY id`)).toEqual(before);
+  });
+
+  it('adds what the old server saved after the first copy', async () => {
+    await oldStoreSave({ climbUuid: 'cl-d', angle: 30, savedAt: TUESDAY });
+    await runCopyAgain();
+    expect(await storedFavorites()).toEqual(['kilter:cl-a:0', 'kilter:cl-b:0', 'kilter:cl-c:0', 'kilter:cl-d:30']);
   });
 
   it('never brings back a climb taken off since, one by one or by a clear', async () => {
     await unsave({ climbUuid: 'cl-a' });
-    await runCopy();
+    await runCopyAgain();
     expect(await storedFavorites()).toEqual(['kilter:cl-b:0', 'kilter:cl-c:0']);
 
     await clearList('ALL', (await preview()).savedBefore!);
-    await runCopy();
+    await runCopyAgain();
     expect(await storedFavorites()).toEqual([]);
   });
 });

@@ -41,7 +41,8 @@ export function readClips(
   return clips.map((clip) => {
     const suggested = matches.get(clip.id)?.suggested;
     const project = clip.project ?? suggested?.project ?? null;
-    const outcome = clip.outcome ?? outcomes.get(clip.id)?.outcome ?? null;
+    // One logbook tick cannot answer for everyone in a shared recording.
+    const outcome = clip.outcome ?? (clip.needsConfirmation ? null : (outcomes.get(clip.id)?.outcome ?? null));
     let evidence: ReadClip['evidence'] = null;
     if (clip.project) {
       evidence = 'chosen';
