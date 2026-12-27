@@ -1,8 +1,8 @@
 # Exporting a comparison: the native half
 
 What the phone has to do so that a comparison can be shared ([Compare tries](compare-tries.md#sharing), #9361).
-The JS half is there and hidden until a build has this. It is two pull requests, iOS and Android. Each needs a new
-native build, and the button appears on a platform as soon as its module has `composePair`.
+iOS has it. Android is still to come, and needs a new native build too: the button appears on a platform as soon as
+its module has `composePair`.
 
 ## The contract
 
@@ -86,19 +86,24 @@ the climber can still save it.
 
 ## iOS
 
-`PairComposer.swift`, about 5 to 6 days with the tests and `saveVideo`.
+`PairPlan.swift` has the sums, `PairReader.swift` finds the frame for a moment, `PairComposer.swift` draws and writes.
 
 - **Two `AVAssetReader`s and one `AVAssetWriter`**, not an `AVAssetExportSession` with a video composition. An edit
   list with many holds is where a composition shows a stored first frame for a moment. With readers, a hold is not
-  reading.
-- Ask the readers for BT.709 frames of at most 1920 on the long edge. That tone-maps HDR and keeps two 4K videos out
-  of memory. Start each reader at its first `from`.
-- Draw with the context and `LayerPainter` that `LayerCompositor` has, so colours match a cut.
-- `requestMediaDataWhenReady` on a queue of its own, with a pixel buffer pool. Read only what the next frame needs.
-- Take a background task for the end of a render. When iOS stops it anyway, fail with `ERR_CUT`: JS knows that they
-  left and says so.
+  reading: the reader looks one frame ahead and moves on only when the time passes that one.
+- The readers give BT.709 frames of at most 1920 on the long edge. That tone-maps HDR and keeps two 4K videos out
+  of memory. The writer gets video range YCbCr straight from Core Image, so nothing converts colours after that.
+- **A track that starts late** makes a reader hand out a black frame for the time before it. Those are dropped.
+- **A reader that starts in the middle of a still** may begin with the frame after it. It is then opened again, from
+  2 and 20 seconds earlier and at last from the start of the file.
+- The drawing uses the context settings and the `LayerPainter` of a cut, so colours match one. An edge
+  between two pixels covers the one it is in for the part that it takes.
+- **iOS allows no GPU work in the background.** `CIContext.render(_:to:)` hides that, `startTask` and
+  `waitUntilCompleted` throw. A background task gives the end of a render some time. Anything else fails with `ERR_CUT`.
+- The writer works in a temporary folder and the finished file is moved to ours, because a stopped `AVAssetWriter`
+  leaves files of its own beside the one it was asked for. What a killed app leaves there goes at the next start.
 - `saveVideo`: `PHPhotoLibrary` with add-only permission. The image `save` in `InstagramShareModule` asks for it
-  already, so there is no new permission text.
+  too. The permission text names cards, stickers and videos.
 
 ## Android
 

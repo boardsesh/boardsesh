@@ -5,7 +5,7 @@ const CAMERA_PERMISSION =
   'Boardsesh uses your camera to record attempts, scan a board code, and photograph a wall to set climbs.';
 
 const PHOTO_LIBRARY_INFO_PLIST = {
-  NSPhotoLibraryAddUsageDescription: 'Boardsesh saves the cards and stickers you choose to your photo library.',
+  NSPhotoLibraryAddUsageDescription: 'Boardsesh saves the cards, stickers and videos you choose to your photo library.',
   // With access to some videos only, iOS would otherwise ask again by itself on every launch.
   PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true,
 };

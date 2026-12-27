@@ -24,7 +24,7 @@ import { SharingPage } from './SharingPage';
 import { STAGE_GAP } from './stage-layout';
 import { useShareComparison, type ShareDestination } from './use-share-comparison';
 
-// Sharing a comparison (3.0), with a phone that only acts as if it makes the video: no build can do it yet.
+// Sharing a comparison (3.0), with a phone that only acts as if it makes the video, so it works on any build.
 // A spray wall photo stands in for the footage.
 
 type Ending = 'done' | 'failed' | 'never';

@@ -9,8 +9,8 @@ import {
   type VideoLayerImage,
 } from './index';
 
-// Two videos drawn into one. No build has the native half yet: docs/product/compare-export-native.md says what
-// it has to do. It is a plain compositor. Moves, Split and Ghost are worked out before it is called.
+// Two videos drawn into one. iOS has the native half, Android not yet: docs/product/compare-export-native.md says
+// what it has to do. It is a plain compositor. Moves, Split and Ghost are worked out before it is called.
 //
 // The finished video has N = max(1, round(seconds * 30)) frames, and frame n is shown at n / 30. Everything about it
 // is worked out for that moment.

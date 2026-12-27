@@ -351,6 +351,8 @@ private func testWhole() async throws {
 /// Names a test when it starts. One that never ends says so, shows what every thread waits for, and fails:
 /// all of them together take half a minute. On a thread of its own, because a stuck test can hold up any queue.
 private func run(_ name: String, limit seconds: Int = 180, _ test: () async throws -> Void) async throws {
+    // With names as arguments only those run.
+    guard CommandLine.arguments.count == 1 || CommandLine.arguments.contains(name) else { return }
     note("\(name) started")
     let done = DispatchSemaphore(value: 0)
     Thread.detachNewThread {
@@ -386,6 +388,13 @@ private struct VideoCutterTests {
         try await run("testZoom", testZoom)
         try await run("testOpening", testOpening)
         try await run("testCancel", testCancel)
+        try await run("testPairPlan", testPairPlan)
+        try await run("testPairTimes", testPairTimes)
+        try await run("testPairStarts", testPairStarts)
+        try await run("testPairPlaces", testPairPlaces)
+        try await run("testPairColours", testPairColours)
+        try await run("testPairFile", testPairFile)
+        try await run("testPairStops", testPairStops)
         print("VideoCutterTests passed")
     }
 }

@@ -39,6 +39,8 @@ const ANDROID_CARDS =
 const ANDROID_FOLDER = 'modules/attempt-storage/android/src/main/java/com/boardsesh/attemptstorage/AttemptTree.kt';
 const ANDROID_COMPARISONS = 'modules/video-cut/android/src/main/java/com/boardsesh/videocut/VideoSaver.kt';
 const CARDS = 'modules/instagram-share/ios/InstagramShareModule.swift';
+/** A comparison that the climber made, when they tap Save to Photos. */
+const COMPARISONS = 'modules/video-cut/ios/PhotoSaver.swift';
 
 describe('what we do in the photo library', () => {
   it('lists the library in one place only: the videos just chosen in the prompt', () => {
@@ -60,9 +62,10 @@ describe('what we do in the photo library', () => {
     ).toEqual([]);
   });
 
-  it('writes to it for a card, a filmed video and our album, and nowhere else', () => {
+  it('writes to it for a card, a filmed video, a comparison and our album, and nowhere else', () => {
     expect(uses(swift, /performChanges(?:AndWait)?\b|UIImageWriteToSavedPhotosAlbum|UISaveVideoAtPath\w+/g)).toEqual([
       `${CARDS}: performChanges`,
+      `${COMPARISONS}: performChanges`,
       `${INTAKE}/LibrarySaves.swift: performChangesAndWait`,
       `${INTAKE}/LibrarySaves.swift: performChangesAndWait`,
       `${INTAKE}/LibrarySaves.swift: performChangesAndWait`,
@@ -75,17 +78,19 @@ describe('what we do in the photo library', () => {
     ).toEqual([]);
     expect(uses(swift, /PH\w+(?:Creation|Change)Request\b(?:\.\w+)?/g)).toEqual([
       `${CARDS}: PHAssetCreationRequest.forAsset`,
+      `${COMPARISONS}: PHAssetCreationRequest.forAsset`,
       `${INTAKE}/LibrarySaves.swift: PHAssetCollectionChangeRequest`,
       `${INTAKE}/LibrarySaves.swift: PHAssetCollectionChangeRequest.creationRequestForAssetCollection`,
       `${INTAKE}/LibrarySaves.swift: PHAssetCreationRequest.forAsset`,
     ]);
   });
 
-  it('asks in one place, and for a card only to add it', () => {
+  it('asks in one place, and for a card or a comparison only to add it', () => {
     expect(
       uses(swift, /PHPhotoLibrary\s*\.\s*requestAuthorization\b(?:\(for:\s*[.\w]+)?|\[PHPhotoLibrary requestAuth\w*/g),
     ).toEqual([
       `${CARDS}: PHPhotoLibrary.requestAuthorization(for:.addOnly`,
+      `${COMPARISONS}: PHPhotoLibrary.requestAuthorization(for:.addOnly`,
       `${INTAKE}/LibraryPrompts.swift: PHPhotoLibrary.requestAuthorization(for:.readWrite`,
     ]);
   });

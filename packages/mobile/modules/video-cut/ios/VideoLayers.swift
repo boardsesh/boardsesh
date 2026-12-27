@@ -119,20 +119,22 @@ final class LayerPainter: @unchecked Sendable {
 
     private let frame: CGSize
     private let placed: [Placed]
-    private let decoded = NSCache<NSNumber, CGImage>()
+    /// By file and size: a mark that moves is one picture in up to 45 layers.
+    private let decoded = NSCache<NSString, CGImage>()
     private let lock = NSLock()
     private var painted: (shown: [Int], picture: CVPixelBuffer)?
 
     /// Decodes every picture once, so a missing or broken one stops the cut before it starts.
     init(_ layers: [VideoLayer], opening: VideoOpening? = nil, frame: CGSize, roots: [URL]) throws {
         self.frame = frame
+        var opened: [String: CGImageSource] = [:]
         placed = try (layers + (opening.map { [$0.layer] } ?? [])).map { layer in
-            guard let file = try? VideoCutJob.localFile(layer.imageUri, inside: roots),
-                  Self.isWholePNG(file), let source = CGImageSourceCreateWithURL(file as CFURL, nil),
+            guard let source = opened[layer.imageUri] ?? Self.open(layer.imageUri, roots: roots),
                   let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
                   let across = facts[kCGImagePropertyPixelWidth] as? CGFloat,
                   let down = facts[kCGImagePropertyPixelHeight] as? CGFloat, across > 0, down > 0
             else { throw Self.unreadable(layer) }
+            opened[layer.imageUri] = source
             let wanted: CGFloat = layer.coversFrame ? min(frame.width, frame.height * across / down) : frame.width * layer.width
             let width = max(1, wanted.rounded())
             return Placed(layer: layer, source: source, size: CGSize(width: width, height: max(1, (width * down / across).rounded())))
@@ -187,9 +189,9 @@ final class LayerPainter: @unchecked Sendable {
 
     /// The picture of one layer, no larger than it is drawn.
     private func image(_ index: Int) throws -> CGImage {
-        let key = NSNumber(value: index)
-        if let known = decoded.object(forKey: key) { return known }
         let size = placed[index].size
+        let key = "\(size.width) x \(size.height) \(placed[index].layer.imageUri)" as NSString
+        if let known = decoded.object(forKey: key) { return known }
         let image = CGImageSourceCreateThumbnailAtIndex(placed[index].source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceThumbnailMaxPixelSize: min(max(size.width, size.height), Self.maxDecodedEdge),
@@ -198,6 +200,11 @@ final class LayerPainter: @unchecked Sendable {
         guard let image else { throw Self.unreadable(placed[index].layer) }
         decoded.setObject(image, forKey: key, cost: image.bytesPerRow * image.height)
         return image
+    }
+
+    private static func open(_ imageUri: String, roots: [URL]) -> CGImageSource? {
+        guard let file = try? VideoCutJob.localFile(imageUri, inside: roots), isWholePNG(file) else { return nil }
+        return CGImageSourceCreateWithURL(file as CFURL, nil)
     }
 
     /// Whether every part of the file is there and undamaged. ImageIO doesn't say: a PNG that was

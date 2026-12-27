@@ -25,11 +25,7 @@ struct FirstFrames {
         let reader = try AVAssetReader(asset: composition)
         reader.timeRange = CMTimeRange(start: start, end: composition.duration)
         let frames = AVAssetReaderTrackOutput(track: track, outputSettings: LayerCompositor.sourceFormat.merging([
-            AVVideoColorPropertiesKey: [
-                AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
-                AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
-                AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
-            ],
+            AVVideoColorPropertiesKey: VideoCutJob.standardColour,
         ]) { mine, _ in mine })
         reader.add(frames)
         reader.startReading()
@@ -95,12 +91,13 @@ final class LayerCompositor: NSObject, AVVideoCompositing {
     // also what the Android half does. So a sticker is the same whichever phone made the video, and
     // equals its PNG on every player that shows the stored numbers. Apple's own player reads all
     // video with a slightly lighter curve, which lifts a middle grey from 128 to 137.
-    private let context = CIContext(options: [
-        .workingColorSpace: NSNull(), .outputColorSpace: NSNull(), .cacheIntermediates: false,
-    ])
-    private static let raw: [CIImageOption: Any] = [.colorSpace: NSNull()]
+    static func makeContext() -> CIContext {
+        CIContext(options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull(), .cacheIntermediates: false])
+    }
+    private let context = makeContext()
+    static let raw: [CIImageOption: Any] = [.colorSpace: NSNull()]
 
-    fileprivate static let sourceFormat: [String: any Sendable] = [
+    static let sourceFormat: [String: any Sendable] = [
         kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange),
         kCVPixelBufferMetalCompatibilityKey as String: true,
     ]

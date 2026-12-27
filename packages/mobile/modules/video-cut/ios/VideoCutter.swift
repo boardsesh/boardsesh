@@ -13,6 +13,8 @@ enum VideoCutError: Error {
     case layer(String)
     case snapshot(String)
     case cut(String)
+    /// Only from `saveVideo`.
+    case permission
 
     var code: String {
         switch self {
@@ -24,6 +26,7 @@ enum VideoCutError: Error {
         case .layer: return "ERR_LAYER"
         case .snapshot: return "ERR_SNAPSHOT"
         case .cut: return "ERR_CUT"
+        case .permission: return "ERR_PERMISSION"
         }
     }
 
@@ -33,6 +36,7 @@ enum VideoCutError: Error {
              .snapshot(let reason), .cut(let reason):
             return reason
         case .cancelled: return "The cut was cancelled"
+        case .permission: return "The app may not add to the photos"
         case .noSpace: return "Not enough free space to write the video"
         }
     }
@@ -98,6 +102,12 @@ final class VideoCutJob: @unchecked Sendable {
     static let maxShortEdge: CGFloat = 1080
     /// The 1080p export preset fits everything inside 1920 x 1080, either way up.
     static let maxLongEdge: CGFloat = 1920
+    /// SDR as every player knows it.
+    static let standardColour = [
+        AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+        AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+        AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
+    ]
     /// Clip lengths reach JS rounded, so an end this far past the clip means "to the end".
     static let endTolerance = 0.1
     /// The most a cut may lack at its end. The last frame of one can count for nothing.
@@ -235,7 +245,7 @@ final class VideoCutJob: @unchecked Sendable {
         return try await picture.load(.timeRange).duration.seconds > asked - shortTolerance
     }
 
-    private static func describe(_ output: URL) async throws -> VideoCutResult {
+    static func describe(_ output: URL) async throws -> VideoCutResult {
         let asset = AVURLAsset(url: output)
         guard let track = try await asset.loadTracks(withMediaType: .video).first else {
             throw VideoCutError.cut("The export wrote no video")

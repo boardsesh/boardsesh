@@ -6,7 +6,7 @@ import ImageIO
 // Runs from VideoCutterTests.swift and uses its numbered clip: upright 240 x 320, 30 frames a second.
 // Every colour is read back from the finished file and compared with the numbers in the PNG.
 
-private struct Colour: Equatable {
+struct Colour: Equatable {
     let red: Double, green: Double, blue: Double
 
     static let grey = Colour(red: 128, green: 128, blue: 128)
@@ -31,7 +31,7 @@ private struct Colour: Equatable {
 }
 
 /// The decoded frames of a finished file, as they are stored.
-private struct Frames {
+struct Frames {
     private(set) var pictures: [CVPixelBuffer] = []
     /// When each one comes up.
     private(set) var times: [Double] = []
@@ -73,7 +73,7 @@ private struct Frames {
 }
 
 /// Four equal columns: grey, violet, half see-through white, half see-through violet.
-private func makeSticker(in folder: URL, name: String, side: Int = 200) throws -> URL {
+func makeSticker(in folder: URL, name: String, side: Int = 200) throws -> URL {
     let canvas = CGContext(
         data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
         space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!

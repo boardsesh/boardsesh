@@ -8,6 +8,6 @@
     "NSLocationWhenInUseUsageDescription": "Boardsesh nutzt deinen Standort, um dir Boards und Kletterhallen in deiner Nähe zu zeigen und ein Board, das du hinzufügst, auf der Karte einzutragen.",
     "NSCameraUsageDescription": "Boardsesh nutzt deine Kamera, um Versuche zu filmen, Board-Codes zu scannen und eine Wand zu fotografieren, auf der du Boulder setzt.",
     "NSPhotoLibraryUsageDescription": "Boardsesh öffnet die Videos, die du auswählst oder filmst, direkt aus deiner Fotomediathek, speichert neue dort und lässt dich Fotos für dein Profil, deine Wand oder Feedback auswählen.",
-    "NSPhotoLibraryAddUsageDescription": "Boardsesh speichert die von dir ausgewählten Karten und Sticker in deiner Fotomediathek."
+    "NSPhotoLibraryAddUsageDescription": "Boardsesh speichert die von dir ausgewählten Karten, Sticker und Videos in deiner Fotomediathek."
   }
 }
