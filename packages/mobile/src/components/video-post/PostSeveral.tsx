@@ -106,7 +106,16 @@ function Sends({ archive, clips, onClose }: SendsProps) {
 
   const content = () => {
     if (isPosting || isResult || (!page && hasReceipts)) {
-      return <PostedSends archive={archive} sends={sends} clips={clips} onOpenPage={goTo} onClose={onClose} />;
+      return (
+        <PostedSends
+          archive={archive}
+          sends={sends}
+          clips={clips}
+          pageIds={new Set(pages.map(({ id }) => id))}
+          onOpenPage={goTo}
+          onClose={onClose}
+        />
+      );
     }
     if (!page) {
       return (

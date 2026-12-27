@@ -73,7 +73,7 @@ it('recovers only the approved cuts when the phone restarts before a batch uploa
     if (!post) {
       throw new Error('Missing queued cut');
     }
-    expect(reelPlan(post, { canCut: true, isIphone: true })).toEqual({ cut: true, fit: 'ok', extra: 'none' });
+    expect(reelPlan(post, { canCut: true, isIphone: true })).toEqual({ cut: true, fit: 'ok' });
   }
   await wait(PART_MS * 50);
   expect(resumed.server.asked.toSorted()).toEqual(receipts.map(({ postId }) => postId).toSorted());

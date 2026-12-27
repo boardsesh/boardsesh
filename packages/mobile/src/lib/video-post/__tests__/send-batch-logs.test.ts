@@ -48,6 +48,7 @@ describe('the log of each video', () => {
   it('accepts a video filed under the very log just saved', async () => {
     const { batch, rows } = setup();
     const first = choice('a', { uuid: null });
+    first.board = { uuid: 'board-a', name: 'First', gymUuid: null, gymName: null, seenBy: 'EVERYONE' };
     const save = first.log.settle;
     first.log.settle = async (boardUuid) => {
       rows.set('a', { ...video('a'), tickUuid: 'log-a' });
@@ -55,6 +56,8 @@ describe('the log of each video', () => {
     };
     await queueSends({ ...batch, selected: [first] });
     expect(posted()).toEqual([['log-a', false]]);
+    expect(save).toHaveBeenCalledExactlyOnceWith('board-a');
+    expect(phone.queue.mock.calls[0][0].boardUuid).toBe('board-a');
     expect(batch.onSkipped).not.toHaveBeenCalled();
   });
 
