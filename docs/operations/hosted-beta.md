@@ -1440,6 +1440,31 @@ The owner decides about the filter, the one that is missing, before step 6 of
 12. Block its climber from the player. Their videos, comments and logs are gone from every open screen, and
     their profile offers Unblock. The ⋯ there still has Report, and its sheet has no Also block.
 
+### Picture quality and cost
+
+`vp run video:bench -- <folder>` runs the encoder's own profile on a folder of local clips and prints
+one table. It scores each size against the source with [VMAF](https://github.com/Netflix/vmaf), where 100 is
+the source and about 93 is hard to tell from it on a phone. It also prints the bit rate, the CPU time to encode
+and what that time and those bytes cost at Cloudflare's prices. It needs an FFmpeg with `libvmaf`, which
+Homebrew's has. The code is `infra/video/encoder/bench.py`.
+
+- **Which clips.** Only SDR clips of 1080p or more. A clip in HDR has no source to compare with, because the
+  encoder changes its colours. From a long clip it takes the first minute. `--count` and `--seed` choose how
+  many and which.
+- **Private footage.** The clips are read where they are. Encodes go to `~/.cache/boardsesh/video-bench` and
+  are deleted after each clip, also when the run is stopped. The table has totals only: no name, path or
+  picture of a clip. Never commit or upload the clips themselves.
+- **Each size is scored at the size of the largest one**, as a phone shows it, and at its own frame rate. So a
+  size at 30 fps is not marked down for a source at 60.
+- **Time is CPU time on this machine**, on all cores together, so other work on the machine doesn't change it.
+  A Mac's core is several times faster than a vCPU of the container, so the cost of encoding in the table is a
+  lower limit. Bytes are exact.
+
+The target is a mean of 93 or more on the 1080 size.
+
+The measured totals are kept with the research evidence: [hosted video quality and cost, 27 December 2026](https://github.com/boardsesh/boardsesh-science/blob/e8f1469ee6493a9a9c0a0c94d29d7ec2ba016c4c/evidence/hosted-video-quality-2026-12-27/README.md).
+Put new measurements there, not in this file.
+
 ## Recovery and rollback
 
 Which switch stops what is in [How to go back](#how-to-go-back). `HOSTED_BETA_ENABLED` is the one that denies
