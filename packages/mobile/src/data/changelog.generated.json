@@ -1,6 +1,50 @@
 {
-  "generatedAt": "2026-12-27T02:36:08.707Z",
+  "generatedAt": "2026-12-27T03:38:30.598Z",
   "entries": [
+    {
+      "prNumber": 9352,
+      "category": "new",
+      "title": "Crop a video before you post it, even one you filmed sideways",
+      "mergedAt": "2026-12-27T03:31:47Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9352"
+    },
+    {
+      "prNumber": 9104,
+      "category": "fixed",
+      "title": "Fixed an Android crash after leaving Home while your crew's feed was still loading",
+      "mergedAt": "2026-12-27T03:26:12Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9104",
+      "body": "Editing a workout on the Session tab responds faster"
+    },
+    {
+      "prNumber": 9115,
+      "category": "fixed",
+      "title": "The Account menu no longer jumps down just after you open it",
+      "mergedAt": "2026-12-27T03:25:56Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9115"
+    },
+    {
+      "prNumber": 9116,
+      "category": "improved",
+      "title": "Your profile photo is there as soon as the app opens",
+      "mergedAt": "2026-12-27T03:25:26Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9116"
+    },
+    {
+      "prNumber": 9349,
+      "category": "new",
+      "title": "Pick the climb for a video the same way everywhere, with the likeliest ones on top",
+      "mergedAt": "2026-12-27T03:20:02Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9349",
+      "body": "Log a send straight from its video in My attempts"
+    },
+    {
+      "prNumber": 9246,
+      "category": "fixed",
+      "title": "On iPhone and iPad, Put on board retries sooner if your board stops responding during setup.",
+      "mergedAt": "2026-12-27T02:36:46Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9246"
+    },
     {
       "prNumber": 9345,
       "category": "new",
@@ -12612,10 +12656,12 @@
       "date": "2026-12-27T01:33:46Z",
       "sha": "12acbbf71d4821bf4e84b43acb7af38baba7d4e9",
       "platforms": [
-        "android"
+        "android",
+        "ios"
       ],
       "fingerprints": {
-        "android": "c5fb29289fcb0283e87841eb8a905c50f3b55f43"
+        "android": "c5fb29289fcb0283e87841eb8a905c50f3b55f43",
+        "ios": "598492f267348f50b061783477f648197dd8f652"
       }
     },
     {
