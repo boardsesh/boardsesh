@@ -36,6 +36,7 @@ import { AttemptPill } from './AttemptPill';
 import { AttemptRail } from './AttemptRail';
 import type { PageParts } from './FeedPage';
 import { openVideo } from './open-video';
+import { useHasBeenInFront } from './player-visit';
 import { RailClimb } from './RailClimb';
 import type { AttemptTurn } from './VideoPager';
 import { useAttemptMenu } from './use-attempt-menu';
@@ -171,14 +172,15 @@ export const PagedAttempt = memo(function PagedAttempt({
       return () => onBusy(false);
     }
   }, [isBusy, onBusy]);
+  const hasBeenInFront = useHasBeenInFront(isFocused);
   useEffect(() => {
-    if (isCovered && isActive) {
+    if (isCovered && isActive && hasBeenInFront) {
       // Back from there, it stands where they left it. Whoever keeps it after all just watches on.
       const { opening, runs } = place.current();
       place.current = () => ({ opening, runs: isRemoving && runs });
       onNews('lost');
     }
-  }, [isCovered, isActive, isRemoving, place, onNews]);
+  }, [isCovered, isActive, hasBeenInFront, isRemoving, place, onNews]);
   // The editor has a player of its own. It gets one once this page and the next have let go of theirs.
   const editor = useOneAfterAnother(isEditing && told.kind === 'open' ? 'editor' : null, isAlone);
 

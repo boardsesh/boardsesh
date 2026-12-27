@@ -20,7 +20,10 @@ import type { DismissAndWaitResult } from '../../providers/sheet-presentation-pr
 /** Native motion on iOS; short Android sheet motion and swipe close on the UI thread. */
 export function usePlaySwipeDismiss(
   openTargetNonce?: number | null,
-  /** Right before the route goes. `isClosed`: they closed it, and nothing else opens after it. */
+  /**
+   * Right before the route goes. `isClosed`: they closed it, and nothing else opens after it. False as well for a close
+   * that doesn't start because another screen covered the route first.
+   */
   onLeaving?: (isClosed: boolean) => void,
   /** How many routes a close takes, this one first. One without it; more where videos go along (`useWayBackToVideo`). */
   closes?: () => number,
@@ -211,6 +214,7 @@ export function usePlaySwipeDismiss(
         } else {
           // A different modal covered /play while JS was busy. Restore this
           // player underneath it instead of popping that newer route.
+          onLeavingRef.current?.(false);
           navigation.setOptions({ animation: getPlayerRouteAnimation(Platform.OS) });
           translateY.value = withSpring(0, springs.interactive);
           isDismissing.value = false;
@@ -237,6 +241,8 @@ export function usePlaySwipeDismiss(
         onLeavingRef.current?.(true);
         router.dismiss(closesRef.current?.());
       } else {
+        // Something covered /play first, and it stays.
+        onLeavingRef.current?.(false);
         isDismissing.value = false;
       }
     },

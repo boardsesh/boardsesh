@@ -300,4 +300,39 @@ describe('a drawer over the video its climb was opened from', () => {
     forgetWayBack();
     expect([result.current.closes(), result.current.leaves(), result.current.videosUnder()]).toEqual([1, 1, 0]);
   });
+
+  describe('after they tapped another video in it, which comes in place of the one under it', () => {
+    it('closes on its own, also after they put the climb on the board before the tap', () => {
+      const { result } = over();
+      act(() => forgetWayBack());
+      act(() => result.current.keepVideoOnClose());
+      expect(result.current.closes()).toBe(1);
+      // Only that close: the next one goes by what they do again.
+      expect(result.current.closes()).toBe(2);
+    });
+
+    it('goes by the way back again when the close didn’t happen', () => {
+      const { result } = over();
+      act(() => forgetWayBack());
+      act(() => result.current.keepVideoOnClose());
+      act(() => result.current.onLeaving(false));
+      expect(result.current.closes()).toBe(2);
+    });
+
+    it('takes the videos along on the way to a page all the same', () => {
+      const { result } = over();
+      act(() => result.current.keepVideoOnClose());
+      expect(result.current.leaves()).toBe(2);
+    });
+  });
+
+  it('knows the one video under it, and none of two', () => {
+    phone.pages = ['home', 'video', 'play'];
+    const { result } = renderHook(() => useWayBackToVideo(undefined));
+    expect(result.current.videoUnder()).toBe('video');
+    phone.pages = ['home', 'video', 'video', 'play'];
+    expect(result.current.videoUnder()).toBeNull();
+    phone.isReady = false;
+    expect(result.current.videoUnder()).toBeNull();
+  });
 });

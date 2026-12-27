@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import type { Climb } from '@boardsesh/shared-schema';
+import { captureAuthCredentialGeneration } from '../../lib/auth-store';
 import type { StartedFeed } from '../../lib/climb-videos/feed-pages';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
-import { drawerOverVideo } from '../../lib/climb-videos/drawer-over-video';
+import { drawerOverVideo, videoRouteUnder, type PlayerRoute } from '../../lib/climb-videos/drawer-over-video';
 import { forgetWayBack, videoUnder } from '../../lib/climb-videos/way-back';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
 import type { OwnVideoList } from './own-videos';
@@ -65,6 +66,14 @@ export type OwnToWatch = {
 
 // In memory, because a route's address is written to logs and to analytics, and has no room for this.
 const videos = new Map<string, VideoToWatch | OwnToWatch>();
+/** The account that each was opened for. */
+const accounts = new Map<string, number>();
+
+function keep(id: string, toWatch: VideoToWatch | OwnToWatch): void {
+  videos.set(id, toWatch);
+  accounts.set(id, captureAuthCredentialGeneration());
+}
+let visits = 0;
 
 /** The video under the drawer is this one, in this climb's list, and the way back to it still holds. */
 function isUnderDrawer(toWatch: VideoToWatch | OwnToWatch): boolean {
@@ -77,10 +86,32 @@ function isUnderDrawer(toWatch: VideoToWatch | OwnToWatch): boolean {
 }
 
 /**
+ * Another video in place of the one video under the drawer, and then only the drawer closes. The screen of the one
+ * before goes as on a close. It comes under a new id, also for the same video from another list. False where there
+ * is no such route, such as with two videos under the drawer.
+ */
+function isShownUnderDrawer(drawer: PlayerRoute, toWatch: VideoToWatch | OwnToWatch): boolean {
+  const show = videoRouteUnder(drawer);
+  if (!show) {
+    return false;
+  }
+  // A new choice: what they did in the drawer before doesn't take this one away, and nothing opens again after it.
+  forgetWayBack();
+  visits += 1;
+  const id = 'own' in toWatch ? `own-${visits}` : `${toWatch.video.id}~${visits}`;
+  // The drawer it was opened from is gone with the close.
+  keep(id, { ...toWatch, leaveClimb: undefined });
+  show(id);
+  drawer.closeOverVideo();
+  return true;
+}
+
+/**
  * From a drawer that lies on the video its climb was opened from, a video never goes on top: that would pile up
  * video, drawer, video, drawer. The same video of the same climb's list is still there under the drawer, so the
- * drawer closes. Anything else opens once the drawer and the videos under it are gone, and with nothing in its way.
- * True when that is taken care of.
+ * drawer closes. Another one takes the place of the video under it (`isShownUnderDrawer`). With more videos under
+ * the drawer, it opens once the drawer and those are gone, and with nothing in its way. True when that is taken care
+ * of.
  */
 function isOpenedPastDrawer<ToWatch extends VideoToWatch | OwnToWatch>(
   toWatch: ToWatch,
@@ -92,6 +123,9 @@ function isOpenedPastDrawer<ToWatch extends VideoToWatch | OwnToWatch>(
   }
   if (isUnderDrawer(toWatch)) {
     drawer.close();
+    return true;
+  }
+  if (isShownUnderDrawer(drawer, toWatch)) {
     return true;
   }
   // Without its own way out (a notice, a row that never knew it was in a drawer), the drawer's own exit does it.
@@ -113,7 +147,7 @@ export function openVideo(toWatch: VideoToWatch, { replaces = false }: { replace
 function pushVideo(toWatch: VideoToWatch, { replaces = false }: { replaces?: boolean } = {}): void {
   forgetWayBack();
   const { id } = toWatch.video;
-  videos.set(id, toWatch);
+  keep(id, toWatch);
   const page = { pathname: '/video', params: { id } } as const;
   if (replaces) {
     router.replace(page);
@@ -122,7 +156,6 @@ function pushVideo(toWatch: VideoToWatch, { replaces = false }: { replaces?: boo
   }
 }
 
-let visits = 0;
 /** Opens the player on the one they tapped. The id of an attempt stays out of the address. */
 export function openOwnVideos(toWatch: OwnToWatch): void {
   if (isOpenedPastDrawer(toWatch, pushOwnVideos)) {
@@ -135,7 +168,7 @@ function pushOwnVideos(toWatch: OwnToWatch): void {
   forgetWayBack();
   visits += 1;
   const id = `own-${visits}`;
-  videos.set(id, toWatch);
+  keep(id, toWatch);
   router.push({ pathname: '/video', params: { id } });
 }
 
@@ -145,6 +178,11 @@ export const openAgain = (toWatch: VideoToWatch | OwnToWatch): void =>
 export const videoToWatch = (id: string | undefined): VideoToWatch | OwnToWatch | null =>
   (id === undefined ? undefined : videos.get(id)) ?? null;
 
+/** The account it was opened for. Undefined once it is dropped. */
+export const openedFor = (id: string | undefined): number | undefined =>
+  id === undefined ? undefined : accounts.get(id);
+
 export const dropVideoToWatch = (id: string): void => {
   videos.delete(id);
+  accounts.delete(id);
 };

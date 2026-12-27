@@ -183,6 +183,7 @@ export const modules = {
   authStore: {
     captureAuthCredentialGeneration: () => app.account,
     isAuthCredentialGenerationCurrent: (generation: number) => generation === app.account,
+    subscribeAuthCredentialGenerationChanges: () => () => {},
   },
   requests: {
     climbVideoPlayback: (id: string) => {

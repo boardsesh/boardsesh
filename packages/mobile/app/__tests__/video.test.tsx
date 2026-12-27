@@ -8,6 +8,8 @@ const phone = vi.hoisted(() => ({
   /** The pages by their keys, the one in front last. */
   stack: ['tabs', 'video'],
   isFocused: true,
+  /** The route's own address. */
+  id: 'video-1',
 }));
 vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: unknown) => styles },
@@ -17,7 +19,7 @@ vi.mock('react-native-edge-to-edge', () => ({
   SystemBars: ({ style }: { style: string }) => createElement('i', { 'data-testid': `bars ${style}` }),
 }));
 vi.mock('expo-router', () => ({
-  useLocalSearchParams: () => ({ id: 'video-1' }),
+  useLocalSearchParams: () => ({ id: phone.id }),
   useRouter: () => ({
     canGoBack: () => true,
     back: () => phone.done.push(['back']),
@@ -26,6 +28,7 @@ vi.mock('expo-router', () => ({
   }),
   useNavigation: () => ({
     getState: () => ({ index: phone.stack.length - 1, routes: phone.stack.map((key) => ({ key })) }),
+    setParams: (params: { id: string }) => phone.done.push(['set', params.id]),
   }),
   useRoute: () => ({ key: 'video' }),
   useIsFocused: () => phone.isFocused,
@@ -41,10 +44,18 @@ vi.mock('../../src/providers/theme-provider', () => ({
   AlwaysDark: ({ children }: { children: ReactNode }) => children,
 }));
 // What the player does when the account that opened it signs out.
-vi.mock('../../src/components/video-player/VideoScreen', () => ({
-  VideoScreen: ({ onClose }: { onClose: () => void }) => createElement('button', { onClick: onClose }, 'Signed out'),
-}));
+vi.mock('../../src/components/video-player/VideoScreen', async () => {
+  const { useState } = await import('react');
+  return {
+    VideoScreen: ({ id, onClose }: { id: string; onClose: () => void }) => {
+      // The video it was opened on, as the real screen keeps it.
+      const [opened] = useState(id);
+      return createElement('button', { onClick: onClose, 'data-opened': opened }, 'Signed out');
+    },
+  };
+});
 
+import { videoRouteUnder } from '../../src/lib/climb-videos/drawer-over-video';
 import VideoRoute from '../video';
 
 const closes = () => {
@@ -54,7 +65,7 @@ const closes = () => {
 };
 
 beforeEach(() => {
-  Object.assign(phone, { done: [], stack: ['tabs', 'video'], isFocused: true });
+  Object.assign(phone, { done: [], stack: ['tabs', 'video'], isFocused: true, id: 'video-1' });
 });
 afterEach(cleanup);
 
@@ -82,5 +93,34 @@ describe('the bars', () => {
     phone.isFocused = false;
     rerender(createElement(VideoRoute));
     expect(screen.queryByTestId('bars light')).toBeNull();
+  });
+});
+
+describe('another video from the drawer over it', () => {
+  const nothing = () => {};
+  /** How the drawer reaches the video under it. */
+  const drawer = (videoUnder: string) =>
+    videoRouteUnder({
+      videosUnder: () => 1,
+      videoUnder: () => videoUnder,
+      close: nothing,
+      closeOverVideo: nothing,
+      leave: nothing,
+    });
+
+  it('comes in place of its own, under the id it is told, on this route', () => {
+    const { rerender } = render(createElement(VideoRoute));
+    drawer('video')?.('video-3~1');
+    expect(phone.done).toEqual([['set', 'video-3~1']]);
+    phone.id = 'video-3~1';
+    rerender(createElement(VideoRoute));
+    // A screen of its own, as after a close and an open.
+    expect(screen.getByRole('button').dataset.opened).toBe('video-3~1');
+  });
+
+  it('is no route once it is gone', () => {
+    const { unmount } = render(createElement(VideoRoute));
+    unmount();
+    expect(drawer('video')).toBeNull();
   });
 });
