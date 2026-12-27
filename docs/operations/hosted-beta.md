@@ -549,7 +549,7 @@ screen below adds to it.
 ## Posting a video from a climb
 
 The [private video library](../product/attempt-archive.md) is available on capable native builds.
-Posting from it requires `attempt-publish`, the hosted pilot, posting access and a build with on-device export. Only a selected send offers review.
+Posting from it requires posting access and a build with on-device export. Only a selected send offers review.
 Opening review checks for an existing post online. Replacement requires separately stopping or deleting that
 hosted copy in the player. The private recording stays. Only **Post** in the existing audience and edit
 screen starts an export, initially muted and trimmed to the selected interval (last 60 seconds at most).
@@ -562,8 +562,8 @@ posted video for its current status.
 `packages/mobile/src/components/video-post/`. Everything that asks the server about climb videos is in
 `lib/video-post/climb-video-requests.ts`, and about reports in `climb-video-report-requests.ts` next to it.
 
-- **Who sees it.** `useClimbVideoAccess()` needs the `hosted-beta` flag, a signed-in account, a build
-  with the video player, and `canPost` from the server. Without all four the player, the Logbook row
+- **Who sees it.** `useClimbVideoAccess()` needs a signed-in account, a build with the video player, and
+  `canPost` from the server. The app has no flag of its own for it. Without all three the player, the Logbook row
   and Settings look and work as they did. The last answer is kept on the phone per account, so a start
   without a signal still shows the ways in. Every way out of the account deletes it.
 - **Ways in.** **+** on Beta Videos opens the phone's own picker, with no sheet before it. The Logbook
@@ -1056,8 +1056,7 @@ already trusts.
    `[dev] Backend:` line, because the port and HTTPS depend on your machine.
 3. Sign in as `test@boardsesh.com` / `test`. Every local account can post and watch, because
    `backend.env` turns both [switches](#switches) on with `FEATURE_FLAG_OVERRIDES`.
-4. Turn on **Videos on climbs** in **Settings → Developer → Feature Flags**, open a climb,
-   then tap **+** on **Beta Videos**.
+4. Open a climb, then tap **+** on **Beta Videos**.
 
 The app must be a build that includes `expo-video`. Clips, the certificate and both secrets
 stay in `.boardsesh/video`, which git ignores. Delete that folder to start clean. Local settings
@@ -1089,8 +1088,8 @@ Before activating the pilot, check the following on the deployed revision.
    r2.dev access. The source bucket expires completed objects under `uploads/`
    after seven days as a backstop.
 
-**Activate separately.** The pilot needs [two shared secrets](#keys), three ordinary backend
-settings and a mobile flag. Keep the Cloudflare deployment token separate. No R2 credentials
+**Activate separately.** The pilot needs [two shared secrets](#keys) and three ordinary backend
+settings. Keep the Cloudflare deployment token separate. No R2 credentials
 belong in the app or backend.
 
 1. Use a Cloudflare account with [Containers](https://developers.cloudflare.com/containers/get-started/)
@@ -1117,9 +1116,8 @@ belong in the app or backend.
    snapshot of the tester account IDs and set `HOSTED_BETA_ENABLED=true`. Deploy the settings.
    Check that a tester receives `hostedBetaEnabled: true` over GraphQL and a non-tester
    receives `false`. An empty list, missing configuration or disabled switch denies access.
-5. Install a native build containing `expo-video`. Enable the default-off `hosted-beta`
-   PostHog flag for the same testers. Refresh both lists when membership changes.
-   Older binaries without ExpoVideo hide the feature, including after an OTA update.
+5. Install a native build containing `expo-video`. The app asks the server who may watch and post, and has no
+   flag of its own. Older binaries without ExpoVideo hide the feature, including after an OTA update.
    From #9081 a store build is in every climber's share sheet for videos, so open posting to all first.
 
 **Adding the playback key to a pilot that is running:**
@@ -1354,8 +1352,8 @@ The owner decides about the filter, the one that is missing, before step 6 of
 
 ### Phone checks
 
-1. With the flag off, check a climb's Beta Videos and its **+**, the profile shelf and See all. They
-   show links and add links, as before.
+1. With an account that may not watch or post, check a climb's Beta Videos and its **+**, the profile shelf and
+   See all. They show links and add links, as before.
 2. Enable one tester. Pick a video that was filmed sideways: the app says so and offers the picker again. Then
    post a portrait video larger than 8 MiB. Leave the app and come back, and follow its card until it is live.
 3. Post a video over 250 MB, trimmed and with a cover from the middle. The line under the bar counts up. Cancel once,
@@ -1383,8 +1381,8 @@ The owner decides about the filter, the one that is missing, before step 6 of
 
 Which switch stops what is in [How to go back](#how-to-go-back). `HOSTED_BETA_ENABLED` is the one that denies
 all new uploads, fresh upload links and playback grants in one go, of the pilot too.
-Disable the mobile flag to hide the pilot's controls. Links to watch that are out still work: up to two
-hours for a video on a climb, five minutes for a pilot clip. Keep the Worker, both secrets and the
+The app goes by the server's answer, so the controls go the next time it asks, and an app without a signal keeps
+them until then. Links to watch that are out still work: up to two hours for a video on a climb, five minutes for a pilot clip. Keep the Worker, both secrets and the
 backend cleanup job running so queued work can finish, account erasure still works and a video that is
 taken down stays down. Deleting, reporting and the admins' queue don't ask for the rollout switches.
 

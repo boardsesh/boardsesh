@@ -25,11 +25,14 @@ export function clearIntent(intent: ReviewIntent | null) {
   }
 }
 
-const empty = { count: 0, bytes: 0 };
+type Summary = { count: number; bytes: number };
+const empty: Summary = { count: 0, bytes: 0 };
+/** The last answer. The Logbook draws its rows anew with each filter, and "Review videos" must not blink with them. */
+const summaries = new WeakMap<Archive, Summary>();
 export function useReviewSummary(archive: Archive | null) {
   const revision = useArchiveRevision();
   const isUnfinished = hasFailed(useImportJob(archive));
-  const [read, setRead] = useState<{ archive: Archive; count: number; bytes: number }>();
+  const [read, setRead] = useState<{ archive: Archive; summary: Summary }>();
   useEffect(() => {
     if (!archive) {
       return;
@@ -39,7 +42,8 @@ export function useReviewSummary(archive: Archive | null) {
       .reviewSummary()
       .then((summary) => {
         if (here && archive.current()) {
-          setRead({ archive, ...summary });
+          summaries.set(archive, summary);
+          setRead({ archive, summary });
         }
       })
       .catch(() => {});
@@ -47,7 +51,8 @@ export function useReviewSummary(archive: Archive | null) {
       here = false;
     };
   }, [archive, revision]);
-  const { count, bytes } = read && read.archive === archive ? read : empty;
+  const last = archive ? summaries.get(archive) : undefined;
+  const { count, bytes } = (read?.archive === archive ? read?.summary : last) ?? empty;
   // Videos that did not come through wait there too, with their Try again.
   return { count, bytes, isWaiting: count > 0 || isUnfinished };
 }

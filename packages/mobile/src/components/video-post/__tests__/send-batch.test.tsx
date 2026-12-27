@@ -6,12 +6,8 @@ import { appGoes, pressBack } from './fake-native';
 
 describe('sharing saved videos', () => {
   it('hides the entry without access or when there are no eligible sends', () => {
-    phone.flags = false;
-    const view = render(<Saved />);
-    expect(screen.queryByRole('button')).toBeNull();
-    phone.flags = true;
     phone.canPost = false;
-    view.rerender(<Saved />);
+    const view = render(<Saved />);
     expect(screen.queryByRole('button')).toBeNull();
     phone.canPost = true;
     view.rerender(<Saved clips={list.slice(3)} />);

@@ -5,7 +5,7 @@ import type { Archive } from '../../../../lib/attempts/use-archive';
 
 const phone = vi.hoisted(() => ({
   os: 'ios',
-  mayLink: true,
+  hasModule: true,
   access: 'all',
   sure: true,
   question: vi.fn(),
@@ -24,7 +24,11 @@ vi.mock('react-i18next', () => {
   const words = { t: (key: string) => key };
   return { useTranslation: () => words };
 });
-vi.mock('../../../../../modules/video-intake/src/library', () => ({ videoLibrary: phone.library }));
+vi.mock('../../../../../modules/video-intake/src/library', () => ({
+  get videoLibrary() {
+    return phone.hasModule ? phone.library : null;
+  },
+}));
 vi.mock('../../../../lib/attempts/use-archive', () => ({ useArchiveRevision: () => 0 }));
 vi.mock('../../../../lib/open-app-settings', () => ({ openAppSettings: phone.settings }));
 vi.mock('../../../../providers/dialog-provider', () => ({
@@ -33,7 +37,6 @@ vi.mock('../../../../providers/dialog-provider', () => ({
     return phone.sure;
   },
 }));
-vi.mock('../../../../providers/feature-flags-provider', () => ({ useFeatureFlag: () => phone.mayLink }));
 import { useAlbum } from '../use-album';
 
 const album = { isOn: vi.fn(), turnOn: vi.fn(), turnOff: vi.fn() };
@@ -52,23 +55,22 @@ async function shown() {
 }
 beforeEach(() => {
   vi.resetAllMocks();
-  Object.assign(phone, { os: 'ios', mayLink: true, access: 'all', sure: true });
+  Object.assign(phone, { os: 'ios', hasModule: true, access: 'all', sure: true });
   phone.library.access.mockImplementation(async () => phone.access);
   album.isOn.mockResolvedValue(false);
 });
 
-it('is only offered on an iPhone, and to climbers who have links', async () => {
+it('is only offered on an iPhone, and in an app with the native part', async () => {
   expect((await shown()).toggle()).toMatchObject({ value: false, label: 'video:album.title', subtitle: undefined });
-  phone.mayLink = false;
+  phone.hasModule = false;
   expect((await shown()).page.result.current).toBeNull();
-  phone.mayLink = true;
+  phone.hasModule = true;
   phone.os = 'android';
   expect((await shown()).page.result.current).toBeNull();
   expect(renderHook(() => useAlbum(null)).result.current).toBeNull();
 });
 
-it('can still be turned off when links are off', async () => {
-  phone.mayLink = false;
+it('can be turned off again', async () => {
   album.isOn.mockResolvedValue(true);
   const { flip } = await shown();
   await flip(false);

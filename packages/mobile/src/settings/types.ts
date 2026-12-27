@@ -365,7 +365,7 @@ export type AppSettings = {
    * this store, not AsyncStorage, because the bar has to be right on its first frame.
    */
   miniPlayerButtonsV2: SectionLayoutRecord | null;
-  /** The Logbook card's "Compare tries" row. Only offered with `compare-tries` on. */
+  /** The Logbook card's "Compare tries" row. Only offered in an app with the video player. */
   logbookCompareOfferShown: boolean;
   /** The video editor's tabs. `null` while they match the defaults. ONLY through `editorTabsStore`. */
   videoEditorTabsV1: SectionLayoutRecord | null;

@@ -45,9 +45,9 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'ClimbStatsHistory',
   // Only a timed-out online climb edit checks its receipt. Capture flows never submit an edit.
   'ClimbUpdateReceipt',
-  // Videos on climbs: only behind the hosted-beta flag, off in every capture. The reports are for admins.
+  // Videos on climbs: only for who may watch them, and the replay default for ClimbVideoAccess says no.
+  // The reports are for admins.
   'ClimbVideo',
-  'ClimbVideoAccess',
   'ClimbVideoBoards',
   'ClimbVideoFeed',
   'ClimbVideoNotificationSettings',
@@ -204,7 +204,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   // Captures use a dev client: expo-updates is disabled, so no rollout lookup runs.
   'MobileReleaseStatus',
   'MyAppBugReports', // Only the user drawer's /bug-reports destination; no capture flow opens it.
-  'OwnClimbVideo', // A posted attempt on this phone that a list doesn't have (hosted-beta flag, off in every capture).
+  'OwnClimbVideo', // A posted attempt on this phone that a list doesn't have. Captures have none.
   'PrivacyRelationship',
   'ProfilePrivacy',
   'ProposalReportReleaseContexts', // Only expanded report reasons for scoped admins.
@@ -239,8 +239,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'SyncSprayWalls',
   // Capture flows never open the nested board picker in the logbook edit sheet.
   'TickBoardOptions',
-  'UserVideos', // Videos on climbs (hosted-beta flag, off in every capture).
-  'VideoWatchHistory', // What they watched (Settings › Videos, hosted-beta flag, off in every capture).
+  'UserVideos', // Videos on climbs, only for who may watch them.
+  'VideoWatchHistory', // What they watched (Settings › Videos), only for who may watch videos.
 ];
 
 /**

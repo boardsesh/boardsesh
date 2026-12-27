@@ -6,6 +6,7 @@ import { type ScrollEdgeBackdrop } from '../../hooks/use-scroll-edge-backdrop';
 import { useToday } from '../../hooks/use-today';
 import { useLogbookPinnedChips } from '../../lib/logbook-pinned-chips-store';
 import { spacing } from '../../theme/tokens';
+import { ImportEntry } from '../attempts/ImportEntry';
 import { BoardLinkPrompt } from './BoardLinkPrompt';
 import { LogbookControls } from './LogbookControls';
 import { LogbookView } from './LogbookView';
@@ -94,6 +95,7 @@ export function LogbookTab({ userId, topInset = 0, viewerIsOwner = true, renderH
       viewerIsOwner={viewerIsOwner}
       hasComposedHeader={hasComposedHeader}
       controls={controls}
+      importEntry={viewerIsOwner ? <ImportEntry /> : null}
       header={renderHeader?.(controls, setHeaderHeight)}
       headerMeasured={headerMeasured}
       nativeRootHeader={nativeRootHeader}

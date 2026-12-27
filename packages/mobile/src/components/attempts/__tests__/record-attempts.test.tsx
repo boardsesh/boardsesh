@@ -79,7 +79,7 @@ vi.mock('../../SheetTopBar', () => ({
 }));
 vi.mock('../../../../modules/video-intake/src/library', () => ({}));
 vi.mock('../use-photo-access', () => ({ usePhotoAccess: () => ({ access: phone.access }) }));
-vi.mock('../use-films-to-photos', () => ({ useFilmsToPhotos: () => phone.isFilm }));
+vi.mock('../films-to-photos', () => ({ filmsGoToPhotos: () => phone.isFilm }));
 vi.mock('../attempt-import', () => ({ saveTake: phone.save, discardCachedVideo: phone.discard }));
 
 const archive = { current: phone.current, films: { hold: phone.hold } } as unknown as Archive;

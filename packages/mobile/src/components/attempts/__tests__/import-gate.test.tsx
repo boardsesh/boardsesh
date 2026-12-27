@@ -11,7 +11,7 @@ type Action = { label?: string; onPress: () => void; disabled?: boolean };
 const phone = vi.hoisted(() => ({
   // The colours are read while the files load, and those of iOS need more of React Native.
   os: 'android',
-  isOn: true,
+  hasModule: true,
   access: 'all' as string,
   hasSeen: null as boolean | null,
   library: { access: vi.fn(), ask: vi.fn(), extend: vi.fn() },
@@ -43,13 +43,16 @@ vi.mock('react-i18next', () => {
   return { useTranslation: () => words };
 });
 vi.mock('../../../../modules/video-intake/src', () => ({ videoIntake: {} }));
-vi.mock('../../../../modules/video-intake/src/library', () => ({ videoLibrary: phone.library }));
+vi.mock('../../../../modules/video-intake/src/library', () => ({
+  get videoLibrary() {
+    return phone.hasModule ? phone.library : null;
+  },
+}));
 vi.mock('../../../lib/preference-store', () => ({
   getPreference: async () => phone.hasSeen,
   setPreference: async (_key: string, seen: boolean) => void (phone.hasSeen = seen),
 }));
 vi.mock('../../../lib/open-app-settings', () => ({ openAppSettings: phone.settings }));
-vi.mock('../../../providers/feature-flags-provider', () => ({ useFeatureFlag: () => phone.isOn }));
 vi.mock('../../../providers/theme-provider', () => ({ AlwaysDark: ({ children }: Container) => <>{children}</> }));
 vi.mock('../../ReadableColumn', () => ({ ReadableColumn: ({ children }: Container) => <div>{children}</div> }));
 vi.mock('../../InsetGroupedList', () => ({ InsetGroupedList: ({ children }: Container) => <div>{children}</div> }));
@@ -99,7 +102,7 @@ const allow = (access: LibraryAccess) => (phone.access = access);
 
 beforeEach(() => {
   vi.resetAllMocks();
-  Object.assign(phone, { os: 'ios', isOn: true, hasSeen: true });
+  Object.assign(phone, { os: 'ios', hasModule: true, hasSeen: true });
   allow('all');
   phone.library.access.mockImplementation(async () => phone.access);
 });
@@ -116,8 +119,8 @@ describe('the tap on Import videos', () => {
     expect(screen.getByText('the list')).toBeTruthy();
   });
 
-  it('copies as before while links are off, and asks the phone nothing', async () => {
-    phone.isOn = false;
+  it('copies in an app without the native part, and asks the phone nothing', async () => {
+    phone.hasModule = false;
     phone.hasSeen = null;
     expect((await tapImport()).way).toEqual({ kind: 'copy' });
     expect(phone.library.access).not.toHaveBeenCalled();

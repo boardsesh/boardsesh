@@ -9,7 +9,6 @@ const READY: StepFacts = {
   stage: { kind: 'ready', uri: 'file:///clip.mov', bytes: 42 },
   look: looked,
   access: { canPost: true, postingStopped: false, isAsking: false, isKnown: true },
-  areFlagsKnown: true,
   isOffline: false,
   purpose: 'post',
 };
@@ -46,7 +45,6 @@ describe('shareVideoStep', () => {
 
   it('never says that somebody can’t post while that is still being asked', () => {
     expect(step({ access: { ...cant, isAsking: true, isKnown: false } })).toEqual(GETTING);
-    expect(step({ access: cant, areFlagsKnown: false })).toEqual(GETTING);
   });
 
   it('says what kept it from finding out', () => {

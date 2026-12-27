@@ -112,12 +112,12 @@ export class Films {
     return count;
   }
 
-  /** They stay in Boardsesh for now, so personal storage may have them. `quietly` when there is nothing to tell. */
-  keepHere({ quietly = false } = {}): Promise<void> {
+  /** They stay in Boardsesh for now, so personal storage may have them. */
+  keepHere(): Promise<void> {
     // One that is being saved is let through first. The phone may have it already, and storage would be a second.
     this.stops += 1;
     const keeping = this.last
-      .then(() => this.refuseAll(quietly))
+      .then(() => this.refuseAll())
       .finally(() => {
         this.stops -= 1;
       });
@@ -125,10 +125,10 @@ export class Films {
     return keeping;
   }
 
-  private async refuseAll(quietly: boolean) {
+  private async refuseAll() {
     const waiting = await this.marked('waiting', 'again');
     for (const { id } of waiting) {
-      await this.change(id, (mark) => (quietly ? 'told' : whenRefused[mark]));
+      await this.change(id, (mark) => whenRefused[mark]);
     }
     if (waiting.length) {
       this.archive.sync?.schedule();
@@ -169,7 +169,7 @@ export class Films {
       return;
     }
     if (!canRead(access)) {
-      await this.refuseAll(false);
+      await this.refuseAll();
       return;
     }
     const outcomes = new Set<Outcome>();

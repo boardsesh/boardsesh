@@ -14,6 +14,7 @@ import { useHeaderSearchField } from '../../hooks/use-header-search-field';
 import { useToday } from '../../hooks/use-today';
 import { useLogbookPinnedChips } from '../../lib/logbook-pinned-chips-store';
 import { spacing } from '../../theme/tokens';
+import { ImportEntry } from '../attempts/ImportEntry';
 import { ChromeIconButton } from '../ChromeIconButton';
 import { BoardLinkPrompt } from './BoardLinkPrompt';
 import { LogbookControls } from './LogbookControls';
@@ -100,6 +101,7 @@ export function LogbookScreenBody({ userId, own, preset }: LogbookScreenBodyProp
       boardOptions={boardOptions}
     />
   );
+  const importEntry = own ? <ImportEntry /> : null;
   const boardLinkPrompt = <BoardLinkPrompt key={userId} viewerIsOwner={own} hasNoSends={!isFiltered} />;
   const sessionList = useLogbookSessionList({
     logbookFeed,
@@ -139,7 +141,12 @@ export function LogbookScreenBody({ userId, own, preset }: LogbookScreenBodyProp
         rows={sessionList.rows}
         stickyHeaderIndices={sessionList.stickyHeaderIndices}
         renderItem={sessionList.renderItem}
-        controls={controls}
+        controls={
+          <>
+            {controls}
+            {importEntry}
+          </>
+        }
         paddingBottom={paddingBottom}
         handleRetry={logbookFeed.handleRetry}
         handleRefresh={logbookFeed.handleRefresh}
@@ -164,6 +171,7 @@ export function LogbookScreenBody({ userId, own, preset }: LogbookScreenBodyProp
       userId={userId}
       viewerIsOwner={own}
       controls={controls}
+      importEntry={importEntry}
       paddingBottom={paddingBottom}
       offline={logbookFeed.offline}
       isFiltered={isFiltered}

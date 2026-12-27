@@ -7,7 +7,6 @@ import { versionText } from '../../../lib/attempts/__tests__/linked-phone';
 import type { VideoDraft } from '../open-post-video';
 
 const phone = vi.hoisted(() => ({
-  enabled: false,
   canPost: true,
   current: true,
   download: vi.fn(),
@@ -59,7 +58,6 @@ vi.mock('../../../lib/attempts/use-archive', () => ({
     },
   }),
 }));
-vi.mock('../../../providers/feature-flags-provider', () => ({ useFeatureFlag: () => phone.enabled }));
 vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => phone.confirm }));
 vi.mock('../../../../modules/video-cut/src', () => ({ isVideoCutAvailable: () => true }));
 vi.mock('../../../lib/video-post/climb-video-requests', () => ({ userVideos: phone.userVideos }));
@@ -104,7 +102,7 @@ const press = () =>
   });
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.assign(phone, { enabled: true, canPost: true, current: true, queued: [] });
+  Object.assign(phone, { canPost: true, current: true, queued: [] });
   phone.userVideos.mockResolvedValue([]);
   phone.download.mockResolvedValue('private.mp4');
   phone.update.mockResolvedValue(undefined);
@@ -112,12 +110,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('sharing a library send', () => {
-  it('only offers a send when both gates are open and never starts a request on selection', () => {
-    phone.enabled = false;
-    const view = render(<AttemptPublish attempt={attempt} />);
-    expect(screen.queryByRole('button')).toBeNull();
-    phone.enabled = true;
-    view.rerender(<AttemptPublish attempt={{ ...attempt, outcome: 'try' }} />);
+  it('only offers a send to somebody who can post and never starts a request on selection', () => {
+    const view = render(<AttemptPublish attempt={{ ...attempt, outcome: 'try' }} />);
     expect(screen.queryByRole('button')).toBeNull();
     phone.canPost = false;
     view.rerender(<AttemptPublish attempt={attempt} />);

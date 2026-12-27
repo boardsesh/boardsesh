@@ -3,7 +3,6 @@ import { Platform } from 'react-native';
 import { videoIntake } from '../../../modules/video-intake/src';
 import { videoLibrary, type LibraryAccess } from '../../../modules/video-intake/src/library';
 import { getPreference, setPreference } from '../../lib/preference-store';
-import { useFeatureFlag } from '../../providers/feature-flags-provider';
 import type { ImportWay } from './import-way';
 
 const introKey = 'boardsesh_video_links_intro';
@@ -23,7 +22,7 @@ function wayFor(access: LibraryAccess): ImportWay | 'limited' {
 
 /** Between the tap on Import videos and the picker. On Android there is nothing to ask, so nothing shows. */
 export function useImportGate() {
-  const isOn = useFeatureFlag('video-links') === true && videoLibrary !== null && videoIntake !== null;
+  const isOn = videoLibrary !== null && videoIntake !== null;
   const [step, setStep] = useState<Step | null>(null);
   const waiting = useRef<((way: ImportWay | null) => void) | null>(null);
   const answer = useCallback((way: ImportWay | null) => {
