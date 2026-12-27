@@ -798,6 +798,8 @@
     "clipFailed": "Prüfe die Synchronisierung unter Einstellungen → Videos und versuche es erneut."
   },
   "sendBatch": {
+    "choose": "Durchstiege zum Posten auswählen",
+    "empty": "Auf diesem Handy gibt es gerade keine Durchstiege zum Posten.",
     "noLongerQueued": "Dieses Video ist nicht mehr in der Warteschlange. Prüfe deine Videos vor dem erneuten Posten.",
     "confirm": "Frag alle, die man erkennen kann, ob es für sie okay ist. Auf Instagram teilst du separat.",
     "skipped": "Dieses Video wurde nicht gepostet. Vielleicht ist es schon beim Boulder.",

@@ -798,6 +798,8 @@
     "clipFailed": "Revisa la sincronización en Ajustes → Vídeos e inténtalo de nuevo."
   },
   "sendBatch": {
+    "choose": "Elige los encadenes que vas a publicar",
+    "empty": "Ahora mismo no hay encadenes para publicar desde este móvil.",
     "noLongerQueued": "Este vídeo ya no está en la cola. Revisa tus vídeos antes de volver a publicarlo.",
     "confirm": "Asegúrate de que a quien se reconozca le parezca bien. Compartir en Instagram es un paso aparte.",
     "skipped": "Este no se ha publicado. Puede que ya esté en el bloque.",

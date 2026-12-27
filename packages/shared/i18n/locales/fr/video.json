@@ -798,6 +798,8 @@
     "clipFailed": "Vérifie la synchronisation dans Réglages → Vidéos et réessaie."
   },
   "sendBatch": {
+    "choose": "Choisir les croix à publier",
+    "empty": "Aucune croix à publier depuis ce téléphone pour le moment.",
     "noLongerQueued": "Cette vidéo n’est plus en attente. Vérifie tes vidéos avant de la publier à nouveau.",
     "confirm": "Vérifie que les personnes reconnaissables sont d’accord. Le partage sur Instagram reste séparé.",
     "skipped": "Celle-ci n’a pas été publiée. Elle est peut-être déjà sur le bloc.",

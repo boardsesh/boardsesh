@@ -162,6 +162,12 @@ Longer recordings take more time to check. If the phone gets hot or Vision becom
 
 ### Posting saved sends together
 
+Open **Choose sends to post** from the session summary or the session in your logbook. The button appears alongside import or review when you're online, posting is available and the session has a local send without a linked post. A video filed under a different session stays there, even if the recording times overlap.
+
+Boardsesh checks the session again when you open the Post screen. It follows those videos through any log changes made while posting. You can open a queued copy to share it to Instagram separately. Coming back later starts a fresh review. Opening this screen never starts a Photos import.
+
+Session videos appear in recording order. If the session has several takes of one climb, tap **Leave this one out** to see the next take. You can post one video per climb.
+
 When hosted videos and posting from the archive are enabled, **Post** on the saved screen opens the sends among the videos that were just saved, one page for each climb. With several climbs it says how many, **Post 3**. Only local sends without a linked post are eligible, and only [full-screen portrait](../operations/hosted-beta.md#full-screen-portrait-only) ones on a build that can't crop.
 
 Each page is the [Post screen](../operations/hosted-beta.md#posting-a-video-from-a-climb): the crop, the trim, the sound, and the log and the board. Sound starts off. The page says "1 of 3". **Next** is the approval of that video. Going back changes nothing, but changing the trim, the crop, the sound, the log or the board afterwards takes the approval away until Next is tapped there again. **Leave this one out** skips the video and leaves it private. The last page has **Post 3**. Leaving asks first, and discards what wasn't posted.

@@ -1,33 +1,65 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { playableAttempts } from '../../lib/attempts/playable-attempts';
+import type { ReviewSession } from '../../lib/attempts/review-session';
+import { sessionSendIds } from '../../lib/attempts/session-videos';
 import type { Attempt } from '../../lib/attempts/types';
 import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
 
-/**
- * Read back from the archive, so a climb or a log changed from here shows when the climber returns. Null until the
- * first answer.
- */
-export function useSavedClips(archive: Archive, ids: readonly string[]): readonly Attempt[] | null {
+type Source = readonly string[] | ReviewSession;
+type Loaded = { archive: Archive; source: Source; clips: readonly Attempt[] };
+
+/** Recheck the session on entry, then follow the same videos through any log changes during posting. */
+export function useSavedClips(archive: Archive, source: Source, mode: 'live' | 'batch' = 'live') {
   const revision = useArchiveRevision();
-  const [clips, setClips] = useState<readonly Attempt[] | null>(null);
+  const [read, setRead] = useState<Loaded>();
+  const batch = useRef<{ archive: Archive; source: ReviewSession; ids: readonly string[] } | null>(null);
   useEffect(() => {
     let here = true;
     void archive
-      .run(() => playableAttempts(archive, ids))
-      .then((found) => {
+      .run(async () => {
+        const saved = batch.current;
+        let ids: readonly string[];
+        if (!('id' in source)) {
+          ids = source;
+        } else if (saved && saved.archive === archive && saved.source === source && mode === 'batch') {
+          ids = saved.ids;
+        } else {
+          ids = await sessionSendIds(archive.catalog.db, source);
+        }
+        const found = ids.length ? await playableAttempts(archive, ids) : [];
+        if (!('id' in source)) {
+          return found;
+        }
+        // The catalog's IN query does not preserve the session's filming order.
+        const byId = new Map(found.map((clip) => [clip.id, clip]));
+        return ids.flatMap((id) => byId.get(id) ?? []);
+      })
+      .then((clips) => {
         if (here && archive.current()) {
-          setClips(found);
+          const isSameBatch = batch.current?.archive === archive && batch.current.source === source;
+          if (mode === 'batch' && 'id' in source && !isSameBatch) {
+            batch.current = { archive, source, ids: clips.map(({ id }) => id) };
+          }
+          setRead({ archive, source, clips });
         }
       })
-      // The videos are saved. Without this list they are still in My attempts.
       .catch(() => {
-        if (here) {
-          setClips((before) => before ?? []);
+        if (here && archive.current()) {
+          // A temporary read failure must not drop a selection, its discard prompt or a receipt.
+          setRead((previous) => {
+            const keep = mode === 'batch' || !('id' in source);
+            return keep && previous?.archive === archive && previous.source === source
+              ? previous
+              : { archive, source, clips: [] };
+          });
         }
       });
     return () => {
       here = false;
     };
-  }, [archive, ids, revision]);
-  return clips;
+  }, [archive, source, revision, mode]);
+  if (!read || read.archive !== archive || read.source !== source || !archive.current()) {
+    return null;
+  }
+  return read.clips;
 }

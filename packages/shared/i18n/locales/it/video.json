@@ -798,6 +798,8 @@
     "clipFailed": "Controlla la sincronizzazione in Impostazioni → Video e riprova."
   },
   "sendBatch": {
+    "choose": "Scegli le chiusure da pubblicare",
+    "empty": "Al momento non ci sono chiusure da pubblicare da questo telefono.",
     "noLongerQueued": "Il video non è più in coda. Controlla i tuoi video prima di pubblicarlo di nuovo.",
     "confirm": "Controlla che chi si riconosce sia d’accordo. La condivisione su Instagram è separata.",
     "skipped": "Questo non è stato pubblicato. Forse è già sul blocco.",
