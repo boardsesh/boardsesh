@@ -798,6 +798,8 @@
     "clipFailed": "Check sync in Settings → Videos and try again."
   },
   "sendBatch": {
+    "choose": "Choose sends to post",
+    "empty": "No sends are available to post from this phone right now.",
     "noLongerQueued": "This upload has left the queue. Check your videos before posting again.",
     "confirm": "Check anyone you can recognise is fine with it. Instagram stays separate.",
     "skipped": "This one didn’t post. It may be on the climb already.",

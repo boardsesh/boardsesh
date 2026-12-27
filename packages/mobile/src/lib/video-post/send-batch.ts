@@ -14,7 +14,7 @@ import { postedSends, sendSlot } from './posted-sends';
 import { NoSmallerCopy } from './smaller-copy';
 import { videoPostActions } from './use-video-posts';
 import { postViews } from './video-posts';
-import { shapeProblem } from './video-shape';
+import { eligibleSend } from './eligible-send';
 
 /**
  * Each video has a log and a board of its own. The log also says who can watch it, so both are approved together
@@ -23,8 +23,7 @@ import { shapeProblem } from './video-shape';
 export type ApprovedSend = ApprovedPlace & { attempt: Attempt; edit: VideoEdit };
 export type QueuedSend = ApprovedSend & { on: LogOfPost; postId: string; queueUri?: string };
 
-export const eligibleSend = (attempt: Attempt) =>
-  attempt.outcome === 'send' && attempt.local && !attempt.postId && !shapeProblem(attempt);
+export { eligibleSend };
 
 /** A repaired link can point at a different video with the same version metadata. */
 export const isSameFile = (before: Attempt, after: Attempt) =>

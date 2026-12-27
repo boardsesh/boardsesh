@@ -23,6 +23,7 @@ const { phone } = vi.hoisted(() => ({
     canPost: true,
     accepted: true,
     clips: [] as Attempt[],
+    revision: 0,
     /** What a page says when it is asked for its log, by climb. */
     logs: {} as Record<string, Partial<ApprovedLog>>,
     /** Climbs whose page has another log or board than the one that has the yes. */
@@ -74,7 +75,7 @@ vi.mock('../../attempts/use-may-fetch', () => {
   const mayFetch = () => phone.mayFetch();
   return { useMayFetch: () => mayFetch };
 });
-vi.mock('../../attempts/use-saved-clips', () => ({ useSavedClips: () => phone.clips }));
+vi.mock('../../attempts/use-saved-clips', () => ({ useSavedClips: vi.fn(() => phone.clips) }));
 vi.mock('../../climb-videos/use-video-words', () => ({
   useVideoWords: () => (video: QueuedPost) => ({ line: video.line ?? 'On its way' }),
 }));
@@ -101,7 +102,10 @@ vi.mock('../../../../modules/video-cut/src', () => ({
   isVideoEditAvailable: () => true,
   isVideoZoomAvailable: () => true,
 }));
-vi.mock('../../../lib/attempts/use-archive', () => ({ useArchive: () => archive }));
+vi.mock('../../../lib/attempts/use-archive', () => ({
+  useArchive: () => archive,
+  useArchiveRevision: () => phone.revision,
+}));
 vi.mock('../use-climb-video-access', () => ({
   useClimbVideoAccess: () => ({ canWatch: true, canPost: phone.canPost }),
 }));

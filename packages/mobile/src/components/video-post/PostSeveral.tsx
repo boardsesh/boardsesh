@@ -5,6 +5,7 @@ import { useArchive, type Archive } from '../../lib/attempts/use-archive';
 import { sendSlot } from '../../lib/video-post/posted-sends';
 import type { ApprovedSend } from '../../lib/video-post/send-batch';
 import { useSavedClips } from '../attempts/use-saved-clips';
+import { ActivityIndicator } from '../ActivityIndicator';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { dropVideoDraft, type SeveralDraft } from './open-post-video';
@@ -17,7 +18,9 @@ import { useSendsToPost } from './use-sends-to-post';
 type PostSeveralProps = { id: string; several: SeveralDraft['several']; onClose: () => void };
 
 /** Several sends, one page each, and one question about all of them. It goes when they may not post any more. */
-export default function PostSeveral({ id, several: { archive, ids }, onClose }: PostSeveralProps) {
+export default function PostSeveral({ id, several, onClose }: PostSeveralProps) {
+  const { archive } = several;
+  const { t } = useTranslation('video');
   const now = useArchive();
   const { canPost, canWatch } = useClimbVideoAccess();
   const isAllowed = canPost && canWatch && now?.owner === archive.owner && archive.current();
@@ -27,8 +30,17 @@ export default function PostSeveral({ id, several: { archive, ids }, onClose }: 
     }
   }, [isAllowed, onClose]);
   useEffect(() => () => dropVideoDraft(id), [id]);
-  const clips = useSavedClips(archive, ids);
-  return isAllowed && clips ? <Sends archive={archive} clips={clips} onClose={onClose} /> : null;
+  const clips = useSavedClips(archive, 'ids' in several ? several.ids : several.session, 'batch');
+  if (!isAllowed) {
+    return null;
+  }
+  return clips ? (
+    <Sends archive={archive} clips={clips} onClose={onClose} />
+  ) : (
+    <PostPage bar={{ title: t('post.post'), leading: { kind: 'close', onPress: onClose } }}>
+      <ActivityIndicator color={storyColors.secondaryLabel} />
+    </PostPage>
+  );
 }
 
 type SendsProps = { archive: Archive; clips: readonly Attempt[]; onClose: () => void };
@@ -47,6 +59,8 @@ function Sends({ archive, clips, onClose }: SendsProps) {
   const page = pages.find(({ id }) => id === at) ?? pages[0];
   const slots = [...new Set(pages.map(sendSlot))];
   const place = page ? slots.indexOf(sendSlot(page)) : -1;
+  // If only one climb remains, leaving out a take can reveal another video of it.
+  const steps = slots.length === 1 ? pages.length : slots.length;
   /** The page of a climb: the video that has a yes, or the first one. */
   const pageOf = (slot: string | undefined) => {
     const those = pages.filter((clip) => sendSlot(clip) === slot);
@@ -111,7 +125,9 @@ function Sends({ archive, clips, onClose }: SendsProps) {
     if (!page) {
       return (
         <PostPage bar={{ title: t('post.post'), leading: { kind: 'close', onPress: onClose } }}>
-          <Text color={storyColors.secondaryLabel}>{t('sendBatch.skipped')}</Text>
+          <Text color={storyColors.secondaryLabel}>
+            {rounds || approved.length ? t('sendBatch.skipped') : t('sendBatch.empty')}
+          </Text>
         </PostPage>
       );
     }
@@ -131,7 +147,7 @@ function Sends({ archive, clips, onClose }: SendsProps) {
         key={page.id}
         archive={archive}
         clip={page}
-        step={slots.length > 1 ? { index: place + 1, total: slots.length, onLeaveOut: () => leaveOut(page) } : null}
+        step={steps > 1 ? { index: place + 1, total: steps, onLeaveOut: () => leaveOut(page) } : null}
         approved={sends.chosenFor(page.id)}
         isLogGone={sends.isLogGone(page.id)}
         unfinished={unfinished.current.get(page.id) ?? null}

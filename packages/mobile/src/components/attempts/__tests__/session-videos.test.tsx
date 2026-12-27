@@ -29,12 +29,28 @@ vi.mock('../../../lib/attempts/import-job-state', () => ({
   hasFailed: (job: ImportJob | null) => job?.phase === 'done' && job.slots.length > 0,
 }));
 vi.mock('../open-review', () => ({ openReview: open }));
+vi.mock('../../video-post/SessionPostOffer', () => ({
+  SessionPostOffer: () => <span>Choose sends</span>,
+}));
 vi.mock('../use-import-text', () => ({ useImportText: () => ({ text: 'Importing 4 of 12' }) }));
 vi.mock('../SessionVideosView', () => ({
-  SessionVideosView: ({ title, detail, onPress }: { title: ReactNode; detail?: ReactNode; onPress: () => void }) => (
-    <button onClick={onPress}>
-      {title} | {detail}
-    </button>
+  SessionVideosView: ({
+    title,
+    detail,
+    onPress,
+    postAction,
+  }: {
+    title: ReactNode;
+    detail?: ReactNode;
+    onPress: () => void;
+    postAction?: ReactNode;
+  }) => (
+    <>
+      <button onClick={onPress}>
+        {title} | {detail}
+      </button>
+      {postAction}
+    </>
   ),
 }));
 
@@ -56,6 +72,7 @@ it('offers the import with this session, after telling the screen it is on', asy
   const onOpen = vi.fn(() => expect(open).not.toHaveBeenCalled());
   render(<SessionVideos {...props} onOpen={onOpen} />);
   expect(await row()).toBe('attempts.import | bulk.entry.match');
+  expect(screen.queryByText('Choose sends')).toBeNull();
   fireEvent.click(screen.getByRole('button'));
   expect(onOpen).toHaveBeenCalledTimes(1);
   expect(open).toHaveBeenCalledWith(phone.archive, 'add', session);
@@ -73,14 +90,29 @@ it('comes back to videos that wait before it offers more, and still offers more 
   has(8, 3);
   render(<SessionVideos {...props} />);
   expect(await row()).toBe('bulk.resume 8 | bulk.entry.waiting');
+  expect(screen.getByText('Choose sends')).toBeTruthy();
   fireEvent.click(screen.getByRole('button'));
   expect(open).toHaveBeenLastCalledWith(phone.archive, 'resume', session);
   cleanup();
   has(0, 12);
   render(<SessionVideos {...props} />);
   expect(await row()).toBe('bulk.entry.more | bulk.entry.saved 12');
+  expect(screen.getByText('Choose sends')).toBeTruthy();
   fireEvent.click(screen.getByRole('button'));
   expect(open).toHaveBeenLastCalledWith(phone.archive, 'add', session);
+});
+
+it('keeps posting out of an offline or busy session without hiding import', async () => {
+  has(0, 3);
+  phone.offline = true;
+  const view = render(<SessionVideos {...props} />);
+  expect(await row()).toContain('bulk.entry.offline');
+  expect(screen.queryByText('Choose sends')).toBeNull();
+  phone.offline = false;
+  phone.job = { phase: 'importing' } as ImportJob;
+  view.rerender(<SessionVideos {...props} />);
+  expect(await row()).toContain('Importing');
+  expect(screen.queryByText('Choose sends')).toBeNull();
 });
 
 it('shows a running import instead, and nothing at all without private videos', async () => {

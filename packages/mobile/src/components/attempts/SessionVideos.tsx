@@ -1,5 +1,5 @@
 import { tickTimeMs } from '@boardsesh/profile-stats';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { useIsOffline } from '../../hooks/use-is-offline';
@@ -9,6 +9,7 @@ import type { SessionVideoCounts } from '../../lib/attempts/session-videos';
 import { validTimestamp } from '../../lib/attempts/types';
 import { useArchive, useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
 import { nowMs } from '../../lib/clock';
+import { SessionPostOffer } from '../video-post/SessionPostOffer';
 import { openReview, type ReviewIntent } from './open-review';
 import { SessionVideosView } from './SessionVideosView';
 import { useImportText } from './use-import-text';
@@ -48,7 +49,8 @@ export function SessionVideos({ sessionId, startedAt, endedAt, hasLogs, onOpen, 
   if (job && (isImporting(job) || hasFailed(job))) {
     return <Importing job={job} onPress={open('resume')} style={style} />;
   }
-  return <Offer {...counts} hasLogs={hasLogs} open={open} style={style} />;
+  const postAction = counts.saved ? <SessionPostOffer archive={archive} session={session} onOpen={onOpen} /> : null;
+  return <Offer {...counts} hasLogs={hasLogs} open={open} style={style} postAction={postAction} />;
 }
 
 function Importing({ job, ...row }: { job: ImportJob; onPress: () => void; style?: StyleProp<ViewStyle> }) {
@@ -57,12 +59,13 @@ function Importing({ job, ...row }: { job: ImportJob; onPress: () => void; style
 }
 
 type OfferProps = SessionVideoCounts & {
+  postAction: ReactNode;
   hasLogs: boolean;
   open: (mode: ReviewIntent['mode']) => () => void;
   style?: StyleProp<ViewStyle>;
 };
 
-function Offer({ waiting, saved, hasLogs, open, style }: OfferProps) {
+function Offer({ waiting, saved, hasLogs, open, style, postAction }: OfferProps) {
   const { t } = useTranslation('video');
   const isOffline = useIsOffline();
   if (waiting) {
@@ -71,6 +74,7 @@ function Offer({ waiting, saved, hasLogs, open, style }: OfferProps) {
         title={t('bulk.resume', { number: waiting })}
         detail={t('bulk.entry.waiting')}
         onPress={open('resume')}
+        postAction={isOffline ? null : postAction}
         style={style}
       />
     );
@@ -89,6 +93,7 @@ function Offer({ waiting, saved, hasLogs, open, style }: OfferProps) {
       title={saved ? t('bulk.entry.more') : t('attempts.import')}
       detail={detail()}
       onPress={open('add')}
+      postAction={isOffline ? null : postAction}
       style={style}
     />
   );

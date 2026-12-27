@@ -66,7 +66,7 @@ vi.mock('../../InlineSheetError', () => ({
 
 import { AttemptToInstagram } from '../AttemptToInstagram';
 import InstagramClip from '../InstagramClip';
-import { videoDraft } from '../open-post-video';
+import { openSessionPosts, videoDraft } from '../open-post-video';
 import { PostSaved } from '../PostSaved';
 
 const clip: Attempt = {
@@ -238,6 +238,13 @@ describe('Share to Instagram on a private video', () => {
 });
 
 describe('Post after saving videos', () => {
+  it('keeps the archive and session out of the route when reopening saved sends', () => {
+    const session = { id: 'before-work', startedAt: 100, endedAt: 500 };
+    openSessionPosts(phone.archive as Archive, session);
+    const { params } = phone.pushed[0];
+    expect(Object.keys(params)).toEqual(['id']);
+    expect(videoDraft(params.id)).toMatchObject({ several: { archive: phone.archive, session } });
+  });
   const other = { ...clip, id: '2', climbUuid: 'other' };
   const offered = (...clips: Attempt[]) => {
     cleanup();

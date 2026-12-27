@@ -2,6 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import { router } from 'expo-router';
 import type { ClipCrop, VideoEdit, VideoTrim } from '@boardsesh/video-edit';
 import type { PublishedOn } from '../../lib/attempts/post-links';
+import type { ReviewSession } from '../../lib/attempts/review-session';
 import { postScreenOpens } from '../../lib/see-through-screen';
 import type { PickedVideo } from '../../lib/video-compare/new-comparison';
 import type { LinkedSend } from '../../lib/video-post/open-linked-send';
@@ -42,8 +43,10 @@ export type EmptyDraft = { target: VideoPostTarget; video: null };
 /** One private video that goes to Instagram and nowhere else. */
 export type ClipDraft = { instagram: { archive: Archive; attempt: Attempt } };
 
-/** Several sends at once, by the ids of the private videos. */
-export type SeveralDraft = { several: { archive: Archive; ids: readonly string[] } };
+/** The last save has known IDs. A session needs a fresh lookup when Post opens. */
+export type SeveralDraft = {
+  several: { archive: Archive } & ({ ids: readonly string[] } | { session: ReviewSession });
+};
 
 type AnyDraft = VideoDraft | EmptyDraft | SeveralDraft | ClipDraft;
 
@@ -68,6 +71,9 @@ export const openPostVideo = (draft: VideoDraft): void => openDraft(draft);
 /** Opens it for several sends, one after the other. */
 export const openPostSends = (archive: Archive, ids: readonly string[]): void =>
   openDraft({ several: { archive, ids } });
+
+export const openSessionPosts = (archive: Archive, session: ReviewSession): void =>
+  openDraft({ several: { archive, session } });
 
 /** Opens the copy for Instagram of a private video, a send or an attempt. */
 export const openClipForInstagram = (archive: Archive, attempt: Attempt): void =>
