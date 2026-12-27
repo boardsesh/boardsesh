@@ -56,11 +56,13 @@ Changing it is one more tap: **Edit**.
 - **⋯** has Edit, **All my attempts** and Delete, with the same question as in My attempts. A posted video has no Edit.
   When the log also has an attempt that is not counted on it, its ⋯ has **All my attempts** too.
 - **The file is open for as long as the page has a turn** (`use-attempt-source.ts`). It is let go of once: after a
-  swipe, on closing, under another screen and in the background. While they edit it stays open.
+  swipe, on closing, under another screen, before it is deleted and in the background. One that opens while they are in
+  another app is let go of at once, and a download they asked for finishes first. While they edit it stays open.
 - **Nothing downloads by itself.** The page before its turn opens only what is on this phone, and asks nothing. One that
   is in iCloud or in their personal storage waits, and says so once it is in front, with **Get it now**. On mobile
   data that asks first. A video that can't be found says why on the page, with the same way back to it as in My
   attempts.
+- **The sound** is the one all pages share. The library doesn't say which attempts have any, so the button is always there.
 - No Compare from here: it needs a second video, and My attempts is where they pick two.
 
 ## Which video plays

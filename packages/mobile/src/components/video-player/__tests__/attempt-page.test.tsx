@@ -81,6 +81,25 @@ describe('the page of an attempt', () => {
     expect([app.linksAsked, app.batches, app.votes, app.sent, app.watched]).toEqual([0, [], [], [], []]);
   });
 
+  it('can be heard, with the one sound that all pages share', async () => {
+    await openPlayer([has('one'), has('two')]);
+    await starts('one');
+    expect(newest(fileOf('one')).muted).toBe(true);
+    fireEvent.click(on(0).getByRole('button', { name: 'Turn sound on' }));
+    expect(newest(fileOf('one')).muted).toBe(false);
+    await hasRead('one');
+    await starts('two');
+    expect(newest(fileOf('two')).muted).toBe(true);
+    await list.dragsTo(1);
+    expect(newest(fileOf('two')).muted).toBe(false);
+  });
+
+  it('opens its climb, which never came from the climb’s own player', async () => {
+    await openPlayer([has('one')]);
+    fireEvent.click(on(0).getByTestId('climb picture'));
+    expect([app.done, app.isFromClimb]).toEqual([['open the climb'], false]);
+  });
+
   it('masks every frame, also in the editor', async () => {
     await openPlayer([has('one')]);
     await starts('one');
@@ -131,6 +150,35 @@ describe('the page of an attempt', () => {
     press('Delete from library');
     await settled();
     expect([library.remove.mock.calls.length, closed.mock.calls.length]).toEqual([1, 1]);
+  });
+
+  it('lets go of the file before anything is deleted, and never opens it again', async () => {
+    await openPlayer([has('one')]);
+    await starts('one');
+    library.plan.mockResolvedValue([{ id: 'one', bytes: 1, isElsewhere: false, isLastCopy: true }]);
+    app.answers = [true];
+    const atRemoval: unknown[] = [];
+    library.remove.mockImplementation(async () => void atRemoval.push(releases('one'), files()));
+    press('Delete from library');
+    await settled();
+    expect(atRemoval).toEqual([[1], []]);
+    // The page is still there while it closes.
+    await settled();
+    expect([openingsOf('one').length, closed.mock.calls.length]).toEqual([1, 1]);
+    expect(buttons(0)).not.toContain('Try again');
+  });
+
+  it('plays on when they keep it after all', async () => {
+    await openPlayer([has('one')]);
+    await starts('one');
+    reports(fileOf('one'), 7);
+    library.plan.mockResolvedValue([{ id: 'one', bytes: 1, isElsewhere: false, isLastCopy: true }]);
+    app.answers = [false];
+    press('Delete from library');
+    await settled();
+    expect([library.remove.mock.calls.length, releases('one')]).toEqual([0, [1, 0]]);
+    await starts('one');
+    expect(newest(fileOf('one'))).toMatchObject({ currentTime: 7, playing: true });
   });
 
   it('goes back to My attempts by closing when the player lies on it, so there is never a second one', async () => {

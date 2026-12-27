@@ -63,6 +63,7 @@ export const PagedAttempt = memo(function PagedAttempt({
   isActive,
   limits,
   isNext,
+  sound,
   isAlone,
   onNews: tellPager,
   hasTurned,
@@ -111,7 +112,9 @@ export const PagedAttempt = memo(function PagedAttempt({
   }, [error, tell]);
 
   const [isEditing, setEditing] = useState(false);
-  const isWorking = post.busy || isRemoving;
+  // From their yes on there is no file to go back to, also while this page is still closing.
+  const [isRemoved, setRemoved] = useState(false);
+  const isWorking = post.busy || isRemoving || isRemoved;
   const isUnderSomething = !useIsFocused() || post.isAskingRules || isWorking;
   const isCovered = isUnderSomething || isEditing;
   const mayPlay = limits !== null;
@@ -137,12 +140,12 @@ export const PagedAttempt = memo(function PagedAttempt({
   }, [isBusy, onBusy]);
   useEffect(() => {
     if (isCovered && isActive) {
-      // Back from there, it stands where they left it.
-      const { opening } = place.current();
-      place.current = () => ({ opening, runs: false });
+      // Back from there, it stands where they left it. Whoever keeps it after all just watches on.
+      const { opening, runs } = place.current();
+      place.current = () => ({ opening, runs: isRemoving && runs });
       onNews('lost');
     }
-  }, [isCovered, isActive, place, onNews]);
+  }, [isCovered, isActive, isRemoving, place, onNews]);
   // The editor has a player of its own. It gets one once this page and the next have let go of theirs.
   const editor = useOneAfterAnother(isEditing && told.kind === 'open' ? 'editor' : null, isAlone);
 
@@ -160,10 +163,21 @@ export const PagedAttempt = memo(function PagedAttempt({
   const edit = useCallback(() => setEditing(true), []);
   const canRemove = (attempt.local || attempt.link !== undefined) && !attempt.cloud && !attempt.transferPending;
   const seeAll = useCallback(() => (seeAttempts ? void leave(seeAttempts) : onClose()), [seeAttempts, leave, onClose]);
+  const remove = useCallback(
+    () =>
+      askRemoval({
+        selected: [attempt],
+        done: () => {
+          setRemoved(true);
+          onClose();
+        },
+      }),
+    [askRemoval, attempt, onClose],
+  );
   const menu = useAttemptMenu({
     edit: isStuck ? null : edit,
     seeAttempts: seeAll,
-    remove: canRemove ? () => askRemoval({ selected: [attempt], done: onClose }) : null,
+    remove: canRemove ? remove : null,
   });
 
   const label = [t('card.yours'), isPosted ? t('attempts.shared') : t('attemptPage.notPosted')].join(', ');
@@ -211,7 +225,8 @@ export const PagedAttempt = memo(function PagedAttempt({
     size,
     still,
     onClose,
-    sound: null,
+    // The library doesn't say which of them have any.
+    sound,
     like: null,
     menu,
     names: (

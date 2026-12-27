@@ -30,7 +30,9 @@ vi.mock('../../../lib/climb-videos/video-still', () => ({
 }));
 vi.mock('../../../../modules/video-cut/src', () => ({ isVideoCutAvailable: () => true }));
 vi.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => null }));
-vi.mock('@react-native-community/netinfo', () => ({ default: { fetch: async () => library.network } }));
+vi.mock('@react-native-community/netinfo', () => ({
+  default: { fetch: async () => library.fetchNetwork?.() ?? library.network },
+}));
 vi.mock('../../attempts/use-photo-access', () => ({ usePhotoAccess: () => library.access }));
 vi.mock('../../attempts/find-videos', () => ({ askForPhotos: async () => 'all', findVideo: async () => 'done' }));
 vi.mock('../../climb-videos/use-post-fates', () => ({
@@ -80,6 +82,7 @@ export function startLibrary() {
   Object.assign(library, {
     revision: 0,
     network: { type: 'wifi', details: null },
+    fetchNetwork: null,
     rulesAccepted: true,
     reviewed: [],
     edit: {},

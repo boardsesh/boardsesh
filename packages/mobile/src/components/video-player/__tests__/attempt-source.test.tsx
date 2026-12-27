@@ -159,6 +159,47 @@ describe('the file of an attempt', () => {
   });
 });
 
+describe('in another app', () => {
+  it('lets go of one that opens while they are away, and opens it when they are back', async () => {
+    const { told } = start(linked());
+    appGoes('background');
+    await opens(0);
+    expect([told().kind, released()]).toEqual(['closed', [1]]);
+    appGoes('active');
+    expect(openings.asked.map(({ network }) => network)).toEqual([false, false]);
+    await opens(1);
+    expect([told().kind, released()]).toEqual(['open', [1, 0]]);
+  });
+
+  it('finishes the download they asked for, and may still fetch it when the phone did not keep it', async () => {
+    const { told, asks } = start(linked());
+    await fails('one', 'cloud');
+    await asks();
+    await fails('one', 'cloud');
+    appGoes('background');
+    expect(released()[2]).toBe(0);
+    await opens(2);
+    expect([told().kind, released()[2]]).toEqual(['closed', 1]);
+    appGoes('active');
+    await fails('one', 'cloud');
+    expect(openings.asked.at(-1)?.network).toBe(true);
+  });
+});
+
+it('asks nothing about mobile data once they left the page', async () => {
+  const network = Promise.withResolvers<object>();
+  library.fetchNetwork = () => network.promise;
+  const { rerender, asks } = start(linked());
+  await fails('one', 'cloud');
+  await asks();
+  await fails('one', 'cloud');
+  rerender({ isWanted: false, isEditing: false });
+  await act(async () => network.resolve({ type: 'cellular', details: null }));
+  await settled();
+  expect(app.asked).toEqual([]);
+  expect(openings.asked).toHaveLength(2);
+});
+
 describe('the attempt behind it', () => {
   it('follows the library, and stays what it was when it is not in there any more', async () => {
     const listed = has('one');

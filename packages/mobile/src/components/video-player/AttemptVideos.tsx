@@ -5,10 +5,12 @@ import { AttemptsEnd } from './EndPage';
 import type { AttemptsToWatch, VideoToWatch } from './open-video';
 import { PagedAttempt } from './PagedAttempt';
 import type { LiveList } from './use-video-list';
-import { VideoPager, type AttemptTurn } from './VideoPager';
+import { VideoPager, type AttemptTurn, type EndTurns } from './VideoPager';
 import type { ReadPlace } from './WatchPlayer';
 
 type AttemptVideosProps = { toWatch: AttemptsToWatch; generation: number; onClose: () => void };
+
+const renderEnd = (end: EndTurns) => <AttemptsEnd {...end} />;
 
 /** The videos of one log, or of My attempts: what is posted, then what only this climber has, then the last page. */
 export default function AttemptVideos({ toWatch, generation, onClose }: AttemptVideosProps) {
@@ -48,7 +50,7 @@ export default function AttemptVideos({ toWatch, generation, onClose }: AttemptV
       generation={generation}
       list={list}
       saved={saved}
-      renderEnd={(end) => <AttemptsEnd {...end} />}
+      renderEnd={renderEnd}
       onClose={onClose}
     />
   ) : null;

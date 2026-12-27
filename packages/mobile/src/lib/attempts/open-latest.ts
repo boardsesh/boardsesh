@@ -59,8 +59,11 @@ export function openSteady<Key, Now>({ open, before, read, isSame, onProgress }:
   return { opened, release };
 }
 
-/** Whether a video may come over the network now. It asks the climber when that costs them. */
-export type MayFetch = () => Promise<boolean>;
+/**
+ * Whether a video may come over the network now. It asks the climber when that costs them, but not once `isWanted`
+ * says that they went somewhere else.
+ */
+export type MayFetch = (isWanted?: () => boolean) => Promise<boolean>;
 
 /**
  * What is on the phone opens at once. Only a video that has to come from the climber's photos asks first, and a no
@@ -80,7 +83,7 @@ function openAsking(archive: Archive, id: string, mayFetch: MayFetch | null): Vi
       }
     }
     const [now] = await archive.run(() => archive.catalog.byIds([id]));
-    if (isReleased || (now?.link && !(await mayFetch())) || isReleased) {
+    if (isReleased || (now?.link && !(await mayFetch(() => !isReleased))) || isReleased) {
       throw new VideoLibraryError('cancelled');
     }
     opening.release();
@@ -116,7 +119,7 @@ export function openLatest(
 ) {
   const { id } = before;
   let answer: Promise<boolean> | undefined;
-  const askOnce = () => (answer ??= mayFetch ? mayFetch() : Promise.resolve(false));
+  const askOnce: MayFetch = (isWanted) => (answer ??= mayFetch ? mayFetch(isWanted) : Promise.resolve(false));
   return openSteady<LinkedSource | undefined, Attempt | undefined>({
     open: () => openAsking(archive, id, mayFetch && askOnce),
     before: Promise.resolve({ key: before }),

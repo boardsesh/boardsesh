@@ -14,7 +14,7 @@ const ROW = 44;
 
 /**
  * Whether this attempt is posted, between ✕ and ⋯. It is no part of the words on the page, so it stays when those
- * go away: nobody should have to wonder who can see what is playing.
+ * go away: nobody should have to wonder who can see what is playing. A screen reader has it from the name of the video.
  */
 export function AttemptPill({ size, isPosted }: { size: Size; isPosted: boolean }) {
   const { t } = useTranslation('video');
@@ -22,7 +22,12 @@ export function AttemptPill({ size, isPosted }: { size: Size; isPosted: boolean 
   const insets = useSafeAreaInsets();
   const { top } = pageLayout({ width, height }, insets, size);
   return (
-    <View style={[styles.row, { top, left: insets.left, right: insets.right }]} testID="attempt-pill">
+    <View
+      style={[styles.row, { top, left: insets.left, right: insets.right }]}
+      testID="attempt-pill"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
       <View style={[styles.pill, overVideo.circle]}>
         {isPosted ? null : <Icon name="lock" size={14} weight="semibold" color={storyColors.progress} />}
         <CompareText variant="footnote" emphasized color={storyColors.progress} numberOfLines={1} style={styles.words}>

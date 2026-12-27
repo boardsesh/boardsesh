@@ -85,8 +85,10 @@ export function useAttemptSource(
   const mayRest = useRef(false);
   const isHeld = told.kind === 'open' || (told.kind === 'stuck' && told.code === 'unreadable');
   mayRest.current = isHeld && !isEditing;
+  const isBehind = useRef(AppState.currentState === 'background');
   useEffect(() => {
     const listener = AppState.addEventListener('change', (next) => {
+      isBehind.current = next === 'background';
       if (next === 'active') {
         setAsleep(false);
       } else if (next === 'background' && mayRest.current) {
@@ -131,6 +133,13 @@ export function useAttemptSource(
         }
         if (linked) {
           latest.current.onNow(linked);
+        }
+        if (isBehind.current) {
+          // It got here while they were in another app, and nothing is held open there. If they asked for a download,
+          // the next opening may use the network too, in case the phone didn't keep it.
+          isAsked.current = isFetching;
+          setAsleep(true);
+          return;
         }
         openings += 1;
         tell({ kind: 'open', uri, serial: openings });

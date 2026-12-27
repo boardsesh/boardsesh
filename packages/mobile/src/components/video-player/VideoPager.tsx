@@ -7,6 +7,7 @@ import { useGoneVideos } from '../../lib/climb-videos/use-gone-videos';
 import { useIsMetered } from '../../lib/connectivity/metered';
 import { climbVideoPlayback, climbVideoPlaybacks } from '../../lib/video-post/climb-video-requests';
 import { FROM_THE_START } from '../video-compare/compare-deck';
+import type { TransportSound } from '../video-compare/CompareTransport';
 import { batchLinks } from './link-batches';
 import type { VideoToWatch } from './open-video';
 import { PagedVideo, type SeenVideo } from './PagedVideo';
@@ -38,6 +39,8 @@ export type AttemptTurn = {
   isActive: boolean;
   limits: ReadLimits | null;
   isNext: boolean;
+  /** The same for every page. */
+  sound: TransportSound;
   /** No other page has a player. */
   isAlone: boolean;
   onNews: (index: number, news: VideoNews) => void;
@@ -209,7 +212,7 @@ export function VideoPager({ opened, generation, list, saved, renderEnd, onClose
     } as const;
     if (isAttempt(page)) {
       const { attempt } = page;
-      return saved?.render(attempt, placeOf(attempt), { ...shared, isAlone: second === null });
+      return saved?.render(attempt, placeOf(attempt), { ...shared, sound, isAlone: second === null });
     }
     return opened ? (
       <PagedVideo
