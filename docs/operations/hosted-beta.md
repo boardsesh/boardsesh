@@ -57,7 +57,7 @@ introducing public sharing or a shared cache.
   sources play at 30.
 - The picture is H.264 at a set quality with a ceiling, and not at a fixed bit rate. A still wall takes
   few bits and a dyno gets up to the ceiling: 900 kbit/s at 360, 3,500 at 720 and 8,000 at 1080, or
-  4,500 and 9,000 at 50 and 60 fps. Sound is 128 kbit/s. The numbers are `PROFILES` in
+  4,500 and 9,000 at 50 and 60 fps. Sound is 128 kbit/s, and 96 at 360. The numbers are `PROFILES` in
   `infra/video/encoder/encode.py`, and [what they score](#picture-quality-and-cost) is below.
 - The MP4s hold the same encoded video as the HLS segments. There is no second encode.
 - A full minute at 1080 makes 53 files. Measured, that is about 90 MiB at 30 fps, and at most about
@@ -1531,7 +1531,7 @@ requests, and the links it gives out in them last up to two hours.
   encoder allows 90 seconds for the download and seven minutes for encoding. A slow transfer
   is retried. In CI, on two CPUs, a minute of 4K 30 fps HDR encoded in 107 seconds and
   36 seconds at 60 fps in 112. Those two times are from before 27 December 2026, on two CPUs and a quicker,
-  rougher setting of the encoder. The setting since then took about three times as long on a Mac, and has
+  rougher setting of the encoder. The setting since then took about twice the CPU time on a Mac, and has
   not been timed on Cloudflare. That gives no guarantee of live throughput or monthly spend.
 
 ## Local verification

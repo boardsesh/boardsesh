@@ -11,9 +11,11 @@ from source import (
 )
 
 
-# 60 s at 1080 and 60 pictures a second is at most 66 MiB. infra/video/worker/env.ts has the same limit.
+# 60 s at 1080 and 60 pictures a second is about 69 MiB at most. infra/video/worker/env.ts has the same limit.
 MAX_OBJECT_BYTES = 96 * 1024 * 1024
 AUDIO_KBPS = 128
+# On the size for a weak signal, where every bit counts.
+SMALL_AUDIO_KBPS = 96
 # By short side, up to and including: (quality, most kbit/s at 30 pictures a
 # second, most at 50 or 60, preset). Quality is x264's CRF,
 # where lower is better. A still wall then takes few bits and a dyno gets up to
@@ -26,6 +28,10 @@ PROFILES = (
     (1080, 20, 8000, 9000, "medium"),
 )
 THREADS = 4
+# For a source over 1080 at 50 or 60 pictures a second. A video that runs out of
+# time is lost, and the slower preset has not been timed on such a source in the
+# container (#9386).
+HEAVY_PRESET = "veryfast"
 MAX_FILES = 128
 SEGMENT_SECONDS = 4
 POSTER_SIDE = 400
@@ -53,7 +59,8 @@ class Variant:
         # Mark the normalized SDR signal on each encoder, including the MPEG-TS stream.
         colors = ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"] if tonemapped else []
         audio = (
-            ["-map", f"[a{self.side}]", "-c:a", "aac", "-ac", "2", "-ar", "48000", "-b:a", f"{AUDIO_KBPS}k"]
+            ["-map", f"[a{self.side}]", "-c:a", "aac", "-ac", "2", "-ar", "48000",
+             "-b:a", f"{SMALL_AUDIO_KBPS if self.side <= 360 else AUDIO_KBPS}k"]
             if sound else []
         )
         # One encode, two containers. A second of keyframe distance keeps
@@ -68,7 +75,9 @@ class Variant:
             "-map", f"[{self.name}]", *audio, "-map_metadata", "-1", "-map_chapters", "-1",
             "-t", f"{seconds:.6f}", "-c:v", "libx264", "-preset", self.preset, "-profile:v", "high",
             "-threads:v", str(THREADS), *colors, "-pix_fmt", "yuv420p", "-crf", str(self.crf),
-            "-maxrate", f"{self.cap}k", "-bufsize", f"{self.cap * 2}k",
+            # A second's worth. With two, one hard move after a still wall made a piece half as
+            # large again as the ceiling, and players then pass over that size.
+            "-maxrate", f"{self.cap}k", "-bufsize", f"{self.cap}k",
             "-g", str(self.fps), "-keyint_min", str(self.fps), "-sc_threshold", "0",
             "-flags", "+global_header", "-f", "tee", targets,
         ]
@@ -79,6 +88,8 @@ def ladder(clip: Clip) -> list[Variant]:
     short, long = sorted((clip.width, clip.height))
     # Keep a small clip's native resolution. Avoid upscaling either dimension.
     maximum = int(min(short, 1080, 1920 * short / long)) // 2 * 2
+    # Reading and shrinking 4K at 60 pictures a second takes most of the time limit alone.
+    heavy = short > 1080 and clip.fps > 30
     variants = []
     for side in sorted({min(maximum, target) for target in (360, 720, 1080)}):
         width, height = (min(round(edge * side / short / 2) * 2, edge // 2 * 2) for edge in (clip.width, clip.height))
@@ -86,7 +97,9 @@ def ladder(clip: Clip) -> list[Variant]:
         # better trade. A clip that small has no other size, so it keeps them.
         fps = clip.fps if side > 360 or side == maximum else 30
         _, crf, cap, fast_cap, preset = next(profile for profile in PROFILES if side <= profile[0])
-        variants.append(Variant(side, width, height, fps, crf, fast_cap if fps > 30 else cap, preset))
+        variants.append(Variant(
+            side, width, height, fps, crf, fast_cap if fps > 30 else cap, HEAVY_PRESET if heavy else preset,
+        ))
     return variants
 
 

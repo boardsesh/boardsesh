@@ -443,18 +443,33 @@ class TestRejections(EncoderTest):
         self.assertGreater(MAX_OBJECT_BYTES, most[-1])
         # Every size as a stream, and the two largest again as a movie.
         self.assertGreater(MAX_BYTES, sum(most) + sum(most[1:]))
+        with patch("encode.MAX_OBJECT_BYTES", 1000):
+            reply = self.request(fixture())
+            self.assertEqual((reply.status, reply.files), (503, {}))
 
     def test_quick_clips_keep_their_own_rhythm_on_the_sizes_people_watch(self):
-        for filmed, shown in ((24, 30), (30, 30), (48, 60), (50, 50), (59.94, 60), (100, 50), (120, 60), (240, 60)):
+        for filmed, shown in ((24, 30), (30, 30), (47.952, 60), (50, 50), (50.3, 60), (57, 60), (59.94, 60),
+                              (100, 50), (120, 60), (150, 60), (240, 60)):
             with self.subTest(filmed=filmed):
                 clip = Clip(1080, 1920, start=0, seconds=1, first_picture=0, fps=shown_fps(filmed), hdr=False,
                             video=0, audio=None)
                 self.assertEqual([size.fps for size in ladder(clip)], [30, shown, shown])
         small = Clip(360, 640, start=0, seconds=1, first_picture=0, fps=60, hdr=False, video=0, audio=None)
         self.assertEqual([size.fps for size in ladder(small)], [60])
-        with patch("encode.MAX_OBJECT_BYTES", 1000):
-            reply = self.request(fixture())
-            self.assertEqual((reply.status, reply.files), (503, {}))
+        large = Clip(2160, 3840, start=0, seconds=1, first_picture=0, fps=60, hdr=False, video=0, audio=None)
+        self.assertEqual({size.preset for size in ladder(large)}, {"veryfast"})
+        self.assertEqual(ladder(Clip(**{**vars(large), "fps": 30}))[-1].preset, "medium")
+
+    def test_a_clip_at_50_keeps_50_on_both_sizes_people_watch_and_under_the_ceiling(self):
+        reply = self.encode(fixture(size="1080x1920", duration=2, fps=50, audio=2))
+        shapes = {line.split("RESOLUTION=")[1] for line, _ in reply.renditions()}
+        self.assertEqual(shapes, {"720x1280,FRAME-RATE=50.000", "1080x1920,FRAME-RATE=50.000",
+                                  "360x640,FRAME-RATE=30.000"})
+        sizes = ladder(Clip(1080, 1920, start=0, seconds=2, first_picture=0, fps=50, hdr=False, video=0, audio=1))
+        for movie, size in (("video-720.mp4", sizes[1]), ("video-1080.mp4", sizes[2])):
+            self.assertEqual(reply.streams(movie)[0]["r_frame_rate"], "50/1")
+            # testsrc2 is harder than any climb, so this is the ceiling at work.
+            self.assertLess(len(reply.files[movie]) * 8 / 2 / 1000, 1.25 * (size.cap + AUDIO_KBPS))
 
     def test_rejects_cross_origin_grants(self):
         for key in ("sourceUrl", "outputBaseUrl"):

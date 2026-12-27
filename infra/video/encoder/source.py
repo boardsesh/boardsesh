@@ -88,10 +88,14 @@ def shown_fps(fps: Fraction) -> int:
     It keeps its own rhythm too: 50 stays 50 and 100 becomes 50, because showing
     50 pictures in 60 slots repeats every fifth one and stutters. Slow motion at
     120 or 240 comes down to 60. Anything slower plays at a steady 30.
+
+    Only a steady 50 or 100 counts. A phone that films 60 and slows down in the
+    dark can average 50.3, and at 50 that clip would lose every sixth picture.
     """
-    if fps < 48:
+    # Cinema's 48 is stored as 47.952.
+    if fps < 47.9:
         return 30
-    return 50 if round(fps) % 50 == 0 else 60
+    return 50 if any(abs(fps - steady) < 0.1 for steady in (50, 100)) else 60
 
 
 def remaining(deadline: float) -> float:
