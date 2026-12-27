@@ -58,6 +58,7 @@ vi.mock('@shopify/flash-list', () => ({
     );
   },
 }));
+vi.mock('../../../hooks/use-end-reached-while-focused');
 vi.mock('expo-router', () => ({
   Stack: {
     Screen: ({ options }: { options: { title?: string } }) => {

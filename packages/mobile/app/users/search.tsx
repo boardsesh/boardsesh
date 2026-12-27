@@ -9,6 +9,7 @@ import type { PublicUserProfile } from '@boardsesh/shared-schema';
 import { ActivityIndicator } from '../../src/components/ActivityIndicator';
 import { OfflineState } from '../../src/components/OfflineState';
 import { SearchField } from '../../src/components/SearchField';
+import { useEndReachedWhileFocused } from '../../src/hooks/use-end-reached-while-focused';
 import { useOfflineQueryState } from '../../src/hooks/use-offline-query-state';
 import {
   ClimberSearchEmptyState,
@@ -66,11 +67,11 @@ export default function ClimberSearchScreen() {
     [currentUserId, toggleFollow],
   );
 
-  const handleEndReached = useCallback(() => {
+  const handleEndReached = useEndReachedWhileFocused(() => {
     if (canUseSearchQuery && search.hasNextPage && !search.isFetchingNextPage) {
       void search.fetchNextPage();
     }
-  }, [canUseSearchQuery, search]);
+  });
 
   const renderItem = useCallback(
     ({ item }: { item: SocialPerson }) => {

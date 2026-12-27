@@ -21,6 +21,11 @@ const feeds = vi.hoisted(() => ({
 const flags = vi.hoisted(() => ({ groupingKill: undefined as boolean | undefined }));
 const pending = vi.hoisted(() => ({ uuids: new Set<string>() }));
 
+const tab = vi.hoisted(() => ({ focused: true }));
+vi.mock('expo-router', () => {
+  const navigation = { isFocused: () => tab.focused };
+  return { useNavigation: () => navigation, useFocusEffect: () => {} };
+});
 const refreshed = vi.hoisted(() => vi.fn());
 vi.mock('../../climb-videos/use-log-extras', () => ({ useRefreshLogExtras: () => refreshed }));
 vi.mock('../../../lib/graphql/hooks', () => ({
@@ -104,6 +109,7 @@ beforeEach(() => {
   feeds.flat = feedResult([flatPage(42, tick('flat-1', '2026-06-15T14:00:00.000Z'))]);
   flags.groupingKill = undefined;
   pending.uuids = new Set();
+  tab.focused = true;
 });
 
 describe('useLogbookFeed', () => {
@@ -219,6 +225,14 @@ describe('useLogbookFeed', () => {
       hasMore: true,
     });
     await expect(result.current.loadMoreEntries()).rejects.toThrow('offline');
+    expect(feeds.grouped.fetchNextPage).not.toHaveBeenCalled();
+  });
+
+  it('asks for no page while another tab hides the list', () => {
+    feeds.grouped.hasNextPage = true;
+    const { result } = renderFeed();
+    tab.focused = false;
+    act(() => result.current.handleEndReached());
     expect(feeds.grouped.fetchNextPage).not.toHaveBeenCalled();
   });
 
