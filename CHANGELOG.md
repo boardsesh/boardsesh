@@ -43,6 +43,9 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Settings rows on Android are now all the same height, with your current choice on the right ([#9393](https://github.com/boardsesh/boardsesh/pull/9393))
+- Deleting an attempt in the player, then leaving, no longer closes the screen under it too ([#9398](https://github.com/boardsesh/boardsesh/pull/9398))
+  Videos posted on your earlier logs now show up when you swipe through your logbook
 - If your iPhone can’t scan a video, you can retry it while keeping the other results. ([#9392](https://github.com/boardsesh/boardsesh/pull/9392))
 - Sharing part of a long video to Instagram no longer shortens your saved video. ([#9389](https://github.com/boardsesh/boardsesh/pull/9389))
 - When you post several sends, a video you change while saving a new log now waits for review. Your other sends can still go up. ([#9381](https://github.com/boardsesh/boardsesh/pull/9381))

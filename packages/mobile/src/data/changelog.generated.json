@@ -1,6 +1,21 @@
 {
-  "generatedAt": "2026-12-27T10:28:04.474Z",
+  "generatedAt": "2026-12-27T11:45:20.544Z",
   "entries": [
+    {
+      "prNumber": 9393,
+      "category": "fixed",
+      "title": "Settings rows on Android are now all the same height, with your current choice on the right",
+      "mergedAt": "2026-12-27T11:31:17Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9393"
+    },
+    {
+      "prNumber": 9398,
+      "category": "fixed",
+      "title": "Deleting an attempt in the player, then leaving, no longer closes the screen under it too",
+      "mergedAt": "2026-12-27T11:31:00Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9398",
+      "body": "Videos posted on your earlier logs now show up when you swipe through your logbook"
+    },
     {
       "prNumber": 9375,
       "category": "new",
@@ -12767,6 +12782,17 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-27T10:10:02Z",
+      "sha": "3d52fd6ead512fcc1254037b0d9ff86328724927",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "ab2e190caa2c62ff00bc7de946e95c44ea481d82"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-27T08:21:27Z",
