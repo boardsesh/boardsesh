@@ -130,7 +130,7 @@ Four things can say what a video shows. The first one that applies wins:
 3. **A guess from a model** (a slot for later). The row stays **Not labelled** and can say **Looks like a send**. Beside a logged label it only adds **Check the finish**.
 4. **The finish check.** The row stays **Not labelled** with **Looks like a send** or **Check the finish**.
 
-A guess or a check never answers for you. Save waits for a tap. The hint sits on the line with the length, so rows keep their height. Without room for both, the length goes. At the accessibility text sizes the hint gets its own line and the label moves under it. While it shows, that line leaves out **Trimmed** and **Trim available**.
+A guess or a check never answers for you. Save waits for a tap. The hint sits on the line with the length, so rows keep their height. Without room for both, the length goes. From extra-extra-large text the hint gets its own line, the label moves under it, and **Change** moves under the climb. While it shows, that line leaves out **Trimmed** and **Trim available**.
 
 The first tap on **Not labelled** gives **Send** when the hint says so, or on the last video of a climb without a send yet. Otherwise it gives **Attempt**. Another tap switches it.
 

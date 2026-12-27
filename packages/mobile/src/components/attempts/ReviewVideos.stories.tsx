@@ -90,7 +90,7 @@ const piles = savedPiles(
   () => false,
 );
 
-function StoryHeading({ project, detail, note }: ClimbHeadingProps) {
+function StoryHeading({ project, detail, note, isLarge }: ClimbHeadingProps) {
   const climb = STORY_CLIMBS.find(({ uuid }) => uuid === project.climbUuid);
   return (
     <ClimbHeadingView
@@ -98,6 +98,7 @@ function StoryHeading({ project, detail, note }: ClimbHeadingProps) {
       grade={{ label: 'V4', color: storyColors.accent }}
       detail={detail}
       note={note}
+      isLarge={isLarge}
       picture={
         climb ? (
           <StoryClimbThumbnail

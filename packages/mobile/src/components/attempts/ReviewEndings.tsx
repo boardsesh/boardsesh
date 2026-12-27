@@ -123,8 +123,12 @@ export function ReviewEndings({
 
   const step = nextStep();
   const note = about();
+  if (!step && !note) {
+    return null;
+  }
+  // The line under an action is kept when it says nothing. Without an action there is nothing to keep.
   return (
-    <View style={[styles.panel, { minHeight: ACTION_HEIGHT + spacing[1] + noteHeight(fontScale) }]}>
+    <View style={[styles.panel, step && { minHeight: ACTION_HEIGHT + spacing[1] + noteHeight(fontScale) }]}>
       {step ? <ReviewAction {...step} /> : null}
       {note ? (
         <Text variant="footnote" color={colors.secondaryLabel} accessibilityLiveRegion="polite">

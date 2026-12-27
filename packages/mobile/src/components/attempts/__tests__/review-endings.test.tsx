@@ -7,7 +7,11 @@ import { ReviewEndings } from '../ReviewEndings';
 
 type Pressable = { children: ReactNode; onPress: () => void; testID?: string };
 vi.mock('react-native', () => ({
-  View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  View: ({ children, style }: { children: ReactNode; style: unknown }) => (
+    <div data-testid="panel" data-style={JSON.stringify(style)}>
+      {children}
+    </div>
+  ),
   useWindowDimensions: () => ({ width: 375, fontScale: 1 }),
   Platform: { OS: 'android', select: (options: { default?: unknown }) => options.default },
   StyleSheet: { create: (styles: unknown) => styles },
@@ -108,4 +112,17 @@ it('never shows more than one action and one note, with sends before trims', () 
 
 it('counts the videos that look like sends', () => {
   expect(show({ checked: 2, likely: [{ id: 'a' }] }, true)[0]).toBe('bulk.watchSends 1');
+});
+
+it('keeps its height while there is an action, and leaves no gap without one', () => {
+  const height = () => screen.queryByTestId('panel')?.dataset.style?.match(/"minHeight":\d+/)?.[0];
+  show({}, true);
+  const before = height();
+  expect(before).toBeDefined();
+  show({ checked: 2, hints, trims }, false);
+  expect(height()).toBe(before);
+  show({ checked: 2, hints }, false);
+  expect(height()).toBeUndefined();
+  show({ total: 0 }, false);
+  expect(screen.queryByTestId('panel')).toBeNull();
 });

@@ -66,8 +66,8 @@ const line = (words: string) => screen.getByText(words);
 it.each([
   [1, 402],
   [1.118, 402],
-  [1.353, 402],
-  [1.235, 375],
+  [1.118, 393],
+  [1.118, 375],
   [1, 320],
 ])('keeps one line of one height at text size %s on a %s point phone', (fontScale, width) => {
   show(fontScale, {}, width);
@@ -80,19 +80,46 @@ it.each([
   expect(styleOf(line('0:23').parentElement)).toEqual(hinted);
 });
 
-it.each([1.786, 3.571])('stacks the row at text size %s and gives the hint its own lines', (fontScale) => {
-  // A basis the label still fits beside would never wrap.
-  expect(show(fontScale).flexBasis).toBe('100%');
-  expect(styleOf(screen.getByTestId('review-row').parentElement).flexWrap).toBe('wrap');
+const row = () => styleOf(screen.getByTestId('review-row').parentElement);
+const time = () => screen.getByTestId('review-row').querySelector('span')!;
+
+// Every size iOS has, from xSmall to AX5.
+it.each([
+  [0.823, 'row'],
+  [0.882, 'row'],
+  [0.941, 'row'],
+  [1, 'row'],
+  [1.118, 'row'],
+  [1.235, 'column'],
+  [1.353, 'column'],
+  [1.786, 'column'],
+  [2.143, 'column'],
+  [2.643, 'column'],
+  [3.143, 'column'],
+  [3.571, 'column'],
+])('at text size %s lays the label out in a %s and never breaks the time', (fontScale, direction) => {
+  const open = show(fontScale);
+  expect(row().flexDirection).toBe(direction);
+  expect(time().dataset.lines).toBe('1');
+  if (direction === 'row') {
+    expect(open.flex).toBe(1);
+    return;
+  }
+  // Nothing in the column may shrink or stretch down, or the words lose their height.
+  expect(open).toMatchObject({ alignSelf: 'stretch', flexDirection: 'row' });
+  expect(open.flex).toBeUndefined();
+  expect(time().dataset.shrinks).toBe('true');
   const hint = line('bulk.possibleSend');
   expect(hint.dataset.lines).toBeUndefined();
   expect(styleOf(hint.parentElement).height).toBeUndefined();
-  expect(line('0:23').dataset.lines).toBeUndefined();
+  expect(line('0:23').parentElement).toBe(hint.parentElement);
 });
 
-it('puts the label beside the words when there is room', () => {
-  expect(show(1).flexBasis).toBe(150);
-  expect(show(1.235, {}, 375).flexBasis).toBe('100%');
+it('also stacks where a narrow phone leaves no room at a smaller size', () => {
+  show(1.118, {}, 375);
+  expect(row().flexDirection).toBe('column');
+  show(1.118, {}, 393);
+  expect(row().flexDirection).toBe('row');
 });
 
 it('only stresses the check on a video without a label', () => {

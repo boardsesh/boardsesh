@@ -80,7 +80,7 @@ export const ReviewRow = memo(function ReviewRow({
   return (
     <View style={[styles.row, isLast && styles.last, isStacked && styles.stacked]}>
       <PressableSurface
-        style={[styles.open, isStacked && styles.openStacked]}
+        style={[styles.open, isStacked ? styles.openStacked : styles.openBeside]}
         feedback="opacity"
         accessibilityRole="button"
         accessibilityLabel={[time, length, hintText, missing && t('attempts.missing')].filter(Boolean).join(', ')}
@@ -91,7 +91,8 @@ export const ReviewRow = memo(function ReviewRow({
       >
         <AttemptStill archive={archive} attempt={still} style={styles.still} />
         <View style={styles.words}>
-          <Text variant="headline" numeric color={colors.label}>
+          {/* Fits at every size on a 375 point phone. On a smaller one it shrinks before it breaks. */}
+          <Text variant="headline" numeric color={colors.label} numberOfLines={1} adjustsFontSizeToFit={isLarge}>
             {time}
           </Text>
           {isLarge ? (
@@ -143,16 +144,17 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[1],
     backgroundColor: colors.card,
   },
-  stacked: { flexWrap: 'wrap', justifyContent: 'flex-end', paddingBottom: spacing[3] },
+  // A column, because Yoga never wraps a row with one child that can both grow and shrink.
+  stacked: { flexDirection: 'column', alignItems: 'flex-end', paddingBottom: spacing[3] },
   last: {
     paddingBottom: spacing[3],
     borderBottomLeftRadius: borderRadius.xl,
     borderBottomRightRadius: borderRadius.xl,
     borderCurve: 'continuous',
   },
-  open: { flexGrow: 1, flexShrink: 1, flexBasis: 150, flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
-  // The whole width, or a label that still fits beside it squeezes the words.
-  openStacked: { flexBasis: '100%' },
+  open: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  openBeside: { flex: 1 },
+  openStacked: { alignSelf: 'stretch' },
   still: { width: 44, height: 56, borderRadius: borderRadius.md },
   words: { flex: 1, gap: spacing[1] / 2 },
   // Without room for both, the hint wraps and pushes the clock out of the one line there is.
