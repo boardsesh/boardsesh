@@ -35,14 +35,7 @@ nonisolated enum LateReach {
         fps: 8, revision: 1, model: weights, window: .late),
         late.anchor == release, let score = late.score, (0.8...1).contains(score),
         let high = late.features?.first else { return nil }
-      // The quantile can miss a final one-handed move. Also require the
-      // match to reach the height seen in two separate recent frames.
-      let peaks = frames.compactMap { frame -> Double? in
-        guard (release - 0.5...release + 0.125).contains(frame.t), frame.people == 1 else { return nil }
-        return WideFinish.Hands.highest(frame)
-      }.sorted()
-      guard peaks.count >= 2 else { return nil }
-      return min(1 - high, peaks[1])
+      return WideFinish.Hands.recentHigh(frames, release: release, high: 1 - high)
     }
     guard let high = highHand(original, at: a),
       let mirrored = highHand(reflected, at: b) else { return false }

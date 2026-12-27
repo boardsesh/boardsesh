@@ -46,6 +46,21 @@ import Vision
             return preview(0.65)
         }
         precondition(interrupted == ["unavailable": 1, "rank": 0.65, "anchorMs": 7000])
+        for failure: Error in [
+            PoseError.unreadableVideo,
+            NSError(domain: VNErrorDomain, code: VNErrorCode.invalidImage.rawValue),
+            NSError(domain: VNErrorDomain, code: VNErrorCode.invalidFormat.rawValue)
+        ] {
+            for score in [0.32, 0.65] {
+                let reading = try AttemptEnding.reviewPasses(matchReview: { _ in .recheck }) { reflected in
+                    if reflected { throw failure }
+                    return preview(score)
+                }
+                var manual = ["anchorMs": 7000, "rank": score]
+                if score < 0.5 { manual["matchReview"] = 0 }
+                precondition(reading == manual)
+            }
+        }
         do {
             _ = try AttemptEnding.reviewPasses { reflected in
                 if reflected { throw CancellationError() }

@@ -252,6 +252,11 @@ export function useEndingScan(
           hint = previous || hint ? { priority: 'check', needsConfirmation: true } : null;
         } else if (raw?.unavailable === 1 && hint?.priority !== 'check') {
           hint = previous;
+        } else if (previous?.needsConfirmation && !hint?.needsConfirmation) {
+          // The same video still needs a tap. Only reuse timings verified on this retry.
+          hint = hint?.loop
+            ? { ...hint, priority: hint.priority === 'possible' ? 'possible' : 'check', needsConfirmation: true }
+            : { priority: 'check', needsConfirmation: true };
         }
         const opening = raw && state === 'checked' && !bystander ? openingTrim(raw, clip.durationMs) : undefined;
         readings.set(clip.id, {

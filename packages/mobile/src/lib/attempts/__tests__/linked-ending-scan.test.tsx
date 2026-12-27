@@ -201,6 +201,23 @@ it.each(['try', 'send'] as const)('keeps a verified replay on a hot retry with a
   expect(result.current?.defaults.size).toBe(0);
 });
 
+it.each([
+  { rank: undefined, outcome: 'try', priority: 'check' },
+  { rank: 0.1, outcome: 'try', priority: 'check' },
+  { rank: 0.9, outcome: 'send', priority: 'possible' },
+] as const)('keeps a hand match manual through a retry with rank $rank', async ({ rank, outcome, priority }) => {
+  const { mount, read } = phone();
+  native.reviewOpenEnding
+    .mockResolvedValueOnce({ rank: 0.28, matchReview: 0, anchorMs: 9000, unavailable: 1 })
+    .mockResolvedValueOnce({ anchorMs: 7000, rank });
+  const { result } = mount([read()], outcome);
+  await act(async () => result.current?.start());
+  await act(async () => result.current?.start());
+  expect(result.current).toMatchObject({ checked: 1, interrupted: false });
+  expect(result.current?.defaults.size).toBe(0);
+  expect(result.current?.hints.get(clip.id)).toMatchObject({ priority, needsConfirmation: true, loop: [3.5, 8.5] });
+});
+
 it('discards a selected opening trim on a same-duration Photos replacement', async () => {
   const { mount, row, read } = phone();
   native.reviewOpenEnding.mockResolvedValueOnce({ setupStartMs: 12_000, setupDurationMs: clip.durationMs });

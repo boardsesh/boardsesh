@@ -278,7 +278,7 @@ describe('private ending scans', () => {
     expect(result.current?.defaults.size).toBe(0);
     expect(result.current?.likely).toEqual(list.slice(0, 2));
     expect(result.current?.uncertain).toEqual(list[2]);
-    expect(result.current?.hints.get('try')).toEqual({ loop: [3.5, 8.5], priority: 'check' });
+    expect(result.current?.hints.get('try')).toEqual({ ...manual, loop: [3.5, 8.5] });
     expect(native.reviewEnding).toHaveBeenCalledTimes(3);
   });
 
@@ -375,27 +375,24 @@ describe('private ending scans', () => {
     expect([...result.current!.defaults.keys()]).toEqual(['b']);
   });
 
-  it('withholds a send through interruptions and removes a stale replay after retry', async () => {
+  it.each(['send', 'try'] as const)('withholds a logged %s after an empty retry', async (outcome) => {
+    const candidate = outcome === 'try' ? { rank: 0.28, matchReview: 0 as const } : { rank: 0.65 };
     native.reviewEnding
-      .mockResolvedValueOnce({ anchorMs: 7000, rank: 0.65, unavailable: 1 })
+      .mockResolvedValueOnce({ anchorMs: 7000, ...candidate, unavailable: 1 })
       .mockResolvedValueOnce({ unavailable: 1 })
       .mockResolvedValueOnce({});
     const clips = [clip('a')];
-    const logs = new Map([['a', { source: 'log', outcome: 'send' } as const]]);
+    const logs = new Map([['a', { source: 'log', outcome } as const]]);
     const { result } = renderHook(() => useEndingScan(archive, clips, true, logs));
     for (let attempt = 0; attempt < 2; attempt++) {
-      await act(async () => {
-        await result.current?.start();
-      });
+      await act(async () => result.current?.start());
       expect(result.current).toMatchObject({ checked: 0, interrupted: true });
       expect(result.current?.defaults.size).toBe(0);
       expect(result.current?.hints.get('a')).toEqual({ ...manual, loop: [3.5, 8.5] });
     }
-    await act(async () => {
-      await result.current?.start();
-    });
+    await act(async () => result.current?.start());
     expect(result.current).toMatchObject({ checked: 1, interrupted: false });
-    expect(result.current?.hints.get('a')).toEqual({ priority: 'check', loop: undefined });
+    expect(result.current?.hints.get('a')).toEqual(manual);
     expect(result.current?.defaults.size).toBe(0);
   });
 

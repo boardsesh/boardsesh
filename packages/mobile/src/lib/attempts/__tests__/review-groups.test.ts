@@ -5,6 +5,7 @@ import {
   acceptedReadings,
   groupReadings,
   nextReviewClip,
+  openingTrim,
   readClips,
   reconcileEndings,
   reviewEnding,
@@ -48,6 +49,87 @@ const pile = (clips: ReviewClip[], matches = new Map<string, ReviewMatch>()) =>
   );
 
 describe('what one save takes', () => {
+  it('keeps a sparse high pause manual without inventing a score, trim or answer', () => {
+    const pause = { anchorMs: 15000, matchReview: 0 } as const;
+    const inside = { setupStartMs: 2000, setupDurationMs: 30_000 };
+    const manual = { priority: 'check', needsConfirmation: true } as const;
+    const hint = reviewEnding(pause, 30_000);
+    expect(hint).toEqual({ ...manual, loop: [11.5, 16.5] });
+    expect(reviewEnding({ anchorMs: 15000 }, 30_000)?.priority).toBe('replay');
+    expect(reviewEnding({ ...pause, matchReview: 1 }, 30_000)).toEqual(manual);
+    expect(reviewEnding({ ...pause, rank: Number.NaN }, 30_000)).toEqual(manual);
+    expect(openingTrim({ ...pause, ...inside }, 30_000)).toEqual({ startMs: 2000, endMs: 30_000 });
+    expect(openingTrim({ ...inside, matchReview: 0 }, 30_000)).toBeUndefined();
+    expect(openingTrim({ ...pause, ...inside, matchReview: 1 }, 30_000)).toBeUndefined();
+    if (!hint) {
+      throw new Error('Expected a pause');
+    }
+    const clips = [film('high', 0), film('low', 1)];
+    const matches = new Map(clips.map(({ id }) => [id, match(noon)]));
+    const logged = new Map(clips.map(({ id }) => [id, says('try')]));
+    const checked = reconcileEndings(clips, logged, {
+      hints: new Map([['high', hint]]),
+      visited: new Set(['high', 'low']),
+    });
+    expect([...acceptedReadings(readClips(clips, matches, checked.defaults)).keys()]).toEqual(['low']);
+    expect(checked.hints.get('high')).toEqual(hint);
+  });
+
+  it.each([0, 1] as const)('keeps an unexpected hand match out of Save with support %s', (matchReview) => {
+    const clips = ['send', 'try', 'unknown', 'chosen'].map((id) =>
+      film(id, 0, { outcome: id === 'chosen' ? 'try' : null }),
+    );
+    const matches = new Map(clips.map(({ id }) => [id, match(noon)]));
+    const outcomes = new Map([
+      ['send', says('send')],
+      ['try', says('try')],
+    ]);
+    const raw = { rank: 0.2, anchorMs: 9000, matchReview, trimStartMs: 1000, trimEndMs: 13000 };
+    const hint = reviewEnding(raw, 20_000);
+    if (!hint) {
+      throw new Error('Expected a review hint');
+    }
+    const checked = reconcileEndings(clips, outcomes, {
+      hints: new Map(clips.map(({ id }) => [id, hint])),
+      visited: new Set(clips.map(({ id }) => id)),
+    });
+    for (const [id, ending] of checked.hints) {
+      expect(ending).toEqual({
+        priority: matchReview && id !== 'try' ? 'possible' : 'check',
+        loop: [5.5, 10.5],
+        needsConfirmation: true,
+        trim: { startMs: 1000, endMs: 13000 },
+      });
+    }
+    expect(checked.defaults.size).toBe(0);
+    expect([...acceptedReadings(readClips(clips, matches, checked.defaults)).keys()]).toEqual(['chosen']);
+  });
+
+  it('preserves a valid opening cut and asks for a tap even when the second view fails', () => {
+    const reading = { rank: 0.18, anchorMs: 15000, matchReview: 1 } as const;
+    const opening = { ...reading, setupStartMs: 2000, setupDurationMs: 30_000 };
+    expect(openingTrim(opening, 30_000)).toEqual({ startMs: 2000, endMs: 30_000 });
+    expect(reviewEnding(opening, 30_000)?.priority).toBe('possible');
+    const manual = { priority: 'check', needsConfirmation: true };
+    expect(reviewEnding({ ...reading, matchReview: 0, unavailable: 1 }, 30_000)).toEqual({
+      ...manual,
+      loop: [11.5, 16.5],
+    });
+    for (const invalid of [
+      { ...reading, rank: 0.5 },
+      { ...reading, rank: undefined },
+      { ...reading, anchorMs: undefined },
+      { ...reading, anchorMs: 30000 },
+      { ...reading, matchReview: 2 as 1 },
+      { ...reading, mirrorSupport: 1 as const },
+      { ...reading, trimReleaseMs: 8000 },
+      { ...opening, trimStartMs: 2000 },
+    ]) {
+      expect(reviewEnding(invalid, 30_000)).toEqual(manual);
+      expect(openingTrim(invalid, 30_000)).toBeUndefined();
+    }
+  });
+
   it('keeps an uncertain finish out of Save even when the log suggests an attempt', () => {
     const clips = ['low', 'uncertain', 'high', 'waiting'].map((id) => film(id, 0));
     const matches = new Map(clips.map(({ id }) => [id, match(noon)]));

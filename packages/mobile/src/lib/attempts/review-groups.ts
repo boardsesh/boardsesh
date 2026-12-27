@@ -165,11 +165,21 @@ export type Ending =
       priority: EndingPriority;
       needsConfirmation?: true;
       trim?: VideoTrim;
-      earlierSupport?: true;
     }
   | { priority: 'check'; loop?: undefined; needsConfirmation?: true; trim?: undefined };
 
 const replayMs = 5_000;
+
+function validMatchReview({ anchorMs, rank, matchReview }: EndingReading) {
+  if (!Number.isSafeInteger(anchorMs)) {
+    return false;
+  }
+  // A few steady poses can justify a question even without enough data to score.
+  if (rank === undefined) {
+    return matchReview === 0;
+  }
+  return Number.isFinite(rank) && rank >= 0 && rank < 0.5 && (matchReview === 0 || matchReview === 1);
+}
 
 /** This edit can exist without a finish. It must never create a replay or affect a logbook match. */
 export function openingTrim(reading: EndingReading, durationMs: number): VideoTrim | undefined {
@@ -184,7 +194,10 @@ export function openingTrim(reading: EndingReading, durationMs: number): VideoTr
     startMs < 1_000 ||
     // Motion was in the prefix before the final 19s. Swift retained two more seconds.
     startMs > setupDurationMs - 21_000 ||
-    Object.keys(reading).some((key) => !['setupStartMs', 'setupDurationMs', 'anchorMs', 'rank'].includes(key)) ||
+    Object.keys(reading).some(
+      (key) => !['setupStartMs', 'setupDurationMs', 'anchorMs', 'rank', 'matchReview'].includes(key),
+    ) ||
+    ('matchReview' in reading && !validMatchReview(reading)) ||
     (anchorMs !== undefined &&
       (!Number.isSafeInteger(anchorMs) || anchorMs < setupDurationMs - 19_001 || anchorMs >= durationMs)) ||
     (rank !== undefined && (anchorMs === undefined || !Number.isFinite(rank) || rank < 0 || rank >= 0.5))
@@ -284,9 +297,7 @@ export function reviewEnding(reading: EndingReading, durationMs: number): Ending
       return manual;
     }
     const loop = releaseLoop(trimReleaseMs, durationMs);
-    return supported
-      ? { priority: 'possible', needsConfirmation: true, earlierSupport: true, loop, trim }
-      : { ...manual, loop, trim };
+    return supported ? { priority: 'possible', needsConfirmation: true, loop, trim } : { ...manual, loop, trim };
   }
   if (
     !Number.isSafeInteger(durationMs) ||
@@ -296,7 +307,7 @@ export function reviewEnding(reading: EndingReading, durationMs: number): Ending
     anchorMs < 0 ||
     anchorMs >= durationMs
   ) {
-    return null;
+    return 'matchReview' in reading ? manual : null;
   }
   const ranked = rank !== undefined && Number.isFinite(rank) && rank >= 0 && rank <= 1;
   const score = ranked ? rank : 0;
@@ -304,6 +315,14 @@ export function reviewEnding(reading: EndingReading, durationMs: number): Ending
   const ordinary = !('setupStartMs' in reading || 'setupDurationMs' in reading);
   const trim =
     ranked && ordinary && reading.unavailable === undefined ? boundedTrim(reading, anchorMs, durationMs) : undefined;
+  if ('matchReview' in reading) {
+    if (!validMatchReview(reading) || 'mirrorSupport' in reading || (!ordinary && !openingTrim(reading, durationMs))) {
+      return manual;
+    }
+    return reading.matchReview === 1 && reading.unavailable === undefined && reading.cooling === undefined
+      ? { loop, trim, priority: 'possible', needsConfirmation: true }
+      : { ...manual, loop, trim };
+  }
   if (score >= 0.5 && score < 0.8) {
     // An uncertain finish needs a choice even if the logbook suggests an attempt.
     // A second view can change the review order, never the answer.
@@ -335,15 +354,12 @@ export function reconcileEndings(
       if (hint?.needsConfirmation) {
         defaults.delete(id);
         // Preserve the replay and any suggested trim while the result is open.
-        if (hint.priority === 'check') {
-          hints.set(id, hint);
-          continue;
-        }
-        if (hint.earlierSupport && proposal?.source === 'log' && proposal.outcome === 'try') {
-          // Keep the earlier cut and its loop when the log disagrees.
+        if (likelySend && proposal?.source === 'log' && proposal.outcome === 'try') {
           hints.set(id, { ...hint, priority: 'check' });
-          continue;
+        } else {
+          hints.set(id, hint);
         }
+        continue;
       }
       if (proposal?.source === 'log' && (proposal.outcome === 'send') !== likelySend) {
         defaults.delete(id);
