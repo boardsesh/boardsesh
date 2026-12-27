@@ -216,6 +216,23 @@ enum AttemptTrimTests {
         precondition(original.count == 1 && (original["anchorMs"] ?? 0) >= 15_000)
         let replay = AttemptTrim.checkReplay(original, ending: frames)
         precondition(replay.count == 1 && (6400...7000).contains(replay["anchorMs"] ?? 0))
+        // Returning to the camera two seconds earlier brings the pause on
+        // the mat inside the reach window. Keep the question and the fall.
+        let quickReturn = frames.map { sample -> PoseFrame in
+            guard sample.t >= 13 else { return sample }
+            return PoseFrame(t: sample.t, people: 1, left: nil, right: nil,
+                             torso: [0.5, sample.t < 13.25 ? 0.32 : 0.65, 1])
+        }
+        let sparse = try AttemptEnding.reviewPasses { _ in
+            try sendPreview(frames: quickReturn, width: 360, height: 640, start: 0, duration: 19,
+                            fps: 8, revision: 1, model: AttemptEnding.model)
+        }
+        precondition(sparse.count == 1 && (13000...13250).contains(sparse["anchorMs"] ?? 0))
+        var question = sparse
+        question["matchReview"] = 0
+        var expected = replay
+        expected["matchReview"] = 0
+        precondition(AttemptTrim.checkReplay(question, ending: quickReturn) == expected)
         let wrists = frames.map {
             PoseFrame(t: $0.t, people: $0.people, left: nil, right: nil, torso: $0.torso,
                       leftWrist: $0.right, rightWrist: $0.left)
@@ -236,6 +253,8 @@ enum AttemptTrimTests {
             precondition(AttemptTrim.checkReplay(original, ending: protected) == original)
         }
         for existing in [hint(15), ["anchorMs": 15000, "rank": 0.1], ["anchorMs": 7000],
+                         ["anchorMs": 15000, "matchReview": 1],
+                         ["anchorMs": 15000, "matchReview": 0, "rank": 0.2],
                          ["anchorMs": 15000, "setupStartMs": 1000, "setupDurationMs": 19000],
                          ["reviewOnlyCrowded": 1], ["trimReleaseMs": 7000], [:]] {
             precondition(AttemptTrim.checkReplay(existing, ending: frames) == existing)

@@ -191,10 +191,11 @@ nonisolated enum AttemptTrim {
   }
 
   // Bending over the phone or walking back into view can look like a much
-  // larger drop than a fall low on the wall. Revisit only a bare, unscored
-  // replay, after all ranking and cut decisions have finished.
+  // larger drop than a fall low on the wall. Revisit unscored replays
+  // after all cut decisions. A request for confirmation stays in place.
   static func checkReplay(_ proposal: [String: Double], ending: [PoseFrame]) -> [String: Double] {
-    guard proposal.count == 1, let anchor = proposal["anchorMs"], anchor.isFinite,
+    guard let anchor = proposal["anchorMs"], anchor.isFinite,
+      proposal.count == 1 || (proposal.count == 2 && proposal["matchReview"] == 0),
       ending.allSatisfy({ $0.people <= 1 }) else { return proposal }
     let release = anchor / 1000
     let reaches = ending.compactMap(Reach.init)
@@ -229,7 +230,9 @@ nonisolated enum AttemptTrim {
     }
     guard let drop, let start = pullOn(reaches.filter { $0.time <= drop }, release: drop),
       visibleThroughout(ending, from: start.time, until: drop) else { return proposal }
-    return ["anchorMs": (drop * 1000).rounded()]
+    var replay = proposal
+    replay["anchorMs"] = (drop * 1000).rounded()
+    return replay
   }
 
   private static func dropsFromWall(_ frames: ArraySlice<PoseFrame>, hip: Double) -> Bool {
