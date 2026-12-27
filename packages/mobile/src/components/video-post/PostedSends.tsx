@@ -9,6 +9,7 @@ import { shownPost } from '../../lib/climb-videos/shown-video';
 import { videoPlace } from '../../lib/climb-videos/video-place';
 import { isSameFile, type QueuedSend } from '../../lib/video-post/send-batch';
 import { AttemptStill } from '../attempts/AttemptStill';
+import { useClimbName } from '../attempts/use-climb-name';
 import { useVideoWords } from '../climb-videos/use-video-words';
 import { openVideo } from '../video-player/open-video';
 import { PostedSendsView, SendRow } from './PostedSendsView';
@@ -51,6 +52,7 @@ export function PostedSends({
   onClose,
 }: PostedSendsProps) {
   const { t } = useTranslation('video');
+  const nameOf = useClimbName();
   const audiences = useShortAudience();
   const { stage, receipts, approved, readyCount, problemOf, whoOf, failed, stop } = sends;
   const isPosting = stage === 'posting';
@@ -90,7 +92,7 @@ export function PostedSends({
       <SendRow
         key={clip.id}
         still={<AttemptStill archive={archive} attempt={clip} isPlain style={styles.still} />}
-        name={clip.climbName}
+        name={nameOf(clip.climbName)}
         about={[who && audiences[who], send?.board && videoPlace(send.board, clip.boardName, t)]
           .filter(Boolean)
           .join(' · ')}
@@ -120,6 +122,7 @@ type QueuedRowProps = { archive: Archive; clip: Attempt; receipt: QueuedSend; is
 /** One that is in the queue. Its own page has the rest, Instagram included. */
 const QueuedRow = memo(function QueuedRow({ archive, clip, receipt, isHeld }: QueuedRowProps) {
   const { t } = useTranslation('video');
+  const nameOf = useClimbName();
   const { attempt, on, postId, queueUri } = receipt;
   const { climb } = on.target;
   const { post } = useFollowedPost(postId, climb, queueUri);
@@ -139,7 +142,7 @@ const QueuedRow = memo(function QueuedRow({ archive, clip, receipt, isHeld }: Qu
           <AttemptStill archive={archive} attempt={clip} isPlain style={styles.still} />
         ) : null
       }
-      name={attempt.climbName}
+      name={nameOf(attempt.climbName)}
       about=""
       line={line()}
       isWrong={video?.stage.kind === 'failed'}

@@ -98,6 +98,17 @@ describe('ticked sends that need no look', () => {
     expect(ids()).toEqual(['a', 'b']);
   });
 
+  it('never have an empty name, in the question or in the list, and get the real one once it is found', async () => {
+    phone.confirm.mockResolvedValue(false);
+    phone.board = NAMED_BOARD;
+    const { now } = await open([send('a', { climbName: '' }), send('b')]);
+    expect(phone.confirm.mock.lastCall?.[0].message).toContain('Everyone can watch: Unknown Climb (Kilter Fullride');
+    expect(result()).toContain('Unknown ClimbEveryone can watch');
+    await now([send('a'), send('b')]);
+    expect(result()).not.toContain('Unknown Climb');
+    expect((await question('Post 2'))?.join()).toContain('Mountain a (Kilter Fullride');
+  });
+
   it('leave without a question after a no', async () => {
     phone.confirm.mockResolvedValueOnce(false);
     await open([send('a'), send('b')]);

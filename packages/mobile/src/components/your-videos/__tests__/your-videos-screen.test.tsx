@@ -12,6 +12,7 @@ import { postFates } from '../../../lib/climb-videos/post-fates';
 import { keyOfOwn, type OwnVideoList } from '../../video-player/own-videos';
 import type { VideoRowProps } from '../VideoRow';
 import { YourVideos } from '../YourVideos';
+import { film, other, project } from './clips';
 
 type Container = { children?: ReactNode };
 type Choice = {
@@ -167,34 +168,6 @@ vi.mock('../use-library', () => ({
   },
 }));
 
-const project: AttemptProject = {
-  boardName: 'kilter',
-  climbName: 'The ridge',
-  climbUuid: 'climb',
-  angle: 40,
-  isMirror: false,
-  layoutId: 1,
-  tickUuid: null,
-  sessionId: null,
-};
-const other = { ...project, climbUuid: 'other', climbName: 'Next door' };
-const film = (id: string, recordedAt: number, postId: string | null = null): Attempt => ({
-  ...project,
-  id,
-  recordedAt,
-  attemptNumber: 1,
-  outcome: 'try',
-  durationMs: 5000,
-  width: 720,
-  height: 1280,
-  bytes: 1,
-  startMs: 0,
-  endMs: 5000,
-  coverMs: 0,
-  local: true,
-  cloud: false,
-  postId,
-});
 const archive = {
   owner: 'me',
   current: () => true,
@@ -500,4 +473,18 @@ describe('where they came from', () => {
     press('attempts.record');
     expect(has('camera')).toBe(true);
   });
+});
+
+it('puts the name over the page once it is found, and keeps it with a filter that has no videos', () => {
+  const nameless = { ...project, climbName: '' };
+  const show = () => <YourVideos archive={archive} project={nameless} onClose={vi.fn()} />;
+  phone.clips = [{ ...film('late', 9), climbName: 'Unknown Climb' }];
+  const page = render(show());
+  expect(has('detail.unknownClimb')).toBe(true);
+  phone.clips = [film('late', 9)];
+  page.rerender(show());
+  expect([has('The ridge'), has('detail.unknownClimb')]).toEqual([true, false]);
+  phone.clips = [];
+  page.rerender(show());
+  expect(has('The ridge')).toBe(true);
 });

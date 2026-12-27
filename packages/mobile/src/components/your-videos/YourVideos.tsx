@@ -23,6 +23,7 @@ import { openReview, useReviewSummary } from '../attempts/open-review';
 import { RecordAttempts } from '../attempts/RecordAttempts';
 import { useAttemptImport } from '../attempts/use-attempt-import';
 import { useAttemptLog } from '../attempts/use-attempt-log';
+import { useClimbName, useFoundName } from '../attempts/use-climb-name';
 import { useFilmSave } from '../attempts/use-film-save';
 import { useFindVideos } from '../attempts/use-find-videos';
 import { useOneAtATime } from '../attempts/use-one-at-a-time';
@@ -69,9 +70,10 @@ const gradeOf = (video: SortedVideo) => {
 /** The one place for a climber's own private videos: of one climb, or all of them. */
 export function YourVideos({ archive, project, onClose }: YourVideosProps) {
   const { t, i18n } = useTranslation('video');
-  const { t: session } = useTranslation('session');
+  const nameOf = useClimbName();
   const [filter, setFilter] = useState(() => startingFilter(project));
   const library = useLibrary(archive, project, filter);
+  const climbName = useFoundName(project, library.clips);
   const [moving, setMoving] = useState<Attempt[]>();
   const [cloud, setCloud] = useState<CloudProgress | null>(null);
   const [isFilming, setFilming] = useState(false);
@@ -135,12 +137,12 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
     ({ video }: PostedElsewhere) => {
       if (project && isBack.current) {
         hapticSelection();
-        const { boardName, climbUuid, climbName } = project;
+        const { boardName, climbUuid } = project;
         const videos = elsewhere.shown.map((posted) => posted.video);
         openVideo({ video, list: { videos, from: { kind: 'climb', boardName, uuid: climbUuid, name: climbName } } });
       }
     },
-    [project, elsewhere, isBack],
+    [project, climbName, elsewhere, isBack],
   );
   const stillOf = useCallback(
     (video: SortedVideo) => {
@@ -193,7 +195,7 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
         const ids = moving.map(({ id }) => id);
         await moveAttempts(archive, ids, to, isPostGone);
         stop();
-        const name = to.climbName || session('detail.unknownClimb');
+        const name = nameOf(to.climbName);
         setNotice(t('attempts.moved', { count: ids.length, name }));
       } finally {
         stopMoving();
@@ -263,7 +265,7 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
       <YourVideosView
         climb={
           project && {
-            name: project.climbName || session('detail.unknownClimb'),
+            name: nameOf(climbName),
             grade: <AttemptGrade project={project} />,
           }
         }

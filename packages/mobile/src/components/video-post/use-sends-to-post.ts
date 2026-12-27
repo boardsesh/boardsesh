@@ -18,6 +18,7 @@ import {
 } from '../../lib/video-post/send-batch';
 import { useSendBatch } from '../../lib/video-post/use-send-batch';
 import { useConfirm } from '../../providers/dialog-provider';
+import { useClimbName } from '../attempts/use-climb-name';
 import { useMayFetch } from '../attempts/use-may-fetch';
 import { opensUpTo } from '../climb-videos/who-watches';
 import { useBatchLogs } from './use-batch-logs';
@@ -34,6 +35,7 @@ export type SendsStage = 'choosing' | 'asking' | 'posting';
 export function useSendsToPost(archive: Archive, clips: readonly Attempt[]) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
+  const nameOf = useClimbName();
   const generation = useAuthGeneration();
   const focused = useIsFocused();
   const confirm = useConfirm();
@@ -160,7 +162,9 @@ export function useSendsToPost(archive: Archive, clips: readonly Attempt[]) {
         const who = audiences[now.who];
         // The post names its board, also of one that had no page.
         const place = board && videoPlace(board, attempt.boardName, t);
-        names.set(who, [...(names.get(who) ?? []), place ? `${attempt.climbName} (${place})` : attempt.climbName]);
+        // It can have been found since they said yes.
+        const name = nameOf((clips.find(({ id }) => id === attempt.id) ?? attempt).climbName);
+        names.set(who, [...(names.get(who) ?? []), place ? `${name} (${place})` : name]);
         return [{ ...item, log: { ...log, audience: now.audience } }];
       });
       if (!asked.length) {
