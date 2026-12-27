@@ -13,13 +13,15 @@ type Props = {
   outcome: Attempt['outcome'] | null;
   /** Which video this is about, for a screen reader. */
   context: string;
+  /** What a tap makes of it. */
+  next: Attempt['outcome'];
   disabled: boolean;
   onPress: () => void;
   testID?: string;
 };
 
 /** What a video shows, and one tap changes it. */
-export function OutcomeToggle({ outcome, context, disabled, onPress, testID }: Props) {
+export function OutcomeToggle({ outcome, context, next, disabled, onPress, testID }: Props) {
   const { t } = useTranslation('video');
   const verdict = outcome === 'send' ? t('bulk.ascent') : t('bulk.attempt');
   const label = outcome ? verdict : t('bulk.unreviewed');
@@ -27,7 +29,7 @@ export function OutcomeToggle({ outcome, context, disabled, onPress, testID }: P
     <PressableSurface
       accessibilityRole="button"
       accessibilityLabel={`${label}, ${context}`}
-      accessibilityHint={t('bulk.flip')}
+      accessibilityHint={next === 'send' ? t('bulk.flipToSend') : t('bulk.flipToAttempt')}
       disabled={disabled}
       feedback="opacity"
       onPress={onPress}

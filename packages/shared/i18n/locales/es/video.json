@@ -829,7 +829,7 @@
     "review": "Revisar clips"
   },
   "bulk": {
-    "scan": "Revisar los finales en este móvil",
+    "scan": "Buscar los encadenes",
     "scanOne": "Analizar vídeo",
     "stopScan": "Detener · {{checked}}/{{total}}",
     "retryScan": "Volver a intentarlo",
@@ -837,12 +837,12 @@
     "scanInterrupted": "La revisión se detuvo en {{checked}}/{{total}}. Puedes seguir revisando cada vídeo por tu cuenta.",
     "scanCooling": "Revisión en pausa ({{checked}}/{{total}}). Espera a que se enfríe el iPhone y vuelve a intentarlo.",
     "watchSends": "Revisar posibles encadenes ({{number}})",
-    "scanNote": "Localiza posibles encadenes y vuelve a ver el último movimiento. Algunos vídeos también tienen un recorte sugerido.",
+    "scanNote": "Revisa el último movimiento de cada vídeo, en este móvil.",
     "endingFound": "Toca el vídeo para volver a ver el final.",
     "endingsFound": "Se detectó el final en {{number}} de {{total}} vídeos. Toca un vídeo para ver el final.",
     "noEndings": "No se detectó ningún final claro. Puedes ver cada vídeo.",
     "checkFinish": "Revisar el final",
-    "possibleSend": "Posible encadene",
+    "possibleSend": "Parece encadenado",
     "watchEnding": "Ver el final",
     "useTrim": "Usar recorte",
     "undoTrim": "Deshacer recorte",
@@ -885,7 +885,8 @@
     "videos_other": "{{count}} vídeos",
     "session": "Esta sesión",
     "next": "Siguiente registro · {{time}}",
-    "flip": "Cambia entre intento y encadenado",
+    "flipToSend": "Lo marca como encadenado",
+    "flipToAttempt": "Lo marca como intento",
     "open": "Abre el vídeo",
     "removeAction": "Quitar",
     "arriving": {

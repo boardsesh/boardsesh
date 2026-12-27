@@ -30,10 +30,13 @@ export function ReviewEndings({
   scan,
   open,
   single,
+  isNeeded,
 }: {
   scan: EndingScan;
   open: (id: string) => void;
   single: boolean;
+  /** A video still has no label. Without one there are no sends left to find. */
+  isNeeded: boolean;
 }) {
   const { t } = useTranslation('video');
   const { running, enabled, checked, total, skipped, likely, uncertain, hints, trims } = scan;
@@ -41,7 +44,9 @@ export function ReviewEndings({
   const showingCut = !!singleId && trims?.selected.has(singleId);
   const canApply = singleId ? !showingCut : (trims?.remaining ?? 0) > 0;
   const done = !running && checked + skipped === total;
-  const showNote = total > 0 && (!done || checked > 0) && !showingCut;
+  // A running check can always be stopped, and an accepted cut can always be played.
+  const isShown = isNeeded || running || showingCut;
+  const showNote = isNeeded && total > 0 && (!done || checked > 0) && !showingCut;
   const first = likely[0];
   // An opening cut can be played even when there was no finish to replay.
   const next = showingCut && total > 0 ? singleId : (first?.id ?? uncertain?.id ?? hints.keys().next().value);
@@ -80,7 +85,7 @@ export function ReviewEndings({
   };
   return (
     <View style={styles.panel}>
-      {!done || next ? (
+      {isShown && (!done || next) ? (
         <ReviewAction label={label} onPress={act} disabled={!enabled && !running} testID="review-endings" />
       ) : null}
       {showNote ? (
@@ -88,7 +93,7 @@ export function ReviewEndings({
           {note}
         </Text>
       ) : null}
-      {skipped > 0 && !running ? (
+      {isNeeded && skipped > 0 && !running ? (
         <>
           <Text variant="footnote" color={colors.secondaryLabel} accessibilityLiveRegion="polite">
             {t('bulk.photosSkipped', { number: skipped })}

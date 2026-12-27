@@ -99,17 +99,21 @@ describe('attempt or send from the logbook', () => {
     expect(suggestOutcomes([take('a', 5, { project: other })], matches, logs).size).toBe(0);
   });
 
-  it('prefers a confident look at the video over the log, but not over a tapped answer', () => {
+  it('puts the logbook over a look at the video, and only marks where they disagree', () => {
     const predict: OutcomePredictor = ({ id }) => (id === 'c' ? null : { outcome: 'try', confidence: 0.9 });
     const clips = [take('a', 5), take('b', 6, { outcome: 'send' }), take('d', 7, { project: null })];
     const logs = new Map([['tick', { at: 100, status: 'send' as const }]]);
     const outcomes = suggestOutcomes(clips, new Map(), logs, undefined, predict);
     expect([...outcomes]).toEqual([
-      ['a', { outcome: 'try', source: 'model', confidence: 0.9 }],
+      ['a', { outcome: 'try', source: 'log' }],
       ['d', { outcome: 'try', source: 'model', confidence: 0.9 }],
     ]);
     expect(read([take('c', 5)], 'send', predict)).toEqual({ c: 'send' });
     const topped: OutcomePredictor = ({ id }) => (id === 'a' ? { outcome: 'send', confidence: 0.95 } : null);
-    expect(read([take('a', 5), take('b', 6)], 'send', topped)).toEqual({ a: 'send' });
+    // The log says which video is the send. A guess about an earlier one does not move it.
+    expect(read([take('a', 5), take('b', 6)], 'send', topped)).toEqual({ a: 'try', b: 'send' });
+    const disputed = suggestOutcomes([take('a', 5), take('b', 6)], new Map(), logs, undefined, topped);
+    expect(disputed.get('a')).toEqual({ outcome: 'try', source: 'log', isDisputed: true });
+    expect(disputed.get('b')).toEqual({ outcome: 'send', source: 'log' });
   });
 });

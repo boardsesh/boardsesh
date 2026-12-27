@@ -829,7 +829,7 @@
     "review": "Clips prüfen"
   },
   "bulk": {
-    "scan": "Enden auf diesem Gerät prüfen",
+    "scan": "Begehungen finden",
     "scanOne": "Video analysieren",
     "stopScan": "Prüfung stoppen · {{checked}}/{{total}}",
     "retryScan": "Erneut versuchen",
@@ -837,12 +837,12 @@
     "scanInterrupted": "Prüfung bei {{checked}}/{{total}} gestoppt. Du kannst dir die Videos weiterhin selbst ansehen.",
     "scanCooling": "Prüfung bei {{checked}}/{{total}} pausiert. Lass dein iPhone abkühlen und versuch es erneut.",
     "watchSends": "Mögliche Durchstiege prüfen ({{number}})",
-    "scanNote": "Finde mögliche Durchstiege und sieh dir den letzten Zug noch mal an. Für manche Videos bekommst du einen Schnittvorschlag.",
+    "scanNote": "Prüft den letzten Zug jedes Videos auf diesem Handy.",
     "endingFound": "Tippe auf das Video, um das Ende noch mal zu sehen.",
     "endingsFound": "In {{number}} von {{total}} Videos wurde das Ende erkannt. Tippe auf ein Video, um es nochmal zu sehen.",
     "noEndings": "Kein klares Ende erkannt. Du kannst jedes Video ansehen.",
     "checkFinish": "Ende prüfen",
-    "possibleSend": "Vielleicht getoppt",
+    "possibleSend": "Sieht getoppt aus",
     "watchEnding": "Ende ansehen",
     "useTrim": "Schnitt anwenden",
     "undoTrim": "Schnitt aufheben",
@@ -885,7 +885,8 @@
     "videos_other": "{{count}} Videos",
     "session": "Diese Session",
     "next": "Nächster Eintrag · {{time}}",
-    "flip": "Wechselt zwischen Versuch und getoppt",
+    "flipToSend": "Markiert es als getoppt",
+    "flipToAttempt": "Markiert es als Versuch",
     "open": "Öffnet das Video",
     "removeAction": "Entfernen",
     "arriving": {

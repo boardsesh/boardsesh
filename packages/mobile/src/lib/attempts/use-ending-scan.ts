@@ -185,8 +185,11 @@ export function useEndingScan(
     }
     return reconciled;
   }, [readable, checked, outcomes]);
-  const likely = readable.filter(({ id }) => hints.get(id)?.priority === 'possible');
-  const uncertain = readable.find(({ id }) => hints.get(id)?.priority === 'check');
+  // A video the logbook already labelled is not the first question.
+  const isOpen = ({ id }: ReviewClip) => defaults.get(id)?.source !== 'log';
+  const likely = readable.filter((clip) => isOpen(clip) && hints.get(clip.id)?.priority === 'possible');
+  const unsure = readable.filter(({ id }) => hints.get(id)?.priority === 'check');
+  const uncertain = unsure.find(isOpen) ?? unsure.at(0);
   const start = async () => {
     if (
       !enabled ||

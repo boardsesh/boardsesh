@@ -829,7 +829,7 @@
     "review": "Rivedi le clip"
   },
   "bulk": {
-    "scan": "Controlla i finali sul telefono",
+    "scan": "Trova i blocchi chiusi",
     "scanOne": "Analizza video",
     "stopScan": "Interrompi · {{checked}}/{{total}}",
     "retryScan": "Riprova",
@@ -837,12 +837,12 @@
     "scanInterrupted": "Controllo interrotto a {{checked}}/{{total}}. Puoi comunque rivedere ogni video.",
     "scanCooling": "Controllo in pausa ({{checked}}/{{total}}). Lascia raffreddare il tuo iPhone, poi riprova.",
     "watchSends": "Controlla le possibili chiusure ({{number}})",
-    "scanNote": "Individua le possibili chiusure e rivedi l’ultimo movimento. Per alcuni video ricevi anche un suggerimento di taglio.",
+    "scanNote": "Controlla l’ultimo movimento di ogni video su questo telefono.",
     "endingFound": "Tocca il video per rivedere il finale.",
     "endingsFound": "Finale rilevato in {{number}} video su {{total}}. Tocca un video per rivedere il finale.",
     "noEndings": "Nessun finale chiaro. Puoi comunque guardare ogni video.",
     "checkFinish": "Controlla il finale",
-    "possibleSend": "Possibile chiusura",
+    "possibleSend": "Sembra chiuso",
     "watchEnding": "Guarda il finale",
     "useTrim": "Applica taglio",
     "undoTrim": "Annulla taglio",
@@ -885,7 +885,8 @@
     "videos_other": "{{count}} video",
     "session": "Questa session",
     "next": "Registrazione successiva · {{time}}",
-    "flip": "Passa da tentativo a chiuso e viceversa",
+    "flipToSend": "Lo segna come chiuso",
+    "flipToAttempt": "Lo segna come tentativo",
     "open": "Apre il video",
     "removeAction": "Rimuovi",
     "arriving": {

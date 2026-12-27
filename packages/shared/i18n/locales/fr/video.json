@@ -829,7 +829,7 @@
     "review": "Vérifier les extraits"
   },
   "bulk": {
-    "scan": "Vérifier les fins sur ce téléphone",
+    "scan": "Trouver les croix",
     "scanOne": "Analyser la vidéo",
     "stopScan": "Arrêter · {{checked}}/{{total}}",
     "retryScan": "Réessayer",
@@ -837,12 +837,12 @@
     "scanInterrupted": "Vérification interrompue à {{checked}}/{{total}}. Tu peux toujours regarder chaque vidéo toi-même.",
     "scanCooling": "Vérification en pause ({{checked}}/{{total}}). Laisse ton iPhone refroidir, puis réessaie.",
     "watchSends": "Vérifier les croix possibles ({{number}})",
-    "scanNote": "Repère les croix possibles et revois le dernier mouvement. Une découpe est proposée pour certaines vidéos.",
+    "scanNote": "Vérifie le dernier mouvement de chaque vidéo, sur ce téléphone.",
     "endingFound": "Touche la vidéo pour revoir la fin.",
     "endingsFound": "Fin repérée dans {{number}} vidéos sur {{total}}. Touche une vidéo pour revoir la fin.",
     "noEndings": "Aucune fin claire repérée. Tu peux toujours regarder chaque vidéo.",
     "checkFinish": "Vérifier la fin",
-    "possibleSend": "Croix possible",
+    "possibleSend": "On dirait une croix",
     "watchEnding": "Revoir la fin",
     "useTrim": "Appliquer la découpe",
     "undoTrim": "Annuler la découpe",
@@ -885,7 +885,8 @@
     "videos_other": "{{count}} vidéos",
     "session": "Cette session",
     "next": "Entrée suivante · {{time}}",
-    "flip": "Passe d’essai à enchaîné, et inversement",
+    "flipToSend": "La marque comme enchaînée",
+    "flipToAttempt": "La marque comme essai",
     "open": "Ouvre la vidéo",
     "removeAction": "Retirer",
     "arriving": {

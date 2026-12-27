@@ -88,7 +88,8 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     outcomes,
   );
   const defaults = endings?.defaults ?? outcomes;
-  const readings = useMemo(() => readClips(clips, matches, defaults), [clips, matches, defaults]);
+  const hints = endings?.hints;
+  const readings = useMemo(() => readClips(clips, matches, defaults, hints), [clips, matches, defaults, hints]);
   const groups = useMemo(
     () => groupReadings(readings, matches, (tickUuid) => logs.get(tickUuid)?.at, session),
     [readings, matches, logs, session],
@@ -152,7 +153,6 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     [clearError, isLocked],
   );
   const watch = useCallback((id: string) => go({ screen: 'play', id }), [go]);
-  const hints = endings?.hints;
   const watchEnding = useCallback(
     (id: string) => {
       if (hints?.get(id)?.loop) {
@@ -165,8 +165,9 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   const showList = useCallback(() => go(list), [go]);
   // A fresh single import opens directly in the player. Hand the scan to
   // the list so stop, retry and preview work exactly as in a batch.
+  const isOpen = isAlone && reading?.outcome === null;
   const checkSingle =
-    isAlone && endings?.enabled && endings.checked < endings.total
+    isOpen && endings?.enabled && endings.checked < endings.total
       ? () => {
           if (!active() || isLocked()) {
             return;
@@ -177,7 +178,7 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
       : undefined;
   /** The next video that needs an answer. They land in any order, so it can also sit before this one. */
   const following = (id: string): Place => {
-    const next = nextReviewClip(ordered, id, skipped.current, endings?.hints);
+    const next = nextReviewClip(ordered, id, skipped.current, hints);
     return next ? { screen: 'play', id: next.clip.id } : list;
   };
 
@@ -207,12 +208,12 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   };
   /** Shown at once and written behind it, so a row of quick taps down the list never has to wait. */
   const flip = useCallback(
-    ({ clip, project, outcome }: ReadClip) => {
+    ({ clip, project }: ReadClip, outcome: Attempt['outcome']) => {
       if (clip.missing || isLocked()) {
         return;
       }
       const { id } = clip;
-      const next = { project, outcome: outcome === 'try' ? ('send' as const) : ('try' as const) };
+      const next = { project, outcome };
       const mine = Symbol(id);
       const show = () => {
         // A tap that came later, or a list read before this one was written, has to end up right.

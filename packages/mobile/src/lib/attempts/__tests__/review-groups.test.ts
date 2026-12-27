@@ -9,6 +9,7 @@ import {
   readClips,
   reconcileEndings,
   reviewEnding,
+  tappedOutcome,
   type Ending,
 } from '../review-groups';
 import { bringInto } from '../review-session';
@@ -75,7 +76,7 @@ describe('what one save takes', () => {
     expect(checked.hints.get('high')).toEqual(hint);
   });
 
-  it.each([0, 1] as const)('keeps an unexpected hand match out of Save with support %s', (matchReview) => {
+  it.each([0, 1] as const)('keeps an unexpected hand match out of Save, bar a logged send, with support %s', (matchReview) => {
     const clips = ['send', 'try', 'unknown', 'chosen'].map((id) =>
       film(id, 0, { outcome: id === 'chosen' ? 'try' : null }),
     );
@@ -101,8 +102,8 @@ describe('what one save takes', () => {
         trim: { startMs: 1000, endMs: 13000 },
       });
     }
-    expect(checked.defaults.size).toBe(0);
-    expect([...acceptedReadings(readClips(clips, matches, checked.defaults)).keys()]).toEqual(['chosen']);
+    expect([...checked.defaults.keys()]).toEqual(['send']);
+    expect([...acceptedReadings(readClips(clips, matches, checked.defaults)).keys()]).toEqual(['send', 'chosen']);
   });
 
   it('preserves a valid opening cut and asks for a tap even when the second view fails', () => {
@@ -165,7 +166,7 @@ describe('what one save takes', () => {
     expect([...acceptedReadings(readings).keys()]).toEqual(['second']);
   });
 
-  it('holds a logbook send for a tap when the scan cannot support it, including an absent replay', () => {
+  it('keeps every logbook send and asks about an attempt that looks like a send', () => {
     const clips = ['high', 'low', 'missing-release', 'waiting', 'try', 'conflict', 'no-log'].map((id) => film(id, 0));
     const matches = new Map(clips.map(({ id }) => [id, match(noon)]));
     const outcomes = new Map(clips.slice(0, 6).map(({ id }, index) => [id, says(index < 4 ? 'send' : 'try')]));
@@ -184,7 +185,13 @@ describe('what one save takes', () => {
     expect(hints.get('missing-release')).toEqual({ priority: 'check', loop: undefined });
     expect(hints.get('conflict')).toEqual({ priority: 'check', loop: [1, 6] });
     expect(hints.get('no-log')).toEqual(possible);
-    expect([...acceptedReadings(readClips(clips, matches, defaults)).keys()]).toEqual(['high', 'waiting', 'try']);
+    expect([...acceptedReadings(readClips(clips, matches, defaults)).keys()]).toEqual([
+      'high',
+      'low',
+      'missing-release',
+      'waiting',
+      'try',
+    ]);
     expect(acceptedReadings(readClips(clips, matches, outcomes)).size).toBe(6);
     const marked = readClips([film('low', 0, { outcome: 'try' })], matches, defaults);
     expect(acceptedReadings(marked).get('low')?.outcome).toBe('try');
@@ -228,6 +235,69 @@ describe('what one save takes', () => {
       new Map([['a', says('send')]]),
     );
     expect(reading).toMatchObject({ outcome: 'try', isReady: true });
+  });
+});
+
+describe('who labels a video', () => {
+  const possible: Ending = { priority: 'possible', loop: [1, 6] };
+  const unsure: Ending = { priority: 'check', needsConfirmation: true, loop: [1, 6] };
+  const guess = (outcome: 'try' | 'send'): OutcomeSuggestion => ({ outcome, source: 'model', confidence: 0.95 });
+  const disputed = (outcome: 'try' | 'send'): OutcomeSuggestion => ({ ...says(outcome), isDisputed: true });
+  const read = (suggestion?: OutcomeSuggestion, scanned?: Ending | 'nothing', patch: Partial<ReviewClip> = {}) => {
+    const clip = film('a', 0, { project, ...patch });
+    const { defaults, hints } = reconcileEndings(
+      clip.outcome ? [] : [clip],
+      suggestion && new Map([['a', suggestion]]),
+      scanned && { visited: new Set(['a']), hints: new Map(scanned === 'nothing' ? [] : [['a', scanned]]) },
+    );
+    const [{ outcome, hint, isReady }] = readClips([clip], new Map(), defaults, hints);
+    return { outcome, hint, isReady };
+  };
+  const send = { outcome: 'send', isReady: true };
+  const attempt = { outcome: 'try', isReady: true };
+  const open = { outcome: null, isReady: false };
+
+  it.each([
+    ['a tap beats the logbook and the scan', says('send'), unsure, { outcome: 'try' }, { ...attempt, hint: null }],
+    ['a logged send', says('send'), undefined, {}, { ...send, hint: null }],
+    ['a logged send the scan agrees with', says('send'), possible, {}, { ...send, hint: null }],
+    ['a logged send with an unsure scan', says('send'), unsure, {}, { ...send, hint: 'check' }],
+    ['a logged send without a finish in sight', says('send'), 'nothing', {}, { ...send, hint: 'check' }],
+    ['a logged send the model doubts', disputed('send'), undefined, {}, { ...send, hint: 'check' }],
+    ['a logged attempt', says('try'), 'nothing', {}, { ...attempt, hint: null }],
+    ['a logged attempt the model doubts', disputed('try'), undefined, {}, { ...attempt, hint: 'check' }],
+    // #9360: Save never files these as attempts without a tap.
+    ['a logged attempt with an unsure scan', says('try'), unsure, {}, { ...open, hint: 'check' }],
+    ['a logged attempt that looks like a send', says('try'), possible, {}, { ...open, hint: 'check' }],
+    ['a guessed send', guess('send'), undefined, {}, { ...open, hint: 'send' }],
+    ['a guessed send over an unsure scan', guess('send'), unsure, {}, { ...open, hint: 'send' }],
+    ['a guessed attempt over the scan', guess('try'), possible, {}, { ...open, hint: null }],
+    ['only a scan that sees a send', undefined, possible, {}, { ...open, hint: 'send' }],
+    ['only an unsure scan', undefined, unsure, {}, { ...open, hint: 'check' }],
+    ['nothing to go on', undefined, 'nothing', {}, { ...open, hint: null }],
+    ['a shared recording', says('send'), possible, { needsConfirmation: true }, { ...open, hint: 'send' }],
+    ['a video that is gone', undefined, possible, { missing: true }, { ...open, hint: null }],
+  ] as const)('%s', (_, suggestion, scanned, patch, expected) => {
+    expect(read(suggestion, scanned, patch)).toEqual(expected);
+  });
+
+  it('gives a send on the first tap where one is likely, and flips a label', () => {
+    const taps = (clips: ReviewClip[], hints?: Map<string, Ending>) => {
+      const readings = readClips(clips, new Map(), new Map(), hints);
+      return groupReadings(readings, new Map(), () => noon).map((group) =>
+        group.clips.map((reading) => tappedOutcome(reading, group)).join(' '),
+      );
+    };
+    const on = (id: string, at: number, patch: Partial<ReviewClip> = {}) => film(id, at, { project, ...patch });
+    expect(taps([on('a', 0), on('b', 1), on('c', 2)])).toEqual(['try try send']);
+    expect(taps([on('a', 0, { outcome: 'send' }), on('b', 1)])).toEqual(['try try']);
+    expect(taps([on('a', 0, { outcome: 'try' }), on('b', 1)])).toEqual(['send send']);
+    // Without a climb there is no last try. A hint still counts, but an unsure finish does not.
+    const hints = new Map([
+      ['a', possible],
+      ['b', unsure],
+    ]);
+    expect(taps([film('a', 0), film('b', 1)], hints)).toEqual(['send try']);
   });
 });
 

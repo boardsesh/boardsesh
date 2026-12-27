@@ -9,8 +9,10 @@ import type { StoryModule } from '../../dev/stories/types';
 import type { ReviewClip } from '../../lib/attempts/review';
 import { groupReadings, readClips, type ReadClip } from '../../lib/attempts/review-groups';
 import { savedPiles } from '../../lib/attempts/saved-piles';
+import type { OutcomeSuggestion } from '../../lib/attempts/suggest-outcome';
 import type { Attempt, AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
+import type { Ending, EndingScan } from '../../lib/attempts/use-ending-scan';
 import { AlwaysDark } from '../../providers/theme-provider';
 import { storyColors } from '../story-player/story-palette';
 import { ClimbHeadingView, type ClimbHeadingProps } from './ClimbHeading';
@@ -110,16 +112,58 @@ function StoryHeading({ project, detail, note }: ClimbHeadingProps) {
   );
 }
 
-function List({ loading = false }: { loading?: boolean }) {
-  const [videos, setVideos] = useState(clips);
+const says = (outcome: Attempt['outcome']): OutcomeSuggestion => ({ outcome, source: 'log' });
+const hinted: readonly ReviewClip[] = [
+  film('logged-try', 0, { project: climbAt(0, 'a') }),
+  film('logged-send', 6, { project: climbAt(0, 'a') }),
+  film('unlogged-try', 21, { project: unlogged }),
+  film('unlogged-send', 24, { project: unlogged }),
+  film('no-climb', 40),
+];
+const logged = new Map([
+  ['logged-try', says('try')],
+  ['logged-send', says('send')],
+]);
+const endings = new Map<string, Ending>([
+  ['logged-send', { priority: 'check', loop: [15, 20] }],
+  ['unlogged-try', { priority: 'check', loop: [15, 20] }],
+  ['unlogged-send', { priority: 'possible', loop: [15, 20] }],
+  ['no-climb', { priority: 'possible', loop: [15, 20] }],
+]);
+const scanOf = (hints: ReadonlyMap<string, Ending>, total: number, checked: number): EndingScan => ({
+  running: false,
+  isRunning: () => false,
+  start: async () => {},
+  stop: noop,
+  enabled: true,
+  interrupted: false,
+  cooling: false,
+  trims: undefined,
+  hints: new Map(hints),
+  defaults: new Map(),
+  likely: hinted.filter(({ id }) => hints.get(id)?.priority === 'possible'),
+  uncertain: undefined,
+  checked,
+  total,
+  skipped: 0,
+});
+
+type ListProps = {
+  loading?: boolean;
+  start?: readonly ReviewClip[];
+  outcomes?: ReadonlyMap<string, OutcomeSuggestion>;
+  scan?: EndingScan;
+};
+const none = new Map<string, OutcomeSuggestion>();
+
+function List({ loading = false, start = clips, outcomes = none, scan }: ListProps) {
+  const [videos, setVideos] = useState(start);
   const groups = useMemo(
-    () => groupReadings(readClips(videos, new Map(), new Map()), new Map(), () => evening + 7 * 60_000),
-    [videos],
+    () => groupReadings(readClips(videos, new Map(), outcomes, scan?.hints), new Map(), () => evening + 7 * 60_000),
+    [videos, outcomes, scan],
   );
-  const flip = ({ clip, outcome }: ReadClip) =>
-    setVideos((before) =>
-      before.map((video) => (video.id === clip.id ? { ...video, outcome: outcome === 'try' ? 'send' : 'try' } : video)),
-    );
+  const flip = ({ clip }: ReadClip, outcome: Attempt['outcome']) =>
+    setVideos((before) => before.map((video) => (video.id === clip.id ? { ...video, outcome } : video)));
   return (
     <ReviewList
       archive={archive}
@@ -129,6 +173,8 @@ function List({ loading = false }: { loading?: boolean }) {
       onOpen={noop}
       onFlip={flip}
       onChange={noop}
+      endings={scan}
+      onWatchEnding={noop}
       Heading={StoryHeading}
     />
   );
@@ -190,6 +236,33 @@ const stories: StoryModule = {
       render: () => (
         <Stage>
           <List />
+        </Stage>
+      ),
+    },
+    'before-scan': {
+      name: 'Three without a log, and Find the sends',
+      layout: 'fullscreen',
+      render: () => (
+        <Stage>
+          <List start={hinted} outcomes={logged} scan={scanOf(new Map(), 5, 0)} />
+        </Stage>
+      ),
+    },
+    hints: {
+      name: 'The finish check beside logged and unlogged videos',
+      layout: 'fullscreen',
+      render: () => (
+        <Stage>
+          <List start={hinted} outcomes={logged} scan={scanOf(endings, 5, 5)} />
+        </Stage>
+      ),
+    },
+    'logged-send': {
+      name: 'One logged send, with an unsure finish check',
+      layout: 'fullscreen',
+      render: () => (
+        <Stage>
+          <List start={hinted.slice(1, 2)} outcomes={logged} scan={scanOf(endings, 1, 1)} />
         </Stage>
       ),
     },

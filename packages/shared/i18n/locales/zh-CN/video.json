@@ -829,7 +829,7 @@
     "review": "回看片段"
   },
   "bulk": {
-    "scan": "在本机检查视频结尾",
+    "scan": "找出完攀视频",
     "scanOne": "分析视频",
     "stopScan": "停止检查 · {{checked}}/{{total}}",
     "retryScan": "重试",
@@ -837,12 +837,12 @@
     "scanInterrupted": "检查已中断（{{checked}}/{{total}}）。你仍可自行逐个查看视频。",
     "scanCooling": "检查已暂停（{{checked}}/{{total}}）。等 iPhone 降温后再试。",
     "watchSends": "回看可能完攀的视频（{{number}}）",
-    "scanNote": "查找可能完攀的视频，回看最后一动。部分视频还会提供剪辑建议。",
+    "scanNote": "在本机检查每段视频的最后一动。",
     "endingFound": "点按视频即可回看最后一动。",
     "endingsFound": "共 {{total}} 个视频，其中 {{number}} 个检测到结束动作。轻点视频即可回看。",
     "noEndings": "没有检测到明确的结束动作。你仍可逐个查看视频。",
     "checkFinish": "确认最后一动",
-    "possibleSend": "可能完攀",
+    "possibleSend": "看起来完攀了",
     "watchEnding": "回看结尾",
     "useTrim": "采用剪辑",
     "undoTrim": "撤销剪辑",
@@ -885,7 +885,8 @@
     "videos_other": "{{count}} 个视频",
     "session": "本次攀爬活动",
     "next": "下一条记录 · {{time}}",
-    "flip": "在尝试和完攀之间切换",
+    "flipToSend": "标记为完攀",
+    "flipToAttempt": "标记为尝试",
     "open": "打开视频",
     "removeAction": "移除",
     "arriving": {

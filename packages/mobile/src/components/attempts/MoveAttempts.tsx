@@ -34,7 +34,7 @@ export function MoveAttempts({ archive, clips, busy, onMove, onClose }: Props) {
         const project = readProject(attempt);
         const media = { durationMs, width, height, bytes, link, version };
         const clip = { id, filmedMs: recordedAt, addedAt: recordedAt, ...media, missing: !local, outcome, project };
-        return { clip, project, outcome, evidence: 'chosen', isReady: true };
+        return { clip, project, outcome, hint: null, evidence: 'chosen', isReady: true };
       }),
     [clips],
   );

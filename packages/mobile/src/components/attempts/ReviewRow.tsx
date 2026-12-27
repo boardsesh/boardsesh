@@ -3,8 +3,8 @@ import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { ReadClip } from '../../lib/attempts/review-groups';
+import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
-import type { Ending } from '../../lib/attempts/use-ending-scan';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
@@ -19,20 +19,21 @@ import { reviewStill } from './review-still';
 type Props = {
   archive: Archive;
   reading: ReadClip;
-  ending?: Ending;
+  /** What a tap on the label gives. */
+  next: Attempt['outcome'];
   trim?: VideoTrim;
   trimAvailable?: boolean;
   isLast: boolean;
   disabled: boolean;
   onOpen: (id: string) => void;
-  onFlip: (reading: ReadClip) => void;
+  onFlip: (reading: ReadClip, outcome: Attempt['outcome']) => void;
 };
 
 /** One video: open it, or change what it shows without opening it. */
 export const ReviewRow = memo(function ReviewRow({
   archive,
   reading,
-  ending,
+  next,
   trim,
   trimAvailable,
   isLast,
@@ -43,12 +44,13 @@ export const ReviewRow = memo(function ReviewRow({
   const { t } = useTranslation('video');
   const { timeOf } = useReviewText();
   const { width, fontScale } = useWindowDimensions();
-  const { clip, outcome } = reading;
+  const { clip, outcome, hint } = reading;
   const { id, durationMs, missing, link, version } = clip;
   const time = timeOf(clip);
-  const labels = { possible: t('bulk.possibleSend'), check: t('bulk.checkFinish'), replay: t('bulk.watchEnding') };
-  const hint = !missing && !clip.outcome && ending ? labels[ending.priority] : null;
-  let length = formatClock(durationMs / 1000);
+  const labels = { send: t('bulk.possibleSend'), check: t('bulk.checkFinish') };
+  const hintText = hint && labels[hint];
+  const fullLength = formatClock(durationMs / 1000);
+  let length = fullLength;
   if (trim) {
     length = t('bulk.trimmedLength', { time: formatClock((trim.endMs - trim.startMs) / 1000) });
   } else if (trimAvailable) {
@@ -65,7 +67,7 @@ export const ReviewRow = memo(function ReviewRow({
         style={styles.open}
         feedback="opacity"
         accessibilityRole="button"
-        accessibilityLabel={[time, length, hint, missing && t('attempts.missing')].filter(Boolean).join(', ')}
+        accessibilityLabel={[time, length, hintText, missing && t('attempts.missing')].filter(Boolean).join(', ')}
         accessibilityHint={t('bulk.open')}
         disabled={disabled}
         onPress={() => onOpen(id)}
@@ -76,18 +78,24 @@ export const ReviewRow = memo(function ReviewRow({
           <Text variant="headline" numeric color={colors.label}>
             {time}
           </Text>
-          <Text variant="footnote" numeric color={colors.secondaryLabel}>
-            {length}
+          {/* One line whatever it says, so a finished check never moves the list. */}
+          <Text
+            variant="footnote"
+            numeric
+            color={colors.secondaryLabel}
+            numberOfLines={isStacked ? undefined : 1}
+            adjustsFontSizeToFit={!isStacked}
+            minimumFontScale={0.8}
+          >
+            {/* "Trim available" has no room beside a hint. The player and the header still offer it. */}
+            {hintText && !trim ? fullLength : length}
+            {hintText ? ' · ' : null}
+            {hintText ? (
+              <Text variant="footnote" emphasized color={hint === 'send' ? colors.accent : colors.secondaryLabel}>
+                {hintText}
+              </Text>
+            ) : null}
           </Text>
-          {hint ? (
-            <Text
-              variant="footnote"
-              emphasized
-              color={ending?.priority === 'possible' ? colors.accent : colors.secondaryLabel}
-            >
-              {hint}
-            </Text>
-          ) : null}
         </View>
       </PressableSurface>
       {missing ? (
@@ -101,8 +109,9 @@ export const ReviewRow = memo(function ReviewRow({
         <OutcomeToggle
           outcome={outcome}
           context={time}
+          next={next}
           disabled={disabled}
-          onPress={() => onFlip(reading)}
+          onPress={() => onFlip(reading, next)}
           testID="review-outcome"
         />
       )}
