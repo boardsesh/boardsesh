@@ -13,6 +13,8 @@ export { reviewEnding, type Ending } from './review-groups';
 type Reading = {
   sourceRevision?: number;
   state: 'checked' | 'skipped' | 'interrupted' | 'cooling';
+  /** A pause during a retry tells us nothing new about a previously skipped file. */
+  awaitingRead: boolean;
   bystander: boolean;
   hint?: Ending;
   opening?: VideoTrim;
@@ -32,6 +34,7 @@ function currentReadings(clips: readonly ReviewClip[], results?: Results) {
   const openings = new Map<string, VideoTrim>();
   const visited = new Set<string>();
   const skipped = new Set<string>();
+  const awaitingRead = new Set<string>();
   const interrupted = new Map<string, 'interrupted' | 'cooling'>();
   const bystanders = new Set<string>();
   for (const clip of clips) {
@@ -41,6 +44,9 @@ function currentReadings(clips: readonly ReviewClip[], results?: Results) {
     }
     if (reading.hint) {
       hints.set(clip.id, reading.hint);
+    }
+    if (reading.awaitingRead) {
+      awaitingRead.add(clip.id);
     }
     if (reading.opening && reading.opening.endMs === clip.durationMs) {
       openings.set(clip.id, reading.opening);
@@ -56,7 +62,7 @@ function currentReadings(clips: readonly ReviewClip[], results?: Results) {
       interrupted.set(clip.id, reading.state);
     }
   }
-  return { hints, openings, visited, skipped, interrupted, bystanders };
+  return { hints, openings, visited, skipped, interrupted, bystanders, awaitingRead };
 }
 
 /** Accept exactly the completed suggestions on screen. Answering a clip removes its
@@ -164,7 +170,15 @@ export function useEndingScan(
     }
   }, [remaining, stop]);
   const { hints, defaults } = useMemo(() => {
-    const reconciled = reconcileEndings(readable, outcomes, checked);
+    // A read failure cannot confirm a logbook guess. Keep this temporary guard
+    // separate from real observations so a successful retry can replace it.
+    const hintsForSave = new Map(checked.hints);
+    for (const id of checked.awaitingRead) {
+      if (!hintsForSave.has(id)) {
+        hintsForSave.set(id, { priority: 'check', needsConfirmation: true });
+      }
+    }
+    const reconciled = reconcileEndings(readable, outcomes, { hints: hintsForSave, visited: checked.visited });
     // Keep the manual confirmation requirement without offering to replay a skipped video.
     for (const id of checked.skipped) {
       reconciled.hints.delete(id);
@@ -211,6 +225,7 @@ export function useEndingScan(
           readings.set(clip.id, {
             sourceRevision: clip.sourceRevision,
             state: 'cooling',
+            awaitingRead: checked.awaitingRead.has(clip.id),
             bystander: checked.bystanders.has(clip.id),
             hint: previous,
           });
@@ -223,7 +238,8 @@ export function useEndingScan(
           raw?.reviewOnlyCrowded === 1 ||
           raw?.reviewOnlyInterrupted === 1 ||
           raw?.reviewOnlyStartMs !== undefined;
-        let state: Reading['state'] = reading?.verified ? 'checked' : 'skipped';
+        const verified = reading?.verified && !raw?.unreadable;
+        let state: Reading['state'] = verified ? 'checked' : 'skipped';
         if (raw?.unavailable === 1) {
           state = raw.cooling === 1 ? 'cooling' : 'interrupted';
         }
@@ -231,7 +247,7 @@ export function useEndingScan(
         if (checked.bystanders.has(clip.id) && raw?.reviewOnlyStartMs === undefined) {
           hint = previous;
         }
-        if (!reading?.verified) {
+        if (!verified) {
           // A failed check must never restore a logged answer after a bystander warning.
           // Keep the warning alone. The current video may have different timings.
           hint = previous || hint ? { priority: 'check', needsConfirmation: true } : null;
@@ -242,6 +258,7 @@ export function useEndingScan(
         readings.set(clip.id, {
           sourceRevision: clip.sourceRevision,
           state,
+          awaitingRead: !verified || (state !== 'checked' && checked.awaitingRead.has(clip.id)),
           bystander,
           hint: hint ?? undefined,
           opening,

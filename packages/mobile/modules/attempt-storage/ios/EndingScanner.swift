@@ -26,8 +26,9 @@ final class EndingScanner: @unchecked Sendable {
         task = nil
     }
 
-    /// An empty result means manual review. A failed Vision request must not
-    /// advance the batch or expose a provider message, file path or frame.
+    /// An empty result is a completed read without a release. Skip a file that
+    /// failed to decode, but pause the batch on a retryable Vision interruption.
+    /// Never expose a provider message, file path or frame.
     static func result(for task: Task<[String: Double], Error>) async -> [String: Double] {
         do {
             return try await task.value
@@ -40,7 +41,7 @@ final class EndingScanner: @unchecked Sendable {
         } catch PoseError.interruptedAfterPair {
             return ["unavailable": 1, "reviewOnlyInterrupted": 1]
         } catch {
-            return AttemptEnding.visionInterrupted(error) ? ["unavailable": 1] : [:]
+            return AttemptEnding.visionInterrupted(error) ? ["unavailable": 1] : ["unreadable": 1]
         }
     }
 

@@ -254,6 +254,57 @@ it('keeps the local Photos opening through Vision, then saves only the accepted 
   expect(result.current?.checked).toBe(0);
 });
 
+it.each(['Photos', 'archive'])(
+  'skips an unreadable %s clip until a completed retry or a manual answer',
+  async (source) => {
+    const { mount, read, release } = phone();
+    const failed = source === 'Photos' ? read() : clip;
+    const next = { ...clip, id: 'next' };
+    const scanner = source === 'Photos' ? native.reviewOpenEnding : native.reviewEnding;
+    scanner.mockResolvedValueOnce({ unreadable: 1 });
+    native.reviewEnding.mockResolvedValueOnce({ rank: 0.91, anchorMs: 8000 });
+    const { result, rerender } = mount([failed, next], 'try');
+    const accepted = (item: ReviewClip) => acceptedReadings(readClips([item], new Map(), result.current!.defaults));
+    expect(accepted(failed).size).toBe(1);
+    await act(async () => result.current?.start());
+    expect(result.current).toMatchObject({ checked: 1, skipped: 1, total: 2, likely: [next], interrupted: false });
+    expect(result.current?.hints.has(clip.id)).toBe(false);
+    expect(accepted(failed).size).toBe(0);
+    expect(release).toHaveBeenCalledTimes(source === 'Photos' ? 1 : 0);
+    const answered = { ...failed, outcome: 'send' as const };
+    rerender([answered, next]);
+    expect(accepted(answered).get(clip.id)?.outcome).toBe('send');
+    rerender([failed, next]);
+    native.endingNeedsCooling.mockReturnValueOnce(true);
+    await act(async () => result.current?.start());
+    expect(result.current?.cooling).toBe(true);
+    expect(accepted(failed).size).toBe(0);
+    scanner.mockResolvedValueOnce({ unavailable: 1 }).mockResolvedValueOnce({});
+    await act(async () => result.current?.start());
+    expect(result.current?.interrupted).toBe(true);
+    expect(accepted(failed).size).toBe(0);
+    await act(async () => result.current?.start());
+    expect(result.current).toMatchObject({ checked: 2, skipped: 0, likely: [next] });
+    expect(accepted(failed).get(clip.id)?.outcome).toBe('try');
+    expect(native.reviewEnding).toHaveBeenCalledTimes(source === 'Photos' ? 1 : 4);
+  },
+);
+
+it.each([true, false])('checks the Photos version even when Vision pauses (same edit: %s)', async (sameEdit) => {
+  const { mount, read, look } = phone();
+  if (!sameEdit) {
+    look.mockResolvedValueOnce(new Set());
+  }
+  native.reviewOpenEnding.mockResolvedValueOnce({ unavailable: 1 }).mockResolvedValueOnce({});
+  const { result } = mount([read()], 'try');
+  await act(async () => result.current?.start());
+  expect(result.current).toMatchObject({ interrupted: true, checked: 0 });
+  expect(result.current?.defaults.has(clip.id)).toBe(sameEdit);
+  await act(async () => result.current?.start());
+  expect(result.current).toMatchObject({ interrupted: false, checked: 1 });
+  expect(result.current?.defaults.get(clip.id)?.outcome).toBe('try');
+});
+
 it('skips iCloud without a download and retries only that video after it becomes local', async () => {
   const { mount, read, openVideo, release } = phone();
   openVideo.mockImplementationOnce(() => ({ opened: Promise.reject(new Error('cloud')), release }));

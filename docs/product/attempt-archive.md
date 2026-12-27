@@ -100,7 +100,9 @@ Choose up to 50 recordings at once. The picker of `modules/video-intake` answers
 
 On a build with on-device ending detection, tap **Check endings on this phone** after importing a batch. For a single recording, tap **Scan video** in the player or the list. The list shows progress and lets you stop or retry. The phone checks unanswered local videos one at a time. Leaving the list, stopping or backgrounding the app cancels the current check. Start again to continue during this review. Results live in memory for this archive only.
 
-Videos linked from Photos can use the same check and trim suggestions on iPhone. The scan only opens selected videos available on this phone. It never requests an iCloud download. If a video is skipped, open it in Photos to download it if needed. Tap **Try again** to check outstanding videos. Completed scans stay in the list. If the two players would use different timing, such as some slow-motion footage, review that video yourself.
+Videos linked from Photos can use the same check and trim suggestions on iPhone. The scan only opens selected videos available on this phone. It never requests an iCloud download. If a video is in iCloud, open it in Photos to download it first. If the two players would use different timing, such as some slow-motion footage, review that video yourself.
+
+If iPhone cannot read a video in Photos or in Boardsesh, the batch skips it and carries on. A skipped video needs your answer before Save during this review. Tap **Try again** to check outstanding videos. A paused retry keeps that question open. Completed scans stay in the list, including scans that found no release. The tester timing report excludes skipped videos from completed calls.
 
 Photos keeps the original. Boardsesh closes each video after checking it and releases any temporary file used to read a Photos edit. Replacing a linked video or changing its edit invalidates its suggestions. Before saving a trim, Boardsesh checks the source again. If it can’t confirm the same video and edit, the batch stays in review. An edited video without an edit timestamp needs manual review because another edit could have the same length.
 

@@ -64,7 +64,7 @@ async function verify(archive: Archive, id: string, revision: number) {
   return seen.has(id) && archive.run(() => matchesTrimSource(archive.catalog.db, id, revision));
 }
 
-/** Cooling means we never opened the file. Undefined means a linked video could not be checked locally. */
+/** Cooling means we never opened the file. Undefined means this video could not be checked locally. */
 export async function readEnding(
   archive: Archive,
   clip: ReviewClip,
@@ -82,12 +82,12 @@ export async function readEnding(
     }
     if (archive.uri(clip.id) && attemptStorage?.reviewEnding) {
       const raw = await scan(signal, (token) => attemptStorage!.reviewEnding!(token, archive.key, clip.id));
-      return { raw: raw ?? {}, verified: true };
+      return raw && { raw, verified: true };
     }
   } catch {
     // Don't expose provider errors or stop a batch at an unavailable video.
   }
-  return clip.link ? undefined : { raw: {}, verified: true };
+  return undefined;
 }
 
 /** Uses the same cancellation and live Photos lease as the finish reader.

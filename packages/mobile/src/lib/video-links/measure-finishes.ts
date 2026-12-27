@@ -151,6 +151,9 @@ async function timeVideo(
     if (!raw || raw.unavailable) {
       return 'interrupted';
     }
+    if (raw.unreadable) {
+      return 'skip';
+    }
     release();
     if (!(await currentVersion(library, video))) {
       return 'skip';
