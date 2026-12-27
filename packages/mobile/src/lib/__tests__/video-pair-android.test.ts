@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { toVideoCutError, type VideoCutErrorCode } from '../../../modules/video-cut/src/index';
+
+vi.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => null }));
+vi.mock('react-native', () => ({ findNodeHandle: () => null }));
 
 const MODULE = join(__dirname, '../../../modules/video-cut');
 const read = (path: string) => readFileSync(join(MODULE, path), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -37,6 +41,21 @@ describe('the request of composePair on Android', () => {
     const records = read('android/src/main/java/com/boardsesh/videocut/PairRecords.kt');
     const optional = ['PairRequest', 'PairSide'].flatMap((name) => inKotlin(name).optional);
     expect(records.match(/@Field val/g)).toHaveLength(optional.length);
+  });
+});
+
+// share-comparison.test.tsx takes this code from composePair to the dialog without another go.
+describe('a phone that can never make the video', () => {
+  const unsupported: VideoCutErrorCode = 'ERR_UNSUPPORTED';
+
+  it.each([
+    ['an encoder that takes the size neither way up', 'PairWriter'],
+    ['HDR that it cannot tone-map', 'PairCanvas'],
+  ])('says so in the code that JS knows: %s', (_why, file) => {
+    const source = read(`android/src/main/java/com/boardsesh/videocut/${file}.kt`);
+    const codes = [...source.matchAll(/VideoCutException\("(\w+)"/g)].map(([, code]) => code);
+    expect(codes).toEqual([unsupported]);
+    expect(toVideoCutError({ code: codes[0] }).code).toBe(unsupported);
   });
 });
 
