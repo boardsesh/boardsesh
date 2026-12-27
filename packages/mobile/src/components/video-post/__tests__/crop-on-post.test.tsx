@@ -324,10 +324,10 @@ describe('a send that was approved already', () => {
   const add = vi.fn<(edit: VideoEdit, log: unknown) => void>();
   const takeBack = vi.fn();
   const APPROVED: VideoEdit = { ...defaultEdit(19_000), layout: { ...MIDDLE, focusX: 0.3 } };
-  const revisit = (revisiting = true) =>
+  const revisit = (revisiting = true, edit = APPROVED) =>
     open(SIDEWAYS, {
       owner: 'alex',
-      edit: APPROVED,
+      edit,
       current: () => true,
       onQueued: () => {},
       batch: { kind: 'select', chosen: null, revisiting, add, takeBack },
@@ -364,5 +364,14 @@ describe('a send that was approved already', () => {
     await tap('Crop');
     await bar('trailing');
     expect(takeBack).not.toHaveBeenCalled();
+  });
+
+  it('keeps the Fit they picked for Instagram when they crop it another way for Boardsesh', async () => {
+    await revisit(true, { ...APPROVED, layout: { ...MIDDLE, fit: 'fit' } });
+    await tap('Crop');
+    await cropCloser();
+    await bar('trailing');
+    await bar('trailing');
+    expect(add.mock.lastCall?.[0].layout).toMatchObject({ fit: 'fit', zoom: expect.closeTo(1.1) });
   });
 });
