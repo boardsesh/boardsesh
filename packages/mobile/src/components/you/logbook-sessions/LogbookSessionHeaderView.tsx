@@ -78,8 +78,8 @@ export const LogbookSessionHeaderView = memo(function LogbookSessionHeaderView({
       : [styles.materialRow],
   });
 
-  const showsChevron = openable && !hidesNavigationChevron(variant);
-  const hasTrailing = Boolean(caption || liveLabel || gradeLabel || showsChevron);
+  // Material drops the stacked second line when nothing is left to draw on it.
+  const showsTrailingLine = !hidesNavigationChevron(variant) || Boolean(caption || liveLabel || gradeLabel);
   const trailing = (
     <>
       {caption ? (
@@ -93,7 +93,7 @@ export const LogbookSessionHeaderView = memo(function LogbookSessionHeaderView({
           {gradeLabel}
         </Text>
       ) : null}
-      {showsChevron ? <NavigationChevron size={13} /> : null}
+      {openable ? <NavigationChevron size={13} /> : null}
     </>
   );
   const leadingText = (
@@ -109,7 +109,7 @@ export const LogbookSessionHeaderView = memo(function LogbookSessionHeaderView({
   const content = stacked ? (
     <View style={styles.stack}>
       {leadingText}
-      {hasTrailing ? (
+      {showsTrailingLine ? (
         <View style={styles.line}>
           <View style={styles.spacer} />
           {trailing}

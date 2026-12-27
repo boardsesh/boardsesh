@@ -53,6 +53,15 @@ describe('NavigationChevron', () => {
     const { container } = render(<NavigationChevron />);
     expect(container.childElementCount).toBe(0);
   });
+
+  it('marks a tap that leaves the app with the outward arrow on Material only', () => {
+    const { container, rerender } = render(<NavigationChevron leavesApp />);
+    expect(icon(container)).not.toBeNull();
+    ctrl.variant = 'material';
+    rerender(<NavigationChevron leavesApp />);
+    expect(icon(container)).toBeNull();
+    expect(container.querySelector('[data-icon="open.external"]')).not.toBeNull();
+  });
 });
 
 describe('ListRow showChevron', () => {

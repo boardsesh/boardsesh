@@ -4,7 +4,10 @@ import type { UiVariant } from '../theme/resolve-ui-variant';
 import { selectByVariant } from '../theme/variants/select-by-variant';
 import { Icon } from './Icon';
 
-type NavigationChevronProps = Omit<ComponentProps<typeof Icon>, 'name'>;
+type NavigationChevronProps = Omit<ComponentProps<typeof Icon>, 'name'> & {
+  /** The tap leaves the app. Liquid Glass keeps its chevron; Material draws the outward arrow. */
+  leavesApp?: boolean;
+};
 
 const HIDES_CHEVRON = { liquidGlass: false, material: true } as const satisfies Record<UiVariant, boolean>;
 
@@ -21,10 +24,11 @@ export function hidesNavigationChevron(variant: UiVariant): boolean {
  * control (a stepper, a scrubber) or shows expanded state
  * (`SectionDisclosureChevron`).
  */
-export function NavigationChevron({ size = 16, color, ...icon }: NavigationChevronProps) {
+export function NavigationChevron({ size = 16, color, leavesApp = false, ...icon }: NavigationChevronProps) {
   const { systemColors, variant } = useTheme();
+  const tint = color ?? systemColors.tertiaryLabel;
   if (hidesNavigationChevron(variant)) {
-    return null;
+    return leavesApp ? <Icon {...icon} name="open.external" size={size} color={tint} /> : null;
   }
-  return <Icon {...icon} name="chevron.right" size={size} color={color ?? systemColors.tertiaryLabel} />;
+  return <Icon {...icon} name="chevron.right" size={size} color={tint} />;
 }

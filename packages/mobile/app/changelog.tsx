@@ -71,14 +71,16 @@ const ChangelogEntryRow = memo(function ChangelogEntryRow({ entry, onPress }: Ch
   const handlePress = useCallback(() => onPress(entry), [onPress, entry]);
   const pressable = Boolean(entry.prUrl);
 
+  const cardStyle = [styles.card, { backgroundColor: systemColors.secondaryBackground }];
+
   const body = (
-    <View style={[styles.card, { backgroundColor: systemColors.secondaryBackground }]}>
+    <>
       <View style={styles.cardHeader}>
         <CategoryChip category={entry.category} />
         <Text variant="caption1" color={systemColors.secondaryLabel} numberOfLines={1} style={styles.cardDate}>
           {formatRelativeTime(entry.mergedAt)}
         </Text>
-        {pressable ? <NavigationChevron size={14} /> : null}
+        {pressable ? <NavigationChevron size={14} leavesApp /> : null}
       </View>
       <Text emphasized variant="body" style={styles.cardTitle}>
         {entry.title}
@@ -88,11 +90,11 @@ const ChangelogEntryRow = memo(function ChangelogEntryRow({ entry, onPress }: Ch
           {entry.body}
         </Text>
       ) : null}
-    </View>
+    </>
   );
 
   if (!pressable) {
-    return body;
+    return <View style={cardStyle}>{body}</View>;
   }
   return (
     <PressableSurface
@@ -102,6 +104,8 @@ const ChangelogEntryRow = memo(function ChangelogEntryRow({ entry, onPress }: Ch
       accessibilityRole="button"
       accessibilityLabel={entry.title}
       accessibilityHint={t('mobile.changelog.viewPr')}
+      // On the target itself, so Android draws its ripple over the card's fill.
+      style={cardStyle}
     >
       {body}
     </PressableSurface>

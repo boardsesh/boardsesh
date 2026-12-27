@@ -13,7 +13,8 @@ import { spacing } from '../../../theme/tokens';
 import { ART_SLOTS } from '../../art-slot';
 import { Avatar } from '../../Avatar';
 import { HowPointsWorkBody } from '../../contributions/HowPointsWorkBody';
-import { NavigationChevron } from '../../NavigationChevron';
+import { useTheme } from '../../../providers/theme-provider';
+import { hidesNavigationChevron, NavigationChevron } from '../../NavigationChevron';
 import { InsetGroupedList, insetGroupedRowStyles } from '../../InsetGroupedList';
 import { ModalSheet } from '../../ModalSheet';
 import { PressableSurface } from '../../PressableSurface';
@@ -57,6 +58,7 @@ export const PublicPointsCompareSheet = memo(function PublicPointsCompareSheet({
   viewer,
   onOpenYourPoints,
 }: PublicPointsCompareSheetProps) {
+  const { variant } = useTheme();
   const { t, i18n } = useTranslation('contributions');
   const { t: tCommon } = useTranslation('common');
   const locale = i18n.language;
@@ -94,7 +96,7 @@ export const PublicPointsCompareSheet = memo(function PublicPointsCompareSheet({
             row.key === 'viewer' ? (
               <PressableSurface
                 key={row.key}
-                feedback="none"
+                feedback={hidesNavigationChevron(variant) ? 'opacity' : 'none'}
                 onPress={onOpenYourPoints}
                 accessibilityRole="button"
                 accessibilityLabel={row.accessibilityLabel}

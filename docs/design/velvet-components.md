@@ -90,13 +90,14 @@ hand-roll the corners in a screen.
 
 ## `NavigationChevron`
 
-**`NavigationChevron`** `{ size?, color?, weight?, maxFontSizeMultiplier? }`: the trailing `›` of a row or
+**`NavigationChevron`** `{ size?, color?, weight?, maxFontSizeMultiplier?, leavesApp? }`: the trailing `›` of a row or
 text action that opens another screen, 16pt in `tertiaryLabel` unless told otherwise. It draws on
 Liquid Glass and renders nothing on Material, where the ripple says the row can be tapped (M3 lists).
 `ListRow`'s `showChevron`, `ArtRow`'s `accessory="chevron"` and `TextAction`'s `chevron` all use it; in
 a hand-rolled row use it instead of `<Icon name="chevron.right">`, which `navigation-chevron.test.tsx`
 rejects outside its short allowlist. A neutral tappable `Card` keeps a plain chevron on both: Paper's
-card has no ripple to say it can be tapped. An arrow that leaves the app (`open.external`) stays on both.
+card has no ripple to say it can be tapped. With
+`leavesApp` Material draws `open.external` instead of nothing.
 
 ## `ArtRow`
 

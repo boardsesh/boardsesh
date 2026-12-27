@@ -43,11 +43,13 @@ function ThanksCard({
   title,
   body,
   onPress,
+  leavesApp = false,
 }: {
   icon: IconName;
   title: string;
   body: string;
   onPress?: () => void;
+  leavesApp?: boolean;
 }) {
   const { systemColors } = useTheme();
   const content = (
@@ -63,7 +65,7 @@ function ThanksCard({
           {body}
         </Text>
       </View>
-      {onPress ? <NavigationChevron color={systemColors.secondaryLabel} /> : null}
+      {onPress ? <NavigationChevron color={systemColors.secondaryLabel} leavesApp={leavesApp} /> : null}
     </>
   );
   if (onPress) {
@@ -236,6 +238,7 @@ export default function AcknowledgementsScreen() {
               title="xprem"
               body={t('mobile.acknowledgements.xpremBody')}
               onPress={handleOpenXprem}
+              leavesApp
             />
           </View>
         </View>
@@ -248,6 +251,7 @@ export default function AcknowledgementsScreen() {
               title={t('mobile.acknowledgements.discordTitle')}
               body={t('mobile.acknowledgements.discordBody')}
               onPress={handleJoinDiscord}
+              leavesApp
             />
             <ThanksCard
               icon="people"
