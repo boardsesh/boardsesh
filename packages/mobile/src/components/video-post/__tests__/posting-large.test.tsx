@@ -31,7 +31,8 @@ const { phone } = vi.hoisted(() => ({
 }));
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
 vi.mock('../../../lib/analytics', () => ({
-  track: (...event: [string, { outcome: string }]) => phone.tracked.push(event),
+  // The count of confirmed posts is checked in posting.test.tsx. Here it is about the copy.
+  track: (...event: [string, { outcome: string }]) => event[0] !== 'Video Post Confirmed' && phone.tracked.push(event),
 }));
 vi.mock('../../../lib/auth-store', () => ({
   isAuthCredentialGenerationCurrent: (generation: number) => generation === phone.generation,

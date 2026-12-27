@@ -183,10 +183,12 @@ describe('a video from the climber’s own library', () => {
     expect([result.current.failure, phone.opened, phone.released]).toEqual(['clip', [], []]);
   });
 
-  it('is neither counted nor reported, whatever happens to it', async () => {
+  it('is counted only as shared, and never reported, whatever happens to it', async () => {
     const { share } = await open(lent);
     await share();
-    expect([phone.opened.length, opens.mock.calls.length, phone.tracked]).toEqual([1, 1, []]);
+    const shared = [['Video Shared Out', { target: 'reels' }]];
+    expect([phone.opened.length, opens.mock.calls.length, phone.tracked]).toEqual([1, 1, shared]);
+    phone.tracked = [];
     cleanup();
     phone.cutting = () => Promise.reject(new Error('codec'));
     await (await open(lent)).share();
@@ -206,6 +208,7 @@ describe('Share', () => {
     expect(result.current).toMatchObject({ hasOpened: true, failure: null, isSharing: false });
     expect(opens).toHaveBeenCalledOnce();
     expect(phone.tracked).toEqual([
+      ['Video Shared Out', { target: 'reels' }],
       ['Beta Instagram Opened', { boardType: 'kilter', climbUuid: 'abc', opened: true, usedFallback: false }],
     ]);
   });

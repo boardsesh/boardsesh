@@ -286,7 +286,7 @@ describe('CompareScreen', () => {
     becomes('mine.mov', 'readyToPlay');
     becomes('theirs.mp4', 'error');
     expect(screen.queryByTestId('both')).toBeNull();
-    expect(phone.tracked).toEqual([['Compare Fell Back']]);
+    expect(phone.tracked).toEqual([]);
     expect(screen.getByText('compare.oneAtATime')).toBeTruthy();
     expect(screen.getByText('showing compare.you')).toBeTruthy();
 
@@ -432,7 +432,7 @@ describe('CompareScreen', () => {
     await waitFor(() => expect(newest('theirs.mp4').heard).toBe(true));
     becomes('theirs.mp4', 'readyToPlay');
     expect(newest('theirs.mp4').currentTime).toBeCloseTo(9);
-    expect(phone.tracked).toEqual([['Compare Fell Back']]);
+    expect(phone.tracked).toEqual([]);
   });
 
   it('keeps both videos out of session recordings', async () => {

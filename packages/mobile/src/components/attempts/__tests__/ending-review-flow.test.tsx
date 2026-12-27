@@ -20,7 +20,7 @@ vi.mock('../open-intake', () => ({
 }));
 vi.mock('../use-import-gate', () => ({ useImportGate: () => ({ step: null, pass: vi.fn() }) }));
 vi.mock('../use-link-questions', () => ({ useLinkQuestions: () => vi.fn() }));
-const phone = vi.hoisted(() => ({ revision: 0 }));
+const phone = vi.hoisted(() => ({ revision: 0, resume: { mode: 'resume', surface: 'logbook' } as const }));
 vi.mock('../../../lib/attempts/use-archive', () => ({ useArchiveRevision: () => phone.revision }));
 vi.mock('../../../lib/attempts/import-job', () => ({ startImport: vi.fn(), stopImport: vi.fn() }));
 vi.mock('../../../lib/attempts/import-job-state', () => ({
@@ -50,7 +50,7 @@ it('forgets the playhead after replacing a Photos link with a movie of the same 
     current: () => true,
     reviewClips: async () => [{ ...clip, sourceRevision }],
   } as unknown as Archive;
-  const { result, rerender } = renderHook(() => useVideoReview({ archive, mode: 'resume' }, true, vi.fn()));
+  const { result, rerender } = renderHook(() => useVideoReview({ archive, ...phone.resume }, true, vi.fn()));
   await waitFor(() => expect(result.current.isAlone).toBe(true));
   act(() => result.current.remember(13));
   rerender();
@@ -102,7 +102,7 @@ it('asks about the original immediately after a split and keeps the copies in re
     uri: () => 'file:///source.mp4',
     reviewClips,
   } as unknown as Archive;
-  const { result, rerender } = renderHook(() => useVideoReview({ archive, mode: 'resume' }, true, vi.fn()));
+  const { result, rerender } = renderHook(() => useVideoReview({ archive, ...phone.resume }, true, vi.fn()));
   await waitFor(() => expect(result.current.isAlone).toBe(true));
   expect(result.current.count).toBe(1);
   act(() => result.current.findTurns());
@@ -138,7 +138,7 @@ it('still checks a single video the logbook labelled, and Save keeps its send', 
     reviewClips: async () => [clip],
   };
   reviewEnding.mockResolvedValueOnce({ anchorMs: 8000, rank: 0.65, trimStartMs: 2000, trimEndMs: 12_000 });
-  const intent = { archive: archive as unknown as Archive, mode: 'resume' } as const;
+  const intent = { archive: archive as unknown as Archive, ...phone.resume } as const;
   const { result } = renderHook(() => useVideoReview(intent, true, vi.fn()));
   await waitFor(() => expect(result.current.isAlone).toBe(true));
   await act(async () => result.current.checkSingle?.());
@@ -169,7 +169,7 @@ it('checks an auto-opened recording only on request and keeps the original after
     finishReview,
     updateReview: vi.fn(async () => {}),
   } as unknown as Archive;
-  const intent = { archive, mode: 'resume' } as const;
+  const intent = { archive, ...phone.resume } as const;
   const { result, rerender } = renderHook((focused) => useVideoReview(intent, focused, vi.fn()), {
     initialProps: true,
   });
@@ -225,7 +225,7 @@ it('plays an opening-only trim to the original end, then restores the whole vide
     since: 1,
   });
   reviewEnding.mockResolvedValueOnce({ setupStartMs: 8_500, setupDurationMs: clip.durationMs });
-  const intent = { archive, mode: 'resume' } as const;
+  const intent = { archive, ...phone.resume } as const;
   const { result } = renderHook(() => useVideoReview(intent, true, vi.fn()));
   await waitFor(() => expect(result.current.isAlone).toBe(true));
   await act(async () => result.current.checkSingle?.());
@@ -291,7 +291,7 @@ it.each([
       uri: () => 'file:///movie.mp4',
       reviewClips: async () => clips,
     } as unknown as Archive;
-    const intent = { archive, mode: 'resume' } as const;
+    const intent = { archive, ...phone.resume } as const;
     const { result } = renderHook(() => useVideoReview(intent, true, vi.fn()));
     await waitFor(() => expect(result.current.count).toBe(1));
     for (const { id } of clips) {
@@ -343,7 +343,7 @@ it.each([0.65, 0.92])('keeps the chosen cut through an explicit Send and Save at
     finishReview,
     updateReview,
   } as unknown as Archive;
-  const intent = { archive, mode: 'resume' } as const;
+  const intent = { archive, ...phone.resume } as const;
   const { result } = renderHook(() => useVideoReview(intent, true, vi.fn()));
   await waitFor(() => expect(result.current.clips).toHaveLength(2));
   await act(async () => result.current.endings?.start());
@@ -414,7 +414,7 @@ it('saves only ready results after a check and remembers the position in full-le
     reviewClips: async () => clips,
     finishReview,
   } as unknown as Archive;
-  const intent = { archive, mode: 'resume' } as const;
+  const intent = { archive, ...phone.resume } as const;
   const close = vi.fn();
   const { result } = renderHook(() => useVideoReview(intent, true, close));
   await waitFor(() => expect(result.current.count).toBe(4));
@@ -484,7 +484,7 @@ it.each([
     reviewClips: async () => clips,
     finishReview,
   } as unknown as Archive;
-  const intent = { archive, mode: 'resume' } as const;
+  const intent = { archive, ...phone.resume } as const;
   const close = vi.fn();
   const { result } = renderHook(() => useVideoReview(intent, true, close));
   await waitFor(() => expect(result.current.count).toBe(2));

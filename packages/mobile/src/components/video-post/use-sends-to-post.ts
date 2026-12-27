@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { videoPostConfirmed, type VideoPostSurface } from '@boardsesh/analytics';
 import { AppState } from 'react-native';
 import { useIsFocused } from 'expo-router';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
@@ -8,6 +9,7 @@ import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { videoPlace } from '../../lib/climb-videos/video-place';
 import { useIsMetered } from '../../lib/connectivity/metered';
+import { trackVideoImport } from '../../lib/track-video-import';
 import { sendSlot } from '../../lib/video-post/posted-sends';
 import {
   eligibleSend,
@@ -32,7 +34,7 @@ export type SendsStage = 'choosing' | 'asking' | 'posting';
  * Several sends on their way to Boardsesh. Each one is approved by itself, with its edit, its log and its board,
  * and nothing leaves the phone until the question about all of them has a yes.
  */
-export function useSendsToPost(archive: Archive, clips: readonly Attempt[]) {
+export function useSendsToPost(archive: Archive, clips: readonly Attempt[], surface: VideoPostSurface) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const nameOf = useClimbName();
@@ -70,6 +72,8 @@ export function useSendsToPost(archive: Archive, clips: readonly Attempt[]) {
     // Of their pages, whichever they said yes to last.
     .sort((one, other) => (order.get(one.attempt.id) ?? 0) - (order.get(other.attempt.id) ?? 0));
   const flight = useRef<AbortController | null>(null);
+  /** A video that has to be asked about again is counted only once. */
+  const counted = useRef(new Set<string>());
   const mounted = useRef(false);
   const visible = useRef(false);
   useKeepAwakeWhile(isPosting && focused, 'post-sends');
@@ -183,6 +187,11 @@ export function useSendsToPost(archive: Archive, clips: readonly Attempt[]) {
       });
       if (!yes || !current() || controller.signal.aborted) {
         return;
+      }
+      const fresh = asked.filter(({ attempt }) => !counted.current.has(attempt.id));
+      if (fresh.length) {
+        fresh.forEach(({ attempt }) => counted.current.add(attempt.id));
+        trackVideoImport(videoPostConfirmed({ count: fresh.length, surface }));
       }
       setSkipped(new Map());
       setStage('posting');

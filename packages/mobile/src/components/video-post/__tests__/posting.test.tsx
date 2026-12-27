@@ -20,6 +20,8 @@ const { phone } = vi.hoisted(() => ({
     },
   },
 }));
+const counted = vi.hoisted(() => vi.fn());
+vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: counted }));
 vi.mock('../../../lib/video-post/phone-copy', () => ({ isCopiedSmaller: () => false, makeSmallerCopyHere: () => {} }));
 vi.mock('../../../lib/error-reporting', () => ({
   reportHandledError: () => {
@@ -72,6 +74,7 @@ const settled = () => act(async () => {});
 
 beforeEach(() => {
   vi.useFakeTimers();
+  counted.mockClear();
   Object.assign(phone, {
     posts: [],
     dropped: [],
@@ -124,6 +127,10 @@ describe('usePosting', () => {
     phone.refuse(new Error('what'));
     await settled();
     expect([result.current.problem, phone.reported, phone.posts.length]).toEqual(['unknown', 1, 2]);
+    // The second go is the same yes.
+    expect(counted.mock.calls).toEqual([
+      [{ name: 'Video Post Confirmed', properties: { count_bucket: '1', surface: 'climb' } }],
+    ]);
   });
 
   it('posts nothing without the log, says why, and goes on once the log is there', async () => {

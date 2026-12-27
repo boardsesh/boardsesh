@@ -119,7 +119,7 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
       setFilter(({ isThisLog }) => ({ ...EVERYTHING, isThisLog: isThisLog && !everyLog }));
     },
   });
-  const bringIn = () => (project ? pick() : openReview(archive, 'add'));
+  const bringIn = () => (project ? pick() : openReview(archive, 'add', 'library'));
 
   /** This one, and then the others. The list stays under the player, so its ⋯ only has to close for it. */
   const listed = useRef(clips);

@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import type { VideoImportSurface } from '@boardsesh/analytics';
 import { useEffect, useState } from 'react';
 import { hasFailed, useImportJob } from '../../lib/attempts/import-job-state';
 import type { ReviewSession } from '../../lib/attempts/review-session';
@@ -9,12 +10,19 @@ export type ReviewIntent = {
   archive: Archive;
   /** `add` always opens Photos, even with older videos waiting. `resume` carries on with those. */
   mode: 'add' | 'resume';
+  /** Where it was opened from, for the count of imports started. */
+  surface: VideoImportSurface;
   session?: ReviewSession;
 };
 let pending: ReviewIntent | null = null;
-export function openReview(archive: Archive, mode: ReviewIntent['mode'], session?: ReviewSession) {
+export function openReview(
+  archive: Archive,
+  mode: ReviewIntent['mode'],
+  surface: VideoImportSurface,
+  session?: ReviewSession,
+) {
   if (archive.current() && pending?.archive !== archive) {
-    pending = { archive, mode, session };
+    pending = { archive, mode, surface, session };
     router.push('/review-videos');
   }
 }

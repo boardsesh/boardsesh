@@ -333,10 +333,11 @@ describe('selecting', () => {
     press('up');
     expect(has('yours.staysPrivate 1 · yours.isPosted 1')).toBe(true);
     press('yours.post 2');
-    expect(phone.post).toHaveBeenCalledWith(archive, [
-      expect.objectContaining({ id: 'a' }),
-      expect.objectContaining({ id: 'b' }),
-    ]);
+    expect(phone.post).toHaveBeenCalledWith(
+      archive,
+      [expect.objectContaining({ id: 'a' }), expect.objectContaining({ id: 'b' })],
+      'library',
+    );
   });
 
   it('posts the newest of two videos of one send, and says so', () => {
@@ -344,7 +345,7 @@ describe('selecting', () => {
     open('old', 'new');
     expect(has('yours.newest')).toBe(true);
     press('yours.post 1');
-    expect(phone.post).toHaveBeenCalledWith(archive, [expect.objectContaining({ id: 'new' })]);
+    expect(phone.post).toHaveBeenCalledWith(archive, [expect.objectContaining({ id: 'new' })], 'library');
   });
 
   it('never has Post for somebody who may not post', () => {
@@ -458,7 +459,7 @@ describe('where they came from', () => {
     cleanup();
     everything();
     press('3 to sort');
-    expect(phone.review).toHaveBeenCalledWith(archive, 'resume');
+    expect(phone.review).toHaveBeenCalledWith(archive, 'resume', 'library');
   });
 
   it('puts an import on the climb, or lets them sort it when there is none', () => {
@@ -469,7 +470,7 @@ describe('where they came from', () => {
     cleanup();
     everything();
     press('attempts.import');
-    expect(phone.review).toHaveBeenCalledWith(archive, 'add');
+    expect(phone.review).toHaveBeenCalledWith(archive, 'add', 'library');
   });
 
   it('films only on a climb', () => {

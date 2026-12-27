@@ -1,5 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import { router } from 'expo-router';
+import type { VideoPostSurface } from '@boardsesh/analytics';
 import type { ClipCrop, VideoEdit, VideoTrim } from '@boardsesh/video-edit';
 import type { PublishedOn } from '../../lib/attempts/post-links';
 import type { ReviewSession } from '../../lib/attempts/review-session';
@@ -45,7 +46,7 @@ export type ClipDraft = { instagram: { archive: Archive; attempt: Attempt } };
 
 /** The last save has known IDs. A session needs a fresh lookup when Post opens. */
 export type SeveralDraft = {
-  several: { archive: Archive } & (
+  several: { archive: Archive; surface: VideoPostSurface } & (
     | {
         ids: readonly string[];
         /** The climb of the first one, for the bar while a single send is read. */
@@ -76,11 +77,15 @@ function openDraft(draft: Exclude<AnyDraft, EmptyDraft>): void {
 export const openPostVideo = (draft: VideoDraft): void => openDraft(draft);
 
 /** Opens it for several sends, one after the other. */
-export const openPostSends = (archive: Archive, sends: readonly Pick<Attempt, 'id' | 'climbName'>[]): void =>
-  openDraft({ several: { archive, ids: sends.map(({ id }) => id), climbName: sends[0]?.climbName ?? '' } });
+export const openPostSends = (
+  archive: Archive,
+  sends: readonly Pick<Attempt, 'id' | 'climbName'>[],
+  surface: VideoPostSurface,
+): void =>
+  openDraft({ several: { archive, surface, ids: sends.map(({ id }) => id), climbName: sends[0]?.climbName ?? '' } });
 
 export const openSessionPosts = (archive: Archive, session: ReviewSession): void =>
-  openDraft({ several: { archive, session } });
+  openDraft({ several: { archive, surface: 'saved', session } });
 
 /** Opens the copy for Instagram of a private video, a send or an attempt. */
 export const openClipForInstagram = (archive: Archive, attempt: Attempt): void =>

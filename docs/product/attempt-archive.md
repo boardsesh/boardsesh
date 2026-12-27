@@ -2,7 +2,7 @@
 
 ## Decision before implementation
 
-Base 59eece189a. A project belongs to one signed-in account and is keyed by board family and climb UUID across sessions, angles and mirrors. A video belongs to the climber, independently of a tick, comparison or public post. No expiry, billing, server index, analytics payload or GraphQL change for private tries. A future coach grant needs a separate recipient, explicit clip selection, revocation and expiry. A local URI cannot serve as that grant.
+Base 59eece189a. A project belongs to one signed-in account and is keyed by board family and climb UUID across sessions, angles and mirrors. A video belongs to the climber, independently of a tick, comparison or public post. No expiry, billing, server index or GraphQL change for private tries, and analytics only counts steps (see [Counted steps](#counted-steps)): nothing about a video. A future coach grant needs a separate recipient, explicit clip selection, revocation and expiry. A local URI cannot serve as that grant.
 
 [Cost study and caveats](https://github.com/boardsesh/boardsesh-science/pull/11) model the encoding load even when failed attempts are eventually discarded. Keep the free hosted allocation to one replaceable send per account and climb. Retain private tries at zero Boardsesh media cost. Leave [hosted beta](../operations/hosted-beta.md) delivery, access controls, consent, moderation and explicit removal in force.
 
@@ -418,3 +418,19 @@ Once, by somebody with access to the Apple developer account and the GitHub envi
 4. GitHub, environment **Production**: replace `IOS_APP_PROVISIONING_PROFILE_BASE64` with the new file as base64.
 
 The development and preview builds in `packages/mobile/eas.json` use the same App ID with profiles of their own. Those need to be made again too before the next build for a device. Don't let EAS sync capabilities from a branch older than this: it can turn iCloud off for the App ID, and then the App Store profile is invalid again.
+
+## Counted steps
+
+Five PostHog events say how far people get through an import, behind the usual analytics consent. They
+carry closed values and buckets only: never a climb, board, file, asset id, length, filming time or
+picture, and there is no event per video. Builders: `packages/shared/analytics/src/video-import-events.ts`.
+
+| Event | When | Properties |
+|-------|------|------------|
+| `Video Import Started` | A tap that leads to the video picker | `surface`: logbook, session, library, climb |
+| `Video Import Picked` | The picker answers with at least one video | `count_bucket`: 1, 2-5, 6-20, 21+; `access`: all, limited, copied |
+| `Video Sort Saved` | The sorting list is saved | `saved_bucket`; `left_bucket` (also 0); `matched_share_bucket`: 0, <50, >=50, 100 (saved videos that went on a log) |
+| `Video Post Confirmed` | Yes to "Post N videos?", or Post on the page of one video | `count_bucket`; `surface`: saved, library, climb |
+| `Video Shared Out` | A video file reached Photos, the share sheet or Reels | `target`: reels, photos, more |
+
+A post is counted once: trying again after a failure adds nothing.

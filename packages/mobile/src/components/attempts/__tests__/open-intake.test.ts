@@ -23,6 +23,8 @@ const { picker, phone, native, shared, order, library, links, ask } = vi.hoisted
     ask: vi.fn(),
   };
 });
+const counted = vi.hoisted(() => vi.fn());
+vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: counted }));
 vi.mock('react-native', () => ({
   Platform: {
     get OS() {
@@ -269,4 +271,13 @@ describe('videos that stay in their photos', () => {
     library.room.mockResolvedValue({ used: 5, most: 512 });
     expect(await hadNoRoom(failure)).toBe(false);
   });
+});
+
+it('counts what the picker answered with, in a bucket, and nothing when they go back', async () => {
+  await openIntake('me', wanted);
+  native.pick.mockResolvedValue(null);
+  await openIntake('me', wanted);
+  expect(counted.mock.calls).toEqual([
+    [{ name: 'Video Import Picked', properties: { count_bucket: '2-5', access: 'copied' } }],
+  ]);
 });

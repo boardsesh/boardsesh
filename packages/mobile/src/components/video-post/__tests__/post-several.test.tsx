@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   barTitle,
   batch,
@@ -23,6 +23,8 @@ import {
 } from './post-several-harness';
 import { appGoes, pressBack } from './fake-native';
 
+const counted = vi.hoisted(() => vi.fn());
+vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: counted }));
 const THREE = [clip('a'), clip('b'), clip('f')];
 const ids = () => batch().selected.map(({ attempt }) => attempt.id);
 
@@ -35,8 +37,12 @@ describe('several sends, one page each', () => {
     await tap('Next');
     expect([page(), step(), onward()]).toEqual(['Mountain f', '3 of 3', 'Post 3']);
     expect([phone.confirm.mock.calls, phone.queue.mock.calls]).toEqual([[], []]);
+    expect(counted).not.toHaveBeenCalled();
     await tap('Post 3');
     expect(phone.confirm.mock.lastCall?.[0].title).toBe('Post 3 videos?');
+    expect(counted.mock.calls).toEqual([
+      [{ name: 'Video Post Confirmed', properties: { count_bucket: '2-5', surface: 'saved' } }],
+    ]);
     expect(ids()).toEqual(['a', 'b', 'f']);
     expect(batch().generation).toBe(42);
   });

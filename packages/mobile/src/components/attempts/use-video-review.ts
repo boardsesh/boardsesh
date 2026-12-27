@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { videoSortSaved } from '@boardsesh/analytics';
 import { importJob, isImporting } from '../../lib/attempts/import-job-state';
 import type { ReviewClip } from '../../lib/attempts/review';
 import {
@@ -15,6 +16,7 @@ import type { Attempt, AttemptProject } from '../../lib/attempts/types';
 import { canCheckEndings, useEndingScan } from '../../lib/attempts/use-ending-scan';
 import { useReviewMatches } from '../../lib/attempts/use-review-matches';
 import { hapticSelection, hapticSuccess } from '../../lib/haptics';
+import { trackVideoImport } from '../../lib/track-video-import';
 import type { ReviewIntent } from './open-review';
 import type { SavedReview } from './ReviewSaved';
 import { useArrival } from './use-arrival';
@@ -312,6 +314,8 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
         await inbox.load();
         throw new Error('Review not saved');
       }
+      const matched = [...accepted.values()].filter(({ project }) => project?.tickUuid != null).length;
+      trackVideoImport(videoSortSaved({ saved: accepted.size, left: clips.length - accepted.size, matched }));
       if (!active()) {
         return;
       }

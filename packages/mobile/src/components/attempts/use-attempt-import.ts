@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
+import { videoImportStarted } from '@boardsesh/analytics';
 import type { AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
+import { trackVideoImport } from '../../lib/track-video-import';
 import { importAttempts } from './import-attempts';
 import { hadNoPicker, hadNoRoom } from './open-intake';
 import { useImportGate } from './use-import-gate';
@@ -22,7 +24,11 @@ export function useAttemptImport({ archive, project, run, setProblem, setNotice,
   const gate = useImportGate();
   const ask = useLinkQuestions();
   const bringIn = async () => {
-    const way = project && (await gate.pass());
+    if (!project) {
+      return;
+    }
+    trackVideoImport(videoImportStarted('climb'));
+    const way = await gate.pass();
     if (!way || !archive.current()) {
       return;
     }

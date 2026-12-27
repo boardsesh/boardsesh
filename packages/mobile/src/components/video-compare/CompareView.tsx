@@ -3,10 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { COMPARE_EVENTS } from '@boardsesh/analytics';
 import { mirrorGhosts, SIDES, type Side } from '@boardsesh/video-compare';
 import { canSaveVideo, isPairExportAvailable } from '../../../modules/video-cut/src/pair';
-import { track } from '../../lib/analytics';
 import type { ComparedVideo } from '../../lib/video-compare/comparison';
 import { spacing } from '../../theme/tokens';
 import { storyColors } from '../story-player/story-palette';
@@ -58,10 +56,7 @@ export function CompareView({
   const { t } = useTranslation('video');
   const insets = useSafeAreaInsets();
   const [oneAtATime, setOneAtATime] = useState(false);
-  const fallBack = useCallback(() => {
-    track(COMPARE_EVENTS.FellBack);
-    setOneAtATime(true);
-  }, []);
+  const fallBack = useCallback(() => setOneAtATime(true), []);
   const start = { ...FROM_THE_START, rate: body.comparison.rate ?? 1 };
   const place = useRef<Opening>(start);
   const placeAlone = useRef<PlaceAlone>({ side: 'a', opening: start });

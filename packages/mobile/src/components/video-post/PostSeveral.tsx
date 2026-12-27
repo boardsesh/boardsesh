@@ -43,7 +43,11 @@ export default function PostSeveral({ id, several, onClose }: PostSeveralProps) 
     return null;
   }
   const waiting = <Waiting several={several} onClose={onClose} />;
-  return clips ? <Sends archive={archive} clips={clips} waiting={waiting} onClose={onClose} /> : waiting;
+  return clips ? (
+    <Sends archive={archive} surface={several.surface} clips={clips} waiting={waiting} onClose={onClose} />
+  ) : (
+    waiting
+  );
 }
 
 /** While the videos are read, and while there is no telling yet which of them need a look. */
@@ -60,11 +64,17 @@ function Waiting({ several, onClose }: Pick<PostSeveralProps, 'several' | 'onClo
 /** Each asks the server and the phone a few things, and a library can have a lot of ticks. */
 const CHECKS_AT_ONCE = 4;
 
-type SendsProps = { archive: Archive; clips: readonly Attempt[]; waiting: ReactNode; onClose: () => void };
+type SendsProps = {
+  archive: Archive;
+  surface: SeveralDraft['several']['surface'];
+  clips: readonly Attempt[];
+  waiting: ReactNode;
+  onClose: () => void;
+};
 
-function Sends({ archive, clips, waiting: stillChecking, onClose }: SendsProps) {
+function Sends({ archive, surface, clips, waiting: stillChecking, onClose }: SendsProps) {
   const { t } = useTranslation('video');
-  const sends = useSendsToPost(archive, clips);
+  const sends = useSendsToPost(archive, clips, surface);
   const { open, stage, rounds, approved, receipts, isReady, problemOf, takeBack, approve, post, failed } = sends;
   const [leftOut, setLeftOut] = useState<ReadonlySet<string>>(new Set());
   const [at, setAt] = useState<string | null>(null);

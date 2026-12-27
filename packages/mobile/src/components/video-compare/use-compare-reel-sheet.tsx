@@ -1,7 +1,6 @@
 import { lazy, Suspense, useCallback, useRef } from 'react';
-import { compareReelStarted, type CompareReelStartedProps } from '@boardsesh/analytics';
+import type { CompareSurface } from '@boardsesh/analytics';
 import { useDeferredSheetData } from '../../hooks/use-deferred-sheet-data';
-import { track } from '../../lib/analytics';
 import type { Comparison } from '../../lib/video-compare/comparison';
 import { trackOpened } from './track-opened';
 import type { KeptPair, ReelToCompare } from './use-reel-pair';
@@ -11,7 +10,7 @@ const CompareReelSheet = lazy(() => import('./CompareReelSheet'));
 /** The "Compare with this reel" sheet. `sheet` has to be rendered by whoever calls this. */
 export function useCompareReelSheet(
   owner: string | undefined,
-  surface: CompareReelStartedProps['surface'],
+  surface: Extract<CompareSurface, 'reel' | 'compare'>,
   onReady: (id: string, lineUp: boolean) => void,
 ) {
   const { data: reel, visible, open: show, close, clearIfClosed } = useDeferredSheetData<ReelToCompare>();
@@ -19,11 +18,9 @@ export function useCompareReelSheet(
   const open = useCallback(
     (wanted: ReelToCompare) => {
       next.current = null;
-      const { name, properties } = compareReelStarted({ surface });
-      track(name, properties);
       show(wanted);
     },
-    [surface, show],
+    [show],
   );
   const onKept = useCallback(
     ({ comparison, restored }: KeptPair) => {

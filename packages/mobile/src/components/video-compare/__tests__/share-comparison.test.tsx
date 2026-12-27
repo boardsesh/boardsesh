@@ -20,6 +20,8 @@ const { app } = vi.hoisted(() => ({
     reported: [] as unknown[],
   },
 }));
+const counted = vi.hoisted(() => vi.fn());
+vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: counted }));
 vi.mock('react-native', () => ({
   AppState: {
     addEventListener: (_event: string, listener: (state: string) => void) => {
@@ -151,6 +153,7 @@ async function standing({ result }: Shown) {
 beforeEach(() => {
   phone = createPhone();
   pause.mockClear();
+  counted.mockClear();
   app.states.clear();
   app.signOuts.clear();
   Object.assign(app, { generation: 1, asked: [], offered: [], taps: [], settings: 0, reported: [] });
@@ -187,6 +190,7 @@ describe('sharing a comparison', () => {
     expect(phone.tools.composePair).toHaveBeenCalledTimes(1);
     expect(phone.tools.openReel).toHaveBeenCalledWith('kept');
     expect(phone.tools.openShareSheet).toHaveBeenCalledWith('kept');
+    expect(counted.mock.calls.map(([event]) => event.properties.target)).toEqual(['photos', 'reels', 'more']);
   });
 
   it('makes it again once their handle is known', async () => {
@@ -345,6 +349,7 @@ describe('sharing a comparison', () => {
     await flush();
     expect(app.asked).toEqual(['compareShare.refusedTitle']);
     expect(app.settings).toBe(1);
+    expect(counted).not.toHaveBeenCalled();
   });
 
   it('hands over the same video again when that failed', async () => {

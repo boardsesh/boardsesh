@@ -416,7 +416,6 @@ export {
   compareMoveLinedUp,
   compareOpened,
   comparePickFailed,
-  compareReelStarted,
   type CompareAgainst,
   type CompareEventName,
   type CompareModeProperty,
@@ -424,10 +423,24 @@ export {
   type CompareOpenedProps,
   type ComparePickFailedProps,
   type ComparePickFailure,
-  type CompareReelStartedProps,
   type CompareSource,
   type CompareSurface,
 } from './video-events';
+
+// The steps of a video import (mobile). Out of SHARED_EVENTS: www imports none.
+export {
+  VIDEO_IMPORT_EVENTS,
+  videoImportPicked,
+  videoImportStarted,
+  videoPostConfirmed,
+  videoSharedOut,
+  videoSortSaved,
+  type VideoImportAccess,
+  type VideoImportEvent,
+  type VideoImportSurface,
+  type VideoPostSurface,
+  type VideoShareTarget,
+} from './video-import-events';
 
 // A climber's own video on a climb (mobile). Out of SHARED_EVENTS: www posts none.
 export {

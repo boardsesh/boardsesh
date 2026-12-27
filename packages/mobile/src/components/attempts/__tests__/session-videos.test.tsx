@@ -75,7 +75,7 @@ it('offers the import with this session, after telling the screen it is on', asy
   expect(screen.queryByText('Choose sends')).toBeNull();
   fireEvent.click(screen.getByRole('button'));
   expect(onOpen).toHaveBeenCalledTimes(1);
-  expect(open).toHaveBeenCalledWith(phone.archive, 'add', session);
+  expect(open).toHaveBeenCalledWith(phone.archive, 'add', 'session', session);
 });
 
 it('says what an import can do here', async () => {
@@ -92,14 +92,14 @@ it('comes back to videos that wait before it offers more, and still offers more 
   expect(await row()).toBe('bulk.resume 8 | bulk.entry.waiting');
   expect(screen.getByText('Choose sends')).toBeTruthy();
   fireEvent.click(screen.getByRole('button'));
-  expect(open).toHaveBeenLastCalledWith(phone.archive, 'resume', session);
+  expect(open).toHaveBeenLastCalledWith(phone.archive, 'resume', 'session', session);
   cleanup();
   has(0, 12);
   render(<SessionVideos {...props} />);
   expect(await row()).toBe('bulk.entry.more | bulk.entry.saved 12');
   expect(screen.getByText('Choose sends')).toBeTruthy();
   fireEvent.click(screen.getByRole('button'));
-  expect(open).toHaveBeenLastCalledWith(phone.archive, 'add', session);
+  expect(open).toHaveBeenLastCalledWith(phone.archive, 'add', 'session', session);
 });
 
 it('keeps posting out of an offline or busy session without hiding import', async () => {
@@ -120,7 +120,7 @@ it('shows a running import instead, and nothing at all without private videos', 
   render(<SessionVideos {...props} />);
   expect(await row()).toContain('Importing 4 of 12');
   fireEvent.click(screen.getByRole('button'));
-  expect(open).toHaveBeenLastCalledWith(phone.archive, 'resume', session);
+  expect(open).toHaveBeenLastCalledWith(phone.archive, 'resume', 'session', session);
   cleanup();
   phone.archive = null;
   render(<SessionVideos {...props} />);
@@ -132,7 +132,7 @@ it('says what did not come through and leads to its Try again', async () => {
   render(<SessionVideos {...props} />);
   expect(await row()).toContain('Importing 4 of 12');
   fireEvent.click(screen.getByRole('button'));
-  expect(open).toHaveBeenLastCalledWith(phone.archive, 'resume', session);
+  expect(open).toHaveBeenLastCalledWith(phone.archive, 'resume', 'session', session);
 });
 
 it('runs a session without an end up to now', async () => {

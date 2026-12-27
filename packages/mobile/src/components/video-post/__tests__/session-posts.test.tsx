@@ -31,7 +31,9 @@ const owner = {
   catalog: { db: {}, byIds },
 } as unknown as Archive;
 const offer = (onOpen?: () => void) => <SessionPostOffer archive={owner} session={session} onOpen={onOpen} />;
-const editor = () => <PostSeveral id="draft" several={{ archive: owner, session }} onClose={onClose} />;
+const editor = () => (
+  <PostSeveral id="draft" several={{ archive: owner, surface: 'saved', session }} onClose={onClose} />
+);
 const choose = 'Choose sends to post';
 
 beforeEach(async () => {

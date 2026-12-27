@@ -469,7 +469,7 @@ describe('sharing', () => {
 });
 
 describe('a video that is not on Boardsesh', () => {
-  it('is not counted anywhere, whether it works or not', async () => {
+  it('is counted only as shared, and only once it got there', async () => {
     app.draw = () => Promise.reject(new Error('no'));
     await open({ isPosted: false, isLent: true });
     await share();
@@ -477,7 +477,7 @@ describe('a video that is not on Boardsesh', () => {
     app.draw = makes;
     await share();
     await tap('Copy caption');
-    expect([app.opened.length, app.tracked, app.reported]).toEqual([1, [], 0]);
+    expect([app.opened.length, app.tracked, app.reported]).toEqual([1, ['Video Shared Out'], 0]);
     // There is no video of theirs on the climb to put a reel beside.
     expect(says(/reel link/i)).toBe(false);
   });
@@ -485,6 +485,6 @@ describe('a video that is not on Boardsesh', () => {
   it('is, once it is posted', async () => {
     await open();
     await share();
-    expect(app.tracked).toHaveLength(1);
+    expect(app.tracked).toEqual(['Video Shared Out', 'Beta Instagram Opened']);
   });
 });

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import { SHARED_EVENTS } from '@boardsesh/analytics';
+import { SHARED_EVENTS, videoSharedOut } from '@boardsesh/analytics';
 import type { VideoEdit } from '@boardsesh/video-edit';
 import { isVideoCutAvailable, VideoCutError } from '../../../modules/video-cut/src';
 import { track } from '../../lib/analytics';
 import { reportHandledError } from '../../lib/error-reporting';
 import { openReelVideo } from '../../lib/instagram-share';
+import { trackVideoImport } from '../../lib/track-video-import';
 import { reelObstacle, reelPlan, type ReelObstacle } from '../../lib/video-post/reel-plan';
 import type { InstagramSource } from '../video-editor/instagram-source';
 import { useReelClip, type DrawClip, type ReelClipKind } from './use-reel-clip';
@@ -128,6 +129,7 @@ export function useReelShare(source: ReelShareSource): ReelShare {
       }
       markHandedOver();
       setOpened(true);
+      trackVideoImport(videoSharedOut('reels'));
       if (isPosted) {
         track(SHARED_EVENTS.BetaInstagramOpened, {
           boardType: boardName,
