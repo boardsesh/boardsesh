@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { VideoLibraryError } from '../../../modules/video-intake/src/library-contract';
+import { cloudDownloads } from '../../lib/attempts/cloud-downloads';
 import type { ReviewClip } from '../../lib/attempts/review';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { useAttemptPicture } from '../attempts/use-attempt-picture';
-import { useMayFetch } from '../attempts/use-may-fetch';
+import { useGetFromCloud } from '../attempts/use-may-fetch';
 import { reviewStill } from '../attempts/review-still';
 import type { KeptPart } from '../video-compare/use-one-player';
 import type { PageParts } from '../video-player/FeedPage';
 import { useAttemptNotice } from '../video-player/use-attempt-notice';
 import type { FileTold } from '../video-player/use-attempt-source';
+import { useQueuedVideo } from '../video-player/use-queued-video';
 import type { Watchable } from '../video-player/use-watch-source';
 import type { StageNotice } from '../video-player/WatchStage';
 
@@ -19,15 +21,15 @@ let openings = 0;
 /**
  * A video that waits to be sorted, open for as long as it is wanted. It is no attempt yet, so nothing that looks one
  * up in the library knows it. By itself it never goes over the network: that takes a tap, and on mobile data a yes.
+ * Then it comes through the iCloud queue, which goes on when they swipe away.
  */
 function useSortingFile(archive: Archive, clip: ReviewClip, isWanted: boolean) {
-  const mayFetch = useMayFetch();
+  const getFromCloud = useGetFromCloud(archive);
   const { id, link, version, sourceRevision, missing } = clip;
   /** Another recording, or the same one after an edit. */
   const revision = [link, version, sourceRevision, missing].join(':');
   const [told, tell] = useState<FileTold>(CLOSED);
   const [visit, setVisit] = useState(0);
-  const isAsked = useRef(false);
   /** How many of them were let go of. */
   const closed = useRef(0);
   useEffect(() => {
@@ -55,14 +57,25 @@ function useSortingFile(archive: Archive, clip: ReviewClip, isWanted: boolean) {
       show({ kind: 'stuck', code: 'gone' });
       return close;
     }
-    // Only this time. Whoever comes back to it later has not asked again.
-    const network = isAsked.current;
-    isAsked.current = false;
-    const again = () => setVisit((last) => last + 1);
-    const opening = archive.openVideo(id, { network });
+    const reopen = () => setVisit((last) => last + 1);
+    let opening = archive.openVideo(id, { network: false });
     show({ kind: 'opening', fraction: null, stop: null });
-    opening.onProgress((fraction) => show({ kind: 'opening', fraction, stop: again }));
-    opening.opened.then(
+    const read = async () => {
+      try {
+        return await opening.opened;
+      } catch (failure) {
+        const isInCloud = failure instanceof VideoLibraryError && failure.code === 'cloud';
+        // It came in for this page a moment ago, and the phone didn't keep it. Held here, it stays.
+        if (!isInCloud || !(await cloudDownloads(archive).mayFetchAgain(id)) || !isHere) {
+          throw failure;
+        }
+        opening.release();
+        opening = archive.openVideo(id, { network: true });
+        opening.onProgress((fraction) => show({ kind: 'opening', fraction, stop: reopen }));
+        return await opening.opened;
+      }
+    };
+    read().then(
       ({ uri }) => open(uri),
       (failure: unknown) =>
         show({ kind: 'stuck', code: failure instanceof VideoLibraryError ? failure.code : 'unreadable' }),
@@ -73,25 +86,22 @@ function useSortingFile(archive: Archive, clip: ReviewClip, isWanted: boolean) {
     };
   }, [archive, id, link, revision, isWanted, visit]);
 
-  const isRemote = told.kind === 'stuck' && (told.code === 'cloud' || told.code === 'offline');
+  const isInCloud = told.kind === 'stuck' && told.code === 'cloud';
   const again = useCallback(
     (isTapped: boolean) => {
-      const reopen = (network: boolean) => {
-        isAsked.current = network;
+      // The phone has nothing new to say about one that is in iCloud. The queue gets it.
+      if (!isTapped || !isInCloud) {
         setVisit((last) => last + 1);
-      };
-      if (!isTapped || !isRemote) {
-        reopen(false);
         return;
       }
       const before = closed.current;
-      const isStillHere = () => closed.current === before;
-      void mayFetch(isStillHere).then((may) => may && isStillHere() && reopen(true));
+      void getFromCloud([id], { isWanted: () => closed.current === before, first: true });
     },
-    [isRemote, mayFetch],
+    [isInCloud, getFromCloud, id],
   );
+  const shown = useQueuedVideo(archive, id, { told, isInFront: isWanted, again });
   const onBroke = useCallback(() => tell({ kind: 'stuck', code: 'unreadable' }), []);
-  return { told: isWanted ? told : CLOSED, again, onBroke };
+  return { told: isWanted ? shown : CLOSED, again, onBroke };
 }
 
 type Options = {

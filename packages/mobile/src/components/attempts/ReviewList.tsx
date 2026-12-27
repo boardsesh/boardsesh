@@ -12,7 +12,7 @@ import { spacing } from '../../theme/tokens';
 import type { ClimbHeadingProps } from './ClimbHeading';
 import { DayHeading } from './DayHeading';
 import { FindVideos } from './FindVideos';
-import { EndingsRoom, ReviewEndings } from './ReviewEndings';
+import { ReviewCheck } from './ReviewCheck';
 import { ReviewGroupHeader } from './ReviewGroupHeader';
 import { ReviewRow } from './ReviewRow';
 import { SkeletonPiles, WaitingHeader, WaitingRow } from './ReviewSkeleton';
@@ -95,7 +95,7 @@ export function ReviewList({
   const { day, isToday } = useReviewText();
   const { bottom } = useSafeAreaInsets();
   const inset = useMemo(() => ({ paddingHorizontal: spacing[4], paddingBottom: bottom + spacing[4] }), [bottom]);
-  const { items, total, isLost, isOpen } = useMemo(() => {
+  const { items, videos, isLost, isOpen } = useMemo(() => {
     const rows: Item[] = [];
     // Also over today's session: nobody knows the day before the videos are here, and its line keeps its place.
     let shown: string | null | undefined;
@@ -123,7 +123,7 @@ export function ReviewList({
     const readings = groups.flatMap(({ clips }) => clips);
     return {
       items: rows,
-      total: readings.length,
+      videos: readings.map(({ clip }) => clip),
       isOpen: readings.some(({ clip, outcome }) => !clip.missing && outcome === null),
       isLost: readings.some(({ clip }) => clip.link === 'unmatched'),
     };
@@ -162,16 +162,6 @@ export function ReviewList({
     [Heading, archive, busy, endings?.hints, endings?.trims, onChange, isReading, onFlip, onOpen, onWatchEnding],
   );
   const coming = comingIn(job);
-  const check = () => {
-    if (!endings || !onWatchEnding) {
-      return null;
-    }
-    return isReading ? (
-      <EndingsRoom />
-    ) : (
-      <ReviewEndings scan={endings} open={onWatchEnding} single={total === 1} hasOpen={isOpen} />
-    );
-  };
   return (
     <FlatList
       data={items}
@@ -187,7 +177,14 @@ export function ReviewList({
             <ListStatus groups={groups} isReading={isReading} isScanning={!!endings?.running} />
           )}
           {isLost ? <FindVideos archive={archive} /> : null}
-          {check()}
+          <ReviewCheck
+            archive={archive}
+            videos={videos}
+            endings={endings}
+            onWatchEnding={onWatchEnding}
+            isReading={isReading}
+            hasOpen={isOpen}
+          />
         </>
       }
       ListFooterComponent={coming ? <SkeletonPiles count={coming} /> : undefined}

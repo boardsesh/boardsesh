@@ -161,6 +161,7 @@ export const PagedAttempt = memo(function PagedAttempt({
   const mayPlay = limits !== null;
   const source = useAttemptSource(archive, attempt, {
     isWanted: mayPlay && !isUnderSomething,
+    isActive,
     isEditing,
     onNow: setNow,
   });

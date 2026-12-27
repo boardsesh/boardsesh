@@ -6,6 +6,7 @@ import { useVideoReview } from '../use-video-review';
 
 const { reviewEnding, matches } = vi.hoisted(() => ({ reviewEnding: vi.fn(), matches: vi.fn() }));
 vi.mock('react-native', () => ({
+  Platform: { OS: 'ios' },
   AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },
 }));
 vi.mock('../../../../modules/attempt-storage/src', () => ({

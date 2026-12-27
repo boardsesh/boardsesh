@@ -10,7 +10,10 @@ type Style = Record<string, unknown>;
 type Box = { children?: ReactNode; style?: unknown; testID?: string };
 type Words = Box & { numberOfLines?: number; emphasized?: boolean; adjustsFontSizeToFit?: boolean };
 
-const { screenSize } = vi.hoisted(() => ({ screenSize: { width: 402, fontScale: 1 } }));
+const { screenSize, cloud } = vi.hoisted(() => ({
+  screenSize: { width: 402, fontScale: 1 },
+  cloud: { words: null as string | null },
+}));
 const flat = (style: unknown): Style => Object.assign({}, ...[style].flat(3).filter(Boolean));
 vi.mock('react-native', () => ({
   View: ({ children, style }: Box) => <div data-style={JSON.stringify(flat(style))}>{children}</div>,
@@ -24,6 +27,7 @@ vi.mock('react-i18next', () => ({
     t: (key: string, args?: Record<string, unknown>) => [key, ...Object.values(args ?? {})].join(' '),
   }),
 }));
+vi.mock('../use-cloud-line', () => ({ useCloudMarkWords: () => cloud.words }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../AttemptStill', () => ({ AttemptStill: () => null }));
 vi.mock('../../Text', () => ({
@@ -40,7 +44,10 @@ vi.mock('../../PressableSurface', () => ({
     </button>
   ),
 }));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  cloud.words = null;
+});
 
 const styleOf = (element: Element | null): Style => JSON.parse(element?.getAttribute('data-style') ?? '{}') as Style;
 const show = (fontScale: number, patch: Partial<ReadClip> = {}, width = 402) => {
@@ -127,4 +134,19 @@ it('only stresses the check on a video without a label', () => {
   expect(line('bulk.checkFinish').dataset.strong).toBe('true');
   show(1, { hint: 'check', outcome: 'send' });
   expect(line('bulk.checkFinish').dataset.strong).toBe('false');
+});
+
+it('says how it stands with iCloud on the line it has, unless the label needs a look', () => {
+  show(1, { hint: null });
+  const height = styleOf(line('0:23').parentElement);
+  cloud.words = 'iCloud · 42%';
+  show(1, { hint: null });
+  expect(line('iCloud · 42%').parentElement).toBe(line('0:23 ·').parentElement);
+  expect(styleOf(line('0:23 ·').parentElement)).toEqual(height);
+  expect(line('iCloud · 42%').dataset).toMatchObject({ lines: '1', strong: 'false' });
+  show(1);
+  expect(screen.queryByText('iCloud · 42%')).toBeNull();
+  // Large text has no such line, and still gets no second one for this.
+  show(1.25, { hint: null });
+  expect(line('0:23 · iCloud · 42%')).toBeTruthy();
 });

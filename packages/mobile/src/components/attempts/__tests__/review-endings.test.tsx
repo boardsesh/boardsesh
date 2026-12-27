@@ -7,11 +7,13 @@ import { ReviewEndings } from '../ReviewEndings';
 
 type Pressable = { children: ReactNode; onPress: () => void; testID?: string };
 vi.mock('react-native', () => ({
-  View: ({ children, style }: { children: ReactNode; style: unknown }) => (
-    <div data-testid="panel" data-style={JSON.stringify(style)}>
-      {children}
-    </div>
-  ),
+  // The room for longer notes is not part of what anybody reads.
+  View: ({ children, style, testID }: { children: ReactNode; style: unknown; testID?: string }) =>
+    testID === 'note-room' ? null : (
+      <div data-testid={testID} data-style={JSON.stringify(style)}>
+        {children}
+      </div>
+    ),
   useWindowDimensions: () => ({ width: 375, fontScale: 1 }),
   Platform: { OS: 'android', select: (options: { default?: unknown }) => options.default },
   StyleSheet: { create: (styles: unknown) => styles },
@@ -115,7 +117,7 @@ it('counts the videos that look like sends', () => {
 });
 
 it('keeps its height while there is an action, and leaves no gap without one', () => {
-  const height = () => screen.queryByTestId('panel')?.dataset.style?.match(/"minHeight":\d+/)?.[0];
+  const height = () => screen.queryByTestId('review-check')?.dataset.style?.match(/"minHeight":\d+/)?.[0];
   show({}, true);
   const before = height();
   expect(before).toBeDefined();
@@ -124,5 +126,28 @@ it('keeps its height while there is an action, and leaves no gap without one', (
   show({ checked: 2, hints }, false);
   expect(height()).toBeUndefined();
   show({ total: 0 }, false);
-  expect(screen.queryByTestId('panel')).toBeNull();
+  expect(screen.queryByTestId('review-check')).toBeNull();
+});
+
+it('gets the videos in iCloud after the labels that need a look, and before a new check or a trim', () => {
+  const get = vi.fn();
+  const cloud = { actions: [{ label: 'get', disabled: false, onPress: get, testID: 'get' }], note: 'in iCloud' };
+  const first = (patch: object, hasOpen = true) => {
+    cleanup();
+    render(<ReviewEndings scan={scan(patch)} open={vi.fn()} single={false} hasOpen={hasOpen} cloud={cloud} />);
+    return words()[0];
+  };
+  const found = { checked: 2, hints, trims };
+  expect(first({ running: true, checked: 1 })).toBe('bulk.stopScan 1 2');
+  expect(first({ ...found, likely: [{ id: 'a' }] })).toBe('bulk.watchSends 1');
+  expect(first({ ...found, uncertain: { id: 'b' } })).toBe('bulk.checkFinish');
+  expect([first(found), first({ checked: 1, skipped: 1 }), first({}), first({}, false)]).toEqual(Array(4).fill('get'));
+  expect(words()).toEqual(['get', 'in iCloud']);
+  fireEvent.click(screen.getByTestId('get'));
+  expect(get).toHaveBeenCalledOnce();
+});
+
+it('keeps its height without a word where the videos can be in iCloud', () => {
+  render(<ReviewEndings scan={scan({ total: 0 })} open={vi.fn()} single={false} hasOpen={false} keepsRoom />);
+  expect(screen.getByTestId('review-check').dataset.style).toMatch(/minHeight/);
 });

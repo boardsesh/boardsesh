@@ -104,6 +104,7 @@ export function useLibrary(archive: Archive, project: AttemptProject | null, fil
     isLoading: !hasFailed && (!isSettled || read.hasMore),
     hasFailed,
     extent,
+    query,
     next,
     reload,
   };

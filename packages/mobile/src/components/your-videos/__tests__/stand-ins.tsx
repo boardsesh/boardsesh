@@ -76,3 +76,7 @@ export const FlashList = ({
     {ListFooterComponent}
   </>
 );
+
+export const LibraryCloudLine = ({ query, loaded }: { query: object; loaded: readonly { id: string }[] }) => (
+  <p>{`cloud line ${JSON.stringify(query)} ${loaded.map(({ id }) => id).join(' ')}`}</p>
+);

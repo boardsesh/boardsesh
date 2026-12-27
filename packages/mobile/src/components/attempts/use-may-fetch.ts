@@ -1,7 +1,9 @@
 import NetInfo from '@react-native-community/netinfo';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { cloudDownloads } from '../../lib/attempts/cloud-downloads';
 import type { MayFetch } from '../../lib/attempts/open-latest';
+import type { Archive } from '../../lib/attempts/use-archive';
 import { isMetered } from '../../lib/connectivity/metered';
 import { useConfirm } from '../../providers/dialog-provider';
 
@@ -11,31 +13,69 @@ export async function costsData(): Promise<boolean> {
   return network.type !== 'none' && isMetered(network);
 }
 
-/** A video out of iCloud can be hundreds of megabytes, so on mobile data the climber decides. */
-export function useMayFetch(): MayFetch {
+/** The question itself, once for all of the videos it is about. */
+export function useDataQuestion() {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const confirm = useConfirm();
-  const ask: MayFetch = async (isWanted = () => true) => {
+  /** `count` is null for all of a list, when nobody knows yet how many that are. */
+  return (count: number | null) => {
+    const some = count === null ? t('cloud.dataAll') : t('cloud.dataBody', { count });
+    const isOne = count === 1;
+    return confirm({
+      title: t('linked.dataTitle'),
+      message: isOne ? t('linked.dataBody') : some,
+      confirmLabel: isOne ? t('linked.fetch') : t('cloud.getAll'),
+      cancelLabel: common('actions.cancel'),
+    });
+  };
+}
+
+type Answer = 'no' | 'yes' | 'data';
+
+/** A video out of iCloud can be hundreds of megabytes, so on mobile data the climber decides. */
+export function useAskForData() {
+  const question = useDataQuestion();
+  const ask = async (isWanted: () => boolean, count: number | null): Promise<Answer> => {
     const isCostly = await costsData();
     // The phone can take a moment to say so, and by then they can be on another page.
     if (!isWanted()) {
-      return false;
+      return 'no';
     }
-    return (
-      !isCostly ||
-      confirm({
-        title: t('linked.dataTitle'),
-        message: t('linked.dataBody'),
-        confirmLabel: t('linked.fetch'),
-        cancelLabel: common('actions.cancel'),
-      })
-    );
+    if (!isCostly) {
+      return 'yes';
+    }
+    const isYes = await question(count);
+    // A yes was about the page they were on.
+    return isYes && isWanted() ? 'data' : 'no';
   };
   const latest = useRef(ask);
   useLayoutEffect(() => {
     latest.current = ask;
   });
   // Stays the same, so another language or theme never starts a download over.
-  return useCallback((isWanted) => latest.current(isWanted), []);
+  return useCallback((isWanted: () => boolean, count: number | null) => latest.current(isWanted, count), []);
+}
+
+const always = () => true;
+
+export function useMayFetch(): MayFetch {
+  const ask = useAskForData();
+  return useCallback(async (isWanted = always) => (await ask(isWanted, 1)) !== 'no', [ask]);
+}
+
+/** Puts videos in the iCloud queue, after a question when that costs them. False when nothing was asked for. */
+export function useGetFromCloud(archive: Archive) {
+  const ask = useAskForData();
+  return useCallback(
+    async (ids: readonly string[], { isWanted = always, first = false } = {}) => {
+      const answer = await ask(isWanted, ids.length);
+      if (answer === 'no' || !archive.current()) {
+        return false;
+      }
+      cloudDownloads(archive).add(ids, { mayUseData: answer === 'data', first });
+      return true;
+    },
+    [archive, ask],
+  );
 }

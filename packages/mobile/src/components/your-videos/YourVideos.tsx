@@ -15,6 +15,7 @@ import { canDrawOnVideo } from '../../lib/video-edit/exporter';
 import { eligibleSend } from '../../lib/video-post/send-batch';
 import { playedFrom } from '../attempts/attempt-view';
 import { AttemptStill } from '../attempts/AttemptStill';
+import { LibraryCloudLine } from '../attempts/CloudLine';
 import { FilmGate } from '../attempts/FilmGate';
 import type { CloudProgress } from '../attempts/FromCloud';
 import { ImportGate } from '../attempts/ImportGate';
@@ -34,6 +35,7 @@ import { openOwnVideos, openVideo } from '../video-player/open-video';
 import { attemptPages, fixedVideos } from '../video-player/own-videos';
 import { useClimbVideoAccess } from '../video-post/use-climb-video-access';
 import { AttemptGrade } from './AttemptGrade';
+import { CloudVideoRow, type RowOfVideo } from './CloudVideoRow';
 import { EVERYTHING, startingFilter, type LibraryFilter } from './library-filter';
 import { LibraryMessages } from './LibraryMessages';
 import { openSorting } from './open-sorting';
@@ -151,6 +153,7 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
     },
     [archive],
   );
+  const rowOf = useCallback((row: RowOfVideo) => <CloudVideoRow archive={archive} {...row} />, [archive]);
 
   /** The climb of all that is selected. Without the log of any of them, which may not be the log of the others. */
   const selectedOn = useMemo((): AttemptProject | null => {
@@ -271,7 +274,9 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
         }
         toSort={toSort.count}
         onSort={() => openSorting(archive)}
+        cloudLine={<LibraryCloudLine archive={archive} query={library.query} loaded={clips} />}
         days={days}
+        rowOf={rowOf}
         // Under everything that is on this phone, so not before all of it is there.
         postedElsewhere={hasMore ? NOT_YET : elsewhere.shown}
         onOpenPosted={watchPosted}

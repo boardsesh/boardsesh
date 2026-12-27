@@ -50,7 +50,16 @@ vi.mock('react-native-safe-area-context', () => {
   const insets = { top: 47, bottom: 34, left: 0, right: 0 };
   return { useSafeAreaInsets: () => insets };
 });
-vi.mock('@react-native-community/netinfo', () => ({ default: { fetch: async () => hoisted.network } }));
+vi.mock('@react-native-community/netinfo', () => ({
+  default: {
+    fetch: async () => hoisted.network,
+    refresh: async () => hoisted.network,
+    addEventListener: (hear: (network: object) => void) => {
+      hear(hoisted.network);
+      return () => {};
+    },
+  },
+}));
 vi.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => null }));
 vi.mock('expo-video', async () => (await import('../../video-compare/__tests__/fake-video')).expoVideo);
 vi.mock('expo-image', () => ({ Image: () => <img alt="" data-testid="still" /> }));

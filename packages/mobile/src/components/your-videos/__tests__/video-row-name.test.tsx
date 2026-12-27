@@ -32,6 +32,7 @@ it.each([
   render(
     <VideoRow
       video={videos[0]}
+      cloud={null}
       hasClimb
       isSelected={null}
       stillOf={nothing}

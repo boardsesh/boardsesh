@@ -16,6 +16,7 @@ import { OutcomeToggle } from './OutcomeToggle';
 import { isLargeText, isStackedRow, noteHeight } from './review-metrics';
 import { useReviewText } from './review-text';
 import { reviewStill } from './review-still';
+import { useCloudMarkWords } from './use-cloud-line';
 
 type Props = {
   archive: Archive;
@@ -48,6 +49,7 @@ export const ReviewRow = memo(function ReviewRow({
   const { clip, outcome, hint } = reading;
   const { id, durationMs, missing, link, version } = clip;
   const time = timeOf(clip);
+  const cloud = useCloudMarkWords(archive, id);
   const labels = { send: t('bulk.possibleSend'), check: t('bulk.checkFinish') };
   const hintText = hint && labels[hint];
   const clock = formatClock((trim ? trim.endMs - trim.startMs : durationMs) / 1000);
@@ -65,24 +67,30 @@ export const ReviewRow = memo(function ReviewRow({
   const isStacked = isStackedRow(width, fontScale);
   // Beside a label from the logbook the check only asks for a look.
   const isQuiet = hint === 'check' && outcome !== null;
-  const hintLine = hintText ? (
-    <Text
-      variant="footnote"
-      emphasized={!isQuiet}
-      color={hint === 'send' ? colors.accent : colors.secondaryLabel}
-      numberOfLines={isLarge ? undefined : 1}
-      style={styles.hint}
-    >
-      {hintText}
-    </Text>
-  ) : null;
+  // One of the two fits beside the length, and a label to look at comes before a download.
+  const beside = hintText ?? cloud;
+  const hintLine =
+    beside && (hintText || !isLarge) ? (
+      <Text
+        variant="footnote"
+        numeric
+        emphasized={!!hintText && !isQuiet}
+        color={hint === 'send' ? colors.accent : colors.secondaryLabel}
+        numberOfLines={isLarge ? undefined : 1}
+        style={styles.hint}
+      >
+        {beside}
+      </Text>
+    ) : null;
   return (
     <View style={[styles.row, isLast && styles.last, isStacked && styles.stacked]}>
       <PressableSurface
         style={[styles.open, isStacked ? styles.openStacked : styles.openBeside]}
         feedback="opacity"
         accessibilityRole="button"
-        accessibilityLabel={[time, length, hintText, missing && t('attempts.missing')].filter(Boolean).join(', ')}
+        accessibilityLabel={[time, length, hintText, cloud, missing && t('attempts.missing')]
+          .filter(Boolean)
+          .join(', ')}
         accessibilityHint={t('bulk.open')}
         disabled={disabled}
         onPress={() => onOpen(id)}
@@ -97,16 +105,16 @@ export const ReviewRow = memo(function ReviewRow({
           {isLarge ? (
             <>
               <Text variant="footnote" numeric color={colors.secondaryLabel}>
-                {length}
+                {cloud && !hintText ? `${clock} · ${cloud}` : length}
               </Text>
               {hintLine}
             </>
           ) : (
             // One line whatever it says, so a finished check never moves the list.
             <View style={[styles.line, { height: noteHeight(fontScale) }]}>
-              {/* Words about the trim have no room beside a hint. The player and the header still have them. */}
+              {/* Words about the trim have no room beside a hint or iCloud. The player and the header still have them. */}
               <Text variant="footnote" numeric color={colors.secondaryLabel} numberOfLines={1}>
-                {hintText ? `${clock} ·` : length}
+                {beside ? `${clock} ·` : length}
               </Text>
               {hintLine}
             </View>

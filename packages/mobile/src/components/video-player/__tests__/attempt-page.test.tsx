@@ -461,6 +461,10 @@ describe('an attempt that is not on this phone', () => {
     await fails('far', 'cloud');
     expect(app.asked).toHaveLength(1);
     expect(openingsOf('far').at(-1)?.network).toBe(true);
+    // The queue lets go of it once the phone has it, and the page opens it from there.
+    await act(async () => openingsOf('far').at(-1)?.opens('file:///far.mp4'));
+    await settled();
+    expect(openingsOf('far').at(-1)?.network).toBe(false);
     await starts('far');
     expect(newest(fileOf('far')).playing).toBe(true);
   });

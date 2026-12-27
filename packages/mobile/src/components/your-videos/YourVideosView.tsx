@@ -22,9 +22,9 @@ import {
   isFilterShown,
   type LibraryFilter,
 } from './library-filter';
+import type { RowOfVideo } from './CloudVideoRow';
 import { PostedElsewhereRow, type PostedElsewhere } from './PostedElsewhereRow';
 import { ToSortRow } from './ToSortRow';
-import { VideoRow, type VideoRowProps } from './VideoRow';
 import type { SortedVideo, VideoDay } from './your-video';
 import { YourVideosBar, type YourVideosBarProps } from './YourVideosBar';
 import { LibraryGround } from './YourVideosFrame';
@@ -46,13 +46,17 @@ const positionOf = (index: number, count: number): InsetGroupedCellPosition => {
 const keyOf = ({ key }: Line) => key;
 const kindOf = ({ kind }: Line) => kind;
 
-export type YourVideosViewProps = Pick<VideoRowProps, 'stillOf' | 'gradeOf' | 'onOpen' | 'onSelect'> &
+export type YourVideosViewProps = Pick<RowOfVideo, 'stillOf' | 'gradeOf' | 'onOpen' | 'onSelect'> &
   Omit<YourVideosBarProps, 'canSelect'> & {
     /** The page of one climb. Null for every video there is. */
     climb: { name: string; grade: ReactElement | null } | null;
     /** Videos without a climb or a result yet. */
     toSort: number;
     onSort: () => void;
+    /** What there is to say about all of these videos that are only in iCloud. */
+    cloudLine: ReactNode;
+    /** Draws the row of a video. It keeps its identity, or every row draws again. */
+    rowOf: (row: RowOfVideo) => ReactElement;
     days: readonly VideoDay[];
     /** Up on Boardsesh and not on this phone. Under everything that is. */
     postedElsewhere: readonly PostedElsewhere[];
@@ -79,7 +83,7 @@ export type YourVideosViewProps = Pick<VideoRowProps, 'stillOf' | 'gradeOf' | 'o
 /** Every video a climber saved, by day. What to do with them is in the bar. */
 export function YourVideosView(props: YourVideosViewProps) {
   const { climb, toSort, onSort, days, postedElsewhere, onOpenPosted, extent, filter, hasLog, onFilter } = props;
-  const { isAnyOnClimb } = props;
+  const { isAnyOnClimb, cloudLine, rowOf } = props;
   const { selected, rest, onEndReached, onShowMore, onRetry, onImport, messages, stillOf, gradeOf, onOpen, onSelect } =
     props;
   const { t } = useTranslation('video');
@@ -112,15 +116,15 @@ export function YourVideosView(props: YourVideosViewProps) {
         case 'video':
           return (
             <InsetGroupedCell position={item.position}>
-              <VideoRow
-                video={item.video}
-                hasClimb={hasClimb}
-                isSelected={selected?.has(item.key) ?? null}
-                stillOf={stillOf}
-                gradeOf={gradeOf}
-                onOpen={onOpen}
-                onSelect={onSelect}
-              />
+              {rowOf({
+                video: item.video,
+                hasClimb,
+                isSelected: selected?.has(item.key) ?? null,
+                stillOf,
+                gradeOf,
+                onOpen,
+                onSelect,
+              })}
             </InsetGroupedCell>
           );
         case 'posted':
@@ -131,7 +135,7 @@ export function YourVideosView(props: YourVideosViewProps) {
           );
       }
     },
-    [hasClimb, selected, stillOf, gradeOf, onOpen, onSelect, onOpenPosted],
+    [rowOf, hasClimb, selected, stillOf, gradeOf, onOpen, onSelect, onOpenPosted],
   );
 
   const choices = useMemo(
@@ -154,6 +158,7 @@ export function YourVideosView(props: YourVideosViewProps) {
         </View>
       ) : null}
       {toSort > 0 ? <ToSortRow count={toSort} onOpen={selected || props.isBusy ? null : onSort} /> : null}
+      {cloudLine}
       {choices.length > 0 ? (
         <View style={styles.filter}>
           <AppMenu

@@ -13,6 +13,8 @@ import type { SortedVideo } from './your-video';
 
 export type VideoRowProps = {
   video: SortedVideo;
+  /** How it stands with iCloud, or null for one that is on the phone. */
+  cloud: string | null;
   /** On a page about one climb the name is above the list, so the row starts with how it went. */
   hasClimb: boolean;
   /** Null while nothing is being selected. */
@@ -28,6 +30,7 @@ export type VideoRowProps = {
 /** One video: what it is, and at most one word about its state. A tap plays it and a long press selects it. */
 export const VideoRow = memo(function VideoRow({
   video,
+  cloud,
   hasClimb,
   isSelected,
   stillOf,
@@ -50,7 +53,11 @@ export const VideoRow = memo(function VideoRow({
     missing: canFind && !isSelecting ? t('yours.canFind') : t('attempts.missing'),
     cloud: t('attempts.cloud'),
   };
-  const length = [formatClock(seconds), state && where[state]];
+  // While they select there is no news about its download, only that it isn't here.
+  const inCloud = cloud && (isSelecting ? t('cloud.inCloud') : cloud);
+  const isPosted = state === 'posted';
+  // A posted one has the pill there, so its words about iCloud come after that and may take a line of their own.
+  const length = [formatClock(seconds), (state && where[state]) ?? (isPosted ? null : inCloud)];
   const title = hasClimb ? nameOf(climb.name) : words(onWall);
   const line = hasClimb ? words([...onWall, ...length]) : words([when, ...length]);
   const mark = (
@@ -80,7 +87,12 @@ export const VideoRow = memo(function VideoRow({
               {line}
             </Text>
           </View>
-          {state === 'posted' ? <StatusPill label={t('attempts.shared')} /> : null}
+          {isPosted ? <StatusPill label={t('attempts.shared')} /> : null}
+          {isPosted && inCloud ? (
+            <Text variant="subheadline" numeric color={systemColors.secondaryLabel}>
+              {inCloud}
+            </Text>
+          ) : null}
         </View>
       }
       accessory={isSelecting ? mark : undefined}
@@ -96,7 +108,7 @@ export const VideoRow = memo(function VideoRow({
 const styles = StyleSheet.create({
   still: { width: 44, height: 56 },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 2 },
-  /** Only the pill goes to a line of its own. The glyph stays with its words. */
+  /** Only the pill and what comes after it go to a line of their own. The glyph stays with its words. */
   went: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%', flexShrink: 1 },
   words: { flexShrink: 1 },
 });

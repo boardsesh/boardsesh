@@ -2,6 +2,9 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ArchiveRuntime } from '../ArchiveRuntime';
+import { cloudDownloads } from '../cloud-downloads';
+import type { Archive } from '../use-archive';
+import { fakeOpenings } from './fake-opening';
 import { currentArchive } from '../use-archive';
 import { notifyArchive } from '../changes';
 
@@ -25,7 +28,9 @@ const phone = vi.hoisted(() => ({
   list: { changed: vi.fn(), save: vi.fn() },
   album: { changed: vi.fn(), sync: vi.fn() },
   send: vi.fn(),
+  awake: vi.fn(),
 }));
+vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: phone.awake }));
 vi.mock('../../../providers/auth-provider', () => ({
   useAuth: () => ({ isAuthenticated: true, isLoading: false }),
 }));
@@ -50,6 +55,16 @@ vi.mock('../../video-compare/can-compare', () => ({ canCompareVideos: true }));
 vi.mock('../archive', () => ({ openArchive: phone.open }));
 vi.mock('../fill-names', () => ({ fillNames: phone.fill }));
 vi.mock('../follow-posts', () => ({ followPosts: phone.follow, rememberPosts: phone.remember }));
+
+vi.mock('@react-native-community/netinfo', () => ({
+  default: {
+    refresh: async () => ({ type: 'wifi', details: null, isConnected: true }),
+    addEventListener: (hear: (network: object) => void) => {
+      hear({ type: 'wifi', details: null, isConnected: true });
+      return () => {};
+    },
+  },
+}));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -92,6 +107,27 @@ describe('archive account and cloud lifetimes', () => {
     expect(phone.stopFilling).not.toHaveBeenCalled();
     screen.unmount();
     expect(phone.stopFilling).toHaveBeenCalledOnce();
+  });
+
+  it('stops the downloads from iCloud with the account, and starts none after that', async () => {
+    render(<ArchiveRuntime />);
+    await waitFor(() => expect(currentArchive()).not.toBeNull());
+    const archive = currentArchive() as Archive;
+    const { asked, openVideo } = fakeOpenings();
+    Object.assign(archive, { openVideo });
+    const downloads = cloudDownloads(archive);
+    expect(phone.awake).toHaveBeenLastCalledWith(false, 'icloud-videos');
+    act(() => downloads.add(['a', 'b', 'c']));
+    expect(asked).toHaveLength(2);
+    // No screen has to be open for it.
+    expect(phone.awake).toHaveBeenLastCalledWith(true, 'icloud-videos');
+    act(() => {
+      phone.generation += 1;
+      phone.authListeners.forEach((listener) => listener());
+    });
+    expect(asked.map(({ release }) => release.mock.calls.length)).toEqual([1, 1]);
+    downloads.add(['d']);
+    expect([asked.length, downloads.queue.current().items.size]).toEqual([2, 0]);
   });
 
   it('remembers what the queue sends even when the library does not open', async () => {

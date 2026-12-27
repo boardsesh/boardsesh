@@ -8,13 +8,17 @@ import type { ComponentStory, StoryModule, StoryRenderControls } from '../../dev
 import { useStoryPhotos } from '../../dev/stories/use-story-photos';
 import type { Attempt } from '../../lib/attempts/types';
 import type { CompareMenuAction } from '../video-compare/CompareTopBar';
+import { CloudLineView } from '../attempts/CloudLine';
+import type { CloudLineStage } from '../attempts/use-cloud-line';
 import { ClimbGrade } from './ClimbGrade';
+import type { RowOfVideo } from './CloudVideoRow';
 import { EVERYTHING, fitsFilter, isFiltered, type LibraryFilter } from './library-filter';
 import { LibraryMessages } from './LibraryMessages';
 import type { PostedElsewhere } from './PostedElsewhereRow';
 import { leftOut, selectionActions, selectionNote, sendsToPost, type SelectionFacts } from './selection-actions';
 import { selectionMenu } from './selection-menu';
 import type { SortedVideo } from './your-video';
+import { VideoRow } from './VideoRow';
 import { YourVideosView } from './YourVideosView';
 
 // The real screen without a library behind it. Spray wall photos stand in for the stills of the videos.
@@ -27,6 +31,39 @@ const FACTS: SelectionFacts = { canCompare: true, canWatch: true, canDraw: true,
 const NO_EXTENT = { count: 0, angles: [] };
 const NO_POSTS: readonly PostedElsewhere[] = [];
 
+type CloudWord = 'inCloud' | 'next' | 'paused' | 'notHere' | number;
+type CloudScene = { stage: CloudLineStage; rows: Readonly<Record<string, CloudWord>> };
+const ONLY_THERE: CloudScene = {
+  stage: { kind: 'idle', count: 4 },
+  rows: { send: 'inCloud', long: 'inCloud', older: 'inCloud', oldest: 'inCloud' },
+};
+const SOME: CloudScene = { ...ONLY_THERE, stage: { kind: 'idle', count: null } };
+const LOOKING: CloudScene = {
+  stage: { kind: 'running', hold: null, count: null },
+  rows: { try: 42, long: 8, older: 'next' },
+};
+const COMING: CloudScene = {
+  stage: { kind: 'running', hold: null, count: { number: 2, total: 4 } },
+  rows: { try: 42, long: 8, older: 'next' },
+};
+const PAUSED: CloudScene = {
+  stage: { kind: 'running', hold: 'data', count: { number: 2, total: 4 } },
+  rows: { try: 'paused', long: 'paused', older: 'paused' },
+};
+const NO_SIGNAL: CloudScene = {
+  ...PAUSED,
+  stage: { kind: 'running', hold: 'offline', count: { number: 2, total: 4 } },
+};
+const FULL: CloudScene = {
+  stage: { kind: 'failed', count: 3, isFull: true },
+  rows: { try: 'notHere', long: 'notHere', older: 'notHere' },
+};
+/** Posted, and then only in iCloud. The long name leaves the least room for its grade. */
+const POSTED: CloudScene = {
+  stage: { kind: 'running', hold: 'data', count: { number: 1, total: 3 } },
+  rows: { send: 'inCloud', try: 42, long: 'paused' },
+};
+
 type PageProps = StoryRenderControls & {
   isOneClimb?: boolean;
   /** What is selected, or null while nothing is being selected. */
@@ -36,6 +73,10 @@ type PageProps = StoryRenderControls & {
   isShort?: boolean;
   filtered?: Partial<LibraryFilter>;
   hasMessages?: boolean;
+  /** How the videos stand with iCloud. */
+  cloud?: CloudScene;
+  /** Videos that are posted too, besides the one that always is. */
+  posted?: readonly string[];
   isEmpty?: boolean;
   /** The last pages had nothing to show, and there are others. */
   hasMore?: boolean;
@@ -79,6 +120,8 @@ function Page({
   isShort = false,
   filtered,
   hasMessages = false,
+  cloud,
+  posted,
   isEmpty = false,
   hasMore = false,
   isAnyOnClimb = false,
@@ -129,6 +172,21 @@ function Page({
       }),
     [],
   );
+  const rowOf = useCallback(
+    (row: RowOfVideo) => {
+      const word = cloud?.rows[row.video.id];
+      const words = {
+        inCloud: t('cloud.inCloud'),
+        next: t('cloud.next'),
+        paused: t('cloud.paused'),
+        notHere: t('cloud.notHere'),
+      };
+      const said = typeof word === 'number' ? t('cloud.percent', { percent: word }) : word && words[word];
+      const video = posted?.includes(row.video.id) ? { ...row.video, state: 'posted' as const } : row.video;
+      return <VideoRow {...row} video={video} cloud={said ?? null} />;
+    },
+    [cloud, posted, t],
+  );
   if (!photos) {
     return null;
   }
@@ -156,7 +214,9 @@ function Page({
       }
       toSort={toSort}
       onSort={noop}
+      cloudLine={cloud ? <CloudLineView stage={cloud.stage} onGet={noop} onCancel={noop} /> : null}
       days={days}
+      rowOf={rowOf}
       postedElsewhere={NO_POSTS}
       onOpenPosted={noop}
       extent={isEmpty ? NO_EXTENT : { count, angles: isShort || isOneClimb ? [40] : [40, 45] }}
@@ -235,6 +295,18 @@ const stories: StoryModule = {
     filteredMore: page('A filter with nothing so far', { filtered: { show: 'posted', angle: 45 }, hasMore: true }),
     listMore: page('A list that goes on when they ask', { isShort: true, hasMore: true }),
     messages: page('What came of an import', { hasMessages: true }),
+    cloud: page('Some videos in iCloud', { cloud: ONLY_THERE }),
+    cloudToSort: page('Some videos in iCloud, and some to sort', { cloud: ONLY_THERE, toSort: 5 }),
+    cloudSome: page('Some videos in iCloud, not all counted', { cloud: SOME }),
+    cloudLooking: page('Videos on their way, and still looking for more', { cloud: LOOKING }),
+    cloudComing: page('Videos on their way from iCloud', { cloud: COMING }),
+    cloudPaused: page('Paused on mobile data', { cloud: PAUSED }),
+    cloudNoSignal: page('Paused without signal', { cloud: NO_SIGNAL }),
+    cloudFull: page('Phone full', { cloud: FULL }),
+    cloudAllIn: page('All videos in from iCloud'),
+    cloudSelect: page('Select, while videos come in', { cloud: COMING, selecting: ['send', 'try'] }),
+    cloudNarrow: narrow('Paused on mobile data at 375 points', { cloud: PAUSED }),
+    cloudPosted: narrow('Posted and in iCloud at 375 points', { cloud: POSTED, posted: ['send', 'try', 'long'] }),
     climb: page('One climb', { isOneClimb: true }),
     climbShort: page('One climb, too few for a filter', { isOneClimb: true, isShort: true }),
     selectNone: page('Select, nothing yet', { selecting: [] }),

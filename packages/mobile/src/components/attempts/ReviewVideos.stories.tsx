@@ -1,14 +1,16 @@
 // The review of imported videos without an archive: a still is the empty tile, and a climb comes from the
 // story fixtures. For large text set the simulator's content size and shoot `list` again.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { cloudArchive } from '../../dev/fixtures/cloud-archive';
 import { STORY_BOARD, STORY_CLIMBS } from '../../dev/fixtures/climbs';
 import { NarrowPhone } from '../../dev/stories/NarrowPhone';
 import { StoryClimbThumbnail } from '../../dev/stories/StoryClimbRow';
 import type { StoryModule } from '../../dev/stories/types';
 import type { ArrivalMoment } from '../../lib/attempts/arrival';
+import { cloudDownloads } from '../../lib/attempts/cloud-downloads';
 import type { ImportJob } from '../../lib/attempts/import-job-state';
 import type { ReviewClip } from '../../lib/attempts/review';
 import { groupReadings, readClips, type ReadClip } from '../../lib/attempts/review-groups';
@@ -187,10 +189,18 @@ type ListProps = {
   job?: ImportJob;
   outcomes?: ReadonlyMap<string, OutcomeSuggestion>;
   scan?: EndingScan;
+  from?: Archive;
 };
 const none = new Map<string, OutcomeSuggestion>();
 
-function List({ start = clips, isReading = false, job, outcomes = none, scan = untouchedScan }: ListProps) {
+function List({
+  start = clips,
+  isReading = false,
+  job,
+  outcomes = none,
+  scan = untouchedScan,
+  from = archive,
+}: ListProps) {
   const [videos, setVideos] = useState(start);
   const groups = useMemo(
     () => groupReadings(readClips(videos, new Map(), outcomes, scan.hints), new Map(), () => evening + 7 * 60_000),
@@ -200,7 +210,7 @@ function List({ start = clips, isReading = false, job, outcomes = none, scan = u
     setVideos((before) => before.map((video) => (video.id === clip.id ? { ...video, outcome } : video)));
   return (
     <ReviewList
-      archive={archive}
+      archive={from}
       groups={groups}
       isReading={isReading}
       job={job}
@@ -212,6 +222,34 @@ function List({ start = clips, isReading = false, job, outcomes = none, scan = u
       onWatchEnding={noop}
       Heading={StoryHeading}
     />
+  );
+}
+
+const linked = clips.map((clip) => ({ ...clip, link: clip.missing ? ('gone' as const) : ('here' as const) }));
+/** With the real queue. It waits for Wi-Fi whatever the phone itself is on. */
+function InCloud({ stage }: { stage: 'found' | 'coming' | 'paused' }) {
+  const [from] = useState(cloudArchive);
+  useEffect(() => {
+    if (stage === 'found') {
+      return undefined;
+    }
+    const downloads = cloudDownloads(from);
+    const { queue } = downloads;
+    const wait = stage === 'paused' ? queue.subscribe(() => queue.setNetwork('data')) : noop;
+    downloads.gather(
+      'review',
+      linked.map(({ id }) => id),
+      stage === 'coming',
+    );
+    return () => {
+      wait();
+      downloads.close();
+    };
+  }, [from, stage]);
+  return (
+    <Review>
+      <List start={linked} from={from} />
+    </Review>
   );
 }
 
@@ -371,6 +409,21 @@ const stories: StoryModule = {
           <List start={bare} />
         </Review>
       ),
+    },
+    'icloud-found': {
+      name: 'Most of them are in iCloud',
+      layout: 'fullscreen',
+      render: () => <InCloud stage="found" />,
+    },
+    'icloud-coming': {
+      name: 'On their way from iCloud',
+      layout: 'fullscreen',
+      render: () => <InCloud stage="coming" />,
+    },
+    'icloud-paused': {
+      name: 'Waiting for Wi-Fi',
+      layout: 'fullscreen',
+      render: () => <InCloud stage="paused" />,
     },
     'arrival-opening': arrival('The picker is opening', { step: 'opening' }),
     'arrival-getting': arrival('The picker closed with eight videos', { step: 'getting', count: 8 }),

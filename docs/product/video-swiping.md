@@ -137,8 +137,9 @@ Changing it is one more tap: **Trim and crop**.
   another app is let go of at once, and a download they asked for finishes first. While they edit it stays open.
 - **Nothing downloads by itself.** The page before its turn opens only what is on this phone, and asks nothing. One that
   is in iCloud or in their personal storage waits, and says so once it is in front, with **Get it now**. On mobile
-  data that asks first. A video that can't be found says why on the page, with the same way back to it as in Your
-  videos.
+  data that asks first. From iCloud it comes through [a queue](attempt-archive.md#getting-videos-from-icloud), so it goes
+  on while they swipe through other videos. A video that can't be found says why on the page, with the same way back to
+  it as in Your videos.
 - **The sound** is the one all pages share. The library doesn't say which attempts have any, so the button is always there.
 
 ## Sorting an import
@@ -154,7 +155,7 @@ of their own around `PagerList`:
   player.
 - **Only the page in front has a player.** The files are on this phone, so there is nothing to load ahead, and no links,
   likes or watch history. `SortingPage` owns that player and the file it plays, and `use-sorting-source.ts` is where a
-  video comes out of iCloud after **Get it now**.
+  video comes out of iCloud after **Get it now**. It comes through the same queue, so it goes on when they swipe away.
 - **Under everything else** are the two answers. A filled one is what they said. A dashed one is what the logbook
   says while they haven't. What the finish scan saw is never shown as an answer. Only the page in front takes an
   answer or something from its ⋯, so a tap halfway through a swipe never goes to the wrong video.

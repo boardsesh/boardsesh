@@ -1,5 +1,6 @@
 import { AppState } from 'react-native';
 import { useEffect, useSyncExternalStore } from 'react';
+import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import { useAuth } from '../../providers/auth-provider';
 import {
   captureAuthCredentialGeneration,
@@ -9,10 +10,18 @@ import {
 import { canCompareVideos } from '../video-compare/can-compare';
 import { notifyArchive, subscribeArchive } from './changes';
 import { fillNames } from './fill-names';
+import { closeCloudDownloads } from './cloud-downloads';
 import { followPosts, rememberPosts } from './follow-posts';
 import { publishArchive, useArchive, type Archive } from './use-archive';
+import { useIsCloudMoving } from './use-cloud-downloads';
 
 let closing = Promise.resolve();
+
+/** iOS stops the app with the screen, and the videos with it. Wherever they are in the app. */
+function AwakeForCloud({ archive }: { archive: Archive }) {
+  useKeepAwakeWhile(useIsCloudMoving(archive), 'icloud-videos');
+  return null;
+}
 
 /** openArchive checks native availability on older binaries. Never surface a native error carrying a path. */
 export function ArchiveRuntime() {
@@ -60,6 +69,9 @@ export function ArchiveRuntime() {
   useEffect(() => rememberPosts(), []);
   useEffect(() => (archive ? followPosts(archive) : undefined), [archive]);
   useEffect(() => (archive ? fillNames(archive) : undefined), [archive]);
+
+  // The downloads outlive every screen, but not the account.
+  useEffect(() => (archive ? () => closeCloudDownloads(archive) : undefined), [archive]);
 
   // Between two visits the climber can delete, edit or bring back a video in their photos.
   useEffect(() => {
@@ -125,5 +137,5 @@ export function ArchiveRuntime() {
       }
     };
   }, [archive]);
-  return null;
+  return archive ? <AwakeForCloud archive={archive} /> : null;
 }

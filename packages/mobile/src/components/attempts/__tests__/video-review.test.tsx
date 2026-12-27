@@ -22,6 +22,7 @@ const { maps, pick, stop, show, success } = vi.hoisted(() => {
     },
   };
 });
+vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('../../../lib/attempts/use-ending-scan', () => ({
   canCheckEndings: () => false,
   useEndingScan: () => undefined,

@@ -10,7 +10,7 @@ import type { Archive } from '../../../lib/attempts/use-archive';
 import { myRow } from '../../../lib/climb-videos/__tests__/fixture';
 import { postFates } from '../../../lib/climb-videos/post-fates';
 import { keyOfOwn, type OwnVideoList } from '../../video-player/own-videos';
-import type { VideoRowProps } from '../VideoRow';
+import type { RowOfVideo } from '../CloudVideoRow';
 import { YourVideos } from '../YourVideos';
 import { film, other, project } from './clips';
 
@@ -144,8 +144,9 @@ vi.mock('../ToSortRow', () => ({
     <button disabled={!onOpen} onClick={onOpen ?? undefined}>{`${count} to sort`}</button>
   ),
 }));
-vi.mock('../VideoRow', () => ({
-  VideoRow: ({ video: { id }, isSelected, onOpen, onSelect }: VideoRowProps) => (
+vi.mock('../../attempts/CloudLine', () => import('./stand-ins'));
+vi.mock('../CloudVideoRow', () => ({
+  CloudVideoRow: ({ video: { id }, isSelected, onOpen, onSelect }: RowOfVideo) => (
     <>
       <button onClick={() => onSelect(id)}>{id}</button>
       <button onClick={() => onOpen(id)}>{`watch ${id}`}</button>
@@ -158,6 +159,7 @@ vi.mock('../use-library', () => ({
     phone.query(project, filter);
     return {
       clips: phone.clips,
+      query: { climbUuid: 'climb' },
       hasMore: phone.pages.length > 0,
       isLoading: phone.pages.length > 0,
       hasFailed: false,
@@ -249,6 +251,11 @@ it('checks each one again for a public copy while it moves them', async () => {
   const [, , , isPostGone] = move.mock.lastCall as unknown as Parameters<typeof moveAttempts>;
   act(() => postFates.hear([myRow({ id: 'post', state: 'REMOVED' }), myRow({ id: 'there', logUuid: 'log-1' })]));
   expect(['post', 'there', 'nobody knows'].map((id) => isPostGone?.(id))).toEqual([true, false, false]);
+});
+
+it('says over the list what there is to say about its videos in iCloud', () => {
+  open();
+  expect(has('cloud line {"climbUuid":"climb"} late early posted')).toBe(true);
 });
 
 describe('a tap on a row', () => {

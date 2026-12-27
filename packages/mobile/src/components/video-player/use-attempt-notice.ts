@@ -29,7 +29,8 @@ export function useAttemptNotice(
   const { message, action } = useTroubleWords(trouble);
 
   const isOnItsWay = told.kind === 'opening' && told.fraction !== null && told.stop !== null;
-  const fetching = sending ?? (isOnItsWay ? { fraction: told.fraction ?? 0, stop: told.stop ?? (() => {}) } : null);
+  const opening = isOnItsWay ? { fraction: told.fraction, stop: told.stop ?? (() => {}) } : null;
+  const fetching = sending ?? (told.kind === 'coming' ? told : opening);
   const isFetching = fetching !== null;
   const spoken = t('linked.fetchingSpoken');
   useEffect(() => {
@@ -41,7 +42,10 @@ export function useAttemptNotice(
 
   if (fetching) {
     return {
-      words: t('linked.fetching', { percent: Math.floor(fetching.fraction * 100) }),
+      words:
+        fetching.fraction === null
+          ? t('cloud.waiting')
+          : t('linked.fetching', { percent: Math.floor(fetching.fraction * 100) }),
       tryAgain: fetching.stop,
       action: common('actions.cancel'),
       isReadOut: true,
