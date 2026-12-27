@@ -5,13 +5,14 @@ import { CENTRED_CROP, type ComparedVideo, type Comparison } from './comparison'
 import { SAME_LENGTH_MEASURED_AGAIN, type PickedVideo } from './new-comparison';
 
 /** An attempt as a video to compare. The library keeps the file, so there is none for Compare to take over. */
-export const borrowed = ({ id, startMs, endMs, width, height, bytes, version }: Attempt) => ({
+export const borrowed = ({ id, recordedAt, startMs, endMs, width, height, bytes, version }: Attempt) => ({
   uri: '',
   attempt: { id, startMs, ...(version === undefined ? {} : { version }) },
   seconds: (endMs - startMs) / 1000,
   width,
   height,
   bytes,
+  filmedMs: recordedAt,
 });
 
 /**
@@ -32,7 +33,7 @@ function follow(saved: ComparedVideo, now: Attempt | undefined): { video: Compar
   if (!saved.attempt || !hasVersion(now) || saved.attempt.version === now.version) {
     return { video: saved, keepsMoves: true };
   }
-  const { uri: _none, ...video }: PickedVideo = borrowed(now);
+  const { uri: _none, filmedMs: _filmed, ...video }: PickedVideo = borrowed(now);
   if (isEdited(saved, now)) {
     return { video: { ...saved, ...video, crop: CENTRED_CROP }, keepsMoves: false };
   }

@@ -18,6 +18,8 @@ export type PickedVideo = {
   height: number;
   /** How large the file is, or null when the phone doesn't say. */
   bytes: number | null;
+  /** For a video from the library. A picked file says it itself. */
+  filmedMs?: number | null;
 };
 
 /** The same file reads the same every time. This only covers rounding on the way through storage. */

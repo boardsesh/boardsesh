@@ -159,13 +159,20 @@ export function VideoCardName({
     <View
       style={[
         styles.name,
-        { maxWidth: LOOK[size].width - spacing[2] * 2 },
+        // The half-size card has no room to spare: its name takes the whole width and a second line.
+        { maxWidth: LOOK[size].width - spacing[size === 'compact' ? 1 : 2] * 2 },
         size === 'compact' && styles.nameCompact,
         avatar ? styles.nameWithAvatar : null,
       ]}
     >
       {avatar}
-      <Text variant="caption2" color={iosSystemColors.white} numberOfLines={1} style={styles.nameText}>
+      <Text
+        variant="caption2"
+        color={iosSystemColors.white}
+        numberOfLines={size === 'compact' ? 2 : 1}
+        maxFontSizeMultiplier={size === 'compact' ? 1.2 : undefined}
+        style={styles.nameText}
+      >
         {children}
       </Text>
     </View>
@@ -204,7 +211,7 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.full,
     backgroundColor: ON_A_PICTURE,
   },
-  nameCompact: { paddingHorizontal: spacing[1], paddingVertical: 1 },
+  nameCompact: { paddingHorizontal: spacing[1], paddingVertical: 1, borderRadius: borderRadius.sm },
   nameWithAvatar: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], paddingStart: 2 },
   nameText: { flexShrink: 1 },
 });
