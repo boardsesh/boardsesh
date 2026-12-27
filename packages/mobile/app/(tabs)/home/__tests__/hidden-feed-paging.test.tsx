@@ -73,8 +73,8 @@ vi.mock('../../../../src/hooks/use-offline-query-state', () => ({
   useOfflineQueryState: () => ({ isBlocked: false, reason: null }),
 }));
 vi.mock('../../../../src/hooks/use-scroll-edge-backdrop', () => ({ useScrollEdgeBackdrop: () => ({}) }));
-vi.mock('../../../../src/lib/gym-map/use-gym-finder-v2', () => ({
-  useGymFinderV2: () => false,
+vi.mock('../../../../src/lib/gym-map/use-full-screen-gym-map', () => ({
+  useFullScreenGymMap: () => false,
   useOpenGymFinder: () => vi.fn(),
 }));
 vi.mock('../../../../src/lib/haptics', () => ({ hapticLight: vi.fn() }));
