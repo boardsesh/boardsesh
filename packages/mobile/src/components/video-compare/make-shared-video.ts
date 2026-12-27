@@ -8,10 +8,11 @@ import { openReelVideo } from '../../lib/instagram-share';
 import { releaseClip } from '../../lib/temporary-share-image';
 import { isOwnPair, type Comparison } from '../../lib/video-compare/comparison';
 import { keepSharedVideo, sharedVideoSize, sharedVideoUri } from '../../lib/video-compare/comparison-store';
-import { takePicture } from '../../lib/video-edit/exporter';
+import { takePicture } from '../../lib/video-edit/take-picture';
 import { matchesCutLength } from '../../lib/video-post/smaller-copy';
 import { saveVideo as openShareSheet } from '../video-player/use-share-video';
 import { CANVAS, MARK, type ExportPlan, type PlannedPicture } from './export-plan';
+import type { Size } from './stage-layout';
 
 /** What the phone does for a share. A story and a test bring their own. */
 export const phoneTools = {
@@ -36,17 +37,22 @@ type SharedVideoRequest = {
   plan: ExportPlan;
   sources: Record<Side, string>;
   pictures: StandingPictures;
+  /** Whether the mark has a second line. */
+  hasHandle: boolean;
   /** The account that shares. Nothing that is made here outlives its sign-out. */
   generation: number;
   signal: AbortSignal;
   onProgress: (fraction: number) => void;
 };
 
-const PICTURE_WIDTH: Record<PlannedPicture, number> = { words: CANVAS.width, mark: MARK.width };
+/** Android lays a view out in whole pixels of its screen, so the height of its picture can be this far off. */
+const ROUNDED_BY = 2;
+const sizeOfPicture = (picture: PlannedPicture, hasHandle: boolean): Size =>
+  picture === 'words' ? CANVAS : { width: MARK.width, height: hasHandle ? MARK.withHandle : MARK.height };
 
 /** Makes the video of a comparison and keeps it with that comparison. Leaves nothing else behind, however it ends. */
 export async function makeSharedVideo(
-  { comparison, look, plan, sources, pictures, generation, signal, onProgress }: SharedVideoRequest,
+  { comparison, look, plan, sources, pictures, hasHandle, generation, signal, onProgress }: SharedVideoRequest,
   tools: ShareTools,
 ): Promise<string> {
   if (!isOwnPair(comparison)) {
@@ -64,8 +70,12 @@ export async function makeSharedVideo(
   const taken: string[] = [];
   const take = async (picture: PlannedPicture) => {
     check();
-    const { uri } = await tools.takePicture(pictures[picture], PICTURE_WIDTH[picture]);
+    const wanted = sizeOfPicture(picture, hasHandle);
+    const { uri, width, height } = await tools.takePicture(pictures[picture], wanted.width);
     taken.push(uri);
+    if (width !== wanted.width || Math.abs(height - wanted.height) > ROUNDED_BY) {
+      throw new VideoCutError('ERR_SNAPSHOT', `The ${picture} came out ${width} x ${height}`);
+    }
     return uri;
   };
   try {

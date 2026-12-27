@@ -182,7 +182,7 @@ export function useShareComparison({
       if (!making || running.current) {
         return;
       }
-      const { plan, look, destination } = making;
+      const { plan, words, look, destination } = making;
       const stopping = new AbortController();
       running.current = stopping;
       let wasAway = false;
@@ -207,6 +207,7 @@ export function useShareComparison({
             plan,
             sources,
             pictures,
+            hasHandle: Boolean(words.handle),
             generation,
             signal: stopping.signal,
             onProgress: (fraction) => setPercent(Math.floor(fraction * 100)),

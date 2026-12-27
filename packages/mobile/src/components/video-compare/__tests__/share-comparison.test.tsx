@@ -61,10 +61,11 @@ vi.mock('../../../lib/video-compare/comparison-store', () => ({
   sharedVideoSize: vi.fn(),
   sharedVideoUri: vi.fn(),
 }));
-vi.mock('../../../lib/video-edit/exporter', () => ({ takePicture: vi.fn() }));
+vi.mock('../../../lib/video-edit/take-picture', () => ({ takePicture: vi.fn() }));
 vi.mock('../../video-player/use-share-video', () => ({ saveVideo: vi.fn() }));
 
 import { VideoCutError } from '../../../../modules/video-cut/src';
+import { CANVAS, MARK } from '../export-plan';
 import { makeSharedVideo, type ShareTools } from '../make-shared-video';
 import { useShareComparison } from '../use-share-comparison';
 
@@ -82,7 +83,7 @@ function createPhone() {
     canSaveVideo: () => true,
     takePicture: vi.fn(async (_view: unknown, width: number) => {
       pictures += 1;
-      return { uri: `picture-${pictures}`, width, height: 1 };
+      return { uri: `picture-${pictures}`, width, height: width === CANVAS.width ? CANVAS.height : MARK.withHandle };
     }),
     composePair: vi.fn<ShareTools['composePair']>(
       ({ seconds, width, height }, options) =>
@@ -183,6 +184,10 @@ describe('sharing a comparison', () => {
 
   it('makes it again once their handle is known', async () => {
     const view = show();
+    phone.tools.takePicture.mockImplementation(async (_view: unknown, width: number) => {
+      const markHeight = view.result.current.making?.words.handle ? MARK.withHandle : MARK.height;
+      return { uri: 'picture', width, height: width === CANVAS.width ? CANVAS.height : markHeight };
+    });
     for (const handle of [null, 'sam', 'sam']) {
       await act(async () => void view.result.current.pick('more', handle));
       await standing(view);
@@ -205,7 +210,16 @@ describe('sharing a comparison', () => {
       throw new Error('Nothing planned');
     }
     const signal = new AbortController().signal;
-    const request = { look, plan, sources: SOURCES, pictures: PICTURES, generation: 1, signal, onProgress: () => {} };
+    const request = {
+      look,
+      plan,
+      sources: SOURCES,
+      pictures: PICTURES,
+      hasHandle: false,
+      generation: 1,
+      signal,
+      onProgress: () => {},
+    };
     await expect(makeSharedVideo({ ...request, comparison: theirs }, phone.tools)).rejects.toMatchObject({
       code: 'ERR_SOURCE',
     });
@@ -263,6 +277,18 @@ describe('sharing a comparison', () => {
     expect(phone.tools.keep).not.toHaveBeenCalled();
     expect(phone.discarded).toContain('made');
     expect(app.asked).toEqual(['compareShare.failedTitle']);
+  });
+
+  it('makes nothing of pictures with another size than it asked for', async () => {
+    phone.tools.takePicture.mockResolvedValueOnce({ uri: 'flat', width: CANVAS.width, height: 1 });
+    await pick(show(), 'photos');
+    expect(phone.tools.composePair).not.toHaveBeenCalled();
+    expect(phone.discarded).toEqual(['flat']);
+    expect(app.asked).toEqual(['compareShare.failedTitle']);
+    // One pixel less is how an Android screen rounds it.
+    phone.tools.takePicture.mockResolvedValueOnce({ uri: 'round', width: CANVAS.width, height: CANVAS.height - 1 });
+    await pick(show(), 'photos');
+    expect(phone.tools.composePair).toHaveBeenCalledTimes(1);
   });
 
   it('says that it failed and tries again when they want to', async () => {

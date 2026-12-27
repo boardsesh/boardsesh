@@ -21,7 +21,7 @@ const SHADOW = {
 
 type ShareArtProps = {
   words: ExportWords;
-  /** Both pictures can be taken now. */
+  /** Both are laid out. The phone may still have to draw them, and `takePicture` waits for that. */
   onStanding: (pictures: StandingPictures) => void;
 };
 

@@ -1,16 +1,12 @@
-import type { RefObject } from 'react';
-import type { ViewInstance } from 'react-native';
 import type { CropTools, Drawing } from '@boardsesh/video-edit';
 import {
   cutVideo,
   isVideoEditAvailable,
   isVideoOpeningAvailable,
   isVideoZoomAvailable,
-  snapshotView,
   type VideoCutOptions,
   type VideoCutRequest,
   type VideoCutResult,
-  type ViewSnapshot,
 } from '../../../modules/video-cut/src';
 
 /**
@@ -30,10 +26,6 @@ export const canOpenVideo = (): boolean => isVideoOpeningAvailable();
  * video moves in its frame and stays as large as it takes to fill it.
  */
 export const cropTools = (): CropTools => ({ canCrop: isVideoEditAvailable(), canZoom: isVideoZoomAvailable() });
-
-/** A PNG of one view, this many pixels wide. The caller deletes it. */
-export const takePicture = (view: RefObject<ViewInstance | null>, width: number): Promise<ViewSnapshot> =>
-  snapshotView(view, { width });
 
 /** The kept part of a clip with everything on it. The caller deletes it. */
 export const cutWithDrawing = (
