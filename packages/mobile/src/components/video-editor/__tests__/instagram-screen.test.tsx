@@ -246,6 +246,19 @@ describe('the video as it opens', () => {
     expect(hasButton('Undo')).toBe(false);
   });
 
+  it('keeps the sticker it had while the copy is being made, and gets the board after that', async () => {
+    const { again } = await open({ target: bare });
+    const drawing = Promise.withResolvers<unknown>();
+    app.draw = () => drawing.promise;
+    await share();
+    app.known = known;
+    await again();
+    // The copy is being made from the picture of this one.
+    expect([sticker('V3 · 40°'), onVideo().queryByTestId('board-art')]).toEqual([true, null]);
+    await act(async () => drawing.reject(new Error('no')));
+    expect(onVideo().queryByTestId('board-art')).toBeTruthy();
+  });
+
   it('keeps what they did when the climb comes in after that', async () => {
     const { again } = await open({ target: bare });
     await add('💪');
@@ -265,6 +278,18 @@ describe('what it remembers', () => {
     expect(app.settings.videoLastSticker).toBeUndefined();
     await share();
     expect(app.settings.videoLastSticker).toBe('flash');
+  });
+
+  it.each([
+    ['a Spraywall', { target: { ...target, sticker: null } }, undefined],
+    ['an attempt', { isSend: false, isPosted: false }, 'send'],
+  ])('is not the name and grade that %s opens with by itself', async (_what, changes, last) => {
+    app.settings.videoLastSticker = last;
+    app.logbook = [send(3)];
+    await open(changes);
+    expect(sticker('V3 · 40°')).toBe(true);
+    await share();
+    expect([app.opened.length, app.settings.videoLastSticker]).toEqual([1, last]);
   });
 
   it('leaves the last one alone for words or an emoji', async () => {

@@ -1,9 +1,9 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { mostZoomOf, canCrop, cropOf, isFullScreenPortrait, layoutOf } from '@boardsesh/video-edit';
 import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
 import { canOpenVideo } from '../../lib/video-edit/exporter';
-import { lastStickerOf } from '../../lib/video-edit/last-sticker';
+import { lastStickerOf, type LastSticker } from '../../lib/video-edit/last-sticker';
 import { setSetting, useSetting } from '../../settings';
 import { PlainVideo } from '../video-compare/PlainVideo';
 import { PlayerStills } from '../video-post/PlayerStills';
@@ -15,7 +15,7 @@ import { InstagramTrimCrop } from './InstagramTrimCrop';
 import type { InstagramSource } from './instagram-source';
 import { useStickerClimb } from './sticker-climb';
 import { useDrawnClip } from './use-drawn-clip';
-import { useInstagramEdit } from './use-instagram-edit';
+import { useInstagramEdit, useLateOpening } from './use-instagram-edit';
 import { useInstagramTarget } from './use-instagram-target';
 import { useLoggedSend } from './use-logged-send';
 import { useSharingWords } from './use-sharing-words';
@@ -39,16 +39,19 @@ export default function InstagramScreen({ source, generation, onOpened, onClose 
   const send = isSend ? logged : null;
   /** Once Instagram has opened there is another page. */
   const [isAfter, setAfter] = useState(false);
-  const copy = useInstagramEdit(source, { hasBoard: climb.board !== null, send }, isAfter);
+  const copy = useInstagramEdit(source, { hasBoard: climb.board !== null, send });
   const { aspect, tools, opened, editor, trimmer, isTrimming, openTrim, closeTrim, finishTrim, playback } = copy;
   const { player, isReady, hasFailed, pause } = copy.preview;
   const { edit } = editor;
 
   const { draw, sheet } = useDrawnClip({ target, edit, aspect, generation });
   const [hasShared] = useSetting('videoSharedToInstagram');
+  /** The sticker that was on it by itself. */
+  const byItself = useRef<LastSticker>('none');
   const finish = useCallback(() => {
     const last = lastStickerOf(edit);
-    if (last !== null) {
+    // Only a choice of theirs. A Spraywall has no board to open with, and that says nothing about the next video.
+    if (last !== null && last !== byItself.current) {
       setSetting('videoLastSticker', last);
     }
     setSetting('videoSharedToInstagram', true);
@@ -77,6 +80,7 @@ export default function InstagramScreen({ source, generation, onOpened, onClose 
   });
   const words = useSharingWords(reel);
   const { share, isSharing, making } = reel;
+  byItself.current = useLateOpening(copy, isAfter || isSharing);
 
   const { requestClose } = useUnsavedSheetGuard({
     visible: true,

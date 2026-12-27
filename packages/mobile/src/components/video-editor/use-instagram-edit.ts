@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { newSticker, withCropFor, withLayout, type VideoEdit, type VideoLayout } from '@boardsesh/video-edit';
 import { cropTools } from '../../lib/video-edit/exporter';
-import { openingSticker, sanitiseLastSticker } from '../../lib/video-edit/last-sticker';
+import {
+  lastStickerOf,
+  openingSticker,
+  sanitiseLastSticker,
+  type LastSticker,
+} from '../../lib/video-edit/last-sticker';
 import { useSetting } from '../../settings';
 import { aspectOf } from '../video-compare/stage-layout';
 import type { EditPlayback } from '../video-post/edit-playback';
@@ -17,7 +22,7 @@ const stickersFor = (made: ReturnType<typeof openingSticker>) => (made ? [newSti
  * The copy for Instagram: what is on it, how it plays, and the page for trim and crop, which has an edit of its own
  * until Done. It opens with the sticker they used last.
  */
-export function useInstagramEdit(source: InstagramSource, { hasBoard, send }: Known, isBusy: boolean) {
+export function useInstagramEdit(source: InstagramSource, { hasBoard, send }: Known) {
   const { uri, clipMs } = source;
   const aspect = aspectOf(source);
   const [tools] = useState(cropTools);
@@ -35,22 +40,12 @@ export function useInstagramEdit(source: InstagramSource, { hasBoard, send }: Kn
   const trimmer = useVideoEdit(clipMs, onShow, undefined, opened);
   const [isTrimming, setTrimming] = useState(false);
   const isOnTrim = useRef(false);
-  const { read, change, restore, canUndo } = editor;
+  const { read, change } = editor;
   const { read: readTrim, restore: startTrim } = trimmer;
   const readShown = useCallback((): VideoEdit => (isOnTrim.current ? readTrim() : read()), [readTrim, read]);
   const preview = usePostPreview(uri, clipMs, readShown, (isTrimming ? trimmer : editor).edit.muted);
   const { showAt, pause, isPlaying, hasFailed, playhead, toggle, showCard } = preview;
   show.current = showAt;
-
-  // The climb and the logbook can come in later than the video. Nothing they did themselves is changed for that.
-  const isUntouched = !canUndo && !isTrimming && !isBusy;
-  const shownOpening = useRef(opening);
-  useEffect(() => {
-    if (isUntouched && shownOpening.current !== opening) {
-      shownOpening.current = opening;
-      restore({ ...read(), layers: stickersFor(opening) });
-    }
-  }, [opening, isUntouched, restore, read]);
 
   const openTrim = useCallback(() => {
     pause();
@@ -78,5 +73,38 @@ export function useInstagramEdit(source: InstagramSource, { hasBoard, send }: Kn
     () => ({ isPlaying, canPlay: !hasFailed, playhead, toggle, look: showAt, showCard }),
     [isPlaying, hasFailed, playhead, toggle, showAt, showCard],
   );
-  return { aspect, tools, opened, editor, trimmer, isTrimming, openTrim, closeTrim, finishTrim, playback, preview };
+  return {
+    aspect,
+    tools,
+    opened,
+    opening,
+    editor,
+    trimmer,
+    isTrimming,
+    openTrim,
+    closeTrim,
+    finishTrim,
+    playback,
+    preview,
+  };
+}
+
+type OpenedWith = Pick<ReturnType<typeof useInstagramEdit>, 'opening' | 'editor' | 'isTrimming'>;
+
+/**
+ * The climb and the logbook can come in later than the video, and then it opens with another sticker after all.
+ * Nothing they did themselves is changed for that, and nothing at all while `isHeld`: the copy that is being made
+ * has the picture of the sticker that was there. Answers with the kind that is on it by itself.
+ */
+export function useLateOpening({ opening, editor, isTrimming }: OpenedWith, isHeld: boolean): LastSticker {
+  const { read, restore, canUndo } = editor;
+  const isUntouched = !canUndo && !isTrimming && !isHeld;
+  const [shown, setShown] = useState(opening);
+  useEffect(() => {
+    if (isUntouched && shown !== opening) {
+      setShown(opening);
+      restore({ ...read(), layers: stickersFor(opening) });
+    }
+  }, [opening, shown, isUntouched, restore, read]);
+  return lastStickerOf({ layers: stickersFor(shown) }) ?? 'none';
 }
