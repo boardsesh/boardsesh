@@ -1,7 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { router, useIsFocused } from 'expo-router';
+import { useIsFocused } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { defaultEdit } from '@boardsesh/video-edit';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { announceQueued } from '../../lib/announce-queued';
 import { posterOf } from '../../lib/climb-videos/poster';
@@ -10,15 +9,11 @@ import { useRailLayout } from '../../lib/video-rail';
 import { usePartyProfile } from '../../providers/party-profile-provider';
 import { useGetVideo } from '../climb-videos/use-get-video';
 import { useOwnStill } from '../climb-videos/use-own-still';
-import { usePlayerDismissAndWait } from '../create-climb/use-player-dismiss-and-wait';
-import { gymPageHref } from '../gym-page/gym-page-route';
 import { climbLine } from '../video-compare/climb-line';
 import { CompareGetting } from '../video-compare/ComparePage';
 import { useVideoComments } from '../video-comments/use-video-comments';
 import type { CompareMenuAction } from '../video-compare/CompareTopBar';
 import type { TransportSound } from '../video-compare/CompareTransport';
-import type { ReelSource } from '../video-post/use-reel-share';
-import { targetWithoutClimb, videoPostTarget } from '../video-post/video-post-target';
 import type { PageParts } from './FeedPage';
 import { FollowOnVideo } from './FollowOnVideo';
 import type { VideoToWatch } from './open-video';
@@ -30,12 +25,14 @@ import type { VideoNews } from './turns';
 import { useChangeBoard } from './use-change-board';
 import { useChangeLog } from './use-change-log';
 import { useClimbLaterOnVideo } from './use-climb-later-on-video';
-import { useClimbSheet } from './use-climb-sheet';
 import { useCompareVideo } from './use-compare-video';
 import { useDeleteVideo } from './use-delete-video';
+import { useLeaveVideo } from './use-leave-video';
 import { useLikeVideo } from './use-like-video';
+import { useOpenClimb } from './use-open-climb';
 import { useOpenClimbLaterList } from './use-open-climb-later-list';
 import { useOwnWords } from './use-own-words';
+import { useReelFile } from './use-reel-file';
 import { saveVideo, useShareVideoLink } from './use-share-video';
 import { useVideoClimb } from './use-video-climb';
 import { useVideoMenu } from './use-video-menu';
@@ -51,11 +48,6 @@ import type { ReadPlace } from './WatchPlayer';
 import type { StageNotice } from './WatchStage';
 
 const NO_MENU: CompareMenuAction[] = [];
-
-/** A file for Instagram: this phone's own, or a download that goes when this screen does. */
-type ReelFile = Pick<ReelSource, 'pickedUri' | 'kept' | 'edit' | 'clipMs' | 'bytes'> & {
-  release: (handedOver: boolean) => void;
-};
 
 /** What outlives the page of a video, which goes when they are a few videos further. The same object each time. */
 export type SeenVideo = {
@@ -181,58 +173,8 @@ export const PagedVideo = memo(function PagedVideo({
     [get, id],
   );
 
-  const [reel, setReel] = useState<ReelFile | null>(null);
-  const isHandedOver = useRef(false);
-  const markHandedOver = useCallback(() => {
-    isHandedOver.current = true;
-  }, []);
-  useEffect(() => () => reel?.release(isHandedOver.current), [reel]);
-  const closeReel = useCallback(() => setReel(null), []);
-  const shareToReels = useCallback(() => {
-    isHandedOver.current = false;
-    if (post && !isLive) {
-      const { uri, edit, clipMs, bytes, isCut } = post;
-      setReel({ pickedUri: '', kept: { uri, edit, isCut, clipMs }, edit, clipMs, bytes, release: () => {} });
-      return;
-    }
-    const clipMs = (seconds ?? 0) * 1000;
-    void get(id, async ({ uri, bytes, release }) =>
-      setReel({ pickedUri: uri, kept: null, edit: defaultEdit(clipMs), clipMs, bytes, release }),
-    );
-  }, [post, isLive, seconds, get, id]);
-  const target = useMemo(() => {
-    const { boardName, uuid, angle, isMirror } = climb;
-    if (wholeClimb && board) {
-      const difficulty = climb.difficulty ?? wholeClimb.difficulty;
-      return videoPostTarget({ ...wholeClimb, difficulty }, { ...board, angle }, isMirror);
-    }
-    const name = climb.name ?? t('card.climb');
-    return targetWithoutClimb({ boardName, uuid, name, angle, isMirror }, climb.difficulty);
-  }, [climb, wholeClimb, board, t]);
-
-  const dismiss = usePlayerDismissAndWait();
-  /** The player goes first: whatever comes next is under it. */
-  const leaveFor = useCallback(
-    async (then: () => void) => {
-      if ((await dismiss()).status === 'dismissed') {
-        then();
-      }
-    },
-    [dismiss],
-  );
-  const leave = useCallback(
-    (then: () => void) => void leaveFor(() => (leaveClimb ? leaveClimb(then) : then())),
-    [leaveFor, leaveClimb],
-  );
-  const climberId = climber?.id;
-  const openProfile = useMemo(
-    () =>
-      // Without a climb under it, it was opened from that profile.
-      climberId && leaveClimb
-        ? () => leave(() => router.push({ pathname: '/users/[userId]', params: { userId: climberId } }))
-        : null,
-    [climberId, leaveClimb, leave],
-  );
+  const reel = useReelFile({ video, wholeClimb, board, generation, get });
+  const { dismiss, leave, openProfile, openGym } = useLeaveVideo({ leaveClimb, review, climberId: climber?.id });
 
   const name = climber?.displayName?.trim() || t('compare.climber');
   // One of their own that has not reached the server yet does not say whose it is.
@@ -273,7 +215,7 @@ export const PagedVideo = memo(function PagedVideo({
   const menu = useVideoMenu({
     isMine,
     climberName: name,
-    shareToReels: canShareReel ? shareToReels : null,
+    shareToReels: canShareReel ? reel.shareToReels : null,
     save: saveIt,
     shareLink: isSocial ? shareLink : null,
     changeLog,
@@ -289,8 +231,8 @@ export const PagedVideo = memo(function PagedVideo({
   const sound = hasSound(video) ? sharedSound : null;
   const isWorking = isGetting || compare.isGetting || remove.isDeleting || trust.working !== null;
   const isCovered =
-    !useIsFocused() || isWorking || reel !== null || trust.isCovered || boardChange.isOpen || logChange.isOpen;
-  const isBusy = isActive && (isWorking || reel !== null || comments.open !== null);
+    !useIsFocused() || isWorking || reel.step !== null || trust.isCovered || boardChange.isOpen || logChange.isOpen;
+  const isBusy = isActive && (isWorking || reel.step !== null || comments.open !== null);
   useEffect(() => {
     if (isBusy) {
       onBusy(true);
@@ -333,17 +275,7 @@ export const PagedVideo = memo(function PagedVideo({
     areWordsAway,
     onSeeList: seeClimbLater,
   });
-  const climbSheet = useClimbSheet({
-    known,
-    name: climb.name ?? '',
-    line,
-    place: where?.place ?? null,
-    isOverClimb: wholeClimb !== undefined,
-    later: later.inSheet,
-    look,
-    dismiss,
-    onClose,
-  });
+  const openClimb = useOpenClimb({ known, isFromClimb: wholeClimb !== undefined, look, dismiss });
 
   const label = isMine ? t('card.yours') : t('card.by', { name });
   const spot = total === null ? t('pager.number', { number }) : t('pager.position', { number, total });
@@ -365,10 +297,8 @@ export const PagedVideo = memo(function PagedVideo({
   );
 
   const page = () => {
-    if (reel) {
-      return (
-        <ShareReelStep {...reel} target={target} generation={generation} onOpened={markHandedOver} onBack={closeReel} />
-      );
+    if (reel.step) {
+      return <ShareReelStep {...reel.step} />;
     }
     if (isWorking) {
       const bar = { title: climb.name ?? t('card.yours'), subtitle: line, onClose };
@@ -396,14 +326,6 @@ export const PagedVideo = memo(function PagedVideo({
     // What others see of the board only matters while others see the video.
     const note = own ? own.note : (where?.note ?? why);
     const startCompare = canPlay && !review ? compare.start : null;
-    const gym = where?.gym;
-    // An admin is in the middle of a queue of reports, and would lose their place in it.
-    const openGym = () => {
-      if (!gym || review) {
-        return null;
-      }
-      return { name: gym.name, onOpen: () => leave(() => router.push(gymPageHref(gym.uuid))) };
-    };
     const parts: PageParts = {
       label,
       size,
@@ -420,9 +342,9 @@ export const PagedVideo = memo(function PagedVideo({
           climbName={climb.name}
           climbLine={line}
           audience={whoWatches}
-          onOpenClimb={climbSheet.open}
+          onOpenClimb={openClimb}
           place={where?.place ?? null}
-          gym={openGym()}
+          gym={openGym(where?.gym)}
           line={isSaidOnStage ? null : own?.line}
           note={isSaidOnStage ? null : note}
           isWrong={own?.isWrong}
@@ -439,7 +361,7 @@ export const PagedVideo = memo(function PagedVideo({
           comments: comments.button,
           compare: startCompare ? compareButton(startCompare, t) : null,
           climbLater: later.button,
-          climb: known && climbSheet.open ? <RailClimb {...known} onPress={climbSheet.open} /> : null,
+          climb: known && openClimb ? <RailClimb {...known} onPress={openClimb} /> : null,
         },
         menu,
       ),
@@ -471,7 +393,6 @@ export const PagedVideo = memo(function PagedVideo({
       {page()}
       {trust.sheets}
       {comments.sheet}
-      {climbSheet.sheet}
       {logChange.sheet}
       {boardChange.sheet}
     </>

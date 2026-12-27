@@ -16,7 +16,7 @@ type RailClimbProps = VideoClimb & {
 
 /**
  * The climb, lit on its board, at the end of the rail. A screen reader gets the line with its name instead:
- * that opens the same sheet, and one of them is enough.
+ * that opens the climb as well, and one of them is enough.
  */
 export function RailClimb({ climb, board, onPress, onArtDisplayed, onArtError }: RailClimbProps) {
   const boardName = toBoardName(board.boardName);

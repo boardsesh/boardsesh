@@ -154,6 +154,10 @@ describe('the rail', () => {
     fireEvent.click(screen.getByTestId('climb picture'));
     press('Floats Your Boat, V3 · 40°');
     expect(app.done).toEqual(['open the climb', 'open the climb']);
+    expect(app.isFromClimb).toBe(true);
+    expect(screen.getByRole('button', { name: 'Floats Your Boat, V3 · 40°' }).title).toBe(
+      'Closes the video and opens the climb',
+    );
   });
 
   it('has no picture, and the climb is only words, when this phone does not know the climb', async () => {
@@ -161,7 +165,8 @@ describe('the rail', () => {
     await watch(shownRow(row()), {});
     expect(screen.queryByTestId('climb picture')).toBeNull();
     expect(has('Floats Your Boat, V3 · 40°')).toBe(false);
-    expect(screen.getByLabelText('Floats Your Boat, V3 · 40°')).toBeTruthy();
+    expect(screen.getByLabelText('Floats Your Boat, V3 · 40°').title).toBe('');
+    expect(app.isFromClimb).toBe(false);
   });
 
   it('is empty for an admin who checks a report', async () => {

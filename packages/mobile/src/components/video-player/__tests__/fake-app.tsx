@@ -78,9 +78,9 @@ const untouched = () => ({
   isOffline: false,
   reduceMotion: false,
   screenReader: false,
-  /** Whether this phone knows the climb, and the line and place its sheet was opened with. */
+  /** Whether this phone knows the climb, and whether the video was opened from the climb's own drawer. */
   knowsClimb: true,
-  climbSheet: null as { line: string; place: string | null } | null,
+  isFromClimb: null as boolean | null,
   isSignedIn: true,
   /** The likes that were sent, true for one and false to take it back, and how the server answers. */
   votes: [] as boolean[],
@@ -362,7 +362,7 @@ export const modules = {
       <button onClick={onPress}>{accessibilityLabel}</button>
     ),
   },
-  /** The climb of the video. What can be done with it has a test of its own. */
+  /** The climb of the video. Opening it has a test of its own. */
   climb: {
     RailClimb: {
       RailClimb: ({ onPress }: { onPress: () => void }) => <i data-testid="climb picture" onClick={onPress} />,
@@ -370,10 +370,10 @@ export const modules = {
     lookup: {
       useVideoClimb: (_climb: object, _from: object, isWanted: boolean) => (isWanted && app.knowsClimb ? {} : null),
     },
-    sheet: {
-      useClimbSheet: ({ known, line, place }: { known: object | null; line: string; place: string | null }) => {
-        app.climbSheet = { line, place };
-        return { open: known ? () => app.done.push('open the climb') : null, sheet: null };
+    open: {
+      useOpenClimb: ({ known, isFromClimb }: { known: object | null; isFromClimb: boolean }) => {
+        app.isFromClimb = isFromClimb;
+        return known ? () => app.done.push('open the climb') : null;
       },
     },
   },

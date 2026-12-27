@@ -140,6 +140,7 @@ export function VideoNames({
           hitSlop={{ top: spacing[2] + CLIMB_AIR, bottom: gymThere && !audience ? 0 : UP_TO_CLIMB }}
           accessibilityRole="button"
           accessibilityLabel={spokenClimb}
+          accessibilityHint={t('player.openClimbHint')}
           style={styles.climb}
         >
           {climb}
