@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { EndingReading } from '../../../../modules/attempt-storage/src';
-import type { OpenVideo, VideoLink } from '../../../../modules/video-intake/src/library-contract';
+import {
+  VideoLibraryError,
+  type OpenVideo,
+  type VideoLink,
+} from '../../../../modules/video-intake/src/library-contract';
+import { summarizeFinishes } from '../finish-summary';
 import { canMeasureFinishes, measureFinishes, pickFinishBatch } from '../measure-finishes';
 
 const scanner = vi.hoisted(() => ({
@@ -62,7 +67,11 @@ it('keeps unique, trackable picks in order without retaining capture dates or th
     { index: 0, video: { ...one, takenMs: 3923 } },
     { index: 1, reason: 'access' },
   ]);
-  await expect(pickFinishBatch(new AbortController().signal)).resolves.toEqual({ requested: 5, videos: [one, two] });
+  await expect(pickFinishBatch(new AbortController().signal)).resolves.toEqual({
+    requested: 5,
+    videos: [one, two],
+    skipCounts: { access: 1, edit: 1, duplicate: 1 },
+  });
   expect(picker.pick).toHaveBeenCalledWith({ owner: 'finish-timings', limit: 50 });
   expect(photos.link).toHaveBeenCalledWith('job', 'finish-timings');
   expect(picker.release).toHaveBeenCalledWith('job');
@@ -73,7 +82,11 @@ it('ignores the permission selection and asks for a separate batch without savin
   photos.access.mockResolvedValueOnce('unasked');
   photos.ask.mockResolvedValueOnce({ access: 'limited', chosen: [one] });
   photos.link.mockResolvedValueOnce([{ index: 1, video: two }]);
-  await expect(pickFinishBatch(new AbortController().signal)).resolves.toEqual({ requested: 5, videos: [two] });
+  await expect(pickFinishBatch(new AbortController().signal)).resolves.toEqual({
+    requested: 5,
+    videos: [two],
+    skipCounts: { unlinked: 4 },
+  });
   expect(photos.ask).toHaveBeenCalledExactlyOnceWith({ readChosen: false });
 });
 
@@ -129,6 +142,7 @@ it('times local Photos and the actual scanner separately and ignores group label
     status: 'complete',
     requested: 3,
     skipped: 1,
+    skipCounts: { unlinked: 1 },
     elapsedMs: 70,
     batteryDrop: 3,
     samples: [
@@ -202,11 +216,48 @@ it('counts both a withheld crowded ending and a safe replay separately from send
 
 it('skips cloud and incompatible movies without ever passing them to Vision', async () => {
   photos.open
-    .mockImplementationOnce(() => ({ opened: Promise.reject(new Error('cloud')), release }))
+    .mockImplementationOnce(() => ({ opened: Promise.reject(new VideoLibraryError('cloud')), release }))
     .mockImplementationOnce(() => ({ opened: Promise.resolve({ ...movie, durationMs: 44949 }), release }));
-  expect(await run()).toMatchObject({ skipped: 3, status: 'complete', samples: [] });
+  expect(await run()).toMatchObject({
+    skipped: 3,
+    skipCounts: { unlinked: 1, cloud: 1, duration: 1 },
+    status: 'complete',
+    samples: [],
+  });
   expect(scanner.reviewOpenEnding).not.toHaveBeenCalled();
   expect(release).toHaveBeenCalledTimes(2);
+});
+
+it('counts four different skips once each across picking and scanning, then retries only the linked videos', async () => {
+  const { signal } = new AbortController();
+  const items = Array.from({ length: 6 }, (_, index) => ({ index }));
+  picker.pick.mockResolvedValueOnce({ job: 'private', items });
+  photos.link.mockResolvedValueOnce([
+    { index: 0, reason: 'access' },
+    ...items.slice(1).map(({ index }) => ({ index, video: video('private-' + index) })),
+  ]);
+  photos.open
+    .mockImplementationOnce(() => ({ opened: Promise.reject(new Error('cloud file:///private.mov')), release }))
+    .mockImplementationOnce(() => ({ opened: Promise.resolve({ ...movie, durationMs: 45500 }), release }));
+  scanner.reviewOpenEnding.mockResolvedValueOnce({ unreadable: 1 });
+  const selection = await pickFinishBatch(signal);
+  if (!selection || selection === 'access') {
+    throw new Error('Expected a selection');
+  }
+  const measure = () => measureFinishes(selection, 'mixed', signal, progress);
+  const first = await measure();
+  const summary = summarizeFinishes(first);
+  expect(summary).toContain('6 requested · 2 completed calls · 4 skipped · 0 unfinished');
+  expect(summary).toContain(
+    'Skipped · Missing or restricted in Photos × 1 · Could not open video × 1 · Could not confirm length × 1 · Scanner could not read video × 1',
+  );
+  expect(summary).not.toMatch(/private|file:|ph:|Download/);
+  expect(progress.mock.calls).toEqual([[2], [3], [4], [5], [6]]);
+  const second = await measure();
+  expect(second.skipCounts).toEqual({ access: 1 });
+  expect(second.samples).toHaveLength(5);
+  expect(first.skipCounts).toEqual({ access: 1, open: 1, duration: 1, unreadable: 1 });
+  expect(release).toHaveBeenCalledTimes(10);
 });
 
 it('measures the same bounded replay as review when Photos and the movie disagree slightly', async () => {
@@ -234,7 +285,12 @@ it('discards same-length edits during the scan and does not open a revoked pick'
     .mockResolvedValueOnce(here(one.link))
     .mockResolvedValueOnce([{ state: 'here', video: { ...one, version: { ...version, editedAtMs: 32 } } }])
     .mockResolvedValueOnce([{ state: 'access' }]);
-  expect(await run()).toMatchObject({ status: 'complete', skipped: 3, samples: [] });
+  expect(await run()).toMatchObject({
+    status: 'complete',
+    skipped: 3,
+    samples: [],
+    skipCounts: { verification: 1, access: 1, unlinked: 1 },
+  });
   expect(photos.open).toHaveBeenCalledOnce();
   expect(release).toHaveBeenCalledOnce();
 });
@@ -252,7 +308,7 @@ it('cancels an opening immediately and exactly once when leaving', async () => {
   controller.abort();
   expect(release).toHaveBeenCalledOnce();
   waiting.resolve(movie);
-  expect(await pending).toMatchObject({ status: 'stopped', samples: [] });
+  expect(await pending).toMatchObject({ status: 'stopped', samples: [], skipped: 1, skipCounts: { unlinked: 1 } });
   expect(release).toHaveBeenCalledOnce();
   expect(scanner.reserveEnding).not.toHaveBeenCalled();
 });

@@ -266,7 +266,13 @@ it('keeps timing but withholds comparison and reverse on a skipped clip', async 
   phone.pick.mockResolvedValueOnce({ requested: 1, videos: [first] });
   tap('Pick just the sends');
   await screen.findByText('Check marked batch');
-  phone.measure.mockResolvedValueOnce({ ...result, group: 'mixed', samples: [sample], skipped: 1 });
+  phone.measure.mockResolvedValueOnce({
+    ...result,
+    group: 'mixed',
+    samples: [sample],
+    skipped: 1,
+    skipCounts: { duration: 1, 'IMG_private.mov': 2 },
+  });
   tap('Check marked batch');
   await screen.findByText(/No comparison/);
   expect(screen.getByText(/1 skipped/)).toBeTruthy();
@@ -274,6 +280,27 @@ it('keeps timing but withholds comparison and reverse on a skipped clip', async 
   expect(screen.queryByText('Change sends')).toBeNull();
   expect(screen.queryByText(/Recall/)).toBeNull();
   expect(screen.getByText('Check marked batch')).toBeTruthy();
+  expect(phone.copy).not.toHaveBeenCalled();
+  tap('Copy test totals');
+  await screen.findByText(/Copied totals/);
+  const [[copied]] = phone.copy.mock.calls;
+  expect(copied).toContain('Skipped · Could not confirm length × 1');
+  expect(copied).not.toMatch(/IMG|ph:|account-one|Precision/);
+});
+
+it('explains uncheckable picks without blaming permissions or silently changing the selected batch', async () => {
+  await start();
+  phone.pick
+    .mockResolvedValueOnce({ requested: 2, videos: [], skipCounts: { edit: 2 } })
+    .mockResolvedValueOnce({ requested: 2, videos: [first], skipCounts: { access: 1 } });
+  tap('Pick different videos');
+  await screen.findByText(/Edit date unavailable × 2 Previous selection kept/);
+  expect(screen.queryByText(/Allow them in Photos/)).toBeNull();
+  tap('Pick just the sends');
+  await screen.findByText(/Missing or restricted in Photos × 1 Previous selection kept/);
+  expect(screen.getByText('2 of 2 linked')).toBeTruthy();
+  expect(screen.queryByText('Check marked batch')).toBeNull();
+  expect(phone.measure).not.toHaveBeenCalled();
 });
 
 it('keeps results after picker cancellation or failure, but clears them on a new selection', async () => {

@@ -8,6 +8,7 @@ import { PostHogMaskView } from 'posthog-react-native';
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import { readMobileReleaseContext } from '../../lib/release-context';
 import { compareFinishes, markSends } from '../../lib/video-links/finish-accuracy';
+import { describeSkips } from '../../lib/video-links/finish-skips';
 import {
   type FinishGroup,
   type FinishMeasurement,
@@ -92,8 +93,9 @@ export function FinishCheck({ back }: { back: () => void }) {
         setNote(previous.trim());
       } else if (result === 'access') {
         setNote('Allow Photos access in Settings to check local videos.' + previous);
-      } else if (!result.videos.length) {
-        setNote('None of these videos can be checked. Allow them in Photos and try again.' + previous);
+      } else if (!result.videos.length || (sendsFrom && result.requested !== result.videos.length)) {
+        const reasons = describeSkips(result.requested - result.videos.length, result.skipCounts);
+        setNote([reasons ?? 'Could not link every video.', previous.trim()].filter(Boolean).join('\n'));
       } else if (sendsFrom) {
         const marks = markSends(sendsFrom, result);
         if (marks) {

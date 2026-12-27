@@ -78,7 +78,7 @@ describe('local finish review summary', () => {
       'Completed calls only',
       'Total source length 100.5 s',
       'Review priority · 1 possible (top) · 1 check · 1 replay · 1 manual',
-      'Manual can mean no visible release or an unreadable recording.',
+      'Manual means the scan finished without a finish suggestion.',
       '3 preview loops · 2 suggested trims',
       'Endings flagged for multiple people · 1',
       'Native calls · median 1500 ms · p95 1500 ms',
@@ -102,10 +102,21 @@ describe('local finish review summary', () => {
     const summary = run([sample({ openMs: 0 })], { group: 'attempts' });
     expect(summary).toContain('Tester label · attempts · outcomes unverified');
     expect(summary).toContain('1 completed call ·');
-    expect(summary).not.toContain('Manual can mean');
+    expect(summary).not.toContain('Manual means');
     expect(summary).toContain('Native calls · median 1500 ms · p95 1500 ms');
     expect(summary).toContain('Photos opening · median 0 ms · p95 0 ms');
     expect(summary).not.toContain('battery');
+  });
+
+  it('only reports known reasons in a fixed order when their counts agree with skipped videos', () => {
+    const skipCounts = { unreadable: 1, 'ph://private': 45, cloud: 2 };
+    const summary = run([], { requested: 3, skipped: 3, skipCounts });
+    expect(summary).toContain('Skipped · Download needed × 2 · Scanner could not read video × 1');
+    expect(summary).not.toContain('private');
+    for (const cloud of [0, -1, 1, 1.5, Infinity, NaN]) {
+      expect(run([], { requested: 3, skipped: 3, skipCounts: { ...skipCounts, cloud } })).not.toContain('Skipped ·');
+    }
+    expect(run([sample()], { skipCounts })).not.toContain('Skipped ·');
   });
 
   it('uses the average of the middle pair and nearest-rank p95 independently of Photos', () => {
