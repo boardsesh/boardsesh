@@ -164,12 +164,13 @@ function NavRow({ row, colors }: { row: MoreNavRow; colors: RowColors }) {
           secondary-label colour with a trailing gap before the label column —
           the normal Material list-row layout. Omitted when the row has no icon. */}
       {row.icon ? (
+        // Sized by modifier after the padding (as in Button.android.tsx): the
+        // `size` prop lands first, so the gap would come out of the glyph's 22dp.
         <Icon
           source={MORE_ICON_SOURCE[row.icon]}
-          size={22}
           tint={colors.iconTint}
           contentDescription={undefined}
-          modifiers={[padding(0, 0, spacing[3], 0)]}
+          modifiers={[padding(0, 0, spacing[3], 0), size(22, 22)]}
         />
       ) : null}
       {/* M3 puts a setting's current value in the supporting text under its
