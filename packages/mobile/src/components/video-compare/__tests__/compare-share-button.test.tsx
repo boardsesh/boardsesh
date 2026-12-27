@@ -6,6 +6,7 @@ import { comparison } from '../../../lib/video-compare/__tests__/comparison-fixt
 const { app } = vi.hoisted(() => ({
   app: { hasReels: true, instagramUrl: null as string | null, asked: [] as { title: string; message?: string }[] },
 }));
+vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('react-i18next', () => {
   const t = (key: string, values?: { name: string }) => (values ? `${key} ${values.name}` : key);
   return { useTranslation: () => ({ t }) };

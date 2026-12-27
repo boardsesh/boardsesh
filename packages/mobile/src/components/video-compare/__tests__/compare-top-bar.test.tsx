@@ -45,4 +45,10 @@ describe("the bar over a comparison is the sheets' bar", () => {
     render(<CompareTopBar title="Moon Landing" subtitle={null} menu={[]} onClose={vi.fn()} />);
     expect(bars.at(-1)?.trailingAccessory).toBeUndefined();
   });
+
+  it('has Cancel in place of the close while there is something to stop', () => {
+    const onCancel = vi.fn();
+    render(<CompareTopBar title="Moon Landing" subtitle={null} menu={[]} onClose={vi.fn()} onCancel={onCancel} />);
+    expect(bars.at(-1)?.leading).toEqual({ kind: 'cancel', onPress: onCancel });
+  });
 });

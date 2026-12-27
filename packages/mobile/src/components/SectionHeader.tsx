@@ -54,7 +54,7 @@ export function SectionHeader({ title, actionLabel, onActionPress, disclosure }:
       // out letter by letter.
       accessibilityRole={collapsible ? undefined : 'header'}
       accessibilityLabel={collapsible ? undefined : title}
-      style={[caption.style, { fontWeight: headerText.fontWeight }]}
+      style={[caption.style, styles.title, { fontWeight: headerText.fontWeight }]}
     >
       {caption.text}
     </Text>
@@ -103,6 +103,7 @@ export function SectionHeader({ title, actionLabel, onActionPress, disclosure }:
 }
 
 const styles = StyleSheet.create({
+  title: { flexShrink: 1 },
   container: {
     paddingHorizontal: spacing[4],
     paddingTop: spacing[6],
@@ -112,6 +113,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    // At large text the action drops to its own line instead of running into the title.
+    flexWrap: 'wrap',
+    columnGap: spacing[3],
+    rowGap: spacing[1],
   },
   disclosure: {
     flexDirection: 'row',
@@ -119,9 +124,13 @@ const styles = StyleSheet.create({
     gap: spacing[1],
     // Takes the row's spare width so the whole heading toggles, not just the
     // glyphs. Any action ("See all") still keeps its own space on the right.
-    flex: 1,
+    // Not `flex: 1`: a zero basis would never let the action wrap.
+    flexGrow: 1,
+    flexShrink: 1,
   },
   action: {
+    // Trailing also on a line of its own.
+    marginStart: 'auto',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,

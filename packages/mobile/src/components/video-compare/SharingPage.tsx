@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import { announceQueued } from '../../lib/announce-queued';
 import { borderRadius, spacing } from '../../theme/tokens';
-import { Button } from '../Button';
 import { storyColors } from '../story-player/story-palette';
 import { ComparePage } from './ComparePage';
 import type { CompareTopBarProps } from './CompareTopBar';
@@ -24,14 +23,13 @@ type SharingPageProps = Omit<CompareTopBarProps, 'menu' | 'share'> & {
 /** In place of the videos while one is made of them. */
 export function SharingPage({ making, percent, onStanding, onCancel, ...bar }: SharingPageProps) {
   const { t } = useTranslation('video');
-  const { t: common } = useTranslation('common');
   const { plan, words, go } = making;
   // iOS stops the work when the phone locks.
   useKeepAwakeWhile(true, 'compare-share');
   const heading = t('compareShare.making');
   useEffect(() => announceQueued(heading), [heading]);
   return (
-    <ComparePage {...bar} menu={[]}>
+    <ComparePage {...bar} menu={[]} onCancel={onCancel}>
       <View style={styles.card}>
         <CompareText variant="headline" color={storyColors.label} style={styles.words}>
           {heading}
@@ -56,7 +54,6 @@ export function SharingPage({ making, percent, onStanding, onCancel, ...bar }: S
             {t('compare.fadeValue', { percent })}
           </CompareText>
         </View>
-        <Button title={common('actions.cancel')} variant="tonal" over="content" onPress={onCancel} />
       </View>
       <ShareArt key={go} words={words} onStanding={onStanding} />
     </ComparePage>

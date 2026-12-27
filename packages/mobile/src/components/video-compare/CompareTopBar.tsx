@@ -14,6 +14,8 @@ export type CompareTopBarProps = {
   /** The button for sharing, left of the menu. */
   share?: ReactNode;
   onClose: () => void;
+  /** While something is being made: the way out stops that, as "Cancel", in place of the close. */
+  onCancel?: () => void;
 };
 
 export const CompareTopBar = memo(function CompareTopBar({
@@ -22,6 +24,7 @@ export const CompareTopBar = memo(function CompareTopBar({
   menu,
   share,
   onClose,
+  onCancel,
 }: CompareTopBarProps) {
   const { t } = useTranslation('video');
   return (
@@ -30,7 +33,7 @@ export const CompareTopBar = memo(function CompareTopBar({
       subtitle={subtitle ?? undefined}
       // A grade is never cut.
       wrapSubtitle
-      leading={{ kind: 'close', onPress: onClose }}
+      leading={onCancel ? { kind: 'cancel', onPress: onCancel } : { kind: 'close', onPress: onClose }}
       trailingAccessory={
         share || menu.length > 0 ? (
           <>
