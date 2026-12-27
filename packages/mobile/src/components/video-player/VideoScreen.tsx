@@ -1,3 +1,4 @@
+import { useIsFocused } from 'expo-router';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
@@ -23,12 +24,16 @@ export function VideoScreen({ id, onClose: close }: VideoScreenProps) {
     if (isGone) {
       onClose();
     }
-    return () => {
+  }, [isGone, onClose]);
+  // Only when the screen goes: `onClose` changes when it is in front again after a close that did not take it away.
+  useEffect(
+    () => () => {
       if (id !== undefined) {
         dropVideoToWatch(id);
       }
-    };
-  }, [isGone, id, onClose]);
+    },
+    [id],
+  );
   const pager = useRef<PlayerVisit['pager']['current']>(null);
   const visit = useMemo<PlayerVisit>(() => ({ toWatch, pager }), [toWatch]);
   return toWatch ? (
@@ -41,15 +46,28 @@ export function VideoScreen({ id, onClose: close }: VideoScreenProps) {
 /**
  * More than one thing can end the player at the same time: a sign-out takes the library and the account, and a delete
  * can finish after ✕. Only the first closes it, or the screen under the player would go as well.
+ *
+ * Closing goes back from whatever is in front. Under another screen that is the other screen, and the player stays. So
+ * once it is in front again it can be closed again, and with another function, so that what closes it when it has
+ * nothing left to show does so once more.
  */
 function useCloseOnce(close: () => void): () => void {
-  const isClosed = useRef(false);
+  const isFocused = useIsFocused();
+  const isClosing = useRef(false);
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    if (isFocused && isClosing.current) {
+      isClosing.current = false;
+      setRound((before) => before + 1);
+    }
+  }, [isFocused]);
+  // `round` only gives it a new function.
   return useCallback(() => {
-    if (!isClosed.current) {
-      isClosed.current = true;
+    if (!isClosing.current) {
+      isClosing.current = true;
       close();
     }
-  }, [close]);
+  }, [close, round]);
 }
 
 function OpenVideos({
