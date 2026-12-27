@@ -106,6 +106,7 @@ import Vision
         try WideFinishTests.run()
         try LateReachTests.run()
         try AttemptTrimTests.run()
+        try AttemptTurnsTests.run()
         try LongRecordingTests.run()
         try OpeningTrimTests.run()
         try IsolatedReplayTests.run()

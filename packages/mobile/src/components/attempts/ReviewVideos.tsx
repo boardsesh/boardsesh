@@ -68,7 +68,8 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
   };
   const spoken = [titles[place.screen], place.screen === 'play' && reading?.project?.climbName];
   // The screen before the picker says its own title. Null, so that this one is said again after it.
-  useSpokenPlace(review.gate.step ? null : spoken.filter(Boolean).join(', '), focused);
+  const announced = review.splitting ? t('turns.title') : spoken.filter(Boolean).join(', ');
+  useSpokenPlace(review.gate.step ? null : announced, focused);
 
   useEffect(() => {
     if (!focused || hasOwnBar) {
@@ -152,7 +153,7 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
       <PostHogMaskView style={styles.stage}>
         <ReviewBackdrop archive={archive} clip={place.screen === 'saved' ? place.saved.covers[0] : reading?.clip} />
         <ReadableColumn style={[styles.column, { paddingTop: top, paddingBottom: isList ? 0 : bottom }]}>
-          {hasOwnBar ? null : <ReviewTopBar review={review} />}
+          {hasOwnBar || review.splitting ? null : <ReviewTopBar review={review} />}
           {place.screen !== 'choose' ? notice : null}
           <View style={styles.column}>
             {clips.length && place.screen !== 'saved' ? (

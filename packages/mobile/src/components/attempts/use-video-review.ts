@@ -25,6 +25,8 @@ type Watching = {
   isAlone?: boolean;
   /** After Undo trim, play from the start until the user leaves this video. */
   showOriginal?: boolean;
+  /** Discard a draft if the owner or the source changes while it's open. */
+  splitting?: { owner: ReviewIntent['archive']; source: ReviewClip };
 };
 type Place =
   | { screen: 'list' }
@@ -69,10 +71,20 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     (asked.screen === 'choose' && !clips.some((clip) => asked.ids.includes(clip.id)));
   const place = isGone ? list : asked;
   const isAlone = place.screen === 'play' && !!place.isAlone && clips.length === 1;
+  const draft = place.screen === 'play' ? place.splitting : undefined;
+  const splitting =
+    draft?.owner === archive &&
+    clips.some(
+      (clip) =>
+        clip.id === draft.source.id &&
+        clip.version === draft.source.version &&
+        clip.sourceRevision === draft.source.sourceRevision &&
+        !clip.missing,
+    );
   const endings = useEndingScan(
     archive,
     clips,
-    focused && (place.screen === 'list' || isAlone) && !inbox.busy && !isImporting(job),
+    focused && !splitting && (place.screen === 'list' || isAlone) && !inbox.busy && !isImporting(job),
     outcomes,
   );
   const defaults = endings?.defaults ?? outcomes;
@@ -343,6 +355,24 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     changeTrim,
     trimmed: !!preview,
     showList,
+    splitting,
+    findTurns: () => {
+      if (place.screen === 'play' && reading && focused && active() && !isImporting(job) && !endings?.isRunning()) {
+        go({ ...place, splitting: { owner: archive, source: reading.clip } });
+      }
+    },
+    partAdded: (part: ReviewClip) => {
+      if (active() && reading) {
+        const original = reading.clip.id;
+        // The catalog stores the same flag. Cover the interval before its refresh arrives.
+        setClips((current) =>
+          current.map((clip) =>
+            clip.id === original || clip.id === part.id ? { ...clip, needsConfirmation: true } : clip,
+          ),
+        );
+        setLast(undefined);
+      }
+    },
     flip,
     mark,
     choose,
@@ -374,7 +404,9 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
       if (isLocked()) {
         return;
       }
-      if (place.screen === 'choose') {
+      if (place.screen === 'play' && splitting) {
+        go({ ...place, splitting: undefined });
+      } else if (place.screen === 'choose') {
         go(place.from);
       } else if (place.screen === 'play' && !isAlone) {
         go(list);

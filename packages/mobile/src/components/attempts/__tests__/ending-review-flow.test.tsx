@@ -54,11 +54,69 @@ it('forgets the playhead after replacing a Photos link with a movie of the same 
   act(() => result.current.remember(13));
   rerender();
   expect(result.current.initialTime).toBe(13);
+  act(() => result.current.findTurns());
+  expect(result.current.splitting).toBe(true);
   sourceRevision++;
   phone.revision++;
   rerender();
   await waitFor(() => expect(result.current.clips[0]?.sourceRevision).toBe(2));
+  expect(result.current.splitting).toBe(false);
   expect(result.current.initialTime).toBe(0);
+});
+
+it('asks about the original immediately after a split and keeps the copies in review', async () => {
+  const clip = {
+    id: 'original',
+    addedAt: 1,
+    filmedMs: 1,
+    durationMs: 90000,
+    project: null,
+    outcome: null,
+    width: 720,
+    height: 1280,
+    bytes: 1000,
+  };
+  const copy = { ...clip, id: 'part', durationMs: 36000, needsConfirmation: true as const };
+  const suggested = { project: { tickUuid: 'tick', climbUuid: 'route' }, tickAt: 3, wallAt: null };
+  const log = { outcome: 'send', source: 'log' };
+  matches.mockReturnValue({
+    matches: new Map([
+      ['original', { suggested }],
+      ['part', { suggested }],
+    ]),
+    outcomes: new Map([
+      ['original', log],
+      ['part', log],
+    ]),
+    logs: new Map(),
+    sends: [],
+    recent: [],
+    loading: false,
+    since: 1,
+  });
+  const reviewClips = vi.fn(async () => [clip]);
+  const archive = {
+    key: 'owner',
+    current: () => true,
+    uri: () => 'file:///source.mp4',
+    reviewClips,
+  } as unknown as Archive;
+  const { result, rerender } = renderHook(() => useVideoReview({ archive, mode: 'resume' }, true, vi.fn()));
+  await waitFor(() => expect(result.current.isAlone).toBe(true));
+  expect(result.current.count).toBe(1);
+  act(() => result.current.findTurns());
+  expect(result.current.splitting).toBe(true);
+  act(() => result.current.partAdded(copy));
+  expect(result.current.count).toBe(0);
+  const shared = { ...clip, needsConfirmation: true };
+  reviewClips.mockResolvedValue([shared, copy]);
+  phone.revision++;
+  rerender();
+  await waitFor(() => expect(result.current.clips).toHaveLength(2));
+  expect(result.current.splitting).toBe(true);
+  act(() => result.current.showList());
+  expect(result.current.splitting).toBe(false);
+  expect(result.current.count).toBe(0);
 });
 
 it('checks an auto-opened recording only on request and keeps the original after undo', async () => {

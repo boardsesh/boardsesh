@@ -122,6 +122,18 @@ Save pauses while checking. A clip promoted by the second pass always needs a ta
 
 If Vision cannot run during an ending check, the review screen receives a fixed availability flag. Checking stops before counting the interrupted video. Earlier results stay visible. If Vision becomes unavailable during the second pass, the first replay stays under **Check finish** and a logbook send still needs confirmation. **Try again** checks the remaining videos, including the interrupted one unless you already reviewed it yourself. A damaged recording or invalid image stays available for manual review and does not stop the batch.
 
+### Splitting a shared recording on iPhone
+
+Open a video in review and choose **More → Find tries**. On a supported iPhone this checks the full recording for pauses between climbs. It uses the original timeline even if you previewed a trim. For a Photos link the original must be available locally with a verifiable edit. You can stop at any point.
+
+1. Tap **Before the break** and **After the break** to check who was climbing. **Play clip** returns to the whole part.
+2. Tap **Join with next** if a rest interrupted one try. For a missed changeover, pause or drag to where the next try starts and tap **Split here**. Leave at least a second on either side.
+3. Use **Next clip** and **Select clip** to choose what to keep. Changing a boundary clears the selection for the affected clips.
+4. Tap **Add selected clips**. Each selection becomes a private copy with sound. The original stays in review. Stopping leaves completed copies in review. If you retry here, only outstanding selections are copied.
+5. Check the climb and answer **Send** or **Attempt** for each clip you want to save. Logbook times can suggest a climb. The original and copies still need your answer after reopening review. An answer you already gave stays in place.
+
+The phone looks for climbing on either side of a quiet gap with no detected person. It can miss quick swaps or split a rest. It cannot identify climbers or assign clips to other accounts. There is no automatic recording, posting or training upload. [Development checks and limitations](https://github.com/boardsesh/boardsesh-science/blob/267aa745103564f85fe93c5a62984e46cfc0ef60/evidence/beta-video-finish-detection/capture.md) explain the choice to preserve the entire original.
+
 ### Trimming a batch on iPhone
 
 After checking, tap **Use suggested trims** to apply the remaining suggestions together. Each trimmed row shows its new length. Open a video marked **Trim available** and tap **Use trim** to try just that cut. The player loops the selected interval. Tap **Undo trim** in the player to watch the full recording from the beginning. A single recording also has both actions on the list.
@@ -221,6 +233,14 @@ Battery change covers the whole phone and appears only for uninterrupted, fully 
 3. With VoiceOver and TalkBack, confirm the selected recording, choose a mirrored climb, undo a label and save a subset. Check large text and small screens.
 4. Confirm in a test environment that requests for wall history and logbook pages contain no clip metadata. Inspect replay masking and confirm no hosted media transfer on Ascent.
 5. On an iPhone, scan a quick match and a one-handed miss after a two-hand rest. Watch both finishes. Check that any newly prioritised clip still needs an answer and that answering Attempt keeps your chosen trim. Review priority alone must never add a tick or start a post.
+
+### Checking a shared recording on iPhone
+
+1. Use an iPhone build with **Find tries**. Film two climbs with the board empty for at least six seconds between them. Include sound. Import the video, then open **More → Find tries**.
+2. Check **Before the break** and **After the break**. Scrub past the end of the first clip. The preview should stay within that clip. Try **Join with next**, then **Reset splits**.
+3. Choose both clips. Stop while the second is copying. Check that the completed clip stays in review. Retry without leaving the editor and check that the first clip appears only once.
+4. Reopen review. Play the original and both copies. Check the first move, landing and picture orientation. A nearby logged send should leave unanswered clips waiting for your tap. Review playback is muted. Check the audio in the video editor after saving a clip privately.
+5. Try a quick handoff with no empty wall. If there is no suggestion, pause between climbs and tap **Split here**. Select one clip and check that only that copy is added.
 
 ### Checking an opening trim on iPhone
 

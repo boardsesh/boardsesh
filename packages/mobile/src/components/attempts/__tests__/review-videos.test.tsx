@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 import { useEffect, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Archive } from '../../../lib/attempts/use-archive';
@@ -7,6 +7,7 @@ import type { Archive } from '../../../lib/attempts/use-archive';
 const state = vi.hoisted(() => ({
   screen: 'list' as string,
   linked: 0,
+  splitting: false,
   gate: null as { screen: string } | null,
   said: vi.fn(),
   mounted: 0,
@@ -49,7 +50,7 @@ vi.mock('../ImportGate', () => ({ ImportGate: () => <p>gate</p> }));
 vi.mock('../ReviewBackdrop', () => ({ ReviewBackdrop: () => null }));
 vi.mock('../ClimbOfRecordings', () => ({ ClimbOfRecordings: () => <p>choice</p> }));
 vi.mock('../ReviewSaved', () => ({ ReviewSaved: () => <p>saved</p> }));
-vi.mock('../ReviewTopBar', () => ({ ReviewTopBar: () => null }));
+vi.mock('../ReviewTopBar', () => ({ ReviewTopBar: () => <p>review bar</p> }));
 vi.mock('../ReviewWatch', () => ({ ReviewWatch: () => <p>player</p> }));
 vi.mock('../review-text', () => ({ useReviewText: () => ({ whenOf: () => 'when' }) }));
 vi.mock('../ReviewList', () => ({
@@ -82,6 +83,7 @@ vi.mock('../use-video-review', () => ({
         saved: { ids: ['one'], covers: [], linked: state.linked },
       },
       reading: state.screen === 'play' ? reading : undefined,
+      splitting: state.splitting,
       chosen: state.screen === 'choose' ? [reading] : [],
       job: null,
       gate: { step: state.gate },
@@ -93,9 +95,29 @@ vi.mock('../use-video-review', () => ({
 const { ReviewVideos } = await import('../ReviewVideos');
 const screen = () => <ReviewVideos archive={{} as Archive} mode="resume" focused onClose={vi.fn()} />;
 
-afterEach(() => Object.assign(state, { screen: 'list', linked: 0, gate: null, mounted: 0, unmounted: 0 }));
+afterEach(() => {
+  cleanup();
+  Object.assign(state, { screen: 'list', linked: 0, splitting: false, gate: null, mounted: 0, unmounted: 0 });
+});
 
 describe('ReviewVideos', () => {
+  it('restores the player bar after splitting and leaves the climb picker its own bar', () => {
+    state.screen = 'play';
+    const view = render(screen());
+    view.getByText('review bar');
+    state.splitting = true;
+    view.rerender(screen());
+    expect(view.queryByText('review bar')).toBeNull();
+    expect(state.said).toHaveBeenLastCalledWith('turns.title');
+    state.splitting = false;
+    view.rerender(screen());
+    view.getByText('review bar');
+    state.screen = 'choose';
+    view.rerender(screen());
+    view.getByText('choice');
+    expect(view.queryByText('review bar')).toBeNull();
+  });
+
   it('keeps the list where it was while a video or a climb choice is open, out of reach', () => {
     const view = render(screen());
     const layer = () => view.getByText('list').parentElement?.dataset;

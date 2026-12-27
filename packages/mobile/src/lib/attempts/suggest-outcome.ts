@@ -10,7 +10,7 @@ export type OutcomeSuggestion = { outcome: Outcome; source: 'log' | 'model'; con
  */
 export type OutcomePredictor = (clip: ReviewClip) => { outcome: Outcome; confidence: number } | null;
 
-type Take = { id: string; start: number; outcome: Outcome | null };
+type Take = { id: string; start: number; outcome: Outcome | null; needsConfirmation?: true };
 
 /**
  * One log covers every try at a climb, so only one of its recordings can be the send.
@@ -26,6 +26,11 @@ function fromLog(takes: Take[], { at, status }: LoggedTick, filedSend?: number) 
     return suggested;
   }
   const known = filedSend ?? takes.find(({ outcome }) => outcome === 'send')?.start;
+  // A shared recording might belong to another climber. Until the send is
+  // accounted for it cannot turn earlier videos into failed attempts.
+  if (known === undefined && before.some(({ needsConfirmation, outcome }) => needsConfirmation && !outcome)) {
+    return suggested;
+  }
   const send = known ?? before.at(-1)?.start ?? at;
   for (const { id, start } of before) {
     if (start < send && status !== 'flash') {
@@ -54,13 +59,18 @@ export function suggestOutcomes(
   const byLog = new Map<string, Take[]>();
   const judged = new Map<string, OutcomeSuggestion>();
   for (const clip of clips) {
-    const seen = clip.outcome === null ? predict?.(clip) : null;
+    const seen = clip.outcome === null && !clip.needsConfirmation ? predict?.(clip) : null;
     if (seen) {
       judged.set(clip.id, { ...seen, source: 'model' });
     }
     const project = clip.project ?? matches.get(clip.id)?.suggested?.project;
     if (project?.tickUuid && clip.filmedMs !== null) {
-      const take = { id: clip.id, start: clip.filmedMs, outcome: clip.outcome ?? seen?.outcome ?? null };
+      const take = {
+        id: clip.id,
+        start: clip.filmedMs,
+        outcome: clip.outcome ?? seen?.outcome ?? null,
+        needsConfirmation: clip.needsConfirmation,
+      };
       byLog.set(project.tickUuid, [...(byLog.get(project.tickUuid) ?? []), take]);
     }
   }
@@ -75,7 +85,7 @@ export function suggestOutcomes(
   }
   const outcomes = new Map<string, OutcomeSuggestion>();
   for (const clip of clips) {
-    if (clip.outcome !== null) {
+    if (clip.outcome !== null || clip.needsConfirmation) {
       continue;
     }
     const seen = judged.get(clip.id);

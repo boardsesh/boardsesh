@@ -6,6 +6,7 @@ import type { ReviewClip } from '../review';
 import { acceptedReadings, readClips } from '../review-groups';
 import type { Archive } from '../use-archive';
 import { useEndingScan } from '../use-ending-scan';
+import { readTurns } from '../read-ending';
 
 import type { CatalogDb } from '../catalog';
 import { reviewSources } from '../review-sources';
@@ -17,6 +18,7 @@ const native = vi.hoisted(() => ({
   cancelEnding: vi.fn(),
   reviewOpenEnding: vi.fn<() => Promise<EndingReading>>(),
   reviewEnding: vi.fn<() => Promise<EndingReading>>(),
+  reviewTurns: vi.fn<() => Promise<Record<string, number>>>(),
 }));
 vi.mock('react-native', () => ({
   AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },
@@ -81,8 +83,35 @@ function phone() {
     const logs = new Map([[clip.id, { source: 'log', outcome } as const]]);
     return renderHook((items: ReviewClip[]) => useEndingScan(archive, items, true, logs), { initialProps: clips });
   }
-  return { mount, read, row, release, openVideo, current, look, uri };
+  return { mount, read, row, release, openVideo, current, look, uri, archive };
 }
+
+it('drops a completed turn scan stopped during the final Photos version check', async () => {
+  const { archive, read, openVideo, release, look } = phone();
+  const stop = new AbortController();
+  native.reviewTurns.mockResolvedValueOnce({ count: 0, durationMs: clip.durationMs });
+  look.mockImplementationOnce(async () => {
+    stop.abort();
+    return new Set([clip.id]);
+  });
+  expect(await readTurns(archive, read(), stop.signal)).toBeUndefined();
+  expect(openVideo).toHaveBeenCalledWith(clip.id, { network: false, original: true });
+  expect(native.reviewTurns).toHaveBeenCalledWith('reservation', 'account', clip.id, opened.uri);
+  expect(release).toHaveBeenCalledTimes(1);
+});
+
+it('keeps turn timings local to the exact archive movie or current library edit', async () => {
+  const { archive, read, row, release, openVideo } = phone();
+  const { signal } = new AbortController();
+  native.reviewTurns.mockResolvedValue({ count: 0, durationMs: clip.durationMs });
+  expect(await readTurns(archive, clip, signal)).toEqual({ count: 0, durationMs: clip.durationMs });
+  expect(native.reviewTurns).toHaveBeenCalledWith('reservation', 'account', clip.id, null);
+  expect(openVideo).not.toHaveBeenCalled();
+  const linked = read();
+  row.libraryLink = 'replacement';
+  expect(await readTurns(archive, linked, signal)).toBeUndefined();
+  expect(release).toHaveBeenCalledTimes(1);
+});
 
 it.each(['try', 'send'] as const)('requires a choice on a crowded finish despite a logged %s', async (outcome) => {
   const { mount, read, release } = phone();

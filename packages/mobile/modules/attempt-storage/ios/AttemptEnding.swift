@@ -106,6 +106,10 @@ nonisolated enum AttemptEnding {
     bias: -7.899332491446504)
 
   static func review(_ files: AttemptFiles, id: String) async throws -> [String: Double] {
+    try await read(localMovie(files, id: id))
+  }
+
+  static func localMovie(_ files: AttemptFiles, id: String) throws -> URL {
     guard UUID(uuidString: id) != nil else { throw AttemptFailure.permission }
     let url = files.directory.appendingPathComponent(id + ".mp4")
     let metadata = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
@@ -113,10 +117,9 @@ nonisolated enum AttemptEnding {
       throw AttemptFailure.permission
     }
     try Task.checkCancellation()
-    return try await read(url)
+    return url
   }
 
-  // Run on the scanner's detached task. Use the reader available on iOS 16.4.
   private static func read(_ url: URL) async throws -> [String: Double] {
     try await reviewOpened(AVURLAsset(url: url))
   }
@@ -175,9 +178,9 @@ nonisolated enum AttemptEnding {
       return AttemptTrim.Detail(frames: frames, release: release, score: try? model.rank(features))
     }, firstMotion: { opening.firstChange }) {
       try sample(asset, track: track, start: 0, stop: start, fps: 2,
-                 orientation: orientation, optionalScan: true) { image, frame in
+                 orientation: orientation, optionalScan: true, inspectOpening: { image, frame in
         opening.observe(image, frame: frame)
-      }
+      })
     }
   }
 
@@ -292,10 +295,11 @@ nonisolated enum AttemptEnding {
 
   // A required pass returns nil only for a second person. An optional
   // trim pass can also stop for heat and never changes the ending result.
-  private static func sample(
+  static func sample(
     _ asset: AVAsset, track: AVAssetTrack, start: Double, stop: Double, fps: Double,
     orientation: CGImagePropertyOrientation, allowIsolatedPair: Bool = false, optionalScan: Bool = false,
-    inspectOpening: ((CVPixelBuffer, PoseFrame) -> Void)? = nil
+    inspectOpening: ((CVPixelBuffer, PoseFrame) -> Void)? = nil,
+    visitTurn: ((CVPixelBuffer, PoseFrame) throws -> Void)? = nil
   ) throws -> [PoseFrame]? {
     try Task.checkCancellation()
     guard try canSample(ProcessInfo.processInfo.thermalState, optionalScan: optionalScan) else { return nil }
@@ -324,7 +328,7 @@ nonisolated enum AttemptEnding {
       guard time.isFinite, time >= start, time < stop else { continue }
       let slot = floor((time - start) * fps + 1e-8)
       guard slot > lastSlot else { continue }
-      if frames.count.isMultiple(of: 16) {
+      if visitTurn != nil || frames.count.isMultiple(of: 16) {
         guard try canSample(ProcessInfo.processInfo.thermalState, optionalScan: optionalScan, sawPair: sawPair)
         else { return nil }
       }
@@ -333,10 +337,17 @@ nonisolated enum AttemptEnding {
         return try autoreleasepool {
           let pose = try observe(image, at: time, orientation: orientation, request: request)
           inspectOpening?(image, pose)
+          try visitTurn?(image, pose)
           return pose
         }
       }
       guard let frame = observed else { return nil }
+      // A separate import pass uses even crowded frames as evidence the wall
+      // is occupied. Give it only counts for those frames and retain no poses.
+      if visitTurn != nil {
+        lastSlot = slot
+        continue
+      }
       // Only the first ending pass may look beyond a single two-body frame.
       // Reflections and the earlier trim scan still stop on any extra person.
       if frame.people > 1 {
@@ -367,15 +378,30 @@ nonisolated struct OpeningMotion {
     guard !finished else { return }
     // A missing comparison or a person already in view ends the search.
     finished = true
+    guard let grid = Self.grid(image) else { return }
+    if let reference {
+      if Self.moved(from: reference, to: grid) {
+        firstChange = frame.t
+        self.reference = nil
+        return
+      }
+    } else {
+      guard frame.t < 0.25 else { return }
+      reference = grid
+    }
+    finished = frame.people != 0
+  }
+
+  static func grid(_ image: CVPixelBuffer) -> [UInt8]? {
     guard CVPixelBufferGetPixelFormatType(image) == kCVPixelFormatType_32BGRA,
-      CVPixelBufferLockBaseAddress(image, .readOnly) == kCVReturnSuccess else { return }
+      CVPixelBufferLockBaseAddress(image, .readOnly) == kCVReturnSuccess else { return nil }
     defer { CVPixelBufferUnlockBaseAddress(image, .readOnly) }
     let width = CVPixelBufferGetWidth(image)
     let height = CVPixelBufferGetHeight(image)
     let stride = CVPixelBufferGetBytesPerRow(image)
     guard width >= 64, height >= 64, stride >= width * 4,
       let pixels = CVPixelBufferGetBaseAddress(image)?.assumingMemoryBound(to: UInt8.self)
-    else { return }
+    else { return nil }
 
     // Sample in encoded orientation. Rotating the whole grid doesn't change
     // which cells differ. Keep one 4 KiB reference, never the video buffer.
@@ -389,23 +415,18 @@ nonisolated struct OpeningMotion {
         grid.append(UInt8(light / 4))
       }
     }
-    if let reference {
-      var changed = 0
-      var tiles = [UInt8](repeating: 0, count: 256)
-      for cell in grid.indices where abs(Int(grid[cell]) - Int(reference[cell])) > 22 {
-        changed += 1
-        let tile = (cell / 256) * 16 + (cell % 64) / 4
-        tiles[tile] += 1
-        if changed >= 25 || tiles[tile] >= 6 {
-          firstChange = frame.t
-          self.reference = nil
-          return
-        }
-      }
-    } else {
-      guard frame.t < 0.25 else { return }
-      reference = grid
+    return grid
+  }
+
+  static func moved(from reference: [UInt8], to grid: [UInt8]) -> Bool {
+    var changed = 0
+    var tiles = [UInt8](repeating: 0, count: 256)
+    for cell in grid.indices where abs(Int(grid[cell]) - Int(reference[cell])) > 22 {
+      changed += 1
+      let tile = (cell / 256) * 16 + (cell % 64) / 4
+      tiles[tile] += 1
+      if changed >= 25 || tiles[tile] >= 6 { return true }
     }
-    finished = frame.people != 0
+    return false
   }
 }

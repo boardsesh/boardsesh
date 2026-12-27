@@ -28,6 +28,10 @@ type Props = {
   endingLoop?: readonly [number, number];
   trimmed?: boolean;
   onTime: (seconds: number) => void;
+  /** Read the decoder at the instant of a manual split, even during playback. */
+  onControl?: (control?: { pauseAt: () => number }) => void;
+  /** Scrubbing may leave a short cue but must stay inside the part being selected. */
+  turnRange?: readonly [number, number];
   autoPlay: boolean;
   vertical?: boolean;
   onRemove?: () => void;
@@ -121,6 +125,8 @@ function Recording({
   clip,
   active,
   onTime,
+  onControl,
+  turnRange,
   autoPlay,
   endingLoop,
   vertical,
@@ -148,6 +154,17 @@ function Recording({
   }, [archive, lost, recover]);
   const playable = ready && !failed && !lost;
   const available = active && playable;
+  useLayoutEffect(() => {
+    if (!onControl || !available) {
+      return;
+    }
+    const pauseAt = () => {
+      deck.pause();
+      return deck.playhead;
+    };
+    onControl({ pauseAt });
+    return () => onControl(undefined);
+  }, [onControl, available, deck]);
   const firstPlay = useRef(true);
   const resumeAfterScrub = useRef(false);
   const remember = useRef(onTime);
@@ -179,11 +196,11 @@ function Recording({
 
   const grab = useCallback(() => {
     if (endingLoop && view.loop) {
-      deck.send({ type: 'loop', loop: null });
+      deck.send({ type: 'loop', loop: turnRange ?? null });
     }
     resumeAfterScrub.current = deck.expects('a');
     deck.pause();
-  }, [deck, endingLoop, view.loop]);
+  }, [deck, endingLoop, turnRange, view.loop]);
   const release = useCallback(() => {
     savePosition();
     if (resumeAfterScrub.current && archive.current() && AppState.currentState === 'active') {
@@ -244,7 +261,7 @@ function Recording({
             />
           ) : null}
         </View>
-        {endingLoop ? (
+        {endingLoop && !turnRange ? (
           <TransportButton
             icon="repeat"
             label={t('compare.loop')}
