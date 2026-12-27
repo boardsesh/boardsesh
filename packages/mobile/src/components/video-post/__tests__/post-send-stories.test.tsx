@@ -48,6 +48,9 @@ import { buildStoryRegistry } from '../../../dev/stories/registry-core';
 import crop from '../Crop.stories';
 import post from '../PostSend.stories';
 import { CropView } from '../CropView';
+import { LogAndBoardRow, type LogAndBoardRowProps } from '../LogAndBoardRow';
+import { CLIMB_LOGS } from '../../../dev/fixtures/climb-logs';
+import { HOME_WALL } from '../../../dev/fixtures/videos';
 
 const registry = buildStoryRegistry([
   { path: 'video-post/Crop.stories.tsx', module: crop },
@@ -74,6 +77,32 @@ describe('the mock-ups of Post and Crop', () => {
     expect(document.body.textContent).toContain(words);
     expect(onReady).toHaveBeenCalled();
     expect(onError).not.toHaveBeenCalled();
+  });
+});
+
+describe('the log and the board in one row', () => {
+  const spoken = (board: LogAndBoardRowProps['board']) => {
+    render(
+      <LogAndBoardRow
+        on={{ kind: 'log', log: CLIMB_LOGS[0] }}
+        audience="Everyone can watch"
+        board={board}
+        onPress={() => {}}
+      />,
+    );
+    return screen.getByTestId('post-place').getAttribute('aria-label') ?? '';
+  };
+
+  it('says only the log and the time when no board has the climb', () => {
+    const words = spoken(null);
+    expect(words).toMatch(/^Sent in 4 · 40° · Everyone can watch, /);
+    expect(words).not.toContain('board');
+    expect(words.trimEnd()).not.toMatch(/·$/);
+  });
+
+  it('says when nobody can tell yet who sees the name of the board', () => {
+    const board = { ...HOME_WALL, seenBy: null };
+    expect(spoken({ board, boardName: 'kilter' })).toContain('Garage 40 · Shows on your video if its gym is public');
   });
 });
 
