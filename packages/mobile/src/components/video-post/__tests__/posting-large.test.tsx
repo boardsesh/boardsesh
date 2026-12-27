@@ -82,10 +82,11 @@ const edit = {
 };
 const settled = () => act(async () => {});
 
-async function open(bytes = 513 * MB, lender?: VideoDraft['lender'], archive?: VideoDraft['archive']) {
+const UPRIGHT = { width: 1728, height: 3072 };
+async function open(bytes = 513 * MB, lender?: VideoDraft['lender'], archive?: VideoDraft['archive'], size = UPRIGHT) {
   const draft = {
     target: { climb: { uuid: 'abc', angle: 40, isMirror: false } },
-    video: { uri: 'picked.mov', seconds: 60, width: 1728, height: 3072 },
+    video: { uri: 'picked.mov', seconds: 60, ...size },
     bytes,
     lender,
     archive,
@@ -313,6 +314,19 @@ describe('over Wi-Fi', () => {
   it('makes a copy of one that is too large to go up, with more room than on mobile data', async () => {
     await open(300 * MB);
     expect(cut().request).toMatchObject({ sourceUri: 'picked.mov', maxBytes: 200_000_000 });
+  });
+
+  it('makes a copy of one in 8K, which the server would refuse', async () => {
+    await open(150 * MB, undefined, undefined, { width: 4320, height: 7680 });
+    expect(cut().request).toMatchObject({ sourceUri: 'picked.mov', maxBytes: 200_000_000 });
+    await act(async () => cut().done());
+    expect(phone.posts).toMatchObject([{ uri: 'copy-1.mp4', isCut: true }]);
+  });
+
+  it('sends one in 4K as it was picked', async () => {
+    await open(150 * MB, undefined, undefined, { width: 2160, height: 3840 });
+    expect(phone.cuts).toEqual([]);
+    expect(phone.posts).toMatchObject([{ uri: 'picked.mov', isCut: false }]);
   });
 
   it('goes by the connection at the tap on Post, and no later one', async () => {

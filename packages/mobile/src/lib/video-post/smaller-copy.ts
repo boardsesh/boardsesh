@@ -19,6 +19,15 @@ export const COPY_MAX_BYTES = 45_000_000;
 /** What a copy may weigh that goes up over Wi-Fi. Instagram never gets one over `COPY_MAX_BYTES`. */
 export const COPY_MAX_BYTES_WIFI = 200_000_000;
 
+/** The largest picture the server takes: the same numbers as in `infra/video/encoder/source.py`. */
+const MAX_EDGE = 4096;
+const MAX_PIXELS = 4096 * 2160;
+type Picture = { width: number; height: number };
+/** Such as one in 8K. One without a size is not too large, as far as we know. */
+const isPictureTooLarge = (picture: Picture | undefined) =>
+  picture !== undefined &&
+  (Math.max(picture.width, picture.height) > MAX_EDGE || picture.width * picture.height > MAX_PIXELS);
+
 // Encoders can shift the last frame. Compare whole microseconds so a 100 ms
 // difference survives rounding from the native API's fractional seconds.
 export const matchesCutLength = (actualMs: number, expectedMs: number) =>
@@ -39,6 +48,8 @@ export type PickedClip = ClipToPost & {
   frame?: VideoFrame | null;
   /** What the connection was when they tapped Post. Not known counts as mobile data. */
   isMetered?: boolean;
+  /** Its size as it was filmed. Left out when it is not known. */
+  picture?: Picture;
 };
 export type ClipToSend = ClipToPost & {
   /** This phone made the file: only what is kept is in it, and no sound when the climber turned that off. */
@@ -69,17 +80,18 @@ export class NoSmallerCopy extends Error {
 
 /**
  * Whether a picked video gets a smaller copy because of its size. On Wi-Fi only one that is too large to go up
- * itself. The phone may have a build that can't make one.
+ * itself, or whose picture the server would refuse. The phone may have a build that can't make one.
  */
-export const needsSmallerCopy = (bytes: number, canCut: boolean, isMetered = true) =>
-  canCut && bytes > (isMetered ? COPY_OVER_BYTES : MAX_BYTES);
+export const needsSmallerCopy = (bytes: number, canCut: boolean, isMetered = true, picture?: Picture) =>
+  canCut && (isMetered ? bytes > COPY_OVER_BYTES : bytes > MAX_BYTES || isPictureTooLarge(picture));
 
 /**
  * The file to send for a large video, with the edit that fits it: a smaller copy of what is kept, or the
  * picked video when there is no such copy and it is small enough itself. Null when it was stopped. Rejects
  * with a `NoSmallerCopy` when there is nothing to send. No copy is left behind in any of these.
  *
- * With a `frame` it is the crop that goes up, also when that file is the larger one, or nothing at all.
+ * With a `frame` it is the crop that goes up, also when that file is the larger one, or nothing at all. The same
+ * goes over Wi-Fi for a picture that the server would refuse.
  */
 export async function makeSmallerCopy(
   clip: PickedClip,
@@ -92,7 +104,7 @@ export async function makeSmallerCopy(
   const { isMetered = true } = clip;
   const { trim, muted } = clip.edit;
   const frame = clip.frame ?? undefined;
-  const mustCut = clip.requireCut || frame !== undefined;
+  const mustCut = clip.requireCut || frame !== undefined || (!isMetered && isPictureTooLarge(clip.picture));
   const request = {
     sourceUri: clip.uri,
     startSeconds: trim.startMs / 1000,
@@ -114,8 +126,8 @@ export async function makeSmallerCopy(
   const attempt = await cutAgainWhenBack(request, { signal, onProgress }, { cut: timed, app: io.app });
 
   const { copy } = attempt;
-  // A crop of a small video says nothing about large ones.
-  const isCounted = !clip.requireCut && (!frame || clip.bytes > COPY_OVER_BYTES);
+  // A small video that is cut for another reason says nothing about large ones.
+  const isCounted = !clip.requireCut && (!mustCut || clip.bytes > COPY_OVER_BYTES);
   const count = (outcome: 'made' | 'kept-original' | 'failed' | 'stopped') =>
     isCounted &&
     io.count({ outcome, fromBytes: clip.bytes, toBytes: copy?.bytes ?? null, clipMs: trimLength(clip.edit), tookMs });

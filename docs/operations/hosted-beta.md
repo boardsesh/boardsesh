@@ -716,7 +716,7 @@ of it.
 
 | | Mobile data, or not known | Wi-Fi |
 |---|---|---|
-| A copy of a video that isn't cropped | Over 100 MiB | Over 250 MiB |
+| A copy of a video that isn't cropped | Over 100 MiB | Over 250 MiB, or a picture that the server refuses as `too_large`, such as 8K |
 | A copy of a cropped one, or one from the private library | Always | Always |
 | What the copy may weigh | About 45 MB (`COPY_MAX_BYTES`) | About 200 MB (`COPY_MAX_BYTES_WIFI`) |
 
@@ -725,7 +725,8 @@ of it.
   comes as for any other video.
 - **When.** Only a build with the `VideoCut` module makes copies. Such a build takes a video of any size from the
   picker. A build without it still refuses one over 250 MiB, and says to trim it in Photos. Below 100 MiB sending the
-  video over mobile data is quicker than waiting for a copy.
+  video over mobile data is quicker than waiting for a copy. Over Wi-Fi a picture that is too large for the server never
+  goes up itself: when its copy fails, nothing is posted.
 - **How large.** 45 MB is under the 50 MiB from which the climber is asked about mobile data. It is also the limit of
   every copy for Instagram, whatever went up, because Meta asks for less than 50 MB on an iPhone. The phone gives up
   detail for the limit, never length. 45 MB costs

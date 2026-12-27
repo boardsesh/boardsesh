@@ -84,6 +84,7 @@ export function usePosting(
         requireCut: !!archive,
         frame,
         isMetered,
+        picture: video,
       };
       const send = async ({ uri: sentUri, edit: sentEdit, clipMs, isCut }: Omit<ClipToSend, 'release'>) => {
         const checkOwner = () => {
@@ -130,8 +131,7 @@ export function usePosting(
           copy?.release();
         }
       };
-      const sending =
-        archive || frame || isCopiedSmaller(bytes, isMetered) ? sendSmaller() : send({ ...picked, isCut: false });
+      const sending = archive || frame || isCopiedSmaller(picked) ? sendSmaller() : send({ ...picked, isCut: false });
       flight.current = sending.then(
         (posted) => {
           // Null for a copy that was stopped. The page may be posting again by now.
