@@ -46,6 +46,11 @@ vi.mock('posthog-react-native', () => ({
     return <div data-testid="masked">{children}</div>;
   },
 }));
+// No build can share yet, and what it takes then has its own tests.
+vi.mock('../CompareShareButton', () => ({ CompareShareButton: () => null }));
+vi.mock('../use-share-comparison', () => ({ useShareComparison: () => ({ making: null }) }));
+vi.mock('../../../../modules/video-cut/src/pair', () => ({ isPairExportAvailable: () => false }));
+vi.mock('../SharingPage', () => ({ SharingPage: () => null }));
 vi.mock('../../../lib/attempts/use-archive', () => {
   const openVideo = (id: string) => ({
     opened: Promise.resolve({ uri: 'file:///' + id }),

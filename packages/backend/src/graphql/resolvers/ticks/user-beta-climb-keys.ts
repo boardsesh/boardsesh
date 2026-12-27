@@ -1,7 +1,7 @@
 import { and, eq, inArray, or } from 'drizzle-orm';
 import * as dbSchema from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
-import { extractInstagramHandle } from '../beta-videos/queries';
+import { extractInstagramHandle } from '@boardsesh/shared-schema';
 import { betaPrivacyCondition } from '../shared/beta-privacy';
 
 /**

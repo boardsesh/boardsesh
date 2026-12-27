@@ -1,0 +1,112 @@
+import { useCallback, useRef, type ReactNode } from 'react';
+import { StyleSheet, View, type ViewInstance } from 'react-native';
+import { SIDES } from '@boardsesh/video-compare';
+import { textStyles } from '../../theme/typography';
+import { Text } from '../Text';
+import { ClimbName, GradeLine } from '../video-editor/StickerWords';
+import { CANVAS, MARK, SPLIT_STAGE, type ExportWords } from './export-plan';
+import type { StandingPictures } from './make-shared-video';
+
+// Drawn at half the size of the finished video. The phone's own text size stays out of it: this is a picture, so it
+// also takes one type scale for both platforms, and not the theme's.
+const HALF = 0.5;
+const WHITE = '#FFFFFF';
+const SHADOW = {
+  textShadowColor: 'rgba(0, 0, 0, 0.6)',
+  textShadowOffset: { width: 0, height: 1 },
+  textShadowRadius: 4,
+};
+
+type ShareArtProps = {
+  words: ExportWords;
+  /** Both pictures can be taken now. */
+  onStanding: (pictures: StandingPictures) => void;
+};
+
+/** The words and the mark of a shared comparison, beside the screen, to take pictures of. */
+export function ShareArt({ words, onStanding }: ShareArtProps) {
+  const wordsView = useRef<ViewInstance | null>(null);
+  const markView = useRef<ViewInstance | null>(null);
+  const laid = useRef(0);
+  const onLayout = useCallback(() => {
+    laid.current += 1;
+    if (laid.current === 2) {
+      onStanding({ words: wordsView, mark: markView });
+    }
+  }, [onStanding]);
+  const { mode, title, subtitle, names, isStacked, handle } = words;
+  const isSplit = mode === 'split';
+  return (
+    <View
+      style={styles.beside}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <View ref={wordsView} collapsable={false} onLayout={onLayout} style={styles.canvas}>
+        <View style={isSplit ? styles.above : styles.over}>
+          <ClimbName name={title} style={[styles.title, isSplit ? null : SHADOW]} />
+          <GradeLine line={subtitle} style={[styles.line, isSplit ? null : SHADOW]} />
+        </View>
+        {isSplit ? (
+          <View style={[styles.below, isStacked ? styles.stacked : null]}>
+            {SIDES.map((side) => (
+              <Name key={side} isAlone={isStacked}>
+                {names[side]}
+              </Name>
+            ))}
+          </View>
+        ) : null}
+      </View>
+      <View
+        ref={markView}
+        collapsable={false}
+        onLayout={onLayout}
+        style={[styles.mark, { height: (handle ? MARK.withHandle : MARK.height) * HALF }]}
+      >
+        <Line style={styles.wordmark}>Boardsesh</Line>
+        {handle ? <Line style={styles.handle}>{`@${handle}`}</Line> : null}
+      </View>
+    </View>
+  );
+}
+
+const Line = ({ children, style }: { children: string; style: typeof styles.handle | typeof styles.wordmark }) => (
+  <Text
+    allowFontScaling={false}
+    numberOfLines={1}
+    adjustsFontSizeToFit
+    minimumFontScale={0.4}
+    color={WHITE}
+    style={[SHADOW, style]}
+  >
+    {children}
+  </Text>
+);
+
+const Name = ({ children, isAlone }: { children: ReactNode; isAlone: boolean }) => (
+  <Text allowFontScaling={false} numberOfLines={1} color={WHITE} style={[styles.name, isAlone ? null : styles.half]}>
+    {children}
+  </Text>
+);
+
+const TOP = SPLIT_STAGE.top * HALF;
+const BOTTOM = (SPLIT_STAGE.top + SPLIT_STAGE.height) * HALF;
+
+const styles = StyleSheet.create({
+  beside: { position: 'absolute', left: -10_000, top: 0 },
+  canvas: { width: CANVAS.width * HALF, height: CANVAS.height * HALF },
+  above: { height: TOP, justifyContent: 'flex-end', gap: 2, paddingHorizontal: 24, paddingBottom: 14 },
+  /** Below what Reels draws at the top. */
+  over: { position: 'absolute', left: 0, right: 0, top: CANVAS.height * HALF * 0.13, gap: 2, paddingHorizontal: 24 },
+  title: { ...textStyles.title1, fontWeight: '700', textAlign: 'center' },
+  line: { ...textStyles.title3, fontWeight: '600', textAlign: 'center' },
+  below: { position: 'absolute', left: 0, right: 0, top: BOTTOM, paddingTop: 14, flexDirection: 'row' },
+  stacked: { flexDirection: 'column', gap: 4 },
+  name: { ...textStyles.headline, fontWeight: '600', textAlign: 'center', paddingHorizontal: 12 },
+  half: { flex: 1 },
+  /** Faint enough to climb behind. */
+  mark: { width: MARK.width * HALF, marginTop: 8, opacity: 0.5, justifyContent: 'center' },
+  wordmark: { ...textStyles.title3, lineHeight: 22, fontWeight: '800', letterSpacing: -0.8, textAlign: 'center' },
+  handle: { ...textStyles.caption1, lineHeight: 14, fontWeight: '600', textAlign: 'center' },
+});

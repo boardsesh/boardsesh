@@ -16,10 +16,12 @@ import {
   deleteComparison,
   discardVideo,
   dropOldVideos,
+  keepSharedVideo,
   KEPT_WITH_VIDEOS,
   listComparisons,
   onComparisonsChange,
   readComparison,
+  sharedVideoUri,
   updateComparison,
   videoUri,
 } from '../comparison-store';
@@ -236,5 +238,62 @@ describe('comparisons on this phone', () => {
     const { videos } = await saving;
     expect(videoUri(videos.a)).not.toBeNull();
     expect(videoUri(videos.b)).not.toBeNull();
+  });
+});
+
+describe('the video that a comparison became', () => {
+  /** The phone writes it somewhere else in the cache. */
+  function shared(id: string, look: string) {
+    files.add('cache/video-cut/made.mp4');
+    return keepSharedVideo(id, look, 'cache/video-cut/made.mp4');
+  }
+
+  it('is there again while the comparison looks the same, and takes the place of an earlier one', async () => {
+    const saved = await kept('one', 1);
+    const first = shared('one', 'aa11');
+    expect(sharedVideoUri('one', 'aa11')).toBe(first);
+    expect(sharedVideoUri('one', 'bb22')).toBeNull();
+    expect(sharedVideoUri('two', 'aa11')).toBeNull();
+    const second = shared('one', 'bb22');
+    expect(files.has(first)).toBe(false);
+    expect(files.has(second)).toBe(true);
+    expect(comparedVideosSize([saved])).toBe(3000);
+  });
+
+  it('goes with its comparison, and leaves those of others', async () => {
+    const saved = await kept('one', 1);
+    await kept('two', 2);
+    const mine = shared('one', 'aa11');
+    const other = shared('two', 'aa11');
+    await deleteComparison(saved);
+    expect(files.has(mine)).toBe(false);
+    expect(files.has(other)).toBe(true);
+  });
+
+  it('stays as long as the copies of its comparison do', async () => {
+    const uris = [];
+    for (let index = 0; index <= KEPT_WITH_VIDEOS; index += 1) {
+      await kept(`pair-${index}`, index);
+      uris.push(shared(`pair-${index}`, 'aa11'));
+    }
+    const nobodys = shared('gone', 'aa11');
+    await dropOldVideos();
+    const [oldest, ...recent] = uris;
+    expect(files.has(oldest)).toBe(false);
+    expect(files.has(nobodys)).toBe(false);
+    expect(recent.every((uri) => files.has(uri))).toBe(true);
+  });
+
+  it('goes at a sign-out, but not when its own climber stays', async () => {
+    await kept('one', 1);
+    const uri = shared('one', 'aa11');
+    clearComparisons('me');
+    const heard = vi.fn();
+    const stop = onComparisonsChange(heard);
+    await vi.waitFor(() => expect(heard).toHaveBeenCalled());
+    expect(files.has(uri)).toBe(true);
+    clearComparisons('someone-else');
+    await vi.waitFor(() => expect(files.has(uri)).toBe(false));
+    stop();
   });
 });

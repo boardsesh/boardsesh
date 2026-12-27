@@ -202,7 +202,8 @@ export function isVideoZoomAvailable(): boolean {
   return isVideoEditAvailable() && typeof nativeModule?.zoomTo === 'function';
 }
 
-function toVideoCutError(failure: unknown, otherwise: VideoCutErrorCode = 'ERR_CUT'): VideoCutError {
+/** What the native side rejected with, as an error of ours. */
+export function toVideoCutError(failure: unknown, otherwise: VideoCutErrorCode = 'ERR_CUT'): VideoCutError {
   const { code, message } = (failure ?? {}) as { code?: unknown; message?: unknown };
   return new VideoCutError(
     NATIVE_CODES.find((known) => known === code) ?? otherwise,

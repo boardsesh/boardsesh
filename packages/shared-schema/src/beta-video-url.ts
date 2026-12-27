@@ -51,6 +51,15 @@ export function isBetaVideoUrl(url: string): boolean {
   return isInstagramUrl(url) || isInstagramShareUrl(url) || isTikTokUrl(url);
 }
 
+/**
+ * The handle in a climber's Instagram profile link (`userProfiles.instagramUrl`), without its @. Null for
+ * anything that doesn't look like an instagram.com profile.
+ */
+export function extractInstagramHandle(profileUrl: string | null): string | null {
+  const match = profileUrl?.trim().match(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\/([A-Za-z0-9._]+)\/?/i);
+  return match ? match[1] : null;
+}
+
 export function getInstagramMediaId(url: string): string | null {
   const match = url.match(INSTAGRAM_URL_REGEX);
   return match?.[1] ?? null;

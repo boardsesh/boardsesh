@@ -34,3 +34,12 @@ export {
   type PlaybackStep,
   type PlayerCommand,
 } from './playback';
+export {
+  exportKeyframes,
+  exportSegments,
+  isTooLongToExport,
+  LONGEST_EXPORT_SECONDS,
+  type ExportKeyframe,
+  type ExportSegment,
+} from './export-segments';
+export { WATERMARK_STAY_SECONDS, watermarkStays, type FrameRect, type WatermarkStay } from './watermark';

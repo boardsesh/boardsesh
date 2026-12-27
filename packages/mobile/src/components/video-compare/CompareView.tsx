@@ -1,18 +1,23 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COMPARE_EVENTS } from '@boardsesh/analytics';
 import { mirrorGhosts, SIDES, type Side } from '@boardsesh/video-compare';
+import { canSaveVideo, isPairExportAvailable } from '../../../modules/video-cut/src/pair';
 import { track } from '../../lib/analytics';
 import type { ComparedVideo } from '../../lib/video-compare/comparison';
 import { spacing } from '../../theme/tokens';
 import { storyColors } from '../story-player/story-palette';
 import { CompareAlone } from './CompareAlone';
 import { FROM_THE_START, type Opening } from './compare-deck';
-import { CompareTogether, type CompareBodyProps } from './CompareTogether';
+import { CompareShareButton } from './CompareShareButton';
+import { CompareTogether, type CompareBodyProps, type ShownPair } from './CompareTogether';
 import { CompareTopBar, type CompareMenuAction } from './CompareTopBar';
 import type { PlaceAlone } from './OneClimber';
+import { SharingPage } from './SharingPage';
+import { useShareComparison } from './use-share-comparison';
 
 export type CompareViewProps = Omit<CompareBodyProps, 'bar'> & {
   title: string;
@@ -29,6 +34,9 @@ export type CompareViewProps = Omit<CompareBodyProps, 'bar'> & {
    */
   inPlaceOfVideos?: ReactNode;
 };
+
+/** How strongly a ghost shows at first. */
+const HALF = 0.5;
 
 /** Mirrors the crop as well, so whoever was in the frame stays in it. */
 const flip = ({ flipped, crop, ...video }: ComparedVideo): ComparedVideo => ({
@@ -63,7 +71,11 @@ export function CompareView({
     place.current = at;
     setVisit((last) => last + 1);
   }, []);
-  const { comparison, names, onChange } = body;
+  const { comparison, sources, names, onChange } = body;
+  // Kept here, because the players are gone while a video is made of what they showed.
+  const fade = useSharedValue(HALF);
+  const shown = useRef<ShownPair | null>(null);
+  const sharing = useShareComparison({ comparison, sources, names, title, subtitle, shown, fade });
   const { moves, other, videos } = comparison;
   const menu = useMemo<CompareMenuAction[]>(() => {
     const flipLabel = (side: Side) => {
@@ -84,9 +96,39 @@ export function CompareView({
     }));
     return [...flips, ...actions];
   }, [t, names, other, videos, moves, onChange, actions]);
-  const bar = <CompareTopBar title={title} subtitle={subtitle} menu={menu} onClose={onClose} />;
+  const { making, pick } = sharing;
+  const share = useCallback<ComponentProps<typeof CompareShareButton>['onPick']>(
+    (destination, handle) => void pick(destination, handle),
+    [pick],
+  );
+  const bar = (
+    <CompareTopBar
+      title={title}
+      subtitle={subtitle}
+      menu={menu}
+      share={
+        isPairExportAvailable() && !oneAtATime ? (
+          <CompareShareButton comparison={comparison} canSave={canSaveVideo()} onPick={share} />
+        ) : undefined
+      }
+      onClose={onClose}
+    />
+  );
   if (inPlaceOfVideos) {
     return inPlaceOfVideos;
+  }
+  if (making) {
+    return (
+      <SharingPage
+        title={title}
+        subtitle={subtitle}
+        making={making}
+        percent={sharing.percent}
+        onStanding={sharing.onStanding}
+        onCancel={sharing.stop}
+        onClose={onClose}
+      />
+    );
   }
   return (
     <View style={[styles.page, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, spacing[2]) }]}>
@@ -101,6 +143,8 @@ export function CompareView({
           onFailed={fallBack}
           onLost={reopen}
           opensLiningUp={opensLiningUp}
+          fade={fade}
+          shown={shown}
         />
       )}
     </View>
