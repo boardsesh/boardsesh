@@ -34,6 +34,8 @@ import { useStickerNames } from './use-sticker-names';
 
 /** What the first row under the video holds: the stickers to pick from, or buttons for the chosen one. */
 export type StickerRow = 'pick' | 'emoji' | 'tries' | 'adjust' | 'length';
+/** The ones that are on a video once at most, and need nothing more than a tap. */
+export type PickedKind = 'board' | 'nameGrade' | 'flash' | 'send' | 'attempts';
 /** What the climber sent it in when the logbook doesn't say. The buttons beside it are one tap away. */
 const LIKELY_TRIES = 2;
 const NO_WORDS: { text: string; look: TextLook } = { text: '', look: 'white' };
@@ -235,7 +237,7 @@ export function useEditorTools({ editor, playback, aspect, tabs, tries, opensOn 
     openRow: setRow,
     stageActions,
     /** Puts one on the video, or goes to the one that is there. */
-    pick: (kind: 'board' | 'nameGrade' | 'flash' | 'send' | 'attempts') => {
+    pick: (kind: PickedKind) => {
       const there = stickersOf(read()).find((sticker) => sticker.kind === kind);
       if (there) {
         choose(there.id);

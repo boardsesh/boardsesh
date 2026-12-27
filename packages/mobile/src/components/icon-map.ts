@@ -98,6 +98,7 @@ export const iconMap = {
   trophy: { ios: 'trophy', android: 'trophy-outline' },
   link: { ios: 'link', android: 'link-variant' },
   scissors: { ios: 'scissors', android: 'content-cut' },
+  crop: { ios: 'crop', android: 'crop' },
   github: { ios: 'chevron.left.forwardslash.chevron.right', android: 'github' },
   upload: { ios: 'arrow.up.to.line', android: 'upload-outline' },
   delete: { ios: 'trash', android: 'delete-outline' },

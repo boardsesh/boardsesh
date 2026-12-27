@@ -1121,5 +1121,39 @@
     "failed": "Die Kopie hat nicht geklappt. Prüfe deine Verbindung und den freien Speicher und versuch es noch mal.",
     "changed": "Dieses Video hat sich beim Kopieren in deinen Fotos geändert. Versuch es noch mal.",
     "removeFailed": "Die Kopie lässt sich nicht entfernen. Prüfe, ob das Video noch in deinen Fotos ist."
+  },
+  "yours": {
+    "title": "Deine Videos",
+    "toSort": "Zu sortieren · {{number}}",
+    "all": "Alle",
+    "sends": "Getoppt",
+    "attempts": "Versuche",
+    "select": "Auswählen",
+    "film": "Filmen",
+    "notLogged": "Fehlt in deinem Routenbuch",
+    "post": "{{number}} posten",
+    "staysPrivate_one": "{{count}} Versuch bleibt privat",
+    "staysPrivate_other": "{{count}} Versuche bleiben privat",
+    "isPosted_one": "{{count}} ist schon gepostet",
+    "isPosted_other": "{{count}} sind schon gepostet",
+    "add": "Hinzufügen",
+    "share": "Teilen",
+    "shareInstagram": "Auf Instagram teilen",
+    "trimCrop": "Kürzen und zuschneiden",
+    "change": "Boulder oder Eintrag ändern",
+    "markSend": "Als getoppt markieren",
+    "markAttempt": "Als Versuch markieren",
+    "options": "Optionen für {{name}}",
+    "step": "{{index}} von {{total}}",
+    "next": "Weiter",
+    "leaveOut": "Dieses auslassen",
+    "empty": "Noch keine Videos",
+    "emptyBody": "Film einen Versuch oder importier ein paar. Nur du siehst sie, bis du eins postest."
+  },
+  "crop": {
+    "title": "Zuschneiden",
+    "hint": "Ziehen zum Verschieben, zwei Finger zum Zoomen",
+    "closer": "Vergrößern",
+    "wider": "Verkleinern"
   }
 }

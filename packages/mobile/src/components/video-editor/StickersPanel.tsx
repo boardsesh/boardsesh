@@ -8,10 +8,7 @@ import {
   type StickerKind,
   type VideoEdit,
 } from '@boardsesh/video-edit';
-import { PressableSurface } from '../PressableSurface';
 import { storyColors } from '../story-player/story-palette';
-import { textStyles } from '../../theme/typography';
-import { Text } from '../Text';
 import { CompareText } from '../video-compare/CompareText';
 import { HoldButton } from '../video-compare/HoldButton';
 import { AdjustRow } from './AdjustRow';
@@ -19,11 +16,9 @@ import { ChosenRow } from './ChosenRow';
 import { EditorChip } from './EditorChip';
 import { EditorIconButton } from './EditorIconButton';
 import { EditorRow } from './EditorRow';
+import { EmojiButtons } from './EmojiButtons';
 import type { EditorTools } from './use-editor-tools';
 import { useStickerNames } from './use-sticker-names';
-
-/** What climbers put under a send. Any other goes in as text. */
-const EMOJI = ['💪', '🔥', '🎉', '🙌', '👏', '⚡', '😅', '🤯', '🥵', '🫠'];
 
 type StickersPanelProps = {
   edit: VideoEdit;
@@ -91,21 +86,7 @@ const Back = ({ tools }: { tools: EditorTools }) => {
 function EmojiRow({ tools, isFull }: { tools: EditorTools; isFull: boolean }) {
   return (
     <EditorRow before={<Back tools={tools} />}>
-      {EMOJI.map((emoji) => (
-        <PressableSurface
-          key={emoji}
-          onPress={() => tools.addEmoji(emoji)}
-          disabled={isFull}
-          feedback="opacity"
-          accessibilityRole="button"
-          accessibilityLabel={emoji}
-          style={styles.emoji}
-        >
-          <Text allowFontScaling={false} style={styles.face}>
-            {emoji}
-          </Text>
-        </PressableSurface>
-      ))}
+      <EmojiButtons disabled={isFull} onPick={tools.addEmoji} />
     </EditorRow>
   );
 }
@@ -151,7 +132,5 @@ function LengthRow({ edit, tools }: Pick<StickersPanelProps, 'edit' | 'tools'>) 
 }
 
 const styles = StyleSheet.create({
-  emoji: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  face: textStyles.largeTitle,
   tries: { minWidth: 96, alignItems: 'center' },
 });
