@@ -10,11 +10,9 @@ import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import type { Outcome } from './your-video';
 
-/** `round` at the end of a row, `labelled` under its words, `wide` under a video. */
-export type AnswersLook = 'round' | 'labelled' | 'wide';
-
 type SortAnswersProps = {
-  look: AnswersLook;
+  /** `round` at the end of a row, `wide` with words under a video. */
+  look: 'round' | 'wide';
   answer: Outcome | null;
   guess: Outcome | null;
   /** Which video, for a screen reader in a list of them. */
@@ -55,18 +53,12 @@ export const SortAnswers = memo(function SortAnswers({ look, answer, guess, cont
           >
             <Icon
               name={outcome === 'send' ? ASCENT_STATUS_ICON.send : ASCENT_STATUS_ICON.attempt}
-              size={look === 'labelled' ? 18 : 22}
+              size={22}
               weight="semibold"
               color={ink}
             />
             {look === 'round' ? null : (
-              <Text
-                variant={look === 'wide' ? 'headline' : 'subheadline'}
-                emphasized
-                color={ink}
-                numberOfLines={1}
-                style={styles.name}
-              >
+              <Text variant="headline" emphasized color={ink} numberOfLines={1} style={styles.name}>
                 {name}
               </Text>
             )}
@@ -89,7 +81,6 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.full,
   },
   round: { width: 44, height: 44 },
-  labelled: { flex: 1, minHeight: 44, paddingHorizontal: spacing[2] },
   wide: { flex: 1, minHeight: 56, paddingHorizontal: spacing[3] },
   guess: { borderStyle: 'dashed', backgroundColor: 'transparent' },
   name: { flexShrink: 1 },

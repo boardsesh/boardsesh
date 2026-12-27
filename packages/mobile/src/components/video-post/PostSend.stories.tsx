@@ -3,24 +3,22 @@ import { useSharedValue } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 import { defaultEdit } from '@boardsesh/video-edit';
 import { CLIMB_LOGS } from '../../dev/fixtures/climb-logs';
-import { NAMED_BOARD } from '../../dev/fixtures/videos';
+import { HOME_WALL, NAMED_BOARD } from '../../dev/fixtures/videos';
 import { LEFT_HAND_FIRST } from '../../dev/fixtures/your-videos';
 import { NarrowPhone } from '../../dev/stories/NarrowPhone';
 import { StoryFootage, storyStills } from '../../dev/stories/StoryFootage';
 import type { ComponentStory, StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useStoryPhotos } from '../../dev/stories/use-story-photos';
 import { useGradeFormat } from '../../hooks/use-grade-format';
-import { nowMs } from '../../lib/clock';
 import { AlwaysDark } from '../../providers/theme-provider';
-import { videoPlace } from '../../lib/climb-videos/video-place';
-import { logWords } from '../climb-videos/log-words';
+import type { ClimbVideoBoard } from '../../lib/video-post/climb-video-requests';
 import { climbLine } from '../video-compare/climb-line';
 import { PostSendView } from './PostSendView';
 import type { NewLog } from './use-save-new-log';
 import { useVideoEdit } from './use-video-edit';
 import { VideoFrame } from './VideoFrame';
 
-// Posting a send without the editor (3.0): mock-ups to pick from. A spray wall photo stands in for the footage.
+// Posting a send without the editor (3.0): mock-ups. A spray wall photo stands in for the footage.
 
 const noop = () => {};
 const PORTRAIT = 9 / 16;
@@ -29,15 +27,15 @@ const [LOG] = CLIMB_LOGS;
 const SOUND_OFF = { ...defaultEdit(CLIP_MS), muted: true };
 
 type PostProps = StoryRenderControls & {
-  isTogether?: boolean;
   isNewLog?: boolean;
+  /** Null for one that isn't picked yet. */
+  board?: ClimbVideoBoard | null;
   /** Which of three sends. Undefined for a send on its own. */
   index?: number;
 };
 
-function Post({ isTogether = false, isNewLog = false, index, onReady, onError }: PostProps) {
+function Post({ isNewLog = false, board = NAMED_BOARD, index, onReady, onError }: PostProps) {
   const { t } = useTranslation('video');
-  const { t: sessionT } = useTranslation('session');
   const { formatGrade } = useGradeFormat();
   const photos = useStoryPhotos(onError);
   const editor = useVideoEdit(CLIP_MS, noop, undefined, SOUND_OFF);
@@ -47,9 +45,6 @@ function Post({ isTogether = false, isNewLog = false, index, onReady, onError }:
   if (!photos) {
     return null;
   }
-  const words = logWords(LOG, nowMs(), t, sessionT);
-  const board = videoPlace(NAMED_BOARD, LEFT_HAND_FIRST.boardName, t);
-  const audience = t('post.everyone');
   const total = 3;
   const onward = () => {
     if (index === undefined) {
@@ -73,16 +68,13 @@ function Post({ isTogether = false, isNewLog = false, index, onReady, onError }:
         </VideoFrame>
       }
       stills={stills}
-      log={{
+      place={{
         on: isNewLog ? { kind: 'new', angle: 40, climbedAt: LOG.climbed_at } : { kind: 'log', log: LOG },
-        audience,
+        audience: t('post.everyone'),
+        board: { board, boardName: LEFT_HAND_FIRST.boardName },
         onPress: noop,
       }}
       newLog={isNewLog ? { form, onChange: setForm } : null}
-      board={{ board: NAMED_BOARD, boardName: LEFT_HAND_FIRST.boardName, onPress: noop }}
-      together={
-        isTogether ? { title: `${words.title} · ${audience}`, line: `${words.when} · ${board}`, onPress: noop } : null
-      }
       onCrop={noop}
       onCancel={noop}
       onward={{ ...onward(), onPress: noop }}
@@ -111,13 +103,13 @@ const post = (name: string, props: Props = {}, isNarrow = false): ComponentStory
 const stories: StoryModule = {
   title: 'Beta videos / Post a send',
   stories: {
-    a: post('A: the log and the board in a row each'),
-    b: post('B: a larger video, log and board in one row', { isTogether: true }),
+    one: post('One send'),
     newLog: post('With a new log', { isNewLog: true }),
+    noBoard: post('No board picked yet', { board: null }),
+    homeWall: post('A board only its climber can name', { board: HOME_WALL }),
     several: post('Several sends: the first of three', { index: 1 }),
     last: post('Several sends: the last of three', { index: 3 }),
-    narrowA: post('A at 375 points', {}, true),
-    narrowB: post('B at 375 points', { isTogether: true }, true),
+    narrow: post('One send at 375 points', {}, true),
     narrowNewLog: post('A new log at 375 points', { isNewLog: true }, true),
     narrowSeveral: post('Several sends at 375 points', { index: 1 }, true),
   },

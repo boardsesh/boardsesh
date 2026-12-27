@@ -18,8 +18,6 @@ import { useStageSize } from '../video-compare/use-stage-size';
 import { usePageTop } from './use-page-top';
 
 const UPRIGHT = 9 / 16;
-/** Room around the frame in which the rest of the video shows, where that is asked for. */
-const AROUND = 0.78;
 /** One tap on an arrow, in points of the frame, and on + or −. */
 const STEP = 8;
 const ZOOM_STEP = 1.06;
@@ -27,8 +25,6 @@ const ZOOM_STEP = 1.06;
 export type CropViewProps = {
   /** Width over height of the clip. */
   aspect: number;
-  /** Whether what falls outside shows too, darker, around a smaller frame. */
-  showsRest: boolean;
   first: VideoCrop;
   /** The video. It fills whatever it is put in. */
   children: ReactNode;
@@ -36,8 +32,8 @@ export type CropViewProps = {
   onDone: (crop: VideoCrop) => void;
 };
 
-/** Which part of a video goes up. It always fills 9:16, so there are never any bars. */
-export function CropView({ aspect, showsRest, first, children, onCancel, onDone }: CropViewProps) {
+/** Which part of a video goes up. It always fills 9:16, so there are never any bars, and only that shows. */
+export function CropView({ aspect, first, children, onCancel, onDone }: CropViewProps) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const { bottom } = useSafeAreaInsets();
@@ -55,14 +51,13 @@ export function CropView({ aspect, showsRest, first, children, onCancel, onDone 
   );
   const frame = useMemo(() => {
     const room = stage ?? { width: 0, height: 0 };
-    const share = showsRest ? AROUND : 1;
-    const fitted = fitInside({ width: room.width * share, height: room.height * share }, UPRIGHT);
+    const fitted = fitInside(room, UPRIGHT);
     return {
       ...fitted,
       left: (room.width - fitted.width) / 2,
       top: (room.height - fitted.height) / 2,
     };
-  }, [stage, showsRest]);
+  }, [stage]);
   const { shown, gesture } = useCropGesture({ frame, aspect, isEnabled: stage !== null, crop, onCrop: take });
   const videoStyle = useAnimatedStyle(() => ({ ...fillFrame(frame, aspect, shown.value) }));
   const step = (x: number, y: number, zoom = 1) => take(cropAfter(frame, aspect, latest.current, { x, y }, zoom));
@@ -80,13 +75,12 @@ export function CropView({ aspect, showsRest, first, children, onCancel, onDone 
         }}
       />
       <GestureDetector gesture={gesture}>
-        <View style={[styles.stage, showsRest ? null : styles.inset]} onLayout={measure} testID="crop-stage">
+        <View style={styles.stage} onLayout={measure} testID="crop-stage">
           {stage ? (
             <PostHogMaskView style={StyleSheet.absoluteFill}>
-              <View style={[styles.frame, frame, showsRest ? null : styles.cut]}>
+              <View style={[styles.frame, frame]}>
                 <Animated.View style={[styles.video, videoStyle]}>{children}</Animated.View>
               </View>
-              {showsRest ? <Outside frame={frame} stage={stage} /> : null}
             </PostHogMaskView>
           ) : null}
         </View>
@@ -112,32 +106,11 @@ export function CropView({ aspect, showsRest, first, children, onCancel, onDone 
   );
 }
 
-type OutsideProps = { frame: ReturnType<typeof fitInside>; stage: { width: number; height: number } };
-
-/** Four dark sides around the frame, and its edge. Everything under them stays in place. */
-function Outside({ frame, stage }: OutsideProps) {
-  const { left, top, width, height } = frame;
-  return (
-    <View style={styles.outside}>
-      <View style={[styles.dim, { left: 0, right: 0, top: 0, height: top }]} />
-      <View style={[styles.dim, { left: 0, right: 0, top: top + height, bottom: 0 }]} />
-      <View style={[styles.dim, { left: 0, width: left, top, height }]} />
-      <View style={[styles.dim, { left: left + width, width: stage.width - left - width, top, height }]} />
-      <View style={[styles.edge, frame]} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: storyColors.ground },
-  stage: { flex: 1, marginTop: spacing[1], overflow: 'hidden' },
-  inset: { marginHorizontal: spacing[4] },
-  frame: { position: 'absolute' },
-  cut: { ...cardCorners, overflow: 'hidden' },
+  stage: { flex: 1, marginTop: spacing[1], marginHorizontal: spacing[4] },
+  frame: { position: 'absolute', ...cardCorners, overflow: 'hidden' },
   video: { position: 'absolute' },
-  outside: { ...StyleSheet.absoluteFill, pointerEvents: 'none' },
-  dim: { position: 'absolute', backgroundColor: 'rgba(0, 0, 0, 0.62)' },
-  edge: { position: 'absolute', borderWidth: 2, borderColor: storyColors.progress },
   controls: { paddingHorizontal: spacing[4], paddingTop: spacing[3], gap: spacing[2] },
   hint: { textAlign: 'center' },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing[2] },

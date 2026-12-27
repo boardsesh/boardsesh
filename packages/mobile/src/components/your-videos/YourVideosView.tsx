@@ -47,10 +47,7 @@ const positionOf = (index: number, count: number): InsetGroupedCellPosition => {
 const keyOf = ({ key }: Line) => key;
 const kindOf = ({ kind }: Line) => kind;
 
-export type YourVideosViewProps = Pick<
-  SortRowProps,
-  'answers' | 'onOpen' | 'onPickClimb' | 'onConfirmClimb' | 'onAnswer'
-> &
+export type YourVideosViewProps = Pick<SortRowProps, 'onOpen' | 'onPickClimb' | 'onConfirmClimb' | 'onAnswer'> &
   Pick<VideoRowProps, 'menuOf' | 'onSelect' | 'onLog'> & {
     /** The page of one climb. Null for every video there is. */
     climb: VideoClimb | null;
@@ -78,7 +75,7 @@ export type YourVideosViewProps = Pick<
 
 /** Your videos: what still needs an answer on top, and everything else by day under it. */
 export function YourVideosView(props: YourVideosViewProps) {
-  const { climb, toSort, days, filter, onFilter, notices, selected, selectionMenu, stillOf, answers, menuOf } = props;
+  const { climb, toSort, days, filter, onFilter, notices, selected, selectionMenu, stillOf, menuOf } = props;
   const { onOpen, onPickClimb, onConfirmClimb, onAnswer, onSelect, onLog, onFilm, onImport } = props;
   const { t } = useTranslation('video');
   const { surfaces, systemColors } = useTheme();
@@ -133,10 +130,9 @@ export function YourVideosView(props: YourVideosViewProps) {
           );
         case 'sort':
           return (
-            <InsetGroupedCell position={item.position} separatorInset={answers === 'round' ? 'regular' : 'large'}>
+            <InsetGroupedCell position={item.position}>
               <SortRow
                 video={item.video}
-                answers={answers}
                 still={stillOf(item.key)}
                 onOpen={onOpen}
                 onPickClimb={onPickClimb}
@@ -162,20 +158,7 @@ export function YourVideosView(props: YourVideosViewProps) {
           );
       }
     },
-    [
-      capsules,
-      answers,
-      stillOf,
-      hasClimb,
-      selected,
-      menuOf,
-      onOpen,
-      onPickClimb,
-      onConfirmClimb,
-      onAnswer,
-      onSelect,
-      onLog,
-    ],
+    [capsules, stillOf, hasClimb, selected, menuOf, onOpen, onPickClimb, onConfirmClimb, onAnswer, onSelect, onLog],
   );
 
   const chosen = selected === null ? null : selectedVideos(days, selected);

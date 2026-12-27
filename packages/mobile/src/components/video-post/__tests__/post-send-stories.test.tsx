@@ -58,11 +58,13 @@ afterEach(cleanup);
 
 describe('the mock-ups of Post and Crop', () => {
   it.each([
-    ['crop--a', 'Drag to move, pinch to zoom'],
-    ['crop--b', 'Drag to move, pinch to zoom'],
-    ['post-send--a', 'Kilter Fullride · Blochaus'],
-    ['post-send--b', 'Sent in 4 · 40° · Everyone can watch'],
+    ['crop--landscape', 'Drag to move, pinch to zoom'],
+    ['post-send--one', 'Sent in 4 · 40° · Everyone can watch'],
+    ['post-send--one', 'Kilter Fullride · Blochaus'],
+    ['post-send--new-log', 'New log · 40° · Everyone can watch'],
     ['post-send--new-log', 'FlashSentAttempt'],
+    ['post-send--no-board', ' · Which board?'],
+    ['post-send--home-wall', 'Garage 40 · Climbers only see Kilter Board'],
     ['post-send--several', 'Leave this one out'],
     ['post-send--last', 'Post 3'],
   ])('%s shows "%s"', (id, words) => {
@@ -79,7 +81,7 @@ describe('the crop', () => {
   const open = (first = { x: 0.5, y: 0.5, zoom: 1 }) => {
     const onDone = vi.fn();
     render(
-      <CropView aspect={16 / 9} showsRest={false} first={first} onCancel={() => {}} onDone={onDone}>
+      <CropView aspect={16 / 9} first={first} onCancel={() => {}} onDone={onDone}>
         {null}
       </CropView>,
     );

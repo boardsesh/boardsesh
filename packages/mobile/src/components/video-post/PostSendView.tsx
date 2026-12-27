@@ -12,11 +12,11 @@ import type { SheetTopBarTrailing } from '../SheetTopBar';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { formatClock } from '../video-compare/format-clock';
-import { BoardRow, type BoardRowProps } from './BoardRow';
 import type { EditPlayback } from './EditPanel';
 import { EditPill } from './EditPill';
 import { EditStrip } from './EditStrip';
-import { LogRow, NewLogStatus, NewLogTries, type LogRowProps, type NewLogFormProps } from './LogRow';
+import { LogAndBoardRow, type LogAndBoardRowProps } from './LogAndBoardRow';
+import { NewLogStatus, NewLogTries, type NewLogFormProps } from './LogRow';
 import { NudgePair } from './NudgePair';
 import { PostPage } from './PostPage';
 import { useControlNames } from './StripNudges';
@@ -33,13 +33,10 @@ export type PostSendViewProps = {
   playback: EditPlayback;
   video: ReactNode;
   stills: (width: number) => ReactNode;
-  log: LogRowProps;
+  /** What it goes on, who can watch because of that, and where it was. */
+  place: LogAndBoardRowProps;
   /** How it went, for a log that is made when this is posted. */
   newLog: NewLogFormProps | null;
-  /** Null when there is no board to name. */
-  board: BoardRowProps | null;
-  /** The log and the board in one row, which leaves more room for the video. Null for a row each. */
-  together: { title: string; line: string; onPress: () => void } | null;
   onCrop: () => void;
   onCancel: () => void;
   /** Post, Next, or Post for all of them on the last one. */
@@ -56,10 +53,8 @@ export function PostSendView({
   playback,
   video,
   stills,
-  log,
+  place,
   newLog,
-  board,
-  together,
   onCrop,
   onCancel,
   onward,
@@ -145,46 +140,17 @@ export function PostSendView({
           {`${t('post.length', { kept, whole: formatClock(clipMs / 1000) })} · ${t('post.long')}`}
         </Text>
       ) : null}
-      {together ? (
-        <InsetGroupedList separatorInset="gutter">
-          <TogetherRow {...together} />
-        </InsetGroupedList>
-      ) : (
-        <InsetGroupedList>
-          <LogRow {...log} />
-          {newLog ? <NewLogStatus {...newLog} /> : null}
-          {newLog && newLog.form.status !== 'flash' ? <NewLogTries {...newLog} /> : null}
-          {board ? <BoardRow {...board} /> : null}
-        </InsetGroupedList>
-      )}
+      <InsetGroupedList separatorInset="gutter">
+        <LogAndBoardRow {...place} />
+        {newLog ? <NewLogStatus {...newLog} /> : null}
+        {newLog && newLog.form.status !== 'flash' ? <NewLogTries {...newLog} /> : null}
+      </InsetGroupedList>
       {step ? (
         <InsetGroupedList separatorInset="gutter">
           <InsetGroupedActionRow label={t('yours.leaveOut')} onPress={step.onLeaveOut} />
         </InsetGroupedList>
       ) : null}
     </PostPage>
-  );
-}
-
-function TogetherRow({ title, line, onPress }: NonNullable<PostSendViewProps['together']>) {
-  return (
-    <PressableSurface
-      onPress={onPress}
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={`${title}, ${line}`}
-      style={styles.together}
-    >
-      <View style={styles.togetherWords}>
-        <Text variant="body" color={storyColors.label}>
-          {title}
-        </Text>
-        <Text variant="subheadline" color={storyColors.secondaryLabel}>
-          {line}
-        </Text>
-      </View>
-      <Icon name="chevron.right" size={16} color={storyColors.tertiaryLabel} />
-    </PressableSurface>
   );
 }
 
@@ -203,13 +169,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: storyColors.chromeFill,
   },
-  together: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[3],
-    paddingHorizontal: spacing[4],
-    paddingVertical: spacing[2],
-    minHeight: 56,
-  },
-  togetherWords: { flex: 1, minWidth: 0, gap: 2 },
 });

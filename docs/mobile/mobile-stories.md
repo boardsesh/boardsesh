@@ -59,7 +59,7 @@ The tab shell receives `paneBottomClearance` as a prop. The application containe
 
 ## Mock-ups of screens that aren't built yet
 
-A mock-up is a story of a view that nothing opens yet. Put the view where the real screen will live, give it props only, and wire it up later. No route or menu may import it before that. Two layouts to pick from are two stories, `a` and `b`; delete the one that isn't picked.
+A mock-up is a story of a view that nothing opens yet. Put the view where the real screen will live, give it props only, and wire it up later. No route or menu may import it before that. Two layouts to pick from are two stories. Once one is picked, delete the other with its props and tests, and name every story after the state it shows.
 
 - `StoryFootage` and `storyStills` (`src/dev/stories/StoryFootage.tsx`) stand in for a video and its filmstrip, with the spray wall photos from `useStoryPhotos`.
 - `NarrowPhone` (`src/dev/stories/NarrowPhone.tsx`) frames a view at 375 by 812 points inside a wider phone. A view that reads the window's size, such as the video player, doesn't fit in it.

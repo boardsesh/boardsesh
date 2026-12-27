@@ -13,8 +13,6 @@ import type { Outcome, VideoToSort } from './your-video';
 
 export type SortRowProps = {
   video: VideoToSort;
-  /** Two round buttons beside the words, or two with a word on them under it. */
-  answers: 'round' | 'labelled';
   still: ReactNode;
   onOpen: (id: string) => void;
   onPickClimb: (id: string) => void;
@@ -25,7 +23,6 @@ export type SortRowProps = {
 /** One video that needs an answer. It stays where it is until Save, so nothing moves under a thumb. */
 export const SortRow = memo(function SortRow({
   video,
-  answers,
   still,
   onOpen,
   onPickClimb,
@@ -36,7 +33,6 @@ export const SortRow = memo(function SortRow({
   const { systemColors } = useTheme();
   const { id, climb, isClimbGuessed, when, seconds, guess, answer } = video;
   const line = `${when} · ${formatClock(seconds)}`;
-  const isRound = answers === 'round';
   const ask = isClimbGuessed ? (
     <Button
       title={t('bulk.confirm')}
@@ -47,7 +43,7 @@ export const SortRow = memo(function SortRow({
     />
   ) : (
     <SortAnswers
-      look={answers}
+      look="round"
       answer={answer}
       guess={guess}
       context={climb?.name ?? when}
@@ -61,37 +57,34 @@ export const SortRow = memo(function SortRow({
         feedback="opacity"
         accessibilityRole="button"
         accessibilityLabel={`${t('bulk.open')}, ${line}`}
-        style={isRound ? styles.still : styles.largeStill}
+        style={styles.still}
       >
         {still}
       </PressableSurface>
-      <View style={styles.beside}>
-        <PressableSurface
-          onPress={() => (climb ? onOpen(id) : onPickClimb(id))}
-          feedback="opacity"
-          accessibilityRole="button"
-          accessibilityLabel={`${climb?.name ?? t('share.title')}, ${line}`}
-          style={styles.words}
-          testID="sort-row"
-        >
-          <View style={styles.climb}>
-            <Text
-              variant="headline"
-              color={climb ? systemColors.label : systemColors.accent}
-              numberOfLines={2}
-              style={styles.name}
-            >
-              {climb?.name ?? t('share.title')}
-            </Text>
-            {climb ? <ClimbGrade climb={climb} /> : null}
-          </View>
-          <Text variant="subheadline" numeric color={systemColors.secondaryLabel}>
-            {line}
+      <PressableSurface
+        onPress={() => (climb ? onOpen(id) : onPickClimb(id))}
+        feedback="opacity"
+        accessibilityRole="button"
+        accessibilityLabel={`${climb?.name ?? t('share.title')}, ${line}`}
+        style={styles.words}
+        testID="sort-row"
+      >
+        <View style={styles.climb}>
+          <Text
+            variant="headline"
+            color={climb ? systemColors.label : systemColors.accent}
+            numberOfLines={2}
+            style={styles.name}
+          >
+            {climb?.name ?? t('share.title')}
           </Text>
-        </PressableSurface>
-        {isRound ? null : <View style={styles.under}>{ask}</View>}
-      </View>
-      {isRound ? ask : null}
+          {climb ? <ClimbGrade climb={climb} /> : null}
+        </View>
+        <Text variant="subheadline" numeric color={systemColors.secondaryLabel}>
+          {line}
+        </Text>
+      </PressableSurface>
+      {ask}
     </View>
   );
 });
@@ -105,10 +98,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[2],
   },
   still: { width: 44, height: 56 },
-  largeStill: { width: 72, height: 92 },
-  beside: { flex: 1, minWidth: 0, gap: spacing[2] },
-  words: { minHeight: 44, justifyContent: 'center', gap: 2 },
+  words: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center', gap: 2 },
   climb: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing[2] },
   name: { flexShrink: 1 },
-  under: { alignItems: 'flex-start' },
 });

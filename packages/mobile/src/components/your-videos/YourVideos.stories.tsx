@@ -9,16 +9,15 @@ import { useStoryPhotos } from '../../dev/stories/use-story-photos';
 import { InsetGroupedList } from '../InsetGroupedList';
 import { NoticeRow } from './NoticeRow';
 import type { Outcome, SortedVideo, VideoFilter } from './your-video';
-import { YourVideosView, type YourVideosViewProps } from './YourVideosView';
+import { YourVideosView } from './YourVideosView';
 
-// Your videos (3.0): mock-ups to pick from. Spray wall photos stand in for the stills of the videos.
+// Your videos (3.0): mock-ups. Spray wall photos stand in for the stills of the videos.
 
 const noop = () => {};
 const STILLS = ['0', '1', '2'];
 const SHOTS = ['sort-unknown', 'sort-guess', 'sort-try', 'sort-lit', 'send', 'try', 'try-2', 'long', 'posted', 'older'];
 
 type PageProps = StoryRenderControls & {
-  answers?: YourVideosViewProps['answers'];
   isOneClimb?: boolean;
   /** What the climber tapped before the picture. */
   answered?: Readonly<Record<string, Outcome>>;
@@ -32,7 +31,6 @@ const passes = (filter: VideoFilter, { outcome, state }: SortedVideo) =>
   ({ all: true, sends: outcome === 'send', attempts: outcome === 'try', posted: state === 'posted' })[filter];
 
 function Page({
-  answers = 'round',
   isOneClimb = false,
   answered = NOTHING,
   selecting = null,
@@ -125,7 +123,6 @@ function Page({
         { label: t('copy.keep'), onSelect: noop },
         { label: t('bulk.removeAction'), destructive: true, onSelect: noop },
       ]}
-      answers={answers}
       stillOf={stillOf}
       menuOf={menuOf}
       onOpen={noop}
@@ -164,13 +161,8 @@ const narrow = (name: string, props: Omit<PageProps, 'onReady' | 'onError'> = {}
 const stories: StoryModule = {
   title: 'Beta videos / Your videos',
   stories: {
-    a: page('A: everything, two round answers on a row'),
-    b: page('B: everything, answers with words under a row', { answers: 'labelled' }),
-    answered: page('A: two answered, ready to save', { answered: { 'sort-guess': 'send', 'sort-try': 'try' } }),
-    answeredB: page('B: two answered, ready to save', {
-      answers: 'labelled',
-      answered: { 'sort-guess': 'send', 'sort-try': 'try' },
-    }),
+    all: page('Everything'),
+    answered: page('Two answered, ready to save', { answered: { 'sort-guess': 'send', 'sort-try': 'try' } }),
     climb: page('One climb', { isOneClimb: true }),
     select: page('Select', { selecting: ['send', 'try', 'long', 'posted'] }),
     notices: page('An import and videos to find', { hasNotices: true }),
@@ -179,8 +171,7 @@ const stories: StoryModule = {
       layout: 'fullscreen',
       render: (controls) => <Page {...controls} isEmpty />,
     },
-    narrowA: narrow('A at 375 points'),
-    narrowB: narrow('B at 375 points', { answers: 'labelled' }),
+    narrow: narrow('Everything at 375 points'),
     narrowSelect: narrow('Select at 375 points', { selecting: ['send', 'try', 'long', 'posted'] }),
   },
 };
