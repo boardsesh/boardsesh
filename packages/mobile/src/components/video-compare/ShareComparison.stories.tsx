@@ -17,7 +17,9 @@ import { compareStyles } from './compare-styles';
 import { CompareShareButton, ShareMenu } from './CompareShareButton';
 import type { ShownPair } from './CompareTogether';
 import { CompareTopBar } from './CompareTopBar';
+import { MARK } from './export-plan';
 import { phoneTools, type ShareTools } from './make-shared-video';
+import { Mark } from './ShareArt';
 import { SharingPage } from './SharingPage';
 import { STAGE_GAP } from './stage-layout';
 import { useShareComparison, type ShareDestination } from './use-share-comparison';
@@ -167,6 +169,22 @@ function Share({ ending = 'done', mode = 'split', isTheirs = false, starts, onRe
   );
 }
 
+/** The mark over the footage that hides it best. Drawn at twice its size. */
+function MarkOnFootage({ onReady }: StoryRenderControls) {
+  useEffect(onReady, [onReady]);
+  return (
+    <View style={styles.marks}>
+      {['#FFFFFF', '#8A8A8A', '#000000'].map((backgroundColor) => (
+        <View key={backgroundColor} style={[styles.footage, { backgroundColor }]}>
+          <View style={styles.mark}>
+            <Mark handle="lefthandfirst" />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const share = (name: string, props: Omit<ShareProps, 'onReady' | 'onError'> = {}): ComponentStory => ({
   name,
   layout: 'fullscreen',
@@ -178,6 +196,9 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: storyColors.ground },
   stage: { flex: 1, flexDirection: 'row', gap: STAGE_GAP },
   half: { flex: 1 },
+  marks: { flex: 1 },
+  footage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  mark: { width: MARK.width / 2, height: MARK.withHandle / 2, transform: [{ scale: 2 }] },
 });
 
 const stories: StoryModule = {
@@ -189,6 +210,12 @@ const stories: StoryModule = {
     makingGhost: share('Making the video, Ghost', { ending: 'never', starts: 'photos', mode: 'ghost' }),
     failed: share('It fails', { ending: 'failed', starts: 'photos' }),
     done: share('Saved to Photos', { starts: 'photos' }),
+    mark: {
+      name: 'The mark on white, grey and black',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: (controls) => <MarkOnFootage {...controls} />,
+    },
   },
 };
 export default stories;

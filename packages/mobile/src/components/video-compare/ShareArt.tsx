@@ -11,13 +11,18 @@ import type { StandingPictures } from './make-shared-video';
 // also takes one type scale for both platforms, and not the theme's.
 const HALF = 0.5;
 const WHITE = '#FFFFFF';
-/** Of the mark: faint enough to climb behind. Its shadow comes to 0.3 with this. */
+/** Of the mark: faint enough to climb behind. */
 const MARK_OPACITY = 0.5;
 const SHADOW = {
   textShadowColor: 'rgba(0, 0, 0, 0.6)',
   textShadowOffset: { width: 0, height: 1 },
   textShadowRadius: 4,
 };
+
+/** Black, because the opacity of the mark halves it. Over a white wall it is all that shows of the letters. */
+const MARK_SHADOW = { ...SHADOW, textShadowColor: '#000000' };
+/** Room for that shadow. iOS cuts it off at the edge of the text's own box. */
+const SHADOW_ROOM = { paddingHorizontal: 4, paddingVertical: 6, marginVertical: -6 };
 
 type ShareArtProps = {
   words: ExportWords;
@@ -66,15 +71,20 @@ export function ShareArt({ words, onStanding }: ShareArtProps) {
         onLayout={onLayout}
         style={[styles.mark, { height: (handle ? MARK.withHandle : MARK.height) * HALF }]}
       >
-        {/* Not on the view that the picture is taken of: iOS leaves out what that one itself has, and Android doesn't. */}
-        <View style={styles.faint}>
-          <Line style={styles.wordmark}>Boardsesh</Line>
-          {handle ? <Line style={styles.handle}>{`@${handle}`}</Line> : null}
-        </View>
+        <Mark handle={handle} />
       </View>
     </View>
   );
 }
+
+/** What the mark's picture shows. */
+export const Mark = ({ handle }: Pick<ExportWords, 'handle'>) => (
+  // Not on the view that the picture is taken of: iOS leaves out what that one itself has, and Android doesn't.
+  <View style={styles.faint}>
+    <Line style={styles.wordmark}>Boardsesh</Line>
+    {handle ? <Line style={styles.handle}>{`@${handle}`}</Line> : null}
+  </View>
+);
 
 const Line = ({ children, style }: { children: string; style: typeof styles.handle | typeof styles.wordmark }) => (
   <Text
@@ -83,7 +93,7 @@ const Line = ({ children, style }: { children: string; style: typeof styles.hand
     adjustsFontSizeToFit
     minimumFontScale={0.4}
     color={WHITE}
-    style={[SHADOW, style]}
+    style={[MARK_SHADOW, SHADOW_ROOM, style]}
   >
     {children}
   </Text>
@@ -113,5 +123,13 @@ const styles = StyleSheet.create({
   mark: { width: MARK.width * HALF, marginTop: 8 },
   faint: { flex: 1, justifyContent: 'center', opacity: MARK_OPACITY },
   wordmark: { ...textStyles.title3, lineHeight: 22, fontWeight: '800', letterSpacing: -0.8, textAlign: 'center' },
-  handle: { ...textStyles.caption1, lineHeight: 14, fontWeight: '600', textAlign: 'center' },
+  handle: {
+    ...textStyles.caption1,
+    lineHeight: 14,
+    fontWeight: '600',
+    textAlign: 'center',
+    // Around strokes this thin a wide shadow is too pale to see.
+    textShadowOffset: { width: 0, height: 0.5 },
+    textShadowRadius: 2,
+  },
 });

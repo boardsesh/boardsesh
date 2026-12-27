@@ -25,8 +25,8 @@ export const CANVAS: Size = { width: 1080, height: 1920 };
 export const SPLIT_STAGE: Rect = { left: 0, top: 300, width: 1080, height: 1260 };
 /** 3 points on screen. */
 const GAP = 8;
-/** The mark's picture in pixels. A second line for the handle. */
-export const MARK = { width: 216, height: 44, withHandle: 72 };
+/** The mark's picture in pixels, with room for the shadow around its words. A second line for the handle. */
+export const MARK = { width: 216, height: 56, withHandle: 84 };
 
 const WHOLE: FrameRect = { left: 0, top: 0, width: 1, height: 1 };
 
