@@ -39,7 +39,14 @@ vi.mock('../../../../modules/video-cut/src', () => ({
 }));
 vi.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => null }));
 vi.mock('@react-native-community/netinfo', () => ({
-  default: { fetch: async () => library.fetchNetwork?.() ?? library.network },
+  default: {
+    fetch: async () => library.fetchNetwork?.() ?? library.network,
+    refresh: async () => library.network,
+    addEventListener: (hear: (network: object) => void) => {
+      hear(library.network);
+      return () => {};
+    },
+  },
 }));
 vi.mock('../../attempts/use-photo-access', () => ({ usePhotoAccess: () => library.access }));
 vi.mock('../../attempts/find-videos', () => ({ askForPhotos: async () => 'all', findVideo: async () => 'done' }));

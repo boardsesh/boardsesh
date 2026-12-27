@@ -8,16 +8,23 @@ import { Text } from '../Text';
 
 export type CloudProgress = { fraction: number; stop: () => void };
 
-/** How far it is, for as long as it takes. Read out once: words that read themselves out would say every percentage. */
-export function useFetchingWords(fraction: number) {
+/**
+ * How far it is, for as long as it takes. `fraction` is null while others go first. Read out once: words that read
+ * themselves out would say every percentage.
+ */
+export function useFetchingWords(fraction: number | null) {
   const { t } = useTranslation('video');
   const spoken = t('linked.fetchingSpoken');
   useEffect(() => announceQueued(spoken), [spoken]);
-  return t('linked.fetching', { percent: Math.floor(fraction * 100) });
+  return fraction === null ? t('cloud.waiting') : t('linked.fetching', { percent: Math.floor(fraction * 100) });
 }
 
 /** While the phone fetches a video of the climber from their iCloud. */
-export function FromCloud({ fraction, stop, color }: CloudProgress & { color?: string }) {
+export function FromCloud({
+  fraction,
+  stop,
+  color,
+}: Pick<CloudProgress, 'stop'> & { fraction: number | null; color?: string }) {
   const { t: common } = useTranslation('common');
   const words = useFetchingWords(fraction);
   return (

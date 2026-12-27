@@ -32,7 +32,7 @@ const { drawn } = vi.hoisted(() => ({ drawn: vi.fn() }));
 vi.mock('react-native', () => ({
   // The room for longer words is not part of what anybody reads.
   View: ({ children, testID }: Container & { testID?: string }) =>
-    testID === 'status-room' ? null : <div data-testid={testID}>{children}</div>,
+    testID === 'status-room' || testID === 'note-room' ? null : <div data-testid={testID}>{children}</div>,
   useWindowDimensions: () => ({ width: 375, fontScale: 1 }),
   Platform: { OS: 'android', select: (options: { default?: unknown }) => options.default },
   StyleSheet: { create: (styles: unknown) => styles },
@@ -57,6 +57,12 @@ vi.mock('react-i18next', () => {
 vi.mock('../../../lib/clock', () => ({ nowMs: () => new Date(2026, 11, 21, 23, 0).getTime() }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../Text', () => ({ Text: ({ children }: Container) => <span>{children}</span> }));
+vi.mock('../use-cloud-line', () => ({
+  useCloudMarkWords: () => null,
+  useCloudLine: () => ({ stage: null }),
+  useLineWords: () => ({}),
+  useSameIds: (ids: unknown) => ids,
+}));
 vi.mock('../AttemptStill', () => ({
   AttemptStill: ({ attempt }: { attempt: { id: string; coverMs: number } }) => {
     drawn(attempt.id, attempt.coverMs);

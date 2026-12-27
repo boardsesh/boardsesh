@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,6 +13,11 @@ const { asks } = vi.hoisted(() => ({
 vi.mock('../../../hooks/use-board-preview-climb', () => ({ useBoardPreviewClimb: asks }));
 vi.mock('../use-project-climb', () => ({ useProjectClimb: asks }));
 vi.mock('../use-photo-access', () => ({ usePhotoAccess: asks }));
+vi.mock('@react-native-community/netinfo', () => {
+  const free = { type: 'wifi', details: null, isConnected: true };
+  const hears = (hear: (network: object) => void) => (hear(free), () => {});
+  return { default: { fetch: async () => free, refresh: async () => free, addEventListener: hears } };
+});
 vi.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => null }));
 vi.mock('../../../lib/open-app-settings', () => ({ openAppSettings: asks }));
 type List = {
@@ -47,13 +52,18 @@ vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: {} }),
   AlwaysDark: ({ children }: { children: ReactNode }) => children,
 }));
+vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => asks }));
 vi.mock('../../../hooks/use-display-grade', () => ({
   useDisplayGrade: () => ({ resolveGrade: () => ({ label: 'V4', color: 'violet' }) }),
 }));
 vi.mock('../../../dev/stories/StoryClimbRow', () => ({ StoryClimbThumbnail: () => null }));
 vi.mock('../../ClimbListThumbnail', () => ({ ClimbListThumbnail: () => null }));
-vi.mock('../AttemptStill', () => ({
-  AttemptStill: ({ style }: { style?: object }) => <div data-style={JSON.stringify(style)} />,
+// The still is the real one, because it reads the archive of the story. A stand-in for it hid that a story had an
+// archive without stills, which crashed on the phone.
+vi.mock('expo-image', () => ({ Image: () => null }));
+vi.mock('../../../lib/climb-videos/video-still', () => ({ openForStill: asks }));
+vi.mock('posthog-react-native', async () => ({
+  PostHogMaskView: (await import('../../video-post/__tests__/fake-native')).Box,
 }));
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
 vi.mock('../../Button', () => ({ Button: ({ title }: { title: string }) => <button>{title}</button> }));
@@ -143,9 +153,14 @@ function roomAbove(page: Element): number {
   return room;
 }
 
+const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 5))));
+
 describe('the stories of the review', () => {
-  it.each(registry.map(({ id }) => id.replace('review-videos--', '')))('%s draws without an account', (name) => {
+  it.each(registry.map(({ id }) => id.replace('review-videos--', '')))('%s draws without an account', async (name) => {
     expect(draw(name).textContent).not.toBe('');
+    // What the phone answers later is drawn too, and that can throw just as well.
+    await settle();
+    expect(document.body.textContent).not.toBe('');
     expect(document.querySelector('[data-sheet-top-bar]')).toBeTruthy();
   });
 
@@ -165,6 +180,44 @@ describe('the stories of the review', () => {
     for (const name of [...others, 'before-scan', 'suggest-trims']) {
       cleanup();
       expect(roomAbove(draw(name)), name).toBe(settled);
+    }
+  });
+
+  const block = () => screen.getByTestId('review-check').textContent;
+
+  it.each([1, 1.25])('never moves the first pile for iCloud, at %f', async (fontScale) => {
+    native.fontScale = fontScale;
+    const settled = roomAbove(draw('list'));
+    cleanup();
+    const found = draw('icloud-found');
+    // Nothing is known yet, then all of it is, then it runs, and then they stop it and put it away.
+    expect(roomAbove(found)).toBe(settled);
+    await settle();
+    expect(block()).toContain('5 videos are only in iCloud');
+    expect(roomAbove(found)).toBe(settled);
+    const rows = [...found.querySelectorAll('[data-testid="review-row"]')].map(heightOf);
+    fireEvent.click(screen.getByText('Get all'));
+    await settle();
+    expect(block()).toContain('Getting 1 of 5 from iCloud');
+    expect(roomAbove(found)).toBe(settled);
+    expect([...found.querySelectorAll('[data-testid="review-row"]')].map(heightOf)).toEqual(rows);
+    fireEvent.click(screen.getByText('Cancel'));
+    await settle();
+    expect(roomAbove(found)).toBe(settled);
+    fireEvent.click(screen.getByText('Not now'));
+    expect(screen.getByText('Find the sends')).toBeTruthy();
+    expect(roomAbove(found)).toBe(settled);
+    cleanup();
+    for (const [name, words] of [
+      ['icloud-coming', 'Getting 1 of 5'],
+      ['icloud-paused', 'Use dataCancel'],
+      ['icloud-put-away', 'Find the sends'],
+    ]) {
+      const page = draw(name);
+      await settle();
+      expect(block(), name).toContain(words);
+      expect(roomAbove(page), name).toBe(settled);
+      cleanup();
     }
   });
 

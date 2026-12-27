@@ -206,6 +206,9 @@ export class Archive {
       return clips;
     });
   }
+  linkedIds(query: AttemptQuery) {
+    return this.run(() => this.catalog.linkedIds(query));
+  }
   extent(scope: LibraryScope) {
     return this.run(() => this.catalog.extent(scope));
   }

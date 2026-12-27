@@ -1,9 +1,10 @@
 import { memo, type ReactElement } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../providers/theme-provider';
 import { ArtRow } from '../ArtRow';
 import { ASCENT_STATUS_ICON } from '../ascent-status-icon';
+import { isLargeText } from '../attempts/review-metrics';
 import { useClimbName } from '../attempts/use-climb-name';
 import { Icon } from '../Icon';
 import { StatusPill } from '../StatusPill';
@@ -13,6 +14,8 @@ import type { SortedVideo } from './your-video';
 
 export type VideoRowProps = {
   video: SortedVideo;
+  /** How it stands with iCloud, or null for one that is on the phone. */
+  cloud: string | null;
   /** On a page about one climb the name is above the list, so the row starts with how it went. */
   hasClimb: boolean;
   /** Null while nothing is being selected. */
@@ -28,6 +31,7 @@ export type VideoRowProps = {
 /** One video: what it is, and at most one word about its state. A tap plays it and a long press selects it. */
 export const VideoRow = memo(function VideoRow({
   video,
+  cloud,
   hasClimb,
   isSelected,
   stillOf,
@@ -37,6 +41,7 @@ export const VideoRow = memo(function VideoRow({
 }: VideoRowProps) {
   const { t } = useTranslation('video');
   const nameOf = useClimbName();
+  const { fontScale } = useWindowDimensions();
   const { systemColors, brandColors, selection } = useTheme();
   const { id, climb, isMirror, outcome, when, seconds, state, canFind } = video;
   const isSend = outcome === 'send';
@@ -50,9 +55,15 @@ export const VideoRow = memo(function VideoRow({
     missing: canFind && !isSelecting ? t('yours.canFind') : t('attempts.missing'),
     cloud: t('attempts.cloud'),
   };
-  const length = [formatClock(seconds), state && where[state]];
+  const isPosted = state === 'posted';
+  // While they select there is no news about its download, only that it isn't here. Beside the pill there is no room
+  // for more either: these rows are all as high as each other, so there it takes the place of the angle and length.
+  const inCloud = cloud && (isSelecting || isPosted ? t('cloud.inCloud') : cloud);
+  const isTight = isPosted && !!inCloud;
+  const isOneLine = isTight && !isLargeText(fontScale);
+  const length = isTight ? [] : [formatClock(seconds), (state && where[state]) ?? inCloud];
   const title = hasClimb ? nameOf(climb.name) : words(onWall);
-  const line = hasClimb ? words([...onWall, ...length]) : words([when, ...length]);
+  const line = hasClimb ? words([...(isTight ? [went] : onWall), ...length]) : words([when, ...length]);
   const mark = (
     <Icon
       name={isSelected ? 'checkmark.circle.fill' : 'circle'}
@@ -68,8 +79,8 @@ export const VideoRow = memo(function VideoRow({
       status={hasClimb ? (gradeOf(video) ?? undefined) : undefined}
       keepsStatusOnLine
       subtitle={
-        <View style={styles.line}>
-          <View style={styles.went}>
+        <View style={[styles.line, isOneLine && styles.oneLine]} testID="your-video-line">
+          <View style={[styles.went, isOneLine && styles.whole]}>
             <Icon
               name={isSend ? ASCENT_STATUS_ICON.send : ASCENT_STATUS_ICON.attempt}
               size={15}
@@ -80,7 +91,17 @@ export const VideoRow = memo(function VideoRow({
               {line}
             </Text>
           </View>
-          {state === 'posted' ? <StatusPill label={t('attempts.shared')} /> : null}
+          {isPosted ? <StatusPill label={t('attempts.shared')} /> : null}
+          {isTight ? (
+            <Text
+              variant="subheadline"
+              color={systemColors.secondaryLabel}
+              numberOfLines={isOneLine ? 1 : undefined}
+              style={styles.words}
+            >
+              {inCloud}
+            </Text>
+          ) : null}
         </View>
       }
       accessory={isSelecting ? mark : undefined}
@@ -96,7 +117,10 @@ export const VideoRow = memo(function VideoRow({
 const styles = StyleSheet.create({
   still: { width: 44, height: 56 },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 2 },
-  /** Only the pill goes to a line of its own. The glyph stays with its words. */
+  /** How it went, the pill and iCloud fit beside each other at 375 points, in every language. */
+  oneLine: { flexWrap: 'nowrap', columnGap: 4 },
+  whole: { flexShrink: 0 },
+  /** Only the pill and what comes after it go to a line of their own. The glyph stays with its words. */
   went: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%', flexShrink: 1 },
   words: { flexShrink: 1 },
 });

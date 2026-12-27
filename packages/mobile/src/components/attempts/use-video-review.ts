@@ -9,6 +9,7 @@ import {
   readClips,
   type ReadClip,
 } from '../../lib/attempts/review-groups';
+import { canBeInCloud } from '../../lib/attempts/cloud-video';
 import type { LoggedSend } from '../../lib/attempts/match-clips';
 import type { Attempt, AttemptProject } from '../../lib/attempts/types';
 import { canCheckEndings, useEndingScan } from '../../lib/attempts/use-ending-scan';
@@ -366,7 +367,7 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     watchEnding,
     endings,
     /** Before the videos are here every one of them can still be checked. */
-    hasCheck: clips.length ? !!endings : canCheckEndings(),
+    hasCheck: clips.length ? !!endings || clips.some(canBeInCloud) : canCheckEndings(),
     checkSingle,
     changeTrim,
     trimmed: !!preview,

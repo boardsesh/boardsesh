@@ -6,6 +6,7 @@ import { VideoRow } from '../VideoRow';
 import { film } from './clips';
 
 vi.mock('react-native', () => ({
+  useWindowDimensions: () => ({ fontScale: 1 }),
   View: () => null,
   StyleSheet: { create: (styles: unknown) => styles },
 }));
@@ -32,6 +33,7 @@ it.each([
   render(
     <VideoRow
       video={videos[0]}
+      cloud={null}
       hasClimb
       isSelected={null}
       stillOf={nothing}

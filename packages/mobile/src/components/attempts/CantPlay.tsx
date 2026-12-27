@@ -18,7 +18,8 @@ type Props = {
   attempt: Pick<Attempt, 'id' | 'link'>;
   code: LibraryErrorCode;
   /** Opens it once more. */
-  again: () => void;
+  /** `isAsked` is false when it turned up by itself. */
+  again: (isAsked: boolean) => void;
 };
 
 type ViewProps = {

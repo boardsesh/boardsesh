@@ -116,6 +116,32 @@ function inScope({ boardName, climbUuid }: LibraryScope): { where: string[]; par
     : { where: [visible, 'board=?', 'climb=?'], params: [boardName, climbUuid] };
 }
 
+function matching(query: AttemptQuery) {
+  const { tickUuid, angle, until, outcome, hasPost } = query;
+  const { where, params } = inScope(query);
+  if (tickUuid !== undefined) {
+    where.push('tick IS ?');
+    params.push(tickUuid);
+  }
+  if (angle !== undefined) {
+    where.push('angle=?');
+    params.push(angle);
+  }
+  if (until !== undefined) {
+    where.push('filmed<?');
+    params.push(until);
+  }
+  if (outcome !== undefined) {
+    where.push('sent=?');
+    params.push(outcome === 'send' ? 1 : 0);
+  }
+  if (hasPost) {
+    where.push("(json_extract(payload,'$.postId') IS NOT NULL OR id IN (SELECT value FROM json_each(?)))");
+    params.push(JSON.stringify(postLinks.ids()));
+  }
+  return { where, params };
+}
+
 function linkFields({ link, libraryLink, copy, version, copyVersion }: ClipRow): Partial<Attempt> {
   if (!link) {
     return {};
@@ -208,33 +234,24 @@ export class Catalog {
   }
 
   async list(query: AttemptQuery) {
-    const { tickUuid, angle, until, outcome, hasPost, limit = 50, offset = 0 } = query;
-    const { where, params } = inScope(query);
-    if (tickUuid !== undefined) {
-      where.push('tick IS ?');
-      params.push(tickUuid);
-    }
-    if (angle !== undefined) {
-      where.push('angle=?');
-      params.push(angle);
-    }
-    if (until !== undefined) {
-      where.push('filmed<?');
-      params.push(until);
-    }
-    if (outcome !== undefined) {
-      where.push('sent=?');
-      params.push(outcome === 'send' ? 1 : 0);
-    }
-    if (hasPost) {
-      where.push("(json_extract(payload,'$.postId') IS NOT NULL OR id IN (SELECT value FROM json_each(?)))");
-      params.push(JSON.stringify(postLinks.ids()));
-    }
+    const { limit = 50, offset = 0 } = query;
+    const { where, params } = matching(query);
     const rows = await this.db.getAllAsync<ClipRow>(
       `SELECT ${fields} FROM clips WHERE ${where.join(' AND ')} ORDER BY filmed DESC,id DESC LIMIT ? OFFSET ?`,
       [...params, Math.max(1, Math.min(limit, LIST_AT_MOST)), Math.max(0, offset)],
     );
     return rows.map(parseRow);
+  }
+
+  /** Every video of a list that plays from the climber's photos, in its order. Only their ids, so not in pages. */
+  async linkedIds(query: AttemptQuery) {
+    const { where, params } = matching(query);
+    const linked = "EXISTS(SELECT 1 FROM sources WHERE id=clips.id AND state='here' AND copy IS NOT 'kept')";
+    const rows = await this.db.getAllAsync<{ id: string }>(
+      `SELECT id FROM clips WHERE ${[...where, linked].join(' AND ')} ORDER BY filmed DESC,id DESC`,
+      params,
+    );
+    return rows.map(({ id }) => id);
   }
 
   async extent(scope: LibraryScope): Promise<LibraryExtent> {

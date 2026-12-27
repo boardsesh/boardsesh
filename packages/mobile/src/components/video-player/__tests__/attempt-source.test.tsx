@@ -6,6 +6,7 @@ import { app } from './fake-app';
 import { library } from './fake-library';
 import { settled } from './watching';
 
+import { cloudDownloads } from '../../../lib/attempts/cloud-downloads';
 import { versionText } from '../../../lib/attempts/__tests__/linked-phone';
 import type { Attempt } from '../../../lib/attempts/types';
 import { appGoes } from '../../video-post/__tests__/fake-native';
@@ -18,9 +19,10 @@ const linked = (changes: Partial<Attempt> = {}) => has('one', { link: 'here', ve
 const onNow = vi.fn();
 
 function start(attempt: Attempt, isWanted = true) {
+  const initialProps: { isWanted: boolean; isEditing: boolean; isActive?: boolean } = { isWanted, isEditing: false };
   const view = renderHook(
-    (props: { isWanted: boolean; isEditing: boolean }) => useAttemptSource(archive(), attempt, { ...props, onNow }),
-    { initialProps: { isWanted, isEditing: false } },
+    (props: typeof initialProps) => useAttemptSource(archive(), attempt, { isActive: true, ...props, onNow }),
+    { initialProps },
   );
   const told = () => view.result.current.told;
   const asks = async () => {
@@ -64,8 +66,10 @@ describe('the file of an attempt', () => {
     await fails('one', 'cloud');
     expect(openings.asked.at(-1)?.network).toBe(true);
     act(() => openings.asked.at(-1)?.progress(0.4));
-    expect(told()).toMatchObject({ kind: 'opening', fraction: 0.4, stop: expect.any(Function) });
+    expect(told()).toMatchObject({ kind: 'coming', fraction: 0.4, stop: expect.any(Function) });
     await opens(2);
+    expect(openings.asked.at(-1)?.network).toBe(false);
+    await opens(3);
     expect(told().kind).toBe('open');
   });
 
@@ -76,7 +80,7 @@ describe('the file of an attempt', () => {
     await fails('one', 'cloud');
     act(() => openings.asked[2].progress(0.1));
     const now = told();
-    await act(async () => (now.kind === 'opening' ? now.stop?.() : undefined));
+    await act(async () => (now.kind === 'coming' ? now.stop() : undefined));
     await settled();
     expect(told()).toEqual({ kind: 'stuck', code: 'cloud' });
     expect(released()).toEqual([1, 1, 1]);
@@ -151,10 +155,11 @@ describe('the file of an attempt', () => {
     await fails('one', 'cloud');
     act(() => openings.asked[2].progress(0.1));
     appGoes('background');
-    expect(told().kind).toBe('opening');
+    expect(told().kind).toBe('coming');
     expect(released()[2]).toBe(0);
     appGoes('active');
     await opens(2);
+    await opens(3);
     expect(told().kind).toBe('open');
   });
 });
@@ -179,10 +184,74 @@ describe('in another app', () => {
     appGoes('background');
     expect(released()[2]).toBe(0);
     await opens(2);
-    expect([told().kind, released()[2]]).toEqual(['closed', 1]);
+    await opens(3);
+    expect([told().kind, released()[2], released()[3]]).toEqual(['closed', 1, 1]);
     appGoes('active');
     await fails('one', 'cloud');
     expect(openings.asked.at(-1)?.network).toBe(true);
+  });
+});
+
+describe('a download that they swipe away from', () => {
+  it('goes on, and shows how far it is when they come back', async () => {
+    const { rerender, told, asks } = start(linked());
+    await fails('one', 'cloud');
+    await asks();
+    await fails('one', 'cloud');
+    rerender({ isWanted: false, isEditing: false });
+    expect([told().kind, released()[2]]).toEqual(['closed', 0]);
+    act(() => openings.asked[2].progress(0.6));
+    rerender({ isWanted: true, isEditing: false });
+    await fails('one', 'cloud');
+    expect(told()).toMatchObject({ kind: 'coming', fraction: 0.6 });
+  });
+
+  it('plays when it came in while they were away', async () => {
+    const { rerender, told, asks, unmount } = start(linked());
+    await fails('one', 'cloud');
+    await asks();
+    await fails('one', 'cloud');
+    rerender({ isWanted: false, isEditing: false });
+    await opens(2);
+    rerender({ isWanted: true, isEditing: false });
+    await opens(3);
+    expect(told().kind).toBe('open');
+    expect(openings.asked.map(({ network }) => network)).toEqual([false, false, true, false]);
+    unmount();
+    expect(released()).toEqual([1, 1, 1, 1]);
+  });
+
+  it('goes before the others once they look at it, and not while its page only gets ready', async () => {
+    const { queue } = cloudDownloads(archive());
+    cloudDownloads(archive()).add(['x', 'y', 'z', 'one']);
+    const { rerender } = start(linked(), false);
+    rerender({ isWanted: true, isEditing: false, isActive: false });
+    await fails('one', 'cloud');
+    expect([...queue.current().items.keys()]).toEqual(['x', 'y', 'z', 'one']);
+    rerender({ isWanted: true, isEditing: false, isActive: true });
+    expect([...queue.current().items.keys()]).toEqual(['one', 'x', 'y', 'z']);
+  });
+
+  it('plays when the queue was done before the phone said that it is in iCloud', async () => {
+    const { told } = start(linked());
+    act(() => cloudDownloads(archive()).add(['one']));
+    await opens(1);
+    await act(async () => openings.asked[0].fails('cloud'));
+    await settled();
+    await opens(2);
+    expect(told().kind).toBe('open');
+  });
+
+  it('says why it did not come, and tries again', async () => {
+    const { told, asks } = start(linked());
+    await fails('one', 'cloud');
+    await asks();
+    await fails('one', 'cloud');
+    await fails('one', 'full');
+    expect(told()).toEqual({ kind: 'stuck', code: 'full' });
+    await asks();
+    await fails('one', 'cloud');
+    expect([told().kind, openings.asked.at(-1)?.network]).toEqual(['coming', true]);
   });
 });
 

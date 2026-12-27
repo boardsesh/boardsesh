@@ -9,9 +9,9 @@ import { noteHeight } from './review-metrics';
 
 const ACTION_HEIGHT = 44;
 
-type ActionProps = { label: string; disabled: boolean; onPress: () => void };
+type ActionProps = { label: string; disabled: boolean; onPress: () => void; testID?: string };
 
-function ReviewAction({ label, disabled, onPress }: ActionProps) {
+function ReviewAction({ label, disabled, onPress, testID = 'review-endings' }: ActionProps) {
   return (
     <PressableSurface
       accessibilityRole="button"
@@ -20,7 +20,7 @@ function ReviewAction({ label, disabled, onPress }: ActionProps) {
       disabled={disabled}
       feedback="opacity"
       style={styles.action}
-      testID="review-endings"
+      testID={testID}
     >
       <Text variant="headline" color={disabled ? colors.secondaryLabel : colors.accent}>
         {label}
@@ -29,21 +29,100 @@ function ReviewAction({ label, disabled, onPress }: ActionProps) {
   );
 }
 
-/** One thing to do and one line about it, as tall before a check as after it. */
+/** As many lines as the longest note wraps to, all on top of each other, so another note never moves the list. */
+function NoteRoom() {
+  const { t } = useTranslation('video');
+  const some = { checked: 10, total: 20 };
+  const notes = [
+    t('bulk.scanNote'),
+    t('bulk.suggestTrimsNote'),
+    t('bulk.scanInterrupted', some),
+    t('bulk.photosSkipped', { number: 10 }),
+    t('cloud.full'),
+    t('cloud.offline'),
+    t('cloud.onData'),
+    t('cloud.getting', { number: 10, total: 20 }),
+  ];
+  return notes.map((note) => (
+    <View
+      key={note}
+      style={styles.noteRoom}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      testID="note-room"
+    >
+      <Text variant="footnote">{note}</Text>
+    </View>
+  ));
+}
+
+export type CheckWords = { actions: readonly ActionProps[]; note: string | null };
+
+/**
+ * The block over the first pile. It is as high whatever it says, and also when it says nothing if `keepsRoom`. Without
+ * that, a note alone or nothing at all takes what it needs.
+ */
+export function CheckPanel({ actions, note, keepsRoom }: CheckWords & { keepsRoom: boolean }) {
+  const { fontScale } = useWindowDimensions();
+  const isFixed = keepsRoom || actions.length > 0;
+  if (!isFixed && !note) {
+    return null;
+  }
+  return (
+    <View
+      style={[styles.panel, isFixed && { minHeight: ACTION_HEIGHT + spacing[1] + noteHeight(fontScale) }]}
+      testID="review-check"
+    >
+      {actions.length ? (
+        <View style={styles.actions}>
+          {actions.map((action) => (
+            <ReviewAction key={action.label} {...action} />
+          ))}
+        </View>
+      ) : null}
+      <View style={styles.notes}>
+        {isFixed ? <NoteRoom /> : null}
+        {note ? (
+          <Text
+            variant="footnote"
+            numeric
+            color={colors.secondaryLabel}
+            accessibilityLiveRegion="polite"
+            style={styles.note}
+          >
+            {note}
+          </Text>
+        ) : null}
+      </View>
+      {isFixed && !actions.length ? <View style={styles.noAction} /> : null}
+    </View>
+  );
+}
+
+/**
+ * One thing to do and one line about it, as tall before a check as after it. A check that runs comes first, then the
+ * videos whose label needs a look, then the ones in iCloud, then a new check and the trims. Neither of those two can do
+ * anything with a video that is not on the phone, and a check that nobody starts would keep iCloud out of sight.
+ */
 export function ReviewEndings({
   scan,
   open,
   single,
   hasOpen,
+  cloud = null,
+  keepsRoom = false,
 }: {
   scan: EndingScan;
   open: (id: string) => void;
   single: boolean;
   /** A video still has no label. Without one there are no sends to find, only trims. */
   hasOpen: boolean;
+  /** What there is to do about the videos in iCloud. */
+  cloud?: CheckWords | null;
+  /** Keeps its height also when there is nothing left to say. */
+  keepsRoom?: boolean;
 }) {
   const { t } = useTranslation('video');
-  const { fontScale } = useWindowDimensions();
   const { running, enabled, checked, total, skipped, likely, uncertain, hints, trims } = scan;
   const singleId = single ? trims?.offered.keys().next().value : undefined;
   const isCut = !!singleId && !!trims?.selected.has(singleId);
@@ -121,22 +200,12 @@ export function ReviewEndings({
     return single ? t('bulk.endingFound') : t('bulk.endingsFound', { number: previews, total: checked });
   };
 
-  const step = nextStep();
-  const note = about();
-  if (!step && !note) {
-    return null;
+  const needsLook = done && hasOpen && (likely.length > 0 || !!uncertain);
+  if (cloud && !running && !needsLook) {
+    return <CheckPanel {...cloud} keepsRoom={keepsRoom} />;
   }
-  // The line under an action is kept when it says nothing. Without an action there is nothing to keep.
-  return (
-    <View style={[styles.panel, step && { minHeight: ACTION_HEIGHT + spacing[1] + noteHeight(fontScale) }]}>
-      {step ? <ReviewAction {...step} /> : null}
-      {note ? (
-        <Text variant="footnote" color={colors.secondaryLabel} accessibilityLiveRegion="polite">
-          {note}
-        </Text>
-      ) : null}
-    </View>
-  );
+  const step = nextStep();
+  return <CheckPanel actions={step ? [step] : []} note={about()} keepsRoom={keepsRoom} />;
 }
 
 const ignore = () => {};
@@ -178,5 +247,11 @@ const styles = StyleSheet.create({
   room: { opacity: 0 },
   // In line with the headings above and below it.
   panel: { paddingTop: spacing[1], paddingHorizontal: spacing[1] },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing[6] },
   action: { minHeight: ACTION_HEIGHT, justifyContent: 'center', alignSelf: 'flex-start' },
+  noAction: { height: ACTION_HEIGHT },
+  notes: { flexDirection: 'row', alignItems: 'flex-start' },
+  // Takes no width, so the next one starts at the same place.
+  noteRoom: { width: '100%', marginRight: '-100%', opacity: 0 },
+  note: { width: '100%' },
 });

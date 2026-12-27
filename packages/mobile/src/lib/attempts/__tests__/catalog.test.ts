@@ -92,6 +92,28 @@ describe('Private video index', () => {
     expect(await catalog.list({ ...scope, boardName: 'tension' })).toHaveLength(0);
     db.close();
   });
+  it('names every video of a list that plays from their photos, however many there are', async () => {
+    const { db, catalog } = await testCatalog();
+    const linked: string[] = [];
+    for (let index = 0; index < 300; index++) {
+      const clip = fixture({ recordedAt: index + 1, outcome: index % 2 ? 'send' : 'try' });
+      await catalog.stage(clip);
+      await catalog.setState(clip.id, 'ready');
+      linked.unshift(clip.id);
+      db.prepare("INSERT INTO sources(id,link,state) VALUES (?,?,'here')").run(clip.id, `ph://${index}`);
+    }
+    const [newest, second, third, ...others] = linked;
+    db.prepare("UPDATE sources SET copy='kept' WHERE id=?").run(newest);
+    db.prepare("UPDATE sources SET state='gone' WHERE id=?").run(second);
+    db.prepare('DELETE FROM sources WHERE id=?').run(third);
+    const scope = { boardName: project.boardName, climbUuid: project.climbUuid };
+    expect(await catalog.linkedIds({})).toEqual(others);
+    expect(await catalog.linkedIds({ ...scope, outcome: 'send' })).toEqual(
+      others.filter((_, index) => index % 2 === 1),
+    );
+    expect(await catalog.linkedIds({ ...scope, climbUuid: 'another' })).toEqual([]);
+    db.close();
+  });
   it('lists the videos of every climb together, and only the posted ones when asked', async () => {
     const { db, catalog } = await testCatalog();
     const save = async (recordedAt: number, more: Partial<Attempt>) => {

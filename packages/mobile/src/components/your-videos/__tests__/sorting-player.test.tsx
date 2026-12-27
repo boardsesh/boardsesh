@@ -396,10 +396,10 @@ describe('sorting: a video that stays in their own photos', () => {
     await show([linked]);
     expect(asked[0].network).toBe(false);
     await act(async () => asked[0].fails('cloud'));
+    native.said = [];
     await press('Get it now');
     expect(phone.asked).toEqual([]);
     expect(asked[1].network).toBe(true);
-    native.said = [];
     act(() => asked[1].progress(0.1));
     act(() => asked[1].progress(0.5));
     expect(screen.getByText('Getting it from iCloud · 50%')).toBeTruthy();
@@ -407,10 +407,9 @@ describe('sorting: a video that stays in their own photos', () => {
     expect(native.said).toHaveLength(1);
     await press('Cancel');
     expect(asked[1].release).toHaveBeenCalled();
-    await act(async () => asked[2].fails('cloud'));
     expect(screen.getByText('This video is in iCloud.')).toBeTruthy();
     await press('Get it now');
-    await act(async () => asked[3].fails('offline'));
+    await act(async () => asked[2].fails('offline'));
     expect(native.said.at(-1)).toBe('This video is in iCloud. Connect to get it.');
     expect(screen.getByText('This video is in iCloud. Connect to get it.')).toBeTruthy();
   });
