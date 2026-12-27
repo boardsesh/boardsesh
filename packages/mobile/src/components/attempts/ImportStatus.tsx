@@ -7,6 +7,7 @@ import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { storyColors as colors } from '../story-player/story-palette';
 import { CompareText } from '../video-compare/CompareText';
+import { statusSlotHeight } from './review-metrics';
 import { useImportText } from './use-import-text';
 
 type Props = {
@@ -36,7 +37,7 @@ function Action({ label, onPress }: { label: string; onPress: () => void }) {
 export function ImportStatus({ job, onStop, isBrief }: Props) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
   const { text, detail, failed } = useImportText(job, isBrief);
   const isDone = job.phase === 'done';
   // Only the phone's own number, for one long video that comes from iCloud.
@@ -44,7 +45,8 @@ export function ImportStatus({ job, onStop, isBrief }: Props) {
   const stop = <Action label={isDone ? t('bulk.arriving.dismiss') : t('bulk.arriving.stop')} onPress={onStop} />;
   return (
     <View style={[styles.row, { maxHeight: Math.round(height * MOST) }]} testID="import-status">
-      <View style={styles.news}>
+      {/* Over the list it takes the place of the line about the review, so it is at least as high. */}
+      <View style={[styles.news, !isBrief && { minHeight: statusSlotHeight(fontScale) }]}>
         <View style={styles.sign}>
           {isDone ? (
             <Icon name={failed ? 'warning' : 'info'} size={20} color={failed ? colors.error : colors.secondaryLabel} />

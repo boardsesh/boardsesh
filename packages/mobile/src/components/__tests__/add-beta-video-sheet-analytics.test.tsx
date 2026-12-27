@@ -45,6 +45,7 @@ vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
+  useWindowDimensions: () => ({ width: 402, height: 874, fontScale: 1 }),
 }));
 
 // The paste field is a gorhom `BottomSheetTextInput` (so the host sheet lifts it

@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import type { ClimbVideo } from '../../lib/video-post/climb-video-requests';
@@ -7,6 +7,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { borderRadius } from '../../theme/tokens';
 import { ArtRow } from '../ArtRow';
 import { attemptDate } from '../attempts/attempt-view';
+import { isLargeText } from '../attempts/review-metrics';
 import { PosterCard } from '../climb-videos/LogVideoPicture';
 import { useVideoWords } from '../climb-videos/use-video-words';
 import { formatClock } from '../video-compare/format-clock';
@@ -24,16 +25,18 @@ export const PostedElsewhereRow = memo(function PostedElsewhereRow({ posted, onO
   const { t, i18n } = useTranslation('video');
   const { systemColors } = useTheme();
   const words = useVideoWords()(video);
+  // With large text these lines wrap. The space before a dot does not break, so no line starts with one.
+  const dot = isLargeText(useWindowDimensions().fontScale) ? '\u00a0· ' : ' · ';
   const title = [t('attempts.shared'), t('compare.angle', { angle: row.angle }), row.isMirror && t('attempts.mirror')]
     .filter(Boolean)
-    .join(' · ');
+    .join(dot);
   const line = [
     attemptDate(Date.parse(row.postedAt), i18n.language),
     video.seconds === null ? null : formatClock(video.seconds),
     words?.short,
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(dot);
   return (
     <ArtRow
       art={

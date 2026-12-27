@@ -14,6 +14,7 @@ const phone = vi.hoisted(() => ({ confirm: vi.fn(), network: {} as object }));
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   Platform: { OS: 'ios' },
+  useWindowDimensions: () => ({ fontScale: 1 }),
   StyleSheet: { create: (styles: unknown) => styles },
   AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },
 }));

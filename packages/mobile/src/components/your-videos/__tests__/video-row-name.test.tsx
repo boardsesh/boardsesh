@@ -10,6 +10,7 @@ vi.mock('react-native', () => ({
   View: () => null,
   StyleSheet: { create: (styles: unknown) => styles },
 }));
+vi.mock('../../../theme/tokens', () => ({ spacing: [] }));
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ brandColors: {}, systemColors: {}, selection: {} }),

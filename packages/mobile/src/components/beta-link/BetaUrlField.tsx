@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { StyleSheet, View, type ViewInstance } from 'react-native';
+import { StyleSheet, useWindowDimensions, View, type ViewInstance } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
@@ -23,6 +23,7 @@ type BetaUrlFieldProps = {
 export function BetaUrlField({ value, invalid, placeholder, onChangeText, onSubmit }: BetaUrlFieldProps) {
   const { t } = useTranslation('session');
   const { systemColors, brandColors } = useTheme();
+  const { fontScale } = useWindowDimensions();
   const fieldRef = useRef<ViewInstance>(null);
   const scrollIntoView = useSheetScrollIntoView();
   const [focused, setFocused] = useState(false);
@@ -59,6 +60,8 @@ export function BetaUrlField({ value, invalid, placeholder, onChangeText, onSubm
         style={[
           styles.input,
           {
+            // As high as one line of the letters in it. An input scales by `fontScale` itself.
+            minHeight: Math.ceil(textStyles.body.lineHeight * fontScale) + 2 * (spacing[3] + BORDER),
             color: systemColors.label,
             backgroundColor: systemColors.secondaryGroupedBackground,
             borderColor: focused ? brandColors.primary : systemColors.separator,
@@ -74,15 +77,19 @@ export function BetaUrlField({ value, invalid, placeholder, onChangeText, onSubm
   );
 }
 
+const BORDER = 2;
+
 const styles = StyleSheet.create({
   field: {
     gap: spacing[1],
   },
   input: {
-    borderWidth: 2,
+    borderWidth: BORDER,
     borderRadius: borderRadius.lg,
     paddingHorizontal: spacing[3],
     paddingVertical: spacing[3],
     fontSize: textStyles.callout.fontSize,
+    // An iPhone puts a single line with a line height at the bottom of its field. Without one it is in the middle.
+    lineHeight: undefined,
   },
 });

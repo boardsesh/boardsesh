@@ -1,7 +1,9 @@
 import { memo, type ReactElement } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../providers/theme-provider';
+import { textFontScale } from '../../theme/dynamic-type';
+import { textStyles } from '../../theme/typography';
 import { ArtRow } from '../ArtRow';
 import { ASCENT_STATUS_ICON } from '../ascent-status-icon';
 import { isLargeText } from '../attempts/review-metrics';
@@ -48,7 +50,14 @@ export const VideoRow = memo(function VideoRow({
   const isSelecting = isSelected !== null;
   const went = isSend ? t('bulk.ascent') : t('bulk.attempt');
   const angle = climb.angle === null ? null : t('compare.angle', { angle: climb.angle });
-  const words = (parts: readonly (string | false | null | undefined)[]) => parts.filter(Boolean).join(' · ');
+  const isLarge = isLargeText(fontScale);
+  // With large text the details wrap. The space before a dot does not break, so no line starts with one.
+  const words = (parts: readonly (string | false | null | undefined)[]) =>
+    parts.filter(Boolean).join(isLarge ? '\u00a0· ' : ' · ');
+  // The glyph sits beside the first of those lines, not between two of them.
+  const firstLine = isLarge
+    ? { height: textStyles.subheadline.lineHeight * textFontScale('subheadline', fontScale, Platform.OS) }
+    : null;
   const onWall = [went, angle, isMirror && t('attempts.mirror')];
   const where = {
     posted: null,
@@ -56,14 +65,13 @@ export const VideoRow = memo(function VideoRow({
     cloud: t('attempts.cloud'),
   };
   const isPosted = state === 'posted';
-  // While they select there is no news about its download, only that it isn't here. Beside the pill there is no room
-  // for more either: these rows are all as high as each other, so there it takes the place of the angle and length.
+  // While they select there is no news about its download, only that it isn't here.
   const inCloud = cloud && (isSelecting || isPosted ? t('cloud.inCloud') : cloud);
-  const isTight = isPosted && !!inCloud;
-  const isOneLine = isTight && !isLargeText(fontScale);
-  const length = isTight ? [] : [formatClock(seconds), (state && where[state]) ?? inCloud];
+  // Beside the pill there is no room for those words: a cloud says it, and the angle and length stay.
+  const isCloudGlyph = isPosted && !!inCloud;
+  const length = [formatClock(seconds), isCloudGlyph ? null : ((state && where[state]) ?? inCloud)];
   const title = hasClimb ? nameOf(climb.name) : words(onWall);
-  const line = hasClimb ? words([...(isTight ? [went] : onWall), ...length]) : words([when, ...length]);
+  const line = hasClimb ? words([...onWall, ...length]) : words([when, ...length]);
   const mark = (
     <Icon
       name={isSelected ? 'checkmark.circle.fill' : 'circle'}
@@ -77,30 +85,32 @@ export const VideoRow = memo(function VideoRow({
       artSize="regular"
       title={title}
       status={hasClimb ? (gradeOf(video) ?? undefined) : undefined}
-      keepsStatusOnLine
+      // With large text the grade goes under a name that needs the width, and the name gets two lines.
+      keepsStatusOnLine={!isLarge}
       subtitle={
-        <View style={[styles.line, isOneLine && styles.oneLine]} testID="your-video-line">
-          <View style={[styles.went, isOneLine && styles.whole]}>
-            <Icon
-              name={isSend ? ASCENT_STATUS_ICON.send : ASCENT_STATUS_ICON.attempt}
-              size={15}
-              weight="semibold"
-              color={isSend ? brandColors.success : systemColors.secondaryLabel}
-            />
+        <View style={styles.line} testID="your-video-line">
+          <View style={[styles.went, isLarge && styles.top]}>
+            <View style={[styles.glyph, firstLine]}>
+              <Icon
+                name={isSend ? ASCENT_STATUS_ICON.send : ASCENT_STATUS_ICON.attempt}
+                size={15}
+                weight="semibold"
+                color={isSend ? brandColors.success : systemColors.secondaryLabel}
+              />
+            </View>
             <Text variant="subheadline" numeric color={systemColors.secondaryLabel} style={styles.words}>
               {line}
             </Text>
           </View>
-          {isPosted ? <StatusPill label={t('attempts.shared')} /> : null}
-          {isTight ? (
-            <Text
-              variant="subheadline"
-              color={systemColors.secondaryLabel}
-              numberOfLines={isOneLine ? 1 : undefined}
-              style={styles.words}
-            >
-              {inCloud}
-            </Text>
+          {isPosted ? (
+            <View style={styles.tags}>
+              <StatusPill label={t('attempts.shared')} />
+              {isCloudGlyph ? (
+                <View accessibilityLabel={inCloud} collapsable={false}>
+                  <Icon name="offline.pending" size={15} color={systemColors.secondaryLabel} />
+                </View>
+              ) : null}
+            </View>
           ) : null}
         </View>
       }
@@ -117,10 +127,10 @@ export const VideoRow = memo(function VideoRow({
 const styles = StyleSheet.create({
   still: { width: 44, height: 56 },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 2 },
-  /** How it went, the pill and iCloud fit beside each other at 375 points, in every language. */
-  oneLine: { flexWrap: 'nowrap', columnGap: 4 },
-  whole: { flexShrink: 0 },
-  /** Only the pill and what comes after it go to a line of their own. The glyph stays with its words. */
+  /** Only the pill and the cloud go to a line of their own. The glyph stays with its words. */
   went: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%', flexShrink: 1 },
+  top: { alignItems: 'flex-start' },
+  glyph: { justifyContent: 'center' },
+  tags: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   words: { flexShrink: 1 },
 });

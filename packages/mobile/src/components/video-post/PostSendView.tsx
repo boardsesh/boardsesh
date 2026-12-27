@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { TrimHandle } from '@boardsesh/video-edit';
 import { spacing } from '../../theme/tokens';
+import { isLargeText } from '../attempts/review-metrics';
 import { InlineSheetError } from '../InlineSheetError';
 import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
 import { InsetGroupedList } from '../InsetGroupedList';
@@ -74,6 +75,9 @@ export function PostSendView({
   const { t } = useTranslation('video');
   const touch = useTrimTouch(playback.isPlaying, opensOn);
   const stepWords = useStepWords(step);
+  const { height, fontScale } = useWindowDimensions();
+  // The page scrolls with large text, so the video can have more of the screen instead of what is left of it.
+  const room = isLargeText(fontScale) ? Math.max(VIDEO_HEIGHT, Math.round(height * 0.4)) : VIDEO_HEIGHT;
   return (
     <PostPage
       bar={{
@@ -91,7 +95,7 @@ export function PostSendView({
       }
       isHeld={isPosting}
     >
-      <View style={styles.video} testID="post-video">
+      <View style={[styles.video, { flexBasis: room, minHeight: room }]} testID="post-video">
         {video}
       </View>
       <TrimTools
@@ -119,8 +123,10 @@ export function PostSendView({
   );
 }
 
+const VIDEO_HEIGHT = 240;
+
 const styles = StyleSheet.create({
   // Takes the room the rest leaves, and scrolls away with it when that is too little to see anything.
-  video: { flexGrow: 1, flexShrink: 0, flexBasis: 240, minHeight: 240 },
+  video: { flexGrow: 1, flexShrink: 0 },
   problem: { paddingHorizontal: spacing[4] },
 });

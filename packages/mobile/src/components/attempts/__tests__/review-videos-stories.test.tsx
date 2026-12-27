@@ -136,7 +136,9 @@ function heightOf(node: Element): number {
   const gaps = points(style, 'gap') * Math.max(0, inside.length - 1);
   const content =
     style.flexDirection === 'row' ? Math.max(0, ...inside) : inside.reduce((sum, each) => sum + each, 0) + gaps;
-  return Math.max(points(style, 'minHeight', 'height'), content) + before(style) + after(style);
+  // As Yoga counts: a height includes the padding, and a margin is around it.
+  const margins = points(style, 'marginTop', 'marginVertical') + points(style, 'marginBottom', 'marginVertical');
+  return Math.max(points(style, 'minHeight', 'height'), content + before(style) + after(style) - margins) + margins;
 }
 /** From the top of the page to the first pile. */
 function roomAbove(page: Element): number {
@@ -242,6 +244,15 @@ describe('the stories of the review', () => {
     const copying = roomAbove(draw('arrival-copying'));
     expect(screen.queryByTestId('review-status')).toBeNull();
     expect(copying).toBe(settled);
+  });
+
+  // The import row and the line about the review take turns in one slot.
+  it('starts the first pile at one height, with the import row or the line over it', () => {
+    const settled = roomAbove(draw('list'));
+    for (const name of ['more-coming', 'arrival-copying', 'arrival-long', 'logged-send']) {
+      cleanup();
+      expect(roomAbove(draw(name)), name).toBe(settled);
+    }
   });
 
   it('speaks of one video as one', () => {

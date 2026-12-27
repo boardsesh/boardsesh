@@ -21,14 +21,14 @@ vi.mock('../../ArtRow', () => ({
   // Without a label of its own a screen reader reads the text of the row.
   ArtRow: ({ subtitle, accessibilityLabel, status, keepsStatusOnLine }: ArtRowProps) => (
     <div aria-label={accessibilityLabel}>
-      {keepsStatusOnLine ? <i>{status}</i> : null}
+      <i data-keeps={keepsStatusOnLine}>{status}</i>
       {subtitle}
     </div>
   ),
 }));
 
 import { textStyles } from '../../../theme/typography';
-import { native, resetNative, styleOf } from '../../video-post/__tests__/fake-native';
+import { native, resetNative } from '../../video-post/__tests__/fake-native';
 import { VideoRow } from '../VideoRow';
 
 const videos = yourVideos(((key: string) => key) as never, 'en-US').days.flatMap((day) => day.videos);
@@ -67,32 +67,37 @@ it('says one thing about a video that is missing', () => {
   expect(line('missing', 'In iCloud')).not.toContain('iCloud');
 });
 
-it.each([null, false])('keeps a posted video that is in iCloud at two lines (selected: %s)', (isSelected) => {
-  const video = { ...videos.find(({ id }) => id === 'long')!, state: 'posted' as const };
-  const shown = (cloud: string | null) => {
-    const { container } = render(
-      <VideoRow
-        {...{ video, cloud, isSelected }}
-        hasClimb
-        stillOf={() => null}
-        gradeOf={() => <>V5</>}
-        onOpen={vi.fn()}
-        onSelect={vi.fn()}
-      />,
-    );
-    const line = container.querySelector('[data-testid="your-video-line"]');
-    const parts = [...container.querySelectorAll('i, b, p')];
-    return { words: parts.map(({ textContent }) => textContent), wrap: styleOf(line).flexWrap, last: parts.at(-1) };
-  };
-  expect(shown(null).words).toEqual(['V5', 'Send · 45° · 0:41', 'Posted']);
-  // In place of the angle and the length, and on one line whatever the queue says, so the row is as high as without.
-  for (const cloud of ['iCloud · 42%', 'iCloud · Next in line', 'In iCloud']) {
-    const { words, wrap, last } = shown(cloud);
-    expect(words).toEqual(['V5', 'Send', 'Posted', 'In iCloud']);
-    expect([wrap, last?.getAttribute('data-lines')]).toEqual(['nowrap', '1']);
-  }
-  // The pill has 2 points above and below its words, and is no higher than the line it is on.
-  expect(Number(textStyles.caption1.lineHeight) + 4).toBeLessThanOrEqual(Number(textStyles.subheadline.lineHeight));
-  native.fontScale = 1.5;
-  expect(shown('In iCloud').wrap).toBe('wrap');
+it.each([null, false])(
+  'keeps the angle and length of a posted video that is in iCloud (selected: %s)',
+  (isSelected) => {
+    const video = { ...videos.find(({ id }) => id === 'long')!, state: 'posted' as const };
+    for (const cloud of [null, 'iCloud · 42%', 'In iCloud']) {
+      const { container } = render(
+        <VideoRow
+          {...{ video, cloud, isSelected }}
+          hasClimb
+          stillOf={() => null}
+          gradeOf={() => <>V5</>}
+          onOpen={vi.fn()}
+          onSelect={vi.fn()}
+        />,
+      );
+      const words = [...container.querySelectorAll('i, b, p')].map(({ textContent }) => textContent);
+      expect(words).toEqual(['V5', 'Send · 45° · 0:41', 'Posted']);
+      // A glyph says where it is, and a screen reader has the words for it.
+      expect(container.querySelector('[aria-label="In iCloud"]') !== null).toBe(cloud !== null);
+      cleanup();
+    }
+    // The pill has 2 points above and below its words, and is no higher than the line it is on.
+    expect(Number(textStyles.caption1.lineHeight) + 4).toBeLessThanOrEqual(Number(textStyles.subheadline.lineHeight));
+  },
+);
+
+it.each([
+  [1, true, 'Send · 40° · 0:20'],
+  [1.2, false, 'Send\u00a0· 40°\u00a0· 0:20'],
+])('gives the name the width with large text, and starts no line with a dot, at %f', (fontScale, keeps, words) => {
+  native.fontScale = fontScale;
+  expect(line('send', null)).toBe(words);
+  expect(document.querySelector('i')?.getAttribute('data-keeps')).toBe(String(keeps));
 });
