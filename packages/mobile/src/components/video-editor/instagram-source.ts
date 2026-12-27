@@ -19,8 +19,11 @@ export type InstagramSource = {
   isSend: boolean;
   /** On Boardsesh too. Nothing is counted or reported about a video that isn't. */
   isPosted: boolean;
-  /** Keeps what they changed about its length and its shape for the next time, once Instagram has it. */
-  onTrimCrop?: (trim: VideoTrim | null, layout: VideoLayout | null) => void;
+  /**
+   * Keeps what they changed about its length and its shape for the next time, once Instagram has it. Without a
+   * `trim` or a `layout` that stayed as it was. A null `layout` is all of the video again, as it was filmed.
+   */
+  onTrimCrop?: (changed: { trim?: VideoTrim; layout?: VideoLayout | null }) => void;
   /** Instagram has it, and can still be reading the file. */
   onOpened: () => void;
   release: () => void;

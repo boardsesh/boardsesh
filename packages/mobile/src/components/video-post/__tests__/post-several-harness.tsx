@@ -175,6 +175,7 @@ vi.mock('../PostStep', () => ({
           trim it
         </button>
         <button onClick={() => on.onCropped?.({ focusX: 0.2, focusY: 0.5 })}>crop it</button>
+        <button onClick={() => on.onCropped?.(null)}>show all of it</button>
         <button disabled={on.isPosting} onClick={() => on.onPost(edit)}>
           {onward.label}
         </button>

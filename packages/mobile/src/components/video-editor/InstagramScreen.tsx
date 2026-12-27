@@ -37,7 +37,7 @@ export default function InstagramScreen({ source, generation, onOpened, onClose 
   const climb = useStickerClimb(target);
   const logged = useLoggedSend(target.climb);
   const send = isSend ? logged : null;
-  /** Once Instagram has opened there is another page, until they want to change something after all. */
+  /** Once Instagram has opened there is another page. */
   const [isAfter, setAfter] = useState(false);
   const copy = useInstagramEdit(source, { hasBoard: climb.board !== null, send }, isAfter);
   const { aspect, tools, opened, editor, trimmer, isTrimming, openTrim, closeTrim, finishTrim, playback } = copy;
@@ -54,7 +54,10 @@ export default function InstagramScreen({ source, generation, onOpened, onClose 
     setSetting('videoSharedToInstagram', true);
     const { trim, layout } = edit;
     const isTrimmed = trim.startMs !== opened.trim.startMs || trim.endMs !== opened.trim.endMs;
-    source.onTrimCrop?.(isTrimmed ? trim : null, layout === opened.layout ? null : (layout ?? null));
+    source.onTrimCrop?.({
+      ...(isTrimmed && { trim }),
+      ...(layout !== opened.layout && { layout: layout ?? null }),
+    });
     setAfter(true);
     source.onOpened();
     onOpened?.();

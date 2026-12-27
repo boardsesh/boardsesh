@@ -31,7 +31,11 @@ const nothing = () => {};
 /** The middle of the trim is the picture of a video, here and in the library. */
 const trimmed = ({ startMs, endMs }: VideoTrim) => ({ startMs, endMs, coverMs: Math.round((startMs + endMs) / 2) });
 
-function cropped({ fit, ...crop }: VideoLayout) {
+function cropped(layout: VideoLayout | null) {
+  if (layout === null) {
+    return { crop: undefined };
+  }
+  const { fit, ...crop } = layout;
   // All of it, with bars, is only for Instagram.
   return fit === 'fill' ? { crop } : {};
 }
@@ -39,8 +43,8 @@ function cropped({ fit, ...crop }: VideoLayout) {
 function sourceOf(archive: Archive, { attempt, draft }: OpenedSend): InstagramSource {
   const { target, video, bytes, archive: lent } = draft;
   const isSame = lent.linked?.isSame;
-  const keep = async (trim: VideoTrim | null, layout: VideoLayout | null) => {
-    const patch = { ...(trim && trimmed(trim)), ...(layout && cropped(layout)) };
+  const keep = async ({ trim, layout }: Parameters<NonNullable<InstagramSource['onTrimCrop']>>[0]) => {
+    const patch = { ...(trim && trimmed(trim)), ...(layout !== undefined && cropped(layout)) };
     // Both were picked on this video. After an edit in their photos they say nothing.
     if (Object.keys(patch).length > 0 && (!isSame || (await isSame()))) {
       await archive.update(attempt.id, patch);
@@ -58,7 +62,7 @@ function sourceOf(archive: Archive, { attempt, draft }: OpenedSend): InstagramSo
     isSame,
     isSend: attempt.outcome === 'send',
     isPosted: false,
-    onTrimCrop: (trim, layout) => void keep(trim, layout).catch(nothing),
+    onTrimCrop: (changed) => void keep(changed).catch(nothing),
     onOpened: nothing,
     release: nothing,
   };

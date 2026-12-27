@@ -328,6 +328,20 @@ describe('a private video', () => {
     expect(phone.posted).toEqual([]);
   });
 
+  it('has no crop any more once all of it shows again', async () => {
+    const saveCrop = vi.fn();
+    const layout: VideoLayout = { ...MIDDLE, zoom: 1.02 };
+    const edit = { ...defaultEdit(19_000), layout };
+    await open(UPRIGHT, { owner: 'alex', edit, current: () => true, saveCrop, onQueued: () => {} });
+    await tap('Crop');
+    await tap('Zoom out');
+    await bar('trailing');
+    expect(saveCrop.mock.calls).toEqual([[null]]);
+    await bar('trailing');
+    // A private video always leaves as a copy, but this one in its own shape.
+    expect(phone.cuts[0].request.frame ?? null).toBeNull();
+  });
+
   it('opens on Post with the crop it has, and that is what goes up', async () => {
     const layout: VideoLayout = { ...MIDDLE, focusX: 0.3 };
     const edit = { ...defaultEdit(19_000), layout };

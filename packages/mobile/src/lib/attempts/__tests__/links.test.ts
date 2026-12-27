@@ -175,6 +175,9 @@ describe('what the phone says later', () => {
     here(linked('one', { editedAtMs: 5 }));
     await archive.links.look();
     expect(await archive.list(project)).toMatchObject([{ startMs: 1000, endMs: 5000, coverMs: 2000, crop }]);
+    await archive.update(id, { crop: undefined });
+    expect((await archive.list(project))[0]).not.toHaveProperty('crop');
+    await archive.update(id, { crop });
     here(linked('one', { editedAtMs: 6, edited: true, durationMs: 4000 }));
     await archive.links.look();
     expect(await archive.list(project)).toMatchObject([

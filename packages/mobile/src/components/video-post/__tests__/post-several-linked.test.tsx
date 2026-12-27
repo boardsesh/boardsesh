@@ -70,6 +70,15 @@ describe('a send that stays in their own photos', () => {
     expect(asked[0].release).not.toHaveBeenCalled();
   });
 
+  it('keeps a crop, but not one of a video that they edited in their photos meanwhile', async () => {
+    await alone();
+    await tap('crop it');
+    expect(phone.saveCrop).toHaveBeenCalledTimes(1);
+    Object.assign(archive.links, { isSame: async () => false });
+    await tap('crop it');
+    expect(phone.saveCrop).toHaveBeenCalledTimes(1);
+  });
+
   it('is let go again on the way to another page', async () => {
     await openAndAgree();
     expect(asked[0].release).toHaveBeenCalled();

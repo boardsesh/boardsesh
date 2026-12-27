@@ -123,6 +123,7 @@ vi.mock('../../video-post/CropView', () => ({
       <button onClick={onCancel}>Back</button>
       <button onClick={() => onDone(first)}>Done</button>
       <button onClick={() => onDone({ ...first, focusX: 0.1 })}>Done further left</button>
+      <button onClick={() => onDone({ fit: 'fill', focusX: 0.5, focusY: 0.5 })}>Done with all of it</button>
     </section>
   ),
 }));
@@ -394,7 +395,17 @@ describe('Trim and crop', () => {
     await tap('Done');
     expect(kept).not.toHaveBeenCalled();
     await share();
-    expect(kept).toHaveBeenCalledWith({ startMs: 2_000, endMs: 11_900 }, null);
+    expect(kept.mock.calls).toStrictEqual([[{ trim: { startMs: 2_000, endMs: 11_900 } }]]);
+  });
+
+  it('says so when all of the video shows again, so an old crop doesn’t come back', async () => {
+    const layout = { focusX: 0.2, focusY: 0.5, zoom: 1.5, fit: 'fill' as const };
+    await open({ edit: { ...source.edit, layout } });
+    await trim();
+    await tap('Done with all of it');
+    await share();
+    expect(made()?.layout).toBeUndefined();
+    expect(kept.mock.calls).toStrictEqual([[{ layout: null }]]);
   });
 });
 

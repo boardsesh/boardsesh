@@ -65,8 +65,8 @@ type PostStepProps = {
   onPost: (edit: VideoEdit) => void;
   /** This is not what they said yes to any more. */
   onOther?: () => void;
-  /** A crop is worth keeping, also when this is not posted. */
-  onCropped?: (crop: ClipCrop) => void;
+  /** A crop is worth keeping, also when this is not posted. Null for all of the video, as it was filmed. */
+  onCropped?: (crop: ClipCrop | null) => void;
   onStop: () => void;
   onClose: () => void;
 };
@@ -159,6 +159,8 @@ export function PostStep({
       if (layout) {
         const { fit: _, ...kept } = layout;
         onCropped?.(kept);
+      } else {
+        onCropped?.(null);
       }
       backToPost();
     },

@@ -150,17 +150,25 @@ describe('a private video on the Instagram screen', () => {
   it('keeps the trim with the picture in its middle, and the crop, for the next time', async () => {
     await open();
     const crop = { focusX: 0.1, focusY: 0.5, zoom: 2 };
-    source().onTrimCrop?.({ startMs: 4_000, endMs: 14_000 }, { ...crop, fit: 'fill' });
+    source().onTrimCrop?.({ trim: { startMs: 4_000, endMs: 14_000 }, layout: { ...crop, fit: 'fill' } });
     await settled();
     expect(update).toHaveBeenCalledWith('1', { startMs: 4_000, endMs: 14_000, coverMs: 9_000, crop });
   });
 
   it('keeps nothing when nothing changed, and no bars: those are only for Instagram', async () => {
     await open();
-    source().onTrimCrop?.(null, null);
-    source().onTrimCrop?.(null, { focusX: 0.5, focusY: 0.5, fit: 'fit' });
+    source().onTrimCrop?.({});
+    source().onTrimCrop?.({ layout: { focusX: 0.5, focusY: 0.5, fit: 'fit' } });
     await settled();
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it('forgets the crop when they went back to all of the video', async () => {
+    await open({ ...clip, crop: { focusX: 0.2, focusY: 0.5, zoom: 1.5 } });
+    source().onTrimCrop?.({ layout: null });
+    await settled();
+    // `toEqual` takes a key without a value for no key at all, and then the old crop would stay.
+    expect(update.mock.calls).toStrictEqual([['1', { crop: undefined }]]);
   });
 
   it('keeps nothing about a video that they edited in their photos meanwhile', async () => {
@@ -168,7 +176,7 @@ describe('a private video on the Instagram screen', () => {
     await open({ ...clip, link: { assetId: 'photo' } as unknown as Attempt['link'] });
     expect(source().uri).toBe('photos.mov');
     isSame.mockResolvedValue(false);
-    source().onTrimCrop?.({ startMs: 4_000, endMs: 14_000 }, null);
+    source().onTrimCrop?.({ trim: { startMs: 4_000, endMs: 14_000 } });
     await settled();
     expect(update).not.toHaveBeenCalled();
   });

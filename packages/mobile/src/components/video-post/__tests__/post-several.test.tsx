@@ -152,6 +152,9 @@ describe('several sends, one page each', () => {
     await open();
     await tap('crop it');
     expect(phone.saveCrop.mock.calls).toEqual([['a', { crop: { focusX: 0.2, focusY: 0.5 } }]]);
+    await tap('show all of it');
+    // `toEqual` takes a key without a value for no key at all, and then the old crop would stay.
+    expect(phone.saveCrop.mock.lastCall).toStrictEqual(['a', { crop: undefined }]);
   });
 
   it('keeps the saved part separate from the minute that is posted, also when they come back', async () => {
