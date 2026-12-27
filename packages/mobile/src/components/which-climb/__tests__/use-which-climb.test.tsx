@@ -97,6 +97,21 @@ describe('useWhichClimb', () => {
     expect(keys()).toEqual(['closest', 'offer:climb-match', 'logbook', 'log:next', 'log:morning']);
   });
 
+  it('leaves the rows where they are when more videos come in and it goes over the logbook again', async () => {
+    const { rerender, keys } = ask({ known: near(server.logs[1]) });
+    const all = ['closest', 'offer:climb-match', 'logbook', 'log:next', 'log:morning'];
+    await waitFor(() => expect(keys()).toEqual(all));
+    rerender({ known: { ...near(server.logs[1]), isMatching: true } });
+    expect(keys()).toEqual(all);
+  });
+
+  it('finds a climb by its name while the phone is still working out the rest', async () => {
+    server.climbs = () => ({ climbs: [{ uuid: 'found' }], hasMore: false });
+    const { keys } = ask({ known: { ...NOTHING_KNOWN, isMatching: true }, name: 'match' });
+    await waitFor(() => expect(keys()).toContain('log:match'));
+    await waitFor(() => expect(keys().some((key) => key.endsWith(':found'))).toBe(true));
+  });
+
   it('already has what is certain, with a spinner under it', async () => {
     const { current, known } = {
       current: evidence(server.logs[1]).project,

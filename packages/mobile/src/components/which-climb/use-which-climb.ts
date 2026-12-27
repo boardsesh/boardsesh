@@ -92,7 +92,13 @@ export function useWhichClimb(known: KnownClimbs, name: string, isOffline: boole
     }
     // Each page counts, because a fast one can come without a render that was still waiting for it.
   }, [isGoingOn, isFetching, pageCount, fetchNextPage]);
-  const { current = null, match, previous = null, recent, isMatching } = known;
+  const { current = null, match, previous = null, recent } = known;
+  // Once it has worked that out the rows stay, also when more videos come in and it goes over the logbook again.
+  const [hasMatched, setHasMatched] = useState(false);
+  if (!hasMatched && userId !== undefined && !known.isMatching) {
+    setHasMatched(true);
+  }
+  const isMatching = known.isMatching && !hasMatched;
   const hasNoFeed = !data && isStuck(feed);
   const choices = useMemo(() => {
     // Their logbook has what they logged lately, so those only stand in for it while it can't come.
@@ -100,7 +106,8 @@ export function useWhichClimb(known: KnownClimbs, name: string, isOffline: boole
     return climbChoices({ current, match, previous, recent: stillToCome });
   }, [current, match, previous, recent, isMatching, hasNoFeed]);
   // Never the logbook first and the likeliest climbs after it: the row under a finger would move.
-  const isHeldBack = userId === undefined || feed.isLoading || isMatching;
+  // Somebody who types a name knows the climb, and doesn't have to wait for what the phone makes of the clock.
+  const isHeldBack = userId === undefined || feed.isLoading || (isMatching && !isSearching);
   const items = useMemo(() => {
     const own = isHeldBack ? NO_LOGS : logs;
     return isSearching
