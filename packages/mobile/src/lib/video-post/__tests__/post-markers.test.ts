@@ -160,6 +160,24 @@ describe('what is written down while a send is made ready', () => {
 });
 
 describe('after the app was closed', () => {
+  it('leaves Wi-Fi jobs visible but unable to upload in an older app', () => {
+    const ordinary = savedSend(send());
+    start().add([job(ordinary).all, job({ ...ordinary, waitForWifi: true }).all]);
+    expect(markers().map(({ send }) => send?.waitForWifi)).toEqual([false, true]);
+    // The old reader only knows about version 1 and the ordinary send field.
+    const legacy = JSON.parse(kept.get('alex')!, (key, field: unknown) =>
+      key === 'wifiSend' || key === 'waitForWifi' ? undefined : field,
+    ) as unknown;
+    kept.set('alex', JSON.stringify(legacy));
+    const older = start();
+    expect(shown(older)).toEqual([
+      ['preparing', false],
+      ['failed', false],
+    ]);
+    expect(older.leftovers().map(({ send }) => send.waitForWifi)).toEqual([false]);
+    expect(start().leftovers()).toHaveLength(1);
+  });
+
   it('goes on with one of the archive once, and does no more for a second answer', async () => {
     start().add([job(savedSend(send())).all]);
     const jobs = start();

@@ -20,6 +20,7 @@ type SavedTarget = Pick<VideoPostTarget, 'climb' | 'layoutId' | 'isBenchmark' | 
 /** One of their own archive, as they approved it. All that posting it takes is in here or still on the phone. */
 export type SavedSend = {
   attempt: Omit<Attempt, 'libraryItem'>;
+  waitForWifi: boolean;
   /** Tells the video in their photos from another one. */
   source?: PostSource;
   boardUuid: string | null;
@@ -30,7 +31,7 @@ export type PostMarker = Pick<PostView, 'id' | 'climb' | 'logUuid' | 'edit' | 'c
   version: 1;
   /** Why it is not in the queue, once that was tried. */
   problem: JobProblem | null;
-  /** Null for a video from the phone's picker. Its file doesn't outlive the app. */
+  /** Null for a video that this app cannot resume, including a temporary file from the picker. */
   send: SavedSend | null;
 };
 
@@ -73,13 +74,18 @@ function savedAttempt(attempt: Attempt): SavedSend['attempt'] {
   };
 }
 
-export function savedSend({ attempt, board, log }: Omit<SendToPost, 'edit'>, before?: PostSource): SavedSend {
+export function savedSend(
+  { attempt, board, log }: Omit<SendToPost, 'edit'>,
+  before?: PostSource,
+  waitForWifi = false,
+): SavedSend {
   const { uuid, newUuid, form, audience, privacyRevision, isSavedHere, target } = log;
   const { status, tries } = form;
   const { climb, layoutId, isBenchmark, isHidden } = target;
   const source = attempt.libraryItem?.postFingerprint(attempt.id, attempt.version) ?? before;
   return {
     attempt: savedAttempt(attempt),
+    waitForWifi,
     ...(source && { source }),
     boardUuid: board?.uuid ?? null,
     log: {
@@ -134,7 +140,7 @@ function parseLog(stored: unknown): SavedSend['log'] | null {
   };
 }
 
-function parseSend(stored: unknown): SavedSend | null {
+function parseSend(stored: unknown, waitForWifi: boolean): SavedSend | null {
   const { attempt, source, boardUuid, log: savedLog } = fields(stored) ?? {};
   const { link, version, isKept, isCopyOld, local, cloud } = fields(attempt) ?? {};
   const log = parseLog(savedLog);
@@ -144,6 +150,7 @@ function parseSend(stored: unknown): SavedSend | null {
   }
   try {
     return {
+      waitForWifi,
       attempt: {
         ...readClip(attempt),
         local: local === true,
@@ -174,6 +181,7 @@ function parseMarker(stored: unknown): PostMarker | null {
     bytes,
     problem,
     send,
+    wifiSend,
   } = fields(stored) ?? {};
   const climb = parseClimb(savedClimb);
   if (version !== 1 || !isId(id) || !climb || !finite(clipMs) || !finite(bytes)) {
@@ -191,7 +199,7 @@ function parseMarker(stored: unknown): PostMarker | null {
       clipMs,
       bytes,
       problem: typeof words === 'string' ? { words, canTryAgain: canTryAgain === true } : null,
-      send: parseSend(send),
+      send: wifiSend === undefined ? parseSend(send, false) : parseSend(wifiSend, true),
     }
   );
 }

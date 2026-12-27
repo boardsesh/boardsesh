@@ -66,6 +66,7 @@ type Batch = {
   archive: Archive;
   /** `postId`: what it goes by already, for one that is shown as on its way. */
   selected: readonly (SendToPost & { postId?: string })[];
+  waitForWifi: boolean;
   generation: number;
   signal: AbortSignal;
   /** The phone can have moved a video to iCloud since they looked at it. */
@@ -91,7 +92,7 @@ async function openSource(archive: Archive, attempt: Attempt, signal: AbortSigna
   if (file || !attempt.link) {
     return { uri: file, bytes: attempt.bytes, release: () => {} };
   }
-  const { opened, release } = openLinkedSend(archive, attempt, () => {}, mayFetch);
+  const { opened, release } = openLinkedSend(archive, attempt, () => {}, mayFetch, 'reject');
   signal.addEventListener('abort', release);
   try {
     const { uri, bytes, attempt: playing } = await opened;
@@ -124,11 +125,8 @@ export async function queueSends(batch: Batch) {
   }
 }
 
-async function queueEach({ archive, selected, generation, signal, mayFetch, isMetered, ...tell }: Batch) {
+async function queueEach({ archive, selected, waitForWifi, generation, signal, mayFetch, isMetered, ...tell }: Batch) {
   const { isLogStillGood, onQueued, onLogSaved, onSkipped } = tell;
-  let answer: Promise<boolean> | undefined;
-  // One question about mobile data for all of them.
-  const askOnce = () => (answer ??= mayFetch());
   const current = () => !signal.aborted && archive.current();
   const projects = selected.map(({ attempt }) => attempt);
   if (
@@ -181,7 +179,7 @@ async function queueEach({ archive, selected, generation, signal, mayFetch, isMe
         skip(id, before);
         continue;
       }
-      source = await openSource(archive, attempt, signal, askOnce);
+      source = await openSource(archive, attempt, signal, mayFetch);
       const { uri, bytes } = source;
       if (!uri || !current()) {
         skip(id);
@@ -250,6 +248,7 @@ async function queueEach({ archive, selected, generation, signal, mayFetch, isMe
           clipMs: copy.clipMs,
           isCut: true,
           expectedOwner: archive.owner,
+          waitForWifi,
         });
         // Taken back while the queue copied it, it is not posted.
         if (current()) {

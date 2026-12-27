@@ -21,7 +21,7 @@ vi.mock('../../../lib/attempts/use-archive', async (original) => ({
   ...(await original()),
   useArchive: () => app.archive,
 }));
-vi.mock('../../attempts/use-may-fetch', () => ({ useMayFetch: () => async () => true }));
+vi.mock('../../attempts/use-may-fetch', () => ({ useBatchFetchPermission: () => () => async () => true }));
 vi.mock('../use-save-new-log', () => ({
   useSaveNewLog: (_target: unknown, filmed: unknown) => {
     app.filmed = filmed;
@@ -36,7 +36,9 @@ import type { Archive } from '../../../lib/attempts/use-archive';
 import { choice } from '../../../lib/video-post/__tests__/approved-send';
 import { fakeStorage } from '../../../lib/video-post/__tests__/fake-storage';
 import { createPostJobs, type PostJobs } from '../../../lib/video-post/post-jobs';
-import { savedSend } from '../../../lib/video-post/post-markers';
+import type { TFunction } from 'i18next';
+import { reactI18next } from './english';
+import { sendJobs } from '../send-jobs';
 import { ResumePosts } from '../ResumePosts';
 
 const uuid = (at: number) => `3f2504e0-4f89-41d3-9a0c-0305e82c330${at}`;
@@ -61,30 +63,33 @@ function launch() {
   next.wake();
   app.jobs = next;
 }
+type PendingLog = Partial<ApprovedLog> & { waitForWifi?: boolean };
+
 /** They tapped Post, and the app was closed before the first cut was done. */
-function postAndClose(...logs: Partial<ApprovedLog>[]) {
+function postAndClose(...logs: PendingLog[]) {
   return postVideosAndClose({}, logs);
 }
-function postVideosAndClose(changes: Partial<Attempt>, logs: Partial<ApprovedLog>[]) {
+function postVideosAndClose(changes: Partial<Attempt>, logs: PendingLog[]) {
   launch();
-  const sends = logs.map((log, index) => {
+  const sends = logs.map(({ waitForWifi, ...log }, index) => {
     const approved = choice(index === 0 ? 'a' : 'b', log);
-    return { ...approved, attempt: { ...approved.attempt, ...changes, id: uuid(index + 1) } };
+    return { ...approved, waitForWifi, attempt: { ...approved.attempt, ...changes, id: uuid(index + 1) } };
   });
   const rows = new Map(sends.map(({ attempt }) => [attempt.id, attempt]));
   current.batch.archive.catalog.byIds = async ([id]) => [rows.get(id)].filter((row): row is Attempt => !!row);
   jobs().add(
-    sends.map((send) => ({
-      climb: send.log.target.climb,
-      logUuid: send.log.uuid,
-      edit: send.edit,
-      clipMs: send.attempt.durationMs,
-      bytes: 1,
-      uri: '',
-      run: () => new Promise(() => {}),
-      dispose() {},
-      saved: () => savedSend(send),
-    })),
+    sends.map(({ waitForWifi = false, ...send }) => {
+      const [job] = sendJobs({
+        archive: current.batch.archive,
+        sends: [send],
+        waitForWifi,
+        generation: 1,
+        fetchPermission: () => async () => true,
+        askLogs: vi.fn(),
+        t: reactI18next.useTranslation('video').t as unknown as TFunction<'video'>,
+      });
+      return { ...job, run: () => new Promise<null>(() => {}) };
+    }),
   );
   launch();
   return rows;
@@ -128,6 +133,15 @@ beforeEach(() => {
   phone.queue.mockImplementation(async ({ id }: { id: string }) => id);
 });
 afterEach(cleanup);
+
+it('keeps each upload choice if the app closes before the first cut', async () => {
+  postAndClose({ waitForWifi: true }, { waitForWifi: false });
+  await open();
+  expect(phone.queue.mock.calls.map(([sent]) => [sent.id, sent.waitForWifi])).toEqual([
+    [uuid(6), true],
+    [uuid(7), false],
+  ]);
+});
 
 it('posts what was left once, under the ids it had, and looks once for all of them', async () => {
   postAndClose({}, {});

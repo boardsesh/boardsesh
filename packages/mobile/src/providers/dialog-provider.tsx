@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActionSheetIOS, Alert, Modal as NativeModal, Platform, StyleSheet } from 'react-native';
+import { ActionSheetIOS, Alert, Modal as NativeModal, Platform, ScrollView, StyleSheet } from 'react-native';
 import { Button, Dialog, Text } from 'react-native-paper';
 import { trackOpenDialog } from '../lib/open-dialogs';
 import { useTheme } from './theme-provider';
@@ -94,6 +94,8 @@ function alertButtonStyle(option: ChooseOption<string>): 'cancel' | 'destructive
 }
 
 const styles = StyleSheet.create({
+  // Let a long list of climbs scroll between the title and the actions.
+  shrink: { flexShrink: 1 },
   // Three actions plus long localised labels overflow a single Material row on a
   // narrow phone; wrapping keeps every action reachable instead of clipping one.
   actions: { flexWrap: 'wrap' },
@@ -234,13 +236,15 @@ export function DialogProvider({ children }: { children: ReactNode }) {
 
   const current = queue[0];
   const dialog = current ? (
-    <Dialog visible onDismiss={() => settle(current, current.cancelValue)}>
+    <Dialog visible style={styles.shrink} onDismiss={() => settle(current, current.cancelValue)}>
       <Dialog.Title>{current.title}</Dialog.Title>
       {current.message ? (
-        <Dialog.Content>
-          <Text variant="bodyMedium" selectable={Platform.OS === 'web'}>
-            {current.message}
-          </Text>
+        <Dialog.Content style={styles.shrink}>
+          <ScrollView key={current.id} bounces={false}>
+            <Text variant="bodyMedium" selectable={Platform.OS === 'web'}>
+              {current.message}
+            </Text>
+          </ScrollView>
         </Dialog.Content>
       ) : null}
       <Dialog.Actions style={styles.actions}>

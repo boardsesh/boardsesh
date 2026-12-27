@@ -21,8 +21,9 @@ export function openLinkedSend(
   attempt: Attempt,
   onProgress: (fraction: number) => void,
   mayFetch: MayFetch,
+  onChange: 'reopen' | 'reject' = 'reopen',
 ) {
-  const { opened, release } = openLatest(archive, attempt, onProgress, mayFetch);
+  const { opened, release } = openLatest(archive, attempt, onProgress, mayFetch, onChange);
   const read = async (): Promise<LinkedSend> => {
     const { uri, now } = await opened;
     const bytes = keptVideos.sizeOf(uri);

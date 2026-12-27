@@ -34,6 +34,7 @@ vi.mock('react-native', () => ({
     },
   },
   StyleSheet: { create: (sheet: Record<string, unknown>) => sheet },
+  ScrollView: ({ children }: { children: ReactNode }) => createElement('div', { 'data-scroll': true }, children),
   Modal: ({
     children,
     visible,
@@ -325,12 +326,15 @@ describe('useConfirm — Liquid Glass (native Alert)', () => {
 });
 
 describe('useChoose — three actions on Android Material (Paper Dialog)', () => {
-  it('resolves the picked action, not a boolean', async () => {
+  it('keeps all three actions outside the scrollable message and resolves the chosen one', async () => {
     const { container } = setup();
     let promise!: Promise<CrossBoardValue>;
+    const message = Array.from({ length: 50 }, (_, index) => `Climb ${index + 1}`).join(', ');
     act(() => {
-      promise = chooseFn(CROSS_BOARD);
+      promise = chooseFn({ ...CROSS_BOARD, message });
     });
+    expect(container.querySelector('[data-scroll]')?.textContent).toBe(message);
+    expect(container.querySelector('[data-scroll] button')).toBeNull();
     // All three actions are rendered, in the order given.
     expect([...container.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
       'Add anyway',

@@ -5,6 +5,8 @@ import type { Attempt } from './types';
 
 type Steps<Key, Now> = {
   open: () => VideoOpening;
+  /** A preview can follow edits. A confirmed upload is only for the original selection. */
+  onChange?: 'reopen' | 'reject';
   /** Which video it was before it is opened. */
   before: Promise<{ key: Key }>;
   /** Asks the phone again once it is open. */
@@ -17,7 +19,7 @@ type Steps<Key, Now> = {
  * Opens a video together with what we know about it, both of the same version. A download from iCloud can take
  * minutes, and what comes out is the video from before an edit in the meantime. Then it is opened once more.
  */
-export function openSteady<Key, Now>({ open, before, read, isSame, onProgress }: Steps<Key, Now>) {
+export function openSteady<Key, Now>({ open, before, read, isSame, onProgress, onChange }: Steps<Key, Now>) {
   let isReleased = false;
   const start = () => {
     const next = open();
@@ -37,7 +39,7 @@ export function openSteady<Key, Now>({ open, before, read, isSame, onProgress }:
       if (isSame(known, key)) {
         return { uri, now };
       }
-      if (isAgain) {
+      if (isAgain || onChange === 'reject') {
         throw new VideoChanged();
       }
       known = key;
@@ -116,12 +118,14 @@ export function openLatest(
   onProgress: (fraction: number) => void,
   /** Null for a video that nobody asked for yet: then only what is on the phone opens. */
   mayFetch: MayFetch | null,
+  onChange: 'reopen' | 'reject' = 'reopen',
 ) {
   const { id } = before;
   let answer: Promise<boolean> | undefined;
   const askOnce: MayFetch = (isWanted) => (answer ??= mayFetch ? mayFetch(isWanted) : Promise.resolve(false));
   return openSteady<LinkedSource | undefined, Attempt | undefined>({
     open: () => openAsking(archive, id, mayFetch && askOnce),
+    onChange,
     before: Promise.resolve({ key: before }),
     read: async () => {
       const now = await archive.links.latest(id);

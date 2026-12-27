@@ -389,7 +389,20 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
 
   return {
     setOwner,
-    async post({ id = io.makeId(), uri, climb, boardUuid, logUuid, isBoundToLog, edit, clipMs, isCut, expectedOwner }) {
+    async post(input) {
+      const {
+        id = io.makeId(),
+        uri,
+        climb,
+        boardUuid,
+        logUuid,
+        isBoundToLog,
+        edit,
+        clipMs,
+        isCut,
+        expectedOwner,
+        waitForWifi,
+      } = input;
       const poster = owner;
       if (poster === null || (expectedOwner !== undefined && expectedOwner !== poster)) {
         throw new PostNotQueued('signed-out');
@@ -421,7 +434,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
           handedOver: false,
           startedOver: false,
           earlierIds: [],
-          mobileData: 'unasked',
+          mobileData: waitForWifi ? 'wait' : 'unasked',
         },
       ]);
       try {

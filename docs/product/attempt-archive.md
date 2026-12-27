@@ -258,6 +258,12 @@ After saving a new log, the phone checks the selection again. If you changed the
 
 **Post 3** asks for the video rules if needed and then a separate confirmation, which names the climbs, the board of each and who can watch. The app checks for existing posts and exports each approved cut in sequence. With the yes all of them are handed over at once (`send-jobs.ts`) and the screen closes. Each is then a job of its own that no screen owns, so leaving loses nothing. An app that is closed before the uploads began goes on with them at the next start. One that can't be posted stays under **What they are posting** with the reason, and the others go on. Its own **Try again** posts it with the same choices. When its log is gone or opens up to more people than the question named, it can't be tried again there: post it anew.
 
+**Post on Wi-Fi** prepares the approved copies now and waits for an unmetered connection to upload them. Open Boardsesh on Wi-Fi to let them finish. The choice survives a retry or restart, even if the app closed before the first cut. **Post now** can use mobile data. **Cancel** leaves the selection in review. Neither posting choice shares anything to Instagram.
+
+The Wi-Fi choice applies to uploads. The phone checks the connection before each cut. A cut made on mobile data keeps its 45 MB limit even if you choose to upload it later on Wi-Fi. A cut made on Wi-Fi can be up to 200 MB. Both keep the upload choice for the batch.
+
+Saving a new log and checking who can watch still need a connection. If an original has moved to iCloud, the app checks the connection before starting each download until you answer the separate mobile data question. That answer covers this batch. A retry or restart asks again for each video that needs mobile data. If Wi-Fi drops during a download that Photos has already started, the transfer can continue on mobile data.
+
 A send that stays in the climber's own photos is cut straight from there (`open-linked-send.ts`), so nothing is copied in full first. The cut is the post. After an edit in Photos that post stops and says why, before the cut and after it. Deleting the video once the cut is there changes nothing. The post form says that it posts a copy.
 
 Replacing a linked video requires a fresh look even when the new recording has the same length and dimensions. The other approved sends can still go up. If the phone replaces a copy kept inside Boardsesh, it also resets approval for that file. Changing the Photos link alone leaves the kept copy intact.

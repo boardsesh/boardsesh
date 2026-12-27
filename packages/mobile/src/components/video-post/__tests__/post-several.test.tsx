@@ -30,15 +30,16 @@ describe('several sends, one page each', () => {
     expect([page(), step(), onward()]).toEqual(['Mountain b', '2 of 3', 'Next']);
     await tap('Next');
     expect([page(), step(), onward()]).toEqual(['Mountain f', '3 of 3', 'Post 3']);
-    expect([phone.confirm.mock.calls, phone.add.mock.calls]).toEqual([[], []]);
+    expect([phone.choose.mock.calls, phone.add.mock.calls]).toEqual([[], []]);
     expect(counted).not.toHaveBeenCalled();
     await tap('Post 3');
-    expect(phone.confirm.mock.lastCall?.[0].title).toBe('Post 3 videos?');
+    expect(phone.choose.mock.lastCall?.[0].title).toBe('Post 3 videos?');
     expect(counted.mock.calls).toEqual([
       [{ name: 'Video Post Confirmed', properties: { count_bucket: '2-5', surface: 'saved' } }],
     ]);
     expect(ids()).toEqual(['a', 'b', 'f']);
     expect(batch().generation).toBe(42);
+    expect(batch().waits).toEqual([false, false, false]);
   });
 
   it('is one page for a climb, whichever video of it is posted', async () => {
@@ -54,12 +55,40 @@ describe('several sends, one page each', () => {
     expect(screen.queryByRole('button', { name: 'Leave this one out' })).toBeNull();
   });
 
+  it('offers Wi-Fi for all the approved cuts in the same audience question', async () => {
+    phone.choose.mockResolvedValueOnce('wifi');
+    await open();
+    await tap('Next');
+    await tap('Post 2');
+    expect(phone.choose).toHaveBeenCalledExactlyOnceWith({
+      title: 'Post 2 videos?',
+      message: expect.stringContaining('Everyone can watch: Mountain a, Mountain b'),
+      options: [
+        { value: 'cancel', label: 'Cancel', cancel: true },
+        { value: 'wifi', label: 'Post on Wi-Fi' },
+        { value: 'now', label: 'Post now' },
+      ],
+      cancelValue: 'cancel',
+    });
+    expect(phone.choose.mock.lastCall?.[0].message).toContain('Posting now may use mobile data.');
+    expect(counted).toHaveBeenCalledExactlyOnceWith({
+      name: 'Video Post Confirmed',
+      properties: { count_bucket: '2-5', surface: 'saved' },
+    });
+    expect(batch().waits).toEqual([true, true]);
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(ids()).toEqual(['a', 'b']);
+  });
+
   it('posts nothing after a no, and asks again on the next tap', async () => {
     await open();
     await tap('Next');
     await question('Post 2');
     expect([phone.add.mock.calls, page(), onward()]).toEqual([[], 'Mountain b', 'Post 2']);
+    expect(counted).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
     await tap('Post 2');
+    expect(counted).toHaveBeenCalledTimes(1);
     expect(ids()).toEqual(['a', 'b']);
   });
 
@@ -180,12 +209,12 @@ describe('the question about all of them', () => {
     phone.accepted = false;
     const { now } = await open([clip('a')]);
     await tap('Post');
-    expect([phone.ask.mock.calls.length, phone.confirm.mock.calls]).toEqual([1, []]);
+    expect([phone.ask.mock.calls.length, phone.choose.mock.calls]).toEqual([1, []]);
     phone.accepted = true;
-    phone.confirm.mockResolvedValue(false);
+    phone.choose.mockResolvedValue('cancel');
     await now();
     await act(async () => phone.ask.mock.calls[0][0]());
-    expect([phone.confirm.mock.calls.length, phone.add.mock.calls]).toEqual([1, []]);
+    expect([phone.choose.mock.calls.length, phone.add.mock.calls]).toEqual([1, []]);
   });
 
   it('has no say any more after the video was changed, or when they may not post', async () => {
@@ -194,28 +223,30 @@ describe('the question about all of them', () => {
     await now([clip('a', { endMs: 7500 }), clip('b')]);
     // The first one is another video now, so it gets its page again instead of a post.
     await tap('Next');
-    expect([page(), phone.confirm.mock.calls]).toEqual(['Mountain a', []]);
-    const answer = Promise.withResolvers<boolean>();
-    phone.confirm.mockReturnValueOnce(answer.promise);
+    expect([page(), phone.choose.mock.calls]).toEqual(['Mountain a', []]);
+    const answer = Promise.withResolvers<'now'>();
+    phone.choose.mockReturnValueOnce(answer.promise);
     await tap('Next');
     await tap('Post 2');
     phone.canPost = false;
     await now();
-    await act(async () => answer.resolve(true));
+    await act(async () => answer.resolve('now'));
     expect([phone.add.mock.calls, onClose.mock.calls.length > 0]).toEqual([[], true]);
+    expect(counted).not.toHaveBeenCalled();
   });
 
   it('is gone when they went somewhere else meanwhile, also after they come back', async () => {
     const { now } = await open([clip('a')]);
-    const answer = Promise.withResolvers<boolean>();
-    phone.confirm.mockReturnValueOnce(answer.promise);
+    const answer = Promise.withResolvers<'wifi'>();
+    phone.choose.mockReturnValueOnce(answer.promise);
     await tap('Post');
     phone.focused = false;
     await now();
     phone.focused = true;
     await now();
-    await act(async () => answer.resolve(true));
+    await act(async () => answer.resolve('wifi'));
     expect([phone.add.mock.calls, onward()]).toEqual([[], 'Post']);
+    expect(counted).not.toHaveBeenCalled();
   });
 });
 
@@ -235,7 +266,7 @@ describe('after a yes', () => {
     await tap('Next');
     phone.asksAgain = async (uuids) => uuids.map((uuid) => ({ audience: 'public', isGone: uuid === 'log-b' }));
     await tap('Post 3');
-    expect(phone.confirm.mock.lastCall?.[0].title).toBe('Post 2 videos?');
+    expect(phone.choose.mock.lastCall?.[0].title).toBe('Post 2 videos?');
     expect([phone.add.mock.calls.length, ids()]).toEqual([1, ['a', 'f']]);
     expect(batch().left).toEqual([
       {

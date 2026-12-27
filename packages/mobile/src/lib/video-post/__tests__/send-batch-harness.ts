@@ -49,6 +49,7 @@ function setup() {
   const batch = {
     archive,
     selected: [choice('a'), choice('b')],
+    waitForWifi: false,
     generation: 1,
     signal: controller.signal,
     mayFetch: async () => true,

@@ -569,6 +569,10 @@ screen below adds to it.
   an iPhone gets no parts to send alone, because it would finish them over mobile data. Only what
   the server confirmed counts as sent. Android also counts a hotspot as mobile data. On an iPhone
   the network library does not tell a hotspot from other Wi-Fi, so there it goes without asking.
+- **Saved sends:** the [posting confirmation](../product/attempt-archive.md#posting-saved-sends-together)
+  offers **Post on Wi-Fi** for the whole selection, even when each cut is under 50 MiB. Each job records
+  the choice before preparation and passes it to the upload queue. An app from before the choice sees a
+  Wi-Fi preparation as a failed post and cannot upload it. **Post now** keeps the per-video check above.
 - **Signing out** first asks the server to delete every video that is not there in full, for at most
   3 seconds, and then removes the queue and its videos. A delete that did not get through stays on
   the phone as a short record and is sent when that account signs in again.

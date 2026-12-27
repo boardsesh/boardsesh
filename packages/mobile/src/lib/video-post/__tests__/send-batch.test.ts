@@ -57,6 +57,7 @@ describe('posting approved edits', () => {
       clipMs: 7000,
       isCut: true,
       expectedOwner: 'alice',
+      waitForWifi: false,
       edit: expect.objectContaining({ muted: true, trim: { startMs: 0, endMs: 7000 } }),
     });
     expect(update.mock.calls).toEqual([
@@ -278,7 +279,29 @@ describe('posting sends that stay in their own photos', () => {
     expect(batch.onSkipped.mock.calls).toEqual([['a', 'other']]);
   });
 
-  it('asks once about mobile data, for all the ones in iCloud', async () => {
+  it('never fetches an unapproved replacement if Photos changes a clip during a Wi-Fi download', async () => {
+    const { batch, rows, openVideo, release } = setupLinked();
+    let onWifi = true;
+    openVideo.mockImplementation((_id, { network }) => {
+      if (network) {
+        rows.set('a', linked({ libraryItem: new LibraryItem('replacement') }));
+        onWifi = false;
+      }
+      return {
+        opened: network
+          ? Promise.resolve({ uri: 'file:///cloud.mov' })
+          : Promise.reject(new VideoLibraryError('cloud')),
+        onProgress: () => {},
+        release,
+      };
+    });
+    await queueSends({ ...batch, waitForWifi: true, mayFetch: async () => onWifi });
+    expect(openVideo.mock.calls.map(([, { network }]) => network)).toEqual([false, true]);
+    expect(phone.make).not.toHaveBeenCalled();
+    expect(batch.onSkipped.mock.calls).toEqual([['a', 'changed']]);
+  });
+
+  it('checks download permission for each iCloud clip in case Wi-Fi dropped', async () => {
     const { batch, rows, release, openVideo } = setupLinked();
     const second = linked({ id: 'b', climbUuid: 'climb-b' });
     rows.set('b', second);
@@ -287,10 +310,11 @@ describe('posting sends that stay in their own photos', () => {
       onProgress: () => {},
       release,
     }));
-    const mayFetch = vi.fn(async () => true);
+    const mayFetch = vi.fn(async () => false).mockResolvedValueOnce(true);
     await queueSends({ ...batch, mayFetch, selected: [...batch.selected, { ...choice('b'), attempt: second }] });
-    expect(phone.queue).toHaveBeenCalledTimes(2);
-    expect(mayFetch).toHaveBeenCalledOnce();
+    expect(phone.queue).toHaveBeenCalledOnce();
+    expect(mayFetch).toHaveBeenCalledTimes(2);
+    expect(openVideo).not.toHaveBeenCalledWith('b', { network: true });
   });
 
   it('lets go of the video when its log is refused', async () => {

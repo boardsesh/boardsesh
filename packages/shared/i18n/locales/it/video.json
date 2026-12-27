@@ -802,7 +802,8 @@
   "sendBatch": {
     "choose": "Scegli le chiusure da pubblicare",
     "empty": "Al momento non ci sono chiusure da pubblicare da questo telefono.",
-    "confirm": "Controlla che chi si riconosce sia d’accordo. La condivisione su Instagram è separata.",
+    "confirm": "Controlla che chi si riconosce sia d’accordo. La condivisione su Instagram è separata. Se pubblichi ora, potresti usare i dati mobili.",
+    "postOnWifi": "Pubblica con il Wi-Fi",
     "skipped": "Questo non è stato pubblicato. Forse è già sul blocco.",
     "whoWall": "Lo vede chi può vedere questa Spraywall",
     "whoLog": "Lo vede chi può vedere la tua registrazione",

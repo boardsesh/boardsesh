@@ -71,9 +71,11 @@ const problemOf = ({ view: { status } }: Entry): JobProblem | null =>
     ? { words: status.words, canTryAgain: status.canTryAgain }
     : null;
 
-const markerOf = (entry: Entry): PostMarker => {
+const markerOf = (entry: Entry): PostMarker & { wifiSend?: SavedSend } => {
   const { id, climb, logUuid, edit, clipMs, bytes } = entry.view;
-  return { version: 1, id, climb, logUuid, edit, clipMs, bytes, problem: problemOf(entry), send: entry.send };
+  // Older apps know that a null send cannot be resumed. They keep it visible as a failed post.
+  const source = entry.send?.waitForWifi ? { send: null, wifiSend: entry.send } : { send: entry.send };
+  return { version: 1, id, climb, logUuid, edit, clipMs, bytes, problem: problemOf(entry), ...source };
 };
 
 function entryOf({ problem, send, ...marker }: PostMarker): Entry {

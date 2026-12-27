@@ -46,6 +46,7 @@ async function post(...selected: ApprovedSend[]) {
   await queueSends({
     archive,
     selected,
+    waitForWifi: false,
     generation: 1,
     signal: new AbortController().signal,
     mayFetch: async () => true,

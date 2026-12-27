@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
+import type { ChooseOptions } from '../../../providers/dialog-provider';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import type { Attempt } from '../../../lib/attempts/types';
 import type { JobProblem } from '../../../lib/video-post/post-jobs';
@@ -17,8 +18,9 @@ import { resetNative } from './fake-native';
 // page is a few buttons here, and what they hand over and what the server says about logs are fakes too. Import this before
 // anything of the app: it is what puts the stand-ins in place.
 
+type PostChoice = 'now' | 'wifi' | 'cancel';
 type Answers = { audience?: PrivacyAudience; isGone: boolean }[];
-type HandedOver = Pick<Parameters<typeof sendJobs>[0], 'generation' | 'askLogs'> & {
+type HandedOver = Pick<Parameters<typeof sendJobs>[0], 'generation' | 'askLogs' | 'waitForWifi'> & {
   send: ApprovedSend;
   problem?: JobProblem;
 };
@@ -52,6 +54,7 @@ const { phone } = vi.hoisted(() => ({
     saveCrop: vi.fn(),
     /** Everything that a yes handed over, in one call. */
     add: vi.fn<(jobs: HandedOver[]) => void>(),
+    choose: vi.fn<(question: ChooseOptions<PostChoice>) => Promise<PostChoice>>(),
     confirm: vi.fn<(question: { title: string; message?: string }) => Promise<boolean>>(),
     ask: vi.fn<(done: () => void) => void>(),
     mayFetch: vi.fn<() => Promise<boolean>>(),
@@ -90,14 +93,17 @@ vi.mock('../../attempts/use-photo-access', () => {
 });
 vi.mock('../../attempts/use-may-fetch', () => {
   const mayFetch = () => phone.mayFetch();
-  return { useMayFetch: () => mayFetch };
+  return { useMayFetch: () => mayFetch, useBatchFetchPermission: () => () => mayFetch };
 });
 vi.mock('../../attempts/use-saved-clips', () => ({ useSavedClips: vi.fn(() => phone.clips) }));
 vi.mock('../../../lib/connectivity/metered', () => ({ useIsMetered: () => phone.isMetered, isMeteredNow: vi.fn() }));
 vi.mock('../../../lib/video-post/kept-videos', () => ({ keptVideos: { sizeOf: () => 48_000_000 } }));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 42 }));
-vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => phone.confirm }));
+vi.mock('../../../providers/dialog-provider', () => ({
+  useConfirm: () => phone.confirm,
+  useChoose: () => phone.choose,
+}));
 vi.mock('../../../../modules/video-cut/src', () => ({
   isVideoCutAvailable: () => true,
   isVideoEditAvailable: () => true,
@@ -135,8 +141,8 @@ vi.mock('../../../lib/graphql/hooks/use-resource-privacy', () => ({
   },
 }));
 vi.mock('../send-jobs', () => ({
-  sendJobs: ({ sends, generation, askLogs }: Parameters<typeof sendJobs>[0]): HandedOver[] =>
-    sends.map((send) => ({ send: send as ApprovedSend, generation, askLogs })),
+  sendJobs: ({ sends, generation, askLogs, waitForWifi }: Parameters<typeof sendJobs>[0]): HandedOver[] =>
+    sends.map((send) => ({ send: send as ApprovedSend, generation, askLogs, waitForWifi })),
 }));
 vi.mock('../use-place-to-post', () => ({
   usePlaceToPost: ({ target }: VideoDraft, { approved }: { approved: ApprovedPlace | null }) => {
@@ -309,12 +315,12 @@ export async function open(clips: Attempt[] = list) {
     },
   };
 }
-/** What the question said about who can watch, answered with a no unless a test says otherwise. */
-export const question = async (name: string, answer = false) => {
-  phone.confirm.mockClear();
-  phone.confirm.mockResolvedValueOnce(answer);
+/** Cancel the upload and return what the question said about who can watch. */
+export const question = async (name: string) => {
+  phone.choose.mockClear();
+  phone.choose.mockResolvedValueOnce('cancel');
   await tap(name);
-  return phone.confirm.mock.lastCall?.[0].message?.split('\n\n').slice(0, -1);
+  return phone.choose.mock.lastCall?.[0].message?.split('\n\n').slice(0, -1);
 };
 /** What a yes handed over. `left` are the ones that show as failed at once. */
 export const batch = (call = 0) => {
@@ -324,6 +330,7 @@ export const batch = (call = 0) => {
   }
   const [{ generation, askLogs }] = jobs;
   return {
+    waits: jobs.map(({ waitForWifi }) => waitForWifi),
     selected: jobs.filter(({ problem }) => !problem).map(({ send }) => send),
     left: jobs.flatMap(({ send, problem }) => (problem ? { id: send.attempt.id, ...problem } : [])),
     generation,
@@ -343,6 +350,7 @@ beforeEach(() => {
   Object.assign(archive, { uri: (id: string) => `private-${id}` });
   phone.asksAgain = async () => {};
   phone.confirm.mockResolvedValue(true);
+  phone.choose.mockResolvedValue('now');
   phone.mayFetch.mockResolvedValue(true);
 });
 afterEach(cleanup);

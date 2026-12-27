@@ -802,7 +802,8 @@
   "sendBatch": {
     "choose": "Elige los encadenes que vas a publicar",
     "empty": "Ahora mismo no hay encadenes para publicar desde este móvil.",
-    "confirm": "Asegúrate de que a quien se reconozca le parezca bien. Compartir en Instagram es un paso aparte.",
+    "confirm": "Asegúrate de que a quien se reconozca le parezca bien. Compartir en Instagram es un paso aparte. Si publicas ahora, podrías usar datos móviles.",
+    "postOnWifi": "Publicar con wifi",
     "skipped": "Este no se ha publicado. Puede que ya esté en el bloque.",
     "whoWall": "Lo ve quien pueda ver este Spraywall",
     "whoLog": "Lo ve quien pueda ver tu registro",

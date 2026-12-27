@@ -25,7 +25,7 @@ const exported = async (clip: PickedClip) => {
   return { uri: 'cut-' + clip.uri, edit: editOfCut(clip.edit, clipMs), clipMs, isCut: true, release: () => {} };
 };
 
-async function post(ids: string[], isMetered: () => boolean) {
+async function post(ids: string[], isMetered: () => boolean, waitForWifi = false) {
   const onSkipped = vi.fn();
   const large = (id: string): Attempt => ({ ...video(id), bytes: 240_000_000 });
   const archive = {
@@ -46,6 +46,7 @@ async function post(ids: string[], isMetered: () => boolean) {
     signal: new AbortController().signal,
     mayFetch: async () => true,
     isMetered: async () => isMetered(),
+    waitForWifi,
     isLogStillGood: async () => true,
     onQueued: () => {},
     onLogSaved: () => {},
@@ -61,14 +62,17 @@ beforeEach(() => {
 });
 
 describe('the copies of a selection', () => {
-  it('go by the connection before each cut', async () => {
+  it.each([false, true])('go by the connection before each cut, wait for Wi-Fi: %s', async (waitForWifi) => {
     let isMetered = false;
     phone.make.mockImplementation(async (clip) => {
       // They walk out of the gym while the second one is being cut.
       isMetered = phone.make.mock.calls.length >= 2;
       return exported(clip);
     });
-    expect(await post(['a', 'b', 'c', 'd'], () => isMetered)).toEqual([]);
+    expect(await post(['a', 'b', 'c', 'd'], () => isMetered, waitForWifi)).toEqual([]);
+    for (let index = 1; index <= 4; index++) {
+      expect(phone.queue).toHaveBeenNthCalledWith(index, expect.objectContaining({ waitForWifi }));
+    }
     const cuts = phone.make.mock.calls.map(([clip]) => [clip.requireCut, copyLimit(clip)]);
     expect(cuts).toEqual([
       [true, 200_000_000],

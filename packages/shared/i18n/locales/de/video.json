@@ -802,7 +802,8 @@
   "sendBatch": {
     "choose": "Durchstiege zum Posten auswählen",
     "empty": "Auf diesem Handy gibt es gerade keine Durchstiege zum Posten.",
-    "confirm": "Frag alle, die man erkennen kann, ob es für sie okay ist. Auf Instagram teilst du separat.",
+    "confirm": "Frag alle, die man erkennen kann, ob es für sie okay ist. Auf Instagram teilst du separat. Wenn du jetzt postest, kann das mobile Daten verbrauchen.",
+    "postOnWifi": "Im WLAN posten",
     "skipped": "Dieses Video wurde nicht gepostet. Vielleicht ist es schon beim Boulder.",
     "whoWall": "Für alle, die diese Spraywall sehen können",
     "whoLog": "Für alle, die deinen Eintrag sehen können",
