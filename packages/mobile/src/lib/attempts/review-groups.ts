@@ -170,6 +170,17 @@ export type Ending =
 
 const replayMs = 5_000;
 
+function validMatchReview({ anchorMs, rank, matchReview }: EndingReading) {
+  if (!Number.isSafeInteger(anchorMs)) {
+    return false;
+  }
+  // A few steady poses can justify a question even without enough data to score.
+  if (rank === undefined) {
+    return matchReview === 0;
+  }
+  return Number.isFinite(rank) && rank >= 0 && rank < 0.5 && (matchReview === 0 || matchReview === 1);
+}
+
 /** This edit can exist without a finish. It must never create a replay or affect a logbook match. */
 export function openingTrim(reading: EndingReading, durationMs: number): VideoTrim | undefined {
   const { setupStartMs: startMs, setupDurationMs, anchorMs, rank } = reading;
@@ -186,7 +197,7 @@ export function openingTrim(reading: EndingReading, durationMs: number): VideoTr
     Object.keys(reading).some(
       (key) => !['setupStartMs', 'setupDurationMs', 'anchorMs', 'rank', 'matchReview'].includes(key),
     ) ||
-    ('matchReview' in reading && (rank === undefined || (reading.matchReview !== 0 && reading.matchReview !== 1))) ||
+    ('matchReview' in reading && !validMatchReview(reading)) ||
     (anchorMs !== undefined &&
       (!Number.isSafeInteger(anchorMs) || anchorMs < setupDurationMs - 19_001 || anchorMs >= durationMs)) ||
     (rank !== undefined && (anchorMs === undefined || !Number.isFinite(rank) || rank < 0 || rank >= 0.5))
@@ -305,14 +316,7 @@ export function reviewEnding(reading: EndingReading, durationMs: number): Ending
   const trim =
     ranked && ordinary && reading.unavailable === undefined ? boundedTrim(reading, anchorMs, durationMs) : undefined;
   if ('matchReview' in reading) {
-    if (
-      !ranked ||
-      score >= 0.5 ||
-      !Number.isSafeInteger(anchorMs) ||
-      'mirrorSupport' in reading ||
-      (reading.matchReview !== 0 && reading.matchReview !== 1) ||
-      (!ordinary && !openingTrim(reading, durationMs))
-    ) {
+    if (!validMatchReview(reading) || 'mirrorSupport' in reading || (!ordinary && !openingTrim(reading, durationMs))) {
       return manual;
     }
     return reading.matchReview === 1 && reading.unavailable === undefined && reading.cooling === undefined

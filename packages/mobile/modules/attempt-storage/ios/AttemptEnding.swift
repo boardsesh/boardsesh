@@ -150,8 +150,8 @@ nonisolated enum AttemptEnding {
     }
     let aspect = Double(width) / Double(height)
     var reflection: [PoseFrame]?
-    let result = try reviewPasses(matchCandidate: { first in
-      !WideFinish.matchTimes(ending, aspect: aspect, preview: first).isEmpty
+    let result = try reviewPasses(matchReview: { first in
+      WideFinish.review(ending, aspect: aspect, first: first)
     }, matched: { first, second in
       guard let reflection else { return false }
       return WideFinish.confirmsMatch(ending, reflection, aspect: aspect, first: first, second: second)
@@ -235,7 +235,7 @@ nonisolated enum AttemptEnding {
   // For a single-person ending, keep the original score and
   // replay time. A second view can prioritise a replay but cannot confirm a log.
   static func reviewPasses(
-    matchCandidate: (SendPreview) -> Bool = { _ in false },
+    matchReview: (SendPreview) -> WideFinish.Review = { _ in .none },
     matched: (SendPreview, SendPreview) -> Bool = { _, _ in false },
     pairedSupport: (SendPreview, SendPreview) -> Bool = { _, _ in false },
     _ scan: (Bool) throws -> SendPreview?
@@ -245,12 +245,13 @@ nonisolated enum AttemptEnding {
     guard let first = try scan(false) else { return crowded }
     guard let anchor = first.anchor else { return [:] }
     var result = ["anchorMs": (anchor * 1000).rounded()]
-    guard let score = first.score else { return result }
-    result["rank"] = score
-    if (0..<0.5).contains(score) && matchCandidate(first) {
-      // A strong visual cue contradicts a low score. A second view may
-      // change priority, but even an interrupted check needs an answer.
+    result["rank"] = first.score
+    let score = first.score ?? 0
+    if (0..<0.5).contains(score) {
+      let review = matchReview(first)
+      guard review != .none else { return result }
       result["matchReview"] = 0
+      guard review == .recheck, first.score != nil else { return result }
     } else if !(0.5..<0.8).contains(score) {
       return result
     }

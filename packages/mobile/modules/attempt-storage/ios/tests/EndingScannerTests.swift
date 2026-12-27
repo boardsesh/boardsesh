@@ -52,7 +52,7 @@ import Vision
             NSError(domain: VNErrorDomain, code: VNErrorCode.invalidFormat.rawValue)
         ] {
             for score in [0.32, 0.65] {
-                let reading = try AttemptEnding.reviewPasses(matchCandidate: { _ in true }) { reflected in
+                let reading = try AttemptEnding.reviewPasses(matchReview: { _ in .recheck }) { reflected in
                     if reflected { throw failure }
                     return preview(score)
                 }

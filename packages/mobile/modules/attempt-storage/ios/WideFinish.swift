@@ -21,6 +21,7 @@ nonisolated enum WideFinish {
   struct Hands {
     private let left: Point
     private let right: Point
+    private let hip: Point
 
     static func highest(_ frame: PoseFrame) -> Double? {
       let left = Point(frame.left, aspect: 1) ?? Point(frame.leftWrist, aspect: 1)
@@ -37,10 +38,15 @@ nonisolated enum WideFinish {
       guard lower - high <= 0.055, hip.y - lower > 0.09 else { return nil }
       self.left = left
       self.right = right
+      self.hip = hip
     }
 
     func near(_ other: Hands) -> Bool {
       left.distance(to: other.left) <= 0.04 && right.distance(to: other.right) <= 0.04
+    }
+
+    func paused(with other: Hands) -> Bool {
+      near(other) && hip.distance(to: other.hip) <= 0.02
     }
 
     var closeTogether: Bool { left.distance(to: right) <= 0.12 }
@@ -54,6 +60,42 @@ nonisolated enum WideFinish {
       guard peaks.count >= 2 else { return nil }
       return min(high, peaks[1])
     }
+  }
+
+  enum Review {
+    case none, ask, recheck
+  }
+
+  // An uncertain clock can put a send under a nearby logged attempt. Even
+  // when too few hands were visible to rank the drop, a brief pause high
+  // in the picture deserves a question. It cannot raise the send priority.
+  static func review(_ frames: [PoseFrame], aspect: Double, first: SendPreview) -> Review {
+    guard let release = first.anchor, release.isFinite, aspect.isFinite, aspect > 0,
+      (0..<0.5).contains(first.score ?? 0), frames.allSatisfy({ $0.people <= 1 })
+    else { return .none }
+    if first.score != nil && !matchTimes(frames, aspect: aspect, preview: first).isEmpty {
+      return .recheck
+    }
+    let recent = frames.filter { (release - ReachWindow.standard.rawValue...release + 0.125).contains($0.t) }
+    let peaks = recent.compactMap(Hands.highest).sorted()
+    // Ignore one stray high observation. Coordinates run down from the top.
+    guard peaks.count >= 2, peaks[1] <= 0.40 else { return .none }
+    var steady: [(time: Double, hands: Hands)] = []
+    for frame in recent {
+      guard let hands = Hands(frame, aspect: aspect, high: peaks[1]) else {
+        steady.removeAll(keepingCapacity: true)
+        continue
+      }
+      if let last = steady.last, frame.t - last.time > 0.2 {
+        steady.removeAll(keepingCapacity: true)
+      }
+      if let moved = steady.lastIndex(where: { !$0.hands.paused(with: hands) }) {
+        steady.removeFirst(moved + 1)
+      }
+      if steady.count >= 2, let start = steady.first, frame.t - start.time >= 0.2 { return .ask }
+      steady.append((frame.t, hands))
+    }
+    return .none
   }
 
   // Estimate reach in units of picture height. A single bent arm can look small.

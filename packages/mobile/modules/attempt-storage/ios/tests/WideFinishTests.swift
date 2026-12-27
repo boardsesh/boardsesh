@@ -53,6 +53,7 @@ enum WideFinishTests {
     static func matchedWrists() throws {
         let frames = (0..<80).map { frame(Double($0) / 8) }
         let original = preview(0.28, rise: 0)
+        precondition(WideFinish.review(frames, aspect: 0.75, first: original) == .recheck)
         func confirmed(_ mirror: [PoseFrame], second: SendPreview = preview(0.35, rise: 0)) -> Bool {
             WideFinish.confirmsMatch(frames, mirror, aspect: 0.75, first: original, second: second)
         }
@@ -82,7 +83,7 @@ enum WideFinishTests {
 
         // A high mirror score alone cannot promote a low first score.
         func review(_ second: SendPreview?, agrees: Bool = false) throws -> [String: Double] {
-            try AttemptEnding.reviewPasses(matchCandidate: { _ in true }, matched: { _, _ in agrees }) {
+            try AttemptEnding.reviewPasses(matchReview: { _ in .recheck }, matched: { _, _ in agrees }) {
                 $0 ? second : original
             }
         }
@@ -95,14 +96,49 @@ enum WideFinishTests {
         precondition(match == ["anchorMs": 8000, "rank": 0.28, "matchReview": 1])
         let crowded = try review(nil)
         precondition(crowded == ["reviewOnlyCrowded": 1])
-        let stopped = try AttemptEnding.reviewPasses(matchCandidate: { _ in true }) { reflected in
+        let stopped = try AttemptEnding.reviewPasses(matchReview: { _ in .recheck }) { reflected in
             if reflected { throw PoseError.cooling(sawPair: false) }
             return original
         }
         precondition(stopped["matchReview"] == 0 && stopped["unavailable"] == 1 && stopped["cooling"] == 1)
     }
 
+    static func highPause() throws {
+        let sparse = SendPreview(anchor: 8, reason: "sparse", features: nil, score: nil)
+        let pause = [frame(5.5), frame(5.625), frame(5.75)]
+        func action(_ poses: [PoseFrame]) -> WideFinish.Review {
+            WideFinish.review(poses, aspect: 0.75, first: sparse)
+        }
+        for reading in [sparse, preview(0.12)] {
+            let result = try AttemptEnding.reviewPasses(matchReview: { first in
+                WideFinish.review(pause, aspect: 0.75, first: first)
+            }) { reflected in
+                precondition(!reflected)
+                return reading
+            }
+            precondition(result["matchReview"] == 0 && result["anchorMs"] == 8000)
+            precondition(result["rank"] == reading.score && result["mirrorSupport"] == nil)
+        }
+        // The three sightings must be consecutive, span 0.2 s and stay at the peak.
+        precondition(action([frame(7), frame(7.1), frame(7.19)]) == .none)
+        precondition(action([frame(7), frame(7.125), frame(7.38)]) == .none)
+        precondition(action([frame(7), frame(7.1, visible: false), frame(7.15), frame(7.25)]) == .none)
+        precondition(action([frame(5.49), frame(5.6), frame(5.73)]) == .none)
+        precondition(action(pause + [frame(7, palmY: 0.10), frame(7.125, palmY: 0.10)]) == .none)
+        precondition(action(pause + [frame(7, palmY: 0.10)]) == .ask)
+        func sample(_ time: Double, hip: Double, palm: Double) -> PoseFrame {
+            PoseFrame(t: time, people: 1, left: [0.4, palm, 1], right: [0.6, palm, 1], torso: [0.5, hip, 1])
+        }
+        precondition(action(pause.map { sample($0.t, hip: 0.65, palm: 0.42) }) == .none)
+        precondition(action([sample(7, hip: 0.4, palm: 0.2), sample(7.125, hip: 0.413, palm: 0.2),
+                             sample(7.25, hip: 0.426, palm: 0.2)]) == .none)
+        precondition(action([frame(7), frame(7.125, offset: 0.03), frame(7.25, offset: 0.06)]) == .none)
+        let crowd = PoseFrame(t: 6, people: 2, left: nil, right: nil, torso: nil)
+        precondition(action(pause + [crowd]) == .none)
+    }
+
     static func run() throws {
+        try highPause()
         try matchedWrists()
         try pauseBeforeMiss()
         let frames = (0..<80).map { frame(Double($0) / 8) }
