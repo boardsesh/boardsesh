@@ -1,9 +1,9 @@
 // A session's pinned row in the Logbook (epic #8761, verdict §2.1): one line,
 // 44 pt. Date or name, the time range, then "3 of 12" under a filter, the
-// hardest send in its grade colour and a chevron. In the list it is a washed
+// hardest send in its grade colour and, on Liquid Glass, a chevron. In the list it is a washed
 // chip like the day divider it replaces; as FlashList's sticky copy it spans
 // the width on an opaque ground so rows never show through. A day group (no
-// session) is the same row with no chevron. The grade never truncates: the
+// session) is the same row, but opens nothing. The grade never truncates: the
 // date shrinks first, and at accessibility sizes the trailing group takes its
 // own line.
 
@@ -36,7 +36,7 @@ export type LogbookSessionHeaderViewProps = {
   gradeColor: string;
   /** "Live · 42 min" on your own running session. */
   liveLabel: string | null;
-  /** Opens session detail: draws the chevron. Day groups are not openable. */
+  /** Opens session detail: draws the chevron on Liquid Glass. Day groups are not openable. */
   openable: boolean;
   /** Drawn as FlashList's sticky copy. */
   pinned: boolean;
@@ -73,9 +73,13 @@ export const LogbookSessionHeaderView = memo(function LogbookSessionHeaderView({
     liquidGlass: pinned
       ? [styles.pinned, { backgroundColor: systemColors.background, borderBottomColor: systemColors.separator }]
       : [styles.chip, { backgroundColor: washColor }],
-    material: pinned
-      ? [styles.pinned, { backgroundColor: m3SurfaceContainers.low, borderBottomColor: systemColors.separator }]
-      : [styles.materialRow],
+    material: pinned ? [styles.pinned, { borderBottomColor: systemColors.separator }] : [styles.materialRow],
+  });
+  // Material fills the pinned row on its target, not on the content inside it,
+  // which would cover the ripple.
+  const targetStyle = selectByVariant<StyleProp<ViewStyle>>(variant, {
+    liquidGlass: styles.fill,
+    material: pinned ? [styles.fill, { backgroundColor: m3SurfaceContainers.low }] : styles.fill,
   });
 
   // Material drops the stacked second line when nothing is left to draw on it.
@@ -145,12 +149,12 @@ export const LogbookSessionHeaderView = memo(function LogbookSessionHeaderView({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={styles.fill}
+      style={targetStyle}
     >
       {body}
     </PressableSurface>
   ) : (
-    <View accessible accessibilityRole="header" accessibilityLabel={accessibilityLabel} style={styles.fill}>
+    <View accessible accessibilityRole="header" accessibilityLabel={accessibilityLabel} style={targetStyle}>
       {body}
     </View>
   );

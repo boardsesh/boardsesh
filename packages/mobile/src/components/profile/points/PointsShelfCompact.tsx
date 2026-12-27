@@ -1,5 +1,5 @@
 // The Points shelf's one row (#8409): the rung, the points to the next one and
-// the progress track, with a chevron. The whole row opens Your points. Neither
+// the progress track, with a chevron on Liquid Glass. The whole row opens Your points. Neither
 // line has a line limit: at the largest text sizes they wrap and the row grows,
 // so "Rung 4" and the numbers are never cut off.
 
