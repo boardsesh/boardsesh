@@ -22,11 +22,13 @@ it.skipIf(process.platform !== 'darwin')(
         'AttemptEnding',
         'AttemptTrim',
         'WideFinish',
+        'LateReach',
         'SendRanker',
         'EndingScanner',
         'tests/AttemptTrimTests',
         'tests/LongRecordingTests',
         'tests/WideFinishTests',
+        'tests/LateReachTests',
         'tests/IsolatedReplayTests',
         'tests/EndingScannerTests',
       ];

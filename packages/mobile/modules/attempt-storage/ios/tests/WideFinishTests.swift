@@ -84,7 +84,7 @@ enum WideFinishTests {
         precondition(!supports(drift))
 
         var calls: [Bool] = []
-        let result = try AttemptEnding.reviewPasses(wideFinish: { first, second in
+        let result = try AttemptEnding.reviewPasses(pairedSupport: { first, second in
             WideFinish.supports(frames, frames, aspect: 0.75, first: first, second: second)
         }) { reflected in
             calls.append(reflected)

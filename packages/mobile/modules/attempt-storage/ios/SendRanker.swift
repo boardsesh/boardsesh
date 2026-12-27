@@ -9,6 +9,13 @@ nonisolated struct SendPreview: Encodable, Sendable {
   let score: Double?
 }
 
+// Both fits share a feature order. Never apply weights fitted for one
+// reach interval to the other, including in offline replay.
+nonisolated enum ReachWindow: Double {
+  case standard = 2.5
+  case late = 1.75
+}
+
 nonisolated struct SendRanker: Codable, Sendable {
   static let columns = [
     "highHand", "overhead", "fall", "rise", "hipRange", "handRange",
@@ -20,9 +27,11 @@ nonisolated struct SendRanker: Codable, Sendable {
   let names: [String]
   let weights: [Double]
   let bias: Double
+  var lookback: Double?
 
-  func rank(_ values: [Double]) throws -> Double {
-    guard version == 3, names == Self.columns, weights.count == names.count,
+  func rank(_ values: [Double], window: ReachWindow = .standard) throws -> Double {
+    guard version == 3, (lookback ?? ReachWindow.standard.rawValue) == window.rawValue,
+      names == Self.columns, weights.count == names.count,
       values.count == names.count, bias.isFinite,
       weights.allSatisfy(\.isFinite), values.allSatisfy(\.isFinite)
     else { throw PoseError.invalidInput }
@@ -110,11 +119,11 @@ private nonisolated func descent(_ track: [Observation]) -> Double? {
 }
 
 private nonisolated func describe(
-  _ track: [Observation], release: Double
+  _ track: [Observation], release: Double, lookback: Double
 ) -> [Double]? {
   // Matching a hold can hide one wrist. Keep unpaired samples for the height
   // and motion summaries, but never borrow a second hand from another frame.
-  let window = track.filter { $0.time >= release - 2.5 && $0.time <= release + 0.125 }
+  let window = track.filter { $0.time >= release - lookback && $0.time <= release + 0.125 }
   let hips = window.compactMap { $0.hip?.y }
   let hands = window.flatMap { [$0.left?.y, $0.right?.y].compactMap { $0 } }
   let reaches = window.compactMap(Reach.init)
@@ -124,7 +133,7 @@ private nonisolated func describe(
     quantile(reaches.map(\.extensionHeight), 0.9) >= 0.06
   else { return nil }
 
-  let earlier = track.filter { $0.time < release - 2.5 }.compactMap { $0.hip?.y }
+  let earlier = track.filter { $0.time < release - lookback }.compactMap { $0.hip?.y }
   let landing = track.filter { $0.time >= release + 0.25 && $0.time < release + 1.5 }
     .compactMap { $0.hip?.y }
   let motion = zip(window, window.dropFirst()).compactMap { start, end -> Double? in
@@ -165,7 +174,7 @@ private nonisolated func describe(
 
 nonisolated func sendPreview(
   frames: [PoseFrame], width: Int, height: Int, start: Double, duration: Double,
-  fps: Double, revision: Int, model: SendRanker? = nil
+  fps: Double, revision: Int, model: SendRanker? = nil, window: ReachWindow = .standard
 ) throws -> SendPreview {
   guard width > 0, height > 0, start.isFinite, start >= 0, duration.isFinite,
     duration > 0, fps == 8, revision == 1
@@ -202,9 +211,9 @@ nonisolated func sendPreview(
   guard let time = descent(track) else {
     return SendPreview(anchor: nil, reason: "no_release", features: nil, score: nil)
   }
-  guard let values = describe(track, release: time) else {
+  guard let values = describe(track, release: time, lookback: window.rawValue) else {
     return SendPreview(anchor: time, reason: "sparse", features: nil, score: nil)
   }
   return SendPreview(
-    anchor: time, reason: "ranked", features: values, score: try model?.rank(values))
+    anchor: time, reason: "ranked", features: values, score: try model?.rank(values, window: window))
 }
