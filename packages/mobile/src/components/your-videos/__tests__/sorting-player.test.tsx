@@ -346,7 +346,7 @@ describe('sorting: the menu', () => {
 
   it('has the climb, leaving it for later, more videos and Remove, which says what stays', async () => {
     await show([read('one', { link: 'here' })]);
-    expect(menuOf(0)).toEqual(['Change climb or log', 'Skip', 'Add videos', 'Remove']);
+    expect(menuOf(0)).toEqual(['Change climb or log', 'Skip', 'Import more videos', 'Remove']);
     await press('Remove');
     expect(calls.remove).not.toHaveBeenCalled();
     expect(phone.alerts).toHaveLength(1);

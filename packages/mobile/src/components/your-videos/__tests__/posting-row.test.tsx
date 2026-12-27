@@ -68,14 +68,14 @@ describe('the row of what they are posting', () => {
       'one is made ready',
       { line: 'getting', preparing: 1, percent: null },
       ['Getting your video ready', 'Keep Boardsesh open.'],
-      'Getting your video ready, Keep Boardsesh open until it’s uploading.',
+      'Getting your video ready, Keep Boardsesh open until it starts posting.',
       'null',
     ],
     [
       'the second of five is made ready and one failed',
       { line: 'getting', number: 2, total: 5, preparing: 4, failed: 1 },
       ['Getting 2 of 5 ready', 'Keep Boardsesh open.'],
-      'Getting 2 of 5 ready, Keep Boardsesh open until they’re uploading., 1 didn’t go up',
+      'Getting 2 of 5 ready, Keep Boardsesh open until they start posting., 1 didn’t go up',
       '0.43',
     ],
     [

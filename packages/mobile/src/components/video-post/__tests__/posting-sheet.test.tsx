@@ -116,7 +116,7 @@ describe('the sheet of what they are posting', () => {
     phone.posts = [has('a', UPLOADING), has('b', { kind: 'queued' }), has('old', { kind: 'live' })];
     render(sheet());
     expect(rows()).toHaveLength(2);
-    expect(rows()[0].textContent).toContain('Floats Your BoatKilter Board · 40°Uploading, 43%.');
+    expect(rows()[0].textContent).toContain('Floats Your BoatKilter Board · 40°Posting, 43%.');
     expect(screen.getAllByRole('progressbar').map((bar) => bar.title)).toEqual(['0.43']);
     expect([title(), actions()]).toEqual(['Posting', ['Stop posting']]);
   });
@@ -172,7 +172,7 @@ describe('the sheet of what they are posting', () => {
   it('says what they have to do while one is made ready', () => {
     phone.posts = [has('a', UPLOADING), has('b', { kind: 'preparing' }), has('c', { kind: 'preparing' })];
     const { rerender } = render(sheet());
-    expect(document.body.textContent).toContain('Keep Boardsesh open until they’re uploading.');
+    expect(document.body.textContent).toContain('Keep Boardsesh open until they start posting.');
     phone.posts = [has('a', UPLOADING)];
     rerender(sheet());
     expect(document.body.textContent).not.toContain('Keep Boardsesh open');

@@ -382,7 +382,7 @@ describe('Trim and crop', () => {
   it('shows the whole clip, with bars, for a video that is not upright', async () => {
     await open({ width: 1920, height: 1080 });
     await trim();
-    const whole = screen.getByRole('switch', { name: 'Show the whole clip' });
+    const whole = screen.getByRole('switch', { name: 'Show the whole video' });
     expect(whole.getAttribute('aria-checked')).toBe('false');
     fireEvent.click(whole);
     await tap('Done');
@@ -393,7 +393,7 @@ describe('Trim and crop', () => {
   it('says nothing about that for one that fills the frame by itself', async () => {
     await open();
     await trim();
-    expect(screen.queryByRole('switch', { name: 'Show the whole clip' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Show the whole video' })).toBeNull();
   });
 
   it('asks before it throws a change away, and then only leaves this page', async () => {

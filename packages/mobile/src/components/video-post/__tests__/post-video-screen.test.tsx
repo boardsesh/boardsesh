@@ -303,11 +303,11 @@ describe('a saved send', () => {
   it('says what the post leaves out of the part they saved, while they trim', async () => {
     const edit = { ...defaultEdit(120_000), trim: { startMs: 24_000, endMs: 84_000 } };
     await openSaved(edit, { startMs: 24_000, endMs: 98_000 });
-    expect(says('This post skips 14 seconds at the end of your saved clip.')).toBe(true);
+    expect(says('This post skips 14 seconds at the end of your saved trim.')).toBe(true);
     // At most a minute goes up, so the start moves along with the end.
     await tap('double tap: post-end');
     await tap('End, 0.1 seconds later');
-    expect(says('This post skips 0.1 seconds at the start and 13.9 seconds at the end of your saved clip.')).toBe(true);
+    expect(says('This post skips 0.1 seconds at the start and 13.9 seconds at the end of your saved trim.')).toBe(true);
     expect(phone.posted).toEqual([]);
   });
 
@@ -315,12 +315,12 @@ describe('a saved send', () => {
     const savedTrim = { startMs: 40_000, endMs: 40_000 + duration };
     const trim = { ...savedTrim, startMs: Math.max(savedTrim.startMs, savedTrim.endMs - 60_000) };
     await openSaved({ ...defaultEdit(120_000), trim }, savedTrim);
-    expect(says(/your saved clip/)).toBe(false);
+    expect(says(/your saved trim/)).toBe(false);
     await tap('double tap: post-end');
     await tap('End, 0.1 seconds later');
-    expect(says('This post includes footage outside your saved clip.')).toBe(true);
+    expect(says('This post includes parts outside your saved trim.')).toBe(true);
     await tap('End, 0.1 seconds earlier');
-    expect(says(/outside your saved clip/)).toBe(false);
+    expect(says(/outside your saved trim/)).toBe(false);
   });
 });
 
