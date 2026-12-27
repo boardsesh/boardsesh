@@ -1413,6 +1413,39 @@ The owner decides about the filter, the one that is missing, before step 6 of
 12. Block its climber from the player. Their videos, comments and logs are gone from every open screen, and
     their profile offers Unblock. The ⋯ there still has Report, and its sheet has no Also block.
 
+### Picture quality and cost
+
+`vp run video:bench -- <folder>` runs the encoder's own profile on a folder of local clips and prints
+one table. It scores each size against the source with [VMAF](https://github.com/Netflix/vmaf), where 100 is
+the source and about 93 is hard to tell from it on a phone. It also prints the bit rate, the time to encode and
+what that time and those bytes cost at Cloudflare's prices. It needs an FFmpeg with `libvmaf`, which
+Homebrew's has. The code is `infra/video/encoder/bench.py`.
+
+- **Which clips.** Only SDR clips of 1080p or more. A clip in HDR has no source to compare with, because the
+  encoder changes its colours. From a long clip it takes the first minute. `--count` and `--seed` choose how
+  many and which.
+- **Private footage.** The clips are read where they are. Encodes go to `~/.cache/boardsesh/video-bench` and
+  are deleted after each clip, also when the run is stopped. The table has totals only: no name, path or
+  picture of a clip. Never commit or upload the clips themselves.
+- **Each size is scored at the size of the largest one**, as a phone shows it, and at its own frame rate. So a
+  size at 30 fps is not marked down for a source at 60.
+- **Time is this machine's.** A Mac encodes several times faster than the two vCPUs of the container, so the
+  cost of encoding in the table is a lower limit. Bytes are exact.
+
+The target is a mean of 93 or more on the 1080 size.
+
+Measured on 27 December 2026 on a Mac, with six clips of 1080p at 30 fps (3.2 minutes). These were copies of
+4.5 to 10 Mbit/s and not camera originals, so the scores flatter the encoder. No clip at 60 fps was measured.
+
+| Size | fps | VMAF mean | Worst clip | Lowest 1% | kbit/s |
+|---|---|---|---|---|---|
+| 360 | 30 | 63.5 | 60.5 | 47.7 | 854 |
+| 720 | 30 | 88.4 | 88.2 | 80.2 | 2,475 |
+| 1080 | 30 | 95.7 | 95.5 | 89.9 | 4,881 |
+
+A minute of video is 109 MiB in storage, which is $1.72 a month for 1,000 minutes. The 720 size is the one
+that playback starts on and the only one on mobile data, and it is under the target.
+
 ## Recovery and rollback
 
 Which switch stops what is in [How to go back](#how-to-go-back). `HOSTED_BETA_ENABLED` is the one that denies
