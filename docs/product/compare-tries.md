@@ -45,7 +45,8 @@ else's video is theirs to share, and a reel was saved to watch. See [Sharing](#s
   pair has no lined-up move yet.
 
 There is no list of saved pairs. The newest pair of your own opens from the climb's Logbook row, a pair with a
-reel or a posted video opens from there, and picking the same two videos finds any other pair. **Settings › Videos ›
+reel or a posted video opens from there, and picking the same two videos finds any other pair. Once the posted video
+is deleted, its pair can't be opened any more, only removed with **Delete all**. **Settings › Videos ›
 Storage** has the size of all their copies together and **Delete all**. A climber who can post videos but has no
 Compare tries gets Settings › Videos too, with the switch for the Logbook row (`useVideosPage()`).
 

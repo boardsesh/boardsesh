@@ -45,6 +45,7 @@ describe('the Settings › Videos stories', () => {
       'videos-settings--on',
       'videos-settings--on-with-detail',
       'videos-settings--opening',
+      'videos-settings--storage-trouble',
       'videos-settings--watcher-only',
     ]);
     expect(draw('videos-settings--on')).toEqual({
@@ -67,6 +68,14 @@ describe('the Settings › Videos stories', () => {
     const first = rows();
     draw('videos-settings--on');
     expect(rows()).toEqual([...(first ?? []), 'videoNotices']);
+  });
+
+  it('has what is wrong with personal storage on the Storage row', () => {
+    draw('videos-settings--storage-trouble');
+    expect(drawn.model?.sections[0].rows[1]).toMatchObject({
+      key: 'storage',
+      subtitle: expect.stringContaining('Access lost'),
+    });
   });
 
   it('draws no more than twenty of 300 climbs at first', () => {

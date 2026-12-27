@@ -7,6 +7,7 @@ import { hapticLight } from '../../../lib/haptics';
 import { MoreForm } from '../../MoreForm';
 import { openAttempts } from '../../attempts/open-attempts';
 import { openSorting } from '../../your-videos/open-sorting';
+import { usePersonalTrouble } from './personal-status';
 import { buildVideoStorage, climbsWithSize, type StoredClimb, type VideoStorageState } from './storage-sections';
 import { usePersonalStorage } from './use-personal-storage';
 import { totalOf, useVideoStorage } from './use-video-storage';
@@ -30,6 +31,13 @@ function VideoStorage({ compares }: { compares: boolean }) {
   const [listed, setListed] = useState(PAGE);
   const onShowMore = useCallback(() => setListed((already) => already + PAGE), []);
   const personal = usePersonalStorage(archive, library ? totalOf(library, 'reclaimable') : 0);
+  const trouble = usePersonalTrouble(archive);
+  /** Settled when the page opens. A retry goes from trouble to busy and back, and may not move the button they tapped. */
+  const [opened, setOpened] = useState({ archive, isPersonalFirst: trouble !== null });
+  if (opened.archive !== archive) {
+    setOpened({ archive, isPersonalFirst: trouble !== null });
+  }
+  const { isPersonalFirst } = opened;
   const climbs = useMemo(() => climbsWithSize(library?.projects ?? []), [library]);
 
   const isOpening = useRef(false);
@@ -75,8 +83,16 @@ function VideoStorage({ compares }: { compares: boolean }) {
   }, [archive, library, hasFailed, retry, climbs, listed, onShowMore, onOpen, isSyncing]);
 
   const model = useMemo(
-    () => buildVideoStorage(t, { bytes, isICloud: process.env.EXPO_OS === 'ios', library: stored, personal, compared }),
-    [t, bytes, stored, personal, compared],
+    () =>
+      buildVideoStorage(t, {
+        bytes,
+        isICloud: process.env.EXPO_OS === 'ios',
+        library: stored,
+        personal,
+        isPersonalFirst,
+        compared,
+      }),
+    [t, bytes, stored, personal, isPersonalFirst, compared],
   );
   return (
     <PostHogMaskView style={styles.fill}>

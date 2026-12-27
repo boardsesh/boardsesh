@@ -4,6 +4,7 @@ import type { Archive } from '../../../lib/attempts/use-archive';
 import { formatStorageSize } from '../../../lib/format-storage-size';
 import { useConfirm } from '../../../providers/dialog-provider';
 import type { MoreSection, MoreRow } from '../../MoreForm.types';
+import { personalWords, setPersonalFailure, usePersonalStatus } from './personal-status';
 
 /** The OS owns transfer details. Show only our fixed status vocabulary, even on a picker error. */
 export function usePersonalStorage(archive: Archive | null, reclaimable: number): MoreSection | null {
@@ -11,24 +12,13 @@ export function usePersonalStorage(archive: Archive | null, reclaimable: number)
   const { t: common } = useTranslation('common');
   const confirm = useConfirm();
   const [working, setWorking] = useState<{ archive: Archive; disconnecting: boolean } | null>(null);
-  const [failure, setFailure] = useState<Archive | null>(null);
   const inFlight = useRef<typeof working>(null);
+  const status = usePersonalStatus(archive);
   const sync = archive?.sync;
-  if (!archive || !sync) {
+  if (!archive || !sync || !status) {
     return null;
   }
-  const statuses = {
-    off: t('personal.off'),
-    active: t('personal.active'),
-    current: t('personal.current'),
-    pending: t('personal.pending'),
-    permission: t('personal.permission'),
-    space: t('personal.space'),
-    unavailable: t('personal.unavailable'),
-    failed: t('personal.failed'),
-  };
   const busy = working?.archive === archive;
-  const status = failure === archive && (sync.status === 'off' || sync.status === 'current') ? 'failed' : sync.status;
   const note = process.env.EXPO_OS === 'ios' ? t('personal.icloud') : t('personal.folder');
   const isCurrent = () => archive.current() && archive.sync === sync;
 
@@ -48,7 +38,6 @@ export function usePersonalStorage(archive: Archive | null, reclaimable: number)
       const operation = { archive, disconnecting: key === 'disconnect' };
       inFlight.current = operation;
       setWorking(operation);
-      setFailure(null);
       try {
         if (
           message &&
@@ -57,11 +46,12 @@ export function usePersonalStorage(archive: Archive | null, reclaimable: number)
           return;
         }
         if (isCurrent() && inFlight.current === operation) {
+          setPersonalFailure(archive, false);
           await sync[key]();
         }
       } catch {
         if (isCurrent() && inFlight.current === operation) {
-          setFailure(archive);
+          setPersonalFailure(archive, true);
         }
       } finally {
         if (inFlight.current === operation) {
@@ -71,7 +61,9 @@ export function usePersonalStorage(archive: Archive | null, reclaimable: number)
       }
     },
   });
-  const rows: MoreRow[] = [{ kind: 'info', key: 'status', label: t('personal.sync'), body: statuses[status] }];
+  const rows: MoreRow[] = [
+    { kind: 'info', key: 'status', label: t('personal.sync'), body: personalWords(common, status) },
+  ];
   if (sync.enabled) {
     if (reclaimable > 0) {
       rows.push({

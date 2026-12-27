@@ -1,14 +1,15 @@
 import { formatStorageSize } from '../../../lib/format-storage-size';
 import type { MoreFormModel, MoreRow, MoreSection } from '../../MoreForm.types';
 import type { SettingsTranslate } from '../root/settings-pages';
+import { personalWords, type PersonalTrouble } from './personal-status';
 import { buildNoticesSection, type NoticesState } from './notices-section';
 import { buildWatchingSection, type WatchingState } from './watching-section';
 
 export type VideosHomeState = {
   /** Null without a private library on this phone. `count` is null until it is known, and the row is there already. */
   library: { count: number | null; toSort: number; onOpen: () => void } | null;
-  /** Null when nothing of theirs can take up room here. */
-  storage: { bytes: number | null; onOpen: () => void } | null;
+  /** Null when nothing of theirs can take up room here. `trouble` is with personal storage. */
+  storage: { bytes: number | null; trouble: PersonalTrouble | null; onOpen: () => void } | null;
   album: MoreSection | null;
   /** The page about the buttons beside a video. Null for somebody who can't watch one. */
   onOpenButtons: (() => void) | null;
@@ -45,6 +46,7 @@ export function buildVideosHome(t: SettingsTranslate, state: VideosHomeState): M
       key: 'storage',
       label: t('common:mobile.settings.storage.title'),
       value: storage.bytes === null ? undefined : formatStorageSize(storage.bytes),
+      subtitle: storage.trouble ? personalWords(t, storage.trouble) : undefined,
       onPress: storage.onOpen,
     });
   }

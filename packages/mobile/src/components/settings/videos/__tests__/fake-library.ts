@@ -14,7 +14,7 @@ export const stored = (changes: Partial<ProjectUsage> = {}): ProjectUsage => ({
 });
 
 /** A private library with only what Settings › Videos asks it. Change `now` and the next read says so. */
-export function fakeLibrary(projects: ProjectUsage[] = [stored()], toSort = { count: 0, bytes: 0 }) {
+export function fakeLibrary(projects: ProjectUsage[] = [stored()], toSort = { count: 0, bytes: 0 }, owner = 'me') {
   const now = { projects, toSort, isLocked: false, isCurrent: true, reads: 0 };
   const read = async <Answer>(answer: Answer) => {
     if (now.isLocked) {
@@ -23,7 +23,7 @@ export function fakeLibrary(projects: ProjectUsage[] = [stored()], toSort = { co
     return answer;
   };
   const archive = {
-    owner: 'me',
+    owner,
     sync: null as { status: string; enabled: boolean } | null,
     current: () => now.isCurrent,
     usage: () => {

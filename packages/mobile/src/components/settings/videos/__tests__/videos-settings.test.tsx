@@ -3,7 +3,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Archive } from '../../../../lib/attempts/use-archive';
-import type { MoreFormModel } from '../../../MoreForm.types';
+import type { MoreFormModel, MoreSection } from '../../../MoreForm.types';
 import type { SavedComparison } from '../../../video-compare/use-comparisons';
 import type { NoticesState } from '../notices-section';
 
@@ -21,6 +21,7 @@ const { phone } = vi.hoisted(() => ({
     watches: false,
     asking: false,
     notices: null as NoticesState | null,
+    album: null as MoreSection | null,
     pushed: [] as unknown[],
     opened: [] as unknown[],
     tracked: [] as unknown[],
@@ -73,7 +74,7 @@ vi.mock('../../../MoreForm', () => ({
 vi.mock('../use-video-notices', () => ({
   useVideoNotices: (isEnabled: boolean) => (isEnabled ? phone.notices : null),
 }));
-vi.mock('../use-album', () => ({ useAlbum: () => null }));
+vi.mock('../use-album', () => ({ useAlbum: (archive: unknown) => (archive ? phone.album : null) }));
 vi.mock('../use-watching', () => ({ useWatching: () => ({ kind: 'loading' }) }));
 vi.mock('../use-speed-settings', () => ({ useSpeedSettings: () => ({ key: 'videoSpeeds', rows: [] }) }));
 vi.mock('../use-rail-settings', () => ({ useRailSettings: () => ({ key: 'railButtons', rows: [] }) }));
@@ -85,7 +86,9 @@ vi.mock('../../../video-post/use-climb-video-access', () => ({
   useClimbVideoAccess: () => ({ canPost: phone.posts, canWatch: phone.watches, isAsking: phone.asking }),
 }));
 
+import { notifyArchive } from '../../../../lib/attempts/changes';
 import { comparison } from '../../../../lib/video-compare/__tests__/comparison-fixture';
+import { setPersonalFailure } from '../personal-status';
 import { VideoButtonsScreen } from '../VideoButtonsScreen';
 import { VideosSettingsScreen } from '../VideosSettingsScreen';
 import { fakeLibrary, stored } from './fake-library';
@@ -114,6 +117,7 @@ beforeEach(() => {
     watches: false,
     asking: false,
     notices: null,
+    album: null,
     pushed: [],
     opened: [],
     tracked: [],
@@ -160,6 +164,48 @@ describe('Settings › Videos', () => {
     expect(phone.opened).toEqual(['me']);
     expect(phone.pushed).toEqual(['/settings/video-storage', '/settings/video-buttons']);
     expect(phone.tracked).toEqual([]);
+  });
+
+  it('says on the Storage row what is wrong with personal storage, and nothing else about it', async () => {
+    const library = fakeLibrary();
+    phone.archive = library.asArchive;
+    render(<VideosSettingsScreen />);
+    await settle();
+    const says = (status: string) => {
+      library.archive.sync = { status, enabled: status !== 'off' };
+      act(notifyArchive);
+      return row('nav', 'storage').subtitle;
+    };
+    for (const status of ['off', 'active', 'current', 'pending']) {
+      expect(says(status)).toBeUndefined();
+    }
+    expect(says('permission')).toBe('Access lost. Reconnect the same storage to restore your videos.');
+    expect(says('space')).toBe('Free up space on your device or with your provider, then retry.');
+    expect(says('unavailable')).toBe('Storage unavailable. Check your account and connection.');
+    expect(says('failed')).toBe('Sync couldn’t finish. Retry or reconnect your storage.');
+    expect(says('current')).toBeUndefined();
+    act(() => setPersonalFailure(library.asArchive, true));
+    expect(row('nav', 'storage').subtitle).toBe('Sync couldn’t finish. Retry or reconnect your storage.');
+  });
+
+  it('has the album right under the videos, for whoever has a library', async () => {
+    const onValueChange = vi.fn();
+    phone.album = {
+      key: 'album',
+      rows: [{ kind: 'toggle', key: 'album', label: 'Album', value: true, onValueChange }],
+    };
+    Object.assign(phone, { archive: fakeLibrary().asArchive, watches: true });
+    render(<VideosSettingsScreen />);
+    await settle();
+    expect(phone.model?.sections.map(({ key }) => key)).toEqual(['videos', 'album', 'buttons', 'watching']);
+    row('toggle', 'album').onValueChange(false);
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith(false);
+    // What they keep in Photos is not reported.
+    expect(phone.tracked).toEqual([]);
+    cleanup();
+    phone.archive = null;
+    render(<VideosSettingsScreen />);
+    expect(phone.model?.sections.map(({ key }) => key)).toEqual(['videos', 'buttons', 'watching']);
   });
 
   it('has every row from its first frame, and fills in all numbers together', async () => {
@@ -235,6 +281,12 @@ describe('Settings › Videos', () => {
     expect(keys()?.slice(0, -1)).toEqual(before);
     expect(phone.model?.sections.at(-1)?.key).toBe('videoNotices');
   });
+});
+
+it('sends whoever can not watch from the page about the buttons to the first one', () => {
+  Object.assign(phone, { archive: fakeLibrary().asArchive, posts: true, watches: false });
+  const { container } = render(<VideoButtonsScreen />);
+  expect([container.textContent, phone.model]).toEqual(['to /settings/videos', null]);
 });
 
 it('has the buttons beside a video and their speeds on a page of their own', () => {

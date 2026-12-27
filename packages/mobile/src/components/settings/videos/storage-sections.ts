@@ -31,6 +31,8 @@ export type VideoStorageState = {
   /** Null without a private library on this phone. */
   library: { kind: 'reading' } | { kind: 'failed'; onRetry: () => void } | ({ kind: 'known' } & StoredClimbs) | null;
   personal: MoreSection | null;
+  /** Something is wrong with it, so it goes above the climbs instead of under twenty of them. */
+  isPersonalFirst: boolean;
   /** Null without Compare tries, and until they are read. */
   compared: ComparedVideos | null;
 };
@@ -90,7 +92,7 @@ function comparedSection(t: SettingsTranslate, { bytes, isDeleting, onDeleteAll 
 
 /** Settings › Videos › Storage: what videos take up, climb by climb, and everything that frees some of it. */
 export function buildVideoStorage(t: SettingsTranslate, state: VideoStorageState): MoreFormModel {
-  const { bytes, isICloud, library, personal, compared } = state;
+  const { bytes, isICloud, library, personal, isPersonalFirst, compared } = state;
   const known = library?.kind === 'known' ? library : null;
   const total: MoreRow[] = [
     {
@@ -114,10 +116,10 @@ export function buildVideoStorage(t: SettingsTranslate, state: VideoStorageState
     const label = t('video:yours.toSort', { count });
     total.push({ kind: 'nav', key: 'toSort', label, value: formatStorageSize(size), onPress: onOpen });
   }
+  const climbs = known && climbsSection(t, isICloud, known);
   const sections: (MoreSection | null)[] = [
     { key: 'total', footer: library ? t('video:storage.localLinked') : undefined, rows: total },
-    known && climbsSection(t, isICloud, known),
-    personal,
+    ...(isPersonalFirst ? [personal, climbs] : [climbs, personal]),
     compared && compared.count > 0 ? comparedSection(t, compared) : null,
   ];
   return { sections: sections.filter((section) => section !== null) };

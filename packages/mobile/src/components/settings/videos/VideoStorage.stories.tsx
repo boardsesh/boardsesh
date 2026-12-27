@@ -76,6 +76,7 @@ function Page({ climbs = 0, sync = 'off', isICloud = true, library, isLibraryHer
           })
         : null,
       personal,
+      isPersonalFirst: sync === 'failed' || sync === 'permission',
       compared: { count: comparisons, bytes: compared, isDeleting: false, onDeleteAll: noop },
     });
   }, [t, climbs, sync, isICloud, library, isLibraryHere, comparisons, listed, personal]);

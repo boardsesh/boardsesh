@@ -5,6 +5,7 @@ import type { VideoNoticeSettings } from '../../../lib/video-post/climb-video-no
 import { MoreForm } from '../../MoreForm';
 import { buildAlbumLoading, buildAlbumSection, type AlbumTrouble } from './album-section';
 import { buildVideosHome, type VideosHomeState } from './home-sections';
+import type { PersonalTrouble } from './personal-status';
 import type { WatchingState } from './watching-section';
 
 const noop = () => {};
@@ -25,6 +26,7 @@ const known = (changes: Partial<Known> = {}): Known => ({
 type Scene = {
   watching?: WatchingState;
   trouble?: AlbumTrouble | null;
+  storageTrouble?: PersonalTrouble | null;
   /** Somebody without a library, Compare tries or a video to post. */
   isWatcherOnly?: boolean;
   /** The first frames, before the phone and the server have said anything. */
@@ -32,7 +34,13 @@ type Scene = {
 };
 
 /** Settings › Videos as `VideosSettingsScreen` puts it together. The switches move, and save nothing. */
-function Page({ watching = known(), trouble = null, isWatcherOnly = false, isOpening = false }: Scene) {
+function Page({
+  watching = known(),
+  trouble = null,
+  storageTrouble = null,
+  isWatcherOnly = false,
+  isOpening = false,
+}: Scene) {
   const { t } = useTranslation('common');
   const [isOn, setIsOn] = useState(watching.kind === 'known' && watching.isOn);
   const [isAlbumOn, setAlbumOn] = useState(true);
@@ -52,14 +60,16 @@ function Page({ watching = known(), trouble = null, isWatcherOnly = false, isOpe
     };
     return buildVideosHome(t, {
       library: isWatcherOnly ? null : { count: isOpening ? null : 1050, toSort: isOpening ? 0 : 3, onOpen: noop },
-      storage: isWatcherOnly ? null : { bytes: isOpening ? null : 9_700_000_000, onOpen: noop },
+      storage: isWatcherOnly
+        ? null
+        : { bytes: isOpening ? null : 9_700_000_000, trouble: storageTrouble, onOpen: noop },
       album: isWatcherOnly ? null : albumSection,
       onOpenButtons: noop,
       offer: isWatcherOnly ? null : { shown: isOffered, compares: true, adds: true, onChange: setOffered },
       watching: watching.kind === 'known' ? { ...watching, isOn, onChange: setIsOn } : watching,
       notices: isOpening ? null : notices,
     });
-  }, [t, watching, trouble, isWatcherOnly, isOpening, isOn, isAlbumOn, isOffered, saved]);
+  }, [t, watching, trouble, storageTrouble, isWatcherOnly, isOpening, isOn, isAlbumOn, isOffered, saved]);
   return <MoreForm model={model} />;
 }
 
@@ -81,6 +91,7 @@ const stories: StoryModule = {
     neverAnswered: page('No signal, never asked before', { watching: { kind: 'offline' } }),
     failed: page('Could not ask', { watching: { kind: 'failed', onRetry: noop } }),
     albumPaused: page('The album waits for access', { trouble: 'paused' }),
+    storageTrouble: page('Personal storage lost its folder', { storageTrouble: 'permission' }),
     watcherOnly: page('A climber who can only watch', { isWatcherOnly: true }),
   },
 };

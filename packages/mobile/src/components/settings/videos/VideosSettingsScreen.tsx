@@ -10,6 +10,7 @@ import { useSetting } from '../../../settings';
 import { MoreForm } from '../../MoreForm';
 import { openAllVideos } from '../../attempts/open-attempts';
 import { buildVideosHome } from './home-sections';
+import { usePersonalTrouble } from './personal-status';
 import { useAlbum } from './use-album';
 import { useVideoNotices } from './use-video-notices';
 import { totalOf, useVideoStorage } from './use-video-storage';
@@ -41,6 +42,7 @@ const openButtons = () => {
 function VideosSettings({ compares, adds, watches, stores }: VideosPage) {
   const { t } = useTranslation('common');
   const { archive, library, bytes } = useVideoStorage(compares);
+  const trouble = usePersonalTrouble(archive);
   const [offerShown, setOfferShown] = useSetting('logbookCompareOfferShown');
   const album = useAlbum(archive);
   const watching = useWatching(watches);
@@ -62,14 +64,29 @@ function VideosSettings({ compares, adds, watches, stores }: VideosPage) {
           toSort: library?.toSort.count ?? 0,
           onOpen: () => archive.current() && openAllVideos(archive.owner),
         },
-        storage: stores ? { bytes, onOpen: openStorage } : null,
+        storage: stores ? { bytes, trouble, onOpen: openStorage } : null,
         album,
         onOpenButtons: watches ? openButtons : null,
         offer: compares || adds ? { shown: offerShown, compares, adds, onChange: onOfferChange } : null,
         watching: watches ? watching : null,
         notices,
       }),
-    [t, archive, library, stores, bytes, album, watches, compares, adds, offerShown, onOfferChange, watching, notices],
+    [
+      t,
+      archive,
+      library,
+      stores,
+      bytes,
+      trouble,
+      album,
+      watches,
+      compares,
+      adds,
+      offerShown,
+      onOfferChange,
+      watching,
+      notices,
+    ],
   );
   // Around the page from its first frame: put on later it would draw the whole form anew.
   return (

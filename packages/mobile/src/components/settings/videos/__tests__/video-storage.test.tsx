@@ -11,6 +11,8 @@ const { phone } = vi.hoisted(() => ({
   phone: {
     compares: true as boolean | undefined,
     model: null as MoreFormModel | null,
+    /** Every page that was drawn, to see what it does while things come in. */
+    drawn: [] as MoreFormModel[],
     isMasked: false,
     archive: null as Archive | null,
     revision: 0,
@@ -66,6 +68,7 @@ vi.mock('../../../../providers/toast-provider', () => ({
 vi.mock('../../../MoreForm', () => ({
   MoreForm: ({ model }: { model: MoreFormModel }) => {
     phone.model = model;
+    phone.drawn.push(model);
     return null;
   },
 }));
@@ -77,6 +80,7 @@ vi.mock('../../../video-post/use-climb-video-access', () => ({
   useClimbVideoAccess: () => ({ canPost: false, canWatch: phone.watches, isAsking: false }),
 }));
 
+import { notifyArchive } from '../../../../lib/attempts/changes';
 import { comparison } from '../../../../lib/video-compare/__tests__/comparison-fixture';
 import { VideoStorageScreen } from '../VideoStorageScreen';
 import { fakeLibrary, stored } from './fake-library';
@@ -101,6 +105,7 @@ beforeEach(() => {
   Object.assign(phone, {
     compares: true,
     model: null,
+    drawn: [],
     isMasked: false,
     archive: null,
     revision: 0,
@@ -213,11 +218,87 @@ describe('Settings › Videos › Storage', () => {
 
   it('has personal storage under the climbs, with what it holds as soon as it is on', async () => {
     const library = fakeLibrary();
-    library.archive.sync = { status: 'failed', enabled: true };
+    library.archive.sync = { status: 'current', enabled: true };
     await open(library);
     expect(sections()).toEqual(['total', 'climbs', 'personal']);
     expect(row('value', 'provider').value).toBe('0 MB');
+    expect(row('info', 'status').body).toBe('Up to date with your provider.');
+    expect(phone.model?.sections.at(-1)?.rows.map(({ key }) => key)).toEqual(['status', 'retry', 'disconnect']);
+  });
+
+  it('says how much of it can go from this phone, over all climbs', async () => {
+    const library = fakeLibrary([
+      stored({ reclaimable: 30_000_000 }),
+      stored({ climbUuid: 'two', reclaimable: 45_000_000 }),
+      stored({ climbUuid: 'three' }),
+    ]);
+    library.archive.sync = { status: 'current', enabled: true };
+    await open(library);
+    expect(row('value', 'reclaimable')).toMatchObject({ label: 'Device space you can free', value: '75 MB' });
+  });
+
+  it('has personal storage above the climbs when something is wrong with it, and leaves it there', async () => {
+    const library = fakeLibrary();
+    library.archive.sync = { status: 'permission', enabled: true };
+    await open(library);
+    expect(row('info', 'status').body).toBe('Access lost. Reconnect the same storage to restore your videos.');
+    const order = ['total', 'personal', 'climbs'];
+    expect(sections()).toEqual(order);
+    for (const status of ['active', 'permission', 'current']) {
+      library.archive.sync.status = status;
+      act(notifyArchive);
+      expect(sections()).toEqual(order);
+    }
+    expect(row('info', 'status').body).toBe('Up to date with your provider.');
+    // While the climbs were still being read it was in the same place.
+    expect(new Set(phone.drawn.map((model) => model.sections[1].key))).toEqual(new Set(['personal']));
+    cleanup();
+    await open(library);
+    expect(sections()).toEqual(['total', 'climbs', 'personal']);
+  });
+
+  it('does not move it from under a finger when a retry goes wrong', async () => {
+    const library = fakeLibrary();
+    library.archive.sync = { status: 'current', enabled: true };
+    await open(library);
+    library.archive.sync.status = 'failed';
+    act(notifyArchive);
     expect(row('info', 'status').body).toBe('Sync couldn’t finish. Retry or reconnect your storage.');
+    expect(sections()).toEqual(['total', 'climbs', 'personal']);
+  });
+
+  it('shows nothing of the account before it to whoever signs in on the open page', async () => {
+    const mine = fakeLibrary([stored({ climbName: 'My Project', localBytes: 700_000_000 })], { count: 1, bytes: 1e6 });
+    mine.archive.sync = { status: 'permission', enabled: true };
+    const { rerender } = await open(mine);
+    expect(row('nav', 'kilter:abc').label).toBe('My Project');
+    const theirs = fakeLibrary([stored({ climbUuid: 'xyz', climbName: 'Their Project' })], undefined, 'them');
+    theirs.archive.sync = { status: 'off', enabled: false };
+    mine.now.isCurrent = false;
+    phone.archive = theirs.asArchive;
+    phone.drawn = [];
+    act(() => rerender(<VideoStorageScreen />));
+    expect(row('value', 'onPhone')).toMatchObject({ value: undefined, busy: true });
+    await act(async () => {});
+    expect(sections()).toEqual(['total', 'climbs', 'personal']);
+    expect([row('value', 'onPhone').value, climbs()]).toEqual(['80 MB', ['kilter:xyz']]);
+    expect(JSON.stringify(phone.drawn)).not.toMatch(/My Project|70[01] MB|1 MB|Access lost/);
+  });
+
+  it('does not open a climb for whoever signs in while it was being looked up', async () => {
+    const mine = fakeLibrary();
+    const { rerender } = await open(mine);
+    let answer!: (found: unknown[]) => void;
+    mine.archive.list = () => new Promise((resolve) => (answer = resolve as typeof answer));
+    act(() => row('nav', 'kilter:abc').onPress());
+    const theirs = fakeLibrary([stored({ climbUuid: 'xyz' })], undefined, 'them');
+    mine.now.isCurrent = false;
+    phone.archive = theirs.asArchive;
+    rerender(<VideoStorageScreen />);
+    await act(async () => answer([{ id: 'clip', climbUuid: 'abc', tickUuid: null, sessionId: null }]));
+    expect(phone.opened).toEqual([]);
+    await act(async () => row('nav', 'kilter:xyz').onPress());
+    expect(phone.opened).toEqual([[expect.objectContaining({ climbUuid: 'xyz' }), 'them']]);
   });
 });
 

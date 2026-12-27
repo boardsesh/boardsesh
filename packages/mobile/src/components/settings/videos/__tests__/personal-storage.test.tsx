@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Archive } from '../../../../lib/attempts/use-archive';
 import type { Attempt } from '../../../../lib/attempts/types';
 import { usePersonalCopies } from '../../../attempts/use-personal-copies';
+import { usePersonalTrouble } from '../personal-status';
 import { usePersonalStorage } from '../use-personal-storage';
 
 const confirm = vi.hoisted(() => vi.fn());
@@ -87,7 +88,7 @@ describe('Personal sync consent', () => {
       fail();
       await transfer;
     });
-    expect(view.result.current?.rows[0]).toMatchObject({ body: 'personal.off' });
+    expect(view.result.current?.rows[0]).toMatchObject({ body: 'video:personal.off' });
   });
 
   it('explains revoked access and offers recovery without reconnecting automatically', () => {
@@ -96,13 +97,45 @@ describe('Personal sync consent', () => {
     sync.enabled = true;
     const view = renderHook(() => usePersonalStorage(archive, 20_000_000));
     expect(view.result.current?.rows).toMatchObject([
-      { body: 'personal.permission' },
+      { body: 'video:personal.permission' },
       { value: '20 MB' },
       { key: 'retry' },
       { label: 'personal.reconnect' },
       { key: 'disconnect' },
     ]);
     expect(sync.connect).not.toHaveBeenCalled();
+  });
+
+  it('keeps a failed action in sight on every page, until the next one starts', async () => {
+    const { archive, sync } = phone();
+    Object.assign(sync, { enabled: true, status: 'current' });
+    const firstPage = renderHook(() => usePersonalTrouble(archive));
+    const open = () => renderHook(() => usePersonalStorage(archive, 0));
+    const stop = (view: ReturnType<typeof open>) =>
+      act(async () => {
+        const row = view.result.current?.rows.find(({ key }) => key === 'disconnect');
+        if (row?.kind !== 'button') {
+          throw new Error('Disconnect button missing');
+        }
+        return row.onPress();
+      });
+    expect(firstPage.result.current).toBeNull();
+    sync.disconnect.mockRejectedValueOnce(new Error('locked'));
+    const visit = open();
+    await stop(visit);
+    expect(visit.result.current?.rows[0]).toMatchObject({ body: 'video:personal.failed' });
+    expect(firstPage.result.current).toBe('failed');
+    visit.unmount();
+    const next = open();
+    expect(next.result.current?.rows[0]).toMatchObject({ body: 'video:personal.failed' });
+    confirm.mockResolvedValueOnce(false);
+    await stop(next);
+    expect(firstPage.result.current).toBe('failed');
+    await stop(next);
+    expect(next.result.current?.rows[0]).toMatchObject({ body: 'video:personal.current' });
+    expect(firstPage.result.current).toBeNull();
+    // Never the trouble of somebody else.
+    expect(renderHook(() => usePersonalTrouble(phone().archive)).result.current).toBeNull();
   });
 
   it('requires provider verification for eviction and distinguishes both destinations', async () => {
