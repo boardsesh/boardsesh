@@ -90,20 +90,23 @@ function isOpenedPastDrawer<ToWatch extends VideoToWatch | OwnToWatch>(
     drawer.close();
     return true;
   }
-  const { leaveClimb } = toWatch;
-  if (!leaveClimb) {
-    return false;
-  }
+  // Without its own way out (a notice, a row that never knew it was in a drawer), the drawer's own exit does it.
+  const leave = toWatch.leaveClimb ?? drawer.leave;
   forgetWayBack();
-  leaveClimb(() => open({ ...toWatch, leaveClimb: undefined }));
+  leave(() => open({ ...toWatch, leaveClimb: undefined }));
   return true;
 }
 
 /** Opens the player on one video posted here, with the rest of its list after it. */
 export function openVideo(toWatch: VideoToWatch, { replaces = false }: { replaces?: boolean } = {}): void {
-  if (!replaces && isOpenedPastDrawer(toWatch, openVideo)) {
+  if (!replaces && isOpenedPastDrawer(toWatch, pushVideo)) {
     return;
   }
+  pushVideo(toWatch, { replaces });
+}
+
+/** Once the drawer is out of the way, straight on: it is not asked again, so a drawer that stayed can't loop. */
+function pushVideo(toWatch: VideoToWatch, { replaces = false }: { replaces?: boolean } = {}): void {
   forgetWayBack();
   const { id } = toWatch.video;
   videos.set(id, toWatch);
@@ -118,9 +121,13 @@ export function openVideo(toWatch: VideoToWatch, { replaces = false }: { replace
 let visits = 0;
 /** Opens the player on the one they tapped. The id of an attempt stays out of the address. */
 export function openOwnVideos(toWatch: OwnToWatch): void {
-  if (isOpenedPastDrawer(toWatch, openOwnVideos)) {
+  if (isOpenedPastDrawer(toWatch, pushOwnVideos)) {
     return;
   }
+  pushOwnVideos(toWatch);
+}
+
+function pushOwnVideos(toWatch: OwnToWatch): void {
   forgetWayBack();
   visits += 1;
   const id = `own-${visits}`;

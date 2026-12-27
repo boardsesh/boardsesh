@@ -21,6 +21,8 @@ export type PlayerRoute = {
   videosUnder: () => number;
   /** Closes the drawer the way ✕ does. */
   close: () => void;
+  /** Takes the drawer and the videos under it away, then `push`, the way its exits to a page do. */
+  leave: (push: () => void) => void;
 };
 
 let player: PlayerRoute | null = null;

@@ -49,7 +49,7 @@ describe('Switch to the board, by way of the picker', () => {
   });
 
   it('takes the videos that the drawer lies on along, so the picker closes onto the app', () => {
-    stopRoute = registerPlayerRoute({ videosUnder: () => 2, close: () => {} });
+    stopRoute = registerPlayerRoute({ videosUnder: () => 2, close: () => {}, leave: () => {} });
     expect(switchToPicker()).toEqual([
       ['dismiss', 3],
       ['push', '/boards'],

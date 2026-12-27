@@ -62,13 +62,21 @@ describe('a video opened from the drawer', () => {
     push();
   };
   const LEFT = ['leave the drawer and the videos under it'];
+  const drawerLeaves = (push: () => void) => {
+    phone.done.push(['the drawer leaves with the videos under it']);
+    push();
+  };
   let videosUnder = 1;
   let stopRoute = () => {};
 
   beforeEach(() => {
     phone.done = [];
     videosUnder = 1;
-    stopRoute = registerPlayerRoute({ videosUnder: () => videosUnder, close: () => phone.done.push(['close']) });
+    stopRoute = registerPlayerRoute({
+      videosUnder: () => videosUnder,
+      close: () => phone.done.push(['close']),
+      leave: drawerLeaves,
+    });
   });
   afterEach(() => {
     stopRoute();
@@ -104,12 +112,27 @@ describe('a video opened from the drawer', () => {
     expect(phone.done).toEqual([LEFT, ['push', 'own-1']]);
   });
 
-  it('goes on top as before from a drawer that lies on a page, or one that can not be left', () => {
+  it('lets the drawer leave the same way for a video that comes without a way out, as from a notice', () => {
+    const token = keepVideoUnder(1, { videoId: 'video-1', climbUuid: 'climb-1' }) ?? '';
+    openVideo({ video: video('video-2') });
+    openOwnVideos({ own: {} } as OwnToWatch);
+    expect([phone.done, isWayBackKept(token)]).toEqual([
+      [
+        ['the drawer leaves with the videos under it'],
+        ['push', 'video-2'],
+        ['the drawer leaves with the videos under it'],
+        ['push', 'own-2'],
+      ],
+      false,
+    ]);
+  });
+
+  it('goes on top as before from a drawer that lies on a page, and replaces in place', () => {
     videosUnder = 0;
     keepWayBack(1, () => {});
     openVideo({ video: video('video-1'), leaveClimb });
-    videosUnder = 1;
     openVideo({ video: video('video-2') });
+    videosUnder = 1;
     openVideo({ video: video('video-3'), leaveClimb }, { replaces: true });
     expect(phone.done).toEqual([
       ['push', 'video-1'],
@@ -120,7 +143,7 @@ describe('a video opened from the drawer', () => {
   });
 
   it('asks only the drawer that is still there', () => {
-    const stopOther = registerPlayerRoute({ videosUnder: () => 1, close: () => {} });
+    const stopOther = registerPlayerRoute({ videosUnder: () => 1, close: () => {}, leave: () => {} });
     stopRoute();
     expect(drawerOverVideo()).not.toBeNull();
     stopOther();

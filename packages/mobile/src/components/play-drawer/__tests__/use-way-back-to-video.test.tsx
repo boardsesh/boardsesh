@@ -255,24 +255,35 @@ describe('a drawer over the video its climb was opened from', () => {
   it.each([
     ['they queued, lit or logged the climb', () => forgetWayBack()],
     ['a climb went to a board', () => writes.begin()],
-    ['a page lay over it', pageOverIt],
-    [
-      'they were minutes in another app',
-      () => {
-        appGoes('background');
-        vi.advanceTimersByTime(LONGEST_AWAY_MS + 1);
-        appGoes('active');
-      },
-    ],
   ])('takes the video along once %s', (_what, happens) => {
     const { result } = over();
     act(happens);
     expect(result.current.closes()).toBe(2);
   });
 
-  it('takes it along once another climb was opened in it', () => {
+  it.each([
+    ['a page lay over it and they came back', pageOverIt],
+    [
+      'they were six minutes in another app',
+      () => {
+        appGoes('background');
+        vi.advanceTimersByTime(6 * 60_000);
+        appGoes('active');
+      },
+    ],
+  ])('still closes on its own after %s, because the video never went', (_what, happens) => {
+    const { result } = over();
+    act(happens);
+    expect(result.current.closes()).toBe(1);
+    act(() => forgetWayBack());
+    expect(result.current.closes()).toBe(2);
+  });
+
+  it('still closes on its own once another climb was opened in it, until they do something with that one', () => {
     const { result, opensAnother } = over();
     opensAnother();
+    expect(result.current.closes()).toBe(1);
+    act(() => void writes.begin());
     expect(result.current.closes()).toBe(2);
   });
 

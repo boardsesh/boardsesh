@@ -27,6 +27,17 @@ export function forgetWayBack(token?: string): void {
   }
 }
 
+/**
+ * Drops it when it opens the video again, and leaves a video that stays under the drawer. Time away or a page over
+ * the drawer means they no longer expect a video to come back, but one that never went is still theirs to see: only
+ * queueing, lighting or logging the climb (`forgetWayBack`) takes it along.
+ */
+export function forgetVideoToOpen(token: string): void {
+  if (kept?.token === token && kept.open !== null) {
+    forgetWayBack(token);
+  }
+}
+
 function keep(generation: number, way: Pick<WayBack, 'open' | 'under'>): string | undefined {
   forgetWayBack();
   if (!isAuthCredentialGenerationCurrent(generation)) {

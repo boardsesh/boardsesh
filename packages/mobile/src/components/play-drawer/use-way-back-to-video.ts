@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { useNavigation, useNavigationContainerRef } from 'expo-router';
 import { videosUnderPlayer } from '../../lib/climb-videos/drawer-over-video';
-import { forgetWayBack, isWayBackKept, takeWayBack } from '../../lib/climb-videos/way-back';
+import { forgetVideoToOpen, forgetWayBack, isWayBackKept, takeWayBack } from '../../lib/climb-videos/way-back';
 import { pageInFront } from '../../lib/page-in-front';
 import { PLAYER_DISMISS_CEILING_MS } from '../../lib/player-dismiss-timing';
 import { isAnySheetVisible } from '../../lib/sheet-visibility-store';
@@ -27,15 +27,14 @@ export type WayBackToVideo = {
 /**
  * For `/play`. Back to the video that this climb was opened from, once they close the drawer and did nothing
  * else in it: the video opens again, or the drawer lay over it and only has to go. Swiping to other climbs is still
- * looking. What does end it, for good:
+ * looking. What ends it, for good:
  * - queueing, lighting or logging a climb, which say so themselves (`forgetWayBack`), and anything that goes to a
- *   board over Bluetooth meanwhile
- * - another climb that is opened in this drawer, because that open comes without `token`
- * - another page, over the drawer or after it, and a sheet that they opened since
- * - minutes in another app, or another account
+ *   board over Bluetooth meanwhile; another account
+ * - for a video that has to open again, also: another climb that is opened in this drawer (that open comes without
+ *   `token`), another page over the drawer or after it, a sheet that they opened since, minutes in another app
  *
- * A drawer over its video takes that video along when it closes after one of these, so they land on the app and
- * not back on a video. One that leaves for a page always takes it.
+ * A video under the drawer never went, so only the first kind takes it along when the drawer closes, and they land
+ * on the app and not back on a video. A way out to a page always takes it.
  */
 export function useWayBackToVideo(token: string | undefined): WayBackToVideo {
   const navigation = useNavigation();
@@ -57,20 +56,22 @@ export function useWayBackToVideo(token: string | undefined): WayBackToVideo {
     }
     return navigation.addListener('blur', () => {
       if (closedOver.current === null) {
-        forgetWayBack(token);
+        forgetVideoToOpen(token);
       }
     });
   }, [token, navigation]);
+  // Also after another climb was opened in the drawer: a video still under it goes once that one is on the wall.
+  const lastToken = had.current;
   useEffect(() => {
-    if (token === undefined) {
+    if (lastToken === undefined) {
       return;
     }
     return writes?.subscribe(() => {
       if (writes.getSnapshot()) {
-        forgetWayBack(token);
+        forgetWayBack(lastToken);
       }
     });
-  }, [token, writes]);
+  }, [lastToken, writes]);
   useEffect(() => {
     if (token === undefined) {
       return;
@@ -81,7 +82,7 @@ export function useWayBackToVideo(token: string | undefined): WayBackToVideo {
         leftAt ??= Date.now();
       } else if (next === 'active' && leftAt !== null) {
         if (Date.now() - leftAt > LONGEST_AWAY_MS) {
-          forgetWayBack(token);
+          forgetVideoToOpen(token);
         }
         leftAt = null;
       }
@@ -95,8 +96,13 @@ export function useWayBackToVideo(token: string | undefined): WayBackToVideo {
     }
     return () => {
       const under = closedOver.current;
-      // Another climb took over, or the drawer went without them closing it.
-      if (under === null || shown.current !== token) {
+      // Another climb took over. A video under the drawer is still there for when they close it.
+      if (shown.current !== token) {
+        forgetVideoToOpen(token);
+        return;
+      }
+      // The drawer went without them closing it.
+      if (under === null) {
         forgetWayBack(token);
         return;
       }

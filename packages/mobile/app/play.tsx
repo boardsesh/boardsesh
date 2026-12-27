@@ -78,9 +78,6 @@ function PlayScreen() {
     wayBack.onLeaving,
     wayBack.closes,
   );
-  // A video opened from this drawer while it lies on another one asks it first (`openVideo`).
-  const { videosUnder } = wayBack;
-  useEffect(() => registerPlayerRoute({ videosUnder, close }), [videosUnder, close]);
 
   // Landscape iPad: the board on the left, Up next / Logbook / Beta on the right.
   // The native iPad's only (the Music layout); Android tablets and the browser
@@ -228,6 +225,9 @@ function PlayScreen() {
     dismissQueueSheetAndWait: panelDismissed,
   });
   const leaveClimb = usePushAfterPlayerDismiss(dismissPlayerAndWait);
+  // A video opened from this drawer while it lies on another one asks it first (`openVideo`).
+  const { videosUnder } = wayBack;
+  useEffect(() => registerPlayerRoute({ videosUnder, close, leave: leaveClimb }), [videosUnder, close, leaveClimb]);
   const renderSidePanel = useCallback(
     (displayed: PlayerSidePanelClimb | null) => (
       <PlayerSidePanel
