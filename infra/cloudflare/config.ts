@@ -7,6 +7,7 @@ import {
   STORE_CREATIVES_CANDIDATE_LIFECYCLE_RULE,
 } from './r2-lifecycle';
 import { windowsBoardBlock, WINDOWS_BOARD_CHALLENGE_RULE_DESCRIPTION } from './windows-board-challenge';
+import { snapshotRobotsRedirect } from './snapshot-robots';
 import { nextStaticCacheRule } from './next-static-cache';
 import { buildExactPathPrefixesExpression } from './crawler-expression';
 import { videoBuckets } from './video-buckets';
@@ -1128,13 +1129,11 @@ export const APEX_REDIRECT_EXPRESSION = `http.host eq "${APEX_HOSTNAME}"`;
  */
 export const APEX_REDIRECT_TARGET_EXPRESSION = `concat("https://${WWW_HOSTNAME}", http.request.uri.path)`;
 
-/** Public custom domain for the R2 user-media bucket. */
 export const MEDIA_HOSTNAME = 'media.boardsesh.com';
 
 /** Staging domain for verifying immutable R2 assets before publication. */
 export const ASSETS_STAGING_HOSTNAME = 'assets-r2.boardsesh.com';
 
-/** Public R2 custom domain for the mobile board-snapshot artifacts. */
 export const SNAPSHOTS_HOSTNAME = 'snapshots.boardsesh.com';
 
 export const ASSETS_CACHE_RULE_DESCRIPTION = 'boardsesh:assets-edge-cache (managed by scripts/cloudflare-apply.ts)';
@@ -1744,6 +1743,7 @@ export const declaredCloudflareState: CloudflareDesiredState = {
       },
       enabled: true,
     },
+    snapshotRobotsRedirect(SNAPSHOTS_HOSTNAME),
   ],
   requestHeaderRules: [
     {

@@ -1,0 +1,4 @@
+# Download the public SQLite snapshots instead of crawling climb pages.
+# https://github.com/boardsesh/boardsesh/blob/main/docs/data/board-snapshots-dataset.md
+User-agent: *
+Allow: /
