@@ -297,6 +297,12 @@ export function DevicePickerSheet({
       </View>
     ) : null;
 
+  // The way on without a board: close the picker and keep picking climbs as
+  // previews. "This wall has no lights" instead takes the wall, no Bluetooth.
+  const browseForNow = showHints && onBrowseForNow && (
+    <Button title={t('ble.browseForNow')} onPress={handleBrowseForNow} variant="text" size="medium" />
+  );
+
   const hints = showHints ? (
     <View style={styles.hints}>
       {/* The OS is withholding results — say so instead of blaming the board. */}
@@ -371,12 +377,7 @@ export function DevicePickerSheet({
         </View>
       )}
 
-      {/* The way on without a board: close the picker and keep picking
-          climbs, which open as previews. Not "This wall has no lights",
-          which takes the wall with no Bluetooth. */}
-      {onBrowseForNow && (
-        <Button title={t('ble.browseForNow')} onPress={handleBrowseForNow} variant="text" size="medium" />
-      )}
+      {listedDevices.length > 0 && browseForNow}
     </View>
   ) : undefined;
 
@@ -472,6 +473,8 @@ export function DevicePickerSheet({
             </View>
           )}
 
+          {/* Above the tips, which can run past a medium detent. */}
+          {browseForNow}
           {hints}
         </BottomSheetScrollView>
       )}
@@ -487,13 +490,10 @@ const styles = StyleSheet.create({
     gap: spacing[2],
     paddingVertical: spacing[3],
   },
-  // Grows into the space the hints leave, centred, but never below its own
-  // height: a squeezed `flex: 1` box let "No boards found" and Scan again spill
-  // into the tips at a medium detent.
+  // Top-aligned at its own height. Android lays the body out for the full sheet
+  // even at half height, so centring put the spinner below the fold (#9015).
   scanningContainer: {
-    flexGrow: 1,
     alignItems: 'center',
-    justifyContent: 'center',
     gap: spacing[3],
     paddingVertical: spacing[4],
   },
@@ -501,7 +501,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   stateContent: {
-    flexGrow: 1,
+    alignItems: 'center',
     paddingBottom: spacing[4],
   },
   listContent: {

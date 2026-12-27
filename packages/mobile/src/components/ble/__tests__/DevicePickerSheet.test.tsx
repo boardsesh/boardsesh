@@ -1163,18 +1163,17 @@ describe('DevicePickerSheet tips from 5 s into the scan', () => {
   describe('room at a medium detent', () => {
     const scroller = (root: HTMLElement) => root.querySelector('[data-scroll]');
 
-    it('scrolls the empty scan, Scan again, the tips and Browse for now together', () => {
+    it('scrolls the empty scan together, with Scan again and Browse for now above the tips', () => {
       const { container } = render(
         <DevicePickerSheet
           {...makeProps({ isScanning: false, devices: [], onScanAgain: vi.fn(), onBrowseForNow: vi.fn() })}
         />,
       );
-      const scroll = scroller(container);
-      expect(scroll).not.toBeNull();
-      expect(hasText(scroll as HTMLElement, 'ble.noDevicesFound')).toBe(true);
-      expect(scroll?.querySelector('[data-button="ble.scanAgain"]')).not.toBeNull();
-      expect(hasText(scroll as HTMLElement, 'ble.troubleshootTitle')).toBe(true);
-      expect(scroll?.querySelector('[data-button="ble.browseForNow"]')).not.toBeNull();
+      const markup = scroller(container)?.innerHTML ?? '';
+      const order = ['ble.noDevicesFound', 'ble.scanAgain', 'ble.browseForNow', 'ble.troubleshootTitle'];
+      const positions = order.map((key) => markup.indexOf(key));
+      expect(positions).not.toContain(-1);
+      expect(positions).toEqual([...positions].sort((left, right) => left - right));
       expect(container.querySelector('[data-list]')).toBeNull();
     });
 

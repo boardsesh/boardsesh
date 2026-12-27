@@ -86,6 +86,30 @@ function GymBoardPicker({
   );
 }
 
+function noop() {}
+
+function EmptyScanPicker({ scanning = false, onReady }: { scanning?: boolean; onReady: () => void }) {
+  const [open, setOpen] = useState(true);
+  const handleDismiss = useCallback(() => setOpen(false), []);
+
+  return (
+    <DevicePickerSheet
+      devices={[]}
+      resolvedBoards={RESOLVED_BOARDS}
+      currentBoardConfig={KILTER_CONFIG}
+      targetBoard={TARGET_BOARD}
+      isScanning={scanning}
+      open={open}
+      onPresented={onReady}
+      onDismiss={handleDismiss}
+      onSelect={handleDismiss}
+      onScanAgain={noop}
+      onBrowseForNow={noop}
+      onNoLeds={noop}
+    />
+  );
+}
+
 const stories: StoryModule = {
   title: 'Bluetooth / Gym board picker',
   stories: {
@@ -118,6 +142,18 @@ const stories: StoryModule = {
       layout: 'fullscreen',
       readiness: 'explicit',
       render: ({ onReady }) => <GymBoardPicker onReady={onReady} targetMissing withBareKilter />,
+    },
+    scanning: {
+      name: 'Scanning with nothing heard yet',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: ({ onReady }) => <EmptyScanPicker onReady={onReady} scanning />,
+    },
+    noneFound: {
+      name: 'Scan ended with no boards nearby',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: ({ onReady }) => <EmptyScanPicker onReady={onReady} />,
     },
   },
 };
