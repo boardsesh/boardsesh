@@ -1,16 +1,21 @@
 // The review of imported videos without an archive: a still is the empty tile, and a climb comes from the
 // story fixtures. For large text set the simulator's content size and shoot `list` again.
 import { useMemo, useState } from 'react';
+import { I18nextProvider } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { STORY_BOARD, STORY_CLIMBS } from '../../dev/fixtures/climbs';
+import { NarrowPhone } from '../../dev/stories/NarrowPhone';
 import { StoryClimbThumbnail } from '../../dev/stories/StoryClimbRow';
 import type { StoryModule } from '../../dev/stories/types';
 import type { ReviewClip } from '../../lib/attempts/review';
 import { groupReadings, readClips, type ReadClip } from '../../lib/attempts/review-groups';
 import { savedPiles } from '../../lib/attempts/saved-piles';
+import type { OutcomeSuggestion } from '../../lib/attempts/suggest-outcome';
 import type { Attempt, AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
+import type { Ending, EndingScan } from '../../lib/attempts/use-ending-scan';
+import { i18n } from '../../lib/i18n';
 import { AlwaysDark } from '../../providers/theme-provider';
 import { storyColors } from '../story-player/story-palette';
 import { ClimbHeadingView, type ClimbHeadingProps } from './ClimbHeading';
@@ -85,7 +90,7 @@ const piles = savedPiles(
   () => false,
 );
 
-function StoryHeading({ project, detail, note }: ClimbHeadingProps) {
+function StoryHeading({ project, detail, note, isLarge }: ClimbHeadingProps) {
   const climb = STORY_CLIMBS.find(({ uuid }) => uuid === project.climbUuid);
   return (
     <ClimbHeadingView
@@ -93,6 +98,7 @@ function StoryHeading({ project, detail, note }: ClimbHeadingProps) {
       grade={{ label: 'V4', color: storyColors.accent }}
       detail={detail}
       note={note}
+      isLarge={isLarge}
       picture={
         climb ? (
           <StoryClimbThumbnail
@@ -110,16 +116,76 @@ function StoryHeading({ project, detail, note }: ClimbHeadingProps) {
   );
 }
 
-function List({ loading = false }: { loading?: boolean }) {
-  const [videos, setVideos] = useState(clips);
-  const groups = useMemo(
-    () => groupReadings(readClips(videos, new Map(), new Map()), new Map(), () => evening + 7 * 60_000),
-    [videos],
+const says = (outcome: Attempt['outcome']): OutcomeSuggestion => ({ outcome, source: 'log' });
+const hinted: readonly ReviewClip[] = [
+  film('logged-try', 0, { project: climbAt(0, 'a') }),
+  film('logged-send', 6, { project: climbAt(0, 'a') }),
+  film('unlogged-try', 21, { project: unlogged }),
+  film('unlogged-send', 24, { project: unlogged }),
+  film('no-climb', 40),
+];
+const logged = new Map([
+  ['logged-try', says('try')],
+  ['logged-send', says('send')],
+]);
+const endings = new Map<string, Ending>([
+  ['logged-send', { priority: 'check', loop: [15, 20] }],
+  ['unlogged-try', { priority: 'check', loop: [15, 20] }],
+  ['unlogged-send', { priority: 'possible', loop: [15, 20] }],
+  ['no-climb', { priority: 'possible', loop: [15, 20] }],
+]);
+const scanOf = (hints: ReadonlyMap<string, Ending>, total: number, checked: number): EndingScan => ({
+  running: false,
+  isRunning: () => false,
+  start: async () => {},
+  stop: noop,
+  enabled: true,
+  interrupted: false,
+  cooling: false,
+  trims: undefined,
+  hints: new Map(hints),
+  defaults: new Map(),
+  likely: hinted.filter(({ id }) => hints.get(id)?.priority === 'possible'),
+  uncertain: undefined,
+  checked,
+  total,
+  skipped: 0,
+});
+
+/** The longest words, with trims behind them, on the narrowest phone. */
+function NarrowHints({ lng }: { lng: 'fr' | 'de' }) {
+  const instance = useMemo(() => i18n.cloneInstance({ lng }), [lng]);
+  const trim = { startMs: 2000, endMs: 20_000 };
+  const offered = new Map(hinted.map(({ id }) => [id, trim]));
+  const trims = { offered, selected: new Map([['logged-send', trim]]), remaining: 4 };
+  const scan = { ...scanOf(endings, 5, 5), trims: { ...trims, choose: noop, apply: noop, clear: noop } };
+  return (
+    <I18nextProvider i18n={instance}>
+      <NarrowPhone>
+        <Stage>
+          <List start={hinted} outcomes={logged} scan={scan} />
+        </Stage>
+      </NarrowPhone>
+    </I18nextProvider>
   );
-  const flip = ({ clip, outcome }: ReadClip) =>
-    setVideos((before) =>
-      before.map((video) => (video.id === clip.id ? { ...video, outcome: outcome === 'try' ? 'send' : 'try' } : video)),
-    );
+}
+
+type ListProps = {
+  loading?: boolean;
+  start?: readonly ReviewClip[];
+  outcomes?: ReadonlyMap<string, OutcomeSuggestion>;
+  scan?: EndingScan;
+};
+const none = new Map<string, OutcomeSuggestion>();
+
+function List({ loading = false, start = clips, outcomes = none, scan }: ListProps) {
+  const [videos, setVideos] = useState(start);
+  const groups = useMemo(
+    () => groupReadings(readClips(videos, new Map(), outcomes, scan?.hints), new Map(), () => evening + 7 * 60_000),
+    [videos, outcomes, scan],
+  );
+  const flip = ({ clip }: ReadClip, outcome: Attempt['outcome']) =>
+    setVideos((before) => before.map((video) => (video.id === clip.id ? { ...video, outcome } : video)));
   return (
     <ReviewList
       archive={archive}
@@ -129,6 +195,8 @@ function List({ loading = false }: { loading?: boolean }) {
       onOpen={noop}
       onFlip={flip}
       onChange={noop}
+      endings={scan}
+      onWatchEnding={noop}
       Heading={StoryHeading}
     />
   );
@@ -179,7 +247,10 @@ function Gate({ screen, access }: { screen: 'intro' | 'limited'; access: 'unaske
   );
 }
 
-const styles = StyleSheet.create({ stage: { flex: 1, backgroundColor: storyColors.ground } });
+const styles = StyleSheet.create({
+  stage: { flex: 1, backgroundColor: storyColors.ground },
+  narrow: { flex: 1, width: 375 },
+});
 
 const stories: StoryModule = {
   title: 'Your videos / Review videos',
@@ -190,6 +261,52 @@ const stories: StoryModule = {
       render: () => (
         <Stage>
           <List />
+        </Stage>
+      ),
+    },
+    'before-scan': {
+      name: 'Three without a log, and Find the sends',
+      layout: 'fullscreen',
+      render: () => (
+        <Stage>
+          <List start={hinted} outcomes={logged} scan={scanOf(new Map(), 5, 0)} />
+        </Stage>
+      ),
+    },
+    hints: {
+      name: 'The finish check beside logged and unlogged videos',
+      layout: 'fullscreen',
+      render: () => (
+        <Stage>
+          <List start={hinted} outcomes={logged} scan={scanOf(endings, 5, 5)} />
+        </Stage>
+      ),
+    },
+    'hints-fr': {
+      name: 'Hints and trims in French, 375 wide',
+      layout: 'fullscreen',
+      render: () => <NarrowHints lng="fr" />,
+    },
+    'hints-de': {
+      name: 'Hints and trims in German, 375 wide',
+      layout: 'fullscreen',
+      render: () => <NarrowHints lng="de" />,
+    },
+    'suggest-trims': {
+      name: 'Every video labelled, and Suggest trims',
+      layout: 'fullscreen',
+      render: () => (
+        <Stage>
+          <List start={hinted.slice(0, 2)} outcomes={logged} scan={scanOf(new Map(), 2, 0)} />
+        </Stage>
+      ),
+    },
+    'logged-send': {
+      name: 'One logged send, with an unsure finish check',
+      layout: 'fullscreen',
+      render: () => (
+        <Stage>
+          <List start={hinted.slice(1, 2)} outcomes={logged} scan={scanOf(endings, 1, 1)} />
         </Stage>
       ),
     },

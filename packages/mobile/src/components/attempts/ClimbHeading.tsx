@@ -17,8 +17,10 @@ export type ClimbHeadingProps = {
   detail: string;
   /** A second line for what does not fit the first, such as when it was logged. */
   note?: string;
+  /** At large text sizes the name takes the whole width and the grade can go under it. */
+  isLarge?: boolean;
 };
-type ViewProps = Pick<ClimbHeadingProps, 'detail' | 'note'> & {
+type ViewProps = Pick<ClimbHeadingProps, 'detail' | 'note' | 'isLarge'> & {
   name: string;
   grade?: { label: string; color: string } | null;
   picture: ReactNode;
@@ -29,14 +31,14 @@ type ViewProps = Pick<ClimbHeadingProps, 'detail' | 'note'> & {
 const picture = { width: 44, height: 56 };
 
 /** A climb named the way the climb lists do: its board, its name and the whole grade. */
-export function ClimbHeadingView({ name, grade, detail, note, picture: art, marks }: ViewProps) {
+export function ClimbHeadingView({ name, grade, detail, note, isLarge, picture: art, marks }: ViewProps) {
   return (
     <View style={styles.row}>
       <View style={styles.picture} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {art}
       </View>
       <View style={styles.words}>
-        <View style={styles.title}>
+        <View style={[styles.title, isLarge && styles.wraps]}>
           <Text variant="headline" emphasized color={colors.label} numberOfLines={2} style={styles.name}>
             {name}
           </Text>
@@ -79,7 +81,7 @@ export function ClimbPicture({ climb, board, isMirror }: ClimbPictureProps) {
   ) : null;
 }
 
-export const ClimbHeading = memo(function ClimbHeading({ project, detail, note }: ClimbHeadingProps) {
+export const ClimbHeading = memo(function ClimbHeading({ project, detail, note, isLarge }: ClimbHeadingProps) {
   const { t: session } = useTranslation('session');
   const { climb, config } = useProjectClimb(project);
   const { resolveGrade } = useDisplayGrade();
@@ -91,6 +93,7 @@ export const ClimbHeading = memo(function ClimbHeading({ project, detail, note }
       grade={grade?.label ? grade : null}
       detail={detail}
       note={note}
+      isLarge={isLarge}
       picture={
         climb && config ? (
           <ClimbPicture
@@ -109,6 +112,7 @@ const styles = StyleSheet.create({
   picture: { ...picture, borderRadius: borderRadius.md, overflow: 'hidden', backgroundColor: colors.chromeFill },
   words: { flex: 1, gap: spacing[1] / 2 },
   title: { flexDirection: 'row', alignItems: 'baseline', gap: spacing[2] },
+  wraps: { flexWrap: 'wrap', rowGap: 0 },
   name: { flexShrink: 1 },
   // A grade is never cut: the name gives way.
   grade: { flexShrink: 0 },

@@ -69,11 +69,11 @@ it.each(['try', 'send'] as const)('leaves the weak replay and logged %s decision
   const { result } = renderHook(() => useEndingScan(archive, [clip], true, logs));
   await act(async () => result.current?.start());
   expect(result.current?.hints.get(clip.id)?.loop).toEqual([406.5, 411.5]);
-  expect(result.current?.defaults.get(clip.id)?.outcome).toBe(outcome === 'try' ? 'try' : undefined);
+  expect(result.current?.defaults.get(clip.id)?.outcome).toBe(outcome);
   act(() => result.current?.trims?.choose(clip.id, true));
   const answers = readClips([clip], new Map(), result.current!.defaults);
   const saved = acceptedReadings(answers, result.current?.trims?.selected);
-  expect(saved.get(clip.id)?.trim).toEqual(outcome === 'try' ? kept : undefined);
+  expect(saved.get(clip.id)).toMatchObject({ outcome, trim: kept });
 });
 
 it('withholds invalid, interrupted or conflicting opening cuts', async () => {
@@ -104,7 +104,7 @@ it('withholds invalid, interrupted or conflicting opening cuts', async () => {
 });
 
 it.each(['send', 'try'] as const)(
-  'requires a tap despite a logged %s, even after accepting the earlier cut',
+  'keeps a logged send and asks about an attempt on an uncertain earlier cut, with a logged %s',
   async (outcome) => {
     const logs = new Map([[clip.id, { source: 'log', outcome } as const]]);
     scan.mockResolvedValueOnce(earlier);
@@ -116,13 +116,13 @@ it.each(['send', 'try'] as const)(
     expect(result.current?.hints.get(clip.id)).toEqual({ ...manual, loop: [208.625, 213.625], trim });
     expect(result.current?.likely).toEqual([]);
     expect(result.current?.uncertain).toBe(clip);
-    expect(result.current?.defaults.size).toBe(0);
+    expect(result.current?.defaults.has(clip.id)).toBe(outcome === 'send');
     expect(result.current?.trims?.selected.size).toBe(0);
     act(() => result.current?.trims?.apply());
     expect(result.current?.trims?.selected.get(clip.id)).toEqual(trim);
     const toSave = (clips: ReviewClip[]) =>
       acceptedReadings(readClips(clips, new Map(), result.current!.defaults), result.current?.trims?.selected);
-    expect(toSave([clip]).size).toBe(0);
+    expect(toSave([clip]).get(clip.id)?.outcome).toBe(outcome === 'send' ? 'send' : undefined);
     const answered = [{ ...clip, outcome }];
     rerender(answered);
     expect(toSave(answered).get(clip.id)).toEqual({ project: clip.project, outcome, trim });
@@ -130,7 +130,7 @@ it.each(['send', 'try'] as const)(
 );
 
 it.each(['send', 'try', 'absent'] as const)(
-  'prioritises an earlier finish with a %s log, without preselecting an answer or edit',
+  'points at an earlier finish with a %s log, without adding an answer or edit',
   async (outcome) => {
     const logs = outcome === 'absent' ? undefined : new Map([[clip.id, { source: 'log', outcome } as const]]);
     scan.mockResolvedValueOnce(supported);
@@ -143,14 +143,15 @@ it.each(['send', 'try', 'absent'] as const)(
       loop: [208.625, 213.625],
       trim,
     });
-    expect(result.current?.likely).toEqual(conflict ? [] : [clip]);
-    expect(result.current?.defaults.size).toBe(0);
+    // A logged send already has its answer. Only the one without a log is a question.
+    expect(result.current?.likely).toEqual(outcome === 'absent' ? [clip] : []);
+    expect(result.current?.defaults.size).toBe(outcome === 'send' ? 1 : 0);
     expect(result.current?.trims?.selected.size).toBe(0);
     act(() => result.current?.trims?.apply());
     expect(result.current?.trims?.selected.get(clip.id)).toEqual(trim);
     expect(
       acceptedReadings(readClips([clip], new Map(), result.current!.defaults), result.current?.trims?.selected).size,
-    ).toBe(0);
+    ).toBe(outcome === 'send' ? 1 : 0);
   },
 );
 
@@ -224,7 +225,7 @@ it('rejects missing, mixed or malformed earlier boundaries without accepting a l
   expect(result.current?.trims).toBeUndefined();
 });
 
-it('retains a previous bystander warning on retry even if an earlier trim was found', async () => {
+it('retains a previous bystander warning beside a logged send on retry even if an earlier trim was found', async () => {
   const logs = new Map([[clip.id, { outcome: 'send', source: 'log' } as const]]);
   scan.mockResolvedValueOnce({ reviewOnlyInterrupted: 1, unavailable: 1 }).mockResolvedValueOnce(supported);
   const { result } = renderHook(() => useEndingScan(archive, [clip], true, logs));
@@ -233,7 +234,7 @@ it('retains a previous bystander warning on retry even if an earlier trim was fo
   await act(async () => result.current?.start());
   expect(result.current?.checked).toBe(1);
   expect(result.current?.hints.get(clip.id)).toEqual(manual);
-  expect(result.current?.defaults.size).toBe(0);
+  expect(result.current?.defaults).toEqual(logs);
   expect(result.current?.trims).toBeUndefined();
 });
 

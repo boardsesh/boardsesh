@@ -119,6 +119,32 @@ it('asks about the original immediately after a split and keeps the copies in re
   expect(result.current.count).toBe(0);
 });
 
+it('still checks a single video the logbook labelled, and Save keeps its send', async () => {
+  const clip = { id: 'sent', filmedMs: 1, durationMs: 20_000, project: { tickUuid: 'tick' }, outcome: null };
+  matches.mockReturnValue({
+    matches: new Map(),
+    outcomes: new Map([[clip.id, { outcome: 'send', source: 'log' }]]),
+    logs: new Map(),
+    sends: [],
+    recent: [],
+    loading: false,
+    since: 1,
+  });
+  const archive = {
+    key: 'owner',
+    current: () => true,
+    uri: () => 'file:///movie.mp4',
+    reviewClips: async () => [clip],
+  };
+  reviewEnding.mockResolvedValueOnce({ anchorMs: 8000, rank: 0.65, trimStartMs: 2000, trimEndMs: 12_000 });
+  const intent = { archive: archive as unknown as Archive, mode: 'resume' } as const;
+  const { result } = renderHook(() => useVideoReview(intent, true, vi.fn()));
+  await waitFor(() => expect(result.current.isAlone).toBe(true));
+  await act(async () => result.current.checkSingle?.());
+  expect(result.current.endings?.trims?.remaining).toBe(1);
+  expect(result.current.ordered[0]).toMatchObject({ outcome: 'send', hint: 'check', isReady: true });
+});
+
 it('checks an auto-opened recording only on request and keeps the original after undo', async () => {
   const project = { tickUuid: 'tick', climbUuid: 'climb', climbName: 'Slab' };
   const clip = { id: 'long', filmedMs: 1, durationMs: 420_000, project, outcome: null };
@@ -227,6 +253,7 @@ it.each([
     response: { anchorMs: 9000, rank: 0.27, matchReview: 1 },
     loop: [5.5, 10.5],
     durationMs: 20_000,
+    logged: 'try',
   },
   {
     kind: 'reflected finish',
@@ -240,6 +267,7 @@ it.each([
     response: { trimStartMs: 207_000, trimReleaseMs: 226_000, trimEndMs: 228_000, earlierSupport: 1 },
     loop: [222.5, 227.5],
     durationMs: 420_000,
+    logged: 'try',
   },
 ])(
   'restarts a $kind loop on automatic advance and strip navigation after watching the full recording',
@@ -273,7 +301,7 @@ it.each([
       });
     }
     await act(async () => result.current.endings?.start());
-    expect(result.current.count).toBe(0);
+    expect(result.current.count).toBe(logged === 'send' ? 1 : 0);
     act(() => result.current.watch('normal'));
     expect(result.current.initialTime).toBe(2);
     act(() => result.current.skip());
@@ -361,7 +389,9 @@ it('saves only ready results after a check and remembers the position in full-le
   const project = (id: string) => ({ tickUuid: id, climbUuid: id, climbName: id });
   matches.mockReturnValue({
     matches: new Map(ids.map((id) => [id, { suggested: { project: project(id), tickAt: 2 } }])),
-    outcomes: new Map(ids.map((id) => [id, { outcome: 'send', source: 'log' }])),
+    outcomes: new Map(
+      ids.map((id) => [id, { outcome: id === 'mirrored' || id === 'waiting' ? 'try' : 'send', source: 'log' }]),
+    ),
     logs: new Map(),
     sends: [],
     recent: [],
@@ -398,12 +428,14 @@ it('saves only ready results after a check and remembers the position in full-le
     await job;
   });
   expect(result.current.endings?.interrupted).toBe(true);
-  expect(result.current.count).toBe(2);
-  expect(result.current.endings?.likely.map(({ id }) => id)).toEqual(['possible', 'mirrored']);
+  // Only the logged attempt that looks like a send is held back.
+  expect(result.current.count).toBe(3);
+  expect(result.current.endings?.likely).toEqual([]);
+  expect(result.current.endings?.uncertain?.id).toBe('mirrored');
   await act(async () => {
     await result.current.endings?.start();
   });
-  expect(result.current.count).toBe(1);
+  expect(result.current.count).toBe(3);
   act(() => result.current.watchEnding('no-release'));
   expect(result.current.endingLoop).toBeUndefined();
   act(() => {
@@ -415,12 +447,19 @@ it('saves only ready results after a check and remembers the position in full-le
   act(() => result.current.back());
   await act(async () => result.current.finish());
   expect(finishReview).toHaveBeenCalledExactlyOnceWith(
-    ['possible'],
-    new Map([['possible', { project: project('possible'), outcome: 'send' }]]),
+    ['no-release', 'possible', 'waiting'],
+    new Map([
+      ['no-release', { project: project('no-release'), outcome: 'send' }],
+      ['possible', { project: project('possible'), outcome: 'send' }],
+      ['waiting', { project: project('waiting'), outcome: 'try' }],
+    ]),
   );
 });
 
-it.each(['try', 'send'])('keeps a logged %s out of Save when the second view is interrupted', async (outcome) => {
+it.each([
+  { outcome: 'try', saved: ['ready'] },
+  { outcome: 'send', saved: ['ready', 'interrupted'] },
+])('saves $saved after an interrupted second view of a logged $outcome', async ({ outcome, saved }) => {
   const ids = ['ready', 'interrupted'];
   const clips = ids.map((id) => ({ id, filmedMs: 1, durationMs: 20_000, project: null, outcome: null }));
   const project = { tickUuid: 'tick', climbUuid: 'climb', climbName: 'Slab' };
@@ -453,5 +492,8 @@ it.each(['try', 'send'])('keeps a logged %s out of Save when the second view is 
   });
   expect(result.current.endings).toMatchObject({ checked: 1, interrupted: true });
   await act(async () => result.current.finish());
-  expect(finishReview).toHaveBeenCalledExactlyOnceWith(['ready'], new Map([['ready', { project, outcome: 'send' }]]));
+  expect(finishReview).toHaveBeenCalledExactlyOnceWith(
+    saved,
+    new Map(saved.map((id) => [id, { project, outcome: 'send' }])),
+  );
 });

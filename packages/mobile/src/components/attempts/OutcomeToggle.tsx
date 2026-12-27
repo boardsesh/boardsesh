@@ -13,13 +13,15 @@ type Props = {
   outcome: Attempt['outcome'] | null;
   /** Which video this is about, for a screen reader. */
   context: string;
+  /** What a tap makes of it. */
+  next: Attempt['outcome'];
   disabled: boolean;
   onPress: () => void;
   testID?: string;
 };
 
 /** What a video shows, and one tap changes it. */
-export function OutcomeToggle({ outcome, context, disabled, onPress, testID }: Props) {
+export function OutcomeToggle({ outcome, context, next, disabled, onPress, testID }: Props) {
   const { t } = useTranslation('video');
   const verdict = outcome === 'send' ? t('bulk.ascent') : t('bulk.attempt');
   const label = outcome ? verdict : t('bulk.unreviewed');
@@ -27,7 +29,7 @@ export function OutcomeToggle({ outcome, context, disabled, onPress, testID }: P
     <PressableSurface
       accessibilityRole="button"
       accessibilityLabel={`${label}, ${context}`}
-      accessibilityHint={t('bulk.flip')}
+      accessibilityHint={next === 'send' ? t('bulk.flipToSend') : t('bulk.flipToAttempt')}
       disabled={disabled}
       feedback="opacity"
       onPress={onPress}
@@ -41,7 +43,12 @@ export function OutcomeToggle({ outcome, context, disabled, onPress, testID }: P
           color={outcome === 'send' ? brandColorsDark.success : colors.secondaryLabel}
         />
       ) : null}
-      <Text variant="subheadline" emphasized={!!outcome} color={outcome ? colors.label : colors.secondaryLabel}>
+      <Text
+        variant="subheadline"
+        emphasized={!!outcome}
+        color={outcome ? colors.label : colors.secondaryLabel}
+        style={styles.label}
+      >
         {label}
       </Text>
     </PressableSurface>
@@ -50,6 +57,7 @@ export function OutcomeToggle({ outcome, context, disabled, onPress, testID }: P
 
 const styles = StyleSheet.create({
   pill: {
+    maxWidth: '100%',
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
@@ -59,6 +67,7 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.full,
     borderWidth: 1,
   },
+  label: { flexShrink: 1 },
   answered: { backgroundColor: colors.chromeFill, borderColor: 'transparent' },
   open: { borderColor: colors.quiet, borderStyle: 'dashed' },
 });
