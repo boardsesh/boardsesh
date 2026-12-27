@@ -25,11 +25,14 @@ internal class LayerPainter(
     private val layers: List<VideoLayer>, private var frameWidth: Int, private var frameHeight: Int, roots: List<File>
 ) {
     /** Decoded pictures kept between paintings. What doesn't fit is decoded again. */
-    private val decoded = object : LruCache<Int, Bitmap>(memoryLimit()) {
-        override fun sizeOf(key: Int, value: Bitmap) = value.allocationByteCount
+    private val decoded = object : LruCache<Drawn, Bitmap>(memoryLimit()) {
+        override fun sizeOf(key: Drawn, value: Bitmap) = value.allocationByteCount
     }
+    private val checked = HashMap<String, File>()
     private val files = layers.mapIndexed { index, layer ->
-        runCatching { localFile(layer.imageUri, roots) }.getOrNull()?.takeIf(::isWholePng) ?: throw layerError(index)
+        checked.getOrPut(layer.imageUri) {
+            runCatching { localFile(layer.imageUri, roots) }.getOrNull()?.takeIf(::isWholePng) ?: throw layerError(index)
+        }
     }
     private var isClosed = false
 
@@ -85,10 +88,13 @@ internal class LayerPainter(
     /** The picture of one layer, no larger than it is drawn. */
     @Synchronized
     fun picture(index: Int): Bitmap {
-        decoded.get(index)?.let { return it }
-        val layer = layers[index]
-        return (decode(files[index], drawnWidth(layer)) ?: throw layerError(index)).also { decoded.put(index, it) }
+        val drawn = Drawn(files[index], drawnWidth(layers[index]))
+        decoded.get(drawn)?.let { return it }
+        return (decode(drawn.file, drawn.width) ?: throw layerError(index)).also { decoded.put(drawn, it) }
     }
+
+    /** A picture that moves is many layers, and they share one decoded picture. */
+    private data class Drawn(val file: File, val width: Float)
 
     private companion object {
         /** No picture is decoded larger than this, however far a layer sticks out of the frame. */

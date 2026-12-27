@@ -16,6 +16,8 @@ import androidx.media3.effect.GlShaderProgram
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -113,6 +115,15 @@ class LayerEffectsTest {
 
         val small = LayerPainter(listOf(layer(sticker(side = 40), width = 9.0)), WIDTH, HEIGHT, folders)
         assertEquals(40, small.picture(0).width)
+    }
+
+    @Test
+    fun `decodes a picture once for all layers that draw it equally wide`() {
+        val image = sticker()
+        val layers = listOf(layer(image, width = 0.5), layer(image, width = 0.5), layer(image, width = 0.25))
+        val painter = LayerPainter(layers, WIDTH, HEIGHT, folders)
+        assertSame(painter.picture(0), painter.picture(1))
+        assertNotSame(painter.picture(0), painter.picture(2))
     }
 
     @Test

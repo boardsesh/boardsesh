@@ -16,6 +16,7 @@ android {
     // Required by expo-module-gradle-plugin's publication setup.
     versionCode 1
     versionName '0.1.0'
+    testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
   }
 
   // The placements that the iOS half and the preview in JS are tested with too.
@@ -35,9 +36,15 @@ dependencies {
   // JVM tests for the range, size, folder and error rules (VideoCutPlan.kt) and for the frame and
   // the layers (VideoLayerPlan.kt), and Robolectric for reading real files (VideoClipReader.kt),
   // the limit on the file size (LimitedEncoders.kt), painting layers and refusing a view that
-  // cannot be drawn. Run via
+  // cannot be drawn, and the sums of a comparison (PairPlan.kt). Run via
   // :…:testDebugUnitTest in .github/workflows/android-pr-rn.yml.
   testImplementation 'junit:junit:4.13.2'
   testImplementation 'org.robolectric:robolectric:4.14.1'
   testImplementation 'androidx.test:core:1.6.1'
+
+  // PairComposerTest.kt needs real codecs, so CI doesn't run it. With an emulator or a phone
+  // connected: :…:connectedDebugAndroidTest.
+  androidTestImplementation 'junit:junit:4.13.2'
+  androidTestImplementation 'androidx.test:core:1.6.1'
+  androidTestImplementation 'androidx.test:runner:1.6.2'
 }

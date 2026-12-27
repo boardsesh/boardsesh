@@ -102,18 +102,29 @@ the climber can still save it.
 
 ## Android
 
-`PairComposer.kt`, 6 to 9 days, and up to twice that when the first way fails.
+`PairComposer.kt`. Built, except for what only a phone can show.
 
-- **Start with a 2-day spike**: a Media3 `Composition` of two video sequences, a custom `VideoCompositorSettings` for
-  place and opacity, holds as repeated frames, `HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL`, and the layers through
-  the overlay that a cut uses. It passes when both sides show the right frame at every hold of the fixtures below, on
-  a phone and on an emulator.
-- **Otherwise an own pipeline**: two `MediaCodec` decoders to `SurfaceTexture`s, one GL pass, an encoder's surface and
-  `MediaMuxer`. Decode one frame ahead for each side, and draw the current one again during a hold.
-- Not every phone can run two decoders and an encoder. Fail with `ERR_CUT` rather than hang: a decoder that gives
-  nothing for some seconds counts as failed (`StoppableDecoders` does this for a cut).
-- `saveVideo`: `MediaStore`, as `MediaStoreGallery` does for other files. Only Android 9 and older ask for permission,
-  and JS doesn't: ask in the module.
+- **Upright means as this platform's player shows the video.** Turned by the rotation tag, as in a cut. A mirror flag
+  in the container and a clean aperture are left alone, because the player and `cut` leave them alone.
+- **An own loop and not a Media3 `Composition`.** Its compositor shows the frame of the second video that is *nearest*
+  to one of the first, where a player shows the last one before it. It takes its output times from the first video and
+  has no way to hold a frame. Media3 still opens the codecs, reads and writes the files, and has the HDR shader.
+- Each side is a decoder that draws on a `SurfaceTexture`. A new frame is drawn once into a texture of at most 1920 on
+  the long edge, upright, cropped and in its final colours. The next frame waits in the decoder. A hold draws the same
+  texture again.
+- **The second decoder gets a second chance.** When the phone refuses it, or stops it halfway, all of it starts over
+  with that side decoded in software. Progress waits until it is past where it was.
+- **A phone that writes no upright video of this size** writes it on its side, with a quarter turn in the file. Media3
+  does this for every upright cut.
+- H.264 High where the encoder has it. Media3 asks for Baseline on Android 7, and some encoders have nothing else.
+- Nothing waits for ever: 10 seconds without a frame from a codec is `ERR_CUT`, and so is a codec that doesn't come back
+  from a call within 20.
+- A phone without `GL_EXT_YUV_target` can't tone-map, so an HDR video is `ERR_CUT` there. A cut has the same limit.
+- `saveVideo`: `MediaStore`, into Movies/Boardsesh. Only Android 9 and older ask for permission, and JS doesn't: the
+  module asks.
+
+`PairPlanTest.kt` has the sums and runs in CI. `PairComposerTest.kt` runs real codecs and needs an emulator or a phone:
+`:…video-cut:connectedDebugAndroidTest`.
 
 ## Tests
 
