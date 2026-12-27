@@ -11,8 +11,28 @@ from source import (
 )
 
 
-# 60 s at 1080 is about 33 MiB. infra/video/worker/env.ts has the same limit.
-MAX_OBJECT_BYTES = 64 * 1024 * 1024
+# 60 s at 1080 and 60 pictures a second is about 69 MiB at most. infra/video/worker/env.ts has the same limit.
+MAX_OBJECT_BYTES = 96 * 1024 * 1024
+AUDIO_KBPS = 128
+# On the size for a weak signal, where every bit counts.
+SMALL_AUDIO_KBPS = 96
+# By short side, up to and including: (quality, most kbit/s at 30 pictures a
+# second, most at 50 or 60, preset, quality for a heavy source). Quality is x264's CRF,
+# where lower is better. A still wall then takes few bits and a dyno gets up to
+# the ceiling, where a fixed rate gave both the same. The ceilings keep a full
+# minute of all sizes under MAX_BYTES. docs/operations/hosted-beta.md has what
+# these score.
+PROFILES = (
+    (360, 22, 900, 900, "veryfast", 22),
+    (720, 18, 3500, 4500, "medium", 16),
+    (1080, 20, 8000, 9000, "medium", 17),
+)
+THREADS = 4
+# For a heavy source: over 1080 at 50 or 60 pictures a second. A video that runs
+# out of time is lost, and on six such clips the slower preset took twice the CPU
+# time. So these keep the quick preset and get their quality from bits: with the
+# quality in the last column they scored the same, in less time than before.
+HEAVY_PRESET = "veryfast"
 MAX_FILES = 128
 SEGMENT_SECONDS = 4
 POSTER_SIDE = 400
@@ -27,7 +47,10 @@ class Variant:
     width: int
     height: int
     fps: int
-    kbps: int
+    crf: int
+    # The most it may use, in kbit/s. Most of a clip stays well under it.
+    cap: int
+    preset: str
 
     @property
     def name(self) -> str:
@@ -36,7 +59,11 @@ class Variant:
     def output(self, seconds: float, *, tonemapped: bool, sound: bool, movie: str | None) -> list[str]:
         # Mark the normalized SDR signal on each encoder, including the MPEG-TS stream.
         colors = ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"] if tonemapped else []
-        audio = ["-map", f"[a{self.side}]", "-c:a", "aac", "-ac", "2", "-ar", "48000", "-b:a", "96k"] if sound else []
+        audio = (
+            ["-map", f"[a{self.side}]", "-c:a", "aac", "-ac", "2", "-ar", "48000",
+             "-b:a", f"{SMALL_AUDIO_KBPS if self.side <= 360 else AUDIO_KBPS}k"]
+            if sound else []
+        )
         # One encode, two containers. A second of keyframe distance keeps
         # scrubbing and side by side playback quick to land on a picture.
         targets = (
@@ -47,9 +74,11 @@ class Variant:
             targets += f"|[f=mp4:movflags=+faststart]{movie}"
         return [
             "-map", f"[{self.name}]", *audio, "-map_metadata", "-1", "-map_chapters", "-1",
-            "-t", f"{seconds:.6f}", "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high",
-            "-threads:v", "2", *colors, "-pix_fmt", "yuv420p", "-b:v", f"{self.kbps}k",
-            "-maxrate", f"{self.kbps}k", "-bufsize", f"{self.kbps * 2}k",
+            "-t", f"{seconds:.6f}", "-c:v", "libx264", "-preset", self.preset, "-profile:v", "high",
+            "-threads:v", str(THREADS), *colors, "-pix_fmt", "yuv420p", "-crf", str(self.crf),
+            # A second's worth. With two, one hard move after a still wall made a piece half as
+            # large again as the ceiling, and players then pass over that size.
+            "-maxrate", f"{self.cap}k", "-bufsize", f"{self.cap}k",
             "-g", str(self.fps), "-keyint_min", str(self.fps), "-sc_threshold", "0",
             "-flags", "+global_header", "-f", "tee", targets,
         ]
@@ -60,12 +89,19 @@ def ladder(clip: Clip) -> list[Variant]:
     short, long = sorted((clip.width, clip.height))
     # Keep a small clip's native resolution. Avoid upscaling either dimension.
     maximum = int(min(short, 1080, 1920 * short / long)) // 2 * 2
+    # Reading and shrinking 4K at 60 pictures a second takes most of the time limit alone.
+    heavy = short > 1080 and clip.fps > 30
     variants = []
     for side in sorted({min(maximum, target) for target in (360, 720, 1080)}):
         width, height = (min(round(edge * side / short / 2) * 2, edge // 2 * 2) for edge in (clip.width, clip.height))
-        fps = 60 if side == maximum and clip.high_fps else 30
-        kbps = 650 if side <= 360 else 2200 if side <= 720 else 4500
-        variants.append(Variant(side, width, height, fps, kbps))
+        # The smallest size is for a weak signal, where half the pictures is the
+        # better trade. A clip that small has no other size, so it keeps them.
+        fps = clip.fps if side > 360 or side == maximum else 30
+        _, crf, cap, fast_cap, preset, heavy_crf = next(profile for profile in PROFILES if side <= profile[0])
+        variants.append(Variant(
+            side, width, height, fps, heavy_crf if heavy else crf, fast_cap if fps > 30 else cap,
+            HEAVY_PRESET if heavy else preset,
+        ))
     return variants
 
 
@@ -74,7 +110,10 @@ def filters(clip: Clip, variants: list[Variant], sound: bool) -> str:
     largest = variants[-1]
     # Drop surplus pictures and shrink before tone mapping. That step works on
     # 32-bit floats, and on a minute of 4K it would use up the time limit alone.
-    normalise = f"fps={largest.fps}:start_time=0:eof_action=pass,scale={largest.width}:{largest.height},"
+    normalise = (
+        f"fps={largest.fps}:start_time=0:eof_action=pass,"
+        f"scale={largest.width}:{largest.height}:flags=lanczos,"
+    )
     if clip.hdr:
         normalise += (
             "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
@@ -87,7 +126,7 @@ def filters(clip: Clip, variants: list[Variant], sound: bool) -> str:
     for variant in variants:
         stages.append(
             f"[in{variant.side}]fps={variant.fps}:start_time=0:eof_action=pass,"
-            f"scale={variant.width}:{variant.height},setsar=1[{variant.name}]"
+            f"scale={variant.width}:{variant.height}:flags=lanczos,setsar=1[{variant.name}]"
         )
     if sound:
         # Fill gaps and an early end with silence, so sound keeps step with the
@@ -114,7 +153,7 @@ def transcode(source: Path, directory: Path, clip: Clip, part: Part, variants: l
         # exact cut, and the filters drop what lies before it.
         "-itsoffset", f"{seek - part.start:.6f}", *(["-noaccurate_seek", "-ss", f"{seek:.6f}"] if seek else []),
         "-i", str(source),
-        "-filter_complex_threads", "2", "-filter_complex", filters(clip, variants, sound),
+        "-filter_complex_threads", str(THREADS), "-filter_complex", filters(clip, variants, sound),
     ]
     for variant in variants:
         arguments.extend(variant.output(

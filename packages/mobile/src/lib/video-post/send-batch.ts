@@ -59,7 +59,7 @@ export function isStillApproved({ attempt, log }: Pick<ApprovedSend, 'attempt' |
 }
 
 /** `changed`: they edited the video in their photos after they approved it. Words are about its log. */
-export type SkipReason = 'changed' | 'not-cropped' | 'other' | { words: string };
+export type SkipReason = 'changed' | 'not-cropped' | 'phone-full' | 'other' | { words: string };
 
 type Batch = {
   archive: Archive;
@@ -68,6 +68,8 @@ type Batch = {
   signal: AbortSignal;
   /** The phone can have moved a video to iCloud since they looked at it. */
   mayFetch: MayFetch;
+  /** The connection now, asked before each cut: it decides how large that one may be. */
+  isMetered: () => boolean;
   /** The log is still there, and still for the people it was approved for. */
   isLogGood: (item: ApprovedSend) => boolean;
   /** The same, asked of the server: getting and cutting a video can take minutes. */
@@ -98,6 +100,14 @@ async function openSource(archive: Archive, attempt: Attempt, signal: AbortSigna
   }
 }
 
+/** Why there is no cut, where the climber can do something about it. */
+function reasonOf(error: unknown): SkipReason {
+  if (error instanceof NoSmallerCopy && (error.reason === 'not-cropped' || error.reason === 'phone-full')) {
+    return error.reason;
+  }
+  return 'other';
+}
+
 /** Run only after confirmation. Stop prevents new enqueues. Existing copies belong to the normal queue. */
 export async function queueSends(batch: Batch) {
   // What was filmed here is cut from its file, and stays one for as long as that takes.
@@ -109,7 +119,7 @@ export async function queueSends(batch: Batch) {
   }
 }
 
-async function queueEach({ archive, selected, generation, signal, mayFetch, ...tell }: Batch) {
+async function queueEach({ archive, selected, generation, signal, mayFetch, isMetered, ...tell }: Batch) {
   const { isLogGood, isLogStillGood, onQueued, onLogSaved, onSkipped } = tell;
   let answer: Promise<boolean> | undefined;
   // One question about mobile data for all of them.
@@ -170,7 +180,15 @@ async function queueEach({ archive, selected, generation, signal, mayFetch, ...t
         continue;
       }
       const copy = await makeSmallerCopyHere(
-        { uri, bytes, edit: cleanEdit(edit), clipMs: durationMs, requireCut: true, frame: postFrame(edit, attempt) },
+        {
+          uri,
+          bytes,
+          edit: cleanEdit(edit),
+          clipMs: durationMs,
+          requireCut: true,
+          frame: postFrame(edit, attempt),
+          isMetered: isMetered(),
+        },
         generation,
         { signal, onProgress: () => {} },
       );
@@ -243,13 +261,8 @@ async function queueEach({ archive, selected, generation, signal, mayFetch, ...t
         skip(id, { words: error.words });
         continue;
       }
-      const isUncropped = error instanceof NoSmallerCopy && error.reason === 'not-cropped';
       const isEdited = attempt.link && current() && (await isApproved(item).catch(() => false)) === 'changed';
-      if (isEdited) {
-        skip(id, 'changed');
-      } else {
-        skip(id, isUncropped ? 'not-cropped' : 'other');
-      }
+      skip(id, isEdited ? 'changed' : reasonOf(error));
     } finally {
       source?.release();
     }

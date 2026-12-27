@@ -189,7 +189,7 @@ describe('private beta Worker', () => {
     await finish();
     const statuses: number[] = [];
     transcode.mockImplementationOnce(async (_source, output) => {
-      for (const size of [34 * 1024 * 1024, 64 * 1024 * 1024 + 1]) {
+      for (const size of [66 * 1024 * 1024, 96 * 1024 * 1024 + 1]) {
         const headers = { 'Content-Length': String(size) };
         statuses.push((await request(output + '/video-1080.mp4', { method: 'PUT', headers, body: 'movie' })).status);
       }

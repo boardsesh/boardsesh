@@ -149,7 +149,9 @@ describe('what ends up in the Worker and the encoder', () => {
     expect(bases).toEqual([expect.stringMatching(/@sha256:[0-9a-f]{64}$/)]);
     const [ignored, ...letIn] = read('infra/video/encoder/.dockerignore').trim().split('\n');
     expect(ignored).toBe('*');
-    expect(letIn).not.toContain('!test_encoder.py');
+    for (const file of NOT_SHIPPED.filter((path) => path.startsWith('infra/video/encoder/'))) {
+      expect(letIn).not.toContain('!' + file.split('/').pop());
+    }
   });
 });
 

@@ -123,6 +123,26 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('a file that is too large for Instagram', () => {
+  it.each([
+    ['the original that went up over Wi-Fi', { isLent: false, bytes: 150 * MB }],
+    ['the queue’s own 200 MB copy', { isLent: true, bytes: 200_000_000 }],
+    ['one just over what a copy may weigh', { isLent: false, bytes: 45_000_001 }],
+  ])('is cut to 45 MB, and never handed over itself: %s', async (_what, source) => {
+    const { share } = await open(WHOLE, source);
+    await share();
+    expect([lastCut().request, phone.opened]).toMatchObject([{ sourceUri: 'picked.mov', maxBytes: 45_000_000 }, []]);
+    await act(async () => lastCut().done());
+    expect(phone.opened).toEqual(['cut-1.mp4']);
+  });
+
+  it('goes as it is when it is small enough', async () => {
+    const { share } = await open(WHOLE, { isLent: false, bytes: 45_000_000 });
+    await share();
+    expect([phone.cuts, phone.opened]).toEqual([[], ['picked.mov']]);
+  });
+});
+
 describe('a copy that is not what they approved', () => {
   it.each([5, 45.2])(
     'discards a %s-second copy of a 45-second edit before sharing, then lets the climber retry',

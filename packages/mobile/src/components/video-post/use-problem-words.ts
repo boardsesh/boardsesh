@@ -15,6 +15,7 @@ export function useProblemWords(problem: PostProblem | null): string | null {
     'not-smaller': t('post.notSmaller'),
     'not-cropped': t('post.notCropped'),
     'wrong-length': t('post.failed'),
+    'not-copied': t('post.failed'),
     changed: t('post.changed'),
     unknown: t('post.failed'),
   }[problem];
