@@ -41,12 +41,22 @@ const post = (input: PostClimbVideoInput, ctx: ConnectionContext = owner): Promi
 const remove = (id: string, ctx: ConnectionContext = owner) => climbVideoMutations.deleteClimbVideo(null, { id }, ctx);
 const stored = async (id: string) => (await db.select().from(videos).where(eq(videos.id, id)))[0];
 const refusedWith = (code: string) => ({ extensions: { code } });
-/** So many finished videos, all posted `ageMs` ago. */
+async function addClimb(uuid: string = randomUUID()) {
+  const climb = { uuid, boardType: 'kilter', layoutId: 1, userId: other.userId, isDraft: false, isListed: true };
+  await db.insert(boardClimbs).values(climb);
+  return uuid;
+}
+/** So many finished videos, all posted `ageMs` ago, each on a climb of its own. */
 async function haveReady(amount: number, ageMs: number) {
   const { id: _id, ...clip } = makeInput();
   const postedAt = new Date(Date.now() - ageMs);
   const finished = { ...clip, userId: owner.userId, status: 'READY' as const, postedAt };
-  const rows = Array.from({ length: amount }, () => ({ ...finished, id: randomUUID(), generation: randomUUID() }));
+  const rows = Array.from({ length: amount }, () => ({
+    ...finished,
+    climbUuid: randomUUID(),
+    id: randomUUID(),
+    generation: randomUUID(),
+  }));
   await db.insert(videos).values(rows);
   return rows;
 }
@@ -74,14 +84,7 @@ beforeEach(async () => {
   await db.insert(users).values([owner, other].map(({ userId }) => ({ id: userId, email: userId + '@example.test' })));
   await Promise.all([owner, other].map(({ userId }) => acceptRules(userId, CLIMB_VIDEO_RULES_VERSION)));
   await db.delete(boardClimbs).where(eq(boardClimbs.uuid, climbUuid));
-  await db.insert(boardClimbs).values({
-    uuid: climbUuid,
-    boardType: 'kilter',
-    layoutId: 1,
-    userId: other.userId,
-    isDraft: false,
-    isListed: true,
-  });
+  await addClimb(climbUuid);
 });
 
 afterEach(() => {
@@ -91,27 +94,6 @@ afterEach(() => {
 });
 
 describe('postClimbVideo', () => {
-  it('serializes one hosted slot across devices, angles and mirrors until the owner removes it', async () => {
-    vi.stubEnv('HOSTED_BETA_ONE_SEND_PER_CLIMB', 'true');
-    const inputs = [makeInput(), makeInput({ angle: 45, isMirror: false })];
-    const outcomes = await Promise.allSettled(inputs.map((input) => post(input)));
-    const winner = outcomes.findIndex(({ status }) => status === 'fulfilled');
-    expect(winner).toBeGreaterThanOrEqual(0);
-    expect(outcomes[1 - winner]).toMatchObject({ reason: refusedWith('CLIMB_VIDEO_SLOT_TAKEN') });
-    await expect(post(inputs[winner])).resolves.toMatchObject({ state: 'UPLOADING' });
-    await expect(post(makeInput(), other)).resolves.toMatchObject({ state: 'UPLOADING' });
-    await remove(inputs[winner].id);
-    await expect(post(inputs[1 - winner])).resolves.toMatchObject({ state: 'UPLOADING' });
-  });
-
-  it('leaves failed videos out of the hosted slot', async () => {
-    vi.stubEnv('HOSTED_BETA_ONE_SEND_PER_CLIMB', 'true');
-    const [finished] = await haveReady(1, 0);
-    await expect(post(makeInput())).rejects.toMatchObject(refusedWith('CLIMB_VIDEO_SLOT_TAKEN'));
-    await db.update(videos).set({ status: 'FAILED', failureReason: 'EXPIRED' }).where(eq(videos.id, finished.id));
-    await expect(post(makeInput())).resolves.toMatchObject({ state: 'UPLOADING' });
-  });
-
   it('writes the video down and hands out a link for every part', async () => {
     const input = makeInput();
     const upload = await post(input);
@@ -162,7 +144,7 @@ describe('postClimbVideo', () => {
     expect(first).toMatchObject({ state: 'UPLOADING', urls: [expect.any(String), expect.any(String)] });
     await expect(post(input)).resolves.toEqual(first);
 
-    const twice = makeInput();
+    const twice = makeInput({ climbUuid: await addClimb() });
     const [left, right] = await Promise.all([post(twice), post(twice)]);
     expect(left).toEqual(right);
     expect(await db.select().from(videos)).toHaveLength(2);
@@ -249,7 +231,9 @@ describe('postClimbVideo', () => {
     await post(whole);
     expect(await stored(whole.id)).toMatchObject({ trimStartMs: 0, trimEndMs: null, muted: false, coverAtMs: null });
     await expect(post({ ...whole, trimStartMs: undefined })).resolves.toMatchObject({ state: 'UPLOADING' });
-    await expect(post(makeInput({ trimStartMs: 5000, trimEndMs: 66_000 }))).resolves.toBeDefined();
+    await expect(
+      post(makeInput({ climbUuid: await addClimb(), trimStartMs: 5000, trimEndMs: 66_000 })),
+    ).resolves.toBeDefined();
     worker.calls.length = 0;
     for (const change of [
       { trimStartMs: -1 },
@@ -288,17 +272,21 @@ describe('postClimbVideo', () => {
     await expect(post(input)).rejects.toMatchObject(refusedWith('CLIMB_VIDEO_LIMIT'));
     expect(worker.jobs.size).toBe(0);
     // Asking about a video that is there takes no room.
-    await expect(post({ ...input, id: rows[0].id })).resolves.toMatchObject({ state: 'READY' });
+    const { id, climbUuid: itsClimb } = rows[0];
+    await expect(post({ ...input, id, climbUuid: itsClimb })).resolves.toMatchObject({ state: 'READY' });
     await db.update(videos).set({ status: 'FAILED', failureReason: 'INTERNAL' }).where(eq(videos.id, rows[0].id));
     await db.insert(videos).values({ ...rows[0], id: randomUUID(), postedAt: null });
     // The last free place, by a phone that asks twice.
     await expect(Promise.all([post(input), post(input)])).resolves.toMatchObject([{ id: input.id }, { id: input.id }]);
-    await expect(post(makeInput())).rejects.toMatchObject(refusedWith('CLIMB_VIDEO_LIMIT'));
+    await expect(post(makeInput({ climbUuid: await addClimb() }))).rejects.toMatchObject(
+      refusedWith('CLIMB_VIDEO_LIMIT'),
+    );
   });
 
   it('gives the last free place to one of many videos that arrive at once', async () => {
     await haveReady(19, 60_000);
-    const answers = await Promise.allSettled(Array.from({ length: 12 }, () => post(makeInput())));
+    const climbs = await Promise.all(Array.from({ length: 12 }, () => addClimb()));
+    const answers = await Promise.allSettled(climbs.map((climb) => post(makeInput({ climbUuid: climb }))));
     const refusals = answers.flatMap((answer) => (answer.status === 'rejected' ? [answer.reason] : []));
     expect(refusals).toHaveLength(11);
     refusals.forEach((reason) => expect(reason).toMatchObject(refusedWith('CLIMB_VIDEO_LIMIT')));

@@ -26,6 +26,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Posts a video, says which log it went on, and deletes it, because a climb has room for one. */
+async function logOfPosted(change?: Parameters<typeof world.post>[0]) {
+  const id = await world.post(change);
+  const log = await world.storedLog(id);
+  await climbVideoMutations.deleteClimbVideo(null, { id }, world.climber);
+  return log;
+}
+
 /** Logs that this climber can't put a video of the climb on, by what is wrong with them. */
 const unfit: Record<string, () => Promise<string>> = {
   'of somebody else': () => world.addLog(world.on, { userId: world.people.setter }),
@@ -103,6 +111,7 @@ describe('posting a video with a log', () => {
       const id = await world.post({ tickUuid });
       await expect(world.storedLog(id)).resolves.toBeNull();
       await expect(world.ownAudience(id)).resolves.toBe(kept);
+      await climbVideoMutations.deleteClimbVideo(null, { id }, world.climber);
     }
   });
 
@@ -114,46 +123,43 @@ describe('posting a video with a log', () => {
     for (const filmed of names) {
       for (const logged of names) {
         const tickUuid = await world.addLog(logged);
-        const id = await world.post({ ...filmed, tickUuid });
-        await expect(world.storedLog(id)).resolves.toBe(tickUuid);
+        await expect(logOfPosted({ ...filmed, tickUuid })).resolves.toBe(tickUuid);
       }
     }
   });
 
   it('reads whatever a phone calls a log', async () => {
     await world.addLog(world.on);
-    const odd = await world.post({ tickUuid: 'x\0'.repeat(5000) });
     // It names something, so who may watch is not known.
-    await expect(world.storedLog(odd)).resolves.toBe('x'.repeat(100));
-    await expect(world.storedLog(await world.post({ tickUuid: '' }))).resolves.not.toBeNull();
+    await expect(logOfPosted({ tickUuid: 'x\0'.repeat(5000) })).resolves.toBe('x'.repeat(100));
+    await expect(logOfPosted({ tickUuid: '' })).resolves.not.toBeNull();
   });
 });
 
 describe('posting a video from an app that names no log', () => {
   it('picks the angle and the way round, then a send, then the newest', async () => {
     const add = (change: Partial<typeof ticks.$inferInsert>) => world.addLog(world.on, change);
-    const picked = async () => world.storedLog(await world.post());
-    await expect(picked()).resolves.toBeNull();
+    await expect(logOfPosted()).resolves.toBeNull();
     const elsewhere = await add({ angle: 45, climbedAt: hoursAgo(1) });
-    await expect(picked()).resolves.toBe(elsewhere);
+    await expect(logOfPosted()).resolves.toBe(elsewhere);
     const tried = await add({ status: 'attempt', climbedAt: hoursAgo(9) });
-    await expect(picked()).resolves.toBe(tried);
+    await expect(logOfPosted()).resolves.toBe(tried);
     const sent = await add({ climbedAt: hoursAgo(20) });
-    await expect(picked()).resolves.toBe(sent);
+    await expect(logOfPosted()).resolves.toBe(sent);
     const again = await add({ status: 'flash', climbedAt: hoursAgo(10) });
-    await expect(picked()).resolves.toBe(again);
+    await expect(logOfPosted()).resolves.toBe(again);
     await add({ isMirror: true, climbedAt: hoursAgo(0) });
-    await expect(picked()).resolves.toBe(again);
-    await expect(world.storedLog(await world.post({ angle: 45, isMirror: true }))).resolves.not.toBe(again);
+    await expect(logOfPosted()).resolves.toBe(again);
+    await expect(logOfPosted({ angle: 45, isMirror: true })).resolves.not.toBe(again);
   });
 
   it('leaves out logs it can’t be on', async () => {
     for (const kind of ['of somebody else', 'of another climb', 'on another board']) {
       await unfit[kind]();
     }
-    await expect(world.storedLog(await world.post())).resolves.toBeNull();
+    await expect(logOfPosted()).resolves.toBeNull();
     await unfit['that the logbook hides behind its twin']();
-    const picked = await world.storedLog(await world.post());
+    const picked = await logOfPosted();
     const [log] = await db.select().from(ticks).where(eq(ticks.uuid, picked!));
     expect(log.auroraId).toMatch(/^a-/);
   });
@@ -173,13 +179,12 @@ describe('posting a video from an app that names no log', () => {
     await db.insert(userProfiles).values({ userId: world.people.owner, isPrivate: true, privacyRevision: 3 });
     const opened = await world.addLog(world.on);
     await world.setAudience(opened, 'public', 'tick', world.people.owner, 3);
-    const id = await world.post();
-    await expect(world.storedLog(id)).resolves.toBeNull();
+    await expect(logOfPosted()).resolves.toBeNull();
     // Unless they say so.
-    await expect(world.storedLog(await world.post({ tickUuid: opened }))).resolves.toBe(opened);
+    await expect(logOfPosted({ tickUuid: opened })).resolves.toBe(opened);
     // One that was public before the account went private is for followers by now.
     await world.setAudience(opened, 'public', 'tick', world.people.owner, 2);
-    await expect(world.storedLog(await world.post())).resolves.toBe(opened);
+    await expect(logOfPosted()).resolves.toBe(opened);
   });
 });
 

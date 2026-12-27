@@ -83,8 +83,10 @@ leaving the video up then only answers the reports. For their own video they hav
 The 30 days start when the owner takes it off, also when we had taken it down before. A climber can have waited
 longer than that for our answer to an appeal, and still gets the time to save their video.
 
-A gym's staff can't do this unless they own the wall. They can report. Nothing stops the climber posting
-another video there, so an owner who wants that has to take them off the wall.
+A gym's staff can't do this unless they own the wall. They can report. The climber can
+post another video there once they delete this one, because a climb has room for
+[one of theirs](../operations/hosted-beta.md#one-video-on-a-climb). An owner who doesn't want that has to take them
+off the wall.
 
 ## Hiding it at the Worker
 

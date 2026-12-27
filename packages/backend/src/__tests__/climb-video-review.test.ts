@@ -334,7 +334,8 @@ describe('stopping a climber', () => {
   it('ends posting and nothing else, until it is allowed again', async () => {
     const { owner: userId } = world.people;
     const id = await world.addVideo();
-    const input = { ...world.on, id: randomUUID(), angle: 40, isMirror: false, bytes: 4, muted: false };
+    const file = { id: randomUUID(), angle: 40, isMirror: false, bytes: 4, muted: false };
+    const input = { ...(await world.addClimb()), ...file };
     const post = () => climbVideoMutations.postClimbVideo(null, { input }, owner());
     await acceptRules(userId, CLIMB_VIDEO_RULES_VERSION);
     await expect(post()).resolves.toMatchObject({ state: 'UPLOADING' });

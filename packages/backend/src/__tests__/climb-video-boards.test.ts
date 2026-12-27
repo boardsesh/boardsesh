@@ -125,7 +125,7 @@ describe('posting a video with a board', () => {
       .values({ kind: 'board', resourceId: theirs.uuid, ownerId: theirs.ownerId, audience: 'invite_only' });
     await world.letOnBoard(theirs, world.people.owner);
     for (const board of [own, theirs]) {
-      const video = input({ boardUuid: board.uuid });
+      const video = input({ ...(await world.addClimb()), boardUuid: board.uuid });
       await post(video);
       await expect(storedBoard(video.id)).resolves.toBe(board.id);
     }
