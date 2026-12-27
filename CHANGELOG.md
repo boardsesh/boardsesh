@@ -12,6 +12,13 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- See which climbs' videos take up space, biggest first. ([#9419](https://github.com/boardsesh/boardsesh/pull/9419))
+  Tap a climb in Settings › Videos › Storage to go through its videos.
+  Video settings now fit on one short page.
+- Share a side-by-side or ghost video of two of your own tries from your iPhone ([#9402](https://github.com/boardsesh/boardsesh/pull/9402))
+- Share a comparison of two of your own tries as one video, on Android ([#9403](https://github.com/boardsesh/boardsesh/pull/9403))
+- Get all your iCloud videos in one go. Tap Get all over your list instead of opening each video. ([#9397](https://github.com/boardsesh/boardsesh/pull/9397))
+  Downloads keep going when you swipe to another video.
 - Compare a saved video with another try or with beta, right from the player. ([#9376](https://github.com/boardsesh/boardsesh/pull/9376))
   Wrong climb or log? Fix it from the ⋯ of the video.
   Keep a copy, free up space or export the original without leaving your video.

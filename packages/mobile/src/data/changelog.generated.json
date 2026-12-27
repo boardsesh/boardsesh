@@ -1,6 +1,36 @@
 {
-  "generatedAt": "2026-12-27T15:07:17.823Z",
+  "generatedAt": "2026-12-27T16:13:30.854Z",
   "entries": [
+    {
+      "prNumber": 9419,
+      "category": "new",
+      "title": "See which climbs' videos take up space, biggest first.",
+      "mergedAt": "2026-12-27T15:56:07Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9419",
+      "body": "Tap a climb in Settings › Videos › Storage to go through its videos.\nVideo settings now fit on one short page."
+    },
+    {
+      "prNumber": 9402,
+      "category": "new",
+      "title": "Share a side-by-side or ghost video of two of your own tries from your iPhone",
+      "mergedAt": "2026-12-27T15:51:29Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9402"
+    },
+    {
+      "prNumber": 9403,
+      "category": "new",
+      "title": "Share a comparison of two of your own tries as one video, on Android",
+      "mergedAt": "2026-12-27T15:32:57Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9403"
+    },
+    {
+      "prNumber": 9397,
+      "category": "new",
+      "title": "Get all your iCloud videos in one go. Tap Get all over your list instead of opening each video.",
+      "mergedAt": "2026-12-27T15:27:05Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9397",
+      "body": "Downloads keep going when you swipe to another video."
+    },
     {
       "prNumber": 9376,
       "category": "new",
