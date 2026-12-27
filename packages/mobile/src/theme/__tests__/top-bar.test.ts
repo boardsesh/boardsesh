@@ -156,4 +156,12 @@ describe('resolveTopBarActionLook', () => {
       resolveTopBarActionLook(material, colors, { prominent: true, disabled: true, surface: 'sheet' }),
     ).toMatchObject({ labelColor: 'label', opacity: 0.38 });
   });
+
+  it('puts white on the fill where we draw the shape, and keeps the lighter tint for text', () => {
+    const twoTone = { ...colors, primaryFill: 'fill' };
+    const glass = resolveTopBarActionLook(topBarByVariant.liquidGlass, twoTone, { kind: 'confirm', surface: 'sheet' });
+    expect([glass.fillColor, glass.labelColor]).toEqual(['fill', 'white']);
+    const text = resolveTopBarActionLook(topBarByVariant.material, twoTone, { kind: 'confirm', surface: 'sheet' });
+    expect([text.fillColor, text.labelColor]).toEqual([undefined, 'brand']);
+  });
 });

@@ -26,4 +26,3 @@ export const useOwnLogVideos = ({ openedDays }: { openedDays: ReadonlySet<string
 export const LogVideoThumb = nothing;
 export const ClimbLogVideos = nothing;
 export const OwnLogVideos = nothing;
-export const PostedRows = nothing;

@@ -34,7 +34,7 @@ function AttemptLogStory({ onReady, about, ...props }: AttemptLogStoryProps) {
 }
 
 export default {
-  title: 'My attempts / Which log',
+  title: 'Your videos / Which log',
   stories: {
     fromLog: {
       name: 'Opened from a log',

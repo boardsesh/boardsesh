@@ -74,7 +74,7 @@ On Android or when you choose **None**, Boardsesh copies the caption when you op
 ### From a video on its way to Boardsesh
 
 Climbers who can post a video to a climb get **Share to Instagram** on the page of that video, right after they tap Post.
-It opens a screen with the video, the sticker they used last, and Share. So does a private video in My attempts, which then
+It opens a screen with the video, the sticker they used last, and Share. So does a private video in Your videos, which then
 goes to Instagram and nowhere else. On an iPhone the caption is copied after Instagram has opened, for the reason above. See
 [The copy for Instagram](../operations/hosted-beta.md#the-copy-for-instagram).
 

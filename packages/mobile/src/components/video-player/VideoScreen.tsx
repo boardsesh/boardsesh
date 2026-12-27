@@ -10,7 +10,7 @@ import { PlayerVisitContext, type PlayerVisit } from './player-visit';
 import { useClimberVideoList, useClimbVideoList, type LiveList } from './use-video-list';
 import { VideoPager } from './VideoPager';
 
-// Only their own logs and My attempts have these.
+// Only their own logs and Your videos have these.
 const OwnVideosPager = lazy(() => import('./OwnVideosPager'));
 
 export type VideoScreenProps = { id: string | undefined; onClose: () => void };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fixture, project, testCatalog } from './fixtures';
-import { readClip } from '../types';
+import { readClip, type Attempt, type AttemptQuery } from '../types';
 
 describe('Private video index', () => {
   it('survives re-opening and rejects another owner and future schemas without resetting', async () => {
@@ -33,11 +33,32 @@ describe('Private video index', () => {
     }
     const scope = { boardName: project.boardName, climbUuid: project.climbUuid, tickUuid: 'queued-tick' };
     expect(await catalog.list(scope)).toHaveLength(10);
-    expect(await catalog.list({ ...scope, angle: 40, from: before + 3, until: before + 5 })).toHaveLength(2);
-    expect((await catalog.list({ ...scope, onlySends: true }))[0]).toMatchObject({ attemptNumber: 10, isMirror: true });
-    expect(await catalog.angles(scope)).toEqual([35, 40]);
+    expect(await catalog.list({ ...scope, angle: 40, until: before + 5 })).toHaveLength(5);
+    expect(await catalog.list({ ...scope, outcome: 'send' })).toMatchObject([{ attemptNumber: 10, isMirror: true }]);
+    expect(await catalog.list({ ...scope, outcome: 'try' })).toHaveLength(9);
+    expect(await catalog.extent(scope)).toEqual({ count: 10, angles: [35, 40] });
     expect(await catalog.usage()).toMatchObject([{ count: 10, localBytes: 150000000, cloudBytes: 0, sends: 1 }]);
     expect(await catalog.list({ ...scope, boardName: 'tension' })).toHaveLength(0);
+    db.close();
+  });
+  it('lists the videos of every climb together, and only the posted ones when asked', async () => {
+    const { db, catalog } = await testCatalog();
+    const save = async (recordedAt: number, more: Partial<Attempt>) => {
+      const clip = fixture({ recordedAt, ...more });
+      await catalog.stage(clip);
+      await catalog.setState(clip.id, 'ready');
+      return clip.id;
+    };
+    const oldest = await save(1, { climbUuid: 'one', outcome: 'send', postId: 'post' });
+    const middle = await save(2, { climbUuid: 'two', angle: 45 });
+    const newest = await save(3, { boardName: 'tension', climbUuid: 'three' });
+    const ids = async (query: AttemptQuery) => (await catalog.list(query)).map(({ id }) => id);
+    expect(await ids({})).toEqual([newest, middle, oldest]);
+    expect(await ids({ limit: 1, offset: 1 })).toEqual([middle]);
+    expect(await ids({ hasPost: true })).toEqual([oldest]);
+    expect(await ids({ hasPost: true, angle: 45 })).toEqual([]);
+    expect(await catalog.extent({})).toEqual({ count: 3, angles: [40, 45] });
+    expect(await catalog.extent({ boardName: 'tension', climbUuid: 'nothing' })).toEqual({ count: 0, angles: [] });
     db.close();
   });
   it('rejects invalid association and media data and drops opaque paths', () => {

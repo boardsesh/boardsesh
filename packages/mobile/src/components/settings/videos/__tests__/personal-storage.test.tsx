@@ -1,23 +1,15 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Archive } from '../../../../lib/attempts/use-archive';
 import type { Attempt } from '../../../../lib/attempts/types';
-import { ManageAttempts } from '../../../attempts/ManageAttempts';
+import { usePersonalCopies } from '../../../attempts/use-personal-copies';
 import { usePersonalStorage } from '../use-personal-storage';
 
 const confirm = vi.hoisted(() => vi.fn());
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
-vi.mock('../../../../lib/attempts/copies', () => ({}));
-vi.mock('../../../attempts/use-photo-access', () => {
-  const access = { access: 'all', refresh: async () => 'all' };
-  return { usePhotoAccess: () => access };
-});
 vi.mock('../../../../providers/dialog-provider', () => ({ useConfirm: () => confirm }));
-vi.mock('../../../Button', () => ({
-  Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
-}));
 
 function phone() {
   const sync = {
@@ -114,67 +106,20 @@ describe('Personal sync consent', () => {
   });
 
   it('requires provider verification for eviction and distinguishes both destinations', async () => {
-    const { archive, sync, download } = phone();
+    const { archive, sync } = phone();
     sync.enabled = true;
-    const clear = vi.fn();
+    const done = vi.fn();
     const run = async (work: () => Promise<void>) => work();
-    const renderClip = (local: boolean, canEvict: boolean) => (
-      <ManageAttempts
-        displayed={[]}
-        selected={[{ id: 'one', cloud: true, local, canEvict } as Attempt]}
-        archive={archive}
-        clear={clear}
-        run={run}
-        tell={vi.fn()}
-        begin={vi.fn()}
-      />
-    );
-    const view = render(renderClip(false, false));
-    expect(screen.queryByText('personal.remove')).toBeNull();
-    await act(async () => {
-      fireEvent.click(screen.getByText('personal.pin'));
-    });
-    expect(download).toHaveBeenCalledWith('one');
-    view.rerender(renderClip(true, false));
-    expect(screen.queryByText('personal.evict')).toBeNull();
-    view.rerender(renderClip(true, true));
+    const { result } = renderHook(() => usePersonalCopies({ archive, run, done }));
+    const clip = { id: 'one', cloud: true, local: true } as Attempt;
     confirm.mockResolvedValueOnce(false);
-    await act(async () => {
-      fireEvent.click(screen.getByText('personal.evict'));
-    });
+    await act(async () => result.current.evict(clip));
     expect(confirm).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'personal.evictBody personal.verify', destructive: true }),
     );
     expect(sync.evict).not.toHaveBeenCalled();
-    await act(async () => {
-      fireEvent.click(screen.getByText('personal.remove'));
-    });
+    await act(async () => result.current.removeRemote(clip));
     expect(sync.removeRemote).toHaveBeenCalledWith('one');
-    expect(clear).toHaveBeenCalledTimes(2);
+    expect(done).toHaveBeenCalledOnce();
   });
-});
-
-it('offers cleanup only with a visible local send and unselected device-only attempts', () => {
-  const { archive } = phone();
-  const sent = { id: 'send', outcome: 'send', local: true } as Attempt;
-  const attempt = { id: 'try', outcome: 'try', local: true } as Attempt;
-  const show = (displayed: Attempt[]) => (
-    <ManageAttempts
-      displayed={displayed}
-      selected={[sent]}
-      archive={archive}
-      run={vi.fn()}
-      tell={vi.fn()}
-      begin={vi.fn()}
-      clear={vi.fn()}
-    />
-  );
-  const view = render(show([sent, attempt]));
-  expect(screen.getByText('storage.keepSelected')).toBeTruthy();
-  view.rerender(show([sent]));
-  expect(screen.queryByText('storage.keepSelected')).toBeNull();
-  view.rerender(show([sent, { ...attempt, cloud: true }]));
-  expect(screen.queryByText('storage.keepSelected')).toBeNull();
-  view.rerender(show([{ ...sent, local: false }, attempt]));
-  expect(screen.queryByText('storage.keepSelected')).toBeNull();
 });

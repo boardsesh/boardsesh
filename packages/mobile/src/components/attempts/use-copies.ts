@@ -6,34 +6,29 @@ import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { formatStorageSize } from '../../lib/format-storage-size';
 import { useConfirm } from '../../providers/dialog-provider';
-import { Button } from '../Button';
 import type { CloudProgress } from './FromCloud';
 import { costsData } from './use-may-fetch';
 import { linkedProblem } from './linked-problem';
 import type { Run } from './use-one-at-a-time';
 import { usePhotoAccess } from './use-photo-access';
 
-type Props = {
+type Options = {
   archive: Archive;
-  selected: readonly Attempt[];
   run: Run;
   tell: (progress: CloudProgress | null) => void;
   /** This goes away while it is busy, so whoever shows it stops the copying when the climber leaves. */
   begin: () => AbortController;
-  clear: () => void;
+  done: () => void;
 };
 
 const idOf = ({ id }: Attempt) => id;
 
 /** For videos that stay in the climber's own photos: a copy in Boardsesh, only because they ask for it. */
-export function KeepCopies({ archive, selected, run, tell, begin, clear }: Props) {
+export function useCopies({ archive, run, tell, begin, done }: Options) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const confirm = useConfirm();
   const { access } = usePhotoAccess();
-  const fresh = selected.filter(({ link, isKept }) => link === 'here' && !isKept);
-  const old = selected.filter(({ link, isCopyOld }) => link === 'here' && isCopyOld);
-  const kept = selected.filter(({ isKept }) => isKept);
 
   const make = (clips: readonly Attempt[], title: string) =>
     void run(
@@ -70,7 +65,7 @@ export function KeepCopies({ archive, selected, run, tell, begin, clear }: Props
             });
             tell(null);
           }
-          clear();
+          done();
         } catch (failure) {
           if (!(failure instanceof VideoLibraryError) || failure.code !== 'cancelled') {
             throw failure;
@@ -83,7 +78,7 @@ export function KeepCopies({ archive, selected, run, tell, begin, clear }: Props
         failure instanceof VideoChanged ? t('copy.changed') : (linkedProblem(failure, t, access) ?? t('copy.failed')),
     );
 
-  const drop = () =>
+  const drop = (kept: readonly Attempt[]) =>
     void run(async () => {
       const sure = await confirm({
         title: t('copy.remove'),
@@ -98,18 +93,12 @@ export function KeepCopies({ archive, selected, run, tell, begin, clear }: Props
       for (const { id } of kept) {
         await dropCopy(archive, id);
       }
-      clear();
+      done();
     }, t('copy.removeFailed'));
 
-  return (
-    <>
-      {fresh.length > 0 ? (
-        <Button title={t('copy.keep')} onPress={() => make(fresh, t('copy.keep'))} variant="tonal" />
-      ) : null}
-      {old.length > 0 ? (
-        <Button title={t('copy.update')} onPress={() => make(old, t('copy.update'))} variant="tonal" />
-      ) : null}
-      {kept.length > 0 ? <Button title={t('copy.remove')} onPress={drop} variant="text" /> : null}
-    </>
-  );
+  return {
+    keep: (clips: readonly Attempt[]) => make(clips, t('copy.keep')),
+    update: (clips: readonly Attempt[]) => make(clips, t('copy.update')),
+    drop,
+  };
 }

@@ -64,7 +64,7 @@ A mock-up is a story of a view that nothing opens yet. Put the view where the re
 - `StoryFootage` and `storyStills` (`src/dev/stories/StoryFootage.tsx`) stand in for a video and its filmstrip, with the spray wall photos from `useStoryPhotos`.
 - `NarrowPhone` (`src/dev/stories/NarrowPhone.tsx`) frames a view at 375 by 812 points inside a wider phone. A view that reads the window's size, such as the video player, doesn't fit in it.
 
-The video screens for 3.0 are such mock-ups: `your-videos`, `private-player`, `post-send`, `instagram-editor` and `videos-home`.
+The video screens for 3.0 are such mock-ups: `private-player`, `post-send`, `instagram-editor` and `videos-home`.
 
 ## Capture readiness
 

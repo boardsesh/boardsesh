@@ -82,7 +82,7 @@ describe('the videos of a logbook', () => {
     expect(list.now()).toMatchObject({ rest: 'all', canLoad: false });
   });
 
-  it('leads to My attempts from an attempt, and from a posted video only for one that is on no page', () => {
+  it('leads to Your videos from an attempt, and from a posted video only for one that is on no page', () => {
     serverSays('mon', 'mon-post');
     serverSays('tue', 'tue-post');
     phone.clips.set('mon', [saved('counted')]);

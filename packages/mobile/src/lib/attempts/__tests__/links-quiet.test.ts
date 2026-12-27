@@ -237,7 +237,7 @@ it('gives the links of many removed videos back in one go', async () => {
   library.forget.mockClear();
   const reads = vi.spyOn(catalog.db, 'getAllAsync');
   const clips = await archive.list(project);
-  await removeConfirmed(archive, await planRemoval(archive, clips.slice(0, 20), false));
+  await removeConfirmed(archive, await planRemoval(archive, clips.slice(0, 20)));
   await settled();
   expect(library.forget).toHaveBeenCalledOnce();
   expect(library.forget.mock.calls[0]?.[1]).toHaveLength(20);

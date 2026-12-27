@@ -68,7 +68,7 @@ export type PagedVideoProps = {
   total: number | null;
   /** Why it is in the feed, for under the names. */
   why: string | null;
-  /** Opens My attempts, for their own log with an attempt that is on no page here. */
+  /** Opens Your videos, for their own log with an attempt that is on no page here. */
   openAttempts?: (() => void) | null;
   /** The one in front of them. */
   isActive: boolean;

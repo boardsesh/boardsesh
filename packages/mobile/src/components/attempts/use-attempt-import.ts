@@ -9,7 +9,8 @@ import type { useOneAtATime } from './use-one-at-a-time';
 
 type Options = Pick<ReturnType<typeof useOneAtATime>, 'run' | 'setProblem' | 'setNotice'> & {
   archive: Archive;
-  project: AttemptProject;
+  /** Null where there is no single climb to put them on. Then nothing picks. */
+  project: AttemptProject | null;
   /** Something to see in the list. `everyLog`: not all of it is on the log they came from. */
   onSaved: (shows: { everyLog: boolean }) => void;
 };
@@ -21,7 +22,7 @@ export function useAttemptImport({ archive, project, run, setProblem, setNotice,
   const gate = useImportGate();
   const ask = useLinkQuestions();
   const bringIn = async () => {
-    const way = await gate.pass();
+    const way = project && (await gate.pass());
     if (!way || !archive.current()) {
       return;
     }

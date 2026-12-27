@@ -274,9 +274,9 @@ export function AppMenu(props: AppMenuProps) {
           ) : (
             <Text
               style={{
-                typography: 'titleMedium',
+                typography: props.textAppearance === 'plain' ? 'labelLarge' : 'titleMedium',
               }}
-              color={labelColor}
+              color={props.labelColor ?? labelColor}
               maxLines={1}
               overflow="ellipsis"
             >

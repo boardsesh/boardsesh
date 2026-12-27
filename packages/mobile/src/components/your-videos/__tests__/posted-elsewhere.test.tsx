@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClimbVideo } from '../../../lib/video-post/climb-video-requests';
 
-const { phone, openVideo, askOwnPost } = vi.hoisted(() => ({
+const { phone, askOwnPost } = vi.hoisted(() => ({
   askOwnPost: vi.fn(async (_id: string) => null),
   phone: {
     rows: [] as ClimbVideo[],
@@ -12,12 +12,10 @@ const { phone, openVideo, askOwnPost } = vi.hoisted(() => ({
     isKnown: true,
     sending: '',
   },
-  openVideo: vi.fn(),
 }));
 vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
-vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
 vi.mock('../../../lib/attempts/log-clips', () => ({
   logClips: { subscribe: () => () => {}, postIds: () => phone.saved },
 }));
@@ -30,24 +28,31 @@ vi.mock('../../climb-videos/use-hosted-on-climb', () => ({
   useHostedOnClimb: () => ({ rows: phone.rows, canWatch: phone.canWatch, isKnown: phone.isKnown }),
 }));
 vi.mock('../../climb-videos/LogVideoPicture', () => ({ PosterCard: () => null }));
-vi.mock('../../video-player/open-video', () => ({ openVideo }));
-vi.mock(
-  '../../PressableSurface',
-  async () => (await import('../../video-post/__tests__/fake-native')).controls.PressableSurface,
-);
-vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
+vi.mock('../../ArtRow', () => ({
+  ArtRow: ({ accessibilityLabel, onPress }: { accessibilityLabel: string; onPress: () => void }) => (
+    <button aria-label={accessibilityLabel} onClick={onPress} />
+  ),
+}));
 
 import { myRow, row } from '../../../lib/climb-videos/__tests__/fixture';
 import { saved } from '../../../lib/climb-videos/__tests__/saved';
 import type { Attempt } from '../../../lib/attempts/types';
 import { postFates } from '../../../lib/climb-videos/post-fates';
 import { goneVideos } from '../../../lib/climb-videos/gone-videos';
-import type { AttemptFilters } from '../attempt-view';
-import { PostedRows } from '../PostedRows';
+import { EVERYTHING, type LibraryFilter } from '../library-filter';
+import { PostedElsewhereRow } from '../PostedElsewhereRow';
+import { usePostedElsewhere } from '../use-posted-elsewhere';
 
 const { id: _id, ...project } = saved('any', { tickUuid: 'log-1' });
-const show = (filters: AttemptFilters = {}, clips: readonly Attempt[] = []) =>
-  render(<PostedRows project={project} filters={filters} clips={clips} />);
+const NONE: readonly Attempt[] = [];
+const onOpen = vi.fn();
+type ListProps = { filter?: Partial<LibraryFilter>; clips?: readonly Attempt[]; isEverything?: boolean };
+function List({ filter, clips = NONE, isEverything = false }: ListProps) {
+  const posted = usePostedElsewhere(isEverything ? null : project, { ...EVERYTHING, ...filter }, clips);
+  return posted.shown.map((one) => <PostedElsewhereRow key={one.video.id} posted={one} onOpen={onOpen} />);
+}
+const show = (filter: Partial<LibraryFilter> = {}, clips: readonly Attempt[] = []) =>
+  render(<List filter={filter} clips={clips} />);
 const rows = () => screen.queryAllByRole('button');
 
 beforeEach(() => {
@@ -63,14 +68,12 @@ afterEach(() => {
   postFates.clear();
 });
 
-describe('posted videos in My attempts', () => {
+describe('posted videos in Your videos', () => {
   it('are the ones this phone has no copy of, and never those of somebody else', () => {
     phone.saved = new Set(['here']);
     show();
     expect(rows()).toHaveLength(1);
-    expect(rows()[0].getAttribute('aria-label')).toMatch(
-      /^Watch Posted · 40°, .* 2026.*, 0:12 · Posted, not on this phone$/,
-    );
+    expect(rows()[0].getAttribute('aria-label')).toMatch(/^Watch Posted · 40°, .* 2026.* · 0:12$/);
   });
 
   it('leave out one that went up again, whose copy on this phone does not know its new name yet', async () => {
@@ -89,26 +92,30 @@ describe('posted videos in My attempts', () => {
   });
 
   it('follow the filters, as far as anybody knows about them', () => {
-    show({ thisLog: true });
+    show({ isThisLog: true });
     expect(rows()).toHaveLength(1);
     cleanup();
     show({ angle: 25 });
     expect(rows()).toHaveLength(0);
     cleanup();
-    show({ onlySends: true });
+    show({ show: 'sends' });
     expect(rows()).toHaveLength(0);
   });
 
-  it('open in the player for posted videos, with the others after them', () => {
+  it('hand over the one that was tapped', () => {
     show();
     fireEvent.click(rows()[1]);
-    expect(openVideo).toHaveBeenCalledWith({
+    expect(onOpen).toHaveBeenCalledWith({
       video: expect.objectContaining({ id: 'away' }),
-      list: {
-        videos: [expect.objectContaining({ id: 'here' }), expect.objectContaining({ id: 'away' })],
-        from: { kind: 'climb', boardName: 'kilter', uuid: 'climb-1', name: 'Floats Your Boat' },
-      },
+      row: expect.objectContaining({ logUuid: 'log-1' }),
     });
+  });
+
+  it('are only on the page of one climb, and nobody is asked about them elsewhere', async () => {
+    render(<List isEverything clips={[saved('b', { postId: 'missing' })]} />);
+    await act(async () => {});
+    expect(rows()).toHaveLength(0);
+    expect(askOwnPost).not.toHaveBeenCalled();
   });
 
   it('are gone as soon as they are deleted', () => {
@@ -124,7 +131,7 @@ describe('posted videos in My attempts', () => {
     const { rerender } = show({}, clips);
     expect(askOwnPost).not.toHaveBeenCalled();
     phone.isKnown = true;
-    rerender(<PostedRows project={project} filters={{ thisLog: true }} clips={clips} />);
+    rerender(<List filter={{ isThisLog: true }} clips={clips} />);
     await act(async () => {});
     expect(askOwnPost.mock.calls).toEqual([['missing']]);
     expect(postFates.get('missing')?.kind).toBe('gone');

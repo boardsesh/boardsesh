@@ -148,10 +148,10 @@ describe('the page of an attempt', () => {
     const opened: string[] = [];
     await openPlayer([has('one')], { seeAttempts: () => opened.push('my attempts') });
     await starts('one');
-    const inMenu = ['Edit', 'Mark as send', 'Share to Instagram', 'All my attempts', 'Delete from library'];
+    const inMenu = ['Edit', 'Mark as send', 'Share to Instagram', 'All your videos', 'Delete from library'];
     // Edit is on the rail as well.
     expect(buttons(0).filter((name) => inMenu.includes(name ?? ''))).toEqual([...inMenu, 'Edit']);
-    press('All my attempts');
+    press('All your videos');
     await settled();
     expect(opened).toEqual(['my attempts']);
 
@@ -195,10 +195,10 @@ describe('the page of an attempt', () => {
     expect(newest(fileOf('one'))).toMatchObject({ currentTime: 7, playing: true });
   });
 
-  it('goes back to My attempts by closing when the player lies on it, so there is never a second one', async () => {
+  it('goes back to Your videos by closing when the player lies on it, so there is never a second one', async () => {
     await openPlayer([has('one')]);
     const before = app.pushed.length;
-    press('All my attempts');
+    press('All your videos');
     expect([closed.mock.calls.length, app.pushed.length]).toEqual([1, before]);
   });
 
@@ -470,7 +470,7 @@ describe('an attempt that is not on this phone', () => {
     await fails('one', 'unreadable');
     expect(buttons(0)).toContain('Try again');
     expect(buttons(0)).toContain('Close');
-    expect(buttons(0)).toContain('All my attempts');
+    expect(buttons(0)).toContain('All your videos');
     expect(buttons(0)).not.toContain('Edit');
     press('Try again');
     await settled();

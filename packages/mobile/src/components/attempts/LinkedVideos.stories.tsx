@@ -36,7 +36,7 @@ function Reasons({ reasons, notice = null }: { reasons: readonly Trouble[]; noti
 const styles = StyleSheet.create({ stage: { flex: 1, backgroundColor: storyColors.ground } });
 
 const stories: StoryModule = {
-  title: 'My attempts / Linked videos',
+  title: 'Your videos / Linked videos',
   stories: {
     access: {
       name: 'No access',

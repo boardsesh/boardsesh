@@ -108,7 +108,7 @@ describe('the videos of the climb in the drawer', () => {
     expect([keys(list), list.start]).toEqual([['attempt-try', 'attempt-old-try'], 0]);
   });
 
-  it('keeps All my attempts for an attempt that is on no page, until all of them are', async () => {
+  it('keeps All your videos for an attempt that is on no page, until all of them are', async () => {
     file('log', 'elsewhere', { postId: 'unknown' });
     const rows = [myRow({ id: 'post', logUuid: 'log' })];
     const leads = (list: ReturnType<typeof tap>) => list.now().pages.map(({ seeAttempts }) => seeAttempts !== null);

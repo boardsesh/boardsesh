@@ -17,7 +17,8 @@ const VideoLogSheet = lazy(() => import('../climb-videos/VideoLogSheet'));
 
 type Asked = {
   archive: Archive;
-  project: AttemptProject;
+  /** Null while nothing is selected. */
+  project: AttemptProject | null;
   /** Videos of that climb. */
   selected: readonly Attempt[];
   run: Run;
@@ -26,22 +27,42 @@ type Asked = {
   onDone: () => void;
 };
 const NO_CLIPS: readonly Attempt[] = [];
+/** Only until it is asked about a video. No log is on it. */
+const NO_CLIMB: AttemptProject = {
+  boardName: '',
+  climbUuid: '',
+  climbName: '',
+  layoutId: null,
+  angle: 0,
+  isMirror: false,
+  tickUuid: null,
+  sessionId: null,
+};
 type NewLog = { project: AttemptProject; at: number; clips: readonly Attempt[] };
 
 /** The one value that all of them have, or undefined when they differ. */
 const shared = <Value,>(values: readonly Value[]): Value | undefined =>
   values.every((value) => value === values[0]) ? values[0] : undefined;
 
-/** "Which log?" for videos in My attempts: one of the climb's logs, a new one, or none. */
-export function useAttemptLog({ archive, project, selected, run, busy, problem, onDone }: Asked): {
+/** "Which log?" for videos in Your videos: one of the climb's logs, a new one, or none. */
+export function useAttemptLog({ archive, project: selectedOn, selected, run, busy, problem, onDone }: Asked): {
   open: () => void;
   sheet: ReactNode;
 } {
   const { t } = useTranslation('video');
   // The videos it was opened for, so that nothing in it changes while it goes away.
-  const { data: asked, visible, open, close, clearIfClosed } = useDeferredSheetData<readonly Attempt[]>();
+  const {
+    data: asked,
+    visible,
+    open,
+    close,
+    clearIfClosed,
+  } = useDeferredSheetData<{
+    project: AttemptProject;
+    clips: readonly Attempt[];
+  }>();
   const isAsking = asked !== null;
-  const clips = asked ?? NO_CLIPS;
+  const { project, clips } = asked ?? { project: selectedOn ?? NO_CLIMB, clips: NO_CLIPS };
   const { boardName, climbUuid } = project;
   const climb = useMemo(() => ({ boardName, uuid: climbUuid }), [boardName, climbUuid]);
   const { logs: logbook, list, askAgain } = useClimbLogs(climb, isAsking);
@@ -108,8 +129,10 @@ export function useAttemptLog({ archive, project, selected, run, busy, problem, 
   return {
     open: useCallback(() => {
       wanted.current = undefined;
-      open(selected);
-    }, [open, selected]),
+      if (selectedOn && selected.length > 0) {
+        open({ project: selectedOn, clips: selected });
+      }
+    }, [open, selected, selectedOn]),
     sheet: (
       <>
         {isAsking ? (

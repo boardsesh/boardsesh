@@ -26,7 +26,7 @@ type LogbookVideos<Entry extends LogbookGroupUnit> = {
   tapped: Entry;
   /** What the picture that they tapped stands for. */
   videos: LogVideos;
-  /** Opens My attempts for this row. Null while the library isn't open. */
+  /** Opens Your videos for this row. Null while the library isn't open. */
   seeAttempts: (entry: Entry) => (() => void) | null;
 };
 
