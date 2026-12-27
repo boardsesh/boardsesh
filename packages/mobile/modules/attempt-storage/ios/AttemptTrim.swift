@@ -179,11 +179,11 @@ nonisolated enum AttemptTrim {
     return point[1]
   }
 
-  private static func leftHand(_ frame: PoseFrame) -> Double? {
+  static func leftHand(_ frame: PoseFrame) -> Double? {
     height(frame.left) ?? height(frame.leftWrist)
   }
 
-  private static func rightHand(_ frame: PoseFrame) -> Double? {
+  static func rightHand(_ frame: PoseFrame) -> Double? {
     height(frame.right) ?? height(frame.rightWrist)
   }
 
@@ -216,6 +216,18 @@ nonisolated enum AttemptTrim {
       let prefix = lead ?? []
       guard observations(lead: prefix, ending: ending, duration: duration) != nil,
         !prefix.contains(where: { Reach($0) != nil }) else { return proposal }
+    }
+    if !setup, release < duration, let fall = fallBeforeExit(ending, before: release) {
+      let prefix = lead ?? []
+      let frames = prefix + ending
+      if observations(lead: prefix, ending: ending, duration: duration) != nil,
+        let start = pullOn(frames.prefix { $0.t <= fall }.compactMap(Reach.init), release: fall),
+        !separateVisit(frames, before: start.time),
+        visibleThroughout(frames, from: start.time, until: fall) {
+        var replay = proposal
+        replay["anchorMs"] = (fall * 1000).rounded()
+        return replay
+      }
     }
     // Otherwise protect reaches around the apparent fall. Ignore only a
     // brief one-handed gesture afterwards, such as reaching for the phone.
@@ -274,27 +286,8 @@ nonisolated enum AttemptTrim {
 
   private static func dropsFromWall(_ frames: ArraySlice<PoseFrame>, hip: Double) -> Bool {
     guard let start = frames.first else { return false }
-    func dropped(_ hand: (PoseFrame) -> Double?) -> Bool {
-      guard let raised = hand(start) else { return false }
-      var previous = start.t
-      var lowered = false
-      for frame in frames.dropFirst() {
-        let elapsed = frame.t - start.t
-        guard elapsed <= 0.8, frame.t - previous <= 0.2, frame.people == 1 else { break }
-        previous = frame.t
-        guard elapsed >= 0.30, let low = height(frame.torso), low >= hip + 0.04,
-          let palm = hand(frame), palm >= raised + 0.12 else {
-          lowered = false
-          continue
-        }
-        // Confirm the same hand and the hips in two consecutive observations.
-        // The hand may still be overhead in the first, but must finish low.
-        if lowered, palm >= low - 0.10 { return true }
-        lowered = true
-      }
-      return false
-    }
-    return dropped(leftHand) || dropped(rightHand)
+    return dropped(leftHand, from: start, hip: hip, in: frames)
+      || dropped(rightHand, from: start, hip: hip, in: frames)
   }
 
   // If a climber is already on the wall when the camera starts, the first

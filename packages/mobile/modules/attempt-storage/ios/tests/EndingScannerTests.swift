@@ -127,6 +127,7 @@ import Vision
         try reviewPasses()
         try WideFinishTests.run()
         try LateReachTests.run()
+        AttemptFallTests.run()
         try AttemptTrimTests.run()
         HandReleaseTests.run()
         try AttemptTurnsTests.run()
