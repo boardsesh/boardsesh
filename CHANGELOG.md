@@ -6,6 +6,10 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ## 2026-12-27
 
+### App update
+
+A new version shipped to the App Store and Play Store.
+
 ### New
 
 - On iPhone, trim the wait before you walk in, even when your landing is off camera. ([#9345](https://github.com/boardsesh/boardsesh/pull/9345))
