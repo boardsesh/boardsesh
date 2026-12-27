@@ -17,13 +17,19 @@ const CONCURRENCY_GATE_DIAGNOSTICS_PROJECT_PATH =
   'LiveActivityIntentDiagnosticsConcurrencyGate/LiveActivityIntentDiagnostics.swift';
 
 const TEST_SOURCE_FILES = [
+  ...[
+    'BoardBleConnectionDeadline',
+    'BoardBleEvidence',
+    'BoardBleManager',
+    'BoardBleWriteSeams',
+    'BoardBleEncoding',
+  ].map((name) => ({
+    sourcePath: `../modules/live-activity/ios/${name}.swift`,
+    projectPath: `BoardseshTests/LiveActivitySources/${name}.swift`,
+  })),
   {
     sourcePath: '../ios-tests/BoardBleEvidenceTests.swift',
     projectPath: 'BoardseshTests/BoardBleEvidenceTests.swift',
-  },
-  {
-    sourcePath: '../modules/live-activity/ios/BoardBleEvidence.swift',
-    projectPath: 'BoardseshTests/LiveActivitySources/BoardBleEvidence.swift',
   },
   {
     sourcePath: '../ios-tests/LiveActivityWidgetTests.swift',
@@ -70,24 +76,12 @@ const TEST_SOURCE_FILES = [
     projectPath: 'BoardseshTests/BoardRendererSources/BoardRendererErrorClassification.swift',
   },
   {
-    sourcePath: '../modules/live-activity/ios/BoardBleManager.swift',
-    projectPath: 'BoardseshTests/LiveActivitySources/BoardBleManager.swift',
-  },
-  {
-    sourcePath: '../modules/live-activity/ios/BoardBleWriteSeams.swift',
-    projectPath: 'BoardseshTests/LiveActivitySources/BoardBleWriteSeams.swift',
-  },
-  {
     sourcePath: '../modules/live-activity/ios/WaiterPool.swift',
     projectPath: 'BoardseshTests/LiveActivitySources/WaiterPool.swift',
   },
   {
     sourcePath: '../modules/live-activity/ios/ClimbSessionAttributes.swift',
     projectPath: 'BoardseshTests/LiveActivitySources/ClimbSessionAttributes.swift',
-  },
-  {
-    sourcePath: '../modules/live-activity/ios/BoardBleEncoding.swift',
-    projectPath: 'BoardseshTests/LiveActivitySources/BoardBleEncoding.swift',
   },
   {
     sourcePath: '../modules/live-activity/ios/BoardPlacementData.swift',
