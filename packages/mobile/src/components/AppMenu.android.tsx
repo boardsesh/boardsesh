@@ -10,7 +10,7 @@
 // select.
 
 import { Fragment, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 import { ComposeHost } from './ComposeHost.android';
 import {
   Box,
@@ -52,11 +52,19 @@ export function AppMenu(props: AppMenuProps) {
   // a row that is never held costs no host at all.
   const [hostMounted, setHostMounted] = useState(false);
   const resolved = useMemo(() => resolveMenuActions(actions), [actions]);
+  // Where a ⋮ button beside the row sits, relative to the row. Null hangs the
+  // menu off the strip under the row. Kept while the menu closes, so it fades
+  // out where it opened.
+  const [buttonFrame, setButtonFrame] = useState<ButtonFrame | null>(null);
+  const rowAnchorRef = useRef<ViewInstance | null>(null);
   const { menuKey } = props;
+  const currentMenuKeyRef = useRef(menuKey);
+  currentMenuKeyRef.current = menuKey;
   // A tap can still land on the old rows while the menu closes.
   const openedOnRef = useRef(menuKey);
   const open = () => {
     openedOnRef.current = menuKey;
+    setButtonFrame(null);
     setHostMounted(true);
     setExpanded(true);
   };
@@ -64,13 +72,27 @@ export function AppMenu(props: AppMenuProps) {
   useImperativeHandle(
     props.trigger === 'longPress' ? props.menuRef : undefined,
     () => ({
-      open: () => {
+      open: (anchor) => {
         if (!hasRows) {
           return;
         }
-        openedOnRef.current = menuKey;
-        setHostMounted(true);
-        setExpanded(true);
+        const openAt = (frame: ButtonFrame | null) => {
+          openedOnRef.current = menuKey;
+          setButtonFrame(frame);
+          setHostMounted(true);
+          setExpanded(true);
+        };
+        if (!anchor) {
+          openAt(null);
+          return;
+        }
+        const { x, y, width, height } = anchor;
+        rowAnchorRef.current?.measureInWindow((rowLeft, rowTop) => {
+          // The cell can be recycled onto another climb while it is measured.
+          if (currentMenuKeyRef.current === menuKey) {
+            openAt({ left: x - rowLeft, top: y - height - rowTop, width, height });
+          }
+        });
       },
     }),
     [hasRows, menuKey],
@@ -314,8 +336,9 @@ export function AppMenu(props: AppMenuProps) {
     // (#6500, #6585, #6546), and the row's own taps, swipes and TalkBack focus
     // keep their usual RN path. The dropdown hangs off an invisible strip along
     // the row's bottom edge, so it opens under the row as an anchored menu does.
+    // Opened from a ⋮ button, that anchor takes the button's own frame instead.
     return (
-      <View style={[styles.longPressAnchor, maxWidth != null ? { maxWidth } : null, style]}>
+      <View ref={rowAnchorRef} style={[styles.longPressAnchor, maxWidth != null ? { maxWidth } : null, style]}>
         <Pressable
           style={styles.longPressBody}
           onLongPress={resolved.length > 0 ? open : undefined}
@@ -331,7 +354,7 @@ export function AppMenu(props: AppMenuProps) {
             pointerEvents="none"
             accessible={false}
             importantForAccessibility="no-hide-descendants"
-            style={styles.longPressMenuStrip}
+            style={buttonFrame ? [styles.menuButtonAnchor, buttonFrame] : styles.longPressMenuStrip}
           >
             <DropdownMenu expanded={expanded} onDismissRequest={() => setExpanded(false)}>
               <DropdownMenu.Trigger>
@@ -347,8 +370,11 @@ export function AppMenu(props: AppMenuProps) {
   return renderMenu();
 }
 
+type ButtonFrame = { left: number; top: number; width: number; height: number };
+
 const styles = StyleSheet.create({
   longPressAnchor: { minWidth: 0 },
   longPressBody: { width: '100%', flexDirection: 'row' },
   longPressMenuStrip: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 1 },
+  menuButtonAnchor: { position: 'absolute' },
 });

@@ -7,17 +7,11 @@ import type { ClimbListRowMenuProps } from '../ClimbListRowMenu.types';
 
 type MeasureCallback = (left: number, top: number, width: number, height: number) => void;
 const menu = vi.hoisted(() => ({
-  platform: 'web',
   open: vi.fn(),
   measurements: [] as MeasureCallback[],
 }));
 
 vi.mock('react-native', () => ({
-  Platform: {
-    get OS() {
-      return menu.platform;
-    },
-  },
   StyleSheet: { create: <Styles,>(styles: Styles) => styles },
   View: ({
     children,
@@ -75,18 +69,17 @@ function rowProps(menuKey = 'row-a'): ClimbListRowMenuProps {
 }
 
 beforeEach(() => {
-  menu.platform = 'web';
   menu.open.mockReset();
   menu.measurements = [];
 });
 
-describe('browser climb-row overflow anchor', () => {
+describe('climb-row overflow anchor', () => {
   it('opens from the measured button bottom, rather than the row origin', () => {
     const { getByRole } = render(createElement(FallbackClimbListRowMenu, rowProps()));
     fireEvent.click(getByRole('button', { name: 'More actions' }));
     expect(menu.open).not.toHaveBeenCalled();
     act(() => menu.measurements[0](680, 240, 44, 44));
-    expect(menu.open).toHaveBeenCalledWith({ x: 680, y: 284 });
+    expect(menu.open).toHaveBeenCalledWith({ x: 680, y: 284, width: 44, height: 44 });
   });
 
   it('does not open another climb after its cell is recycled during measurement', () => {
@@ -97,14 +90,6 @@ describe('browser climb-row overflow anchor', () => {
     expect(menu.open).not.toHaveBeenCalled();
     fireEvent.click(getByRole('button', { name: 'More actions' }));
     act(() => menu.measurements[1](680, 352, 44, 44));
-    expect(menu.open).toHaveBeenCalledWith({ x: 680, y: 396 });
-  });
-
-  it('keeps the Android menu opener unchanged', () => {
-    menu.platform = 'android';
-    const { getByRole } = render(createElement(FallbackClimbListRowMenu, rowProps()));
-    fireEvent.click(getByRole('button', { name: 'More actions' }));
-    expect(menu.open).toHaveBeenCalledExactlyOnceWith();
-    expect(menu.measurements).toHaveLength(0);
+    expect(menu.open).toHaveBeenCalledWith({ x: 680, y: 396, width: 44, height: 44 });
   });
 });
