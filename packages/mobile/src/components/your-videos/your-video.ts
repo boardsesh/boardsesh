@@ -20,6 +20,8 @@ export type SortedVideo = {
   seconds: number;
   /** At most one: up on Boardsesh, no file to play, or only with their own provider. */
   state: 'posted' | 'missing' | 'cloud' | null;
+  /** It is in their photos, or was: the player asks for it, and that is what a tap is for while it is missing. */
+  canFind?: boolean;
 };
 
 export type VideoDay = { key: string; title: string; videos: readonly SortedVideo[] };

@@ -10,14 +10,26 @@ export type LibraryFilter = {
 };
 
 export const EVERYTHING: LibraryFilter = { show: 'all', angle: null, isThisLog: false };
+/** Opened from a log it starts with the videos of that log. The rest of the climb is one tap away. */
+export const startingFilter = (project: AttemptProject | null): LibraryFilter => ({
+  ...EVERYTHING,
+  isThisLog: !!project?.tickUuid,
+});
 /** From here on a list is too long to find a video in by looking. */
 export const FILTER_FROM = 8;
 
-export const isFiltered = ({ show, angle, isThisLog }: LibraryFilter) => show !== 'all' || angle !== null || isThisLog;
+/** Whether it leaves out videos of what they opened: the climb, all climbs, or the log they came from. */
+export const isFiltered = ({ show, angle }: LibraryFilter) => show !== 'all' || angle !== null;
 
-/** A short list on one angle needs no filter. One that is on can always be taken off again. */
-export const isFilterShown = ({ count, angles }: LibraryExtent, filter: LibraryFilter = EVERYTHING) =>
-  count >= FILTER_FROM || angles.length >= 2 || isFiltered(filter);
+/**
+ * A short list on one angle needs no filter. One that is on can always be taken off again, and after a log there is
+ * always a way to the rest of its climb. `count` is of the whole climb, so there is none over nothing at all.
+ */
+export const isFilterShown = (
+  { count, angles }: LibraryExtent,
+  filter: LibraryFilter = EVERYTHING,
+  hasLog: boolean = false,
+) => count >= FILTER_FROM || angles.length >= 2 || isFiltered(filter) || (hasLog && count > 0);
 
 /** Whether a video belongs in the list, as far as its result goes. */
 export const fitsFilter = ({ show }: LibraryFilter, { outcome }: Pick<Attempt, 'outcome'>) =>

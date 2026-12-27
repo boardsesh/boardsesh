@@ -9,28 +9,11 @@ import type { Attempt, AttemptProject } from '../../../lib/attempts/types';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import { myRow } from '../../../lib/climb-videos/__tests__/fixture';
 import { postFates } from '../../../lib/climb-videos/post-fates';
-import type { AppMenuAction } from '../../AppMenu.types';
 import { keyOfOwn, type OwnVideoList } from '../../video-player/own-videos';
 import type { VideoRowProps } from '../VideoRow';
 import { YourVideos } from '../YourVideos';
 
 type Container = { children?: ReactNode };
-type Action = { label: string; onPress: () => void };
-type Bar = {
-  title: string;
-  subtitle?: string;
-  leading: { onPress: () => void };
-  trailing?: Action;
-  trailingAccessory?: ReactNode;
-};
-type Menu = { actions: AppMenuAction[]; onSelectIndex: (index: number) => void };
-type List = {
-  data: unknown[];
-  renderItem: (row: { item: unknown }) => ReactNode;
-  keyExtractor: (item: unknown) => string;
-  ListHeaderComponent: ReactNode;
-  ListEmptyComponent: ReactNode;
-};
 type Choice = {
   chosen: { clip: { id: string }; project: AttemptProject }[];
   isBusy: boolean;
@@ -40,6 +23,7 @@ type Choice = {
 const { phone, move, chooser, back } = vi.hoisted(() => ({
   phone: {
     clips: [] as unknown[],
+    extent: null as null | { count: number; angles: number[] },
     focused: true,
     toSort: 0,
     canPost: true,
@@ -70,16 +54,7 @@ vi.mock('react-native', () => ({
     },
   },
 }));
-vi.mock('@shopify/flash-list', () => ({
-  FlashList: ({ data, renderItem, keyExtractor, ListHeaderComponent, ListEmptyComponent }: List) => (
-    <>
-      {ListHeaderComponent}
-      {data.length > 0
-        ? data.map((item) => <div key={keyExtractor(item)}>{renderItem({ item })}</div>)
-        : ListEmptyComponent}
-    </>
-  ),
-}));
+vi.mock('@shopify/flash-list', () => import('./stand-ins'));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 vi.mock('posthog-react-native', () => ({ PostHogMaskView: ({ children }: Container) => <div>{children}</div> }));
 vi.mock('expo-router', () => ({ useIsFocused: () => phone.focused }));
@@ -109,37 +84,13 @@ vi.mock('../../ReadableColumn', () => ({ ReadableColumn: ({ children }: Containe
 vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => null }));
 vi.mock('../../InsetGroupedCell', () => ({ InsetGroupedCell: ({ children }: Container) => <>{children}</> }));
 vi.mock('../../SectionHeader', () => ({ SectionHeader: ({ title }: { title: string }) => <h2>{title}</h2> }));
-vi.mock('../../EmptyState', () => ({
-  EmptyState: ({ title, actions }: { title: string; actions?: ReactNode }) => (
-    <>
-      <p>{title}</p>
-      {actions}
-    </>
-  ),
-}));
+vi.mock('../../EmptyState', () => import('./stand-ins'));
 vi.mock('../../Text', () => ({ Text: ({ children }: Container) => <p>{children}</p> }));
-vi.mock('../../Button', () => ({
-  Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
-}));
-vi.mock('../../AppMenu', () => ({
-  AppMenu: ({ actions, onSelectIndex }: Menu) =>
-    actions.map(({ label, disabled }, index) => (
-      <button key={label} disabled={disabled} onClick={() => onSelectIndex(index)}>
-        {label}
-      </button>
-    )),
-}));
-vi.mock('../../SheetTopBar', () => ({
-  SheetTopBar: ({ title, subtitle, leading, trailing, trailingAccessory }: Bar) => (
-    <header>
-      <h1>{title}</h1>
-      {subtitle ? <h3>{subtitle}</h3> : null}
-      <button onClick={leading.onPress}>leading</button>
-      {trailingAccessory}
-      {trailing ? <button onClick={trailing.onPress}>{trailing.label}</button> : null}
-    </header>
-  ),
-}));
+vi.mock('../../ChromeIconButton', () => import('./stand-ins'));
+vi.mock('../../TextAction', () => import('./stand-ins'));
+vi.mock('../../Button', () => import('./stand-ins'));
+vi.mock('../../AppMenu', () => import('./stand-ins'));
+vi.mock('../../SheetTopBar', () => import('./stand-ins'));
 // How it asks, and the angle after that, is in which-climb-screen.test.tsx.
 vi.mock('../../attempts/ClimbOfRecordings', () => ({
   ClimbOfRecordings: (props: Choice) => {
@@ -161,7 +112,7 @@ vi.mock('../../attempts/use-attempt-log', () => ({ useAttemptLog: () => ({ open:
 vi.mock('../../attempts/use-copies', () => ({ useCopies: () => ({}) }));
 vi.mock('../../attempts/use-personal-copies', () => ({ usePersonalCopies: () => ({}) }));
 vi.mock('../../attempts/use-removal', () => ({ useRemoval: () => () => {} }));
-vi.mock('../../attempts/FromCloud', () => ({ FromCloud: () => null }));
+vi.mock('../../attempts/FromCloud', () => ({ useFetchingWords: () => '' }));
 vi.mock('../../attempts/use-find-videos', () => ({
   useFindVideos: () => ({ count: 0, action: null, notice: null, busy: false }),
 }));
@@ -179,7 +130,7 @@ vi.mock('../use-compare-selected', () => ({
   useCompareSelected: () => ({ tries: vi.fn(), beta: vi.fn(), getting: null, sheet: null }),
 }));
 vi.mock('../use-posted-elsewhere', () => {
-  const nothing: never[] = [];
+  const nothing = { shown: [], isAny: false };
   return { usePostedElsewhere: () => nothing };
 });
 vi.mock('../PostedElsewhereRow', () => ({ PostedElsewhereRow: () => null }));
@@ -206,7 +157,7 @@ vi.mock('../use-library', () => ({
       hasMore: false,
       isLoading: false,
       hasFailed: false,
-      extent: { count: phone.clips.length, angles: [40, 45] },
+      extent: phone.extent ?? { count: phone.clips.length, angles: [40, 45] },
       reload: vi.fn(),
       next: vi.fn(),
     };
@@ -257,7 +208,7 @@ function open(...ids: string[]) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.assign(phone, { focused: true, toSort: 0, canPost: true });
+  Object.assign(phone, { focused: true, toSort: 0, canPost: true, extent: null });
   phone.clips = [film('late', 9), film('early', 2), film('posted', 5, 'post')];
 });
 afterEach(() => {
@@ -402,6 +353,14 @@ describe('selecting', () => {
     expect(phone.post).toHaveBeenCalledWith(archive, ['a', 'b']);
   });
 
+  it('posts the newest of two videos of one send, and says so', () => {
+    phone.clips = [send('new', { recordedAt: 9 }), send('old', { recordedAt: 3 })];
+    open('old', 'new');
+    expect(has('yours.newest')).toBe(true);
+    press('yours.post 1');
+    expect(phone.post).toHaveBeenCalledWith(archive, ['new']);
+  });
+
   it('never has Post for somebody who may not post', () => {
     phone.canPost = false;
     phone.clips = [send('a')];
@@ -442,6 +401,43 @@ describe('selecting', () => {
     await act(async () => page.rerender(show()));
     expect(has('yours.title')).toBe(true);
   });
+});
+
+describe('opened from a log', () => {
+  const log = { ...project, tickUuid: 'log-1' };
+  const everyLog = { show: 'all', angle: null, isThisLog: false };
+
+  it('starts with its videos, with the whole climb in the filter', () => {
+    render(<YourVideos archive={archive} project={log} onClose={vi.fn()} />);
+    expect(phone.query).toHaveBeenLastCalledWith(log, { ...everyLog, isThisLog: true });
+    // The control and its row in the menu both say it.
+    expect(screen.getAllByText('yours.filterThisLog').length).toBeGreaterThan(0);
+  });
+
+  it('offers an import when it has none, and the videos of the climb only when there are some', () => {
+    phone.clips = [];
+    phone.extent = { count: 2, angles: [40] };
+    const page = render(<YourVideos archive={archive} project={log} onClose={vi.fn()} />);
+    expect(has('yours.emptyLog')).toBe(true);
+    expect(has('yours.filterNone')).toBe(false);
+    press('yours.wholeClimb');
+    expect(phone.query).toHaveBeenLastCalledWith(log, everyLog);
+    page.unmount();
+    phone.extent = { count: 0, angles: [] };
+    render(<YourVideos archive={archive} project={log} onClose={vi.fn()} />);
+    expect(has('yours.emptyLog')).toBe(true);
+    expect(has('yours.wholeClimb')).toBe(false);
+  });
+});
+
+it('says that some are posted only when some are', () => {
+  phone.clips = [film('late', 9)];
+  open();
+  expect(has('yours.private')).toBe(true);
+  cleanup();
+  phone.clips = [film('late', 9), film('posted', 5, 'post')];
+  open();
+  expect(has('attempts.private')).toBe(true);
 });
 
 describe('where they came from', () => {

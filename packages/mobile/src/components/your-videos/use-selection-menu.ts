@@ -13,10 +13,10 @@ import {
   hasOldCopy,
   needsCopy,
   selectionActions,
-  startsGroup,
   type SelectionAction,
   type SelectionFacts,
 } from './selection-actions';
+import { selectionMenu } from './selection-menu';
 
 type Options = {
   archive: Archive;
@@ -56,54 +56,21 @@ export function useSelectionMenu(options: Options): CompareMenuAction[] {
       await shareClip(archive, first, () => !signal.aborted);
     }, t('archivePublish.failed'));
 
-  const rows: Record<SelectionAction, Omit<CompareMenuAction, 'dividerBefore'>> = {
-    compareTries: {
-      label: t('offer.compare'),
-      systemIcon: 'square.split.2x1',
-      onSelect: () => compare.tries(first, second),
-    },
-    compareBeta: {
-      label: t('archiveCompare.beta'),
-      systemIcon: 'square.split.2x1',
-      onSelect: () => compare.beta(first),
-    },
-    shareInstagram: { label: t('yours.shareInstagram'), systemIcon: 'square.and.arrow.up', onSelect: share },
-    changeLog: { label: t('log.change'), systemIcon: 'book', onSelect: onChangeLog },
-    changeClimb: { label: t('attempts.move'), systemIcon: 'arrow.triangle.2.circlepath', onSelect: onChangeClimb },
-    markSend: { label: t('yours.markSend'), systemIcon: 'checkmark.circle', onSelect: () => mark('send') },
-    markAttempt: { label: t('yours.markAttempt'), systemIcon: 'xmark.circle', onSelect: () => mark('try') },
-    keepCopy: {
-      label: t('copy.keep'),
-      systemIcon: 'square.and.arrow.down',
-      onSelect: () => keep(selected.filter(needsCopy)),
-    },
-    updateCopy: {
-      label: t('copy.update'),
-      systemIcon: 'arrow.clockwise',
-      onSelect: () => update(selected.filter(hasOldCopy)),
-    },
-    removeCopy: { label: t('copy.remove'), systemIcon: 'minus.circle', onSelect: () => drop(selected.filter(hasCopy)) },
-    exportOriginal: {
-      label: t('storage.export'),
-      systemIcon: 'square.and.arrow.up.on.square',
-      onSelect: () => exportOriginal(first),
-    },
-    evict: { label: t('personal.evict'), systemIcon: 'icloud', onSelect: () => evict(first) },
-    removeRemote: {
-      label: t('personal.remove'),
-      systemIcon: 'xmark.icloud',
-      destructive: true,
-      onSelect: () => removeRemote(first),
-    },
-    remove: {
-      label: t('storage.remove'),
-      systemIcon: 'trash',
-      destructive: true,
-      onSelect: () => remove({ selected, done }),
-    },
+  const actions: Record<SelectionAction, () => void> = {
+    compareTries: () => compare.tries(first, second),
+    compareBeta: () => compare.beta(first),
+    shareInstagram: share,
+    changeLog: onChangeLog,
+    changeClimb: onChangeClimb,
+    markSend: () => mark('send'),
+    markAttempt: () => mark('try'),
+    keepCopy: () => keep(selected.filter(needsCopy)),
+    updateCopy: () => update(selected.filter(hasOldCopy)),
+    removeCopy: () => drop(selected.filter(hasCopy)),
+    exportOriginal: () => exportOriginal(first),
+    evict: () => evict(first),
+    removeRemote: () => removeRemote(first),
+    remove: () => remove({ selected, done }),
   };
-  return selectionActions(selected, facts).map((action, index, all) => ({
-    ...rows[action],
-    dividerBefore: startsGroup(action, all[index - 1]),
-  }));
+  return selectionMenu(t, selectionActions(selected, facts), (action) => actions[action]());
 }

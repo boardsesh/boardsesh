@@ -63,15 +63,15 @@ Where the app has the module, a video that is filmed here goes to the climber's 
 
 `components/your-videos/YourVideos.tsx` is the one library screen, on the route `/my-attempts`. It has two scopes:
 
-- **One climb**, from a log, the climb or the player (`openAttempts`). It starts with the whole climb. When it was opened from a log, **Only this log** is in the filter.
+- **One climb**, from a log, the climb or the player (`openAttempts`). Opened from a log it starts with the videos of that log. The filter always has the way to the rest of the climb then, and a log without videos offers an import and **Show all videos of this climb**.
 - **All climbs**, from Settings → Videos and the end of their own Profile (`openAllVideos`). The link `/my-attempts` without a key opens it too, for whoever is signed in. An unknown or used key closes the screen, because the key is all that a URL ever has.
 
-Rows have no buttons. A tap plays the video, a long press selects it. A row says at most one thing about its state: Posted, Cloud only or File missing.
+Rows have no buttons. A tap plays the video, a long press selects it. A row says at most one thing about its state: Posted, Cloud only or File missing. A tap on a missing one opens the player, which asks for it (**Find it** or **Pick it again**).
 
 - **Videos to sort** is one row on top of all climbs, for videos without a climb or a result. `openSorting` in `open-sorting.ts` is the only way there from here.
-- **+** has Record (only on a climb), Import videos, and Find videos while some are missing. An import with all climbs open goes to the review. On a climb it goes straight on that climb.
-- **The filter** is one menu, and it is there from 8 videos or 2 angles on, or while something is filtered. The rules are in `library-filter.ts`.
-- **Selecting** puts everything in the top bar. **Post N** counts climbs, because two videos of one send are one post, and it is not there when nothing can be posted. It opens the Post screen (`postSelectedSends`), and nothing uploads before Post there. The ⋯ has only what can be done with this selection (`selection-actions.ts`). Attempt and Send only change what the video is called here, never the logbook. An action that went through ends selecting.
+- **+** has Record (only on a climb), Import videos, and Find videos while some are missing. With only one of them it does that at once, without a menu. An import with all climbs open goes to the review. On a climb it goes straight on that climb.
+- **The filter** is one menu, and it is there from 8 videos or 2 angles on, while something is filtered, or after a log. It is plain text, in the accent colour while it leaves something out. The rules are in `library-filter.ts`.
+- **Selecting** puts everything in the top bar. **Post N** counts climbs: of two videos of one climb the one filmed last goes up, and the bar says so. It is not there when nothing can be posted. It opens the Post screen (`postSelectedSends`), and nothing uploads before Post there. The ⋯ has only what can be done with this selection (`selection-actions.ts`). Attempt and Send only change what the video is called here, never the logbook. An action that went through ends selecting.
 - **Messages** are on the page under the bar. The screen is a cover on iOS, and a toast would be behind it.
 
 Posted videos that this phone has no copy of are only on the page of a climb: the server lists them by climb.

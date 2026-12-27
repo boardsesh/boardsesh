@@ -9,14 +9,15 @@ import { usePostFates, usePostNames } from '../climb-videos/use-post-fates';
 import type { LibraryFilter } from './library-filter';
 import type { PostedElsewhere } from './PostedElsewhereRow';
 
-const NOTHING: readonly PostedElsewhere[] = [];
+const NONE: readonly PostedElsewhere[] = [];
+const NOTHING = { shown: NONE, isAny: false };
 const isDeleted = ({ stage }: ShownVideo) => stage.kind === 'failed' && stage.reason === 'removed';
 
 /**
  * Their posted videos of one climb that this phone has no copy of: filmed on another phone, or the copy was
  * deleted. Without them this page would say there are fewer videos than the picture on the log does. They open in
  * the player for posted videos, and can't be selected or changed here. Not for all climbs at once: the server only
- * lists them by climb.
+ * lists them by climb. `isAny`: there are some on this climb, whatever the filter leaves of them.
  */
 export function usePostedElsewhere(project: AttemptProject | null, filter: LibraryFilter, clips: readonly Attempt[]) {
   const { show, angle, isThisLog } = filter;
@@ -35,19 +36,18 @@ export function usePostedElsewhere(project: AttemptProject | null, filter: Libra
   const library = useSyncExternalStore(logClips.subscribe, logClips.postIds, logClips.postIds);
   const saved = useMemo(() => library && new Set([...library].map((id) => names.get(id) ?? id)), [library, names]);
   return useMemo(() => {
-    // Nobody wrote down whether they were the send.
-    if (!isOn || saved === null || show === 'sends' || show === 'attempts') {
+    if (!isOn || saved === null) {
       return NOTHING;
     }
-    return rows
-      .filter(
-        (row) =>
-          row.isMine &&
-          !saved.has(row.id) &&
-          (!isThisLog || row.logUuid === tickUuid) &&
-          (angle === null || row.angle === angle),
-      )
-      .map((row): PostedElsewhere => ({ row, video: shownRow(row) }))
+    const all = rows
+      .filter((row) => row.isMine && !saved.has(row.id))
+      .map((row) => ({ row, video: shownRow(row) }))
       .filter(({ video }) => !isHidden(gone, video) && !isDeleted(video));
+    // Nobody wrote down whether they were the send.
+    const isLeftOut = show === 'sends' || show === 'attempts';
+    const shown = isLeftOut
+      ? NONE
+      : all.filter(({ row }) => (!isThisLog || row.logUuid === tickUuid) && (angle === null || row.angle === angle));
+    return { shown, isAny: all.length > 0 };
   }, [isOn, rows, gone, saved, isThisLog, tickUuid, angle, show]);
 }

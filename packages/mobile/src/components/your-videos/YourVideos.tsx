@@ -33,12 +33,12 @@ import { openOwnVideos, openVideo } from '../video-player/open-video';
 import { attemptPages, fixedVideos } from '../video-player/own-videos';
 import { useClimbVideoAccess } from '../video-post/use-climb-video-access';
 import { AttemptGrade } from './AttemptGrade';
-import { EVERYTHING, type LibraryFilter } from './library-filter';
+import { EVERYTHING, startingFilter, type LibraryFilter } from './library-filter';
 import { LibraryMessages } from './LibraryMessages';
 import { openSorting } from './open-sorting';
 import { postSelectedSends } from './post-selected-sends';
 import type { PostedElsewhere } from './PostedElsewhereRow';
-import { leftOut, sendsToPost } from './selection-actions';
+import { leftOut, selectionNote, sendsToPost } from './selection-actions';
 import { attemptOf, videoDays } from './sorted-videos';
 import { useCompareSelected } from './use-compare-selected';
 import { useLibrary } from './use-library';
@@ -57,6 +57,7 @@ export type YourVideosProps = {
 };
 
 const NO_CLIPS: readonly Attempt[] = [];
+const NOT_YET: readonly PostedElsewhere[] = [];
 const isOnBoardsesh = ({ postId }: Attempt) => postId !== null && !isPostGone(postId);
 const climbOf = (clip: Attempt) => JSON.stringify([clip.boardName, clip.climbUuid]);
 const gradeOf = (video: SortedVideo) => {
@@ -68,7 +69,7 @@ const gradeOf = (video: SortedVideo) => {
 export function YourVideos({ archive, project, onClose }: YourVideosProps) {
   const { t, i18n } = useTranslation('video');
   const { t: session } = useTranslation('session');
-  const [filter, setFilter] = useState<LibraryFilter>(EVERYTHING);
+  const [filter, setFilter] = useState(() => startingFilter(project));
   const library = useLibrary(archive, project, filter);
   const [moving, setMoving] = useState<Attempt[]>();
   const [cloud, setCloud] = useState<CloudProgress | null>(null);
@@ -139,7 +140,7 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
       if (project && isBack.current) {
         hapticSelection();
         const { boardName, climbUuid, climbName } = project;
-        const videos = elsewhere.map((posted) => posted.video);
+        const videos = elsewhere.shown.map((posted) => posted.video);
         openVideo({ video, list: { videos, from: { kind: 'climb', boardName, uuid: climbUuid, name: climbName } } });
       }
     },
@@ -183,14 +184,8 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
     onChangeClimb: () => setMoving([...chosen].sort((left, right) => left.recordedAt - right.recordedAt)),
   });
   const mayPost = canWatch && canPost && isVideoCutAvailable();
-  const { sends, number: posts } = sendsToPost(chosen, (clip) => mayPost && eligibleSend(clip));
-  const { attempts, posted } = leftOut(chosen, isOnBoardsesh);
-  const note = [
-    attempts > 0 && t('yours.staysPrivate', { count: attempts }),
-    posted > 0 && t('yours.isPosted', { count: posted }),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const { sends, isNewestOnly } = sendsToPost(chosen, (clip) => mayPost && eligibleSend(clip));
+  const note = selectionNote(t, leftOut(chosen, isOnBoardsesh), isNewestOnly);
 
   const stopMoving = useCallback(() => setMoving(undefined), []);
   const move = (to: AttemptProject) => {
@@ -259,7 +254,7 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
   }
   if (isFilming && project) {
     return (
-      <LibraryGround>
+      <LibraryGround hasBottomInset>
         <RecordAttempts project={project} archive={archive} onClose={() => setFilming(false)} />
       </LibraryGround>
     );
@@ -277,14 +272,15 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
         onSort={() => openSorting(archive)}
         days={days}
         // Under everything that is on this phone, so not before all of it is there.
-        postedElsewhere={hasMore ? [] : elsewhere}
+        postedElsewhere={hasMore ? NOT_YET : elsewhere.shown}
         onOpenPosted={watchPosted}
         extent={library.extent}
         filter={filter}
         hasLog={!!project?.tickUuid}
+        isAnyOnClimb={library.extent.count > 0 || elsewhere.isAny}
         onFilter={onFilter}
         selected={selection.ids}
-        selection={selected && { number: selected.length, posts, note: note || undefined, menu }}
+        selection={selected && { number: selected.length, posts: sends.length, note, menu }}
         onPost={() => postSelectedSends(archive, sends)}
         add={add}
         isBusy={busy}

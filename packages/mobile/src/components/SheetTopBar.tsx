@@ -12,9 +12,9 @@ import { LargeContentViewer } from './LargeContentViewer';
 // the two measured flank widths. The spacer gives way first when room runs short, so a long title
 // goes off-centre before it truncates. Only the title can move when the flanks measure; the
 // actions sit at the edges from the first frame.
-import React, { useCallback, useEffect, useState, type ReactNode } from 'react';
+import React, { useCallback, useEffect, type ReactNode } from 'react';
 import { useSheetPresentation } from './sheet-presentation-context';
-import { Platform, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { textFontScale } from '../theme/dynamic-type';
 import { useTranslation } from 'react-i18next';
 import { Text } from './Text';
@@ -22,6 +22,7 @@ import { Icon } from './Icon';
 import { ActivityIndicator } from './ActivityIndicator';
 import { PressableSurface } from './PressableSurface';
 import { ChromeIconButton } from './ChromeIconButton';
+import { SheetTopBarLayout } from './SheetTopBarLayout';
 import { TopBarConfirmGlyph } from './TopBarConfirmGlyph';
 import type { IconName } from './icon-map';
 import {
@@ -34,11 +35,7 @@ import { useTheme } from '../providers/theme-provider';
 import { CHROME_LABEL_MAX_FONT_SCALE } from '../theme/typography';
 import { topBarFor } from '../theme/top-bar';
 
-/** Every tappable thing in the bar is at least this big (HIG and M3 both say 44+). */
-export const SHEET_TOP_BAR_TARGET = 44;
-
-/** The bar's own height, so a sheet can budget for it. */
-export const SHEET_TOP_BAR_HEIGHT = 56;
+export { SHEET_TOP_BAR_HEIGHT, SHEET_TOP_BAR_TARGET, SheetTopBarLayout } from './SheetTopBarLayout';
 
 /** The glyph before a text action's label, sized to the label. */
 const TRAILING_ICON_SIZE = 15;
@@ -51,6 +48,7 @@ function actionColors(
   return {
     label: systemColors.label,
     primary: brandColors.primary,
+    primaryFill: brandColors.primaryFill,
     onPrimary: brandColors.onPrimary,
     error: brandColors.error,
   };
@@ -137,6 +135,10 @@ export type SheetTopBarTrailing = {
 type SheetTopBarProps = {
   title: string;
   subtitle?: string;
+  /** The subtitle takes the lines it needs and the bar grows, for words that must never be cut. */
+  wrapSubtitle?: boolean;
+  /** `start` keeps the title in one place while actions come and go beside it. */
+  titleAlign?: 'center' | 'start';
   leading?: SheetTopBarLeading | SheetTopBarTextLeading;
   trailing?: SheetTopBarTrailing;
   /** Drawn before the trailing action, e.g. a "?" help button. */
@@ -324,78 +326,11 @@ export const SheetTopBarTrailingButton = React.memo(function SheetTopBarTrailing
   );
 });
 
-/** Width of a measured view, rounded up so sub-pixel noise doesn't re-render. */
-function useMeasuredWidth(): [number, (event: LayoutChangeEvent) => void] {
-  const [width, setWidth] = useState(0);
-  const onLayout = useCallback((event: LayoutChangeEvent) => {
-    const measured = Math.ceil(event.nativeEvent.layout.width);
-    setWidth((previous) => (previous === measured ? previous : measured));
-  }, []);
-  return [width, onLayout];
-}
-
-/** Measured top-bar chassis, including editable titles such as the climb name. */
-export const SheetTopBarLayout = React.memo(function SheetTopBarLayout({
-  leading,
-  center,
-  trailing,
-  accentColor,
-}: {
-  leading?: ReactNode;
-  center: ReactNode;
-  trailing?: ReactNode;
-  accentColor?: string | null;
-}) {
-  const { systemColors, spacing, borderRadius } = useTheme();
-  const hasAccent = accentColor !== undefined;
-  const [leadingWidth, onLeadingLayout] = useMeasuredWidth();
-  const [trailingWidth, onTrailingLayout] = useMeasuredWidth();
-
-  return (
-    <View style={[styles.bar, { paddingHorizontal: spacing[4], borderBottomColor: systemColors.separator }]}>
-      <View testID="sheet-top-bar-leading-flank" style={styles.flank} onLayout={onLeadingLayout}>
-        {leading}
-      </View>
-      {hasAccent ? (
-        <View
-          testID="sheet-top-bar-accent"
-          style={[
-            styles.accent,
-            { borderRadius: borderRadius.sm, backgroundColor: accentColor ?? systemColors.separator },
-          ]}
-        />
-      ) : (
-        <View
-          testID="sheet-top-bar-leading-balance"
-          style={[styles.balance, { width: Math.max(0, trailingWidth - leadingWidth) }]}
-        />
-      )}
-      <View
-        testID="sheet-top-bar-title"
-        style={[styles.titles, hasAccent ? styles.startAligned : null, { marginHorizontal: spacing[2] }]}
-      >
-        {center}
-      </View>
-      {hasAccent ? null : (
-        <View
-          testID="sheet-top-bar-trailing-balance"
-          style={[styles.balance, { width: Math.max(0, leadingWidth - trailingWidth) }]}
-        />
-      )}
-      <View
-        testID="sheet-top-bar-trailing-flank"
-        style={[styles.flank, styles.trailingRow, { gap: spacing[2] }]}
-        onLayout={onTrailingLayout}
-      >
-        {trailing}
-      </View>
-    </View>
-  );
-});
-
 export const SheetTopBar = React.memo(function SheetTopBar({
   title,
   subtitle,
+  wrapSubtitle = false,
+  titleAlign = 'center',
   leading,
   trailing,
   trailingAccessory,
@@ -409,7 +344,7 @@ export const SheetTopBar = React.memo(function SheetTopBar({
     setAccessibleTitle?.(title);
   }, [setAccessibleTitle, title]);
   const { systemColors, brandColors, spacing, textStyles } = useTheme();
-  const hasAccent = accentColor !== undefined;
+  const isAtStart = accentColor !== undefined || titleAlign === 'start';
   const { fontScale } = useWindowDimensions();
 
   // One line of footnote at the capped font scale, plus padding. The error text
@@ -426,13 +361,14 @@ export const SheetTopBar = React.memo(function SheetTopBar({
       <SheetTopBarLayout
         leading={leading ? <SheetTopBarLeadingButton {...leading} /> : null}
         accentColor={accentColor}
+        titleAlign={titleAlign}
         center={
           <>
             <Text
               variant="headline"
               numberOfLines={1}
               accessibilityRole="header"
-              style={hasAccent ? styles.startText : styles.centredText}
+              style={isAtStart ? styles.startText : styles.centredText}
             >
               {title}
             </Text>
@@ -440,8 +376,8 @@ export const SheetTopBar = React.memo(function SheetTopBar({
               <Text
                 variant="footnote"
                 color={systemColors.secondaryLabel}
-                numberOfLines={1}
-                style={hasAccent ? styles.startText : styles.centredText}
+                numberOfLines={wrapSubtitle ? undefined : 1}
+                style={isAtStart ? styles.startText : styles.centredText}
               >
                 {subtitle}
               </Text>
@@ -484,45 +420,11 @@ export const SheetTopBar = React.memo(function SheetTopBar({
 });
 
 const styles = StyleSheet.create({
-  bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: SHEET_TOP_BAR_HEIGHT,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  // The actions never shrink: the title gives way instead.
-  flank: {
-    flexShrink: 0,
-    minWidth: SHEET_TOP_BAR_TARGET,
-  },
-  trailingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-  },
-  // Centring spacer. Its huge shrink factor makes it give way before the title
-  // does (Yoga shrinks by factor x basis).
-  balance: {
-    flexShrink: 1000,
-  },
-  titles: {
-    flexGrow: 1,
-    flexShrink: 1,
-    minWidth: 0,
-    alignItems: 'center',
-  },
   centredText: {
     textAlign: 'center',
   },
-  startAligned: {
-    alignItems: 'flex-start',
-  },
   startText: {
     textAlign: 'left',
-  },
-  accent: {
-    width: 4,
-    height: 32,
   },
   textTarget: {
     justifyContent: 'center',

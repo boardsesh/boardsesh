@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../providers/theme-provider';
 import { ArtRow } from '../ArtRow';
 import { Icon } from '../Icon';
-import { InsetGroupedList } from '../InsetGroupedList';
+import { InsetGroupedCell } from '../InsetGroupedCell';
 
 type ToSortRowProps = {
   count: number;
@@ -16,7 +16,7 @@ export const ToSortRow = memo(function ToSortRow({ count, onOpen }: ToSortRowPro
   const { t } = useTranslation('video');
   const { systemColors } = useTheme();
   return (
-    <InsetGroupedList>
+    <InsetGroupedCell position="only">
       <ArtRow
         art={<Icon name="queue" size={22} color={systemColors.accent} />}
         artSize="regular"
@@ -25,6 +25,6 @@ export const ToSortRow = memo(function ToSortRow({ count, onOpen }: ToSortRowPro
         onPress={onOpen ?? undefined}
         testID="videos-to-sort"
       />
-    </InsetGroupedList>
+    </InsetGroupedCell>
   );
 });

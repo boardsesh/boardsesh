@@ -77,6 +77,10 @@ type AppMenuTextAnchorProps = AppMenuSharedProps & {
   accessibilityLabel?: string;
   /** Trailing down-caret on the anchor. Default `true`. */
   showCaret?: boolean;
+  /** `plain`: quiet subheadline text with no capsule around it, in the same touch target. */
+  textAppearance?: 'capsule' | 'plain';
+  /** The label's colour, such as the accent while a filter is on. */
+  labelColor?: ColorValue;
   /**
    * Material title-menu: a headline drawn above `label`, so the anchor is the
    * app bar's title ("Home") with the active scope under it and the whole block
@@ -101,6 +105,8 @@ type AppMenuIconAnchorProps = AppMenuSharedProps & {
   /** A glyph anchor never carries a caret — the glyph itself is the affordance. */
   showCaret?: never;
   headline?: never;
+  textAppearance?: never;
+  labelColor?: never;
   /**
    * Side of the glyph anchor's square frame, for a menu in a toolbar slot that is
    * not 44pt (UIKit's narrower native bar slot). iOS and web; Android's M3
@@ -136,6 +142,8 @@ type AppMenuLongPressAnchorProps = AppMenuSharedProps & {
   iconColor?: never;
   showCaret?: never;
   headline?: never;
+  textAppearance?: never;
+  labelColor?: never;
   anchorSize?: never;
 };
 

@@ -7,12 +7,23 @@ import { ActivityIndicator } from '../ActivityIndicator';
 import { ReadableColumn } from '../ReadableColumn';
 import { SheetTopBar } from '../SheetTopBar';
 
+type LibraryGroundProps = {
+  children: ReactNode;
+  /** For a child that leaves the bottom of the screen to its ground. A list pads its own end. */
+  hasBottomInset?: boolean;
+};
+
 /** The ground that every state of this screen is on. */
-export function LibraryGround({ children }: { children: ReactNode }) {
-  const { top } = useSafeAreaInsets();
+export function LibraryGround({ children, hasBottomInset = false }: LibraryGroundProps) {
+  const { top, bottom } = useSafeAreaInsets();
   const { surfaces } = useTheme();
   return (
-    <View style={[styles.fill, { paddingTop: top, backgroundColor: surfaces.grouped.page }]}>
+    <View
+      style={[
+        styles.fill,
+        { paddingTop: top, paddingBottom: hasBottomInset ? bottom : 0, backgroundColor: surfaces.grouped.page },
+      ]}
+    >
       <ReadableColumn style={styles.fill}>{children}</ReadableColumn>
     </View>
   );
@@ -24,7 +35,7 @@ export function YourVideosFrame({ onClose }: { onClose: () => void }) {
   const { t: common } = useTranslation('common');
   return (
     <LibraryGround>
-      <SheetTopBar title={t('yours.title')} leading={{ kind: 'close', onPress: onClose }} />
+      <SheetTopBar title={t('yours.title')} titleAlign="start" leading={{ kind: 'close', onPress: onClose }} />
       <View style={styles.waiting}>
         <ActivityIndicator accessibilityLabel={common('actions.loading')} />
       </View>

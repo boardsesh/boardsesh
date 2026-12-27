@@ -13,6 +13,7 @@ import { EmptyState } from '../EmptyState';
 import { InsetGroupedCell, type InsetGroupedCellPosition } from '../InsetGroupedCell';
 import { SectionHeader } from '../SectionHeader';
 import { Text } from '../Text';
+import { TextAction } from '../TextAction';
 import {
   EVERYTHING,
   filterChoices,
@@ -60,6 +61,8 @@ export type YourVideosViewProps = Pick<VideoRowProps, 'stillOf' | 'gradeOf' | 'o
     filter: LibraryFilter;
     /** They came from one of their logs, so it can be only the videos of that one. */
     hasLog: boolean;
+    /** The climb has videos, on whichever log. */
+    isAnyOnClimb: boolean;
     onFilter: (filter: LibraryFilter) => void;
     /** What is selected, or null while nothing is being selected. */
     selected: ReadonlySet<string> | null;
@@ -75,6 +78,7 @@ export type YourVideosViewProps = Pick<VideoRowProps, 'stillOf' | 'gradeOf' | 'o
 /** Every video a climber saved, by day. What to do with them is in the bar. */
 export function YourVideosView(props: YourVideosViewProps) {
   const { climb, toSort, onSort, days, postedElsewhere, onOpenPosted, extent, filter, hasLog, onFilter } = props;
+  const { isAnyOnClimb } = props;
   const { selected, rest, onEndReached, onRetry, onImport, messages, stillOf, gradeOf, onOpen, onSelect } = props;
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
@@ -129,10 +133,14 @@ export function YourVideosView(props: YourVideosViewProps) {
   );
 
   const choices = useMemo(
-    () => (isFilterShown(extent, filter) ? filterChoices(t, filter, extent.angles, hasLog) : []),
+    () => (isFilterShown(extent, filter, hasLog) ? filterChoices(t, filter, extent.angles, hasLog) : []),
     [t, extent, filter, hasLog],
   );
   const isEmpty = lines.length === 0;
+  const isAnyPosted = useMemo(
+    () => postedElsewhere.length > 0 || days.some(({ videos }) => videos.some(({ state }) => state === 'posted')),
+    [days, postedElsewhere],
+  );
   const head = (
     <View style={styles.head}>
       {climb ? (
@@ -148,6 +156,8 @@ export function YourVideosView(props: YourVideosViewProps) {
         <View style={styles.filter}>
           <AppMenu
             label={filterLabel(t, filter)}
+            textAppearance="plain"
+            labelColor={isFiltered(filter) || filter.isThisLog ? systemColors.accent : systemColors.label}
             actions={choices}
             onSelectIndex={(index) => choices[index] && onFilter(choices[index].next)}
           />
@@ -168,7 +178,7 @@ export function YourVideosView(props: YourVideosViewProps) {
     }
     return isEmpty ? null : (
       <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.foot}>
-        {t('attempts.private')}
+        {isAnyPosted ? t('attempts.private') : t('yours.private')}
       </Text>
     );
   };
@@ -189,9 +199,18 @@ export function YourVideosView(props: YourVideosViewProps) {
       <EmptyState
         size="section"
         icon="video"
-        title={t('yours.empty')}
+        title={filter.isThisLog ? t('yours.emptyLog') : t('yours.empty')}
         body={t('yours.emptyBody')}
-        actions={<Button title={t('attempts.import')} onPress={onImport} disabled={props.isBusy} />}
+        actions={
+          <>
+            <Button title={t('attempts.import')} onPress={onImport} disabled={props.isBusy} />
+            {filter.isThisLog && isAnyOnClimb ? (
+              <View style={styles.wholeClimb}>
+                <TextAction label={t('yours.wholeClimb')} onPress={() => onFilter(EVERYTHING)} />
+              </View>
+            ) : null}
+          </>
+        }
       />
     );
   };
@@ -229,12 +248,13 @@ const styles = StyleSheet.create({
   head: { paddingTop: spacing[3], gap: spacing[3] },
   climb: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'baseline',
     columnGap: spacing[2],
     paddingHorizontal: spacing[4],
   },
   name: { flexShrink: 1 },
   filter: { flexDirection: 'row', paddingHorizontal: spacing[4] },
+  /** Clear of the button above it, whose target it would reach into. */
+  wholeClimb: { paddingTop: spacing[4] },
   foot: { alignItems: 'center', paddingHorizontal: spacing[4], paddingTop: spacing[4], textAlign: 'center' },
 });

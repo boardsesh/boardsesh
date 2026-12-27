@@ -13,6 +13,9 @@ const SHOTS: readonly Shot[] = [
   { photo: 2, x: 20, y: 60, zoom: 1.7 },
 ];
 
+/** The number of the photo behind a shot, as `onDisplay` says it. */
+export const storyPhotoOf = (shot: number) => SHOTS[shot % SHOTS.length].photo;
+
 type StoryFootageProps = {
   photos: readonly string[];
   shot: number;

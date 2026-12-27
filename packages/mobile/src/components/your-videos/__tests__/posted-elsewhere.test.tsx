@@ -49,7 +49,7 @@ const onOpen = vi.fn();
 type ListProps = { filter?: Partial<LibraryFilter>; clips?: readonly Attempt[]; isEverything?: boolean };
 function List({ filter, clips = NONE, isEverything = false }: ListProps) {
   const posted = usePostedElsewhere(isEverything ? null : project, { ...EVERYTHING, ...filter }, clips);
-  return posted.map((one) => <PostedElsewhereRow key={one.video.id} posted={one} onOpen={onOpen} />);
+  return posted.shown.map((one) => <PostedElsewhereRow key={one.video.id} posted={one} onOpen={onOpen} />);
 }
 const show = (filter: Partial<LibraryFilter> = {}, clips: readonly Attempt[] = []) =>
   render(<List filter={filter} clips={clips} />);

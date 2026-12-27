@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { AppMenu } from '../AppMenu';
+import { ChromeIconButton } from '../ChromeIconButton';
 import { SheetTopBar } from '../SheetTopBar';
 import type { CompareMenuAction } from '../video-compare/CompareTopBar';
 
@@ -45,6 +46,8 @@ export function YourVideosBar({
       <SheetTopBar
         title={number > 0 ? t('attempts.selected', { number }) : t('yours.selectVideos')}
         subtitle={note}
+        wrapSubtitle
+        titleAlign="start"
         leading={{ kind: 'close', onPress: onStopSelecting, disabled: isBusy }}
         trailingAccessory={
           menu.length > 0 ? (
@@ -71,17 +74,30 @@ export function YourVideosBar({
       />
     );
   }
+  // A menu of one is a tap too many.
+  const only = add.length === 1 ? add[0] : null;
   return (
     <SheetTopBar
       title={t('yours.title')}
+      titleAlign="start"
       leading={{ kind: 'close', onPress: onClose, disabled: isBusy }}
       trailingAccessory={
-        <AppMenu
-          iconName="plus"
-          accessibilityLabel={t('bulk.more')}
-          actions={whileFree(add, isBusy)}
-          onSelectIndex={(index) => add[index]?.onSelect()}
-        />
+        only ? (
+          <ChromeIconButton
+            icon="plus"
+            role="action"
+            accessibilityLabel={only.label}
+            disabled={isBusy}
+            onPress={only.onSelect}
+          />
+        ) : (
+          <AppMenu
+            iconName="plus"
+            accessibilityLabel={t('bulk.more')}
+            actions={whileFree(add, isBusy)}
+            onSelectIndex={(index) => add[index]?.onSelect()}
+          />
+        )
       }
       trailing={
         canSelect

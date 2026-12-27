@@ -40,7 +40,8 @@ vi.mock('@expo/ui/swift-ui', () => ({
     ),
   Divider: () => createElement('hr'),
   ControlGroup: ({ children }: { children: ReactNode }) => createElement('section', { 'data-palette': true }, children),
-  HStack: ({ children }: { children: ReactNode }) => createElement('div', null, children),
+  HStack: ({ children, modifiers }: { children: ReactNode; modifiers?: Modifier[] }) =>
+    createElement('div', { 'data-label-modifiers': JSON.stringify(modifiers ?? []) }, children),
   VStack: ({ children }: { children: ReactNode }) => createElement('div', { 'data-vstack': true }, children),
   Text: ({ children }: { children: ReactNode }) => createElement('span', null, children),
   Image: ({ systemName, size, modifiers }: { systemName: string; size?: number; modifiers?: Modifier[] }) =>
@@ -190,6 +191,17 @@ describe('AppMenu (iOS) icon surfaces', () => {
 });
 
 describe('AppMenu (iOS) dividers', () => {
+  it('draws a plain text anchor without the capsule, in its own colour and the full touch target', () => {
+    const { container } = render(
+      <AppMenu label="Sends" textAppearance="plain" labelColor="violet" actions={[]} onSelectIndex={vi.fn()} />,
+    );
+    const modifiers = container.querySelector('[data-menu-modifiers]')?.getAttribute('data-menu-modifiers');
+    expect(modifiers).toContain('plain');
+    expect(modifiers).not.toContain('glass');
+    const anchor = container.querySelector('[data-label-modifiers]')?.getAttribute('data-label-modifiers');
+    expect(anchor).toContain('"minHeight":44');
+  });
+
   it('draws a Material headline as flat title text over the scope, read as one name', () => {
     const { container } = render(
       createElement(AppMenu, { label: 'My crew', headline: 'Home', actions, onSelectIndex: vi.fn() }),

@@ -2,23 +2,29 @@ import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LEFT_HAND_FIRST, yourVideos } from '../../dev/fixtures/your-videos';
 import { NarrowPhone } from '../../dev/stories/NarrowPhone';
-import { StoryFootage } from '../../dev/stories/StoryFootage';
+import { StoryFootage, storyPhotoOf } from '../../dev/stories/StoryFootage';
 import { useStoryArtReadiness } from '../../dev/stories/StoryPage';
 import type { ComponentStory, StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useStoryPhotos } from '../../dev/stories/use-story-photos';
+import type { Attempt } from '../../lib/attempts/types';
 import type { CompareMenuAction } from '../video-compare/CompareTopBar';
 import { ClimbGrade } from './ClimbGrade';
 import { EVERYTHING, fitsFilter, isFiltered, type LibraryFilter } from './library-filter';
 import { LibraryMessages } from './LibraryMessages';
 import type { PostedElsewhere } from './PostedElsewhereRow';
+import { leftOut, selectionActions, selectionNote, sendsToPost, type SelectionFacts } from './selection-actions';
+import { selectionMenu } from './selection-menu';
 import type { SortedVideo } from './your-video';
 import { YourVideosView } from './YourVideosView';
 
 // The real screen without a library behind it. Spray wall photos stand in for the stills of the videos.
 
 const noop = () => {};
-const STILLS = ['0', '1', '2'];
 const SHOTS = ['missing', 'older', 'oldest', 'send', 'try', 'try-2', 'long', 'posted'];
+const shotOf = (id: string) => Math.max(0, SHOTS.indexOf(id));
+const isPosted = ({ postId }: Attempt) => postId !== null;
+const FACTS: SelectionFacts = { canCompare: true, canWatch: true, canDraw: true, isSyncing: false, isPosted };
+const NO_EXTENT = { count: 0, angles: [] };
 const NO_POSTS: readonly PostedElsewhere[] = [];
 
 type PageProps = StoryRenderControls & {
@@ -31,8 +37,37 @@ type PageProps = StoryRenderControls & {
   filtered?: Partial<LibraryFilter>;
   hasMessages?: boolean;
   isEmpty?: boolean;
+  /** Nothing on the log they came from, but there is on its climb. */
+  isAnyOnClimb?: boolean;
 };
 
+/** The saved video behind a row, so that the menu and Post follow the real rules. */
+const clipOf = ({ id, climb, outcome, seconds, state }: SortedVideo, index: number): Attempt => ({
+  id,
+  boardName: climb.boardName,
+  climbUuid: climb.name,
+  climbName: climb.name,
+  layoutId: 1,
+  angle: climb.angle ?? 40,
+  isMirror: false,
+  sessionId: null,
+  tickUuid: null,
+  outcome,
+  // Newest first, as they are listed.
+  recordedAt: -index,
+  attemptNumber: 1,
+  durationMs: seconds * 1000,
+  startMs: 0,
+  endMs: seconds * 1000,
+  coverMs: 0,
+  bytes: 1,
+  width: 720,
+  height: 1280,
+  postId: state === 'posted' ? id : null,
+  link: state === 'missing' ? 'unmatched' : 'here',
+  local: state !== 'missing',
+  cloud: false,
+});
 const gradeOf = ({ climb }: SortedVideo) => <ClimbGrade climb={climb} />;
 
 function Page({
@@ -43,12 +78,12 @@ function Page({
   filtered,
   hasMessages = false,
   isEmpty = false,
+  isAnyOnClimb = false,
   onReady,
   onError,
 }: PageProps) {
   const { t, i18n } = useTranslation('video');
   const photos = useStoryPhotos(onError);
-  const onStill = useStoryArtReadiness(STILLS, onReady);
   const fixture = useMemo(() => yourVideos(t, i18n.language), [t, i18n.language]);
   const [selected, setSelected] = useState(selecting && new Set(selecting));
   const [filter, setFilter] = useState<LibraryFilter>({ ...EVERYTHING, ...filtered });
@@ -71,15 +106,12 @@ function Page({
         .filter(({ videos }) => videos.length > 0),
     [every, filter],
   );
+  // The first day is always on the screen, so its photos are the ones to wait for.
+  const [stills] = useState(() => (days[0]?.videos ?? []).map(({ id }) => String(storyPhotoOf(shotOf(id)))));
+  const onStill = useStoryArtReadiness(stills, onReady);
   const stillOf = useCallback(
     ({ id }: SortedVideo) => (
-      <StoryFootage
-        photos={photos ?? []}
-        shot={Math.max(0, SHOTS.indexOf(id))}
-        isRounded
-        onDisplay={onStill}
-        onError={onError}
-      />
+      <StoryFootage photos={photos ?? []} shot={shotOf(id)} isRounded onDisplay={onStill} onError={onError} />
     ),
     [photos, onStill, onError],
   );
@@ -103,19 +135,14 @@ function Page({
     onSelect: noop,
     ...more,
   });
-  const chosen = every.flatMap(({ videos }) => videos.filter(({ id }) => selected?.has(id)));
-  const sends = chosen.filter(({ outcome }) => outcome === 'send');
-  const posted = sends.filter(({ state }) => state === 'posted').length;
-  const attempts = chosen.length - sends.length;
-  const note =
-    sends.length === 0
-      ? undefined
-      : [
-          attempts > 0 && t('yours.staysPrivate', { count: attempts }),
-          posted > 0 && t('yours.isPosted', { count: posted }),
-        ]
-          .filter(Boolean)
-          .join(' · ') || undefined;
+  const chosen = every
+    .flatMap(({ videos }) => videos)
+    .map(clipOf)
+    .filter(({ id }) => selected?.has(id));
+  const { sends, isNewestOnly } = sendsToPost(
+    chosen,
+    (clip) => clip.outcome === 'send' && !isPosted(clip) && clip.local,
+  );
   const count = isShort ? 3 : 24;
   return (
     <YourVideosView
@@ -129,25 +156,18 @@ function Page({
       days={days}
       postedElsewhere={NO_POSTS}
       onOpenPosted={noop}
-      extent={{ count: isEmpty ? 0 : count, angles: isShort || isOneClimb ? [40] : [40, 45] }}
+      extent={isEmpty ? NO_EXTENT : { count, angles: isShort || isOneClimb ? [40] : [40, 45] }}
       filter={filter}
-      hasLog={isOneClimb}
+      hasLog={!!filtered?.isThisLog}
+      isAnyOnClimb={!isEmpty || isAnyOnClimb}
       onFilter={setFilter}
       selected={selected}
       selection={
         selected && {
           number: selected.size,
-          posts: sends.length - posted,
-          note,
-          menu:
-            chosen.length === 0
-              ? []
-              : [
-                  item(t('log.change'), 'book'),
-                  item(t('attempts.move'), 'arrow.triangle.2.circlepath'),
-                  item(t('copy.keep'), 'square.and.arrow.down', { dividerBefore: true }),
-                  item(t('storage.remove'), 'trash', { destructive: true, dividerBefore: true }),
-                ],
+          posts: sends.length,
+          note: selectionNote(t, leftOut(chosen, isPosted), isNewestOnly),
+          menu: selectionMenu(t, selectionActions(chosen, FACTS), noop),
         }
       }
       onPost={noop}
@@ -222,6 +242,14 @@ const stories: StoryModule = {
     empty: page('No videos yet', { isEmpty: true }),
     emptyToSort: page('Only videos to sort', { isEmpty: true, toSort: 5 }),
     climbEmpty: page('One climb without videos', { isOneClimb: true, isEmpty: true }),
+    fromLog: page('One climb, from a log', { isOneClimb: true, isShort: true, filtered: { isThisLog: true } }),
+    logEmpty: page('A log without videos', {
+      isOneClimb: true,
+      isEmpty: true,
+      isAnyOnClimb: true,
+      filtered: { isThisLog: true },
+    }),
+    selectTwice: page('Select, two videos of one send', { selecting: ['send', 'send-2'] }),
     narrow: narrow('All climbs at 375 points', { toSort: 5 }),
     narrowSelect: narrow('Select at 375 points', { selecting: ['send', 'try', 'long', 'posted'] }),
   },

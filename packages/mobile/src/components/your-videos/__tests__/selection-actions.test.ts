@@ -1,8 +1,10 @@
+import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import { saved } from '../../../lib/climb-videos/__tests__/saved';
 import {
   leftOut,
   selectionActions,
+  selectionNote,
   sendsToPost,
   startsGroup,
   type SelectionAction,
@@ -110,21 +112,37 @@ describe('what can be done with what is selected', () => {
   });
 });
 
+const t = ((key: string, fields?: { count: number }) =>
+  [key, fields?.count].filter((part) => part !== undefined).join(' ')) as unknown as TFunction<'video'>;
+
 describe('Post', () => {
+  it('says in the bar what it leaves out', () => {
+    expect(selectionNote(t, { attempts: 1, posted: 2 }, true)).toBe(
+      'yours.staysPrivate 1 · yours.isPosted 2 · yours.newest',
+    );
+    expect(selectionNote(t, { attempts: 0, posted: 0 }, false)).toBeUndefined();
+  });
+
   const isPostable = ({ outcome, postId }: ReturnType<typeof saved>) => outcome === 'send' && !postId;
 
-  it('counts climbs, because two videos of one send are one post', () => {
-    expect(sendsToPost([send('a'), send('b'), send('c', { climbUuid: 'other' }), attempt('d')], isPostable)).toEqual({
-      sends: [
-        expect.objectContaining({ id: 'a' }),
-        expect.objectContaining({ id: 'b' }),
-        expect.objectContaining({ id: 'c' }),
-      ],
-      number: 2,
-    });
+  it('takes the one filmed last of two videos of one send, whichever was tapped first', () => {
+    const older = send('older', { recordedAt: 1 });
+    const newer = send('newer', { recordedAt: 2 });
+    const elsewhere = send('c', { climbUuid: 'other', recordedAt: 0 });
+    for (const pair of [
+      [older, newer],
+      [newer, older],
+    ]) {
+      const { sends, isNewestOnly } = sendsToPost([...pair, elsewhere, attempt('d')], isPostable);
+      expect([sends.map(({ id }) => id), isNewestOnly]).toEqual([['newer', 'c'], true]);
+    }
+  });
+  it('takes all of them when each has its own climb', () => {
+    const { sends, isNewestOnly } = sendsToPost([send('a'), send('c', { climbUuid: 'other' })], isPostable);
+    expect([sends.length, isNewestOnly]).toEqual([2, false]);
   });
   it('is not there without a send to post', () =>
-    expect(sendsToPost([attempt('a'), send('b', { postId: 'post' })], isPostable).number).toBe(0));
+    expect(sendsToPost([attempt('a'), send('b', { postId: 'post' })], isPostable).sends).toEqual([]));
   it('explains what it leaves out, but only next to a send', () => {
     const mixed = [send('a'), send('b', { postId: 'post' }), attempt('c')];
     expect(leftOut(mixed, all.isPosted)).toEqual({ attempts: 1, posted: 1 });

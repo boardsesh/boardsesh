@@ -24,6 +24,15 @@ it('puts the videos under the day they were filmed on, in the order they came', 
   expect(attemptOf(days[0].videos[0])).toBe(late);
 });
 
+it('gives the same row for the same clip, so a next page draws none of them again', () => {
+  const clip = saved('clip', { local: true });
+  const rowOf = (posted = none, clips = [clip]) => videoDays(clips, posted, 'en-US')[0].videos[0];
+  const before = rowOf();
+  expect(rowOf(none, [clip, saved('next')])).toBe(before);
+  expect(rowOf(new Set(['clip']))).not.toBe(before);
+  expect(rowOf(none, [{ ...clip }])).not.toBe(before);
+});
+
 it('says at most one thing about a video: that it is posted, or why it does not play', () => {
   const stateOf = (over: Parameters<typeof saved>[1], posted = none) =>
     videoDays([saved('clip', over)], posted, 'en-US')[0].videos[0].state;

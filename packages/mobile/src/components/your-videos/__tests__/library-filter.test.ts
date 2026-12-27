@@ -9,6 +9,7 @@ import {
   filterQuery,
   fitsFilter,
   isFilterShown,
+  startingFilter,
 } from '../library-filter';
 
 const t = ((key: string, fields?: { angle?: number }) =>
@@ -22,11 +23,20 @@ describe('whether there is a filter', () => {
     expect(isFilterShown({ count: 2, angles: [40, 45] })).toBe(true);
     expect(isFilterShown({ count: 0, angles: [] })).toBe(false);
   });
+  it('is always there after a log, unless its climb has nothing at all', () => {
+    expect(isFilterShown({ count: 1, angles: [40] }, startingFilter(project), true)).toBe(true);
+    expect(isFilterShown({ count: 1, angles: [40] }, EVERYTHING, true)).toBe(true);
+    expect(isFilterShown({ count: 0, angles: [] }, startingFilter(project), true)).toBe(false);
+  });
+  it('starts with the log they came from, and with everything without one', () => {
+    expect(startingFilter(project)).toEqual({ ...EVERYTHING, isThisLog: true });
+    expect(startingFilter({ ...project, tickUuid: null })).toEqual(EVERYTHING);
+    expect(startingFilter(null)).toEqual(EVERYTHING);
+  });
   it('never takes away one that is on, or nobody could turn it off', () => {
     const extent = { count: 1, angles: [40] };
     expect(isFilterShown(extent, { ...EVERYTHING, show: 'sends' })).toBe(true);
     expect(isFilterShown(extent, { ...EVERYTHING, angle: 40 })).toBe(true);
-    expect(isFilterShown(extent, { ...EVERYTHING, isThisLog: true })).toBe(true);
   });
 });
 

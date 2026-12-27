@@ -16,7 +16,7 @@ export type VideoRowProps = {
   hasClimb: boolean;
   /** Null while nothing is being selected. */
   isSelected: boolean | null;
-  /** Both keep their identity, so a row only draws again for its own video. */
+  /** Both keep their identity, as `video` does while its clip is the same, so a row only draws again for its own. */
   stillOf: (video: SortedVideo) => ReactElement | null;
   gradeOf: (video: SortedVideo) => ReactElement | null;
   onOpen: (id: string) => void;
@@ -36,14 +36,18 @@ export const VideoRow = memo(function VideoRow({
 }: VideoRowProps) {
   const { t } = useTranslation('video');
   const { systemColors, brandColors, selection } = useTheme();
-  const { id, climb, isMirror, outcome, when, seconds, state } = video;
+  const { id, climb, isMirror, outcome, when, seconds, state, canFind } = video;
   const isSend = outcome === 'send';
   const isSelecting = isSelected !== null;
   const went = isSend ? t('bulk.ascent') : t('bulk.attempt');
   const angle = climb.angle === null ? null : t('compare.angle', { angle: climb.angle });
   const words = (parts: readonly (string | false | null | undefined)[]) => parts.filter(Boolean).join(' · ');
   const onWall = [went, angle, isMirror && t('attempts.mirror')];
-  const where = { posted: null, missing: t('attempts.missing'), cloud: t('attempts.cloud') };
+  const where = {
+    posted: null,
+    missing: canFind && !isSelecting ? t('yours.canFind') : t('attempts.missing'),
+    cloud: t('attempts.cloud'),
+  };
   const length = [formatClock(seconds), state && where[state]];
   const title = hasClimb ? climb.name : words(onWall);
   const line = hasClimb ? words([...onWall, ...length]) : words([when, ...length]);
@@ -60,17 +64,20 @@ export const VideoRow = memo(function VideoRow({
       artSize="regular"
       title={title}
       status={hasClimb ? (gradeOf(video) ?? undefined) : undefined}
+      keepsStatusOnLine
       subtitle={
         <View style={styles.line}>
-          <Icon
-            name={isSend ? ASCENT_STATUS_ICON.send : ASCENT_STATUS_ICON.attempt}
-            size={15}
-            weight="semibold"
-            color={isSend ? brandColors.success : systemColors.secondaryLabel}
-          />
-          <Text variant="subheadline" numeric color={systemColors.secondaryLabel} style={styles.words}>
-            {line}
-          </Text>
+          <View style={styles.went}>
+            <Icon
+              name={isSend ? ASCENT_STATUS_ICON.send : ASCENT_STATUS_ICON.attempt}
+              size={15}
+              weight="semibold"
+              color={isSend ? brandColors.success : systemColors.secondaryLabel}
+            />
+            <Text variant="subheadline" numeric color={systemColors.secondaryLabel} style={styles.words}>
+              {line}
+            </Text>
+          </View>
           {state === 'posted' ? <StatusPill label={t('attempts.shared')} /> : null}
         </View>
       }
@@ -87,5 +94,7 @@ export const VideoRow = memo(function VideoRow({
 const styles = StyleSheet.create({
   still: { width: 44, height: 56 },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 2 },
+  /** Only the pill goes to a line of its own. The glyph stays with its words. */
+  went: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%', flexShrink: 1 },
   words: { flexShrink: 1 },
 });

@@ -29,7 +29,7 @@ export function yourVideos(t: TFunction<'video'>, locale: string) {
     when: Date,
     seconds: number,
     state: SortedVideo['state'] = null,
-  ): SortedVideo => ({ id, climb: of, outcome, when: time(when), seconds, state });
+  ): SortedVideo => ({ id, climb: of, outcome, when: time(when), seconds, state, canFind: state === 'missing' });
 
   const tuesday = at(11, 17, 21, 37);
   const saturday = at(10, 3, 17, 52);
@@ -51,6 +51,7 @@ export function yourVideos(t: TFunction<'video'>, locale: string) {
         sorted('posted', NO_FIFTEEN, 'send', saturday, 31, 'posted'),
         sorted('older', LONG_NAME, 'try', at(10, 3, 17, 12), 18),
         sorted('oldest', NO_FIFTEEN, 'try', at(10, 3, 16, 48), 12),
+        sorted('send-2', LEFT_HAND_FIRST, 'send', at(10, 3, 16, 20), 22),
       ],
     },
   ];

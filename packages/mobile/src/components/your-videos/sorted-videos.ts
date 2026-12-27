@@ -17,7 +17,15 @@ function stateOf(clip: Attempt, isPosted: boolean): SortedVideo['state'] {
   return clip.cloud && !clip.link ? 'cloud' : 'missing';
 }
 
+type Drawn = { isPosted: boolean; locale: string; video: SortedVideo };
+/** The same clip gives the same row, so the rows on the screen don't draw again when the next page comes in. */
+const drawn = new WeakMap<Attempt, Drawn>();
+
 function sortedVideo(clip: Attempt, isPosted: boolean, locale: string): SortedVideo {
+  const before = drawn.get(clip);
+  if (before && before.isPosted === isPosted && before.locale === locale) {
+    return before.video;
+  }
   const { id, boardName, climbName, angle, isMirror, outcome, startMs, endMs, recordedAt } = clip;
   const video: SortedVideo = {
     id,
@@ -27,8 +35,10 @@ function sortedVideo(clip: Attempt, isPosted: boolean, locale: string): SortedVi
     when: getCachedDateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(recordedAt),
     seconds: (endMs - startMs) / 1000,
     state: stateOf(clip, isPosted),
+    canFind: clip.link !== undefined,
   };
   sources.set(video, clip);
+  drawn.set(clip, { isPosted, locale, video });
   return video;
 }
 

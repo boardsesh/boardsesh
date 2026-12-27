@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { deviceOnly, type Attempt } from '../../lib/attempts/types';
 
 /** In the order of the menu. A line goes between the groups. */
@@ -75,10 +76,18 @@ export const hasCopy = ({ isKept }: Attempt) => !!isKept;
 export const startsGroup = (action: SelectionAction, before: SelectionAction | undefined) =>
   before !== undefined && GROUPS[action] !== GROUPS[before];
 
-/** One climb has one video, so two of the same send are one post. */
+/** One climb has one video, so of two videos of the same climb the one filmed last goes up. */
 export function sendsToPost(clips: readonly Attempt[], isPostable: (clip: Attempt) => boolean) {
-  const sends = clips.filter(isPostable);
-  return { sends, number: new Set(sends.map(climbKey)).size };
+  const postable = clips.filter(isPostable);
+  const newest = new Map<string, Attempt>();
+  for (const clip of postable) {
+    const before = newest.get(climbKey(clip));
+    if (!before || clip.recordedAt > before.recordedAt) {
+      newest.set(climbKey(clip), clip);
+    }
+  }
+  const sends = [...newest.values()];
+  return { sends, isNewestOnly: sends.length < postable.length };
 }
 
 /** Why Post doesn't count all of them. Nothing to explain while there is no send among them. */
@@ -87,4 +96,18 @@ export function leftOut(clips: readonly Attempt[], isPosted: (clip: Attempt) => 
   return sends.length === 0
     ? { attempts: 0, posted: 0 }
     : { attempts: clips.length - sends.length, posted: sends.filter(isPosted).length };
+}
+
+/** The line under "N selected": what Post does not do with all of them. */
+export function selectionNote(
+  t: TFunction<'video'>,
+  { attempts, posted }: ReturnType<typeof leftOut>,
+  isNewestOnly: boolean,
+): string | undefined {
+  const parts = [
+    attempts > 0 && t('yours.staysPrivate', { count: attempts }),
+    posted > 0 && t('yours.isPosted', { count: posted }),
+    isNewestOnly && t('yours.newest'),
+  ];
+  return parts.filter(Boolean).join(' · ') || undefined;
 }
