@@ -100,6 +100,13 @@ import Vision
     }
 
     static func main() async throws {
+        guard let memory = FinishMemory.read(), let current = memory["currentBytes"] else {
+            fatalError("Expected the running test process to report its memory footprint")
+        }
+        precondition(current.isFinite && current > 0)
+        if let lifetime = memory["lifetimePeakBytes"] {
+            precondition(lifetime.isFinite && lifetime >= current)
+        }
         try orientations()
         try await cooling()
         try reviewPasses()

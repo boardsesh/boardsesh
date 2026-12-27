@@ -10,6 +10,7 @@ import {
 } from '../../../modules/video-intake/src/library';
 import { withEndingReservation } from '../attempts/read-ending';
 import { openingTrim, reviewEnding } from '../attempts/review-groups';
+import { watchFinishMemory } from './finish-memory';
 import type { FinishGroup, FinishMeasurement, FinishSample } from './finish-summary';
 
 const holder = 'finish-timings';
@@ -196,6 +197,7 @@ export async function measureFinishes(
   let skipped = requested - videos.length;
   let status: FinishMeasurement['status'] = 'complete';
   let stayedUnplugged = true;
+  let monitor: ReturnType<typeof watchFinishMemory>;
   let listener: { remove(): void } | undefined;
   try {
     listener = Battery.addBatteryStateListener(({ batteryState }) => {
@@ -208,6 +210,10 @@ export async function measureFinishes(
   }
   try {
     const before = await unpluggedLevel();
+    const readMemory = attemptStorage?.readFinishMemory?.bind(attemptStorage);
+    if (readMemory) {
+      monitor = watchFinishMemory(signal, readMemory);
+    }
     const start = performance.now();
     for (const video of videos) {
       if (signal.aborted || !videoLibrary) {
@@ -230,11 +236,22 @@ export async function measureFinishes(
       onProgress(samples.length + skipped);
     }
     const elapsedMs = performance.now() - start;
+    const memory = monitor?.finish();
     const after = await unpluggedLevel();
     const batteryDrop =
       stayedUnplugged && before !== undefined && after !== undefined ? Math.round((before - after) * 100) : undefined;
-    return { group, requested, skipped, samples, elapsedMs, status: signal.aborted ? 'stopped' : status, batteryDrop };
+    return {
+      group,
+      requested,
+      skipped,
+      samples,
+      elapsedMs,
+      status: signal.aborted ? 'stopped' : status,
+      batteryDrop,
+      memory,
+    };
   } finally {
+    monitor?.stop();
     listener?.remove();
   }
 }

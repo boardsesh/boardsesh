@@ -30,6 +30,8 @@ export type EndingReading = {
  * Rejects with a fixed code, never a provider exception or a path.
  */
 export interface AttemptStorage {
+  /** Opt-in iOS test only. The peak covers this app process since launch. */
+  readFinishMemory?(): { currentBytes: number; lifetimePeakBytes?: number } | null;
   endingNeedsCooling?(): boolean;
   /** Optional iOS-only local review, available with the model in the native build. */
   reserveEnding?(): string;

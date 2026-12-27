@@ -10,6 +10,8 @@ public final class AttemptStorageModule: Module {
     public func definition() -> ModuleDefinition {
         Name("BoardseshAttemptStorage")
 
+        Function("readFinishMemory") { FinishMemory.read() }
+
         // Give the review a chance to pause before opening another asset in Photos.
         Function("endingNeedsCooling") { ProcessInfo.processInfo.thermalState == .critical }
         Function("reserveEnding") { self.scanner.reserve() }

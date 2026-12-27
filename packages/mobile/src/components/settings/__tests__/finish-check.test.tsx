@@ -92,6 +92,7 @@ const result = {
   requested: 2,
   samples: [sample, sample],
   elapsedMs: 1050,
+  memory: { startBytes: 104857600, endBytes: 104857600, highestSampleBytes: 125829120, readings: 6 },
   skipped: 0,
   status: 'complete',
 };
@@ -157,6 +158,7 @@ it('runs only the new picks, reverses that selection and copies masked totals so
   expect(copied).toContain('Boardsesh 3.0 (55) · iPhone 13 · iOS 18');
   expect(copied).toContain('Picker order');
   expect(copied).toContain('Reverse order');
+  expect(copied.match(/App memory \(MiB\) · start 100.0 · highest of 6 samples 120.0 · end 100.0/g)).toHaveLength(2);
   expect(copied).not.toMatch(/ph:|IMG|account-one/);
   expect(screen.getByTestId('masked').textContent).toContain(copied);
   tap('Back to video links');

@@ -232,7 +232,9 @@ Undated videos sort last and have no automatic climb suggestion. They use the im
 
 Photos opening time and native scan time are measured separately. Elapsed time includes version checks. A completed call can still mean an unreadable recording. Skips include missing, changed or incompatible assets. A multiple-person flag covers the ending only and cannot identify climbers or count turns. The report gives review priorities before matching, not confirmed outcomes or trim accuracy.
 
-Battery change covers the whole phone and appears only for uninterrupted, fully measured batches with valid unplugged readings. The first and last ten calls are compared only for clean runs with at least 20 clips and similar sorted lengths. Format, content and caching can still affect timing. Use a device profiler for peak memory.
+Battery change covers the whole phone and appears only for uninterrupted, fully measured batches with valid unplugged readings. The first and last ten calls are compared only for clean runs with at least 20 clips and similar sorted lengths. Format, content and caching can still affect timing.
+
+On compatible builds, **App memory (MiB)** shows the physical footprint of the whole app at the start and end of a complete run without skips, plus its highest sample. The test requests a sample every quarter second during the timed loop. A busy phone may delay readings or miss brief spikes. **New process peak** appears only when the operating system reports a higher lifetime peak during this run. A reverse run starts fresh and never inherits an earlier peak. For a detailed breakdown or a peak below a previous high, use a device profiler.
 
 ### Bulk import handset checks
 

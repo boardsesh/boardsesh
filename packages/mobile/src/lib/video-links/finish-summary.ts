@@ -1,3 +1,5 @@
+import { describeFinishMemory, type FinishMemory } from './finish-memory';
+
 export type FinishSample = {
   durationMs: number;
   scanMs: number;
@@ -20,6 +22,7 @@ export type FinishMeasurement = {
   status: 'complete' | 'stopped' | 'cooling' | 'interrupted';
   /** Starting level minus final level, in percentage points, only while unplugged. */
   batteryDrop?: number;
+  memory?: FinishMemory;
 };
 
 const validTime = (ms: number) => Number.isFinite(ms) && ms >= 0;
@@ -101,6 +104,7 @@ export function summarizeFinishes(measurement: FinishMeasurement): string {
       : `${calls} · remaining counts unavailable`,
     validTime(elapsedMs) ? `Elapsed ${decimal(elapsedMs / 1000)} s` : undefined,
     clean && completed > 0 ? batteryChange(batteryDrop) : undefined,
+    clean && completed > 0 ? describeFinishMemory(measurement.memory) : undefined,
   ];
   if (completed) {
     const lengths = samples.map(({ durationMs }) => durationMs);
