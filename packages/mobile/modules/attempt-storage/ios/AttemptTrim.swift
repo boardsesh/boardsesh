@@ -193,20 +193,33 @@ nonisolated enum AttemptTrim {
   // Bending over the phone or walking back into view can look like a much
   // larger drop than a fall low on the wall. Revisit unscored replays
   // after all cut decisions. A request for confirmation stays in place.
-  static func checkReplay(_ proposal: [String: Double], ending: [PoseFrame]) -> [String: Double] {
+  static func checkReplay(
+    _ proposal: [String: Double], ending: [PoseFrame], duration: Double, lead: [PoseFrame]? = nil
+  ) -> [String: Double] {
     guard let anchor = proposal["anchorMs"], anchor.isFinite,
       proposal.count == 1 || (proposal.count == 2 && proposal["matchReview"] == 0),
       ending.allSatisfy({ $0.people <= 1 }) else { return proposal }
     let release = anchor / 1000
     let reaches = ending.compactMap(Reach.init)
-    // Protect reaches leading into or during the apparent fall. After it,
-    // ignore only a brief one-handed gesture, such as reaching for the phone.
+    // A crouch into a sit start can win the drop search before either hand
+    // goes up. Leave more than one sample between that drop and the first reach.
+    guard let firstReachTime = reaches.first?.time else { return proposal }
+    let setup = firstReachTime > release + 0.2
+    // A first landing can straddle the start of the dense scan. Only move
+    // forward with complete coverage and no reaching in the sparse prefix.
+    if setup {
+      let prefix = lead ?? []
+      guard observations(lead: prefix, ending: ending, duration: duration) != nil,
+        !prefix.contains(where: { Reach($0) != nil }) else { return proposal }
+    }
+    // Otherwise protect reaches around the apparent fall. Ignore only a
+    // brief one-handed gesture afterwards, such as reaching for the phone.
     let recent = reaches.filter { $0.time >= release - 1.6 }
-    if let first = recent.first, let last = recent.last {
+    if !setup, let first = recent.first, let last = recent.last {
       guard first.time > release + 0.8, last.time - first.time < 0.25,
         !recent.contains(where: \.paired) else { return proposal }
     }
-    guard let highest = reaches.lazy.filter({ $0.time < release - 1.6 }).map(\.hip).min() else {
+    guard let highest = reaches.lazy.filter({ setup || $0.time < release - 1.6 }).map(\.hip).min() else {
       return proposal
     }
 
@@ -228,8 +241,9 @@ nonisolated enum AttemptTrim {
       if firstDrop == nil { firstDrop = frame.t }
       if drop == nil, prior.paired, reach.paired, reach.hip <= highest + 0.04 { drop = frame.t }
     }
-    guard let drop, let start = pullOn(reaches.filter { $0.time <= drop }, release: drop),
-      visibleThroughout(ending, from: start.time, until: drop) else { return proposal }
+    guard let drop, let start = pullOn(reaches.filter { $0.time <= drop }, release: drop, replay: true),
+      visibleThroughout(ending, from: setup ? release : start.time, until: drop) else { return proposal }
+    if setup, firstReach(in: reaches.filter { $0.time > drop + 1.6 }) != nil { return proposal }
     var replay = proposal
     replay["anchorMs"] = (drop * 1000).rounded()
     return replay
@@ -245,13 +259,14 @@ nonisolated enum AttemptTrim {
         let elapsed = frame.t - start.t
         guard elapsed <= 0.8, frame.t - previous <= 0.2, frame.people == 1 else { break }
         previous = frame.t
-        guard elapsed >= 0.30, let low = height(frame.torso), low >= hip + 0.055,
-          let palm = hand(frame), palm >= raised + 0.12, palm >= low - 0.08 else {
+        guard elapsed >= 0.30, let low = height(frame.torso), low >= hip + 0.04,
+          let palm = hand(frame), palm >= raised + 0.12 else {
           lowered = false
           continue
         }
         // Confirm the same hand and the hips in two consecutive observations.
-        if lowered { return true }
+        // The hand may still be overhead in the first, but must finish low.
+        if lowered, palm >= low - 0.10 { return true }
         lowered = true
       }
       return false
@@ -410,7 +425,7 @@ nonisolated enum AttemptTrim {
     }
   }
 
-  private static func pullOn(_ reaches: [Reach], release: Double) -> Reach? {
+  private static func pullOn(_ reaches: [Reach], release: Double, replay: Bool = false) -> Reach? {
     guard let last = reaches.last, release - last.time < 1.25,
       let index = firstReach(in: reaches) else { return nil }
     let start = reaches[index]
@@ -420,12 +435,25 @@ nonisolated enum AttemptTrim {
     // two separate attempts, so never jump to a later start to rescue the edit.
     var previous = start
     var highest = start.hip
+    var lowest: Double?
+    var rise = 0.0
     for reach in reaches[index...] {
       guard reach.time - previous.time <= 2.1, reach.hip <= highest + 0.16 else { return nil }
+      // Require both the crouch and the subsequent rise in consecutive
+      // observations. A single misplaced hip can mimic either movement.
+      if replay, (0.05...0.2).contains(reach.time - previous.time) {
+        if previous.paired && reach.paired {
+          lowest = max(lowest ?? 0, min(previous.hip, reach.hip))
+        }
+        if let lowest { rise = max(rise, lowest - max(previous.hip, reach.hip)) }
+      }
       highest = min(highest, reach.hip)
       previous = reach
     }
-    guard start.hip - highest >= 0.10 else { return nil }
+    // A long low traverse can start with a reach before the climber sits.
+    // Count the rise from that crouch for replay only. Keep trim limits fixed.
+    let lowClimb = replay && release - start.time >= 5 && rise >= 0.055
+    guard lowClimb || start.hip - highest >= 0.10 else { return nil }
     return start
   }
 
