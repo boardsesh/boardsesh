@@ -137,7 +137,63 @@ enum WideFinishTests {
         precondition(action(pause + [crowd]) == .none)
     }
 
+    private static func obscuredWrist() throws {
+        let clear = (0..<80).map { frame(Double($0) / 8) }
+        func glimpse(_ times: Set<Double>, variant: String = "") -> [PoseFrame] {
+            clear.map { sample in
+                let time = sample.t
+                guard time >= 6.5 else { return sample }
+                let paired = times.contains(time)
+                let conflict = time == 7.5 || time == 7.75
+                if !paired && ((variant == "alternating" && Int(time * 8).isMultiple(of: 2))
+                    || (variant == "earlier swap" && time == 7)) {
+                    return PoseFrame(t: time, people: 1, left: nil, right: sample.right,
+                                     torso: sample.torso, rightWrist: sample.rightWrist)
+                }
+                if variant == "lost body" && conflict { return frame(time, visible: false) }
+                let offset = variant == "drift" && conflict ? 0.08 : 0
+                let left = [0.45 + offset, 0.2, 1.0]
+                let right = variant == "lower hand" && conflict ? [0.55, 0.34, 1.0] : nil
+                let other = variant == "same wrist" ? sample.leftWrist : sample.rightWrist
+                return PoseFrame(t: time, people: 1, left: left, right: paired ? sample.right : right,
+                                 torso: sample.torso, leftWrist: sample.leftWrist, rightWrist: paired ? other : nil)
+            }
+        }
+        // One even and one odd frame, so the alternating views below have
+        // both confirmations but neither can cover the entire pause.
+        let times: Set<Double> = [7.25, 7.625]
+        let partial = glimpse(times)
+        func agrees(_ first: [PoseFrame], _ second: [PoseFrame]) -> Bool {
+            WideFinish.supports(first, second, aspect: 0.75, first: preview(), second: preview())
+        }
+        precondition(agrees(clear, partial) && agrees(partial, clear))
+        precondition(!agrees(partial, partial))
+        precondition(!agrees(clear, glimpse([7.875])))
+        precondition(!agrees(clear, glimpse([7.125, 7.375])))
+        precondition(agrees(clear, glimpse(times, variant: "earlier swap")))
+        for variant in ["lost body", "drift", "lower hand", "same wrist", "alternating"] {
+            precondition(!agrees(clear, glimpse(times, variant: variant)), variant)
+        }
+        // Neither view shows a continuous match even though their union does.
+        let alternating = clear.enumerated().map { index, sample in
+            index.isMultiple(of: 2) ? partial[index] : sample
+        }
+        let complement = clear.enumerated().map { index, sample in
+            index.isMultiple(of: 2) ? sample : partial[index]
+        }
+        precondition(!agrees(alternating, complement))
+
+        var reads: [Bool] = []
+        let result = try AttemptEnding.reviewPasses(pairedSupport: { _, _ in agrees(clear, partial) }) { flip in
+            reads.append(flip)
+            return preview()
+        }
+        precondition(reads == [false, true])
+        precondition(result == ["anchorMs": 8000, "rank": 0.65, "mirrorSupport": 1])
+    }
+
     static func run() throws {
+        try obscuredWrist()
         try highPause()
         try matchedWrists()
         try pauseBeforeMiss()

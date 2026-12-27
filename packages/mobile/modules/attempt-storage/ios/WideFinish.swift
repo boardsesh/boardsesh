@@ -18,6 +18,32 @@ nonisolated enum WideFinish {
     }
   }
 
+  // Only the corroborating view of a wide shot may lose sight of a hand.
+  // Never substitute a missing joint from the other view or another frame.
+  private struct Sight {
+    let left: Point?
+    let right: Point?
+    let hip: Point
+
+    init?(_ frame: PoseFrame, aspect: Double, high: Double) {
+      guard frame.people == 1, let hip = Point(frame.torso, aspect: aspect) else { return nil }
+      left = Point(frame.left, aspect: aspect) ?? Point(frame.leftWrist, aspect: aspect)
+      right = Point(frame.right, aspect: aspect) ?? Point(frame.rightWrist, aspect: aspect)
+      guard left != nil || right != nil else { return nil }
+      let lower = max(left?.y ?? 0, right?.y ?? 0)
+      guard lower - high <= 0.055, hip.y - lower > 0.09 else { return nil }
+      self.hip = hip
+    }
+
+    func consistent(with other: Sight) -> Bool {
+      // Reject alternating single hands. Keep one side visible throughout.
+      guard (left != nil && other.left != nil) || (right != nil && other.right != nil) else { return false }
+      if let left, let next = other.left, left.distance(to: next) > 0.04 { return false }
+      if let right, let next = other.right, right.distance(to: next) > 0.04 { return false }
+      return true
+    }
+  }
+
   struct Hands {
     private let left: Point
     private let right: Point
@@ -30,15 +56,11 @@ nonisolated enum WideFinish {
     }
 
     init?(_ frame: PoseFrame, aspect: Double, high: Double) {
-      guard frame.people == 1, let hip = Point(frame.torso, aspect: aspect),
-        let left = Point(frame.left, aspect: aspect) ?? Point(frame.leftWrist, aspect: aspect),
-        let right = Point(frame.right, aspect: aspect) ?? Point(frame.rightWrist, aspect: aspect)
-      else { return nil }
-      let lower = max(left.y, right.y)
-      guard lower - high <= 0.055, hip.y - lower > 0.09 else { return nil }
+      guard let sight = Sight(frame, aspect: aspect, high: high),
+        let left = sight.left, let right = sight.right else { return nil }
       self.left = left
       self.right = right
-      self.hip = hip
+      hip = sight.hip
     }
 
     func near(_ other: Hands) -> Bool {
@@ -134,6 +156,12 @@ nonisolated enum WideFinish {
     let separate: Bool
   }
 
+  private static func separateWrists(_ frame: PoseFrame, aspect: Double, reach: Double) -> Bool {
+    guard let left = Point(frame.leftWrist, aspect: aspect),
+      let right = Point(frame.rightWrist, aspect: aspect) else { return false }
+    return left.distance(to: right) >= 0.05 * reach
+  }
+
   // Short climbs may start too high to see a full rise. Look instead for a
   // steady match, rejecting a single visible arm that Vision counted twice.
   static func matchTimes(
@@ -156,13 +184,7 @@ nonisolated enum WideFinish {
       if let moved = steady.lastIndex(where: { !$0.hands.near(hands) }) {
         steady.removeFirst(moved + 1)
       }
-      let separate: Bool
-      if let left = Point(frame.leftWrist, aspect: aspect),
-        let right = Point(frame.rightWrist, aspect: aspect) {
-        separate = left.distance(to: right) >= 0.05 * size.reach
-      } else {
-        separate = false
-      }
+      let separate = separateWrists(frame, aspect: aspect, reach: size.reach)
       if let first = steady.first, frame.t - first.time >= 0.4, frame.t >= release - 0.25,
         separate, steady.last?.separate == true {
         times.insert(frame.t)
@@ -187,6 +209,47 @@ nonisolated enum WideFinish {
     let time: Double
     let original: Hands
     let reflected: Hands
+  }
+
+  private struct PartialHold {
+    let time: Double
+    let clear: Hands
+    let other: Sight
+    let confirmed: Bool
+  }
+
+  private struct View {
+    let frames: [PoseFrame]
+    let high: Double
+    let reach: Double
+  }
+
+  // One fixed view must see the whole hold. In the other, require at least
+  // one hand throughout and reject any visible hand that moves or drops.
+  private static func corroborates(
+    clear: View, other: View, aspect: Double, interval: ClosedRange<Double>, release: Double
+  ) -> Bool {
+    var steady: [PartialHold] = []
+    for (frame, alternate) in zip(clear.frames, other.frames) where interval.contains(frame.t) {
+      guard let hands = Hands(frame, aspect: aspect, high: clear.high),
+        let sight = Sight(alternate, aspect: aspect, high: other.high) else {
+        steady.removeAll(keepingCapacity: true)
+        continue
+      }
+      if let last = steady.last, frame.t - last.time > 0.2 {
+        steady.removeAll(keepingCapacity: true)
+      }
+      if let moved = steady.lastIndex(where: { !$0.clear.near(hands) || !$0.other.consistent(with: sight) }) {
+        steady.removeFirst(moved + 1)
+      }
+      let confirmed = separateWrists(frame, aspect: aspect, reach: clear.reach)
+        && separateWrists(alternate, aspect: aspect, reach: other.reach)
+      steady.append(PartialHold(time: frame.t, clear: hands, other: sight, confirmed: confirmed))
+      guard let first = steady.first, frame.t - first.time >= 0.4, frame.t >= release - 0.25 else { continue }
+      let seen = steady.filter { $0.confirmed }
+      if seen.count >= 2, let last = seen.last, last.time >= release - 0.5 { return true }
+    }
+    return false
   }
 
   static func supports(
@@ -228,6 +291,13 @@ nonisolated enum WideFinish {
       if let earliest = steady.first, frame.t - earliest.time >= 0.4,
         frame.t >= max(a, b) - 0.25 { return true }
     }
-    return false
+    // An obscured hand warrants a stricter height check against the final
+    // move. Both views must resolve distinct wrists on the same two frames.
+    guard let peak = Hands.recentHigh(original, release: a, high: high),
+      let otherPeak = Hands.recentHigh(reflected, release: b, high: mirroredHigh) else { return false }
+    let front = View(frames: original, high: peak, reach: direct.reach)
+    let flipped = View(frames: reflected, high: otherPeak, reach: mirror.reach)
+    return corroborates(clear: front, other: flipped, aspect: aspect, interval: start...stop, release: max(a, b))
+      || corroborates(clear: flipped, other: front, aspect: aspect, interval: start...stop, release: max(a, b))
   }
 }
