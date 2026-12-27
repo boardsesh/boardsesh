@@ -203,6 +203,17 @@ Without a next log either, the picker offers the log closest to the recording, u
 
 Undated videos sort last and have no automatic climb suggestion. They use the import date in the existing library after confirmation. The phone's metadata can reflect a re-export or an incorrect clock. Check the suggested times before saving. Climb matching uses timestamps without reading or uploading frames. It leaves the full tick history available for subsequent matches.
 
+### Timing finish checks on a tester iPhone
+
+1. Open **Settings → Developer → Video links → Time finish checks** on an iPhone with the native Photos scanner. Use **Pick videos for this test**. If Photos asks for permission, grant access and then pick the actual test batch. The test never reuses or saves the Video links list.
+2. Start with ten local clips. Use **Mixed or unknown** for a general timing run. To check ranking on new footage, run known sends and known attempts separately. **All sends** or **All attempts** labels the whole batch for the report. The scanner never sees this label, the logbook or board history.
+3. For sustained performance, unplug the phone and pick up to 50 similar-length videos. Leave the screen open. **Stop** or leaving the foreground interrupts the run. If the phone needs to cool, wait before restarting. After a complete run, let it cool and use **Run in reverse order** on the same selection.
+4. **Copy test totals** copies the displayed counts, timings, phone model and software versions to the clipboard. Copy before replacing the selection or leaving the screen. The test does not upload anything, request iCloud downloads, import videos, create ticks or submit posts.
+
+Photos opening time and native scan time are measured separately. Elapsed time includes version checks. A completed call can still mean an unreadable recording. Skips include missing, changed or incompatible assets. A multiple-person flag covers the ending only and cannot identify climbers or count turns. The report gives review priorities before matching, not confirmed outcomes or trim accuracy.
+
+Battery change covers the whole phone and appears only for uninterrupted, fully measured batches with valid unplugged readings. The first and last ten calls are compared only for clean runs with at least 20 clips and similar sorted lengths. Format, content and caching can still affect timing. Use a device profiler for peak memory.
+
 ### Bulk import handset checks
 
 1. Select a mix of old MOV and MP4 recordings, an iCloud placeholder and a clip with no timestamp. Check offline retry, ordering, rotation and time zone changes.
