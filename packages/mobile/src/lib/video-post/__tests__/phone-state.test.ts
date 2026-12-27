@@ -9,6 +9,15 @@ const phone = vi.hoisted(() => ({
   offline: false,
   /** What the library knows before anybody asks. It tells that while it is still subscribing. */
   known: null as Network | null,
+  keptRunning: false,
+  keptRunningListener: null as (() => void) | null,
+}));
+vi.mock('../../../../modules/background-work/src/index', () => ({
+  isRunning: () => phone.keptRunning,
+  onRunningChange: (listener: () => void) => {
+    phone.keptRunningListener = listener;
+    return () => (phone.keptRunningListener = null);
+  },
 }));
 vi.mock('@react-native-community/netinfo', () => ({
   default: {
@@ -46,6 +55,7 @@ beforeEach(() => {
   phone.appState = 'active';
   phone.offline = false;
   phone.known = null;
+  phone.keptRunning = false;
 });
 /** The listener hears nothing before the one who subscribed has the way to stop. */
 const subscribed = () => Promise.resolve();
@@ -60,7 +70,7 @@ describe('watchPhone', () => {
     expect(heard).not.toHaveBeenCalled();
     phone.network?.(wifi);
     phone.network?.({ ...wifi });
-    expect(heard.mock.calls).toEqual([[{ online: true, metered: false, front: true }]]);
+    expect(heard.mock.calls).toEqual([[{ online: true, metered: false, front: true, keptRunning: false }]]);
 
     phone.appState = 'inactive';
     phone.app?.();
@@ -69,9 +79,26 @@ describe('watchPhone', () => {
     phone.app?.();
     phone.offline = true;
     phone.connectivity?.();
-    expect(heard).toHaveBeenLastCalledWith({ online: false, metered: false, front: false });
+    expect(heard).toHaveBeenLastCalledWith({ online: false, metered: false, front: false, keptRunning: false });
     stop();
-    expect([phone.network, phone.app, phone.connectivity]).toEqual([null, null, null]);
+    expect([phone.network, phone.app, phone.connectivity, phone.keptRunningListener]).toEqual([null, null, null, null]);
+  });
+
+  it('tells when the system starts and stops keeping the app running', async () => {
+    const heard = vi.fn();
+    watchPhone(heard);
+    await subscribed();
+    phone.network?.(wifi);
+    phone.appState = 'background';
+    phone.app?.();
+    phone.keptRunning = true;
+    phone.keptRunningListener?.();
+    phone.keptRunningListener?.();
+    expect(heard).toHaveBeenCalledTimes(3);
+    expect(heard).toHaveBeenLastCalledWith({ online: true, metered: false, front: false, keptRunning: true });
+    phone.keptRunning = false;
+    phone.keptRunningListener?.();
+    expect(heard).toHaveBeenLastCalledWith(expect.objectContaining({ keptRunning: false }));
   });
 
   it.each<[string, Network, boolean]>([

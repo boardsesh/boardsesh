@@ -334,7 +334,8 @@
     "captionCopied": "Caption copied",
     "captionNote": "Instagram starts with a blank caption. Once your video is open there, come back, tap Copy caption, then paste it in Instagram.",
     "captionNoteAndroid": "Instagram starts with a blank caption. We copy this one when it opens, so you can paste it there.",
-    "preparing": "Making a copy to post. Keep Boardsesh open."
+    "preparing": "Making a copy to post. Keep Boardsesh open.",
+    "preparingAway": "Making a copy to post."
   },
   "link": {
     "title": "Add a reel link",
@@ -1254,7 +1255,11 @@
     "seeWhy": "Tap to see why.",
     "again": "Didn’t go up. Post it again.",
     "onlyYou_one": "Only you can watch your video. Its log isn’t saved yet.",
-    "onlyYou_other": "Only you can watch {{count}} videos. Their logs aren’t saved yet."
+    "onlyYou_other": "Only you can watch {{count}} videos. Their logs aren’t saved yet.",
+    "cardTitle": "Posting to Boardsesh",
+    "cardLine": "{{line}} · {{percent}}%",
+    "noticeUp": "Your video is on {{climbName}}",
+    "noticeFailed": "A video didn’t go up"
   },
   "fromLink": {
     "unavailable": "This video isn’t available",

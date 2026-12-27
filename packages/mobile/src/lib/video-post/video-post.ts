@@ -99,6 +99,11 @@ export type PhoneState = {
   metered: boolean;
   /** The app is on screen. */
   front: boolean;
+  /**
+   * The system keeps the app running in the background for the climber's posts, with its card (iOS 26 and later,
+   * `background-work.ts`). Not on screen, so nobody is there to answer a question.
+   */
+  keptRunning: boolean;
 };
 
 export const MAX_BYTES = 250 * 1024 * 1024;

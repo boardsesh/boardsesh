@@ -334,7 +334,8 @@
     "captionCopied": "Bildunterschrift kopiert",
     "captionNote": "Instagram startet ohne Bildunterschrift. Sobald dein Video dort offen ist, komm zurück, tipp auf „Bildunterschrift kopieren“ und füg sie in Instagram ein.",
     "captionNoteAndroid": "Instagram startet ohne Bildunterschrift. Wir kopieren diese hier beim Öffnen, dann kannst du sie dort einfügen.",
-    "preparing": "Eine Kopie zum Posten wird erstellt. Lass Boardsesh offen."
+    "preparing": "Eine Kopie zum Posten wird erstellt. Lass Boardsesh offen.",
+    "preparingAway": "Eine Kopie zum Posten wird erstellt."
   },
   "link": {
     "title": "Reel-Link hinzufügen",
@@ -1254,7 +1255,11 @@
     "seeWhy": "Tipp drauf, um zu sehen, warum.",
     "again": "Nicht gepostet. Poste es noch mal.",
     "onlyYou_one": "Nur du kannst dein Video sehen. Sein Eintrag ist noch nicht gespeichert.",
-    "onlyYou_other": "Nur du kannst {{count}} Videos sehen. Ihre Einträge sind noch nicht gespeichert."
+    "onlyYou_other": "Nur du kannst {{count}} Videos sehen. Ihre Einträge sind noch nicht gespeichert.",
+    "cardTitle": "Wird auf Boardsesh gepostet",
+    "cardLine": "{{line}} · {{percent}} %",
+    "noticeUp": "Dein Video zu {{climbName}} ist online",
+    "noticeFailed": "Ein Video wurde nicht gepostet"
   },
   "fromLink": {
     "unavailable": "Dieses Video ist nicht verfügbar",

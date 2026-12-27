@@ -168,6 +168,12 @@ export default defineConfig({
         find: /^(.*\/)?modules\/accessibility-ui\/src\/index$/,
         replacement: fileURLToPath(new URL('./test/accessibility-ui-stub.ts', import.meta.url)),
       },
+      // modules/background-work reaches expo-modules-core at import, like accessibility-ui above. The stub is the
+      // module as Android and iOS below 26 see it. background-work-module.test.ts reaches the real file as `…/src`.
+      {
+        find: /^(.*\/)?modules\/background-work\/src\/index$/,
+        replacement: fileURLToPath(new URL('./test/background-work-stub.ts', import.meta.url)),
+      },
       // src/theme/animations.ts has `export type SpringPreset = keyof typeof springs`
       // and `export type TimingPreset = keyof typeof timing`. In CI's Rolldown worker
       // (Node.js 24), Rolldown's static analysis traverses into this file even when

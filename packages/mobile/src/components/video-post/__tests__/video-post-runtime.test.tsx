@@ -35,6 +35,7 @@ vi.mock('../../../hooks/use-keep-awake-while', () => ({
 }));
 vi.mock('../ResumePosts', () => ({ ResumePosts: ({ owner }: { owner: string }) => ` and leftovers of ${owner}` }));
 vi.mock('../PostedToast', () => ({ PostedToast: ({ owner }: { owner: string }) => `toasts for ${owner}` }));
+vi.mock('../KeepPostsRunning', () => ({ KeepPostsRunning: () => null }));
 vi.mock('../../../lib/account-files', () => ({
   clearVideosOfOthers: async (owner: string) => heard.push(`all but ${owner} go`),
 }));

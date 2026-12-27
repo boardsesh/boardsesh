@@ -13,6 +13,7 @@ import { reportHandledError } from '../error-reporting';
 import { releaseClip } from '../temporary-share-image';
 import { whileCutting } from './cutting';
 import { cutAgainWhenBack, type CutterIO } from './cut-again';
+import { cutGoesOnAway, subscribeCutGoesOn } from './cut-goes-on';
 import { keptVideos } from './kept-videos';
 import { PostNotQueued } from './post-engine-io';
 import {
@@ -28,10 +29,15 @@ export const isCopiedSmaller = (clip: PickedClip) => needsSmallerCopy(clip, isVi
 const cutter = (cut: CutterIO['cut'] = cutVideo): CutterIO => ({
   cut,
   app: {
-    isActive: () => AppState.currentState === 'active',
+    // Kept running with the GPU, iOS doesn't stop a cut in the background, so the app counts as there.
+    isActive: () => AppState.currentState === 'active' || cutGoesOnAway(),
     subscribe: (changed) => {
       const subscription = AppState.addEventListener('change', changed);
-      return () => subscription.remove();
+      const stopKeptRunning = subscribeCutGoesOn(changed);
+      return () => {
+        subscription.remove();
+        stopKeptRunning();
+      };
     },
   },
 });
@@ -49,7 +55,17 @@ export async function cutVideoAgainWhenBack(
 }
 
 const onThisPhone = (generation: number): SmallerCopyIO => ({
-  ...cutter((request, options) => whileCutting(() => cutVideo(request, options))),
+  ...cutter((request, options) =>
+    whileCutting((onProgress) =>
+      cutVideo(request, {
+        ...options,
+        onProgress: (fraction) => {
+          options.onProgress?.(fraction);
+          onProgress(fraction);
+        },
+      }),
+    ),
+  ),
   sizeOf: keptVideos.sizeOf,
   discard: (uri) => releaseClip(uri, generation, false),
   now: Date.now,

@@ -9,6 +9,7 @@ import { PostNotQueued, type PostEngine, type PostEngineIO, type PostsState, typ
 import {
   goesOnAlone,
   holdOn,
+  isRunningNow,
   leftToSend,
   mustStop,
   nextUp,
@@ -37,7 +38,7 @@ const LIVE_STAYS = 600 * SECOND;
 const TAKES_BACK_WITHIN = 3 * SECOND;
 
 /** Shown until the phone has said otherwise. Nothing starts before it has. */
-const ASSUMED: PhoneState = { online: true, metered: false, front: true };
+const ASSUMED: PhoneState = { online: true, metered: false, front: true, keptRunning: false };
 const NOTHING_SENDING = { id: null, allHandedOver: false };
 
 /** How long a post rests in a stage before the engine looks at it. The other stages don't wait. */
@@ -162,8 +163,9 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
     const progressed = outcome.partsThere > (partsThere.get(id) ?? 0);
     partsThere.set(id, Math.max(outcome.partsThere, partsThere.get(id) ?? 0));
     const tried = progressed ? 0 : (waits.get(id)?.count ?? 0);
-    // Without a signal or with the app away it says nothing about this video, so it does not count.
-    const counts = trouble.kind === 'dropped' && phone?.online === true && phone.front;
+    // Without a signal or with the app away it says nothing about this video, so it does not count. Kept running, the
+    // app tries for real, and an uncounted retry every second would go on all the while.
+    const counts = trouble.kind === 'dropped' && phone?.online === true && isRunningNow(phone);
     if (counts && tried >= RETRY_AFTER.length) {
       io.report(outcome.error);
       tell({ type: 'failed', id, reason: 'kept-dropping' });
@@ -290,7 +292,8 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
         post.id !== upload?.id &&
         !isWaiting(post),
     );
-    if (errand === null && due && phone.online && phone.front) {
+    // Kept running, it sees a video go live and the app can say so with the phone locked.
+    if (errand === null && due && phone.online && isRunningNow(phone)) {
       startCheck(due);
     }
     const alarms = state.posts.flatMap((post) => (isWaiting(post) ? [waits.get(post.id)?.until ?? 0] : []));
@@ -300,6 +303,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
   }
 
   const onPhone = (now: PhoneState) => {
+    // Only the screen: a task that starts to keep the app running is no climber coming back.
     const cameBack = (now.online && !phone?.online) || (now.front && !phone?.front);
     phone = now;
     if (cameBack) {

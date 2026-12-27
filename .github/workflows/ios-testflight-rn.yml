@@ -470,6 +470,13 @@ jobs:
               exit 1
             fi
 
+            # plugins/with-background-work.js asks for the GPU in the background, for a post's cut. Signing would only say so after the archive.
+            if [ "$expected_bundle_id" = com.boardsesh.app ] &&
+              ! /usr/libexec/PlistBuddy -c 'Print Entitlements:com.apple.developer.background-tasks.continued-processing.gpu' "$plist_file" >/dev/null 2>&1; then
+              echo "::error::$profile_name has no Background GPU Access. See 'How the phone keeps an upload going' in docs/operations/hosted-beta.md."
+              exit 1
+            fi
+
             cp "$profile_file" "$profiles_dir/$profile_uuid.mobileprovision"
             {
               echo "$profile_name_env=$profile_name"

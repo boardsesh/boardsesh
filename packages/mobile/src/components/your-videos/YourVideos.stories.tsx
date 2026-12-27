@@ -39,6 +39,7 @@ const POSTING: PostingNow = {
   onTheirWay: 2,
   failed: 0,
   preparing: 0,
+  waiting: 0,
   percent: 51,
 };
 /** As the session screens say it without a name. The fixture has its videos on that day. */

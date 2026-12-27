@@ -1,0 +1,11 @@
+{
+  "name": "@boardsesh/background-work-module",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Keeps the app running in the background for work the climber started, with the system's card for it",
+  "license": "MIT",
+  "main": "src/index.ts",
+  "peerDependencies": {
+    "expo-modules-core": "*"
+  }
+}

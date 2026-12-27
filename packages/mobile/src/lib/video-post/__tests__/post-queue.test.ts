@@ -40,6 +40,7 @@ const phone = (change: Partial<PhoneState> = {}): PhoneState => ({
   online: true,
   metered: false,
   front: true,
+  keptRunning: false,
   ...change,
 });
 

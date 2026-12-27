@@ -121,7 +121,7 @@ export function startApp({
   systemCarriesOn = true,
   ...options
 }: Options = {}) {
-  let state: PhoneState = { online: true, metered: false, front: true, ...options.phone };
+  let state: PhoneState = { online: true, metered: false, front: true, keptRunning: false, ...options.phone };
   let closed = false;
   const watchers = new Set<(phone: PhoneState) => void>();
   const sending = new Map<string, { bytes: number; alone: boolean }>();

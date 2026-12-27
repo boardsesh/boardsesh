@@ -334,7 +334,8 @@
     "captionCopied": "Descripción copiada",
     "captionNote": "Instagram empieza con la descripción vacía. Cuando tu vídeo se haya abierto allí, vuelve, toca «Copiar descripción» y pégala en Instagram.",
     "captionNoteAndroid": "Instagram empieza con la descripción vacía. Copiamos esta al abrirlo para que la pegues allí.",
-    "preparing": "Creando una copia para publicarla. Deja Boardsesh abierto."
+    "preparing": "Creando una copia para publicarla. Deja Boardsesh abierto.",
+    "preparingAway": "Creando una copia para publicarla."
   },
   "link": {
     "title": "Añadir el enlace de un reel",
@@ -1254,7 +1255,11 @@
     "seeWhy": "Toca para ver por qué.",
     "again": "No se ha publicado. Publícalo de nuevo.",
     "onlyYou_one": "Solo tú puedes ver tu vídeo. Su registro aún no se ha guardado.",
-    "onlyYou_other": "Solo tú puedes ver {{count}} vídeos. Sus registros aún no se han guardado."
+    "onlyYou_other": "Solo tú puedes ver {{count}} vídeos. Sus registros aún no se han guardado.",
+    "cardTitle": "Publicando en Boardsesh",
+    "cardLine": "{{line}} · {{percent}} %",
+    "noticeUp": "Tu vídeo ya está publicado en {{climbName}}",
+    "noticeFailed": "Un vídeo no se ha publicado"
   },
   "fromLink": {
     "unavailable": "Este vídeo no está disponible",

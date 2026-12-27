@@ -1,0 +1,128 @@
+// The JS side of modules/background-work. Android, a browser, iOS below 26 and binaries from before the module must
+// see no change at all: every call says no and nothing reaches a native side.
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+type Native = {
+  isAvailable: () => boolean;
+  canUseGpu: () => boolean;
+  isRunning: () => boolean;
+  begin: (title: string, subtitle: string) => Promise<boolean>;
+  update: (fraction: number, title: string | null, subtitle: string | null) => void;
+  end: (succeeded: boolean) => void;
+  addListener: (event: string, listener: () => void) => { remove(): void };
+};
+
+const phone = vi.hoisted(() => ({
+  os: 'ios',
+  native: null as Native | null,
+  asked: [] as string[],
+  expire: null as (() => void) | null,
+}));
+vi.mock('react-native', () => ({
+  Platform: {
+    get OS() {
+      return phone.os;
+    },
+  },
+}));
+vi.mock('expo-modules-core', () => ({
+  requireOptionalNativeModule: (name: string) => {
+    phone.asked.push(name);
+    return phone.native;
+  },
+}));
+
+const nativeOn = (iOS26: boolean): Native => ({
+  isAvailable: () => iOS26,
+  canUseGpu: () => true,
+  isRunning: () => true,
+  begin: vi.fn(async () => true),
+  update: vi.fn(),
+  end: vi.fn(),
+  addListener: (_event, listener) => {
+    phone.expire = listener;
+    return { remove: () => {} };
+  },
+});
+
+// By its folder, which the test alias for the stub does not match.
+const load = () => import('../../../modules/background-work/src');
+
+afterEach(() => {
+  vi.resetModules();
+  phone.native = null;
+  phone.asked = [];
+  phone.expire = null;
+  phone.os = 'ios';
+});
+
+describe('keeping the app running', () => {
+  it.each([
+    ['Android', 'android', true],
+    ['a browser', 'web', true],
+    ['an iPhone below iOS 26', 'ios', false],
+  ] as const)('does nothing on %s', async (_, os, hasNative) => {
+    phone.os = os;
+    const native = nativeOn(false);
+    phone.native = hasNative ? native : null;
+    const work = await load();
+    const heard = vi.fn();
+    work.onRunningChange(heard);
+    expect(work.isAvailable()).toBe(false);
+    await expect(work.begin({ title: 'Posting to Boardsesh', subtitle: 'Getting your video ready' })).resolves.toBe(
+      false,
+    );
+    work.update({ fraction: 0.5 });
+    work.end(true);
+    expect([work.isRunning(), work.canUseGpu()]).toEqual([false, false]);
+    expect(heard).not.toHaveBeenCalled();
+    expect(native.begin).not.toHaveBeenCalled();
+    expect(native.update).not.toHaveBeenCalled();
+    expect(native.end).not.toHaveBeenCalled();
+    // Android never even looks for it.
+    expect(phone.asked).toEqual(os === 'ios' ? ['BoardseshBackgroundWork'] : []);
+  });
+
+  it('does nothing in a binary from before the module', async () => {
+    const work = await load();
+    expect(work.isAvailable()).toBe(false);
+    await expect(work.begin({ title: 'a', subtitle: 'b' })).resolves.toBe(false);
+    expect(work.isRunning()).toBe(false);
+  });
+
+  it('runs one task on iOS 26, and stops being kept running when the system says so', async () => {
+    const native = nativeOn(true);
+    phone.native = native;
+    const work = await load();
+    const heard = vi.fn();
+    const expired = vi.fn();
+    work.onRunningChange(heard);
+    work.onExpired(expired);
+    expect(work.isAvailable()).toBe(true);
+    expect(work.isRunning()).toBe(false);
+    await expect(work.begin({ title: 'Posting to Boardsesh', subtitle: 'Uploading 1 of 3' })).resolves.toBe(true);
+    expect(native.begin).toHaveBeenCalledWith('Posting to Boardsesh', 'Uploading 1 of 3');
+    expect([work.isRunning(), work.canUseGpu()]).toEqual([true, true]);
+    work.update({ fraction: 0.4, subtitle: 'Uploading 1 of 3 · 40%' });
+    expect(native.update).toHaveBeenCalledWith(0.4, null, 'Uploading 1 of 3 · 40%');
+    phone.expire?.();
+    expect(work.isRunning()).toBe(false);
+    expect(expired).toHaveBeenCalledTimes(1);
+    expect(heard).toHaveBeenCalledTimes(2);
+    // Nothing more goes to a task that is over.
+    work.end(true);
+    expect(native.end).not.toHaveBeenCalled();
+  });
+
+  it('says no when the bridge breaks', async () => {
+    const native = nativeOn(true);
+    native.begin = async () => {
+      throw new Error('bridge');
+    };
+    phone.native = native;
+    const work = await load();
+    await expect(work.begin({ title: 'a', subtitle: 'b' })).resolves.toBe(false);
+    expect(work.isRunning()).toBe(false);
+  });
+});

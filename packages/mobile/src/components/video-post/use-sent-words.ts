@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { useCutGoesOnAway } from '../../lib/video-post/cut-goes-on';
 import type { PostStatus } from '../../lib/video-post/post-queue';
 import type { PostFailure } from '../../lib/video-post/video-post';
 
@@ -16,6 +17,8 @@ type Sent = { status: PostStatus; percent: number };
 /** Where a video is between Post and the climb. Null once it is there. */
 export function useSentWords({ status, percent }: Sent): SentWords | null {
   const { t } = useTranslation('video');
+  // The system keeps the app running with what a cut needs, so leaving it stops nothing.
+  const goesOn = useCutGoesOnAway();
   const reasons: Record<PostFailure, string> = {
     'too-long': t('sent.reason.tooLong'),
     'too-large': t('sent.reason.tooLarge'),
@@ -41,7 +44,7 @@ export function useSentWords({ status, percent }: Sent): SentWords | null {
   });
   switch (status.kind) {
     case 'preparing':
-      return onItsWay(t('sent.preparing'));
+      return onItsWay(goesOn ? t('sent.preparingAway') : t('sent.preparing'));
     case 'queued':
       return onItsWay(t('sent.queued'));
     case 'waiting-for-signal':

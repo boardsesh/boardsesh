@@ -167,6 +167,13 @@ export type Hold = 'signal' | 'mobile-data-question' | 'wifi' | 'away';
 export const goesOnAlone = ({ mobileData }: VideoPost, systemCarriesOn: boolean) =>
   systemCarriesOn && mobileData !== 'wait';
 
+/**
+ * The app runs, on screen or kept running by the system in the background. Either way it can send the parts itself
+ * and ask the server how a video is doing. Only `front` means that somebody can answer a question: so the question
+ * about mobile data still waits for the screen (`mustStop`), and so does clearing the waits when the climber is back.
+ */
+export const isRunningNow = ({ front, keptRunning }: Pick<PhoneState, 'front' | 'keptRunning'>) => front || keptRunning;
+
 export function holdOn(post: VideoPost, phone: PhoneState, systemCarriesOn: boolean): Hold | null {
   if (!phone.online) {
     return 'signal';
@@ -177,13 +184,14 @@ export function holdOn(post: VideoPost, phone: PhoneState, systemCarriesOn: bool
   if (isMobileDataAnswerNeeded(post, phone)) {
     return 'mobile-data-question';
   }
-  return phone.front || goesOnAlone(post, systemCarriesOn) ? null : 'away';
+  return isRunningNow(phone) || goesOnAlone(post, systemCarriesOn) ? null : 'away';
 }
 
 /**
  * Whether an upload that is under way has to stop. Parts that iOS already has are left alone when
  * the signal drops, because it sends them again by itself, and when the question about mobile data
- * comes up with nobody looking at the screen to answer it.
+ * comes up with nobody looking at the screen to answer it. An app that is only kept running has
+ * nobody looking at it either, so that is `front` and not `isRunningNow`.
  */
 export function mustStop(post: VideoPost, phone: PhoneState, systemCarriesOn: boolean): boolean {
   const hold = holdOn(post, phone, systemCarriesOn);
@@ -290,7 +298,8 @@ export function statusOf(post: VideoPost, posts: Posts, situation: PostSituation
   }
   return {
     kind: 'uploading',
-    safeToLeave: sending.id === post.id && sending.allHandedOver,
+    // Kept running, the app sends it itself in the background.
+    safeToLeave: sending.id === post.id && (sending.allHandedOver || phone.keptRunning),
     pausedWhileAway: situation.pausedWhileAway.has(post.id),
   };
 }

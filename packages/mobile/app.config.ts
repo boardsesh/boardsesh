@@ -91,8 +91,7 @@ const EAS_PROJECT_ID = process.env.EXPO_PUBLIC_EAS_PROJECT_ID ?? DEFAULT_EAS_PRO
 // here — NOT imported — because Expo's config loader compiles only app.config.ts and
 // can't resolve a sibling .ts import at config-read time (bundle check fails with
 // "Cannot find module './src/lib/ota-app-id'"). The identical value lives in
-// src/lib/ota-app-id.ts for the EAS preview-build branch switcher;
-// mobile-ci-env-parity.test.ts
+// src/lib/ota-app-id.ts for the EAS preview-build branch switcher; mobile-ci-env-parity.test.ts
 // asserts the two stay equal. NOT the EAS project id (that value is only the cert CN).
 export const OTA_APP_ID = process.env.EXPO_PUBLIC_OTA_APP_ID ?? '007e6fd7-f200-448c-9449-8d48ba5d51fc';
 const IOS_APP_STORE_URL = 'https://apps.apple.com/app/boardsesh/id6761350784';
@@ -785,8 +784,9 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       // module (writes finished sessions as HKWorkouts, reads body mass for the
       // calorie estimate). iOS-only mod; the module is skipped on Android. No
       // entitlement-merge ordering concern like the share-intent dedup above —
-      // it sets its own distinct keys.
+      // it sets its own distinct keys. The same holds for background work (iOS 26 posts with the phone locked).
       './plugins/with-healthkit',
+      './plugins/with-background-work',
       // #5293 (BOARDSESH-8S): RN 0.88 removed the Scheduler invalidation flag.
       // Compile the source patch that preserves its enabled lifetime guard.
       './plugins/with-react-native-source-builds',

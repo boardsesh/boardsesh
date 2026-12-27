@@ -13,8 +13,10 @@ const { phone } = vi.hoisted(() => ({
     agree: () => {},
     noLog: null as string | null,
     changing: 0,
+    keptRunning: false,
   },
 }));
+vi.mock('../../../lib/video-post/cut-goes-on', () => ({ useCutGoesOnAway: () => phone.keptRunning }));
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
 vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 1 }));
@@ -176,6 +178,12 @@ describe('the sheet of what they are posting', () => {
     phone.posts = [has('a', UPLOADING)];
     rerender(sheet());
     expect(document.body.textContent).not.toContain('Keep Boardsesh open');
+    // The system keeps the app running with the GPU, so the cut carries on in another app.
+    phone.keptRunning = true;
+    phone.posts = [has('b', { kind: 'preparing' })];
+    rerender(sheet());
+    expect(document.body.textContent).not.toContain('Keep Boardsesh open');
+    phone.keptRunning = false;
   });
 
   it('never says that one is on the climb whose log didn’t save, and leads to another log', async () => {

@@ -18,7 +18,16 @@ import { PostingCell, PostingVideo } from './PostingVideo';
 // How the climber's own posts are doing: the one row in Your videos, and what is on the sheet that it opens.
 
 const noop = () => {};
-const ONE: PostingNow = { line: 'posting', number: 1, total: 1, onTheirWay: 1, failed: 0, preparing: 0, percent: 43 };
+const ONE: PostingNow = {
+  line: 'posting',
+  number: 1,
+  total: 1,
+  onTheirWay: 1,
+  failed: 0,
+  preparing: 0,
+  waiting: 0,
+  percent: 43,
+};
 const row = (name: string, changes: Partial<PostingNow>, more: Partial<ComponentStory> = {}): ComponentStory => ({
   name,
   layout: 'fullscreen',

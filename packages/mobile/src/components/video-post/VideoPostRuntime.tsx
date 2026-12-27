@@ -10,6 +10,7 @@ import { reportHandledError } from '../../lib/error-reporting';
 import { useIsCutting } from '../../lib/video-post/use-posting-now';
 import { videoPosts } from '../../lib/video-post/video-posts';
 import { useAuth } from '../../providers/auth-provider';
+import { KeepPostsRunning } from './KeepPostsRunning';
 import { PostedToast } from './PostedToast';
 import { ResumePosts } from './ResumePosts';
 
@@ -17,7 +18,7 @@ import { ResumePosts } from './ResumePosts';
  * Points the video queue at the signed-in account, so a video goes on when its screen is closed or
  * the app was. The queue stops as soon as nobody is signed in. The videos another account left on
  * this phone go, comparisons included. What was still being made ready goes on too (`ResumePosts`). The lists on a climb and a profile hear when one went live, and so does
- * the climber once all of them are.
+ * the climber once all of them are. On iOS 26 the system keeps the app running for them meanwhile (`KeepPostsRunning`).
  */
 export function VideoPostRuntime() {
   const { isAuthenticated } = useAuth();
@@ -40,6 +41,7 @@ export function VideoPostRuntime() {
     <>
       <PostedToast owner={owner} />
       <ResumePosts key={owner} owner={owner} />
+      <KeepPostsRunning key={`running-${owner}`} />
     </>
   );
 }
