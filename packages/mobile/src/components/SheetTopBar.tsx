@@ -9,9 +9,10 @@ import { LargeContentViewer } from './LargeContentViewer';
 // The title yields, the actions never do (HIG). Both flanks keep their natural width
 // (`flexShrink: 0`) and the title takes what is left, truncating when it runs out. To centre the
 // title while there is room, a spacer on the narrower flank's side makes up the difference between
-// the two measured flank widths. The spacer gives way first when room runs short, so a long title
-// goes off-centre before it truncates. Only the title can move when the flanks measure; the
-// actions sit at the edges from the first frame.
+// the two measured flank widths. When room runs short, that spacer and the room kept on a side with no
+// action give way first, so a long title goes off-centre before it truncates. Only the title can move
+// when the flanks measure; the actions sit at the edges from the first frame. Its text is capped at
+// large text sizes, see `SheetTopBarTitle`.
 import React, { useCallback, useEffect, type ReactNode } from 'react';
 import { useSheetPresentation } from './sheet-presentation-context';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -23,6 +24,7 @@ import { ActivityIndicator } from './ActivityIndicator';
 import { PressableSurface } from './PressableSurface';
 import { ChromeIconButton } from './ChromeIconButton';
 import { SheetTopBarLayout } from './SheetTopBarLayout';
+import { SheetTopBarTitle } from './SheetTopBarTitle';
 import { TopBarConfirmGlyph } from './TopBarConfirmGlyph';
 import type { IconName } from './icon-map';
 import {
@@ -343,7 +345,7 @@ export const SheetTopBar = React.memo(function SheetTopBar({
   useEffect(() => {
     setAccessibleTitle?.(title);
   }, [setAccessibleTitle, title]);
-  const { systemColors, brandColors, spacing, textStyles } = useTheme();
+  const { brandColors, spacing, textStyles } = useTheme();
   const isAtStart = accentColor !== undefined || titleAlign === 'start';
   const { fontScale } = useWindowDimensions();
 
@@ -363,32 +365,15 @@ export const SheetTopBar = React.memo(function SheetTopBar({
         accentColor={accentColor}
         titleAlign={titleAlign}
         center={
-          <>
-            <Text
-              variant="headline"
-              numberOfLines={1}
-              accessibilityRole="header"
-              style={isAtStart ? styles.startText : styles.centredText}
-            >
-              {title}
-            </Text>
-            {subtitle ? (
-              <Text
-                variant="footnote"
-                color={systemColors.secondaryLabel}
-                numberOfLines={wrapSubtitle ? undefined : 1}
-                style={isAtStart ? styles.startText : styles.centredText}
-              >
-                {subtitle}
-              </Text>
-            ) : null}
-          </>
+          <SheetTopBarTitle title={title} subtitle={subtitle} wrapSubtitle={wrapSubtitle} isAtStart={isAtStart} />
         }
         trailing={
-          <>
-            {trailingAccessory}
-            {trailing ? <SheetTopBarTrailingButton {...trailing} /> : null}
-          </>
+          trailingAccessory || trailing ? (
+            <>
+              {trailingAccessory}
+              {trailing ? <SheetTopBarTrailingButton {...trailing} /> : null}
+            </>
+          ) : null
         }
       />
       {showErrorSlot ? (
@@ -420,12 +405,6 @@ export const SheetTopBar = React.memo(function SheetTopBar({
 });
 
 const styles = StyleSheet.create({
-  centredText: {
-    textAlign: 'center',
-  },
-  startText: {
-    textAlign: 'left',
-  },
   textTarget: {
     justifyContent: 'center',
   },

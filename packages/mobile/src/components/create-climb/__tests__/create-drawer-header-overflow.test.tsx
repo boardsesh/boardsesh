@@ -22,6 +22,12 @@ vi.mock('react-native', () => ({
     create: (styles: Record<string, unknown>) => styles,
     flatten: (style: unknown) => Object.assign({}, ...[style].flat(10).filter(Boolean)),
   },
+  Platform: { OS: 'ios' },
+  useWindowDimensions: () => ({ fontScale: 1 }),
+}));
+vi.mock('../../LargeContentViewer', () => ({
+  LargeContentViewer: ({ title, style, children }: { title: string; style?: unknown; children: ReactNode }) =>
+    createElement('div', { 'data-viewer-title': title, 'data-style': JSON.stringify(style) }, children),
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -29,8 +35,15 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 vi.mock('../../Text', () => ({
-  Text: ({ children, testID }: { children?: ReactNode; testID?: string }) =>
-    createElement('span', { 'data-testid': testID }, children),
+  Text: ({
+    children,
+    testID,
+    maxFontSizeMultiplier,
+  }: {
+    children?: ReactNode;
+    testID?: string;
+    maxFontSizeMultiplier?: number;
+  }) => createElement('span', { 'data-testid': testID, 'data-max-scale': maxFontSizeMultiplier }, children),
 }));
 vi.mock('../../Icon', () => ({ Icon: ({ name }: { name?: string }) => createElement('span', { 'data-icon': name }) }));
 // One button per row, in the order the header handed them over — enough to fire
@@ -295,6 +308,19 @@ describe('CreateDrawerHeader contents', () => {
     expect(saved.container.querySelector('[data-testid="create-header-status"]')?.textContent).toBe(
       'mobile.create.autosave.onDevice',
     );
+  });
+
+  it('caps the name and its status with the rest of the bar, and shows both large on a long press', () => {
+    const { container } = renderHeader(
+      {},
+      { status: { text: 'mobile.create.autosave.onDevice', tone: 'muted', announce: false } },
+    );
+    const viewer = container.querySelector('[data-node="name"] [data-viewer-title]');
+    expect(viewer?.getAttribute('data-viewer-title')).toBe('Test climb\nmobile.create.autosave.onDevice');
+    // Without it a long name runs over ⋯ and Next in a browser.
+    expect(JSON.parse(viewer?.getAttribute('data-style') ?? '{}').maxWidth).toBe('100%');
+    const lines = [...(viewer?.querySelectorAll('span') ?? [])];
+    expect(lines.map((line) => line.getAttribute('data-max-scale'))).toEqual(['1.2', '1.2']);
   });
 });
 
