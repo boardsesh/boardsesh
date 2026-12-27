@@ -57,6 +57,12 @@ function hintFor(
   return scanned === 'check' ? 'check' : null;
 }
 
+/** The scan and the list must agree on which videos still need a label. */
+export function reviewOutcome(clip: ReviewClip, suggestion: OutcomeSuggestion | undefined) {
+  // One logbook tick cannot answer for everyone in a shared recording.
+  return clip.outcome ?? (!clip.needsConfirmation && suggestion?.source === 'log' ? suggestion.outcome : null);
+}
+
 export function readClips(
   clips: readonly ReviewClip[],
   matches: ReadonlyMap<string, ReviewMatch>,
@@ -66,9 +72,8 @@ export function readClips(
   return clips.map((clip) => {
     const suggested = matches.get(clip.id)?.suggested;
     const project = clip.project ?? suggested?.project ?? null;
-    // One logbook tick cannot answer for everyone in a shared recording.
     const suggestion = clip.needsConfirmation ? undefined : outcomes.get(clip.id);
-    const outcome = clip.outcome ?? (suggestion?.source === 'log' ? suggestion.outcome : null);
+    const outcome = reviewOutcome(clip, suggestion);
     let evidence: ReadClip['evidence'] = null;
     if (clip.project) {
       evidence = 'chosen';

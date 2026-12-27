@@ -198,6 +198,8 @@ The phone looks for climbing on either side of a quiet gap with no detected pers
 
 ### Trimming a batch on iPhone
 
+**Find the sends** skips videos you already labelled yourself. When every video has a label, tap **Suggest trims** to include those videos too. Your answers stay in place even when the phone thinks the finish looks different. The phone reuses completed checks in this review. If a logbook match needs another look, you can still retry an interrupted trim.
+
 After checking, tap **Use suggested trims** to apply the remaining suggestions together. Each trimmed row shows its new length. To try just one cut, open a video and choose **⋯ → Use trim**. It is there when the video has a suggestion. Rows without a hint also say **Trim available**. The list has room for one action and one note, so a likely send or a finish to check comes first and the trims follow. The player has only the selected interval then, over and over. Choose **⋯ → Undo trim** to watch the full recording from the beginning. A single recording also has both on the list, one at a time.
 
 An individual **Undo trim** keeps that video in full when you apply other suggestions, even after another import. You can still restore the cut with **Use trim**. **Undo trims** on a batch clears the selected cuts together. It shows once no suggested trim or skipped video is left. Suggestions from a later import or retry wait for another tap. Answering Send or Attempt keeps the chosen trim.
