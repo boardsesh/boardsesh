@@ -858,7 +858,7 @@
     "scanOne": "Analyser la vidéo",
     "stopScan": "Arrêter · {{checked}}/{{total}}",
     "retryScan": "Réessayer",
-    "photosSkipped": "Vidéos non analysées dans Photos ({{number}}). Si elles sont sur iCloud, ouvre-les sur cet iPhone et réessaie.",
+    "photosSkipped": "Vidéos non analysées ({{number}}). Si une vidéo est sur iCloud, ouvre-la dans Photos sur cet iPhone et réessaie.",
     "scanInterrupted": "Vérification interrompue à {{checked}}/{{total}}. Tu peux toujours regarder chaque vidéo toi-même.",
     "scanCooling": "Vérification en pause ({{checked}}/{{total}}). Laisse ton iPhone refroidir, puis réessaie.",
     "watchSends": "Vérifier les croix possibles ({{number}})",

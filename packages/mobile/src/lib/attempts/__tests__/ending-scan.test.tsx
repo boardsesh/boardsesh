@@ -164,8 +164,10 @@ describe('private ending scans', () => {
         native.reviewEnding.mockResolvedValueOnce(retry === 'ranked' ? ranked : {});
       }
       await act(async () => result.current?.start());
-      expect(result.current).toMatchObject({ interrupted: false, checked: 1, likely: [], trims: undefined });
-      expect(result.current?.hints.get('a')).toEqual(manual);
+      const failed = retry === 'error' || retry === 'missing';
+      expect(result.current).toMatchObject({ interrupted: false, likely: [], trims: undefined });
+      expect(result.current?.checked).toBe(failed ? 0 : 1);
+      expect(result.current?.hints.get('a')).toEqual(failed ? undefined : manual);
       expect(result.current?.defaults.size).toBe(0);
     },
   );
@@ -297,13 +299,11 @@ describe('private ending scans', () => {
       initialProps: { clips: list },
     });
     expect(native.reserveEnding).not.toHaveBeenCalled();
-    await act(async () => {
-      await result.current?.start();
-    });
+    await act(async () => result.current?.start());
     expect(native.reviewEnding.mock.calls).toEqual(['a', 'b', 'c'].map((id) => ['token', 'current', id]));
     expect(result.current?.likely).toEqual([clip('b')]);
     expect(result.current?.hints.size).toBe(2);
-    expect(result.current?.checked).toBe(4);
+    expect(result.current).toMatchObject({ checked: 2, skipped: 2 });
     expect(list[3].outcome).toBeNull();
     rerender({ clips: [clip('b', 'try'), clip('c')] });
     expect(result.current?.likely).toEqual([]);

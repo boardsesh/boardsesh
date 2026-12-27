@@ -858,7 +858,7 @@
     "scanOne": "Scan video",
     "stopScan": "Stop checking · {{checked}}/{{total}}",
     "retryScan": "Try again",
-    "photosSkipped": "Couldn’t scan {{number}} from Photos. If they’re in iCloud, open them on this iPhone and try again.",
+    "photosSkipped": "Couldn’t scan {{number}}. If a video is in iCloud, open it in Photos on this iPhone and try again.",
     "scanInterrupted": "Checking stopped at {{checked}}/{{total}}. You can still review each video yourself.",
     "scanCooling": "Paused at {{checked}}/{{total}}. Let your iPhone cool down, then try again.",
     "watchSends": "Review possible sends ({{number}})",

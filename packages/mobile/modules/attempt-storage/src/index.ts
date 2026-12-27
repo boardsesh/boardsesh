@@ -1,6 +1,8 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
 
 export type EndingReading = {
+  /** Could not read this movie. Skip it and continue the batch. */
+  unreadable?: 1;
   /** The sole field of a five-second replay that requires a manual answer. */
   reviewOnlyStartMs?: number;
   /** Another body was detected and no isolated replay could be verified. */

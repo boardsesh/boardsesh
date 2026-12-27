@@ -124,12 +124,15 @@ import Vision
             await check(error, expected: unavailable)
         }
         await check(CancellationError(), expected: unavailable)
+        let unreadable = ["unreadable": 1.0]
         for code in [VNErrorCode.invalidImage, .invalidFormat] {
-            await check(NSError(domain: VNErrorDomain, code: code.rawValue), expected: [:])
+            await check(NSError(domain: VNErrorDomain, code: code.rawValue), expected: unreadable)
         }
         await check(PoseError.interruptedAfterPair, expected: ["unavailable": 1, "reviewOnlyInterrupted": 1])
-        await check(PoseError.unreadableVideo, expected: [:])
-        await check(AttemptFailure.permission, expected: [:])
+        await check(PoseError.unreadableVideo, expected: unreadable)
+        await check(AttemptFailure.permission, expected: unreadable)
+        await check(NSError(domain: AVFoundationErrorDomain, code: AVError.decoderNotFound.rawValue,
+                            userInfo: [NSLocalizedDescriptionKey: "Private movie URL"]), expected: unreadable)
         let hint = ["anchorMs": 4200.0, "rank": 0.8]
         for reading in [[:], hint] {
             let result = await EndingScanner.result(for: Task { reading })

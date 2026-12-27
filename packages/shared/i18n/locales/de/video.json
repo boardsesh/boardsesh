@@ -858,7 +858,7 @@
     "scanOne": "Video analysieren",
     "stopScan": "Prüfung stoppen · {{checked}}/{{total}}",
     "retryScan": "Erneut versuchen",
-    "photosSkipped": "Videos aus Fotos ohne Analyse ({{number}}). Falls sie in iCloud liegen, öffne sie auf diesem iPhone und versuch es erneut.",
+    "photosSkipped": "Nicht geprüfte Videos ({{number}}). Liegt ein Video in iCloud, öffne es auf diesem iPhone in Fotos und versuch es erneut.",
     "scanInterrupted": "Prüfung bei {{checked}}/{{total}} gestoppt. Du kannst dir die Videos weiterhin selbst ansehen.",
     "scanCooling": "Prüfung bei {{checked}}/{{total}} pausiert. Lass dein iPhone abkühlen und versuch es erneut.",
     "watchSends": "Mögliche Durchstiege prüfen ({{number}})",

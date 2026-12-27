@@ -182,6 +182,14 @@ it('skips cloud and incompatible movies without ever passing them to Vision', as
   expect(release).toHaveBeenCalledTimes(2);
 });
 
+it('skips a decoder failure but counts a completed scan without a release', async () => {
+  scanner.reviewOpenEnding.mockResolvedValueOnce({ unreadable: 1 }).mockResolvedValueOnce({});
+  const result = await run();
+  expect(result).toMatchObject({ status: 'complete', requested: 3, skipped: 2, samples: [{ priority: 'manual' }] });
+  expect(progress.mock.calls).toEqual([[2], [3]]);
+  expect(release).toHaveBeenCalledTimes(2);
+});
+
 it('discards same-length edits during the scan and does not open a revoked pick', async () => {
   photos.look
     .mockResolvedValueOnce(here(one.link))
