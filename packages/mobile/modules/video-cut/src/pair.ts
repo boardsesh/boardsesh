@@ -64,6 +64,9 @@ export type PairSide = {
    * The part of the picture that shows, before it is flipped. Shares of the upright picture: after the turn or the
    * mirroring that the file asks for, with its clean aperture and pixel shape applied. That is the size that
    * `VideoCutResult` reports for a cut of the whole video.
+   *
+   * On Android "upright" follows that platform's player and `cut`: the rotation tag is applied, a mirror flag in the
+   * container and a clean aperture are not.
    */
   crop: PairRect;
   /**
@@ -204,7 +207,9 @@ function checkPair({ width, height, seconds, sides, layers }: PairRequest): void
  * Writes one video of two, as `cutVideo` writes one of one: it rejects only with a `VideoCutError`, leaves no part
  * of a file behind, and the caller owns the file that it resolves to. Progress never goes back.
  *
- * `ERR_SOURCE` is either video that cannot be read, `ERR_CUT` a phone that cannot decode both or encode the result.
+ * `ERR_SOURCE` is either video that cannot be read, `ERR_CUT` a phone that failed to decode both or to encode the
+ * result. `ERR_UNSUPPORTED` is a phone that can never make this video, so another go is no use: an HDR video on one that
+ * cannot tone-map it, or an encoder that takes the size neither upright nor on its side. Only Android has that one.
  */
 export async function composePair(
   request: PairRequest,

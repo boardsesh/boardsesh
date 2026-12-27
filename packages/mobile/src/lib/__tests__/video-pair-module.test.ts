@@ -44,8 +44,8 @@ function createNative() {
     module: {
       reserveCut: vi.fn(() => 'pair-1'),
       cut: vi.fn(),
-      cutEdit: vi.fn(),
-      snapshot: vi.fn(),
+      edit: vi.fn(),
+      snapshotView: vi.fn(),
       composePair: vi.fn(
         (_id: string, _request: PairRequest) =>
           new Promise<typeof written>((finish, fail) => {
@@ -87,6 +87,12 @@ describe('a build that cannot make one video of two', () => {
 });
 
 describe('composePair', () => {
+  it('is there on a build with all of it', async () => {
+    const pair = await load(native.module);
+    expect(pair.isPairExportAvailable()).toBe(true);
+    expect(pair.canSaveVideo()).toBe(true);
+  });
+
   it('hands over the request, tells only its own progress, and cleans up', async () => {
     const { composePair } = await load(native.module);
     const told: number[] = [];
@@ -123,9 +129,11 @@ describe('composePair', () => {
 
   it('passes on why the phone failed', async () => {
     const { composePair } = await load(native.module);
-    const made = composePair(request);
-    native.fail('ERR_NO_SPACE');
-    await expect(made).rejects.toMatchObject({ code: 'ERR_NO_SPACE' });
+    for (const code of ['ERR_NO_SPACE', 'ERR_UNSUPPORTED']) {
+      const made = composePair(request);
+      native.fail(code);
+      await expect(made).rejects.toMatchObject({ code });
+    }
   });
 
   it('refuses what makes no sense before the phone starts', async () => {

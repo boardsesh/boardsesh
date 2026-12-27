@@ -8,6 +8,7 @@ import { findNodeHandle, type ViewInstance } from 'react-native';
  * - `ERR_CANCELLED`: the signal was aborted.
  * - `ERR_NO_SPACE`: the phone ran out of space while writing.
  * - `ERR_CUT`: the phone could not decode or encode this clip.
+ * - `ERR_UNSUPPORTED`: this phone can never make this video. Only `composePair` has it: see pair.ts.
  * - `ERR_FRAME`: the frame has an odd edge, is larger than 1080 x 1920 either way up, its focus is not 0 to 1, or
  *   its zoom is below 1.
  * - `ERR_LAYER`: a picture is missing, broken or outside the app's own folders, a layer's numbers make no
@@ -24,6 +25,7 @@ export type VideoCutErrorCode =
   | 'ERR_CANCELLED'
   | 'ERR_NO_SPACE'
   | 'ERR_CUT'
+  | 'ERR_UNSUPPORTED'
   | 'ERR_FRAME'
   | 'ERR_LAYER'
   | 'ERR_SNAPSHOT'
@@ -167,6 +169,7 @@ const NATIVE_CODES: readonly VideoCutErrorCode[] = [
   'ERR_CANCELLED',
   'ERR_NO_SPACE',
   'ERR_CUT',
+  'ERR_UNSUPPORTED',
   'ERR_FRAME',
   'ERR_LAYER',
   'ERR_SNAPSHOT',

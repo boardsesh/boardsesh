@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { SharedValue } from 'react-native-reanimated';
 import { isTooLongToExport, type Side } from '@boardsesh/video-compare';
+import type { VideoCutErrorCode } from '../../../modules/video-cut/src';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { reportHandledError } from '../../lib/error-reporting';
 import { openAppSettings } from '../../lib/open-app-settings';
@@ -15,6 +16,10 @@ import type { ShownPair } from './CompareTogether';
 import { areStacked, exportPlan, lookOf, type ExportPlan, type ExportWords } from './export-plan';
 import { formatClock } from './format-clock';
 import { makeSharedVideo, phoneTools, type ShareTools, type StandingPictures } from './make-shared-video';
+
+/** It never will, so nobody is asked to try again. */
+const isBeyondPhone = (error: unknown) =>
+  (error as { code?: VideoCutErrorCode } | null)?.code === ('ERR_UNSUPPORTED' satisfies VideoCutErrorCode);
 
 export type ShareDestination = 'photos' | 'reel' | 'more';
 
@@ -221,6 +226,10 @@ export function useShareComparison({
         }
         if (isPhoneFull(error)) {
           await say(t('compareShare.fullTitle'), t('compareShare.fullBody'));
+          return;
+        }
+        if (isBeyondPhone(error)) {
+          await say(t('compareShare.unsupportedTitle'), t('compareShare.unsupportedBody'));
           return;
         }
         if (!wasAway) {

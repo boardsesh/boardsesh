@@ -59,6 +59,8 @@
     "tooLargeForReelsBody": "Enregistre-la dans Photos, puis choisis-la dans Instagram.",
     "failedTitle": "Impossible de créer la vidéo",
     "failedBody": "Rien n’a été enregistré. Réessaie.",
+    "unsupportedTitle": "Ce téléphone ne peut pas créer cette vidéo",
+    "unsupportedBody": "Impossible de partager une comparaison de ces deux vidéos depuis ce téléphone. Tu peux toujours la regarder ici.",
     "awayTitle": "Arrêtée quand tu as quitté l’app",
     "awayBody": "Rien n’a été enregistré. Garde Boardsesh ouvert jusqu’à la fin.",
     "notSentTitle": "Impossible de transmettre la vidéo",

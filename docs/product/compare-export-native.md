@@ -17,14 +17,15 @@ saveVideo(uri: string): Promise<void>;
 **The native side is a plain compositor.** It knows nothing about moves, Split, Ghost or the mark. JS works those
 out, so they can change without a build. Resist adding a mode.
 
-- **Life cycle**: as `cutEdit`. `reserveCut()` gives the id, `onCutProgress` carries `{ id, fraction }` and never goes
+- **Life cycle**: as `edit`. `reserveCut()` gives the id, `onCutProgress` carries `{ id, fraction }` and never goes
   back, `cancelCut(id)` stops it, also before it began. `fraction` is the frames written out of N.
 - **A cancel after the end does nothing, and must not delete the finished file.** JS calls `cancelCut` in a `finally`,
   so it comes after every export, also one that worked.
 - **Result**: a new file in the module's own cache folder, which the caller owns. A failure or a cancel leaves no
   part of a file. `seconds` has to be within 100 ms of `request.seconds`, or JS throws the file away.
 - **Errors**: the codes of `VideoCutErrorCode`. `ERR_SOURCE` for either video that can't be read, `ERR_LAYER` for a
-  picture that can't, `ERR_NO_SPACE`, `ERR_CANCELLED`, and `ERR_CUT` when the phone can't decode both or encode.
+  picture that can't, `ERR_NO_SPACE`, `ERR_CANCELLED`, and `ERR_CUT` when the phone fails to decode both or to encode.
+  `ERR_UNSUPPORTED` is for a phone that can never make this video: JS says so and doesn't offer another go.
   `saveVideo` rejects with `ERR_PERMISSION` when the climber said no, and with `ERR_NO_SPACE`. Only `saveVideo` has
   `ERR_PERMISSION`, so it is not in `VideoCutErrorCode`.
 - **Sources**: resolve `sourceUri` the way `cut` does. A side can be a file in our folders or a video that stays in

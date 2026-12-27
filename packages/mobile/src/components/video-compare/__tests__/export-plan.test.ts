@@ -5,8 +5,8 @@ import type { ComparedVideo } from '../../../lib/video-compare/comparison';
 
 const native = vi.hoisted(() => ({
   composePair: vi.fn(async () => ({ uri: 'made' })),
-  cutEdit: () => {},
-  snapshot: () => {},
+  edit: () => {},
+  snapshotView: () => {},
   reserveCut: () => 'one',
   cancelCut: () => {},
   addListener: () => ({ remove: () => {} }),

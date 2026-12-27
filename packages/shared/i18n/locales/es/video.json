@@ -59,6 +59,8 @@
     "tooLargeForReelsBody": "Guárdalo en Fotos y elígelo desde Instagram.",
     "failedTitle": "No se ha podido crear el vídeo",
     "failedBody": "No se ha guardado nada. Inténtalo de nuevo.",
+    "unsupportedTitle": "Este teléfono no puede crear este vídeo",
+    "unsupportedBody": "En este teléfono no se puede compartir una comparación de estos dos vídeos. Puedes seguir viéndola aquí.",
     "awayTitle": "Se ha parado al salir de la app",
     "awayBody": "No se ha guardado nada. Deja Boardsesh abierto hasta que termine.",
     "notSentTitle": "No se ha podido compartir el vídeo",

@@ -59,6 +59,8 @@
     "tooLargeForReelsBody": "Salvalo in Foto e sceglilo da Instagram.",
     "failedTitle": "Impossibile creare il video",
     "failedBody": "Non è stato salvato nulla. Riprova.",
+    "unsupportedTitle": "Questo telefono non può creare questo video",
+    "unsupportedBody": "Su questo telefono non è possibile condividere un confronto di questi due video. Puoi comunque guardarlo qui.",
     "awayTitle": "Interrotto quando hai lasciato l’app",
     "awayBody": "Non è stato salvato nulla. Tieni aperto Boardsesh fino alla fine.",
     "notSentTitle": "Impossibile condividere il video",

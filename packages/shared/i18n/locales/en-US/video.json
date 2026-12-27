@@ -59,6 +59,8 @@
     "tooLargeForReelsBody": "Save it to Photos and pick it in Instagram from there.",
     "failedTitle": "Couldn’t make the video",
     "failedBody": "Nothing was saved. Try again.",
+    "unsupportedTitle": "This phone can’t make this video",
+    "unsupportedBody": "Sharing a comparison of these two videos isn’t possible on this phone. You can still watch it here.",
     "awayTitle": "Stopped when you left the app",
     "awayBody": "Nothing was saved. Keep Boardsesh open until it’s done.",
     "notSentTitle": "Couldn’t hand over the video",

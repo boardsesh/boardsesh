@@ -59,6 +59,8 @@
     "tooLargeForReelsBody": "Sicher es in Fotos und wähl es dort in Instagram aus.",
     "failedTitle": "Das Video ließ sich nicht erstellen",
     "failedBody": "Es wurde nichts gespeichert. Versuch’s noch mal.",
+    "unsupportedTitle": "Dieses Handy kann das Video nicht erstellen",
+    "unsupportedBody": "Einen Vergleich dieser beiden Videos kannst du auf diesem Handy nicht teilen. Hier ansehen kannst du ihn weiterhin.",
     "awayTitle": "Abgebrochen, als du die App verlassen hast",
     "awayBody": "Es wurde nichts gespeichert. Lass Boardsesh offen, bis es fertig ist.",
     "notSentTitle": "Das Video ließ sich nicht weitergeben",

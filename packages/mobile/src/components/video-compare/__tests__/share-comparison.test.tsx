@@ -13,6 +13,8 @@ const { app } = vi.hoisted(() => ({
     generation: 1,
     /** Every dialog by its title, and what gets tapped in the next ones. */
     asked: [] as string[],
+    /** The buttons of each of those. */
+    offered: [] as string[][],
     taps: [] as string[],
     settings: 0,
     reported: [] as unknown[],
@@ -47,8 +49,10 @@ vi.mock('../../../lib/open-app-settings', () => ({
   },
 }));
 vi.mock('../../../providers/dialog-provider', () => {
-  const choose = async ({ title, cancelValue }: { title: string; cancelValue: string }) => {
+  type Asked = { title: string; cancelValue: string; options: { value: string }[] };
+  const choose = async ({ title, cancelValue, options }: Asked) => {
     app.asked.push(title);
+    app.offered.push(options.map(({ value }) => value));
     return app.taps.shift() ?? cancelValue;
   };
   return { useChoose: () => choose };
@@ -76,7 +80,10 @@ const PICTURES = { words: { current: null }, mark: { current: null } };
 function createPhone() {
   const kept = new Map<string, string>();
   const discarded: string[] = [];
-  const settle = { finish: (_seconds?: number) => {}, fail: (_code: 'ERR_CUT' | 'ERR_NO_SPACE') => {} };
+  const settle = {
+    finish: (_seconds?: number) => {},
+    fail: (_code: 'ERR_CUT' | 'ERR_NO_SPACE' | 'ERR_UNSUPPORTED') => {},
+  };
   const progress = { tell: (_fraction: number) => {} };
   let pictures = 0;
   const tools = {
@@ -146,7 +153,7 @@ beforeEach(() => {
   pause.mockClear();
   app.states.clear();
   app.signOuts.clear();
-  Object.assign(app, { generation: 1, asked: [], taps: [], settings: 0, reported: [] });
+  Object.assign(app, { generation: 1, asked: [], offered: [], taps: [], settings: 0, reported: [] });
 });
 afterEach(cleanup);
 
@@ -301,6 +308,19 @@ describe('sharing a comparison', () => {
     expect(app.reported).toHaveLength(1);
     await standing(view);
     expect(phone.tools.composePair).toHaveBeenCalledTimes(2);
+  });
+
+  it('says that this phone never can, without another go or a report', async () => {
+    const view = show();
+    app.taps = ['go'];
+    await pick(view, 'photos');
+    phone.settle.fail('ERR_UNSUPPORTED');
+    await flush();
+    expect(app.asked).toEqual(['compareShare.unsupportedTitle']);
+    expect(app.offered).toEqual([['close']]);
+    expect(app.reported).toEqual([]);
+    expect(view.result.current.making).toBeNull();
+    expect(phone.tools.composePair).toHaveBeenCalledTimes(1);
   });
 
   it('knows a phone that is full, and a climber who left', async () => {
