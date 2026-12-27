@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -102,6 +102,7 @@ describe('the stories of posting a video', () => {
     ['boards', 'Climbers see the board and its gym if both are public.'],
     ['boards-offline', 'Your other boards didn’t load. Check your signal.Try again'],
     ['long', 'Drag to pick up to 60 s'],
+    ['long-send', 'This post skips 14 seconds at the start of your saved clip.'],
     ['private', 'Only your followers can watch this on Left Hand First.'],
     ['spray', 'Anyone who can see this wall can watch this.'],
     ['stickers', 'only go on your Instagram copy'],
@@ -124,5 +125,21 @@ describe('the stories of posting a video', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('covers every story in the file', () => expect(registry).toHaveLength(29));
+  it('updates the missing footage as the posting window slides across the saved clip', () => {
+    const found = registry.find(({ id }) => id === 'post-video-screen--long-send');
+    render(<>{found?.story.render({ onReady: () => {}, onError: () => {} })}</>);
+    const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    expect(screen.getByText('1:00 of 2:00')).toBeTruthy();
+    tap('Start, 0.1 seconds earlier');
+    expect(
+      screen.getByText('This post skips 13.9 seconds at the start and 0.1 seconds at the end of your saved clip.'),
+    ).toBeTruthy();
+    tap('End, 0.1 seconds later');
+    expect(screen.getByText('This post skips 14 seconds at the start of your saved clip.')).toBeTruthy();
+    tap('End, 0.1 seconds later');
+    expect(screen.getByText('This post includes footage outside your saved clip.')).toBeTruthy();
+    expect(screen.queryByText(/This post skips/)).toBeNull();
+  });
+
+  it('covers every story in the file', () => expect(registry).toHaveLength(30));
 });

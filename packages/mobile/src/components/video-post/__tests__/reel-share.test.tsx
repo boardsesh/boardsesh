@@ -2,6 +2,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { editOfCut, type VideoEdit } from '@boardsesh/video-edit';
+import type { VideoCutRequest } from '../../../../modules/video-cut/src';
 
 const { phone } = vi.hoisted(() => ({
   phone: {
@@ -78,9 +79,10 @@ vi.mock('../../../../modules/video-cut/src', () => ({
     }
   },
   isVideoCutAvailable: () => phone.canCut,
-  cutVideo: (...request: unknown[]) => {
-    phone.cuts.push(request);
-    return phone.cutting ? phone.cutting() : Promise.resolve({ uri: made('cache/cut.mp4') });
+  cutVideo: (request: VideoCutRequest, options: unknown) => {
+    phone.cuts.push([request, options]);
+    const seconds = request.endSeconds - request.startSeconds;
+    return phone.cutting ? phone.cutting() : Promise.resolve({ uri: made('cache/cut.mp4'), seconds });
   },
 }));
 
@@ -118,7 +120,12 @@ async function open({
   keptEdit = edit,
   from = target,
 }: Source = {}) {
-  const kept = { uri: 'kept/one.mov', edit: keptEdit, isCut: cutQueued };
+  const kept = {
+    uri: 'kept/one.mov',
+    edit: keptEdit,
+    isCut: cutQueued,
+    clipMs: cutQueued ? keptEdit.trim.endMs : 19_000,
+  };
   const view = renderHook(() =>
     useReelShare({
       target: from,

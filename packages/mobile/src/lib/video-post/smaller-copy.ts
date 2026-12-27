@@ -17,6 +17,11 @@ export const COPY_OVER_BYTES = 100 * 1024 * 1024;
  */
 export const COPY_MAX_BYTES = 45_000_000;
 
+// Encoders can shift the last frame. Compare whole microseconds so a 100 ms
+// difference survives rounding from the native API's fractional seconds.
+export const matchesCutLength = (actualMs: number, expectedMs: number) =>
+  actualMs > 0 && Math.round(Math.abs(actualMs - expectedMs) * 1000) <= 100_000;
+
 type ClipToPost = {
   uri: string;
   /** What Boardsesh gets of the edit: no stickers. */
@@ -45,9 +50,9 @@ export type SmallerCopyIO = CutterIO & {
   count: (copy: Parameters<typeof videoMadeSmaller>[0]) => void;
 };
 
-/** There is no copy, and the picked video is too large to send in its place. */
+/** No usable copy, and the original cannot be sent in its place. */
 export class NoSmallerCopy extends Error {
-  readonly reason: 'phone-full' | 'file-gone' | 'not-smaller';
+  readonly reason: 'phone-full' | 'file-gone' | 'not-smaller' | 'wrong-length';
 
   constructor(reason: NoSmallerCopy['reason']) {
     super(`No smaller copy of the video: ${reason}`);
@@ -106,10 +111,13 @@ export async function makeSmallerCopy(
   }
   if (copy && copy.uri !== clip.uri) {
     const { uri, seconds, bytes } = copy;
-    const usable = clip.requireCut ? seconds * 1000 <= trimLength(clip.edit) + 100 : bytes < clip.bytes;
-    if (seconds > 0 && bytes > 0 && usable && bytes <= MAX_BYTES) {
+    const clipMs = seconds * 1000;
+    if (clip.requireCut && !matchesCutLength(clipMs, trimLength(clip.edit))) {
+      io.discard(uri);
+      throw new NoSmallerCopy('wrong-length');
+    }
+    if (seconds > 0 && bytes > 0 && (clip.requireCut || bytes < clip.bytes) && bytes <= MAX_BYTES) {
       count('made');
-      const clipMs = seconds * 1000;
       return { uri, edit: editOfCut(clip.edit, clipMs), clipMs, isCut: true, release: () => io.discard(uri) };
     }
     io.discard(uri);

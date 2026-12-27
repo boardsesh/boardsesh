@@ -49,6 +49,7 @@ function useProblemWords(problem: PostProblem | null): string | null {
     'too-large': t('sent.reason.tooLarge'),
     'phone-full': t('sent.reason.phoneFull'),
     'not-smaller': t('post.notSmaller'),
+    'wrong-length': t('post.failed'),
     changed: t('post.changed'),
     unknown: t('post.failed'),
   }[problem];
@@ -201,6 +202,7 @@ export function PostStep({
       log={log}
       board={board}
       clipMs={clipMs}
+      savedTrim={draft.archive?.savedTrim}
       editor={editor}
       playback={playback}
       reel={{ state, plan, hasStickers: isDrawn || (hasBeenEditing && onTop !== 'nothing') }}

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { LONGEST_MS, type VideoTrim } from '@boardsesh/video-edit';
 import { reelObstacle, type ReelPlan, type ReelState } from '../../lib/video-post/reel-plan';
 import { spacing } from '../../theme/tokens';
 import { InlineSheetError } from '../InlineSheetError';
@@ -17,6 +18,7 @@ import { AudienceRow, usePostHeading } from './PostAudience';
 import { PostPage } from './PostPage';
 import type { LogToPost } from './use-log-to-post';
 import type { MakingCopy } from './use-smaller-copy';
+import { useSpokenTime } from './use-spoken-time';
 import type { VideoEditor } from './use-video-edit';
 import type { VideoPostTarget } from './video-post-target';
 
@@ -28,6 +30,7 @@ export type PostFormProps = {
   /** Null when there is no board to name. */
   board: Omit<BoardRowProps, 'disabled'> | null;
   clipMs: number;
+  savedTrim?: VideoTrim;
   editor: VideoEditor;
   playback: EditPlayback;
   /** What the next step will say about Reels, so this one promises nothing else. */
@@ -62,6 +65,7 @@ export function PostForm({
   log,
   board,
   clipMs,
+  savedTrim,
   editor,
   playback,
   reel,
@@ -129,6 +133,7 @@ export function PostForm({
     >
       <View style={styles.video}>{video}</View>
       <EditPanel clipMs={clipMs} editor={editor} playback={playback} stills={stills} onEdit={onEdit} />
+      {savedTrim ? <SavedTrimNote saved={savedTrim} posting={editor.edit.trim} /> : null}
       <AudienceRow
         target={target}
         audience={audience}
@@ -155,6 +160,36 @@ export function PostForm({
       ) : null}
     </PostPage>
   );
+}
+
+/** A private selection can be longer than a post. Moving either handle can slide both ends. */
+function SavedTrimNote({ saved, posting }: { saved: VideoTrim; posting: VideoTrim }) {
+  const { t } = useTranslation('video');
+  const spoken = useSpokenTime();
+  const start = posting.startMs - saved.startMs;
+  const end = saved.endMs - posting.endMs;
+  const note = () => {
+    if (start < 0 || end < 0) {
+      return t('post.outsideTrim');
+    }
+    if (saved.endMs - saved.startMs <= LONGEST_MS) {
+      return null;
+    }
+    // Match the tenth-second precision of the handles. Never say “0 seconds” was skipped.
+    if (start >= 50 && end >= 50) {
+      return t('post.skipsBoth', { start: spoken(start), end: spoken(end) });
+    }
+    if (start >= 50) {
+      return t('post.skipsStart', { time: spoken(start) });
+    }
+    return end >= 50 ? t('post.skipsEnd', { time: spoken(end) }) : null;
+  };
+  const words = note();
+  return words ? (
+    <Text variant="footnote" color={storyColors.label} style={styles.note}>
+      {words}
+    </Text>
+  ) : null;
 }
 
 /** Where the percentage was, so it is in sight for whoever scrolled down to the trim. */

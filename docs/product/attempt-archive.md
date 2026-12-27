@@ -146,6 +146,8 @@ Longer recordings take more time to check. If the phone gets hot or Vision becom
 
 When hosted videos and posting from the archive are enabled, **Choose sends to post** opens an empty selection after saving. Only local portrait sends without a linked post are eligible. Review the trim, cover and sound for each video, then tap **Add to selection**. Sound starts off. Select one video per board and climb. Reopening the editor restores the approved edit and the log. Leaving the batch discards unposted selections.
 
+**Check both ends.** A post starts with up to the last 60 seconds of your saved clip. If your clip is longer, the editor shows how much the post leaves out at each end, to the nearest tenth of a second. Moving one handle can move the other to keep the post within a minute. If you include footage outside the saved clip, the editor flags that instead. Reopening a selection keeps your posting edit and still compares it to the private clip. Your saved clip stays the same.
+
 Every video goes on its own log: the one the attempt is filed under, or the one picked or made in its review, as for a single post. **Add to selection** stays off until that log has a name, so a batch never leaves the choice to the server. A new log is only saved once the batch gets to its video, without the gym. If that fails, that video is skipped with the reason on its card and the others go on. Trying again uses the same log.
 
 The log also decides who can watch. Each card says who that is, from the log as it is now, and the confirmation names the videos per audience. Nothing is claimed for a log the phone couldn't ask about. When a log was deleted, or the privacy settings changed under a new log, that video waits for another review and the rest can be posted. The same goes for an attempt that was filed under another log after it was approved.
@@ -161,6 +163,8 @@ Boardsesh compares the library item in memory. Its address stays out of saved at
 If the library is locked when a send is queued, the phone keeps a fingerprint of the approved item and edit for that attempt. It checks the fingerprint before showing the post on the attempt and again before saving the link, even after a restart. The phone drops the pending link once the save succeeds or the video changes.
 
 **View post and sharing options** opens an individual queued post. Sharing to Instagram needs a separate tap for each video and uses a separate copy. If the original has been replaced, sharing uses the approved cut while it remains available. Without that cut, the replacement needs fresh approval. Stickers only appear in the Instagram edit. The private original stays in the archive.
+
+The phone compares the duration of an archive export with the trim you approved. A difference of more than 100 milliseconds skips that video and leaves the original alone. The other selected sends can still post. A newly exported Reel includes any board intro in this check. While the posting screen still has the approved edit, it can replace a mismatched queued cut for Instagram by making a fresh copy from the same original. When sharing later from the player, the video you’re watching supplies the edit. The player cannot recover a longer trim from an old, shortened upload.
 
 ### How matching works
 

@@ -10,7 +10,7 @@ type Cut = {
   request: VideoCutRequest;
   signal: AbortSignal;
   progress: (done: number) => void;
-  done: () => void;
+  done: (seconds?: number) => void;
   fail: (code: string) => void;
 };
 const { phone } = vi.hoisted(() => ({
@@ -74,9 +74,9 @@ vi.mock('../../../../modules/video-cut/src', () => {
     cutVideo: (request: VideoCutRequest, { signal, onProgress }: Required<VideoCutOptions>) =>
       new Promise((resolve, reject) => {
         const uri = `cut-${phone.cuts.length + 1}.mp4`;
-        const done = () => {
+        const done = (seconds = request.endSeconds - request.startSeconds) => {
           phone.files.add(uri);
-          resolve({ uri });
+          resolve({ uri, seconds });
         };
         const fail = (code: string) => reject(new VideoCutError(code));
         phone.cuts.push({ request, signal, progress: onProgress, done, fail });
@@ -101,7 +101,7 @@ const target = {
 /** What the queue has of a large video: the copy that this phone made of it. */
 const keptOf = (edit: VideoEdit) => {
   const { startMs, endMs } = edit.trim;
-  return { uri: 'kept.mp4', edit: editOfCut(cleanEdit(edit), endMs - startMs), isCut: true };
+  return { uri: 'kept.mp4', edit: editOfCut(cleanEdit(edit), endMs - startMs), clipMs: endMs - startMs, isCut: true };
 };
 
 async function open(edit: VideoEdit, source: Partial<ReelSource> = {}) {
@@ -143,6 +143,21 @@ afterEach(() => {
 });
 
 describe('a video that this phone cut already, to post it', () => {
+  it.each([5, 45.2])(
+    'discards a %s-second copy of a 45-second edit before sharing, then lets the climber retry',
+    async (seconds) => {
+      const { now, share } = await open(TRIMMED, { privateSource: true });
+      await share();
+      await act(async () => lastCut().done(seconds));
+      expect(now()).toMatchObject({ hasOpened: false, failure: 'clip' });
+      expect(phone.opened).toEqual([]);
+      expect(phone.released).toEqual([['cut-1.mp4', false]]);
+      await share();
+      await act(async () => lastCut().done(44.98));
+      expect(phone.opened).toEqual(['cut-2.mp4']);
+    },
+  );
+
   it.each([
     ['trimmed', TRIMMED],
     ['without its sound', { ...TRIMMED, muted: true }],
@@ -154,8 +169,34 @@ describe('a video that this phone cut already, to post it', () => {
     expect(now()).toMatchObject({ hasOpened: true, failure: null, isSharing: false, making: null });
   });
 
+  it('recuts an incomplete queued export from the approved original', async () => {
+    const kept = { ...keptOf(TRIMMED), edit: editOfCut(TRIMMED, 5_000), clipMs: 5_000 };
+    const { share } = await open(TRIMMED, { kept, privateSource: true });
+    await share();
+    expect(phone.copies).toEqual([]);
+    expect(lastCut().request).toMatchObject({ sourceUri: 'picked.mov', startSeconds: 15, endSeconds: 60 });
+    await act(async () => lastCut().done());
+    expect(phone.opened).toEqual(['cut-1.mp4']);
+  });
+
+  it('keeps a short queued export private when the approved original changed', async () => {
+    const kept = { ...keptOf(TRIMMED), edit: editOfCut(TRIMMED, 5_000), clipMs: 5_000 };
+    const { share, now } = await open(TRIMMED, { kept, privateSource: true, isSame: async () => false });
+    await share();
+    expect(now().failure).toBe('clip');
+    expect([phone.cuts, phone.copies, phone.opened, phone.released]).toEqual([[], [], [], []]);
+  });
+
+  it('checks the queued movie length even when its edit was capped at one minute', async () => {
+    const kept = { ...keptOf(WHOLE), clipMs: 75_000 };
+    const { share, now } = await open(WHOLE, { kept, privateSource: true, isSame: async () => false });
+    await share();
+    expect(now().failure).toBe('clip');
+    expect([phone.cuts, phone.copies, phone.opened, phone.released]).toEqual([[], [], [], []]);
+  });
+
   it('draws on the queued cut when another file now occupies the picked path', async () => {
-    const draw = vi.fn(async () => 'cache/drawn.mp4');
+    const draw = vi.fn(async () => ({ uri: 'cache/drawn.mp4', seconds: 45 }));
     const kept = keptOf(TRIMMED);
     const { share } = await open(TRIMMED, { kept, draw, privateSource: true, isSame: async () => false });
     await share();
@@ -224,7 +265,7 @@ describe('a video that this phone cut already, to post it', () => {
   });
 
   it('is cut when the queue has the video as it was picked', async () => {
-    const { share } = await open(TRIMMED, { kept: { uri: 'kept.mp4', edit: TRIMMED, isCut: false } });
+    const { share } = await open(TRIMMED, { kept: { uri: 'kept.mp4', edit: TRIMMED, isCut: false, clipMs: 60_000 } });
     await share();
     expect([phone.cuts.length, phone.copies]).toEqual([1, []]);
   });
@@ -285,7 +326,7 @@ describe('Cancel, while Instagram is being opened with a copy', () => {
       await new Promise((resolve) => setTimeout(resolve, 2_000));
       onProgress(1);
       phone.files.add('drawn.mp4');
-      return 'drawn.mp4';
+      return { uri: 'drawn.mp4', seconds: 45 };
     };
     const { now, share } = await open(TRIMMED, isDrawn ? { draw } : {});
     await share();

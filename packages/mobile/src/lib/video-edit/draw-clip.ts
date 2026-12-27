@@ -1,7 +1,7 @@
 import type { RefObject } from 'react';
 import type { ViewInstance } from 'react-native';
 import { drawingOf, type VideoEdit } from '@boardsesh/video-edit';
-import { VideoCutError } from '../../../modules/video-cut/src';
+import { VideoCutError, type VideoCutResult } from '../../../modules/video-cut/src';
 import { isAuthCredentialGenerationCurrent, subscribeAuthCredentialGenerationChanges } from '../auth-store';
 import { releaseClip } from '../temporary-share-image';
 import { COPY_MAX_BYTES } from '../video-post/smaller-copy';
@@ -43,7 +43,7 @@ export async function drawClip({
   waitForStickers,
   signal,
   onProgress,
-}: DrawClipRequest): Promise<string> {
+}: DrawClipRequest): Promise<VideoCutResult> {
   const stopping = new AbortController();
   const stop = () => stopping.abort();
   signal.addEventListener('abort', stop);
@@ -68,7 +68,7 @@ export async function drawClip({
       check();
     }
     const { startMs, endMs } = edit.trim;
-    const { uri } = await cutWithDrawing(
+    const copy = await cutWithDrawing(
       {
         sourceUri,
         startSeconds: startMs / 1000,
@@ -84,10 +84,12 @@ export async function drawClip({
       check();
     } catch (error) {
       // It was finished in the same moment.
-      releaseClip(uri, generation, false);
+      if (copy.uri !== sourceUri) {
+        releaseClip(copy.uri, generation, false);
+      }
       throw error;
     }
-    return uri;
+    return copy;
   } finally {
     forget();
     signal.removeEventListener('abort', stop);

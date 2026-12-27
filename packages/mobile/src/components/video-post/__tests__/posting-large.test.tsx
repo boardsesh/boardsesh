@@ -194,6 +194,15 @@ describe('publishing a library send', () => {
     expect([phone.posts, phone.tracked, phone.reported]).toEqual([[], [], 0]);
   });
 
+  it('offers a retry for a truncated cut without asking for a shorter trim', async () => {
+    const archive = borrow();
+    const { now } = await open(5 * MB, undefined, archive);
+    await act(async () => cut().done({ seconds: 3 }));
+    expect(now()).toMatchObject({ problem: 'wrong-length', isPosting: false });
+    expect([phone.posts, phone.released, phone.settled]).toEqual([[], ['copy-1.mp4'], 0]);
+    expect(archive.onQueued).not.toHaveBeenCalled();
+  });
+
   it('drops the cut if archive access is revoked mid-export', async () => {
     const archive = borrow();
     await open(5 * MB, undefined, archive);

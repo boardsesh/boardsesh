@@ -59,10 +59,10 @@ export function SentStep({ draft, sent, generation, onHandedOver, onClose }: Sen
     generation,
     isDrawn: onTop === 'drawn',
   });
-  const { uri: keptUri, edit: keptEdit, isCut = false } = post ?? {};
+  const { uri: keptUri, edit: keptEdit, clipMs, isCut = false } = post ?? {};
   const kept = useMemo(
-    () => (keptUri && keptEdit ? { uri: keptUri, edit: keptEdit, isCut } : null),
-    [keptUri, keptEdit, isCut],
+    () => (keptUri && keptEdit && clipMs !== undefined ? { uri: keptUri, edit: keptEdit, isCut, clipMs } : null),
+    [keptUri, keptEdit, isCut, clipMs],
   );
   const { rows, sheet } = useReelRows({
     target,
