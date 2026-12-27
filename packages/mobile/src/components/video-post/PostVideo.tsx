@@ -1,42 +1,35 @@
 import { memo, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import type { VideoPlayer } from 'expo-video';
 import { spacing } from '../../theme/tokens';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
-import { PlainVideo } from '../video-compare/PlainVideo';
-import { VideoFrame } from './VideoFrame';
+import { VideoFrame, type VideoFrameProps } from './VideoFrame';
 
-type VideoPictureProps = { player: VideoPlayer; isReady: boolean; hasFailed: boolean };
+type VideoNoticeProps = { isReady: boolean; hasFailed: boolean };
 
-/** The picked video in the room it gets, or why there is nothing to see yet. */
-export const VideoPicture = memo(function VideoPicture({ player, isReady, hasFailed }: VideoPictureProps) {
+/** Why there is nothing to see of the picked video yet. It goes over what shows of it, not over all of it. */
+export const VideoNotice = memo(function VideoNotice({ isReady, hasFailed }: VideoNoticeProps) {
   const { t } = useTranslation('video');
-  return (
-    <>
-      <PlainVideo player={player} />
-      {isReady ? null : (
-        <View style={styles.notice}>
-          {hasFailed ? (
-            <Text variant="body" color={storyColors.label} style={styles.words} accessibilityRole="alert">
-              {t('compare.failed')}
-            </Text>
-          ) : (
-            <ActivityIndicator color={storyColors.label} accessibilityLabel={t('compare.loadingOne')} />
-          )}
-        </View>
+  return isReady ? null : (
+    <View style={styles.notice}>
+      {hasFailed ? (
+        <Text variant="body" color={storyColors.label} style={styles.words} accessibilityRole="alert">
+          {t('compare.failed')}
+        </Text>
+      ) : (
+        <ActivityIndicator color={storyColors.label} accessibilityLabel={t('compare.loadingOne')} />
       )}
-    </>
+    </View>
   );
 });
 
-type PostVideoProps = { aspect: number; canPlay: boolean; onToggle: () => void; children: ReactNode };
+type PostVideoProps = VideoFrameProps & { canPlay: boolean; onToggle: () => void };
 
-/** The video that is about to be posted, in its own shape. A tap plays it, like the play button. */
-export function PostVideo({ aspect, canPlay, onToggle, children }: PostVideoProps) {
+/** The video that is about to be posted, the way it will be. A tap plays it, like the play button. */
+export function PostVideo({ canPlay, onToggle, children, ...frame }: PostVideoProps) {
   return (
-    <VideoFrame aspect={aspect}>
+    <VideoFrame {...frame}>
       {/* A screen reader has the play button, and goes past this to what is in it. */}
       <Pressable style={styles.fill} onPress={onToggle} disabled={!canPlay} accessible={false}>
         {children}

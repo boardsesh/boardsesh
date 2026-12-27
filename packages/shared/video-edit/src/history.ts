@@ -24,7 +24,7 @@ const readable = ({ version, trim, muted, coverAtMs, layers, layout }: VideoEdit
   muted,
   coverAtMs,
   layers,
-  layout ? [layout.fit, layout.focusX, layout.focusY] : null,
+  layout ? [layout.fit, layout.focusX, layout.focusY, layout.zoom ?? 1] : null,
 ];
 export const isSameEdit = (one: VideoEdit, other: VideoEdit): boolean =>
   one === other || JSON.stringify(readable(one)) === JSON.stringify(readable(other));

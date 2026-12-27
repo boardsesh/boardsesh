@@ -52,6 +52,8 @@ export type PostFormProps = {
   onCancel: () => void;
   /** Null when there is nothing more to change than what is here. */
   onEdit: (() => void) | null;
+  /** Null when all of the video is posted, or when this build can't crop. */
+  onCrop: (() => void) | null;
   /** The video is in the climber's own photos, where they can change it later. */
   isLinked?: boolean;
   selecting?: boolean;
@@ -76,6 +78,7 @@ export function PostForm({
   problem,
   onCancel,
   onEdit,
+  onCrop,
   isLinked,
   selecting,
   onPost,
@@ -124,7 +127,7 @@ export function PostForm({
       }}
       status={
         making ? (
-          <MakingSmaller percent={making.percent} />
+          <MakingSmaller {...making} />
         ) : (
           <WhyNotPosted problem={log.needsGrade ? t('log.needsGrade') : problem} />
         )
@@ -132,7 +135,7 @@ export function PostForm({
       isHeld={isPosting}
     >
       <View style={styles.video}>{video}</View>
-      <EditPanel clipMs={clipMs} editor={editor} playback={playback} stills={stills} onEdit={onEdit} />
+      <EditPanel clipMs={clipMs} editor={editor} playback={playback} stills={stills} onCrop={onCrop} onEdit={onEdit} />
       {savedTrim ? <SavedTrimNote saved={savedTrim} posting={editor.edit.trim} /> : null}
       <AudienceRow
         target={target}

@@ -7,10 +7,10 @@ import { storyColors } from '../story-player/story-palette';
 
 const RUN_EVERY_MS = 90;
 
-type HoldButtonProps = { icon: IconName; label: string; onStep: () => void; height?: number };
+type HoldButtonProps = { icon: IconName; label: string; onStep: () => void; height?: number; disabled?: boolean };
 
 /** One small step a tap. Holding it runs on. */
-export function HoldButton({ icon, label, onStep, height = 44 }: HoldButtonProps) {
+export function HoldButton({ icon, label, onStep, height = 44, disabled = false }: HoldButtonProps) {
   const running = useRef<ReturnType<typeof setInterval> | null>(null);
   const stop = useCallback(() => {
     if (running.current) {
@@ -19,9 +19,16 @@ export function HoldButton({ icon, label, onStep, height = 44 }: HoldButtonProps
     }
   }, []);
   useEffect(() => stop, [stop]);
+  useEffect(() => {
+    // It got to the edge while it was held, and a button that is off never hears the finger leave.
+    if (disabled) {
+      stop();
+    }
+  }, [disabled, stop]);
   return (
     <PressableSurface
       onPress={onStep}
+      disabled={disabled}
       onLongPress={() => {
         stop();
         running.current = setInterval(onStep, RUN_EVERY_MS);

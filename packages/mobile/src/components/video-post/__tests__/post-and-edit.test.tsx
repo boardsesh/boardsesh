@@ -64,6 +64,7 @@ vi.mock('../../../lib/temporary-share-image', () => ({ releaseClip: () => {} }))
 vi.mock('../../../lib/video-edit/exporter', () => ({
   canDrawOnVideo: () => phone.canDraw,
   canOpenVideo: () => phone.canDraw,
+  cropTools: () => ({ canCrop: phone.canDraw, canZoom: phone.canDraw }),
 }));
 vi.mock('../../../lib/video-post/use-video-posts', () => ({
   useVideoPost: () => phone.post,

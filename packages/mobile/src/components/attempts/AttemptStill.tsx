@@ -1,3 +1,4 @@
+import type { VideoLayout } from '@boardsesh/video-edit';
 import { Image } from 'expo-image';
 import type { VideoThumbnail } from 'expo-video';
 import { PostHogMaskView } from 'posthog-react-native';
@@ -77,9 +78,19 @@ type Props = {
   ambient?: boolean;
   /** Something else is drawn over it, so an empty one stays empty. */
   isPlain?: boolean;
+  /** The part that is posted of a video in another shape. Without one it is the middle. */
+  focus?: Pick<VideoLayout, 'focusX' | 'focusY'>;
 };
 
-export const AttemptStill = memo(function AttemptStill({ archive, attempt, compact, style, ambient, isPlain }: Props) {
+export const AttemptStill = memo(function AttemptStill({
+  archive,
+  attempt,
+  compact,
+  style,
+  ambient,
+  isPlain,
+  focus,
+}: Props) {
   const { systemColors } = useTheme();
   const { id, coverMs, durationMs, link } = attempt;
   const local = attempt.local && (link === undefined || !!attempt.isKept);
@@ -129,6 +140,7 @@ export const AttemptStill = memo(function AttemptStill({ archive, attempt, compa
           cachePolicy="none"
           style={StyleSheet.absoluteFill}
           contentFit="cover"
+          contentPosition={focus && { left: `${focus.focusX * 100}%`, top: `${focus.focusY * 100}%` }}
         />
       ) : (
         placeholder

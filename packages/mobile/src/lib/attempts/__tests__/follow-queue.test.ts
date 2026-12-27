@@ -22,6 +22,7 @@ vi.mock('../../video-post/phone-copy', () => ({
     return { uri: 'cut', edit: defaultEdit(5_000), clipMs: 5_000, isCut: true, release: () => {} };
   },
 }));
+vi.mock('../../video-edit/exporter', () => ({ cropTools: () => ({ canCrop: false, canZoom: false }) }));
 vi.mock('../../video-post/posted-sends', () => ({
   sendSlot: ({ boardName, climbUuid }: { boardName: string; climbUuid: string }) => `${boardName} ${climbUuid}`,
   postedSends: async () => new Map(),

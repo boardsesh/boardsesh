@@ -20,6 +20,7 @@ vi.mock('../phone-copy', () => ({ makeSmallerCopyHere: phone.make }));
 vi.mock('../climb-video-requests', () => ({ userVideos: phone.posts }));
 vi.mock('../video-posts', () => ({ postViews: { onClimb: phone.local, byId: () => ({ uri: 'queue-copy' }) } }));
 vi.mock('../kept-videos', () => ({ keptVideos: { sizeOf: () => 48_000_000 } }));
+vi.mock('../../video-edit/exporter', () => ({ cropTools: () => ({ canCrop: false, canZoom: false }) }));
 vi.mock('../use-video-posts', () => ({ videoPostActions: { post: phone.queue } }));
 
 const exported = async (clip: PickedClip) => {

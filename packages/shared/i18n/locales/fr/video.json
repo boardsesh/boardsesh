@@ -220,7 +220,10 @@
     "signedOut": "Connecte-toi, puis choisis à nouveau ta vidéo.",
     "making": "Création d’une copie plus légère à envoyer, {{percent}} %. Garde Boardsesh ouvert.",
     "makingSpoken": "Création d’une copie plus légère à envoyer. Garde Boardsesh ouvert.",
+    "cropping": "Recadrage de ta vidéo, {{percent}} %. Garde Boardsesh ouvert.",
+    "croppingSpoken": "Recadrage de ta vidéo. Garde Boardsesh ouvert.",
     "notSmaller": "On n’a pas réussi à assez alléger cette vidéo pour l’envoyer. Choisis un passage plus court, puis réessaie.",
+    "notCropped": "On n’a pas réussi à recadrer cette vidéo, donc rien n’a été publié. Réessaie.",
     "failed": "La publication n’a pas marché. Réessaie.",
     "copyNote": "C’est une copie qui est publiée. Ce que tu changes ensuite dans tes photos n’y change rien.",
     "changed": "Cette vidéo a changé dans tes photos. Reviens en arrière, vérifie-la et publie-la à nouveau.",
@@ -240,6 +243,7 @@
     "undo": "Annuler",
     "redo": "Rétablir",
     "onlyInstagram": "Seulement sur ta copie pour Instagram. Boardsesh montre la vidéo sans rien dessus.",
+    "layoutNote": "« Entière » se voit seulement sur Instagram. Dans Boardsesh, la vidéo remplit toujours l’écran.",
     "tooShort": "Les stickers, le texte et le cadrage ne se voient que sur Instagram, et un reel doit durer au moins 3 secondes.",
     "pick": "Touche un sticker pour le mettre sur ta vidéo.",
     "tapToChange": "Touche un sticker sur la vidéo pour le modifier.",
@@ -836,7 +840,7 @@
   "sendBatch": {
     "noLongerQueued": "Cette vidéo n’est plus en attente. Vérifie tes vidéos avant de la publier à nouveau.",
     "choose": "Choisir les croix à publier",
-    "note": "Vérifie une vidéo verticale du téléphone par bloc, sa durée et le son. Tu pourras ensuite partager chaque vidéo sur Instagram.",
+    "note": "Vérifie une vidéo du téléphone par bloc, sa durée et le son. Tu pourras ensuite partager chaque vidéo sur Instagram.",
     "add": "Ajouter à la sélection",
     "private": "Ton montage reste privé jusqu’à la confirmation. Les stickers apparaissent uniquement sur Instagram.",
     "post": "Publier la sélection ({{number}})",
@@ -1153,6 +1157,7 @@
   "crop": {
     "title": "Recadrer",
     "hint": "Glisse pour déplacer, pince pour zoomer",
+    "hintMove": "Glisse pour déplacer",
     "closer": "Zoomer",
     "wider": "Dézoomer"
   }

@@ -217,7 +217,11 @@ describe('posting a large video', () => {
   it('gives the queue a smaller copy with the edit for it, and keeps the climber’s own for Instagram', async () => {
     const { now } = await open();
     expect(cut().request).toMatchObject({ sourceUri: 'picked.mov', startSeconds: 15, endSeconds: 60, muted: false });
-    expect([phone.posts, now().isPosting, now().making]).toEqual([[], true, { percent: 0, canStop: true }]);
+    expect([phone.posts, now().isPosting, now().making]).toEqual([
+      [],
+      true,
+      { percent: 0, isCropping: false, canStop: true },
+    ]);
     act(() => cut().progress(0.439));
     expect(now().making?.percent).toBe(43);
     await act(async () => cut().done());
@@ -234,7 +238,7 @@ describe('posting a large video', () => {
       },
     ]);
     // The queue is still copying it, and nothing can be stopped any more.
-    expect([now().making, phone.released]).toEqual([{ percent: 100, canStop: false }, []]);
+    expect([now().making, phone.released]).toEqual([{ percent: 100, isCropping: false, canStop: false }, []]);
     await act(async () => phone.keep[0].done('one'));
     expect(phone.released).toEqual(['copy-1.mp4']);
     expect(now().sent).toMatchObject({ id: 'one', edit, still: 'the cover' });
@@ -281,7 +285,7 @@ describe('posting a large video', () => {
     expect([phone.cuts.length, now().isPosting, now().problem]).toEqual([1, true, null]);
     appGoes('active');
     await settled();
-    expect([phone.cuts.length, now().making]).toEqual([2, { percent: 0, canStop: true }]);
+    expect([phone.cuts.length, now().making]).toEqual([2, { percent: 0, isCropping: false, canStop: true }]);
     await act(async () => cut().done());
     expect([phone.posts, phone.reported]).toMatchObject([[{ uri: 'copy-2.mp4' }], 0]);
   });
@@ -331,7 +335,7 @@ describe('Cancel, while the copy is being made', () => {
     // It was finished just before it could be stopped.
     await act(async () => phone.cuts[0].done());
     expect([phone.released, phone.posts, phone.cuts.length]).toEqual([['copy-1.mp4'], [], 2]);
-    expect(now()).toMatchObject({ isPosting: true, making: { percent: 0, canStop: true } });
+    expect(now()).toMatchObject({ isPosting: true, making: { percent: 0, isCropping: false, canStop: true } });
     await act(async () => cut().done());
     expect(phone.posts).toMatchObject([{ uri: 'copy-2.mp4' }]);
   });

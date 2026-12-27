@@ -197,6 +197,7 @@ vi.mock('../PostStep', async () => {
         stills={() => null}
         isPosting={isPosting}
         making={null}
+        onCrop={null}
         problem={typeof problem === 'object' ? (problem?.words ?? null) : problem}
         onCancel={nothing}
         onEdit={null}

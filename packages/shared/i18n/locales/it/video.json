@@ -220,7 +220,10 @@
     "signedOut": "Accedi, poi scegli di nuovo il tuo video.",
     "making": "Creazione di una copia più leggera da caricare, {{percent}}%. Tieni aperto Boardsesh.",
     "makingSpoken": "Creazione di una copia più leggera da caricare. Tieni aperto Boardsesh.",
+    "cropping": "Ritaglio del tuo video, {{percent}}%. Tieni aperto Boardsesh.",
+    "croppingSpoken": "Ritaglio del tuo video. Tieni aperto Boardsesh.",
     "notSmaller": "Non siamo riusciti a ridurre abbastanza questo video per caricarlo. Scegli una parte più corta e riprova.",
+    "notCropped": "Non siamo riusciti a ritagliare questo video, quindi non è stato pubblicato nulla. Riprova.",
     "failed": "Non è stato pubblicato. Riprova.",
     "copyNote": "Viene pubblicata una copia. Le modifiche che fai dopo nelle tue foto non la cambiano.",
     "changed": "Questo video è cambiato nelle tue foto. Torna indietro, controllalo e pubblicalo di nuovo.",
@@ -240,6 +243,7 @@
     "undo": "Annulla",
     "redo": "Ripeti",
     "onlyInstagram": "Solo sulla tua copia per Instagram. Boardsesh mostra il video senza niente sopra.",
+    "layoutNote": "«Intero» si vede solo su Instagram. Su Boardsesh il video riempie sempre lo schermo.",
     "tooShort": "Adesivi, testo e formato si vedono solo su Instagram, e un reel deve durare almeno 3 secondi.",
     "pick": "Toccane uno per metterlo sul video.",
     "tapToChange": "Tocca un adesivo sul video per modificarlo.",
@@ -836,7 +840,7 @@
   "sendBatch": {
     "noLongerQueued": "Il video non è più in coda. Controlla i tuoi video prima di pubblicarlo di nuovo.",
     "choose": "Scegli le chiusure da pubblicare",
-    "note": "Controlla un video verticale sul telefono per blocco. Verifica taglio e audio. Dopo la pubblicazione puoi condividere ogni video su Instagram separatamente.",
+    "note": "Controlla un video sul telefono per blocco. Verifica taglio e audio. Dopo la pubblicazione puoi condividere ogni video su Instagram separatamente.",
     "add": "Aggiungi alla selezione",
     "private": "Il montaggio resta privato finché non confermi la pubblicazione. Gli adesivi appaiono solo su Instagram.",
     "post": "Pubblica selezione ({{number}})",
@@ -1153,6 +1157,7 @@
   "crop": {
     "title": "Ritaglia",
     "hint": "Trascina per spostare, pizzica per ingrandire",
+    "hintMove": "Trascina per spostare",
     "closer": "Ingrandisci",
     "wider": "Riduci"
   }
