@@ -137,14 +137,6 @@ it('times local Photos and the actual scanner separately and ignores group label
   });
 });
 
-it('skips a decoder failure but counts a completed scan without a release', async () => {
-  scanner.reviewOpenEnding.mockResolvedValueOnce({ unreadable: 1 }).mockResolvedValueOnce({});
-  const result = await run();
-  expect(result).toMatchObject({ status: 'complete', requested: 3, skipped: 2, samples: [{ priority: 'manual' }] });
-  expect(progress.mock.calls).toEqual([[2], [3]]);
-  expect(release).toHaveBeenCalledTimes(2);
-});
-
 it('counts both a withheld crowded ending and a safe replay separately from send suggestions', async () => {
   scanner.reviewOpenEnding
     .mockResolvedValueOnce({ reviewOnlyCrowded: 1 })
@@ -162,6 +154,14 @@ it('skips cloud and incompatible movies without ever passing them to Vision', as
     .mockImplementationOnce(() => ({ opened: Promise.resolve({ ...movie, durationMs: 44990 }), release }));
   expect(await run()).toMatchObject({ skipped: 3, status: 'complete', samples: [] });
   expect(scanner.reviewOpenEnding).not.toHaveBeenCalled();
+  expect(release).toHaveBeenCalledTimes(2);
+});
+
+it('skips a decoder failure but counts a completed scan without a release', async () => {
+  scanner.reviewOpenEnding.mockResolvedValueOnce({ unreadable: 1 }).mockResolvedValueOnce({});
+  const result = await run();
+  expect(result).toMatchObject({ status: 'complete', requested: 3, skipped: 2, samples: [{ priority: 'manual' }] });
+  expect(progress.mock.calls).toEqual([[2], [3]]);
   expect(release).toHaveBeenCalledTimes(2);
 });
 
