@@ -26,6 +26,8 @@ const { phone } = vi.hoisted(() => ({
     answers: [] as (boolean | Promise<boolean>)[],
     discarded: [] as string[],
     canCut: false,
+    /** What the Post page got. */
+    draft: null as VideoDraft | null,
   },
 }));
 vi.mock('react-native', async () => {
@@ -111,10 +113,17 @@ vi.mock('../use-log-to-post', async () => (await import('./fake-native')).contro
 vi.mock('../AudienceChoice', () => ({ AudienceChoice: () => null }));
 vi.mock('../use-who-watches', () => ({ useWhoWatches: () => 'everyone' }));
 vi.mock('../../Stepper', () => ({ Stepper: () => null }));
-vi.mock('../use-posting', () => ({ usePosting: () => ({ sent: null }) }));
-vi.mock('../SentStep', () => ({ SentStep: () => null }));
+vi.mock('../use-posting', () => ({
+  usePosting: (_id: string, draft: VideoDraft) => {
+    phone.draft = draft;
+    return { sent: null, problem: null };
+  },
+}));
+vi.mock('../../../lib/video-post/video-posts', () => ({ postViews: { byId: () => null } }));
+vi.mock('../../../lib/climb-videos/shown-video', () => ({ shownPost: (post: object) => post }));
+vi.mock('../../video-player/open-video', () => ({ openVideo: () => {} }));
 vi.mock('../PostStep', () => ({
-  PostStep: ({ draft }: { draft: VideoDraft }) => <pre data-testid="post">{JSON.stringify(draft)}</pre>,
+  PostStep: () => <pre data-testid="post">{JSON.stringify(phone.draft)}</pre>,
 }));
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
 vi.mock('../../ActivityIndicator', async () => (await import('./fake-native')).controls.ActivityIndicator);

@@ -29,15 +29,14 @@ const edit = {
   ...addSticker(defaultEdit(60_000), newSticker('1', { kind: 'flash' })),
   trim: { startMs: 20_000, endMs: 48_000 },
 };
-const open = (isDrawn: boolean) =>
-  renderHook(() => useDrawnClip({ target: {} as VideoPostTarget, edit, aspect: 9 / 16, generation: 1, isDrawn })).result
-    .current;
+const open = () =>
+  renderHook(() => useDrawnClip({ target: {} as VideoPostTarget, edit, aspect: 9 / 16, generation: 1 })).result.current;
 
 beforeEach(() => Object.assign(phone, { drawn: [], onSheet: [] }));
 afterEach(cleanup);
 
 it('draws on the file it is given, with the edit for that file', async () => {
-  const { draw, sheet } = open(true);
+  const { draw, sheet } = open();
   expect([sheet, phone.onSheet]).toEqual(['the stickers', [edit.layers]]);
   // The queue's copy holds only those 28 seconds.
   const fitting = editOfCut(edit, 28_000);
@@ -56,9 +55,4 @@ it('draws on the file it is given, with the edit for that file', async () => {
     },
   ]);
   expect(phone.drawn[0].edit.trim).toEqual({ startMs: 0, endMs: 28_000 });
-});
-
-it('lays nothing out for a video that goes along as it is', () => {
-  expect(open(false)).toEqual({ draw: null, sheet: null });
-  expect(phone.onSheet).toEqual([[]]);
 });

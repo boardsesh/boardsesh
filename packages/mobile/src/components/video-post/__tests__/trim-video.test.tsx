@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { StripTool } from '../strip-grab';
 
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
 vi.mock('react-native-reanimated', async () => ({
@@ -17,7 +16,7 @@ vi.mock('../../SegmentedControl', async () => (await import('./fake-native')).co
 vi.mock('../../Text', async () => (await import('./fake-native')).controls.Text);
 vi.mock('expo-image', () => ({ Image: () => null }));
 
-import { EditPanel } from '../EditPanel';
+import { SoundButton, TrimTools } from '../TrimTools';
 import { useStripDrag } from '../use-strip-drag';
 import { useVideoEdit } from '../use-video-edit';
 import { fingers } from './fake-gestures';
@@ -41,8 +40,8 @@ afterEach(() => {
 describe('useVideoEdit', () => {
   const edit = (clipMs = CLIP_MS) => renderHook(() => useVideoEdit(clipMs, onShow));
 
-  it('starts with the whole video and its sound, or the last minute of a long one', () => {
-    expect(edit().result.current.edit).toMatchObject({ trim: { startMs: 0, endMs: CLIP_MS }, muted: false });
+  it('starts with the whole video without its sound, or the last minute of a long one', () => {
+    expect(edit().result.current.edit).toMatchObject({ trim: { startMs: 0, endMs: CLIP_MS }, muted: true });
     expect(edit(90_000).result.current.edit.trim).toEqual({ startMs: 30_000, endMs: 90_000 });
   });
 
@@ -69,7 +68,7 @@ describe('useVideoEdit', () => {
       result.current.nudge('start', 100);
       result.current.toggleSound();
     });
-    expect(result.current.edit).toMatchObject({ trim: { startMs: 200 }, muted: true });
+    expect(result.current.edit).toMatchObject({ trim: { startMs: 200 }, muted: false });
     expect(result.current.read()).toBe(result.current.edit);
   });
 
@@ -87,10 +86,10 @@ describe('useVideoEdit', () => {
 
 describe('useStripDrag', () => {
   // 190 points for 19 seconds: ten points a second, after a gutter of 16.
-  function strip(tool: StripTool = 'trim') {
+  function strip() {
     const { result } = renderHook(() => {
       const editor = useVideoEdit(CLIP_MS, () => {});
-      useStripDrag({ width: 190, gutter: 16, clipMs: CLIP_MS, tool, editor, onLook: onShow });
+      useStripDrag({ width: 190, gutter: 16, clipMs: CLIP_MS, editor, onLook: onShow });
       return editor;
     });
     const drag = (from: number, ...to: number[]) =>
@@ -120,14 +119,6 @@ describe('useStripDrag', () => {
     expect(looks.at(-1)).toEqual([5_000, true]);
   });
 
-  it('puts the cover where a finger taps or drags', () => {
-    const { editor, drag } = strip('cover');
-    act(() => fingers.tap.onEnd({ x: 66 }));
-    expect(editor().coverAtMs).toBe(5_000);
-    drag(120, 136);
-    expect(editor().coverAtMs).toBe(12_000);
-  });
-
   it('keeps what a drag did when the phone takes the touch away before the first move', () => {
     const { editor } = strip();
     act(() => fingers.pan.onFinalize({}));
@@ -135,45 +126,52 @@ describe('useStripDrag', () => {
   });
 });
 
-describe('EditPanel', () => {
-  function Panel({ clipMs = CLIP_MS, onEdit = null }: { clipMs?: number; onEdit?: (() => void) | null }) {
+describe('TrimTools', () => {
+  function Tools({ clipMs = CLIP_MS }: { clipMs?: number }) {
     const editor = useVideoEdit(clipMs, onShow);
     const playhead = { value: 0 } as never;
     const playback = { isPlaying: false, canPlay: true, playhead, toggle: () => {}, look: onShow, showCard: () => {} };
     return (
-      <EditPanel
-        clipMs={clipMs}
-        editor={editor}
-        playback={playback}
-        stills={() => null}
-        onCrop={null}
-        onEdit={onEdit}
-      />
+      <TrimTools clipMs={clipMs} editor={editor} playback={playback} stills={() => null}>
+        <SoundButton editor={editor} />
+      </TrimTools>
     );
   }
   const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  const arrows = () =>
+    screen
+      .getAllByRole('button', { name: /0\.1 seconds/ })
+      .map((each) => each.getAttribute('aria-label')?.split(',')[0]);
 
-  it('says how much is kept, and what a long video needs', () => {
-    render(<Panel />);
+  it('has one pair of small steps, for the end that was touched last', () => {
+    render(<Tools />);
+    expect(arrows()).toEqual(['End', 'End']);
+    tap('swipe up on post-start');
+    expect(arrows()).toEqual(['Start', 'Start']);
     tap('Start, 0.1 seconds later');
-    expect(screen.getByText('0:18 of 0:19')).toBeTruthy();
-    expect(screen.queryByText('Drag to pick up to 60 s')).toBeNull();
-    cleanup();
-    render(<Panel clipMs={90_000} />);
-    expect(screen.getByText('1:00 of 1:30')).toBeTruthy();
-    expect(screen.getByText('Drag to pick up to 60 s')).toBeTruthy();
+    expect(screen.getByTestId('post-start').getAttribute('aria-label')).toBe('Start, 0.6 seconds');
+    tap('swipe down on post-end');
+    expect(arrows()).toEqual(['End', 'End']);
   });
 
-  it('turns the sound off and on', () => {
-    render(<Panel />);
+  it('only says how much is kept when that can’t be all of it', () => {
+    render(<Tools />);
+    expect(screen.queryByText(/ of /)).toBeNull();
+    cleanup();
+    render(<Tools clipMs={90_000} />);
+    expect(screen.getByText('1:00 of 1:30 · Drag to pick up to 60 s')).toBeTruthy();
+  });
+
+  it('goes out without sound, until they turn that on', () => {
+    render(<Tools />);
     const sound = screen.getByRole('switch', { name: 'Sound' });
-    expect([sound.textContent, sound.getAttribute('aria-checked')]).toEqual(['Sound on', 'true']);
+    expect(sound.getAttribute('aria-checked')).toBe('false');
     fireEvent.click(sound);
-    expect([sound.textContent, sound.getAttribute('aria-checked')]).toEqual(['Sound off', 'false']);
+    expect(sound.getAttribute('aria-checked')).toBe('true');
   });
 
   it('lets a screen reader move a handle by half a second, and says where it is', () => {
-    render(<Panel />);
+    render(<Tools />);
     const start = screen.getByTestId('post-start');
     expect([start.dataset.role, start.getAttribute('aria-label')]).toEqual(['adjustable', 'Start, 0 seconds']);
     tap('swipe up on post-start');
@@ -186,20 +184,10 @@ describe('EditPanel', () => {
 
   it('gives TalkBack the value on its own, and leaves the reading to it', () => {
     native.os = 'android';
-    render(<Panel clipMs={90_000} />);
+    render(<Tools clipMs={90_000} />);
     const end = screen.getByTestId('post-end');
     expect([end.getAttribute('aria-label'), end.dataset.value]).toEqual(['End', '1 minute 30 seconds']);
     tap('swipe down on post-end');
     expect([end.dataset.value, native.said]).toEqual(['1 minute 29.5 seconds', []]);
-  });
-
-  it('has a way to the editor, unless there is nothing more to change in this build', () => {
-    render(<Panel />);
-    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
-    cleanup();
-    const onEdit = vi.fn();
-    render(<Panel onEdit={onEdit} />);
-    tap('Edit');
-    expect(onEdit).toHaveBeenCalledOnce();
   });
 });

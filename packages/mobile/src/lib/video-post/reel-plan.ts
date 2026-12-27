@@ -12,8 +12,6 @@ const IPHONE_LARGEST_BYTES = 50 * 1024 * 1024;
 export type ReelPlan = {
   /** Make a copy of just the part that was kept. */
   cut: boolean;
-  /** What Instagram gets that the climber left out, because this version of the app can't cut. */
-  extra: 'none' | 'whole' | 'sound' | 'whole-with-sound';
   /** `too-long-with-board` is only over it because the board goes before the video. */
   fit: 'ok' | 'too-short' | 'too-long' | 'too-long-with-board';
 };
@@ -22,7 +20,7 @@ export type ReelPlan = {
 export type ReelState = 'checking' | 'no-instagram' | 'old-app' | 'ready';
 export type ReelObstacle = Exclude<ReelState, 'ready'> | Exclude<ReelPlan['fit'], 'ok'>;
 
-/** Why this video can't go to Reels from here, or null when it can. Both steps of posting go by this. */
+/** Why this video can't go to Reels from here, or null when it can. */
 export function reelObstacle(state: ReelState, { fit }: Pick<ReelPlan, 'fit'>): ReelObstacle | null {
   if (state !== 'ready') {
     return state;
@@ -57,14 +55,5 @@ export function reelPlan(
     }
     return cut && isDrawn && cardOf(edit) ? 'too-long-with-board' : 'too-long';
   };
-  const extra = () => {
-    if (cut || !(isTrimmed || muted)) {
-      return 'none';
-    }
-    if (!isTrimmed) {
-      return 'sound';
-    }
-    return muted ? 'whole-with-sound' : 'whole';
-  };
-  return { cut, extra: extra(), fit: fit() };
+  return { cut, fit: fit() };
 }

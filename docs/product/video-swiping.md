@@ -79,11 +79,22 @@ Changing it is one more tap: **Edit**.
 - **The rest of the page** is that of a posted video: the attempt's own still behind it, the line, the speeds, the study
   row and the hint about dragging. The slow speed they picked last goes for both.
 - **Edit** is the first button on the rail and the first row of ⋯. It has no switch in Settings. `AttemptRail.tsx` is
-  the one place that decides where it is. The trim editor takes the place of the page, and the pages don't move
+  the one place that decides where it is. **Trim and crop** takes the place of the page, and the pages don't move
   meanwhile. So nothing is stacked, and the way back is always the player: paused where they were, or from the start
-  of the new part after Save.
-- **⋯** has Edit, **All my attempts** and Delete, with the same question as in My attempts. A posted video has no Edit.
+  of the new part after **Done**.
+- **Trim and crop** is the page that Share to Instagram has too (`TrimAndCrop.tsx`), without the sound and without the
+  limit of a minute. A clip that isn't upright starts with **Show the whole clip** on, until they pick a crop. What they
+  pick is saved with the private video, which itself stays whole, and Post and Share to Instagram start from it. The
+  player then shows only that part. A phone that can't crop shows all of it, and leaves the saved crop as it is.
+- **An edit is never lost, and never lands on another video.** Another screen on top, such as one from a notification,
+  leaves the editor as it was, with the video still. When they changed the video in their photos after it was opened
+  here, **Done** says so and saves nothing. Going back opens the video as it is now.
+- **⋯** has Edit, **Mark as send** or **Mark as attempt**, **Share to Instagram**, **All my attempts** and Delete, with
+  the same question as in My attempts. The video plays on while they mark it. **Share to Instagram** is there for
+  attempts and sends, also for who can't post, and not in a build that can't draw on a video. A posted video has no Edit.
   When the log also has an attempt that is [on no page](#your-own-logs), its ⋯ has **All my attempts** too.
+- **Post and Share to Instagram** open the same screens as from My attempts. When one of them can't open the video, every
+  tap says why, also in the same words as the last one.
 - **The file is open for as long as the page has a turn** (`use-attempt-source.ts`). It is let go of once: after a
   swipe, on closing, under another screen, before it is deleted and in the background. One that opens while they are in
   another app is let go of at once, and a download they asked for finishes first. While they edit it stays open.
@@ -364,7 +375,8 @@ In `packages/mobile/src/components/video-player/`:
 | Your own videos in one list, and the pager around it | `own-videos.ts`, `OwnVideosPager.tsx` |
 | What is in that list | `components/climb-videos/`: `logbook-video-list.ts`, `climb-video-list.ts`, `use-play-logbook.ts`, `use-play-climb-logs.ts` |
 | A private attempt, its file, its buttons and its lock | `PagedAttempt.tsx`, `use-attempt-source.ts`, `use-attempt-notice.ts`, `AttemptRail.tsx`, `AttemptPill.tsx` |
-| Its trim editor | `AttemptEditor.tsx`, around `components/attempts/WatchAttempt.tsx` |
+| Its trim and crop | `AttemptEditor.tsx`, around `components/video-post/TrimAndCrop.tsx`, and `lib/attempts/clip-edit.ts` for what is saved |
+| What its ⋯ does | `use-attempt-menu.ts`, `use-mark-attempt.ts`, `components/video-post/use-share-clip.ts` |
 | Where everything on a page goes | `page-layout.ts` |
 | The line, and the time over and under it | `PageScrubber.tsx` |
 | The speeds and the study row, and when they are there | `StudyControls.tsx`, `SpeedBar.tsx`, `use-study-row.ts` |

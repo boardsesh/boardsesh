@@ -6,6 +6,7 @@ import { forgetWayBack } from '../../lib/climb-videos/way-back';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
 import type { OwnVideoList } from './own-videos';
 import type { PagerPlace } from './player-visit';
+import type { InstagramSource } from '../video-editor/instagram-source';
 import type { AskForLinks } from './use-video-links';
 
 /** The page the videos are from, which is also what the list goes on with and how it ends. */
@@ -47,6 +48,11 @@ export type VideoToWatch = {
   isForWork?: boolean;
   /** Back from the climb of a video: where they were. Left out for one they tapped. */
   startsAt?: PagerPlace;
+  /**
+   * Straight from Post, so its page also says when it is up and offers Instagram in so many words. `original` is
+   * the video before it was cut for Boardsesh. The screen gives it back when it goes.
+   */
+  justPosted?: { original: InstagramSource | null };
 };
 
 /** The climber's own videos, posted and private, from their own logs or from My attempts. */
@@ -56,11 +62,16 @@ export type OwnToWatch = { own: OwnVideoList } & Pick<VideoToWatch, 'leaveClimb'
 const videos = new Map<string, VideoToWatch | OwnToWatch>();
 
 /** Opens the player on one video posted here, with the rest of its list after it. */
-export function openVideo(toWatch: VideoToWatch): void {
+export function openVideo(toWatch: VideoToWatch, { replaces = false }: { replaces?: boolean } = {}): void {
   forgetWayBack();
   const { id } = toWatch.video;
   videos.set(id, toWatch);
-  router.push({ pathname: '/video', params: { id } });
+  const page = { pathname: '/video', params: { id } } as const;
+  if (replaces) {
+    router.replace(page);
+  } else {
+    router.push(page);
+  }
 }
 
 let visits = 0;

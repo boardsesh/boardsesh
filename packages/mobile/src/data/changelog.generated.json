@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2026-12-27T04:55:51.437Z",
+  "generatedAt": "2026-12-27T05:27:14.438Z",
   "entries": [
+    {
+      "prNumber": 9351,
+      "category": "new",
+      "title": "Tap any of your videos and it plays, private attempts too.",
+      "mergedAt": "2026-12-27T05:17:49Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9351",
+      "body": "In your logbook, swipe up to go from log to log. On a climb, swipe through all your tries on it.\nTap Edit to change the trim, and you're back in the player when you're done."
+    },
     {
       "prNumber": 9110,
       "category": "fixed",
@@ -12680,6 +12688,17 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-27T04:21:45Z",
+      "sha": "bb73e804a56519988213a82490683ddca6fb02d6",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "de5826b4896ce6118960143a8ebddcf968228776"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-27T02:36:46Z",

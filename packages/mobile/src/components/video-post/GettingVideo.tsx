@@ -1,29 +1,29 @@
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import type { Audience } from './audience';
+import { useGradeFormat } from '../../hooks/use-grade-format';
+import { climbLine } from '../video-compare/climb-line';
 import { GettingNote } from './GettingNote';
-import { AudienceRow, usePostHeading } from './PostAudience';
 import { PostPage } from './PostPage';
 import { useGettingWords } from './use-getting-words';
 import type { VideoPostTarget } from './video-post-target';
 
 type GettingVideoProps = {
   target: VideoPostTarget;
-  audience: Audience;
   /** The phone is still busy with the video before this one, and its picker opens after that. */
   isLastOne: boolean;
   onCancel: () => void;
 };
 
 /** The Post screen before its video is there: the same page, with what the phone is doing where the video goes. */
-export function GettingVideo({ target, audience, isLastOne, onCancel }: GettingVideoProps) {
+export function GettingVideo({ target: { climb, difficulty }, isLastOne, onCancel }: GettingVideoProps) {
   const { t } = useTranslation('video');
-  const heading = usePostHeading({ target, audience });
+  const { formatGrade } = useGradeFormat();
   const { line, why } = useGettingWords();
   return (
     <PostPage
       bar={{
-        ...heading,
+        title: climb.name,
+        subtitle: climbLine({ ...climb, difficulty }, formatGrade, t) ?? undefined,
         leading: { kind: 'cancel', onPress: onCancel },
         trailing: { kind: 'send', label: t('post.post'), prominent: true, disabled: true, onPress: () => {} },
       }}
@@ -35,7 +35,6 @@ export function GettingVideo({ target, audience, isLastOne, onCancel }: GettingV
           <GettingNote line={line} why={why} />
         )}
       </View>
-      <AudienceRow target={target} audience={audience} />
     </PostPage>
   );
 }

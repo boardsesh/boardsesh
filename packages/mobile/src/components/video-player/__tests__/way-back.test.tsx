@@ -20,14 +20,18 @@ import { alive, pickSpeed, press, settled } from './watching';
 
 import { row } from '../../../lib/climb-videos/__tests__/fixture';
 import { NO_PAGES, withFeedPage } from '../../../lib/climb-videos/feed-pages';
+import { captureAuthCredentialGeneration } from '../../../lib/auth-store';
+import { keepWayBack, takeWayBack } from '../../../lib/climb-videos/way-back';
 import { goneVideos } from '../../../lib/climb-videos/gone-videos';
 import { shownRow } from '../../../lib/climb-videos/shown-video';
 import type { ClimbVideoFeed } from '../../../lib/video-post/climb-video-requests';
 import { becomes, newest, players, reports } from '../../video-compare/__tests__/fake-video';
 import { climbVideos } from '../../climb-videos/climb-video-list';
 import { logbookVideos } from '../../climb-videos/logbook-video-list';
+import type { InstagramSource } from '../../video-editor/instagram-source';
 import type { LogbookGroupUnit } from '../../you/logbook-list-rows';
-import { openAgain, openVideo, type VideoToWatch } from '../open-video';
+import { openAgain, openOwnVideos, openVideo, type VideoToWatch } from '../open-video';
+import type { OwnVideoList } from '../own-videos';
 import { watchAgain, type PlayerVisit } from '../player-visit';
 import { VideoScreen } from '../VideoScreen';
 
@@ -166,6 +170,30 @@ describe('back from the climb of a video', () => {
     expect(watchAgain(app.visit as PlayerVisit, { isClimbGone: false })?.leaveClimb).toBe(leaveClimb);
     watchAgain(app.visit as PlayerVisit, { isClimbGone: true })?.leaveClimb?.(push);
     expect([leaveClimb.mock.calls.length, push.mock.calls.length]).toEqual([0, 1]);
+  });
+
+  it('is a video straight from Post too, without the file that was given back when the player closed', async () => {
+    const original = { release: vi.fn() } as unknown as InstagramSource;
+    openVideo({ video: videos[0], climb, board, justPosted: { original } }, { replaces: true });
+    expect([app.replaced.length, app.pushed.length]).toEqual([1, 0]);
+    await shows('video-1');
+    await plays('video-1');
+    reports(stream('video-1'), 4);
+    expect(await goesAndComesBack()).toMatchObject({ justPosted: { original: null } });
+    await plays('video-1');
+    expect(newest(stream('video-1'))).toMatchObject({ playing: false, currentTime: 4 });
+    cleanup();
+    expect(original.release).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['a video they tapped', () => openVideo({ video: videos[0] })],
+    ['a video in place of Post', () => openVideo({ video: videos[0] }, { replaces: true })],
+    ['their own videos', () => openOwnVideos({ own: {} as OwnVideoList })],
+  ])('ends an earlier way back with %s', (_what, goesTo) => {
+    const token = keepWayBack(captureAuthCredentialGeneration(), () => {}) ?? '';
+    goesTo();
+    expect(takeWayBack(token)).toBeNull();
   });
 
   it('has nothing to give once the player is gone', async () => {

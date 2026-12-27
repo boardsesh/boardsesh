@@ -18,7 +18,6 @@ import { climbLine } from '../../video-compare/climb-line';
 import { trackOpened } from '../../video-compare/track-opened';
 import { useComparisons } from '../../video-compare/use-comparisons';
 import { buildNoticesSection } from './notices-section';
-import { useEditorSettings } from './use-editor-settings';
 import { useRailSettings } from './use-rail-settings';
 import { useSpeedSettings } from './use-speed-settings';
 import { useVideoNotices } from './use-video-notices';
@@ -52,7 +51,6 @@ function VideosSettings({ compares, adds, watches }: VideosPage) {
   const [deleting, setDeleting] = useState(false);
   const [listed, setListed] = useState(PAGE);
   const onShowMore = useCallback(() => setListed((already) => already + PAGE), []);
-  const editor = useEditorSettings();
   const watching = useWatching(watches);
   const notices = useVideoNotices(adds || watches);
   const rail = useRailSettings();
@@ -149,14 +147,13 @@ function VideosSettings({ compares, adds, watches }: VideosPage) {
         ...(watches ? [buildWatchingSection(t, watching)] : []),
         // Not reported either, and gone while the server says nothing about them.
         ...(notices ? [buildNoticesSection(t, notices)] : []),
-        // These rows and the editor's report their own changes, so they stay out of what does that for the others.
+        // These rows report their own changes, so they stay out of what does that for the others.
         ...(watches ? [rail, speeds] : []),
         ...logbook,
-        ...(adds ? editor : []),
         ...saved,
       ],
     };
-  }, [model, editor, adds, watches, watching, notices, rail, speeds, t, archiveSections]);
+  }, [model, watches, watching, notices, rail, speeds, t, archiveSections]);
   const form = <MoreForm model={whole} />;
   return archiveSections.length ? <PostHogMaskView style={{ flex: 1 }}>{form}</PostHogMaskView> : form;
 }

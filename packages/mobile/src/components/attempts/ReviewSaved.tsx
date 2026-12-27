@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { BackHandler } from 'react-native';
+import { useIsFocused } from 'expo-router';
 import { getDatabaseHandle } from '../../db';
 import { attachmentSession } from '../../lib/attempts/attachment-session';
-import { playableAttempts } from '../../lib/attempts/playable-attempts';
 import type { ReviewClip } from '../../lib/attempts/review';
 import { filmedDuring, type ReviewSession } from '../../lib/attempts/review-session';
 import type { LoggedSend } from '../../lib/attempts/match-clips';
 import { mayBeLogged, savedPiles, videoOnClimb, type SavedPile, type SendBook } from '../../lib/attempts/saved-piles';
 import type { Attempt } from '../../lib/attempts/types';
-import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
+import type { Archive } from '../../lib/attempts/use-archive';
 import { LogSend } from './LogSend';
 import { openAttempts } from './open-attempts';
-import { useSavedPosts } from '../video-post/use-saved-posts';
+import { PostSaved } from '../video-post/PostSaved';
 import { ReviewSavedView } from './ReviewSavedView';
+import { useSavedClips } from './use-saved-clips';
 
 export type SavedReview = {
   ids: readonly string[];
@@ -33,35 +34,13 @@ type Props = {
 };
 type Logging = { pile: SavedPile; at: number };
 
+const NO_CLIPS: readonly Attempt[] = [];
 const backingUp: readonly (string | undefined)[] = ['active', 'current', 'pending'];
-
-/** Read back from the archive, so a climb or a log changed from here shows when the climber returns. */
-function useSavedClips(archive: Archive, ids: readonly string[]) {
-  const revision = useArchiveRevision();
-  const [clips, setClips] = useState<readonly Attempt[]>([]);
-  useEffect(() => {
-    let here = true;
-    void archive
-      .run(() => playableAttempts(archive, ids))
-      .then((found) => {
-        if (here && archive.current()) {
-          setClips(found);
-        }
-      })
-      // The videos are saved. Without this list they are still in My attempts.
-      .catch(() => {});
-    return () => {
-      here = false;
-    };
-  }, [archive, ids, revision]);
-  return clips;
-}
 
 /** What came of the save: every climb leads to its videos, and a send nobody logged can still be logged. */
 export function ReviewSaved({ archive, saved, session, onLogged, bar, onBack }: Props) {
   const { ids, covers, linked: linkedCount, undated, book } = saved;
-  const clips = useSavedClips(archive, ids);
-  const posts = useSavedPosts(archive, clips);
+  const clips = useSavedClips(archive, ids) ?? NO_CLIPS;
   const [logged, setLogged] = useState<ReadonlySet<string>>(new Set());
   /** Logged since the save. The other videos of that climb are not offered again either. */
   const [sends, setSends] = useState<readonly LoggedSend[]>([]);
@@ -103,9 +82,9 @@ export function ReviewSaved({ archive, saved, session, onLogged, bar, onBack }: 
     }
   };
 
-  const inBatch = !!posts.screen;
+  const isFocused = useIsFocused();
   useEffect(() => {
-    if (inBatch || !onBack) {
+    if (!isFocused || !onBack) {
       return;
     }
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -113,16 +92,13 @@ export function ReviewSaved({ archive, saved, session, onLogged, bar, onBack }: 
       return true;
     });
     return () => back.remove();
-  }, [inBatch, onBack]);
+  }, [isFocused, onBack]);
 
-  if (posts.screen) {
-    return posts.screen;
-  }
   return (
     <>
       {bar}
       <ReviewSavedView
-        postAction={posts.action}
+        postAction={<PostSaved archive={archive} clips={clips} />}
         archive={archive}
         count={ids.length}
         linked={linkedCount}

@@ -13,6 +13,8 @@ import { VideoPostingContext, type VideoPosting } from '../../video-post/video-p
 import type { PageParts } from '../FeedPage';
 import type { PageScrubber } from '../PageScrubber';
 import { PlayerVisitContext, type PlayerVisit } from '../player-visit';
+import type { InstagramSource } from '../../video-editor/instagram-source';
+import type { WhoWatches } from '../../video-post/use-who-watches';
 
 type Question = { title: string; message?: string; confirmLabel: string };
 type Get = { id: string; use: (file: VideoFile) => Promise<void> };
@@ -69,7 +71,14 @@ const untouched = () => ({
   pushed: [] as unknown[],
   isGetting: false,
   compare: null as (() => void) | null,
-  reel: null as Record<string, unknown> | null,
+  replaced: [] as unknown[],
+  /** The video that went to the Instagram screen, and the files on this phone with their size. */
+  instagram: null as InstagramSource | null,
+  kept: new Map<string, number>(),
+  /** Who can see the log of a video that they posted just now. */
+  whoWatches: 'everyone' as WhoWatches,
+  /** How often the phone said that something is done. */
+  successes: 0,
   shared: [] as unknown[],
   dismissed: 'dismissed',
   still: null as string | null,
@@ -217,6 +226,7 @@ export const modules = {
     useVideoPosts: () => app.posts,
     videoPostActions: {
       discard: (id: string) => app.done.push(`discard ${id}`),
+      waitForWifi: (id: string) => app.done.push(`wait for wifi with ${id}`),
       allowMobileData: (id: string) => app.done.push(`mobile data for ${id}`),
       tryAgain: (id: string) => {
         app.done.push(`again ${id}`);
@@ -299,7 +309,12 @@ export const modules = {
   },
   auth: { useAuth: () => ({ isAuthenticated: app.isSignedIn }) },
   connectivity: { getConnectivitySnapshot: () => ({ effectiveOffline: app.isOffline }) },
-  haptics: { hapticSelection: () => {}, hapticError: () => {}, hapticLight: () => void (app.haptics += 1) },
+  haptics: {
+    hapticSelection: () => {},
+    hapticError: () => {},
+    hapticSuccess: () => void (app.successes += 1),
+    hapticLight: () => void (app.haptics += 1),
+  },
   /** So has Change board. */
   changeBoard: {
     useChangeBoard: ({ board, isMine, stage }: ShownVideo) => ({

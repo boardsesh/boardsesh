@@ -1,21 +1,17 @@
-import { memo, useCallback, useEffect, useMemo, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { PostHogMaskView } from 'posthog-react-native';
 import { useTranslation } from 'react-i18next';
 import {
-  ALL_OF_IT,
   cardOf,
-  cropOf,
   DESIGN_FRAME,
-  isCropped,
   layoutOf,
   placeVideo,
   stickersOf,
   type StickerPlace,
   type VideoEdit,
-  type VideoLayout,
 } from '@boardsesh/video-edit';
 import { cardCorners } from '../../theme/tokens';
 import type { GhostNudge } from '../video-compare/place-ghost';
@@ -27,7 +23,6 @@ import { PlacedCard } from './PlacedCard';
 import { PlacedSticker, type StickerSightings, type StickerStage } from './PlacedSticker';
 import { StageProgress } from './StageProgress';
 import { StickerOutline } from './StickerOutline';
-import { useFocusGesture } from './use-focus-gesture';
 import { useStickerGesture } from './use-sticker-gesture';
 
 export type StageActions = {
@@ -36,8 +31,6 @@ export type StageActions = {
   grab: (id: string) => void;
   place: (id: string, place: StickerPlace) => void;
   nudge: (id: string, nudge: GhostNudge) => ReturnType<typeof stickersOf>[number] | null;
-  /** Another part of the video in the frame. */
-  focus: (layout: VideoLayout) => void;
   /** A tap, on a sticker or on the video. */
   tap: (id: string | null) => void;
 };
@@ -50,23 +43,16 @@ type EditorStageProps = {
   playhead: SharedValue<number>;
   isPlaying: boolean;
   chosen: string | null;
-  /** What fingers do: move stickers, move the video in its frame, or only play and pause it. */
-  touch: 'stickers' | 'layout' | 'play';
-  /** The video the way Boardsesh shows it, cropped and with nothing on top, instead of the copy for Instagram. */
-  isPlain: boolean;
   actions: StageActions;
   /** The video itself, filling whatever it is put in. */
   video: ReactNode;
   /** Over what shows of it: that it isn't there yet, or can't be played. */
   notice?: ReactNode;
-  /** Where nothing else plays it: a line for how far it is, and a button on it for a screen reader. */
-  onPlay?: () => void;
+  /** A tap does this too. Nothing else on the page plays it, so a screen reader gets a button on the video. */
+  onPlay: () => void;
 } & StickerSightings;
 
-/**
- * The copy for Instagram as it will be: upright, with the video in it and the stickers on it. What counts
- * for Boardsesh is picked on the plain video, in the same frame, so nobody takes one copy for the other.
- */
+/** The copy for Instagram as it will be: upright, with the video in it and the stickers on it. */
 export const EditorStage = memo(function EditorStage(props: EditorStageProps) {
   const { stage: room, measure } = useStageSize();
   const frame = useMemo(() => (room ? fitInside(room, DESIGN_FRAME.width / DESIGN_FRAME.height) : null), [room]);
@@ -85,8 +71,6 @@ function Stage({
   playhead,
   isPlaying,
   chosen,
-  touch,
-  isPlain,
   actions,
   video,
   notice,
@@ -101,30 +85,24 @@ function Stage({
   /** The ones on the video. The board before it has a place of its own. */
   const stickers = useMemo(() => stickersOf(edit).filter(({ id }) => id !== cardId), [edit, cardId]);
   const card = useMemo(() => (cardId === null ? null : { id: cardId, untilMs: startMs }), [cardId, startMs]);
-  const layout = layoutOf(edit, aspect);
 
   // The fingers write these, and the edit follows once they are gone.
   const laid = useSharedValue<readonly LaidSticker[]>(toLaid(stickers));
   const sizes = useSharedValue<StickerSizes>({});
   const chosenNow = useSharedValue(chosen);
-  const shownLayout = useSharedValue(layout);
   useEffect(() => {
     laid.value = toLaid(stickers);
   }, [laid, stickers]);
   useEffect(() => {
     chosenNow.value = chosen;
   }, [chosenNow, chosen]);
-  const { fit, focusX, focusY, zoom } = layout;
-  useEffect(() => {
-    shownLayout.value = { fit, focusX, focusY, ...(zoom !== undefined && { zoom }) };
-  }, [shownLayout, fit, focusX, focusY, zoom]);
 
-  const { grab, place, tap, focus, choose, nudge } = actions;
+  const { grab, place, tap, choose, nudge } = actions;
   const stage = useMemo<StickerStage>(
     () => ({ frame, laid, sizes, chosen: chosenNow, playhead }),
     [frame, laid, sizes, chosenNow, playhead],
   );
-  const moveStickers = useStickerGesture({
+  const gesture = useStickerGesture({
     frame,
     laid,
     sizes,
@@ -135,55 +113,41 @@ function Stage({
     onPlace: place,
     onTap: tap,
   });
-  const tapVideo = useCallback(() => tap(null), [tap]);
-  const moveVideo = useFocusGesture({
-    frame,
-    aspect,
-    layout: shownLayout,
-    canMove: touch === 'layout',
-    onFocus: focus,
-    onTap: tapVideo,
-  });
-  const plain = isCropped(edit, aspect) ? cropOf(edit, aspect) : ALL_OF_IT;
-  const inFrame = useAnimatedStyle(() => placeVideo(frame, aspect, isPlain ? plain : shownLayout.value));
-  const picked = touch === 'stickers' ? stickers.find(({ id }) => id === chosen) : undefined;
+  const inFrame = placeVideo(frame, aspect, layoutOf(edit, aspect));
+  const picked = stickers.find(({ id }) => id === chosen);
   return (
-    <GestureDetector gesture={touch === 'stickers' ? moveStickers : moveVideo}>
+    <GestureDetector gesture={gesture}>
       <View style={[styles.frame, frame]} testID="editor-stage">
         <PostHogMaskView style={styles.shot}>
-          <Animated.View style={[styles.video, inFrame]} pointerEvents="none">
+          <View style={[styles.video, inFrame]} pointerEvents="none">
             {video}
-          </Animated.View>
+          </View>
           {notice}
-          {onPlay ? (
-            <View
-              style={styles.play}
-              accessible
-              accessibilityRole="button"
-              accessibilityLabel={isPlaying ? t('compare.pause') : t('compare.play')}
-              accessibilityActions={PLAY_ACTIONS}
-              onAccessibilityAction={onPlay}
-              testID="stage-play"
+          <View
+            style={styles.play}
+            accessible
+            accessibilityRole="button"
+            accessibilityLabel={isPlaying ? t('compare.pause') : t('compare.play')}
+            accessibilityActions={PLAY_ACTIONS}
+            onAccessibilityAction={onPlay}
+            testID="stage-play"
+          />
+          {stickers.map((sticker) => (
+            <PlacedSticker
+              key={sticker.id}
+              sticker={sticker}
+              climb={climb}
+              stage={stage}
+              trim={edit.trim}
+              isPlaying={isPlaying}
+              isChosen={sticker.id === chosen}
+              onChoose={choose}
+              onNudge={nudge}
+              onStickerShown={onStickerShown}
+              onStickerFailed={onStickerFailed}
             />
-          ) : null}
-          {isPlain
-            ? null
-            : stickers.map((sticker) => (
-                <PlacedSticker
-                  key={sticker.id}
-                  sticker={sticker}
-                  climb={climb}
-                  stage={stage}
-                  trim={edit.trim}
-                  isPlaying={isPlaying}
-                  isChosen={sticker.id === chosen}
-                  onChoose={choose}
-                  onNudge={nudge}
-                  onStickerShown={onStickerShown}
-                  onStickerFailed={onStickerFailed}
-                />
-              ))}
-          {isPlain || !card ? null : (
+          ))}
+          {card ? (
             <PlacedCard
               id={card.id}
               ms={cardMs}
@@ -196,8 +160,8 @@ function Stage({
               onStickerShown={onStickerShown}
               onStickerFailed={onStickerFailed}
             />
-          )}
-          {onPlay ? <StageProgress playhead={playhead} startMs={startMs - cardMs} endMs={edit.trim.endMs} /> : null}
+          ) : null}
+          <StageProgress playhead={playhead} startMs={startMs - cardMs} endMs={edit.trim.endMs} />
         </PostHogMaskView>
         {picked ? <StickerOutline id={picked.id} place={picked.content.place} stage={stage} /> : null}
       </View>

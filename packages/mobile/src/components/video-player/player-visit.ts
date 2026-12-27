@@ -89,5 +89,7 @@ export function watchAgain(
     // Not again with its comments up, or on why it was taken down.
     whyFirst: undefined,
     commentsAt: undefined,
+    // What Post says stays. The file they picked was given back when the player closed.
+    justPosted: toWatch.justPosted && { original: null },
   };
 }

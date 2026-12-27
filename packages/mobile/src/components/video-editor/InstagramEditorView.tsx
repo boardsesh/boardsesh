@@ -1,9 +1,11 @@
-import { useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { BackHandler, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { useIsFocused } from 'expo-router';
 import { cardOf, drawnLength, MOST_STICKERS, SHORTEST_MS, stickersOf } from '@boardsesh/video-edit';
-import type { EditorTab } from '../../lib/video-edit/editor-tabs';
+import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
+import { announceQueued } from '../../lib/announce-queued';
 import { isTooLongForReels } from '../../lib/video-post/reel-plan';
 import { spacing } from '../../theme/tokens';
 import { ChromeIconButton } from '../ChromeIconButton';
@@ -11,7 +13,8 @@ import { ReadableColumn } from '../ReadableColumn';
 import { SheetTopBar } from '../SheetTopBar';
 import { storyColors } from '../story-player/story-palette';
 import { CompareText } from '../video-compare/CompareText';
-import type { EditPlayback } from '../video-post/EditPanel';
+import { STRIP_HEIGHT } from '../video-compare/StripStills';
+import type { EditPlayback } from '../video-post/edit-playback';
 import { usePageTop } from '../video-post/use-page-top';
 import type { VideoEditor } from '../video-post/use-video-edit';
 import type { VideoPostTarget } from '../video-post/video-post-target';
@@ -23,8 +26,17 @@ import { useStickerClimb } from './sticker-climb';
 import { TextEntry } from './TextEntry';
 import { useEditorTools } from './use-editor-tools';
 
-/** The tools go by tabs. This page has only one thing to do, so it never leaves this one. */
-const ONLY_STICKERS: readonly EditorTab[] = ['stickers'];
+/** What goes on between Share and Instagram. */
+export type SharingState = {
+  isSharing: boolean;
+  /** How far the copy is, once that takes longer than a moment. Cancel stops it. */
+  percent: number | null;
+  /** Why it can't go from this phone, or not like this. */
+  problem: string | null;
+  /** Something to know before Share, or what went wrong with the last one. */
+  note: string | null;
+};
+const NOT_SHARING: SharingState = { isSharing: false, percent: null, problem: null, note: null };
 
 export type InstagramEditorViewProps = {
   target: VideoPostTarget;
@@ -39,8 +51,12 @@ export type InstagramEditorViewProps = {
   tries: number | null;
   /** The video, filling whatever it is put in. */
   video: ReactNode;
+  /** In place of a video that isn't there yet, or never will be. */
+  notice?: ReactNode;
+  sharing?: SharingState;
   onTrimCrop: () => void;
   onShare: () => void;
+  /** Also Android's Back. */
   onCancel: () => void;
   /** For a story: how it opens. */
   opensOn?: { chosen?: string; isAdding?: boolean };
@@ -56,6 +72,8 @@ export function InstagramEditorView({
   canOpen,
   tries,
   video,
+  notice,
+  sharing = NOT_SHARING,
   onTrimCrop,
   onShare,
   onCancel,
@@ -68,22 +86,34 @@ export function InstagramEditorView({
   const { bottom } = useSafeAreaInsets();
   const paddingTop = usePageTop();
   const climb = useStickerClimb(target);
-  const tools = useEditorTools({
-    editor,
-    playback,
-    aspect,
-    tabs: ONLY_STICKERS,
-    tries,
-    opensOn: opensOn && { tab: 'stickers', chosen: opensOn.chosen },
-  });
+  const tools = useEditorTools({ editor, playback, tries, opensOn });
   const [isAdding, setAdding] = useState(opensOn?.isAdding ?? false);
   /** The keyboard waits until the sheet is gone. */
   const isTextNext = useRef(false);
   const { edit, canUndo } = editor;
-  const { chosen, words } = tools;
+  const { chosen, words, stopWriting } = tools;
   const stickers = stickersOf(edit);
   const attempts = stickers.find((sticker) => sticker.kind === 'attempts');
   const close = () => setAdding(false);
+  const isWriting = words !== null;
+  const goBack = useCallback(() => {
+    if (isWriting) {
+      stopWriting();
+    } else {
+      onCancel();
+    }
+  }, [isWriting, stopWriting, onCancel]);
+  const isFocused = useIsFocused();
+  useEffect(() => {
+    if (!isFocused) {
+      return;
+    }
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      goBack();
+      return true;
+    });
+    return () => back.remove();
+  }, [isFocused, goBack]);
 
   const trouble = () => {
     const drawnMs = drawnLength(edit);
@@ -92,7 +122,9 @@ export function InstagramEditorView({
     }
     return drawnMs < SHORTEST_MS ? t('sent.tooShort') : null;
   };
-  const problem = trouble();
+  const problem = trouble() ?? sharing.problem;
+  const said = problem ?? sharing.note;
+  const { isSharing, percent } = sharing;
   return (
     <View style={styles.page}>
       <View
@@ -104,7 +136,7 @@ export function InstagramEditorView({
           title="Instagram"
           leading={{ kind: 'cancel', onPress: onCancel }}
           trailingAccessory={
-            canUndo ? (
+            canUndo && !isSharing ? (
               <ChromeIconButton icon="undo" role="action" onPress={tools.undo} accessibilityLabel={t('editor.undo')} />
             ) : null
           }
@@ -112,11 +144,12 @@ export function InstagramEditorView({
             kind: 'send',
             label: t('yours.share'),
             prominent: true,
+            loading: isSharing,
             disabled: problem !== null,
             onPress: onShare,
           }}
         />
-        <ReadableColumn style={styles.column}>
+        <ReadableColumn style={styles.column} pointerEvents={isSharing ? 'none' : 'auto'}>
           <View style={styles.stage}>
             <EditorStage
               edit={edit}
@@ -125,35 +158,38 @@ export function InstagramEditorView({
               playhead={playback.playhead}
               isPlaying={playback.isPlaying}
               chosen={chosen?.id ?? null}
-              touch="stickers"
-              isPlain={false}
               actions={tools.stageActions}
               video={video}
+              notice={notice}
               onPlay={playback.toggle}
               onStickerShown={onStickerShown}
               onStickerFailed={onStickerFailed}
             />
           </View>
-          {problem ? (
+          {said ? (
             <CompareText
               variant="footnote"
               color={storyColors.label}
               accessibilityLiveRegion="polite"
-              style={styles.problem}
+              style={styles.said}
             >
-              {problem}
+              {said}
             </CompareText>
           ) : null}
-          <InstagramRow
-            edit={edit}
-            tools={tools}
-            canOpen={canOpen}
-            onAdd={() => setAdding(true)}
-            onTrimCrop={onTrimCrop}
-          />
+          {percent === null ? (
+            <InstagramRow
+              edit={edit}
+              tools={tools}
+              canOpen={canOpen}
+              onAdd={() => setAdding(true)}
+              onTrimCrop={onTrimCrop}
+            />
+          ) : (
+            <MakingRow percent={percent} />
+          )}
         </ReadableColumn>
       </View>
-      {words ? <TextEntry words={words} onCancel={tools.stopWriting} onDone={tools.finishWriting} /> : null}
+      {words ? <TextEntry words={words} onCancel={stopWriting} onDone={tools.finishWriting} /> : null}
       <InstagramAddSheet
         visible={isAdding}
         hasBoard={climb.board !== null}
@@ -185,9 +221,25 @@ export function InstagramEditorView({
   );
 }
 
+/** In place of the row, so the video keeps its size. The work stops when the phone locks, so the screen stays on. */
+function MakingRow({ percent }: { percent: number }) {
+  const { t } = useTranslation('video');
+  useKeepAwakeWhile(true, 'reel');
+  const spoken = t('sent.makingSpoken');
+  useEffect(() => announceQueued(spoken), [spoken]);
+  return (
+    <View style={styles.making} testID="reel-making">
+      <CompareText variant="subheadline" numeric color={storyColors.label} style={styles.said}>
+        {t('sent.making', { percent })}
+      </CompareText>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: storyColors.ground },
   column: { flex: 1, gap: spacing[1], paddingHorizontal: spacing[2] },
   stage: { flex: 1, marginTop: spacing[1] },
-  problem: { textAlign: 'center' },
+  making: { height: STRIP_HEIGHT, justifyContent: 'center' },
+  said: { textAlign: 'center' },
 });

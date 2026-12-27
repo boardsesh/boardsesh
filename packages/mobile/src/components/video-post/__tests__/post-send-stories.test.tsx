@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useEffect, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// The mock-ups of the 3.0 Post screen draw with no account and no server, as the story app does.
+// The stories of Post draw the real page with no account and no server, as the story app does.
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
 vi.mock('react-native-reanimated', async () => ({
   ...(await import('../../video-compare/__tests__/fake-reanimated')).reanimated,
@@ -26,6 +26,7 @@ vi.mock('../../../dev/stories/use-story-photos', () => {
   return { useStoryPhotos: () => photos };
 });
 vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ formatGrade: () => 'V6' }) }));
+vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {} }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: {} }),
@@ -54,7 +55,7 @@ const registry = buildStoryRegistry([{ path: 'video-post/PostSend.stories.tsx', 
 
 afterEach(cleanup);
 
-describe('the mock-ups of Post', () => {
+describe('the stories of Post', () => {
   it.each([
     ['post-send--one', 'Sent in 4 · 40° · Everyone can watch'],
     ['post-send--one', 'Kilter Fullride · Blochaus'],
@@ -62,8 +63,21 @@ describe('the mock-ups of Post', () => {
     ['post-send--new-log', 'FlashSentAttempt'],
     ['post-send--no-board', ' · Which board?'],
     ['post-send--home-wall', 'Garage 40 · Climbers only see Kilter Board'],
+    ['post-send--loading', 'Whoever can see your log'],
+    ['post-send--logs-failed', 'Your logs didn’t load. Check your signal.'],
+    ['post-send--being-saved', 'being saved'],
+    ['post-send--no-boards', 'Sent in 4 · 40°'],
+    ['post-send--followers', 'Only your followers can watch'],
+    ['post-send--only-me', 'Only you can watch'],
     ['post-send--several', 'Leave this one out'],
+    ['post-send--several', '1 of 3'],
     ['post-send--last', 'Post 3'],
+    ['post-send--long', '1:00'],
+    ['post-send--long-send', 'This post skips 14 seconds at the start of your saved clip.'],
+    ['post-send--cropping', '43%'],
+    ['post-send--smaller', '43%'],
+    ['post-send--not-cropped', 'crop'],
+    ['post-send--narrow-several', 'Next'],
   ])('%s shows "%s"', (id, words) => {
     const onReady = vi.fn();
     const onError = vi.fn();
@@ -72,6 +86,23 @@ describe('the mock-ups of Post', () => {
     expect(onReady).toHaveBeenCalled();
     expect(onError).not.toHaveBeenCalled();
   });
+
+  it('updates the missing footage as the posting window slides across the saved clip', () => {
+    const found = registry.find(({ id }) => id === 'post-send--long-send');
+    render(<>{found?.story.render({ onReady: () => {}, onError: () => {} })}</>);
+    const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    tap('End, 0.1 seconds earlier');
+    expect(
+      screen.getByText('This post skips 14 seconds at the start and 0.1 seconds at the end of your saved clip.'),
+    ).toBeTruthy();
+    tap('End, 0.1 seconds later');
+    expect(screen.getByText('This post skips 14 seconds at the start of your saved clip.')).toBeTruthy();
+    tap('End, 0.1 seconds later');
+    expect(screen.getByText('This post includes footage outside your saved clip.')).toBeTruthy();
+    expect(screen.queryByText(/This post skips/)).toBeNull();
+  });
+
+  it('covers every story in the file', () => expect(registry).toHaveLength(23));
 });
 
 describe('the log and the board in one row', () => {

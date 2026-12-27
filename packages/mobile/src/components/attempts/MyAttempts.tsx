@@ -19,6 +19,7 @@ import { ReadableColumn } from '../ReadableColumn';
 import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
 import { AttemptPublish } from '../video-post/AttemptPublish';
+import { AttemptToInstagram } from '../video-post/AttemptToInstagram';
 import { AttemptCompare } from '../video-compare/AttemptCompare';
 import { openOwnVideos } from '../video-player/open-video';
 import { attemptPages, fixedVideos } from '../video-player/own-videos';
@@ -310,6 +311,7 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
             ) : null}
             {selected.length <= 2 && !busy ? <AttemptCompare selected={selected} /> : null}
             {one?.outcome === 'send' && !busy ? <AttemptPublish attempt={one} /> : null}
+            {one && !busy ? <AttemptToInstagram attempt={one} /> : null}
           </ScrollView>
         ) : null}
       </>

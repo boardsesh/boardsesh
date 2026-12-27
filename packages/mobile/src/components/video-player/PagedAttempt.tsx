@@ -1,12 +1,26 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import { useIsFocused } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { DRAWN_FRAME } from '@boardsesh/video-edit';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { useTell } from '../../hooks/use-tell';
 import { announceQueued } from '../../lib/announce-queued';
+import { savedCrop } from '../../lib/attempts/clip-edit';
+import { sameLinkedSource } from '../../lib/attempts/link-version';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
+import { cropTools } from '../../lib/video-edit/exporter';
 import { useRailLayout } from '../../lib/video-rail';
 import { usePartyProfile } from '../../providers/party-profile-provider';
 import { useAttemptPicture } from '../attempts/use-attempt-picture';
@@ -16,7 +30,8 @@ import { useIsPosted } from '../climb-videos/use-post-fates';
 import { usePlayerDismissAndWait } from '../create-climb/use-player-dismiss-and-wait';
 import { climbLine } from '../video-compare/climb-line';
 import { FROM_THE_START } from '../video-compare/compare-deck';
-import { useReviewSend } from '../video-post/use-review-send';
+import { useReviewSend, type Refusal } from '../video-post/use-review-send';
+import { useShareClip } from '../video-post/use-share-clip';
 import { AttemptEditor } from './AttemptEditor';
 import { AttemptPill } from './AttemptPill';
 import { AttemptRail } from './AttemptRail';
@@ -27,6 +42,7 @@ import type { AttemptTurn } from './VideoPager';
 import { useAttemptMenu } from './use-attempt-menu';
 import { useAttemptNotice } from './use-attempt-notice';
 import { useAttemptNow, useAttemptSource } from './use-attempt-source';
+import { useMarkAttempt } from './use-mark-attempt';
 import { useOpenClimb } from './use-open-climb';
 import { useVideoClimb } from './use-video-climb';
 import { VideoNames } from './VideoNames';
@@ -37,6 +53,16 @@ import type { VideoNews } from './turns';
 /** Nobody keeps count of what a climber watches of their own attempts, and the server never hears about them. */
 const NO_LOOK = { hear: () => {}, replay: () => {}, did: () => {} };
 const NO_CLIMB = {};
+
+/** Every tap that did nothing gets an answer, also when it is the same one again. */
+function useTellRefusal(refusal: Refusal | null, tell: (words: string) => Promise<void>) {
+  const say = useEffectEvent((words: string) => void tell(words));
+  useEffect(() => {
+    if (refusal) {
+      say(refusal.words);
+    }
+  }, [refusal]);
+}
 
 export type PagedAttemptProps = AttemptTurn & {
   /** As the list had it. */
@@ -104,18 +130,18 @@ export const PagedAttempt = memo(function PagedAttempt({
       setProblem(undefined);
     }
   }, [problem, tell, setProblem]);
-  const { error } = post;
-  useEffect(() => {
-    if (error) {
-      void tell(error);
-    }
-  }, [error, tell]);
+  const instagram = useShareClip(archive, attempt);
+  useTellRefusal(post.error, tell);
+  useTellRefusal(instagram.refusal, tell);
+  const mark = useMarkAttempt(archive, attempt, setNow, tell);
 
   const [isEditing, setEditing] = useState(false);
   // From their yes on there is no file to go back to, also while this page is still closing.
   const [isRemoved, setRemoved] = useState(false);
-  const isWorking = post.busy || isRemoving || isRemoved;
-  const isUnderSomething = !useIsFocused() || post.isAskingRules || isWorking;
+  const isWorking = post.busy || instagram.isBusy || isRemoving || isRemoved;
+  const isFocused = useIsFocused();
+  // A screen that comes over the editor, such as one from a notification, must not cost them what they did there.
+  const isUnderSomething = (!isFocused && !isEditing) || post.isAskingRules || isWorking;
   const isCovered = isUnderSomething || isEditing;
   const mayPlay = limits !== null;
   const source = useAttemptSource(archive, attempt, {
@@ -149,6 +175,8 @@ export const PagedAttempt = memo(function PagedAttempt({
   // The editor has a player of its own. It gets one once this page and the next have let go of theirs.
   const editor = useOneAfterAnother(isEditing && told.kind === 'open' ? 'editor' : null, isAlone);
 
+  const [tools] = useState(cropTools);
+  const crop = useMemo(() => savedCrop(attempt, tools), [attempt, tools]);
   const picture = useAttemptPicture(archive, attempt, false).source;
   const still = useMemo(() => picture && { source: picture, cachePolicy: 'none' as const }, [picture]);
   const { boardName, climbUuid, layoutId, angle, isMirror } = attempt;
@@ -176,6 +204,9 @@ export const PagedAttempt = memo(function PagedAttempt({
   );
   const menu = useAttemptMenu({
     edit: isStuck ? null : edit,
+    isSend: attempt.outcome === 'send',
+    mark,
+    shareToInstagram: instagram.share,
     seeAttempts: seeAll,
     remove: canRemove ? remove : null,
   });
@@ -203,13 +234,20 @@ export const PagedAttempt = memo(function PagedAttempt({
   if (editor !== null && told.kind === 'open') {
     return (
       <AttemptEditor
-        attempt={attempt}
+        // The library can tell of an edit in their photos while the file from before it is open. Save compares with
+        // the video that they saw.
+        attempt={attempt.link && !sameLinkedSource(told.of, attempt) ? told.of : attempt}
         uri={told.uri}
         archive={archive}
-        onClose={() => setEditing(false)}
-        onSaved={(saved) => {
-          setNow(saved);
-          if (saved.startMs !== startMs || saved.endMs !== endMs) {
+        onClose={(isOutdated) => {
+          setEditing(false);
+          if (isOutdated) {
+            source.again(false);
+          }
+        }}
+        onSaved={(changed) => {
+          setNow({ ...attempt, ...changed });
+          if (changed.startMs !== undefined) {
             // Another part of the video, so where they were in it says nothing.
             place.current = () => ({ opening: FROM_THE_START, runs: true });
           }
@@ -218,11 +256,12 @@ export const PagedAttempt = memo(function PagedAttempt({
       />
     );
   }
-  const size = { width, height };
+  const size = crop ? DRAWN_FRAME : { width, height };
   const isWaiting = isWorking || isEditing;
   const parts: PageParts = {
     label,
     size,
+    crop: crop && { aspect: width / height, layout: crop },
     still,
     onClose,
     // The library doesn't say which of them have any.

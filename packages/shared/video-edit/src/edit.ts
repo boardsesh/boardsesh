@@ -1,4 +1,4 @@
-import { LONGEST_MS, SHORTEST_MS, type EditControl, type TrimHandle, type VideoEdit, type VideoTrim } from './types';
+import { LONGEST_MS, SHORTEST_MS, type TrimHandle, type VideoEdit, type VideoTrim } from './types';
 
 const clamp = (value: number, lowest: number, highest: number) => Math.min(Math.max(value, lowest), highest);
 
@@ -10,19 +10,22 @@ const shortestFor = (length: number) => Math.min(SHORTEST_MS, length);
 
 export const trimLength = ({ trim }: Pick<VideoEdit, 'trim'>): number => trim.endMs - trim.startMs;
 
-/** Where a picked clip starts: all of it, or the last 60 seconds of a longer one, because the send is at the end. */
+/**
+ * Where a picked clip starts: all of it, or the last 60 seconds of a longer one, because the send is at the end.
+ * Without its sound, wherever it came from: a gym is full of people talking.
+ */
 export function defaultEdit(clipMs: number): VideoEdit {
   const endMs = wholeLength(clipMs);
   return {
     version: 1,
     trim: { startMs: Math.max(0, endMs - LONGEST_MS), endMs },
-    muted: false,
+    muted: true,
     coverAtMs: null,
     layers: [],
   };
 }
 
-/** The frame to show as the cover: the one the climber picked, or the middle of what is kept. */
+/** The frame to show as the cover: the middle of what is kept, unless an older app let the climber pick one. */
 export const coverTime = ({ trim, coverAtMs }: Pick<VideoEdit, 'trim' | 'coverAtMs'>): number =>
   coverAtMs ?? Math.round((trim.startMs + trim.endMs) / 2);
 
@@ -53,12 +56,6 @@ export function moveTrim(
     : withTrim(edit, { startMs: Math.max(startMs, to - maxDuration), endMs: to });
 }
 
-/** Picks the cover: always a frame of what is kept. */
-export function moveCover(edit: VideoEdit, toMs: number): VideoEdit {
-  const coverAtMs = clamp(Math.round(toMs), edit.trim.startMs, edit.trim.endMs);
-  return coverAtMs === edit.coverAtMs ? edit : { ...edit, coverAtMs };
-}
-
 /**
  * The edit for a copy that holds only what this one keeps, and is `copyMs` long: all of the copy, with the
  * cover on the same picture. Stickers stay as they are. They show at the start or at the end of what is
@@ -71,36 +68,26 @@ export function editOfCut(edit: VideoEdit, copyMs: number): VideoEdit {
   return { ...edit, trim: { startMs: 0, endMs }, coverAtMs };
 }
 
-/** Where a control is now. */
-export function controlTime(edit: VideoEdit, control: EditControl): number {
-  if (control === 'cover') {
-    return coverTime(edit);
-  }
-  return control === 'start' ? edit.trim.startMs : edit.trim.endMs;
-}
+/** Where one end of the trim is now. */
+export const handleTime = ({ trim }: Pick<VideoEdit, 'trim'>, handle: TrimHandle): number =>
+  handle === 'start' ? trim.startMs : trim.endMs;
 
-/** The first and last moment a control can go to. */
-export function reach(edit: VideoEdit, clipMs: number, control: EditControl): [lowest: number, highest: number] {
+/** The first and last moment one end can go to. */
+export function reach(edit: VideoEdit, clipMs: number, handle: TrimHandle): [lowest: number, highest: number] {
   const { startMs, endMs } = edit.trim;
   const length = wholeLength(clipMs);
-  switch (control) {
-    case 'start':
-      return [0, Math.max(0, endMs - shortestFor(length))];
-    case 'end':
-      return [Math.min(length, startMs + shortestFor(length)), length];
-    case 'cover':
-      return [startMs, endMs];
-  }
+  return handle === 'start'
+    ? [0, Math.max(0, endMs - shortestFor(length))]
+    : [Math.min(length, startMs + shortestFor(length)), length];
 }
 
-/** Moves a control by a step, for the nudge buttons and for a screen reader's swipe up and down. */
+/** Moves one end by a step, for the nudge buttons and for a screen reader's swipe up and down. */
 export function nudge(
   edit: VideoEdit,
   clipMs: number,
-  control: EditControl,
+  handle: TrimHandle,
   byMs: number,
   maxDuration = LONGEST_MS,
 ): VideoEdit {
-  const to = controlTime(edit, control) + byMs;
-  return control === 'cover' ? moveCover(edit, to) : moveTrim(edit, clipMs, control, to, maxDuration);
+  return moveTrim(edit, clipMs, handle, handleTime(edit, handle) + byMs, maxDuration);
 }

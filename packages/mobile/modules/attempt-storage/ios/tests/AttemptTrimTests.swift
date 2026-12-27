@@ -195,7 +195,172 @@ enum AttemptTrimTests {
         precondition(proposed["trimStartMs"] == 4000)
     }
 
+    private static func walkBack() throws {
+        // A sit start, a low fall while one hand stays up, then feeling the holds
+        // from the mat. Walking back into view creates a much larger hip drop.
+        let frames = stride(from: 0.0, to: 19, by: 0.125).map { time -> PoseFrame in
+            if time < 7 { return frame(time, start: 1, drop: 7) }
+            if time < 11 {
+                let left = time < 8 ? 0.47 : 0.3
+                return PoseFrame(t: time, people: 1, left: [0.4, left, 1],
+                                 right: [0.6, 0.28, 1], torso: [0.5, 0.48, 1])
+            }
+            if time < 15 { return PoseFrame(t: time, people: 0, left: nil, right: nil, torso: nil) }
+            return PoseFrame(t: time, people: 1, left: nil, right: nil,
+                             torso: [0.5, time < 15.25 ? 0.32 : 0.65, 1])
+        }
+        let original = try AttemptEnding.reviewPasses { _ in
+            try sendPreview(frames: frames, width: 360, height: 640, start: 0, duration: 19,
+                            fps: 8, revision: 1, model: AttemptEnding.model)
+        }
+        precondition(original.count == 1 && (original["anchorMs"] ?? 0) >= 15_000)
+        let replay = AttemptTrim.checkReplay(original, ending: frames, duration: 19)
+        precondition(replay.count == 1 && (6400...7000).contains(replay["anchorMs"] ?? 0))
+        // Returning to the camera two seconds earlier brings the pause on
+        // the mat inside the reach window. Keep the question and the fall.
+        let quickReturn = frames.map { sample -> PoseFrame in
+            guard sample.t >= 13 else { return sample }
+            return PoseFrame(t: sample.t, people: 1, left: nil, right: nil,
+                             torso: [0.5, sample.t < 13.25 ? 0.32 : 0.65, 1])
+        }
+        let sparse = try AttemptEnding.reviewPasses { _ in
+            try sendPreview(frames: quickReturn, width: 360, height: 640, start: 0, duration: 19,
+                            fps: 8, revision: 1, model: AttemptEnding.model)
+        }
+        precondition(sparse.count == 1 && (13000...13250).contains(sparse["anchorMs"] ?? 0))
+        var question = sparse
+        question["matchReview"] = 0
+        var expected = replay
+        expected["matchReview"] = 0
+        precondition(AttemptTrim.checkReplay(question, ending: quickReturn, duration: 19) == expected)
+        let wrists = frames.map {
+            PoseFrame(t: $0.t, people: $0.people, left: nil, right: nil, torso: $0.torso,
+                      leftWrist: $0.right, rightWrist: $0.left)
+        }
+        precondition(AttemptTrim.checkReplay(original, ending: wrists, duration: 19) == replay)
+        func withReach(from start: Double, for duration: Double, paired: Bool = false) -> [PoseFrame] {
+            frames.map { sample in
+                guard (start...start + duration).contains(sample.t) else { return sample }
+                let hand = [0.4, 0.44, 1.0]
+                return PoseFrame(t: sample.t, people: 1, left: hand, right: paired ? hand : nil,
+                                 torso: [0.5, 0.6, 1])
+            }
+        }
+        // Slight shifts of the sampling grid can catch a hand by the phone.
+        precondition(AttemptTrim.checkReplay(original, ending: withReach(from: 17, for: 0.125), duration: 19) == replay)
+        for protected in [withReach(from: 14.75, for: 0), withReach(from: 15.5, for: 0),
+                          withReach(from: 17, for: 0.25), withReach(from: 17, for: 0, paired: true)] {
+            precondition(AttemptTrim.checkReplay(original, ending: protected, duration: 19) == original)
+        }
+        for existing in [hint(15), ["anchorMs": 15000, "rank": 0.1], ["anchorMs": 7000],
+                         ["anchorMs": 15000, "matchReview": 1],
+                         ["anchorMs": 15000, "matchReview": 0, "rank": 0.2],
+                         ["anchorMs": 15000, "setupStartMs": 1000, "setupDurationMs": 19000],
+                         ["reviewOnlyCrowded": 1], ["trimReleaseMs": 7000], [:]] {
+            precondition(AttemptTrim.checkReplay(existing, ending: frames, duration: 19) == existing)
+        }
+        for change in ["no hip drop", "hands high", "alternating", "bystander", "gap",
+                       "second drop", "lower second drop", "one hand on second drop",
+                       "one hand on first drop", "separate visits"] {
+            let altered = frames.map { sample -> PoseFrame in
+                let t = sample.t
+                if change == "bystander" && t == 4 {
+                    return PoseFrame(t: t, people: 2, left: nil, right: nil, torso: nil)
+                }
+                if change == "second drop" && (8.0..<10).contains(t) {
+                    return frame(t, start: 8, drop: 9.25)
+                }
+                if change == "one hand on first drop" && (5.5..<8).contains(t) {
+                    return PoseFrame(t: t, people: 1, left: sample.left, right: nil, torso: sample.torso)
+                }
+                if ["lower second drop", "one hand on second drop"].contains(change) && (8.0..<10).contains(t) {
+                    let hip = t > 9.25 ? 0.72 : 0.78 - 0.26 * (t - 8) / 1.25
+                    let hand = t > 9.25 ? 0.75 : hip - 0.15
+                    let left = change == "lower second drop" ? [0.4, hand, 1] : nil
+                    return PoseFrame(t: t, people: 1, left: left,
+                                     right: [0.6, hand, 1], torso: [0.5, hip, 1])
+                }
+                if change == "separate visits" && (4.0..<5.75).contains(t) {
+                    return PoseFrame(t: t, people: 0, left: nil, right: nil, torso: nil)
+                }
+                guard (7.0..<8).contains(t) else { return sample }
+                if change == "gap" { return PoseFrame(t: t, people: 0, left: nil, right: nil, torso: nil) }
+                let swap = change == "alternating" && Int(t * 8).isMultiple(of: 2)
+                return PoseFrame(t: t, people: 1,
+                                 left: change == "hands high" || swap ? sample.right : sample.left,
+                                 right: swap ? sample.left : sample.right,
+                                 torso: change == "no hip drop" ? [0.5, 0.4, 1] : sample.torso)
+            }
+            precondition(AttemptTrim.checkReplay(original, ending: altered, duration: 19) == original, change)
+        }
+    }
+
+    private static func lowTraverse() {
+        // Reaching before sitting down hides the rise if we compare only
+        // the very first reach to the high point. The later fall is small.
+        let frames = stride(from: 0.0, to: 19, by: 0.125).map { time -> PoseFrame in
+            let reaching = (2.0...10).contains(time)
+            let hip: Double
+            switch time {
+            case ..<1: hip = 0.45
+            case 1..<3: hip = 0.68
+            case 3..<6: hip = 0.76
+            case 6...10: hip = 0.68
+            default: hip = 0.73
+            }
+            let hand = reaching ? hip - 0.2 : hip + 0.02
+            return PoseFrame(t: time, people: 1, left: [0.4, hand, 1],
+                             right: [0.6, hand, 1], torso: [0.5, hip, 1])
+        }
+        let setup: Hint = ["anchorMs": 875, "matchReview": 0]
+        let replay = AttemptTrim.checkReplay(setup, ending: frames, duration: 19)
+        precondition((9500...10000).contains(replay["anchorMs"] ?? 0))
+        precondition(replay["matchReview"] == 0 && replay.count == 2)
+        let late: Hint = ["anchorMs": 15000]
+        precondition(AttemptTrim.checkReplay(late, ending: frames, duration: 19)["anchorMs"] == replay["anchorMs"])
+        for existing in [hint(0.875), ["anchorMs": 1875], ["anchorMs": 3000]] {
+            precondition(AttemptTrim.checkReplay(existing, ending: frames, duration: 19) == existing)
+        }
+        let tail = frames.map { sample in
+            PoseFrame(t: sample.t + 10, people: sample.people, left: sample.left, right: sample.right,
+                      torso: sample.torso)
+        }
+        let shifted: Hint = ["anchorMs": 10875]
+        let lead = stride(from: 0.0, to: 10, by: 0.5).map { frame($0, start: 1, drop: 9.5) }
+        let idle = lead.map { frame($0.t, start: 11, drop: 18) }
+        for prefix in [nil, lead, Array(idle.dropFirst(3))] {
+            precondition(AttemptTrim.checkReplay(shifted, ending: tail, duration: 29, lead: prefix) == shifted)
+        }
+        let later = AttemptTrim.checkReplay(shifted, ending: tail, duration: 29, lead: idle)
+        precondition(later["anchorMs"] == (replay["anchorMs"] ?? 0) + 10000)
+        for change in ["lost before pull", "flat", "one dip", "one rise", "next climb", "second person"] {
+            let altered = frames.map { sample -> PoseFrame in
+                let time = sample.t
+                if change == "lost before pull" && (1.0...2.25).contains(time) {
+                    return PoseFrame(t: time, people: 0, left: nil, right: nil, torso: nil)
+                }
+                if change == "one rise" && time == 6 {
+                    return PoseFrame(t: time, people: 1, left: sample.left, right: sample.right,
+                                     torso: [0.5, 0.61, 1])
+                }
+                if ["flat", "one dip", "one rise"].contains(change) && (3.0..<6).contains(time)
+                    && !(change == "one dip" && time == 4) {
+                    return PoseFrame(t: time, people: 1, left: sample.left, right: sample.right,
+                                     torso: [0.5, 0.68, 1])
+                }
+                if change == "next climb" && time >= 13 { return frame(time, start: 13, drop: 17) }
+                if change == "second person" && time == 5 {
+                    return PoseFrame(t: time, people: 2, left: nil, right: nil, torso: nil)
+                }
+                return sample
+            }
+            precondition(AttemptTrim.checkReplay(setup, ending: altered, duration: 19) == setup, change)
+        }
+    }
+
     static func run() throws {
+        lowTraverse()
+        try walkBack()
         try pairedAtSplit()
         try fullClimb()
         try sitStart()

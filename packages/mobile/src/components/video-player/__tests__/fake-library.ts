@@ -1,3 +1,4 @@
+import type { VideoLayout } from '@boardsesh/video-edit';
 import { vi } from 'vitest';
 
 /** What the tests of private attempts set on the phone, and read back from it. */
@@ -12,6 +13,15 @@ export const library = {
   reviewed: [] as unknown[],
   plan: vi.fn(),
   remove: vi.fn(),
-  /** What the editor saves. */
-  edit: {} as object,
+  /** The trim they pick in the editor, and the crop. Null leaves what is there. */
+  trim: null as { startMs: number; endMs: number } | null,
+  layout: null as VideoLayout | null,
+  /** What was saved about an attempt, and what stops the next one. */
+  updated: [] as unknown[],
+  update: null as (() => Promise<void>) | null,
+  /** What went to the Instagram screen. */
+  shared: [] as string[],
+  download: null as (() => Promise<string>) | null,
+  /** What this build can do with a video. */
+  canCrop: true,
 };

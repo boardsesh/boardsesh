@@ -2,7 +2,6 @@ import { act, cleanup, fireEvent, isInaccessible, render, screen, within } from 
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { VideoEdit } from '@boardsesh/video-edit';
-import type { EditorTab } from '../../../lib/video-edit/editor-tabs';
 
 // The editor on a picked video, for its tests. Import this before anything of the app: it is what puts the
 // stand-ins in place.
@@ -47,6 +46,22 @@ vi.mock('../../highlight-share/HighlightBoardThumbnail', async () => {
 vi.mock('../../LargeContentViewer', () => ({
   LargeContentViewer: ({ children }: { children?: ReactNode }) => children,
 }));
+vi.mock('../../../providers/theme-provider', () => ({
+  AlwaysDark: ({ children }: { children: ReactNode }) => children,
+  useTheme: () => ({ systemColors: {}, brandColors: {} }),
+}));
+vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
+vi.mock('../../ChromeIconButton', () => ({
+  ChromeIconButton: ({ accessibilityLabel, onPress }: { accessibilityLabel: string; onPress: () => void }) => (
+    <button aria-label={accessibilityLabel} onClick={onPress} />
+  ),
+}));
+vi.mock('../../ModalSheet', async () => (await import('../../video-player/__tests__/fake-sheets')).sheets.ModalSheet);
+vi.mock('../../AppMenu', async () => (await import('../../video-player/__tests__/fake-sheets')).sheets.AppMenu);
+vi.mock(
+  '../../InsetGroupedList',
+  async () => (await import('../../video-post/__tests__/fake-native')).controls.InsetGroupedList,
+);
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
 vi.mock('../../Icon', async () => (await import('../../video-post/__tests__/fake-native')).controls.Icon);
 vi.mock(
@@ -57,17 +72,13 @@ vi.mock(
   '../../ReadableColumn',
   async () => (await import('../../video-post/__tests__/fake-native')).controls.ReadableColumn,
 );
-vi.mock(
-  '../../SegmentedControl',
-  async () => (await import('../../video-post/__tests__/fake-native')).controls.SegmentedControl,
-);
 vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
 
 import { defaultEdit, newSticker, withCropFor, type Sticker } from '@boardsesh/video-edit';
 import { resetNative } from '../../video-post/__tests__/fake-native';
 import { useVideoEdit, type VideoEditor } from '../../video-post/use-video-edit';
 import type { VideoPostTarget } from '../../video-post/video-post-target';
-import { EditorStep } from '../EditorStep';
+import { InstagramEditorView } from '../InstagramEditorView';
 
 const fresh = () => ({
   /** Stickers that were made, for their ids. */
@@ -83,7 +94,10 @@ const fresh = () => ({
   playsCard: false,
   toggled: 0,
   isPlaying: false,
-  closed: 0,
+  /** How often they asked to leave, to share, and to trim and crop. */
+  left: 0,
+  shared: 0,
+  trimmed: 0,
 });
 /** What the tests read back from the phone around the editor, and what they set in it. */
 export const phone = fresh();
@@ -107,14 +121,11 @@ type HarnessProps = {
   first?: readonly Sticker[];
   target?: VideoPostTarget;
   aspect?: number;
-  tabs?: readonly EditorTab[];
-  canDraw?: boolean;
   canOpen?: boolean;
   tries?: number | null;
   clipMs?: number;
 };
 const NO_ZOOM = { canCrop: true, canZoom: false };
-const ALL: readonly EditorTab[] = ['trim', 'stickers', 'text', 'layout', 'cover'];
 
 const playhead = {
   get value() {
@@ -129,8 +140,6 @@ function Harness({
   first = [BOARD],
   target = ON_A_BOARD,
   aspect = 9 / 16,
-  tabs = ALL,
-  canDraw = true,
   canOpen = true,
   tries = null,
   clipMs = CLIP_MS,
@@ -140,19 +149,17 @@ function Harness({
   editor = useVideoEdit(clipMs, look, first, opened);
   const toggle = () => void (phone.toggled += 1);
   return (
-    <EditorStep
+    <InstagramEditorView
       target={target}
-      clipMs={clipMs}
       aspect={aspect}
       editor={editor}
       playback={{ isPlaying: phone.isPlaying, canPlay: true, playhead, toggle, look, showCard }}
-      tabs={tabs}
-      canDraw={canDraw}
       canOpen={canOpen}
       tries={tries}
       video={<b data-testid="frames" />}
-      stills={() => <b data-testid="frames" />}
-      onDone={() => void (phone.closed += 1)}
+      onTrimCrop={() => void (phone.trimmed += 1)}
+      onShare={() => void (phone.shared += 1)}
+      onCancel={() => void (phone.left += 1)}
     />
   );
 }
@@ -178,13 +185,18 @@ export const tap = async (name: string) => {
   await settled();
 };
 export const pick = (name: string) => fireEvent.click(screen.getByRole('radio', { name }));
-export const isPicked = (name: string) => screen.getByRole('radio', { name }).getAttribute('aria-checked') === 'true';
-export const goTo = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
-export const openTab = () => screen.getByRole('tab', { selected: true }).textContent;
 export const inBar = async (side: 'leading' | 'trailing', page = 0) => {
   fireEvent.click(screen.getAllByTestId(`sheet-top-bar-${side}`)[page]);
   await settled();
 };
+/** Opens the sheet and taps one, which puts it on the video and closes the sheet. */
+export const add = async (name: string) => {
+  await tap('Add');
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }));
+  await settled();
+};
+/** A tap on a sticker, the way a screen reader does it. */
+export const choose = (id: string) => tap(`double tap: sticker-${id}`);
 /** What the video shows on top of it. */
 export const onVideo = () => within(screen.getByTestId('editor-stage'));
 export const says = (words: string | RegExp) => screen.queryByText(words) !== null;

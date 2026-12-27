@@ -17,22 +17,16 @@ const plan = (
 
 describe('what Instagram gets', () => {
   it('is the picked file when nothing was changed', () => {
-    expect(plan(edit(0, 19_000), { canCut: true })).toEqual({ cut: false, extra: 'none', fit: 'ok' });
+    expect(plan(edit(0, 19_000), { canCut: true })).toEqual({ cut: false, fit: 'ok' });
   });
 
   it('is just the kept part once the phone can cut', () => {
-    expect(plan(edit(2_000, 18_000), { canCut: true })).toEqual({ cut: true, extra: 'none', fit: 'ok' });
-    expect(plan(edit(0, 19_000, true), { canCut: true })).toMatchObject({ cut: true, extra: 'none' });
+    expect(plan(edit(2_000, 18_000), { canCut: true })).toEqual({ cut: true, fit: 'ok' });
+    expect(plan(edit(0, 19_000, true), { canCut: true })).toMatchObject({ cut: true });
   });
 
   it('is always a copy when something is drawn into it', () => {
-    expect(plan(edit(0, 19_000), { canCut: true, isDrawn: true })).toEqual({ cut: true, extra: 'none', fit: 'ok' });
-  });
-
-  it('says what it gets too much of when the phone can not cut', () => {
-    expect(plan(edit(2_000, 18_000)).extra).toBe('whole');
-    expect(plan(edit(0, 19_000, true)).extra).toBe('sound');
-    expect(plan(edit(2_000, 18_000, true)).extra).toBe('whole-with-sound');
+    expect(plan(edit(0, 19_000), { canCut: true, isDrawn: true })).toEqual({ cut: true, fit: 'ok' });
   });
 
   it('is made smaller on an iPhone, where the whole file goes over the clipboard', () => {

@@ -3,7 +3,6 @@
 // Posting a video that is large enough for a smaller copy first. When there is one, and what happens to the
 // app meanwhile, is in smaller-copy.test.ts.
 import { act, cleanup, renderHook } from '@testing-library/react';
-import type { VideoPlayer } from 'expo-video';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VideoCutOptions, VideoCutRequest, VideoCutResult } from '../../../../modules/video-cut/src';
 
@@ -79,7 +78,6 @@ const edit = {
   trim: { startMs: 15_000, endMs: 60_000 },
   coverAtMs: 40_000,
 };
-const player = { generateThumbnailsAsync: async () => ['the cover'] } as unknown as VideoPlayer;
 const settled = () => act(async () => {});
 
 async function open(bytes = 513 * MB, lender?: VideoDraft['lender'], archive?: VideoDraft['archive']) {
@@ -98,7 +96,7 @@ async function open(bytes = 513 * MB, lender?: VideoDraft['lender'], archive?: V
     usePosting('draft', draft, { boardUuid: 'board-1', begin: () => settle, letGo: () => {} }, 1),
   );
   const now = () => view.result.current;
-  const post = () => act(async () => now().post(edit, player));
+  const post = () => act(async () => now().post(edit));
   await post();
   return { now, post, stop: () => act(async () => now().stop()), unmount: view.unmount };
 }
@@ -127,7 +125,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('publishing a library send', () => {
-  const borrow = () => ({ owner: 'alex', current: () => true, edit, onQueued: vi.fn() });
+  const borrow = () => ({ owner: 'alex', current: () => true, edit, saveCrop: () => {}, onQueued: vi.fn() });
 
   it('queues only a cut copy, even when the original is smaller, and never takes ownership', async () => {
     const archive = borrow();
@@ -216,7 +214,7 @@ describe('publishing a library send', () => {
 describe('posting a large video', () => {
   it('gives the queue a smaller copy with the edit for it, and keeps the climber’s own for Instagram', async () => {
     const { now } = await open();
-    expect(cut().request).toMatchObject({ sourceUri: 'picked.mov', startSeconds: 15, endSeconds: 60, muted: false });
+    expect(cut().request).toMatchObject({ sourceUri: 'picked.mov', startSeconds: 15, endSeconds: 60, muted: true });
     expect([phone.posts, now().isPosting, now().making]).toEqual([
       [],
       true,
@@ -241,7 +239,7 @@ describe('posting a large video', () => {
     expect([now().making, phone.released]).toEqual([{ percent: 100, isCropping: false, canStop: false }, []]);
     await act(async () => phone.keep[0].done('one'));
     expect(phone.released).toEqual(['copy-1.mp4']);
-    expect(now().sent).toMatchObject({ id: 'one', edit, still: 'the cover' });
+    expect(now().sent).toMatchObject({ id: 'one', edit });
     expect(phone.tracked).toMatchObject([
       ['Video Made Smaller', { outcome: 'made', from_mb: 513, to_mb: 100, clip_seconds: 45 }],
     ]);

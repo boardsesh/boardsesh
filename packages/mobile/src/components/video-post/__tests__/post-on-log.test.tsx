@@ -1,7 +1,20 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { bar, HOUR, log, open, phone, row, sent, serverError, settled, tap, timeOf, who } from './post-on-log-harness';
+import {
+  bar,
+  change,
+  HOUR,
+  isSent,
+  log,
+  open,
+  phone,
+  row,
+  serverError,
+  settled,
+  tap,
+  timeOf,
+} from './post-on-log-harness';
 
 describe('a video of a climb they logged', () => {
   beforeEach(() => {
@@ -11,10 +24,10 @@ describe('a video of a climb they logged', () => {
 
   it('goes on the log of that day in one tap, and saves no other', async () => {
     await open(2.5);
-    expect(row()).toBe(`Sent in 4 · 40°Today, ${timeOf(2)} · In your logbook`);
+    expect(row()).toBe(`Sent in 4 · 40° · Everyone can watchToday, ${timeOf(2)}`);
     await tap('Post');
     expect(phone.posts).toMatchObject([{ logUuid: 'today', isBoundToLog: false, climb: { angle: 40 } }]);
-    expect([phone.saves, sent()]).toEqual([[], 'sent, public']);
+    expect([phone.saves, isSent()]).toEqual([[], true]);
   });
 
   it('goes on the log they came from, at the angle and the way round of that log', async () => {
@@ -24,9 +37,9 @@ describe('a video of a climb they logged', () => {
     expect(phone.posts).toMatchObject([{ logUuid: 'steep', isBoundToLog: true, climb: { angle: 55, isMirror: true } }]);
   });
 
-  it('goes on another when they pick that: a tap picks and closes', async () => {
+  it('goes on another when they pick that, for whoever can see that one', async () => {
     await open(2.5);
-    await tap(/^Sent in 4/);
+    await change();
     expect(screen.getAllByRole('radio').map((each) => each.textContent)).toEqual([
       'New log',
       'Sent in 4 · 40°',
@@ -34,19 +47,18 @@ describe('a video of a climb they logged', () => {
     ]);
     expect(screen.getByRole('radio', { checked: true }).textContent).toBe('Sent in 4 · 40°');
     await tap('Sent in 4 · 55°', 'radio');
-    expect([screen.queryByRole('dialog'), who()]).toEqual([
-      null,
-      expect.stringMatching(/^Only your followers can watch this on The Slab.Same as your log./),
-    ]);
+    // The sheet also asks who can watch, so it stays until they are done.
+    expect(screen.getByRole('dialog').textContent).toContain('who can see steep');
+    expect(row()).toMatch(/^Sent in 4 · 55° · Only your followers can watch/);
     await tap('Post');
     expect(phone.posts).toMatchObject([{ logUuid: 'steep', isBoundToLog: true }]);
   });
 
   it('can still be a new log, of how the climb was up when they started', async () => {
     await open(2.5);
-    await tap(/^Sent in 4/);
+    await change();
     await tap('New log', 'radio');
-    expect(row()).toBe(`New log · 40°Today, ${timeOf(2.5)} · Goes in your logbook when you post`);
+    expect(row()).toBe(`New log · 40° · Everyone can watchToday, ${timeOf(2.5)}`);
     await tap('Post');
     expect(phone.saves).toMatchObject([{ uuid: 'new-2', angle: 40, isMirror: false }]);
     expect(phone.posts).toMatchObject([{ logUuid: 'new-2' }]);
@@ -55,7 +67,7 @@ describe('a video of a climb they logged', () => {
   it('waits for a log that is still being saved: the server doesn’t know its name', async () => {
     phone.logbook = [log('temp-1', 0.1)];
     const { again } = await open(0.2);
-    expect(row()).toBe('Sent in 4 · 40°Still being saved');
+    expect(row()).toBe('Sent in 4 · 40° · Whoever can see your log can watchStill being saved');
     expect(screen.getByRole('button', { name: 'Post' }).hasAttribute('disabled')).toBe(true);
     phone.logbook = [log('saved', 0.1)];
     phone.audiences = { saved: 'public' };
@@ -70,9 +82,8 @@ describe('a video of a climb they logged', () => {
     Object.assign(phone, { logbook: [], fetched: new Set() });
     await open(2.5);
     expect(row()).toBe(
-      'Your logbookWe’ll put it on the log that fits. Without one, your privacy settings decide who can watch.',
+      'Your logbook · Whoever can see your log can watchWe’ll put it on the log that fits. Without one, your privacy settings decide who can watch.',
     );
-    expect(who()).toMatch(/^Whoever can see your log can watch this on The Slab\./);
     expect(bar()).toBe('V3 · 40°');
     await tap('Post');
     expect([phone.posts, phone.saves]).toMatchObject([[{ logUuid: null }], []]);
@@ -155,13 +166,13 @@ describe('a video of a climb without a log that fits', () => {
     fireEvent.click(post);
     fireEvent.click(post);
     await settled();
-    expect([phone.saves.length, phone.posts.length, sent()]).toEqual([1, 1, null]);
+    expect([phone.saves.length, phone.posts.length, isSent()]).toEqual([1, 1, false]);
     // The logbook has it by now, and it is a log like any other.
     phone.post = async () => 'one';
     await tap('Post');
     expect(phone.saves).toHaveLength(1);
     expect(phone.posts.map(({ logUuid }) => logUuid)).toEqual(['new-2', 'new-2']);
-    expect(sent()).toBe('sent, public');
+    expect(isSent()).toBe(true);
   });
 
   it('finds the log again after a crash between the two: it is the one of that hour', async () => {

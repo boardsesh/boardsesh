@@ -32,7 +32,13 @@ it.each(['canWatch', 'canPost'] as const)(
   'closes the editor and revokes pending callbacks when %s turns off',
   (gate) => {
     const onClose = vi.fn();
-    const source = { owner: 'alex', edit: defaultEdit(30000), current: () => true, onQueued: vi.fn() };
+    const source = {
+      owner: 'alex',
+      edit: defaultEdit(30000),
+      current: () => true,
+      saveCrop: () => {},
+      onQueued: vi.fn(),
+    };
     const editor = vi.fn((_guarded: NonNullable<VideoDraft['archive']>) => <div>Review</div>);
     const show = () => (
       <ArchiveDraft id="draft" source={source} onClose={onClose}>
@@ -54,7 +60,14 @@ it.each(['canWatch', 'canPost'] as const)(
 it('closes a linked video that they may not post any more', () => {
   const release = vi.fn();
   const linked = { isSame: async () => true, release };
-  const source = { owner: 'alex', edit: defaultEdit(30000), current: () => true, onQueued: vi.fn(), linked };
+  const source = {
+    owner: 'alex',
+    edit: defaultEdit(30000),
+    current: () => true,
+    saveCrop: () => {},
+    onQueued: vi.fn(),
+    linked,
+  };
   phone.canPost = false;
   render(
     <ArchiveDraft id="draft" source={source} onClose={vi.fn()}>
@@ -65,7 +78,13 @@ it('closes a linked video that they may not post any more', () => {
 });
 
 it('keeps a filmed video in Boardsesh for as long as the editor cuts from its file', () => {
-  const source = { owner: 'alex', edit: defaultEdit(30000), current: () => true, onQueued: vi.fn() };
+  const source = {
+    owner: 'alex',
+    edit: defaultEdit(30000),
+    current: () => true,
+    saveCrop: () => {},
+    onQueued: vi.fn(),
+  };
   const show = () => (
     <ArchiveDraft id="draft" source={source} onClose={vi.fn()}>
       {() => <div>Review</div>}

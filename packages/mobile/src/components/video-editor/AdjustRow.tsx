@@ -26,7 +26,7 @@ export function AdjustRow({ sticker, tools }: { sticker: Sticker; tools: EditorT
   const { t } = useTranslation('video');
   const names = useNudgeNames();
   const spokenPlace = useSpokenPlace();
-  const { stageActions, openRow } = tools;
+  const { stageActions, adjust } = tools;
   const step = (nudge: GhostNudge) => {
     const nudged = stageActions.nudge(sticker.id, nudge);
     if (nudged) {
@@ -34,9 +34,7 @@ export function AdjustRow({ sticker, tools }: { sticker: Sticker; tools: EditorT
     }
   };
   return (
-    <EditorRow
-      before={<EditorIconButton icon="chevron.left" label={t('editor.back')} onPress={() => openRow('pick')} />}
-    >
+    <EditorRow before={<EditorIconButton icon="chevron.left" label={t('editor.back')} onPress={() => adjust(false)} />}>
       {GHOST_NUDGES.map((nudge) => (
         <HoldButton key={nudge} icon={ICONS[nudge]} label={names[nudge]} onStep={() => step(nudge)} />
       ))}
