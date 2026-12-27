@@ -136,7 +136,9 @@ function heightOf(node: Element): number {
   const gaps = points(style, 'gap') * Math.max(0, inside.length - 1);
   const content =
     style.flexDirection === 'row' ? Math.max(0, ...inside) : inside.reduce((sum, each) => sum + each, 0) + gaps;
-  return Math.max(points(style, 'minHeight', 'height'), content) + before(style) + after(style);
+  // As Yoga counts: a height includes the padding, and a margin is around it.
+  const margins = points(style, 'marginTop', 'marginVertical') + points(style, 'marginBottom', 'marginVertical');
+  return Math.max(points(style, 'minHeight', 'height'), content + before(style) + after(style) - margins) + margins;
 }
 /** From the top of the page to the first pile. */
 function roomAbove(page: Element): number {
@@ -177,8 +179,7 @@ describe('the stories of the review', () => {
     expect(settled).toBeGreaterThan(100);
     const others = ['arrival-opening', 'arrival-getting', 'arrival-matching', 'matching', 'nothing-ready'];
     // The check has another name and note where every video has its label already.
-    // `logged-send` has nothing left to do, only a note, and nothing in iCloud to keep room for.
-    for (const name of [...others, 'before-scan', 'suggest-trims', 'logged-send']) {
+    for (const name of [...others, 'before-scan', 'suggest-trims']) {
       cleanup();
       expect(roomAbove(draw(name)), name).toBe(settled);
     }
@@ -234,16 +235,24 @@ describe('the stories of the review', () => {
     expect(heights(draw('arrival-getting'))).toEqual(real);
   });
 
-  it('keeps the line about the review under the import row, at the height the arrival kept for it', () => {
+  it('has one line about the import while videos are copied, at one height too', () => {
     const list = draw('more-coming');
-    expect(screen.getByTestId('review-status')).toBeTruthy();
+    expect(screen.queryByTestId('review-status')).toBeNull();
     expect(screen.getByText('Importing 8 of 9')).toBeTruthy();
     const settled = roomAbove(list);
     cleanup();
     const copying = roomAbove(draw('arrival-copying'));
-    // Its room, with no words that anybody reads.
-    expect(screen.getByTestId('status-kept')).toBeTruthy();
+    expect(screen.queryByTestId('review-status')).toBeNull();
     expect(copying).toBe(settled);
+  });
+
+  // The import row and the line about the review take turns in one slot.
+  it('starts the first pile at one height, with the import row or the line over it', () => {
+    const settled = roomAbove(draw('list'));
+    for (const name of ['more-coming', 'arrival-copying', 'arrival-long', 'logged-send']) {
+      cleanup();
+      expect(roomAbove(draw(name)), name).toBe(settled);
+    }
   });
 
   it('speaks of one video as one', () => {

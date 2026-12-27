@@ -2,7 +2,7 @@ import { useCallback, useMemo, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, type ListRenderItemInfo } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { comingIn, reviewStatus } from '../../lib/attempts/arrival';
+import { comingIn, needsImportRow, reviewStatus } from '../../lib/attempts/arrival';
 import type { ImportJob } from '../../lib/attempts/import-job-state';
 import { tappedOutcome, type ReadClip, type ReviewGroup } from '../../lib/attempts/review-groups';
 import type { Attempt } from '../../lib/attempts/types';
@@ -24,7 +24,7 @@ type Props = {
   groups: readonly ReviewGroup[];
   /** The logbook is still being read, so nothing here says yet what it is. */
   isReading: boolean;
-  /** More can still be coming in, and the list keeps a place for them. */
+  /** More can still be coming in. The row over the list says so, and then the list has no line of its own. */
   job?: ImportJob | null;
   busy: boolean;
   onOpen: (id: string) => void;
@@ -176,7 +176,9 @@ export function ReviewList({
       windowSize={5}
       ListHeaderComponent={
         <>
-          <ListStatus groups={groups} isReading={isReading} isScanning={!!endings?.running} />
+          {job && needsImportRow(job) ? null : (
+            <ListStatus groups={groups} isReading={isReading} isScanning={!!endings?.running} />
+          )}
           {isLost ? <FindVideos archive={archive} /> : null}
           <ReviewCheck
             isCloudPutAway={isCloudPutAway}

@@ -8,6 +8,7 @@ import { film } from './clips';
 vi.mock('react-native', () => ({
   useWindowDimensions: () => ({ fontScale: 1 }),
   View: () => null,
+  Platform: { OS: 'ios' },
   StyleSheet: { create: (styles: unknown) => styles },
 }));
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);

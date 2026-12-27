@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
 import { Text } from '../Text';
 import { storyColors as colors } from '../story-player/story-palette';
+import { statusSlotHeight } from './review-metrics';
 
 type Props = {
   title: string;
@@ -52,8 +53,9 @@ function DetailRoom() {
 
 /** The one line over the review, from the picker to the save. Everything under it keeps its place. */
 export function ReviewStatusLine({ title, detail, isPrivate = false }: Props) {
+  const { fontScale } = useWindowDimensions();
   return (
-    <View style={styles.status} testID="review-status">
+    <View style={[styles.status, { minHeight: statusSlotHeight(fontScale) }]} testID="review-status">
       <Text variant="headline" numeric color={colors.label} accessibilityLiveRegion="polite">
         {title}
       </Text>
