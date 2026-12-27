@@ -2,7 +2,8 @@ import { router } from 'expo-router';
 import type { Climb } from '@boardsesh/shared-schema';
 import type { StartedFeed } from '../../lib/climb-videos/feed-pages';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
-import { forgetWayBack } from '../../lib/climb-videos/way-back';
+import { drawerOverVideo } from '../../lib/climb-videos/drawer-over-video';
+import { forgetWayBack, videoUnder } from '../../lib/climb-videos/way-back';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
 import type { OwnVideoList } from './own-videos';
 import type { PagerPlace } from './player-visit';
@@ -61,8 +62,48 @@ export type OwnToWatch = { own: OwnVideoList } & Pick<VideoToWatch, 'leaveClimb'
 // In memory, because a route's address is written to logs and to analytics, and has no room for this.
 const videos = new Map<string, VideoToWatch | OwnToWatch>();
 
+/** The video under the drawer is this one, in this climb's list, and the way back to it still holds. */
+function isUnderDrawer(toWatch: VideoToWatch | OwnToWatch): boolean {
+  const under = videoUnder();
+  if (!under || 'own' in toWatch) {
+    return false;
+  }
+  const from = toWatch.list?.from;
+  return toWatch.video.id === under.videoId && from?.kind === 'climb' && from.uuid === under.climbUuid;
+}
+
+/**
+ * From a drawer that lies on the video its climb was opened from, a video never goes on top: that would pile up
+ * video, drawer, video, drawer. The same video of the same climb's list is still there under the drawer, so the
+ * drawer closes. Anything else opens once the drawer and the videos under it are gone, and with nothing in its way.
+ * True when that is taken care of.
+ */
+function isOpenedPastDrawer<ToWatch extends VideoToWatch | OwnToWatch>(
+  toWatch: ToWatch,
+  open: (toWatch: ToWatch) => void,
+): boolean {
+  const drawer = drawerOverVideo();
+  if (!drawer) {
+    return false;
+  }
+  if (isUnderDrawer(toWatch)) {
+    drawer.close();
+    return true;
+  }
+  const { leaveClimb } = toWatch;
+  if (!leaveClimb) {
+    return false;
+  }
+  forgetWayBack();
+  leaveClimb(() => open({ ...toWatch, leaveClimb: undefined }));
+  return true;
+}
+
 /** Opens the player on one video posted here, with the rest of its list after it. */
 export function openVideo(toWatch: VideoToWatch, { replaces = false }: { replaces?: boolean } = {}): void {
+  if (!replaces && isOpenedPastDrawer(toWatch, openVideo)) {
+    return;
+  }
   forgetWayBack();
   const { id } = toWatch.video;
   videos.set(id, toWatch);
@@ -77,6 +118,9 @@ export function openVideo(toWatch: VideoToWatch, { replaces = false }: { replace
 let visits = 0;
 /** Opens the player on the one they tapped. The id of an attempt stays out of the address. */
 export function openOwnVideos(toWatch: OwnToWatch): void {
+  if (isOpenedPastDrawer(toWatch, openOwnVideos)) {
+    return;
+  }
   forgetWayBack();
   visits += 1;
   const id = `own-${visits}`;

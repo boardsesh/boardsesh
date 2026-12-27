@@ -23,6 +23,7 @@ import { usePlayerDismissAndWait } from '../src/components/create-climb/use-play
 import { usePlaySwipeDismiss } from '../src/components/play-drawer/use-play-swipe-dismiss';
 import { usePushAfterPlayerDismiss } from '../src/components/play-drawer/use-push-after-player-dismiss';
 import { useWayBackToVideo } from '../src/components/play-drawer/use-way-back-to-video';
+import { registerPlayerRoute } from '../src/lib/climb-videos/drawer-over-video';
 import type { Climb } from '@boardsesh/shared-schema';
 import { dismissManagedSheetAndWait, type DismissAndWaitResult } from '../src/providers/sheet-presentation-provider';
 import { holdUntilLaunchReady } from '../src/components/launch-update/hold-until-launch-ready';
@@ -71,11 +72,15 @@ function PlayScreen() {
   const { setCurrentClimb } = useQueueActions();
   const { sessionId } = useQueueSessionControls();
   const { backgroundProps, fieldColor } = usePlayDrawerSurface();
-  const onLeaving = useWayBackToVideo(playTarget?.options?.videoToReturnTo);
+  const wayBack = useWayBackToVideo(playTarget?.options?.videoToReturnTo);
   const { swipeDismiss, animatedStyle, onLayout, close, canConsumeTarget, dismissAndWait } = usePlaySwipeDismiss(
     playTarget?.nonce,
-    onLeaving,
+    wayBack.onLeaving,
+    wayBack.closes,
   );
+  // A video opened from this drawer while it lies on another one asks it first (`openVideo`).
+  const { videosUnder } = wayBack;
+  useEffect(() => registerPlayerRoute({ videosUnder, close }), [videosUnder, close]);
 
   // Landscape iPad: the board on the left, Up next / Logbook / Beta on the right.
   // The native iPad's only (the Music layout); Android tablets and the browser
@@ -131,7 +136,8 @@ function PlayScreen() {
   const dismissQueueAndWait = useCallback((): Promise<DismissAndWaitResult> => {
     return dismissManagedSheetAndWait(queueSheetRef.current);
   }, []);
-  const waitForPlayerDismiss = usePlayerDismissAndWait();
+  // Every way out to a page takes the videos this drawer lies on along, or that page would open under them.
+  const waitForPlayerDismiss = usePlayerDismissAndWait(wayBack.leaves);
   const dismissPlayerAndWait = useCallback(
     () => dismissAndWait(waitForPlayerDismiss),
     [dismissAndWait, waitForPlayerDismiss],

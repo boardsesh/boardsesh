@@ -22,9 +22,13 @@ export function usePlaySwipeDismiss(
   openTargetNonce?: number | null,
   /** Right before the route goes. `isClosed`: they closed it, and nothing else opens after it. */
   onLeaving?: (isClosed: boolean) => void,
+  /** How many routes a close takes, this one first. One without it; more where videos go along (`useWayBackToVideo`). */
+  closes?: () => number,
 ) {
   const onLeavingRef = useRef(onLeaving);
   onLeavingRef.current = onLeaving;
+  const closesRef = useRef(closes);
+  closesRef.current = closes;
   const androidSheetMotion = Platform.OS === 'android';
   const navigation = useNavigation();
   const router = useRouter();
@@ -203,7 +207,7 @@ export function usePlaySwipeDismiss(
           nativeRemovalRevisionRef.current = offscreenRevision;
           requestedRemovalRef.current = { attempt: ++nativeRemovalAttemptRef.current, removalEventSeen: false };
           onLeavingRef.current?.(true);
-          router.dismiss();
+          router.dismiss(closesRef.current?.());
         } else {
           // A different modal covered /play while JS was busy. Restore this
           // player underneath it instead of popping that newer route.
@@ -231,7 +235,7 @@ export function usePlaySwipeDismiss(
         nativeRemovalRevisionRef.current = requestedRevision;
         requestedRemovalRef.current = { attempt: ++nativeRemovalAttemptRef.current, removalEventSeen: false };
         onLeavingRef.current?.(true);
-        router.dismiss();
+        router.dismiss(closesRef.current?.());
       } else {
         isDismissing.value = false;
       }

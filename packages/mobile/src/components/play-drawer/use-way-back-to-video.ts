@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { useNavigation, useNavigationContainerRef } from 'expo-router';
-import { forgetWayBack, takeWayBack } from '../../lib/climb-videos/way-back';
+import { videosUnderPlayer } from '../../lib/climb-videos/drawer-over-video';
+import { forgetWayBack, isWayBackKept, takeWayBack } from '../../lib/climb-videos/way-back';
 import { pageInFront } from '../../lib/page-in-front';
 import { PLAYER_DISMISS_CEILING_MS } from '../../lib/player-dismiss-timing';
 import { isAnySheetVisible } from '../../lib/sheet-visibility-store';
@@ -12,23 +13,39 @@ export const LONGEST_AWAY_MS = 5 * 60_000;
 /** The timer that opens the video can't be later than this, unless the phone put the app to sleep meanwhile. */
 const LATEST_MS = 2_000;
 
+export type WayBackToVideo = {
+  /** For `usePlaySwipeDismiss`, which knows a close from a page that opens after it. */
+  onLeaving: (isClosed: boolean) => void;
+  /** How many routes a close takes: the drawer, and the videos under it once the way back to them is gone. */
+  closes: () => number;
+  /** How many routes go before a page opens: the drawer, and every video under it, which would cover that page. */
+  leaves: () => number;
+  /** The videos right under the drawer now. */
+  videosUnder: () => number;
+};
+
 /**
- * For `/play`. Opens the video again that this climb was opened from, once they close the drawer and did nothing
- * else in it. Swiping to other climbs is still looking around. What does end it, for good:
+ * For `/play`. Back to the video that this climb was opened from, once they close the drawer and did nothing
+ * else in it: the video opens again, or the drawer lay over it and only has to go. Swiping to other climbs is still
+ * looking. What does end it, for good:
  * - queueing, lighting or logging a climb, which say so themselves (`forgetWayBack`), and anything that goes to a
  *   board over Bluetooth meanwhile
  * - another climb that is opened in this drawer, because that open comes without `token`
  * - another page, over the drawer or after it, and a sheet that they opened since
  * - minutes in another app, or another account
  *
- * Give the answer to `usePlaySwipeDismiss`, which knows a close from a page that opens after it.
+ * A drawer over its video takes that video along when it closes after one of these, so they land on the app and
+ * not back on a video. One that leaves for a page always takes it.
  */
-export function useWayBackToVideo(token: string | undefined): (isClosed: boolean) => void {
+export function useWayBackToVideo(token: string | undefined): WayBackToVideo {
   const navigation = useNavigation();
   const container = useNavigationContainerRef();
   const writes = useBluetoothWriteActivityStore();
   const shown = useRef(token);
   shown.current = token;
+  /** The last way back this drawer had. Another climb opened in it later doesn't bring that one back. */
+  const had = useRef(token);
+  had.current = token ?? had.current;
   /** The page under the drawer when they closed it. */
   const closedOver = useRef<string | null>(null);
   const readPage = useRef((_below: number): string | null => null);
@@ -96,7 +113,17 @@ export function useWayBackToVideo(token: string | undefined): (isClosed: boolean
     };
   }, [token]);
 
-  return useCallback((isClosed: boolean) => {
+  const onLeaving = useCallback((isClosed: boolean) => {
     closedOver.current = isClosed ? readPage.current(1) : null;
   }, []);
+  const videosUnder = useCallback(
+    () => (container.isReady() ? videosUnderPlayer(container.getRootState()) : 0),
+    [container],
+  );
+  const closes = useCallback(() => {
+    const opened = had.current;
+    return opened !== undefined && !isWayBackKept(opened) ? 1 + videosUnder() : 1;
+  }, [videosUnder]);
+  const leaves = useCallback(() => 1 + videosUnder(), [videosUnder]);
+  return { onLeaving, closes, leaves, videosUnder };
 }

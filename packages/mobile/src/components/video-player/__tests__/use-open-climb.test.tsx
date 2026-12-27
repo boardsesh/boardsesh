@@ -62,7 +62,7 @@ vi.mock('../../../providers/drawer-host-provider', () => ({
 
 import { row } from '../../../lib/climb-videos/__tests__/fixture';
 import { shownRow } from '../../../lib/climb-videos/shown-video';
-import { takeWayBack } from '../../../lib/climb-videos/way-back';
+import { forgetWayBack, isWayBackKept, takeWayBack, videoUnder } from '../../../lib/climb-videos/way-back';
 import { PLAYER_DISMISS_CEILING_MS } from '../../../lib/player-dismiss-timing';
 import { registerRoutePlayer } from '../../play-drawer/route-player-handoff';
 import { openVideo, videoToWatch } from '../open-video';
@@ -85,6 +85,11 @@ const OPEN = [
   { previewQueueItem: expect.objectContaining({ uuid: 'new', climb: expect.objectContaining({ uuid: 'climb-1' }) }) },
 ];
 const opened = ({ board }: VideoClimb) => [OPEN[0], OPEN[1], { ...(OPEN[2] as object), boardConfig: board }];
+/** Over the video, which stays: with the token that says so. */
+const openedOver = (known: VideoClimb) => {
+  const [what, uuid, how] = opened(known);
+  return [what, uuid, { ...(how as object), videoToReturnTo: expect.any(String) }];
+};
 const NOT_OPENED = ['tell', 'This climb can’t be opened.'];
 
 const NO_VISIT: PlayerVisit = { toWatch: null, pager: { current: null } };
@@ -131,34 +136,40 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  forgetWayBack();
   closeDrawer();
   closeDrawer = () => {};
   vi.useRealTimers();
 });
 
 describe('a tap on the climb of a video', () => {
-  it('closes the video, and only then opens the drawer to look at the climb: nothing is lit or queued', async () => {
+  it('opens the drawer over the video, to look at the climb: nothing is lit or queued, and the video stays', async () => {
     await tap();
     // `putOnBoard` would light it, and without `previewQueueItem` it would go on the wall they are driving.
-    expect(phone.done).toEqual([WENT, CLOSE, opened(KILTER)]);
+    expect(phone.done).toEqual([WENT, openedOver(KILTER)]);
   });
 
   it('opens it once for a double tap', async () => {
     await tap(KILTER, { times: 2 });
-    expect(phone.done).toEqual([WENT, CLOSE, opened(KILTER)]);
+    expect(phone.done).toEqual([WENT, openedOver(KILTER)]);
   });
 
-  it('opens nothing when the video did not close', async () => {
-    phone.dismissed = 'aborted';
+  it('opens it over the top one of two videos, as after a notice, and leaves both', async () => {
+    phone.stack = ['(tabs)', 'video', 'video'];
     await tap();
-    expect(phone.done).toEqual([WENT, CLOSE]);
+    expect(phone.done).toEqual([WENT, openedOver(KILTER)]);
+  });
+
+  it('opens it over the video when the drawer it came from went away meanwhile, as after folding the phone', async () => {
+    await tap(KILTER, { isFromClimb: true });
+    expect(phone.done).toEqual([WENT, openedOver(KILTER)]);
   });
 
   it('is not there while this phone does not know the climb', () => {
     expect(renderHook(() => useIt(null)).result.current).toBeNull();
   });
 
-  it('opens it before there is any navigation to ask', async () => {
+  it('closes the video first before there is any navigation to ask, where a drawer could be under it', async () => {
     phone.isReady = false;
     await tap();
     expect(phone.done).toEqual([WENT, CLOSE, opened(KILTER)]);
@@ -179,11 +190,19 @@ describe('with a drawer under the video', () => {
   it.each([
     ['another climb, as after a swipe in the crew', 'climb-2'],
     ['nothing yet', null],
-  ])('opens the climb in it when it shows %s', async (_what, climbUuid) => {
+  ])('closes the video and opens the climb in it when it shows %s: never a second drawer', async (_what, uuid) => {
     phone.stack = ['(tabs)', 'play', 'video'];
-    drawerShows(climbUuid);
+    drawerShows(uuid);
     await tap(KILTER, { isFromClimb: true });
     expect(phone.done).toEqual([WENT, CLOSE, opened(KILTER)]);
+  });
+
+  it('opens nothing when the video did not close', async () => {
+    phone.stack = ['(tabs)', 'play', 'video'];
+    drawerShows('climb-2');
+    phone.dismissed = 'aborted';
+    await tap();
+    expect(phone.done).toEqual([WENT, CLOSE]);
   });
 
   it('opens the climb over a page that lies on its drawer', async () => {
@@ -205,21 +224,16 @@ describe('with a drawer under the video', () => {
     await tap();
     expect(phone.done).toEqual([WENT, CLOSE, opened(KILTER)]);
   });
-
-  it('opens the climb when that drawer went away meanwhile, as after folding the phone', async () => {
-    await tap(KILTER, { isFromClimb: true });
-    expect(phone.done).toEqual([WENT, CLOSE, opened(KILTER)]);
-  });
 });
 
-describe('with another video under this one, as after a notice', () => {
+describe('with another video under this one and a drawer under both', () => {
   it.each([
-    ['opens the climb once both are gone', ['(tabs)', 'video', 'video'], [opened(KILTER)]],
-    ['stops at the drawer of that climb', ['(tabs)', 'play', 'video', 'video'], []],
-  ])('%s', async (_what, stack, then) => {
+    ['opens the climb once both are gone', 'climb-2', [opened(KILTER)]],
+    ['stops at the drawer of that climb', 'climb-1', []],
+  ])('%s', async (_what, shows, then) => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    phone.stack = stack;
-    drawerShows('climb-1');
+    phone.stack = ['(tabs)', 'play', 'video', 'video'];
+    drawerShows(shows);
     await tap();
     expect(phone.done).toEqual([WENT, CLOSE, ['close more', 1]]);
     vi.advanceTimersByTime(PLAYER_DISMISS_CEILING_MS);
@@ -250,7 +264,7 @@ describe('a climb that the drawer would not open', () => {
 
   it('opens one that is still there, and looks up no climb of any other board', async () => {
     await tap(QUANTUM);
-    expect(phone.done).toEqual([['look up', 'climb-1'], WENT, CLOSE, opened(QUANTUM)]);
+    expect(phone.done).toEqual([['look up', 'climb-1'], WENT, openedOver(QUANTUM)]);
   });
 });
 
@@ -263,8 +277,9 @@ describe('the way back to the video', () => {
     seen: new Map(),
     places: new Map(),
   };
+  const from = { kind: 'climb', boardName: 'kilter', uuid: 'climb-9', name: null } as const;
   const visit: PlayerVisit = {
-    toWatch: { video },
+    toWatch: { video, list: { videos: [video], from } },
     pager: { current: () => ({ place, videos: [video], video, feed: undefined }) },
   };
   /** The token that went along with the climb. */
@@ -273,8 +288,23 @@ describe('the way back to the video', () => {
     return (how as { videoToReturnTo?: string } | undefined)?.videoToReturnTo;
   };
   const drawerOpened = () => phone.done.some(([what]) => what === 'drawer');
+  /** A drawer on another climb under the video. */
+  const onAnother = (stack = ['(tabs)', 'play', 'video']) => {
+    phone.stack = stack;
+    drawerShows('climb-2');
+  };
 
-  it('goes along with the climb, and opens the same video once', async () => {
+  it('stays under the drawer that opens over the video: the video in front, and the climb whose list it is', async () => {
+    await tap(KILTER, { visit });
+    const token = tokenOf() ?? '';
+    expect([isWayBackKept(token), videoUnder()]).toEqual([true, { videoId: video.id, climbUuid: 'climb-9' }]);
+    // Nothing opens again: the video never went.
+    expect(takeWayBack(token)).toBeNull();
+    expect(phone.done.filter(([what]) => what === 'push')).toEqual([]);
+  });
+
+  it('goes along with the climb in the drawer under the video, and opens the same video once', async () => {
+    onAnother();
     await tap(KILTER, { visit });
     const again = takeWayBack(tokenOf() ?? '');
     again?.();
@@ -284,14 +314,21 @@ describe('the way back to the video', () => {
   });
 
   it('ends when any other video opens', async () => {
-    await tap(KILTER, { visit });
-    openVideo({ video });
-    expect(takeWayBack(tokenOf() ?? '')).toBeNull();
+    for (const stack of [
+      ['(tabs)', 'video'],
+      ['(tabs)', 'play', 'video'],
+    ]) {
+      onAnother(stack);
+      await tap(KILTER, { visit });
+      openVideo({ video });
+      expect(takeWayBack(tokenOf() ?? '')).toBeNull();
+      phone.done = [];
+    }
   });
 
   it('is only for the top one of two videos', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    phone.stack = ['(tabs)', 'video', 'video'];
+    onAnother(['(tabs)', 'play', 'video', 'video']);
     await tap(KILTER, { visit });
     expect(drawerOpened()).toBe(false);
     vi.advanceTimersByTime(PLAYER_DISMISS_CEILING_MS);
@@ -305,7 +342,7 @@ describe('the way back to the video', () => {
   ])('is not there for the drawer %s, which never closes', async (_where, how) => {
     Object.assign(phone, how);
     await tap(KILTER, { visit });
-    expect([drawerOpened(), tokenOf()]).toEqual([true, undefined]);
+    expect([phone.done.includes(CLOSE), drawerOpened(), tokenOf()]).toEqual([true, true, undefined]);
   });
 
   it('is not there when the climb was under the video all along', async () => {
@@ -316,7 +353,7 @@ describe('the way back to the video', () => {
   });
 
   it('is not there for another account', async () => {
-    phone.stack = ['(tabs)', 'video', 'video'];
+    onAnother(['(tabs)', 'play', 'video', 'video']);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     await tap(KILTER, { visit });
     phone.account = 2;
