@@ -40,6 +40,8 @@ type ChromeIconButtonProps = {
   role?: 'navigation' | 'action';
   /** Overrides the glyph colour (a toggled-on state, say). */
   color?: ColorValue;
+  /** For a symbol that draws small in its box, to match the same one on a menu's anchor. */
+  glyphSize?: number;
   testID?: string;
   /** Positioning, or a floating surface's own background and shadow. */
   style?: StyleProp<ViewStyle>;
@@ -61,6 +63,7 @@ export const ChromeIconButton = React.memo(function ChromeIconButton({
   appearance = 'filled',
   role = 'navigation',
   color,
+  glyphSize,
   testID,
   style,
 }: ChromeIconButtonProps) {
@@ -99,7 +102,7 @@ export const ChromeIconButton = React.memo(function ChromeIconButton({
         <Icon
           maxFontSizeMultiplier={1}
           name={icon}
-          size={spec.glyphSize}
+          size={glyphSize ?? spec.glyphSize}
           weight="semibold"
           color={disabled && spec.disabledInLabelColor ? systemColors.label : glyphColor}
         />

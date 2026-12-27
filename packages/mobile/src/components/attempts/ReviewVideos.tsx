@@ -21,7 +21,6 @@ import { ImportGate } from './ImportGate';
 import { ImportStatus } from './ImportStatus';
 import type { ReviewIntent } from './open-review';
 import { ReviewArrival } from './ReviewArrival';
-import { ReviewBackdrop } from './ReviewBackdrop';
 import { ReviewList } from './ReviewList';
 import { ReviewSaved, type SavedReview } from './ReviewSaved';
 import { ReviewTopBar } from './ReviewTopBar';
@@ -60,7 +59,6 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
   useKeepAwakeWhile(focused && (isImporting(job) || !!review.endings?.running), 'video-import');
   const isListShown = place.screen === 'list';
   const hasStatus = !!job && needsImportRow(job);
-  const isStarting = arrival?.step === 'starting';
   // Neither videos nor any on their way: an import that brought none, or one that failed.
   const isEmpty = isListShown && !clips.length && !arrival;
   // A list runs on under the home indicator and keeps the room inside itself.
@@ -159,10 +157,6 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
   return (
     <AlwaysDark>
       <PostHogMaskView style={styles.stage}>
-        {/* The intro may still come, and that has none. */}
-        {isStarting ? null : (
-          <ReviewBackdrop archive={archive} clip={place.screen === 'saved' ? place.saved.covers[0] : reading?.clip} />
-        )}
         <ReadableColumn
           style={[styles.column, { paddingTop: top, paddingBottom: isList ? 0 : bottom }]}
           // Under the player nobody sees it.

@@ -1,5 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import { nowMs } from '../clock';
+import { filmedAt } from '../share-video/filmed-at';
 import type { ComparedClimb, ComparedWith, Comparison } from './comparison';
 import { addComparison, dropOldVideos, listComparisons } from './comparison-store';
 import { comparisonFor, type PickedVideo } from './new-comparison';
@@ -7,12 +8,27 @@ import { comparisonFor, type PickedVideo } from './new-comparison';
 type NewPair = {
   owner: string;
   climb: ComparedClimb;
-  /** Two tries in any order, or the climber's own and then somebody else's. */
+  /** Two tries in any order (the one filmed first becomes `a`), or the climber's own and then somebody else's. */
   picked: readonly [PickedVideo, PickedVideo];
   other: ComparedWith;
   /** False once the climber has signed out, so nothing is saved for them behind their back. */
   stillWanted: () => boolean;
 };
+
+/** When a try was filmed: from the library, or else from the picked file itself. */
+const filmedMsOf = async ({ uri, filmedMs }: PickedVideo) =>
+  filmedMs !== undefined || !uri ? (filmedMs ?? null) : filmedAt(uri, nowMs());
+
+/** "Try 1" is the earlier recording, whatever was picked first. As picked when either one doesn't say. */
+async function inFilmedOrder([first, second]: NewPair['picked']): Promise<NewPair['picked']> {
+  const [one, two] = await Promise.all([filmedMsOf(first), filmedMsOf(second)]);
+  if (one === null || two === null) {
+    return [first, second];
+  }
+  // Two cuts of one recording share its time, and then the one that starts first comes first.
+  const after = one - two || (first.attempt?.startMs ?? 0) - (second.attempt?.startMs ?? 0);
+  return after > 0 ? [second, first] : [first, second];
+}
 
 /**
  * Saves two picked videos as a comparison. `restored`: with the moves of an earlier visit found again.
@@ -30,7 +46,7 @@ export async function keepPair({
     id: randomUUID(),
     owner,
     climb,
-    picked,
+    picked: other.kind === 'try' ? await inFilmedOrder(picked) : picked,
     other,
     known,
     now: nowMs(),

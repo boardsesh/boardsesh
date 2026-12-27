@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { usePublicProfile } from '../../lib/graphql/hooks/use-social';
 import { isReelVideoAvailable } from '../../lib/instagram-share';
@@ -74,6 +75,12 @@ export function ShareMenu({ canSave, hasReels, onPick }: ShareMenuProps) {
   );
 }
 
+/**
+ * An iPhone fits the share symbol into its box, and there it comes out smaller than on the menu beside it, which
+ * sizes it as type. Android draws both at the same size.
+ */
+const SHARE_GLYPH = Platform.OS === 'ios' ? 24 : undefined;
+
 function StaysHereButton({ name }: { name: string | null }) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
@@ -85,5 +92,12 @@ function StaysHereButton({ name }: { name: string | null }) {
       options: [{ value: 'close', label: common('actions.ok'), cancel: true }],
       cancelValue: 'close',
     });
-  return <ChromeIconButton icon="share" onPress={explain} accessibilityLabel={t('compareShare.button')} />;
+  return (
+    <ChromeIconButton
+      icon="share"
+      glyphSize={SHARE_GLYPH}
+      onPress={explain}
+      accessibilityLabel={t('compareShare.button')}
+    />
+  );
 }

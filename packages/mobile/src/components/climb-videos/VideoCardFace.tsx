@@ -155,22 +155,39 @@ export function VideoCardName({
   children: string;
   avatar?: ReactNode;
 }) {
+  const isCompact = size === 'compact';
+  const [cutName, setCutName] = useState<string | null>(null);
+  // Only the half-size card takes a second line, and only for a name that can break at a space.
+  const lines = isCompact && children.trim().includes(' ') && cutName !== children ? 2 : 1;
   return (
     <View
       style={[
         styles.name,
-        { maxWidth: LOOK[size].width - spacing[2] * 2 },
-        size === 'compact' && styles.nameCompact,
+        // The half-size card has no room to spare: its name is a strip across the whole of it.
+        isCompact ? styles.nameCompact : { maxWidth: LOOK[size].width - spacing[2] * 2 },
         avatar ? styles.nameWithAvatar : null,
       ]}
     >
       {avatar}
-      <Text variant="caption2" color={iosSystemColors.white} numberOfLines={1} style={styles.nameText}>
+      <Text
+        variant="caption2"
+        color={iosSystemColors.white}
+        numberOfLines={lines}
+        // A word that is wider than the card would be cut in two. Then the name stays on one line.
+        onTextLayout={
+          lines === 2 ? ({ nativeEvent }) => breaksAWord(nativeEvent.lines) && setCutName(children) : undefined
+        }
+        maxFontSizeMultiplier={isCompact ? 1.2 : undefined}
+        style={[styles.nameText, isCompact && styles.nameTextCompact]}
+      >
         {children}
       </Text>
     </View>
   );
 }
+
+/** A first line that ends inside a word: the phone had no space to break it at. */
+const breaksAWord = (lines: readonly { text: string }[]) => lines.length > 1 && !/[\s-]$/.test(lines[0].text);
 
 const ON_A_PICTURE = 'rgba(0,0,0,0.55)';
 
@@ -204,7 +221,8 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.full,
     backgroundColor: ON_A_PICTURE,
   },
-  nameCompact: { paddingHorizontal: spacing[1], paddingVertical: 1 },
+  nameCompact: { start: 0, end: 0, bottom: 0, paddingHorizontal: 0, paddingVertical: 1, borderRadius: 0 },
   nameWithAvatar: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], paddingStart: 2 },
   nameText: { flexShrink: 1 },
+  nameTextCompact: { textAlign: 'center' },
 });
