@@ -1,9 +1,11 @@
-import { memo, useMemo } from 'react';
+import { memo } from 'react';
 import type { LogbookEntry } from '@boardsesh/board-react';
 import { useClimbSettled } from '../../../hooks/use-climb-settled';
-import { logOnClimb, type LoggedClimb } from '../../attempts/log-project';
+import type { LoggedClimb } from '../../attempts/log-project';
 import { ClimbLogVideos } from '../../climb-videos/ClimbLogVideos';
+import { useClimbLogs } from '../../climb-videos/use-climb-logs';
 import { useVideosByLog } from '../../climb-videos/use-log-videos';
+import { usePlayClimbLogs } from '../../climb-videos/use-play-climb-logs';
 
 type OwnLogVideosProps = {
   entry: LogbookEntry;
@@ -14,18 +16,17 @@ type OwnLogVideosProps = {
 
 /** The videos on the climber's newest log. Asks for nothing until they have stayed on the climb for a moment. */
 export const OwnLogVideos = memo(function OwnLogVideos({ entry, climb, climberId, leaveClimb }: OwnLogVideosProps) {
-  const { boardName, layoutId, uuid, name } = climb;
-  const source = useVideosByLog(boardName, uuid, useClimbSettled(true, uuid));
-  const project = useMemo(
-    () => logOnClimb({ boardName, layoutId, uuid, name }, { ...entry, isMirror: entry.is_mirror }),
-    [boardName, layoutId, uuid, name, entry],
-  );
+  const { boardName, uuid } = climb;
+  const isSettled = useClimbSettled(true, uuid);
+  const source = useVideosByLog(boardName, uuid, isSettled);
+  const { logs } = useClimbLogs(climb, isSettled);
+  const playOwn = usePlayClimbLogs({ climb, logs, source, leaveClimb });
   return (
     <ClimbLogVideos
       logUuid={entry.uuid}
       climberId={climberId}
       source={source}
-      project={project}
+      playOwn={playOwn}
       leaveClimb={leaveClimb}
     />
   );

@@ -347,6 +347,12 @@ describe('the videos on a log of one climb', () => {
     expect(ids(onClimb('kim'))).toEqual([['kims'], []]);
   });
 
+  it.each([true, false])('may still come until the server answers or fails (%s)', (isError) => {
+    Object.assign(phone.hosted, { isKnown: false, isError });
+    const { result } = renderHook(() => useVideosByLog('kilter', 'climb-1', true));
+    expect(result.current).toMatchObject({ isAnswered: false, isComing: !isError });
+  });
+
   it('are never put next to a log of another climber, or one whose climber goes unnamed', () => {
     phone.hosted.rows = [row({ id: 'kims', logUuid: 'one' })];
     expect(onClimb('morgan')).toBeNull();

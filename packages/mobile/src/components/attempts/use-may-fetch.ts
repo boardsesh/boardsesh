@@ -16,18 +16,26 @@ export function useMayFetch(): MayFetch {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const confirm = useConfirm();
-  const ask = async () =>
-    !(await costsData()) ||
-    confirm({
-      title: t('linked.dataTitle'),
-      message: t('linked.dataBody'),
-      confirmLabel: t('linked.fetch'),
-      cancelLabel: common('actions.cancel'),
-    });
+  const ask: MayFetch = async (isWanted = () => true) => {
+    const isCostly = await costsData();
+    // The phone can take a moment to say so, and by then they can be on another page.
+    if (!isWanted()) {
+      return false;
+    }
+    return (
+      !isCostly ||
+      confirm({
+        title: t('linked.dataTitle'),
+        message: t('linked.dataBody'),
+        confirmLabel: t('linked.fetch'),
+        cancelLabel: common('actions.cancel'),
+      })
+    );
+  };
   const latest = useRef(ask);
   useLayoutEffect(() => {
     latest.current = ask;
   });
   // Stays the same, so another language or theme never starts a download over.
-  return useCallback(() => latest.current(), []);
+  return useCallback((isWanted) => latest.current(isWanted), []);
 }

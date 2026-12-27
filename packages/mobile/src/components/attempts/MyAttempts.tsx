@@ -20,36 +20,39 @@ import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
 import { AttemptPublish } from '../video-post/AttemptPublish';
 import { AttemptCompare } from '../video-compare/AttemptCompare';
+import { openOwnVideos } from '../video-player/open-video';
+import { attemptPages, fixedVideos } from '../video-player/own-videos';
 import { RecordAttempts } from './RecordAttempts';
 import { MoveAttempts } from './MoveAttempts';
 import { Filters } from './AttemptFilters';
 import { AttemptRow } from './AttemptRow';
 import { PostedRows } from './PostedRows';
-import { selectionAfterMark, toggleSelection, withNewLinks, type AttemptFilters } from './attempt-view';
+import {
+  playedFrom,
+  selectionAfterMark,
+  selectionNow,
+  toggleSelection,
+  withNewLinks,
+  type AttemptFilters,
+} from './attempt-view';
 import { useAttempts } from './use-attempts';
 import { FindVideos } from './FindVideos';
 import { FromCloud, type CloudProgress } from './FromCloud';
 import { FilmGate } from './FilmGate';
 import { ImportGate } from './ImportGate';
-import { OutOfReach } from './OutOfReach';
 import { useAttemptImport } from './use-attempt-import';
 import { useAttemptLog } from './use-attempt-log';
 import { useFilmSave } from './use-film-save';
 import { useOneAtATime } from './use-one-at-a-time';
-import { useRemoval } from './use-removal';
-import { useWatching } from './use-watching';
-import { WatchAttempt } from './WatchAttempt';
 
 export type MyAttemptsProps = {
   archive: Archive;
   project: AttemptProject;
-  /** Starts with this one playing. Back from it is the list. */
-  play?: Attempt;
   onClose: () => void;
 };
 const key = (attempt: Attempt) => attempt.id;
 
-export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps) {
+export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
   const { t } = useTranslation('video');
   const { t: session } = useTranslation('session');
   const { t: common } = useTranslation('common');
@@ -61,12 +64,10 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
   const selected = useMemo(() => withNewLinks(ticked, clips), [ticked, clips]);
   const [moving, setMoving] = useState<Attempt[]>();
   const [cloud, setCloud] = useState<CloudProgress | null>(null);
-  const { watching, stuck, watch: open, close: stopWatching } = useWatching(archive, setCloud);
   const [camera, setCamera] = useState(false);
   const { run, begin, working, busy, problem, setProblem, notice, setNotice } = useOneAtATime(archive);
   const isAway = camera || moving !== undefined;
-  const films = useFilmSave(archive, { isAway, startsPlaying: play !== undefined, working, setNotice });
-  const askRemoval = useRemoval(archive, run, begin);
+  const films = useFilmSave(archive, { isAway, working, setNotice });
   const focused = useIsFocused();
 
   const { gate, pick } = useAttemptImport({
@@ -81,18 +82,40 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
     },
   });
 
+  const isBack = useRef(true);
+  /** This one, and then the others. The list stays under the player, so its ⋯ only has to close for it. */
+  const listed = useRef(clips);
+  listed.current = clips;
   const watch = useCallback(
-    (attempt: Attempt) => void run(() => open(attempt), t('attempts.unavailable')),
-    [open, run, t],
+    (attempt: Attempt) => {
+      // A second quick tap comes while the player is on its way.
+      if (!working.current && isBack.current && archive.current()) {
+        const pages = attemptPages(playedFrom(attempt, listed.current), null);
+        openOwnVideos({ own: fixedVideos(archive.owner, pages) });
+      }
+    },
+    [archive, working],
   );
 
-  const toPlay = useRef(play);
+  // In the player they can have edited, posted or deleted what is ticked here.
+  const picked = useRef(ticked);
+  picked.current = ticked;
   useEffect(() => {
-    if (toPlay.current) {
-      watch(toPlay.current);
-      toPlay.current = undefined;
+    const wasAway = !isBack.current;
+    isBack.current = focused;
+    const ids = picked.current.map(({ id }) => id);
+    if (!focused || !wasAway || ids.length === 0) {
+      return;
     }
-  }, [watch]);
+    void archive
+      .run(() => archive.catalog.byIds(ids))
+      .then((found) => {
+        if (archive.current()) {
+          setSelected((before) => selectionNow(before, ids, found, filters));
+        }
+      })
+      .catch(() => {});
+  }, [focused, archive, filters]);
 
   const clearSelection = useCallback(() => setSelected([]), []);
   const log = useAttemptLog({ archive, project, selected, run, busy, problem, onDone: clearSelection });
@@ -137,10 +160,9 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
       return;
     }
     setProblem(undefined);
-    stopWatching();
-  }, [cloud, stopWatching]);
+  }, [cloud]);
   useEffect(() => {
-    if (!focused || !(busy || stuck)) {
+    if (!focused || !busy) {
       return;
     }
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -148,7 +170,7 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
       return true;
     });
     return () => back.remove();
-  }, [focused, busy, stuck, cancel]);
+  }, [focused, busy, cancel]);
 
   const toggle = useCallback((attempt: Attempt) => {
     if (!working.current) {
@@ -170,49 +192,6 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
   const content = () => {
     if (camera) {
       return <RecordAttempts project={project} archive={archive} onClose={() => setCamera(false)} />;
-    }
-    if (watching) {
-      return (
-        <WatchAttempt
-          {...watching}
-          archive={archive}
-          onClose={cancel}
-          onSaved={(updated) => {
-            setSelected((before) =>
-              selectionAfterMark(
-                before.map((clip) => (clip.id === updated.id ? updated : clip)),
-                updated.id,
-                updated.outcome,
-                filters,
-              ),
-            );
-            cancel();
-          }}
-        />
-      );
-    }
-    if (stuck) {
-      const attempt = clips.find(({ id }) => id === stuck.attempt.id) ?? stuck.attempt;
-      return (
-        <OutOfReach
-          archive={archive}
-          attempt={attempt}
-          code={stuck.code}
-          cloud={cloud}
-          busy={busy}
-          again={() => watch(attempt)}
-          onRemove={() =>
-            askRemoval({
-              selected: [attempt],
-              done: () => {
-                setSelected((before) => before.filter(({ id }) => id !== attempt.id));
-                stopWatching();
-              },
-            })
-          }
-          onClose={cancel}
-        />
-      );
     }
     return (
       <>

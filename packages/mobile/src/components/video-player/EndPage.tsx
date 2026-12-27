@@ -7,6 +7,8 @@ import { videoPostTarget } from '../video-post/video-post-target';
 import { useVideoPosting } from '../video-post/video-posting';
 import { EndPageView, type EndPageProps } from './EndPageView';
 import type { VideosFrom, VideoToWatch } from './open-video';
+import type { OwnVideos } from './own-videos';
+import type { EndTurns } from './VideoPager';
 
 type EndProps = Omit<EndPageProps, 'title' | 'onAdd' | 'links' | 'onOpenLink'> & { opened: VideoToWatch };
 
@@ -38,6 +40,20 @@ export function ClimbEnd({ opened, from, links, ...page }: ClimbEndProps) {
       onOpenLink={openLink}
     />
   );
+}
+
+type OwnEndProps = EndTurns & { rest: OwnVideos['rest']; onLoadMore: () => void };
+
+/** After the last of their own videos. Adding one is done on a log or in My attempts, not from here. */
+export function OwnEnd({ rest, onLoadMore, ...page }: OwnEndProps) {
+  const { t } = useTranslation('video');
+  if (rest === 'paused') {
+    const onward = { label: t('attemptPage.keepLooking'), onPress: onLoadMore };
+    return (
+      <EndPageView {...page} title={t('attemptPage.noneNext')} rest="all" onTryAgain={onLoadMore} onward={onward} />
+    );
+  }
+  return <EndPageView {...page} title={t('attemptPage.end')} rest={rest} onTryAgain={onLoadMore} />;
 }
 
 /** After the last video of a climber. */

@@ -1,5 +1,5 @@
 /** A log that only this phone has so far. The server doesn't know this name for it. */
-const isWaiting = (uuid: string) => uuid.startsWith('temp-');
+export const isWaiting = (uuid: string) => uuid.startsWith('temp-');
 
 /**
  * Which logs to ask about together. Every page a list loads is one more batch, and the batches that were

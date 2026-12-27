@@ -786,6 +786,16 @@
     "inPhotos": "Dans tes photos",
     "kept": "Copie dans Boardsesh"
   },
+  "attemptPage": {
+    "notPosted": "Non publiée",
+    "onlyYou": "Toi seul·e peux voir cette vidéo",
+    "edit": "Modifier",
+    "all": "Tous mes essais",
+    "end": "C’était la dernière",
+    "noneNext": "Aucune vidéo dans la suite de ton carnet",
+    "keepLooking": "Continuer à chercher",
+    "notHere": "Cette vidéo n’est pas sur ce téléphone."
+  },
   "archiveCompare": {
     "beta": "Comparer avec une beta",
     "empty": "Personne d’autre n’a encore publié de beta pour ce bloc.",

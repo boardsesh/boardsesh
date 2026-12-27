@@ -139,17 +139,3 @@ export function joinLogVideos({
     audience: isOwn && posted.length > 0 ? audience : null,
   };
 }
-
-/**
- * What a tap on the picture does. A private attempt never opens in the player for posted videos, and one on
- * its own plays at once. My attempts has every attempt of the log, also the ones that are not counted here.
- */
-export function whatOpens({ saved, total, hasUncounted }: LogVideos): 'player' | 'attempts' | 'attempt' {
-  if (hasUncounted) {
-    return 'attempts';
-  }
-  if (saved.length === 0) {
-    return 'player';
-  }
-  return total === 1 ? 'attempt' : 'attempts';
-}

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { iconMap } from '../icon-map';
 import type { CompareMenuAction } from '../video-compare/CompareTopBar';
 
 type VideoActions = {
@@ -18,6 +19,8 @@ type VideoActions = {
   /** For the owner of the Spraywall it is on. */
   takeOffWall: (() => void) | null;
   remove: { label: string; run: () => void };
+  /** My attempts, for a log with an attempt that is on no page here. */
+  seeAttempts?: (() => void) | null;
 };
 
 /** The ⋯ on a video, the one place for everything that can be done with it. */
@@ -35,6 +38,7 @@ export function useVideoMenu({
   block,
   takeOffWall,
   remove: { label: removeLabel, run: remove },
+  seeAttempts = null,
 }: VideoActions): CompareMenuAction[] {
   const { t } = useTranslation('video');
   const blockLabel = block?.label;
@@ -46,11 +50,13 @@ export function useVideoMenu({
       onSelect ? [{ label, systemIcon, onSelect }] : [];
     if (isMine) {
       return [
+        // What they can still change about it is on top.
+        ...row(t('log.change'), 'text.book.closed', changeLog),
+        ...row(t('place.change'), 'building.2', changeBoard),
         ...row(t('sent.share'), 'camera', shareToReels),
         ...row(t('player.save'), 'square.and.arrow.down', save),
         ...row(t('player.shareLink'), 'link', shareLink),
-        ...row(t('log.change'), 'text.book.closed', changeLog),
-        ...row(t('place.change'), 'building.2', changeBoard),
+        ...row(t('attemptPage.all'), iconMap.frames.ios, seeAttempts),
         { label: removeLabel, systemIcon: 'trash', destructive: true, dividerBefore: true, onSelect: remove },
       ];
     }
@@ -83,5 +89,6 @@ export function useVideoMenu({
     takeOffWall,
     removeLabel,
     remove,
+    seeAttempts,
   ]);
 }

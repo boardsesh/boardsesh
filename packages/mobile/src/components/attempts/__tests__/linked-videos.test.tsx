@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeOpenings } from '../../../lib/attempts/__tests__/fake-opening';
@@ -17,7 +17,7 @@ const phone = vi.hoisted(() => ({
   plan: vi.fn(),
   remove: vi.fn(),
   frames: vi.fn(),
-  network: { type: 'wifi', details: null } as { type: string; details: null },
+  network: { type: 'wifi', details: null },
 }));
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
@@ -58,7 +58,6 @@ vi.mock('../../Button', () => ({
 import { VideoLibraryError } from '../../../../modules/video-intake/src/library-contract';
 import { AttemptStill } from '../AttemptStill';
 import { ManageAttempts } from '../ManageAttempts';
-import { useWatching } from '../use-watching';
 
 const film = (changes: Partial<Attempt> = {}): Attempt => ({
   id: 'one',
@@ -98,7 +97,6 @@ let isCurrent = true;
 beforeEach(() => {
   vi.resetAllMocks();
   isCurrent = true;
-  phone.network = { type: 'wifi', details: null };
   openings = fakeOpenings();
   latest.mockImplementation(async (id) => film({ id }));
   archive = {
@@ -154,133 +152,6 @@ describe('the picture of a linked video', () => {
     await settled();
     expect(still).toHaveBeenCalledTimes(2);
     expect(screen.queryByAltText('still')).toBeNull();
-  });
-});
-
-describe('watching a linked video', () => {
-  const tell = vi.fn();
-  const start = () => renderHook(() => useWatching(archive, tell));
-
-  it('says how far iCloud is, plays it the way it is now and lets go of it at the end', async () => {
-    latest.mockResolvedValue(film({ version: edited, endMs: 9_000 }));
-    const { result, unmount } = start();
-    const watching = act(async () => result.current.watch(film()));
-    const [one] = openings.asked;
-    expect(one).toMatchObject({ id: 'one', network: false });
-    one.progress(0.4);
-    expect(tell).toHaveBeenLastCalledWith({ fraction: 0.4, stop: expect.any(Function) });
-    // What came from iCloud is the video from before their edit.
-    one.opens('file:///photos/before.mov');
-    await vi.waitFor(() => expect(openings.asked).toHaveLength(2));
-    expect(one.release).toHaveBeenCalled();
-    const [, two] = openings.asked;
-    two.opens('file:///photos/one.mov');
-    await watching;
-    expect(tell).toHaveBeenLastCalledWith(null);
-    expect(result.current.watching).toMatchObject({
-      uri: 'file:///photos/one.mov',
-      attempt: { version: edited, endMs: 9_000 },
-    });
-    expect(two.release).not.toHaveBeenCalled();
-    unmount();
-    expect(two.release).toHaveBeenCalled();
-  });
-
-  it('goes back without an error when they stop it, and passes on any other failure', async () => {
-    const { result } = start();
-    const watching = act(async () => result.current.watch(film()));
-    openings.asked[0].progress(0.1);
-    act(() => {
-      tell.mock.lastCall?.[0].stop();
-    });
-    await watching;
-    expect(result.current.watching).toBeNull();
-
-    const failing = act(async () => {
-      await expect(result.current.watch(film({ link: undefined }))).rejects.toMatchObject({ code: 'offline' });
-    });
-    openings.asked[1].fails('offline');
-    await failing;
-    expect(result.current).toMatchObject({ watching: null, stuck: null });
-  });
-
-  it('gets a file of theirs from personal storage without a question', async () => {
-    phone.network = { type: 'cellular', details: null };
-    const file = film({ link: undefined, version: undefined, local: false, cloud: true });
-    latest.mockResolvedValue(file);
-    const { result } = start();
-    const watching = act(async () => result.current.watch(file));
-    openings.asked[0].fails('cloud');
-    await vi.waitFor(() => expect(openings.asked).toHaveLength(2));
-    openings.asked[1].opens('file:///private/one.mp4');
-    await watching;
-    expect(phone.confirm).not.toHaveBeenCalled();
-    expect(result.current.watching).toMatchObject({ uri: 'file:///private/one.mp4', attempt: { cloud: true } });
-  });
-
-  it('asks for one that went to their photos while it was in the list', async () => {
-    phone.network = { type: 'cellular', details: null };
-    phone.confirm.mockResolvedValue(false);
-    const { result } = start();
-    const watching = act(async () => result.current.watch(film({ link: undefined, version: undefined })));
-    openings.asked[0].fails('cloud');
-    await watching;
-    expect(phone.confirm.mock.calls[0][0].title).toBe('linked.dataTitle');
-    expect(openings.asked).toHaveLength(1);
-  });
-
-  it('asks before it uses mobile data, and only for a video that is not on the phone', async () => {
-    phone.network = { type: 'cellular', details: null };
-    phone.confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-    const { result } = start();
-    const refused = act(async () => result.current.watch(film()));
-    openings.asked[0].fails('cloud');
-    await refused;
-    expect(phone.confirm.mock.calls[0][0].title).toBe('linked.dataTitle');
-    expect(openings.asked).toHaveLength(1);
-    expect(result.current).toMatchObject({ watching: null, stuck: null });
-
-    const watching = act(async () => result.current.watch(film()));
-    openings.asked[1].fails('cloud');
-    await vi.waitFor(() => expect(openings.asked).toHaveLength(3));
-    expect(openings.asked[2].network).toBe(true);
-    openings.asked[2].progress(0.2);
-    expect(tell).toHaveBeenLastCalledWith({ fraction: 0.2, stop: expect.any(Function) });
-    openings.asked[2].opens('file:///photos/one.mov');
-    await watching;
-    expect(result.current.watching?.uri).toBe('file:///photos/one.mov');
-  });
-
-  it('keeps one that is out of reach on screen, with what the phone says now, until it plays', async () => {
-    latest.mockResolvedValue(film({ link: 'gone', local: false }));
-    const { result } = start();
-    const failing = act(async () => result.current.watch(film()));
-    openings.asked[0].fails('gone');
-    await failing;
-    expect(result.current.stuck).toMatchObject({ code: 'gone', attempt: { link: 'gone' } });
-
-    latest.mockResolvedValue(film());
-    const again = act(async () => result.current.watch(film()));
-    expect(result.current.stuck).not.toBeNull();
-    openings.asked[1].opens('file:///photos/one.mov');
-    await again;
-    expect(result.current).toMatchObject({ stuck: null, watching: { uri: 'file:///photos/one.mov' } });
-    act(() => result.current.close());
-    expect(result.current.watching).toBeNull();
-  });
-
-  it.each(['signed out', 'removed'])('lets go of a video that opens too late (%s)', async (why) => {
-    const { result } = start();
-    const watching = act(async () => result.current.watch(film()));
-    if (why === 'removed') {
-      latest.mockResolvedValue(undefined);
-    } else {
-      isCurrent = false;
-    }
-    openings.asked[0].opens('file:///photos/one.mov');
-    await watching;
-    expect(result.current.watching).toBeNull();
-    expect(openings.asked[0].release).toHaveBeenCalled();
   });
 });
 

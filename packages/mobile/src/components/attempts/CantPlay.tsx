@@ -11,6 +11,7 @@ import { Button } from '../Button';
 import { Text } from '../Text';
 import { storyColors } from '../story-player/story-palette';
 import { useCantPlay } from './use-cant-play';
+import { useTroubleWords } from './use-trouble-words';
 
 type Props = {
   archive: Archive;
@@ -22,33 +23,6 @@ type Props = {
   onRemove?: () => void;
   disabled?: boolean;
 };
-
-function useWords(trouble: Trouble | null): { message: string; action: string | null } {
-  const { t } = useTranslation('video');
-  const { t: common } = useTranslation('common');
-  switch (trouble) {
-    case 'ask':
-      return { message: t('linked.ask'), action: t('linked.continue') };
-    case 'settings':
-      return { message: t('linked.photosOff'), action: t('linked.openSettings') };
-    case 'blocked':
-      return { message: t('linked.photosBlocked'), action: null };
-    case 'choose':
-      return { message: t('linked.needsAccess'), action: t('linked.giveAccess') };
-    case 'find':
-      return { message: t('linked.find'), action: t('linked.findOne') };
-    case 'gone':
-      return { message: t('linked.gone'), action: t('linked.pickAgain') };
-    case 'cloud':
-      return { message: t('linked.inCloud'), action: t('linked.fetch') };
-    case 'offline':
-      return { message: t('linked.offline'), action: common('actions.retry') };
-    case 'full':
-      return { message: t('linked.full'), action: common('actions.retry') };
-    default:
-      return { message: t('linked.broken'), action: common('actions.retry') };
-  }
-}
 
 type ViewProps = Pick<Props, 'onRemove' | 'disabled'> & {
   /** `null` until it is known what the phone lets us do. */
@@ -67,7 +41,7 @@ export function CantPlay({ onRemove, disabled, ...video }: Props) {
 export function CantPlayView({ trouble, busy, notice, act, onRemove, disabled = false }: ViewProps) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
-  const { message, action } = useWords(trouble);
+  const { message, action } = useTroubleWords(trouble);
   const spoken = trouble ? (notice ?? message) : null;
   useEffect(() => {
     if (spoken) {

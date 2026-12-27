@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
 import { VideoPostHost } from '../video-post/VideoPostHost';
@@ -7,6 +7,9 @@ import { FeedVideos } from './FeedVideos';
 import { dropVideoToWatch, videoToWatch, type VideoList, type VideosFrom, type VideoToWatch } from './open-video';
 import { useClimberVideoList, useClimbVideoList, type LiveList } from './use-video-list';
 import { VideoPager } from './VideoPager';
+
+// Only their own logs and My attempts have these.
+const OwnVideosPager = lazy(() => import('./OwnVideosPager'));
 
 export type VideoScreenProps = { id: string | undefined; onClose: () => void };
 
@@ -24,10 +27,16 @@ export function VideoScreen({ id, onClose }: VideoScreenProps) {
       }
     };
   }, [isGone, id, onClose]);
-  return toWatch ? <OpenVideos opened={toWatch} onClose={onClose} /> : null;
+  return toWatch ? <OpenVideos toWatch={toWatch} onClose={onClose} /> : null;
 }
 
-function OpenVideos({ opened, onClose }: { opened: VideoToWatch; onClose: () => void }) {
+function OpenVideos({
+  toWatch,
+  onClose,
+}: {
+  toWatch: NonNullable<ReturnType<typeof videoToWatch>>;
+  onClose: () => void;
+}) {
   // The account that opened it. Nothing here outlives its sign-out.
   const [generation] = useState(captureAuthCredentialGeneration);
   const isTheirs = useAuthGeneration() === generation;
@@ -37,6 +46,14 @@ function OpenVideos({ opened, onClose }: { opened: VideoToWatch; onClose: () => 
     }
   }, [isTheirs, onClose]);
 
+  if ('own' in toWatch) {
+    return (
+      <Suspense fallback={null}>
+        <OwnVideosPager toWatch={toWatch} generation={generation} onClose={onClose} />
+      </Suspense>
+    );
+  }
+  const opened = toWatch;
   const page = { opened, generation, onClose };
   const { list } = opened;
   if (!list) {

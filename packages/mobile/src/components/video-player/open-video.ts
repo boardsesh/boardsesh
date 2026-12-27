@@ -3,6 +3,7 @@ import type { Climb } from '@boardsesh/shared-schema';
 import type { StartedFeed } from '../../lib/climb-videos/feed-pages';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
+import type { OwnVideoList } from './own-videos';
 import type { AskForLinks } from './use-video-links';
 
 /** The page the videos are from, which is also what the list goes on with and how it ends. */
@@ -44,8 +45,11 @@ export type VideoToWatch = {
   isForWork?: boolean;
 };
 
+/** The climber's own videos, posted and private, from their own logs or from My attempts. */
+export type OwnToWatch = { own: OwnVideoList } & Pick<VideoToWatch, 'leaveClimb'>;
+
 // In memory, because a route's address is written to logs and to analytics, and has no room for this.
-const videos = new Map<string, VideoToWatch>();
+const videos = new Map<string, VideoToWatch | OwnToWatch>();
 
 /** Opens the player on one video posted here, with the rest of its list after it. */
 export function openVideo(toWatch: VideoToWatch): void {
@@ -54,7 +58,16 @@ export function openVideo(toWatch: VideoToWatch): void {
   router.push({ pathname: '/video', params: { id } });
 }
 
-export const videoToWatch = (id: string | undefined): VideoToWatch | null =>
+let visits = 0;
+/** Opens the player on the one they tapped. The id of an attempt stays out of the address. */
+export function openOwnVideos(toWatch: OwnToWatch): void {
+  visits += 1;
+  const id = `own-${visits}`;
+  videos.set(id, toWatch);
+  router.push({ pathname: '/video', params: { id } });
+}
+
+export const videoToWatch = (id: string | undefined): VideoToWatch | OwnToWatch | null =>
   (id === undefined ? undefined : videos.get(id)) ?? null;
 
 export const dropVideoToWatch = (id: string): void => {

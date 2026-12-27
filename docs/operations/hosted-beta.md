@@ -902,7 +902,7 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
   too), or the page would be a modal on top of it
   ([Same-navigator modal inheritance](../mobile/mobile-sheets-vs-routes.md)). Without a gym, and for an admin who looks at a report, it is only words. On their own video a second
   line says when others see less than they do. While a video of theirs is not live, how it is doing stands there.
-- **⋯** has Share to Reels, Save video, Share link, **Change board** and Delete on the climber's own. **Change
+- **⋯** has **Change log**, **Change board**, Share to Reels, Save video, Share link and Delete on the climber's own. **Change
   board** is there once the video is live, however old it is. On someone else's it has
   their profile and Share link, and after a line **Report video**, **Report Sam**, **Block Sam** and, for the
   owner of the Spraywall, **Take off my wall** ([Reports](#reports-blocks-and-the-rules)). Whoever is signed out
@@ -955,8 +955,8 @@ thread.
   it first said so. Another phone with the same personal folder can know the id of a post that isn't sent yet. The
   proof is kept on the phone (`post-proofs.ts`), also after a sign-out: that one takes back what was still on its way,
   while the saved attempt stays. It is a list of ids and says nothing about who or what is in a video.
-- **Until a post is known to be gone** its attempt isn't counted and has no lock, a tap on the row's picture opens My
-  attempts, where it is, and a row with nothing else has no picture. Nothing is asked about a post that this phone is
+- **Until a post is known to be gone** its attempt isn't counted and has no lock, **All my attempts** in the ⋯ of the log's
+  videos leads to it, and a row with nothing else has no picture. Nothing is asked about a post that this phone is
   still sending. An answer is kept in memory for 15 minutes. A question that failed is asked again when a list comes in
   or the app comes back. While the server's list isn't in, or came without the names of the logs, the attempt stands on
   its row without a lock. "Posted" in My attempts goes off by the same rule.
@@ -978,8 +978,10 @@ thread.
   counts what deleting the log would take, with the videos on a hidden copy of it, and those open nowhere.
 - **Who sees what.** On their own log a climber sees every video of theirs, whoever else may watch it, and their
   saved attempts. On somebody else's log there are only live videos, and only those that the server gives to this viewer.
-- **The tap.** With posted videos alone the player opens: this log's first, then the climber's videos that come after
-  these in their own list. Newer ones are not in it. As soon as one is private, My attempts opens for that log, and a single private attempt plays at once.
+- **The tap** always plays. On another climber's log: that log's videos first, then the climber's videos that come after
+  these in their own list. Newer ones are not in it. On your own: what is posted first, then the private attempts, and
+  then your next logs, or all of your videos of the climb in its own player
+  ([Your own logs](../product/video-swiping.md#your-own-logs)). Editing is behind **Edit**.
 - **One request for a page.** `logExtras` takes up to 100 logs. The list asks, and each row reads its own answer, so a new
   page draws no row again. The same answer has the likes and comments of each log, which a row
   [says in words](../mobile/screens/19-logbook.md). The answers have links in them and stay in memory only. A logbook that stays open asks

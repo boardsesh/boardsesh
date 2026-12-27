@@ -26,9 +26,9 @@ const NEAR_THE_END = 2;
 const NO_LINKS: readonly BetaLink[] = [];
 const noKey = () => '';
 
-/** One page at a time: `loadMore` is null until that one is in, and the end is further away by then. */
-export function useMoreInTime({ videos, loadMore }: Pick<LiveList, 'videos' | 'loadMore'>, active: number): void {
-  const isNearTheEnd = active >= videos.length - NEAR_THE_END;
+/** One page at a time, for a list of `count` videos: `loadMore` is null until that one is in, and the end is further away by then. */
+export function useMoreInTime(count: number, loadMore: LiveList['loadMore'], active: number): void {
+  const isNearTheEnd = active >= count - NEAR_THE_END;
   useEffect(() => {
     if (isNearTheEnd) {
       loadMore?.();

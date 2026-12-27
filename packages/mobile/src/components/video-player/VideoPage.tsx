@@ -15,7 +15,7 @@ import type { PageTurns, StageNotice } from './WatchStage';
  * The player that may be there now. Another one is only made once the last one is gone, and only on the page in
  * front or the next one, so there are never more than the pager gives out: a phone can only do so many at once.
  */
-function useOneAfterAnother(wanted: string | null, isTheirTurn: boolean): string | null {
+export function useOneAfterAnother(wanted: string | null, isTheirTurn: boolean): string | null {
   const [current, setCurrent] = useState<string | null>(null);
   const mayStart = wanted === null || isTheirTurn;
   useEffect(() => {

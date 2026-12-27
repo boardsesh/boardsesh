@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { whatOpens, type LogVideos } from '../../lib/climb-videos/log-videos';
+import type { LogVideos } from '../../lib/climb-videos/log-videos';
 import { audienceWord } from './audience-word';
 import { useVideoWords } from './use-video-words';
 
@@ -34,7 +34,7 @@ export function useLogVideoWords(): (videos: LogVideos) => LogVideoWords {
       };
       const progress = total === 1 && front.kind === 'posted' ? words(front.video)?.spoken : null;
       const label = [count(), audienceWord(videos.audience, t), progress].filter(Boolean).join(', ');
-      const action = total === 1 && whatOpens(videos) !== 'attempts' ? t('log.play') : t('log.show');
+      const action = total === 1 ? t('log.play') : t('log.show');
       return { label, action, button: [action, label].join(', ') };
     },
     [t, words],

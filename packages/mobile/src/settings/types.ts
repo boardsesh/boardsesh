@@ -11,6 +11,7 @@ import type {
   OwnedSprayWallPinLedger,
   PlaylistPublishNudgeAccount,
   RememberedSprayWallArchive,
+  StartupScreen,
   StoredDiscoverScope,
   StoredListSort,
   StoredPlaylistSearchRecent,
@@ -18,17 +19,7 @@ import type {
 import type { VideoSettings } from './video-settings';
 
 // Re-exported so `settings/types` stays the one import for a setting's value shape.
-export type {
-  OwnedSprayWallPinLedger,
-  PlaylistPublishNudgeAccount,
-  RememberedSprayWallArchive,
-  StoredDiscoverScope,
-  StoredListSort,
-  StoredPlaylistSearchRecent,
-} from './stored-values';
-
-/** The tab an ordinary launch opens on (Settings › Home, #6289). */
-export type StartupScreen = 'climbs' | 'home';
+export type * from './stored-values';
 
 export type AppSettings = VideoSettings & {
   defaultBoardUuid: string | null;

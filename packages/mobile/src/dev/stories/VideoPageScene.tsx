@@ -7,8 +7,10 @@ import { CREW_BOARD, FLAT_STILL, HOME_WALL, NAMED_BOARD } from '../fixtures/vide
 import type { StoryRenderControls } from './types';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { posterOf } from '../../lib/climb-videos/poster';
+import type { Trouble } from '../../lib/attempts/cant-play';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import { RAIL_BUTTONS, type RailLayout } from '../../lib/video-rail';
+import { useTroubleWords } from '../../components/attempts/use-trouble-words';
 import { audienceWord } from '../../components/climb-videos/audience-word';
 import VideoBoardSheet from '../../components/climb-videos/VideoBoardSheet';
 import { FollowClimberButtonView } from '../../components/play-drawer/climbers/FollowClimberButtonView';
@@ -18,6 +20,8 @@ import { commentsButton } from '../../components/video-comments/comments-button'
 import type { OpenComments } from '../../components/video-comments/use-comments-stage';
 import { climbLine } from '../../components/video-compare/climb-line';
 import { CompareGetting } from '../../components/video-compare/ComparePage';
+import { AttemptPill } from '../../components/video-player/AttemptPill';
+import { AttemptRail } from '../../components/video-player/AttemptRail';
 import { FeedPage } from '../../components/video-player/FeedPage';
 import { likeButton } from '../../components/video-player/like-button';
 import { LikeBurst } from '../../components/video-player/LikeBurst';
@@ -28,6 +32,7 @@ import {
   climbLaterLine,
   type ClimbLaterNews,
 } from '../../components/video-player/climb-later-button';
+import { useAttemptMenu } from '../../components/video-player/use-attempt-menu';
 import type { UnderFinger } from '../../components/video-player/use-study';
 import { useIdlePlayback } from '../../components/video-player/use-idle-playback';
 import { useOwnWords } from '../../components/video-player/use-own-words';
@@ -69,6 +74,9 @@ const FINGERS: Partial<Record<VideoMoment, UnderFinger>> = {
 };
 const NOT_SAVED: SceneLater = {};
 
+/** `trouble`: why it doesn't play, which goes with the moment `error`. */
+export type SceneAttempt = { isSend?: boolean; trouble?: Trouble };
+
 export type VideoPageSceneProps = StoryRenderControls & {
   video: ShownVideo;
   moment: VideoMoment;
@@ -89,6 +97,8 @@ export type VideoPageSceneProps = StoryRenderControls & {
   later?: SceneLater | null;
   /** Who can watch it, on the climber's own. */
   audience?: PrivacyAudience | null;
+  /** It is saved on this phone only. `video` then just has its climb and its length. */
+  attempt?: SceneAttempt;
   /** The colour that stands in for the footage. */
   footage?: string;
   /** All speeds at all times, as chosen in Settings › Videos. */
@@ -123,6 +133,7 @@ export function VideoPageScene({
   railLayout = RAIL_BUTTONS.defaults,
   later = NOT_SAVED,
   audience = null,
+  attempt,
   footage = '#4A6A73',
   hasAllSpeeds = false,
   isFirstPause = false,
@@ -173,6 +184,9 @@ export function VideoPageScene({
     takeOffWall: null,
     remove: { label: common('actions.delete'), run: noop },
   });
+  const isStuck = attempt?.trouble !== undefined;
+  const attemptMenu = useAttemptMenu({ edit: isStuck ? null : noop, seeAttempts: noop, remove: noop });
+  const trouble = useTroubleWords(attempt?.trouble ?? null);
   const where = useVideoPlace(video, video);
   const own = useOwnWords(video, { follow: noop, seeRules: noop, seeWhy: noop });
   const line = climbLine(climb, formatGrade, t);
@@ -205,6 +219,52 @@ export function VideoPageScene({
     error: { words: t('player.notHere'), tryAgain: noop, isReadOut: true },
     gone: { words: own?.line ?? t('player.gone'), isReadOut: true },
   } as const;
+  const climbPicture = isKnown ? (
+    <RailClimb
+      climb={CLIMB}
+      board={board}
+      onPress={noop}
+      onArtDisplayed={() => isThere('picture')}
+      onArtError={onError}
+    />
+  ) : null;
+  if (attempt) {
+    const { message, action } = trouble;
+    return (
+      <>
+        <FeedPage
+          label={[t('card.yours'), t('attemptPage.notPosted')].join(', ')}
+          size={video.size}
+          still={hasFootage ? null : STILL}
+          backdrop={STILL}
+          notice={isStuck ? { words: message, action: action ?? undefined, tryAgain: noop, isReadOut: true } : null}
+          onClose={noop}
+          sound={sound}
+          like={null}
+          playback={playback}
+          finger={finger}
+          hasControls
+          isActive
+          menu={attemptMenu}
+          names={
+            <VideoNames
+              name={t('compare.you')}
+              face={{ name: climberName, avatarUrl: null }}
+              climbName={climb.name}
+              climbLine={line}
+              onOpenClimb={noop}
+              place={t('attemptPage.onlyYou')}
+              action={attempt.isSend ? { title: t('post.post'), onPress: noop } : null}
+            />
+          }
+          rail={<AttemptRail onEdit={isStuck ? null : noop} climb={climbPicture} />}
+        >
+          {hasFootage ? <View style={[styles.footage, { backgroundColor: footage }]} /> : null}
+        </FeedPage>
+        {video.size ? <AttemptPill size={video.size} isPosted={false} /> : null}
+      </>
+    );
+  }
   return (
     <>
       <FeedPage
@@ -253,15 +313,7 @@ export function VideoPageScene({
             comments: hasButtons ? commentsButton(video.commentCount, noop, t, common) : null,
             compare: hasButtons ? compareButton(noop, t) : null,
             climbLater: later && hasButtons && !isMine ? climbLaterButton(common, isSaved, noop) : null,
-            climb: isKnown ? (
-              <RailClimb
-                climb={CLIMB}
-                board={board}
-                onPress={noop}
-                onArtDisplayed={() => isThere('picture')}
-                onArtError={onError}
-              />
-            ) : null,
+            climb: climbPicture,
           },
           menu,
         )}

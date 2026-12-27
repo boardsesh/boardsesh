@@ -97,7 +97,7 @@ vi.mock('../../comments/use-write-comment', () => {
 });
 vi.mock('../../video-comments/CommentsPanel', async () => (await import('./fake-app')).modules.comments);
 vi.mock('../../video-post/use-climb-video-access', () => ({
-  useClimbVideoAccess: () => ({ commentsOpen: app.commentsOpen }),
+  useClimbVideoAccess: () => ({ commentsOpen: app.commentsOpen, canPost: app.canPost, canWatch: true }),
 }));
 vi.mock('../../video-post/VideoPostHost', async () => (await import('./fake-app')).modules.postHost);
 vi.mock('../../video-post/video-post-target', () => ({

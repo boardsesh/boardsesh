@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { VideoLibraryError } from '../../../../modules/video-intake/src/library-contract';
 import type { moveAttempts } from '../../../lib/attempts/move-attempts';
 import type { Attempt, AttemptProject } from '../../../lib/attempts/types';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import { myRow } from '../../../lib/climb-videos/__tests__/fixture';
 import { postFates } from '../../../lib/climb-videos/post-fates';
+import type { AttemptRow } from '../AttemptRow';
+import { keyOfOwn, type OwnVideoList } from '../../video-player/own-videos';
 import { MyAttempts } from '../MyAttempts';
 
 type Container = { children: ReactNode };
@@ -20,7 +21,7 @@ type Choice = {
   onLeave: () => void;
 };
 const { phone, move, chooser, back } = vi.hoisted(() => ({
-  phone: { clips: [] as unknown[], plan: vi.fn(), remove: vi.fn() },
+  phone: { clips: [] as unknown[], focused: true, player: vi.fn() },
   move: vi.fn(async () => {}),
   chooser: vi.fn(),
   back: new Set<() => boolean>(),
@@ -30,6 +31,7 @@ vi.mock('../../../lib/video-post/video-posts', () => ({
   videoPosts: { subscribe: () => () => {} },
   postViews: { byId: () => null },
 }));
+vi.mock('../../video-player/open-video', () => ({ openOwnVideos: phone.player }));
 vi.mock('../PostedRows', () => import('../../../../test/log-videos-stub'));
 vi.mock('react-native', () => ({
   View: ({ children }: Container) => <div>{children}</div>,
@@ -51,7 +53,7 @@ vi.mock('@shopify/flash-list', () => ({
 }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 vi.mock('posthog-react-native', () => ({ PostHogMaskView: ({ children }: Container) => <div>{children}</div> }));
-vi.mock('expo-router', () => ({ useIsFocused: () => true }));
+vi.mock('expo-router', () => ({ useIsFocused: () => phone.focused }));
 vi.mock('react-i18next', () => {
   const words = { t: (key: string, args?: object) => [key, ...Object.values(args ?? {})].join(' ') };
   return { useTranslation: () => words };
@@ -97,40 +99,14 @@ vi.mock('../ImportGate', () => ({ ImportGate: () => null }));
 vi.mock('../use-attempt-log', () => ({ useAttemptLog: () => ({ open: () => {}, sheet: null }) }));
 vi.mock('../ManageAttempts', () => ({ ManageAttempts: () => null }));
 vi.mock('../AttemptFilters', () => ({ Filters: () => null }));
-vi.mock('../WatchAttempt', () => ({
-  WatchAttempt: ({ attempt, onClose }: { attempt: Attempt; onClose: () => void }) => (
-    <button onClick={onClose}>{`plays ${attempt.id}`}</button>
-  ),
-}));
 vi.mock('../FindVideos', () => ({ FindVideos: () => <p>find videos</p> }));
-vi.mock('../use-may-fetch', () => {
-  const mayFetch = async () => true;
-  return { useMayFetch: () => mayFetch };
-});
-vi.mock('../../../lib/attempts/cleanup', () => ({ planRemoval: phone.plan, removeConfirmed: phone.remove }));
-vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => async () => true }));
-vi.mock('../OutOfReach', () => ({
-  OutOfReach: ({
-    attempt,
-    code,
-    again,
-    onRemove,
-    onClose,
-  }: Record<'again' | 'onRemove' | 'onClose', () => void> & {
-    attempt: Attempt;
-    code: string;
-  }) => (
-    <>
-      <p>{[attempt.id, attempt.link, code].join(' ')}</p>
-      <button onClick={again}>again</button>
-      <button onClick={onRemove}>remove</button>
-      <button onClick={onClose}>back</button>
-    </>
-  ),
-}));
 vi.mock('../AttemptRow', () => ({
-  AttemptRow: ({ attempt, onToggle }: { attempt: Attempt; onToggle: (attempt: Attempt) => void }) => (
-    <button onClick={() => onToggle(attempt)}>{attempt.id}</button>
+  AttemptRow: ({ attempt, checked, onToggle, onWatch }: ComponentProps<typeof AttemptRow>) => (
+    <>
+      <button onClick={() => onToggle(attempt)}>{attempt.id}</button>
+      <button onClick={() => onWatch(attempt)}>{`watch ${attempt.id}`}</button>
+      {checked ? <p>{`ticked ${attempt.id}`}</p> : null}
+    </>
   ),
 }));
 vi.mock('../use-attempts', () => ({
@@ -172,16 +148,9 @@ const film = (id: string, recordedAt: number, postId: string | null = null): Att
   cloud: false,
   postId,
 });
-const openVideo = (id: string) => ({
-  opened: Promise.resolve({ uri: `file:///${id}` }),
-  onProgress: () => {},
-  release: () => {},
-});
 const archive = {
   owner: 'me',
   current: () => true,
-  openVideo,
-  links: { latest: async () => undefined },
 } as unknown as Archive;
 const choice = () => chooser.mock.lastCall?.[0] as Choice;
 const press = (name: string) => fireEvent.click(screen.getByText(name));
@@ -258,46 +227,54 @@ it('checks each one again for a public copy while it moves them', async () => {
   expect(['post', 'there', 'nobody knows'].map((id) => isPostGone?.(id))).toEqual([true, false, false]);
 });
 
-it('starts with the video that was tapped on its log, and goes back to the list', async () => {
-  render(<MyAttempts archive={archive} project={project} play={film('late', 9)} onClose={vi.fn()} />);
-  fireEvent.click(await screen.findByText('plays late'));
-  expect(await screen.findByText('early')).toBeTruthy();
-  expect(screen.queryByText('plays late')).toBeNull();
-});
-
-describe('a linked video that is out of reach', () => {
-  const gone = { ...film('far', 3), link: 'gone' as const, local: false };
-  const opens = vi.fn();
-  const watch = async () => {
-    phone.clips = [gone];
-    const links = { latest: async () => gone };
-    opens.mockImplementation(() => ({
-      opened: Promise.reject(new VideoLibraryError('gone')),
-      onProgress: () => {},
-      release: () => {},
-    }));
-    const lost = { ...archive, openVideo: opens, links } as unknown as Archive;
-    render(<MyAttempts archive={lost} project={project} play={gone} onClose={vi.fn()} />);
-    await screen.findByText('far gone gone');
-  };
-
-  it('has a screen of its own that tries again, and goes back to the list', async () => {
-    await watch();
-    await act(async () => press('again'));
-    expect(opens).toHaveBeenCalledTimes(2);
-    expect(screen.getByText('far gone gone')).toBeTruthy();
-    act(() => void [...back].at(-1)?.());
-    expect(screen.queryByText('far gone gone')).toBeNull();
-    expect(screen.getByText('far')).toBeTruthy();
+describe('a tap on a row', () => {
+  const kept = new Map<string, Attempt>();
+  const library = {
+    ...archive,
+    run: (work: () => unknown) => work(),
+    catalog: { byIds: async (ids: string[]) => ids.flatMap((id) => kept.get(id) ?? []) },
+  } as unknown as Archive;
+  const show = () => <MyAttempts archive={library} project={project} onClose={vi.fn()} />;
+  beforeEach(() => {
+    phone.focused = true;
+    kept.clear();
   });
 
-  it('can be removed from there', async () => {
-    const plan = [{ id: 'far', revision: 1, bytes: 1, isElsewhere: true, isLastCopy: false }];
-    phone.plan.mockResolvedValue(plan);
-    await watch();
-    await act(async () => press('remove'));
-    expect(phone.plan.mock.calls[0].slice(1)).toEqual([[gone], false, undefined]);
-    expect(phone.remove).toHaveBeenCalledWith(expect.anything(), plan);
-    expect(screen.queryByText('far gone gone')).toBeNull();
+  it('plays that one in the player, and then the others. Its ⋯ has only this list to go back to', () => {
+    render(show());
+    press('watch early');
+    expect(phone.player).toHaveBeenCalledTimes(1);
+    const [toWatch] = phone.player.mock.calls[0];
+    const { owner, start, now } = toWatch.own as OwnVideoList;
+    expect([owner, start, now().rest]).toEqual(['me', 0, 'all']);
+    expect(now().pages.map((page) => [keyOfOwn(page), page.seeAttempts])).toEqual([
+      ['attempt-early', null],
+      ['attempt-posted', null],
+      ['attempt-late', null],
+    ]);
+    expect(screen.queryByText('ticked early')).toBeNull();
+  });
+
+  it('opens one player for two quick taps', () => {
+    const page = render(show());
+    press('watch early');
+    phone.focused = false;
+    page.rerender(show());
+    press('watch late');
+    expect(phone.player).toHaveBeenCalledTimes(1);
+  });
+
+  it('has what is ticked the way it is once they are back: marked a send, or gone', async () => {
+    const page = render(show());
+    press('early');
+    press('late');
+    phone.focused = false;
+    page.rerender(show());
+    kept.set('early', { ...film('early', 2), outcome: 'send' });
+    phone.focused = true;
+    await act(async () => page.rerender(show()));
+    expect(screen.queryByText('ticked late')).toBeNull();
+    expect(screen.getByText('ticked early')).toBeTruthy();
+    expect(screen.getByText('attempts.markTry')).toBeTruthy();
   });
 });

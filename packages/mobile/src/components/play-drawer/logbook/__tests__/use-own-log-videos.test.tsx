@@ -25,6 +25,13 @@ vi.mock('../../../../lib/attempts/log-clips', () => ({
   },
 }));
 vi.mock('../../../climb-videos/ClimbLogVideos', () => ({ ClimbLogVideos: () => null }));
+const play = vi.hoisted(() => ({ logs: [] as { uuid: string }[], climb: () => {} }));
+vi.mock('../../../climb-videos/use-play-climb-logs', () => ({
+  usePlayClimbLogs: ({ logs: asked }: { logs: { uuid: string }[] }) => {
+    play.logs = asked;
+    return play.climb;
+  },
+}));
 vi.mock('../../../climb-videos/use-log-videos', () => ({ useVideosByLog: () => ({ byLog: phone.byLog }) }));
 
 import { logStatus } from '../logbook-note';
@@ -78,6 +85,8 @@ it('leaves the days of a climb without a video as they were', () => {
 
 it('hands on which log it is, for a screen reader', () => {
   expect(show().current.renderVideos(logs[0], 'Sent in 3 at 40°, Today')).toMatchObject({
-    props: { logUuid: logs[0].uuid, climberId: 'alex', about: 'Sent in 3 at 40°, Today' },
+    props: { logUuid: logs[0].uuid, climberId: 'alex', about: 'Sent in 3 at 40°, Today', playOwn: play.climb },
   });
+  // Newest first, the way the days are listed.
+  expect(play.logs.map(({ uuid }) => uuid)).toEqual([2, 1, 0].map((index) => logs[index].uuid));
 });

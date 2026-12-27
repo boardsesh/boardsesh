@@ -44,7 +44,7 @@ function swipes() {
   const { result, rerender } = renderHook(
     ({ active }) => {
       const list = useClimberVideoList(handed[0], { videos: handed, from }, from);
-      useMoreInTime(list, active);
+      useMoreInTime(list.videos.length, list.loadMore, active);
       return list;
     },
     {

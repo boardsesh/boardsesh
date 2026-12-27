@@ -97,6 +97,8 @@ const untouched = () => ({
   sent: [] as unknown[][],
   toldSentry: [] as unknown[],
   server: {} as Partial<Record<TrustRequest, () => Promise<unknown>>>,
+  /** Whether this climber can post a video. */
+  canPost: true,
   /** Whether this climber can read and write comments at all. */
   commentsOpen: false,
   /** They reported the video, so it is out of their sight. */
@@ -369,7 +371,8 @@ export const modules = {
       RailClimb: ({ onPress }: { onPress: () => void }) => <i data-testid="climb picture" onClick={onPress} />,
     },
     lookup: {
-      useVideoClimb: (_climb: object, _from: object, isWanted: boolean) => (isWanted && app.knowsClimb ? {} : null),
+      useVideoClimb: (_climb: object, _from: object, isWanted: boolean) =>
+        isWanted && app.knowsClimb ? { climb: { difficulty: '6a/V3' } } : null,
     },
     open: {
       useOpenClimb: ({ known, isFromClimb }: { known: object | null; isFromClimb: boolean }) => {
@@ -413,7 +416,10 @@ export const modules = {
   button: {
     Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
   },
-  metered: { useIsMetered: () => app.isMetered },
+  metered: {
+    useIsMetered: () => app.isMetered,
+    isMetered: ({ type }: { type: string }) => type === 'cellular',
+  },
   analytics: { track: (name: string, properties: unknown) => void app.tracked.push({ name, properties }) },
   consent: { isAttributionAuthorityGranted: () => typeof app.detailAllow === 'string' },
   watches: {

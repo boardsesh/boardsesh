@@ -18,6 +18,8 @@ vi.mock('../../climb-videos/use-log-videos', () => ({
     return isOwner ? phone.pictures : 'off';
   },
 }));
+const { play } = vi.hoisted(() => ({ play: vi.fn() }));
+vi.mock('../../climb-videos/use-play-logbook', () => ({ usePlayLogbook: () => play }));
 vi.mock('../LogbookDayDivider', () => ({ LogbookDayDivider: () => null, LogbookWallSubDivider: () => null }));
 vi.mock('../LogbookGradeReminder', () => ({ LogbookGradeReminder: () => null }));
 vi.mock('../LogbookEditSheet', () => ({ LogbookEditSheet: () => null }));
@@ -55,9 +57,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 it('never asks for the pictures of the owner on the logbook of somebody else', () => {
-  expect(list(false)).toMatchObject({ props: { pictures: 'off', climberId: 'kim', onEdit: undefined } });
+  expect(list(false)).toMatchObject({
+    props: { pictures: 'off', climberId: 'kim', onEdit: undefined, onPlayVideos: undefined },
+  });
   expect(new Set(phone.owners)).toEqual(new Set([false]));
-  expect(list(true)).toMatchObject({ props: { pictures: 'saved' } });
+  expect(list(true)).toMatchObject({ props: { pictures: 'saved', onPlayVideos: play } });
 });
 
 it('asks the server only for one who can watch posted videos, for a page of rows at once', () => {

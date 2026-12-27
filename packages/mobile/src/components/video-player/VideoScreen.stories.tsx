@@ -127,6 +127,17 @@ const stories: StoryModule = {
         railLayout: rail(RAIL_BUTTON_IDS, RAIL_BUTTON_IDS),
       },
     ),
+    attempt: player('A private attempt: not posted', ownVideo({ kind: 'live' }), 'playing', { at, attempt: {} }),
+    attemptSend: player('A private send, with Post', ownVideo({ kind: 'live' }), 'playing', {
+      at,
+      attempt: { isSend: true },
+    }),
+    attemptInCloud: player('A private attempt that is in iCloud', ownVideo({ kind: 'live' }), 'error', {
+      attempt: { trouble: 'cloud' },
+    }),
+    attemptGone: player('A private send that was deleted from their photos', ownVideo({ kind: 'live' }), 'error', {
+      attempt: { isSend: true, trouble: 'gone' },
+    }),
     likeBurst: player('Just after a double tap: the heart, held still', liked, 'playing', { at, hasBurst: true }),
   },
 };

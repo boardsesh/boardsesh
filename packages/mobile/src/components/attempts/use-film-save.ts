@@ -8,8 +8,6 @@ import { filmsGoToPhotos } from './films-to-photos';
 type Options = {
   /** The camera, or another screen that a notice wouldn't be seen on. */
   isAway: boolean;
-  /** It opens with a video playing, and nothing may take that away. */
-  startsPlaying: boolean;
   /** An import, for example, which ends with a notice of its own. */
   working: { readonly current: boolean };
   setNotice: (words: string) => void;
@@ -20,7 +18,7 @@ type Options = {
  * because over the camera it would end a take. Opening their attempts does the same for videos that still wait,
  * and says what stayed in Boardsesh while nobody was looking.
  */
-export function useFilmSave(archive: Archive, { isAway, startsPlaying, working, setNotice }: Options) {
+export function useFilmSave(archive: Archive, { isAway, working, setNotice }: Options) {
   const { t } = useTranslation('video');
   const isOn = filmsGoToPhotos();
   const [isAsking, setAsking] = useState(false);
@@ -51,12 +49,8 @@ export function useFilmSave(archive: Archive, { isAway, startsPlaying, working, 
     [archive, setNotice, t, working],
   );
 
-  const waitsForReturn = useRef(startsPlaying);
   useEffect(() => {
-    if (isAway) {
-      waitsForReturn.current = false;
-    }
-    if (isAway || !isOn || waitsForReturn.current) {
+    if (isAway || !isOn) {
       return;
     }
     let isCurrent = true;

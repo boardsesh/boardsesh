@@ -4,17 +4,23 @@ A video posted on Boardsesh opens on a page of its own (`/video`, #9143). Swipe 
 part of #9083). What one page looks like and how one video plays is in
 [hosted-beta.md](../operations/hosted-beta.md#watching-a-video). This is about several of them.
 
-Only climbers who can watch hosted videos (`useClimbVideoAccess()`) get here.
+Only climbers who can watch hosted videos (`useClimbVideoAccess()`) get to those. A climber's own
+[private attempts](#private-attempts) play here for everybody who has any.
 
 ## What the next swipe shows
 
-The list they came from, in the order of its cards. Only Fresh beta on Home goes from climb to climb.
+The list they came from, in the order of its cards. Fresh beta on Home, a climber's videos and your own logbook go
+from climb to climb. Each page names its own climb, grade and angle.
 
 | Opened from | Swipe up | Last page |
 | --- | --- | --- |
 | A climb, card or **See why** | The climb's other hosted videos | "That's every video on Left Hand First", **Add video**, the Instagram and TikTok links |
 | A profile, shelf or See all | The climber's other hosted videos | "That's all of Morgan's videos" |
 | Fresh beta on Home, a card or **Watch all** | [The feed](video-feed.md#in-the-app): videos on many climbs, each with why it is there | "You're up to date" |
+| The picture on another climber's log | The log's posted videos, then the climber's others | "That's all of Morgan's videos" |
+| The picture on a log in your own logbook | The log's posted videos, then its private attempts, newest first. Then the same for the next log in the list that has any | "That was the last one", after the last log |
+| The picture on your own log in the climb's player | All of your videos of that climb: log by log as listed there, then what is on no log there. Never another climb | "That was the last one" |
+| A row in **My attempts** | The attempts under it in that list, then the ones above it | "That was the last one" |
 | A notice about a video | That climb's videos | As for a climb, without **Add video**: a notice doesn't say which board |
 | The admin's list of reports | Nothing | None |
 
@@ -33,6 +39,60 @@ The list they came from, in the order of its cards. Only Fresh beta on Home goes
 - **The last page only shows what is real.** No links, no heading. Nobody who can post, no **Add video**. While more
   is on its way there is a spinner and not "That's every video". When it did not load, it says that.
 - **With one video** the first swipe is the last page.
+
+## Your own logs
+
+A tap on the picture of your own log opens on that log, with the ones above it before it and the ones under it after
+(`OwnVideosPager.tsx`). Swiping back from the first video of a log leads to the last one of the log above. Only the very
+first page closes with a swipe down.
+
+**From the logbook** (`logbook-video-list.ts`), as days or as sessions, and from the thread of a log opened there:
+
+- **The list on screen decides**, with its filters and its order. Only its rows count, and a row without a video is not
+  in it. For a row with several logs, all of them are.
+- **More logs are asked for with two videos to go**, one request per end, by the same `loadMoreEntries` as the list
+  itself. What is posted on them comes in an answer of its own (`logExtras`). The list waits up to 3 seconds for it, so
+  a posted video never has to go in between two pages later. After that it goes on with what the phone has.
+- **At most three pages of logs without a video**, or a climber who films once a year would load years of logs. Then the
+  last page says "No videos in the next part of your logbook" and has **Keep looking**. When a page did not load, it
+  has **Try again**.
+
+**From the climb's player** (`climb-video-list.ts`), and from the thread of a log opened there:
+
+- **One climb, and then it ends.** It has the logs of the drawer's own logbook, so all angles and both directions.
+- **Attempts on no log there** come after the logged ones, in the order of My attempts. They are read from the phone
+  after the player opens, and only go in at the end.
+- **All my attempts** is then only in the ⋯ of an attempt. If they can't be read, a posted video keeps it as well when
+  its log has more.
+
+## Private attempts
+
+A saved attempt that is not posted plays on a page of the same pager (#9347). A tap on a video plays it, wherever it is.
+Changing it is one more tap: **Edit**.
+
+- **It never passes for a post.** The pager has a page of its own kind for it, and `PagedAttempt.tsx` draws it. So
+  there is no Like, Comments, Share link, Follow, Climb later or double tap, nothing in the
+  [watch history](#what-they-watched), and no request for links. The server never hears of it.
+- **What it says.** "Not posted" with a lock between ✕ and the sound, which stays when the names fade. "Only you can see this"
+  is where the board and the gym are on a posted video. A send has **Post** next to the name, for who can post. Once
+  it is posted the lock and **Post** go.
+- **The rest of the page** is that of a posted video: the attempt's own still behind it, the line, the speeds, the study
+  row and the hint about dragging. The slow speed they picked last goes for both.
+- **Edit** is the first button on the rail and the first row of ⋯. It has no switch in Settings. `AttemptRail.tsx` is
+  the one place that decides where it is. The trim editor takes the place of the page, and the pages don't move
+  meanwhile. So nothing is stacked, and the way back is always the player: paused where they were, or from the start
+  of the new part after Save.
+- **⋯** has Edit, **All my attempts** and Delete, with the same question as in My attempts. A posted video has no Edit.
+  When the log also has an attempt that is [on no page](#your-own-logs), its ⋯ has **All my attempts** too.
+- **The file is open for as long as the page has a turn** (`use-attempt-source.ts`). It is let go of once: after a
+  swipe, on closing, under another screen, before it is deleted and in the background. One that opens while they are in
+  another app is let go of at once, and a download they asked for finishes first. While they edit it stays open.
+- **Nothing downloads by itself.** The page before its turn opens only what is on this phone, and asks nothing. One that
+  is in iCloud or in their personal storage waits, and says so once it is in front, with **Get it now**. On mobile
+  data that asks first. A video that can't be found says why on the page, with the same way back to it as in My
+  attempts.
+- **The sound** is the one all pages share. The library doesn't say which attempts have any, so the button is always there.
+- No Compare from here: it needs a second video, and My attempts is where they pick two.
 
 ## Which video plays
 
@@ -269,6 +329,10 @@ In `packages/mobile/src/components/video-player/`:
 | How long the first swipe took | `use-swipe-wait.ts` |
 | The list itself, and who gets the finger | `PagerList.tsx` |
 | One video and all that can be done with it | `PagedVideo.tsx` |
+| Your own videos in one list, and the pager around it | `own-videos.ts`, `OwnVideosPager.tsx` |
+| What is in that list | `components/climb-videos/`: `logbook-video-list.ts`, `climb-video-list.ts`, `use-play-logbook.ts`, `use-play-climb-logs.ts` |
+| A private attempt, its file, its buttons and its lock | `PagedAttempt.tsx`, `use-attempt-source.ts`, `use-attempt-notice.ts`, `AttemptRail.tsx`, `AttemptPill.tsx` |
+| Its trim editor | `AttemptEditor.tsx`, around `components/attempts/WatchAttempt.tsx` |
 | Where everything on a page goes | `page-layout.ts` |
 | The line, and the time over and under it | `PageScrubber.tsx` |
 | The speeds and the study row, and when they are there | `StudyControls.tsx`, `SpeedBar.tsx`, `use-study-row.ts` |
@@ -289,4 +353,5 @@ In `packages/mobile/src/components/video-player/`:
 Stories: `video-pager--*`, `videos-settings--*`, `rail-settings--*`, and `video-screen--liked`, `--not-liked-with-count`,
 `--big-count`, `--like-burst`, `--rail-reordered`, `--rail-one-hidden` and `--rail-all-hidden`. For the controls `video-screen--playing`, `--paused`,
 `--slow`, `--fast`, `--dragging`, `--holding`, `--all-speeds`, `--first-pause`, `--playing-on-white` and
-`--paused-on-white`. All of them are in the story index of a development build.
+`--paused-on-white`. For private attempts `video-screen--attempt`, `--attempt-send`, `--attempt-in-cloud` and
+`--attempt-gone`. All of them are in the story index of a development build.

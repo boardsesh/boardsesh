@@ -64,6 +64,24 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe('the ⋯ on their own video', () => {
+  const RAIL = ['Turn sound on', 'Like', 'Comments'];
+  const rows = () => {
+    const all = buttons();
+    const end = all.indexOf('Delete');
+    return all.slice(all.indexOf('Close') + 1, end + 1).filter((name) => !RAIL.includes(name));
+  };
+
+  it('starts with what they can change about it, and has no Edit', async () => {
+    app.canChangeLog = true;
+    await open(live());
+    expect(rows().slice(0, 2)).toEqual(['Change log', 'Change board']);
+    expect(rows().at(-1)).toBe('Delete');
+    expect(buttons()).not.toContain('Edit');
+    expect(buttons()).not.toContain('All my attempts');
+  });
+});
+
 describe('their own video, before it is live', () => {
   it('plays from this phone, the part they kept, without asking for links', async () => {
     await openPost(UPLOADING, { edit: { ...defaultEdit(20_000), trim: { startMs: 4_000, endMs: 10_000 } } });

@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import type { Attempt } from '../../lib/attempts/types';
 import { isHidden } from '../../lib/climb-videos/gone-videos';
 import { isOnServer, type ShownVideo } from '../../lib/climb-videos/shown-video';
 import { useClimbLaterStatus } from '../../hooks/use-climb-later-saves';
@@ -6,28 +7,64 @@ import { useGoneVideos } from '../../lib/climb-videos/use-gone-videos';
 import { useIsMetered } from '../../lib/connectivity/metered';
 import { climbVideoPlayback, climbVideoPlaybacks } from '../../lib/video-post/climb-video-requests';
 import { FROM_THE_START } from '../video-compare/compare-deck';
+import type { TransportSound } from '../video-compare/CompareTransport';
 import { batchLinks } from './link-batches';
 import type { VideoToWatch } from './open-video';
+import { keyOfOwn, type OwnPage } from './own-videos';
 import { PagedVideo, type SeenVideo } from './PagedVideo';
 import { PagerList, type PagerListHandle } from './PagerList';
-import { limitsFor } from './read-limits';
+import { limitsFor, type ReadLimits } from './read-limits';
 import { FIRST_SLOW, SlowSpeedContext } from './slow-speed';
 import { hear, secondPlayer, settle, startAt, turnTo, type VideoNews } from './turns';
 import { useSwipeWait } from './use-swipe-wait';
 import { useMoreInTime, type LiveList } from './use-video-list';
+import type { ReadPlace } from './WatchPlayer';
 
 /** The last page, after the videos. */
 const END = 'end';
-type Page = ShownVideo | typeof END;
-const keyOf = (page: Page) => (page === END ? END : page.id);
+type Page = OwnPage | typeof END;
+const keyOf = (page: Page) => (page === END ? END : keyOfOwn(page));
 
-type EndTurns = { isActive: boolean; onPrevious: () => void; onClose: () => void };
+/** What the pager tells the page of an attempt. `PagedVideo` has the same words for the same things. */
+export type AttemptTurn = {
+  number: number;
+  total: number | null;
+  isActive: boolean;
+  limits: ReadLimits | null;
+  isNext: boolean;
+  /** The same for every page. */
+  sound: TransportSound;
+  /** No other page has a player. */
+  isAlone: boolean;
+  onNews: (index: number, news: VideoNews) => void;
+  hasTurned: boolean;
+  next: 'video' | 'end' | null;
+  hasPrevious: boolean;
+  onTurn: (by: 1 | -1) => void;
+  onBusy: (isBusy: boolean) => void;
+};
+
+/**
+ * The climber's own videos, with private attempts among them. Whoever has those also draws them, so a player
+ * without any never loads that.
+ */
+export type OwnPages = {
+  pages: readonly OwnPage[];
+  /** Where the player starts. */
+  start: number;
+  render: (page: Extract<OwnPage, { kind: 'attempt' }>, place: RefObject<ReadPlace>, turn: AttemptTurn) => ReactNode;
+};
+
+export type EndTurns = { isActive: boolean; onPrevious: () => void; onClose: () => void };
 
 type VideoPagerProps = {
-  opened: VideoToWatch;
+  /** Null when there are only private attempts. */
+  opened: VideoToWatch | null;
   /** The account that opened it. */
   generation: number;
+  /** With `own`, the posted ones of those. */
   list: LiveList;
+  own?: OwnPages;
   /** Null for a video on its own: there is nothing after it. */
   renderEnd: ((page: EndTurns) => ReactNode) | null;
   onClose: () => void;
@@ -37,14 +74,19 @@ type VideoPagerProps = {
  * One video under the other, and a last page. What outlives a page is in here: which one is in front, who has a
  * player, the sound, the slow speed they like, and what every video they have seen was like when they left it.
  */
-export function VideoPager({ opened, generation, list, renderEnd, onClose }: VideoPagerProps) {
+export function VideoPager({ opened, generation, list, own, renderEnd, onClose }: VideoPagerProps) {
   const { videos, rest } = list;
+  const shown = useMemo<readonly OwnPage[]>(
+    () => own?.pages ?? videos.map((video) => ({ kind: 'posted', video, seeAttempts: null })),
+    [own?.pages, videos],
+  );
   const [told, setTurn] = useState(() =>
     startAt(
-      Math.max(
-        0,
-        videos.findIndex(({ id }) => id === opened.video.id),
-      ),
+      own?.start ??
+        Math.max(
+          0,
+          videos.findIndex(({ id }) => id === opened?.video.id),
+        ),
     ),
   );
   const { active } = told;
@@ -53,28 +95,40 @@ export function VideoPager({ opened, generation, list, renderEnd, onClose }: Vid
   // Once here, and not on every page.
   const offersClimbLater = useClimbLaterStatus() === 'ready';
   const hasEnd = renderEnd !== null;
-  const pages = useMemo<readonly Page[]>(() => (hasEnd ? [...videos, END] : videos), [hasEnd, videos]);
+  const pages = useMemo<readonly Page[]>(() => (hasEnd ? [...shown, END] : shown), [hasEnd, shown]);
   const gone = useGoneVideos();
   // An admin has to see what was reported, also by themselves.
-  const isAway = (video: ShownVideo) => !opened.review && isHidden(gone, video);
-  const next = videos.at(active + 1);
-  const canLoadNext = next !== undefined && (next.post !== null || isOnServer(next)) && !isAway(next);
+  const isAway = (video: ShownVideo) => !opened?.review && isHidden(gone, video);
+  const canLoad = (page: Page | undefined) => {
+    if (page === undefined || page === END) {
+      return false;
+    }
+    // Its own page sees to it that nothing is fetched before they are there.
+    if (page.kind === 'attempt') {
+      return true;
+    }
+    const { video } = page;
+    return (video.post !== null || isOnServer(video)) && !isAway(video);
+  };
+  const canLoadNext = canLoad(pages.at(active + 1));
   const turn = settle(told, canLoadNext);
   if (turn !== told) {
     setTurn(turn);
   }
   const second = secondPlayer(turn);
-  const now = { turn, videos, gone, isMetered };
+  const now = { turn, pages, videos, gone, isMetered };
   const latest = useRef(now);
   latest.current = now;
   const swipe = useSwipeWait();
   const onActive = useCallback(
     (index: number) => {
-      const { turn: last, videos: known, isMetered: isCostly } = latest.current;
+      const { turn: last, pages: known, isMetered: isCostly } = latest.current;
       if (index === last.active) {
         return;
       }
-      const isNext = index === last.active + 1 && index < known.length;
+      const to = known.at(index);
+      // How long the server takes says nothing about a file on this phone, or about the last page.
+      const isNext = index === last.active + 1 && to !== undefined && to !== END && to.kind === 'posted';
       swipe.turned(index, isNext ? { isLoaded: last.ahead === 'loaded', isMetered: isCostly } : null);
       // The list can report the same page again before anything is drawn.
       latest.current = { ...latest.current, turn: turnTo(last, index) };
@@ -93,13 +147,19 @@ export function VideoPager({ opened, generation, list, renderEnd, onClose }: Vid
   const pager = useRef<PagerListHandle>(null);
   const onTurn = useCallback((by: 1 | -1) => pager.current?.goTo(latest.current.turn.active + by), []);
 
-  useMoreInTime(list, active);
+  useMoreInTime(shown.length, list.loadMore, active);
 
   const [isSoundOn, setSoundOn] = useState(false);
   const sound = useMemo(() => ({ isOn: isSoundOn, onToggle: () => setSoundOn((isOn) => !isOn) }), [isSoundOn]);
   const lastSlow = useRef(FIRST_SLOW);
   const [isBusy, setBusy] = useState(false);
   const seen = useRef(new Map<string, SeenVideo>());
+  const places = useRef(new Map<string, RefObject<ReadPlace>>());
+  const placeOf = useCallback(({ id }: Attempt) => {
+    const place = places.current.get(id) ?? { current: () => ({ opening: FROM_THE_START, runs: true }) };
+    places.current.set(id, place);
+    return place;
+  }, []);
   const seenOf = useCallback((video: ShownVideo) => {
     const known = seen.current.get(video.id);
     const now = known ?? {
@@ -112,7 +172,7 @@ export function VideoPager({ opened, generation, list, renderEnd, onClose }: Vid
   // The one place that knows where links come from.
   const [askForLinks] = useState(
     () =>
-      opened.review?.askForLinks ??
+      opened?.review?.askForLinks ??
       batchLinks({
         one: climbVideoPlayback,
         many: climbVideoPlaybacks,
@@ -127,45 +187,53 @@ export function VideoPager({ opened, generation, list, renderEnd, onClose }: Vid
       }),
   );
 
-  const total = rest === 'all' ? videos.length : null;
+  const count = shown.length;
+  const total = rest === 'all' ? count : null;
   const nextOf = (index: number) => {
-    if (index < videos.length - 1) {
+    if (index < count - 1) {
       return 'video';
     }
     return hasEnd ? 'end' : null;
   };
-  const renderPage = (page: Page, index: number) =>
-    page === END ? (
-      renderEnd?.({ isActive: index === active, onPrevious: () => onTurn(-1), onClose })
-    ) : (
+  const renderPage = (page: Page, index: number) => {
+    const isActive = index === active;
+    if (page === END) {
+      return renderEnd?.({ isActive, onPrevious: () => onTurn(-1), onClose });
+    }
+    const shared = {
+      number: index + 1,
+      total,
+      isActive,
+      limits: isActive || index === second ? limitsFor({ isActive, isStalled: turn.isStalled, isMetered }) : null,
+      isNext: index === second && index !== turn.before,
+      onNews,
+      hasTurned,
+      next: nextOf(index),
+      hasPrevious: index > 0,
+      onTurn,
+      onBusy: setBusy,
+    } as const;
+    if (page.kind === 'attempt') {
+      return own?.render(page, placeOf(page.attempt), { ...shared, sound, isAlone: second === null });
+    }
+    const { video, seeAttempts } = page;
+    return opened ? (
       <PagedVideo
-        shown={page}
+        {...shared}
+        shown={video}
         opened={opened}
         generation={generation}
-        number={index + 1}
-        total={total}
-        why={list.whyOf?.(page) ?? null}
-        isActive={index === active}
-        limits={
-          index === active || index === second
-            ? limitsFor({ isActive: index === active, isStalled: turn.isStalled, isMetered })
-            : null
-        }
-        isNext={index === second && index !== turn.before}
-        onNews={onNews}
-        hasTurned={hasTurned}
-        next={nextOf(index)}
-        hasPrevious={index > 0}
-        onTurn={onTurn}
+        why={list.whyOf?.(video) ?? null}
+        openAttempts={seeAttempts}
         sound={sound}
         offersClimbLater={offersClimbLater}
-        seen={seenOf(page)}
-        isHidden={isAway(page)}
+        seen={seenOf(video)}
+        isHidden={isAway(video)}
         askForLinks={askForLinks}
-        onBusy={setBusy}
         onClose={onClose}
       />
-    );
+    ) : null;
+  };
   return (
     <SlowSpeedContext value={lastSlow}>
       <PagerList
