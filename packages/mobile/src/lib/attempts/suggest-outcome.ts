@@ -8,7 +8,7 @@ export type OutcomeSuggestion = {
   outcome: Outcome;
   source: 'log' | 'model';
   confidence?: number;
-  /** The model saw something else. The logbook keeps its label. */
+  /** The scan disagreed or couldn't verify the video. The logbook keeps its label. */
   isDisputed?: true;
 };
 /**

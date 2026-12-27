@@ -186,6 +186,12 @@ export function useEndingScan(
     // Keep the manual confirmation requirement without offering to replay a skipped video.
     for (const id of checked.skipped) {
       reconciled.hints.delete(id);
+      // The recording could still be a different take of the same climb.
+      // Keep the question beside Send and at Post until a verified retry.
+      const proposed = reconciled.defaults.get(id);
+      if (proposed?.source === 'log' && proposed.outcome === 'send') {
+        reconciled.defaults.set(id, { ...proposed, isDisputed: true });
+      }
     }
     return reconciled;
   }, [readable, checked, outcomes]);
