@@ -1,5 +1,32 @@
-Novità della versione 2.9.0
+Novità della versione 3.0
 
-- Aggiungi un adesivo al video della beta su Instagram Reels. Scegli «Pannello» per mostrare le prese o «Testo» per vedere il nome del blocco, il grado e l’inclinazione. Sposta l’adesivo dove preferisci.
-- Condividi blocchi, playlist pubbliche e profili pubblici nelle storie e nei reel di Instagram.
-- A fine session, condividi i tuoi risultati o quelli della crew. Puoi condividere anche i riepiloghi mensili e annuali.
+Video della beta per ogni blocco. Riprendi la tua session e Boardsesh mette tutto in ordine.
+
+PUBBLICA I TUOI VIDEO
+- Importa in una volta tutti i video di una session. Per ognuno Boardsesh ti propone il blocco che hai registrato quando l’hai ripreso.
+- Taglia e ritaglia prima di pubblicare, anche un video ripreso in orizzontale.
+- Il video va sulla tua registrazione nel diario. Chi può vedere la registrazione può guardare il video.
+- I video restano privati finché non li pubblichi. Quelli che importi restano in Foto, così non occupano spazio due volte.
+- Su iPhone, Boardsesh trova le possibili chiusure nelle riprese lunghe e ti propone dove tagliare.
+
+GUARDA LA BETA
+- I video della beta si vedono a tutto schermo. Scorri per passare al successivo, rallenta un movimento o guarda a velocità doppia.
+- Metti mi piace e commenta. Scrivi un momento come 0:07 e il commento porta proprio lì.
+- Quando il tuo pannello ha abbastanza video, «Beta fresche» riunisce quelli nuovi di tutti i blocchi.
+
+CONFRONTA I TENTATIVI
+- Allinea due video dello stesso blocco, affiancati o sovrapposti. Non lasciano il tuo telefono.
+
+SCALA PIÙ TARDI
+- I tuoi preferiti ora sono «Scala più tardi». Tocca il segnalibro su un blocco, un video o la chiusura di qualcun altro per salvarlo. Tutti i blocchi a cui avevi messo il cuore sono già nella lista.
+
+STELLE E GRADI
+- Le tue stelle e il tuo grado ora contano una volta per blocco e inclinazione, tentativi compresi. Registra una ripetizione e la tua ultima scelta è già inserita.
+
+E INOLTRE
+- Metti mi piace e rispondi alla registrazione di qualsiasi climber, direttamente dal blocco.
+- Il tuo diario su un blocco mostra tutto il progetto, giorno per giorno.
+- Guarda i tuoi punti e il tuo piolo nel tuo profilo.
+- Prima volta in una palestra? Le sue liste per iniziare sono in cima a Blocchi.
+- Iscriviti alla gara della tua palestra e seguila in diretta.
+- Segnala un video, un commento o un climber e blocca chi non vuoi vedere.

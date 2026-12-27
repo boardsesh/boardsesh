@@ -1,5 +1,7 @@
-New in 2.9.0
+New in 3.0
 
-- Add a sticker to your beta video in Instagram Reels. Choose Board to show the holds or Text for the climb name, grade and angle. Drag the sticker out of the way of the crux.
-- Share climbs, public playlists and public profiles to Instagram Stories and Reels.
-- After a session, share your own stats or the crew’s. You can also share your monthly and yearly recaps.
+- Beta videos for every climb: import a whole session, Boardsesh suggests the climb for each video, then trim, crop and post.
+- Watch beta full screen. Swipe to the next video, slow it down, like and comment.
+- Compare two tries side by side or one over the other.
+- Favorites are now Climb later: tap the bookmark to save any climb.
+- Your stars and grade now count once per climb and angle.

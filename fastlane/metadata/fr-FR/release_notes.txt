@@ -1,5 +1,32 @@
-Nouveautés de la version 2.9.0
+Nouveautés de la version 3.0
 
-- Ajoute un sticker à ta vidéo de beta dans Instagram Reels. Choisis « Board » pour montrer les prises ou « Texte » pour afficher le nom du bloc, la cotation et l’angle. Déplace le sticker pour dégager le passage clé.
-- Partage des blocs, des playlists publiques et des profils publics en story ou en reel sur Instagram.
-- En fin de séance, partage tes résultats ou ceux de ton crew. Tu peux aussi partager tes bilans mensuels et annuels.
+Des vidéos de beta pour chaque bloc. Filme ta séance, Boardsesh s’occupe du tri.
+
+PUBLIE TES VIDÉOS
+- Importe d’un coup toutes les vidéos d’une séance. Pour chacune, Boardsesh propose le bloc que tu as noté au moment où tu filmais.
+- Coupe et recadre avant de publier, même une vidéo filmée à l’horizontale.
+- Ta vidéo va sur ton ascension dans le carnet. Qui peut voir l’ascension peut regarder la vidéo.
+- Les vidéos restent privées tant que tu ne les publies pas. Celles que tu importes restent dans Photos et ne prennent pas la place deux fois.
+- Sur iPhone, Boardsesh repère les croix possibles dans les longs enregistrements et propose où couper.
+
+REGARDE LA BETA
+- Les vidéos de beta passent en plein écran. Balaie pour passer à la suivante, ralentis un mouvement ou regarde en vitesse doublée.
+- Aime et commente. Écris un moment comme 0:07 et le commentaire y mène directement.
+- Quand ton board a assez de vidéos, « Beta récente » rassemble les nouvelles de tous les blocs.
+
+COMPARER LES ESSAIS
+- Cale deux vidéos du même bloc, côte à côte ou l’une sur l’autre. Elles ne quittent pas ton téléphone.
+
+À GRIMPER PLUS TARD
+- Tes favoris deviennent « À grimper plus tard ». Touche le signet sur un bloc, une vidéo ou la croix de quelqu’un pour le garder. Tous les blocs que tu avais mis en favoris sont déjà dans la liste.
+
+ÉTOILES ET COTATIONS
+- Tes étoiles et ta cotation comptent maintenant une fois par bloc et par angle, essais compris. Note une répétition et ton dernier choix est déjà rempli.
+
+ET AUSSI
+- Aime l’ascension de n’importe quel grimpeur et réponds-y, directement depuis le bloc.
+- Ton carnet sur un bloc montre tout le projet, jour après jour.
+- Retrouve tes points et ton échelon sur ton profil.
+- Première fois dans une salle ? Ses listes pour débuter sont en haut de Blocs.
+- Inscris-toi à la compétition de ta salle et suis-la en direct.
+- Signale une vidéo, un commentaire ou un grimpeur, et bloque qui tu ne veux pas voir.

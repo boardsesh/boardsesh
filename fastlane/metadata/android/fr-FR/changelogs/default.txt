@@ -1,5 +1,7 @@
-Nouveautés de la version 2.9.0
+Nouveautés de la version 3.0
 
-- Ajoute un sticker à ta vidéo de beta dans Instagram Reels. Choisis « Board » pour montrer les prises ou « Texte » pour afficher le nom du bloc, la cotation et l’angle. Déplace le sticker pour dégager le passage clé.
-- Partage des blocs, des playlists publiques et des profils publics en story ou en reel sur Instagram.
-- En fin de séance, partage tes résultats ou ceux de ton crew. Tu peux aussi partager tes bilans mensuels et annuels.
+- Des vidéos de beta pour chaque bloc : importe toute une séance, Boardsesh propose le bloc de chaque vidéo, puis coupe, recadre et publie.
+- Regarde la beta en plein écran : balaie, ralentis, aime et commente.
+- Compare deux essais, côte à côte ou superposés.
+- Tes favoris deviennent « À grimper plus tard ».
+- Tes étoiles et ta cotation comptent une fois par bloc et par angle.

@@ -1,5 +1,7 @@
-Neu in 2.9.0
+Neu in 3.0
 
-- Leg einen Sticker über dein Beta-Video in Instagram Reels. „Board“ zeigt die Griffe, „Text“ den Namen des Boulders, den Grad und den Winkel. Verschieb den Sticker, damit jeder Zug zu sehen ist.
-- Teile Boulder, öffentliche Playlists und öffentliche Profile in Instagram-Storys und Reels.
-- Teile nach der Session deine eigenen Ergebnisse oder die deiner Crew. Auch deine Monats- und Jahresrückblicke kannst du teilen.
+- Beta-Videos für jeden Boulder: Importiere eine ganze Session, Boardsesh schlägt zu jedem Video den Boulder vor, dann kürzen, zuschneiden, posten.
+- Beta im Vollbild: wischen, verlangsamen, liken und kommentieren.
+- Vergleiche zwei Versuche nebeneinander oder übereinander.
+- Deine Favoriten sind jetzt „Später klettern“.
+- Deine Sterne und dein Grad zählen einmal pro Boulder und Winkel.

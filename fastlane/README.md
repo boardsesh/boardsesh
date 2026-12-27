@@ -22,24 +22,29 @@ cd fastlane && bundle exec fastlane ios next_build_number
 cd fastlane && bundle exec fastlane android next_version_code
 ```
 
-## Pending release — 2.9.0
+## Pending release — 3.0.0
 
-The [2.9.0 store copy](https://github.com/boardsesh/boardsesh/pull/8834)
-covers [Instagram sharing](../docs/product/instagram-stories-sharing.md).
-Climbers can move a Board or Text sticker over their own beta video in Reels,
-share climbs, public playlists and public profiles to Stories and Reels, and
-share personal or crew results after a session plus monthly and yearly recaps.
-The seven Apple and six Play locales use the same three highlights.
+3.0.0 replaces the unreleased 2.9.2. Its store copy leads with beta videos:
+import a whole session, let Boardsesh suggest the climb for each video, trim,
+crop and post on a log, then watch full screen, like, comment and
+[compare two tries](../docs/product/compare-tries.md). It also announces
+[Climb later](../docs/product/climb-later.md) and one star rating and grade per
+climb and angle. That change went out with 2.9.1 and is announced here on purpose.
+The seven Apple locales carry the full notes. The six Play locales carry the
+same five highlights inside the 500-character cap.
 
-1. After merge, verify both selected binaries report **2.9.0** from
+1. Before the stores go live, open video watching and posting to everyone:
+   the server switches `climb-video-watching` and `climb-video-posting` still
+   list tester accounts only, and the notes promise both. Move
+   `CLIMB_LATER_INTRO_ACCOUNTS_BEFORE` to the release day.
+2. After merge, verify both selected binaries report **3.0.0** from
    `packages/mobile/app.config.ts`. Record each build number or versionCode,
-   immutable build tag and source SHA from the upload receipt. Check the sticker
-   stays movable in Instagram on both platforms.
-2. Check the editable Apple version before refreshing its text. Run
-   `bundle exec fastlane ios metadata expected_version:2.9.0` from `fastlane/`
+   immutable build tag and source SHA from the upload receipt.
+3. Check the editable Apple version before refreshing its text. Run
+   `bundle exec fastlane ios metadata expected_version:3.0.0` from `fastlane/`
    if needed and check for a skipped upload. Play reads the localized changelogs
    during `android upload_beta`. The `android metadata` lane only edits listing text.
-3. Verify the [screenshots](#screenshots--ios-screenshots-android-screenshots)
+4. Verify the [screenshots](#screenshots--ios-screenshots-android-screenshots)
    and review [local custom product page videos](#local-custom-product-page-videos)
    separately. Follow the [store release runbook](../docs/operations/mobile-store-release.md)
    for the final audit. The release owner submits the iOS version in App Store Connect.
@@ -47,7 +52,7 @@ The seven Apple and six Play locales use the same three highlights.
 ## Archived release preparation — 2.8.3
 
 The build and upload instructions below record the 2.8.3 preparation.
-Use the 2.9.0 section above for the current release.
+Use the 3.0.0 section above for the current release.
 
 The patch target was **2.8.3**. `packages/mobile/app.config.ts` supplies the marketing
 version for both stores; each selected binary must report 2.8.3. The stores
@@ -112,7 +117,7 @@ Record actual build identities and store readiness separately from this copy.
 ## Archived release preparation — 2.8.2
 
 The following records the 2.8.2 preparation. Its version-specific build and upload
-instructions are historical. Use the 2.9.0 section above for the current release.
+instructions are historical. Use the 3.0.0 section above for the current release.
 
 The next patch is **2.8.2**. `packages/mobile/app.config.ts` supplies the marketing
 version for both stores; each selected binary must report 2.8.2. Apple already
@@ -172,7 +177,7 @@ Record actual build identities and store readiness separately from this copy.
 ## Archived release preparation — 2.8.0
 
 The following records the 2.8.0 preparation. Its version-specific build and upload
-instructions are historical. Use the 2.9.0 section above for the current release.
+instructions are historical. Use the 3.0.0 section above for the current release.
 
 The next feature release is **2.8.0**, replacing the unreleased 2.7.1 target.
 `packages/mobile/app.config.ts` is the marketing-version source for both stores;

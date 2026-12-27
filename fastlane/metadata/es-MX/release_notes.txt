@@ -1,5 +1,32 @@
-Novedades de la versión 2.9.0
+Novedades de la versión 3.0
 
-- Agrega un sticker a tu video de beta en Instagram Reels. Elige «Plafón» para mostrar las presas o «Texto» para ver el nombre del bloque, el grado y el ángulo. Mueve el sticker para que se vea cada paso.
-- Comparte bloques, playlists públicas y perfiles públicos en historias y reels de Instagram.
-- Al terminar una sesión, comparte tus resultados o los del grupo. También puedes compartir tus resúmenes mensuales y anuales.
+Videos de beta para cada bloque. Graba tu sesión y Boardsesh se encarga de ordenarla.
+
+PUBLICA TUS VIDEOS
+- Importa de una vez todos los videos de una sesión. Boardsesh te propone para cada uno el bloque que registraste cuando lo grabaste.
+- Recorta y encuadra antes de publicar, incluso un video grabado en horizontal.
+- Tu video va en tu registro. Quien puede ver el registro puede ver el video.
+- Los videos son privados hasta que los publicas. Los que importas se quedan en Fotos, así no ocupan espacio dos veces.
+- En iPhone, Boardsesh busca posibles encadenes en grabaciones largas y te propone dónde recortar.
+
+MIRA LA BETA
+- Los videos de beta se ven a pantalla completa. Desliza para pasar al siguiente, ralentiza un paso o míralo a doble velocidad.
+- Da me gusta y comenta. Escribe un momento como 0:07 y el comentario salta justo ahí.
+- Cuando tu plafón tenga suficientes videos, «Beta reciente» reúne los nuevos de todos los bloques.
+
+COMPARAR INTENTOS
+- Alinea dos videos del mismo bloque, uno junto al otro o uno encima del otro. No salen de tu teléfono.
+
+ESCALAR MÁS TARDE
+- Tus favoritos ahora son «Escalar más tarde». Toca el marcador en un bloque, un video o el encadene de otra persona para guardarlo. Todo lo que marcaste con el corazón ya está en la lista.
+
+ESTRELLAS Y GRADOS
+- Tus estrellas y tu grado cuentan ahora una vez por bloque y ángulo, también en los intentos. Registra una repetición y tu última elección ya viene puesta.
+
+Y ADEMÁS
+- Da me gusta y responde al registro de cualquier escalador, desde el propio bloque.
+- Tu registro de un bloque muestra todo el proyecto, día a día.
+- Mira tus puntos y tu peldaño en tu perfil.
+- ¿Primera vez en un rocódromo? Sus listas para empezar están arriba en Bloques.
+- Apúntate a la competición de tu rocódromo y síguela en directo.
+- Denuncia un video, un comentario o a un escalador, y bloquea a quien no quieras ver.
