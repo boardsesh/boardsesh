@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultEdit } from '@boardsesh/video-edit';
 import type { VideoCutRequest, VideoCutResult } from '../../../../modules/video-cut/src';
-import { COPY_MAX_BYTES, makeSmallerCopy, type PickedClip, type SmallerCopyIO } from '../smaller-copy';
+import {
+  COPY_MAX_BYTES,
+  COPY_MAX_BYTES_WIFI,
+  makeSmallerCopy,
+  type PickedClip,
+  type SmallerCopyIO,
+} from '../smaller-copy';
 
 // A cropped video. The picked file shows more than the climber chose, so it never goes up in place of the crop.
 
@@ -44,6 +50,11 @@ describe('a cropped video', () => {
   it('is cut to the frame, and that file goes up', async () => {
     expect(await make()).toMatchObject({ uri: 'crop.mp4', isCut: true, clipMs: 19_000 });
     expect(cut.mock.lastCall?.[0]).toMatchObject({ sourceUri: 'picked.mov', frame: FRAME, maxBytes: COPY_MAX_BYTES });
+  });
+
+  it('may be larger over Wi-Fi', async () => {
+    await make({ isMetered: false });
+    expect(cut.mock.lastCall?.[0]).toMatchObject({ frame: FRAME, maxBytes: COPY_MAX_BYTES_WIFI });
   });
 
   it('goes up cropped, also when that file is larger than the one they picked', async () => {

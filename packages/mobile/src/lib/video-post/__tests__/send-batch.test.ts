@@ -23,6 +23,15 @@ describe('posting approved edits', () => {
     expect(letGo).toHaveBeenCalledTimes(2);
   });
 
+  it.each([true, false])('cuts each for the connection they said yes on, mobile data: %s', async (isMetered) => {
+    await queueSends({ ...setup().batch, isMetered });
+    const cuts = phone.make.mock.calls.map(([clip]) => [clip.requireCut, clip.isMetered]);
+    expect(cuts).toEqual([
+      [true, isMetered],
+      [true, isMetered],
+    ]);
+  });
+
   it('queues independent exports serially with the exact climb, trim, owner and sound', async () => {
     const { batch, update } = setup();
     const gate = Promise.withResolvers<string>();

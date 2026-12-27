@@ -1,5 +1,6 @@
-// A camera can fill 500 MB with 45 seconds. Before a large video is sent, the phone makes a copy of the
-// part that is kept, at the size the server would make of it anyway. Only that copy goes up.
+// The server encodes every video again, and a copy made here costs detail before that. So on Wi-Fi the picked
+// video goes up as it is when it can. On mobile data a large one gets a copy of the part that is kept first,
+// and only that copy goes up.
 
 import type { videoMadeSmaller } from '@boardsesh/analytics';
 import { editOfCut, isFullScreenPortrait, trimLength, type VideoEdit } from '@boardsesh/video-edit';
@@ -7,15 +8,16 @@ import type { VideoCutOptions, VideoFrame } from '../../../modules/video-cut/src
 import { cutAgainWhenBack, isPhoneFull, type CutterIO } from './cut-again';
 import { MAX_BYTES } from './video-post';
 
-/** Below this, sending the picked video is quicker than waiting for a copy. */
+/** On mobile data. Below this, sending the picked video is quicker than waiting for a copy. */
 export const COPY_OVER_BYTES = 100 * 1024 * 1024;
 /**
- * What any copy may weigh, for Boardsesh and for Instagram: the one that goes up is also the one that goes to
- * Reels. On an iPhone it gets there through the clipboard, and Meta asks for less than 50 MB. An encoder can
- * end up a little over what it was asked for, so it is asked for less. Without a limit a minute at 60 frames a
- * second came to 120 MB and more.
+ * What a copy may weigh when it goes to Instagram, or up over mobile data. On an iPhone it gets to Reels through
+ * the clipboard, and Meta asks for less than 50 MB. An encoder can end up a little over what it was asked for, so
+ * it is asked for less. Without a limit a minute at 60 frames a second came to 120 MB and more.
  */
 export const COPY_MAX_BYTES = 45_000_000;
+/** What a copy may weigh that goes up over Wi-Fi. Instagram never gets one over `COPY_MAX_BYTES`. */
+export const COPY_MAX_BYTES_WIFI = 200_000_000;
 
 // Encoders can shift the last frame. Compare whole microseconds so a 100 ms
 // difference survives rounding from the native API's fractional seconds.
@@ -35,6 +37,8 @@ export type PickedClip = ClipToPost & {
   requireCut?: boolean;
   /** The part of the picture that goes up. The picked video shows more than that, so it never goes in its place. */
   frame?: VideoFrame | null;
+  /** What the connection was when they tapped Post. Not known counts as mobile data. */
+  isMetered?: boolean;
 };
 export type ClipToSend = ClipToPost & {
   /** This phone made the file: only what is kept is in it, and no sound when the climber turned that off. */
@@ -63,8 +67,12 @@ export class NoSmallerCopy extends Error {
   }
 }
 
-/** Whether a picked video gets a smaller copy at all. The phone may have a build that can't make one. */
-export const needsSmallerCopy = (bytes: number, canCut: boolean) => canCut && bytes > COPY_OVER_BYTES;
+/**
+ * Whether a picked video gets a smaller copy because of its size. On Wi-Fi only one that is too large to go up
+ * itself. The phone may have a build that can't make one.
+ */
+export const needsSmallerCopy = (bytes: number, canCut: boolean, isMetered = true) =>
+  canCut && bytes > (isMetered ? COPY_OVER_BYTES : MAX_BYTES);
 
 /**
  * The file to send for a large video, with the edit that fits it: a smaller copy of what is kept, or the
@@ -81,6 +89,7 @@ export async function makeSmallerCopy(
   if (signal.aborted) {
     return null;
   }
+  const { isMetered = true } = clip;
   const { trim, muted } = clip.edit;
   const frame = clip.frame ?? undefined;
   const mustCut = clip.requireCut || frame !== undefined;
@@ -89,7 +98,7 @@ export async function makeSmallerCopy(
     startSeconds: trim.startMs / 1000,
     endSeconds: trim.endMs / 1000,
     muted,
-    maxBytes: COPY_MAX_BYTES,
+    maxBytes: isMetered ? COPY_MAX_BYTES : COPY_MAX_BYTES_WIFI,
     ...(frame && { frame }),
   };
   let tookMs = 0;

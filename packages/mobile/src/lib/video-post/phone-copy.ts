@@ -22,7 +22,8 @@ import {
   type SmallerCopyIO,
 } from './smaller-copy';
 
-export const isCopiedSmaller = (bytes: number) => needsSmallerCopy(bytes, isVideoCutAvailable());
+export const isCopiedSmaller = (bytes: number, isMetered: boolean) =>
+  needsSmallerCopy(bytes, isVideoCutAvailable(), isMetered);
 
 const cutter = (): CutterIO => ({
   cut: cutVideo,

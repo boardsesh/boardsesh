@@ -68,6 +68,8 @@ type Batch = {
   signal: AbortSignal;
   /** The phone can have moved a video to iCloud since they looked at it. */
   mayFetch: MayFetch;
+  /** The connection when they said yes. It decides how large the cuts may be, for all of them. */
+  isMetered: boolean;
   /** The log is still there, and still for the people it was approved for. */
   isLogGood: (item: ApprovedSend) => boolean;
   /** The same, asked of the server: getting and cutting a video can take minutes. */
@@ -109,7 +111,7 @@ export async function queueSends(batch: Batch) {
   }
 }
 
-async function queueEach({ archive, selected, generation, signal, mayFetch, ...tell }: Batch) {
+async function queueEach({ archive, selected, generation, signal, mayFetch, isMetered, ...tell }: Batch) {
   const { isLogGood, isLogStillGood, onQueued, onLogSaved, onSkipped } = tell;
   let answer: Promise<boolean> | undefined;
   // One question about mobile data for all of them.
@@ -170,7 +172,15 @@ async function queueEach({ archive, selected, generation, signal, mayFetch, ...t
         continue;
       }
       const copy = await makeSmallerCopyHere(
-        { uri, bytes, edit: cleanEdit(edit), clipMs: durationMs, requireCut: true, frame: postFrame(edit, attempt) },
+        {
+          uri,
+          bytes,
+          edit: cleanEdit(edit),
+          clipMs: durationMs,
+          requireCut: true,
+          frame: postFrame(edit, attempt),
+          isMetered,
+        },
         generation,
         { signal, onProgress: () => {} },
       );

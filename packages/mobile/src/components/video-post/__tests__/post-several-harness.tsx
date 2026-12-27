@@ -22,6 +22,7 @@ const { phone } = vi.hoisted(() => ({
     current: true,
     canPost: true,
     accepted: true,
+    isMetered: true,
     clips: [] as Attempt[],
     revision: 0,
     /** What a page says when it is asked for its log, by climb. */
@@ -93,6 +94,7 @@ vi.mock('../use-followed-post', async () => {
     },
   };
 });
+vi.mock('../../../lib/connectivity/metered', () => ({ useIsMetered: () => phone.isMetered }));
 vi.mock('../../../lib/video-post/kept-videos', () => ({ keptVideos: { sizeOf: () => 48_000_000 } }));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 42 }));
@@ -314,7 +316,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   Object.assign(phone, { focused: true, current: true, canPost: true, accepted: true, posts: [], opened: [] });
   Object.assign(phone, { account: OPEN, audiences: { 'log-a': 'public', 'log-b': 'public' }, gone: [] });
-  Object.assign(phone, { logs: {}, movedOn: [], nameless: [] });
+  Object.assign(phone, { logs: {}, movedOn: [], nameless: [], isMetered: true });
   Object.assign(archive, { uri: (id: string) => `private-${id}` });
   phone.asksAgain = async () => {};
   phone.confirm.mockResolvedValue(true);

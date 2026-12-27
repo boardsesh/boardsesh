@@ -63,6 +63,18 @@ describe('several sends, one page each', () => {
     expect(ids()).toEqual(['a', 'b']);
   });
 
+  it.each([true, false])('is cut for the connection when they say yes, mobile data: %s', async (isMetered) => {
+    phone.isMetered = !isMetered;
+    const { now } = await open([clip('a')]);
+    const answer = Promise.withResolvers<boolean>();
+    phone.confirm.mockReturnValueOnce(answer.promise);
+    await tap('Post');
+    phone.isMetered = isMetered;
+    await now();
+    await act(async () => answer.resolve(true));
+    expect(batch().isMetered).toBe(isMetered);
+  });
+
   it('goes back without an answer, and has what was changed there later', async () => {
     await open(THREE);
     await tap('Next');

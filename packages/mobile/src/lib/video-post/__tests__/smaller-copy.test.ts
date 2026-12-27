@@ -117,6 +117,15 @@ describe('which videos get a smaller copy', () => {
   ])('%i bytes, on a phone that can cut: %s', (bytes, canCut, isNeeded) =>
     expect(needsSmallerCopy(bytes, canCut)).toBe(isNeeded),
   );
+
+  it.each([
+    [150 * MB, true, false],
+    [250 * MB, true, false],
+    [250 * MB + 1, true, true],
+    [300 * MB, false, false],
+  ])('%i bytes over Wi-Fi, on a phone that can cut: %s', (bytes, canCut, isNeeded) =>
+    expect(needsSmallerCopy(bytes, canCut, false)).toBe(isNeeded),
+  );
 });
 
 describe('an approved archive trim', () => {
@@ -153,6 +162,36 @@ describe('an approved archive trim', () => {
     expect(copy).toMatchObject({ isCut: true, uri: COPY.uri, edit: { coverAtMs: 10_500, muted: true } });
     copy?.release();
     expect(phone.discarded).toEqual(['copy.mp4']);
+  });
+});
+
+describe('the connection', () => {
+  const requestOf = (clip: PickedClip) => {
+    void start(clip);
+    return phone.goes[phone.goes.length - 1].request;
+  };
+
+  it.each([
+    ['mobile data', { isMetered: true }, 45_000_000],
+    ['one that is not known', {}, 45_000_000],
+    ['Wi-Fi', { isMetered: false }, 200_000_000],
+  ])('decides how large the copy may be: %s', (_what, connection, maxBytes) => {
+    expect(requestOf({ ...LARGE, ...connection }).maxBytes).toBe(maxBytes);
+    // A small one from the private library too: it is always cut.
+    expect(requestOf({ ...LARGE, bytes: 5 * MB, requireCut: true, ...connection }).maxBytes).toBe(maxBytes);
+  });
+
+  it('changes nothing else about the copy, such as its frame rate', () => {
+    const { maxBytes: _metered, ...onMobileData } = requestOf({ ...LARGE, isMetered: true });
+    const { maxBytes: _wifi, ...onWifi } = requestOf({ ...LARGE, isMetered: false });
+    expect(onWifi).toEqual(onMobileData);
+    expect(Object.keys(onWifi).sort()).toEqual(['endSeconds', 'muted', 'sourceUri', 'startSeconds']);
+  });
+
+  it('never lets the original out of the private library, also over Wi-Fi', async () => {
+    const copying = start({ ...FITS, requireCut: true, isMetered: false });
+    phone.goes[0].fail(cutError('ERR_CUT'));
+    await expect(copying).rejects.toBeInstanceOf(NoSmallerCopy);
   });
 });
 
