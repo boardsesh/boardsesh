@@ -1,5 +1,5 @@
 import { useCallback, useRef, useImperativeHandle } from 'react';
-import { Platform, StyleSheet, View, type ViewInstance } from 'react-native';
+import { StyleSheet, View, type ViewInstance } from 'react-native';
 import { useTheme } from '../../providers/theme-provider';
 import type { AppMenuHandle } from '../AppMenu.types';
 import { Icon } from '../Icon';
@@ -9,8 +9,8 @@ import type { ClimbListRowMenuProps } from './ClimbListRowMenu.types';
 
 /**
  * Android/browser and rows without an ellipsis retain their native menu. The ⋮
- * is a plain button that opens the row's own hold menu, so a row carries one
- * menu, and on Android no Compose host until it is first opened.
+ * is a plain button that opens the row's own hold menu beside itself, so a row
+ * carries one menu, and on Android no Compose host until it is first opened.
  */
 export function FallbackClimbListRowMenu(props: ClimbListRowMenuProps) {
   const { systemColors } = useTheme();
@@ -20,14 +20,15 @@ export function FallbackClimbListRowMenu(props: ClimbListRowMenuProps) {
   currentMenuKeyRef.current = props.menuKey;
   const openMenu = useCallback(() => menuRef.current?.open(), []);
   const openFromMoreButton = useCallback(() => {
-    if (Platform.OS !== 'web') {
+    const moreButton = moreButtonRef.current;
+    if (!moreButton) {
       openMenu();
       return;
     }
     const menuKey = currentMenuKeyRef.current;
-    moreButtonRef.current?.measureInWindow((left, top, _width, height) => {
+    moreButton.measureInWindow((left, top, width, height) => {
       if (menuKey === currentMenuKeyRef.current) {
-        menuRef.current?.open({ x: left, y: top + height });
+        menuRef.current?.open({ x: left, y: top + height, width, height });
       }
     });
   }, [openMenu]);

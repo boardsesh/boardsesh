@@ -185,7 +185,7 @@ export function AppMenu(props: AppMenuProps) {
         setVisible(true);
       };
       if (point) {
-        showMenu(point);
+        showMenu({ x: point.x, y: point.y });
       } else {
         anchorRef.current?.measureInWindow((left, top, _width, height) => showMenu({ x: left, y: top + height }));
       }

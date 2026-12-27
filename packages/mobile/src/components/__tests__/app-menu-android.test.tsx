@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/react';
-import { createElement, createRef, type ReactNode } from 'react';
+import { createElement, createRef, useImperativeHandle, type ReactNode, type Ref } from 'react';
 import type { AppMenuHandle } from '../AppMenu.types';
 
 // The Compose tree can't mount under vitest, so each Compose primitive renders as
@@ -12,11 +12,13 @@ vi.mock('@expo/ui', () => ({
     accessibilityLabel,
     accessibilityRole,
     accessible,
+    style,
   }: {
     children?: ReactNode;
     accessibilityLabel?: string;
     accessibilityRole?: string;
     accessible?: boolean;
+    style?: unknown;
   }) =>
     createElement(
       'div',
@@ -25,6 +27,7 @@ vi.mock('@expo/ui', () => ({
         'aria-label': accessibilityLabel,
         'data-role': accessibilityRole,
         'data-host-accessible': String(accessible),
+        'data-host-style': JSON.stringify(Object.assign({}, ...[style].flat())),
       },
       children,
     ),
@@ -92,23 +95,23 @@ vi.mock('@expo/ui/jetpack-compose/modifiers', () => ({
   padding: () => ({}),
   selectable: (selected: boolean, handler: () => void) => ({ kind: 'selectable', selected, handler }),
 }));
+type MeasureCallback = (left: number, top: number, width: number, height: number) => void;
+// Each `measureInWindow` call, answered by the test.
+const measurements = vi.hoisted(() => [] as MeasureCallback[]);
 vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: unknown) => styles },
   View: ({
     children,
-    onLayout,
+    ref,
   }: {
     children?: ReactNode;
-    onLayout?: (event: { nativeEvent: { layout: { width: number } } }) => void;
-  }) =>
-    createElement(
-      'div',
-      {
-        'data-measured-menu-anchor': onLayout ? true : undefined,
-        onClick: onLayout ? () => onLayout({ nativeEvent: { layout: { width: 326 } } }) : undefined,
-      },
-      children,
-    ),
+    ref?: Ref<{ measureInWindow: (callback: MeasureCallback) => void }>;
+  }) => {
+    useImperativeHandle(ref, () => ({
+      measureInWindow: (callback: MeasureCallback) => measurements.push(callback),
+    }));
+    return createElement('div', null, children);
+  },
   Pressable: ({
     children,
     onLongPress,
@@ -288,6 +291,53 @@ describe('AppMenu (Android) dividers', () => {
     act(() => menuRef.current?.open());
     fireEvent.click(getByText('Share'));
     expect(props.onSelectIndex).toHaveBeenCalledExactlyOnceWith(0);
+  });
+
+  it('hangs the menu off the ⋮ button that opened it, and off the row again on a hold', () => {
+    measurements.length = 0;
+    const menuRef = createRef<AppMenuHandle>();
+    const { container } = render(
+      createElement(AppMenu, {
+        trigger: 'longPress',
+        menuRef,
+        children: createElement('span', null, 'Climb row'),
+        actions: [{ label: 'Share' }],
+        onSelectIndex: vi.fn(),
+      }),
+    );
+    act(() => menuRef.current?.open({ x: 356, y: 254, width: 44, height: 44 }));
+    expect(container.querySelector('[data-host]')).toBeNull();
+    act(() => measurements[0](16, 200, 328, 64));
+    const hostStyle = () =>
+      JSON.parse(container.querySelector('[data-host]')?.getAttribute('data-host-style') ?? 'null');
+    expect(hostStyle()).toEqual({ position: 'absolute', left: 340, top: 10, width: 44, height: 44 });
+    const isExpanded = () => container.querySelector('[data-expanded]')?.getAttribute('data-expanded');
+    expect(isExpanded()).toBe('true');
+
+    fireEvent.click(container.querySelector('[data-item]') as Element);
+    expect(isExpanded()).toBe('false');
+    expect(hostStyle().left).toBe(340);
+
+    fireEvent.contextMenu(container.querySelector('[data-long-press-anchor]') as Element);
+    expect(isExpanded()).toBe('true');
+    expect(hostStyle()).toEqual({ position: 'absolute', left: 0, right: 0, bottom: 0, height: 1 });
+  });
+
+  it('does not open for a climb that left the cell while the row was measured', () => {
+    measurements.length = 0;
+    const menuRef = createRef<AppMenuHandle>();
+    const props = {
+      trigger: 'longPress' as const,
+      menuRef,
+      children: createElement('span', null, 'Climb row'),
+      actions: [{ label: 'Share' }],
+      onSelectIndex: vi.fn(),
+    };
+    const { container, rerender } = render(createElement(AppMenu, { ...props, menuKey: 'climb-a' }));
+    act(() => menuRef.current?.open({ x: 356, y: 254, width: 44, height: 44 }));
+    rerender(createElement(AppMenu, { ...props, menuKey: 'climb-b' }));
+    act(() => measurements[0](16, 200, 328, 64));
+    expect(container.querySelector('[data-host]')).toBeNull();
   });
 
   it('opens nothing from its handle without rows', () => {

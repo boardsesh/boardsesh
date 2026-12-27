@@ -231,7 +231,7 @@ describe('AppMenu (web) long-press anchor', () => {
 
   it('opens the overflow menu at the explicitly supplied button position', () => {
     const { container, menuRef } = renderRowMenu();
-    act(() => menuRef.current?.open({ x: 350, y: 144 }));
+    act(() => menuRef.current?.open({ x: 350, y: 144, width: 44, height: 44 }));
     expect(menuVisible(container)).toBe(true);
     expect(menuAnchor(container)).toEqual({ x: 350, y: 144 });
     expect(nativeMeasurement.callbacks).toHaveLength(0);
@@ -286,7 +286,7 @@ describe('AppMenu (web) long-press anchor', () => {
   it('restarts the detached popup when reopened with a new width while keeping the row mounted', () => {
     vi.stubGlobal('innerWidth', 375);
     const { container, menuRef, getByText, row } = renderRowMenu();
-    act(() => menuRef.current?.open({ x: 180, y: 96 }));
+    act(() => menuRef.current?.open({ x: 180, y: 96, width: 44, height: 44 }));
     const firstPopup = container.querySelector('[data-menu-visible]');
     const firstLayout = nativeMeasurement.onMenuLayout;
     if (!firstPopup || !firstLayout) {
@@ -295,7 +295,7 @@ describe('AppMenu (web) long-press anchor', () => {
     act(() => firstLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 280, height: 320 } } }));
     expect(JSON.parse(firstPopup.getAttribute('data-menu-style') ?? '{}')).toEqual({ left: 8 });
     fireEvent.click(getByText('Dismiss menu'));
-    act(() => menuRef.current?.open({ x: 315, y: 144 }));
+    act(() => menuRef.current?.open({ x: 315, y: 144, width: 44, height: 44 }));
     const reopenedPopup = container.querySelector('[data-menu-visible]');
     const reopenedLayout = nativeMeasurement.onMenuLayout;
     if (!reopenedPopup || !reopenedLayout) {
@@ -324,7 +324,7 @@ describe('AppMenu (web) long-press anchor', () => {
     const { container, menuRef } = renderRowMenu();
     act(() => menuRef.current?.open());
     expect(menuVisible(container)).toBe(false);
-    act(() => menuRef.current?.open({ x: 350, y: 144 }));
+    act(() => menuRef.current?.open({ x: 350, y: 144, width: 44, height: 44 }));
     act(() => nativeMeasurement.callbacks[0](48, 120, 200, 88));
     expect(menuVisible(container)).toBe(true);
     expect(menuAnchor(container)).toEqual({ x: 350, y: 144 });
@@ -351,11 +351,11 @@ describe('AppMenu (web) long-press anchor', () => {
 
   it('keeps the same mounted row when the menu opens, closes, or changes targets', () => {
     const { container, menuRef, props, rerender, row, getByText } = renderRowMenu({ menuKey: 'first-climb' });
-    act(() => menuRef.current?.open({ x: 80, y: 180 }));
+    act(() => menuRef.current?.open({ x: 80, y: 180, width: 44, height: 44 }));
     expect(getByText('Climb row')).toBe(row);
     fireEvent.click(getByText('Dismiss menu'));
     expect(getByText('Climb row')).toBe(row);
-    act(() => menuRef.current?.open({ x: 90, y: 190 }));
+    act(() => menuRef.current?.open({ x: 90, y: 190, width: 44, height: 44 }));
     rerender(createElement(AppMenu, { ...props, menuKey: 'second-climb' }));
     expect(menuVisible(container)).toBe(false);
     expect(getByText('Climb row')).toBe(row);
@@ -366,7 +366,7 @@ describe('AppMenu (web) long-press anchor', () => {
     const invokingButton = document.createElement('button');
     container.appendChild(invokingButton);
     invokingButton.focus();
-    act(() => menuRef.current?.open({ x: 350, y: 144 }));
+    act(() => menuRef.current?.open({ x: 350, y: 144, width: 44, height: 44 }));
     const menuAction = getByText(action);
     menuAction.focus();
     fireEvent.click(menuAction);
@@ -391,7 +391,7 @@ describe('AppMenu (web) long-press anchor', () => {
 
   it('leaves an unavailable row closed when its overflow opener is invoked', () => {
     const { container, menuRef } = renderRowMenu({ actions: [] });
-    act(() => menuRef.current?.open({ x: 350, y: 144 }));
+    act(() => menuRef.current?.open({ x: 350, y: 144, width: 44, height: 44 }));
     expect(menuVisible(container)).toBe(false);
     expect(nativeMeasurement.callbacks).toHaveLength(0);
   });
