@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   archive,
@@ -24,6 +24,7 @@ import { row } from '../../../lib/climb-videos/__tests__/fixture';
 import { shownRow } from '../../../lib/climb-videos/shown-video';
 import { becomes, newest, reports } from '../../video-compare/__tests__/fake-video';
 import { appGoes, native } from '../../video-post/__tests__/fake-native';
+import { videoToWatch } from '../open-video';
 
 // A private attempt in the player: it plays from this phone, and every file is let go of once.
 
@@ -35,7 +36,7 @@ const buttons = (index: number) =>
     .map((each) => each.getAttribute('aria-label') ?? each.textContent);
 /** The one on the rail, which comes after its twin in ⋯. */
 const edit = async () => {
-  const button = on(0).getAllByRole('button', { name: 'Edit' }).at(-1);
+  const button = on(0).getAllByRole('button', { name: 'Trim and crop' }).at(-1);
   fireEvent.click(button ?? document.body);
   await settled();
   await settled();
@@ -59,6 +60,20 @@ describe('the page of an attempt', () => {
     expect(within(screen.getByTestId('page-words')).queryByTestId('attempt-pill')).toBeNull();
   });
 
+  it('lets go of its file under another screen, such as its climb, and is back paused where it was', async () => {
+    const view = await openPlayer([has('one')]);
+    await starts('one');
+    reports(fileOf('one'), 7);
+    app.focused = false;
+    await view.again();
+    expect([alive(), releases('one')]).toEqual([[], [1]]);
+    app.focused = true;
+    await view.again();
+    await starts('one');
+    expect(newest(fileOf('one'))).toMatchObject({ playing: false, currentTime: 7 });
+    expect(releases('one')).toEqual([1, 0]);
+  });
+
   it('has nothing on it that needs other people', async () => {
     await openPlayer([has('one', { outcome: 'send' })]);
     await starts('one');
@@ -66,7 +81,7 @@ describe('the page of an attempt', () => {
     for (const word of ['Like', 'Comments', 'Share link', 'Follow', 'Climb later', 'Compare', 'Report', 'Save to']) {
       expect(all).not.toContain(word);
     }
-    expect(all).toContain('Edit');
+    expect(all).toContain('Trim and crop');
   });
 
   it('tells the server nothing: no links, no likes and no watch history', async () => {
@@ -133,10 +148,10 @@ describe('the page of an attempt', () => {
     const opened: string[] = [];
     await openPlayer([has('one')], { seeAttempts: () => opened.push('my attempts') });
     await starts('one');
-    const inMenu = ['Edit', 'Mark as send', 'Share to Instagram', 'All my attempts', 'Delete from library'];
+    const inMenu = ['Trim and crop', 'Mark as send', 'Share to Instagram', 'All your videos', 'Delete from library'];
     // Edit is on the rail as well.
-    expect(buttons(0).filter((name) => inMenu.includes(name ?? ''))).toEqual([...inMenu, 'Edit']);
-    press('All my attempts');
+    expect(buttons(0).filter((name) => inMenu.includes(name ?? ''))).toEqual([...inMenu, 'Trim and crop']);
+    press('All your videos');
     await settled();
     expect(opened).toEqual(['my attempts']);
 
@@ -180,10 +195,10 @@ describe('the page of an attempt', () => {
     expect(newest(fileOf('one'))).toMatchObject({ currentTime: 7, playing: true });
   });
 
-  it('goes back to My attempts by closing when the player lies on it, so there is never a second one', async () => {
+  it('goes back to Your videos by closing when the player lies on it, so there is never a second one', async () => {
     await openPlayer([has('one')]);
     const before = app.pushed.length;
-    press('All my attempts');
+    press('All your videos');
     expect([closed.mock.calls.length, app.pushed.length]).toEqual([1, before]);
   });
 
@@ -193,6 +208,95 @@ describe('the page of an attempt', () => {
     await view.again();
     expect(closed).toHaveBeenCalled();
     expect(releases('one')).toEqual([1]);
+  });
+
+  it('closes once when the sign-out takes the library and the account away together', async () => {
+    const view = await openPlayer([has('one')]);
+    library.archive = Object.assign({}, archive(), { owner: 'kim' });
+    app.account = 2;
+    await view.again();
+    expect(closed).toHaveBeenCalledOnce();
+  });
+
+  it('closes once when the sign-out takes the library first and the account after it', async () => {
+    const view = await openPlayer([has('one')]);
+    library.archive = Object.assign({}, archive(), { owner: 'kim' });
+    await view.again();
+    app.account = 2;
+    await view.again();
+    expect(closed).toHaveBeenCalledOnce();
+  });
+});
+
+/** They said yes, and the library is still at it. */
+async function deleting() {
+  const view = await openPlayer([has('one')]);
+  await starts('one');
+  library.plan.mockResolvedValue([{ id: 'one', bytes: 1, isElsewhere: false, isLastCopy: true }]);
+  app.answers = [true];
+  let finish = () => {};
+  library.remove.mockImplementation(() => new Promise<void>((resolve) => void (finish = resolve)));
+  press('Delete from library');
+  await settled();
+  expect(library.remove).toHaveBeenCalledOnce();
+  return { view, finish: () => act(async () => finish()) };
+}
+
+describe('leaving while it is deleted', () => {
+  it('closes once after ✕, and never the screen under the player', async () => {
+    const { view, finish } = await deleting();
+    press('Close');
+    expect(closed).toHaveBeenCalledOnce();
+    view.unmount();
+    await finish();
+    expect(closed).toHaveBeenCalledOnce();
+  });
+
+  it('closes nothing more after Back on Android', async () => {
+    const { view, finish } = await deleting();
+    view.unmount();
+    await finish();
+    expect(closed).not.toHaveBeenCalled();
+  });
+});
+
+// Closing goes back from whatever is in front. Under another screen, that is the other screen, and the player stays.
+describe('a close while another screen is over the player', () => {
+  it('still lets ✕ close the player once it is in front again', async () => {
+    const { view, finish } = await deleting();
+    app.focused = false;
+    await view.again();
+    await finish();
+    expect(closed).toHaveBeenCalledOnce();
+    app.focused = true;
+    await view.again();
+    press('Close');
+    expect(closed).toHaveBeenCalledTimes(2);
+  });
+
+  it('closes after a sign-out once it is in front again, where it has nothing left to show', async () => {
+    const view = await openPlayer([has('one')]);
+    app.focused = false;
+    library.archive = Object.assign({}, archive(), { owner: 'kim' });
+    app.account = 2;
+    await view.again();
+    expect([closed.mock.calls.length, screen.queryByRole('button', { name: 'Close' })]).toEqual([1, null]);
+    app.focused = true;
+    await view.again();
+    expect(closed).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps what it plays until the screen goes, also when it is in front again', async () => {
+    const { finish, view } = await deleting();
+    const { id } = (app.pushed.at(-1) as { params: { id: string } }).params;
+    app.focused = false;
+    await view.again();
+    await finish();
+    app.focused = true;
+    await view.again();
+    expect(videoToWatch(id)).not.toBeNull();
+    view.unmount();
+    expect(videoToWatch(id)).toBeNull();
   });
 });
 
@@ -361,18 +465,18 @@ describe('an attempt that is not on this phone', () => {
     expect(newest(fileOf('far')).playing).toBe(true);
   });
 
-  it('says what is wrong on the page, with ✕ and ⋯ still there and no Edit', async () => {
+  it('says what is wrong on the page, with ✕ and ⋯ still there and no Trim and crop', async () => {
     await openPlayer([has('one', { local: true })]);
     await fails('one', 'unreadable');
     expect(buttons(0)).toContain('Try again');
     expect(buttons(0)).toContain('Close');
-    expect(buttons(0)).toContain('All my attempts');
-    expect(buttons(0)).not.toContain('Edit');
+    expect(buttons(0)).toContain('All your videos');
+    expect(buttons(0)).not.toContain('Trim and crop');
     press('Try again');
     await settled();
     await starts('one');
     expect(newest(fileOf('one')).playing).toBe(true);
-    expect(buttons(0)).toContain('Edit');
+    expect(buttons(0)).toContain('Trim and crop');
   });
 });
 

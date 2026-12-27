@@ -74,8 +74,9 @@ function TrimCrop({ onReady, onError }: StoryRenderControls) {
       editor={editor}
       playback={{ isPlaying: false, canPlay: true, playhead, toggle: noop, look: noop, showCard: noop }}
       first={cropOf(editor.edit, aspect)}
-      mostZoom={mostZoomOf(SIDEWAYS, { canZoom: true })}
+      mostZoom={mostZoomOf(SIDEWAYS)}
       canCrop
+      isForInstagram
       hasBars
       video={<StoryFootage photos={photos} shot={1} onDisplay={onReady} onError={onError} />}
       stills={stills}

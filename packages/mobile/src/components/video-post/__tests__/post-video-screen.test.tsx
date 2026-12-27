@@ -48,7 +48,6 @@ vi.mock('../../../../modules/video-cut/src', () => ({
   VideoCutError: Error,
   isVideoCutAvailable: () => false,
   isVideoEditAvailable: () => false,
-  isVideoZoomAvailable: () => false,
   isVideoOpeningAvailable: () => false,
 }));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
@@ -219,6 +218,7 @@ describe('Post', () => {
 
   it('asks before it throws an edit away', async () => {
     open();
+    await tap('double tap: post-end');
     await tap('End, 0.1 seconds earlier');
     pressBack();
     await settled();
@@ -237,6 +237,7 @@ describe('Post', () => {
   it('keeps the video and the edit when it could not be posted', async () => {
     phone.copy = () => Promise.reject(new PostNotQueued('phone-full'));
     open();
+    await tap('double tap: post-end');
     await tap('End, 0.1 seconds earlier');
     await tap('Post');
     expect(screen.getByRole('alert').textContent).toBe('This phone is full. Free up some space and try again.');
@@ -292,6 +293,7 @@ describe('Post', () => {
 describe('after Post', () => {
   it('opens the page of the video in place of this one, with the video as it was picked for Instagram', async () => {
     const { unmount } = open();
+    await tap('double tap: post-end');
     await tap('End, 0.1 seconds earlier');
     await tap('Post');
     expect(phone.receipt).toMatchObject({ replaces: true, toWatch: { video: { id: 'one' } } });
@@ -339,6 +341,7 @@ describe('a saved send', () => {
     await openSaved(edit, { startMs: 24_000, endMs: 98_000 });
     expect(says('This post skips 14 seconds at the end of your saved clip.')).toBe(true);
     // At most a minute goes up, so the start moves along with the end.
+    await tap('double tap: post-end');
     await tap('End, 0.1 seconds later');
     expect(says('This post skips 0.1 seconds at the start and 13.9 seconds at the end of your saved clip.')).toBe(true);
     expect(phone.posted).toEqual([]);
@@ -349,6 +352,7 @@ describe('a saved send', () => {
     const trim = { ...savedTrim, startMs: Math.max(savedTrim.startMs, savedTrim.endMs - 60_000) };
     await openSaved({ ...defaultEdit(120_000), trim }, savedTrim);
     expect(says(/your saved clip/)).toBe(false);
+    await tap('double tap: post-end');
     await tap('End, 0.1 seconds later');
     expect(says('This post includes footage outside your saved clip.')).toBe(true);
     await tap('End, 0.1 seconds earlier');
@@ -359,6 +363,7 @@ describe('a saved send', () => {
 it('holds on to the log that is on the page, from the first change on', async () => {
   open();
   expect(pins.count).toBe(0);
+  await tap('double tap: post-end');
   await tap('End, 0.1 seconds earlier');
   expect(pins.count).toBeGreaterThan(0);
 });

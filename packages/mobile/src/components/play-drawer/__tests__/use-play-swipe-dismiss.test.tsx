@@ -461,6 +461,17 @@ describe('what it says right before the route goes', () => {
     expect(said).toEqual(['closed', 'dismiss']);
   });
 
+  it.each(['ios', 'android'])('then takes as many routes as a close takes, asked after it on %s', (system) => {
+    platform.OS = system;
+    const said: string[] = [];
+    const closes = () => (said.includes('closed') ? 2 : 1);
+    const { result } = renderHook(() => usePlaySwipeDismiss(1, () => said.push('closed'), closes));
+    act(() => result.current.close());
+    act(() => bridge.timings.at(-1)?.complete?.(true));
+    finishClose();
+    expect(router.dismiss.mock.calls).toEqual([[2]]);
+  });
+
   it('is taken back when a draft keeps the drawer open', async () => {
     const { said, result } = setup();
     act(() => result.current.close());

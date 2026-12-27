@@ -22,9 +22,17 @@ const say = (patch: Partial<ImportJob>) =>
   ).result.current;
 
 describe('what an import says', () => {
+  it('opens Photos before it counts anything', () => {
+    expect(say({ phase: 'choosing', total: 0 })).toEqual({ text: 'bulk.arriving.opening' });
+    expect(say({ phase: 'choosing', total: 8 })).toEqual({ text: 'bulk.arriving.getting 8' });
+  });
+
   it('counts what is handled, and mentions the wait only when nothing moves', () => {
     const slots = [slot({ state: 'loading' }), slot({ state: 'waiting' })];
-    expect(say({ phase: 'importing', slots })).toEqual({ text: 'bulk.importing 11 12', detail: undefined });
+    expect(say({ phase: 'importing', slots })).toEqual({
+      text: 'bulk.importing 11 12',
+      detail: 'bulk.arriving.keepsGoing 12',
+    });
     slots[0].slow = true;
     expect(say({ phase: 'importing', slots }).detail).toBe('bulk.arriving.waiting');
   });
@@ -45,9 +53,9 @@ describe('what an import says', () => {
     const slots = [slot({ state: 'loading' })];
     const coming = (reason: 'access' | 'cloud' | 'unsupported') =>
       say({ phase: 'importing', slots, copies: { count: 0, reason } }).detail;
-    expect(coming('access')).toBe('linking.copyingOff');
-    expect(coming('cloud')).toBe('linking.copyingCloud');
-    expect(coming('unsupported')).toBe('linking.copying');
+    expect(coming('access')).toBe('linking.copyingOff 12');
+    expect(coming('cloud')).toBe('linking.copyingCloud 12');
+    expect(coming('unsupported')).toBe('linking.copying 12');
     expect(say({ copies: { count: 2, reason: 'cloud' }, repeats: 1 })).toEqual({
       text: 'linking.copied 2',
       detail: 'bulk.arriving.repeats 1',

@@ -28,7 +28,7 @@ export function useAttemptMenu({
   const { t } = useTranslation('video');
   return useMemo(
     () => [
-      ...(edit ? [{ label: t('attemptPage.edit'), systemIcon: iconMap.edit.ios, onSelect: edit }] : []),
+      ...(edit ? [{ label: t('yours.trimCrop'), systemIcon: iconMap.crop.ios, onSelect: edit }] : []),
       isSend
         ? { label: t('yours.markAttempt'), systemIcon: 'xmark.circle', onSelect: mark }
         : { label: t('yours.markSend'), systemIcon: 'checkmark.circle', onSelect: mark },

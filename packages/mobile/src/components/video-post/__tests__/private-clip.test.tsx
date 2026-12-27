@@ -2,7 +2,6 @@
 //
 // What can be done with a private video, on its own: straight to Instagram, or on to the Post screen with others.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Attempt } from '../../../lib/attempts/types';
 import type { Archive } from '../../../lib/attempts/use-archive';
@@ -60,14 +59,11 @@ vi.mock('../OpeningClip', () => ({
 vi.mock('../../Button', () => ({
   Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
 }));
-vi.mock('../../InlineSheetError', () => ({
-  InlineSheetError: ({ visible, message }: { visible: boolean; message: ReactNode }) => (visible ? message : null),
-}));
 
-import { AttemptToInstagram } from '../AttemptToInstagram';
 import InstagramClip from '../InstagramClip';
 import { openSessionPosts, videoDraft } from '../open-post-video';
 import { PostSaved } from '../PostSaved';
+import { shareClip } from '../use-share-clip';
 
 const clip: Attempt = {
   id: '1',
@@ -214,39 +210,27 @@ describe('a private video on the Instagram screen', () => {
 });
 
 describe('Share to Instagram on a private video', () => {
-  const press = () => act(async () => fireEvent.click(screen.getByRole('button', { name: 'Share to Instagram' })));
+  const share = (attempt: Attempt, isWanted = true) => shareClip(phone.archive as Archive, attempt, () => isWanted);
 
-  it.each(['send', 'try'] as const)('is there for a %s, and for one who may not post on Boardsesh', async (outcome) => {
-    phone.canPost = false;
-    render(<AttemptToInstagram attempt={{ ...clip, outcome }} />);
-    await press();
+  it.each(['send', 'try'] as const)('opens a %s', async (outcome) => {
+    await share({ ...clip, outcome });
     expect(videoDraft(phone.pushed[0].params.id)).toMatchObject({ instagram: { attempt: { outcome } } });
   });
 
-  it('gets one from their own storage first, and says so when that fails', async () => {
+  it('gets one from their own storage first, and opens nothing when that fails', async () => {
     download.mockRejectedValueOnce(new Error('offline'));
-    render(<AttemptToInstagram attempt={{ ...clip, local: false, cloud: true }} />);
-    await press();
-    expect(document.body.textContent).toContain('Couldn’t open this video. Check your connection and try again.');
+    await expect(share({ ...clip, local: false, cloud: true })).rejects.toThrow('offline');
     expect(phone.pushed).toEqual([]);
-    await press();
-    expect(phone.pushed).toHaveLength(1);
   });
 
-  it('does not open for an account that signed out meanwhile', async () => {
-    render(<AttemptToInstagram attempt={clip} />);
+  it('does not open for an account that signed out meanwhile, or once they left', async () => {
+    await share(clip, false);
     download.mockImplementationOnce(async () => {
       phone.archive = makeArchive('robin');
       return 'private.mp4';
     });
-    await press();
+    await share(clip);
     expect(phone.pushed).toEqual([]);
-  });
-
-  it('is not there in a build that can’t draw on a video', () => {
-    phone.canDraw = false;
-    render(<AttemptToInstagram attempt={clip} />);
-    expect(screen.queryByRole('button')).toBeNull();
   });
 });
 

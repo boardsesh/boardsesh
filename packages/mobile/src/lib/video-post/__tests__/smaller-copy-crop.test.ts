@@ -46,6 +46,11 @@ describe('a cropped video', () => {
     expect(cut.mock.lastCall?.[0]).toMatchObject({ sourceUri: 'picked.mov', frame: FRAME, maxBytes: COPY_MAX_BYTES });
   });
 
+  it('may be larger over Wi-Fi', async () => {
+    await make({ isMetered: false, bytes: 40_000_000 });
+    expect(cut.mock.lastCall?.[0]).toMatchObject({ frame: FRAME, maxBytes: 80_000_000 });
+  });
+
   it('goes up cropped, also when that file is larger than the one they picked', async () => {
     cut.mockResolvedValue({ ...CROPPED, bytes: 44_000_000 });
     expect(await make()).toMatchObject({ uri: 'crop.mp4', isCut: true });

@@ -1,9 +1,8 @@
-import type { CropTools, Drawing } from '@boardsesh/video-edit';
+import type { Drawing } from '@boardsesh/video-edit';
 import {
   cutVideo,
   isVideoEditAvailable,
   isVideoOpeningAvailable,
-  isVideoZoomAvailable,
   type VideoCutOptions,
   type VideoCutRequest,
   type VideoCutResult,
@@ -21,11 +20,8 @@ export const canDrawOnVideo = (): boolean => isVideoEditAvailable();
  */
 export const canOpenVideo = (): boolean => isVideoOpeningAvailable();
 
-/**
- * Whether it can crop, and zoom in while it does. The first builds with the exporter can only crop: there the
- * video moves in its frame and stays as large as it takes to fill it.
- */
-export const cropTools = (): CropTools => ({ canCrop: isVideoEditAvailable(), canZoom: isVideoZoomAvailable() });
+/** Whether it can crop. Only what a video may look like still asks (`shapeProblem`). */
+export const cropTools = () => ({ canCrop: isVideoEditAvailable() });
 
 /** The kept part of a clip with everything on it. The caller deletes it. */
 export const cutWithDrawing = (

@@ -15,6 +15,7 @@ vi.mock('react-native', () => ({
   AccessibilityInfo: { announceForAccessibility: () => {} },
   View: ({ children }: Container) => <div>{children}</div>,
   ScrollView: ({ children }: Container) => <div>{children}</div>,
+  useWindowDimensions: () => ({ fontScale: 1 }),
   StyleSheet: { create: (styles: unknown) => styles },
   // The colours are read while the files load, and those of iOS need more of React Native.
   Platform: { OS: 'android', Version: 36, select: (options: { default?: unknown }) => options.default },

@@ -25,7 +25,7 @@ export type LogVideos = {
   privateCount: number;
   /**
    * There is a saved attempt on this log that is left out here: its post is on another log, or nobody can say yet
-   * where it is. My attempts has it.
+   * where it is. Your videos has it.
    */
   hasUncounted: boolean;
   /** Who can watch the posted ones, for their own climber. Null when nobody said, or when their logs differ. */

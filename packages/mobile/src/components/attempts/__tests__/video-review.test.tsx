@@ -22,7 +22,10 @@ const { maps, pick, stop, show, success } = vi.hoisted(() => {
     },
   };
 });
-vi.mock('../../../lib/attempts/use-ending-scan', () => ({ useEndingScan: () => undefined }));
+vi.mock('../../../lib/attempts/use-ending-scan', () => ({
+  canCheckEndings: () => false,
+  useEndingScan: () => undefined,
+}));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../open-intake', () => ({ openIntake: () => {}, hadNoPicker: () => false, hadNoRoom: async () => false }));
 vi.mock('../use-import-gate', () => {
@@ -155,13 +158,13 @@ describe('private video review', () => {
     await waitFor(() => expect(result.current.ordered).toHaveLength(2));
     expect(result.current.count).toBe(0);
     const row = (id: string) => result.current.ordered.find(({ clip }) => clip.id === id)!;
-    act(() => result.current.flip(row('a')));
+    act(() => result.current.flip(row('a'), 'try'));
     const lit = { ...project, tickUuid: null };
     await waitFor(() => expect(result.current.count).toBe(1));
     expect(database.updateReview).toHaveBeenLastCalledWith(['a'], { project: lit, outcome: 'try' });
-    act(() => result.current.flip(row('a')));
+    act(() => result.current.flip(row('a'), 'send'));
     await waitFor(() => expect(row('a').outcome).toBe('send'));
-    act(() => result.current.flip(row('b')));
+    act(() => result.current.flip(row('b'), 'try'));
     await waitFor(() => expect(row('b').outcome).toBe('try'));
     // A result without a climb is no destination yet.
     expect(result.current.count).toBe(1);
@@ -174,7 +177,10 @@ describe('private video review', () => {
     const { result } = start();
     await waitFor(() => expect(result.current.count).toBe(3));
     const outcomes = () => result.current.clips.map(({ outcome }) => outcome);
-    const tap = (id: string) => result.current.flip(result.current.ordered.find(({ clip }) => clip.id === id)!);
+    const tap = (id: string) => {
+      const row = result.current.ordered.find(({ clip }) => clip.id === id)!;
+      result.current.flip(row, row.outcome === 'try' ? 'send' : 'try');
+    };
     database.updateReview.mockReturnValue(new Promise(() => {}));
     act(() => ['a', 'b', 'c'].forEach(tap));
     expect(outcomes()).toEqual(['send', 'send', 'send']);
@@ -403,7 +409,7 @@ describe('private video review', () => {
     await waitFor(() => expect(result.current.loaded).toBe(true));
     let written: () => void = () => {};
     database.updateReview.mockReturnValueOnce(new Promise<void>((done) => (written = done)));
-    act(() => result.current.flip(result.current.ordered[0]));
+    act(() => result.current.flip(result.current.ordered[0], 'try'));
     now([first, second, third], job());
     rerender(true);
     await waitFor(() => expect(result.current.clips).toHaveLength(3));

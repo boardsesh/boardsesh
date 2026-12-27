@@ -14,22 +14,6 @@ export function attemptDate(timestamp: number, locale: string) {
   }).format(timestamp);
 }
 
-export type AttemptFilters = { angle?: number; day?: Date; onlySends?: boolean; thisLog?: boolean };
-
-export function filterProject(project: AttemptProject, { day, angle, onlySends, thisLog }: AttemptFilters) {
-  // The next local midnight can be 23 or 25 hours away.
-  const midnight = (days: number) => day && new Date(day.getFullYear(), day.getMonth(), day.getDate() + days).getTime();
-  return {
-    boardName: project.boardName,
-    climbUuid: project.climbUuid,
-    tickUuid: thisLog ? (project.tickUuid ?? undefined) : undefined,
-    from: midnight(0),
-    until: midnight(1),
-    angle,
-    onlySends,
-  };
-}
-
 /** A queued offline log has its final UUID. A still-optimistic row does not. */
 export function attachableLogs(
   project: AttemptProject,
@@ -57,29 +41,17 @@ export function toggleSelection(selected: Attempt[], attempt: Attempt) {
     : [...selected, attempt];
 }
 
-export function selectionAfterMark(
-  selected: Attempt[],
-  id: string,
-  outcome: Attempt['outcome'],
-  filters: AttemptFilters,
-) {
-  if (filters.onlySends && outcome === 'try') {
-    return selected.filter((clip) => clip.id !== id);
-  }
-  return selected.map((clip) => (clip.id === id ? { ...clip, outcome } : clip));
-}
-
 /** What is ticked, after they were somewhere else: the way each is stored now, without the ones that are gone. */
 export function selectionNow(
   selected: readonly Attempt[],
   asked: readonly string[],
   found: readonly Attempt[],
-  { onlySends }: AttemptFilters,
+  isListed: (clip: Attempt) => boolean,
 ) {
   const byId = new Map(found.map((clip) => [clip.id, clip]));
   return selected.flatMap((clip) => {
     const now = asked.includes(clip.id) ? byId.get(clip.id) : clip;
-    return now && !(onlySends && now.outcome === 'try') ? [now] : [];
+    return now && isListed(now) ? [now] : [];
   });
 }
 

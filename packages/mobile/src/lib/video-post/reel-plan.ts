@@ -1,4 +1,5 @@
 import { cardOf, drawnLength, toPostInput, trimLength, type VideoEdit } from '@boardsesh/video-edit';
+import { COPY_MAX_BYTES } from './smaller-copy';
 
 /** Meta's limits for a video that another app hands to Reels. */
 const SHORTEST_REEL_MS = 3_000;
@@ -7,8 +8,6 @@ const SHORT_BY_A_FRAME_MS = 50;
 const LONGEST_REEL_MS = 60_000;
 export const isTooLongForReels = (ms: number): boolean => ms > LONGEST_REEL_MS;
 export const isTooShortForReels = (ms: number): boolean => ms < SHORTEST_REEL_MS - SHORT_BY_A_FRAME_MS;
-/** On iPhone the whole file goes through the clipboard, and Meta asks for less than this. */
-const IPHONE_LARGEST_BYTES = 50 * 1024 * 1024;
 
 export type ReelPlan = {
   /** Make a copy of just the part that was kept. */
@@ -44,7 +43,8 @@ export function reelPlan(
 ): ReelPlan {
   const { trimEndMs, muted } = toPostInput(edit, clipMs);
   const isTrimmed = trimEndMs !== null;
-  const cut = canCut && (isDrawn || isTrimmed || muted || (isIphone && bytes >= IPHONE_LARGEST_BYTES));
+  // On an iPhone the whole file goes through the clipboard, which has no room for a larger one.
+  const cut = canCut && (isDrawn || isTrimmed || muted || (isIphone && bytes > COPY_MAX_BYTES));
   const keptMs = isDrawn ? drawnLength(edit) : trimLength(edit);
   const sentMs = cut ? keptMs : clipMs;
   const fit = () => {

@@ -60,6 +60,8 @@ export type TopBarActionLookInput = {
 export type TopBarActionColors = {
   label: ColorValue;
   primary: ColorValue;
+  /** Behind `onPrimary`, where we draw the shape. A native header keeps the tint UIKit gives its own items. */
+  primaryFill?: ColorValue;
   onPrimary: ColorValue;
   error: ColorValue;
 };
@@ -88,6 +90,7 @@ export function resolveTopBarActionLook(
   { kind, icon, prominent = false, destructive = false, disabled = false, surface }: TopBarActionLookInput,
 ): TopBarActionLook {
   const accent = destructive ? colors.error : colors.primary;
+  const brandFill = colors.primaryFill ?? colors.primary;
   const opacity = disabled ? spec.disabledOpacity : 1;
   const drawsShapes = surface !== 'nativeHeader';
   // No red ✓: a destructive commit is the word in the error colour.
@@ -95,7 +98,7 @@ export function resolveTopBarActionLook(
     return {
       glyph: icon ?? 'confirm',
       filled: true,
-      fillColor: accent,
+      fillColor: brandFill,
       labelColor: colors.onPrimary,
       fontWeight: undefined,
       opacity,
@@ -121,7 +124,7 @@ export function resolveTopBarActionLook(
   return {
     glyph: undefined,
     filled,
-    fillColor: filled ? accent : undefined,
+    fillColor: filled ? brandFill : undefined,
     labelColor,
     fontWeight: emphasised ? spec.prominentFontWeight : undefined,
     opacity,

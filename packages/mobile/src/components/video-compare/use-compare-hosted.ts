@@ -17,7 +17,7 @@ export type HostedToCompare = {
   height: number;
   /** Whose it is. `try` for one of their own. */
   other: ComparedWith;
-  /** When launched from My attempts the video already has a home. The player resolves its ID later. */
+  /** When launched from Your videos the video already has a home. The player resolves its ID later. */
   borrowed?: PickedVideo & { attempt: NonNullable<PickedVideo['attempt']> };
 };
 

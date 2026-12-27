@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fixture, project, testCatalog } from './fixtures';
-import { readClip } from '../types';
+import { isNameless } from '../catalog';
+import { readClip, type Attempt, type AttemptQuery } from '../types';
 
 describe('Private video index', () => {
   it('survives re-opening and rejects another owner and future schemas without resetting', async () => {
@@ -15,6 +16,44 @@ describe('Private video index', () => {
     db.exec('PRAGMA user_version=2');
     await expect(catalog.initialize('owner')).rejects.toThrow();
     expect(await catalog.list(project)).toEqual([{ ...clip, local: true, cloud: false }]);
+    db.close();
+  });
+  it('keeps every video of a library from before the names, and puts a found name beside its video', async () => {
+    const { db, catalog } = await testCatalog();
+    db.exec('DROP INDEX nameless; DROP TABLE climb_names');
+    const save = (over: Partial<Attempt>, state = 'ready') => {
+      const clip = fixture(over);
+      db.prepare('INSERT INTO clips(id,payload,revision,state) VALUES(?,?,1,?)').run(
+        clip.id,
+        JSON.stringify(clip),
+        state,
+      );
+      return clip.id;
+    };
+    const ids = [save({ climbName: 'Unknown Climb' }), save({ climbName: '' }), save({ climbName: 'My own name' })];
+    const kept = db.prepare('SELECT payload,revision FROM clips ORDER BY rowid').all();
+    await catalog.initialize('owner');
+    const namesOf = async () => {
+      const clips = await catalog.byIds(ids);
+      return ids.map((id) => clips.find((clip) => clip.id === id)?.climbName);
+    };
+    expect(await namesOf()).toEqual(['Unknown Climb', '', 'My own name']);
+    db.prepare("INSERT INTO climb_names VALUES('kilter','climb','The ridge')").run();
+    expect(await namesOf()).toEqual(['The ridge', 'The ridge', 'My own name']);
+    expect((await catalog.list(project)).map(({ climbName }) => climbName).sort()).toEqual([
+      'My own name',
+      'The ridge',
+      'The ridge',
+    ]);
+    expect(await catalog.usage()).toMatchObject([{ climbName: 'My own name', count: 3 }]);
+    // The videos themselves are as they were, so nothing goes out to personal storage.
+    expect(db.prepare('SELECT payload,revision FROM clips ORDER BY rowid').all()).toEqual(kept);
+    db.close();
+  });
+  it('finds the few videos without a name by their index', async () => {
+    const { db } = await testCatalog();
+    const plan = db.prepare(`EXPLAIN QUERY PLAN SELECT id FROM clips WHERE ${isNameless('payload')}`).all();
+    expect(JSON.stringify(plan)).toContain('USING INDEX nameless');
     db.close();
   });
   it('keeps ten physical tries per offline tick, across dates and orientations', async () => {
@@ -33,11 +72,32 @@ describe('Private video index', () => {
     }
     const scope = { boardName: project.boardName, climbUuid: project.climbUuid, tickUuid: 'queued-tick' };
     expect(await catalog.list(scope)).toHaveLength(10);
-    expect(await catalog.list({ ...scope, angle: 40, from: before + 3, until: before + 5 })).toHaveLength(2);
-    expect((await catalog.list({ ...scope, onlySends: true }))[0]).toMatchObject({ attemptNumber: 10, isMirror: true });
-    expect(await catalog.angles(scope)).toEqual([35, 40]);
+    expect(await catalog.list({ ...scope, angle: 40, until: before + 5 })).toHaveLength(5);
+    expect(await catalog.list({ ...scope, outcome: 'send' })).toMatchObject([{ attemptNumber: 10, isMirror: true }]);
+    expect(await catalog.list({ ...scope, outcome: 'try' })).toHaveLength(9);
+    expect(await catalog.extent(scope)).toEqual({ count: 10, angles: [35, 40] });
     expect(await catalog.usage()).toMatchObject([{ count: 10, localBytes: 150000000, cloudBytes: 0, sends: 1 }]);
     expect(await catalog.list({ ...scope, boardName: 'tension' })).toHaveLength(0);
+    db.close();
+  });
+  it('lists the videos of every climb together, and only the posted ones when asked', async () => {
+    const { db, catalog } = await testCatalog();
+    const save = async (recordedAt: number, more: Partial<Attempt>) => {
+      const clip = fixture({ recordedAt, ...more });
+      await catalog.stage(clip);
+      await catalog.setState(clip.id, 'ready');
+      return clip.id;
+    };
+    const oldest = await save(1, { climbUuid: 'one', outcome: 'send', postId: 'post' });
+    const middle = await save(2, { climbUuid: 'two', angle: 45 });
+    const newest = await save(3, { boardName: 'tension', climbUuid: 'three' });
+    const ids = async (query: AttemptQuery) => (await catalog.list(query)).map(({ id }) => id);
+    expect(await ids({})).toEqual([newest, middle, oldest]);
+    expect(await ids({ limit: 1, offset: 1 })).toEqual([middle]);
+    expect(await ids({ hasPost: true })).toEqual([oldest]);
+    expect(await ids({ hasPost: true, angle: 45 })).toEqual([]);
+    expect(await catalog.extent({})).toEqual({ count: 3, angles: [40, 45] });
+    expect(await catalog.extent({ boardName: 'tension', climbUuid: 'nothing' })).toEqual({ count: 0, angles: [] });
     db.close();
   });
   it('rejects invalid association and media data and drops opaque paths', () => {

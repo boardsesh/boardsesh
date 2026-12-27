@@ -125,7 +125,6 @@ type HarnessProps = {
   tries?: number | null;
   clipMs?: number;
 };
-const NO_ZOOM = { canCrop: true, canZoom: false };
 
 const playhead = {
   get value() {
@@ -145,7 +144,7 @@ function Harness({
   clipMs = CLIP_MS,
 }: HarnessProps) {
   // The page that opens it does the same: a video of another shape fills the frame from the start.
-  const opened = withCropFor(defaultEdit(clipMs), { width: 1_000 * aspect, height: 1_000 }, NO_ZOOM);
+  const opened = withCropFor(defaultEdit(clipMs), { width: 1_000 * aspect, height: 1_000 });
   editor = useVideoEdit(clipMs, look, first, opened);
   const toggle = () => void (phone.toggled += 1);
   return (

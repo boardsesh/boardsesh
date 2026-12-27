@@ -71,11 +71,14 @@ export type MoreNavRow = {
   badge?: string;
   /**
    * The setting's current value, e.g. the grade format behind a "Grades" row.
-   * iOS, web and the RN fallback draw it trailing, in the secondary label colour,
-   * just before the chevron; Android draws it as the M3 supporting text under
-   * the label.
+   * Drawn trailing, in the secondary label colour, just before the chevron.
    */
   value?: string;
+  /**
+   * Android only: `'below'` puts the value under the label, for text of any
+   * length (a gym's or setter's name) that would squeeze the label. Default `'trailing'`.
+   */
+  valuePlacement?: 'trailing' | 'below';
   /**
    * The row leaves the app (a browser page, the store, a mail draft). The chevron
    * becomes an outward arrow (`arrow.up.right` on iOS, the `open-external`

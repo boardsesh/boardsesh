@@ -3,37 +3,36 @@ import { StyleSheet, View } from 'react-native';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import type { LibraryExtent } from '../../lib/attempts/types';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
+import { ActivityIndicator } from '../ActivityIndicator';
+import { AppMenu } from '../AppMenu';
 import { Button } from '../Button';
 import { EmptyState } from '../EmptyState';
-import { CapsuleRow } from '../filter-capsules/CapsuleRow';
-import type { Capsule } from '../filter-capsules/CapsuleRow.types';
 import { InsetGroupedCell, type InsetGroupedCellPosition } from '../InsetGroupedCell';
 import { SectionHeader } from '../SectionHeader';
 import { Text } from '../Text';
-import type { CompareMenuAction } from '../video-compare/CompareTopBar';
-import { usePageTop } from '../video-post/use-page-top';
-import { ClimbGrade } from './ClimbGrade';
-import { SortRow, type SortRowProps } from './SortRow';
-import { VideoRow, type VideoRowProps } from './VideoRow';
+import { TextAction } from '../TextAction';
 import {
-  isAnswered,
-  selectedVideos,
-  VIDEO_FILTERS,
-  type SortedVideo,
-  type VideoClimb,
-  type VideoDay,
-  type VideoFilter,
-  type VideoToSort,
-} from './your-video';
-import { YourVideosBar } from './YourVideosBar';
+  EVERYTHING,
+  filterChoices,
+  filterLabel,
+  isFiltered,
+  isFilterShown,
+  type LibraryFilter,
+} from './library-filter';
+import { PostedElsewhereRow, type PostedElsewhere } from './PostedElsewhereRow';
+import { ToSortRow } from './ToSortRow';
+import { VideoRow, type VideoRowProps } from './VideoRow';
+import type { SortedVideo, VideoDay } from './your-video';
+import { YourVideosBar, type YourVideosBarProps } from './YourVideosBar';
+import { LibraryGround } from './YourVideosFrame';
 
 type Line =
   | { kind: 'title'; key: string; title: string }
-  | { kind: 'sort'; key: string; video: VideoToSort; position: InsetGroupedCellPosition }
-  | { kind: 'filters'; key: string }
-  | { kind: 'video'; key: string; video: SortedVideo; position: InsetGroupedCellPosition };
+  | { kind: 'video'; key: string; video: SortedVideo; position: InsetGroupedCellPosition }
+  | { kind: 'posted'; key: string; posted: PostedElsewhere; position: InsetGroupedCellPosition };
 
 const positionOf = (index: number, count: number): InsetGroupedCellPosition => {
   if (count === 1) {
@@ -47,157 +46,187 @@ const positionOf = (index: number, count: number): InsetGroupedCellPosition => {
 const keyOf = ({ key }: Line) => key;
 const kindOf = ({ kind }: Line) => kind;
 
-export type YourVideosViewProps = Pick<SortRowProps, 'onOpen' | 'onPickClimb' | 'onConfirmClimb' | 'onAnswer'> &
-  Pick<VideoRowProps, 'menuOf' | 'onSelect' | 'onLog'> & {
+export type YourVideosViewProps = Pick<VideoRowProps, 'stillOf' | 'gradeOf' | 'onOpen' | 'onSelect'> &
+  Omit<YourVideosBarProps, 'canSelect'> & {
     /** The page of one climb. Null for every video there is. */
-    climb: VideoClimb | null;
-    toSort: readonly VideoToSort[];
+    climb: { name: string; grade: ReactElement | null } | null;
+    /** Videos without a climb or a result yet. */
+    toSort: number;
+    onSort: () => void;
     days: readonly VideoDay[];
-    filter: VideoFilter;
-    onFilter: (filter: VideoFilter) => void;
-    /** Videos that still come in, or that have to be found on this phone. Above everything, and scrolls along. */
-    notices?: ReactNode;
-    /** Null while nothing is being selected. */
-    selected: readonly string[] | null;
-    /** What ⋯ has for all of the selected ones. */
-    selectionMenu: CompareMenuAction[];
-    /** The picture of a video. It fills what it is put in. */
-    stillOf: (id: string) => ReactElement;
-    onFilm: () => void;
+    /** Up on Boardsesh and not on this phone. Under everything that is. */
+    postedElsewhere: readonly PostedElsewhere[];
+    onOpenPosted: (posted: PostedElsewhere) => void;
+    extent: LibraryExtent;
+    filter: LibraryFilter;
+    /** They came from one of their logs, so it can be only the videos of that one. */
+    hasLog: boolean;
+    /** The climb has videos, on whichever log. */
+    isAnyOnClimb: boolean;
+    onFilter: (filter: LibraryFilter) => void;
+    /** What is selected, or null while nothing is being selected. */
+    selected: ReadonlySet<string> | null;
+    /** `loading`: there is more to come. */
+    rest: 'loading' | 'failed' | 'all';
+    onEndReached: () => void;
+    onRetry: () => void;
     onImport: () => void;
-    onClose: () => void;
-    onStartSelecting: () => void;
-    onStopSelecting: () => void;
-    onUndo: () => void;
-    onSave: () => void;
-    onPost: () => void;
+    /** What went wrong, what came of something, or how far it is. Between the bar and the list. */
+    messages?: ReactNode;
   };
 
-/** Your videos: what still needs an answer on top, and everything else by day under it. */
+/** Every video a climber saved, by day. What to do with them is in the bar. */
 export function YourVideosView(props: YourVideosViewProps) {
-  const { climb, toSort, days, filter, onFilter, notices, selected, selectionMenu, stillOf, menuOf } = props;
-  const { onOpen, onPickClimb, onConfirmClimb, onAnswer, onSelect, onLog, onFilm, onImport } = props;
+  const { climb, toSort, onSort, days, postedElsewhere, onOpenPosted, extent, filter, hasLog, onFilter } = props;
+  const { isAnyOnClimb } = props;
+  const { selected, rest, onEndReached, onRetry, onImport, messages, stillOf, gradeOf, onOpen, onSelect } = props;
   const { t } = useTranslation('video');
-  const { surfaces, systemColors } = useTheme();
+  const { t: common } = useTranslation('common');
+  const { systemColors } = useTheme();
   const { bottom } = useSafeAreaInsets();
-  const paddingTop = usePageTop();
-  const isSelecting = selected !== null;
   const hasClimb = climb === null;
-  const isEmpty = toSort.length === 0 && days.length === 0;
 
   const lines = useMemo<Line[]>(() => {
-    const sorting: Line[] =
-      isSelecting || toSort.length === 0
-        ? []
-        : [
-            { kind: 'title', key: 'to-sort', title: t('yours.toSort', { number: toSort.length }) },
-            ...toSort.map((video, index): Line => {
-              return { kind: 'sort', key: video.id, video, position: positionOf(index, toSort.length) };
-            }),
-          ];
-    const filters: Line[] = hasClimb && !isSelecting ? [{ kind: 'filters', key: 'filters' }] : [];
-    const sorted = days.flatMap(({ key, title, videos }): Line[] => [
+    const ofDays = days.flatMap(({ key, title, videos }): Line[] => [
       { kind: 'title', key, title },
       ...videos.map((video, index): Line => {
         return { kind: 'video', key: video.id, video, position: positionOf(index, videos.length) };
       }),
     ]);
-    return isEmpty ? [] : [...sorting, ...filters, ...sorted];
-  }, [t, toSort, days, hasClimb, isSelecting, isEmpty]);
-
-  const capsules = useMemo<Capsule[]>(() => {
-    const names = {
-      all: t('yours.all'),
-      sends: t('yours.sends'),
-      attempts: t('yours.attempts'),
-      posted: t('attempts.shared'),
-    };
-    return VIDEO_FILTERS.map((key) => {
-      return { kind: 'toggle', key, label: names[key], active: filter === key, onPress: () => onFilter(key) };
+    const elsewhere = postedElsewhere.map((posted, index): Line => {
+      const position = positionOf(index, postedElsewhere.length);
+      return { kind: 'posted', key: `posted-${posted.video.id}`, posted, position };
     });
-  }, [t, filter, onFilter]);
+    const heading: Line[] =
+      elsewhere.length > 0 ? [{ kind: 'title', key: 'posted-elsewhere', title: t('attempts.notHere') }] : [];
+    return [...ofDays, ...heading, ...elsewhere];
+  }, [t, days, postedElsewhere]);
 
   const renderLine = useCallback<ListRenderItem<Line>>(
     ({ item }) => {
       switch (item.kind) {
         case 'title':
           return <SectionHeader title={item.title} />;
-        case 'filters':
-          return (
-            <View style={styles.filters}>
-              <CapsuleRow capsules={capsules} />
-            </View>
-          );
-        case 'sort':
-          return (
-            <InsetGroupedCell position={item.position}>
-              <SortRow
-                video={item.video}
-                still={stillOf(item.key)}
-                onOpen={onOpen}
-                onPickClimb={onPickClimb}
-                onConfirmClimb={onConfirmClimb}
-                onAnswer={onAnswer}
-              />
-            </InsetGroupedCell>
-          );
         case 'video':
           return (
             <InsetGroupedCell position={item.position}>
               <VideoRow
                 video={item.video}
                 hasClimb={hasClimb}
-                still={stillOf(item.key)}
-                isSelected={selected === null ? null : selected.includes(item.key)}
-                menuOf={menuOf}
+                isSelected={selected?.has(item.key) ?? null}
+                stillOf={stillOf}
+                gradeOf={gradeOf}
                 onOpen={onOpen}
                 onSelect={onSelect}
-                onLog={onLog}
               />
+            </InsetGroupedCell>
+          );
+        case 'posted':
+          return (
+            <InsetGroupedCell position={item.position}>
+              <PostedElsewhereRow posted={item.posted} onOpen={onOpenPosted} />
             </InsetGroupedCell>
           );
       }
     },
-    [capsules, stillOf, hasClimb, selected, menuOf, onOpen, onPickClimb, onConfirmClimb, onAnswer, onSelect, onLog],
+    [hasClimb, selected, stillOf, gradeOf, onOpen, onSelect, onOpenPosted],
   );
 
-  const chosen = selected === null ? null : selectedVideos(days, selected);
-  const whyNot =
-    chosen &&
-    [
-      chosen.attempts > 0 && t('yours.staysPrivate', { count: chosen.attempts }),
-      chosen.posted > 0 && t('yours.isPosted', { count: chosen.posted }),
-    ]
-      .filter(Boolean)
-      .join(' · ');
-  const add = [
-    { label: t('attempts.import'), systemIcon: 'photo.on.rectangle', onSelect: onImport },
-    { label: t('yours.film'), systemIcon: 'video', onSelect: onFilm },
-  ];
+  const choices = useMemo(
+    () => (isFilterShown(extent, filter, hasLog) ? filterChoices(t, filter, extent.angles, hasLog) : []),
+    [t, extent, filter, hasLog],
+  );
+  const isEmpty = lines.length === 0;
+  const isAnyPosted = useMemo(
+    () => postedElsewhere.length > 0 || days.some(({ videos }) => videos.some(({ state }) => state === 'posted')),
+    [days, postedElsewhere],
+  );
+  const head = (
+    <View style={styles.head}>
+      {climb ? (
+        <View style={styles.climb} accessible accessibilityRole="header">
+          <Text variant="title2" emphasized style={styles.name}>
+            {climb.name}
+          </Text>
+          {climb.grade}
+        </View>
+      ) : null}
+      {toSort > 0 ? <ToSortRow count={toSort} onOpen={selected || props.isBusy ? null : onSort} /> : null}
+      {choices.length > 0 ? (
+        <View style={styles.filter}>
+          <AppMenu
+            label={filterLabel(t, filter)}
+            textAppearance="plain"
+            labelColor={isFiltered(filter) || filter.isThisLog ? systemColors.accent : systemColors.label}
+            actions={choices}
+            onSelectIndex={(index) => choices[index] && onFilter(choices[index].next)}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+  const foot = () => {
+    if (rest === 'loading') {
+      return <ActivityIndicator accessibilityLabel={common('actions.loading')} style={styles.foot} />;
+    }
+    if (rest === 'failed') {
+      return (
+        <View style={styles.foot}>
+          <Button title={common('actions.retry')} variant="tonal" onPress={onRetry} />
+        </View>
+      );
+    }
+    return isEmpty ? null : (
+      <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.foot}>
+        {isAnyPosted ? t('attempts.private') : t('yours.private')}
+      </Text>
+    );
+  };
+  const empty = () => {
+    if (rest !== 'all') {
+      return null;
+    }
+    if (isFiltered(filter)) {
+      return (
+        <EmptyState
+          size="section"
+          title={t('yours.filterNone')}
+          actions={<Button title={t('yours.filterReset')} variant="tonal" onPress={() => onFilter(EVERYTHING)} />}
+        />
+      );
+    }
+    return toSort > 0 ? null : (
+      <EmptyState
+        size="section"
+        icon="video"
+        title={filter.isThisLog ? t('yours.emptyLog') : t('yours.empty')}
+        body={t('yours.emptyBody')}
+        actions={
+          <>
+            <Button title={t('attempts.import')} onPress={onImport} disabled={props.isBusy} />
+            {filter.isThisLog && isAnyOnClimb ? (
+              <View style={styles.wholeClimb}>
+                <TextAction label={t('yours.wholeClimb')} onPress={() => onFilter(EVERYTHING)} />
+              </View>
+            ) : null}
+          </>
+        }
+      />
+    );
+  };
   return (
-    <View style={[styles.page, { paddingTop, backgroundColor: surfaces.grouped.page }]}>
+    <LibraryGround>
       <YourVideosBar
-        answered={toSort.filter(isAnswered).length}
-        selection={chosen && { ...chosen, menu: selectionMenu }}
-        add={add}
-        hasVideos={days.length > 0}
+        selection={props.selection}
+        add={props.add}
+        canSelect={days.length > 0}
+        isBusy={props.isBusy}
         onClose={props.onClose}
-        onSelect={props.onStartSelecting}
+        onStartSelecting={props.onStartSelecting}
         onStopSelecting={props.onStopSelecting}
-        onUndo={props.onUndo}
-        onSave={props.onSave}
         onPost={props.onPost}
       />
-      {whyNot ? (
-        <Text
-          variant="footnote"
-          color={systemColors.secondaryLabel}
-          style={styles.why}
-          accessibilityLiveRegion="polite"
-        >
-          {whyNot}
-        </Text>
-      ) : null}
+      {messages}
       <FlashList
         data={lines}
         renderItem={renderLine}
@@ -205,43 +234,27 @@ export function YourVideosView(props: YourVideosViewProps) {
         getItemType={kindOf}
         extraData={renderLine}
         contentContainerStyle={{ paddingBottom: bottom + spacing[6] }}
-        ListHeaderComponent={
-          isSelecting || isEmpty ? null : (
-            <View style={styles.head}>
-              {climb ? (
-                <View style={styles.climb} accessible accessibilityRole="header">
-                  <Text variant="title2" emphasized style={styles.name}>
-                    {climb.name}
-                  </Text>
-                  <ClimbGrade climb={climb} variant="title2" />
-                </View>
-              ) : null}
-              <Text variant="footnote" color={systemColors.secondaryLabel}>
-                {t('attempts.private')}
-              </Text>
-              {notices}
-            </View>
-          )
-        }
-        ListEmptyComponent={
-          <EmptyState
-            size="section"
-            icon="video"
-            title={t('yours.empty')}
-            body={t('yours.emptyBody')}
-            actions={<Button title={t('attempts.import')} onPress={onImport} />}
-          />
-        }
+        onEndReached={onEndReached}
+        onEndReachedThreshold={0.5}
+        ListHeaderComponent={head}
+        ListEmptyComponent={empty()}
+        ListFooterComponent={foot()}
       />
-    </View>
+    </LibraryGround>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1 },
-  head: { paddingHorizontal: spacing[4], paddingTop: spacing[3], gap: spacing[3] },
-  climb: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing[2] },
+  head: { paddingTop: spacing[3], gap: spacing[3] },
+  climb: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    columnGap: spacing[2],
+    paddingHorizontal: spacing[4],
+  },
   name: { flexShrink: 1 },
-  filters: { paddingTop: spacing[5] },
-  why: { paddingHorizontal: spacing[4], paddingVertical: spacing[2], textAlign: 'center' },
+  filter: { flexDirection: 'row', paddingHorizontal: spacing[4] },
+  /** Clear of the button above it, whose target it would reach into. */
+  wholeClimb: { paddingTop: spacing[4] },
+  foot: { alignItems: 'center', paddingHorizontal: spacing[4], paddingTop: spacing[4], textAlign: 'center' },
 });

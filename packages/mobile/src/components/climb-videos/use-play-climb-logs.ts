@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { currentArchive } from '../../lib/attempts/use-archive';
 import { hapticSelection } from '../../lib/haptics';
 import { openAttempts } from '../attempts/open-attempts';
@@ -6,9 +6,11 @@ import { logOnClimb, type LoggedClimb } from '../attempts/log-project';
 import { openOwnVideos } from '../video-player/open-video';
 import { climbVideos, type ClimbVideoList } from './climb-video-list';
 import type { PlayOwnLog } from './open-log-videos';
-import type { VideosByLog } from './use-log-videos';
+import { useVideosByLog, type VideosByLog } from './use-log-videos';
 
 type OwnLog = { uuid: string; angle: number; is_mirror: boolean };
+/** A player that waits for what the server says is posted on its climb. */
+type Waiting = { boardName: string; uuid: string; list: ClimbVideoList };
 
 type ClimbLogsToPlay = {
   climb: LoggedClimb;
@@ -21,14 +23,19 @@ type ClimbLogsToPlay = {
 /** For the climb's own drawer: a tap on one of their logs plays all of their videos of that climb, and no other. */
 export function usePlayClimbLogs({ climb, logs, source, leaveClimb }: ClimbLogsToPlay): PlayOwnLog {
   const { boardName, layoutId, uuid, name } = climb;
-  const open = useRef<{ boardName: string; uuid: string; list: ClimbVideoList } | null>(null);
+  const [open, setOpen] = useState<Waiting | null>(null);
+  const isShown = open !== null && open.uuid === uuid && open.boardName === boardName;
+  // The thread of a log lets go of its climb before the player is up. Then the answer is asked for here.
+  const kept = useVideosByLog(open?.boardName ?? '', open?.uuid ?? '', open !== null && !isShown);
+  const answer = isShown ? source : kept;
   useEffect(() => {
-    // The drawer stays under the player, and the answer about posted videos can come after the tap.
-    const { current } = open;
-    if (current?.uuid === uuid && current.boardName === boardName) {
-      current.list.hear(source);
+    // The drawer stays under the player, and the answer about posted videos can come after the tap. The list takes
+    // only the first.
+    if (open && !answer.isComing) {
+      open.list.hear(answer);
+      setOpen(null);
     }
-  }, [boardName, uuid, source]);
+  }, [open, answer]);
   return useCallback(
     (logUuid, videos) => {
       hapticSelection();
@@ -50,8 +57,9 @@ export function usePlayClimbLogs({ climb, logs, source, leaveClimb }: ClimbLogsT
         videos,
         seeAttempts,
       });
-      open.current = { boardName, uuid, list: own };
-      openOwnVideos({ own, leaveClimb });
+      setOpen(source.isComing ? { boardName, uuid, list: own } : null);
+      // Only the climb's own drawer has a way out of it to give. The logbook's thread of a log has none.
+      openOwnVideos(leaveClimb ? { own, leaveClimb, isFromClimb: true } : { own });
     },
     [boardName, layoutId, uuid, name, logs, source, leaveClimb],
   );

@@ -19,7 +19,7 @@ export type ChooseOptions<TValue extends string> = {
   title: string;
   /** Optional supporting text under the title. */
   message?: string;
-  /** Two or three actions, in display order. */
+  /** Two to four actions, in display order. */
   options: ReadonlyArray<ChooseOption<TValue>>;
   /** Resolved on scrim / back / swipe dismiss — no action was picked. */
   cancelValue: TValue;

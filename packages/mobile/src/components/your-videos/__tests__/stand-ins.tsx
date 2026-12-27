@@ -1,0 +1,78 @@
+// What the bar, the list and the buttons of the library are made of, as plain elements a test can press.
+import type { ReactNode } from 'react';
+import type { AppMenuAction } from '../../AppMenu.types';
+
+type Action = { label: string; onPress: () => void };
+type Bar = {
+  title: string;
+  subtitle?: string;
+  leading: { onPress: () => void };
+  trailing?: Action;
+  trailingAccessory?: ReactNode;
+};
+type Menu = { actions: AppMenuAction[]; onSelectIndex: (index: number) => void };
+type List = {
+  data: unknown[];
+  renderItem: (row: { item: unknown }) => ReactNode;
+  keyExtractor: (item: unknown) => string;
+  ListHeaderComponent: ReactNode;
+  ListEmptyComponent: ReactNode;
+  ListFooterComponent: ReactNode;
+};
+
+export const ChromeIconButton = ({
+  accessibilityLabel,
+  onPress,
+}: {
+  accessibilityLabel: string;
+  onPress: () => void;
+}) => <button onClick={onPress}>{accessibilityLabel}</button>;
+
+export const TextAction = ({ label, onPress }: { label: string; onPress: () => void }) => (
+  <button onClick={onPress}>{label}</button>
+);
+
+export const Button = ({ title, onPress }: { title: string; onPress: () => void }) => (
+  <button onClick={onPress}>{title}</button>
+);
+
+export const AppMenu = ({ actions, onSelectIndex }: Menu) =>
+  actions.map(({ label, disabled }, index) => (
+    <button key={label} disabled={disabled} onClick={() => onSelectIndex(index)}>
+      {label}
+    </button>
+  ));
+
+export const SheetTopBar = ({ title, subtitle, leading, trailing, trailingAccessory }: Bar) => (
+  <header>
+    <h1>{title}</h1>
+    {subtitle ? <h3>{subtitle}</h3> : null}
+    <button onClick={leading.onPress}>leading</button>
+    {trailingAccessory}
+    {trailing ? <button onClick={trailing.onPress}>{trailing.label}</button> : null}
+  </header>
+);
+
+export const EmptyState = ({ title, actions }: { title: string; actions?: ReactNode }) => (
+  <>
+    <p>{title}</p>
+    {actions}
+  </>
+);
+
+export const FlashList = ({
+  data,
+  renderItem,
+  keyExtractor,
+  ListHeaderComponent,
+  ListEmptyComponent,
+  ListFooterComponent,
+}: List) => (
+  <>
+    {ListHeaderComponent}
+    {data.length > 0
+      ? data.map((item) => <div key={keyExtractor(item)}>{renderItem({ item })}</div>)
+      : ListEmptyComponent}
+    {ListFooterComponent}
+  </>
+);

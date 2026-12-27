@@ -88,6 +88,8 @@ export function useFindVideos(archive: Archive | null) {
     busy,
     title: t('linked.missing', { count }),
     detail: notice ?? reasons(),
+    /** What came of looking. Null before that. */
+    notice,
     /** Null while nothing here can help. */
     action: access === null || access === 'blocked' ? null : action,
     find: () => void find(),

@@ -34,7 +34,6 @@ vi.mock('../../../lib/climb-videos/video-still', () => ({
 vi.mock('../../../../modules/video-cut/src', () => ({
   isVideoCutAvailable: () => true,
   isVideoEditAvailable: () => library.canCrop,
-  isVideoZoomAvailable: () => library.canCrop,
 }));
 vi.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => null }));
 vi.mock('@react-native-community/netinfo', () => ({
@@ -144,7 +143,7 @@ const screenOf = (id: string) => <VideoScreen id={id} onClose={() => closed()} /
 
 export type OpenedWith = { posted?: readonly ShownVideo[]; seeAttempts?: (() => void) | null };
 
-/** Opens the player on these, as a tap in My attempts does. */
+/** Opens the player on these, as a tap in Your videos does. */
 export async function openPlayer(attempts: readonly Attempt[], { posted = [], seeAttempts = null }: OpenedWith = {}) {
   const pages: OwnPage[] = posted.map((video) => ({ kind: 'posted', video, seeAttempts: null }));
   return openOwn(fixedVideos('alex', [...pages, ...attemptPages(attempts, seeAttempts)]));

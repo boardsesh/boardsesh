@@ -111,7 +111,7 @@ dialog opens over it. After a failed download the picked try is kept for the nex
   deletes the video, the copy in your pair stays on your phone until the pair goes.
 - Compare is not offered until the video is live, and only when the server knows its length and size.
 
-## From My attempts
+## From Your videos
 
 With [a local archive](attempt-archive.md) available and Compare tries enabled, select two attempts on one climb
 to compare them, or select one and tap **Compare with beta**. Choose a climber’s posted video from
@@ -122,7 +122,7 @@ Playback resolves the ID with the current archive and downloads a cloud-only fil
 The clock and Line up count from the start of the cut. An earlier alignment still opens on its
 original trim after an edit. Selecting the new cut starts another comparison. Playback speed,
 layout, flips, crops and lined-up moves survive reopening. If a hosted download has left the cache,
-select that beta in My attempts again to restore it.
+select that beta in Your videos again to restore it.
 
 A side that stays in the climber's own photos also stores the version of that video. `BorrowedCompare` opens
 both one after the other, from iCloud when it has to, and holds them until the screen closes. After an edit in

@@ -13,6 +13,17 @@ type ShareClip = {
   refusal: Refusal | null;
 };
 
+/** Opens the copy for Instagram. A video that is only in their own storage comes to this phone first. */
+export async function shareClip(archive: Archive, attempt: Attempt, isWanted: () => boolean) {
+  // One in their photos is opened on the next screen, which also says how far iCloud is.
+  if (!attempt.link || attempt.isKept) {
+    await archive.download(attempt.id);
+  }
+  if (isWanted() && archive.current()) {
+    openClipForInstagram(archive, attempt);
+  }
+}
+
 /** A private video straight to Instagram, a send or an attempt. Nothing of it goes on Boardsesh. */
 export function useShareClip(archive: Archive, attempt: Attempt): ShareClip {
   const { t } = useTranslation('video');
@@ -34,13 +45,7 @@ export function useShareClip(archive: Archive, attempt: Attempt): ShareClip {
     setBusy(true);
     setRefusal(null);
     try {
-      // One in their photos is opened on the next screen, which also says how far iCloud is.
-      if (!attempt.link || attempt.isKept) {
-        await archive.download(attempt.id);
-      }
-      if (isHere.current && archive.current()) {
-        openClipForInstagram(archive, attempt);
-      }
+      await shareClip(archive, attempt, () => isHere.current);
     } catch {
       setRefusal({ words: t('archivePublish.failed') });
     } finally {

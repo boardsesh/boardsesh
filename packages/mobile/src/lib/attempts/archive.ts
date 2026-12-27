@@ -37,6 +37,7 @@ import {
   type AttemptEdit,
   type AttemptProject,
   type AttemptQuery,
+  type LibraryScope,
   type ImportSource,
   type ProjectKey,
 } from './types';
@@ -205,8 +206,8 @@ export class Archive {
       return clips;
     });
   }
-  angles(project: ProjectKey) {
-    return this.run(() => this.catalog.angles(project));
+  extent(scope: LibraryScope) {
+    return this.run(() => this.catalog.extent(scope));
   }
   usage() {
     return this.run(() => this.catalog.usage());
@@ -333,7 +334,7 @@ export class Archive {
     });
   }
 
-  /** When the send of each log was filmed, for the logs whose send is already in My attempts. */
+  /** When the send of each log was filmed, for the logs whose send is already in Your videos. */
   filedSends() {
     return this.run(() => filedSends(this.catalog.db));
   }

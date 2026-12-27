@@ -262,6 +262,15 @@ it('tells to keep the originals unless personal storage has a copy', async () =>
   expect(screen.queryByText('bulk.keepOriginals')).toBeNull();
 });
 
+it('gives a climb with two logs one row, and says what is left to label', async () => {
+  const again = film(20, { climbUuid: 'done', climbName: 'Done', tickUuid: 'another log' });
+  const { rerender } = render(<ReviewSaved {...phone([logged, again])} left={4} />);
+  await waitFor(() => expect(climbs()).toEqual([expect.stringMatching(/^Done, .*bulk.videos 2$/)]));
+  expect(screen.getByText('bulk.left 4')).toBeTruthy();
+  rerender(<ReviewSaved {...phone([logged])} />);
+  expect(screen.queryByText(/bulk.left/)).toBeNull();
+});
+
 it('says where linked videos are, and warns about copies only when there are some', async () => {
   const some = phone([logged, attempt]);
   const { rerender } = render(<ReviewSaved {...some} saved={{ ...some.saved, linked: 2 }} />);

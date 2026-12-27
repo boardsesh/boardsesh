@@ -6,19 +6,15 @@ import type { VideoEdit, VideoLayout } from './types';
 
 type Size = { width: number; height: number };
 type Laid = Pick<VideoEdit, 'layout'>;
-/** What the cutter in this build of the app can do. */
-export type CropTools = { canCrop: boolean; canZoom: boolean };
 
 const isUpright = ({ width, height }: Size) => isLikeFrame(width / height);
 const zoomOf = ({ layout }: Laid) => layout?.zoom ?? 1;
 
-/** How far this clip can be zoomed in here. `clip` is in its own pixels, after rotation. */
-export const mostZoomOf = (clip: Size, { canZoom }: Pick<CropTools, 'canZoom'>): number =>
-  canZoom ? zoomFor(DRAWN_FRAME, clip, MOST_ZOOM) : 1;
+/** How far this clip can be zoomed in. `clip` is in its own pixels, after rotation. */
+export const mostZoomOf = (clip: Size): number => zoomFor(DRAWN_FRAME, clip, MOST_ZOOM);
 
 /** Whether there is anything to choose: part of the clip doesn't fit in the frame, or it can be zoomed. */
-export const canCrop = (clip: Size, tools: CropTools): boolean =>
-  tools.canCrop && (!isUpright(clip) || mostZoomOf(clip, tools) > 1);
+export const canCrop = (clip: Size): boolean => !isUpright(clip) || mostZoomOf(clip) > 1;
 
 /** The part that Boardsesh shows. On Instagram the same part fills the frame, unless they picked Fit there. */
 export const cropOf = (edit: Laid, aspect: number): VideoLayout => ({ ...layoutOf(edit, aspect), fit: 'fill' });
@@ -33,15 +29,15 @@ export function postFrame(edit: Laid, { width, height }: Size): (Size & VideoLay
 }
 
 /**
- * The edit as it opens on this phone. A clip of another shape fills the frame from the start, because that is how
- * it is posted. A zoom goes no further than the cutter here can: anything else would show a part nobody gets.
+ * The edit as it opens. A clip of another shape fills the frame from the start, because that is how it is posted.
+ * A zoom goes no further than the cutter does: anything else would show a part nobody gets.
  */
-export function withCropFor(edit: VideoEdit, clip: Size, tools: CropTools): VideoEdit {
-  const mustFill = tools.canCrop && !isUpright(clip) && edit.layout === undefined;
+export function withCropFor(edit: VideoEdit, clip: Size): VideoEdit {
+  const mustFill = !isUpright(clip) && edit.layout === undefined;
   const { zoom = 1, ...layout }: VideoLayout = mustFill
     ? { fit: 'fill', focusX: 0.5, focusY: 0.5 }
     : layoutOf(edit, clip.width / clip.height);
-  const allowed = Math.min(zoom, mostZoomOf(clip, tools));
+  const allowed = Math.min(zoom, mostZoomOf(clip));
   if (!mustFill && allowed === zoom) {
     return edit;
   }

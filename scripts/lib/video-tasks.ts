@@ -5,6 +5,13 @@ export const videoTasks = {
     command: 'tsx scripts/dev-video.ts',
     cache: false,
   },
+  // Picture quality (VMAF), bit rate, encode time and cost of the hosted video
+  // profile, on a folder of local clips: `vp run video:bench -- <folder>`
+  // (docs/operations/hosted-beta.md, "Picture quality and cost").
+  'video:bench': {
+    command: 'python3 -B infra/video/encoder/bench.py',
+    cache: false,
+  },
   // Homepage showcase video. `video:record` drives the simulators and
   // writes the footage + anchors under .boardsesh/showcase-video/work
   // (runbook: docs/marketing/showcase-video.md); `video:render` renders

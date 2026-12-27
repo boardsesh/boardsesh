@@ -111,7 +111,7 @@ async function phone() {
   /** What the phone says when the climber is asked whether to delete everything on the list. */
   const plan = async () => {
     const shown = await archive.list(project);
-    return { shown, plan: await planRemoval(archive, shown, false, shown) };
+    return { shown, plan: await planRemoval(archive, shown) };
   };
   return { archive, catalog, db, id, movie, row, source, open, plan };
 }

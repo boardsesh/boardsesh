@@ -51,10 +51,17 @@ introducing public sharing or a shared cache.
 - Sizes are the short side: 360, 720 and 1080, never upscaled, with a long side up to 1920.
   The encoder can do portrait, landscape and square. A video on a climb has to be
   [full-screen portrait](#full-screen-portrait-only).
-- Every size has a keyframe each second and a constant 30 fps. A source of 48 fps or more
-  keeps 60 fps on its largest size.
+- Every size has a keyframe each second and a constant frame rate. Climbing is quick, so a source of
+  48 fps or more keeps its smoothness on every size above 360: 50 fps stays 50, and 60, 120 and 240
+  become 60. The 360 size is for a weak signal and is always 30, unless it is the only size. Slower
+  sources play at 30.
+- The picture is H.264 at a set quality with a ceiling, and not at a fixed bit rate. A still wall takes
+  few bits and a dyno gets up to the ceiling: 900 kbit/s at 360, 3,500 at 720 and 8,000 at 1080, or
+  4,500 and 9,000 at 50 and 60 fps. Sound is 128 kbit/s, and 96 at 360. The numbers are `PROFILES` in
+  `infra/video/encoder/encode.py`, and [what they score](#picture-quality-and-cost) is below.
 - The MP4s hold the same encoded video as the HLS segments. There is no second encode.
-- A full minute at 1080 makes 53 files and about 108 MiB. One file may be up to 64 MiB.
+- A full minute at 1080 makes 53 files. Measured on camera originals, that is about 134 MiB at 30 fps
+  and 165 MiB at 60 fps, and at most about 200 MiB when every second is at the ceiling. One file may be up to 96 MiB.
 
 **The edit** goes from `begin` through the Durable Object to the encoder, in whole milliseconds
 on the source's own clock: `trimStartMs`, `trimEndMs`, `muted` and `coverAtMs`. No edit means
@@ -505,7 +512,8 @@ Worker answers with 404.
 
 - One unfinished upload per account, ten starts per day and twenty retained clips.
 - Portrait MP4 or MOV, H.264 or HEVC. What goes up is at most 60 seconds and 250 MiB. What a tester picks can be
-  longer and larger: they trim on the Post screen, and the phone makes [a large video](#a-large-video) smaller.
+  longer and larger: they trim on the Post screen, and the phone makes [a large video](#a-large-video) smaller
+  when it has to.
   The pilot screens set the portrait and 60-second limits. The encoder accepts more.
 - In the pilot's screens, an owner removes an incomplete clip, or one on a wall whose access has
   changed, from any climb they can open. Losing access prevents new playback grants.
@@ -602,8 +610,8 @@ the server about climb videos is in `lib/video-post/climb-video-requests.ts`, an
     [full-screen portrait](#full-screen-portrait-only), on a build that can't crop.
 - **Post** has the trim, the sound, Crop, and one row for the log and the board. There are no stickers, no cover to
   choose and no tabs. The picture of a video is the middle of the trim. Trim and sound are data
-  (`@boardsesh/video-edit`), and the sound starts off. One pair of small steps is about the end of the trim that was
-  touched last. The file goes up as it was picked, unless it is [large](#a-large-video) or
+  (`@boardsesh/video-edit`), and the sound starts off. Under the video is [one row](#the-row-under-the-video): play,
+  the strip and the sound. The file goes up as it was picked, unless it is [large](#a-large-video) or
   [cropped](#cropping-a-video). A session that ends takes this screen with it, and the picked video too.
 - **The row** (`LogAndBoardRow`) says the log, who can watch, when it was and the board. While the logbook loads, when
   it didn't load, for a log that the logbook doesn't have yet, for one that is still being saved, and when none of
@@ -686,15 +694,17 @@ never bars, and the screen shows only that part. Done keeps it. Cancel and Andro
 
 - **Who sees it.** A video filmed sideways opens in Crop first, unless they come back to a send they approved. Any other
   shape that isn't 9:16 starts on its middle. An upright one has Crop only when it can be zoomed.
-- **Fingers.** One finger moves the video and two zoom it, with buttons for both. They are those of Compare tries
-  (`use-crop-gesture.ts`). `crop-layout.ts` turns what they did into the edit's own numbers.
+- **Fingers.** One finger moves the video and two zoom it. A tap plays it, and a double tap goes back out. There are no
+  buttons for any of it: the words over the video say it until it was moved once. The gestures are those of Compare
+  tries (`use-crop-gesture.ts`). `crop-layout.ts` turns what they did into the edit's own numbers.
+- **Without fingers on the video.** The picture has everything as [accessibility actions](#without-dragging-or-pinching).
 - **What is kept.** The crop is `layout` in the edit: `focusX`, `focusY` and, since the zoom, an optional `zoom`. Older
   apps read an edit with a zoom and leave the zoom out. `postFrame()` in `@boardsesh/video-edit` gives the cutter
   the same numbers, so the preview and the file show the same part.
 - **How far in.** `mostZoomOf()`: twice at most, and never so far that fewer than 540 of the video's own pixels stay
   across the frame. A 1080p video filmed sideways stops at 1.125, and one in 720p only moves.
-- **Older builds.** Zooming needs `isVideoZoomAvailable()`. Without it Crop only moves the video, an upright one has
-  no Crop, and a zoom in an edit is dropped when it opens. Without the exporter there is no Crop at all.
+- **Every build can.** Crop doesn't ask what the build can do. 3.0 is the first one with these screens, and its cutter
+  crops and zooms on both systems. `shapeProblem()` still asks `cropTools()` before it takes a video of another shape.
 - **Posting.** The phone makes the cropped file with `makeSmallerCopy()`, whatever the size of the video. The picked
   file shows more than the climber chose, so it **never** goes up in its place: when the crop fails nothing is posted,
   and Post says so. The cropped file goes up also when it is the larger of the two. The server gets a 9:16 file and
@@ -706,18 +716,70 @@ never bars, and the screen shows only that part. Done keeps it. Cancel and Andro
 - **Several sends at once.** Each is cut to the crop that was approved for it. Changing the video, its log or its board
   in any way after Next takes the approval back, until Next is tapped on that page again (`isSamePost()`).
 
+### The row under the video
+
+Post, a private video and a copy for Instagram have the same row (`TrimTools.tsx`): play and the strip with both ends
+of the trim, and nothing else. Post and Instagram have the sound at the end of it.
+
+- **Under it** is how much is kept, such as "0:17 of 0:20". Once a handle is dragged or tapped, the arrows for 0.1
+  seconds of that handle stand there instead, under it. They go when the video plays, or when the picture is moved.
+  Nothing around them changes place (`use-trim-touch.ts`, `nudge-place.ts`).
+- **While a finger has a handle** its time is above it.
+- **Trim and crop** (`TrimAndCrop.tsx`) is black, so the bars of a video that has them can't be told from the page. On a
+  private video a double tap, or two fingers, goes from all of it to a full frame and back. **Show the whole clip** is
+  a switch only for a copy for Instagram, where the bars are in the file.
+
+### Without dragging or pinching
+
+Everything that fingers do on these pages is also an accessibility action, in place of buttons that everybody would see.
+`use-crop-actions.ts` has those of the picture: play, show more on the left, on the right, at the top or at the bottom,
+zoom in and zoom out. A step is a tenth of the frame, and only what would do something is offered. Each handle of the
+strip is adjustable by half a second. Activating a handle brings up its arrows for 0.1 seconds, which are plain buttons.
+
+| With | On the picture | On a handle |
+|---|---|---|
+| VoiceOver | Swipe up or down for an action, then double-tap | Swipe up or down. Double-tap for the arrows |
+| TalkBack | The actions menu (tap with three fingers, or swipe up then right) | Volume keys, or swipe up or down. Double-tap for the arrows |
+| Switch Control on iPhone | Select the picture. The actions are in the menu | Select the handle, then Increment or Decrement in the menu |
+| Switch Access on Android | Select the picture. The actions are in its menu | Select the handle. The actions are in its menu |
+| A keyboard on iPhone, with Full Keyboard Access | Tab to the picture, then Tab+Z for the actions | Tab to the handle, then Tab+Z |
+| A keyboard on Android | Turn on Switch Access and give it two keys | The same |
+
+A keyboard on Android without Switch Access can play, post and leave, and reaches no crop and no handle. Android has no
+way of its own to run a custom action from a key.
+
 ### A large video
 
-A camera can fill 500 MB with 45 seconds of 3K. What goes up is at most 250 MiB, so the phone makes a smaller
-copy first (#9134). `lib/video-post/smaller-copy.ts` decides, `use-smaller-copy.ts` is what the screen sees of it.
+A camera can fill 500 MB with 45 seconds of 3K. The server encodes every video again, so a copy that the phone makes
+first costs detail twice. Over Wi-Fi the picked video therefore goes up as it is when it can. Otherwise the phone makes
+a smaller copy first (#9134). `lib/video-post/smaller-copy.ts` decides, `use-smaller-copy.ts` is what the screen sees
+of it.
 
-- **When.** Over 100 MiB, or cropped, in a build with the `VideoCut` module. Such a build takes a video of any size
-  from the picker. A build without it still refuses one over 250 MiB, and says to trim it in Photos. Below 100 MiB
-  sending the video is quicker than waiting for a copy.
-- **How large.** About 45 MB (`COPY_MAX_BYTES`), so also under the 50 MiB from which the climber is asked about
-  mobile data. Every copy the phone makes has this one limit, because the file that goes up is also the one for
-  Instagram, and Meta asks for less than 50 MB on an iPhone. The phone gives up detail for it, never length. It costs
-  a little of the picture that people watch: VMAF 84.2 where it was 86.9 for a clip of 60 seconds, and 86.3 where it
+| | Mobile data, or not known | Wi-Fi |
+|---|---|---|
+| A copy of a video that isn't cropped | Over 100 MiB | Over 250 MiB, or over 120 Mbit/s |
+| A copy of a picture that the server refuses as `too_large`, such as 8K | Always | Always |
+| A copy of a cropped one, or one from the private library | Always | Always |
+| What the copy may weigh | About 45 MB (`COPY_MAX_BYTES`) | Twice what the kept part weighs in the picked file, at least 45 MB and at most 200 MB (`copyLimit()`) |
+
+- **Which connection.** The one at the tap on Post, by `useIsMetered()`. For several sends it is asked before
+  each cut. Which file goes up is not decided again later.
+- **Leaving the Wi-Fi during the upload.** With Boardsesh in front, the upload stops and the climber is asked, when over
+  50 MiB is left. In the background an iPhone finishes the parts that iOS already has over mobile data, without
+  asking (`mustStop()`). That can now be up to 250 MiB, where a copy was about 45 MB. A personal hotspot counts as
+  Wi-Fi on an iPhone, so the original goes up over one too.
+- **When.** Only a build with the `VideoCut` module makes copies. Such a build takes a video of any size from the
+  picker. A build without it still refuses one over 250 MiB, and says to trim it in Photos. Below 100 MiB sending the
+  video over mobile data is quicker than waiting for a copy. A picture that is too large for the server never
+  goes up itself: when its copy fails, nothing is posted and the screen says to try again.
+- **ProRes.** The server takes only H.264 and HEVC, and the picker doesn't say what is in a file. A camera's own H.264
+  or HEVC stays under about 100 Mbit/s and ProRes is well over 120, so over Wi-Fi a video above that gets a copy as well.
+  Without a known length there is no such check. AV1, VP9 and MKV picked on Android still go up as picked and are
+  refused, at any size that needs no copy.
+- **How large.** Over Wi-Fi it is twice the source because that is often HEVC and the copy is H.264. Without a known
+  length the limit is 45 MB. That is under the 50 MiB from which the climber is asked about mobile data. It is also the
+  limit of every copy for Instagram, whatever went up, because Meta asks for less than 50 MB on an iPhone. The phone
+  gives up detail for the limit, never length. 45 MB costs a little of the picture that people watch: VMAF 84.2 where it was 86.9 for a clip of 60 seconds, and 86.3 where it
   was 87.5 for one of 44 seconds. Those were measured on a Mac with two clips at 60 frames a second. Android's
   encoders have not been measured. A build whose cutter has no `limitCut` makes the larger copy of before: 120 to
   176 MB for a minute at 60 frames a second, and about half that at 30.
@@ -736,7 +798,8 @@ copy first (#9134). `lib/video-post/smaller-copy.ts` decides, `use-smaller-copy.
   has a player of its own inside, from media3, which holds about 31 MiB of a file on the phone. expo-video has an
   older copy of that class, without the lower limit for files, so its players need ours (#9171).
 - **When there is no copy**, or it is no smaller, the picked video goes up if it is at most 250 MiB, and never when
-  it was [cropped](#cropping-a-video). If not, the screen says to pick a shorter part, or that the phone is full.
+  it was [cropped](#cropping-a-video) or the server would refuse it. If not, the screen says to pick a shorter part, to
+  try again, or that the phone is full.
 - **Clean-up.** The copy goes once the queue has its own, and also after a failure, Cancel, closing the screen and
   signing out. Signing out during the copy posts nothing.
 
@@ -771,8 +834,8 @@ Cancel, Share, the video as it will be, and one row with **Add** and **Trim and 
 - **A tapped sticker** changes the row to **Options** and **Remove**. Options has when it shows, the tries, the words
   and their colour, and moving, sizing and turning with buttons. A tap on the video plays it, or lets go of the sticker
   first. A thin line at the bottom edge shows how far it is. A screen reader gets a play button on the video.
-- **Trim and crop** is a page with the trim, the sound, the crop and **Show the whole clip**, which puts bars around a
-  video of another shape. Done is one step to undo. A private video keeps its trim and its crop from here
+- **Trim and crop** is a page with the crop, [one row](#the-row-under-the-video) for the trim and the sound, and **Show
+  the whole clip**, which puts bars around a video of another shape. Done is one step to undo. A private video keeps its trim and its crop from here
   (`onTrimCrop`), once Instagram has opened, and not the sound or the bars. Nothing is kept about a video that they
   edited in Photos meanwhile.
 - **Undo** is in the top bar once there is something to undo. Quick taps on one button, or holding it, are one step.
@@ -960,11 +1023,11 @@ thread.
   it first said so. Another phone with the same personal folder can know the id of a post that isn't sent yet. The
   proof is kept on the phone (`post-proofs.ts`), also after a sign-out: that one takes back what was still on its way,
   while the saved attempt stays. It is a list of ids and says nothing about who or what is in a video.
-- **Until a post is known to be gone** its attempt isn't counted and has no lock, **All my attempts** in the ⋯ of the log's
+- **Until a post is known to be gone** its attempt isn't counted and has no lock, **All your videos** in the ⋯ of the log's
   videos leads to it, and a row with nothing else has no picture. Nothing is asked about a post that this phone is
   still sending. An answer is kept in memory for 15 minutes. A question that failed is asked again when a list comes in
   or the app comes back. While the server's list isn't in, or came without the names of the logs, the attempt stands on
-  its row without a lock. "Posted" in My attempts goes off by the same rule.
+  its row without a lock. "Posted" in Your videos goes off by the same rule.
 - **A video in this phone's queue** is on the row of its log from the moment it is posted, on the climber's own logbook only.
   The queue keeps a post until the app restarts, so once the server has said which log a video is on, that counts. One
   that waits for the server to pick a log is on no row yet.
@@ -986,7 +1049,7 @@ thread.
 - **The tap** always plays. On another climber's log: that log's videos first, then the climber's videos that come after
   these in their own list. Newer ones are not in it. On your own: what is posted first, then the private attempts, and
   then your next logs, or all of your videos of the climb in its own player
-  ([Your own logs](../product/video-swiping.md#your-own-logs)). Editing is behind **Edit**.
+  ([Your own logs](../product/video-swiping.md#your-own-logs)). Editing is behind **Trim and crop**.
 - **One request for a page.** `logExtras` takes up to 100 logs. The list asks, and each row reads its own answer, so a new
   page draws no row again. The same answer has the likes and comments of each log, which a row
   [says in words](../mobile/screens/19-logbook.md). The answers have links in them and stay in memory only. A logbook that stays open asks
@@ -1283,7 +1346,7 @@ which climb or by whom. The other two come from the phone, for a climber who agr
 | `Climb Video Failed` | `reason` | `INTERNAL` or `TIMEOUT` is on us. `EXPIRED` is a phone that never came back. The others are clips the app should have refused |
 | `Climb Video Reported` | `reason`, `hidVideo` | Reports against `Climb Video Live`. Every one needs an admin |
 | `Climb Video Taken Down` | `reason` | Take-downs against reports |
-| `Video Made Smaller` | `outcome`, `from_mb`, `to_mb`, `clip_seconds`, `took_ms` | Once per tap on Post for a [large video](#a-large-video). `failed` is a climber who could not post. `kept-original` waited for nothing. Many `stopped` with a high `took_ms` means that it takes too long |
+| `Video Made Smaller` | `outcome`, `from_mb`, `to_mb`, `clip_seconds`, `took_ms` | Once per tap on Post for a [large video](#a-large-video) that needs a copy. One that goes up as it is over Wi-Fi is not counted, and neither is a copy that came out larger than the picked file. `failed` is a climber who could not post. `kept-original` waited for nothing. Many `stopped` with a high `took_ms` means that it takes too long |
 | `Video Swipe Timed` | `outcome`, `wait_ms`, `preloaded`, `metered` | The first swipe to a [next video](../product/video-swiping.md#the-next-video-loads-before-the-swipe), once at most each time the player is open. `played` with `preloaded` should be under 300 ms. Many without `preloaded` means that the next video starts to load too late. `left` and `failed` never played |
 
 Next to those, at least once a day while a step is new:
@@ -1399,7 +1462,7 @@ The owner decides about the filter, the one that is missing, before step 6 of
    What plays on the climb is the part that Crop showed. Do the same with one in HDR. Then post a portrait video larger than 8 MiB. Leave the app and come back, and follow its card until it is live.
 3. Post a video over 250 MB, trimmed. The line above the page counts up. Cancel once,
    go to another app once, then let it finish. The cover on the climb is the middle of the trim. Share it to
-   Instagram from its page as well.
+   Instagram from its page as well. Post one of 150 MB over Wi-Fi: it starts to go up at once, without that line.
 4. Watch it on iOS and Android: rotation, sound with music playing, seeking, going to another app and back.
    Leave it paused for more than two hours, then press play.
 5. As another climber, compare it with a try. Cancel once during the download.
@@ -1417,6 +1480,40 @@ The owner decides about the filter, the one that is missing, before step 6 of
     goes on with Play. As an admin, answer it from Moderation → Reported climbers. Whoever sent it hears that we looked.
 12. Block its climber from the player. Their videos, comments and logs are gone from every open screen, and
     their profile offers Unblock. The ⋯ there still has Report, and its sheet has no Also block.
+
+### Picture quality and cost
+
+`vp run video:bench -- <folder>` runs the encoder's own profile on a folder of local clips and prints
+one table. It scores each size against the source with [VMAF](https://github.com/Netflix/vmaf), where 100 is
+the source and about 93 is hard to tell from it on a phone. It also prints the bit rate, the CPU time to encode
+and what that time and those bytes cost at Cloudflare's prices. It needs an FFmpeg with `libvmaf`, which
+Homebrew's has. The code is `infra/video/encoder/bench.py`.
+
+- **Which clips.** Only SDR clips of 1080p or more. A clip in HDR has no source to compare with, because the
+  encoder changes its colours. From a long clip it takes the first minute. `--count` and `--seed` choose how
+  many and which.
+- **Private footage.** The clips are read where they are. Encodes go to `~/.cache/boardsesh/video-bench` and
+  are deleted after each clip, also when the run is stopped. The table has totals only: no name, path or
+  picture of a clip. Never commit or upload the clips themselves.
+- **Each size is scored at the size of the largest one**, as a phone shows it, and at its own frame rate. So a
+  size at 30 fps is not marked down for a source at 60.
+- **Time is CPU time on this machine**, on all cores together, so other work on the machine doesn't change it.
+  A Mac's core is several times faster than a vCPU of the container, so the cost of encoding in the table is a
+  lower limit. Bytes are exact.
+
+The target is a mean of 93 or more on the 1080 size.
+
+The measured totals are kept with the research evidence: [hosted video quality and cost, 27 December 2026](https://github.com/boardsesh/boardsesh-science/blob/e8f1469ee6493a9a9c0a0c94d29d7ec2ba016c4c/evidence/hosted-video-quality-2026-12-27/README.md).
+Put new measurements there, not in this file.
+
+What they led to:
+
+- **Both kinds of camera original meet the target now**, phone clips at 30 fps and 3K clips at 60 fps. Storage
+  rises by up to half, and encoding takes about twice the CPU time at 30 fps.
+- **A heavy source**, over 1080 at 50 or 60 fps, keeps the quick preset and gets its quality from bits
+  (`HEAVY_PRESET` and the last column of `PROFILES`). The slower presets scored a little higher but took up to
+  2.5 times the CPU time, and a video that runs out of the seven minutes is lost. #9386 is to time these in
+  the container.
 
 ## Recovery and rollback
 
@@ -1469,11 +1566,13 @@ requests, and the links it gives out in them last up to two hours.
   deletion marker and runs a second sweep for late writes. If R2 is unavailable, the sweep retries
   every five minutes. Check backend `[HostedBeta]` warnings if rows linger.
 - Watch container runtime, backlog, R2 bytes and operations during the pilot. The
-  [instance](https://developers.cloudflare.com/containers/platform/limits/) is `standard-3`
-  with 2 vCPUs and 8 GiB. Each attempt has a ten-minute request timeout. Inside it the
+  [instance](https://developers.cloudflare.com/containers/platform/limits/) is `standard-4`
+  with 4 vCPUs and 12 GiB. Each attempt has a ten-minute request timeout. Inside it the
   encoder allows 90 seconds for the download and seven minutes for encoding. A slow transfer
   is retried. In CI, on two CPUs, a minute of 4K 30 fps HDR encoded in 107 seconds and
-  36 seconds at 60 fps in 112. That gives no guarantee of live throughput or monthly spend.
+  36 seconds at 60 fps in 112. Those two times are from before 27 December 2026, on two CPUs and a quicker,
+  rougher setting of the encoder. The setting since then took about twice the CPU time on a Mac at 30 fps, and has
+  not been timed on Cloudflare. That gives no guarantee of live throughput or monthly spend.
 
 ## Local verification
 

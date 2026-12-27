@@ -1,6 +1,6 @@
 import { memo, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { ReviewGroup } from '../../lib/attempts/review-groups';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
@@ -8,6 +8,7 @@ import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { storyColors as colors } from '../story-player/story-palette';
 import { ClimbHeading, type ClimbHeadingProps } from './ClimbHeading';
+import { isLargeText } from './review-metrics';
 import { useReviewText } from './review-text';
 
 type Props = {
@@ -28,12 +29,13 @@ export const ReviewGroupHeader = memo(function ReviewGroupHeader({
   const { t } = useTranslation('video');
   const { join, angleOf, evidence, span } = useReviewText();
   const { project, clips, evidence: evidenceKind } = group;
+  const isLarge = isLargeText(useWindowDimensions().fontScale);
   const videos = t('bulk.videos', { count: clips.length });
   const when = project ? evidence(group) : span(clips.map(({ clip }) => clip));
   const detail = project ? join(angleOf(project), when) : join(videos, when);
   return (
     <PressableSurface
-      style={styles.header}
+      style={[styles.header, isLarge && !!project && styles.stacked]}
       feedback="opacity"
       accessibilityRole="button"
       // No label of its own: the heading inside has the name and the grade.
@@ -44,7 +46,9 @@ export const ReviewGroupHeader = memo(function ReviewGroupHeader({
       testID="review-group"
     >
       {project ? (
-        <Heading project={project} detail={detail} />
+        <View style={[styles.heading, isLarge ? styles.whole : styles.beside]}>
+          <Heading project={project} detail={detail} isLarge={isLarge} />
+        </View>
       ) : (
         <>
           <View style={styles.unknown}>
@@ -71,6 +75,9 @@ export const ReviewGroupHeader = memo(function ReviewGroupHeader({
   );
 });
 
+/** Shared with the header that waits, which is as high as this one. */
+export { styles as reviewHeaderStyles };
+
 const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
@@ -86,6 +93,10 @@ const styles = StyleSheet.create({
     borderTopRightRadius: borderRadius.xl,
     borderCurve: 'continuous',
   },
+  stacked: { flexDirection: 'column', alignItems: 'flex-end', gap: spacing[1] },
+  heading: { flexDirection: 'row' },
+  beside: { flex: 1 },
+  whole: { alignSelf: 'stretch' },
   unknown: {
     width: 44,
     height: 56,

@@ -11,11 +11,12 @@ import {
 } from '../../lib/attempts/review-groups';
 import type { LoggedSend } from '../../lib/attempts/match-clips';
 import type { Attempt, AttemptProject } from '../../lib/attempts/types';
-import { useEndingScan } from '../../lib/attempts/use-ending-scan';
+import { canCheckEndings, useEndingScan } from '../../lib/attempts/use-ending-scan';
 import { useReviewMatches } from '../../lib/attempts/use-review-matches';
 import { hapticSelection, hapticSuccess } from '../../lib/haptics';
 import type { ReviewIntent } from './open-review';
 import type { SavedReview } from './ReviewSaved';
+import { useArrival } from './use-arrival';
 import { useReviewClips } from './use-review-clips';
 
 type Watching = {
@@ -48,6 +49,14 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   const inbox = useReviewClips(intent, focused, onClose);
   const { clips, setClips, loaded, before: known, job, run: write, active, isLocked, clearError, recover } = inbox;
   const { matches, outcomes, logs, sends, since, loading, recent } = useReviewMatches(archive, clips, session);
+  const { moment, isReading } = useArrival({
+    job,
+    count: clips.length,
+    isOpening: inbox.isOpening,
+    isLoaded: loaded,
+    hasError: inbox.error !== undefined,
+    isMatching: loading,
+  });
   const [asked, setPlace] = useState<Place>(list);
   const [last, setLast] = useState<Undo>();
   const times = useRef(new Map<string, { seconds: number; sourceRevision?: number; version?: string }>());
@@ -88,7 +97,8 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     outcomes,
   );
   const defaults = endings?.defaults ?? outcomes;
-  const readings = useMemo(() => readClips(clips, matches, defaults), [clips, matches, defaults]);
+  const hints = endings?.hints;
+  const readings = useMemo(() => readClips(clips, matches, defaults, hints), [clips, matches, defaults, hints]);
   const groups = useMemo(
     () => groupReadings(readings, matches, (tickUuid) => logs.get(tickUuid)?.at, session),
     [readings, matches, logs, session],
@@ -152,7 +162,6 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     [clearError, isLocked],
   );
   const watch = useCallback((id: string) => go({ screen: 'play', id }), [go]);
-  const hints = endings?.hints;
   const watchEnding = useCallback(
     (id: string) => {
       if (hints?.get(id)?.loop) {
@@ -177,7 +186,7 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
       : undefined;
   /** The next video that needs an answer. They land in any order, so it can also sit before this one. */
   const following = (id: string): Place => {
-    const next = nextReviewClip(ordered, id, skipped.current, endings?.hints);
+    const next = nextReviewClip(ordered, id, skipped.current, hints);
     return next ? { screen: 'play', id: next.clip.id } : list;
   };
 
@@ -207,12 +216,12 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   };
   /** Shown at once and written behind it, so a row of quick taps down the list never has to wait. */
   const flip = useCallback(
-    ({ clip, project, outcome }: ReadClip) => {
+    ({ clip, project }: ReadClip, outcome: Attempt['outcome']) => {
       if (clip.missing || isLocked()) {
         return;
       }
       const { id } = clip;
-      const next = { project, outcome: outcome === 'try' ? ('send' as const) : ('try' as const) };
+      const next = { project, outcome };
       const mine = Symbol(id);
       const show = () => {
         // A tap that came later, or a list read before this one was written, has to end up right.
@@ -332,6 +341,10 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     recent,
     /** The logbook is still being read, so the suggestions are not complete. */
     loading,
+    /** What the list still waits for. Null once it is up. */
+    arrival: moment,
+    /** The list is up before the logbook answered. */
+    isReading,
     loaded,
     place,
     index,
@@ -350,6 +363,8 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     watch,
     watchEnding,
     endings,
+    /** Before the videos are here every one of them can still be checked. */
+    hasCheck: clips.length ? !!endings : canCheckEndings(),
     checkSingle,
     changeTrim,
     trimmed: !!preview,

@@ -3,8 +3,10 @@ import { absoluteUrl } from '@/app/lib/seo/base-url';
 import {
   BLOCKED_CRAWLER_TOKENS,
   withLocaleForms,
-  RESTRICTED_SEARCH_CRAWLER_TOKENS,
+  CLAUDE_SEARCH_CRAWLER_TOKEN,
   CLAUDE_SEARCH_RESTRICTED_ROBOTS_PATHS,
+  PERPLEXITY_SEARCH_CRAWLER_TOKEN,
+  PERPLEXITY_SEARCH_RESTRICTED_ROBOTS_PATHS,
 } from './lib/crawler-policy';
 
 import { getRobotsSprayWalls } from './lib/seo/robots-spray-walls';
@@ -65,9 +67,18 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
       },
       {
         // A specific user-agent group replaces '*', rather than inheriting it.
-        userAgent: [...RESTRICTED_SEARCH_CRAWLER_TOKENS],
+        userAgent: CLAUDE_SEARCH_CRAWLER_TOKEN,
         allow: publicAllows,
         disallow: [...privateDisallows, ...CLAUDE_SEARCH_RESTRICTED_ROBOTS_PATHS],
+      },
+      {
+        userAgent: PERPLEXITY_SEARCH_CRAWLER_TOKEN,
+        allow: publicAllows,
+        disallow: [
+          ...privateDisallows,
+          ...CLAUDE_SEARCH_RESTRICTED_ROBOTS_PATHS,
+          ...PERPLEXITY_SEARCH_RESTRICTED_ROBOTS_PATHS,
+        ],
       },
       {
         userAgent: [...BLOCKED_CRAWLER_TOKENS, 'Google-Extended'],

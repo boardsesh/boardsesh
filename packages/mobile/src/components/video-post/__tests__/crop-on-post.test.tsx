@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// Cropping on the Post screen: from the picked video to the file that goes up. The fingers and the buttons are in
+// Cropping on the Post screen: from the picked video to the file that goes up. The fingers and the actions are in
 // crop-view.test.tsx, and which file may go up is in smaller-copy-crop.test.ts.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -10,7 +10,6 @@ import type { VideoCutOptions, VideoCutRequest } from '../../../../modules/video
 const { phone } = vi.hoisted(() => ({
   phone: {
     canCrop: true,
-    canZoom: true,
     cuts: [] as { request: VideoCutRequest; progress: (done: number) => void; end: (bytes: number | null) => void }[],
     posted: [] as { uri: string; isCut: boolean; edit: object }[],
     pushed: '',
@@ -41,7 +40,6 @@ vi.mock('../../video-compare/pick-videos', () => ({}));
 vi.mock('../../../../modules/video-cut/src', () => ({
   isVideoCutAvailable: () => true,
   isVideoEditAvailable: () => phone.canCrop,
-  isVideoZoomAvailable: () => phone.canZoom,
   isVideoOpeningAvailable: () => false,
   cutVideo: (request: VideoCutRequest, { onProgress }: Required<VideoCutOptions>) =>
     new Promise((resolve, reject) => {
@@ -173,7 +171,7 @@ async function open(clip: Clip = SIDEWAYS, archive?: VideoDraft['archive'], byte
 beforeEach(() => {
   resetNative();
   players.length = 0;
-  Object.assign(phone, { canCrop: true, canZoom: true, cuts: [], posted: [] });
+  Object.assign(phone, { canCrop: true, cuts: [], posted: [] });
 });
 afterEach(cleanup);
 
@@ -266,9 +264,8 @@ describe('a video that was filmed sideways', () => {
     expect(phone.posted).toMatchObject([{ uri: 'crop.mp4', isCut: true }]);
   });
 
-  it('can be moved, and nothing else, on a build that can’t zoom', async () => {
-    phone.canZoom = false;
-    await open();
+  it('can be moved, and nothing else, when it has no pixels for a zoom', async () => {
+    await open({ width: 1280, height: 720 });
     expect(words()).not.toContain(HINT);
     await cropCloser();
     await bar('trailing');
@@ -291,18 +288,14 @@ describe('a video that was filmed upright', () => {
   it('can be zoomed in on, and then that is what goes up', async () => {
     await open(UPRIGHT);
     await tap('Crop');
-    await tap('Zoom in');
+    await tap('Zoom in: crop-picture');
     await bar('trailing');
     await bar('trailing');
-    expect(phone.cuts[0].request.frame?.zoom).toBeCloseTo(1.06);
+    expect(phone.cuts[0].request.frame?.zoom).toBeCloseTo(1.1);
   });
 
-  it.each([
-    ['zoom', { canZoom: false }],
-    ['crop', { canCrop: false, canZoom: false }],
-  ])('has no Crop on a build that can’t %s', async (_what, build) => {
-    Object.assign(phone, build);
-    await open(UPRIGHT);
+  it('has no Crop when it has no pixels for a zoom', async () => {
+    await open({ width: 540, height: 960 });
     expect(screen.queryByRole('button', { name: 'Crop' })).toBeNull();
     await bar('trailing');
     expect(phone.posted).toMatchObject([{ uri: 'try.mov' }]);
@@ -334,7 +327,7 @@ describe('a private video', () => {
     const edit = { ...defaultEdit(19_000), layout };
     await open(UPRIGHT, { owner: 'alex', edit, current: () => true, saveCrop, onQueued: () => {} });
     await tap('Crop');
-    await tap('Zoom out');
+    await tap('Zoom out: crop-picture');
     await bar('trailing');
     expect(saveCrop.mock.calls).toEqual([[null]]);
     await bar('trailing');
@@ -417,7 +410,7 @@ describe('one of several sends that has a yes already', () => {
   });
 
   it.each([
-    ['trim', () => tap('End, 0.1 seconds earlier')],
+    ['trim', () => tap('swipe down on post-end')],
     [
       'sound',
       async () => {

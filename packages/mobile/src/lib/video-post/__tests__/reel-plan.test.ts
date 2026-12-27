@@ -32,6 +32,9 @@ describe('what Instagram gets', () => {
   it('is made smaller on an iPhone, where the whole file goes over the clipboard', () => {
     expect(plan(edit(0, 19_000), { canCut: true, bytes: 50 * MB }).cut).toBe(true);
     expect(plan(edit(0, 19_000), { canCut: true, bytes: 50 * MB, isIphone: false }).cut).toBe(false);
+    // From the size on that our own copies stay under.
+    expect(plan(edit(0, 19_000), { canCut: true, bytes: 45_000_001 }).cut).toBe(true);
+    expect(plan(edit(0, 19_000), { canCut: true, bytes: 45_000_000 }).cut).toBe(false);
   });
 
   it('has to last 3 seconds, counted on what is really sent', () => {

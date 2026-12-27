@@ -8,11 +8,12 @@ const giveAccess = vi.fn();
 let isOn = true;
 const landed = (index: number, isRepeat = false) => ({ index, saved: { id: `video-${index}`, isRepeat } });
 const refused = (index: number, reason: NoLinkReason) => ({ index, reason });
-const link = (count: number, canGiveAccess = true) =>
+const link = (count: number, canGiveAccess = true, sizeOf: (index: number) => number | undefined = () => undefined) =>
   linkPicked({
     links: { take },
     job: 'job',
     indexes: Array.from({ length: count }, (_, index) => index),
+    sizeOf,
     ask,
     wanted: () => isOn,
     giveAccess: canGiveAccess ? giveAccess : null,
@@ -48,13 +49,30 @@ describe('a pick that becomes links', () => {
     expect(ask).toHaveBeenCalledTimes(2);
   });
 
+  it('looks again after Settings, without opening the screen for a few videos', async () => {
+    take.mockResolvedValueOnce([refused(0, 'access')]).mockResolvedValueOnce([landed(0)]);
+    ask.mockResolvedValueOnce('again');
+    expect(await link(1)).toEqual({ landed: ['video-0'], repeats: [], toCopy: [] });
+    expect(giveAccess).not.toHaveBeenCalled();
+    expect(ask).toHaveBeenCalledOnce();
+  });
+
+  it('says what the copies take, and only when it is known for all of them', async () => {
+    take.mockResolvedValue([landed(0), refused(1, 'room'), refused(2, 'room')]);
+    ask.mockResolvedValue('leave');
+    await link(3, false, (index) => index * 1000);
+    expect(ask).toHaveBeenLastCalledWith({ about: 'room', count: 2, bytes: 3000 });
+    await link(3, false, (index) => (index === 1 ? 1000 : undefined));
+    expect(ask).toHaveBeenLastCalledWith({ about: 'room', count: 2, bytes: null });
+  });
+
   it.each(['copy', 'leave'])(
     'copies nothing without a yes when the phone has no room for links: %s',
     async (answer) => {
       take.mockResolvedValue([landed(0), refused(1, 'room')]);
       ask.mockResolvedValue(answer);
       expect((await link(2)).toCopy).toEqual(answer === 'copy' ? [1] : []);
-      expect(ask).toHaveBeenCalledExactlyOnceWith({ about: 'room', count: 1 });
+      expect(ask).toHaveBeenCalledExactlyOnceWith({ about: 'room', count: 1, bytes: null });
     },
   );
 
@@ -74,7 +92,7 @@ describe('a pick that becomes links', () => {
     expect(toCopy).toHaveLength(51);
     // They said so themselves.
     expect(copyReason).toBeUndefined();
-    expect(ask).toHaveBeenCalledWith({ about: 'many', count: 51 });
+    expect(ask).toHaveBeenCalledWith({ about: 'many', count: 51, bytes: null });
   });
 
   it('copies what the phone could not measure, or could not answer about', async () => {

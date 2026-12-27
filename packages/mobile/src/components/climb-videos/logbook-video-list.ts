@@ -3,6 +3,7 @@ import { logExtras } from '../../lib/climb-videos/log-extras';
 import type { LogVideos } from '../../lib/climb-videos/log-videos';
 import { logExtrasRefusal } from '../../lib/climb-videos/server-refuses';
 import { onceEach, ownVideoStore, type OwnPage, type OwnVideoList } from '../video-player/own-videos';
+import { repeatsOf } from '../attempts/log-project';
 import type { LogbookGroupUnit } from '../you/logbook-list-rows';
 import { ownRowVideosNow } from './log-videos-now';
 import { ownPages, pagesAfter } from './own-pages';
@@ -25,7 +26,7 @@ type LogbookVideos<Entry extends LogbookGroupUnit> = {
   tapped: Entry;
   /** What the picture that they tapped stands for. */
   videos: LogVideos;
-  /** Opens My attempts for this row. Null while the library isn't open. */
+  /** Opens Your videos for this row. Null while the library isn't open. */
   seeAttempts: (entry: Entry) => (() => void) | null;
 };
 
@@ -33,7 +34,7 @@ type LogbookVideos<Entry extends LogbookGroupUnit> = {
  * The climber's own videos in the order of their logbook, from the row they tapped. A row without a video is not in
  * it. Only rows after the last known one are added, so nothing moves under the finger. A row that the server has not
  * answered on holds back itself and the rows after it, unless the phone has private attempts on it: those play at once,
- * and a posted video that turns up on it later goes at the end.
+ * and a posted video that turns up on it later goes at the end. So does one on a row above the tapped one.
  */
 export function logbookVideos<Entry extends LogbookGroupUnit>({
   owner,
@@ -60,7 +61,7 @@ export function logbookVideos<Entry extends LogbookGroupUnit>({
   const before = above.filter((page) => onceEach([page], opened).length > 0);
 
   /** Rows that are in the list while the server may still name a posted video on them. */
-  let late: readonly Entry[] = isSettled(tapped) ? [] : [tapped];
+  let late: readonly Entry[] = [...rows.slice(0, Math.max(0, at)), tapped].filter((entry) => !isSettled(entry));
   /** Those it had its time for. The last page doesn't wait for them, and one that comes after all is still added. */
   const givenUp = new Set<string>();
   let pages: readonly OwnPage[] = [...before, ...opened];
@@ -72,6 +73,14 @@ export function logbookVideos<Entry extends LogbookGroupUnit>({
   const hasOnlyPrivate = (entry: Entry) => {
     const found = pagesOf(entry);
     return found.length > 0 && found.every((page) => page.kind === 'attempt' && page.attempt.postId === null);
+  };
+  /**
+   * The logs that the next page added to a row that is here already: with Combine repeats, the logs of one row can be
+   * split over two pages. As a row of their own, so the logs that are here don't wait for the server again.
+   */
+  const addedTo = (entry: Entry | undefined): Entry[] => {
+    const added = (entry && repeatsOf(entry))?.filter(({ uuid }) => !taken.has(uuid)) ?? [];
+    return entry && added.length > 0 ? [{ ...entry, uuid: added[0].uuid, groupItems: added }] : [];
   };
   /** Takes the rows up to the first that has to wait for the server. */
   const take = (isEnough = false) => {
@@ -131,7 +140,7 @@ export function logbookVideos<Entry extends LogbookGroupUnit>({
         const next = await loadMore();
         const last = next.rows.findLastIndex((entry) => logsOf(entry).some((uuid) => taken.has(uuid)));
         // Without any row that was here, it is another list by now.
-        waiting = last === -1 ? [] : next.rows.slice(last + 1);
+        waiting = last === -1 ? [] : [...addedTo(next.rows[last]), ...next.rows.slice(last + 1)];
         hasMore = last !== -1 && next.hasMore;
         await takeAll();
       }

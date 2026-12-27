@@ -20,7 +20,7 @@ from climb to climb. Each page names its own climb, grade and angle.
 | The picture on another climber's log | The log's posted videos, then the climber's others | "That's all of Morgan's videos" |
 | The picture on a log in your own logbook | The log's posted videos, then its private attempts, newest first. Then the same for the next log in the list that has any | "That was the last one", after the last log |
 | The picture on your own log in the climb's player | All of your videos of that climb: log by log as listed there, then what is on no log there. Never another climb | "That was the last one" |
-| A row in **My attempts** | The attempts under it in that list, then the ones above it | "That was the last one" |
+| A row in **Your videos** | The attempts under it in that list, then the ones above it | "That was the last one" |
 | A notice about a video | That climb's videos | As for a climb, without **Add video**: a notice doesn't say which board |
 | The admin's list of reports | Nothing | None |
 
@@ -49,7 +49,7 @@ first page closes with a swipe down.
 **From the logbook** (`logbook-video-list.ts`), as days or as sessions, and from the thread of a log opened there:
 
 - **The list on screen decides**, with its filters and its order. Only its rows count, and a row without a video is not
-  in it. For a row with several logs, all of them are.
+  in it. For a row with several logs, all of them are, also those the next page adds to it.
 - **It runs on into the next logs of the logbook.** More are asked for with two videos to go, one request per end, by
   the same `loadMoreEntries` as the list itself.
 - **Private attempts play at once.** They are on the phone, so a log that has any goes in straight away.
@@ -57,7 +57,7 @@ first page closes with a swipe down.
   without a private attempt on this phone waits for it, and so do the logs after it. At the end of what is there the
   list waits up to 3 seconds, then goes on with what the phone has.
 - **What turns up later goes at the end**, so nothing moves under the finger. That is a posted video on a log whose
-  attempts are already in, or on a log the list stopped waiting for.
+  attempts are already in, on a log above the one they tapped, or on a log the list stopped waiting for.
 - **At most three pages of logs without a video**, or a climber who films once a year would load years of logs. Then the
   last page says "No videos in the next part of your logbook" and has **Keep looking**. When a page did not load, it
   has **Try again**.
@@ -66,18 +66,18 @@ first page closes with a swipe down.
 
 - **One climb, and then it ends** with "That was the last one". It has the logs of the drawer's own logbook, so all
   angles and both directions.
-- **Attempts on no log there** come after the logged ones, in the order of My attempts. They are read from the phone
+- **Attempts on no log there** come after the logged ones, in the order of Your videos. They are read from the phone
   after the player opens, and only go in at the end.
 - **The player can open before the server says what is posted.** Private attempts play meanwhile. Posted videos go at
   the end when the answer comes, and an attempt that was posted waits for its post. Until then, 10 seconds at most, the
   last page has a spinner.
-- **All my attempts** is then only in the ⋯ of an attempt. If they can't be read, a posted video keeps it as well when
+- **All your videos** is then only in the ⋯ of an attempt. If they can't be read, a posted video keeps it as well when
   its log has more.
 
 ## Private attempts
 
 A saved attempt that is not posted plays on a page of the same pager (#9347). A tap on a video plays it, wherever it is.
-Changing it is one more tap: **Edit**.
+Changing it is one more tap: **Trim and crop**.
 
 - **It never passes for a post.** The pager has a page of its own kind for it, and `PagedAttempt.tsx` draws it. So
   there is no Like, Comments, Share link, Follow, Climb later or double tap, nothing in the
@@ -87,22 +87,23 @@ Changing it is one more tap: **Edit**.
   it is posted the pill says "Posted" without the lock, and **Post** goes.
 - **The rest of the page** is that of a posted video: the attempt's own still behind it, the line, the speeds, the study
   row and the hint about dragging. The slow speed they picked last goes for both.
-- **Edit** is the first button on the rail and the first row of ⋯. It has no switch in Settings. `AttemptRail.tsx` is
-  the one place that decides where it is. **Trim and crop** takes the place of the page, and the pages don't move
+- **Trim and crop** is the first button on the rail and the first row of ⋯. It has no switch in Settings.
+  `AttemptRail.tsx` is the one place that decides where it is. The page it opens takes the place of the page, and the pages don't move
   meanwhile. So nothing is stacked, and the way back is always the player: paused where they were, or from the start
   of the new part after **Done**.
-- **Trim and crop** is the page that Share to Instagram has too (`TrimAndCrop.tsx`), without the sound and without the
-  limit of a minute. A clip that isn't upright starts with **Show the whole clip** on, until they pick a crop. What they
-  pick is saved with the private video, which itself stays whole, and Post and Share to Instagram start from it. The
-  player then shows only that part. A phone that can't crop shows all of it, and leaves the saved crop as it is.
+- **That page** is the one that Share to Instagram has too (`TrimAndCrop.tsx`), without the sound and without the limit
+  of a minute. Under the video is [one row](../operations/hosted-beta.md#the-row-under-the-video), and fingers on the
+  video do the crop. A clip that isn't upright starts with all of it in sight, until they double-tap or spread two
+  fingers to fill the frame. What they pick is saved with the private video, which itself stays whole, and Post and
+  Share to Instagram start from it. The player then shows only that part.
 - **An edit is never lost, and never lands on another video.** Another screen on top, such as one from a notification,
   leaves the editor as it was, with the video still. When they changed the video in their photos after it was opened
   here, **Done** says so and saves nothing. Going back opens the video as it is now.
-- **⋯** has Edit, **Mark as send** or **Mark as attempt**, **Share to Instagram**, **All my attempts** and Delete, with
-  the same question as in My attempts. The video plays on while they mark it. **Share to Instagram** is there for
-  attempts and sends, also for who can't post, and not in a build that can't draw on a video. A posted video has no Edit.
-  When the log also has an attempt that is [on no page](#your-own-logs), its ⋯ has **All my attempts** too.
-- **Post and Share to Instagram** open the same screens as from My attempts. When one of them can't open the video, every
+- **⋯** has Trim and crop, **Mark as send** or **Mark as attempt**, **Share to Instagram**, **All your videos** and Delete, with
+  the same question as in Your videos. The video plays on while they mark it. **Share to Instagram** is there for
+  attempts and sends, also for who can't post, and not in a build that can't draw on a video. A posted video has no Trim and crop.
+  When the log also has an attempt that is [on no page](#your-own-logs), its ⋯ has **All your videos** too.
+- **Post and Share to Instagram** open the same screens as from Your videos. When one of them can't open the video, every
   tap says why, also in the same words as the last one.
 - **The file is open for as long as the page has a turn** (`use-attempt-source.ts`). It is let go of once: after a
   swipe, on closing, under another screen, before it is deleted and in the background. One that opens while they are in
@@ -112,7 +113,7 @@ Changing it is one more tap: **Edit**.
   data that asks first. A video that can't be found says why on the page, with the same way back to it as in My
   attempts.
 - **The sound** is the one all pages share. The library doesn't say which attempts have any, so the button is always there.
-- No Compare from here: it needs a second video, and My attempts is where they pick two.
+- No Compare from here: it needs a second video, and Your videos is where they pick two.
 
 ## Which video plays
 
@@ -147,7 +148,8 @@ It stands still, without a sound, and is not in the [watch history](#what-they-w
 - Only in the player. No list, card or cover ever loads a video.
 
 **How much it reads** (`read-limits.ts`). The server cuts a video in pieces of 4 seconds. At 720p a piece is about
-1.2 MB, at 1080p about 2.3 MB.
+1.7 MB and at 1080p about 3 MB. With 60 pictures a second it is about 2.1 MB and 4 MB, and 2.3 MB and 4.6 MB at
+the most. Until 27 December 2026 it was 1.2 MB and 2.3 MB for every video.
 
 | | Wi-Fi | Mobile data, or a connection that costs money |
 | --- | --- | --- |
@@ -155,14 +157,16 @@ It stands still, without a sound, and is not in the [watch history](#what-they-w
 | The next one, and the one before | 8 s | 4 s, one piece |
 | Largest picture | 1080p | 720p |
 
-- **Why this much.** On mobile data a next video nobody swipes to costs about 1.2 MB, once: what was read is what they
+- **Why this much.** On mobile data a next video nobody swipes to costs about 1.7 MB, once, and up to 2.3 MB
+  when it has 60 pictures a second: what was read is what they
   watch when they do swipe. A phone alone reads up to 50 s ahead (Android), and many videos are left after a few.
 - **Why not a smaller picture for the next one.** Android throws away what it has read when a player gets another
   limit, so 360p would be read twice or be watched. For the same reason a video that was loaded on mobile data stays at
   720p, also after they find Wi-Fi. The next one goes by the new connection.
-- **Slow motion on mobile data** often has 30 pictures a second: a 60 fps video keeps all 60 only in its
-  largest size, which is 1080p for most.
-- **Every loop is downloaded again on Android**, about 17 MB a minute at 720p. The player keeps nothing of what it
+- **60 pictures a second on mobile data too.** A video filmed at 50 or 60 fps keeps them at 720p and 1080p, because
+  climbing is quick. Only 360p, for a weak signal, has 30. Until 27 December 2026 only the largest size kept them.
+- **Every loop is downloaded again on Android**, about 26 MB a minute at 720p, and up to 35 MB for a video with
+  60 pictures a second. It was about 17 MB. The player keeps nothing of what it
   played, and our videos are never in a cache on the disk. That was so before the next video loaded early, too.
 - **What the phone tells** (`lib/connectivity/metered.ts`, the same as for uploads). On both: mobile data. On Android
   also any network marked as metered, such as a hotspot. Data Saver only holds back apps on those, so it needs no
@@ -215,32 +219,75 @@ a second. In a development build the same line is in the log of Metro.
 - On the half of a page that is on its way out or in, the speeds and the line do nothing, and neither do the names
   (the climb, the gym, Follow) and the rail.
 - Pulling down only closes when the first page was at rest and is again, and the finger ended up lower. Up and flung
-  back down is a changed mind. ✕ and Android's Back always close.
+  back down is a changed mind. ✕ and Android's Back always close. A delete that finishes after Back closes nothing
+  more: the video is no longer in the stack, so going back would take the page under it (`app/video.tsx`).
   There is no iOS back swipe on this screen.
 - **No swipe and no tap on a video lights a wall.** That takes a button in the play drawer.
 - **A tap on the climb's name or its picture opens the climb** in the play drawer, to look at: no wall lights and
-  nothing is queued (`use-open-climb.ts`). The video closes first, because the drawer never lies over a video. Another
-  video that was under this one, as after a notice, goes too.
-  - When that climb's drawer is already under the video, closing is all that happens. A `/play` says itself which climb
-    it shows (`route-player-handoff.ts`), so a video from a log in the drawer counts, and one from a drawer that has
-    gone on to another climb doesn't. The angle isn't compared: the drawer stays as they left it. A drawer beside a
-    list is not a page and doesn't say, so there it goes by whether that drawer opened the video from the climb.
+  nothing is queued (`use-open-climb.ts`). Where it opens depends on what is under the video:
+  - **No drawer under it** (from Home, a profile, a logbook row, a notice over a page): the drawer opens **over the
+    video**. The video stays where it is, paused at the same second, and lets go of its player like any page that
+    something covers. Closing the drawer shows it again: [Over the video](#over-the-video).
+  - **That climb's drawer under it:** closing the video is all that happens. A `/play` says itself which climb it
+    shows (`route-player-handoff.ts`), so a video from a log in the drawer counts, and one from a drawer that has gone
+    on to another climb doesn't. The angle isn't compared: the drawer stays as they left it.
+  - **A drawer on another climb under it:** the video closes first, and the climb opens in that drawer. A second
+    `/play` would read the same target as the first, and closing it would clear the board both of them show. Closing
+    the drawer opens the video again: [To the climb and back](#to-the-climb-and-back). Another video that was under
+    this one goes too. So does a page between the video and the drawer, and then the climb opens over that page.
+  - **A drawer beside a list** (a tablet, an open iPhone Duo) is not a page and doesn't say what it shows, so there it
+    goes by whether that drawer opened the video from the climb. Their own videos from the drawer's logbook count too,
+    posted or private: that list says so itself (`OwnToWatch.isFromClimb`). The video closes, and nothing comes back.
   - A climb that the drawer wouldn't open, such as one that was withdrawn, leaves the video where it is, and a dialog
     says so. `drawerOpensClimb` is the question, for the drawer and for this.
-  - Closing the drawer again brings the video back: [To the climb and back](#to-the-climb-and-back).
 - The pages don't move while one is busy: getting a file, sharing to Instagram, deleting, or with its comments open.
+
+## Over the video
+
+They tap the climb of a video with no drawer under it. The drawer slides up over the video, and closing it (✕, a swipe
+down or Android's Back) shows the same page at the same second, **paused**. Nothing reloads the screen: the pager,
+its list and its places stay. Only the player of the page in front goes while the drawer covers it, as under any other
+screen, and comes back where it stood. A private attempt lets go of its file the same way and opens it again after.
+Nothing counts as [watched](#what-they-watched) while it is covered, because there is no player then. The look doesn't
+end there: when they play it again after the drawer, it goes on, so one viewing is one look. Leaving the app, or the
+video going while it is covered, still ends it.
+
+**What goes along with the drawer.** A drawer over its video follows the rules of the way back below:
+
+- **Leaving for a page** (a setter, a profile, a gym, the Climb later list, Settings, New climb, Switch to a board by
+  way of the picker, deleting the climb): the drawer and every video directly under it go in one dismiss, and then the
+  page opens. Left there, the video would cover that page (`/play`'s `usePlayerDismissAndWait(leaves)`, and the same
+  count in `use-drawer-board-switch.ts`).
+- **Climbing** (queueing, Put on board, lighting with swipes, logging, anything sent to a board over Bluetooth): the
+  way back ends, and a close takes the video too, so they land on the app and not back on a video (`closes` in
+  `use-way-back-to-video.ts`). Signing out or another account ends it the same way.
+- **Only looking**, swiping to other climbs included: closing shows the video. So do another climb opened in the
+  drawer, a page that lay over it and came off again, and any time in another app: the video never went, so it is
+  still theirs to see (`forgetVideoToOpen` in `way-back.ts` ends only a video that has to open again).
+- **A video from the drawer** (its Beta section, a log): the same video of the same climb's list is still under the
+  drawer, so the drawer closes and they are back in it. Any other video opens once the drawer and the videos under it
+  are gone, with nothing in its way. A video that comes without its own way out, such as a notice, uses the drawer's
+  (`leave`). The stack never grows past video, drawer (`openVideo`, `drawerOverVideo()`). The page under them shows
+  for a moment then, and no single step avoids it on iOS: react-native-screens dismisses every modal above the one that
+  stays before it presents the next, and refuses to keep a presented one while those under it go.
+- **Signing out:** the video closes itself and takes the drawer along (`routesFrom` in `app/video.tsx`). A video that
+  was deleted elsewhere meanwhile says so on its page when the drawer closes.
+
+The video's light status bar gives way to the app's own while the drawer covers it.
 
 ## To the climb and back
 
-They tap the climb of a video, look at it, and close the drawer (✕, a swipe down or Android's Back). Then the video is
-there again: the same page of the same list, as long as that list had become, at the same second and speed, with the
+When the video had to close for the climb (a drawer on another climb was under it), closing the drawer again opens
+the video: the same page of the same list, as long as that list had become, at the same second and speed, with the
 sound as it was, and a hold still plays at the slow speed they picked. It is **paused**, and the next pages load as
 before. Nothing counts as [watched](#what-they-watched) until it plays again.
 
 [Their own logs](#your-own-logs) come back the same way, posted videos and private attempts alike: with every log that
 had come in, and the swipe goes on into the next ones.
 
-**Only when they just looked.** Swiping to other climbs in the drawer is still looking. These end it for good:
+**Only when they just looked.** Swiping to other climbs in the drawer is still looking. These end a way back that
+opens the video again for good (for a video that stayed under the drawer, only the first and the last line do, see
+[Over the video](#over-the-video)):
 
 - Queueing a climb, putting one on the board, starting to light climbs with swipes, or logging one. Also anything this
   phone sends to a board over Bluetooth meanwhile, such as a climb of the crew.
@@ -252,12 +299,15 @@ had come in, and the swipe goes on into the next ones.
 **Never** from a drawer beside a list, on a tablet or an open iPhone Duo, because that one doesn't close. And not where
 the climb's own drawer was under the video. Of two videos on top of each other only the top one comes back.
 
-**How.** One place in memory (`way-back.ts`) holds the way back and hands out a token. The token goes along with the
-climb (`videoToReturnTo`), so only the drawer that this tap opened can use it, once. `usePlaySwipeDismiss` says whether
-they closed the drawer or something opens after it, and a drawer that goes for any other reason brings nothing back.
-When in doubt there is no video: one that comes up out of nowhere is worse than one that stays away.
+**How.** One place in memory (`way-back.ts`) holds the way back and hands out a token. It either opens the video again
+or says that the video stayed under the drawer (`keepVideoUnder`). The token goes along with the climb
+(`videoToReturnTo`), so only the drawer that this tap opened can use it, once. `usePlaySwipeDismiss` says whether
+they closed the drawer or something opens after it, and asks `closes` how many routes the close takes. A drawer that
+goes for any other reason brings nothing back. When in doubt there is no video: one that comes up out of nowhere is
+worse than one that stays away.
 **A new action that queues, lights or logs a climb calls `forgetWayBack`**, or is wrapped in `endsWayBack` like the ones
-in the queue provider.
+in the queue provider. **A new way out of the drawer to a page goes through `dismissPlayerAndWait`**, which takes the
+videos under the drawer along.
 
 ## The buttons beside the video
 
@@ -325,7 +375,8 @@ The app remembers which videos a climber watched, so the feed can show them othe
 for how long, is in [hosted-beta.md](../operations/hosted-beta.md#what-a-climber-watched).
 
 - **A look** starts when the video in front really plays, not when its page comes up. It ends when they swipe on, close
-  the player or leave the app. Coming back starts another one. A glance at the notifications ends nothing.
+  the player or leave the app. Coming back starts another one. A glance at the notifications ends nothing, and neither
+  does another screen over the video, such as the drawer of its climb.
 - **`watchedAt` is when the look ended**, by the phone's clock, and never changes. `sentAt` is that clock again, taken
   for every try.
 - **Not counted:** their own videos, one an admin opens from a queue of reports, one that is not there for everybody, and anybody
@@ -376,7 +427,7 @@ In `packages/mobile/src/components/video-player/`:
 | Who has a player | `turns.ts` |
 | How much a player reads | `read-limits.ts`, `lib/connectivity/metered.ts` |
 | To the climb | `use-open-climb.ts` |
-| And back: whether, and to where | `play-drawer/use-way-back-to-video.ts`, `lib/climb-videos/way-back.ts`, `player-visit.ts` |
+| Over the video, and back: whether, and to where | `play-drawer/use-way-back-to-video.ts`, `lib/climb-videos/way-back.ts`, `lib/climb-videos/drawer-over-video.ts`, `player-visit.ts` |
 | Links, ten at a time | `link-batches.ts` |
 | How long the first swipe took | `use-swipe-wait.ts` |
 | The list itself, and who gets the finger | `PagerList.tsx` |

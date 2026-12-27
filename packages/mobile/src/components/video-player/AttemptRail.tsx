@@ -10,15 +10,17 @@ type AttemptRailProps = {
 };
 
 /**
- * What stands beside a private attempt. The one place that decides where Edit is. It is not one of the buttons that
- * can be hidden in Settings: those are about videos on Boardsesh, and this is the only way to the trim.
+ * What stands beside a private attempt. The one place that decides where Trim and crop is. It is not one of the
+ * buttons that can be hidden in Settings: those are about videos on Boardsesh, and this is the only way to the trim.
  */
 export function AttemptRail({ onEdit, climb }: AttemptRailProps) {
   const { t } = useTranslation('video');
   return (
     <VideoRail
       buttons={[
-        ...(onEdit ? [{ key: 'edit', icon: 'edit' as const, label: t('attemptPage.edit'), onPress: onEdit }] : []),
+        ...(onEdit
+          ? [{ key: 'edit', icon: 'crop' as const, label: t('yours.trimCrop'), wraps: true, onPress: onEdit }]
+          : []),
         ...(climb ? [{ key: 'climb', picture: climb }] : []),
       ]}
     />

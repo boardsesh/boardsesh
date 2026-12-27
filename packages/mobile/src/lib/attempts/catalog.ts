@@ -1,3 +1,4 @@
+import { NO_NAME } from '../climb-name';
 import { isSameVideo, LibraryItem } from './link-version';
 import { matchesPost, postLinks } from './post-links';
 import {
@@ -6,6 +7,8 @@ import {
   type Attempt,
   type AttemptQuery,
   type Clip,
+  type LibraryExtent,
+  type LibraryScope,
   type LinkState,
   type ProjectKey,
   type ProjectUsage,
@@ -67,6 +70,22 @@ const SOURCES = `CREATE TABLE IF NOT EXISTS sources (
 );
 CREATE TABLE IF NOT EXISTS album (link TEXT PRIMARY KEY NOT NULL);`;
 
+type Named = 'payload' | 'project';
+/** `realClimbName` in SQL, about the JSON of a saved video (`payload`) or of one that still has to be sorted. */
+export const isNameless = (json: Named) => `trim(json_extract(${json},'$.climbName')) IN ('','${NO_NAME}')`;
+/**
+ * The names of climbs that a video was saved without, found later. They stay beside the videos: a new revision in
+ * the background would be an edit for personal storage, and two phones that both write one down would each have a
+ * version of their own. SQLite only uses the index for a question with that very text in it.
+ */
+const NAMES = `CREATE TABLE IF NOT EXISTS climb_names (
+  board TEXT NOT NULL, climb TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY(board,climb)
+);
+CREATE INDEX IF NOT EXISTS nameless ON clips(board,climb) WHERE ${isNameless('payload')};`;
+/** Null for a video that has a name of its own. The only place where a found name meets its video. */
+export const foundName = (json: Named) => `(SELECT name FROM climb_names WHERE ${isNameless(json)}
+  AND board=json_extract(${json},'$.boardName') AND climb=json_extract(${json},'$.climbUuid')) AS foundName`;
+
 export type RecordState = 'importing' | 'ready' | 'missing' | 'remote' | 'removing' | 'evicting';
 export type ClipRow = {
   payload: string;
@@ -79,13 +98,23 @@ export type ClipRow = {
   copy?: string | null;
   version?: string | null;
   copyVersion?: string | null;
+  foundName?: string | null;
 };
 const sourceOf = (table: 'clips' | 'review', column: string) => `(SELECT ${column} FROM sources WHERE id=${table}.id)`;
 export const linkOf = (table: 'clips' | 'review') =>
   `${sourceOf(table, 'state')} AS link,${sourceOf(table, 'copy')} AS copy,
    ${sourceOf(table, 'version')} AS version,${sourceOf(table, 'copyVersion')} AS copyVersion`;
-export const fields = `payload,revision,state,digest,synced,${linkOf('clips')},${sourceOf('clips', 'link')} AS libraryLink`;
+export const fields = `payload,revision,state,digest,synced,${linkOf('clips')},${sourceOf('clips', 'link')} AS libraryLink,
+  ${foundName('payload')}`;
 const visible = "state IN ('ready','remote','missing')";
+/** One page of a list is never longer than this. */
+export const LIST_AT_MOST = 250;
+
+function inScope({ boardName, climbUuid }: LibraryScope): { where: string[]; params: Bind[] } {
+  return boardName === undefined
+    ? { where: [visible], params: [] }
+    : { where: [visible, 'board=?', 'climb=?'], params: [boardName, climbUuid] };
+}
 
 function linkFields({ link, libraryLink, copy, version, copyVersion }: ClipRow): Partial<Attempt> {
   if (!link) {
@@ -120,6 +149,7 @@ export function parseRow(row: ClipRow): Attempt {
   const link = postLinks.get(clip.id);
   return {
     ...clip,
+    climbName: row.foundName ?? clip.climbName,
     ...source,
     ...(link && matchesPost(link, clip.id, source) ? { postId: link.postId } : {}),
     local: row.state === 'ready' && (!row.link || row.link === 'here' || row.copy === 'kept'),
@@ -168,7 +198,8 @@ export class Catalog {
     CREATE TRIGGER IF NOT EXISTS protect_filed_movie BEFORE INSERT ON review
       WHEN EXISTS(SELECT 1 FROM clips WHERE id=NEW.id)
       BEGIN SELECT RAISE(ABORT, 'Recording already filed'); END;
-    ${SOURCES}`);
+    ${SOURCES}
+    ${NAMES}`);
   }
 
   async setting(key: string) {
@@ -177,9 +208,8 @@ export class Catalog {
   }
 
   async list(query: AttemptQuery) {
-    const { boardName, climbUuid, tickUuid, angle, from, until, onlySends, limit = 50, offset = 0 } = query;
-    const where = [visible, 'board=?', 'climb=?'];
-    const params: Bind[] = [boardName, climbUuid];
+    const { tickUuid, angle, until, outcome, hasPost, limit = 50, offset = 0 } = query;
+    const { where, params } = inScope(query);
     if (tickUuid !== undefined) {
       where.push('tick IS ?');
       params.push(tickUuid);
@@ -188,30 +218,32 @@ export class Catalog {
       where.push('angle=?');
       params.push(angle);
     }
-    if (from !== undefined) {
-      where.push('filmed>=?');
-      params.push(from);
-    }
     if (until !== undefined) {
       where.push('filmed<?');
       params.push(until);
     }
-    if (onlySends) {
-      where.push('sent=1');
+    if (outcome !== undefined) {
+      where.push('sent=?');
+      params.push(outcome === 'send' ? 1 : 0);
+    }
+    if (hasPost) {
+      where.push("(json_extract(payload,'$.postId') IS NOT NULL OR id IN (SELECT value FROM json_each(?)))");
+      params.push(JSON.stringify(postLinks.ids()));
     }
     const rows = await this.db.getAllAsync<ClipRow>(
       `SELECT ${fields} FROM clips WHERE ${where.join(' AND ')} ORDER BY filmed DESC,id DESC LIMIT ? OFFSET ?`,
-      [...params, Math.max(1, Math.min(limit, 250)), Math.max(0, offset)],
+      [...params, Math.max(1, Math.min(limit, LIST_AT_MOST)), Math.max(0, offset)],
     );
     return rows.map(parseRow);
   }
 
-  async angles({ boardName, climbUuid }: ProjectKey) {
-    const rows = await this.db.getAllAsync<{ angle: number }>(
-      `SELECT DISTINCT angle FROM clips WHERE board=? AND climb=? AND ${visible} ORDER BY angle`,
-      [boardName, climbUuid],
+  async extent(scope: LibraryScope): Promise<LibraryExtent> {
+    const { where, params } = inScope(scope);
+    const rows = await this.db.getAllAsync<{ angle: number; count: number }>(
+      `SELECT angle,COUNT(*) AS count FROM clips WHERE ${where.join(' AND ')} GROUP BY angle ORDER BY angle`,
+      params,
     );
-    return rows.map(({ angle }) => angle);
+    return { count: rows.reduce((sum, { count }) => sum + count, 0), angles: rows.map(({ angle }) => angle) };
   }
 
   async nextNumber({ boardName, climbUuid }: ProjectKey) {
@@ -264,7 +296,9 @@ export class Catalog {
   usage() {
     return this.db.getAllAsync<ProjectUsage>(
       `SELECT board AS boardName,climb AS climbUuid,
-      json_extract(payload,'$.climbName') AS climbName, COUNT(*) AS count,
+      COALESCE(MAX(CASE WHEN NOT ${isNameless('payload')} THEN json_extract(payload,'$.climbName') END),
+        (SELECT name FROM climb_names WHERE board=clips.board AND climb=clips.climb),
+        json_extract(payload,'$.climbName')) AS climbName, COUNT(*) AS count,
       SUM(CASE WHEN state='ready' AND bytes>${linkedBytes} THEN bytes ELSE 0 END) AS localBytes,
       SUM(CASE WHEN synced IS NOT NULL THEN bytes ELSE 0 END) AS cloudBytes,
       SUM(sent) AS sends,

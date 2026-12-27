@@ -8,24 +8,24 @@ export function useImportText({ phase, slots, total, repeats, copies }: ImportJo
   const whyCopied = () => {
     switch (copies?.reason) {
       case 'access':
-        return t('linking.copyingOff');
+        return t('linking.copyingOff', { count: total });
       case 'cloud':
-        return t('linking.copyingCloud');
+        return t('linking.copyingCloud', { count: total });
       case 'unsupported':
-        return t('linking.copying');
+        return t('linking.copying', { count: total });
       default:
         return undefined;
     }
   };
   if (phase === 'choosing') {
-    return { text: t('bulk.arriving.getting') };
+    return { text: total ? t('bulk.arriving.getting', { count: total }) : t('bulk.arriving.opening') };
   }
   if (phase === 'importing') {
     const open = slots.filter(({ state }) => state !== 'failed');
     const still = Platform.OS === 'ios' ? t('bulk.arriving.waiting') : t('bulk.arriving.copying');
     return {
       text: t('bulk.importing', { index: Math.min(total, total - slots.length + 1), total }),
-      detail: open.some(({ slow }) => slow) ? still : whyCopied(),
+      detail: open.some(({ slow }) => slow) ? still : (whyCopied() ?? t('bulk.arriving.keepsGoing', { count: total })),
     };
   }
   const count = slots.length;

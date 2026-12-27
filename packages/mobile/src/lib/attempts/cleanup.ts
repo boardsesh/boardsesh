@@ -3,12 +3,11 @@ import type { Archive } from './archive';
 import { fields, parseRow, type ClipRow } from './catalog';
 import { notifyArchive } from './changes';
 import { isLinked } from './link-rows';
-import type { Attempt } from './types';
+import { deviceOnly, type Attempt } from './types';
 
 type Recording = { id: string; revision: number; bytes: number };
 /** `isElsewhere`: removing it here deletes nothing of the climber's, because the video is in their photos. */
 type Removal = Recording & {
-  retainedSend?: Recording;
   isElsewhere: boolean;
   /** Our copy of a video that may have left their photos, so nothing is left after this. */
   isLastCopy: boolean;
@@ -25,7 +24,9 @@ async function intact(archive: Archive, clip: Pick<Recording, 'id' | 'bytes'>) {
 
 function sameView(shown: Attempt | undefined, clip: Attempt) {
   return (
-    shown?.outcome === clip.outcome &&
+    shown?.boardName === clip.boardName &&
+    shown.climbUuid === clip.climbUuid &&
+    shown.outcome === clip.outcome &&
     shown.tickUuid === clip.tickUuid &&
     shown.angle === clip.angle &&
     shown.recordedAt === clip.recordedAt &&
@@ -33,63 +34,30 @@ function sameView(shown: Attempt | undefined, clip: Attempt) {
   );
 }
 
-const deviceOnly = (clip: Attempt) => (clip.local || !!clip.link) && !clip.cloud && !clip.transferPending;
-
-/** Freeze the loaded page IDs. No other tick, filter result or later import can enter this plan. */
-export async function planRemoval(
-  archive: Archive,
-  selected: readonly Attempt[],
-  keepSelected: boolean,
-  displayed: readonly Attempt[] = selected,
-) {
+/**
+ * Freeze exactly what was selected, whichever climbs it is on. No other tick, filter result or later import can
+ * enter this plan, and neither can a video that changed since it was on the screen.
+ */
+export async function planRemoval(archive: Archive, selected: readonly Attempt[]) {
   // They can have deleted the video in their photos since the list was read. Without an answer it can be gone too.
-  const copies = displayed.flatMap(({ id, isKept }) => (isKept ? [id] : []));
+  const copies = selected.flatMap(({ id, isKept }) => (isKept ? [id] : []));
   const seen = copies.length ? await archive.links.look(copies).catch(() => new Set<string>()) : new Set<string>();
   return archive.run(async () => {
-    const [first] = selected;
-    const visible = new Map(displayed.map((clip) => [clip.id, clip]));
-    const ids = new Set(selected.map((clip) => clip.id));
-    if (!first || selected.some((clip) => !sameView(visible.get(clip.id), clip))) {
-      return [];
-    }
+    const shown = new Map(selected.map((clip) => [clip.id, clip]));
     const rows = await archive.catalog.db.getAllAsync<ClipRow>(
-      `SELECT ${fields} FROM clips
-       WHERE board=? AND climb=? AND state='ready' AND id IN (SELECT value FROM json_each(?))`,
-      [first.boardName, first.climbUuid, JSON.stringify(keepSelected ? [...visible.keys()] : [...ids])],
+      `SELECT ${fields} FROM clips WHERE state='ready' AND id IN (SELECT value FROM json_each(?))`,
+      [JSON.stringify([...shown.keys()])],
     );
-    const clips = rows.map((row) => ({ ...parseRow(row), revision: row.revision }));
-    let retainedSend: (typeof clips)[number] | undefined;
-    for (const clip of keepSelected ? clips : []) {
-      const shown = visible.get(clip.id);
-      if (
-        ids.has(clip.id) &&
-        shown?.local &&
-        sameView(shown, clip) &&
-        clip.outcome === 'send' &&
-        (await intact(archive, clip))
-      ) {
-        retainedSend = clip;
-        break;
+    return rows.flatMap((row): Removal[] => {
+      const clip = parseRow(row);
+      const { id, bytes, link, isKept } = clip;
+      const seenAs = shown.get(id);
+      if (!seenAs || !deviceOnly(seenAs) || !deviceOnly(clip) || !sameView(seenAs, clip)) {
+        return [];
       }
-    }
-    if (keepSelected && !retainedSend) {
-      return [];
-    }
-    return clips
-      .filter((clip) => {
-        const shown = visible.get(clip.id);
-        return (
-          shown &&
-          deviceOnly(shown) &&
-          deviceOnly(clip) &&
-          sameView(shown, clip) &&
-          (!keepSelected || (clip.outcome === 'try' && !ids.has(clip.id)))
-        );
-      })
-      .map(({ id, revision, bytes, link, isKept }) => {
-        const isElsewhere = !!link && (!isKept || (link === 'here' && seen.has(id)));
-        return { id, revision, bytes, retainedSend, isElsewhere, isLastCopy: !!link && !isElsewhere };
-      });
+      const isElsewhere = !!link && (!isKept || (link === 'here' && seen.has(id)));
+      return [{ id, revision: row.revision, bytes, isElsewhere, isLastCopy: !!link && !isElsewhere }];
+    });
   });
 }
 
@@ -113,15 +81,8 @@ export async function finishRemoval(archive: Archive, id: string) {
 export async function removeConfirmed(archive: Archive, plan: readonly Removal[]) {
   try {
     await archive.run(async () => {
-      // A stale last row or a missing send invalidates the whole confirmation.
+      // A stale last row invalidates the whole confirmation.
       // Check them on the same serial queue before removing the first movie.
-      const retained = plan[0]?.retainedSend;
-      if (retained) {
-        const row = await archive.catalog.find(retained.id);
-        if (row?.state !== 'ready' || row.revision !== retained.revision || !(await intact(archive, retained))) {
-          throw new Error('Send changed');
-        }
-      }
       for (const clip of plan) {
         const latest = await archive.catalog.find(clip.id);
         if (

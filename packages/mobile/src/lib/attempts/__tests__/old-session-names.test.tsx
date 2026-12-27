@@ -113,6 +113,24 @@ describe('videos of a session that is not on the newest logbook page', () => {
     expect(result.current.loading).toBe(false);
   });
 
+  it('names the logs that the logbook calls "Unknown Climb", and never takes that for the answer', async () => {
+    sources.readVideoTicksLocal.mockResolvedValue(
+      logs.map((entry) => ({ ...entry, climbName: 'Unknown Climb', layoutId: 8 })),
+    );
+    const answer = answerOf(logs);
+    answer.sessionDetail.ticks = answer.sessionDetail.ticks.map((entry) =>
+      entry.climbUuid === 'crimps' ? { ...entry, climbName: 'Unknown Climb' } : entry,
+    );
+    sources.request.mockResolvedValue(answer);
+    const { result } = open();
+    await waitFor(() => expect(result.current.matches.get('second')?.suggested?.project.climbName).toBe('Bulge'));
+    expect(asked()).toEqual([{ sessionId: 'evening' }]);
+    const offered = result.current.matches.get('third')?.candidates.map(({ project }) => project.climbName);
+    expect(offered).toContain('');
+    expect(offered).not.toContain('Unknown Climb');
+    expect(result.current.recent.map(({ project }) => project.climbName).sort()).toEqual(['Arete', 'Bulge']);
+  });
+
   it('matches what is certain, and asks with the close logs first where it is not', async () => {
     const { result } = open();
     await waitFor(() => expect(result.current.matches.get('second')?.suggested?.project.climbName).toBe('Bulge'));

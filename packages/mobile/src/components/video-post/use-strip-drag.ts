@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { Gesture } from 'react-native-gesture-handler';
-import { handleTime } from '@boardsesh/video-edit';
+import { handleTime, type TrimHandle } from '@boardsesh/video-edit';
 import { hapticSelection } from '../../lib/haptics';
 import { grabAt, type StripGrab } from './strip-grab';
 import type { VideoEditor } from './use-video-edit';
@@ -13,13 +13,15 @@ type StripDrag = {
   editor: Pick<VideoEditor, 'read' | 'move'>;
   /** Looks at a moment without changing anything. */
   onLook: (atMs: number, isDone: boolean) => void;
+  /** A tap on a handle picks it, and moves nothing. */
+  onTouch: (handle: TrimHandle) => void;
 };
 
 /** `offset` keeps a handle where it was under the finger, so grabbing one never makes it jump. */
 type Held = { grab: StripGrab; offset: number; x: number };
 
 /** One drag for the whole strip. The playhead also goes to where a finger taps. */
-export function useStripDrag({ width, gutter, clipMs, editor, onLook }: StripDrag) {
+export function useStripDrag({ width, gutter, clipMs, editor, onLook, onTouch }: StripDrag) {
   const held = useRef<Held | null>(null);
   const { read, move } = editor;
   return useMemo(() => {
@@ -61,7 +63,17 @@ export function useStripDrag({ width, gutter, clipMs, editor, onLook }: StripDra
     const tap = Gesture.Tap()
       .runOnJS(true)
       .enabled(width > 0)
-      .onEnd(({ x }) => place({ grab: 'playhead', offset: 0, x }, true));
+      .onEnd(({ x }) => {
+        const edit = read();
+        const grab = grabAt(x - gutter, width, clipMs, edit.trim);
+        if (grab === 'playhead') {
+          place({ grab, offset: 0, x }, true);
+          return;
+        }
+        hapticSelection();
+        onTouch(grab);
+        onLook(handleTime(edit, grab), true);
+      });
     return Gesture.Race(drag, tap);
-  }, [width, gutter, clipMs, read, move, onLook]);
+  }, [width, gutter, clipMs, read, move, onLook, onTouch]);
 }

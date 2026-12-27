@@ -46,7 +46,6 @@ import {
   AUTOMATION_DEFAULT_DENY_RULE_DESCRIPTION,
   CACHE_RULE_DESCRIPTION,
   CRAWLER_ALLOW_RULE_DESCRIPTION,
-  CLAUDE_SEARCH_RESTRICTED_EXPRESSION,
   PERPLEXITY_PUBLIC_GUIDES_RULE_DESCRIPTION,
   CRAWLER_ALLOW_TOKENS,
   CRAWLER_BLOCK_RULE_DESCRIPTION,
@@ -3589,6 +3588,8 @@ describe('Perplexity search path scope at the edge (#9293)', () => {
     'blocks only the requested entity surfaces under %s',
     (locale) => {
       for (const path of [
+        '/gyms',
+        '/b/board',
         '/b/board/40/view/climb',
         '/b/board/40/list',
         '/b/board/40/list/',
@@ -3614,7 +3615,7 @@ describe('Perplexity search path scope at the edge (#9293)', () => {
     '/sitemap.xml',
     '/sitemaps/app-guides.xml',
     '/robots.txt',
-    '/gyms',
+    '/gyms/tension',
     '/api/v1/b/board/40/view/climb',
     '/api/og/setter/jimmy',
     '/developers/kilter/list',
@@ -3622,7 +3623,6 @@ describe('Perplexity search path scope at the edge (#9293)', () => {
     '/playlists/abc/list',
     '/setterish/jimmy',
     '/boulder/40/view/climb',
-    '/b/board/40/listing',
     '/es/api/v1/kilter/list',
     '/zh-CN/developers/setter/example',
   ])('preserves allowed access to %s through the final rule', (pathname) => {
@@ -3636,25 +3636,25 @@ describe('Perplexity search path scope at the edge (#9293)', () => {
   });
   it('retains other bots and human-triggered fetchers on entity surfaces', () => {
     for (const agent of ['OAI-SearchBot', 'Claude-User', 'Googlebot', 'Amzn-SearchBot', 'Slackbot']) {
-      expect(verdict('/b/board/40/view/climb', agent)).toBe('allow');
-      expect(verdict('/setter/jimmy', agent)).toBe('allow');
+      for (const path of ['/b/board/40/view/climb', '/setter/jimmy', '/b/board', '/gyms']) {
+        expect(verdict(path, agent)).toBe('allow');
+      }
     }
+    expect(verdict('/b/board', 'Claude-SearchBot')).toBe('allow');
+    expect(verdict('/b/board', 'Perplexity-User')).toBe('allow');
+    expect(verdict('/gyms', 'Perplexity-User')).toBe('allow');
     expect(verdict('/b/board/40/view/climb', 'GPTBot')).toBe('block');
   });
   it('leaves HEAD, writes and other hostnames outside the new scope', () => {
     for (const method of ['HEAD', 'POST', 'PUT', 'OPTIONS']) {
-      expect(
-        evaluateCrawlerExpression(CLAUDE_SEARCH_RESTRICTED_EXPRESSION, {
-          pathname: '/b/board/40/view/climb',
-          userAgent,
-          method,
-          host: WWW_HOSTNAME,
-        }),
-      ).toBe(false);
+      for (const pathname of ['/b/board/40/view/climb', '/b/board', '/gyms']) {
+        expect(verdict(pathname, userAgent, method)).toBe('allow');
+      }
     }
     for (const host of [WS_HOSTNAME, 'app.boardsesh.com', 'assets.boardsesh.com']) {
-      expect(verdict('/b/board/40/view/climb', userAgent, 'GET', host)).toBe('allow');
-      expect(verdict('/setter/jimmy', userAgent, 'GET', host)).toBe('allow');
+      for (const pathname of ['/b/board/40/view/climb', '/setter/jimmy', '/b/board', '/gyms']) {
+        expect(verdict(pathname, userAgent, 'GET', host)).toBe('allow');
+      }
     }
   });
   it('preserves the five-rule quota and Free-plan expression limits', () => {

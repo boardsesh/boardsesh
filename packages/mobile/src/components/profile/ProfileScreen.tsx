@@ -39,6 +39,7 @@ import { ProfilePointsShelf } from './points/ProfilePointsShelf';
 import { PublicProfilePoints } from './points/PublicProfilePoints';
 import { compareOwnerOf } from './points/public-points-model';
 import { ProfileCreatedClimbsRow } from './ProfileCreatedClimbsRow';
+import { ProfileVideosRow } from './ProfileVideosRow';
 import { ProfileScreenView, type ProfileScreenBody } from './ProfileScreenView';
 import { ProfileSectionsSheet } from './ProfileSectionsSheet';
 import { invalidateProfileShelves } from './refresh-profile-shelves';
@@ -301,11 +302,13 @@ export const ProfileScreen = memo(function ProfileScreen({
     [userId, scope.boardType, scope.layoutId, benchmarksAllTime, openBenchmarks, isSelf],
   );
 
-  // Where your own page has Edit sections: the climbs they set, hidden when they set none.
-  const createdClimbs = useMemo(
-    () => (!isSelf && userId ? <ProfileCreatedClimbsRow userId={userId} /> : undefined),
-    [isSelf, userId],
-  );
+  // At the foot: your own videos, or the climbs that somebody else set, hidden when they set none.
+  const footerLink = useMemo(() => {
+    if (isSelf) {
+      return <ProfileVideosRow />;
+    }
+    return userId ? <ProfileCreatedClimbsRow userId={userId} /> : undefined;
+  }, [isSelf, userId]);
 
   const profile = publicProfile.data;
   const identity = useMemo(
@@ -393,7 +396,7 @@ export const ProfileScreen = memo(function ProfileScreen({
           shelves,
           publicPoints,
           contributionStanding,
-          createdClimbs,
+          footerLink,
           actions,
           scrollEdgeProps: scrollEdge?.listProps,
           onScroll,
@@ -434,7 +437,7 @@ export const ProfileScreen = memo(function ProfileScreen({
     shelves,
     publicPoints,
     contributionStanding,
-    createdClimbs,
+    footerLink,
     actions,
     scrollEdge,
     onScroll,

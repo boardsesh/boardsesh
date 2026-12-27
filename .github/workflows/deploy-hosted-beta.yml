@@ -98,7 +98,7 @@ jobs:
         run: docker build --platform linux/amd64 --tag boardsesh-encoder:test infra/video/encoder
       - name: Check sizes, trims, sound, covers, HDR and rejected inputs
         run: |
-          docker run --rm --network none --cpus 2 --memory 8g --entrypoint python3 \
+          docker run --rm --network none --cpus 4 --memory 12g --entrypoint python3 \
             --mount "type=bind,src=$PWD/infra/video/encoder/test_encoder.py,dst=/app/test_encoder.py,readonly" \
             boardsesh-encoder:test -B -m unittest -v --durations 10
       - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1

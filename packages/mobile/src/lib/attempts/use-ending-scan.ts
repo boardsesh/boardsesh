@@ -123,6 +123,10 @@ function useSuggestedTrims(clips: readonly ReviewClip[], checked: ReturnType<typ
   }, [checked, clips, choices]);
 }
 
+/** This build can look at how a video ends. */
+export const canCheckEndings = () =>
+  !!(attemptStorage?.reserveEnding && attemptStorage.cancelEnding && attemptStorage.reviewEnding);
+
 /** Ephemeral hints. No file paths, automatic answers, logbook writes or posting. */
 export function useEndingScan(
   archive: Archive,
@@ -139,7 +143,7 @@ export function useEndingScan(
     setRunning(false);
   }, []);
 
-  const available = !!(attemptStorage?.reserveEnding && attemptStorage.cancelEnding && attemptStorage.reviewEnding);
+  const available = canCheckEndings();
   useEffect(() => {
     stop();
     if (!enabled || !available) {
@@ -185,8 +189,11 @@ export function useEndingScan(
     }
     return reconciled;
   }, [readable, checked, outcomes]);
-  const likely = readable.filter(({ id }) => hints.get(id)?.priority === 'possible');
-  const uncertain = readable.find(({ id }) => hints.get(id)?.priority === 'check');
+  // A video the logbook already labelled is not the first question.
+  const isOpen = ({ id }: ReviewClip) => defaults.get(id)?.source !== 'log';
+  const likely = readable.filter((clip) => isOpen(clip) && hints.get(clip.id)?.priority === 'possible');
+  const unsure = readable.filter(({ id }) => hints.get(id)?.priority === 'check');
+  const uncertain = unsure.find(isOpen) ?? unsure.at(0);
   const start = async () => {
     if (
       !enabled ||
@@ -247,7 +254,7 @@ export function useEndingScan(
           hint = previous;
         }
         if (!reading?.verified) {
-          // A failed check must never restore a logged answer after a bystander warning.
+          // A failed check must never restore a logged attempt after a bystander warning.
           // Keep the warning alone. The current video may have different timings.
           hint = previous || hint ? { priority: 'check', needsConfirmation: true } : null;
         } else if (raw?.unavailable === 1 && hint?.priority !== 'check') {

@@ -174,15 +174,13 @@ describe('Foreground personal storage', () => {
       await sync.connect();
       const selected = await archive.list({ ...project, tickUuid: undefined });
       expect(selected).toMatchObject([{ local: true, cloud: false, transferPending: true }]);
-      expect(await planRemoval(archive, selected, false)).toEqual([]);
+      expect(await planRemoval(archive, selected)).toEqual([]);
       await sync.removeRemote(clip.id);
       storage.put = put;
       await sync.retry();
       expect(recordings()).toHaveLength(0);
       expect(disk.get(archive.movie(clip.id).uri)).toBe(video);
-      expect(await planRemoval(archive, await archive.list({ ...project, tickUuid: undefined }), false)).toHaveLength(
-        1,
-      );
+      expect(await planRemoval(archive, await archive.list({ ...project, tickUuid: undefined }))).toHaveLength(1);
       await archive.close();
     },
   );
@@ -250,7 +248,7 @@ describe('Foreground personal storage', () => {
     const selected = await archive.list({ ...project, tickUuid: clip.tickUuid });
     expect(disk.has(backup)).toBe(false);
     disk.set(backup, 'short');
-    await removeConfirmed(archive, await planRemoval(archive, selected, false));
+    await removeConfirmed(archive, await planRemoval(archive, selected));
     expect(disk.has(backup)).toBe(false);
     await archive.close();
   });
@@ -426,7 +424,7 @@ describe('Foreground personal storage', () => {
     ]);
     expect(await archive.usage()).toMatchObject([{ reclaimable: 0 }]);
     await expect(restarted.evict(clip.id)).rejects.toThrow();
-    expect(await planRemoval(archive, await archive.list({ ...project, tickUuid: clip.tickUuid }), false)).toEqual([]);
+    expect(await planRemoval(archive, await archive.list({ ...project, tickUuid: clip.tickUuid }))).toEqual([]);
     storage.remove = remove;
     await restarted.removeRemote(clip.id);
     await restarted.retry();
@@ -477,7 +475,7 @@ describe('Foreground personal storage', () => {
   it('prevents concurrent deletion during an upload and releases a stale picker grant', async () => {
     const storage = provider();
     const { archive, sync } = await phone('device', storage);
-    const plan = await planRemoval(archive, [{ ...clip, local: true, cloud: false }], false);
+    const plan = await planRemoval(archive, [{ ...clip, local: true, cloud: false }]);
     const put = storage.put.bind(storage);
     storage.put = async (owner, name, uri) => {
       if (name.endsWith('.0.json')) {

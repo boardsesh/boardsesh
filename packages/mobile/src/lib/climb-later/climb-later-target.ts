@@ -1,8 +1,6 @@
 import type { Climb } from '@boardsesh/shared-schema';
+import { NO_NAME } from '../climb-name';
 import type { ClimbLaterTarget } from './climb-later-session';
-
-/** What the server calls a logged climb it has no name for, in a logbook. */
-const NO_NAME = 'Unknown Climb';
 
 /**
  * What the bookmark on a logged climb saves: the climb as that climber did it,

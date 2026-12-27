@@ -17,9 +17,6 @@ import {
   type VideoLayout,
 } from '..';
 
-const TOOLS = { canCrop: true, canZoom: true };
-const NO_ZOOM = { canCrop: true, canZoom: false };
-const OLD = { canCrop: false, canZoom: false };
 const UPRIGHT = { width: 1080, height: 1920 };
 const SIDEWAYS = { width: 1920, height: 1080 };
 const SIDEWAYS_4K = { width: 3840, height: 2160 };
@@ -39,37 +36,35 @@ describe('how far a clip can be cropped', () => {
     ['a small sideways one', { width: 1280, height: 720 }, 1],
     ['a square one', SQUARE, 1.125],
   ])('goes in on %s as far as the cutter does', (_what, clip, most) => {
-    expect(mostZoomOf(clip, TOOLS)).toBeCloseTo(most);
-    expect(mostZoomOf(clip, NO_ZOOM)).toBe(1);
+    expect(mostZoomOf(clip)).toBeCloseTo(most);
   });
 
-  it('has nothing to choose for an upright clip that can not be zoomed, nor on a build that can not crop', () => {
-    expect([canCrop(UPRIGHT, TOOLS), canCrop(UPRIGHT, NO_ZOOM), canCrop(UPRIGHT, OLD)]).toEqual([true, false, false]);
-    expect([canCrop(SIDEWAYS, TOOLS), canCrop(SIDEWAYS, NO_ZOOM), canCrop(SIDEWAYS, OLD)]).toEqual([true, true, false]);
+  it('has nothing to choose for an upright clip without the pixels for a zoom', () => {
+    expect([canCrop(UPRIGHT), canCrop({ width: 540, height: 960 })]).toEqual([true, false]);
+    expect([canCrop(SIDEWAYS), canCrop({ width: 960, height: 540 })]).toEqual([true, true]);
   });
 });
 
 describe('the edit as it opens', () => {
   it.each([SIDEWAYS, SQUARE, PHOTO])('fills the frame with the middle of a clip of another shape: %o', (clip) => {
-    expect(withCropFor(EDIT, clip, TOOLS)).toEqual(cropped(MIDDLE));
+    expect(withCropFor(EDIT, clip)).toEqual(cropped(MIDDLE));
   });
 
-  it('leaves an upright clip alone, and any clip on a build that can not crop', () => {
-    expect(withCropFor(EDIT, UPRIGHT, TOOLS)).toBe(EDIT);
-    expect(withCropFor(EDIT, SIDEWAYS, OLD)).toBe(EDIT);
+  it('leaves an upright clip alone', () => {
+    expect(withCropFor(EDIT, UPRIGHT)).toBe(EDIT);
   });
 
-  it('keeps a crop that this phone can make, and a Fit for Instagram with it', () => {
+  it('keeps a crop that the cutter can make, and a Fit for Instagram with it', () => {
     const saved = cropped(CLOSER);
-    expect(withCropFor(saved, SIDEWAYS_4K, TOOLS)).toBe(saved);
+    expect(withCropFor(saved, SIDEWAYS_4K)).toBe(saved);
     const fit = cropped({ ...CLOSER, fit: 'fit' });
-    expect(withCropFor(fit, SIDEWAYS_4K, TOOLS)).toBe(fit);
+    expect(withCropFor(fit, SIDEWAYS_4K)).toBe(fit);
   });
 
-  it('zooms no further than this phone does, so the preview never shows what nobody gets', () => {
-    expect(withCropFor(cropped(CLOSER), SIDEWAYS, TOOLS).layout?.zoom).toBeCloseTo(1.125);
+  it('zooms no further than the cutter does, so the preview never shows what nobody gets', () => {
+    expect(withCropFor(cropped(CLOSER), SIDEWAYS).layout?.zoom).toBeCloseTo(1.125);
     const { zoom: _zoom, ...unzoomed } = CLOSER;
-    expect(withCropFor(cropped(CLOSER), SIDEWAYS_4K, NO_ZOOM).layout).toEqual(unzoomed);
+    expect(withCropFor(cropped(CLOSER), { width: 1280, height: 720 }).layout).toEqual(unzoomed);
   });
 });
 
@@ -81,7 +76,7 @@ describe('what goes up', () => {
   });
 
   it.each([SIDEWAYS, SQUARE, PHOTO])('always fills 9:16, also when Instagram gets all of the clip: %o', (clip) => {
-    const fit = withLayout(withCropFor(EDIT, clip, TOOLS), aspectOf(clip), { ...MIDDLE, fit: 'fit' });
+    const fit = withLayout(withCropFor(EDIT, clip), aspectOf(clip), { ...MIDDLE, fit: 'fit' });
     const frame = postFrame(fit, clip);
     expect(frame).toEqual({ width: 1080, height: 1920, ...MIDDLE });
     expect(drawingOf(fit, aspectOf(clip), {}).frame.fit).toBe('fit');

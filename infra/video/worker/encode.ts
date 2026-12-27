@@ -48,7 +48,7 @@ export async function encode(
   }
   container.start({
     image: container.images.base,
-    instance: 'standard-3',
+    instance: 'standard-4',
     enableInternet: true,
     env: { WORKER_ORIGIN: env.WORKER_ORIGIN },
   });

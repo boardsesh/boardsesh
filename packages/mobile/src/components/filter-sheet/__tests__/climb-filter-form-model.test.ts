@@ -239,6 +239,15 @@ describe('buildClimbFilterFormModel', () => {
       nav.onPress();
       expect(onPress).toHaveBeenCalledOnce();
     });
+
+    it.each([
+      ['no setter', undefined, undefined],
+      ['one setter, shown by name', ['a_very_long_setter_name'], 'below'],
+      ['two setters, shown as a count', ['anna', 'ben'], undefined],
+    ])('places the setters value for %s', (_label, setter, valuePlacement) => {
+      const input = makeInput({ filters: { ...makeInput().filters, setter } });
+      expect(rowOf(input, 'pickers', 'setters', 'nav').valuePlacement).toBe(valuePlacement);
+    });
   });
 
   describe('handlers', () => {

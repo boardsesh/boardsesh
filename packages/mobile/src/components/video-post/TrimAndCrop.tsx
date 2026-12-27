@@ -2,14 +2,15 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { BackHandler } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useIsFocused } from 'expo-router';
-import type { VideoLayout } from '@boardsesh/video-edit';
+import type { TrimHandle, VideoLayout } from '@boardsesh/video-edit';
 import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
 import { hapticSelection } from '../../lib/haptics';
 import { SwitchRow } from '../SwitchRow';
-import { Text } from '../Text';
+import { CompareText } from '../video-compare/CompareText';
 import { CropView } from './CropView';
 import type { EditPlayback } from './edit-playback';
 import { SoundButton, TrimTools } from './TrimTools';
+import { useTrimTouch } from './use-trim-touch';
 import type { VideoEditor } from './use-video-edit';
 
 export type TrimAndCropProps = {
@@ -25,23 +26,25 @@ export type TrimAndCropProps = {
   canCrop: boolean;
   /** The most that can be kept, where that isn't what a post can have. */
   longestMs?: number;
-  /** False where the video keeps its own sound, whatever is picked here. */
-  hasSound?: boolean;
+  /** A copy for Instagram has a sound of its own, and can keep the bars around all of the clip. */
+  isForInstagram?: boolean;
   /** Done is being saved. */
   isSaving?: boolean;
   /** Why it was not. */
   problem?: string | null;
-  /** Whether all of the clip leaves room around it. One in the shape of the frame always fills it. */
+  /** Whether all of the clip leaves room around it, and may. One in the shape of the frame always fills it. */
   hasBars: boolean;
   /** The video, filling whatever it is put in, and its stills for the strip. */
   video: ReactNode;
   notice?: ReactNode;
   stills: (width: number) => ReactNode;
+  /** The handle whose small steps are there from the start. */
+  opensOn?: TrimHandle;
   onCancel: () => void;
   onDone: (layout: VideoLayout) => void;
 };
 
-/** Which part of a video is kept, and how much of its picture, on one page. */
+/** Which part of a video is kept, and how much of its picture, on one page: the video, and one row under it. */
 export function TrimAndCrop({
   clipMs,
   aspect,
@@ -52,19 +55,32 @@ export function TrimAndCrop({
   canCrop,
   hasBars,
   longestMs,
-  hasSound = true,
+  isForInstagram = false,
   isSaving = false,
   problem = null,
   video,
   notice,
   stills,
+  opensOn,
   onCancel,
   onDone,
 }: TrimAndCropProps) {
   const { t } = useTranslation('video');
   const [showsAll, setShowsAll] = useState(first.fit === 'fit');
   const [isMoved, setMoved] = useState(false);
-  const markMoved = useCallback(() => setMoved(true), []);
+  const touch = useTrimTouch(playback.isPlaying, opensOn);
+  const { letGo } = touch;
+  const markMoved = useCallback(() => {
+    letGo();
+    setMoved(true);
+  }, [letGo]);
+  const showAll = useCallback(
+    (next: boolean) => {
+      letGo();
+      setShowsAll(next);
+    },
+    [letGo],
+  );
   const { requestClose } = useUnsavedSheetGuard({
     visible: true,
     dirty: editor.canUndo || isMoved || showsAll !== (first.fit === 'fit'),
@@ -91,26 +107,34 @@ export function TrimAndCrop({
       mostZoom={mostZoom}
       canCrop={canCrop}
       showsAll={showsAll}
+      onShowAll={hasBars ? showAll : undefined}
+      playback={playback}
       notice={notice}
       isSaving={isSaving}
       onMoved={markMoved}
       tools={
         <>
           {problem ? (
-            <Text variant="body" accessibilityRole="alert">
+            <CompareText variant="body" accessibilityRole="alert">
               {problem}
-            </Text>
+            </CompareText>
           ) : null}
-          <TrimTools clipMs={clipMs} editor={editor} playback={playback} stills={stills} longestMs={longestMs}>
-            {hasSound ? <SoundButton editor={editor} /> : null}
-          </TrimTools>
-          {hasBars ? (
+          <TrimTools
+            clipMs={clipMs}
+            editor={editor}
+            playback={playback}
+            touch={touch}
+            stills={stills}
+            longestMs={longestMs}
+            sound={isForInstagram ? <SoundButton editor={editor} /> : null}
+          />
+          {isForInstagram && hasBars ? (
             <SwitchRow
               label={t('yours.wholeClip')}
               value={showsAll}
               onValueChange={(next) => {
                 hapticSelection();
-                setShowsAll(next);
+                showAll(next);
               }}
             />
           ) : null}

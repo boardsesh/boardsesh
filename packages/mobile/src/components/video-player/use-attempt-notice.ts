@@ -10,7 +10,7 @@ import type { AttemptSource } from './use-attempt-source';
 import type { StageNotice } from './WatchStage';
 
 /**
- * What the stage of an attempt says while it doesn't play. For a video in their photos that is what My attempts
+ * What the stage of an attempt says while it doesn't play. For a video in their photos that is what Your videos
  * says, with the same way back to it. `sending`: its way out of iCloud for the Post screen.
  */
 export function useAttemptNotice(

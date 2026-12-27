@@ -1,6 +1,122 @@
 {
-  "generatedAt": "2026-12-27T09:41:56.250Z",
+  "generatedAt": "2026-12-27T13:03:17.201Z",
   "entries": [
+    {
+      "prNumber": 9406,
+      "category": "fixed",
+      "title": "On iPad and an open iPhone Duo, tapping the climb on your own video takes you straight back to it",
+      "mergedAt": "2026-12-27T12:52:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9406",
+      "body": "Deleting an attempt and pressing Back right away no longer closes the screen under the player"
+    },
+    {
+      "prNumber": 9377,
+      "category": "fixed",
+      "title": "Videos you saved without signal now find their climb's name",
+      "mergedAt": "2026-12-27T12:38:53Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9377"
+    },
+    {
+      "prNumber": 9382,
+      "category": "new",
+      "title": "Videos you post look sharper in the hard moves, and 60 fps videos stay smooth on mobile data too",
+      "mergedAt": "2026-12-27T12:24:20Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9382"
+    },
+    {
+      "prNumber": 9387,
+      "category": "new",
+      "title": "Videos you post over Wi-Fi keep more detail",
+      "mergedAt": "2026-12-27T12:02:57Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9387"
+    },
+    {
+      "prNumber": 9394,
+      "category": "new",
+      "title": "All your climbing videos in one tidy list: tap to play, hold to select",
+      "mergedAt": "2026-12-27T11:58:35Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9394",
+      "body": "Find every video you saved from your Profile, and filter by sends, attempts, posted or angle"
+    },
+    {
+      "prNumber": 9399,
+      "category": "fixed",
+      "title": "Tap a climb while watching a video and its drawer opens right over the video. Swipe it away to keep watching where you left off.",
+      "mergedAt": "2026-12-27T11:58:21Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9399"
+    },
+    {
+      "prNumber": 9393,
+      "category": "fixed",
+      "title": "Settings rows on Android are now all the same height, with your current choice on the right",
+      "mergedAt": "2026-12-27T11:31:17Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9393"
+    },
+    {
+      "prNumber": 9398,
+      "category": "fixed",
+      "title": "Deleting an attempt in the player, then leaving, no longer closes the screen under it too",
+      "mergedAt": "2026-12-27T11:31:00Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9398",
+      "body": "Videos posted on your earlier logs now show up when you swipe through your logbook"
+    },
+    {
+      "prNumber": 9375,
+      "category": "new",
+      "title": "On iPhone, a steady match on a short climb can now bring your video up for review. You still choose Send or Attempt.",
+      "mergedAt": "2026-12-27T10:10:02Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9375"
+    },
+    {
+      "prNumber": 9392,
+      "category": "fixed",
+      "title": "If your iPhone can’t scan a video, you can retry it while keeping the other results.",
+      "mergedAt": "2026-12-27T10:09:51Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9392"
+    },
+    {
+      "prNumber": 9389,
+      "category": "fixed",
+      "title": "Sharing part of a long video to Instagram no longer shortens your saved video.",
+      "mergedAt": "2026-12-27T10:09:31Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9389"
+    },
+    {
+      "prNumber": 9381,
+      "category": "fixed",
+      "title": "When you post several sends, a video you change while saving a new log now waits for review. Your other sends can still go up.",
+      "mergedAt": "2026-12-27T10:09:13Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9381"
+    },
+    {
+      "prNumber": 9380,
+      "category": "fixed",
+      "title": "Select Board shows it's scanning right away on Android",
+      "mergedAt": "2026-12-27T10:09:00Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9380",
+      "body": "Scan again and Browse for now are in view without dragging the sheet up"
+    },
+    {
+      "prNumber": 9378,
+      "category": "fixed",
+      "title": "On Android, a climb's ⋮ menu opens right next to the button",
+      "mergedAt": "2026-12-27T10:08:52Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9378"
+    },
+    {
+      "prNumber": 9371,
+      "category": "new",
+      "title": "Come back to a session to choose saved sends for Boardsesh. Review the clips together and share individual sends to Instagram if you like.",
+      "mergedAt": "2026-12-27T10:08:21Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9371"
+    },
+    {
+      "prNumber": 9388,
+      "category": "fixed",
+      "title": "Settings icons on Android are full size and easy to read again",
+      "mergedAt": "2026-12-27T10:06:42Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9388"
+    },
     {
       "prNumber": 9356,
       "category": "new",
@@ -12710,6 +12826,17 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-27T10:10:02Z",
+      "sha": "3d52fd6ead512fcc1254037b0d9ff86328724927",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "ab2e190caa2c62ff00bc7de946e95c44ea481d82"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-27T08:21:27Z",

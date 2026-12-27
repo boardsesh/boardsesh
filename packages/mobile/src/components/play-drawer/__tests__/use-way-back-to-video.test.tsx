@@ -49,7 +49,7 @@ vi.mock('../../../lib/auth-store', () => ({
 }));
 
 import { createBleWriteActivityStore } from '../../../lib/ble/write-activity-store';
-import { forgetWayBack, keepWayBack } from '../../../lib/climb-videos/way-back';
+import { forgetWayBack, keepVideoUnder, keepWayBack } from '../../../lib/climb-videos/way-back';
 import { PLAYER_DISMISS_CEILING_MS } from '../../../lib/player-dismiss-timing';
 import { publishSheetVisibility } from '../../../lib/sheet-visibility-store';
 import { BluetoothWriteActivityProvider } from '../../../providers/bluetooth-write-activity';
@@ -75,7 +75,7 @@ function drawer() {
     opensAnother: () => rerender({ token: undefined }),
     /** Right before it goes, and then it is gone. `isClosed`: they closed it. */
     goes: (isClosed = true) => {
-      act(() => result.current(isClosed));
+      act(() => result.current.onLeaving(isClosed));
       phone.pages = phone.pages.filter((page) => page !== 'play');
       act(() => phone.blur.forEach((listener) => listener()));
       unmount();
@@ -84,7 +84,7 @@ function drawer() {
       phone.pages = ['home'];
       unmount();
     },
-    says: (isClosed: boolean) => act(() => result.current(isClosed)),
+    says: (isClosed: boolean) => act(() => result.current.onLeaving(isClosed)),
   };
 }
 const waits = (ms = PLAYER_DISMISS_CEILING_MS) => vi.advanceTimersByTime(ms);
@@ -225,5 +225,79 @@ describe('no video comes back', () => {
     // The clock goes on and the timer doesn't.
     vi.setSystemTime(Date.now() + 60_000);
     waits();
+  });
+});
+
+describe('a drawer over the video its climb was opened from', () => {
+  /** On the page, a video and the drawer, as after a tap on the climb of that video. */
+  function over({ videos = 1, opened = true } = {}) {
+    phone.pages = ['home', ...Array.from({ length: videos }, () => 'video'), 'play'];
+    const shown = opened ? keepVideoUnder(phone.generation, { videoId: 'video-1', climbUuid: null }) : undefined;
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <BluetoothWriteActivityProvider store={writes}>{children}</BluetoothWriteActivityProvider>
+    );
+    const { result, rerender } = renderHook((props: { token?: string }) => useWayBackToVideo(props.token), {
+      initialProps: { token: shown },
+      wrapper,
+    });
+    return { result, opensAnother: () => rerender({ token: undefined }) };
+  }
+
+  it('closes on its own while they only look, so the video is there again, and opens nothing', () => {
+    const { result } = over();
+    expect(result.current.closes()).toBe(1);
+    act(() => result.current.onLeaving(true));
+    cleanup();
+    waits(LONGEST_AWAY_MS);
+    expect(video).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['they queued, lit or logged the climb', () => forgetWayBack()],
+    ['a climb went to a board', () => writes.begin()],
+  ])('takes the video along once %s', (_what, happens) => {
+    const { result } = over();
+    act(happens);
+    expect(result.current.closes()).toBe(2);
+  });
+
+  it.each([
+    ['a page lay over it and they came back', pageOverIt],
+    [
+      'they were six minutes in another app',
+      () => {
+        appGoes('background');
+        vi.advanceTimersByTime(6 * 60_000);
+        appGoes('active');
+      },
+    ],
+  ])('still closes on its own after %s, because the video never went', (_what, happens) => {
+    const { result } = over();
+    act(happens);
+    expect(result.current.closes()).toBe(1);
+    act(() => forgetWayBack());
+    expect(result.current.closes()).toBe(2);
+  });
+
+  it('still closes on its own once another climb was opened in it, until they do something with that one', () => {
+    const { result, opensAnother } = over();
+    opensAnother();
+    expect(result.current.closes()).toBe(1);
+    act(() => void writes.begin());
+    expect(result.current.closes()).toBe(2);
+  });
+
+  it('takes every video under it on the way to a page, however it was opened', () => {
+    expect(over({ videos: 2 }).result.current.leaves()).toBe(3);
+    cleanup();
+    const { result } = over({ opened: false });
+    expect([result.current.leaves(), result.current.closes()]).toEqual([2, 1]);
+  });
+
+  it('closes on its own over a page, also once the way back is gone', () => {
+    phone.pages = ['home', 'play'];
+    const { result } = renderHook(() => useWayBackToVideo(keepWayBack(phone.generation, video)));
+    forgetWayBack();
+    expect([result.current.closes(), result.current.leaves(), result.current.videosUnder()]).toEqual([1, 1, 0]);
   });
 });

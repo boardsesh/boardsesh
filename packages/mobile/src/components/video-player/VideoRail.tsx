@@ -15,6 +15,8 @@ export type RailButton = {
   icon: IconName;
   /** The word below, unless there is something to count. */
   label: string;
+  /** A name of more than one word takes a second line, before its letters get too small to read. */
+  wraps?: boolean;
   /** Shown short, "1.2k". */
   count?: number;
   /** What a screen reader says, when the word and the whole number are not enough. */
@@ -40,7 +42,7 @@ export type RailPicture = { key: string; picture: ReactNode };
 const inFull = (label: string, count?: number) => (count === undefined ? label : `${label}, ${count}`);
 
 function GlyphButton({ button }: { button: RailButton }) {
-  const { icon, label, count, spoken, hint, onPress, selected, prominent = false, ref } = button;
+  const { icon, label, count, spoken, hint, onPress, selected, prominent = false, wraps = false, ref } = button;
   return (
     <PressableSurface
       ref={ref}
@@ -72,8 +74,8 @@ function GlyphButton({ button }: { button: RailButton }) {
           variant="caption1"
           emphasized
           color={storyColors.progress}
-          style={overVideo.words}
-          numberOfLines={1}
+          style={[overVideo.words, styles.word]}
+          numberOfLines={wraps && label.includes(' ') ? 2 : 1}
           adjustsFontSizeToFit
           maxFontSizeMultiplier={1.2}
         >
@@ -107,6 +109,7 @@ const styles = StyleSheet.create({
   filled: { backgroundColor: storyColors.fill },
   slot: { width: '100%', minHeight: 56, alignItems: 'center', justifyContent: 'center' },
   inSlot: { alignItems: 'center', gap: 2, maxWidth: '100%' },
+  word: { textAlign: 'center' },
   /** White on a white wall needs something behind it. */
   glyph: { shadowColor: '#000', shadowOpacity: 0.8, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } },
 });

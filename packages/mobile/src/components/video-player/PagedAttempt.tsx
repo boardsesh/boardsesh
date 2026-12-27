@@ -20,7 +20,6 @@ import { sameLinkedSource } from '../../lib/attempts/link-version';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
-import { cropTools } from '../../lib/video-edit/exporter';
 import { useRailLayout } from '../../lib/video-rail';
 import { usePartyProfile } from '../../providers/party-profile-provider';
 import { useAttemptPicture } from '../attempts/use-attempt-picture';
@@ -68,7 +67,7 @@ export type PagedAttemptProps = AttemptTurn & {
   /** As the list had it. */
   attempt: Attempt;
   archive: Archive;
-  /** Null when the player lies on My attempts. */
+  /** Null when the player lies on Your videos. */
   seeAttempts: (() => void) | null;
   /** Where they are in it. It outlives this page. */
   place: RefObject<ReadPlace>;
@@ -135,6 +134,14 @@ export const PagedAttempt = memo(function PagedAttempt({
   useTellRefusal(instagram.refusal, tell);
   const mark = useMarkAttempt(archive, attempt, setNow, tell);
 
+  // Back on Android can take the player away while the library is still at it.
+  const isHere = useRef(true);
+  useEffect(() => {
+    isHere.current = true;
+    return () => {
+      isHere.current = false;
+    };
+  }, []);
   const [isEditing, setEditing] = useState(false);
   // From their yes on there is no file to go back to, also while this page is still closing.
   const [isRemoved, setRemoved] = useState(false);
@@ -175,8 +182,7 @@ export const PagedAttempt = memo(function PagedAttempt({
   // The editor has a player of its own. It gets one once this page and the next have let go of theirs.
   const editor = useOneAfterAnother(isEditing && told.kind === 'open' ? 'editor' : null, isAlone);
 
-  const [tools] = useState(cropTools);
-  const crop = useMemo(() => savedCrop(attempt, tools), [attempt, tools]);
+  const crop = useMemo(() => savedCrop(attempt), [attempt]);
   const picture = useAttemptPicture(archive, attempt, false).source;
   const still = useMemo(() => picture && { source: picture, cachePolicy: 'none' as const }, [picture]);
   const { boardName, climbUuid, layoutId, angle, isMirror } = attempt;
@@ -186,6 +192,7 @@ export const PagedAttempt = memo(function PagedAttempt({
   );
   const known = useVideoClimb(climb, NO_CLIMB, true);
   const line = climbLine({ ...climb, difficulty: known?.climb.difficulty ?? null }, formatGrade, t);
+  // Only the list knows whether the climb's own drawer opened it, and it says so itself.
   const openClimb = useOpenClimb({ known, isFromClimb: false, look: NO_LOOK, dismiss });
 
   const edit = useCallback(() => setEditing(true), []);
@@ -197,7 +204,9 @@ export const PagedAttempt = memo(function PagedAttempt({
         selected: [attempt],
         done: () => {
           setRemoved(true);
-          onClose();
+          if (isHere.current) {
+            onClose();
+          }
         },
       }),
     [askRemoval, attempt, onClose],

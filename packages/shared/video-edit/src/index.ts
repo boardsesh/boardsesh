@@ -19,7 +19,7 @@ export {
   type DrawnOpening,
   type DrawnSticker,
 } from './drawing';
-export { canCrop, cropOf, isCropped, isSamePost, mostZoomOf, postFrame, withCropFor, type CropTools } from './crop';
+export { canCrop, cropOf, isCropped, isSamePost, mostZoomOf, postFrame, withCropFor } from './crop';
 export { changedPart, isSameEdit, NO_HISTORY, remember, undo, type EditHistory, type EditPart } from './history';
 export { parseCrop, parseVideoEdit } from './parse';
 export { toPostInput, type PostedEdit } from './post-input';

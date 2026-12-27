@@ -12,6 +12,12 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Videos you post look sharper in the hard moves, and 60 fps videos stay smooth on mobile data too ([#9382](https://github.com/boardsesh/boardsesh/pull/9382))
+- Videos you post over Wi-Fi keep more detail ([#9387](https://github.com/boardsesh/boardsesh/pull/9387))
+- All your climbing videos in one tidy list: tap to play, hold to select ([#9394](https://github.com/boardsesh/boardsesh/pull/9394))
+  Find every video you saved from your Profile, and filter by sends, attempts, posted or angle
+- On iPhone, a steady match on a short climb can now bring your video up for review. You still choose Send or Attempt. ([#9375](https://github.com/boardsesh/boardsesh/pull/9375))
+- Come back to a session to choose saved sends for Boardsesh. Review the clips together and share individual sends to Instagram if you like. ([#9371](https://github.com/boardsesh/boardsesh/pull/9371))
 - Check out the climb in a video, close it, and you're back in the video where you left it ([#9356](https://github.com/boardsesh/boardsesh/pull/9356))
 - Post a video in one screen: trim it, crop it, pick the log, done. ([#9370](https://github.com/boardsesh/boardsesh/pull/9370))
   Got a few sends to share? Check them one by one, then post them together.
@@ -41,6 +47,20 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- On iPad and an open iPhone Duo, tapping the climb on your own video takes you straight back to it ([#9406](https://github.com/boardsesh/boardsesh/pull/9406))
+  Deleting an attempt and pressing Back right away no longer closes the screen under the player
+- Videos you saved without signal now find their climb's name ([#9377](https://github.com/boardsesh/boardsesh/pull/9377))
+- Tap a climb while watching a video and its drawer opens right over the video. Swipe it away to keep watching where you left off. ([#9399](https://github.com/boardsesh/boardsesh/pull/9399))
+- Settings rows on Android are now all the same height, with your current choice on the right ([#9393](https://github.com/boardsesh/boardsesh/pull/9393))
+- Deleting an attempt in the player, then leaving, no longer closes the screen under it too ([#9398](https://github.com/boardsesh/boardsesh/pull/9398))
+  Videos posted on your earlier logs now show up when you swipe through your logbook
+- If your iPhone can’t scan a video, you can retry it while keeping the other results. ([#9392](https://github.com/boardsesh/boardsesh/pull/9392))
+- Sharing part of a long video to Instagram no longer shortens your saved video. ([#9389](https://github.com/boardsesh/boardsesh/pull/9389))
+- When you post several sends, a video you change while saving a new log now waits for review. Your other sends can still go up. ([#9381](https://github.com/boardsesh/boardsesh/pull/9381))
+- Select Board shows it's scanning right away on Android ([#9380](https://github.com/boardsesh/boardsesh/pull/9380))
+  Scan again and Browse for now are in view without dragging the sheet up
+- On Android, a climb's ⋮ menu opens right next to the button ([#9378](https://github.com/boardsesh/boardsesh/pull/9378))
+- Settings icons on Android are full size and easy to read again ([#9388](https://github.com/boardsesh/boardsesh/pull/9388))
 - On iPhone, Watch ending can now replay a low fall even after a sit start or a walk back to the phone. ([#9374](https://github.com/boardsesh/boardsesh/pull/9374))
 - Session and Profile now match the other tabs on Android, with one background from top to bottom ([#9110](https://github.com/boardsesh/boardsesh/pull/9110))
 - When a finish is unclear, choose Send or Attempt before saving. A nearby log can still suggest the climb. ([#9360](https://github.com/boardsesh/boardsesh/pull/9360))

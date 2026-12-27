@@ -49,6 +49,7 @@ async function post(...selected: ApprovedSend[]) {
     generation: 1,
     signal: new AbortController().signal,
     mayFetch: async () => true,
+    isMetered: () => true,
     isLogGood: () => true,
     isLogStillGood: async () => true,
     onQueued: () => {},

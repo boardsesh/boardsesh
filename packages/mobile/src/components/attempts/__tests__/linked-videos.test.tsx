@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeOpenings } from '../../../lib/attempts/__tests__/fake-opening';
@@ -8,6 +8,7 @@ import { LibraryItem } from '../../../lib/attempts/link-version';
 import { VideoChanged } from '../../../lib/attempts/link-version';
 import type { Attempt } from '../../../lib/attempts/types';
 import type { Archive } from '../../../lib/attempts/use-archive';
+import type { Run } from '../use-one-at-a-time';
 
 const phone = vi.hoisted(() => ({
   confirm: vi.fn<(question: { title: string; message: string }) => Promise<boolean>>(),
@@ -51,13 +52,11 @@ vi.mock('../use-photo-access', () => {
 vi.mock('@react-native-community/netinfo', () => ({ default: { fetch: async () => phone.network } }));
 vi.mock('../../Icon', () => ({ Icon: () => <i data-testid="placeholder" /> }));
 vi.mock('../../Text', () => ({ Text: ({ children }: { children: ReactNode }) => <p>{children}</p> }));
-vi.mock('../../Button', () => ({
-  Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
-}));
 
 import { VideoLibraryError } from '../../../../modules/video-intake/src/library-contract';
 import { AttemptStill } from '../AttemptStill';
-import { ManageAttempts } from '../ManageAttempts';
+import { useCopies } from '../use-copies';
+import { useRemoval } from '../use-removal';
 
 const film = (changes: Partial<Attempt> = {}): Attempt => ({
   id: 'one',
@@ -87,7 +86,6 @@ const film = (changes: Partial<Attempt> = {}): Attempt => ({
   ...changes,
 });
 const edited = versionText({ edited: true });
-const press = (title: string) => act(async () => void fireEvent.click(screen.getByText(title)));
 const settled = () => act(async () => {});
 let openings: ReturnType<typeof fakeOpenings>;
 const still = vi.fn<(id: string, coverMs: number) => Promise<string | null>>();
@@ -157,42 +155,39 @@ describe('the picture of a linked video', () => {
 
 describe('managing linked videos', () => {
   const tell = vi.fn();
-  const clear = vi.fn();
+  const done = vi.fn();
   const failures: string[] = [];
   let leaving = new AbortController();
   const show = (...selected: Attempt[]) => {
     failures.length = 0;
     leaving = new AbortController();
-    return render(
-      <ManageAttempts
-        archive={archive}
-        selected={selected}
-        displayed={selected}
-        run={async (work, message) =>
-          work().catch(
-            (failure: unknown) => void failures.push(typeof message === 'string' ? message : message(failure)),
-          )
-        }
-        tell={tell}
-        begin={() => leaving}
-        clear={clear}
-      />,
-    );
+    const run: Run = async (work, message) =>
+      work().catch((failure: unknown) => void failures.push(typeof message === 'string' ? message : message(failure)));
+    const begin = () => leaving;
+    const { result } = renderHook(() => ({
+      copies: useCopies({ archive, run, tell, begin, done }),
+      remove: useRemoval(archive, run, begin),
+    }));
+    return {
+      keep: () => act(async () => result.current.copies.keep(selected)),
+      drop: () => act(async () => result.current.copies.drop(selected)),
+      remove: () => act(async () => result.current.remove({ selected, done })),
+    };
   };
 
   it('keeps copies only after saying what they take, and shows the way from iCloud', async () => {
     phone.sizes.mockResolvedValue({ bytes: 5000, inCloud: 1 });
     phone.confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-    show(film(), film({ id: 'two' }), film({ id: 'far', link: 'gone', local: false }));
-    await press('copy.keep');
+    const { keep } = show(film(), film({ id: 'two' }));
+    await keep();
     expect(phone.confirm.mock.calls[0][0].message).toBe('copy.size 5000B copy.inCloud 1 copy.stays');
     expect(phone.keep).not.toHaveBeenCalled();
     phone.keep.mockImplementation(async (_archive, _id, { onProgress }) => onProgress(0.5));
-    await press('copy.keep');
+    await keep();
     expect(phone.keep.mock.calls.map(([, id]) => id)).toEqual(['one', 'two']);
     expect(tell).toHaveBeenCalledWith({ fraction: 0.5, stop: expect.any(Function) });
     expect(tell).toHaveBeenLastCalledWith(null);
-    expect(clear).toHaveBeenCalledOnce();
+    expect(done).toHaveBeenCalledOnce();
   });
 
   it('stops all of them when they cancel, without an error', async () => {
@@ -204,27 +199,26 @@ describe('managing linked videos', () => {
       expect(signal.aborted).toBe(true);
       throw new VideoLibraryError('cancelled');
     });
-    show(film(), film({ id: 'two' }));
-    await press('copy.keep');
+    const { keep } = show(film(), film({ id: 'two' }));
+    await keep();
     expect(phone.keep).toHaveBeenCalledOnce();
     expect(failures).toEqual([]);
-    expect(clear).not.toHaveBeenCalled();
+    expect(done).not.toHaveBeenCalled();
   });
 
   it('stops copying when they leave the screen, and then asks nothing over the next one', async () => {
     const sizes = Promise.withResolvers<{ bytes: number; inCloud: number }>();
     phone.sizes.mockReturnValueOnce(sizes.promise).mockResolvedValue({ bytes: 5000, inCloud: 0 });
     phone.confirm.mockResolvedValue(true);
-    show(film());
-    await press('copy.keep');
+    const { keep } = show(film());
+    await keep();
     leaving.abort();
     await act(async () => sizes.resolve({ bytes: 5000, inCloud: 0 }));
     expect(phone.confirm).not.toHaveBeenCalled();
     expect(phone.keep).not.toHaveBeenCalled();
     cleanup();
 
-    show(film());
-    await press('copy.keep');
+    await show(film()).keep();
     const [, , { signal }] = phone.keep.mock.calls[0];
     expect(signal.aborted).toBe(false);
     leaving.abort();
@@ -234,8 +228,7 @@ describe('managing linked videos', () => {
   it('does not ask to delete anything after they left', async () => {
     const plan = Promise.withResolvers<object[]>();
     phone.plan.mockReturnValue(plan.promise);
-    show(film());
-    await press('storage.remove');
+    await show(film()).remove();
     leaving.abort();
     await act(async () => plan.resolve([{ id: 'one', revision: 1, bytes: 1, isElsewhere: true, isLastCopy: false }]));
     expect(phone.confirm).not.toHaveBeenCalled();
@@ -246,21 +239,16 @@ describe('managing linked videos', () => {
     phone.sizes.mockResolvedValue({ bytes: 5000, inCloud: 0 });
     phone.confirm.mockResolvedValue(true);
     phone.keep.mockRejectedValueOnce(new VideoChanged()).mockRejectedValueOnce(new VideoLibraryError('full'));
-    show(film());
-    await press('copy.keep');
-    await press('copy.keep');
+    const { keep } = show(film());
+    await keep();
+    await keep();
     expect(failures).toEqual(['copy.changed', 'linked.full']);
   });
 
-  it('offers an update for an old copy, and says when the space can not be given back', async () => {
+  it('says when the space of a copy can not be given back', async () => {
     phone.confirm.mockResolvedValue(true);
     phone.drop.mockRejectedValue(new VideoLibraryError('gone'));
-    show(film({ isKept: true, isCopyOld: true, bytes: 700 }));
-    expect(screen.getByText('copy.update')).toBeTruthy();
-    expect(screen.queryByText('copy.keep')).toBeNull();
-    // The copy is a file of ours, so it can go out like any other.
-    expect(screen.getByText('storage.export')).toBeTruthy();
-    await press('copy.remove');
+    await show(film({ isKept: true, isCopyOld: true, bytes: 700 })).drop();
     expect(phone.confirm.mock.calls[0][0].message).toBe('copy.removeBody 700B');
     expect(failures).toEqual(['copy.removeFailed']);
   });
@@ -272,9 +260,7 @@ describe('managing linked videos', () => {
       { id: 'two', revision: 1, bytes: 900, isElsewhere: false, isLastCopy: true },
       { id: 'own', revision: 1, bytes: 300, isElsewhere: false, isLastCopy: false },
     ]);
-    show(film({ link: 'gone', local: false }), film({ id: 'two', isKept: true, link: 'gone' }));
-    expect(screen.queryByText('storage.export')).toBeNull();
-    await press('storage.remove');
+    await show(film({ link: 'gone', local: false }), film({ id: 'two', isKept: true, link: 'gone' })).remove();
     expect(phone.confirm.mock.calls[0][0].message).toBe(
       'storage.removeBody 1 300B storage.removeLast 1 900B storage.removeLinked 1',
     );

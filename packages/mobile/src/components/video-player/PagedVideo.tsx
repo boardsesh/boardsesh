@@ -68,7 +68,7 @@ export type PagedVideoProps = {
   total: number | null;
   /** Why it is in the feed, for under the names. */
   why: string | null;
-  /** Opens My attempts, for their own log with an attempt that is on no page here. */
+  /** Opens Your videos, for their own log with an attempt that is on no page here. */
   openAttempts?: (() => void) | null;
   /** The one in front of them. */
   isActive: boolean;
@@ -139,6 +139,9 @@ export const PagedVideo = memo(function PagedVideo({
   const { id, isMine, climb, climber, stage, post, seconds, size, posterUrl } = video;
   const isLive = stage.kind === 'live';
   const counts = isLive && !isMine && !review && !isForWork;
+  const isFocused = useIsFocused();
+  // Under another screen, such as the climb's drawer, it has no player and counts nothing. The look waits there,
+  // so one viewing is one look, and still ends in the background or when the page goes.
   const look = useWatchLook({ videoId: id, generation, isActive, counts });
   const mayPlay = limits !== null;
   const source = useWatchSource(video, mayPlay && !isGone, askForLinks);
@@ -255,8 +258,7 @@ export const PagedVideo = memo(function PagedVideo({
 
   const sound = hasSound(video) ? sharedSound : null;
   const isWorking = isGetting || compare.isGetting || remove.isDeleting || trust.working !== null;
-  const isCovered =
-    !useIsFocused() || isWorking || isSharing || trust.isCovered || boardChange.isOpen || logChange.isOpen;
+  const isCovered = !isFocused || isWorking || isSharing || trust.isCovered || boardChange.isOpen || logChange.isOpen;
   const isBusy = isActive && (isWorking || isSharing || comments.open !== null);
   useEffect(() => {
     if (isBusy) {

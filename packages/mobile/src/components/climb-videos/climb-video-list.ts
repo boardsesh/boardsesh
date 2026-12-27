@@ -12,7 +12,7 @@ import type { VideosByLog } from './use-log-videos';
 const AT_A_TIME = 100;
 const NO_ROWS = [] as const;
 
-/** Every saved attempt of a climb, at any angle and either way round, newest first: the list of My attempts. */
+/** Every saved attempt of a climb, at any angle and either way round, newest first: the list of Your videos. */
 async function attemptsOf(archive: Archive, climb: { boardName: string; climbUuid: string }) {
   const found: Attempt[] = [];
   for (;;) {
@@ -33,7 +33,7 @@ type ClimbVideos = {
   tapped: string;
   /** What the picture that they tapped stands for. */
   videos: LogVideos;
-  /** Opens My attempts for a log, or for the climb without one. */
+  /** Opens Your videos for a log, or for the climb without one. */
   seeAttempts: (logUuid: string | null) => (() => void) | null;
 };
 
@@ -95,7 +95,7 @@ export function climbVideos({
     );
     add(attemptPages(ready, seeAttempts(null)));
     if (hasAllAttempts && !isWaiting) {
-      // Every attempt of the climb is on a page now, so nothing is left that only My attempts has.
+      // Every attempt of the climb is on a page now, so nothing is left that only Your videos has.
       pages = pages.map((page): OwnPage => (page.kind === 'posted' ? { ...page, seeAttempts: null } : page));
     }
     return { pages, rest: attempts && !isWaiting ? 'all' : 'coming', canLoad: false } as const;
@@ -123,7 +123,7 @@ export function climbVideos({
         attempts = found;
         hasAllAttempts = true;
       })
-      // Then My attempts stays in the ⋯ of a log that has more than is shown here.
+      // Then Your videos stays in the ⋯ of a log that has more than is shown here.
       .catch(() => {
         attempts = [];
       })

@@ -8,9 +8,9 @@ export function FilmGateView({ busy, onContinue, onClose }: ViewProps) {
   const { t } = useTranslation('video');
   return (
     <PhotosIntro
-      doing={t('attempts.title')}
+      doing={t('yours.title')}
       title={t('filmed.introTitle')}
-      lines={[t('filmed.intro'), t('filmed.introPrivate'), t('linking.introAsks')]}
+      lines={[t('filmed.intro'), t('filmed.introPrivate'), t('filmed.introAsks')]}
       busy={busy}
       onContinue={onContinue}
       onClose={onClose}

@@ -139,7 +139,7 @@ function AngleStory() {
 const styles = StyleSheet.create({ page: { flex: 1, backgroundColor: storyColors.ground } });
 
 export default {
-  title: 'My attempts / Which climb',
+  title: 'Your videos / Which climb',
   stories: {
     suggested: {
       name: 'Import: a suggestion, the next log and the session',

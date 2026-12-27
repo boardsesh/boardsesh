@@ -48,6 +48,7 @@ export type ImportJob = {
   archive: ImportArchive;
   /** `choosing`: the picker is open. `done`: nothing is running, and there is something left to say. */
   phase: 'choosing' | 'importing' | 'done';
+  /** Zero until the picker closed. */
   total: number;
   /** Videos in the review list, in the order they landed. */
   landed: readonly string[];

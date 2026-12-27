@@ -8,7 +8,9 @@ import type { InstagramSource } from '../video-editor/instagram-source';
 import { openVideo } from '../video-player/open-video';
 import { GettingVideo } from './GettingVideo';
 import { videoDraft, type VideoDraft } from './open-post-video';
+import { PostPage } from './PostPage';
 import { PostStep } from './PostStep';
+import { severalBar } from './several-bar';
 import { usePickVideoToPost } from './use-pick-video-to-post';
 import { usePlaceToPost } from './use-place-to-post';
 import { usePosting, type SentVideo } from './use-posting';
@@ -24,12 +26,18 @@ export type PostVideoScreenProps = {
   onClose: () => void;
 };
 
+/** The bar and the ground of a page whose code is still loading. */
+function PageToCome({ title, onClose }: { title: string; onClose: () => void }) {
+  return <PostPage bar={{ title, leading: { kind: 'cancel', onPress: onClose } }}>{null}</PostPage>;
+}
+
 /**
  * Post, for one video or for several, and then the page of the video itself. Or Instagram, for a private one.
  * Without a video it opens the phone's picker first. A draft lives only as long as the app does, so an old link
  * closes again.
  */
 export function PostVideoScreen({ id, onClose }: PostVideoScreenProps) {
+  const { t } = useTranslation('video');
   const [opened] = useState(() => videoDraft(id));
   const [picked, setPicked] = useState<VideoDraft | null>(null);
   const isGone = opened === null;
@@ -43,14 +51,18 @@ export function PostVideoScreen({ id, onClose }: PostVideoScreenProps) {
   }
   if ('several' in opened) {
     return (
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={
+          <PostPage bar={severalBar({ several: opened.several, post: t('post.post'), onClose })}>{null}</PostPage>
+        }
+      >
         <PostSeveral id={id} several={opened.several} onClose={onClose} />
       </Suspense>
     );
   }
   if ('instagram' in opened) {
     return (
-      <Suspense fallback={null}>
+      <Suspense fallback={<PageToCome title="Instagram" onClose={onClose} />}>
         <InstagramClip id={id} clip={opened.instagram} onClose={onClose} />
       </Suspense>
     );
@@ -58,7 +70,7 @@ export function PostVideoScreen({ id, onClose }: PostVideoScreenProps) {
   const draft = opened.video === null ? picked : opened;
   if (draft?.archive) {
     return (
-      <Suspense fallback={null}>
+      <Suspense fallback={<PageToCome title={draft.target.climb.name} onClose={onClose} />}>
         <ArchiveDraft id={id} source={draft.archive} onClose={onClose}>
           {(archive) => <OpenDraft id={id} picked={{ ...draft, archive }} onClose={onClose} />}
         </ArchiveDraft>

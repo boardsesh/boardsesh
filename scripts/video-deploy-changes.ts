@@ -12,7 +12,12 @@ import { type CommitHistory, createCliGit } from './production-deploy-changes.mj
 const FULL_SHA = /^[0-9a-f]{40}$/;
 
 /** In infra/video, but in neither the Worker nor the encoder's image. */
-export const NOT_SHIPPED = ['infra/video/.gitignore', 'infra/video/encoder/test_encoder.py'];
+export const NOT_SHIPPED = [
+  'infra/video/.gitignore',
+  'infra/video/encoder/bench.py',
+  'infra/video/encoder/test_bench.py',
+  'infra/video/encoder/test_encoder.py',
+];
 
 /**
  * The Worker imports no package and the encoder's image copies only its own folder, so no file of this repo

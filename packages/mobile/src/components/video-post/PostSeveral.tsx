@@ -12,6 +12,7 @@ import { dropVideoDraft, type SeveralDraft } from './open-post-video';
 import { PostedSends } from './PostedSends';
 import { PostPage } from './PostPage';
 import { PostSendPage, type UnfinishedSend } from './PostSendPage';
+import { severalBar } from './several-bar';
 import { useClimbVideoAccess } from './use-climb-video-access';
 import { useSendsToPost } from './use-sends-to-post';
 
@@ -21,6 +22,7 @@ type PostSeveralProps = { id: string; several: SeveralDraft['several']; onClose:
 export default function PostSeveral({ id, several, onClose }: PostSeveralProps) {
   const { archive } = several;
   const { t } = useTranslation('video');
+  const { t: common } = useTranslation('common');
   const now = useArchive();
   const { canPost, canWatch } = useClimbVideoAccess();
   const isAllowed = canPost && canWatch && now?.owner === archive.owner && archive.current();
@@ -37,8 +39,8 @@ export default function PostSeveral({ id, several, onClose }: PostSeveralProps) 
   return clips ? (
     <Sends archive={archive} clips={clips} onClose={onClose} />
   ) : (
-    <PostPage bar={{ title: t('post.post'), leading: { kind: 'close', onPress: onClose } }}>
-      <ActivityIndicator color={storyColors.secondaryLabel} />
+    <PostPage bar={severalBar({ several, post: t('post.post'), onClose })}>
+      <ActivityIndicator accessibilityLabel={common('actions.loading')} color={storyColors.secondaryLabel} />
     </PostPage>
   );
 }

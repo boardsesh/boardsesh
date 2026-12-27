@@ -4,85 +4,112 @@ import { ChromeIconButton } from '../ChromeIconButton';
 import { SheetTopBar } from '../SheetTopBar';
 import type { CompareMenuAction } from '../video-compare/CompareTopBar';
 
-type YourVideosBarProps = {
-  /** How many Save would save. */
-  answered: number;
+export type SelectionInBar = {
+  number: number;
+  /** How many posts Post would make. It isn't there for none. */
+  posts: number;
+  /** Why Post doesn't count all of them. */
+  note: string | undefined;
+  menu: CompareMenuAction[];
+};
+export type YourVideosBarProps = {
   /** Null while nothing is being selected. */
-  selection: { number: number; postable: number; menu: CompareMenuAction[] } | null;
-  /** Film, or import from Photos. */
+  selection: SelectionInBar | null;
+  /** Record, or import from Photos. */
   add: CompareMenuAction[];
-  hasVideos: boolean;
+  canSelect: boolean;
+  isBusy: boolean;
   onClose: () => void;
-  onSelect: () => void;
+  onStartSelecting: () => void;
   onStopSelecting: () => void;
-  onUndo: () => void;
-  onSave: () => void;
   onPost: () => void;
 };
 
-/** Every action of the page. What it offers follows what the climber is doing: looking, answering or selecting. */
+const whileFree = (actions: CompareMenuAction[], isBusy: boolean) =>
+  isBusy ? actions.map((action) => ({ ...action, disabled: true })) : actions;
+
+/** Every action of the page. What it offers follows what the climber is doing: looking or selecting. */
 export function YourVideosBar({
-  answered,
   selection,
   add,
-  hasVideos,
+  canSelect,
+  isBusy,
   onClose,
-  onSelect,
+  onStartSelecting,
   onStopSelecting,
-  onUndo,
-  onSave,
   onPost,
 }: YourVideosBarProps) {
   const { t } = useTranslation('video');
   if (selection) {
-    const { number, postable, menu } = selection;
+    const { number, posts, note, menu } = selection;
     return (
       <SheetTopBar
-        title={t('attempts.selected', { number })}
-        leading={{ kind: 'close', onPress: onStopSelecting }}
+        title={number > 0 ? t('attempts.selected', { number }) : t('yours.selectVideos')}
+        subtitle={note}
+        wrapSubtitle
+        titleAlign="start"
+        leading={{ kind: 'close', onPress: onStopSelecting, disabled: isBusy }}
         trailingAccessory={
-          <AppMenu
-            iconName="more"
-            accessibilityLabel={t('compare.options')}
-            actions={menu}
-            onSelectIndex={(index) => menu[index]?.onSelect()}
-          />
+          menu.length > 0 ? (
+            <AppMenu
+              iconName="more"
+              accessibilityLabel={t('compare.options')}
+              actions={whileFree(menu, isBusy)}
+              onSelectIndex={(index) => menu[index]?.onSelect()}
+            />
+          ) : undefined
         }
-        trailing={{
-          kind: 'forward',
-          label: t('yours.post', { number: postable }),
-          prominent: true,
-          disabled: postable === 0,
-          onPress: onPost,
-        }}
+        trailing={
+          posts > 0
+            ? {
+                kind: 'forward',
+                label: t('yours.post', { number: posts }),
+                prominent: true,
+                disabled: isBusy,
+                onPress: onPost,
+                testID: 'post-selected',
+              }
+            : undefined
+        }
       />
     );
   }
-  if (answered > 0) {
-    return (
-      <SheetTopBar
-        title={t('yours.title')}
-        leading={{ kind: 'close', onPress: onClose }}
-        trailingAccessory={
-          <ChromeIconButton icon="undo" role="action" onPress={onUndo} accessibilityLabel={t('bulk.undo')} />
-        }
-        trailing={{ kind: 'forward', label: t('bulk.save', { number: answered }), prominent: true, onPress: onSave }}
-      />
-    );
-  }
+  // A menu of one is a tap too many.
+  const only = add.length === 1 ? add[0] : null;
   return (
     <SheetTopBar
       title={t('yours.title')}
-      leading={{ kind: 'close', onPress: onClose }}
+      titleAlign="start"
+      leading={{ kind: 'close', onPress: onClose, disabled: isBusy }}
       trailingAccessory={
-        <AppMenu
-          iconName="plus"
-          accessibilityLabel={t('bulk.more')}
-          actions={add}
-          onSelectIndex={(index) => add[index]?.onSelect()}
-        />
+        only ? (
+          <ChromeIconButton
+            icon="plus"
+            role="action"
+            accessibilityLabel={only.label}
+            disabled={isBusy}
+            onPress={only.onSelect}
+          />
+        ) : (
+          <AppMenu
+            iconName="plus"
+            accessibilityLabel={t('bulk.more')}
+            actions={whileFree(add, isBusy)}
+            onSelectIndex={(index) => add[index]?.onSelect()}
+          />
+        )
       }
-      trailing={hasVideos ? { kind: 'forward', label: t('yours.select'), onPress: onSelect } : undefined}
+      trailing={
+        canSelect
+          ? {
+              kind: 'forward',
+              label: t('yours.select'),
+              onPress: onStartSelecting,
+              disabled: isBusy,
+              testID: 'select-videos',
+            }
+          : undefined
+      }
     />
   );
 }
