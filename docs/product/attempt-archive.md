@@ -127,11 +127,7 @@ From **Continue** to the list there is one screen with one line on top, which is
 
 ### Reviewing likely sends on iPhone
 
-On a build with on-device ending detection, tap **Find the sends** after importing a batch. The phone checks local videos one at a time and skips videos you already labelled yourself. For a single recording, tap **Scan video** in the player’s ⋯.
-
-When every video has a label, tap **Suggest trims** to include the videos you labelled yourself. Your answers stay in place even when the phone thinks the finish looks different. Logged sends keep their label too. The phone reuses completed checks in this review. Preview or accept the suggested cuts before saving.
-
-The list shows progress and lets you stop or retry. Leaving the list, stopping or backgrounding the app cancels the current check. Start again to continue during this review. Results live in memory for this archive only.
+On a build with on-device ending detection, tap **Find the sends** after importing a batch. When every video has a label, the same button reads **Suggest trims**. The check is the same, and logged sends keep their label. For a single recording, tap **Scan video** in the player’s ⋯. The list shows progress and lets you stop or retry. The phone checks unanswered local videos one at a time. Leaving the list, stopping or backgrounding the app cancels the current check. Start again to continue during this review. Results live in memory for this archive only.
 
 Videos linked from Photos can use the same check and trim suggestions on iPhone. The scan only opens selected videos available on this phone. It never requests an iCloud download. If a video is in iCloud, **Get all** over the list brings it to the phone first. If the two players would use different timing, such as some slow-motion footage, review that video yourself.
 
@@ -191,6 +187,8 @@ Open a video in review and choose **⋯ → Find tries**. On a supported iPhone 
 The phone looks for climbing on either side of a quiet gap with no detected person. It can miss quick swaps or split a rest. It cannot identify climbers or assign clips to other accounts. There is no automatic recording, posting or training upload. [Development checks and limitations](https://github.com/boardsesh/boardsesh-science/blob/267aa745103564f85fe93c5a62984e46cfc0ef60/evidence/beta-video-finish-detection/capture.md) explain the choice to preserve the entire original.
 
 ### Trimming a batch on iPhone
+
+**Find the sends** skips videos you already labelled yourself. When every video has a label, tap **Suggest trims** to include those videos too. Your answers stay in place even when the phone thinks the finish looks different. The phone reuses completed checks in this review. If a logbook match needs another look, you can still retry an interrupted trim.
 
 After checking, tap **Use suggested trims** to apply the remaining suggestions together. Each trimmed row shows its new length. To try just one cut, open a video and choose **⋯ → Use trim**. It is there when the video has a suggestion. Rows without a hint also say **Trim available**. The list has room for one action and one note, so a likely send or a finish to check comes first and the trims follow. The player has only the selected interval then, over and over. Choose **⋯ → Undo trim** to watch the full recording from the beginning. A single recording also has both on the list, one at a time.
 
