@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 import random
+import resource
 import shutil
 import statistics
 import subprocess
@@ -56,9 +57,15 @@ def lowest_percent(values: list[float]) -> float:
     return ordered[max(0, len(ordered) // 100 - 1)] if len(ordered) >= 100 else ordered[0]
 
 
-def encode_dollars(seconds: float, vcpus: float, gib: float) -> float:
-    """Memory is billed as provisioned, and CPU as if every core is busy: the most it can be."""
-    return seconds * (vcpus * DOLLARS_PER_VCPU_SECOND + gib * DOLLARS_PER_GIB_SECOND)
+def cpu_seconds() -> float:
+    """What FFmpeg has used so far, on all cores together. A busy machine doesn't change it, as it does a clock."""
+    used = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return used.ru_utime + used.ru_stime
+
+
+def encode_dollars(cpu: float, vcpus: float, gib: float) -> float:
+    """CPU is billed as used. Memory is billed for as long as it takes, which is no less than all cores busy."""
+    return cpu * DOLLARS_PER_VCPU_SECOND + cpu / vcpus * gib * DOLLARS_PER_GIB_SECOND
 
 
 def storage_dollars(stored_bytes: float) -> float:
@@ -68,13 +75,18 @@ def storage_dollars(stored_bytes: float) -> float:
 def measure(directory: Path, source: Path, clip: Clip, start: float, seconds: float, side: int, fps: int,
             size: tuple[int, int]) -> Score:
     """VMAF of one size, shown as large as the largest one, against the source at that size."""
-    shape = f"fps={fps},scale={size[0]}:{size[1]}:flags=bicubic,format=yuv420p,setpts=PTS-STARTPTS"
+    size_of = f"scale={size[0]}:{size[1]}:flags=bicubic,format=yuv420p"
+    # What was written starts on its first picture, whatever its container says.
+    shown = f"setpts=PTS-STARTPTS,fps={fps},{size_of}"
+    # The encoder holds the first picture from zero when the sound starts first. Count
+    # the source the same way, or the two are a few pictures apart for the whole clip.
+    original = f"fps={fps}:start_time=0:eof_action=pass,{size_of}"
     log = directory / f"vmaf-{side}.json"
     subprocess.run([
         "ffmpeg", "-nostdin", "-v", "error", "-protocol_whitelist", "file", "-i", f"v{side}.m3u8",
         *DEMUXER_OPTIONS, "-ss", f"{start:.6f}", "-t", f"{seconds:.6f}", "-i", str(source),
         "-filter_complex",
-        f"[0:v]{shape}[shown];[1:{clip.video}]{shape}[source];"
+        f"[0:v]{shown}[shown];[1:{clip.video}]{original}[source];"
         f"[shown][source]libvmaf=log_fmt=json:log_path={log.name}:n_threads=8:n_subsample={SCORE_EVERY}",
         "-f", "null", "-",
     ], cwd=directory, check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -84,7 +96,10 @@ def measure(directory: Path, source: Path, clip: Clip, start: float, seconds: fl
 
 
 def bench(source: Path, scratch: Path) -> Result | None:
-    """None for a clip the bench has nothing to say about: unreadable, too small, or in HDR."""
+    """None for a clip the bench has nothing to say about: unreadable, too small, or in HDR.
+
+    Also None when FFmpeg fails on it. Its error would print the path of the clip.
+    """
     deadline = time.monotonic() + 3600
     try:
         clip = probe(source, deadline)
@@ -98,19 +113,19 @@ def bench(source: Path, scratch: Path) -> Result | None:
         return None
     with tempfile.TemporaryDirectory(dir=scratch) as holder:
         directory = Path(holder) / "out"
-        began = time.monotonic()
+        began = cpu_seconds()
         try:
             files, _ = write_output(source, directory, edit, False, deadline)
-        except InvalidMedia:
+            took = cpu_seconds() - began
+            variants = ladder(clip)
+            largest = variants[-1]
+            scores = [
+                measure(directory, source.resolve(), clip, part.start, part.seconds, variant.side, variant.fps,
+                        (largest.width, largest.height))
+                for variant in variants
+            ]
+        except (InvalidMedia, RuntimeError, subprocess.SubprocessError, OSError, ValueError, KeyError):
             return None
-        took = time.monotonic() - began
-        variants = ladder(clip)
-        largest = variants[-1]
-        scores = [
-            measure(directory, source.resolve(), clip, part.start, part.seconds, variant.side, variant.fps,
-                    (largest.width, largest.height))
-            for variant in variants
-        ]
         return Result(part.seconds, clip.high_fps, took, sum(path.stat().st_size for path in files), scores)
 
 
@@ -137,7 +152,7 @@ def summary(results: list[Result], vcpus: float, gib: float) -> str:
                 f"{statistics.fmean(score.low for score in scores):.1f} | "
                 f"{statistics.fmean(score.kbps for score in scores):,.0f} |"
             )
-        lines.append(f"Per minute of video: {encode:.0f} s to encode here "
+        lines.append(f"Per minute of video: {encode:.0f} CPU-seconds to encode here "
                      f"(${encode_dollars(encode, vcpus, gib):.4f} at {vcpus:g} vCPU and {gib:g} GiB), "
                      f"{stored / 2**20:.0f} MiB stored "
                      f"(${storage_dollars(stored) * 1000:.2f} a month per 1,000 minutes)")
@@ -150,7 +165,7 @@ def main() -> int:
     parser.add_argument("--count", type=int, default=30, help="how many clips to take (default 30)")
     parser.add_argument("--seed", type=int, default=SEED, help="which clips: the same seed takes the same ones")
     parser.add_argument("--scratch", type=Path, default=Path.home() / ".cache/boardsesh/video-bench",
-                        help="where encodes are written and deleted again")
+                        help="encodes go in a new folder inside this one, which is deleted again")
     parser.add_argument("--vcpus", type=float, default=2, help="of the Cloudflare instance (standard-3 has 2)")
     parser.add_argument("--gib", type=float, default=8, help="of the Cloudflare instance (standard-3 has 8)")
     options = parser.parse_args()
@@ -162,18 +177,23 @@ def main() -> int:
                         if path.suffix.lower() in (".mov", ".mp4") and path.is_file())
     random.Random(options.seed).shuffle(candidates)
     options.scratch.mkdir(parents=True, exist_ok=True)
-    results = []
+    # A folder of this run alone. The one that was named may hold somebody's files.
+    scratch = Path(tempfile.mkdtemp(dir=options.scratch))
+    results, skipped = [], 0
     try:
         for source in candidates:
             if len(results) == options.count:
                 break
-            result = bench(source, options.scratch)
+            result = bench(source, scratch)
             if result:
                 results.append(result)
                 print(f"{len(results)} of {options.count}", file=sys.stderr)
+            else:
+                skipped += 1
     finally:
         # A stopped run leaves nothing of the clips behind either.
-        shutil.rmtree(options.scratch, ignore_errors=True)
+        shutil.rmtree(scratch, ignore_errors=True)
+    print(f"{skipped} clips left out: unreadable, under 1080p, in HDR, or FFmpeg failed on them", file=sys.stderr)
     if not results:
         print("No SDR clip of 1080p or more in that folder.", file=sys.stderr)
         return 1

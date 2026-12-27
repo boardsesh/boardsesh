@@ -1417,8 +1417,8 @@ The owner decides about the filter, the one that is missing, before step 6 of
 
 `vp run video:bench -- <folder>` runs the encoder's own profile on a folder of local clips and prints
 one table. It scores each size against the source with [VMAF](https://github.com/Netflix/vmaf), where 100 is
-the source and about 93 is hard to tell from it on a phone. It also prints the bit rate, the time to encode and
-what that time and those bytes cost at Cloudflare's prices. It needs an FFmpeg with `libvmaf`, which
+the source and about 93 is hard to tell from it on a phone. It also prints the bit rate, the CPU time to encode
+and what that time and those bytes cost at Cloudflare's prices. It needs an FFmpeg with `libvmaf`, which
 Homebrew's has. The code is `infra/video/encoder/bench.py`.
 
 - **Which clips.** Only SDR clips of 1080p or more. A clip in HDR has no source to compare with, because the
@@ -1429,8 +1429,9 @@ Homebrew's has. The code is `infra/video/encoder/bench.py`.
   picture of a clip. Never commit or upload the clips themselves.
 - **Each size is scored at the size of the largest one**, as a phone shows it, and at its own frame rate. So a
   size at 30 fps is not marked down for a source at 60.
-- **Time is this machine's.** A Mac encodes several times faster than the two vCPUs of the container, so the
-  cost of encoding in the table is a lower limit. Bytes are exact.
+- **Time is CPU time on this machine**, on all cores together, so other work on the machine doesn't change it.
+  A Mac's core is several times faster than a vCPU of the container, so the cost of encoding in the table is a
+  lower limit. Bytes are exact.
 
 The target is a mean of 93 or more on the 1080 size.
 
@@ -1439,9 +1440,9 @@ Measured on 27 December 2026 on a Mac, with six clips of 1080p at 30 fps (3.2 mi
 
 | Size | fps | VMAF mean | Worst clip | Lowest 1% | kbit/s |
 |---|---|---|---|---|---|
-| 360 | 30 | 63.5 | 60.5 | 47.7 | 854 |
-| 720 | 30 | 88.4 | 88.2 | 80.2 | 2,475 |
-| 1080 | 30 | 95.7 | 95.5 | 89.9 | 4,881 |
+| 360 | 30 | 63.5 | 60.5 | 48.5 | 855 |
+| 720 | 30 | 88.4 | 88.2 | 79.9 | 2,476 |
+| 1080 | 30 | 95.6 | 95.4 | 89.8 | 4,880 |
 
 A minute of video is 109 MiB in storage, which is $1.72 a month for 1,000 minutes. The 720 size is the one
 that playback starts on and the only one on mobile data, and it is under the target.
