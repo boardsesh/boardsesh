@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import type { VideoLayout } from '@boardsesh/video-edit';
+import { LONGEST_MS, type VideoLayout } from '@boardsesh/video-edit';
 import { cropPatch, trimPatch } from '../../lib/attempts/clip-edit';
 import type { Attempt } from '../../lib/attempts/types';
 import { useArchive, type Archive } from '../../lib/attempts/use-archive';
@@ -35,8 +35,10 @@ const cropped = (layout: VideoLayout | null) => (layout?.fit === 'fit' ? {} : cr
 function sourceOf(archive: Archive, { attempt, draft }: OpenedSend): InstagramSource {
   const { target, video, bytes, archive: lent } = draft;
   const isSame = lent.linked?.isSame;
+  // Instagram opens a longer one at its last minute only, and what they pick in that is just for Instagram.
+  const isCutToFit = attempt.endMs - attempt.startMs > LONGEST_MS;
   const keep = async ({ trim, layout }: Parameters<NonNullable<InstagramSource['onTrimCrop']>>[0]) => {
-    const patch = { ...(trim && trimPatch(trim)), ...(layout !== undefined && cropped(layout)) };
+    const patch = { ...(trim && !isCutToFit && trimPatch(trim)), ...(layout !== undefined && cropped(layout)) };
     // Both were picked on this video. After an edit in their photos they say nothing.
     if (Object.keys(patch).length > 0 && (!isSame || (await isSame()))) {
       await archive.update(attempt.id, patch);
