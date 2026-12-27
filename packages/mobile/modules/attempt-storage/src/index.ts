@@ -10,6 +10,8 @@ export type EndingReading = {
   anchorMs?: number;
   rank?: number;
   mirrorSupport?: 1;
+  /** A steady match despite a low score. Both 0 (uncertain) and 1 (two views agree) require a tap. */
+  matchReview?: 0 | 1;
   unavailable?: 1;
   /** The phone paused the batch until the climber retries after cooling down. */
   cooling?: 1;

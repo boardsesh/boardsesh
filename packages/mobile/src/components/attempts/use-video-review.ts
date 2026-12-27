@@ -108,8 +108,7 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   const replay = place.screen === 'play' && place.showOriginal ? undefined : ending?.loop;
   const endingLoop = preview ? ([preview.startMs / 1000, preview.endMs / 1000] as const) : replay;
   // A remembered time from before the scan can be outside a review-only loop.
-  const restartLoop =
-    !!preview || (ending?.needsConfirmation && !!ending.loop && (ending.priority === 'check' || ending.earlierSupport));
+  const restartLoop = !!preview || (ending?.needsConfirmation && !!ending.loop);
   const chosen = place.screen === 'choose' ? ordered.filter(({ clip }) => place.ids.includes(clip.id)) : [];
   const trims = endings?.trims;
   const changeTrim =

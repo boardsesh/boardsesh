@@ -148,11 +148,17 @@ nonisolated enum AttemptEnding {
         try readEnding(reflected: true)
       }
     }
+    let aspect = Double(width) / Double(height)
     var reflection: [PoseFrame]?
-    let result = try reviewPasses(pairedSupport: { first, second in
+    let result = try reviewPasses(matchCandidate: { first in
+      !WideFinish.matchTimes(ending, aspect: aspect, preview: first).isEmpty
+    }, matched: { first, second in
+      guard let reflection else { return false }
+      return WideFinish.confirmsMatch(ending, reflection, aspect: aspect, first: first, second: second)
+    }, pairedSupport: { first, second in
       guard let reflection else { return false }
       return WideFinish.supports(
-        ending, reflection, aspect: Double(width) / Double(height), first: first, second: second)
+        ending, reflection, aspect: aspect, first: first, second: second)
         || LateReach.supports(ending, reflection, width: width, height: height,
                               start: start, duration: stop - start, first: first, second: second)
     }) { reflected in
@@ -229,6 +235,8 @@ nonisolated enum AttemptEnding {
   // For a single-person ending, keep the original score and
   // replay time. A second view can prioritise a replay but cannot confirm a log.
   static func reviewPasses(
+    matchCandidate: (SendPreview) -> Bool = { _ in false },
+    matched: (SendPreview, SendPreview) -> Bool = { _, _ in false },
     pairedSupport: (SendPreview, SendPreview) -> Bool = { _, _ in false },
     _ scan: (Bool) throws -> SendPreview?
   ) throws -> [String: Double] {
@@ -239,21 +247,39 @@ nonisolated enum AttemptEnding {
     var result = ["anchorMs": (anchor * 1000).rounded()]
     guard let score = first.score else { return result }
     result["rank"] = score
-    guard (0.5..<0.8).contains(score) else { return result }
+    if (0..<0.5).contains(score) && matchCandidate(first) {
+      // A strong visual cue contradicts a low score. A second view may
+      // change priority, but even an interrupted check needs an answer.
+      result["matchReview"] = 0
+    } else if !(0.5..<0.8).contains(score) {
+      return result
+    }
     try Task.checkCancellation()
     do {
       guard let second = try scan(true) else { return crowded }
-      if let other = second.anchor, abs(other - anchor) <= 0.25,
-        let support = second.score, (0.8...1).contains(support) || pairedSupport(first, second)
-      {
-        result["mirrorSupport"] = 1
+      if let other = second.anchor, abs(other - anchor) <= 0.25, let support = second.score {
+        if score < 0.5 {
+          // A high score in the reflection alone is insufficient here.
+          if matched(first, second) { result["matchReview"] = 1 }
+        } else if (0.8...1).contains(support) || pairedSupport(first, second) || matched(first, second) {
+          result["mirrorSupport"] = 1
+        }
       }
+    } catch is CancellationError {
+      throw CancellationError()
+    } catch PoseError.interruptedAfterPair {
+      throw PoseError.interruptedAfterPair
+    } catch PoseError.cooling(sawPair: true) {
+      throw PoseError.cooling(sawPair: true)
     } catch where visionInterrupted(error) {
       // Retry later, keeping the first view's uncertainty until then.
       result["unavailable"] = 1
     } catch PoseError.cooling {
       result["unavailable"] = 1
       result["cooling"] = 1
+    } catch {
+      // A damaged second read can't erase the first view's requirement for a tap.
+      try Task.checkCancellation()
     }
     return result
   }

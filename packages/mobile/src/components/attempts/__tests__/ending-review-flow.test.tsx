@@ -223,6 +223,19 @@ it.each([
   },
   { kind: 'isolated bystander', response: { reviewOnlyStartMs: 12_250 }, loop: [12.25, 17.25], durationMs: 20_000 },
   {
+    kind: 'steady match',
+    response: { anchorMs: 9000, rank: 0.27, matchReview: 1 },
+    loop: [5.5, 10.5],
+    durationMs: 20_000,
+  },
+  {
+    kind: 'reflected finish',
+    response: { anchorMs: 9000, rank: 0.65, mirrorSupport: 1 },
+    loop: [5.5, 10.5],
+    durationMs: 20_000,
+    logged: 'try',
+  },
+  {
     kind: 'possible earlier finish',
     response: { trimStartMs: 207_000, trimReleaseMs: 226_000, trimEndMs: 228_000, earlierSupport: 1 },
     loop: [222.5, 227.5],

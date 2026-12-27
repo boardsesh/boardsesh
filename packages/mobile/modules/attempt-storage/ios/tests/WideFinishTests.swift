@@ -47,9 +47,63 @@ enum WideFinishTests {
             precondition(reading.anchor == 8.25 && (0.5..<0.8).contains(reading.score ?? 0))
         }
         precondition(!WideFinish.supports(original, mirror, aspect: 0.75, first: first, second: second))
+        precondition(!WideFinish.confirmsMatch(original, mirror, aspect: 0.75, first: first, second: second))
+    }
+
+    static func matchedWrists() throws {
+        let frames = (0..<80).map { frame(Double($0) / 8) }
+        let original = preview(0.28, rise: 0)
+        func confirmed(_ mirror: [PoseFrame], second: SendPreview = preview(0.35, rise: 0)) -> Bool {
+            WideFinish.confirmsMatch(frames, mirror, aspect: 0.75, first: original, second: second)
+        }
+        precondition(confirmed(frames))
+        precondition(!confirmed(frames, second: preview(anchor: 8.251)))
+        precondition(!confirmed(frames, second: preview(fall: 0.12)))
+        precondition(!confirmed(frames.map { frame($0.t + 0.001) }))
+        precondition(!confirmed(frames.map { frame($0.t, visible: $0.t < 7.75) }))
+        var merged = frames
+        for i in merged.indices { merged[i].rightWrist = merged[i].leftWrist }
+        precondition(!confirmed(merged))
+        merged[64] = frames[64]
+        precondition(!confirmed(merged))
+        merged[63] = frames[63]
+        precondition(confirmed(merged))
+        merged[63].rightWrist = nil
+        precondition(!confirmed(merged))
+        let splitHands = frames.map { sample in
+            PoseFrame(t: sample.t, people: 1, left: [0.35, 0.20, 1], right: [0.65, 0.20, 1],
+                      torso: sample.torso, leftWrist: sample.leftWrist, rightWrist: sample.rightWrist)
+        }
+        precondition(!confirmed(splitHands))
+        let early = frames.map { frame($0.t, visible: $0.t <= 7.75) }
+        let late = frames.map { frame($0.t, visible: $0.t < 6 || $0.t >= 7.5) }
+        precondition(confirmed(early) && confirmed(late))
+        precondition(!WideFinish.confirmsMatch(early, late, aspect: 0.75, first: original, second: original))
+
+        // A high mirror score alone cannot promote a low first score.
+        func review(_ second: SendPreview?, agrees: Bool = false) throws -> [String: Double] {
+            try AttemptEnding.reviewPasses(matchCandidate: { _ in true }, matched: { _, _ in agrees }) {
+                $0 ? second : original
+            }
+        }
+        let check = ["anchorMs": 8000, "rank": 0.28, "matchReview": 0]
+        let highMirror = try review(preview(0.99))
+        precondition(highMirror == check)
+        let misaligned = try review(preview(0.85, anchor: 7.74), agrees: true)
+        precondition(misaligned == check)
+        let match = try review(preview(0.31), agrees: true)
+        precondition(match == ["anchorMs": 8000, "rank": 0.28, "matchReview": 1])
+        let crowded = try review(nil)
+        precondition(crowded == ["reviewOnlyCrowded": 1])
+        let stopped = try AttemptEnding.reviewPasses(matchCandidate: { _ in true }) { reflected in
+            if reflected { throw PoseError.cooling(sawPair: false) }
+            return original
+        }
+        precondition(stopped["matchReview"] == 0 && stopped["unavailable"] == 1 && stopped["cooling"] == 1)
     }
 
     static func run() throws {
+        try matchedWrists()
         try pauseBeforeMiss()
         let frames = (0..<80).map { frame(Double($0) / 8) }
         func supports(_ mirror: [PoseFrame], original: [PoseFrame] = frames, second: SendPreview = preview()) -> Bool {

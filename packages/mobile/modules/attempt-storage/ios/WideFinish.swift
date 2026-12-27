@@ -1,7 +1,6 @@
 import Foundation
 
-/// Additional support for a private review hint, using just the two views already
-/// read for an uncertain ending. Never adjust the model score or pick a new release.
+/// Additional evidence for private review. Never adjust the score or pick a new release.
 nonisolated enum WideFinish {
   private struct Point {
     let x: Double
@@ -43,13 +42,25 @@ nonisolated enum WideFinish {
     func near(_ other: Hands) -> Bool {
       left.distance(to: other.left) <= 0.04 && right.distance(to: other.right) <= 0.04
     }
+
+    var closeTogether: Bool { left.distance(to: right) <= 0.12 }
+
+    // The model's height quantile can miss a final one-handed reach.
+    static func recentHigh(_ frames: [PoseFrame], release: Double, high: Double) -> Double? {
+      let peaks = frames.compactMap { frame -> Double? in
+        guard (release - 0.5...release + 0.125).contains(frame.t), frame.people == 1 else { return nil }
+        return highest(frame)
+      }.sorted()
+      guard peaks.count >= 2 else { return nil }
+      return min(high, peaks[1])
+    }
   }
 
   // Estimate reach in units of picture height. A single bent arm can look small.
-  // Use the 90th percentile through release and require both a rise and a fall at least as large.
-  private static func highHand(
+  // Use the 90th percentile through release and require a fall at least as large.
+  private static func dimensions(
     _ frames: [PoseFrame], preview: SendPreview, aspect: Double
-  ) -> Double? {
+  ) -> (reach: Double, high: Double, rise: Double)? {
     guard let anchor = preview.anchor, let features = preview.features,
       features.count == SendRanker.columns.count,
       let high = SendRanker.columns.firstIndex(of: "highHand"),
@@ -71,8 +82,63 @@ nonisolated enum WideFinish {
     guard samples >= 8 else { return nil }
     distances.sort()
     let reach = distances[Int(Double(distances.count - 1) * 0.9)]
-    guard (0.12...0.20).contains(reach), features[rise] >= reach, features[fall] >= reach else { return nil }
-    return 1 - features[high]
+    guard (0.12...0.20).contains(reach), features[fall] >= reach else { return nil }
+    return (reach, 1 - features[high], features[rise])
+  }
+
+  private struct MatchFrame {
+    let time: Double
+    let hands: Hands
+    let separate: Bool
+  }
+
+  // Short climbs may start too high to see a full rise. Look instead for a
+  // steady match, rejecting a single visible arm that Vision counted twice.
+  static func matchTimes(
+    _ frames: [PoseFrame], aspect: Double, preview: SendPreview
+  ) -> Set<Double> {
+    guard aspect.isFinite, aspect > 0, let release = preview.anchor, release.isFinite,
+      frames.allSatisfy({ $0.people <= 1 }),
+      let size = dimensions(frames, preview: preview, aspect: aspect),
+      let high = Hands.recentHigh(frames, release: release, high: size.high) else { return [] }
+    var times = Set<Double>()
+    var steady: [MatchFrame] = []
+    for frame in frames where frame.t >= release - 1.4 - 1e-6 && frame.t <= release + 0.125 {
+      guard let hands = Hands(frame, aspect: aspect, high: high), hands.closeTogether else {
+        steady.removeAll(keepingCapacity: true)
+        continue
+      }
+      if let last = steady.last, frame.t - last.time > 0.2 {
+        steady.removeAll(keepingCapacity: true)
+      }
+      if let moved = steady.lastIndex(where: { !$0.hands.near(hands) }) {
+        steady.removeFirst(moved + 1)
+      }
+      let separate: Bool
+      if let left = Point(frame.leftWrist, aspect: aspect),
+        let right = Point(frame.rightWrist, aspect: aspect) {
+        separate = left.distance(to: right) >= 0.05 * size.reach
+      } else {
+        separate = false
+      }
+      if let first = steady.first, frame.t - first.time >= 0.4, frame.t >= release - 0.25,
+        separate, steady.last?.separate == true {
+        times.insert(frame.t)
+      }
+      steady.append(MatchFrame(time: frame.t, hands: hands, separate: separate))
+    }
+    return times
+  }
+
+  static func confirmsMatch(
+    _ original: [PoseFrame], _ reflected: [PoseFrame], aspect: Double,
+    first: SendPreview, second: SendPreview
+  ) -> Bool {
+    guard let a = first.anchor, let b = second.anchor, abs(a - b) <= 0.25,
+      original.count == reflected.count,
+      zip(original, reflected).allSatisfy({ $0.t == $1.t }) else { return false }
+    let matches = matchTimes(original, aspect: aspect, preview: first)
+    return !matches.isEmpty && !matches.isDisjoint(with: matchTimes(reflected, aspect: aspect, preview: second))
   }
 
   private struct Hold {
@@ -91,8 +157,11 @@ nonisolated enum WideFinish {
       (0.5..<0.8).contains(score), (0.5..<0.8).contains(other),
       original.count == reflected.count,
       zip(original, reflected).allSatisfy({ $0.t == $1.t && $0.people <= 1 && $1.people <= 1 }),
-      let high = highHand(original, preview: first, aspect: aspect),
-      let mirroredHigh = highHand(reflected, preview: second, aspect: aspect) else { return false }
+      let direct = dimensions(original, preview: first, aspect: aspect), direct.rise >= direct.reach,
+      let mirror = dimensions(reflected, preview: second, aspect: aspect), mirror.rise >= mirror.reach
+    else { return false }
+    let high = direct.high
+    let mirroredHigh = mirror.high
 
     // Both views must show the same continuous interval. Bound total drift of
     // each hand in its own view, since the two estimates can swap left and right.
