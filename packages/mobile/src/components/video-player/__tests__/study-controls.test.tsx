@@ -78,7 +78,26 @@ describe('the row', () => {
     await pass(10_000);
     expect(row()).toEqual(OPEN);
     finger.taps();
+    await pass(400);
     expect([row(), line()]).toEqual([CLOSED, { look: 'thin', times: 'false' }]);
+  });
+
+  it('stands still through a like of a paused video, and so does the line', async () => {
+    await start();
+    finger.taps();
+    await pass(400);
+    finger.taps();
+    const still = [OPEN, { look: 'big', times: 'true' }];
+    expect([player().playing, row(), line()]).toEqual([true, ...still]);
+    await pass(200);
+    expect([row(), line()]).toEqual(still);
+    finger.tapsAgain(200);
+    expect([player().playing, row(), line()]).toEqual([false, ...still]);
+    // Neither the end of the first tap nor of the second takes it away.
+    await pass(300);
+    expect([row(), line()]).toEqual(still);
+    await pass(5_000);
+    expect([row(), line()]).toEqual(still);
   });
 
   it('is there for as long as the video is slow, and folds a moment after it is not', async () => {
@@ -118,6 +137,11 @@ describe('all speeds at all times, from Settings', () => {
     press('Half speed');
     expect(row()).toEqual(OPEN);
     press('Normal speed');
+    await pass(2_900);
+    expect(row()).toEqual(OPEN);
+    await pass(200);
+    expect(row()).toEqual(onlySpeeds);
+    press('Double speed');
     expect(row()).toEqual(onlySpeeds);
     finger.taps();
     await pass(400);
@@ -144,6 +168,8 @@ describe('under a finger', () => {
     await start();
     finger.holds();
     expect(screen.getByTestId('hold-pill').textContent).toBe('½× · hold');
+    // Under the row of ✕, which starts at 51.
+    expect(styleOf(screen.getByTestId('hold-pill').parentElement).top).toBe(51 + 44 + 8);
     expect([controls(), row(), line().look]).toEqual([AWAY, CLOSED, 'thin']);
     finger.letsGo();
     expect([screen.queryByTestId('hold-pill'), controls().opacity, row()]).toEqual([null, 1, CLOSED]);
@@ -188,6 +214,7 @@ describe('what a drag does', () => {
     finger.taps();
     await pass(400);
     finger.taps();
+    await pass(400);
     finger.taps();
     await pass(400);
     expect(hint()).toBeNull();

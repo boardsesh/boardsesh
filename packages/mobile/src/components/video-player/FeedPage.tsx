@@ -12,7 +12,7 @@ import type { TransportSound } from '../video-compare/CompareTransport';
 import type { Size } from '../video-compare/stage-layout';
 import type { Playback } from '../video-compare/use-deck';
 import { useCommentsStage, type OpenComments } from '../video-comments/use-comments-stage';
-import { pageLayout, UNDER_NAMES } from './page-layout';
+import { CONTROLS, CONTROLS_GAP, pageLayout, UNDER_NAMES } from './page-layout';
 import { PageScrubber, type LineLook } from './PageScrubber';
 import { PageTop, type PageTopExtras } from './PageTop';
 import { FIRST_SLOW } from './slow-speed';
@@ -32,8 +32,8 @@ import { WatchStage, type PageTurns, type StageNotice, type WatchStill } from '.
  */
 const FADE_ABOVE = 340;
 const NAMES_FADE_ABOVE = 190;
-/** In the middle of the row of ✕, which is higher. */
-const HOLD_BELOW = 6;
+/** Under the row of ✕, where the video's own pill can be. */
+const HOLD_BELOW = CONTROLS + CONTROLS_GAP;
 const FADE = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.25)', 'rgba(0,0,0,0.65)', 'rgba(0,0,0,0.65)'] as const;
 
 /** What is on a page whether or not its video is there. */
@@ -163,10 +163,11 @@ export function FeedPage({
   const onRate = useCallback(
     (rate: number) => {
       setRate(rate);
-      // With all speeds always there, none of them goes away. The rest of the row can.
-      (hasAllSpeeds ? keepOpen : open)();
+      // With all speeds always there none of them goes away, so a speed doesn't open the rest of the row. Out of slow
+      // motion it was open, and goes as slowly as after any other touch.
+      (hasAllSpeeds && view.rate >= 1 ? keepOpen : open)();
     },
-    [setRate, hasAllSpeeds, keepOpen, open],
+    [setRate, hasAllSpeeds, view.rate, keepOpen, open],
   );
   const { left, top } = room;
   const likeAt = useCallback(

@@ -111,9 +111,10 @@ export function WatchStage({
   const act = ({ nativeEvent }: AccessibilityActionEvent) =>
     actions.find(({ name }) => name === nativeEvent.actionName)?.run?.();
   return (
-    <PostHogMaskView style={[styles.over, styles.betweenTouchable]}>
+    // Only as big as what it hides: the whole page where the still is behind the video, and else the room.
+    <PostHogMaskView style={[styles.betweenTouchable, backdrop ? styles.over : [styles.stage, room]]}>
       {backdrop ? <Backdrop still={backdrop} isAway={isBackdropAway} /> : null}
-      <View style={[styles.stage, room]}>
+      <View style={backdrop ? [styles.stage, room] : styles.over}>
         <GestureDetector gesture={gesture}>
           <View
             style={styles.fill}

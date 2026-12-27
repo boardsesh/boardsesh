@@ -28,7 +28,7 @@ const ROOM_FOR_TIME = 28;
 /** What a page has under everything else brings some air of its own, and the time goes into that. */
 const ABOVE_UNDER = 16;
 /** On a phone the controls leave the finger this much over the line, so that it can still get hold of it. */
-const LINE_TO_CONTROLS = 8;
+const LINE_TO_CONTROLS = 22;
 /** How far the last line and the climb's picture stand above the scrubber's line, where the controls are under it. */
 const ABOVE_LINE = 53;
 /** And above the controls, where those stand between them and the line. */

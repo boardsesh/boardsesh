@@ -842,8 +842,9 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
 - **Speed** is one button at the bottom right while the video plays, with the speed on it. At 2× it is white. A tap
   opens the study row and the video plays on: one frame back, one frame forward, the loop, and 2×, 1×, ¾, ½ and ¼. It
   closes 3 seconds after the last touch. Paused or slower than 1× the row is there by itself, after a pause only once
-  350 ms went by, so half a double tap brings nothing. **Always show every speed** in Settings › Videos has the five
-  speeds there at 1× too. With a screen reader the row is always open and starts with play. Compare keeps its own bar,
+  350 ms went by, and until 350 ms after the video plays again. So a double tap leaves it as it was. It stands 22
+  points above the line, which leaves a finger 26 points to take the line by. **Always show every speed** in Settings › Videos has the five
+  speeds there at 1× too, and the other buttons still go 3 seconds after slow motion ends. With a screen reader the row is always open and starts with play. Compare keeps its own bar,
   with one button that goes through 2×, 1×, ½ and ¼.
 - **Nothing in front of a move.** Slower than 1×, the names, the fade and the buttons on the right go away.
   They also do after a frame step or a drag, until the video plays on. With Reduce Motion on they go at

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { UnderFinger } from './use-study';
 
-/** A second tap can still come for this long, and then the pause was half of a like. */
+/** A second tap can still come for this long, and then the pause or the start was half of a like. */
 export const REST_MS = 350;
 /** Opened by the button with the speed on it, the row goes this long after they last touched it. */
 export const FOLD_MS = 3000;
@@ -33,18 +33,14 @@ export function useStudyRow({
   const [hasRested, setRested] = useState(isPaused);
   useEffect(() => {
     // A hold or a drag ends where it began, so what was there before it is there after it.
-    if (touch !== null) {
+    if (touch !== null || hasRested === isPaused) {
       return;
     }
-    if (!isPaused) {
-      setRested(false);
-      return;
-    }
-    const timer = setTimeout(() => setRested(true), REST_MS);
+    const timer = setTimeout(() => setRested(isPaused), REST_MS);
     return () => clearTimeout(timer);
-  }, [isPaused, touch]);
-  /** Paused, and not as half of a double tap. */
-  const isResting = isPaused && hasRested;
+  }, [isPaused, hasRested, touch]);
+  /** Paused, but for the two halves of a double tap: that leaves the row where it was, there or away. */
+  const isResting = isActive && hasRested;
 
   /** Counts the touches, so that each of them starts the wait again. 0 is closed. */
   const [touches, setTouches] = useState(0);

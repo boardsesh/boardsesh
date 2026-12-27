@@ -91,28 +91,35 @@ describe('one page', () => {
     };
     expect(at(IPHONE)).toEqual({
       line: 836,
-      controls: { left: 16, width: 370, top: 784, height: 44 },
-      lastLine: 774,
-      rail: 774,
+      controls: { left: 16, width: 370, top: 770, height: 44 },
+      lastLine: 760,
+      rail: 760,
     });
     expect(at(IPHONE_14)).toEqual({
       line: 806,
-      controls: { left: 16, width: 358, top: 754, height: 44 },
-      lastLine: 744,
-      rail: 744,
+      controls: { left: 16, width: 358, top: 740, height: 44 },
+      lastLine: 730,
+      rail: 730,
     });
     // No strip of its own, and still room for the time under the line.
     expect(at(SMALL)).toEqual({
       line: 639,
-      controls: { left: 16, width: 343, top: 587, height: 44 },
-      lastLine: 577,
-      rail: 577,
+      controls: { left: 16, width: 343, top: 573, height: 44 },
+      lastLine: 563,
+      rail: 563,
     });
+  });
+
+  it('leaves the finger enough of the line under the controls to get hold of it', () => {
+    for (const [size, insets] of [IPHONE, IPHONE_14, ANDROID, SMALL]) {
+      const { controls, scrubberTop } = pageLayout(size, insets, UPRIGHT);
+      expect(scrubberTop + SCRUBBER - controls.top - controls.height).toBe(26);
+    }
   });
 
   it('gives the speeds a row of their own where the screen is too narrow for one', () => {
     const { controls, line } = pageLayout({ width: 320, height: 568 }, SMALL[1], UPRIGHT);
-    expect([controls.height, controls.top + controls.height]).toEqual([96, line - 8]);
+    expect([controls.height, controls.top + controls.height]).toEqual([96, line - 22]);
   });
 
   it('shows the still behind the video on a phone, and leaves anything bigger black', () => {
