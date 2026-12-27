@@ -8,6 +8,7 @@ import { ReviewEndings } from '../ReviewEndings';
 type Pressable = { children: ReactNode; onPress: () => void; testID?: string };
 vi.mock('react-native', () => ({
   View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  useWindowDimensions: () => ({ width: 375, fontScale: 1 }),
   Platform: { OS: 'android', select: (options: { default?: unknown }) => options.default },
   StyleSheet: { create: (styles: unknown) => styles },
 }));
@@ -60,14 +61,49 @@ it('finds sends while a video has no label, and only suggests trims after that',
   expect(show({ interrupted: true, checked: 1 }, false)).toEqual(['bulk.retryScan', 'bulk.scanInterrupted 1 2']);
 });
 
+const cut = { startMs: 0, endMs: 6000 };
+const offered = new Map([['a', cut]]);
+const trims = { offered, selected: new Map(), remaining: 1, choose: vi.fn(), apply: vi.fn(), clear: vi.fn() };
+const applied = { ...trims, selected: offered, remaining: 0 };
+const hints = new Map<string, Ending>([['a', { priority: 'check', loop: [1, 6] }]]);
+const press = () => fireEvent.click(screen.getByTestId('review-endings'));
+
 it('ends a check of labelled videos with its trims, or says there are none', () => {
-  const hints = new Map<string, Ending>([['a', { priority: 'check', loop: [1, 6] }]]);
-  const offered = new Map([['a', { startMs: 0, endMs: 6000 }]]);
-  const trims = { offered, selected: new Map(), remaining: 1 };
   expect(show({ checked: 2, hints }, false)).toEqual(['bulk.noTrims']);
   expect(show({ checked: 2, hints, trims }, false)).toEqual(['bulk.useTrims 1']);
-  const undo = ['bulk.undoTrims 1', 'bulk.previewTrims'];
-  expect(show({ checked: 2, hints, trims: { ...trims, selected: offered, remaining: 0 } }, false)).toEqual(undo);
+  press();
+  expect(trims.apply).toHaveBeenCalledOnce();
+  expect(show({ checked: 2, hints, trims: applied }, false)).toEqual(['bulk.undoTrims 1', 'bulk.previewTrims']);
+  press();
+  expect(trims.clear).toHaveBeenCalledOnce();
+  // Every video answered, with a cut still to undo.
+  expect(show({ total: 0, trims: applied }, false)).toEqual(['bulk.undoTrims 1', 'bulk.previewTrims']);
+  expect(show({ total: 0 }, false)).toEqual([]);
+});
+
+it('switches the one cut of a single video', () => {
+  expect(show({ total: 1, checked: 1, trims }, true, true)).toEqual(['bulk.useTrim', 'bulk.noEndings']);
+  press();
+  expect(trims.choose).toHaveBeenLastCalledWith('a', true);
+  expect(show({ total: 1, checked: 1, trims: applied }, true, true)).toEqual(['bulk.undoTrim']);
+  press();
+  expect(trims.choose).toHaveBeenLastCalledWith('a', false);
+});
+
+it('never shows more than one action and one note, with sends before trims', () => {
+  const found = { checked: 2, hints, trims, likely: [{ id: 'a' }], uncertain: { id: 'b' } };
+  const note = 'bulk.endingsFound 1 2';
+  expect(show(found, true)).toEqual(['bulk.watchSends 1', note]);
+  expect(show({ ...found, likely: [] }, true)).toEqual(['bulk.checkFinish', note]);
+  const rest = { ...found, likely: [], uncertain: undefined };
+  expect(show(rest, true)).toEqual(['bulk.useTrims 1', note]);
+  expect(show({ ...rest, trims: undefined }, true)).toEqual(['bulk.watchEnding', note]);
+  const missed = { ...rest, checked: 1, skipped: 1 };
+  expect(show(missed, true)).toEqual(['bulk.useTrims 1', 'bulk.photosSkipped 1']);
+  start.mockClear();
+  expect(show({ ...missed, trims: applied }, true)).toEqual(['bulk.retryScan', 'bulk.photosSkipped 1']);
+  press();
+  expect(start).toHaveBeenCalledOnce();
 });
 
 it('counts the videos that look like sends', () => {

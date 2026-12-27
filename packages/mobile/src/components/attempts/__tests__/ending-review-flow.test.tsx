@@ -253,6 +253,7 @@ it.each([
     response: { anchorMs: 9000, rank: 0.27, matchReview: 1 },
     loop: [5.5, 10.5],
     durationMs: 20_000,
+    logged: 'try',
   },
   {
     kind: 'reflected finish',

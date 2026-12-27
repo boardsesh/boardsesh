@@ -130,7 +130,7 @@ Four things can say what a video shows. The first one that applies wins:
 3. **A guess from a model** (a slot for later). The row stays **Not labelled** and can say **Looks like a send**. Beside a logged label it only adds **Check the finish**.
 4. **The finish check.** The row stays **Not labelled** with **Looks like a send** or **Check the finish**.
 
-A guess or a check never answers for you. Save waits for a tap. The hint sits on the line with the length, so rows keep their height. While it shows, that line leaves out **Trimmed** and **Trim available**.
+A guess or a check never answers for you. Save waits for a tap. The hint sits on the line with the length, so rows keep their height. Without room for both, the length goes. At the accessibility text sizes the hint gets its own line and the label moves under it. While it shows, that line leaves out **Trimmed** and **Trim available**.
 
 The first tap on **Not labelled** gives **Send** when the hint says so, or on the last video of a climb without a send yet. Otherwise it gives **Attempt**. Another tap switches it.
 
@@ -176,9 +176,9 @@ The phone looks for climbing on either side of a quiet gap with no detected pers
 
 ### Trimming a batch on iPhone
 
-After checking, tap **Use suggested trims** to apply the remaining suggestions together. Each trimmed row shows its new length. To try just one cut, open a video and tap **Use trim** in the top bar. The button is there when the video has a suggestion. Rows without a hint also say **Trim available**. The player loops the selected interval. Tap **Undo trim** in the player to watch the full recording from the beginning. A single recording also has both actions on the list.
+After checking, tap **Use suggested trims** to apply the remaining suggestions together. Each trimmed row shows its new length. To try just one cut, open a video and tap **Use trim** in the top bar. The button is there when the video has a suggestion. Rows without a hint also say **Trim available**. The list has room for one action and one note, so a likely send or a finish to check comes first and the trims follow. The player loops the selected interval. Tap **Undo trim** in the player to watch the full recording from the beginning. A single recording also has both on the list, one at a time.
 
-An individual **Undo trim** keeps that video in full when you apply other suggestions, even after another import. You can still restore the cut with **Use trim**. **Undo trims** on a batch clears the selected cuts together. Suggestions from a later import or retry wait for another tap. Answering Send or Attempt keeps the chosen trim.
+An individual **Undo trim** keeps that video in full when you apply other suggestions, even after another import. You can still restore the cut with **Use trim**. **Undo trims** on a batch clears the selected cuts together. It shows once no suggested trim or skipped video is left. Suggestions from a later import or retry wait for another tap. Answering Send or Attempt keeps the chosen trim.
 
 **Save** files only ready videos. It stores the accepted start and end times and a cover inside that interval with each private attempt. The original video stays intact. To change the trim or the crop later, play the attempt and tap **Edit**. The picture of the video is then the middle of the trim. **Mark as send** and **Mark as attempt** are in the player's ⋯. Closing the review without saving clears the temporary cuts. The posting editor starts from the saved edit, limited to its last 60 seconds. Always check the preview before sharing.
 

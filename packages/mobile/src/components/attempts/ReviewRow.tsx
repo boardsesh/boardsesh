@@ -13,6 +13,7 @@ import { storyColors as colors } from '../story-player/story-palette';
 import { formatClock } from '../video-compare/format-clock';
 import { AttemptStill } from './AttemptStill';
 import { OutcomeToggle } from './OutcomeToggle';
+import { isLargeText, noteHeight } from './review-metrics';
 import { useReviewText } from './review-text';
 import { reviewStill } from './review-still';
 
@@ -60,11 +61,26 @@ export const ReviewRow = memo(function ReviewRow({
     const source = reviewStill({ id, durationMs, missing, link, version });
     return trim ? { ...source, coverMs: coverTime({ trim, coverAtMs: null }) } : source;
   }, [id, durationMs, missing, link, version, trim]);
-  const isStacked = fontScale > 1.3 || width < 350;
+  const isLarge = isLargeText(fontScale);
+  // Less room than this and the words lose to the label, so it goes underneath.
+  const isStacked = isLarge || width / fontScale < 345;
+  // Beside a label from the logbook the check only asks for a look.
+  const isQuiet = hint === 'check' && outcome !== null;
+  const hintLine = hintText ? (
+    <Text
+      variant="footnote"
+      emphasized={!isQuiet}
+      color={hint === 'send' ? colors.accent : colors.secondaryLabel}
+      numberOfLines={isLarge ? undefined : 1}
+      style={styles.hint}
+    >
+      {hintText}
+    </Text>
+  ) : null;
   return (
     <View style={[styles.row, isLast && styles.last, isStacked && styles.stacked]}>
       <PressableSurface
-        style={styles.open}
+        style={[styles.open, isStacked && styles.openStacked]}
         feedback="opacity"
         accessibilityRole="button"
         accessibilityLabel={[time, length, hintText, missing && t('attempts.missing')].filter(Boolean).join(', ')}
@@ -78,26 +94,23 @@ export const ReviewRow = memo(function ReviewRow({
           <Text variant="headline" numeric color={colors.label}>
             {time}
           </Text>
-          {/* One line whatever it says, so a finished check never moves the list. */}
-          <Text
-            variant="footnote"
-            numeric
-            color={colors.secondaryLabel}
-            numberOfLines={1}
-            // When shrinking is not enough, the clock goes before the hint does.
-            ellipsizeMode={hintText ? 'head' : 'tail'}
-            adjustsFontSizeToFit
-            minimumFontScale={isStacked ? 0.5 : 0.8}
-          >
-            {/* Words about the trim have no room beside a hint. The player and the header still have them. */}
-            {hintText ? clock : length}
-            {hintText ? ' · ' : null}
-            {hintText ? (
-              <Text variant="footnote" emphasized color={hint === 'send' ? colors.accent : colors.secondaryLabel}>
-                {hintText}
+          {isLarge ? (
+            <>
+              <Text variant="footnote" numeric color={colors.secondaryLabel}>
+                {length}
               </Text>
-            ) : null}
-          </Text>
+              {hintLine}
+            </>
+          ) : (
+            // One line whatever it says, so a finished check never moves the list.
+            <View style={[styles.line, { height: noteHeight(fontScale) }]}>
+              {/* Words about the trim have no room beside a hint. The player and the header still have them. */}
+              <Text variant="footnote" numeric color={colors.secondaryLabel} numberOfLines={1}>
+                {hintText ? `${clock} ·` : length}
+              </Text>
+              {hintLine}
+            </View>
+          )}
         </View>
       </PressableSurface>
       {missing ? (
@@ -130,7 +143,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[1],
     backgroundColor: colors.card,
   },
-  stacked: { flexWrap: 'wrap', paddingBottom: spacing[3] },
+  stacked: { flexWrap: 'wrap', justifyContent: 'flex-end', paddingBottom: spacing[3] },
   last: {
     paddingBottom: spacing[3],
     borderBottomLeftRadius: borderRadius.xl,
@@ -138,7 +151,18 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
   },
   open: { flexGrow: 1, flexShrink: 1, flexBasis: 150, flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  // The whole width, or a label that still fits beside it squeezes the words.
+  openStacked: { flexBasis: '100%' },
   still: { width: 44, height: 56, borderRadius: borderRadius.md },
   words: { flex: 1, gap: spacing[1] / 2 },
+  // Without room for both, the hint wraps and pushes the clock out of the one line there is.
+  line: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignContent: 'flex-end',
+    columnGap: spacing[1],
+    overflow: 'hidden',
+  },
+  hint: { flexShrink: 1 },
   missing: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], minHeight: 44 },
 });

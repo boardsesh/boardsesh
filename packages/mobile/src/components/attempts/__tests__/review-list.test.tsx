@@ -328,94 +328,19 @@ it('opens possible sends without flipping or saving a result', () => {
     clear: vi.fn(),
     selected: new Map(),
   };
-  rerender(<ReviewList {...props} groups={groups} endings={{ ...scan, trims }} onWatchEnding={open} />);
-  fireEvent.click(screen.getByText('bulk.useTrims 1'));
-  expect(trims.apply).toHaveBeenCalledOnce();
-  expect(screen.queryByText('bulk.previewTrims')).toBeNull();
-  const single = {
-    ...scan,
-    total: 1,
-    checked: 1,
-    hints: new Map([[sent.id, scan.hints.get(sent.id)!]]),
-    uncertain: undefined,
-  };
-  rerender(<ReviewList {...props} groups={unlabelled([sent])} endings={{ ...single, trims }} onWatchEnding={open} />);
-  expect(screen.getByText('bulk.endingFound')).toBeTruthy();
-  expect(screen.getByText('bulk.useTrim')).toBeTruthy();
-  rerender(
-    <ReviewList
-      {...props}
-      groups={unlabelled([sent])}
-      endings={{ ...single, trims: { ...trims, remaining: 0 } }}
-      onWatchEnding={open}
-    />,
-  );
-  fireEvent.click(screen.getByText('bulk.useTrim'));
-  expect(trims.choose).toHaveBeenCalledWith(sent.id, true);
+  rerender(<ReviewList {...props} groups={unlabelled([sent])} endings={{ ...scan, trims }} onWatchEnding={open} />);
   expect(names('review-row')[0]).toContain('bulk.trimAvailable');
   const selected = new Map([[sent.id, { startMs: 2000, endMs: 6000 }]]);
   rerender(
     <ReviewList
       {...props}
-      groups={unlabelled([sent])}
-      endings={{ ...single, trims: { ...trims, selected, remaining: 0 } }}
-      onWatchEnding={open}
-    />,
-  );
-  expect(screen.getByText('compare.play')).toBeTruthy();
-  expect(screen.queryByText('bulk.endingFound')).toBeNull();
-  const openingOnly = { ...single, likely: [], hints: new Map() };
-  rerender(
-    <ReviewList {...props} groups={unlabelled([sent])} endings={{ ...openingOnly, trims }} onWatchEnding={open} />,
-  );
-  expect(screen.queryByTestId('review-endings')).toBeNull();
-  expect(screen.getByText('bulk.useTrim')).toBeTruthy();
-  rerender(
-    <ReviewList
-      {...props}
-      groups={unlabelled([sent])}
-      endings={{ ...openingOnly, trims: { ...trims, selected, remaining: 0 } }}
-      onWatchEnding={open}
-    />,
-  );
-  open.mockClear();
-  fireEvent.click(screen.getByText('compare.play'));
-  expect(open).toHaveBeenCalledExactlyOnceWith(sent.id);
-  rerender(
-    <ReviewList
-      {...props}
       groups={group([{ ...sent, outcome: 'send' }])}
-      endings={{
-        ...scan,
-        total: 0,
-        checked: 0,
-        likely: [],
-        uncertain: undefined,
-        hints: new Map(),
-        trims: { ...trims, selected, remaining: 0 },
-      }}
+      endings={{ ...scan, total: 0, checked: 0, likely: [], hints: new Map(), trims: { ...trims, selected } }}
       onWatchEnding={open}
     />,
   );
   expect(screen.getByText('bulk.trimmedLength 0:04')).toBeTruthy();
   expect(drawn).toHaveBeenLastCalledWith(sent.id, 4000);
-  expect(screen.getByText('bulk.previewTrims')).toBeTruthy();
-  expect(screen.queryByText(/bulk.useTrims/)).toBeNull();
-  expect(screen.queryByTestId('review-endings')).toBeNull();
-  expect(screen.queryByText('bulk.noEndings')).toBeNull();
-  fireEvent.click(screen.getByText('bulk.undoTrim'));
-  expect(trims.choose).toHaveBeenLastCalledWith(sent.id, false);
-  expect(trims.clear).not.toHaveBeenCalled();
-  rerender(
-    <ReviewList
-      {...props}
-      groups={groups}
-      endings={{ ...scan, trims: { ...trims, remaining: 0, selected } }}
-      onWatchEnding={open}
-    />,
-  );
-  fireEvent.click(screen.getByText('bulk.undoTrims 1'));
-  expect(trims.clear).toHaveBeenCalledOnce();
   rerender(<ReviewList {...props} groups={groups} endings={{ ...scan, likely: [] }} onWatchEnding={open} />);
   fireEvent.click(screen.getByTestId('review-endings'));
   expect(open).toHaveBeenLastCalledWith(tried.id);
@@ -452,8 +377,6 @@ it('opens possible sends without flipping or saving a result', () => {
   expect(screen.getByText('bulk.photosSkipped 1')).toBeTruthy();
   fireEvent.click(screen.getByTestId('review-endings'));
   expect(open).toHaveBeenLastCalledWith(sent.id);
-  fireEvent.click(screen.getByText('bulk.retryScan'));
-  expect(scan.start).toHaveBeenCalledTimes(2);
   expect(actions.onFlip).not.toHaveBeenCalled();
   rerender(
     <ReviewList

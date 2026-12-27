@@ -1,14 +1,17 @@
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { EndingScan } from '../../lib/attempts/use-ending-scan';
 import { spacing } from '../../theme/tokens';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { storyColors as colors } from '../story-player/story-palette';
+import { noteHeight } from './review-metrics';
 
-type ActionProps = { label: string; disabled: boolean; onPress: () => void; testID?: string };
+const ACTION_HEIGHT = 44;
 
-function ReviewAction({ label, disabled, onPress, testID }: ActionProps) {
+type ActionProps = { label: string; disabled: boolean; onPress: () => void };
+
+function ReviewAction({ label, disabled, onPress }: ActionProps) {
   return (
     <PressableSurface
       accessibilityRole="button"
@@ -17,7 +20,7 @@ function ReviewAction({ label, disabled, onPress, testID }: ActionProps) {
       disabled={disabled}
       feedback="opacity"
       style={styles.action}
-      testID={testID}
+      testID="review-endings"
     >
       <Text variant="headline" color={disabled ? colors.secondaryLabel : colors.accent}>
         {label}
@@ -26,6 +29,7 @@ function ReviewAction({ label, disabled, onPress, testID }: ActionProps) {
   );
 }
 
+/** One thing to do and one line about it, as tall before a check as after it. */
 export function ReviewEndings({
   scan,
   open,
@@ -39,99 +43,100 @@ export function ReviewEndings({
   hasOpen: boolean;
 }) {
   const { t } = useTranslation('video');
+  const { fontScale } = useWindowDimensions();
   const { running, enabled, checked, total, skipped, likely, uncertain, hints, trims } = scan;
   const singleId = single ? trims?.offered.keys().next().value : undefined;
-  const showingCut = !!singleId && trims?.selected.has(singleId);
-  const canApply = singleId ? !showingCut : (trims?.remaining ?? 0) > 0;
+  const isCut = !!singleId && !!trims?.selected.has(singleId);
+  const canApply = singleId ? !isCut : (trims?.remaining ?? 0) > 0;
   const done = !running && checked + skipped === total;
-  // With every label there, a finished check only leads to its trims.
-  const isShown = hasOpen || !done || showingCut;
-  const showNote = total > 0 && (!done || checked > 0) && !showingCut && (hasOpen || !done || !trims);
-  const first = likely[0];
-  // An opening cut can be played even when there was no finish to replay.
-  const next = showingCut && total > 0 ? singleId : (first?.id ?? uncertain?.id ?? hints.keys().next().value);
-  let label = single ? t('bulk.scanOne') : t('bulk.scan');
-  if (!hasOpen) {
-    label = t('bulk.suggestTrims');
-  }
-  if (running) {
-    label = t('bulk.stopScan', { checked, total });
-  } else if (scan.interrupted) {
-    label = t('bulk.retryScan');
-  } else if (done && showingCut) {
-    label = t('compare.play');
-  } else if (done && first) {
-    label = single ? t('bulk.watchEnding') : t('bulk.watchSends', { count: likely.length });
-  } else if (done) {
-    label = uncertain ? t('bulk.checkFinish') : t('bulk.watchEnding');
-  }
-  let note = hasOpen ? t('bulk.scanNote') : t('bulk.suggestTrimsNote');
-  if (scan.cooling) {
-    note = t('bulk.scanCooling', { checked, total });
-  } else if (scan.interrupted) {
-    note = t('bulk.scanInterrupted', { checked, total });
-  } else if (done && !hasOpen) {
-    note = t('bulk.noTrims');
-  } else if (done) {
-    const previews = [...hints.values()].filter((hint) => hint.loop).length;
-    note = previews ? t('bulk.endingsFound', { number: previews, total: checked }) : t('bulk.noEndings');
-    if (previews && single) {
-      note = t('bulk.endingFound');
-    }
-  }
-  const act = () => {
+  const start = () => void scan.start();
+
+  const nextStep = (): ActionProps | null => {
     if (running) {
-      scan.stop();
-    } else if (next && done) {
-      open(next);
-    } else {
-      void scan.start();
+      return { label: t('bulk.stopScan', { checked, total }), disabled: false, onPress: scan.stop };
     }
+    if (!done) {
+      const find = single ? t('bulk.scanOne') : t('bulk.scan');
+      const first = hasOpen ? find : t('bulk.suggestTrims');
+      return { label: scan.interrupted ? t('bulk.retryScan') : first, disabled: !enabled, onPress: start };
+    }
+    // Labels come first, then trims. A row or the player leads to whatever is not up here.
+    const likelyId = likely[0]?.id;
+    if (hasOpen && likelyId) {
+      const label = single ? t('bulk.watchEnding') : t('bulk.watchSends', { count: likely.length });
+      return { label, disabled: !enabled, onPress: () => open(likelyId) };
+    }
+    if (hasOpen && uncertain) {
+      return { label: t('bulk.checkFinish'), disabled: !enabled, onPress: () => open(uncertain.id) };
+    }
+    if (trims && canApply) {
+      return {
+        label: single ? t('bulk.useTrim') : t('bulk.useTrims', { number: trims.remaining }),
+        disabled: !enabled,
+        onPress: singleId ? () => trims.choose(singleId, true) : trims.apply,
+      };
+    }
+    if (skipped > 0) {
+      return { label: t('bulk.retryScan'), disabled: !enabled, onPress: start };
+    }
+    if (trims && trims.selected.size > 0) {
+      return {
+        label: single ? t('bulk.undoTrim') : t('bulk.undoTrims', { number: trims.selected.size }),
+        disabled: !enabled,
+        onPress: singleId ? () => trims.choose(singleId, false) : trims.clear,
+      };
+    }
+    const replayId = hints.keys().next().value;
+    return hasOpen && replayId
+      ? { label: t('bulk.watchEnding'), disabled: !enabled, onPress: () => open(replayId) }
+      : null;
   };
+
+  const about = (): string | null => {
+    if (scan.cooling) {
+      return t('bulk.scanCooling', { checked, total });
+    }
+    if (scan.interrupted) {
+      return t('bulk.scanInterrupted', { checked, total });
+    }
+    if (!done) {
+      return hasOpen ? t('bulk.scanNote') : t('bulk.suggestTrimsNote');
+    }
+    if (skipped > 0) {
+      return t('bulk.photosSkipped', { number: skipped });
+    }
+    if (trims && !canApply && trims.selected.size > 0) {
+      return single ? null : t('bulk.previewTrims');
+    }
+    if (checked === 0) {
+      return null;
+    }
+    if (!hasOpen) {
+      return trims ? null : t('bulk.noTrims');
+    }
+    const previews = [...hints.values()].filter((hint) => hint.loop).length;
+    if (previews === 0) {
+      return t('bulk.noEndings');
+    }
+    return single ? t('bulk.endingFound') : t('bulk.endingsFound', { number: previews, total: checked });
+  };
+
+  const step = nextStep();
+  const note = about();
   return (
-    <View style={styles.panel}>
-      {isShown && (!done || next) ? (
-        <ReviewAction label={label} onPress={act} disabled={!enabled && !running} testID="review-endings" />
-      ) : null}
-      {showNote ? (
+    <View style={[styles.panel, { minHeight: ACTION_HEIGHT + spacing[1] + noteHeight(fontScale) }]}>
+      {step ? <ReviewAction {...step} /> : null}
+      {note ? (
         <Text variant="footnote" color={colors.secondaryLabel} accessibilityLiveRegion="polite">
           {note}
         </Text>
-      ) : null}
-      {skipped > 0 && !running ? (
-        <>
-          <Text variant="footnote" color={colors.secondaryLabel} accessibilityLiveRegion="polite">
-            {t('bulk.photosSkipped', { number: skipped })}
-          </Text>
-          {done ? (
-            <ReviewAction label={t('bulk.retryScan')} disabled={!enabled} onPress={() => void scan.start()} />
-          ) : null}
-        </>
-      ) : null}
-      {trims && !running && canApply ? (
-        <ReviewAction
-          label={single ? t('bulk.useTrim') : t('bulk.useTrims', { number: trims.remaining })}
-          disabled={!enabled}
-          onPress={singleId ? () => trims.choose(singleId, true) : trims.apply}
-        />
-      ) : null}
-      {trims && trims.selected.size > 0 ? (
-        <>
-          <ReviewAction
-            label={single ? t('bulk.undoTrim') : t('bulk.undoTrims', { number: trims.selected.size })}
-            disabled={!enabled || running}
-            onPress={singleId ? () => trims.choose(singleId, false) : trims.clear}
-          />
-          <Text variant="footnote" color={colors.secondaryLabel} accessibilityLiveRegion="polite">
-            {t('bulk.previewTrims')}
-          </Text>
-        </>
       ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  panel: { paddingTop: spacing[1] },
-  action: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  // In line with the headings above and below it.
+  panel: { paddingTop: spacing[1], paddingHorizontal: spacing[1] },
+  action: { minHeight: ACTION_HEIGHT, justifyContent: 'center', alignSelf: 'flex-start' },
 });

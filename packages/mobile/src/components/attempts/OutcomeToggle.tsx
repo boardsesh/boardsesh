@@ -43,7 +43,12 @@ export function OutcomeToggle({ outcome, context, next, disabled, onPress, testI
           color={outcome === 'send' ? brandColorsDark.success : colors.secondaryLabel}
         />
       ) : null}
-      <Text variant="subheadline" emphasized={!!outcome} color={outcome ? colors.label : colors.secondaryLabel}>
+      <Text
+        variant="subheadline"
+        emphasized={!!outcome}
+        color={outcome ? colors.label : colors.secondaryLabel}
+        style={styles.label}
+      >
         {label}
       </Text>
     </PressableSurface>
@@ -52,6 +57,7 @@ export function OutcomeToggle({ outcome, context, next, disabled, onPress, testI
 
 const styles = StyleSheet.create({
   pill: {
+    maxWidth: '100%',
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
@@ -61,6 +67,7 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.full,
     borderWidth: 1,
   },
+  label: { flexShrink: 1 },
   answered: { backgroundColor: colors.chromeFill, borderColor: 'transparent' },
   open: { borderColor: colors.quiet, borderStyle: 'dashed' },
 });
