@@ -1,6 +1,50 @@
 {
-  "generatedAt": "2026-12-27T11:45:20.544Z",
+  "generatedAt": "2026-12-27T13:03:17.201Z",
   "entries": [
+    {
+      "prNumber": 9406,
+      "category": "fixed",
+      "title": "On iPad and an open iPhone Duo, tapping the climb on your own video takes you straight back to it",
+      "mergedAt": "2026-12-27T12:52:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9406",
+      "body": "Deleting an attempt and pressing Back right away no longer closes the screen under the player"
+    },
+    {
+      "prNumber": 9377,
+      "category": "fixed",
+      "title": "Videos you saved without signal now find their climb's name",
+      "mergedAt": "2026-12-27T12:38:53Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9377"
+    },
+    {
+      "prNumber": 9382,
+      "category": "new",
+      "title": "Videos you post look sharper in the hard moves, and 60 fps videos stay smooth on mobile data too",
+      "mergedAt": "2026-12-27T12:24:20Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9382"
+    },
+    {
+      "prNumber": 9387,
+      "category": "new",
+      "title": "Videos you post over Wi-Fi keep more detail",
+      "mergedAt": "2026-12-27T12:02:57Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9387"
+    },
+    {
+      "prNumber": 9394,
+      "category": "new",
+      "title": "All your climbing videos in one tidy list: tap to play, hold to select",
+      "mergedAt": "2026-12-27T11:58:35Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9394",
+      "body": "Find every video you saved from your Profile, and filter by sends, attempts, posted or angle"
+    },
+    {
+      "prNumber": 9399,
+      "category": "fixed",
+      "title": "Tap a climb while watching a video and its drawer opens right over the video. Swipe it away to keep watching where you left off.",
+      "mergedAt": "2026-12-27T11:58:21Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9399"
+    },
     {
       "prNumber": 9393,
       "category": "fixed",
