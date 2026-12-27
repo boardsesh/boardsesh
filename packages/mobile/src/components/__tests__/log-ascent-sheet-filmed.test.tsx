@@ -40,6 +40,5 @@ it('hands the form everything that a video knows about its send', () => {
       {...filmed}
     />,
   );
-  const { climbedOn, isDayOnly, tries, isTried } = filmed;
-  expect(form.input).toMatchObject({ climbedOn, isDayOnly, tries, isTried });
+  expect(form.input).toMatchObject(filmed);
 });
