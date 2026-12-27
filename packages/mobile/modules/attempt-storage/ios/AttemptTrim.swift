@@ -196,6 +196,10 @@ nonisolated enum AttemptTrim {
   static func checkReplay(
     _ proposal: [String: Double], ending: [PoseFrame], duration: Double, lead: [PoseFrame]? = nil
   ) -> [String: Double] {
+    guard duration.isFinite, duration > 0 else { return proposal }
+    if proposal.isEmpty, let release = handRelease(ending, lead: lead, duration: duration) {
+      return ["anchorMs": (release * 1000).rounded()]
+    }
     guard let anchor = proposal["anchorMs"], anchor.isFinite,
       proposal.count == 1 || (proposal.count == 2 && proposal["matchReview"] == 0),
       ending.allSatisfy({ $0.people <= 1 }) else { return proposal }
@@ -241,12 +245,30 @@ nonisolated enum AttemptTrim {
       if firstDrop == nil { firstDrop = frame.t }
       if drop == nil, prior.paired, reach.paired, reach.hip <= highest + 0.04 { drop = frame.t }
     }
+    var replay = proposal
+    // A low traverse may end by standing up. Only replace an apparent
+    // setup after the prefix checks above and without a competing fall.
+    if setup, firstDrop == nil, let time = handRelease(ending, lead: lead, duration: duration),
+      visibleThroughout(ending, from: release, until: time) {
+      replay["anchorMs"] = (time * 1000).rounded()
+      return replay
+    }
     guard let drop, let start = pullOn(reaches.filter { $0.time <= drop }, release: drop, replay: true),
       visibleThroughout(ending, from: setup ? release : start.time, until: drop) else { return proposal }
     if setup, firstReach(in: reaches.filter { $0.time > drop + 1.6 }) != nil { return proposal }
-    var replay = proposal
     replay["anchorMs"] = (drop * 1000).rounded()
     return replay
+  }
+
+  private static func handRelease(_ ending: [PoseFrame], lead: [PoseFrame]?, duration: Double) -> Double? {
+    guard let history = observations(lead: lead ?? [], ending: ending, duration: duration) else { return nil }
+    let samples = ending.map {
+      HandRelease(time: $0.t, people: $0.people, hip: height($0.torso), left: leftHand($0), right: rightHand($0))
+    }
+    let reaches = history.compactMap { Reach($0)?.time }
+    guard let candidate = HandRelease.find(in: samples, reaches: reaches, duration: duration),
+      firstReach(in: ending.filter { $0.t > candidate.lowered }.compactMap(Reach.init)) == nil else { return nil }
+    return candidate.release
   }
 
   private static func dropsFromWall(_ frames: ArraySlice<PoseFrame>, hip: Double) -> Bool {
