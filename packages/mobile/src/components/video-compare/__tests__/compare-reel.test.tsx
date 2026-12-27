@@ -303,7 +303,6 @@ describe('Compare with this reel', () => {
     expect(phone.pushed).toEqual([{ pathname: '/compare', params: { id: 'new', lineUp: '1' } }]);
     expect(phone.discarded).toEqual([]);
     expect(phone.tracked).toEqual([
-      ['Compare Reel Started', { surface: 'reel' }],
       ['Compare Opened', { surface: 'reel', source: 'new', against: 'climber', mode: 'split', moves: 0 }],
     ]);
   });
@@ -358,7 +357,7 @@ describe('Compare with this reel', () => {
     expect(phone.discarded).toEqual(['reel.mp4']);
     await press(step('theirs'));
     expect(step('theirs').textContent).toContain('reel.failed');
-    expect(phone.tracked.slice(1)).toEqual([
+    expect(phone.tracked).toEqual([
       ['Compare Pick Failed', { reason: 'unreadable' }],
       ['Compare Pick Failed', { reason: 'error' }],
     ]);
@@ -391,7 +390,7 @@ describe('Compare with this reel', () => {
     await act(async () => saved());
     expect(phone.kept).toHaveLength(1);
     // Nobody is there to see it.
-    expect(phone.tracked).toEqual([['Compare Reel Started', { surface: 'reel' }]]);
+    expect(phone.tracked).toEqual([]);
   });
 
   it('lets nothing else be picked while a video is on its way', async () => {

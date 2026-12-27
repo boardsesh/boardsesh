@@ -9,14 +9,14 @@ it('never routes a retired archive and sends no private parameters to the router
   const current = vi.fn(() => true);
   const archive = { current } as unknown as Archive;
   const session = { id: 's1', startedAt: 1, endedAt: 2 };
-  openReview(archive, 'add', session);
-  openReview(archive, 'resume');
+  openReview(archive, 'add', 'session', session);
+  openReview(archive, 'resume', 'logbook');
   expect(push.mock.calls).toEqual([['/review-videos']]);
   const intent = reviewIntent();
-  expect(intent).toEqual({ archive, mode: 'add', session });
+  expect(intent).toEqual({ archive, mode: 'add', surface: 'session', session });
   clearIntent(intent);
   current.mockReturnValue(false);
-  openReview(archive, 'add');
+  openReview(archive, 'add', 'logbook');
   expect(reviewIntent()).toBeNull();
   expect(push).toHaveBeenCalledTimes(1);
 });

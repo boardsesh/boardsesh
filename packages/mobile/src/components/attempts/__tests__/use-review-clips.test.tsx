@@ -13,6 +13,8 @@ const { open, start, none, gate, ask, noRoom } = vi.hoisted(() => ({
   ask: vi.fn(),
   noRoom: vi.fn(),
 }));
+const counted = vi.hoisted(() => vi.fn());
+vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: counted }));
 vi.mock('react-i18next', () => {
   const t = (key: string) => key;
   return { useTranslation: () => ({ t }) };
@@ -33,7 +35,7 @@ vi.mock('../../../lib/attempts/import-job-state', () => ({
 }));
 
 const archive = { key: 'this-login', current: () => true, reviewClips: async () => [] } as unknown as Archive;
-const visit = () => renderHook(() => useReviewClips({ archive, mode: 'add' }, true, () => {}));
+const visit = () => renderHook(() => useReviewClips({ archive, mode: 'add', surface: 'logbook' }, true, () => {}));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -75,7 +77,7 @@ it('is opening from the first frame until the picked videos are in the list', as
   });
   const drawn: [boolean, number][] = [];
   const { result } = renderHook(() => {
-    const inbox = useReviewClips({ archive: videos, mode: 'add' }, true, () => {});
+    const inbox = useReviewClips({ archive: videos, mode: 'add', surface: 'logbook' }, true, () => {});
     drawn.push([inbox.isOpening, inbox.clips.length]);
     return inbox;
   });
@@ -114,4 +116,10 @@ it('says that the phone keeps no more links', async () => {
   noRoom.mockResolvedValue(true);
   const { result } = visit();
   await waitFor(() => expect(result.current.error).toBe('linked.room'));
+});
+
+it('counts one import started, from where it was opened', async () => {
+  visit();
+  await waitFor(() => expect(open).toHaveBeenCalled());
+  expect(counted.mock.calls).toEqual([[{ name: 'Video Import Started', properties: { surface: 'logbook' } }]]);
 });

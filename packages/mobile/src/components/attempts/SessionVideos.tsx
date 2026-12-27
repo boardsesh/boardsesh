@@ -44,7 +44,7 @@ export function SessionVideos({ sessionId, startedAt, endedAt, hasLogs, onOpen, 
   }
   const open = (mode: ReviewIntent['mode']) => () => {
     onOpen?.();
-    openReview(archive, mode, session);
+    openReview(archive, mode, 'session', session);
   };
   if (job && (isImporting(job) || hasFailed(job))) {
     return <Importing job={job} onPress={open('resume')} style={style} />;

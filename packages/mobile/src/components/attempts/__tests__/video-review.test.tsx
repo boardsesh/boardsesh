@@ -108,8 +108,8 @@ function phone(rows: ReviewClip[] = [first, second]) {
     show.job = running;
     show.revision += 1;
   };
-  const start = (mode: 'add' | 'resume' = 'resume') =>
-    renderHook((focused: boolean) => useVideoReview({ archive, mode }, focused, close), { initialProps: true });
+  const start = (mode: 'add' | 'resume' = 'resume', intent = { archive, mode, surface: 'logbook' as const }) =>
+    renderHook((focused: boolean) => useVideoReview(intent, focused, close), { initialProps: true });
   return { database, archive, close, start, now };
 }
 beforeEach(() => {

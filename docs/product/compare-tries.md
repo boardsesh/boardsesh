@@ -268,15 +268,13 @@ drift. That is a limit of placing by hand.
 ## Events
 
 `Compare Opened` (surface, source, against a try or a climber, layout, number of moves),
-`Compare Reel Started`, `Compare Move Lined Up`, `Compare Pick Failed` and `Compare Fell Back`.
-Closed values and small counts only: no climb, climber, reel, file or length. Sharing sends no event yet.
+`Compare Move Lined Up` and `Compare Pick Failed`.
+Closed values and small counts only: no climb, climber, reel, file or length.
 
 Surface `share` is a video that another app shared, from somebody who can't post it.
 
-`Compare Reel Started` carries where the sheet was opened (`reel` or `compare`). From `reel`, set against
-`Compare Opened` from that surface (source `new` or `restored`), it says how many get through the detour
-to Instagram. Compare in the video player counts as surface `reel` too, without a `Compare Reel Started`.
-Give it a surface of its own before reading that number once climbers can watch videos here.
+Surface `reel` covers both the "Compare with this reel" sheet and Compare in the video player.
+A comparison that is shared counts as `Video Shared Out` ([Private attempts](attempt-archive.md#counted-steps)).
 
 ## Not proven yet
 

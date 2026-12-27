@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { videoImportStarted } from '@boardsesh/analytics';
 import { startImport, stopImport } from '../../lib/attempts/import-job';
 import { hasFailed, isImporting, useImportJob } from '../../lib/attempts/import-job-state';
 import type { ReviewClip } from '../../lib/attempts/review';
 import { useArchiveRevision } from '../../lib/attempts/use-archive';
+import { trackVideoImport } from '../../lib/track-video-import';
 import { hadNoPicker, hadNoRoom, openIntake } from './open-intake';
 import type { ReviewIntent } from './open-review';
 import { useImportGate } from './use-import-gate';
@@ -12,7 +14,11 @@ import { useLinkQuestions } from './use-link-questions';
 const none: ReadonlySet<string> = new Set();
 
 /** The videos waiting for a climb and a result, and the import that adds to them. */
-export function useReviewClips({ archive, mode, session }: ReviewIntent, focused: boolean, onClose: () => void) {
+export function useReviewClips(
+  { archive, mode, surface, session }: ReviewIntent,
+  focused: boolean,
+  onClose: () => void,
+) {
   const { t } = useTranslation('video');
   const [clips, setClips] = useState<ReviewClip[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -25,6 +31,8 @@ export function useReviewClips({ archive, mode, session }: ReviewIntent, focused
   /** What was here before this visit opened the picker. */
   const [before, setBefore] = useState(none);
   const lock = useRef(false);
+  /** From the tap on Import until the picker answered, so a second tap isn't counted. */
+  const isAskingPicker = useRef(false);
   const mounted = useRef(false);
   const started = useRef(false);
   const revision = useArchiveRevision();
@@ -94,6 +102,11 @@ export function useReviewClips({ archive, mode, session }: ReviewIntent, focused
         if (opening) {
           setBefore(new Set(here.map(({ id }) => id)));
         }
+        const isFirstAsk = !isAskingPicker.current;
+        if (isFirstAsk) {
+          isAskingPicker.current = true;
+          trackVideoImport(videoImportStarted(surface));
+        }
         // Android can hold the picker back until an earlier one is done. By then the climber may be elsewhere.
         const way = await pass();
         const pick = async (wanted: () => boolean, onPicked: (count: number) => void) =>
@@ -101,6 +114,7 @@ export function useReviewClips({ archive, mode, session }: ReviewIntent, focused
         const outcome = way ? await startImport(archive, pick, session?.id) : 'dismissed';
         if (outcome === 'dismissed' && opening && active()) {
           // Backing out of the picker returns to where it was opened, not to last week's videos.
+          isAskingPicker.current = false;
           setCancelled(true);
           return;
         }
@@ -113,11 +127,12 @@ export function useReviewClips({ archive, mode, session }: ReviewIntent, focused
           setError((await hadNoRoom(failure)) ? t('linked.room') : words);
         }
       }
+      isAskingPicker.current = false;
       if (active()) {
         setIsOpening(false);
       }
     },
-    [active, archive, ask, load, pass, session, t],
+    [active, archive, ask, load, pass, session, surface, t],
   );
 
   useEffect(() => {

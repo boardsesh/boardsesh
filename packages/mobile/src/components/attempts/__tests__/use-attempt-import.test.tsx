@@ -5,6 +5,8 @@ import type { AttemptProject } from '../../../lib/attempts/types';
 import type { Archive } from '../../../lib/attempts/use-archive';
 
 const phone = vi.hoisted(() => ({ pass: vi.fn(), bringIn: vi.fn(), picker: vi.fn(), room: vi.fn() }));
+const counted = vi.hoisted(() => vi.fn());
+vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: counted }));
 vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 vi.mock('react-i18next', () => {
   const words = { t: (key: string, fields?: object) => [key, ...Object.values(fields ?? {})].join(' ') };
@@ -116,4 +118,10 @@ it('tells a full phone from a picker that did not open and from anything else', 
   expect((await tapImport()).problem).toBe('bulk.arriving.noPicker');
   phone.room.mockResolvedValue(true);
   expect((await tapImport()).problem).toBe('linked.room');
+});
+
+it('counts an import from the climb as started, also when they go back before the picker', async () => {
+  phone.pass.mockResolvedValue(null);
+  await tapImport();
+  expect(counted.mock.calls).toEqual([[{ name: 'Video Import Started', properties: { surface: 'climb' } }]]);
 });

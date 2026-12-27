@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { videoPostConfirmed } from '@boardsesh/analytics';
 import { cleanEdit, postFrame, type VideoEdit } from '@boardsesh/video-edit';
 import { VideoChanged } from '../../lib/attempts/link-version';
 import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { useIsMetered } from '../../lib/connectivity/metered';
 import { reportHandledError } from '../../lib/error-reporting';
 import { releaseClip } from '../../lib/temporary-share-image';
+import { trackVideoImport } from '../../lib/track-video-import';
 import { isCopiedSmaller } from '../../lib/video-post/phone-copy';
 import { LogNotSaved } from '../../lib/video-post/log-not-saved';
 import { PostNotQueued } from '../../lib/video-post/post-engine-io';
@@ -41,6 +43,8 @@ export function usePosting(
   const { making, make, clear, stop: stopCopy } = useSmallerCopy(generation);
   const isMetered = useIsMetered();
   const isBusy = useRef(false);
+  /** Post after a failure or a stopped copy is the same yes. */
+  const isCounted = useRef(false);
   const flight = useRef<Promise<unknown> | null>(null);
   const isOurs = useRef(!lender && !archive);
   const linked = useRef(archive?.linked);
@@ -71,6 +75,11 @@ export function usePosting(
         return;
       }
       isBusy.current = true;
+      if (!isCounted.current) {
+        isCounted.current = true;
+        // One of their private videos comes from the library, and any other from a climb.
+        trackVideoImport(videoPostConfirmed({ count: 1, surface: archive ? 'library' : 'climb' }));
+      }
       setProblem(null);
       setPosting(true);
       const settle = begin();

@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { AppState } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { SharedValue } from 'react-native-reanimated';
+import { videoSharedOut } from '@boardsesh/analytics';
 import { isTooLongToExport, type Side } from '@boardsesh/video-compare';
 import type { VideoCutErrorCode } from '../../../modules/video-cut/src';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { reportHandledError } from '../../lib/error-reporting';
 import { openAppSettings } from '../../lib/open-app-settings';
+import { trackVideoImport } from '../../lib/track-video-import';
 import { isOwnPair, type Comparison } from '../../lib/video-compare/comparison';
 import { isPhoneFull } from '../../lib/video-post/cut-again';
 import { isTooLongForReels, isTooShortForReels } from '../../lib/video-post/reel-plan';
@@ -108,13 +110,17 @@ export function useShareComparison({
       const send = async () => {
         if (destination === 'more') {
           await tools.openShareSheet(uri);
+          trackVideoImport(videoSharedOut('more'));
         } else if (destination === 'reel') {
           if (tools.sizeOf(uri) > COPY_MAX_BYTES) {
             await say(t('compareShare.tooLargeForReelsTitle'), t('compareShare.tooLargeForReelsBody'));
           } else if ((await tools.openReel(uri)) === 'unavailable') {
             await say(t('reel.unopened'));
+          } else {
+            trackVideoImport(videoSharedOut('reels'));
           }
         } else if ((await tools.saveVideo(uri)) === 'saved') {
+          trackVideoImport(videoSharedOut('photos'));
           await say(t('compareShare.saved'), undefined, common('actions.done'));
         } else if (
           await ask(

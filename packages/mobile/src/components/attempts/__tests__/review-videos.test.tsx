@@ -134,7 +134,7 @@ vi.mock('../use-video-review', () => ({
 
 const { ReviewVideos } = await import('../ReviewVideos');
 const screen = (focused = true) => (
-  <ReviewVideos archive={{} as Archive} mode="resume" focused={focused} onClose={vi.fn()} />
+  <ReviewVideos archive={{} as Archive} mode="resume" surface="logbook" focused={focused} onClose={vi.fn()} />
 );
 
 /** One video of an import could not be read. */

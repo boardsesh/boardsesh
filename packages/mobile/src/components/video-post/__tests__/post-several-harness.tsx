@@ -312,7 +312,11 @@ export const onward = () =>
 export async function open(clips: Attempt[] = list) {
   phone.clips = clips;
   const element = () => (
-    <PostSeveral id="draft" several={{ archive, ids: IDS, climbName: 'Night Shift' }} onClose={onClose} />
+    <PostSeveral
+      id="draft"
+      several={{ archive, surface: 'saved', ids: IDS, climbName: 'Night Shift' }}
+      onClose={onClose}
+    />
   );
   const view = render(element());
   await settled();

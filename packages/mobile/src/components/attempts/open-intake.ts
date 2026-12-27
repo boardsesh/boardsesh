@@ -1,10 +1,12 @@
 import { Platform } from 'react-native';
+import { videoImportPicked, type VideoImportAccess } from '@boardsesh/analytics';
 import { videoIntake, type VideoIntake } from '../../../modules/video-intake/src';
 import { videoLibrary } from '../../../modules/video-intake/src/library';
 import type { Intake } from '../../lib/attempts/import-job-state';
 import { linkPicked, mostCopies, type LinkAnswer, type LinkQuestion } from '../../lib/attempts/link-picked';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { markVideosPicked } from '../../lib/picked-videos';
+import { trackVideoImport } from '../../lib/track-video-import';
 import { pickVideos } from '../video-compare/pick-videos';
 import { discardCachedVideo } from './attempt-import';
 import type { ImportWay } from './import-way';
@@ -15,12 +17,20 @@ const mostLinks = 300;
 /** An iPhone reports about this much before anything has moved. */
 const notMoving = 0.02;
 
+/** The picker closed with something in hand. */
+function countPicked(count: number, access: VideoImportAccess) {
+  if (count > 0) {
+    trackVideoImport(videoImportPicked({ count, access }));
+  }
+}
+
 /** The picker of an app without the newer one. It copies the whole batch before it answers. */
 export async function openBatch(
   wanted: () => boolean,
   limit: 10 | typeof mostCopies = mostCopies,
 ): Promise<Intake | null> {
   const picked = await pickVideos(limit, { isWanted: wanted });
+  countPicked(picked.length, 'copied');
   const waiting = new Set(picked.map(({ uri }) => uri));
   const discard = (uri: string) => {
     waiting.delete(uri);
@@ -71,6 +81,8 @@ async function openOneByOne(native: VideoIntake, opening: Opening): Promise<Inta
   onPicked?.(picked.items.length);
   const release = () => void native.release(job).catch(() => {});
   const isLimited = isLinking && (await videoLibrary?.access().catch(() => null)) === 'limited';
+  const linkedAccess = isLimited ? 'limited' : 'all';
+  countPicked(picked.items.length, isLinking ? linkedAccess : 'copied');
   const sizes = new Map(picked.items.map(({ index, bytes }) => [index, bytes]));
   const linking = isLinking
     ? await linkPicked({
@@ -133,6 +145,8 @@ export function openIntake(opening: Opening): Promise<Intake | null> {
   const { archive, way, wanted, onPicked, isHere = () => true, limit } = opening;
   if (way.kind === 'chosen') {
     onPicked?.(way.videos.length);
+    // Only a climber who shares some of their videos is handed them without the picker.
+    countPicked(way.videos.length, 'limited');
     return openChosen(archive, way.videos);
   }
   return videoIntake ? openOneByOne(videoIntake, opening) : openBatch(() => wanted() && isHere(), limit);

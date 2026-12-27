@@ -22,14 +22,14 @@ export function ImportEntry() {
       <EntryRow
         icon="video"
         label={t('attempts.import')}
-        onPress={() => openReview(archive, 'add')}
+        onPress={() => openReview(archive, 'add', 'logbook')}
         testID="import-logbook-videos"
       />
       {isWaiting ? (
         <EntryRow
           icon="queue"
           label={count ? t('bulk.resume', { number: count }) : t('bulk.title')}
-          onPress={() => openReview(archive, 'resume')}
+          onPress={() => openReview(archive, 'resume', 'logbook')}
           testID="review-logbook-videos"
         />
       ) : null}
