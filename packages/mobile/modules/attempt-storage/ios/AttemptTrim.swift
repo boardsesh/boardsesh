@@ -198,8 +198,16 @@ nonisolated enum AttemptTrim {
       ending.allSatisfy({ $0.people <= 1 }) else { return proposal }
     let release = anchor / 1000
     let reaches = ending.compactMap(Reach.init)
-    guard let last = reaches.last, release - last.time > 1.6,
-      let highest = reaches.map(\.hip).min() else { return proposal }
+    // Protect reaches leading into or during the apparent fall. After it,
+    // ignore only a brief one-handed gesture, such as reaching for the phone.
+    let recent = reaches.filter { $0.time >= release - 1.6 }
+    if let first = recent.first, let last = recent.last {
+      guard first.time > release + 0.8, last.time - first.time < 0.25,
+        !recent.contains(where: \.paired) else { return proposal }
+    }
+    guard let highest = reaches.lazy.filter({ $0.time < release - 1.6 }).map(\.hip).min() else {
+      return proposal
+    }
 
     // Require a sustained pull-on and rise, then a fast drop of both the
     // hips and a hand from near the high point. A resting climber can

@@ -221,6 +221,20 @@ enum AttemptTrimTests {
                       leftWrist: $0.right, rightWrist: $0.left)
         }
         precondition(AttemptTrim.checkReplay(original, ending: wrists) == replay)
+        func withReach(from start: Double, for duration: Double, paired: Bool = false) -> [PoseFrame] {
+            frames.map { sample in
+                guard (start...start + duration).contains(sample.t) else { return sample }
+                let hand = [0.4, 0.44, 1.0]
+                return PoseFrame(t: sample.t, people: 1, left: hand, right: paired ? hand : nil,
+                                 torso: [0.5, 0.6, 1])
+            }
+        }
+        // Slight shifts of the sampling grid can catch a hand by the phone.
+        precondition(AttemptTrim.checkReplay(original, ending: withReach(from: 17, for: 0.125)) == replay)
+        for protected in [withReach(from: 14.75, for: 0), withReach(from: 15.5, for: 0),
+                          withReach(from: 17, for: 0.25), withReach(from: 17, for: 0, paired: true)] {
+            precondition(AttemptTrim.checkReplay(original, ending: protected) == original)
+        }
         for existing in [hint(15), ["anchorMs": 15000, "rank": 0.1], ["anchorMs": 7000],
                          ["anchorMs": 15000, "setupStartMs": 1000, "setupDurationMs": 19000],
                          ["reviewOnlyCrowded": 1], ["trimReleaseMs": 7000], [:]] {
