@@ -225,6 +225,34 @@ describe('the stories of the player', () => {
     expect(read('video-screen--attempt-gone')).not.toContain('Edit');
   });
 
+  it('show Edit on every private attempt that plays, and Post only on a send', () => {
+    const words = (key: string) => {
+      const all = read(`video-screen--${key}`);
+      cleanup();
+      return ['Not posted', 'Edit', 'Post'].filter((each) => all.includes(each));
+    };
+    expect([words('attempt'), words('attempt-send')]).toEqual([
+      ['Not posted', 'Edit'],
+      ['Not posted', 'Edit', 'Post'],
+    ]);
+    // The server can't change the trim or the cover of a posted video.
+    expect(read('video-screen--yours')).not.toContain('Edit');
+  });
+
+  it('show the time under the line while paused, and above the thumb while a finger drags', () => {
+    const line = (key: string) => {
+      read(`video-screen--${key}`);
+      const { look, times } = screen.getByTestId('scrubber').dataset;
+      cleanup();
+      return [look, times];
+    };
+    expect([line('playing'), line('paused'), line('dragging')]).toEqual([
+      ['thin', 'false'],
+      ['big', 'true'],
+      ['held', 'false'],
+    ]);
+  });
+
   it('spin while there is something on its way, and only then', () => {
     const spins = (key: string) => {
       read(`video-screen--${key}`);

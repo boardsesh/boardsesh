@@ -50,18 +50,27 @@ first page closes with a swipe down.
 
 - **The list on screen decides**, with its filters and its order. Only its rows count, and a row without a video is not
   in it. For a row with several logs, all of them are.
-- **More logs are asked for with two videos to go**, one request per end, by the same `loadMoreEntries` as the list
-  itself. What is posted on them comes in an answer of its own (`logExtras`). The list waits up to 3 seconds for it, so
-  a posted video never has to go in between two pages later. After that it goes on with what the phone has.
+- **It runs on into the next logs of the logbook.** More are asked for with two videos to go, one request per end, by
+  the same `loadMoreEntries` as the list itself.
+- **Private attempts play at once.** They are on the phone, so a log that has any goes in straight away.
+- **A posted video can come later.** What is posted on a log comes in an answer of its own (`logExtras`). A log
+  without a private attempt on this phone waits for it, and so do the logs after it. At the end of what is there the
+  list waits up to 3 seconds, then goes on with what the phone has.
+- **What turns up later goes at the end**, so nothing moves under the finger. That is a posted video on a log whose
+  attempts are already in, or on a log the list stopped waiting for.
 - **At most three pages of logs without a video**, or a climber who films once a year would load years of logs. Then the
   last page says "No videos in the next part of your logbook" and has **Keep looking**. When a page did not load, it
   has **Try again**.
 
 **From the climb's player** (`climb-video-list.ts`), and from the thread of a log opened there:
 
-- **One climb, and then it ends.** It has the logs of the drawer's own logbook, so all angles and both directions.
+- **One climb, and then it ends** with "That was the last one". It has the logs of the drawer's own logbook, so all
+  angles and both directions.
 - **Attempts on no log there** come after the logged ones, in the order of My attempts. They are read from the phone
   after the player opens, and only go in at the end.
+- **The player can open before the server says what is posted.** Private attempts play meanwhile. Posted videos go at
+  the end when the answer comes, and an attempt that was posted waits for its post. Until then, 10 seconds at most, the
+  last page has a spinner.
 - **All my attempts** is then only in the ⋯ of an attempt. If they can't be read, a posted video keeps it as well when
   its log has more.
 
@@ -75,7 +84,7 @@ Changing it is one more tap: **Edit**.
   [watch history](#what-they-watched), and no request for links. The server never hears of it.
 - **What it says.** "Not posted" with a lock between ✕ and the sound, which stays when the names fade. "Only you can see this"
   is where the board and the gym are on a posted video. A send has **Post** next to the name, for who can post. Once
-  it is posted the lock and **Post** go.
+  it is posted the pill says "Posted" without the lock, and **Post** goes.
 - **The rest of the page** is that of a posted video: the attempt's own still behind it, the line, the speeds, the study
   row and the hint about dragging. The slow speed they picked last goes for both.
 - **Edit** is the first button on the rail and the first row of ⋯. It has no switch in Settings. `AttemptRail.tsx` is
