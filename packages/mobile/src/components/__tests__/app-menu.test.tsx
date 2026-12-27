@@ -149,6 +149,7 @@ describe('AppMenu.logic — androidAnchorIcon', () => {
     { iconName: 'more.actions', expected: 'more_vert' },
     { iconName: 'more.vertical', expected: 'more_vert' },
     { iconName: 'plus', expected: 'add' },
+    { iconName: 'share', expected: 'share' },
     { iconName: 'settings', expected: null },
   ] as const)('$iconName → $expected', ({ iconName, expected }) => {
     expect(androidAnchorIcon(iconName)).toBe(expected);

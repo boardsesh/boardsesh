@@ -80,7 +80,8 @@ export function ShareArt({ words, onStanding }: ShareArtProps) {
 /** What the mark's picture shows. */
 export const Mark = ({ handle }: Pick<ExportWords, 'handle'>) => (
   // Not on the view that the picture is taken of: iOS leaves out what that one itself has, and Android doesn't.
-  <View style={styles.faint}>
+  // Android fades the letters and their shadow one by one without the prop, and white turns grey over the shadow.
+  <View style={styles.faint} needsOffscreenAlphaCompositing>
     <Line style={styles.wordmark}>Boardsesh</Line>
     {handle ? <Line style={styles.handle}>{`@${handle}`}</Line> : null}
   </View>

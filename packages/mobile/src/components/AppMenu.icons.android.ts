@@ -7,3 +7,6 @@ export const MORE_VERT_ICON = require('../../assets/material-icons/more-vert.xml
 
 /** The M3 add icon (`add`), for a + that opens a menu of new things. */
 export const ADD_ICON = require('../../assets/material-icons/add.xml');
+
+/** The M3 share icon (`share`), for a menu of places to share to. */
+export const SHARE_ICON = require('../../assets/material-icons/share.xml');

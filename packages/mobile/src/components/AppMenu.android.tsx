@@ -37,12 +37,14 @@ import { spacing } from '../theme/tokens';
 import { topBarByVariant } from '../theme/top-bar';
 import { androidAnchorIcon, anchorGlyphForIcon, isMenuActionSelectable, resolveMenuActions } from './AppMenu.logic';
 import type { AppMenuProps } from './AppMenu.types';
-import { ADD_ICON, MORE_VERT_ICON } from './AppMenu.icons.android';
+import { ADD_ICON, MORE_VERT_ICON, SHARE_ICON } from './AppMenu.icons.android';
 
 // Down-caret glyph: the Compose `Icon` needs a vector-drawable source and @expo/ui
 // bundles none for a chevron, so a muted glyph stands in (mirrors MoreForm's `›`).
 // The icon anchor's glyph comes from `anchorGlyphForIcon` for the same reason.
 const CARET = '▾';
+
+const ANCHOR_ICONS = { more_vert: MORE_VERT_ICON, add: ADD_ICON, share: SHARE_ICON };
 
 export function AppMenu(props: AppMenuProps) {
   const { actions, onSelectIndex, maxWidth, accessibilityLabel, accessibilityHint, style } = props;
@@ -191,12 +193,12 @@ export function AppMenu(props: AppMenuProps) {
       if (anchorIcon != null) {
         return (
           // The M3 icon button: an IconButton (a 48dp touch target) holding
-          // the 24dp more_vert (or add) icon in onSurfaceVariant, not a "⋯"
+          // the 24dp more_vert (or add, or share) icon in onSurfaceVariant, not a "⋯"
           // set in titleLarge text. Its spoken name rides the Host's label
           // above. `anchorSize` is not read: M3 keeps the 48dp target.
           <IconButton onClick={open}>
             <Icon
-              source={anchorIcon === 'add' ? ADD_ICON : MORE_VERT_ICON}
+              source={ANCHOR_ICONS[anchorIcon]}
               size={topBarByVariant.material.glyphSize}
               tint={props.iconColor ?? caretColor}
             />
