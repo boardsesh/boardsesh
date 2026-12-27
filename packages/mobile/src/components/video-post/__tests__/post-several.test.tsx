@@ -72,7 +72,11 @@ describe('several sends, one page each', () => {
     phone.isMetered = isMetered;
     await now();
     await act(async () => answer.resolve(true));
-    expect(batch().isMetered).toBe(isMetered);
+    expect(batch().isMetered()).toBe(isMetered);
+    // They walk on while the first one is being cut.
+    phone.isMetered = !isMetered;
+    await now();
+    expect(batch().isMetered()).toBe(!isMetered);
   });
 
   it('goes back without an answer, and has what was changed there later', async () => {
@@ -247,18 +251,18 @@ describe('after a yes', () => {
     await goesOn();
   });
 
-  it('goes back to the pages with the reason when nothing went up', async () => {
+  it.each([
+    ['not-cropped', 'We couldn’t crop this video, so nothing was posted. Try again.'],
+    ['phone-full', 'This phone is full. Free up some space and try again.'],
+  ] as const)('goes back to the pages with the reason when nothing went up: %s', async (reason, words) => {
     phone.queue.mockImplementationOnce(async ({ onSkipped }) => {
-      onSkipped('a', 'not-cropped');
+      onSkipped('a', reason);
       onSkipped('b', 'other');
     });
     await open();
     await tap('Next');
     await tap('Post 2');
-    expect([page(), problem()]).toEqual([
-      'Mountain a',
-      'We couldn’t crop this video, so nothing was posted. Try again.',
-    ]);
+    expect([page(), problem()]).toEqual(['Mountain a', words]);
   });
 
   it('shows where each one is, opens its page, and has a way back to one that is left', async () => {

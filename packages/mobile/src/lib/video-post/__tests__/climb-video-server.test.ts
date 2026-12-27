@@ -69,6 +69,18 @@ describe('asking to post', () => {
     expect(requests.postClimbVideo).toHaveBeenLastCalledWith({ ...input, boardUuid: 'board-1' });
   });
 
+  it('sends the trim, the sound and the cover of a video that goes up as it was picked', async () => {
+    requests.postClimbVideo.mockResolvedValue(upload);
+    const edit = { ...post.edit, trim: { startMs: 2000, endMs: 9000 }, muted: true, coverAtMs: 4000 };
+    await climbVideoServer.post({ ...post, isCut: false, edit });
+    expect(requests.postClimbVideo.mock.calls[0]?.[0]).toMatchObject({
+      trimStartMs: 2000,
+      trimEndMs: 9000,
+      muted: true,
+      coverAtMs: 4000,
+    });
+  });
+
   describe('on a log', () => {
     const onLog = { ...post, logUuid: 'log-1' };
     const names = () => requests.postClimbVideo.mock.calls.map(([input]) => input.tickUuid);

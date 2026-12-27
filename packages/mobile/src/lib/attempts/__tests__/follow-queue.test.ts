@@ -155,7 +155,7 @@ it('a batch post gets its new id too when that comes before the old one is writt
     generation: 1,
     signal: new AbortController().signal,
     mayFetch: async () => true,
-    isMetered: true,
+    isMetered: () => true,
     isLogGood: () => true,
     isLogStillGood: async () => true,
     onLogSaved: vi.fn(),

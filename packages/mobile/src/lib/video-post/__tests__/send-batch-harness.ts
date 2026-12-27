@@ -47,7 +47,7 @@ function setup() {
     generation: 1,
     signal: controller.signal,
     mayFetch: async () => true,
-    isMetered: true,
+    isMetered: () => true,
     isLogGood: vi.fn((_item: ApprovedSend) => true),
     isLogStillGood: vi.fn(async (_item: ApprovedSend) => true),
     onQueued: vi.fn(),

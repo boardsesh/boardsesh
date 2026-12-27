@@ -115,49 +115,8 @@ describe('which videos get a smaller copy', () => {
     [513 * MB, true, true],
     [513 * MB, false, false],
   ])('%i bytes, on a phone that can cut: %s', (bytes, canCut, isNeeded) =>
-    expect(needsSmallerCopy(bytes, canCut)).toBe(isNeeded),
+    expect(needsSmallerCopy({ bytes, clipMs: 60_000 }, canCut)).toBe(isNeeded),
   );
-
-  it.each([
-    [150 * MB, true, false],
-    [250 * MB, true, false],
-    [250 * MB + 1, true, true],
-    [300 * MB, false, false],
-  ])('%i bytes over Wi-Fi, on a phone that can cut: %s', (bytes, canCut, isNeeded) =>
-    expect(needsSmallerCopy(bytes, canCut, false)).toBe(isNeeded),
-  );
-});
-
-describe('a picture that the server refuses', () => {
-  it.each([
-    ['8K', { width: 4320, height: 7680 }, true],
-    ['one edge too long', { width: 1000, height: 4097 }, true],
-    ['too many pixels', { width: 3000, height: 4000 }, true],
-    ['4K', { width: 2160, height: 3840 }, false],
-    ['exactly the most it takes', { width: 2160, height: 4096 }, false],
-    ['no size', { width: 0, height: 0 }, false],
-    ['a size that is not known', undefined, false],
-  ])('gets a copy over Wi-Fi, whatever it weighs: %s', (_what, picture, isNeeded) => {
-    expect(needsSmallerCopy(20 * MB, true, false, picture)).toBe(isNeeded);
-    expect(needsSmallerCopy(20 * MB, false, false, picture)).toBe(false);
-    expect(needsSmallerCopy(20 * MB, true, true, picture)).toBe(false);
-  });
-
-  const IN_8K = { ...FITS, bytes: 60 * MB, isMetered: false, picture: { width: 4320, height: 7680 } };
-
-  it('goes up as the copy, also when that is the larger file', async () => {
-    const copying = start(IN_8K);
-    expect(phone.goes[0].request.maxBytes).toBe(200_000_000);
-    phone.goes[0].done();
-    expect(await copying).toMatchObject({ uri: 'copy.mp4', isCut: true });
-    expect(phone.counted).toEqual([]);
-  });
-
-  it('never goes up itself when the copy fails', async () => {
-    const copying = start(IN_8K);
-    phone.goes[0].fail(cutError('ERR_CUT'));
-    await expect(copying).rejects.toMatchObject({ reason: 'not-smaller' });
-  });
 });
 
 describe('an approved archive trim', () => {
@@ -202,16 +161,6 @@ describe('the connection', () => {
     void start(clip);
     return phone.goes[phone.goes.length - 1].request;
   };
-
-  it.each([
-    ['mobile data', { isMetered: true }, 45_000_000],
-    ['one that is not known', {}, 45_000_000],
-    ['Wi-Fi', { isMetered: false }, 200_000_000],
-  ])('decides how large the copy may be: %s', (_what, connection, maxBytes) => {
-    expect(requestOf({ ...LARGE, ...connection }).maxBytes).toBe(maxBytes);
-    // A small one from the private library too: it is always cut.
-    expect(requestOf({ ...LARGE, bytes: 5 * MB, requireCut: true, ...connection }).maxBytes).toBe(maxBytes);
-  });
 
   it('changes nothing else about the copy, such as its frame rate', () => {
     const { maxBytes: _metered, ...onMobileData } = requestOf({ ...LARGE, isMetered: true });

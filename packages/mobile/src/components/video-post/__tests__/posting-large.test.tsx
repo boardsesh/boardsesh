@@ -66,12 +66,14 @@ vi.mock('../../../../modules/video-cut/src', () => ({
       });
     }),
 }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../open-post-video', () => ({ dropVideoDraft: () => {} }));
 
 import { addSticker, defaultEdit, newSticker } from '@boardsesh/video-edit';
 import { PostNotQueued } from '../../../lib/video-post/post-engine-io';
 import type { VideoDraft } from '../open-post-video';
 import { usePosting } from '../use-posting';
+import { useProblemWords } from '../use-problem-words';
 import { appGoes, resetNative } from './fake-native';
 
 const MB = 1024 * 1024;
@@ -323,6 +325,21 @@ describe('over Wi-Fi', () => {
     expect(phone.posts).toMatchObject([{ uri: 'copy-1.mp4', isCut: true }]);
   });
 
+  it.each([true, false])('says to try again when that copy fails, mobile data: %s', async (isMetered) => {
+    phone.isMetered = isMetered;
+    const { now } = await open(60 * MB, undefined, undefined, { width: 4320, height: 7680 });
+    await act(async () => cut().fail('ERR_CUT'));
+    expect([now().problem, phone.posts]).toEqual(['not-copied', []]);
+    const words = renderHook(() => useProblemWords(now().problem));
+    expect(words.result.current).toBe('post.failed');
+  });
+
+  it('sends the sound and the cover they chose with the picked video, for the phone cut nothing', async () => {
+    await open(150 * MB);
+    expect(phone.posts).toMatchObject([{ uri: 'picked.mov', isCut: false, clipMs: 60_000 }]);
+    expect(phone.posts[0].edit).toMatchObject({ trim: edit.trim, muted: true, coverAtMs: 40_000 });
+  });
+
   it('sends one in 4K as it was picked', async () => {
     await open(150 * MB, undefined, undefined, { width: 2160, height: 3840 });
     expect(phone.cuts).toEqual([]);
@@ -340,7 +357,7 @@ describe('over Wi-Fi', () => {
 
   it('still cuts a send from the private library', async () => {
     await open(5 * MB, undefined, { owner: 'alex', current: () => true, edit, saveCrop: vi.fn(), onQueued: vi.fn() });
-    expect(cut().request.maxBytes).toBe(200_000_000);
+    expect(cut().request.sourceUri).toBe('picked.mov');
     expect(phone.posts).toEqual([]);
   });
 });

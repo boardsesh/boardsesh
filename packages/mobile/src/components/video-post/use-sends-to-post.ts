@@ -187,8 +187,8 @@ export function useSendsToPost(archive: Archive, clips: readonly Attempt[]) {
         generation,
         signal: controller.signal,
         mayFetch,
-        // They may have left the Wi-Fi while the question was open.
-        isMetered: latestMetered.current,
+        // They may leave the Wi-Fi while the question is open, or between two cuts.
+        isMetered: () => latestMetered.current,
         isLogGood: (item) => isLogGood(item),
         isLogStillGood: async (item) => {
           const answer = await askAgain([item], controller.signal);
@@ -263,7 +263,12 @@ export function useSendsToPost(archive: Archive, clips: readonly Attempt[]) {
       return t('sendBatch.logChanged');
     }
     return why
-      ? { changed: t('sendBatch.changed'), 'not-cropped': t('post.notCropped'), other: t('sendBatch.skipped') }[why]
+      ? {
+          changed: t('sendBatch.changed'),
+          'not-cropped': t('post.notCropped'),
+          'phone-full': t('sent.reason.phoneFull'),
+          other: t('sendBatch.skipped'),
+        }[why]
       : null;
   };
   const slotsReady = new Set(ready.map(({ attempt }) => attempt.id));
