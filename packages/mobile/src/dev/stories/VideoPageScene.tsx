@@ -164,12 +164,17 @@ export function VideoPageScene({
   const hasButtons = canPlay && isLive;
   const blockWords = useBlockWords(climberName);
   const reportWords = useClimberReportWords();
+  const linksElsewhere = useMemo(
+    () => video.linksElsewhere.map(() => ({ site: 'Instagram', open: noop, report: noop })),
+    [video.linksElsewhere],
+  );
   const menu = useVideoMenu({
     isMine,
     climberName,
     shareToInstagram: canPlay && stage.kind !== 'taken-down' ? noop : null,
     save: canPlay && isLive ? noop : null,
     shareLink: canPlay && isLive ? noop : null,
+    linksElsewhere,
     changeLog: isMine && isLive ? noop : null,
     changeBoard: isMine && isLive ? noop : null,
     openProfile: noop,

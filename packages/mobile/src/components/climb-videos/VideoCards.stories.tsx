@@ -136,7 +136,11 @@ const stories: StoryModule = {
   title: 'Beta videos / Cards',
   stories: {
     visitor: onAClimb('What a visitor sees', [theirs, steeper]),
-    folded: onAClimb('A send that is also a reel: one card', [theirVideo(alsoAReel), steeper]),
+    folded: onAClimb('A send that is also a reel: one card', [theirVideo(alsoAReel)]),
+    foldedTwoAngles: onAClimb('The same climber at two angles: a card each, none for the reel', [
+      theirVideo(alsoAReel),
+      steeper,
+    ]),
     notFolded: onAClimb('A reel of somebody else: its own card', [theirs]),
     foldedTakenDown: onAClimb('Taken down, so its reel has a card again', [
       { ...ownVideo(takenDown('DID_NOT_AGREE')), ...alsoAReel },

@@ -357,6 +357,13 @@ describe('the menu', () => {
     expect(native.said).toEqual([]);
   });
 
+  it('has nothing to open elsewhere for a video that no link is folded into', async () => {
+    app.knownLinks = [linkOn(REEL, null), linkOn(TIKTOK, 'log-2')];
+    await watch({ logUuid: 'log-1', linksElsewhere: [] });
+    expect(buttons()).toContain('Share link');
+    expect(buttons().filter((label) => /^Open on|Instagram|TikTok/.test(label))).toEqual([]);
+  });
+
   it('says so when Instagram does not open', async () => {
     app.linkOpens = false;
     await watch({ linksElsewhere: [REEL] });
