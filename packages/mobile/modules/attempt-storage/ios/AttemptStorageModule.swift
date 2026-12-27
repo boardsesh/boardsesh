@@ -1,3 +1,4 @@
+import AVFoundation
 import ExpoModulesCore
 import Foundation
 import VideoIntakeModulePod
@@ -13,6 +14,19 @@ public final class AttemptStorageModule: Module {
         Function("endingNeedsCooling") { ProcessInfo.processInfo.thermalState == .critical }
         Function("reserveEnding") { self.scanner.reserve() }
         Function("cancelEnding") { (token: String) in self.scanner.cancel(token) }
+        AsyncFunction("reviewTurns") {
+            (token: String, owner: String, id: String, opening: String?) async -> [String: Double] in
+            guard let task = self.scanner.start(token, operation: {
+                if let opening {
+                    guard let asset = OpenVideos.shared.asset(for: opening) else { throw AttemptFailure.permission }
+                    return try await AttemptTurns.review(asset)
+                }
+                let url = try AttemptEnding.localMovie(AttemptFiles(owner: owner), id: id)
+                return try await AttemptTurns.review(AVURLAsset(url: url))
+            }) else { return ["unavailable": 1] }
+            defer { self.scanner.cancel(token) }
+            return await EndingScanner.result(for: task)
+        }
         AsyncFunction("reviewEnding") { (token: String, owner: String, id: String) async -> [String: Double] in
             guard let task = self.scanner.start(token, owner: owner, id: id) else { return ["unavailable": 1] }
             defer { self.scanner.cancel(token) }

@@ -151,6 +151,25 @@ afterEach(() => {
 });
 
 describe('review playback', () => {
+  it('lets scrubbing leave a cue but never enter another climber’s part', () => {
+    const onControl = vi.fn<(control?: { pauseAt: () => number }) => void>();
+    const { unmount } = render(
+      <ReviewPlayer {...props} endingLoop={[13, 15.5]} turnRange={[10, 19]} onControl={onControl} />,
+    );
+    expect(onControl).not.toHaveBeenCalled();
+    becomes('one.mp4', 'readyToPlay');
+    const player = newest('one.mp4');
+    expect(player.currentTime).toBe(13);
+    expect(screen.queryByRole('button', { name: 'compare.loop' })).toBeNull();
+    fireEvent.click(name('compare.position'));
+    expect(player.currentTime).toBe(10);
+    act(() => {
+      expect(onControl.mock.lastCall?.[0]?.pauseAt()).toBe(10);
+    });
+    unmount();
+    expect(onControl).toHaveBeenLastCalledWith(undefined);
+  });
+
   it('switches from a five-second finish to a cut and back to the original without leaving the player', () => {
     const { rerender } = render(<ReviewPlayer {...props} endingLoop={[13, 18]} />);
     const finish = newest('one.mp4');

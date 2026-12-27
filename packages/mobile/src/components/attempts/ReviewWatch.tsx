@@ -2,6 +2,8 @@ import { useTranslation } from 'react-i18next';
 import { Alert, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { attemptStorage } from '../../../modules/attempt-storage/src';
+import { isVideoCutAvailable } from '../../../modules/video-cut/src';
 import type { ReadClip } from '../../lib/attempts/review-groups';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { spacing } from '../../theme/tokens';
@@ -15,6 +17,7 @@ import { ClimbHeading } from './ClimbHeading';
 import { OutcomeButtons } from './OutcomeButtons';
 import { ReviewPlayer } from './ReviewPlayer';
 import { ReviewStrip } from './ReviewStrip';
+import { ReviewTurns } from './ReviewTurns';
 import { useReviewText } from './review-text';
 import type { VideoReview } from './use-video-review';
 
@@ -28,6 +31,14 @@ function Track({ review, reading, remove }: TrackProps) {
   const { boardOf, evidence } = useReviewText();
   const { busy, groups, loading } = review;
   const { clip, project } = reading;
+  const canSplit =
+    !!attemptStorage?.reviewTurns &&
+    !!attemptStorage.reserveEnding &&
+    !!attemptStorage.cancelEnding &&
+    isVideoCutAvailable() &&
+    clip.durationMs >= 2000 &&
+    !clip.missing &&
+    (!clip.link || (clip.link === 'here' && !!clip.sourceRevision));
   const group = groups.find(({ clips }) => clips.includes(reading));
   const reason = group && evidence(group);
   const isSuggested = reading.evidence === 'log' || reading.evidence === 'lit';
@@ -72,6 +83,7 @@ function Track({ review, reading, remove }: TrackProps) {
           accessibilityLabel={t('editor.more')}
           actions={[
             { label: t('bulk.more'), systemIcon: 'plus', disabled: !review.canAdd },
+            ...(canSplit ? [{ label: t('turns.find'), systemIcon: 'scissors', disabled: !review.canAdd }] : []),
             {
               label: t('bulk.removeAction'),
               destructive: true,
@@ -83,7 +95,9 @@ function Track({ review, reading, remove }: TrackProps) {
           onSelectIndex={(index) => {
             if (index === 0) {
               review.add();
-            } else if (index === 1 && !busy) {
+            } else if (index === 1 && canSplit && review.canAdd) {
+              review.findTurns();
+            } else if (index === (canSplit ? 2 : 1) && !busy) {
               remove();
             }
           }}
@@ -96,7 +110,24 @@ function Track({ review, reading, remove }: TrackProps) {
 type Props = { archive: Archive; review: VideoReview; reading: ReadClip; focused: boolean };
 
 /** One video at a time, for when the still does not say enough. */
-export function ReviewWatch({ archive, review, reading, focused }: Props) {
+export function ReviewWatch(props: Props) {
+  const { review, archive, reading, focused } = props;
+  if (review.splitting) {
+    return (
+      <ReviewTurns
+        archive={archive}
+        clip={reading.clip}
+        focused={focused}
+        back={review.back}
+        onAdded={review.partAdded}
+        onReview={review.showList}
+      />
+    );
+  }
+  return <WatchOne {...props} />;
+}
+
+function WatchOne({ archive, review, reading, focused }: Props) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const { timeOf } = useReviewText();
