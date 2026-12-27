@@ -717,7 +717,6 @@
   "attemptPage": {
     "notPosted": "Non pubblicato",
     "onlyYou": "Lo vedi solo tu",
-    "edit": "Modifica",
     "all": "Tutti i tuoi video",
     "end": "Questo era l’ultimo",
     "noneNext": "Nessun video nella parte successiva del tuo diario",
@@ -1131,6 +1130,9 @@
     "title": "Ritaglia",
     "hint": "Trascina per spostare, pizzica per ingrandire",
     "hintMove": "Trascina per spostare",
+    "hintWhole": "Tocca due volte per riempire il riquadro",
+    "across": "Al {{percent}}% da sinistra",
+    "down": "Al {{percent}}% dall'alto",
     "closer": "Ingrandisci",
     "wider": "Riduci"
   }

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { newSticker, withCropFor, withLayout, type VideoEdit, type VideoLayout } from '@boardsesh/video-edit';
-import { cropTools } from '../../lib/video-edit/exporter';
 import {
   lastStickerOf,
   openingSticker,
@@ -25,12 +24,11 @@ const stickersFor = (made: ReturnType<typeof openingSticker>) => (made ? [newSti
 export function useInstagramEdit(source: InstagramSource, { hasBoard, send }: Known) {
   const { uri, clipMs } = source;
   const aspect = aspectOf(source);
-  const [tools] = useState(cropTools);
   const [stored] = useSetting('videoLastSticker');
   // Sharing this one changes the setting, and that is for the next video.
   const [last] = useState(() => sanitiseLastSticker(stored));
   const opening = useMemo(() => openingSticker(last, { hasBoard, send }), [last, hasBoard, send]);
-  const [opened] = useState(() => withCropFor({ ...source.edit, layers: [] }, source, tools));
+  const [opened] = useState(() => withCropFor({ ...source.edit, layers: [] }, source));
   const [first] = useState(() => stickersFor(opening));
 
   // The edit moves the video, and the video plays what the edit keeps.
@@ -75,7 +73,6 @@ export function useInstagramEdit(source: InstagramSource, { hasBoard, send }: Kn
   );
   return {
     aspect,
-    tools,
     opened,
     opening,
     editor,

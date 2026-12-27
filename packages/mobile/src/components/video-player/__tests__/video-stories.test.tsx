@@ -225,21 +225,21 @@ describe('the stories of the player', () => {
       ['Like', 'Comments', 'Compare', 'Follow', 'Share link', 'Post '].filter((each) => attempt.includes(each)),
     ).toEqual([]);
     cleanup();
-    expect(read('video-screen--attempt-gone')).not.toContain('Edit');
+    expect(read('video-screen--attempt-gone')).not.toContain('Trim and crop');
   });
 
-  it('show Edit on every private attempt that plays, and Post only on a send', () => {
+  it('show Trim and crop on every private attempt that plays, and Post only on a send', () => {
     const words = (key: string) => {
       const all = read(`video-screen--${key}`);
       cleanup();
-      return ['Not posted', 'Edit', 'Post'].filter((each) => all.includes(each));
+      return ['Not posted', 'Trim and crop', 'Post'].filter((each) => all.includes(each));
     };
     expect([words('attempt'), words('attempt-send')]).toEqual([
-      ['Not posted', 'Edit'],
-      ['Not posted', 'Edit', 'Post'],
+      ['Not posted', 'Trim and crop'],
+      ['Not posted', 'Trim and crop', 'Post'],
     ]);
     // The server can't change the trim or the cover of a posted video.
-    expect(read('video-screen--yours')).not.toContain('Edit');
+    expect(read('video-screen--yours')).not.toContain('Trim and crop');
   });
 
   it('show the time under the line while paused, and above the thumb while a finger drags', () => {

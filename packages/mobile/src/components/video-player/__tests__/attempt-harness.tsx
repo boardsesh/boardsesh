@@ -34,7 +34,6 @@ vi.mock('../../../lib/climb-videos/video-still', () => ({
 vi.mock('../../../../modules/video-cut/src', () => ({
   isVideoCutAvailable: () => true,
   isVideoEditAvailable: () => library.canCrop,
-  isVideoZoomAvailable: () => library.canCrop,
 }));
 vi.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => null }));
 vi.mock('@react-native-community/netinfo', () => ({

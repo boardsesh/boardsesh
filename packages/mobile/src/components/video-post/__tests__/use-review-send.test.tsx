@@ -58,7 +58,6 @@ vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => phone.c
 vi.mock('../../../../modules/video-cut/src', () => ({
   isVideoCutAvailable: () => true,
   isVideoEditAvailable: () => phone.canCrop,
-  isVideoZoomAvailable: () => phone.canCrop,
 }));
 vi.mock('../../../lib/video-post/climb-video-requests', () => ({ userVideos: phone.userVideos }));
 vi.mock('../../../lib/video-post/use-video-posts', () => ({ useVideoPosts: () => phone.queued }));

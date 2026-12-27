@@ -717,7 +717,6 @@
   "attemptPage": {
     "notPosted": "Nicht gepostet",
     "onlyYou": "Nur du kannst das sehen",
-    "edit": "Bearbeiten",
     "all": "Alle deine Videos",
     "end": "Das war das letzte",
     "noneNext": "Keine Videos im nächsten Teil deines Routenbuchs",
@@ -1108,7 +1107,7 @@
     "add": "Hinzufügen",
     "share": "Teilen",
     "shareInstagram": "Auf Instagram teilen",
-    "trimCrop": "Kürzen und zuschneiden",
+    "trimCrop": "Zuschneiden",
     "change": "Boulder oder Eintrag ändern",
     "markSend": "Als getoppt markieren",
     "markAttempt": "Als Versuch markieren",
@@ -1131,6 +1130,9 @@
     "title": "Zuschneiden",
     "hint": "Ziehen zum Verschieben, zwei Finger zum Zoomen",
     "hintMove": "Ziehen zum Verschieben",
+    "hintWhole": "Doppelt tippen füllt den Rahmen",
+    "across": "{{percent}} % von links",
+    "down": "{{percent}} % von oben",
     "closer": "Vergrößern",
     "wider": "Verkleinern"
   }

@@ -717,7 +717,6 @@
   "attemptPage": {
     "notPosted": "Non publiée",
     "onlyYou": "Toi seul·e peux voir cette vidéo",
-    "edit": "Modifier",
     "all": "Toutes tes vidéos",
     "end": "C’était la dernière",
     "noneNext": "Aucune vidéo dans la suite de ton carnet",
@@ -1131,6 +1130,9 @@
     "title": "Recadrer",
     "hint": "Glisse pour déplacer, pince pour zoomer",
     "hintMove": "Glisse pour déplacer",
+    "hintWhole": "Touche deux fois pour remplir le cadre",
+    "across": "À {{percent}} % du bord gauche",
+    "down": "À {{percent}} % du haut",
     "closer": "Zoomer",
     "wider": "Dézoomer"
   }

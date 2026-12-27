@@ -77,7 +77,7 @@ first page closes with a swipe down.
 ## Private attempts
 
 A saved attempt that is not posted plays on a page of the same pager (#9347). A tap on a video plays it, wherever it is.
-Changing it is one more tap: **Edit**.
+Changing it is one more tap: **Trim and crop**.
 
 - **It never passes for a post.** The pager has a page of its own kind for it, and `PagedAttempt.tsx` draws it. So
   there is no Like, Comments, Share link, Follow, Climb later or double tap, nothing in the
@@ -87,20 +87,21 @@ Changing it is one more tap: **Edit**.
   it is posted the pill says "Posted" without the lock, and **Post** goes.
 - **The rest of the page** is that of a posted video: the attempt's own still behind it, the line, the speeds, the study
   row and the hint about dragging. The slow speed they picked last goes for both.
-- **Edit** is the first button on the rail and the first row of ⋯. It has no switch in Settings. `AttemptRail.tsx` is
-  the one place that decides where it is. **Trim and crop** takes the place of the page, and the pages don't move
+- **Trim and crop** is the first button on the rail and the first row of ⋯. It has no switch in Settings.
+  `AttemptRail.tsx` is the one place that decides where it is. The page it opens takes the place of the page, and the pages don't move
   meanwhile. So nothing is stacked, and the way back is always the player: paused where they were, or from the start
   of the new part after **Done**.
-- **Trim and crop** is the page that Share to Instagram has too (`TrimAndCrop.tsx`), without the sound and without the
-  limit of a minute. A clip that isn't upright starts with **Show the whole clip** on, until they pick a crop. What they
-  pick is saved with the private video, which itself stays whole, and Post and Share to Instagram start from it. The
-  player then shows only that part. A phone that can't crop shows all of it, and leaves the saved crop as it is.
+- **That page** is the one that Share to Instagram has too (`TrimAndCrop.tsx`), without the sound and without the limit
+  of a minute. Under the video is [one row](../operations/hosted-beta.md#the-row-under-the-video), and fingers on the
+  video do the crop. A clip that isn't upright starts with all of it in sight, until they double-tap or spread two
+  fingers to fill the frame. What they pick is saved with the private video, which itself stays whole, and Post and
+  Share to Instagram start from it. The player then shows only that part.
 - **An edit is never lost, and never lands on another video.** Another screen on top, such as one from a notification,
   leaves the editor as it was, with the video still. When they changed the video in their photos after it was opened
   here, **Done** says so and saves nothing. Going back opens the video as it is now.
-- **⋯** has Edit, **Mark as send** or **Mark as attempt**, **Share to Instagram**, **All your videos** and Delete, with
+- **⋯** has Trim and crop, **Mark as send** or **Mark as attempt**, **Share to Instagram**, **All your videos** and Delete, with
   the same question as in Your videos. The video plays on while they mark it. **Share to Instagram** is there for
-  attempts and sends, also for who can't post, and not in a build that can't draw on a video. A posted video has no Edit.
+  attempts and sends, also for who can't post, and not in a build that can't draw on a video. A posted video has no Trim and crop.
   When the log also has an attempt that is [on no page](#your-own-logs), its ⋯ has **All your videos** too.
 - **Post and Share to Instagram** open the same screens as from Your videos. When one of them can't open the video, every
   tap says why, also in the same words as the last one.

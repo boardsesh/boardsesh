@@ -717,7 +717,6 @@
   "attemptPage": {
     "notPosted": "Not posted",
     "onlyYou": "Only you can see this",
-    "edit": "Edit",
     "all": "All your videos",
     "end": "That was the last one",
     "noneNext": "No videos in the next part of your logbook",
@@ -1131,6 +1130,9 @@
     "title": "Crop",
     "hint": "Drag to move, pinch to zoom",
     "hintMove": "Drag to move",
+    "hintWhole": "Double-tap to fill the frame",
+    "across": "{{percent}}% from the left",
+    "down": "{{percent}}% from the top",
     "closer": "Zoom in",
     "wider": "Zoom out"
   }

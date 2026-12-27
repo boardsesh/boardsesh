@@ -20,7 +20,6 @@ import { sameLinkedSource } from '../../lib/attempts/link-version';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
-import { cropTools } from '../../lib/video-edit/exporter';
 import { useRailLayout } from '../../lib/video-rail';
 import { usePartyProfile } from '../../providers/party-profile-provider';
 import { useAttemptPicture } from '../attempts/use-attempt-picture';
@@ -183,8 +182,7 @@ export const PagedAttempt = memo(function PagedAttempt({
   // The editor has a player of its own. It gets one once this page and the next have let go of theirs.
   const editor = useOneAfterAnother(isEditing && told.kind === 'open' ? 'editor' : null, isAlone);
 
-  const [tools] = useState(cropTools);
-  const crop = useMemo(() => savedCrop(attempt, tools), [attempt, tools]);
+  const crop = useMemo(() => savedCrop(attempt), [attempt]);
   const picture = useAttemptPicture(archive, attempt, false).source;
   const still = useMemo(() => picture && { source: picture, cachePolicy: 'none' as const }, [picture]);
   const { boardName, climbUuid, layoutId, angle, isMirror } = attempt;

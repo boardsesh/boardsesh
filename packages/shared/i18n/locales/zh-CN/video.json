@@ -717,7 +717,6 @@
   "attemptPage": {
     "notPosted": "未发布",
     "onlyYou": "只有你能看到",
-    "edit": "编辑",
     "all": "你的全部视频",
     "end": "已经是最后一个了",
     "noneNext": "你的攀爬记录接下来的部分没有视频",
@@ -1131,6 +1130,9 @@
     "title": "画面裁切",
     "hint": "拖动移动画面，双指缩放",
     "hintMove": "拖动移动画面",
+    "hintWhole": "双击填满画面",
+    "across": "距左侧 {{percent}}%",
+    "down": "距顶部 {{percent}}%",
     "closer": "放大",
     "wider": "缩小"
   }

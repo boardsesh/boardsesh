@@ -14,7 +14,6 @@ import {
 import { cropPatch, savedCrop, trimPatch } from '../../lib/attempts/clip-edit';
 import type { Attempt, AttemptEdit } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
-import { cropTools } from '../../lib/video-edit/exporter';
 import { PlainVideo } from '../video-compare/PlainVideo';
 import { aspectOf } from '../video-compare/stage-layout';
 import type { EditPlayback } from '../video-post/edit-playback';
@@ -42,9 +41,8 @@ export function AttemptEditor({ attempt, uri, archive, onClose, onSaved }: Attem
   const { t } = useTranslation('video');
   const { durationMs: clipMs } = attempt;
   const aspect = aspectOf(attempt);
-  const [tools] = useState(cropTools);
   const [opened] = useState<VideoEdit>(() => {
-    const crop = savedCrop(attempt, tools);
+    const crop = savedCrop(attempt);
     const trim = { startMs: attempt.startMs, endMs: attempt.endMs };
     return { ...defaultEdit(clipMs), trim, ...(crop && { layout: crop }) };
   });
@@ -109,7 +107,6 @@ export function AttemptEditor({ attempt, uri, archive, onClose, onSaved }: Attem
     ),
     [player, isReady, clipMs, aspect],
   );
-  const mayCrop = canCrop(attempt, tools);
   return (
     <TrimAndCrop
       clipMs={clipMs}
@@ -118,10 +115,9 @@ export function AttemptEditor({ attempt, uri, archive, onClose, onSaved }: Attem
       editor={editor}
       playback={playback}
       first={layoutOf(opened, aspect)}
-      mostZoom={mostZoomOf(attempt, tools)}
-      canCrop={mayCrop}
-      hasBars={mayCrop && !isFullScreenPortrait(attempt)}
-      hasSound={false}
+      mostZoom={mostZoomOf(attempt)}
+      canCrop={canCrop(attempt)}
+      hasBars={!isFullScreenPortrait(attempt)}
       isSaving={isSaving}
       problem={problem}
       video={<PlainVideo player={player} />}

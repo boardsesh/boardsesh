@@ -53,7 +53,7 @@ vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => void 
 vi.mock('../../../lib/video-edit/exporter', () => ({
   canDrawOnVideo: () => true,
   canOpenVideo: () => true,
-  cropTools: () => ({ canCrop: true, canZoom: true }),
+  cropTools: () => ({ canCrop: true }),
 }));
 vi.mock('../../../lib/video-edit/draw-clip', () => ({
   drawClip: (request: DrawClipRequest) => {
@@ -358,6 +358,7 @@ describe('Trim and crop', () => {
     await open();
     await trim();
     fireEvent.click(screen.getByRole('switch', { name: 'Sound' }));
+    await tap('double tap: post-end');
     await tap('End, 0.1 seconds earlier');
     await tap('Done further left');
     expect(isTrimming()).toBe(false);
@@ -369,6 +370,7 @@ describe('Trim and crop', () => {
     await open();
     expect(hasButton('Undo')).toBe(false);
     await trim();
+    await tap('double tap: post-end');
     await tap('End, 0.1 seconds earlier');
     await tap('Done');
     await tap('Undo');
@@ -416,6 +418,7 @@ describe('Trim and crop', () => {
   it('is kept for the next time once Instagram has it, and only what changed', async () => {
     await open();
     await trim();
+    await tap('double tap: post-end');
     await tap('End, 0.1 seconds earlier');
     await tap('Done');
     expect(kept).not.toHaveBeenCalled();

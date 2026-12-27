@@ -24,7 +24,7 @@ import { has, hasRead, openPlayer, starts, startLibrary } from './attempt-harnes
 import { alive, settled } from './watching';
 
 const edit = async () => {
-  const rail = within(screen.getByTestId('page 0')).getAllByRole('button', { name: 'Edit' }).at(-1);
+  const rail = within(screen.getByTestId('page 0')).getAllByRole('button', { name: 'Trim and crop' }).at(-1);
   fireEvent.click(rail ?? document.body);
   await settled();
   await settled();

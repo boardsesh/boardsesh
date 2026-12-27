@@ -20,7 +20,7 @@ const ALL: VideoLayout = { fit: 'fit', focusX: 0.5, focusY: 0.5 };
 const SIDEWAYS = { width: 1920, height: 1080 };
 
 const edit = async () => {
-  fireEvent.click(screen.getAllByRole('button', { name: 'Edit' }).at(-1) ?? document.body);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Trim and crop' }).at(-1) ?? document.body);
   await settled();
   await settled();
 };
@@ -67,13 +67,8 @@ describe('what is saved', () => {
     expect(library.updated).toStrictEqual([['one', { crop: undefined }]]);
   });
 
-  it('is nothing when nothing changed, whatever this build can do with the crop there is', async () => {
+  it('is nothing when nothing changed, also when the crop there is goes closer than the cutter does', async () => {
     await opens(has('one', { ...SIDEWAYS, crop: { focusX: 0.2, focusY: 0.5, zoom: 1.5 } }));
-    await save();
-    cleanup();
-    library.canCrop = false;
-    await opens(has('two', { ...SIDEWAYS, crop: { focusX: 0.2, focusY: 0.5, zoom: 1.5 } }));
-    expect(editor()?.dataset).toMatchObject({ fit: 'fit', bars: 'false' });
     await save();
     expect([library.updated, editor()]).toEqual([[], null]);
   });
@@ -129,7 +124,7 @@ describe('a video that they edit in their photos meanwhile', () => {
     expect([editor(), releases('one')]).toEqual([null, [1, 0]]);
   });
 
-  it('nor when they changed it before they tapped Edit', async () => {
+  it('nor when they changed it before they opened the editor', async () => {
     const view = await openPlayer([linked(false)]);
     await starts('one');
     linked(true);
