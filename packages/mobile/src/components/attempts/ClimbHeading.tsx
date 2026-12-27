@@ -23,6 +23,8 @@ export type ClimbHeadingProps = {
 type ViewProps = Pick<ClimbHeadingProps, 'detail' | 'note' | 'isLarge'> & {
   name: string;
   grade?: { label: string; color: string } | null;
+  /** It is still being read, so its place is kept and a long name doesn't wrap later. */
+  isGradePending?: boolean;
   picture: ReactNode;
   /** After the name: that it is a benchmark, or that somebody has a video on it. */
   marks?: ReactNode;
@@ -31,7 +33,16 @@ type ViewProps = Pick<ClimbHeadingProps, 'detail' | 'note' | 'isLarge'> & {
 const picture = { width: 44, height: 56 };
 
 /** A climb named the way the climb lists do: its board, its name and the whole grade. */
-export function ClimbHeadingView({ name, grade, detail, note, isLarge, picture: art, marks }: ViewProps) {
+export function ClimbHeadingView({
+  name,
+  grade,
+  isGradePending,
+  detail,
+  note,
+  isLarge,
+  picture: art,
+  marks,
+}: ViewProps) {
   return (
     <View style={styles.row}>
       <View style={styles.picture} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -48,6 +59,7 @@ export function ClimbHeadingView({ name, grade, detail, note, isLarge, picture: 
               {grade.label}
             </Text>
           ) : null}
+          {isGradePending ? <View style={styles.gradeToCome} /> : null}
         </View>
         <Text variant="footnote" color={colors.secondaryLabel}>
           {detail}
@@ -83,7 +95,7 @@ export function ClimbPicture({ climb, board, isMirror }: ClimbPictureProps) {
 
 export const ClimbHeading = memo(function ClimbHeading({ project, detail, note, isLarge }: ClimbHeadingProps) {
   const { t: session } = useTranslation('session');
-  const { climb, config } = useProjectClimb(project);
+  const { climb, config, isLoading } = useProjectClimb(project);
   const { resolveGrade } = useDisplayGrade();
   const boardName = toBoardName(project.boardName);
   const grade = climb && boardName ? resolveGrade(climb, boardName) : null;
@@ -91,6 +103,7 @@ export const ClimbHeading = memo(function ClimbHeading({ project, detail, note, 
     <ClimbHeadingView
       name={project.climbName || climb?.name || session('detail.unknownClimb')}
       grade={grade?.label ? grade : null}
+      isGradePending={isLoading}
       detail={detail}
       note={note}
       isLarge={isLarge}
@@ -116,4 +129,5 @@ const styles = StyleSheet.create({
   name: { flexShrink: 1 },
   // A grade is never cut: the name gives way.
   grade: { flexShrink: 0 },
+  gradeToCome: { width: 36, flexShrink: 0 },
 });

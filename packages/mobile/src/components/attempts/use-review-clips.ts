@@ -19,12 +19,14 @@ export function useReviewClips({ archive, mode, session }: ReviewIntent, focused
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [cancelled, setCancelled] = useState(false);
+  const job = useImportJob(archive);
+  /** From the tap on Import until the picker is done and its videos are in `clips`. */
+  const [isOpening, setIsOpening] = useState(mode === 'add' && !isImporting(job));
   /** What was here before this visit opened the picker. */
   const [before, setBefore] = useState(none);
   const lock = useRef(false);
   const mounted = useRef(false);
   const started = useRef(false);
-  const job = useImportJob(archive);
   const revision = useArchiveRevision();
   const gate = useImportGate();
   const { pass } = gate;
@@ -81,6 +83,9 @@ export function useReviewClips({ archive, mode, session }: ReviewIntent, focused
   const bringIn = useCallback(
     async (opening: boolean) => {
       setError(undefined);
+      if (opening) {
+        setIsOpening(true);
+      }
       try {
         const here = await load();
         if (!here) {
@@ -91,18 +96,25 @@ export function useReviewClips({ archive, mode, session }: ReviewIntent, focused
         }
         // Android can hold the picker back until an earlier one is done. By then the climber may be elsewhere.
         const way = await pass();
-        const pick = async (wanted: () => boolean) => way && openIntake({ archive, way, ask, wanted, isHere: active });
+        const pick = async (wanted: () => boolean, onPicked: (count: number) => void) =>
+          way && openIntake({ archive, way, ask, wanted, isHere: active, onPicked });
         const outcome = way ? await startImport(archive, pick, session?.id) : 'dismissed';
         if (outcome === 'dismissed' && opening && active()) {
           // Backing out of the picker returns to where it was opened, not to last week's videos.
           setCancelled(true);
+          return;
         }
+        // First the videos, so nothing in between says that there are none.
+        await load().catch(() => null);
       } catch (failure) {
         if (active()) {
           setLoaded(true);
           const words = hadNoPicker(failure) ? t('bulk.arriving.noPicker') : t('attempts.importFailed');
           setError((await hadNoRoom(failure)) ? t('linked.room') : words);
         }
+      }
+      if (active()) {
+        setIsOpening(false);
       }
     },
     [active, archive, ask, load, pass, session, t],
@@ -151,6 +163,7 @@ export function useReviewClips({ archive, mode, session }: ReviewIntent, focused
     loaded,
     before,
     cancelled,
+    isOpening,
     job,
     busy,
     error,

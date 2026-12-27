@@ -1,10 +1,16 @@
 import { useTranslation } from 'react-i18next';
+import { STORY_CLIMBS } from '../../dev/fixtures/climbs';
 import { climbLog } from '../../dev/fixtures/climb-logs';
 import { CREW_BOARD, HOME_WALL, NAMED_BOARD } from '../../dev/fixtures/videos';
 import { NarrowPhone } from '../../dev/stories/NarrowPhone';
 import { NEW_LOG_PLACE, PostScene, type PostSceneProps } from '../../dev/stories/PostScene';
 import type { ComponentStory, StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { AlwaysDark } from '../../providers/theme-provider';
+import { ActivityIndicator } from '../ActivityIndicator';
+import { storyColors } from '../story-player/story-palette';
+import type { SeveralDraft } from './open-post-video';
+import { PostPage } from './PostPage';
+import { severalBar } from './several-bar';
 
 // Post, for one send and for several. A spray wall photo stands in for the footage.
 
@@ -32,6 +38,24 @@ const post = (name: string, props: PostSceneProps = {}, isNarrow = false): Compo
       )}
     </AlwaysDark>
   ),
+});
+
+/** The page before the first send is read. */
+function Coming({ several }: { several: SeveralDraft['several'] }) {
+  const { t } = useTranslation('video');
+  const { t: common } = useTranslation('common');
+  return (
+    <AlwaysDark>
+      <PostPage bar={severalBar({ several, post: t('post.post'), onClose: () => {} })}>
+        <ActivityIndicator accessibilityLabel={common('actions.loading')} color={storyColors.secondaryLabel} />
+      </PostPage>
+    </AlwaysDark>
+  );
+}
+const coming = (name: string, several: object): ComponentStory => ({
+  name,
+  layout: 'fullscreen',
+  render: () => <Coming several={several as SeveralDraft['several']} />,
 });
 
 const stories: StoryModule = {
@@ -69,6 +93,11 @@ const stories: StoryModule = {
     onlyMe: post('A log only they see', { who: 'post.onlyYou' }),
     several: post('Several sends: the first of three', { index: 1 }),
     last: post('Several sends: the last of three', { index: 3 }),
+    severalComing: coming('Several sends: the first is still loading', {
+      ids: ['one', 'two', 'three'],
+      climbName: STORY_CLIMBS[0].name,
+    }),
+    sessionComing: coming('A session: its sends are still loading', { session: 'session' }),
     long: post('A video of 1:30', { clipMs: 90_000 }),
     longSend: post('A saved send of 74 seconds', { clipMs: 120_000, saved: { startMs: 24_000, endMs: 98_000 } }),
     cropping: post('Cropping the video', { making: { percent: 43, isCropping: true } }),

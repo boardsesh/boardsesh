@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { useIsFocused } from 'expo-router';
 import { getDatabaseHandle } from '../../db';
@@ -25,10 +25,11 @@ export type SavedReview = {
   book: SendBook;
 };
 type Props = {
-  bar?: ReactNode;
   onBack?: () => void;
   archive: Archive;
   saved: SavedReview;
+  /** How many videos of the review still wait for a climb or a label. */
+  left?: number;
   session?: ReviewSession;
   onLogged: (send: LoggedSend) => void;
 };
@@ -38,7 +39,7 @@ const NO_CLIPS: readonly Attempt[] = [];
 const backingUp: readonly (string | undefined)[] = ['active', 'current', 'pending'];
 
 /** What came of the save: every climb leads to its videos, and a send nobody logged can still be logged. */
-export function ReviewSaved({ archive, saved, session, onLogged, bar, onBack }: Props) {
+export function ReviewSaved({ archive, saved, left = 0, session, onLogged, onBack }: Props) {
   const { ids, covers, linked: linkedCount, undated, book } = saved;
   const clips = useSavedClips(archive, ids) ?? NO_CLIPS;
   const [logged, setLogged] = useState<ReadonlySet<string>>(new Set());
@@ -96,11 +97,11 @@ export function ReviewSaved({ archive, saved, session, onLogged, bar, onBack }: 
 
   return (
     <>
-      {bar}
       <ReviewSavedView
         postAction={<PostSaved archive={archive} clips={clips} />}
         archive={archive}
         count={ids.length}
+        left={left}
         linked={linkedCount}
         covers={covers}
         piles={piles}

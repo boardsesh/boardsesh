@@ -3,8 +3,4 @@ import type { Archive } from '../../lib/attempts/use-archive';
 import { openPostSends } from '../video-post/open-post-video';
 
 /** What Post does with the selected sends. Nothing is uploaded before they say so on the Post screen. */
-export const postSelectedSends = (archive: Archive, sends: readonly Attempt[]) =>
-  openPostSends(
-    archive,
-    sends.map(({ id }) => id),
-  );
+export const postSelectedSends = (archive: Archive, sends: readonly Attempt[]) => openPostSends(archive, sends);

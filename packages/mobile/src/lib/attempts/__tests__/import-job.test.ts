@@ -372,6 +372,24 @@ describe('stopping', () => {
     expect(intake.load).not.toHaveBeenCalled();
   });
 
+  it('says how many were picked before the first of them is here', async () => {
+    const { intake } = camera(2);
+    let answer = () => {};
+    let count = (_: number) => {};
+    const started = startImport(library(), (_wanted, onPicked) => {
+      count = onPicked;
+      return new Promise((resolve) => (answer = () => resolve(intake)));
+    });
+    expect(importJob()).toMatchObject({ phase: 'choosing', total: 0 });
+    count(2);
+    expect(importJob()).toMatchObject({ phase: 'choosing', total: 2 });
+    stopImport();
+    count(3);
+    expect(importJob()).toBeNull();
+    answer();
+    expect(await started).toBe('dismissed');
+  });
+
   it('never runs two imports, and passes on a picker that could not open', async () => {
     const archive = library();
     await startImport(archive, async () => camera(1).intake);

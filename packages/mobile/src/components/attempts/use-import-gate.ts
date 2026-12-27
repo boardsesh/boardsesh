@@ -7,18 +7,15 @@ import type { ImportWay } from './import-way';
 
 const introKey = 'boardsesh_video_links_intro';
 
-/**
- * - `intro`: before the first import, what happens to their videos. The phone's own question comes after it.
- * - `limited`: the phone only shows us the videos they chose, so new ones need choosing there too.
- */
-type Step = { screen: 'intro' | 'limited'; access: LibraryAccess };
+/** Before the first import: what happens to their videos. The phone's own question comes after it. */
+type Step = { access: LibraryAccess };
 
-function wayFor(access: LibraryAccess): ImportWay | 'limited' {
-  if (access === 'limited') {
-    return 'limited';
-  }
-  return access === 'all' ? { kind: 'link' } : { kind: 'copy', reason: 'access' };
-}
+/**
+ * With access to some videos the picker still shows them all. One we may not open is asked about once it is
+ * chosen, so nobody passes a page about it first.
+ */
+const wayFor = (access: LibraryAccess): ImportWay =>
+  access === 'all' || access === 'limited' ? { kind: 'link' } : { kind: 'copy', reason: 'access' };
 
 /** Between the tap on Import videos and the picker. On Android there is nothing to ask, so nothing shows. */
 export function useImportGate() {
@@ -42,20 +39,19 @@ export function useImportGate() {
       return { kind: 'link' };
     }
     const access = await videoLibrary.access();
-    const way = wayFor(access);
     const hasSeen = await getPreference<boolean>(introKey).catch(() => null);
-    const isKnown = hasSeen === true && access !== 'unasked';
-    if (isKnown && way !== 'limited') {
-      return way;
+    // Also once more when the phone is going to ask again, after a reinstall or a reset.
+    if (hasSeen === true && access !== 'unasked') {
+      return wayFor(access);
     }
     waiting.current?.(null);
     return new Promise((resolve) => {
       waiting.current = resolve;
-      setStep({ screen: isKnown ? 'limited' : 'intro', access });
+      setStep({ access });
     });
   }, [isOn]);
 
-  /** They read the intro. */
+  /** They read the intro. Closing it instead leaves it for the next time. */
   const start = useCallback(async () => {
     if (!videoLibrary) {
       return;
@@ -66,31 +62,13 @@ export function useImportGate() {
       ({ access, chosen } = await videoLibrary.ask({ readChosen: true }));
     }
     await setPreference(introKey, true).catch(() => {});
-    const way = wayFor(access);
-    if (chosen.length) {
-      return answer({ kind: 'chosen', videos: chosen });
-    }
-    if (way !== 'limited') {
-      return answer(way);
-    }
-    if (waiting.current) {
-      setStep({ screen: 'limited', access });
-    }
+    answer(chosen.length ? { kind: 'chosen', videos: chosen } : wayFor(access));
   }, [answer]);
 
   return {
     step,
     pass,
     start,
-    /** Videos they just gave us access to come in without picking them once more. False when there are none. */
-    chooseNew: useCallback(async () => {
-      const chosen = videoLibrary ? (await videoLibrary.extend()).chosen : [];
-      if (chosen.length) {
-        answer({ kind: 'chosen', videos: chosen });
-      }
-      return chosen.length > 0;
-    }, [answer]),
-    pick: useCallback(() => answer({ kind: 'link' }), [answer]),
     leave: useCallback(() => answer(null), [answer]),
   };
 }

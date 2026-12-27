@@ -98,6 +98,19 @@ describe('the picker that answers before it copies', () => {
     expect(shared.stop).toHaveBeenCalled();
   });
 
+  it('counts the videos as soon as the picker closes, before it links or copies any', async () => {
+    const onPicked = vi.fn();
+    links.add.mockResolvedValue([]);
+    const start = (way: ImportWay) => open({ archive: { key: 'me', links } as never, way, ask, wanted, onPicked });
+    await start({ kind: 'copy' });
+    expect(onPicked).toHaveBeenCalledExactlyOnceWith(2);
+    await start({ kind: 'chosen', videos: [{ link: 'ph://one' }] as never });
+    expect(onPicked).toHaveBeenLastCalledWith(1);
+    native.pick.mockResolvedValue(null);
+    await start({ kind: 'copy' });
+    expect(onPicked).toHaveBeenCalledTimes(2);
+  });
+
   it('prepares two at once on an iPhone and one on Android', async () => {
     expect((await openIntake('me', wanted))?.parallel).toBe(2);
     phone.OS = 'android';
@@ -224,7 +237,7 @@ describe('videos that stay in their photos', () => {
     links.take.mockResolvedValue([{ index: 0, reason: 'access' }]);
     ask.mockResolvedValue('leave');
     expect((await openIntake('me', wanted, link))?.items).toEqual([]);
-    expect(ask).toHaveBeenCalledExactlyOnceWith({ about: 'access', count: 1 });
+    expect(ask).toHaveBeenCalledExactlyOnceWith({ about: 'access', count: 1, bytes: 5 });
     // They gave us everything, so there is nothing to ask and only a copy is left.
     library.access.mockResolvedValue('all');
     expect(await openIntake('me', wanted, link)).toMatchObject({ items: [{ bytes: 5 }], copyReason: 'unsupported' });

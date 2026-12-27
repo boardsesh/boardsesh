@@ -1,6 +1,6 @@
-import { useEffect, type ReactNode } from 'react';
+import { Fragment, useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, ScrollView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { announceQueued } from '../../lib/announce-queued';
 import { AlwaysDark } from '../../providers/theme-provider';
@@ -15,10 +15,11 @@ type Props = {
   doing: string;
   title: string;
   lines: readonly string[];
+  /** After the first line, which it shows. */
+  preview?: ReactNode;
   busy: boolean;
   notice?: string | null;
-  /** Without it there is something to choose in `children`. */
-  onContinue?: () => void;
+  onContinue: () => void;
   onClose: () => void;
   testID?: string;
   children?: ReactNode;
@@ -29,6 +30,7 @@ export function PhotosIntro({
   doing,
   title,
   lines,
+  preview,
   busy,
   notice = null,
   onContinue,
@@ -38,6 +40,7 @@ export function PhotosIntro({
 }: Props) {
   const { t } = useTranslation('video');
   const { top, bottom } = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
   // Only an iPhone gets here, and that reads no live region.
   useEffect(() => AccessibilityInfo.announceForAccessibility(title), [title]);
   useEffect(() => {
@@ -50,18 +53,17 @@ export function PhotosIntro({
       <View style={[styles.stage, { paddingTop: top }]}>
         <ReadableColumn style={styles.fill}>
           <SheetTopBar
-            title={doing}
+            // Beside Continue, large text leaves room for one short word.
+            title={fontScale > 1.3 ? t('bulk.title') : doing}
             leading={{ kind: 'close', onPress: onClose, disabled: busy }}
-            trailing={
-              onContinue && {
-                label: t('linked.continue'),
-                kind: 'forward',
-                prominent: true,
-                onPress: onContinue,
-                disabled: busy,
-                testID,
-              }
-            }
+            trailing={{
+              label: t('linked.continue'),
+              kind: 'forward',
+              prominent: true,
+              onPress: onContinue,
+              loading: busy,
+              testID,
+            }}
           />
           <ScrollView
             contentContainerStyle={[styles.content, { paddingBottom: bottom + spacing[4] }]}
@@ -70,10 +72,13 @@ export function PhotosIntro({
             <Text variant="title1" emphasized accessibilityRole="header" color={colors.label}>
               {title}
             </Text>
-            {lines.map((line) => (
-              <Text key={line} variant="body" color={colors.secondaryLabel}>
-                {line}
-              </Text>
+            {lines.map((line, index) => (
+              <Fragment key={line}>
+                <Text variant="body" color={colors.secondaryLabel}>
+                  {line}
+                </Text>
+                {index === 0 ? preview : null}
+              </Fragment>
             ))}
             {notice ? (
               <Text variant="body" color={colors.label} accessibilityRole="alert">
