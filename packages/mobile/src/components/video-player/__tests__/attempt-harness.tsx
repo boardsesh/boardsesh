@@ -58,8 +58,8 @@ vi.mock('../../video-post/send-draft', () => ({
 }));
 // The real editor, all but the page that is drawn from it.
 vi.mock('../../video-post/TrimAndCrop', () => ({
-  TrimAndCrop: ({ editor, first, hasBars, problem, onCancel, onDone }: TrimAndCropProps) => (
-    <div data-testid="editor" data-fit={first.fit} data-bars={hasBars}>
+  TrimAndCrop: ({ editor, first, mostZoom, hasBars, problem, onCancel, onDone }: TrimAndCropProps) => (
+    <div data-testid="editor" data-fit={first.fit} data-bars={hasBars} data-most-zoom={mostZoom}>
       {`${editor.edit.trim.startMs} to ${editor.edit.trim.endMs}`}
       {problem ? <p role="alert">{problem}</p> : null}
       <button onClick={onCancel}>Back to the player</button>

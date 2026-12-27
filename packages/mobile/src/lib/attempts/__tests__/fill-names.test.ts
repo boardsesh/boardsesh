@@ -20,7 +20,7 @@ vi.mock('../../graphql/client', () => ({ getHttpClient: () => ({ request: phone.
 
 import type { Archive } from '../archive';
 import { parseRow, storedClip } from '../catalog';
-import { notifyArchive } from '../changes';
+import { notifyArchive, subscribeArchive } from '../changes';
 import { fillNames } from '../fill-names';
 import { fixture, project } from './fixtures';
 import { files, phone as openPhone } from './linked-archive';
@@ -109,6 +109,48 @@ describe('videos whose climb has no name', () => {
     start(archive);
     await wait();
     expect(await Promise.all(saved.map(({ id }) => nameOf(id)))).toEqual(['The ridge', 'The ridge', 'The ridge']);
+    expect([phone.names.mock.calls.length, phone.request.mock.calls.length]).toEqual([0, 0]);
+  });
+
+  it('never take the name of a climb on another board', async () => {
+    const { db, archive, saved, nameOf } = await archiveWith(
+      { climbUuid: 'twin' },
+      { climbUuid: 'twin', boardName: 'tension', climbName: 'Not this one' },
+    );
+    start(archive);
+    await wait();
+    expect(await nameOf(saved[0].id)).toBe('');
+    expect(db.prepare('SELECT * FROM climb_names').all()).toEqual([]);
+    // It is still without a name, so the next one is asked.
+    expect(phone.names.mock.calls[0]?.[2]).toEqual([
+      expect.objectContaining({ boardName: 'kilter', climbUuid: 'twin' }),
+    ]);
+  });
+
+  it('tell every open list once a name is there, and nobody when none was found', async () => {
+    const heard = vi.fn();
+    stops.push(subscribeArchive(heard));
+    const { archive } = await archiveWith({ climbUuid: 'downloaded' });
+    start(archive);
+    await wait();
+    expect(heard).not.toHaveBeenCalled();
+    phone.names.mockResolvedValue([{ boardName: 'kilter', climbUuid: 'downloaded', name: 'Left hand first' }]);
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await wait();
+    expect(heard).toHaveBeenCalledOnce();
+  });
+
+  it('are not asked about again once their climb has a name beside them', async () => {
+    const { db, archive } = await archiveWith({ sessionId: 'evening', layoutId: 1 });
+    const { id, durationMs, width, height, bytes } = fixture();
+    db.prepare(
+      `INSERT INTO review(id,filmedMs,addedAt,durationMs,width,height,bytes,outcome,project,state)
+       VALUES(?,1000,2000,?,?,?,?,'send',?,'ready')`,
+    ).run(id, durationMs, width, height, bytes, JSON.stringify({ ...project, climbName: '' }));
+    db.prepare("INSERT INTO climb_names VALUES('kilter','climb','The ridge')").run();
+    start(archive);
+    await wait();
     expect([phone.names.mock.calls.length, phone.request.mock.calls.length]).toEqual([0, 0]);
   });
 

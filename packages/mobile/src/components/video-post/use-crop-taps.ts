@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { Gesture } from 'react-native-gesture-handler';
+import { MOVED } from '../video-player/use-page-gestures';
 
 /** Two taps with no more than this between them are one double tap, as in the player. */
 const DOUBLE_TAP_MS = 350;
@@ -14,6 +15,8 @@ export function useCropTaps(onTap: () => void, onTapAgain: (() => void) | null) 
     () =>
       Gesture.Tap()
         .runOnJS(true)
+        // An iPhone sets no limit by itself, and takes a quick swipe for a tap.
+        .maxDistance(MOVED)
         .onEnd(() => {
           onTap();
           const now = Date.now();

@@ -6,8 +6,12 @@ import { describe, expect, it, vi } from 'vitest';
 const platform = vi.hoisted(() => ({ OS: 'android' }));
 vi.mock('react-native', () => ({ Platform: platform }));
 
-const { ACTIVATE_ACCESSIBILITY_ACTIONS, rowAccessibilityActionsWith, swipeActionsMissingFrom } =
-  await import('../row-accessibility-actions');
+const {
+  ACTIVATE_ACCESSIBILITY_ACTIONS,
+  ADJUST_ACCESSIBILITY_ACTIONS,
+  rowAccessibilityActionsWith,
+  swipeActionsMissingFrom,
+} = await import('../row-accessibility-actions');
 
 describe('rowAccessibilityActionsWith', () => {
   it('prepends activate to a single nested action', () => {
@@ -35,6 +39,22 @@ describe('rowAccessibilityActionsWith', () => {
 
   it('exposes the shared activate-only list for rows with no nested button', () => {
     expect(ACTIVATE_ACCESSIBILITY_ACTIONS).toEqual([{ name: 'activate' }]);
+  });
+});
+
+describe('ADJUST_ACCESSIBILITY_ACTIONS', () => {
+  it('publishes both steps on Android', () => {
+    expect(ADJUST_ACCESSIBILITY_ACTIONS).toEqual([{ name: 'increment' }, { name: 'decrement' }]);
+  });
+
+  it('publishes none of the unlabelled actions on iOS, which would read out their names', async () => {
+    vi.resetModules();
+    platform.OS = 'ios';
+    const onIos = await import('../row-accessibility-actions');
+    platform.OS = 'android';
+    expect(onIos.ADJUST_ACCESSIBILITY_ACTIONS).toEqual([]);
+    expect(onIos.ACTIVATE_ACCESSIBILITY_ACTIONS).toBeUndefined();
+    expect(onIos.rowAccessibilityActionsWith()).toEqual([]);
   });
 });
 

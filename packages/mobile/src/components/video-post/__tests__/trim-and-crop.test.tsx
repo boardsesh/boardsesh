@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { hasButton, inBar, phone, tap } from '../../video-editor/__tests__/editor-harness';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../../dev/stories/use-story-photos', () => {
@@ -27,6 +27,7 @@ import { buildStoryRegistry } from '../../../dev/stories/registry-core';
 import { TrimAndCrop } from '../TrimAndCrop';
 import stories from '../TrimAndCrop.stories';
 import { useVideoEdit } from '../use-video-edit';
+import { fingersOn } from './fake-gestures';
 
 type SwitchProps = { label: string; value: boolean; onValueChange: (next: boolean) => void };
 
@@ -38,8 +39,8 @@ const whole = () => screen.getByRole('switch', { name: 'Show the whole clip' });
 const fill = () => fireEvent.click(screen.getByRole('button', { name: 'Zoom in: crop-picture' }));
 const steps = () => screen.queryAllByRole('button', { name: /0\.1 seconds/ }).length;
 
-type PageProps = { isSaving?: boolean; isForInstagram?: boolean };
-function Page({ isSaving = false, isForInstagram = false }: PageProps) {
+type PageProps = { isSaving?: boolean; isForInstagram?: boolean; first?: VideoLayout };
+function Page({ isSaving = false, isForInstagram = false, first = ALL_OF_IT }: PageProps) {
   const editor = useVideoEdit(CLIP_MS, () => {}, undefined, defaultEdit(CLIP_MS), CLIP_MS);
   const playhead = { value: 0 } as never;
   const playback = { isPlaying: false, canPlay: true, playhead, toggle: () => {}, look: () => {}, showCard: () => {} };
@@ -50,7 +51,7 @@ function Page({ isSaving = false, isForInstagram = false }: PageProps) {
       aspect={16 / 9}
       editor={editor}
       playback={playback}
-      first={ALL_OF_IT}
+      first={first}
       mostZoom={1}
       canCrop
       hasBars
@@ -120,6 +121,19 @@ describe('the small steps', () => {
     fireEvent.click(screen.getByRole('button', { name: 'double tap: post-start' }));
     expect(steps()).toBe(2);
     fill();
+    expect(steps()).toBe(0);
+  });
+
+  it('go away when they drag the picture', () => {
+    render(<Page first={{ ...ALL_OF_IT, fit: 'fill' }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'double tap: post-start' }));
+    expect(steps()).toBe(2);
+    act(() => {
+      const { pan } = fingersOn('crop-picture');
+      pan.onBegin({});
+      pan.onUpdate({ translationX: 40, translationY: 0 });
+      pan.onEnd({});
+    });
     expect(steps()).toBe(0);
   });
 });

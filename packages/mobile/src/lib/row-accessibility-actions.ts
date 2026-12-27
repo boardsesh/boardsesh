@@ -26,6 +26,12 @@ const ACTIVATE_ACTIONS: readonly AccessibilityActionInfo[] =
 // so the identity is stable across rerenders.
 export const ACTIVATE_ACCESSIBILITY_ACTIONS = ACTIVATE_ACTIONS.length > 0 ? ACTIVATE_ACTIONS : undefined;
 
+// The two steps of an `adjustable` element, Android-only for the same reason. On iOS the role alone makes
+// VoiceOver swipe up and down, and React Native reports both to onAccessibilityAction whether or not they are
+// in the list. In the list they would also be read out as custom actions called "increment" and "decrement".
+export const ADJUST_ACCESSIBILITY_ACTIONS: readonly AccessibilityActionInfo[] =
+  Platform.OS === 'android' ? ([{ name: 'increment' }, { name: 'decrement' }] as const) : [];
+
 // A row that also owns nested buttons has to publish each of them as a labelled
 // custom action of its own: UIKit treats the row's `accessible` container as a leaf
 // and VoiceOver never focuses inside it. (TalkBack does, which is why the nested

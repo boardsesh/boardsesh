@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { DESIGN_FRAME, shownDuring, type Sticker, type VideoTrim } from '@boardsesh/video-edit';
+import { ADJUST_ACCESSIBILITY_ACTIONS, rowAccessibilityActionsWith } from '../../lib/row-accessibility-actions';
 import type { GhostNudge } from '../video-compare/place-ghost';
 import type { Size } from '../video-compare/stage-layout';
 import { useNudgeNames } from '../video-compare/use-nudge-names';
@@ -92,18 +93,18 @@ export const PlacedSticker = memo(function PlacedSticker({
   );
 
   const actions = useMemo(
-    () => [
-      { name: 'activate' },
-      { name: 'increment' },
-      { name: 'decrement' },
-      ...Object.entries(nudges).map(([name, label]) => ({ name, label })),
-    ],
+    () =>
+      rowAccessibilityActionsWith(
+        ...ADJUST_ACCESSIBILITY_ACTIONS,
+        ...Object.entries(nudges).map(([name, label]) => ({ name, label })),
+      ),
     [nudges],
   );
+  const choose = useCallback(() => onChoose(id), [id, onChoose]);
   const act = useCallback(
     ({ nativeEvent: { actionName } }: AccessibilityActionEvent) => {
       if (actionName === 'activate') {
-        onChoose(id);
+        choose();
         return;
       }
       const steps: Record<string, GhostNudge> = { increment: 'bigger', decrement: 'smaller' };
@@ -112,7 +113,7 @@ export const PlacedSticker = memo(function PlacedSticker({
         AccessibilityInfo.announceForAccessibility(spokenPlace(nudged.content.place));
       }
     },
-    [id, onChoose, onNudge, spokenPlace],
+    [id, choose, onNudge, spokenPlace],
   );
   const name = nameOf(sticker);
   const value = `${shows[show]}, ${spokenPlace(place)}`;
@@ -130,6 +131,7 @@ export const PlacedSticker = memo(function PlacedSticker({
         accessibilityState={{ selected: isChosen }}
         accessibilityActions={actions}
         onAccessibilityAction={act}
+        onAccessibilityTap={choose}
         testID={`sticker-${id}`}
       >
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

@@ -13,6 +13,7 @@ import {
   type StickerPlace,
   type VideoEdit,
 } from '@boardsesh/video-edit';
+import { ACTIVATE_ACCESSIBILITY_ACTIONS } from '../../lib/row-accessibility-actions';
 import { cardCorners } from '../../theme/tokens';
 import type { GhostNudge } from '../video-compare/place-ghost';
 import { fitInside, type Rect } from '../video-compare/stage-layout';
@@ -128,8 +129,9 @@ function Stage({
             accessible
             accessibilityRole="button"
             accessibilityLabel={isPlaying ? t('compare.pause') : t('compare.play')}
-            accessibilityActions={PLAY_ACTIONS}
+            accessibilityActions={ACTIVATE_ACCESSIBILITY_ACTIONS}
             onAccessibilityAction={onPlay}
+            onAccessibilityTap={onPlay}
             testID="stage-play"
           />
           {stickers.map((sticker) => (
@@ -169,7 +171,6 @@ function Stage({
   );
 }
 
-const PLAY_ACTIONS = [{ name: 'activate' }];
 const toLaid = (stickers: ReturnType<typeof stickersOf>): readonly LaidSticker[] =>
   stickers.map(({ id, content: { place } }) => ({ id, place }));
 

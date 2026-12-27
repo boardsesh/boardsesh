@@ -349,9 +349,13 @@ describe('one of several sends that has a yes already', () => {
   const post = vi.fn<(edit: VideoEdit) => void>();
   const other = vi.fn();
   const APPROVED: VideoEdit = { ...defaultEdit(19_000), layout: { ...MIDDLE, focusX: 0.3 } };
-  async function revisit(approvedEdit: VideoEdit | null = APPROVED, edit = approvedEdit ?? defaultEdit(19_000)) {
+  async function revisit(
+    approvedEdit: VideoEdit | null = APPROVED,
+    edit = approvedEdit ?? defaultEdit(19_000),
+    name = 'Floats Your Boat',
+  ) {
     const target = {
-      climb: { boardName: 'kilter', uuid: 'abc', name: 'Floats Your Boat', angle: 40, isMirror: false },
+      climb: { boardName: 'kilter', uuid: 'abc', name, angle: 40, isMirror: false },
       difficulty: '6a/V3',
       isHidden: false,
       sticker: null,
@@ -396,6 +400,11 @@ describe('one of several sends that has a yes already', () => {
   ])('opens %s', async (_where, approved) => {
     await revisit(approved);
     expect(words().includes(HINT)).toBe(approved === null);
+  });
+
+  it('is called an unknown climb while its name is not found', async () => {
+    await revisit(APPROVED, APPROVED, '');
+    expect(screen.getByTestId('sheet-top-bar-title').textContent).toBe('Unknown Climb');
   });
 
   it('needs another yes once the crop is another one', async () => {

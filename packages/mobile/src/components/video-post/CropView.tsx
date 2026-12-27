@@ -6,6 +6,7 @@ import { PostHogMaskView } from 'posthog-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import type { VideoLayout } from '@boardsesh/video-edit';
+import { useOneTap } from '../../hooks/use-one-tap';
 import type { VideoCrop } from '../../lib/video-compare/comparison';
 import { cardCorners, spacing } from '../../theme/tokens';
 import { ReadableColumn } from '../ReadableColumn';
@@ -137,7 +138,8 @@ export function CropView({
       toggle();
     }
   }, [canPlay, toggle]);
-  const taps = useCropTaps(play, canCrop ? backOut : null);
+  const { onTap, onAccessibilityTap } = useOneTap(play);
+  const taps = useCropTaps(onTap, canCrop ? backOut : null);
   const gesture = useMemo(() => Gesture.Race(fingers, taps), [fingers, taps]);
   const actions = useCropActions({
     frame,
@@ -148,7 +150,7 @@ export function CropView({
     isWhole: showsAll,
     setWhole,
     step,
-    play: canPlay ? toggle : null,
+    play: canPlay ? onAccessibilityTap : null,
   });
 
   const whole = useSharedValue(showsAll ? 1 : 0);

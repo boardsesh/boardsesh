@@ -28,7 +28,12 @@ vi.mock('react-native', async () => {
         phone.row = props;
         phone.perform = (actionName) => props.onAccessibilityAction?.({ nativeEvent: { actionName } });
       }
-      return <Box {...props} accessibilityActions={undefined} onAccessibilityAction={undefined} />;
+      const plain = {
+        accessibilityActions: undefined,
+        onAccessibilityAction: undefined,
+        onAccessibilityTap: undefined,
+      };
+      return <Box {...props} {...plain} />;
     },
   };
 });

@@ -6,6 +6,7 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import { PostHogMaskView } from 'posthog-react-native';
 import Animated from 'react-native-reanimated';
 import { announceQueued } from '../../lib/announce-queued';
+import { rowAccessibilityActionsWith } from '../../lib/row-accessibility-actions';
 import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
 import { storyColors } from '../story-player/story-palette';
@@ -110,13 +111,14 @@ export function WatchStage({
       announceQueued(news);
     }
   }, [news, isActive]);
-  const actions = [
-    { name: 'activate', run: tap?.run },
-    { name: 'next', label: turns?.isLast ? t('pager.toEnd') : t('pager.next'), run: turns?.onNext },
-    { name: 'previous', label: t('pager.previous'), run: turns?.onPrevious },
+  const pages = [
+    { action: { name: 'next', label: turns?.isLast ? t('pager.toEnd') : t('pager.next') }, run: turns?.onNext },
+    { action: { name: 'previous', label: t('pager.previous') }, run: turns?.onPrevious },
   ].filter(({ run }) => run);
-  const act = ({ nativeEvent }: AccessibilityActionEvent) =>
-    actions.find(({ name }) => name === nativeEvent.actionName)?.run?.();
+  const turning = pages.map(({ action }) => action);
+  const actions = tap ? rowAccessibilityActionsWith(...turning) : turning;
+  const act = ({ nativeEvent: { actionName } }: AccessibilityActionEvent) =>
+    actionName === 'activate' ? tap?.run() : pages.find(({ action }) => action.name === actionName)?.run?.();
   const picture = (
     <>
       {children}
@@ -137,6 +139,7 @@ export function WatchStage({
             accessibilityHint={tap?.hint}
             accessibilityActions={actions}
             onAccessibilityAction={actions.length > 0 ? act : undefined}
+            onAccessibilityTap={tap?.run}
             testID="watch-stage"
           >
             <Animated.View style={[styles.frame, footage ? styles.cut : null, frame, frameStyle]}>

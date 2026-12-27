@@ -52,7 +52,7 @@ export function TrimTools({
   const { t } = useTranslation('video');
   const names = useControlNames();
   const { edit, move, nudge } = editor;
-  const { touched, held, hold, touch: pick } = touch;
+  const { touched, touches, held, hold, touch: pick } = touch;
   const moveHeld = useCallback<VideoEditor['move']>(
     (control, toMs, isDone) => {
       (isDone ? pick : hold)(control);
@@ -76,6 +76,11 @@ export function TrimTools({
   const length = kept === whole ? whole : t('post.length', { kept, whole });
   const stepping = held ? null : touched;
   const atMs = stepping === 'start' ? edit.trim.startMs : edit.trim.endMs;
+  // The small steps stay where their handle was touched. If they went along with it, a second tap would miss them.
+  const [placed, setPlaced] = useState({ touches, atMs });
+  if (placed.touches !== touches) {
+    setPlaced({ touches, atMs });
+  }
   return (
     <View>
       <View style={styles.row}>
@@ -111,8 +116,9 @@ export function TrimTools({
         <View style={styles.room} onLayout={measureRoom}>
           {stepping ? (
             <View
-              style={[styles.pair, { marginLeft: nudgeLeft(atMs / clipMs, strip, room, pairWidth) }]}
+              style={[styles.pair, { marginLeft: nudgeLeft(placed.atMs / clipMs, strip, room, pairWidth) }]}
               onLayout={measurePair}
+              testID="small-steps"
             >
               <NudgePair control={stepping} name={names[stepping]} atMs={atMs} onNudge={nudge} />
             </View>

@@ -721,9 +721,10 @@ never bars, and the screen shows only that part. Done keeps it. Cancel and Andro
 Post, a private video and a copy for Instagram have the same row (`TrimTools.tsx`): play and the strip with both ends
 of the trim, and nothing else. Post and Instagram have the sound at the end of it.
 
-- **Under it** is how much is kept, such as "0:17 of 0:20". Once a handle is dragged or tapped, the arrows for 0.1
-  seconds of that handle stand there instead, under it. They go when the video plays, or when the picture is moved.
-  Nothing around them changes place (`use-trim-touch.ts`, `nudge-place.ts`).
+- **Under it** is how much is kept, such as "0:17 of 0:20". Once a handle is dragged, tapped or rested on, the arrows
+  for 0.1 seconds of that handle stand there instead, under it. They stay in that place while they are tapped, so the
+  next tap doesn't miss them, and go to the handle again with its next touch. They leave when the video plays, or when
+  the picture is moved. Nothing around them changes place (`use-trim-touch.ts`, `nudge-place.ts`).
 - **While a finger has a handle** its time is above it.
 - **Trim and crop** (`TrimAndCrop.tsx`) is black, so the bars of a video that has them can't be told from the page. On a
   private video a double tap, or two fingers, goes from all of it to a full frame and back. **Show the whole clip** is
@@ -735,6 +736,10 @@ Everything that fingers do on these pages is also an accessibility action, in pl
 `use-crop-actions.ts` has those of the picture: play, show more on the left, on the right, at the top or at the bottom,
 zoom in and zoom out. A step is a tenth of the frame, and only what would do something is offered. Each handle of the
 strip is adjustable by half a second. Activating a handle brings up its arrows for 0.1 seconds, which are plain buttons.
+
+An iPhone reads out every published action, by its raw English name when it has no label. So `activate`, `increment`
+and `decrement` are published on Android only (`row-accessibility-actions.ts`). An iPhone sends a double tap to
+`onAccessibilityTap`, and both swipes to anything with the `adjustable` role.
 
 | With | On the picture | On a handle |
 |---|---|---|

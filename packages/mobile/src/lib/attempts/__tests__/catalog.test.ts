@@ -50,6 +50,18 @@ describe('Private video index', () => {
     expect(db.prepare('SELECT payload,revision FROM clips ORDER BY rowid').all()).toEqual(kept);
     db.close();
   });
+  it('gives a found name to the climb of that board only', async () => {
+    const { db, catalog } = await testCatalog();
+    for (const boardName of ['kilter', 'tension']) {
+      const clip = fixture({ boardName, climbName: '' });
+      await catalog.stage(clip);
+      await catalog.setState(clip.id, 'ready');
+    }
+    db.prepare("INSERT INTO climb_names VALUES('tension','climb','The ridge')").run();
+    const named = (await catalog.list({})).map(({ boardName, climbName }) => [boardName, climbName]);
+    expect(Object.fromEntries(named)).toEqual({ kilter: '', tension: 'The ridge' });
+    db.close();
+  });
   it('finds the few videos without a name by their index', async () => {
     const { db } = await testCatalog();
     const plan = db.prepare(`EXPLAIN QUERY PLAN SELECT id FROM clips WHERE ${isNameless('payload')}`).all();

@@ -71,6 +71,11 @@ describe('a send that stays in their own photos', () => {
     expect(asked[0].release).not.toHaveBeenCalled();
   });
 
+  it('says that the climb is unknown while a video without its name opens', async () => {
+    await open([{ ...linked, climbName: '' }]);
+    expect([barTitle(), page()]).toEqual(['Unknown Climb', null]);
+  });
+
   it('keeps a crop, but not one of a video that they edited in their photos meanwhile', async () => {
     await alone();
     await tap('crop it');
