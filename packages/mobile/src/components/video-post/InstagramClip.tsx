@@ -161,6 +161,7 @@ function sourceOf(archive: Archive, { attempt, draft }: OpenedSend): InstagramSo
     isLent: true,
     isSame,
     isSend: attempt.outcome === 'send',
+    checkFinishBeforePost: attempt.checkFinishBeforePost,
     isPosted: false,
     onTrimCrop: (changed) => void keep(changed).catch(nothing),
     onOpened: nothing,

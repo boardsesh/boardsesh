@@ -284,6 +284,10 @@ Where each of them is, is on [the sheet of what they are posting](../operations/
 
 ### Straight to Instagram
 
+After saving an import, tap **Review 3 sends for Instagram** to open the playable sends from that save in filming order. The number counts videos, including separate takes of the same climb and sends already on Boardsesh. Videos without a filming time come last. **Post 3 to Boardsesh** still counts climbs. Either action can appear on its own.
+
+If the logbook supplied a Send that still needs a look, **Check the finish** appears beside the preview. The reminder stays off the Reel. You can skip a video or close the editor without sharing it. Nothing goes to Instagram until you tap **Share** for that video.
+
 **Share to Instagram** opens [the Instagram screen](../operations/hosted-beta.md#the-copy-for-instagram) for a single send or attempt from **Your videos** or the player's **⋯**. It works even if you can't post on Boardsesh. Instagram gets a copy. The trim and crop you shared stay on the private video for next time as `startMs`, `endMs` and the optional `crop`.
 
 In **Your videos**, select several sends and choose **⋯ → Share to Instagram**. Each opens in the order you tapped it, including separate videos of the same climb. **Skip** moves past a video. **Share** opens just that Reel in Instagram. Back in Boardsesh, copy the caption or tap **Next video**. Closing ends the selection's review. Nothing posts to Boardsesh. The existing sharing event records the Reels destination without identifying the video or climb.

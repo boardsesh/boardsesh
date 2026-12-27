@@ -1,28 +1,36 @@
-import { useTranslation } from 'react-i18next';
-import type { Attempt } from '../../lib/attempts/types';
+import { isWithinReach, oldestAttemptFirst, type Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
+import { canDrawOnVideo } from '../../lib/video-edit/exporter';
 import { sendSlot } from '../../lib/video-post/posted-sends';
 import { eligibleSend } from '../../lib/video-post/send-batch';
-import { Button } from '../Button';
-import { openPostSends } from './open-post-video';
+import { openPostSends, openSendsForInstagram } from './open-post-video';
+import { SavedVideoActions } from './SavedVideoActions';
 import { useCanPostSaved } from './use-can-post-saved';
 
 /** From the videos they just saved to posting the sends among them. */
 export function PostSaved({ archive, clips }: { archive: Archive; clips: readonly Attempt[] }) {
-  const { t } = useTranslation('video');
   const available = useCanPostSaved(archive);
-  const sends = clips.filter(eligibleSend);
-  if (!available || sends.length === 0) {
+  if (!archive.current()) {
     return null;
   }
-  // One video for a climb, so two of the same send are one post.
-  const number = new Set(sends.map(sendSlot)).size;
+  const sends = available ? clips.filter(eligibleSend) : [];
+  // Instagram reviews each take, even if the climb already has a Boardsesh post.
+  const reels = canDrawOnVideo()
+    ? clips
+        .filter((clip) => clip.outcome === 'send' && isWithinReach(clip, !!archive.sync?.enabled))
+        .sort(oldestAttemptFirst)
+    : [];
+  const post = () => {
+    if (archive.current()) {
+      openPostSends(archive, sends, 'saved');
+    }
+  };
   return (
-    <Button
-      variant="tonal"
-      title={number > 1 ? t('yours.post', { number }) : t('post.post')}
-      onPress={() => openPostSends(archive, sends, 'saved')}
-      ignoreContainerSafeArea
+    <SavedVideoActions
+      climbs={new Set(sends.map(sendSlot)).size}
+      reels={reels.length}
+      onPost={post}
+      onReview={() => openSendsForInstagram(archive, reels)}
     />
   );
 }

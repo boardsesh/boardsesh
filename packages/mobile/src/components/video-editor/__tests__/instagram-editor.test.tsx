@@ -150,6 +150,7 @@ describe('its stories', () => {
   const registry = buildStoryRegistry([{ path: 'video-editor/InstagramEditor.stories.tsx', module }]);
   it.each([
     ['opening', 'Trim and crop'],
+    ['check-finish', 'Video 2 of 3 · Check the finish'],
     ['add', 'Sent in 6'],
     ['chosen', 'Remove'],
     ['narrow', 'Trim and crop'],
