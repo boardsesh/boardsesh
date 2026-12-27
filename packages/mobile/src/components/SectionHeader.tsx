@@ -1,4 +1,4 @@
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import { Text } from './Text';
 import { Icon } from './Icon';
 import { PressableSurface } from './PressableSurface';
@@ -18,6 +18,9 @@ export type SectionDisclosure = {
   expanded: boolean;
   onToggle: () => void;
 };
+
+/** Where the accessibility text sizes begin: title and action no longer share a row. */
+const STACKED_FONT_SCALE = 1.6;
 
 type SectionHeaderProps = {
   title: string;
@@ -43,6 +46,8 @@ export function SectionHeader({ title, actionLabel, onActionPress, disclosure }:
   });
   const showAction = !!actionLabel && !!onActionPress;
   const collapsible = disclosure !== undefined;
+  // A switch rather than `flexWrap`: Yoga squeezed the title onto two lines instead of wrapping the action.
+  const stacked = useWindowDimensions().fontScale >= STACKED_FONT_SCALE && showAction;
 
   const titleText = (
     <Text
@@ -61,7 +66,7 @@ export function SectionHeader({ title, actionLabel, onActionPress, disclosure }:
   );
 
   return (
-    <View style={[styles.container, (showAction || collapsible) && styles.containerWithAction]}>
+    <View style={[styles.container, (showAction || collapsible) && !stacked && styles.containerWithAction]}>
       {collapsible ? (
         // Only the title + chevron cluster is tappable — keeping the action a
         // sibling rather than nesting it inside this pressable avoids the
@@ -75,7 +80,7 @@ export function SectionHeader({ title, actionLabel, onActionPress, disclosure }:
           // don't spell it out letter by letter.
           accessibilityLabel={title}
           accessibilityState={{ expanded: disclosure.expanded }}
-          style={styles.disclosure}
+          style={[styles.disclosure, !stacked && styles.disclosureInRow]}
         >
           {titleText}
           <SectionDisclosureChevron expanded={disclosure.expanded} size={14} />
@@ -90,7 +95,7 @@ export function SectionHeader({ title, actionLabel, onActionPress, disclosure }:
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={actionLabel}
-          style={styles.action}
+          style={[styles.action, stacked && styles.actionStacked]}
         >
           <Text emphasized variant="footnote" color={systemColors.accent}>
             {actionLabel}
@@ -113,26 +118,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    // At large text the action drops to its own line instead of running into the title.
-    flexWrap: 'wrap',
-    columnGap: spacing[3],
-    rowGap: spacing[1],
   },
   disclosure: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[1],
+  },
+  disclosureInRow: {
     // Takes the row's spare width so the whole heading toggles, not just the
     // glyphs. Any action ("See all") still keeps its own space on the right.
-    // Not `flex: 1`: a zero basis would never let the action wrap.
-    flexGrow: 1,
-    flexShrink: 1,
+    flex: 1,
   },
   action: {
-    // Trailing also on a line of its own.
-    marginStart: 'auto',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
   },
+  // On a row of its own, trailing.
+  actionStacked: { alignSelf: 'flex-end', marginTop: spacing[1] },
 });

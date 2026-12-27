@@ -15,6 +15,7 @@ const ctrl = vi.hoisted(() => ({ variant: 'liquidGlass' as 'liquidGlass' | 'mate
 // casing no longer depends on the platform.
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+  useWindowDimensions: () => ({ fontScale: 1 }),
   StyleSheet: { create: (styles: unknown) => styles },
   Platform: { OS: 'android' },
   PlatformColor: (name: string) => name,
