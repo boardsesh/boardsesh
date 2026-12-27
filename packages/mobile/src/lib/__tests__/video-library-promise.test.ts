@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 // anything. A change that needs a new line here breaks that promise, or needs new words for it first.
 
 const MOBILE = join(__dirname, '../../..');
-const SKIPPED = new Set(['node_modules', 'build', 'Pods', 'tests', 'test', '__tests__', '.gradle']);
+const SKIPPED = new Set(['node_modules', 'build', 'Pods', 'tests', 'test', 'androidTest', '__tests__', '.gradle']);
 
 function filesIn(folder: string, extensions: RegExp): string[] {
   return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
@@ -37,6 +37,7 @@ const ANDROID = 'modules/video-intake/android/src/main/java/com/boardsesh/videoi
 const ANDROID_CARDS =
   'modules/instagram-share/android/src/main/java/com/boardsesh/instagramshare/InstagramShareModule.kt';
 const ANDROID_FOLDER = 'modules/attempt-storage/android/src/main/java/com/boardsesh/attemptstorage/AttemptTree.kt';
+const ANDROID_COMPARISONS = 'modules/video-cut/android/src/main/java/com/boardsesh/videocut/VideoSaver.kt';
 const CARDS = 'modules/instagram-share/ios/InstagramShareModule.swift';
 
 describe('what we do in the photo library', () => {
@@ -111,11 +112,14 @@ describe('what we do in the photo library', () => {
     ]);
   });
 
-  it('writes to the library on Android for a card and a filmed video, and deletes only what it did not finish', () => {
+  it('writes to the library on Android for a card, a filmed video and a comparison, and deletes only what it did not finish', () => {
     expect(uses(kotlin, /resolver\s*\??\.\s*(?:insert|update|delete|bulkInsert|applyBatch)\([^,]*,/gi)).toEqual([
       `${ANDROID_CARDS}: resolver.delete(saved,`,
       `${ANDROID_CARDS}: resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,`,
       `${ANDROID_CARDS}: resolver.update(saved,`,
+      `${ANDROID_COMPARISONS}: resolver.delete(saved,`,
+      `${ANDROID_COMPARISONS}: resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,`,
+      `${ANDROID_COMPARISONS}: resolver.update(saved,`,
       `${ANDROID}/MediaStoreGallery.kt: resolver.delete(Uri.parse(uri),`,
       `${ANDROID}/MediaStoreGallery.kt: resolver.insert(videos,`,
       `${ANDROID}/MediaStoreGallery.kt: resolver.update(Uri.parse(uri),`,

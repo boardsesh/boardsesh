@@ -102,18 +102,41 @@ the climber can still save it.
 
 ## Android
 
-`PairComposer.kt`, 6 to 9 days, and up to twice that when the first way fails.
+`PairComposer.kt`. Built, except for what only a phone can show.
 
-- **Start with a 2-day spike**: a Media3 `Composition` of two video sequences, a custom `VideoCompositorSettings` for
-  place and opacity, holds as repeated frames, `HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL`, and the layers through
-  the overlay that a cut uses. It passes when both sides show the right frame at every hold of the fixtures below, on
-  a phone and on an emulator.
-- **Otherwise an own pipeline**: two `MediaCodec` decoders to `SurfaceTexture`s, one GL pass, an encoder's surface and
-  `MediaMuxer`. Decode one frame ahead for each side, and draw the current one again during a hold.
-- Not every phone can run two decoders and an encoder. Fail with `ERR_CUT` rather than hang: a decoder that gives
-  nothing for some seconds counts as failed (`StoppableDecoders` does this for a cut).
-- `saveVideo`: `MediaStore`, as `MediaStoreGallery` does for other files. Only Android 9 and older ask for permission,
-  and JS doesn't: ask in the module.
+- **Upright means as this platform's player shows the video.** Turned by the rotation tag, as in a cut. A mirror flag
+  in the container and a clean aperture are left alone, because the player and `cut` leave them alone.
+- **An own loop and not a Media3 `Composition`.** Its compositor shows the frame of the second video that is *nearest*
+  to one of the first, where a player shows the last one before it. It takes its output times from the first video and
+  has no way to hold a frame. Media3 still opens the codecs, reads and writes the files, and has the HDR shader.
+- Each side is a decoder that draws on a `SurfaceTexture`. A new frame is drawn once into a texture of at most 1920 on
+  the long edge, upright, cropped and in its final colours. The next frame waits in the decoder. A hold draws the same
+  texture again.
+- **A part that skips more than a second ahead** goes on from the last key frame before its start. The frames between
+  that one and the goal are decoded and not drawn.
+- **Either side gets one second chance.** When the phone refuses its decoder, stops it halfway or gets nothing out of it
+  for 10 seconds, all of it starts over with that side decoded in software. So it starts over twice at most. Progress
+  waits until it is past where it was.
+- **A source that ends before `to` holds its last frame**, however much is missing. Only an MP4 whose index names frames
+  that aren't in the file counts as broken off, and is `ERR_SOURCE`.
+- **A phone that writes no upright video of this size** writes it on its side, with a quarter turn in the file. Media3
+  does this for every upright cut.
+- H.264 High where the encoder has it. Media3 asks for Baseline on Android 7, and some encoders have nothing else.
+- Nothing waits for ever: 10 seconds without a frame in software as well is `ERR_CUT`, and so is a codec that doesn't
+  come back from a call within 20.
+- **`ERR_UNSUPPORTED`: this phone cannot export this video**, so there is no use in trying again. Either the video is HDR
+  and the phone has no `GL_EXT_YUV_target` to tone-map it with, or its encoder takes the size neither upright nor on its
+  side. Only `composePair` has it.
+- The shader for HDR is Media3's with a repair, in `boardsesh_pair_hdr_to_sdr_es3.glsl`. In HDR10 the original divides
+  by the green of a pixel, which is 0 in black and in red or blue gym light. A cut still has the original, because
+  Media3 loads it by itself. No real HDR10 video has been exported yet.
+- Videos are written in `video-cut-unfinished` in the cache, and move to `video-cut` when they are whole. The module
+  empties the first one when it starts, except for what is being written.
+- `saveVideo`: `MediaStore`, into Movies/Boardsesh. Only Android 9 and older ask for permission, and JS doesn't: the
+  module asks.
+
+`PairPlanTest.kt` has the sums and runs in CI. `PairComposerTest.kt` and `PairHdrTest.kt` need an emulator or a phone:
+`:…video-cut:connectedDebugAndroidTest`.
 
 ## Tests
 
