@@ -384,10 +384,9 @@ video player and an older version of the app have no video to show instead. Noth
 link has its card back when the video goes.
 
 **Which log a new link goes on** (`attachBetaLink`, `beta-link-log.ts`). The app names the log when the link is added
-from a log, or from their own video once that was shared to Instagram. If that log can't take it (an attempt, one
+from a log. If that log can't take it (an attempt, one
 that has a link, one the server doesn't have yet), the app adds it to the climb instead. `isOwnVideo` says that the
-link is of the climber's own video. The app sends it from "Already posted a reel?", from the page after Instagram,
-from the menu of their own log and for a shared video that they put on a log. Such a link without a log goes on their
+link is of the climber's own video. The app sends it from "Already posted a reel?", from the menu of their own log and for a shared video that they put on a log. Such a link without a log goes on their
 only send of the climb, at any angle. With several sends, or none, it stays off every log. "Add beta video" on a climb
 doesn't send it, because that can be anybody's reel: without `isOwnVideo` and without a log, a link never goes on one.
 It also stays off when their only send has a link already, and when the send is for followers or "Only me": a link on a log
