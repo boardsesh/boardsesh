@@ -11,6 +11,7 @@ import type { TransportSound } from '../video-compare/CompareTransport';
 import { batchLinks } from './link-batches';
 import type { VideoToWatch } from './open-video';
 import { PagedVideo, type SeenVideo } from './PagedVideo';
+import { paused, usePagerPlace } from './player-visit';
 import { PagerList, type PagerListHandle } from './PagerList';
 import { limitsFor, type ReadLimits } from './read-limits';
 import { hear, secondPlayer, settle, startAt, turnTo, type VideoNews } from './turns';
@@ -30,6 +31,10 @@ const keyOf = (page: Page) => {
   }
   return isAttempt(page) ? `attempt-${page.attempt.id}` : page.id;
 };
+const pagesOf = (videos: readonly ShownVideo[], attempts: readonly Attempt[]): readonly Page[] => [
+  ...videos,
+  ...attempts.map((attempt) => ({ kind: 'attempt' as const, attempt })),
+];
 const NO_ATTEMPTS: readonly Attempt[] = [];
 
 /** What the pager tells the page of an attempt. `PagedVideo` has the same words for the same things. */
@@ -78,14 +83,28 @@ type VideoPagerProps = {
 export function VideoPager({ opened, generation, list, saved, renderEnd, onClose }: VideoPagerProps) {
   const { videos, rest } = list;
   const attempts = saved?.attempts ?? NO_ATTEMPTS;
-  const [told, setTurn] = useState(() =>
-    startAt(
+  const back = usePagerPlace(() => {
+    const page = pages.at(active) ?? END;
+    const video = page === END || isAttempt(page) ? undefined : page;
+    const known = new Map(seen.current);
+    const spots = new Map(places.current);
+    if (video) {
+      const { place, video: last } = seenOf(video);
+      known.set(video.id, { place: paused(place), video: last });
+    } else if (isAttempt(page)) {
+      spots.set(page.attempt.id, paused(placeOf(page.attempt)));
+    }
+    return { place: { page: keyOf(page), isSoundOn, seen: known, places: spots }, videos, video, feed: list.feed };
+  });
+  const [told, setTurn] = useState(() => {
+    const first = back?.page ?? opened?.video.id;
+    return startAt(
       Math.max(
         0,
-        videos.findIndex(({ id }) => id === opened?.video.id),
+        pagesOf(videos, attempts).findIndex((page) => keyOf(page) === first),
       ),
-    ),
-  );
+    );
+  });
   const { active } = told;
   const [hasTurned, setHasTurned] = useState(false);
   const isMetered = useIsMetered();
@@ -93,11 +112,7 @@ export function VideoPager({ opened, generation, list, saved, renderEnd, onClose
   const offersClimbLater = useClimbLaterStatus() === 'ready';
   const hasEnd = renderEnd !== null;
   const pages = useMemo<readonly Page[]>(
-    () => [
-      ...videos,
-      ...attempts.map((attempt) => ({ kind: 'attempt' as const, attempt })),
-      ...(hasEnd ? ([END] as const) : []),
-    ],
+    () => [...pagesOf(videos, attempts), ...(hasEnd ? ([END] as const) : [])],
     [hasEnd, videos, attempts],
   );
   const gone = useGoneVideos();
@@ -147,11 +162,11 @@ export function VideoPager({ opened, generation, list, saved, renderEnd, onClose
 
   useMoreInTime(list, active);
 
-  const [isSoundOn, setSoundOn] = useState(false);
+  const [isSoundOn, setSoundOn] = useState(back?.isSoundOn ?? false);
   const sound = useMemo(() => ({ isOn: isSoundOn, onToggle: () => setSoundOn((isOn) => !isOn) }), [isSoundOn]);
   const [isBusy, setBusy] = useState(false);
-  const seen = useRef(new Map<string, SeenVideo>());
-  const places = useRef(new Map<string, RefObject<ReadPlace>>());
+  const seen = useRef(new Map<string, SeenVideo>(back?.seen));
+  const places = useRef(new Map<string, RefObject<ReadPlace>>(back?.places));
   const placeOf = useCallback(({ id }: Attempt) => {
     const place = places.current.get(id) ?? { current: () => ({ opening: FROM_THE_START, runs: true }) };
     places.current.set(id, place);

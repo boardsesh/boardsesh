@@ -94,6 +94,11 @@ export type PlayDrawerOpenOptions = {
    * presses. Only meaningful alongside `previewQueueItem`.
    */
   putOnBoard?: boolean;
+  /**
+   * They came from a video, and closing this drawer goes back to it (`lib/climb-videos/way-back.ts`). Any other
+   * open comes without it, and then there is no way back.
+   */
+  videoToReturnTo?: string;
 };
 
 /**

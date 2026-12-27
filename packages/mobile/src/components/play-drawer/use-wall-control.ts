@@ -2,6 +2,7 @@ import type { AnalyticsEventProperties, WallControlPreviewReason } from '@boards
 import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { announceQueued } from '../../lib/announce-queued';
+import { forgetWayBack } from '../../lib/climb-videos/way-back';
 import { noteWallPutOnBoardPress } from '../../lib/wall-swipe-hint';
 import {
   trackWallControlSwiped,
@@ -305,6 +306,7 @@ export function useWallControl({
     // on the question goes. A noop (a bulb while the question holds the second
     // row) leaves it, so Put mine up still keeps lighting.
     if (action !== 'noop') {
+      forgetWayBack();
       pendingKeepLightingRef.current = null;
     }
     const putsUp = isPutUpAction(action);
@@ -417,6 +419,7 @@ export function useWallControl({
     if (current.swipeAction !== 'drive') {
       return 'unavailable';
     }
+    forgetWayBack();
     return run.drive(startedBy);
   }, []);
   // The screen-reader action and the board sheet's row.

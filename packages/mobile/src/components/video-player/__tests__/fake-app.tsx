@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from 'react';
+import { useContext, type ComponentProps, type ReactNode } from 'react';
 import type { BetaLink } from '@boardsesh/shared-schema';
 import { isVideoGone } from '../../../lib/climb-videos/is-video-gone';
 import type { VideoCardItem } from '../../../lib/climb-videos/merge-videos';
@@ -12,6 +12,7 @@ import type { CommentsPanel } from '../../video-comments/CommentsPanel';
 import { VideoPostingContext, type VideoPosting } from '../../video-post/video-posting';
 import type { PageParts } from '../FeedPage';
 import type { PageScrubber } from '../PageScrubber';
+import { PlayerVisitContext, type PlayerVisit } from '../player-visit';
 
 type Question = { title: string; message?: string; confirmLabel: string };
 type Get = { id: string; use: (file: VideoFile) => Promise<void> };
@@ -81,6 +82,8 @@ const untouched = () => ({
   /** Whether this phone knows the climb, and whether the video was opened from the climb's own drawer. */
   knowsClimb: true,
   isFromClimb: null as boolean | null,
+  /** What the pages can ask the player that is open. */
+  visit: null as PlayerVisit | null,
   isSignedIn: true,
   /** The likes that were sent, true for one and false to take it back, and how the server answers. */
   votes: [] as boolean[],
@@ -376,6 +379,7 @@ export const modules = {
     open: {
       useOpenClimb: ({ known, isFromClimb }: { known: object | null; isFromClimb: boolean }) => {
         app.isFromClimb = isFromClimb;
+        app.visit = useContext(PlayerVisitContext);
         return known ? () => app.done.push('open the climb') : null;
       },
     },

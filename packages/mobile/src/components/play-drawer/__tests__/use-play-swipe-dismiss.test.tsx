@@ -9,7 +9,11 @@ const router = vi.hoisted(() => ({ dismiss: vi.fn() }));
 const navigation = vi.hoisted(() => ({
   setOptions: vi.fn(),
   isFocused: vi.fn(() => true),
-  addListener: vi.fn(() => () => {}),
+  keepsPage: () => {},
+  addListener: vi.fn((name: string, listener: () => void) => {
+    navigation.keepsPage = name === 'removePrevented' ? listener : navigation.keepsPage;
+    return () => {};
+  }),
 }));
 const hardwareBack = vi.hoisted(() => ({
   listeners: [] as Array<() => boolean>,
@@ -109,6 +113,12 @@ function flushBridge() {
   const callbacks = bridge.queued.splice(0);
   act(() => callbacks.forEach((callback) => callback()));
 }
+/** The surface is offscreen: the option commits in one frame and the route goes in the next. */
+function finishClose() {
+  flushBridge();
+  flushFrame();
+  flushFrame();
+}
 function releaseGesture() {
   const handlers = bridge.gestures.at(-1);
   if (!handlers) {
@@ -120,13 +130,19 @@ function releaseGesture() {
     handlers.onEnd({ velocityY: 800 });
   });
 }
+const renderDraggable = () =>
+  renderHook(() => {
+    const motion = usePlaySwipeDismiss(1);
+    const scrollYSV = { value: 0 } as SharedValue<number>;
+    useDrawerDismissGesture({ onDismiss: motion.close, swipeDismiss: motion.swipeDismiss, scrollYSV });
+    return motion;
+  });
 
 beforeEach(() => {
   vi.clearAllMocks();
   platform.OS = 'ios';
-  bridge.timings.length = 0;
   hardwareBack.listeners.length = 0;
-  bridge.queued.length = bridge.springs.length = bridge.gestures.length = 0;
+  bridge.timings.length = bridge.queued.length = bridge.springs.length = bridge.gestures.length = 0;
   frames.clear();
   nextFrame = 0;
   navigation.isFocused.mockReturnValue(true);
@@ -178,9 +194,7 @@ describe('play swipe dismissal target ownership', () => {
     releaseGesture();
     expect(result.current.swipeDismiss.isDismissing.value).toBe(true);
     act(() => bridge.springs[0](true));
-    flushBridge();
-    flushFrame();
-    flushFrame();
+    finishClose();
     expect(router.dismiss).toHaveBeenCalledTimes(1);
   });
 
@@ -202,14 +216,10 @@ describe('play swipe dismissal target ownership', () => {
     expect(result.current.swipeDismiss.isDismissing.value).toBe(false);
     releaseGesture();
     expect(result.current.swipeDismiss.isDismissing.value).toBe(true);
-    flushBridge();
-    flushFrame();
-    flushFrame();
+    finishClose();
     expect(router.dismiss).not.toHaveBeenCalled();
     act(() => bridge.springs[1](true));
-    flushBridge();
-    flushFrame();
-    flushFrame();
+    finishClose();
     expect(router.dismiss).toHaveBeenCalledTimes(1);
   });
 
@@ -230,9 +240,7 @@ describe('play swipe dismissal target ownership', () => {
     expect(result.current.swipeDismiss.isDismissing.value).toBe(true);
     expect(result.current.swipeDismiss.translateY.value).toBe(900);
     act(() => bridge.springs[1](true));
-    flushBridge();
-    flushFrame();
-    flushFrame();
+    finishClose();
     expect(router.dismiss).toHaveBeenCalledTimes(1);
   });
 
@@ -260,15 +268,11 @@ describe('play swipe dismissal target ownership', () => {
     });
     expect(result.current.swipeDismiss.translateY.value).toBe(0);
     releaseGesture();
-    flushBridge();
-    flushFrame();
-    flushFrame();
+    finishClose();
     expect(router.dismiss).not.toHaveBeenCalled();
     expect(result.current.swipeDismiss.isDismissing.value).toBe(true);
     act(() => bridge.springs[1](true));
-    flushBridge();
-    flushFrame();
-    flushFrame();
+    finishClose();
     expect(router.dismiss).toHaveBeenCalledTimes(1);
   });
 });
@@ -290,9 +294,7 @@ describe('closing the player pops only the player', () => {
     releaseGesture();
     act(() => result.current.close());
     act(() => bridge.springs[0](true));
-    flushBridge();
-    flushFrame();
-    flushFrame();
+    finishClose();
     act(() => result.current.close());
     flushBridge();
     expect(router.dismiss).toHaveBeenCalledTimes(1);
@@ -305,9 +307,7 @@ describe('closing the player pops only the player', () => {
     expect(router.dismiss).toHaveBeenCalledTimes(1);
     releaseGesture();
     act(() => result.current.close());
-    flushBridge();
-    flushFrame();
-    flushFrame();
+    finishClose();
     expect(bridge.springs).toHaveLength(0);
     expect(router.dismiss).toHaveBeenCalledTimes(1);
   });
@@ -373,9 +373,7 @@ describe('Android quick sheet motion', () => {
     expect(bridge.timings.at(-1)).toMatchObject({ target: 900, config: { duration: 200 } });
     expect(router.dismiss).not.toHaveBeenCalled();
     act(() => bridge.timings.at(-1)?.complete?.(true));
-    flushBridge();
-    flushFrame();
-    flushFrame();
+    finishClose();
     expect(router.dismiss).toHaveBeenCalledTimes(1);
     expect(navigation.setOptions).toHaveBeenLastCalledWith({ animation: 'none' });
   });
@@ -396,15 +394,11 @@ describe('Android quick sheet motion', () => {
     act(() => result.current.close());
     const oldCompletion = bridge.timings.at(-1)?.complete;
     act(() => oldCompletion?.(false));
-    flushBridge();
-    flushFrame();
-    flushFrame();
+    finishClose();
     expect(router.dismiss).not.toHaveBeenCalled();
     rerender({ nonce: 2 });
     act(() => oldCompletion?.(true));
-    flushBridge();
-    flushFrame();
-    flushFrame();
+    finishClose();
     expect(router.dismiss).not.toHaveBeenCalled();
     expect(result.current.swipeDismiss.translateY.value).toBe(0);
   });
@@ -420,12 +414,7 @@ describe('Android quick sheet motion', () => {
 
 it('does not let a drag cancel Android entry, and accepts a fresh drag afterward', () => {
   platform.OS = 'android';
-  const scrollY = { value: 0 } as SharedValue<number>;
-  const { result } = renderHook(() => {
-    const motion = usePlaySwipeDismiss(1);
-    useDrawerDismissGesture({ onDismiss: motion.close, swipeDismiss: motion.swipeDismiss, scrollYSV: scrollY });
-    return motion;
-  });
+  const { result } = renderDraggable();
   bridge.cancelAnimation.mockClear();
   releaseGesture();
   expect(bridge.cancelAnimation).not.toHaveBeenCalled();
@@ -455,15 +444,42 @@ it('registers Android Back after the navigator effects on a cold mount', async (
   expect(bridge.timings.at(-1)?.target).toBe(900);
 });
 
+describe('what it says right before the route goes', () => {
+  const setup = () => {
+    const said: string[] = [];
+    router.dismiss.mockImplementationOnce(() => said.push('dismiss'));
+    const hook = renderHook(() => usePlaySwipeDismiss(1, (isClosed) => said.push(isClosed ? 'closed' : 'goes on')));
+    return { said, ...hook };
+  };
+
+  it.each(['ios', 'android'])('is a close after a tap on ✕ or Back on %s', (system) => {
+    platform.OS = system;
+    const { said, result } = setup();
+    act(() => result.current.close());
+    act(() => bridge.timings.at(-1)?.complete?.(true));
+    finishClose();
+    expect(said).toEqual(['closed', 'dismiss']);
+  });
+
+  it('is taken back when a draft keeps the drawer open', async () => {
+    const { said, result } = setup();
+    act(() => result.current.close());
+    flushBridge();
+    await act(async () => navigation.keepsPage());
+    expect(said).toEqual(['closed', 'dismiss', 'goes on']);
+  });
+
+  it('is no close when something opens after it', async () => {
+    const { said, result } = setup();
+    await act(() => result.current.dismissAndWait(async () => ({ status: 'dismissed' })));
+    expect(said).toEqual(['goes on']);
+  });
+});
+
 // #8126: every open slides, including the mini-player's, so every swipe close
 // slides offscreen first and then removes the route.
 it('slides a swiped player offscreen before removing it', () => {
-  const scrollY = { value: 0 } as SharedValue<number>;
-  const { result } = renderHook(() => {
-    const motion = usePlaySwipeDismiss(1);
-    useDrawerDismissGesture({ onDismiss: motion.close, swipeDismiss: motion.swipeDismiss, scrollYSV: scrollY });
-    return motion;
-  });
+  const { result } = renderDraggable();
   releaseGesture();
   expect(bridge.springs).toHaveLength(1);
   expect(result.current.swipeDismiss).not.toHaveProperty('onNativeDismiss');

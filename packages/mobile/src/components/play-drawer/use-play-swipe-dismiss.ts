@@ -18,7 +18,13 @@ import type { SwipeDismissAnimation } from './use-drawer-dismiss-gesture';
 import type { DismissAndWaitResult } from '../../providers/sheet-presentation-provider';
 
 /** Native motion on iOS; short Android sheet motion and swipe close on the UI thread. */
-export function usePlaySwipeDismiss(openTargetNonce?: number | null) {
+export function usePlaySwipeDismiss(
+  openTargetNonce?: number | null,
+  /** Right before the route goes. `isClosed`: they closed it, and nothing else opens after it. */
+  onLeaving?: (isClosed: boolean) => void,
+) {
+  const onLeavingRef = useRef(onLeaving);
+  onLeavingRef.current = onLeaving;
   const androidSheetMotion = Platform.OS === 'android';
   const navigation = useNavigation();
   const router = useRouter();
@@ -105,6 +111,8 @@ export function usePlaySwipeDismiss(openTargetNonce?: number | null) {
         ) {
           nativeRemovalRevisionRef.current = null;
           requestedRemovalRef.current = null;
+          // It stays after all.
+          onLeavingRef.current?.(false);
           // Restoring this same opener begins a new motion lifetime too. An old
           // completion already queued on JS must not close the restored surface.
           openingRef.current = { ...openingRef.current, revision: openingRef.current.revision + 1 };
@@ -194,6 +202,7 @@ export function usePlaySwipeDismiss(openTargetNonce?: number | null) {
         if (navigation.isFocused()) {
           nativeRemovalRevisionRef.current = offscreenRevision;
           requestedRemovalRef.current = { attempt: ++nativeRemovalAttemptRef.current, removalEventSeen: false };
+          onLeavingRef.current?.(true);
           router.dismiss();
         } else {
           // A different modal covered /play while JS was busy. Restore this
@@ -221,6 +230,7 @@ export function usePlaySwipeDismiss(openTargetNonce?: number | null) {
       if (navigation.isFocused()) {
         nativeRemovalRevisionRef.current = requestedRevision;
         requestedRemovalRef.current = { attempt: ++nativeRemovalAttemptRef.current, removalEventSeen: false };
+        onLeavingRef.current?.(true);
         router.dismiss();
       } else {
         isDismissing.value = false;
@@ -310,6 +320,7 @@ export function usePlaySwipeDismiss(openTargetNonce?: number | null) {
       ) {
         return { status: 'aborted' };
       }
+      onLeavingRef.current?.(false);
       nativeRemovalRevisionRef.current = openingRevision;
       const removingAttempt = ++nativeRemovalAttemptRef.current;
       requestedRemovalRef.current = { attempt: removingAttempt, removalEventSeen: false };

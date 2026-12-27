@@ -3,7 +3,9 @@ import type { Climb } from '@boardsesh/shared-schema';
 import type { Attempt } from '../../lib/attempts/types';
 import type { StartedFeed } from '../../lib/climb-videos/feed-pages';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
+import { forgetWayBack } from '../../lib/climb-videos/way-back';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
+import type { PagerPlace } from './player-visit';
 import type { AskForLinks } from './use-video-links';
 
 /** The page the videos are from, which is also what the list goes on with and how it ends. */
@@ -45,6 +47,8 @@ export type VideoToWatch = {
   isForWork?: boolean;
   /** Their own log has a saved attempt that is on no page here. For the ⋯ of the videos on that log, and no others. */
   attemptsOfLog?: { videos: readonly string[]; open: () => void };
+  /** Back from the climb of a video: where they were. Left out for one they tapped. */
+  startsAt?: PagerPlace;
 };
 
 /**
@@ -59,13 +63,14 @@ export type AttemptsToWatch = {
   attempts: readonly Attempt[];
   /** Opens My attempts. Null when that is what the player lies on, and closing it is enough. */
   seeAttempts: (() => void) | null;
-} & Pick<VideoToWatch, 'leaveClimb' | 'attemptsOfLog'>;
+} & Pick<VideoToWatch, 'leaveClimb' | 'attemptsOfLog' | 'startsAt'>;
 
 // In memory, because a route's address is written to logs and to analytics, and has no room for this.
 const videos = new Map<string, VideoToWatch | AttemptsToWatch>();
 
 /** Opens the player on one video posted here, with the rest of its list after it. */
 export function openVideo(toWatch: VideoToWatch): void {
+  forgetWayBack();
   const { id } = toWatch.video;
   videos.set(id, toWatch);
   router.push({ pathname: '/video', params: { id } });
@@ -74,11 +79,15 @@ export function openVideo(toWatch: VideoToWatch): void {
 let visits = 0;
 /** Opens the player on the first of them. The id of an attempt stays out of the address. */
 export function openAttemptVideos(toWatch: AttemptsToWatch): void {
+  forgetWayBack();
   visits += 1;
   const id = `attempts-${visits}`;
   videos.set(id, toWatch);
   router.push({ pathname: '/video', params: { id } });
 }
+
+export const openAgain = (toWatch: VideoToWatch | AttemptsToWatch): void =>
+  'attempts' in toWatch ? openAttemptVideos(toWatch) : openVideo(toWatch);
 
 export const videoToWatch = (id: string | undefined): VideoToWatch | AttemptsToWatch | null =>
   (id === undefined ? undefined : videos.get(id)) ?? null;

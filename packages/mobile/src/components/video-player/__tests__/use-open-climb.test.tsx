@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
 import type { Climb } from '@boardsesh/shared-schema';
 
 const phone = vi.hoisted(() => ({
@@ -14,12 +15,16 @@ const phone = vi.hoisted(() => ({
   isPhoneSplit: false,
   visible: true,
   withdrawn: async (_uuid: string) => false,
+  account: 1,
 }));
 
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'new' }));
 vi.mock('expo-router', () => {
-  const router = { push: () => {}, dismiss: (count: number) => phone.done.push(['close more', count]) };
+  const router = {
+    push: (to: unknown) => phone.done.push(['push', to]),
+    dismiss: (count: number) => phone.done.push(['close more', count]),
+  };
   const navigation = {
     isReady: () => phone.isReady,
     getRootState: () => ({
@@ -28,7 +33,7 @@ vi.mock('expo-router', () => {
       routes: phone.stack.map((name) => ({ name })),
     }),
   };
-  return { useRouter: () => router, useNavigationContainerRef: () => navigation };
+  return { useRouter: () => router, useNavigationContainerRef: () => navigation, router };
 });
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
 vi.mock('../../../db/queries/withdrawn-climb', () => ({
@@ -36,6 +41,11 @@ vi.mock('../../../db/queries/withdrawn-climb', () => ({
     phone.done.push(['look up', uuid]);
     return phone.withdrawn(uuid);
   },
+}));
+vi.mock('../../../lib/auth-store', () => ({
+  captureAuthCredentialGeneration: () => phone.account,
+  isAuthCredentialGenerationCurrent: (generation: number) => generation === phone.account,
+  subscribeAuthCredentialGenerationChanges: () => () => {},
 }));
 vi.mock('../../../hooks/use-board-visibility', () => ({ useIsBoardConfigVisible: () => () => phone.visible }));
 vi.mock('../../../hooks/use-phone-split', () => ({ usePhoneSplit: () => phone.isPhoneSplit }));
@@ -50,8 +60,13 @@ vi.mock('../../../providers/drawer-host-provider', () => ({
   }),
 }));
 
+import { row } from '../../../lib/climb-videos/__tests__/fixture';
+import { shownRow } from '../../../lib/climb-videos/shown-video';
+import { takeWayBack } from '../../../lib/climb-videos/way-back';
 import { PLAYER_DISMISS_CEILING_MS } from '../../../lib/player-dismiss-timing';
 import { registerRoutePlayer } from '../../play-drawer/route-player-handoff';
+import { openVideo, videoToWatch } from '../open-video';
+import { PlayerVisitContext, type PagerNow, type PlayerVisit } from '../player-visit';
 import { useOpenClimb } from '../use-open-climb';
 import type { VideoClimb } from '../use-video-climb';
 
@@ -72,6 +87,7 @@ const OPEN = [
 const opened = ({ board }: VideoClimb) => [OPEN[0], OPEN[1], { ...(OPEN[2] as object), boardConfig: board }];
 const NOT_OPENED = ['tell', 'This climb can’t be opened.'];
 
+const NO_VISIT: PlayerVisit = { toWatch: null, pager: { current: null } };
 const useIt = (known: VideoClimb | null, isFromClimb = false) =>
   useOpenClimb({
     known,
@@ -82,8 +98,12 @@ const useIt = (known: VideoClimb | null, isFromClimb = false) =>
       return { status: phone.dismissed } as { status: 'dismissed' } | { status: 'aborted' };
     },
   });
-async function tap(known = KILTER, { isFromClimb = false, times = 1 } = {}) {
-  const { result } = renderHook(() => useIt(known, isFromClimb));
+type Tap = { isFromClimb?: boolean; times?: number; visit?: PlayerVisit };
+async function tap(known = KILTER, { isFromClimb = false, times = 1, visit = NO_VISIT }: Tap = {}) {
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <PlayerVisitContext value={visit}>{children}</PlayerVisitContext>
+  );
+  const { result } = renderHook(() => useIt(known, isFromClimb), { wrapper });
   await act(async () => {
     for (let each = 0; each < times; each += 1) {
       result.current?.();
@@ -107,6 +127,7 @@ beforeEach(() => {
     isPhoneSplit: false,
     visible: true,
     withdrawn: async () => false,
+    account: 1,
   });
 });
 afterEach(() => {
@@ -230,5 +251,70 @@ describe('a climb that the drawer would not open', () => {
   it('opens one that is still there, and looks up no climb of any other board', async () => {
     await tap(QUANTUM);
     expect(phone.done).toEqual([['look up', 'climb-1'], WENT, CLOSE, opened(QUANTUM)]);
+  });
+});
+
+describe('the way back to the video', () => {
+  const video = shownRow(row());
+  const place: PagerNow['place'] = { page: video.id, isSoundOn: true, seen: new Map(), places: new Map() };
+  const visit: PlayerVisit = {
+    toWatch: { video },
+    pager: { current: () => ({ place, videos: [video], video, feed: undefined }) },
+  };
+  /** The token that went along with the climb. */
+  const tokenOf = () => {
+    const [, , how] = phone.done.find(([what]) => what === 'drawer') ?? [];
+    return (how as { videoToReturnTo?: string } | undefined)?.videoToReturnTo;
+  };
+  const drawerOpened = () => phone.done.some(([what]) => what === 'drawer');
+
+  it('goes along with the climb, and opens the same video once', async () => {
+    await tap(KILTER, { visit });
+    const again = takeWayBack(tokenOf() ?? '');
+    again?.();
+    expect(phone.done.at(-1)).toEqual(['push', { pathname: '/video', params: { id: video.id } }]);
+    expect(videoToWatch(video.id)).toMatchObject({ video, startsAt: place });
+    expect(takeWayBack(tokenOf() ?? '')).toBeNull();
+  });
+
+  it('ends when any other video opens', async () => {
+    await tap(KILTER, { visit });
+    openVideo({ video });
+    expect(takeWayBack(tokenOf() ?? '')).toBeNull();
+  });
+
+  it('is only for the top one of two videos', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    phone.stack = ['(tabs)', 'video', 'video'];
+    await tap(KILTER, { visit });
+    expect(drawerOpened()).toBe(false);
+    vi.advanceTimersByTime(PLAYER_DISMISS_CEILING_MS);
+    takeWayBack(tokenOf() ?? '')?.();
+    expect(phone.done.filter(([what]) => what === 'push')).toHaveLength(1);
+  });
+
+  it.each([
+    ['beside the list of a tablet', { usesDetailPane: true }],
+    ['of an open iPhone Duo', { isPhoneSplit: true }],
+  ])('is not there for the drawer %s, which never closes', async (_where, how) => {
+    Object.assign(phone, how);
+    await tap(KILTER, { visit });
+    expect([drawerOpened(), tokenOf()]).toEqual([true, undefined]);
+  });
+
+  it('is not there when the climb was under the video all along', async () => {
+    phone.stack = ['(tabs)', 'play', 'video'];
+    drawerShows('climb-1');
+    await tap(KILTER, { visit });
+    expect(drawerOpened()).toBe(false);
+  });
+
+  it('is not there for another account', async () => {
+    phone.stack = ['(tabs)', 'video', 'video'];
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await tap(KILTER, { visit });
+    phone.account = 2;
+    vi.advanceTimersByTime(PLAYER_DISMISS_CEILING_MS);
+    expect([drawerOpened(), tokenOf()]).toEqual([true, undefined]);
   });
 });

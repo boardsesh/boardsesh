@@ -67,7 +67,7 @@ import {
   isRateLimitedError,
   isTransportClosedError,
 } from '@boardsesh/graphql-client';
-import { classifyClimbBoardCompatibility, sessionBoardPathsMatch } from '@boardsesh/board-config';
+import { classifyClimbBoardCompatibility, parseBoardPath, sessionBoardPathsMatch } from '@boardsesh/board-config';
 import { readSessionRestoreBoard } from '../lib/boards/session-restore-board';
 import { buildSessionBoardPath } from '../lib/boards/session-board-path';
 import { SHARED_EVENTS, boardTypeProperty } from '@boardsesh/analytics';
@@ -94,7 +94,7 @@ import {
   type GetSessionQueueStateQueryResponse,
 } from '../lib/graphql/operations';
 import { useIsBoardConfigVisible } from '../hooks/use-board-visibility';
-import { parseBoardPath } from '@boardsesh/board-config';
+import { endsWayBack } from '../lib/climb-videos/way-back';
 import { getStoredActiveBoard } from '../lib/active-board-store';
 import { useActiveBoard, useSetActiveBoard } from '../lib/graphql/use-active-board';
 import {
@@ -4140,22 +4140,22 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   // them genuinely changes identity (it shouldn't, in practice).
   const actionsValue = useMemo<QueueActionsContextValue>(
     () => ({
-      addToQueue,
-      playNext,
+      addToQueue: endsWayBack(addToQueue),
+      playNext: endsWayBack(playNext),
       removeFromQueue,
       removeQueueItems,
       restoreQueueItems,
       reorderQueue,
       clearQueue,
-      setQueue,
+      setQueue: endsWayBack(setQueue),
       getQueueSnapshot,
       findReplayFromHereItem,
-      appendQueueItems,
-      setCurrentClimb,
+      appendQueueItems: endsWayBack(appendQueueItems),
+      setCurrentClimb: endsWayBack(setCurrentClimb),
       refreshAuthoredClimb,
-      nextClimb,
-      previousClimb,
-      dispatchWidgetNavigation,
+      nextClimb: endsWayBack(nextClimb),
+      previousClimb: endsWayBack(previousClimb),
+      dispatchWidgetNavigation: endsWayBack(dispatchWidgetNavigation),
       mirrorCurrentClimb,
       dispatchWidgetMirror,
       setPlaylistSuggestionSource,

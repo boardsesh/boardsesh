@@ -10,7 +10,7 @@ const CLIMB_UUID = 'climb-1';
 const ANGLE = 40;
 const NOW_MS = 1_760_000_000_000;
 
-// Every side effect after a save writes here, so one assertion can pin their order.
+// In the order that a save causes them.
 const callLog = vi.hoisted(() => [] as string[]);
 
 const saveMock = vi.hoisted(() => {
@@ -24,10 +24,8 @@ const saveMock = vi.hoisted(() => {
   };
   return {
     state,
-    // A save that settles before it returns: `then` runs its handler at once, so
-    // the side effects are done when save() returns. The real promise settles
-    // later; use-workout-one-tap.test.tsx saves through React Query itself to pin
-    // that the side effects still run when the caller is gone by then.
+    // Settles before it returns, so the side effects are done when save() returns. The real promise settles later:
+    // see use-workout-one-tap.test.tsx, also for a caller that is gone by then.
     mutateAsync: vi.fn((_input: unknown) => {
       state.whileSaving?.();
       return {
@@ -89,9 +87,8 @@ vi.mock('../../../providers/board-presence-provider', () => ({
 vi.mock('../../../lib/graphql/use-active-board', () => ({
   useActiveBoard: () => ({ data: activeBoardState.current }),
 }));
-// What each gym's listing answers, by gym uuid. A gym missing here has not
-// answered yet. The real `useGymWallKeys` reads it for the board the form opened
-// on, so whether the listing has loaded is decided the way the app decides it.
+// What each gym's listing answers, by gym uuid. A gym missing here has not answered yet. The real
+// `useGymWallKeys` reads it for the board the form opened on.
 const gymListingState = vi.hoisted(() => ({
   byGym: new Map<string, { boards: TestBoard[]; isPlaceholderData?: boolean }>(),
 }));
@@ -151,12 +148,7 @@ vi.mock('../../../lib/rest-timer-store', async (importOriginal) => {
 });
 vi.mock('../../../lib/workout-run-store', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../lib/workout-run-store')>();
-  return {
-    ...actual,
-    noteWorkoutRunTick: vi.fn(() => {
-      callLog.push('workoutRun');
-    }),
-  };
+  return { ...actual, noteWorkoutRunTick: vi.fn(() => void callLog.push('workoutRun')) };
 });
 vi.mock('../../privacy/use-publication-audience', () => ({
   usePublicationAudience: () => ({
@@ -170,6 +162,8 @@ vi.mock('../../privacy/use-publication-audience', () => ({
 
 import { useTickSaver, useHasPriorTickHistory, type TickSaveFields, type UseTickSaverInput } from '../use-tick-saver';
 import { track } from '../../../lib/analytics';
+import { captureAuthCredentialGeneration } from '../../../lib/auth-store';
+import { keepWayBack, takeWayBack } from '../../../lib/climb-videos/way-back';
 import { hapticError } from '../../../lib/haptics';
 import {
   applyRestTimerStagePacing,
@@ -297,10 +291,11 @@ beforeEach(() => {
 describe('useTickSaver save input', () => {
   it('sends the climb, the fields, the session and the board in one tick', () => {
     const { result } = renderSaver();
-
+    const token = keepWayBack(captureAuthCredentialGeneration(), () => {}) ?? '';
     const tick = fields({ quality: 3, difficulty: 18, comment: 'heel hook', isMirror: true, qualityEdited: true });
     expect(result.current.save(tick)).toBe(true);
-
+    // Whoever logged the climb is done with the video they came from.
+    expect(takeWayBack(token)).toBeNull();
     expect(saveMock.mutateAsync).toHaveBeenCalledTimes(1);
     expect(sentInput()).toEqual({
       climbUuid: CLIMB_UUID,
@@ -334,7 +329,6 @@ describe('useTickSaver save input', () => {
 
   it('treats zero stars as no rating', () => {
     const { result } = renderSaver();
-
     result.current.save(fields({ quality: 0 }));
 
     expect(sentInput()).toMatchObject({ quality: null });
@@ -369,10 +363,12 @@ describe('useTickSaver save input', () => {
   it('sends nothing and says so while a save is still in flight', () => {
     saveMock.state.isPending = true;
     const { result } = renderSaver();
-
+    const token = keepWayBack(captureAuthCredentialGeneration(), () => {}) ?? '';
     expect(result.current.save(fields())).toBe(false);
     expect(result.current.isPending).toBe(true);
     expect(saveMock.mutateAsync).not.toHaveBeenCalled();
+    // Nor does a tap that logged nothing end the way back to a video.
+    expect(takeWayBack(token)).not.toBeNull();
   });
 });
 

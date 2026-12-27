@@ -13,7 +13,7 @@
 import { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hasGraphqlErrorCode } from '@boardsesh/offline-sync/error-classification';
-import { resolveTickBoardContext, clampAttempts, type BoardPlaceRecord, type TickStatus } from '@boardsesh/play-view';
+import { resolveTickBoardContext, clampAttempts, type TickStatus } from '@boardsesh/play-view';
 import {
   useOptionalBoardActions,
   useOptionalBoardLogbook,
@@ -28,7 +28,7 @@ import { usePublicationAudience } from '../privacy/use-publication-audience';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
 import { useGymWallKeys } from '../../providers/queue/use-reachable-board-keys';
 import { useClimberBoards } from '../../hooks/use-climber-boards';
-import { sprayWallUuidFor, sprayWallWhereabouts } from '../../lib/spray/spray-wall-registry';
+import { sprayWallUuidFor } from '../../lib/spray/spray-wall-registry';
 import { useSprayWallToken } from '../../lib/spray/use-spray-wall-token';
 import { extractGraphqlCode, isSprayFirstSendGradeRequired } from '../../lib/graphql/extract-error-message';
 import { QueueActionsContext } from '../../providers/queue/queue-contexts';
@@ -50,7 +50,9 @@ import { useBoardPresenceControls } from '../../providers/board-presence-provide
 import { useLocalPendingTicks } from '../../hooks/use-local-ticks';
 import { useIsOffline } from '../../hooks/use-is-offline';
 import { track } from '../../lib/analytics';
+import { forgetWayBack } from '../../lib/climb-videos/way-back';
 import { hapticError } from '../../lib/haptics';
+import { boardRecordsOfModel } from './board-place-records';
 
 /** Where the tick was logged from, as Tick Logged reports it. */
 export type TickSurface = 'mobile_quick_tick' | 'mobile_workout_runner';
@@ -219,6 +221,7 @@ export function useTickSaver({
       if (saveTick.isPending) {
         return false;
       }
+      forgetWayBack();
       const { status, climbedAtIso } = fields;
       // Mirrors the server's flash-is-one-try rule; a no-op for every value the picker can show.
       const attemptCount = clampAttempts(fields.attemptCount, status);
@@ -475,30 +478,6 @@ type OpenTickForm = {
   presenceBoardId: number | null;
   seenHere: boolean;
 };
-
-/**
- * The records the app holds for boards of one model, as evidence of where a
- * tick's board is: the climber's own and followed boards of that model and, on
- * a spray layout, the wall's own record from the registry.
- *
- * The climber's boards are `myBoards`' first page only (20, pinned and recently
- * opened first). A board past it is no evidence either way: a home board there
- * keeps the session, and a followed wall at this gym there cannot keep it.
- */
-function boardRecordsOfModel(
-  boardName: string,
-  layoutId: number,
-  climberBoards: readonly UserBoard[],
-): BoardPlaceRecord[] {
-  const records: BoardPlaceRecord[] = climberBoards.filter(
-    (board) => board.boardType === boardName && board.layoutId === layoutId,
-  );
-  const wallWhereabouts = sprayWallWhereabouts(boardName, layoutId);
-  if (wallWhereabouts) {
-    records.push(wallWhereabouts);
-  }
-  return records;
-}
 
 /**
  * Starts the save and runs its outcome callbacks even when the caller is gone by
