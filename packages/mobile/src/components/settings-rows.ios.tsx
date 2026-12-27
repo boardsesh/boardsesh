@@ -37,7 +37,7 @@ import {
   listRowSeparator,
   disabled as disabledModifier,
 } from '@expo/ui/swift-ui/modifiers';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { spacing } from '../theme/tokens';
 import {
   assertNeverRow,
@@ -118,8 +118,14 @@ const IOS_SF_SYMBOL: Record<MoreIconName, SystemImageName> = {
   policy: 'doc.text',
 };
 
+/** From the first accessibility text size up, a value beside its label breaks both in the middle of a word. */
+const VALUE_BELOW_FONT_SCALE = 1.5;
+const useIsValueBelow = () => useWindowDimensions().fontScale >= VALUE_BELOW_FONT_SCALE;
+
 function NavRow({ row }: { row: MoreNavRow }) {
   const opensOutsideAppHint = useOpensOutsideAppHint();
+  const isValueBelow = useIsValueBelow();
+  const value = row.value ? <Text modifiers={[SECONDARY_LABEL]}>{row.value}</Text> : null;
   const modifiers = [
     ...(row.badge ? [badgeModifier(row.badge)] : []),
     ...(row.external ? [accessibilityHintModifier(opensOutsideAppHint)] : []),
@@ -146,11 +152,12 @@ function NavRow({ row }: { row: MoreNavRow }) {
         >
           <VStack alignment="leading" spacing={spacing[1]}>
             <Text modifiers={[PRIMARY_LABEL]}>{row.label}</Text>
+            {isValueBelow ? value : null}
             {row.subtitle ? <Text modifiers={[FOOTNOTE, SECONDARY_LABEL]}>{row.subtitle}</Text> : null}
           </VStack>
         </Label>
         <Spacer />
-        {row.value ? <Text modifiers={[SECONDARY_LABEL]}>{row.value}</Text> : null}
+        {isValueBelow ? null : value}
         <Image systemName={row.external ? 'arrow.up.right' : 'chevron.forward'} modifiers={[CHEVRON, TERTIARY_LABEL]} />
       </HStack>
     </Button>
@@ -161,10 +168,11 @@ function NavRow({ row }: { row: MoreNavRow }) {
  * A label with a trailing value or spinner — the SwitcherForm info row plus its
  * status row's `busy` spinner. Tappable rows wrap it in a Button for the press
  * highlight; there is no chevron because the row does not navigate. With
- * `valuePlacement: 'below'` the value goes under the label instead.
+ * `valuePlacement: 'below'` and at the largest text sizes the value goes under the label instead.
  */
 function ValueRow({ row }: { row: MoreValueRow }) {
-  const valueBelow = row.valuePlacement === 'below';
+  const isLargeText = useIsValueBelow();
+  const valueBelow = isLargeText || row.valuePlacement === 'below';
   const value = row.value ? <Text modifiers={[SECONDARY_LABEL]}>{row.value}</Text> : null;
   const body = (
     <HStack spacing={spacing[3]}>

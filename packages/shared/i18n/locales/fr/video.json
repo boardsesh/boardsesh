@@ -136,7 +136,7 @@
     "failed": "Ces vidéos ne se sont pas ouvertes",
     "failedBody": "Vérifie ta connexion et l’espace libre sur ce téléphone.",
     "readyTitle": "Tes vidéos de {{climb}} sont prêtes",
-    "readyBody": "Tu peux aussi les ouvrir plus tard dans Paramètres › Vidéos.",
+    "readyBody": "Tu peux aussi les ouvrir plus tard dans le Carnet de ce bloc.",
     "notNow": "Pas maintenant"
   },
   "reel": {
@@ -480,9 +480,6 @@
     "saved": "Tes comparaisons",
     "savedFooter": "Les {{kept}} plus récentes gardent leurs vidéos. Les plus anciennes gardent les mouvements que tu as calés. Tout reste sur ce téléphone.",
     "showMore": "Afficher plus",
-    "gone": "Vidéos effacées de ce téléphone",
-    "none": "Aucune comparaison pour l’instant",
-    "noneBody": "Note un bloc, puis touche Comparer les essais dans son Carnet. Ou touche ⋯ sur un reel de ses Videos Beta.",
     "size": "Espace utilisé",
     "deleteAll": "Supprimer toutes les comparaisons",
     "deleteAllTitle": "Supprimer toutes les comparaisons ?",
@@ -761,7 +758,13 @@
   },
   "storage": {
     "provider": "Espace personnel",
-    "local": "La sauvegarde de l’appareil exclut les vidéos privées. Exporte-les avant de désinstaller l’appli.",
+    "byClimb": "Par bloc",
+    "inICloud": "Dans iCloud Drive",
+    "inFolder": "Dans ton dossier",
+    "sizeICloud": "{{size}} dans iCloud Drive",
+    "sizeFolder": "{{size}} dans ton dossier",
+    "nothing": "Rien ne prend de place pour l’instant",
+    "nothingBody": "Les vidéos qui restent dans tes photos ne prennent pas de place en plus.",
     "localLinked": "Les vidéos liées restent dans tes photos. La sauvegarde de l’appareil exclut les autres. Exporte-les avant de désinstaller l’appli.",
     "remove": "Retirer",
     "removeTitle_one": "Retirer cette vidéo ?",
@@ -806,7 +809,7 @@
     "verify": "Vérifie d’abord que le fichier s’ouvre sur un autre appareil.",
     "remove": "Supprimer la copie chez le fournisseur",
     "removeBody": "Supprimer la vidéo et ses liens au carnet chez ton fournisseur ? Cet appareil garde une copie vérifiée et cesse de synchroniser cette vidéo. Les autres appareils risquent de perdre l’accès. Les publications restent en ligne.",
-    "clipFailed": "Vérifie la synchronisation dans Réglages → Vidéos et réessaie."
+    "clipFailed": "Vérifie la synchronisation dans Réglages → Vidéos → Stockage et réessaie."
   },
   "sendBatch": {
     "choose": "Choisir les croix à publier",

@@ -19,6 +19,7 @@ vi.mock('../grade', () => ({ GradeRangeRail: () => null }));
 vi.mock('react-native', () => ({
   StyleSheet: { create: <Styles,>(styles: Styles) => styles },
   Keyboard: { dismiss: vi.fn() },
+  useWindowDimensions: () => ({ fontScale: 1 }),
   PlatformColor: (name: string) => name,
 }));
 vi.mock('@expo/ui', () => ({

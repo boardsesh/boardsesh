@@ -1,16 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ComponentStory, StoryModule } from '../../../dev/stories/types';
+import type { VideoNoticeSettings } from '../../../lib/video-post/climb-video-notice-requests';
 import { MoreForm } from '../../MoreForm';
-import { buildAlbumSection } from './album-section';
-import { buildVideosModel, type SavedPair } from './videos-model';
-import { buildWatchingSection, type WatchingState } from './watching-section';
+import { buildAlbumLoading, buildAlbumSection, type AlbumTrouble } from './album-section';
+import { buildVideosHome, type VideosHomeState } from './home-sections';
+import type { WatchingState } from './watching-section';
 
 const noop = () => {};
-const PAIRS: SavedPair[] = [
-  { id: 'one', climbName: 'Proud Mary', climbLine: 'V5 · 40°', other: '@samclimbs', moves: 3, playable: true },
-  { id: 'two', climbName: 'Fender Bender', climbLine: 'V4 · 45°', other: null, moves: 0, playable: false },
-];
 
 type Known = Extract<WatchingState, { kind: 'known' }>;
 const known = (changes: Partial<Known> = {}): Known => ({
@@ -25,61 +22,66 @@ const known = (changes: Partial<Known> = {}): Known => ({
   ...changes,
 });
 
-function AlbumPage({ isPaused = false }: { isPaused?: boolean }) {
-  const { t } = useTranslation('common');
-  const [isOn, setIsOn] = useState(true);
-  const album = {
-    isOn,
-    trouble: isPaused ? ('paused' as const) : null,
-    busy: false,
-    onChange: setIsOn,
-    onOpenSettings: noop,
-  };
-  return <MoreForm model={{ sections: [buildAlbumSection(t, album)] }} />;
-}
+type Scene = {
+  watching?: WatchingState;
+  trouble?: AlbumTrouble | null;
+  /** Somebody without a library, Compare tries or a video to post. */
+  isWatcherOnly?: boolean;
+  /** The first frames, before the phone and the server have said anything. */
+  isOpening?: boolean;
+};
 
-/** Settings › Videos as `VideosSettingsScreen` puts it together, without the editor's own rows. */
-function Page({ watching, isWatcherOnly = false }: { watching: WatchingState; isWatcherOnly?: boolean }) {
+/** Settings › Videos as `VideosSettingsScreen` puts it together. The switches move, and save nothing. */
+function Page({ watching = known(), trouble = null, isWatcherOnly = false, isOpening = false }: Scene) {
   const { t } = useTranslation('common');
   const [isOn, setIsOn] = useState(watching.kind === 'known' && watching.isOn);
+  const [isAlbumOn, setAlbumOn] = useState(true);
+  const [isOffered, setOffered] = useState(true);
+  const [saved, setSaved] = useState<VideoNoticeSettings>({ likes: true, comments: true, commentPushes: true });
   const model = useMemo(() => {
-    const { sections } = buildVideosModel({
-      t,
-      offer: isWatcherOnly ? null : { shown: true, compares: true, adds: true, onChange: noop },
-      pairs: isWatcherOnly ? null : PAIRS,
-      listed: PAIRS.length,
-      onShowMore: noop,
-      bytes: 80_000_000,
-      deleting: false,
-      onOpen: noop,
-      onDeleteAll: noop,
+    const album = { isOn: isAlbumOn, trouble, busy: false, onChange: setAlbumOn, onOpenSettings: noop };
+    const albumSection = isOpening ? buildAlbumLoading(t) : buildAlbumSection(t, album);
+    const notices: VideosHomeState['notices'] = {
+      saved,
+      picked: {},
+      isOffline: false,
+      phone: 'on',
+      onChange: (which, next) => setSaved((before) => ({ ...before, [which]: next })),
+      onAllow: noop,
+      onOpenSettings: noop,
+    };
+    return buildVideosHome(t, {
+      library: isWatcherOnly ? null : { count: isOpening ? null : 1050, toSort: isOpening ? 0 : 3, onOpen: noop },
+      storage: isWatcherOnly ? null : { bytes: isOpening ? null : 9_700_000_000, onOpen: noop },
+      album: isWatcherOnly ? null : albumSection,
+      onOpenButtons: noop,
+      offer: isWatcherOnly ? null : { shown: isOffered, compares: true, adds: true, onChange: setOffered },
+      watching: watching.kind === 'known' ? { ...watching, isOn, onChange: setIsOn } : watching,
+      notices: isOpening ? null : notices,
     });
-    const shown = watching.kind === 'known' ? { ...watching, isOn, onChange: setIsOn } : watching;
-    return { sections: [buildWatchingSection(t, shown), ...sections] };
-  }, [t, watching, isWatcherOnly, isOn]);
+  }, [t, watching, trouble, isWatcherOnly, isOpening, isOn, isAlbumOn, isOffered, saved]);
   return <MoreForm model={model} />;
 }
 
-const page = (name: string, watching: WatchingState, isWatcherOnly?: boolean): ComponentStory => ({
+const page = (name: string, scene: Scene = {}): ComponentStory => ({
   name,
   layout: 'fullscreen',
-  render: () => <Page watching={watching} isWatcherOnly={isWatcherOnly} />,
+  render: () => <Page {...scene} />,
 });
 
 const stories: StoryModule = {
   title: 'Settings / Videos',
   stories: {
-    on: page('Remembers what they watched', known()),
-    onWithDetail: page('Remembers how they watched too', known({ hasDetail: true })),
-    off: page('Remembers nothing', known({ isOn: false })),
-    clearing: page('Clearing what they watched', known({ isClearing: true })),
-    noSignal: page('No signal, last answer on the page', known({ isOffline: true })),
-    loading: page('Asking whether it is on', { kind: 'loading' }),
-    neverAnswered: page('No signal, never asked before', { kind: 'offline' }),
-    failed: page('Could not ask', { kind: 'failed', onRetry: noop }),
-    album: { name: 'An album in their photos', layout: 'fullscreen', render: () => <AlbumPage /> },
-    albumPaused: { name: 'The album waits for access', layout: 'fullscreen', render: () => <AlbumPage isPaused /> },
-    watcherOnly: page('A climber who can only watch', known(), true),
+    on: page('The whole page'),
+    opening: page('The first frames', { isOpening: true, watching: { kind: 'loading' } }),
+    onWithDetail: page('Remembers how they watched too', { watching: known({ hasDetail: true }) }),
+    off: page('Remembers nothing', { watching: known({ isOn: false }) }),
+    clearing: page('Clearing what they watched', { watching: known({ isClearing: true }) }),
+    noSignal: page('No signal, last answer on the page', { watching: known({ isOffline: true }) }),
+    neverAnswered: page('No signal, never asked before', { watching: { kind: 'offline' } }),
+    failed: page('Could not ask', { watching: { kind: 'failed', onRetry: noop } }),
+    albumPaused: page('The album waits for access', { trouble: 'paused' }),
+    watcherOnly: page('A climber who can only watch', { isWatcherOnly: true }),
   },
 };
 export default stories;

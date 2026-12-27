@@ -136,7 +136,7 @@
     "failed": "Those videos didn’t open",
     "failedBody": "Check your signal and the free space on this phone.",
     "readyTitle": "Your videos of {{climb}} are ready",
-    "readyBody": "You can also open them later from Settings › Videos.",
+    "readyBody": "You can also open them later from this climb’s Logbook.",
     "notNow": "Not now"
   },
   "reel": {
@@ -480,9 +480,6 @@
     "saved": "Your comparisons",
     "savedFooter": "The {{kept}} newest keep their videos. Older ones keep the moves you lined up. It all stays on this phone.",
     "showMore": "Show more",
-    "gone": "Videos cleared from this phone",
-    "none": "Nothing compared yet",
-    "noneBody": "Log a climb, then tap Compare tries in its Logbook. Or tap ⋯ on a reel in its Beta Videos.",
     "size": "Space used",
     "deleteAll": "Delete all comparisons",
     "deleteAllTitle": "Delete all comparisons?",
@@ -761,7 +758,13 @@
   },
   "storage": {
     "provider": "Personal storage",
-    "local": "Private videos are excluded from device backups. Export them before uninstalling.",
+    "byClimb": "By climb",
+    "inICloud": "In iCloud Drive",
+    "inFolder": "In your folder",
+    "sizeICloud": "{{size}} in iCloud Drive",
+    "sizeFolder": "{{size}} in your folder",
+    "nothing": "Nothing takes up space yet",
+    "nothingBody": "Videos that stay in your photos take no extra space.",
     "localLinked": "Linked videos stay in your photos. The others are excluded from device backups, so export them before uninstalling.",
     "remove": "Remove",
     "removeTitle_one": "Remove this video?",
@@ -806,7 +809,7 @@
     "verify": "First check that the file opens on another device.",
     "remove": "Delete provider copy",
     "removeBody": "Delete the video and its logbook links from your provider? This device keeps a verified copy and stops syncing this video. Other devices may lose access. Posted videos stay online.",
-    "clipFailed": "Check sync in Settings → Videos and try again."
+    "clipFailed": "Check sync in Settings → Videos → Storage and try again."
   },
   "sendBatch": {
     "choose": "Choose sends to post",

@@ -40,12 +40,16 @@ else's video is theirs to share, and a reel was saved to watch. See [Sharing](#s
   with that reel when its videos are still on the phone, and the sheet below when not. Under it is
   [Report this link](beta-link-reports.md#sending-one), which TikTok cards have too.
 - **Compare in the player** of a video that was posted here, on its right.
-- **Settings › Videos** lists every saved pair. A climber who can post videos but has no Compare tries
-  gets the page too, with the switch for the Logbook row (`useVideosPage()`).
+- **Your videos**: Select, two of them, Compare. The same two find their pair again.
 - **The route** `/compare?id=…`, a full-screen cover. `lineUp=1` opens on the Line up step when the
   pair has no lined-up move yet.
 
-Compare tries in the row, the ⋯ and the list of pairs need a signed-in climber and a build
+There is no list of saved pairs. The newest pair of your own opens from the climb's Logbook row, a pair with a
+reel or a posted video opens from there, and picking the same two videos finds any other pair. **Settings › Videos ›
+Storage** has the size of all their copies together and **Delete all**. A climber who can post videos but has no
+Compare tries gets Settings › Videos too, with the switch for the Logbook row (`useVideosPage()`).
+
+Compare tries in the row and the ⋯ need a signed-in climber and a build
 with the `ExpoVideo` native module: `useCompareTriesOn()`. An older build gets this code over the air too, without
 the module. The web never shows them.
 

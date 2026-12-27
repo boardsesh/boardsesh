@@ -95,5 +95,5 @@ export function usePersonalStorage(archive: Archive | null, reclaimable: number)
   if (sync.enabled || sync.status === 'active') {
     rows.push(action('disconnect', t('personal.disconnect'), t('personal.stop')));
   }
-  return { key: 'personal', rows, footer: note };
+  return { key: 'personal', title: t('storage.provider'), rows, footer: note };
 }

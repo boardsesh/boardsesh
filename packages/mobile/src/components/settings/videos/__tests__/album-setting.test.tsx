@@ -70,6 +70,24 @@ it('is only offered on an iPhone, and in an app with the native part', async () 
   expect(renderHook(() => useAlbum(null)).result.current).toBeNull();
 });
 
+it('has a row of its own while the phone is asked, and starts with the last answer after that', async () => {
+  const mine = { album: { isOn: vi.fn().mockResolvedValue(true) } } as unknown as Archive;
+  const first = renderHook(() => useAlbum(mine));
+  expect(first.result.current?.rows).toMatchObject([{ kind: 'value', label: 'video:album.title', busy: true }]);
+  await act(async () => {});
+  expect(first.result.current?.rows).toMatchObject([{ kind: 'toggle', value: true }]);
+  first.unmount();
+  expect(renderHook(() => useAlbum(mine)).result.current?.rows).toMatchObject([{ kind: 'toggle', value: true }]);
+  await act(async () => {});
+});
+
+it('is not there when the phone could not say', async () => {
+  const locked = { album: { isOn: vi.fn().mockRejectedValue(new Error('locked')) } } as unknown as Archive;
+  const { result } = renderHook(() => useAlbum(locked));
+  await act(async () => {});
+  expect(result.current).toBeNull();
+});
+
 it('can be turned off again', async () => {
   album.isOn.mockResolvedValue(true);
   const { flip } = await shown();

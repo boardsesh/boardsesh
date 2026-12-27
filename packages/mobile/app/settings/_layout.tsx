@@ -132,6 +132,8 @@ export default function SettingsLayout() {
         <Stack.Screen name="climb-view" options={{ title: t('mobile.settings.climbView.title') }} />
         <Stack.Screen name="quick-filters" options={{ title: t('mobile.settings.quickFilters.title') }} />
         <Stack.Screen name="storage" options={{ title: t('mobile.settings.storage.title') }} />
+        <Stack.Screen name="video-storage" options={{ title: t('mobile.settings.storage.title') }} />
+        <Stack.Screen name="video-buttons" options={{ title: t('video:settings.rail') }} />
         <Stack.Screen name="privacy-access" options={{ title: tSettings('privacy.manageAccess') }} />
         <Stack.Screen name="edit" options={{ title: tSettings('profile.editAction') }} />
         <Stack.Screen name="change-email" options={{ title: t('auth:accountEmail.title') }} />
