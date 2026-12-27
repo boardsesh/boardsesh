@@ -76,35 +76,38 @@ describe('what one save takes', () => {
     expect(checked.hints.get('high')).toEqual(hint);
   });
 
-  it.each([0, 1] as const)('keeps an unexpected hand match out of Save, bar a logged send, with support %s', (matchReview) => {
-    const clips = ['send', 'try', 'unknown', 'chosen'].map((id) =>
-      film(id, 0, { outcome: id === 'chosen' ? 'try' : null }),
-    );
-    const matches = new Map(clips.map(({ id }) => [id, match(noon)]));
-    const outcomes = new Map([
-      ['send', says('send')],
-      ['try', says('try')],
-    ]);
-    const raw = { rank: 0.2, anchorMs: 9000, matchReview, trimStartMs: 1000, trimEndMs: 13000 };
-    const hint = reviewEnding(raw, 20_000);
-    if (!hint) {
-      throw new Error('Expected a review hint');
-    }
-    const checked = reconcileEndings(clips, outcomes, {
-      hints: new Map(clips.map(({ id }) => [id, hint])),
-      visited: new Set(clips.map(({ id }) => id)),
-    });
-    for (const [id, ending] of checked.hints) {
-      expect(ending).toEqual({
-        priority: matchReview && id !== 'try' ? 'possible' : 'check',
-        loop: [5.5, 10.5],
-        needsConfirmation: true,
-        trim: { startMs: 1000, endMs: 13000 },
+  it.each([0, 1] as const)(
+    'keeps an unexpected hand match out of Save, bar a logged send, with support %s',
+    (matchReview) => {
+      const clips = ['send', 'try', 'unknown', 'chosen'].map((id) =>
+        film(id, 0, { outcome: id === 'chosen' ? 'try' : null }),
+      );
+      const matches = new Map(clips.map(({ id }) => [id, match(noon)]));
+      const outcomes = new Map([
+        ['send', says('send')],
+        ['try', says('try')],
+      ]);
+      const raw = { rank: 0.2, anchorMs: 9000, matchReview, trimStartMs: 1000, trimEndMs: 13000 };
+      const hint = reviewEnding(raw, 20_000);
+      if (!hint) {
+        throw new Error('Expected a review hint');
+      }
+      const checked = reconcileEndings(clips, outcomes, {
+        hints: new Map(clips.map(({ id }) => [id, hint])),
+        visited: new Set(clips.map(({ id }) => id)),
       });
-    }
-    expect([...checked.defaults.keys()]).toEqual(['send']);
-    expect([...acceptedReadings(readClips(clips, matches, checked.defaults)).keys()]).toEqual(['send', 'chosen']);
-  });
+      for (const [id, ending] of checked.hints) {
+        expect(ending).toEqual({
+          priority: matchReview && id !== 'try' ? 'possible' : 'check',
+          loop: [5.5, 10.5],
+          needsConfirmation: true,
+          trim: { startMs: 1000, endMs: 13000 },
+        });
+      }
+      expect([...checked.defaults.keys()]).toEqual(['send']);
+      expect([...acceptedReadings(readClips(clips, matches, checked.defaults)).keys()]).toEqual(['send', 'chosen']);
+    },
+  );
 
   it('preserves a valid opening cut and asks for a tap even when the second view fails', () => {
     const reading = { rank: 0.18, anchorMs: 15000, matchReview: 1 } as const;
