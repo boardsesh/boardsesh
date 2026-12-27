@@ -147,8 +147,8 @@ It stands still, without a sound, and is not in the [watch history](#what-they-w
 - Only in the player. No list, card or cover ever loads a video.
 
 **How much it reads** (`read-limits.ts`). The server cuts a video in pieces of 4 seconds. At 720p a piece is about
-1.2 MB and at 1080p about 1.9 MB. A video with 60 pictures a second and a lot of movement can take about twice
-that: 2.3 MB and 4.6 MB.
+1.7 MB and at 1080p about 3 MB. With 60 pictures a second it is about 2.1 MB and 4 MB, and 2.3 MB and 4.6 MB at
+the most. Until 27 December 2026 it was 1.2 MB and 2.3 MB for every video.
 
 | | Wi-Fi | Mobile data, or a connection that costs money |
 | --- | --- | --- |
@@ -156,7 +156,7 @@ that: 2.3 MB and 4.6 MB.
 | The next one, and the one before | 8 s | 4 s, one piece |
 | Largest picture | 1080p | 720p |
 
-- **Why this much.** On mobile data a next video nobody swipes to costs about 1.2 MB, once, and up to 2.3 MB
+- **Why this much.** On mobile data a next video nobody swipes to costs about 1.7 MB, once, and up to 2.3 MB
   when it has 60 pictures a second: what was read is what they
   watch when they do swipe. A phone alone reads up to 50 s ahead (Android), and many videos are left after a few.
 - **Why not a smaller picture for the next one.** Android throws away what it has read when a player gets another
@@ -164,8 +164,8 @@ that: 2.3 MB and 4.6 MB.
   720p, also after they find Wi-Fi. The next one goes by the new connection.
 - **60 pictures a second on mobile data too.** A video filmed at 50 or 60 fps keeps them at 720p and 1080p, because
   climbing is quick. Only 360p, for a weak signal, has 30. Until 27 December 2026 only the largest size kept them.
-- **Every loop is downloaded again on Android**, about 18 MB a minute at 720p, and up to 35 MB for a video with
-  60 pictures a second. The player keeps nothing of what it
+- **Every loop is downloaded again on Android**, about 26 MB a minute at 720p, and up to 35 MB for a video with
+  60 pictures a second. It was about 17 MB. The player keeps nothing of what it
   played, and our videos are never in a cache on the disk. That was so before the next video loaded early, too.
 - **What the phone tells** (`lib/connectivity/metered.ts`, the same as for uploads). On both: mobile data. On Android
   also any network marked as metered, such as a hotspot. Data Saver only holds back apps on those, so it needs no

@@ -17,20 +17,21 @@ AUDIO_KBPS = 128
 # On the size for a weak signal, where every bit counts.
 SMALL_AUDIO_KBPS = 96
 # By short side, up to and including: (quality, most kbit/s at 30 pictures a
-# second, most at 50 or 60, preset). Quality is x264's CRF,
+# second, most at 50 or 60, preset, quality for a heavy source). Quality is x264's CRF,
 # where lower is better. A still wall then takes few bits and a dyno gets up to
 # the ceiling, where a fixed rate gave both the same. The ceilings keep a full
 # minute of all sizes under MAX_BYTES. docs/operations/hosted-beta.md has what
 # these score.
 PROFILES = (
-    (360, 22, 900, 900, "veryfast"),
-    (720, 18, 3500, 4500, "medium"),
-    (1080, 20, 8000, 9000, "medium"),
+    (360, 22, 900, 900, "veryfast", 22),
+    (720, 18, 3500, 4500, "medium", 16),
+    (1080, 20, 8000, 9000, "medium", 17),
 )
 THREADS = 4
-# For a source over 1080 at 50 or 60 pictures a second. A video that runs out of
-# time is lost, and the slower preset has not been timed on such a source in the
-# container (#9386).
+# For a heavy source: over 1080 at 50 or 60 pictures a second. A video that runs
+# out of time is lost, and on six such clips the slower preset took twice the CPU
+# time. So these keep the quick preset and get their quality from bits: with the
+# quality in the last column they scored the same, in less time than before.
 HEAVY_PRESET = "veryfast"
 MAX_FILES = 128
 SEGMENT_SECONDS = 4
@@ -96,9 +97,10 @@ def ladder(clip: Clip) -> list[Variant]:
         # The smallest size is for a weak signal, where half the pictures is the
         # better trade. A clip that small has no other size, so it keeps them.
         fps = clip.fps if side > 360 or side == maximum else 30
-        _, crf, cap, fast_cap, preset = next(profile for profile in PROFILES if side <= profile[0])
+        _, crf, cap, fast_cap, preset, heavy_crf = next(profile for profile in PROFILES if side <= profile[0])
         variants.append(Variant(
-            side, width, height, fps, crf, fast_cap if fps > 30 else cap, HEAVY_PRESET if heavy else preset,
+            side, width, height, fps, heavy_crf if heavy else crf, fast_cap if fps > 30 else cap,
+            HEAVY_PRESET if heavy else preset,
         ))
     return variants
 

@@ -8,9 +8,8 @@ export type ReadLimits = {
   isSmall: boolean;
 };
 
-// The server cuts a video in pieces of 4 seconds. At 720p a piece is about 1.2 MB and at 1080p about 1.9 MB,
-// and about 2.3 MB and 4.6 MB when the video has 60 pictures a second and a lot of movement. One hard move
-// after a still wall can make a piece a little larger than that.
+// The server cuts a video in pieces of 4 seconds. At 720p a piece is about 1.7 MB and at 1080p about 3 MB.
+// With 60 pictures a second it is about 2.1 MB and 4 MB, and 2.3 MB and 4.6 MB at the most.
 
 /** Two pieces. The video in front has this much in hand before the next one gets any. */
 export const ROOM_SECONDS = 8;

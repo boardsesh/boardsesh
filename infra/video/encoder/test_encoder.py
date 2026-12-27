@@ -457,7 +457,8 @@ class TestRejections(EncoderTest):
         small = Clip(360, 640, start=0, seconds=1, first_picture=0, fps=60, hdr=False, video=0, audio=None)
         self.assertEqual([size.fps for size in ladder(small)], [60])
         large = Clip(2160, 3840, start=0, seconds=1, first_picture=0, fps=60, hdr=False, video=0, audio=None)
-        self.assertEqual({size.preset for size in ladder(large)}, {"veryfast"})
+        self.assertEqual([(size.preset, size.crf) for size in ladder(large)],
+                         [("veryfast", 22), ("veryfast", 16), ("veryfast", 17)])
         self.assertEqual(ladder(Clip(**{**vars(large), "fps": 30}))[-1].preset, "medium")
 
     def test_a_clip_at_50_keeps_50_on_both_sizes_people_watch_and_under_the_ceiling(self):
