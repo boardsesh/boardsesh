@@ -391,7 +391,9 @@ function pickerSection(input: ClimbFilterFormInput): ClimbFilterFormSection | nu
     if (!picker.show || picker.disabled) {
       return;
     }
-    rows.push({ kind: 'nav', key, label, value: picker.value, onPress: picker.onPress });
+    // One chosen setter shows as their name, which can be any length.
+    const valuePlacement = key === 'setters' && filters.setter?.length === 1 ? 'below' : undefined;
+    rows.push({ kind: 'nav', key, label, value: picker.value, valuePlacement, onPress: picker.onPress });
   };
   pickerRow('setters', t('mobile.filter.setters'));
   if (input.showFollowing) {
