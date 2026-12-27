@@ -43,7 +43,7 @@ const maxWallGap = 5 * minute;
 const closeCall = 90_000;
 export const maxNextGap = 120 * minute;
 /** People log a good while after the climb, but a log from another day says nothing about this recording. */
-const maxNearestGap = 12 * 60 * minute;
+export const maxNearestGap = 12 * 60 * minute;
 
 function tickEvidence(tick: VideoTick): Evidence | null {
   try {
@@ -194,7 +194,10 @@ function nextLog(session: LoggedSession, events: Evidence[], start: number, end:
   return contradicted ? undefined : logged(next);
 }
 
-/** Of a climb that was tried and sent around then it is the send, whichever of the two was closer. */
+/**
+ * Of a climb that was tried and sent around then it is the send, whichever of the two was closer. Without a name
+ * for the closest there is nothing to offer: the one after it isn't the closest.
+ */
 function nearestLog(events: Evidence[], start: number, end: number): ReviewCandidate | undefined {
   const near: Evidence[] = [];
   for (let i = firstAtOrAfter(events, start - maxNearestGap); i < events.length; i++) {
@@ -202,7 +205,7 @@ function nearestLog(events: Evidence[], start: number, end: number): ReviewCandi
     if (event.at > end + maxNearestGap) {
       break;
     }
-    if (!event.wall && event.project.climbName) {
+    if (!event.wall) {
       near.push(event);
     }
   }
@@ -210,11 +213,16 @@ function nearestLog(events: Evidence[], start: number, end: number): ReviewCandi
   const closest = (logs: Evidence[]) =>
     logs.reduce<Evidence | undefined>((best, log) => (best && distance(best) < distance(log) ? best : log), undefined);
   const best = closest(near);
-  if (best?.status !== 'attempt') {
-    return best && logged(best);
+  const climbName = best?.project.climbName;
+  if (!best || !climbName) {
+    return undefined;
   }
-  const sends = near.filter(({ project, status }) => status !== 'attempt' && sameProject(best.project, project));
-  return logged(closest(sends) ?? best);
+  const sends =
+    best.status === 'attempt'
+      ? near.filter(({ project, status }) => status !== 'attempt' && sameProject(best.project, project))
+      : [];
+  const { project, at } = closest(sends) ?? best;
+  return logged({ project: { ...project, climbName, layoutId: project.layoutId ?? best.project.layoutId }, at });
 }
 
 /** When the clock leaves several possibilities, show what was lit for confirmation.

@@ -166,7 +166,8 @@ describe('videos of a session that is not on the newest logbook page', () => {
   });
 
   it('asks for nothing when the names are known, or no video was filmed near the log', async () => {
-    const { result, unmount } = open([film('later', '23:59:00.000', 5_000)]);
+    const later = film('later', '23:59:00.000', 5_000);
+    const { result, unmount } = open([{ ...later, filmedMs: later.filmedMs! + 24 * 60 * 60_000 }]);
     await waitFor(() => expect(result.current.loading).toBe(false));
     unmount();
     sources.readVideoTicksLocal.mockResolvedValue(
@@ -175,6 +176,13 @@ describe('videos of a session that is not on the newest logbook page', () => {
     const known = open();
     await waitFor(() => expect(known.result.current.matches.get('second')?.suggested).toBeTruthy());
     expect(sources.request).not.toHaveBeenCalled();
+  });
+
+  it('names the closest log of that half day, which is offered when none is near', async () => {
+    const { result } = open([film('later', '23:59:00.000', 5_000)]);
+    // The last log is a try on a climb that they never sent.
+    await waitFor(() => expect(result.current.matches.get('later')?.nearest?.project.climbName).toBe('Crimps'));
+    expect(asked()).toEqual([{ sessionId: 'evening' }]);
   });
 
   // Five evenings, one log and one video each. Every next log is a minute further from its video.

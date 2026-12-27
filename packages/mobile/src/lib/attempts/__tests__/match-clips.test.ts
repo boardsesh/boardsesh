@@ -365,6 +365,12 @@ describe('the log closest to a video that none of them explains', () => {
     expect(nearest(log('warm-up', -0.5), lap, log('top', 5, on))).toBe('top');
   });
 
+  it('has the name of the try when the send came without one', () => {
+    const lap = log('lap', -0.3, { climbUuid: 'same', climbName: 'Arete', status: 'attempt' });
+    const top = log('top', -1, { climbUuid: 'same', climbName: null, layoutId: null });
+    expect(match([lap, top]).nearest?.project).toMatchObject({ tickUuid: 'top', climbName: 'Arete', layoutId: 8 });
+  });
+
   it('is still the try when they sent it at another angle, or on another day', () => {
     const on = { climbUuid: 'same' };
     const project = log('project', -0.5, { ...on, status: 'attempt' });
@@ -373,7 +379,8 @@ describe('the log closest to a video that none of them explains', () => {
 
   it('is nothing from another day, without a name, or when the file does not say when it was filmed', () => {
     expect(nearest(log('yesterday', -13), log('tomorrow', 12.5))).toBeUndefined();
-    expect(nearest(log('nameless', 1, { climbName: null }))).toBeUndefined();
+    // The named one is further away, so calling that the closest would be a wrong match.
+    expect(nearest(log('nameless', 1, { climbName: null }), log('after', 3))).toBeUndefined();
     const undated = createReviewMatcher([log('after', 1)], [])([{ ...clip, filmedMs: null }]);
     expect(undated.matches.get('clip')?.nearest).toBeUndefined();
   });
