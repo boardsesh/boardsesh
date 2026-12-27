@@ -156,7 +156,7 @@ async function timeVideo(
     if (!(await currentVersion(library, video))) {
       return 'skip';
     }
-    return { durationMs: version.durationMs, scanMs, openMs, ...finishDecision(raw, durationMs, version.durationMs) };
+    return { durationMs: version.durationMs, scanMs, openMs, ...finishDecision(raw, durationMs, movie.durationMs) };
   } finally {
     signal.removeEventListener('abort', release);
     release();

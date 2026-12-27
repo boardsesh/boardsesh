@@ -4,7 +4,14 @@ import { AppState } from 'react-native';
 import { attemptStorage } from '../../../modules/attempt-storage/src';
 import { readEnding, type ScanIssue } from './read-ending';
 import type { ReviewClip } from './review';
-import { openingTrim, reconcileEndings, reviewEnding, reviewOutcome, type Ending } from './review-groups';
+import {
+  needsAttemptConfirmation,
+  openingTrim,
+  reconcileEndings,
+  reviewEnding,
+  reviewOutcome,
+  type Ending,
+} from './review-groups';
 import type { OutcomeSuggestion } from './suggest-outcome';
 import type { Archive } from './use-archive';
 
@@ -12,6 +19,7 @@ export { reviewEnding, type Ending } from './review-groups';
 
 type Reading = {
   sourceRevision?: number;
+  listedMs: number;
   state: 'checked' | 'skipped' | 'interrupted' | 'cooling';
   issue?: ScanIssue;
   /** A pause during a retry tells us nothing new about a previously skipped file. */
@@ -44,17 +52,27 @@ function currentReadings(clips: readonly ReviewClip[], results?: Results) {
     if (!reading || !scannable(clip) || reading.sourceRevision !== clip.sourceRevision) {
       continue;
     }
+    if (reading.bystander) {
+      bystanders.add(clip.id);
+    }
+    // A refreshed length can invalidate both the replay and the selected cut.
+    // Retain the need for confirmation on retry, without carrying over timings.
+    if (reading.listedMs !== clip.durationMs) {
+      if (reading.bystander || reading.hint?.priority === 'possible' || needsAttemptConfirmation(reading.hint)) {
+        hints.set(clip.id, { priority: 'check', needsConfirmation: true });
+      }
+      awaitingRead.add(clip.id);
+      skipped.set(clip.id, 'duration');
+      continue;
+    }
     if (reading.hint) {
       hints.set(clip.id, reading.hint);
     }
     if (reading.awaitingRead) {
       awaitingRead.add(clip.id);
     }
-    if (reading.opening && reading.opening.endMs === clip.durationMs) {
+    if (reading.opening) {
       openings.set(clip.id, reading.opening);
-    }
-    if (reading.bystander) {
-      bystanders.add(clip.id);
     }
     if (reading.state === 'checked') {
       visited.add(clip.id);
@@ -258,6 +276,7 @@ export function useEndingScan(
           // any earlier bystander warning through another tap while still hot.
           readings.set(clip.id, {
             sourceRevision: clip.sourceRevision,
+            listedMs: clip.durationMs,
             state: 'cooling',
             awaitingRead: checked.awaitingRead.has(clip.id),
             bystander: checked.bystanders.has(clip.id),
@@ -276,7 +295,7 @@ export function useEndingScan(
         if (raw?.unavailable === 1) {
           state = raw.cooling === 1 ? 'cooling' : 'interrupted';
         }
-        let hint = reading?.raw && reviewEnding(reading.raw, reading.durationMs);
+        let hint = reading?.raw && reviewEnding(reading.raw, reading.durationMs, reading.openedMs);
         if (checked.bystanders.has(clip.id) && raw?.reviewOnlyStartMs === undefined) {
           hint = previous;
         }
@@ -292,9 +311,13 @@ export function useEndingScan(
             ? { ...hint, priority: hint.priority === 'possible' ? 'possible' : 'check', needsConfirmation: true }
             : { priority: 'check', needsConfirmation: true };
         }
-        const opening = raw && state === 'checked' && !bystander ? openingTrim(raw, clip.durationMs) : undefined;
+        const opening =
+          reading?.raw && state === 'checked' && !bystander
+            ? openingTrim(reading.raw, reading.durationMs, reading.openedMs)
+            : undefined;
         readings.set(clip.id, {
           sourceRevision: clip.sourceRevision,
+          listedMs: clip.durationMs,
           state,
           issue: reading?.issue,
           awaitingRead: !reading?.verified || (state !== 'checked' && checked.awaitingRead.has(clip.id)),

@@ -69,7 +69,7 @@ async function readPhotos<T>(
     }
     close();
     const verified = await verify(archive, id, sourceRevision).catch(() => false);
-    return signal.aborted || !archive.current() ? undefined : { raw, verified, durationMs };
+    return signal.aborted || !archive.current() ? undefined : { raw, verified, durationMs, openedMs: video.durationMs };
   } finally {
     signal.removeEventListener('abort', close);
     close();
@@ -82,7 +82,13 @@ async function verify(archive: Archive, id: string, revision: number) {
 }
 
 export type ScanIssue = 'cloud' | 'access' | 'open' | 'duration' | 'verification' | 'unreadable' | 'unknown';
-type FileReading = { raw: EndingReading; verified: boolean; durationMs: number; issue?: 'verification' };
+type FileReading = {
+  raw: EndingReading;
+  verified: boolean;
+  durationMs: number;
+  openedMs: number;
+  issue?: 'verification';
+};
 type Skipped = { verified: false; issue: ScanIssue; raw?: undefined; durationMs?: undefined };
 
 /** Keep only a reason that can be shown beside this clip. Never expose provider errors or paths. */
@@ -109,7 +115,7 @@ export async function readEnding(
       reading = result;
     } else if (archive.uri(clip.id) && attemptStorage?.reviewEnding) {
       const raw = await scan(signal, (token) => attemptStorage!.reviewEnding!(token, archive.key, clip.id));
-      reading = raw && { raw, verified: true, durationMs: clip.durationMs };
+      reading = raw && { raw, verified: true, durationMs: clip.durationMs, openedMs: clip.durationMs };
     }
     if (reading?.raw.unreadable) {
       return { verified: false, issue: 'unreadable' };

@@ -44,6 +44,86 @@ it.each([-50, -2, 2, 50])('checks a local movie %i ms off and keeps the replay w
   expect(release).toHaveBeenCalledOnce();
 });
 
+it.each([-50, -2, 2, 50])('offers just the setup cut when the opened movie differs by %i ms', async (delta) => {
+  const { mount, read, openVideo, release } = phone();
+  const durationMs = clip.durationMs + delta;
+  const endMs = Math.min(durationMs, clip.durationMs);
+  openVideo.mockReturnValueOnce({ opened: Promise.resolve({ ...opened, durationMs }), release });
+  native.reviewOpenEnding.mockResolvedValueOnce({
+    setupStartMs: 3000,
+    setupDurationMs: durationMs,
+    anchorMs: endMs - 1000,
+    rank: 0.2,
+    matchReview: 0,
+  });
+  const { result, rerender } = mount();
+  await act(async () => result.current?.start());
+  expect(result.current?.hints.get(clip.id)?.loop).toEqual([endMs / 1000 - 5, endMs / 1000]);
+  expect(result.current?.trims?.offered.get(clip.id)).toEqual({ startMs: 3000, endMs });
+  expect(result.current?.trims?.selected.size).toBe(0);
+  act(() => result.current?.trims?.apply());
+  expect(result.current?.trims?.selected.get(clip.id)).toEqual({ startMs: 3000, endMs });
+  rerender([{ ...read(), durationMs: clip.durationMs - 2 }]);
+  expect(result.current?.trims).toBeUndefined();
+  expect(result.current?.hints.has(clip.id)).toBe(false);
+  expect(result.current?.checked).toBe(0);
+  expect(result.current?.skipReasons.get(clip.id)).toBe('duration');
+  expect(result.current?.defaults.get(clip.id)?.isDisputed).toBe(true);
+});
+
+it.each([
+  { setupStartMs: 3000, setupDurationMs: clip.durationMs },
+  { setupStartMs: clip.durationMs - 20_999, setupDurationMs: clip.durationMs + 50 },
+  { setupStartMs: 3000, setupDurationMs: clip.durationMs + 50, anchorMs: clip.durationMs },
+])('rejects a setup cut that fails the movie or playback bounds', async (reading) => {
+  const { mount, openVideo, release } = phone();
+  openVideo.mockReturnValueOnce({ opened: Promise.resolve({ ...opened, durationMs: clip.durationMs + 50 }), release });
+  native.reviewOpenEnding.mockResolvedValueOnce(reading);
+  const { result } = mount();
+  await act(async () => result.current?.start());
+  expect(result.current?.trims).toBeUndefined();
+});
+
+it('keeps a bystander warning without the old loop when the length changes before retry', async () => {
+  const { mount, read } = phone();
+  native.reviewOpenEnding
+    .mockResolvedValueOnce({ reviewOnlyStartMs: clip.durationMs - 5000 })
+    .mockResolvedValueOnce({ rank: 0.1, anchorMs: 410_000, setupStartMs: 3000, setupDurationMs: clip.durationMs });
+  const { result, rerender } = mount([read()], 'try');
+  await act(async () => result.current?.start());
+  expect(result.current?.hints.get(clip.id)?.loop).toEqual([415, 420]);
+  rerender([{ ...read(), durationMs: clip.durationMs - 2 }]);
+  expect(result.current?.hints.size).toBe(0);
+  await act(async () => result.current?.start());
+  expect(result.current?.checked).toBe(1);
+  expect(result.current?.hints.get(clip.id)).toEqual({ priority: 'check', needsConfirmation: true });
+  expect(result.current?.defaults.size).toBe(0);
+  expect(result.current?.trims).toBeUndefined();
+});
+
+it.each([0.35, 0.6, 0.9])(
+  'keeps a logged attempt disputed after a length change and a weaker retry (%s)',
+  async (rank) => {
+    const { mount, read } = phone();
+    native.reviewOpenEnding
+      .mockResolvedValueOnce({ rank, anchorMs: 416_000 })
+      .mockResolvedValueOnce({ rank: 0.1, anchorMs: 410_000 });
+    const { result, rerender } = mount([read()], 'try');
+    await act(async () => result.current?.start());
+    expect(result.current?.defaults.size).toBe(0);
+    rerender([{ ...read(), durationMs: clip.durationMs - 2 }]);
+    expect(result.current?.hints.size).toBe(0);
+    expect(result.current?.defaults.size).toBe(0);
+    await act(async () => result.current?.start());
+    expect(result.current?.defaults.size).toBe(0);
+    expect(result.current?.hints.get(clip.id)).toEqual({
+      priority: 'check',
+      needsConfirmation: true,
+      loop: [406.5, 411.5],
+    });
+  },
+);
+
 it('withholds a cut that would run past the end in Photos', async () => {
   const { mount, openVideo, release } = phone();
   const durationMs = clip.durationMs + 30;

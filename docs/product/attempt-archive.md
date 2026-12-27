@@ -222,7 +222,7 @@ After a sit start you can land standing taller than you started. If the usual la
 
 When hands are hard to see on the walk-up, the phone can use a still opening to find a start. It looks for at least three seconds of still footage followed by movement and two sightings of someone coming into view. It keeps two seconds before that movement. A closer scan that sees someone earlier can rule this out. Camera movement or shifting light can prevent a suggestion.
 
-If the phone finds no earlier drop to check, it can still suggest removing just the wait. This option keeps everything through the original end. Both checks use the frames already sampled twice a second. The [opening trim study](https://github.com/boardsesh/boardsesh-science/blob/5e9d2dd7f4cd709eb0008c1fbf1eecee506aebb3/evidence/beta-video-finish-detection/idle-openings.md) covers the first version of this option.
+If the phone finds no earlier drop to check, it can still suggest removing just the wait. It checks the start against the opened movie and keeps everything through the end that both Photos and the movie can play. Both checks use the frames already sampled twice a second. The [opening trim study](https://github.com/boardsesh/boardsesh-science/blob/5e9d2dd7f4cd709eb0008c1fbf1eecee506aebb3/evidence/beta-video-finish-detection/idle-openings.md) covers the first version of this option.
 
 The scanner checks time saved against the whole recording. Multiple people, separate efforts or a missing landing can leave you with the full video. If someone appears and then goes out of view for five seconds or more before the climb, the scanner can withhold the cut. Empty footage before anyone appears is fine. It does not split sessions into separate climbs.
 

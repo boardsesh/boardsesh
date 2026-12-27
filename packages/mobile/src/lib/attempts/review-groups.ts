@@ -1,6 +1,7 @@
 import { SHORTEST_MS, type VideoTrim } from '@boardsesh/video-edit';
 import type { EndingReading } from '../../../modules/attempt-storage/src';
 import type { ReviewCandidate, ReviewMatch } from './match-clips';
+import { withinFrame } from './match-links';
 import type { ReviewClip, ReviewSave } from './review';
 import { belongsTo, type ReviewSession } from './review-session';
 import type { OutcomeSuggestion } from './suggest-outcome';
@@ -219,7 +220,7 @@ function validMatchReview({ anchorMs, rank, matchReview }: EndingReading) {
 }
 
 /** This edit can exist without a finish. It must never create a replay or affect a logbook match. */
-export function openingTrim(reading: EndingReading, durationMs: number): VideoTrim | undefined {
+export function openingTrim(reading: EndingReading, durationMs: number, openedMs = durationMs): VideoTrim | undefined {
   const { setupStartMs: startMs, setupDurationMs, anchorMs, rank } = reading;
   if (
     startMs === undefined ||
@@ -227,10 +228,14 @@ export function openingTrim(reading: EndingReading, durationMs: number): VideoTr
     !Number.isSafeInteger(startMs) ||
     !Number.isSafeInteger(setupDurationMs) ||
     !Number.isSafeInteger(durationMs) ||
-    Math.abs(durationMs - setupDurationMs) > 1 ||
+    // Swift measured the opened movie. Playback stops at the shorter of its length and the Photos listing.
+    !Number.isSafeInteger(openedMs) ||
+    durationMs > openedMs ||
+    !withinFrame(durationMs, openedMs) ||
+    Math.abs(openedMs - setupDurationMs) > 1 ||
     startMs < 1_000 ||
     // Motion was in the prefix before the final 19s. Swift retained two more seconds.
-    startMs > setupDurationMs - 21_000 ||
+    startMs > Math.min(durationMs, setupDurationMs) - 21_000 ||
     Object.keys(reading).some(
       (key) => !['setupStartMs', 'setupDurationMs', 'anchorMs', 'rank', 'matchReview'].includes(key),
     ) ||
@@ -292,7 +297,7 @@ function validEarlierFinish(trim: VideoTrim, releaseMs: number, durationMs: numb
   );
 }
 
-export function reviewEnding(reading: EndingReading, durationMs: number): Ending | null {
+export function reviewEnding(reading: EndingReading, durationMs: number, openedMs = durationMs): Ending | null {
   const manual = { priority: 'check', needsConfirmation: true } as const;
   if ('reviewOnlyCrowded' in reading || 'reviewOnlyInterrupted' in reading) {
     return manual;
@@ -353,7 +358,11 @@ export function reviewEnding(reading: EndingReading, durationMs: number): Ending
   const trim =
     ranked && ordinary && reading.unavailable === undefined ? boundedTrim(reading, anchorMs, durationMs) : undefined;
   if ('matchReview' in reading) {
-    if (!validMatchReview(reading) || 'mirrorSupport' in reading || (!ordinary && !openingTrim(reading, durationMs))) {
+    if (
+      !validMatchReview(reading) ||
+      'mirrorSupport' in reading ||
+      (!ordinary && !openingTrim(reading, durationMs, openedMs))
+    ) {
       return manual;
     }
     return reading.matchReview === 1 && reading.unavailable === undefined && reading.cooling === undefined
@@ -375,6 +384,11 @@ export function reviewEnding(reading: EndingReading, durationMs: number): Ending
   return { loop, trim, priority: score >= 0.8 ? 'possible' : 'replay' };
 }
 
+/** Keep the same manual decision when a refreshed Photos length invalidates the replay. */
+export function needsAttemptConfirmation(hint?: Ending) {
+  return hint?.needsConfirmation === true || (hint?.priority === 'replay' && hint.confirmLoggedAttempt === true);
+}
+
 /** A scan can point at a finish. It can never supply a result or take a logged send back. */
 export function reconcileEndings(
   pending: readonly Pick<ReviewClip, 'id'>[],
@@ -393,7 +407,7 @@ export function reconcileEndings(
       const proposal = outcomes?.get(id);
       const logged = proposal?.source === 'log' ? proposal.outcome : null;
       const likelySend = hint?.priority === 'possible';
-      const confirmAttempt = hint?.needsConfirmation || (hint?.priority === 'replay' && hint.confirmLoggedAttempt);
+      const confirmAttempt = needsAttemptConfirmation(hint);
       if (logged === 'try' && (likelySend || confirmAttempt)) {
         // Save must not file what may be a send as an attempt, so the climber decides (#9360).
         // Without this line a logged attempt keeps its label too, beside the same hint.

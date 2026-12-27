@@ -152,6 +152,19 @@ it('times local Photos and the actual scanner separately and ignores group label
   });
 });
 
+it.each([-50, 2])('measures setup cuts against the opened movie (%i ms) and keeps both bounds', async (delta) => {
+  const durationMs = movie.durationMs + delta;
+  photos.open.mockImplementation(() => ({ opened: Promise.resolve({ ...movie, durationMs }), release }));
+  scanner.reviewOpenEnding
+    .mockResolvedValueOnce({ setupStartMs: 3000, setupDurationMs: durationMs })
+    .mockResolvedValueOnce({ setupStartMs: 3000, setupDurationMs: version.durationMs });
+  const { samples } = await run();
+  expect(samples.map(({ trim }) => trim)).toEqual([
+    { startMs: 3000, endMs: Math.min(durationMs, version.durationMs) },
+    undefined,
+  ]);
+});
+
 it('measures the app only during the timed loop and stops on a thrown progress callback', async () => {
   const read = scanner.readFinishMemory.mockReturnValue({ currentBytes: 256, lifetimePeakBytes: 450 });
   const oneVideo = { requested: 1, videos: [one] };

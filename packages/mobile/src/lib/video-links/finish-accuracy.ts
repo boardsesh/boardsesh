@@ -29,13 +29,13 @@ function rate(hits: number, total: number) {
 }
 
 /** Compare what the player can show, including an opening cut without a release. */
-export function finishDecision(raw: EndingReading, durationMs: number, listedMs = durationMs) {
-  const hint = reviewEnding(raw, durationMs);
+export function finishDecision(raw: EndingReading, durationMs: number, openedMs: number) {
+  const hint = reviewEnding(raw, durationMs, openedMs);
   const loop = hint?.loop;
   return {
     priority: hint?.priority ?? ('manual' as const),
     loop: loop ? { startMs: Math.round(loop[0] * 1000), endMs: Math.round(loop[1] * 1000) } : undefined,
-    trim: hint?.trim ?? openingTrim(raw, listedMs),
+    trim: hint?.trim ?? openingTrim(raw, durationMs, openedMs),
     crowded: raw.reviewOnlyCrowded === 1 || raw.reviewOnlyStartMs !== undefined || raw.reviewOnlyInterrupted === 1,
   };
 }
