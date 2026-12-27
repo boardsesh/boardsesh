@@ -33,6 +33,8 @@ type Props = {
   onFlip: (reading: ReadClip, outcome: Attempt['outcome']) => void;
   onChange: (ids: readonly string[]) => void;
   Heading?: ComponentType<ClimbHeadingProps>;
+  /** For a story: they said **Not now** about the videos in iCloud. */
+  isCloudPutAway?: boolean;
 };
 type Item =
   | { type: 'day'; key: string; day: string }
@@ -90,6 +92,7 @@ export function ReviewList({
   Heading,
   endings,
   onWatchEnding,
+  isCloudPutAway,
 }: Props) {
   const { t } = useTranslation('video');
   const { day, isToday } = useReviewText();
@@ -178,6 +181,7 @@ export function ReviewList({
           )}
           {isLost ? <FindVideos archive={archive} /> : null}
           <ReviewCheck
+            isCloudPutAway={isCloudPutAway}
             archive={archive}
             videos={videos}
             endings={endings}

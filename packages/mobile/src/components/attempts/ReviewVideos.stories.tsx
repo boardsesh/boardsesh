@@ -1,6 +1,6 @@
 // The review of imported videos without an archive: a still is the empty tile, and a climb comes from the
 // story fixtures. For large text set the simulator's content size and shoot `list` again.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -190,6 +190,7 @@ type ListProps = {
   outcomes?: ReadonlyMap<string, OutcomeSuggestion>;
   scan?: EndingScan;
   from?: Archive;
+  isCloudPutAway?: boolean;
 };
 const none = new Map<string, OutcomeSuggestion>();
 
@@ -200,6 +201,7 @@ function List({
   outcomes = none,
   scan = untouchedScan,
   from = archive,
+  isCloudPutAway,
 }: ListProps) {
   const [videos, setVideos] = useState(start);
   const groups = useMemo(
@@ -221,16 +223,17 @@ function List({
       endings={scan}
       onWatchEnding={noop}
       Heading={StoryHeading}
+      isCloudPutAway={isCloudPutAway}
     />
   );
 }
 
 const linked = clips.map((clip) => ({ ...clip, link: clip.missing ? ('gone' as const) : ('here' as const) }));
 /** With the real queue. It waits for Wi-Fi whatever the phone itself is on. */
-function InCloud({ stage }: { stage: 'found' | 'coming' | 'paused' }) {
-  const [from] = useState(cloudArchive);
+function InCloud({ stage }: { stage: 'found' | 'put-away' | 'coming' | 'paused' }) {
+  const [from] = useState(() => cloudArchive());
   useEffect(() => {
-    if (stage === 'found') {
+    if (stage === 'found' || stage === 'put-away') {
       return undefined;
     }
     const downloads = cloudDownloads(from);
@@ -248,10 +251,15 @@ function InCloud({ stage }: { stage: 'found' | 'coming' | 'paused' }) {
   }, [from, stage]);
   return (
     <Review>
-      <List start={linked} from={from} />
+      <List start={linked} from={from} isCloudPutAway={stage === 'put-away'} />
     </Review>
   );
 }
+const inCloud = (name: string, stage: ComponentProps<typeof InCloud>['stage']) => ({
+  name,
+  layout: 'fullscreen' as const,
+  render: () => <InCloud stage={stage} />,
+});
 
 function Stage({ children }: { children: React.ReactNode }) {
   const { top } = useSafeAreaInsets();
@@ -410,21 +418,10 @@ const stories: StoryModule = {
         </Review>
       ),
     },
-    'icloud-found': {
-      name: 'Most of them are in iCloud',
-      layout: 'fullscreen',
-      render: () => <InCloud stage="found" />,
-    },
-    'icloud-coming': {
-      name: 'On their way from iCloud',
-      layout: 'fullscreen',
-      render: () => <InCloud stage="coming" />,
-    },
-    'icloud-paused': {
-      name: 'Waiting for Wi-Fi',
-      layout: 'fullscreen',
-      render: () => <InCloud stage="paused" />,
-    },
+    'icloud-found': inCloud('Most of them are in iCloud', 'found'),
+    'icloud-put-away': inCloud('In iCloud, and they said Not now', 'put-away'),
+    'icloud-coming': inCloud('On their way from iCloud', 'coming'),
+    'icloud-paused': inCloud('Waiting for Wi-Fi', 'paused'),
     'arrival-opening': arrival('The picker is opening', { step: 'opening' }),
     'arrival-getting': arrival('The picker closed with eight videos', { step: 'getting', count: 8 }),
     'arrival-long': arrival(

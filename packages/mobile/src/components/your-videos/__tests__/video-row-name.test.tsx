@@ -6,6 +6,7 @@ import { VideoRow } from '../VideoRow';
 import { film } from './clips';
 
 vi.mock('react-native', () => ({
+  useWindowDimensions: () => ({ fontScale: 1 }),
   View: () => null,
   StyleSheet: { create: (styles: unknown) => styles },
 }));

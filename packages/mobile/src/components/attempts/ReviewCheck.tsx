@@ -14,15 +14,17 @@ type Props = {
   isReading: boolean;
   /** A video still has no label. */
   hasOpen: boolean;
+  /** They said **Not now** already. */
+  isCloudPutAway?: boolean;
 };
 
 const nothing = { kind: 'idle', count: 0 } as const;
 
 /** The videos in iCloud in the words of the block. **Not now** puts them away for as long as this list is open. */
-function useCloudWords({ stage, onGet, onCancel }: CloudLineState): CheckWords | null {
+function useCloudWords({ stage, onGet, onCancel }: CloudLineState, wasPutAway: boolean): CheckWords | null {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
-  const [isPutAway, setPutAway] = useState(false);
+  const [isPutAway, setPutAway] = useState(wasPutAway);
   const { words, get, canCancel } = useLineWords(stage ?? nothing);
   if (!stage || (isPutAway && !canCancel)) {
     return null;
@@ -43,9 +45,17 @@ function useCloudWords({ stage, onGet, onCancel }: CloudLineState): CheckWords |
  * The block between the line about the review and the first pile. A list with videos that can be in iCloud always has
  * it, at one height, because the phone only says later which of them are.
  */
-export function ReviewCheck({ archive, videos, endings, onWatchEnding, isReading, hasOpen }: Props) {
+export function ReviewCheck({
+  archive,
+  videos,
+  endings,
+  onWatchEnding,
+  isReading,
+  hasOpen,
+  isCloudPutAway = false,
+}: Props) {
   const ids = useSameIds(videos.filter(canBeInCloud).map(({ id }) => id));
-  const cloud = useCloudWords(useCloudLine(archive, 'review', ids, ids));
+  const cloud = useCloudWords(useCloudLine(archive, 'review', ids, ids), isCloudPutAway);
   const keepsRoom = ids.length > 0;
   const canCheck = !!endings && !!onWatchEnding;
   if (!canCheck && !keepsRoom) {

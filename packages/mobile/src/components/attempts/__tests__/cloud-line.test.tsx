@@ -212,7 +212,7 @@ describe('the line about iCloud over a list', () => {
     await show(linked('a', 'b'), ['a', 'b']);
     await press('Get all');
     goesOver(mobile);
-    expect(line()).toBe('Paused until you’re on Wi-Fi.Use dataCancel');
+    expect(line()).toBe('Paused until you’re on Wi‑Fi.Use dataCancel');
     await press('Use data');
     expect(line()).toBe('Getting 1 of 2 from iCloudCancel');
   });

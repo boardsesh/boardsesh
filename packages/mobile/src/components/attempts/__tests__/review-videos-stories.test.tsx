@@ -58,8 +58,12 @@ vi.mock('../../../hooks/use-display-grade', () => ({
 }));
 vi.mock('../../../dev/stories/StoryClimbRow', () => ({ StoryClimbThumbnail: () => null }));
 vi.mock('../../ClimbListThumbnail', () => ({ ClimbListThumbnail: () => null }));
-vi.mock('../AttemptStill', () => ({
-  AttemptStill: ({ style }: { style?: object }) => <div data-style={JSON.stringify(style)} />,
+// The still is the real one, because it reads the archive of the story. A stand-in for it hid that a story had an
+// archive without stills, which crashed on the phone.
+vi.mock('expo-image', () => ({ Image: () => null }));
+vi.mock('../../../lib/climb-videos/video-still', () => ({ openForStill: asks }));
+vi.mock('posthog-react-native', async () => ({
+  PostHogMaskView: (await import('../../video-post/__tests__/fake-native')).Box,
 }));
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
 vi.mock('../../Button', () => ({ Button: ({ title }: { title: string }) => <button>{title}</button> }));
@@ -149,9 +153,14 @@ function roomAbove(page: Element): number {
   return room;
 }
 
+const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 5))));
+
 describe('the stories of the review', () => {
-  it.each(registry.map(({ id }) => id.replace('review-videos--', '')))('%s draws without an account', (name) => {
+  it.each(registry.map(({ id }) => id.replace('review-videos--', '')))('%s draws without an account', async (name) => {
     expect(draw(name).textContent).not.toBe('');
+    // What the phone answers later is drawn too, and that can throw just as well.
+    await settle();
+    expect(document.body.textContent).not.toBe('');
     expect(document.querySelector('[data-sheet-top-bar]')).toBeTruthy();
   });
 
@@ -174,7 +183,6 @@ describe('the stories of the review', () => {
     }
   });
 
-  const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 5))));
   const block = () => screen.getByTestId('review-check').textContent;
 
   it.each([1, 1.25])('never moves the first pile for iCloud, at %f', async (fontScale) => {
@@ -203,6 +211,7 @@ describe('the stories of the review', () => {
     for (const [name, words] of [
       ['icloud-coming', 'Getting 1 of 5'],
       ['icloud-paused', 'Use dataCancel'],
+      ['icloud-put-away', 'Find the sends'],
     ]) {
       const page = draw(name);
       await settle();

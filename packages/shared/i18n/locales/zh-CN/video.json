@@ -1090,7 +1090,7 @@
     "failed_other": "{{count}} 个视频未能下载",
     "full": "手机空间已满。请腾出空间以下载其余视频。",
     "offline": "没有网络。恢复后会继续下载你的视频。",
-    "onData": "已暂停，连上 Wi-Fi 后继续。",
+    "onData": "已暂停，连上 Wi‑Fi 后继续。",
     "notNow": "以后再说",
     "useData": "使用数据",
     "dataAll": "从 iCloud 下载你的所有视频会消耗你的移动数据。",
