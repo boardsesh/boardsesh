@@ -4,6 +4,7 @@ import type { OpenVideo, VideoLink } from '../../../../modules/video-intake/src/
 import { canMeasureFinishes, measureFinishes, pickFinishBatch } from '../measure-finishes';
 
 const scanner = vi.hoisted(() => ({
+  readFinishMemory: vi.fn(),
   endingNeedsCooling: vi.fn(() => false),
   reserveEnding: vi.fn(() => 'reservation'),
   cancelEnding: vi.fn(),
@@ -135,6 +136,30 @@ it('times local Photos and the actual scanner separately and ignores group label
       { priority: 'manual', loop: false, trim: true, crowded: false, durationMs: 45000, openMs: 10, scanMs: 0 },
     ],
   });
+});
+
+it('measures the app only during the timed loop and stops on a thrown progress callback', async () => {
+  const read = scanner.readFinishMemory.mockReturnValue({ currentBytes: 256, lifetimePeakBytes: 450 });
+  const oneVideo = { requested: 1, videos: [one] };
+  const measure = () => measureFinishes(oneVideo, 'mixed', new AbortController().signal, progress);
+  scanner.reviewOpenEnding.mockImplementation(async () => {
+    expect(read).toHaveBeenCalled();
+    return {};
+  });
+  vi.useFakeTimers();
+  try {
+    expect((await measure()).memory).toEqual({ startBytes: 256, highestSampleBytes: 256, endBytes: 256, readings: 2 });
+    expect(read).toHaveBeenCalledTimes(2);
+    progress.mockImplementationOnce(() => {
+      throw new Error('left screen');
+    });
+    await expect(measure()).rejects.toThrow('left screen');
+    vi.advanceTimersByTime(1000);
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('counts both a withheld crowded ending and a safe replay separately from send suggestions', async () => {

@@ -24,6 +24,16 @@ const run = (samples: readonly FinishSample[], overrides: Partial<FinishMeasurem
 const twenty = Array.from({ length: 20 }, () => sample());
 
 describe('local finish review summary', () => {
+  it('reports memory only for a complete batch without skips', () => {
+    const memory = { startBytes: 12345678, endBytes: 12345678, highestSampleBytes: 12345678, readings: 3 };
+    expect(run([sample()], { memory })).toContain('App memory (MiB)');
+    expect(run([], { memory })).not.toContain('App memory');
+    expect(run([sample()], { memory, requested: 2, skipped: 1 })).not.toContain('App memory');
+    for (const status of ['stopped', 'cooling', 'interrupted'] as const) {
+      expect(run([sample()], { memory, status })).not.toContain('App memory');
+    }
+  });
+
   it('describes the tester label, completed calls and review suggestions without exposing metadata', () => {
     const privateFields = { id: 'abc', uri: 'ph://123', error: 'IMG_8001.MOV', filmedMs: 1_750_000_000_000 };
     const summary = run(

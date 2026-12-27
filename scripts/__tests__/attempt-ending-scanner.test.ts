@@ -25,6 +25,7 @@ it.skipIf(process.platform !== 'darwin')(
         'LateReach',
         'SendRanker',
         'EndingScanner',
+        'FinishMemory',
         'tests/AttemptTrimTests',
         'tests/LongRecordingTests',
         'tests/OpeningTrimTests',
