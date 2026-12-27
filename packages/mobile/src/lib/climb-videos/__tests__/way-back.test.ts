@@ -8,7 +8,14 @@ vi.mock('../../auth-store', () => ({
     return () => account.listeners.delete(listener);
   },
 }));
+vi.mock('expo-router', () => ({ router: { push: () => {}, replace: () => {} } }));
 
+import {
+  openOwnVideos,
+  openVideo,
+  type OwnToWatch,
+  type VideoToWatch,
+} from '../../../components/video-player/open-video';
 import { endsWayBack, forgetWayBack, keepWayBack, takeWayBack } from '../way-back';
 
 const open = () => {};
@@ -42,6 +49,17 @@ describe('the way back to a video', () => {
     const token = keep();
     const queue = endsWayBack((climb: string, at: number) => `${climb} at ${at}`);
     expect(queue('climb-1', 2)).toBe('climb-1 at 2');
+    expect(takeWayBack(token)).toBeNull();
+  });
+
+  const video = { video: { id: 'video-1' } } as VideoToWatch;
+  it.each([
+    ['a video they tapped', () => openVideo(video)],
+    ['a video in place of Post', () => openVideo(video, { replaces: true })],
+    ['their own videos', () => openOwnVideos({ own: {} } as OwnToWatch)],
+  ])('ends with %s', (_what, openAnother) => {
+    const token = keep();
+    openAnother();
     expect(takeWayBack(token)).toBeNull();
   });
 });
