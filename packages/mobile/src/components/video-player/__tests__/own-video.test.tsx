@@ -113,10 +113,10 @@ describe('their own video, before it is live', () => {
 
   it('says how it is doing, and tells a screen reader only what changed', async () => {
     const { again } = await openPost(UPLOADING);
-    expect(text()).toContain('Uploading, 43%.');
+    expect(text()).toContain('Posting, 43%.');
     app.posts = [post({ percent: 60 })];
     again();
-    expect(text()).toContain('Uploading, 60%');
+    expect(text()).toContain('Posting, 60%');
     expect(native.said).toEqual([]);
     becomesNow({ kind: 'almost-live' });
     again();
@@ -155,7 +155,7 @@ describe('their own video, before it is live', () => {
     await press('Try again');
     expect(app.done).toEqual(['again video-1']);
     again();
-    expect(text()).toContain('Uploading, 3%');
+    expect(text()).toContain('Posting, 3%');
   });
 
   it('can go over mobile data from here', async () => {
