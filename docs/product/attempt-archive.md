@@ -234,6 +234,14 @@ Battery change covers the whole phone and appears only for uninterrupted, fully 
 4. Confirm in a test environment that requests for wall history and logbook pages contain no clip metadata. Inspect replay masking and confirm no hosted media transfer on Ascent.
 5. On an iPhone, scan a quick match and a one-handed miss after a two-hand rest. Watch both finishes. Check that any newly prioritised clip still needs an answer and that answering Attempt keeps your chosen trim. Review priority alone must never add a tick or start a post.
 
+### Checking a shared recording on iPhone
+
+1. Use an iPhone build with **Find tries**. Film two climbs with the board empty for at least six seconds between them. Include sound. Import the video, then open **More → Find tries**.
+2. Check **Before the break** and **After the break**. Scrub past the end of the first clip. The preview should stay within that clip. Try **Join with next**, then **Reset splits**.
+3. Choose both clips. Stop while the second is copying. Check that the completed clip stays in review. Retry without leaving the editor and check that the first clip appears only once.
+4. Reopen review. Play the original and both copies. Check the first move, landing and picture orientation. A nearby logged send should leave unanswered clips waiting for your tap. Review playback is muted. Check the audio in the video editor after saving a clip privately.
+5. Try a quick handoff with no empty wall. If there is no suggestion, pause between climbs and tap **Split here**. Select one clip and check that only that copy is added.
+
 ### Checking an opening trim on iPhone
 
 1. Import a steady recording longer than 30 seconds. Look for five seconds of an empty board before someone walks in, with no clear landing.
