@@ -162,6 +162,7 @@ nonisolated enum AttemptEnding {
     guard result["reviewOnlyCrowded"] == nil else { return result }
     // Neither the earlier search nor the close read borrows mirrored poses.
     let orientation = try displayOrientation(transform)
+    var opening = OpeningMotion()
     return try AttemptTrim.suggest(result, ending: ending, duration: stop, detail: { lower, upper in
       guard let frames = try sample(asset, track: track, start: lower, stop: upper, fps: 8,
                                     orientation: orientation, optionalScan: true) else { return nil }
@@ -172,9 +173,11 @@ nonisolated enum AttemptEnding {
       // This is the same dense read used for trimming. A scoring failure must
       // leave a usable cut available for manual review.
       return AttemptTrim.Detail(frames: frames, release: release, score: try? model.rank(features))
-    }) {
+    }, firstMotion: { opening.firstChange }) {
       try sample(asset, track: track, start: 0, stop: start, fps: 2,
-                 orientation: orientation, optionalScan: true)
+                 orientation: orientation, optionalScan: true) { image, frame in
+        opening.observe(image, frame: frame)
+      }
     }
   }
 
@@ -291,7 +294,8 @@ nonisolated enum AttemptEnding {
   // trim pass can also stop for heat and never changes the ending result.
   private static func sample(
     _ asset: AVAsset, track: AVAssetTrack, start: Double, stop: Double, fps: Double,
-    orientation: CGImagePropertyOrientation, allowIsolatedPair: Bool = false, optionalScan: Bool = false
+    orientation: CGImagePropertyOrientation, allowIsolatedPair: Bool = false, optionalScan: Bool = false,
+    inspectOpening: ((CVPixelBuffer, PoseFrame) -> Void)? = nil
   ) throws -> [PoseFrame]? {
     try Task.checkCancellation()
     guard try canSample(ProcessInfo.processInfo.thermalState, optionalScan: optionalScan) else { return nil }
@@ -327,7 +331,9 @@ nonisolated enum AttemptEnding {
       let observed: PoseFrame? = try trackInterruption(sawPair: sawPair) {
         guard let image = sample.imageBuffer else { throw PoseError.unreadableVideo }
         return try autoreleasepool {
-          try observe(image, at: time, orientation: orientation, request: request)
+          let pose = try observe(image, at: time, orientation: orientation, request: request)
+          inspectOpening?(image, pose)
+          return pose
         }
       }
       guard let frame = observed else { return nil }
@@ -347,5 +353,59 @@ nonisolated enum AttemptEnding {
       throw PoseError.unreadableVideo
     }
     return frames
+  }
+}
+
+/// Compare only the start of the existing 2 Hz pass. A missed body is not
+/// evidence of an empty board. Count local movement as well as camera motion.
+nonisolated struct OpeningMotion {
+  private var reference: [UInt8]?
+  private var finished = false
+  private(set) var firstChange: Double?
+
+  mutating func observe(_ image: CVPixelBuffer, frame: PoseFrame) {
+    guard !finished else { return }
+    // A missing comparison or a person already in view ends the search.
+    finished = true
+    guard CVPixelBufferGetPixelFormatType(image) == kCVPixelFormatType_32BGRA,
+      CVPixelBufferLockBaseAddress(image, .readOnly) == kCVReturnSuccess else { return }
+    defer { CVPixelBufferUnlockBaseAddress(image, .readOnly) }
+    let width = CVPixelBufferGetWidth(image)
+    let height = CVPixelBufferGetHeight(image)
+    let stride = CVPixelBufferGetBytesPerRow(image)
+    guard width >= 64, height >= 64, stride >= width * 4,
+      let pixels = CVPixelBufferGetBaseAddress(image)?.assumingMemoryBound(to: UInt8.self)
+    else { return }
+
+    // Sample in encoded orientation. Rotating the whole grid doesn't change
+    // which cells differ. Keep one 4 KiB reference, never the video buffer.
+    var grid = [UInt8]()
+    grid.reserveCapacity(4096)
+    for row in 0..<64 {
+      let offset = ((2 * row + 1) * height / 128) * stride
+      for column in 0..<64 {
+        let index = offset + 4 * ((2 * column + 1) * width / 128)
+        let light = Int(pixels[index]) + 2 * Int(pixels[index + 1]) + Int(pixels[index + 2])
+        grid.append(UInt8(light / 4))
+      }
+    }
+    if let reference {
+      var changed = 0
+      var tiles = [UInt8](repeating: 0, count: 256)
+      for cell in grid.indices where abs(Int(grid[cell]) - Int(reference[cell])) > 22 {
+        changed += 1
+        let tile = (cell / 256) * 16 + (cell % 64) / 4
+        tiles[tile] += 1
+        if changed >= 25 || tiles[tile] >= 6 {
+          firstChange = frame.t
+          self.reference = nil
+          return
+        }
+      }
+    } else {
+      guard frame.t < 0.25 else { return }
+      reference = grid
+    }
+    finished = frame.people != 0
   }
 }

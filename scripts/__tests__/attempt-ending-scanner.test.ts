@@ -27,6 +27,7 @@ it.skipIf(process.platform !== 'darwin')(
         'EndingScanner',
         'tests/AttemptTrimTests',
         'tests/LongRecordingTests',
+        'tests/OpeningTrimTests',
         'tests/WideFinishTests',
         'tests/LateReachTests',
         'tests/IsolatedReplayTests',

@@ -369,6 +369,21 @@ it('opens possible sends without flipping or saving a result', () => {
   );
   expect(screen.getByText('compare.play')).toBeTruthy();
   expect(screen.queryByText('bulk.endingFound')).toBeNull();
+  const openingOnly = { ...single, likely: [], hints: new Map() };
+  rerender(<ReviewList {...props} groups={group([sent])} endings={{ ...openingOnly, trims }} onWatchEnding={open} />);
+  expect(screen.queryByTestId('review-endings')).toBeNull();
+  expect(screen.getByText('bulk.useTrim')).toBeTruthy();
+  rerender(
+    <ReviewList
+      {...props}
+      groups={group([sent])}
+      endings={{ ...openingOnly, trims: { ...trims, selected, remaining: 0 } }}
+      onWatchEnding={open}
+    />,
+  );
+  open.mockClear();
+  fireEvent.click(screen.getByText('compare.play'));
+  expect(open).toHaveBeenCalledExactlyOnceWith(sent.id);
   rerender(
     <ReviewList
       {...props}

@@ -45,6 +45,64 @@ const supported = { ...earlier, earlierSupport: 1 } as const;
 const trim = { startMs: earlier.trimStartMs, endMs: earlier.trimEndMs };
 const manual = { priority: 'check', needsConfirmation: true };
 
+const opening = { setupStartMs: 13_500, setupDurationMs: clip.durationMs - 1 };
+const kept = { startMs: opening.setupStartMs, endMs: clip.durationMs };
+
+it('offers a still opening without inventing an ending or applying the cut', async () => {
+  scan.mockResolvedValueOnce(opening);
+  const { result } = renderHook(() => useEndingScan(archive, [clip], true));
+  await act(async () => result.current?.start());
+  expect(result.current?.hints.size).toBe(0);
+  expect(result.current?.defaults.size).toBe(0);
+  expect(result.current?.trims?.offered.get(clip.id)).toEqual(kept);
+  expect(result.current?.trims?.selected.size).toBe(0);
+  act(() => result.current?.trims?.apply());
+  expect(result.current?.trims?.selected.get(clip.id)).toEqual(kept);
+  act(() => result.current?.trims?.choose(clip.id, false));
+  act(() => result.current?.trims?.apply());
+  expect(result.current?.trims?.selected.size).toBe(0);
+});
+
+it.each(['try', 'send'] as const)('leaves the weak replay and logged %s decision unchanged', async (outcome) => {
+  const logs = new Map([[clip.id, { source: 'log', outcome } as const]]);
+  scan.mockResolvedValueOnce({ ...opening, anchorMs: 410_000, rank: 0.2 });
+  const { result } = renderHook(() => useEndingScan(archive, [clip], true, logs));
+  await act(async () => result.current?.start());
+  expect(result.current?.hints.get(clip.id)?.loop).toEqual([406.5, 411.5]);
+  expect(result.current?.defaults.get(clip.id)?.outcome).toBe(outcome === 'try' ? 'try' : undefined);
+  act(() => result.current?.trims?.choose(clip.id, true));
+  const answers = readClips([clip], new Map(), result.current!.defaults);
+  const saved = acceptedReadings(answers, result.current?.trims?.selected);
+  expect(saved.get(clip.id)?.trim).toEqual(outcome === 'try' ? kept : undefined);
+});
+
+it('withholds invalid, interrupted or conflicting opening cuts', async () => {
+  const invalid: EndingReading[] = [
+    { setupStartMs: 1_000 },
+    { setupDurationMs: clip.durationMs },
+    { ...opening, setupDurationMs: clip.durationMs + 2 },
+    { ...opening, setupStartMs: 999 },
+    { ...opening, setupStartMs: 1_001.5 },
+    { ...opening, setupStartMs: Number.NaN },
+    { ...opening, setupStartMs: clip.durationMs - 20_000 },
+    { ...opening, reviewOnlyCrowded: 1 },
+    { ...opening, ...earlier },
+    { ...opening, anchorMs: 410_000, rank: 0.2, trimStartMs: 1_000, trimEndMs: 415_000 },
+    { ...opening, anchorMs: 100_000 },
+    { ...opening, rank: 0.2 },
+    { ...opening, rank: 0.8, anchorMs: 410_000 },
+    { ...opening, unavailable: 1 },
+  ];
+  const batch = invalid.map((reading, index) => {
+    scan.mockResolvedValueOnce(reading);
+    return { ...clip, id: String(index) };
+  });
+  const { result } = renderHook(() => useEndingScan(archive, batch, true));
+  await act(async () => result.current?.start());
+  expect(scan).toHaveBeenCalledTimes(invalid.length);
+  expect(result.current?.trims).toBeUndefined();
+});
+
 it.each(['send', 'try'] as const)(
   'requires a tap despite a logged %s, even after accepting the earlier cut',
   async (outcome) => {

@@ -136,7 +136,11 @@ If that earlier window yields a valid cut, the phone uses the same frames to che
 
 The 19-second window limits how much footage the phone checks in detail. A suggested cut can be longer than 19 seconds. The [earlier finish study](https://github.com/boardsesh/boardsesh-science/blob/7ca782e126b94d960540f532aa52291107cdb2db/evidence/beta-video-finish-detection/earlier-priority.md) covers long idle endings and the limits of the test footage.
 
-The scanner looks for a sustained reach, rising hips and a landing. It keeps the original start if setup is unclear. Before a sit start, it can also recognise hands near the waist followed by a crouch and raised hands. A suggested start leaves at least two seconds before the first sustained reach when available. Missing poses alone cannot justify removing the walk-up. See the [sit-start checks](https://github.com/boardsesh/boardsesh-science/blob/090932c7bcaa03fbac71d51b61f7ed8c5625d2f4/evidence/beta-video-finish-detection/approach.md) for examples and limits.
+For a full trim, the scanner looks for a sustained reach, rising hips and a landing. It keeps the original start if setup is unclear. Before a sit start, it can also recognise hands near the waist followed by a crouch and raised hands. A suggested start leaves at least two seconds before the first sustained reach when available. Missing poses alone cannot justify removing the walk-up. See the [sit-start checks](https://github.com/boardsesh/boardsesh-science/blob/090932c7bcaa03fbac71d51b61f7ed8c5625d2f4/evidence/beta-video-finish-detection/approach.md) for examples and limits.
+
+When hands are hard to see on the walk-up, the phone can use a still opening to find a start. It looks for at least three seconds of still footage followed by movement and two sightings of someone coming into view. It keeps two seconds before that movement. A closer scan that sees someone earlier can rule this out. Camera movement or shifting light can prevent a suggestion.
+
+If the phone finds no earlier drop to check, it can still suggest removing just the wait. This option keeps everything through the original end. Both checks use the frames already sampled twice a second. The [opening trim study](https://github.com/boardsesh/boardsesh-science/blob/5e9d2dd7f4cd709eb0008c1fbf1eecee506aebb3/evidence/beta-video-finish-detection/idle-openings.md) covers the first version of this option.
 
 The scanner checks time saved against the whole recording. Multiple people, separate efforts or a missing landing can leave you with the full video. If someone appears and then goes out of view for five seconds or more before the climb, the scanner can withhold the cut. Empty footage before anyone appears is fine. It does not split sessions into separate climbs.
 
@@ -189,6 +193,14 @@ Undated videos sort last and have no automatic climb suggestion. They use the im
 3. With VoiceOver and TalkBack, confirm the selected recording, choose a mirrored climb, undo a label and save a subset. Check large text and small screens.
 4. Confirm in a test environment that requests for wall history and logbook pages contain no clip metadata. Inspect replay masking and confirm no hosted media transfer on Ascent.
 5. On an iPhone, scan a quick match and a one-handed miss after a two-hand rest. Watch both finishes. Check that any newly prioritised clip still needs an answer and that answering Attempt keeps your chosen trim. Review priority alone must never add a tick or start a post.
+
+### Checking an opening trim on iPhone
+
+1. Import a steady recording longer than 30 seconds. Look for five seconds of an empty board before someone walks in, with no clear landing.
+2. Tap **Scan video**. Even if there is no ending replay, look for **Use trim**.
+3. Tap **Use trim** and then **Play**. Check that you see the walk-up, first move and original ending.
+4. Tap **Undo trim**. Check that playback starts at the beginning and the answer stays the same.
+5. Try a recording with movement from the first frame. It should get no opening-only suggestion. A clear climb and landing can still get a full trim.
 
 ### Checking a crowded finish on iPhone
 

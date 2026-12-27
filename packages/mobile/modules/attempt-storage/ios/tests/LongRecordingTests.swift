@@ -12,6 +12,7 @@ enum LongRecordingTests {
 
     private static func replay(
         duration: Double, ranked: [String: Double] = [:],
+        firstMotion: Double? = nil,
         timeline: @escaping (Double) -> PoseFrame
     ) throws -> [String: Double] {
         let split = duration - 19
@@ -22,7 +23,7 @@ enum LongRecordingTests {
                                         start: start, duration: stop - start, fps: 8, revision: 1)
             guard let release = check.anchor, check.features != nil else { return nil }
             return AttemptTrim.Detail(frames: frames, release: release)
-        }) {
+        }, firstMotion: { firstMotion }) {
             stride(from: 0.0, to: split, by: 0.5).map(timeline)
         }
     }
@@ -107,7 +108,45 @@ enum LongRecordingTests {
         precondition(result == ["trimStartMs": 0, "trimReleaseMs": 14375, "trimEndMs": 17625])
     }
 
+    private static func stillOpeningBeforeLanding() throws {
+        for release in [116.0, 136.0] {
+            let ranked = release == 136 ? ["rank": 0.9, "anchorMs": release * 1000] : [:]
+            let motion = release - 20
+            func recording(_ time: Double) -> PoseFrame {
+                if time < motion + 0.5 {
+                    return PoseFrame(t: time, people: 0, left: nil, right: nil, torso: nil)
+                }
+                if time < motion + 3 {
+                    return PoseFrame(t: time, people: 1, left: nil, right: nil, torso: [0.5, 0.8, 1])
+                }
+                return pose(time, start: motion + 3, release: release)
+            }
+            let original = try replay(duration: 140, ranked: ranked, timeline: recording)
+            precondition(original["trimStartMs"] == 0)
+            let cut = try replay(duration: 140, ranked: ranked, firstMotion: motion, timeline: recording)
+            var expected = original
+            expected["trimStartMs"] = (motion - 2) * 1000
+            precondition(cut == expected)
+            // Hands down during setup provide a more precise start than motion.
+            let visible = try replay(duration: 140, ranked: ranked, firstMotion: motion) { time in
+                time < motion + 0.5 ? recording(time) : pose(time, start: motion + 3, release: release)
+            }
+            precondition(visible["trimStartMs"] == (motion + 1) * 1000)
+        }
+
+        // Only the 8 Hz close read sees a person before the apparent arrival.
+        for stray in [false, true] {
+            let cut = try replay(duration: 140, firstMotion: 99) { time in
+                if time >= 99.5 { return pose(time, start: 99.5, release: 110) }
+                let visible = stray && time == 97.125
+                return PoseFrame(t: time, people: visible ? 1 : 0, left: nil, right: nil, torso: nil)
+            }
+            precondition(cut["trimStartMs"] == (stray ? 0 : 97000))
+        }
+    }
+
     static func run() throws {
+        try stillOpeningBeforeLanding()
         try shortVisitBeforeClimb()
         try savingsUseWholeRecording()
         try competingEfforts()

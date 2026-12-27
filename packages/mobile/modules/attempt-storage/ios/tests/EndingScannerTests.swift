@@ -107,6 +107,7 @@ import Vision
         try LateReachTests.run()
         try AttemptTrimTests.run()
         try LongRecordingTests.run()
+        try OpeningTrimTests.run()
         try IsolatedReplayTests.run()
         let unavailable = ["unavailable": 1.0]
         for code in [VNErrorCode.internalError, .invalidModel, .outOfMemory, .unsupportedRevision] {
