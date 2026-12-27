@@ -1,17 +1,19 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { useSharedValue } from 'react-native-reanimated';
-import { defaultEdit, newSticker } from '@boardsesh/video-edit';
+import { cropOf, defaultEdit, mostZoomOf, newSticker } from '@boardsesh/video-edit';
 import { STORY_BOARD, STORY_CLIMBS } from '../../dev/fixtures/climbs';
 import { NarrowPhone } from '../../dev/stories/NarrowPhone';
-import { StoryFootage } from '../../dev/stories/StoryFootage';
+import { StoryFootage, storyStills } from '../../dev/stories/StoryFootage';
 import type { ComponentStory, StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useStoryPhotos } from '../../dev/stories/use-story-photos';
 import { AlwaysDark } from '../../providers/theme-provider';
 import { useVideoEdit } from '../video-post/use-video-edit';
 import { videoPostTarget } from '../video-post/video-post-target';
+import { InstagramAfter } from './InstagramAfter';
 import { InstagramEditorView, type InstagramEditorViewProps } from './InstagramEditorView';
+import { InstagramTrimCrop } from './InstagramTrimCrop';
 
-// The copy for Instagram (3.0): mock-ups. A spray wall photo stands in for the footage.
+// The copy for Instagram (3.0). A spray wall photo stands in for the footage.
 
 const noop = () => {};
 const PORTRAIT = 9 / 16;
@@ -57,6 +59,48 @@ function Editor({ opensOn, onReady, onError }: StoryRenderControls & Pick<Instag
   ) : null;
 }
 
+const SIDEWAYS = { width: 1920, height: 1080 };
+
+function TrimCrop({ onReady, onError }: StoryRenderControls) {
+  const photos = useStoryPhotos(onError);
+  const editor = useVideoEdit(CLIP_MS, noop, STICKERS, SOUND_OFF);
+  const playhead = useSharedValue(4_000);
+  const aspect = SIDEWAYS.width / SIDEWAYS.height;
+  const stills = useMemo(() => storyStills(photos ?? [], 1, PORTRAIT), [photos]);
+  return photos ? (
+    <InstagramTrimCrop
+      clipMs={CLIP_MS}
+      aspect={aspect}
+      editor={editor}
+      playback={{ isPlaying: false, canPlay: true, playhead, toggle: noop, look: noop, showCard: noop }}
+      first={cropOf(editor.edit, aspect)}
+      mostZoom={mostZoomOf(SIDEWAYS, { canZoom: true })}
+      canCrop
+      hasBars
+      video={<StoryFootage photos={photos} shot={1} onDisplay={onReady} onError={onError} />}
+      stills={stills}
+      onCancel={noop}
+      onDone={noop}
+    />
+  ) : null;
+}
+
+const page = (name: string, render: ComponentStory['render'], waits = true): ComponentStory => ({
+  name,
+  layout: 'fullscreen',
+  ...(waits && { readiness: 'explicit' as const }),
+  render: (controls) => <AlwaysDark>{render(controls)}</AlwaysDark>,
+});
+const after = (isPosted: boolean) => (
+  <InstagramAfter
+    target={TARGET}
+    isPosted={isPosted}
+    reel={{ share: noop, isSharing: false, making: null }}
+    problem={null}
+    onClose={noop}
+  />
+);
+
 const editor = (name: string, opensOn?: InstagramEditorViewProps['opensOn'], isNarrow = false): ComponentStory => ({
   name,
   layout: 'fullscreen',
@@ -82,6 +126,9 @@ const stories: StoryModule = {
     chosen: editor('A sticker is chosen', { chosen: 'board' }),
     narrow: editor('Ready to share at 375 points', undefined, true),
     narrowChosen: editor('A sticker is chosen at 375 points', { chosen: 'board' }, true),
+    trimCrop: page('Trim and crop, filmed sideways', (controls) => <TrimCrop {...controls} />),
+    after: page('Back from Instagram', () => after(true), false),
+    afterPrivate: page('Back from Instagram, not on Boardsesh', () => after(false), false),
   },
 };
 export default stories;

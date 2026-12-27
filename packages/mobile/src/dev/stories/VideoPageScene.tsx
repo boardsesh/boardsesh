@@ -99,6 +99,8 @@ export type VideoPageSceneProps = StoryRenderControls & {
   audience?: PrivacyAudience | null;
   /** It is saved on this phone only. `video` then just has its climb and its length. */
   attempt?: SceneAttempt;
+  /** The page that comes after Post. */
+  isReceipt?: boolean;
   /** The colour that stands in for the footage. */
   footage?: string;
   /** All speeds at all times, as chosen in Settings › Videos. */
@@ -134,6 +136,7 @@ export function VideoPageScene({
   later = NOT_SAVED,
   audience = null,
   attempt,
+  isReceipt = false,
   footage = '#4A6A73',
   hasAllSpeeds = false,
   isFirstPause = false,
@@ -188,7 +191,12 @@ export function VideoPageScene({
   const attemptMenu = useAttemptMenu({ edit: isStuck ? null : noop, seeAttempts: noop, remove: noop });
   const trouble = useTroubleWords(attempt?.trouble ?? null);
   const where = useVideoPlace(video, video);
-  const own = useOwnWords(video, { follow: noop, seeRules: noop, seeWhy: noop });
+  const own = useOwnWords(video, {
+    follow: noop,
+    seeRules: noop,
+    seeWhy: noop,
+    receipt: isReceipt ? { audience: 'everyone', wasInInstagram: false } : null,
+  });
   const line = climbLine(climb, formatGrade, t);
   if (moment === 'getting') {
     return (
@@ -297,6 +305,10 @@ export function VideoPageScene({
             note={isSaidOnStage ? null : note}
             isWrong={own?.isWrong}
             action={own?.action}
+            more={[
+              ...(own?.other ? [own.other] : []),
+              ...(isReceipt ? [{ title: t('yours.shareInstagram'), onPress: noop }] : []),
+            ]}
             saved={news ? climbLaterLine(common, news, noop) : null}
             follow={
               isMine ? null : (

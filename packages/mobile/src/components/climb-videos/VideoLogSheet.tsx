@@ -13,7 +13,7 @@ import { InsetGroupedList } from '../InsetGroupedList';
 import { ModalSheet } from '../ModalSheet';
 import { RadioGroup } from '../RadioGroup';
 import type { RadioOption } from '../RadioGroup.types';
-import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
+import { LARGE_SNAP_POINTS, MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
 import { SectionHeader } from '../SectionHeader';
 import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
@@ -134,7 +134,8 @@ export default function VideoLogSheet({
   return (
     <ModalSheet
       visible={visible}
-      snapPoints={MEDIUM_LARGE_SNAP_POINTS}
+      // The board is under the logs, and has to be in sight for whoever came to change that.
+      snapPoints={children ? LARGE_SNAP_POINTS : MEDIUM_LARGE_SNAP_POINTS}
       androidContentSized
       onDisplaced={onClose}
       onClose={onClose}

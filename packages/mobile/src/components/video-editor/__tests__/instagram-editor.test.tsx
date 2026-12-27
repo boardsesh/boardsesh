@@ -29,6 +29,12 @@ vi.mock('expo-image', async () => {
     },
   };
 });
+vi.mock('../../../lib/analytics', () => ({ track: () => {} }));
+vi.mock('expo-clipboard', () => ({ setStringAsync: async () => {} }));
+vi.mock('../../SwitchRow', () => ({ SwitchRow: ({ label }: { label: string }) => label }));
+vi.mock('../../video-post/use-reel-link-sheet', () => ({
+  useReelLinkSheet: () => ({ open: () => {}, sheet: null, isAdded: false }),
+}));
 import { stickersOf } from '@boardsesh/video-edit';
 import { buildStoryRegistry } from '../../../dev/stories/registry-core';
 import { fingers } from '../../video-post/__tests__/fake-gestures';
@@ -145,6 +151,7 @@ describe('its stories', () => {
     ['add', 'Sent in 6'],
     ['chosen', 'Remove'],
     ['narrow', 'Trim and crop'],
+    ['trim-crop', 'Show the whole clip'],
   ])('%s shows "%s"', (key, words) => {
     const onReady = vi.fn();
     const onError = vi.fn();
@@ -153,5 +160,15 @@ describe('its stories', () => {
     expect(document.body.textContent).toContain(words);
     expect(onReady).toHaveBeenCalledTimes(1);
     expect(onError).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['after', true],
+    ['after-private', false],
+  ])('%s asks for the link of the reel: %s', (key, asks) => {
+    const found = registry.find(({ id }) => id === `instagram-editor--${key}`);
+    render(<>{found?.story.render({ onReady: vi.fn(), onError: vi.fn() })}</>);
+    expect(document.body.textContent).toContain('Open Instagram again');
+    expect(document.body.textContent?.includes('Add the reel link')).toBe(asks);
   });
 });
