@@ -16,8 +16,10 @@ vi.mock('../../SegmentedControl', async () => (await import('./fake-native')).co
 vi.mock('../../Text', async () => (await import('./fake-native')).controls.Text);
 vi.mock('expo-image', () => ({ Image: () => null }));
 
+import { nudgeLeft } from '../nudge-place';
 import { SoundButton, TrimTools } from '../TrimTools';
 import { useStripDrag } from '../use-strip-drag';
+import { useTrimTouch } from '../use-trim-touch';
 import { useVideoEdit } from '../use-video-edit';
 import { fingers } from './fake-gestures';
 import { native, resetNative } from './fake-native';
@@ -87,9 +89,10 @@ describe('useVideoEdit', () => {
 describe('useStripDrag', () => {
   // 190 points for 19 seconds: ten points a second, after a gutter of 16.
   function strip() {
+    const onTouch = vi.fn();
     const { result } = renderHook(() => {
       const editor = useVideoEdit(CLIP_MS, () => {});
-      useStripDrag({ width: 190, gutter: 16, clipMs: CLIP_MS, editor, onLook: onShow });
+      useStripDrag({ width: 190, gutter: 16, clipMs: CLIP_MS, editor, onLook: onShow, onTouch });
       return editor;
     });
     const drag = (from: number, ...to: number[]) =>
@@ -99,7 +102,7 @@ describe('useStripDrag', () => {
         to.forEach((x) => fingers.pan.onUpdate({ x }));
         fingers.pan.onFinalize({});
       });
-    return { editor: () => result.current.edit, drag };
+    return { editor: () => result.current.edit, drag, onTouch };
   }
 
   it('moves a handle by as much as the finger moves, not to where the finger is', () => {
@@ -119,6 +122,16 @@ describe('useStripDrag', () => {
     expect(looks.at(-1)).toEqual([5_000, true]);
   });
 
+  it('picks the handle that is tapped, looks at its frame, and moves nothing', () => {
+    const { editor, onTouch } = strip();
+    act(() => fingers.tap.onEnd({ x: 210 }));
+    expect(onTouch.mock.calls).toEqual([['end']]);
+    expect(looks).toEqual([[CLIP_MS, true]]);
+    act(() => fingers.tap.onEnd({ x: 100 }));
+    expect(onTouch).toHaveBeenCalledOnce();
+    expect(editor().trim).toEqual({ startMs: 0, endMs: CLIP_MS });
+  });
+
   it('keeps what a drag did when the phone takes the touch away before the first move', () => {
     const { editor } = strip();
     act(() => fingers.pan.onFinalize({}));
@@ -127,31 +140,76 @@ describe('useStripDrag', () => {
 });
 
 describe('TrimTools', () => {
-  function Tools({ clipMs = CLIP_MS }: { clipMs?: number }) {
+  function Tools({ clipMs = CLIP_MS, isPlaying = false }: { clipMs?: number; isPlaying?: boolean }) {
     const editor = useVideoEdit(clipMs, onShow);
     const playhead = { value: 0 } as never;
-    const playback = { isPlaying: false, canPlay: true, playhead, toggle: () => {}, look: onShow, showCard: () => {} };
+    const touch = useTrimTouch(isPlaying);
+    const playback = { isPlaying, canPlay: true, playhead, toggle: () => {}, look: onShow, showCard: () => {} };
     return (
-      <TrimTools clipMs={clipMs} editor={editor} playback={playback} stills={() => null}>
-        <SoundButton editor={editor} />
+      <TrimTools
+        clipMs={clipMs}
+        editor={editor}
+        playback={playback}
+        touch={touch}
+        stills={() => null}
+        sound={<SoundButton editor={editor} />}
+      >
+        <button>Crop</button>
       </TrimTools>
     );
   }
   const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
   const arrows = () =>
     screen
-      .getAllByRole('button', { name: /0\.1 seconds/ })
+      .queryAllByRole('button', { name: /0\.1 seconds/ })
       .map((each) => each.getAttribute('aria-label')?.split(',')[0]);
 
   it('has one pair of small steps, for the end that was touched last', () => {
     render(<Tools />);
-    expect(arrows()).toEqual(['End', 'End']);
+    expect(arrows()).toEqual([]);
     tap('swipe up on post-start');
     expect(arrows()).toEqual(['Start', 'Start']);
     tap('Start, 0.1 seconds later');
     expect(screen.getByTestId('post-start').getAttribute('aria-label')).toBe('Start, 0.6 seconds');
     tap('swipe down on post-end');
     expect(arrows()).toEqual(['End', 'End']);
+  });
+
+  it('brings up the small steps by activating a handle, which moves nothing', () => {
+    render(<Tools />);
+    tap('double tap: post-end');
+    expect(arrows()).toEqual(['End', 'End']);
+    expect(screen.getByTestId('post-end').getAttribute('aria-label')).toBe('End, 19 seconds');
+  });
+
+  it('says where a handle is while a finger has it, and has its small steps after that', () => {
+    render(<Tools />);
+    act(() => {
+      fingers.pan.onStart({ x: 10, translationX: 4 });
+      fingers.pan.onUpdate({ x: 30 });
+    });
+    expect(screen.getByTestId('held-time').textContent).toMatch(/^0:01\.\d$/);
+    expect(arrows()).toEqual([]);
+    act(() => fingers.pan.onFinalize({}));
+    expect(screen.queryByTestId('held-time')).toBeNull();
+    expect(arrows()).toEqual(['Start', 'Start']);
+  });
+
+  it('is done with the small steps once the video plays', () => {
+    const { rerender } = render(<Tools />);
+    tap('double tap: post-end');
+    rerender(<Tools isPlaying />);
+    expect(arrows()).toEqual([]);
+    rerender(<Tools />);
+    expect(arrows()).toEqual([]);
+    expect(screen.getByText('0:19')).toBeTruthy();
+  });
+
+  it('keeps Crop where it is, with and without them', () => {
+    render(<Tools />);
+    expect(screen.getByRole('button', { name: 'Crop' })).toBeTruthy();
+    tap('double tap: post-end');
+    expect(screen.getByRole('button', { name: 'Crop' })).toBeTruthy();
   });
 
   it('only says how much is kept when that can’t be all of it', () => {
@@ -189,5 +247,18 @@ describe('TrimTools', () => {
     expect([end.getAttribute('aria-label'), end.dataset.value]).toEqual(['End', '1 minute 30 seconds']);
     tap('swipe down on post-end');
     expect([end.dataset.value, native.said]).toEqual(['1 minute 29.5 seconds', []]);
+  });
+});
+
+describe('nudgeLeft', () => {
+  // A strip after the play button, and room for the small steps as wide as the page.
+  const strip = { x: 48, width: 232 };
+  it.each([
+    ['under a handle in the middle', 0.5, 280, 94],
+    ['not past the left edge', 0, 280, 0],
+    ['not past the right one', 1, 280, 140],
+    ['at the left when there is no room at all', 1, 100, 0],
+  ])('puts the small steps %s', (_where, share, room, left) => {
+    expect(nudgeLeft(share, strip, room, 140)).toBe(left);
   });
 });

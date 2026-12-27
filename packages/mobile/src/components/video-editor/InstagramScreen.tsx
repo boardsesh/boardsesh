@@ -40,7 +40,7 @@ export default function InstagramScreen({ source, generation, onOpened, onClose 
   /** Once Instagram has opened there is another page. */
   const [isAfter, setAfter] = useState(false);
   const copy = useInstagramEdit(source, { hasBoard: climb.board !== null, send });
-  const { aspect, tools, opened, editor, trimmer, isTrimming, openTrim, closeTrim, finishTrim, playback } = copy;
+  const { aspect, opened, editor, trimmer, isTrimming, openTrim, closeTrim, finishTrim, playback } = copy;
   const { player, isReady, hasFailed, pause } = copy.preview;
   const { edit } = editor;
 
@@ -132,8 +132,9 @@ export default function InstagramScreen({ source, generation, onOpened, onClose 
           editor={trimmer}
           playback={playback}
           first={{ ...cropOf(edit, aspect), fit: layoutOf(edit, aspect).fit }}
-          mostZoom={mostZoomOf(source, tools)}
-          canCrop={canCrop(source, tools)}
+          mostZoom={mostZoomOf(source)}
+          canCrop={canCrop(source)}
+          isForInstagram
           hasBars={!isFullScreenPortrait(source)}
           video={picture}
           notice={notice}

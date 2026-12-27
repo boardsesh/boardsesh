@@ -75,6 +75,9 @@ export const ReviewGroupHeader = memo(function ReviewGroupHeader({
   );
 });
 
+/** Shared with the header that waits, which is as high as this one. */
+export { styles as reviewHeaderStyles };
+
 const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',

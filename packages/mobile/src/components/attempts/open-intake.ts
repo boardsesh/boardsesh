@@ -44,6 +44,8 @@ type Opening = {
   wanted: () => boolean;
   /** Whoever left before the picker opened gets none. After it the videos come in on any screen. */
   isHere?: () => boolean;
+  /** The picker closed with this many videos. */
+  onPicked?: (count: number) => void;
   /** What to do with videos that can't be linked. */
   ask: (question: LinkQuestion) => Promise<LinkAnswer>;
   limit?: 10;
@@ -53,7 +55,7 @@ type Opening = {
 
 /** Answers as soon as the picker closes. Every video that is copied is then asked for on its own. */
 async function openOneByOne(native: VideoIntake, opening: Opening): Promise<Intake | null> {
-  const { archive, way, wanted, ask, isHere = () => true, recovers = true } = opening;
+  const { archive, way, wanted, ask, onPicked, isHere = () => true, recovers = true } = opening;
   const isLinking = way.kind === 'link' && videoLibrary !== null;
   const { limit = isLinking ? mostLinks : mostCopies } = opening;
   // First, so the clean-up after launch leaves the new files alone.
@@ -66,13 +68,16 @@ async function openOneByOne(native: VideoIntake, opening: Opening): Promise<Inta
     return null;
   }
   const { job, isRecovered } = picked;
+  onPicked?.(picked.items.length);
   const release = () => void native.release(job).catch(() => {});
   const isLimited = isLinking && (await videoLibrary?.access().catch(() => null)) === 'limited';
+  const sizes = new Map(picked.items.map(({ index, bytes }) => [index, bytes]));
   const linking = isLinking
     ? await linkPicked({
         links: archive.links,
         job,
         indexes: picked.items.map(({ index }) => index),
+        sizeOf: (index) => sizes.get(index),
         ask,
         wanted,
         giveAccess: isLimited && videoLibrary ? videoLibrary.extend : null,
@@ -125,8 +130,9 @@ async function openChosen({ links }: Opening['archive'], videos: Extract<ImportW
 export { hadNoPicker, hadNoRoom } from './pick-job';
 
 export function openIntake(opening: Opening): Promise<Intake | null> {
-  const { archive, way, wanted, isHere = () => true, limit } = opening;
+  const { archive, way, wanted, onPicked, isHere = () => true, limit } = opening;
   if (way.kind === 'chosen') {
+    onPicked?.(way.videos.length);
     return openChosen(archive, way.videos);
   }
   return videoIntake ? openOneByOne(videoIntake, opening) : openBatch(() => wanted() && isHere(), limit);

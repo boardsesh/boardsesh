@@ -193,7 +193,7 @@ vi.mock('../PostStep', async () => {
         step={null}
         clipMs={19_000}
         editor={null as never}
-        playback={null as never}
+        playback={{ isPlaying: false } as never}
         video={null}
         stills={() => null}
         place={place.row}

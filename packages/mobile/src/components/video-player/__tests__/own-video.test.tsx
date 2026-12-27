@@ -77,7 +77,7 @@ describe('the ⋯ on their own video', () => {
     await open(live());
     expect(rows().slice(0, 2)).toEqual(['Change log', 'Change board']);
     expect(rows().at(-1)).toBe('Delete');
-    expect(buttons()).not.toContain('Edit');
+    expect(buttons()).not.toContain('Trim and crop');
     expect(buttons()).not.toContain('All your videos');
   });
 });

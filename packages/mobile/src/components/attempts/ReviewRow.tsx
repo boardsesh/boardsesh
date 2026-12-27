@@ -13,7 +13,7 @@ import { storyColors as colors } from '../story-player/story-palette';
 import { formatClock } from '../video-compare/format-clock';
 import { AttemptStill } from './AttemptStill';
 import { OutcomeToggle } from './OutcomeToggle';
-import { isLargeText, noteHeight } from './review-metrics';
+import { isLargeText, isStackedRow, noteHeight } from './review-metrics';
 import { useReviewText } from './review-text';
 import { reviewStill } from './review-still';
 
@@ -62,8 +62,7 @@ export const ReviewRow = memo(function ReviewRow({
     return trim ? { ...source, coverMs: coverTime({ trim, coverAtMs: null }) } : source;
   }, [id, durationMs, missing, link, version, trim]);
   const isLarge = isLargeText(fontScale);
-  // Less room than this and the words lose to the label, so it goes underneath.
-  const isStacked = isLarge || width / fontScale < 345;
+  const isStacked = isStackedRow(width, fontScale);
   // Beside a label from the logbook the check only asks for a look.
   const isQuiet = hint === 'check' && outcome !== null;
   const hintLine = hintText ? (
@@ -134,6 +133,9 @@ export const ReviewRow = memo(function ReviewRow({
     </View>
   );
 });
+
+/** Shared with the row that waits, which is as high as this one. */
+export { styles as reviewRowStyles };
 
 const styles = StyleSheet.create({
   row: {

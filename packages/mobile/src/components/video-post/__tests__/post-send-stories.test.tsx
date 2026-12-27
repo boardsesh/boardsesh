@@ -38,6 +38,7 @@ vi.mock('../../Stepper', () => ({
 }));
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
 vi.mock('../../Icon', async () => (await import('./fake-native')).controls.Icon);
+vi.mock('../../ActivityIndicator', async () => (await import('./fake-native')).controls.ActivityIndicator);
 vi.mock('../../InsetGroupedActionRow', async () => (await import('./fake-native')).controls.InsetGroupedActionRow);
 vi.mock('../../InsetGroupedList', async () => (await import('./fake-native')).controls.InsetGroupedList);
 vi.mock('../../PressableSurface', async () => (await import('./fake-native')).controls.PressableSurface);
@@ -48,6 +49,7 @@ vi.mock('../../Text', async () => (await import('./fake-native')).controls.Text)
 import { buildStoryRegistry } from '../../../dev/stories/registry-core';
 import post from '../PostSend.stories';
 import { LogAndBoardRow, type LogAndBoardRowProps } from '../LogAndBoardRow';
+import { STORY_CLIMBS } from '../../../dev/fixtures/climbs';
 import { CLIMB_LOGS } from '../../../dev/fixtures/climb-logs';
 import { HOME_WALL } from '../../../dev/fixtures/videos';
 
@@ -87,10 +89,20 @@ describe('the stories of Post', () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['post-send--several-coming', STORY_CLIMBS[0].name, 'cancel'],
+    ['post-send--session-coming', 'Post', 'close'],
+  ])('%s waits under "%s"', (id, title, wayOut) => {
+    render(<>{registry.find((story) => story.id === id)?.story.render({ onReady: vi.fn(), onError: vi.fn() })}</>);
+    expect(screen.getByTestId('sheet-top-bar-title').textContent).toBe(title);
+    expect(screen.getByTestId('sheet-top-bar-leading').getAttribute('data-kind')).toBe(wayOut);
+  });
+
   it('updates the missing footage as the posting window slides across the saved clip', () => {
     const found = registry.find(({ id }) => id === 'post-send--long-send');
     render(<>{found?.story.render({ onReady: () => {}, onError: () => {} })}</>);
     const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    tap('double tap: post-end');
     tap('End, 0.1 seconds earlier');
     expect(
       screen.getByText('This post skips 14 seconds at the start and 0.1 seconds at the end of your saved clip.'),
@@ -102,7 +114,7 @@ describe('the stories of Post', () => {
     expect(screen.queryByText(/This post skips/)).toBeNull();
   });
 
-  it('covers every story in the file', () => expect(registry).toHaveLength(23));
+  it('covers every story in the file', () => expect(registry).toHaveLength(25));
 });
 
 describe('the log and the board in one row', () => {

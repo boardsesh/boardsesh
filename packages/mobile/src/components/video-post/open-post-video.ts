@@ -45,7 +45,14 @@ export type ClipDraft = { instagram: { archive: Archive; attempt: Attempt } };
 
 /** The last save has known IDs. A session needs a fresh lookup when Post opens. */
 export type SeveralDraft = {
-  several: { archive: Archive } & ({ ids: readonly string[] } | { session: ReviewSession });
+  several: { archive: Archive } & (
+    | {
+        ids: readonly string[];
+        /** The climb of the first one, for the bar until its page is there. */
+        climbName: string;
+      }
+    | { session: ReviewSession }
+  );
 };
 
 type AnyDraft = VideoDraft | EmptyDraft | SeveralDraft | ClipDraft;
@@ -69,8 +76,8 @@ function openDraft(draft: Exclude<AnyDraft, EmptyDraft>): void {
 export const openPostVideo = (draft: VideoDraft): void => openDraft(draft);
 
 /** Opens it for several sends, one after the other. */
-export const openPostSends = (archive: Archive, ids: readonly string[]): void =>
-  openDraft({ several: { archive, ids } });
+export const openPostSends = (archive: Archive, sends: readonly Pick<Attempt, 'id' | 'climbName'>[]): void =>
+  openDraft({ several: { archive, ids: sends.map(({ id }) => id), climbName: sends[0]?.climbName ?? '' } });
 
 export const openSessionPosts = (archive: Archive, session: ReviewSession): void =>
   openDraft({ several: { archive, session } });

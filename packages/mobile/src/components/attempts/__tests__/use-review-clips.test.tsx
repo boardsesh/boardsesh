@@ -2,6 +2,7 @@
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Archive } from '../../../lib/attempts/use-archive';
+import type { startImport } from '../../../lib/attempts/import-job';
 import { useReviewClips } from '../use-review-clips';
 
 const { open, start, none, gate, ask, noRoom } = vi.hoisted(() => ({
@@ -38,8 +39,11 @@ beforeEach(() => {
   vi.resetAllMocks();
   gate.pass.mockResolvedValue({ kind: 'link' });
   noRoom.mockResolvedValue(false);
-  start.mockImplementation(async (_: Archive, pick: (wanted: () => boolean) => Promise<unknown>) => {
-    await pick(() => true);
+  start.mockImplementation(async (_: Archive, pick: Parameters<typeof startImport>[1]) => {
+    await pick(
+      () => true,
+      () => {},
+    );
     return 'started';
   });
 });
@@ -49,8 +53,43 @@ it('asks for the videos of this login only', async () => {
   visit();
   await waitFor(() => expect(open).toHaveBeenCalled());
   expect(open.mock.calls).toEqual([
-    [{ archive, way: { kind: 'link' }, ask, wanted: expect.any(Function), isHere: expect.any(Function) }],
+    [
+      {
+        archive,
+        way: { kind: 'link' },
+        ask,
+        wanted: expect.any(Function),
+        isHere: expect.any(Function),
+        onPicked: expect.any(Function),
+      },
+    ],
   ]);
+});
+
+it('is opening from the first frame until the picked videos are in the list', async () => {
+  let isIn = false;
+  const videos = { ...archive, reviewClips: async () => (isIn ? [{ id: 'one' }] : []) } as unknown as Archive;
+  start.mockImplementation(async () => {
+    isIn = true;
+    return 'started';
+  });
+  const drawn: [boolean, number][] = [];
+  const { result } = renderHook(() => {
+    const inbox = useReviewClips({ archive: videos, mode: 'add' }, true, () => {});
+    drawn.push([inbox.isOpening, inbox.clips.length]);
+    return inbox;
+  });
+  await waitFor(() => expect(result.current.isOpening).toBe(false));
+  expect(drawn[0]).toEqual([true, 0]);
+  // Never a frame that is done opening and has nothing to show.
+  expect(drawn).not.toContainEqual([false, 0]);
+});
+
+it('stops opening after a failure, so there is something to tap', async () => {
+  open.mockRejectedValue(new Error('copy'));
+  const { result } = visit();
+  await waitFor(() => expect(result.current.error).toBe('attempts.importFailed'));
+  expect(result.current.isOpening).toBe(false);
 });
 
 it('blames free space only when files were being copied', async () => {

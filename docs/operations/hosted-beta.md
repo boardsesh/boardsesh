@@ -610,8 +610,8 @@ the server about climb videos is in `lib/video-post/climb-video-requests.ts`, an
     [full-screen portrait](#full-screen-portrait-only), on a build that can't crop.
 - **Post** has the trim, the sound, Crop, and one row for the log and the board. There are no stickers, no cover to
   choose and no tabs. The picture of a video is the middle of the trim. Trim and sound are data
-  (`@boardsesh/video-edit`), and the sound starts off. One pair of small steps is about the end of the trim that was
-  touched last. The file goes up as it was picked, unless it is [large](#a-large-video) or
+  (`@boardsesh/video-edit`), and the sound starts off. Under the video is [one row](#the-row-under-the-video): play,
+  the strip and the sound. The file goes up as it was picked, unless it is [large](#a-large-video) or
   [cropped](#cropping-a-video). A session that ends takes this screen with it, and the picked video too.
 - **The row** (`LogAndBoardRow`) says the log, who can watch, when it was and the board. While the logbook loads, when
   it didn't load, for a log that the logbook doesn't have yet, for one that is still being saved, and when none of
@@ -694,15 +694,17 @@ never bars, and the screen shows only that part. Done keeps it. Cancel and Andro
 
 - **Who sees it.** A video filmed sideways opens in Crop first, unless they come back to a send they approved. Any other
   shape that isn't 9:16 starts on its middle. An upright one has Crop only when it can be zoomed.
-- **Fingers.** One finger moves the video and two zoom it, with buttons for both. They are those of Compare tries
-  (`use-crop-gesture.ts`). `crop-layout.ts` turns what they did into the edit's own numbers.
+- **Fingers.** One finger moves the video and two zoom it. A tap plays it, and a double tap goes back out. There are no
+  buttons for any of it: the words over the video say it until it was moved once. The gestures are those of Compare
+  tries (`use-crop-gesture.ts`). `crop-layout.ts` turns what they did into the edit's own numbers.
+- **Without fingers on the video.** The picture has everything as [accessibility actions](#without-dragging-or-pinching).
 - **What is kept.** The crop is `layout` in the edit: `focusX`, `focusY` and, since the zoom, an optional `zoom`. Older
   apps read an edit with a zoom and leave the zoom out. `postFrame()` in `@boardsesh/video-edit` gives the cutter
   the same numbers, so the preview and the file show the same part.
 - **How far in.** `mostZoomOf()`: twice at most, and never so far that fewer than 540 of the video's own pixels stay
   across the frame. A 1080p video filmed sideways stops at 1.125, and one in 720p only moves.
-- **Older builds.** Zooming needs `isVideoZoomAvailable()`. Without it Crop only moves the video, an upright one has
-  no Crop, and a zoom in an edit is dropped when it opens. Without the exporter there is no Crop at all.
+- **Every build can.** Crop doesn't ask what the build can do. 3.0 is the first one with these screens, and its cutter
+  crops and zooms on both systems. `shapeProblem()` still asks `cropTools()` before it takes a video of another shape.
 - **Posting.** The phone makes the cropped file with `makeSmallerCopy()`, whatever the size of the video. The picked
   file shows more than the climber chose, so it **never** goes up in its place: when the crop fails nothing is posted,
   and Post says so. The cropped file goes up also when it is the larger of the two. The server gets a 9:16 file and
@@ -713,6 +715,38 @@ never bars, and the screen shows only that part. Done keeps it. Cancel and Andro
   changes nothing on Boardsesh.
 - **Several sends at once.** Each is cut to the crop that was approved for it. Changing the video, its log or its board
   in any way after Next takes the approval back, until Next is tapped on that page again (`isSamePost()`).
+
+### The row under the video
+
+Post, a private video and a copy for Instagram have the same row (`TrimTools.tsx`): play and the strip with both ends
+of the trim, and nothing else. Post and Instagram have the sound at the end of it.
+
+- **Under it** is how much is kept, such as "0:17 of 0:20". Once a handle is dragged or tapped, the arrows for 0.1
+  seconds of that handle stand there instead, under it. They go when the video plays, or when the picture is moved.
+  Nothing around them changes place (`use-trim-touch.ts`, `nudge-place.ts`).
+- **While a finger has a handle** its time is above it.
+- **Trim and crop** (`TrimAndCrop.tsx`) is black, so the bars of a video that has them can't be told from the page. On a
+  private video a double tap, or two fingers, goes from all of it to a full frame and back. **Show the whole clip** is
+  a switch only for a copy for Instagram, where the bars are in the file.
+
+### Without dragging or pinching
+
+Everything that fingers do on these pages is also an accessibility action, in place of buttons that everybody would see.
+`use-crop-actions.ts` has those of the picture: play, show more on the left, on the right, at the top or at the bottom,
+zoom in and zoom out. A step is a tenth of the frame, and only what would do something is offered. Each handle of the
+strip is adjustable by half a second. Activating a handle brings up its arrows for 0.1 seconds, which are plain buttons.
+
+| With | On the picture | On a handle |
+|---|---|---|
+| VoiceOver | Swipe up or down for an action, then double-tap | Swipe up or down. Double-tap for the arrows |
+| TalkBack | The actions menu (tap with three fingers, or swipe up then right) | Volume keys, or swipe up or down. Double-tap for the arrows |
+| Switch Control on iPhone | Select the picture. The actions are in the menu | Select the handle, then Increment or Decrement in the menu |
+| Switch Access on Android | Select the picture. The actions are in its menu | Select the handle. The actions are in its menu |
+| A keyboard on iPhone, with Full Keyboard Access | Tab to the picture, then Tab+Z for the actions | Tab to the handle, then Tab+Z |
+| A keyboard on Android | Turn on Switch Access and give it two keys | The same |
+
+A keyboard on Android without Switch Access can play, post and leave, and reaches no crop and no handle. Android has no
+way of its own to run a custom action from a key.
 
 ### A large video
 
@@ -800,8 +834,8 @@ Cancel, Share, the video as it will be, and one row with **Add** and **Trim and 
 - **A tapped sticker** changes the row to **Options** and **Remove**. Options has when it shows, the tries, the words
   and their colour, and moving, sizing and turning with buttons. A tap on the video plays it, or lets go of the sticker
   first. A thin line at the bottom edge shows how far it is. A screen reader gets a play button on the video.
-- **Trim and crop** is a page with the trim, the sound, the crop and **Show the whole clip**, which puts bars around a
-  video of another shape. Done is one step to undo. A private video keeps its trim and its crop from here
+- **Trim and crop** is a page with the crop, [one row](#the-row-under-the-video) for the trim and the sound, and **Show
+  the whole clip**, which puts bars around a video of another shape. Done is one step to undo. A private video keeps its trim and its crop from here
   (`onTrimCrop`), once Instagram has opened, and not the sound or the bars. Nothing is kept about a video that they
   edited in Photos meanwhile.
 - **Undo** is in the top bar once there is something to undo. Quick taps on one button, or holding it, are one step.
@@ -1015,7 +1049,7 @@ thread.
 - **The tap** always plays. On another climber's log: that log's videos first, then the climber's videos that come after
   these in their own list. Newer ones are not in it. On your own: what is posted first, then the private attempts, and
   then your next logs, or all of your videos of the climb in its own player
-  ([Your own logs](../product/video-swiping.md#your-own-logs)). Editing is behind **Edit**.
+  ([Your own logs](../product/video-swiping.md#your-own-logs)). Editing is behind **Trim and crop**.
 - **One request for a page.** `logExtras` takes up to 100 logs. The list asks, and each row reads its own answer, so a new
   page draws no row again. The same answer has the likes and comments of each log, which a row
   [says in words](../mobile/screens/19-logbook.md). The answers have links in them and stay in memory only. A logbook that stays open asks

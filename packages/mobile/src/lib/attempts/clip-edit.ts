@@ -1,4 +1,4 @@
-import { isCropped, mostZoomOf, type CropTools, type VideoLayout, type VideoTrim } from '@boardsesh/video-edit';
+import { isCropped, mostZoomOf, type VideoLayout, type VideoTrim } from '@boardsesh/video-edit';
 import type { Attempt, AttemptEdit } from './types';
 
 /** A trim the way the library keeps it. The middle of it is the picture of the video, here and in the lists. */
@@ -18,16 +18,16 @@ export function cropPatch(layout: VideoLayout | null): AttemptEdit {
 }
 
 /**
- * The part of a private video that they picked, no closer than this phone can cut it. Null shows all of it: they
- * never picked one, or this build can't crop.
+ * The part of a private video that they picked, no closer than it can be cut. Null shows all of it: they never
+ * picked one.
  */
-export function savedCrop(attempt: Pick<Attempt, 'crop' | 'width' | 'height'>, tools: CropTools): VideoLayout | null {
+export function savedCrop(attempt: Pick<Attempt, 'crop' | 'width' | 'height'>): VideoLayout | null {
   const { crop, width, height } = attempt;
-  if (!crop || !tools.canCrop) {
+  if (!crop) {
     return null;
   }
   const { focusX, focusY, zoom: wanted = 1 } = crop;
-  const zoom = Math.min(wanted, mostZoomOf(attempt, tools));
+  const zoom = Math.min(wanted, mostZoomOf(attempt));
   const layout: VideoLayout = { fit: 'fill', focusX, focusY, ...(zoom > 1 && { zoom }) };
   return isCropped({ layout }, width / height) ? layout : null;
 }

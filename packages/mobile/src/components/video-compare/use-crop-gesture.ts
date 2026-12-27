@@ -11,14 +11,33 @@ type CropGestureProps = {
   crop: VideoCrop;
   mostZoom?: number;
   onCrop: (crop: VideoCrop) => void;
+  /** All of the video shows, with bars, and there is no crop to move. Spreading two fingers ends that. */
+  isWhole?: boolean;
+  /** Left out where the video always fills its frame. Pinching further than filling it asks for all of the video. */
+  onWhole?: (isWhole: boolean) => void;
 };
 
+/** Two fingers that hardly spread are only resting on the video. */
+const SPREAD = 1.05;
+/** Pinched this much smaller than what fills the frame, they want all of it. */
+const PINCHED = 0.9;
+
 /** One finger moves a video inside its frame and two zoom it. `shown` follows them, ahead of `crop`. */
-export function useCropGesture({ frame, aspect, isEnabled, crop, mostZoom = MAX_ZOOM, onCrop }: CropGestureProps) {
+export function useCropGesture({
+  frame,
+  aspect,
+  isEnabled,
+  crop,
+  mostZoom = MAX_ZOOM,
+  onCrop,
+  isWhole = false,
+  onWhole,
+}: CropGestureProps) {
   const shown = useSharedValue(crop);
   const start = useSharedValue(crop);
   const pinch = useSharedValue(1);
   const moved = useSharedValue({ x: 0, y: 0 });
+  const hasAsked = useSharedValue(false);
 
   // A crop that did not come from these fingers, such as after a flip.
   const own = useRef(crop);
@@ -53,7 +72,7 @@ export function useCropGesture({ frame, aspect, isEnabled, crop, mostZoom = MAX_
     };
     // Every touch begins the pan, also the first finger of a pinch, so it takes the starting point for both.
     const pan = Gesture.Pan()
-      .enabled(isEnabled)
+      .enabled(isEnabled && !isWhole)
       .averageTouches(true)
       .onBegin(begin)
       .onUpdate((event) => {
@@ -63,13 +82,33 @@ export function useCropGesture({ frame, aspect, isEnabled, crop, mostZoom = MAX_
       .onEnd(save);
     const zoom = Gesture.Pinch()
       .enabled(isEnabled)
-      .onUpdate((event) => {
-        pinch.value = event.scale;
-        apply();
+      .onBegin(() => {
+        hasAsked.value = false;
+        if (isWhole) {
+          // Nothing moved it before this, and the same fingers go on zooming once it fills the frame.
+          begin();
+        }
       })
-      .onEnd(save);
+      .onUpdate((event) => {
+        if (!isWhole) {
+          pinch.value = event.scale;
+          apply();
+        } else if (onWhole && event.scale > SPREAD && !hasAsked.value) {
+          hasAsked.value = true;
+          runOnJS(onWhole)(false);
+        }
+      })
+      .onEnd(() => {
+        if (isWhole) {
+          return;
+        }
+        save();
+        if (onWhole && start.value.zoom * pinch.value < PINCHED) {
+          runOnJS(onWhole)(true);
+        }
+      });
     return Gesture.Simultaneous(pan, zoom);
-  }, [frame, aspect, isEnabled, mostZoom, keep, shown, start, pinch, moved]);
+  }, [frame, aspect, isEnabled, mostZoom, keep, isWhole, onWhole, shown, start, pinch, moved, hasAsked]);
 
   return { shown, gesture };
 }

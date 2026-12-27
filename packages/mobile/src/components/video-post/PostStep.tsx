@@ -18,7 +18,6 @@ import {
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
 import type { PickedVideo } from '../../lib/video-compare/new-comparison';
-import { cropTools } from '../../lib/video-edit/exporter';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { climbLine } from '../video-compare/climb-line';
@@ -123,9 +122,8 @@ export function PostStep({
   const { uri, seconds } = video;
   const clipMs = seconds * 1000;
   const aspect = aspectOf(video);
-  const [tools] = useState(cropTools);
-  const hasCrop = canCrop(video, tools);
-  const [opened] = useState(() => withCropFor(openedWith, video, tools));
+  const hasCrop = canCrop(video);
+  const [opened] = useState(() => withCropFor(openedWith, video));
   // The edit moves the video, and the video plays what the edit keeps.
   const show = useRef<PostPreview['showAt']>(() => {});
   const editor = useVideoEdit(
@@ -149,7 +147,6 @@ export function PostStep({
   );
   const backToPost = useCallback(() => setCropping(false), []);
   const openCrop = useCallback(() => {
-    // There is no button for it there.
     pause();
     setCropping(true);
   }, [pause]);
@@ -167,7 +164,7 @@ export function PostStep({
     [change, aspect, backToPost, onCropped],
   );
 
-  const isOther = approvedEdit !== null && !isSamePost(edit, withCropFor(approvedEdit, video, tools), aspect);
+  const isOther = approvedEdit !== null && !isSamePost(edit, withCropFor(approvedEdit, video), aspect);
   useEffect(() => {
     if (isOther) {
       onOther?.();
@@ -229,7 +226,8 @@ export function PostStep({
       <CropView
         aspect={aspect}
         first={cropOf(edit, aspect)}
-        mostZoom={mostZoomOf(video, tools)}
+        mostZoom={mostZoomOf(video)}
+        playback={playback}
         notice={notice}
         onCancel={backToPost}
         onDone={finishCrop}
@@ -249,7 +247,7 @@ export function PostStep({
       video={
         <PostVideo
           aspect={aspect}
-          crop={tools.canCrop && isCropped(edit, aspect) ? cropOf(edit, aspect) : null}
+          crop={isCropped(edit, aspect) ? cropOf(edit, aspect) : null}
           notice={notice}
           canPlay={isReady}
           onToggle={toggle}

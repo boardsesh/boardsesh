@@ -123,6 +123,10 @@ function useSuggestedTrims(clips: readonly ReviewClip[], checked: ReturnType<typ
   }, [checked, clips, choices]);
 }
 
+/** This build can look at how a video ends. */
+export const canCheckEndings = () =>
+  !!(attemptStorage?.reserveEnding && attemptStorage.cancelEnding && attemptStorage.reviewEnding);
+
 /** Ephemeral hints. No file paths, automatic answers, logbook writes or posting. */
 export function useEndingScan(
   archive: Archive,
@@ -139,7 +143,7 @@ export function useEndingScan(
     setRunning(false);
   }, []);
 
-  const available = !!(attemptStorage?.reserveEnding && attemptStorage.cancelEnding && attemptStorage.reviewEnding);
+  const available = canCheckEndings();
   useEffect(() => {
     stop();
     if (!enabled || !available) {

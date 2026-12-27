@@ -3,7 +3,7 @@
 // Crop by itself, and its stories. What it does to a post is in crop-on-post.test.tsx.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useEffect, type ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
 vi.mock('react-native-reanimated', async () => ({
@@ -54,7 +54,7 @@ vi.mock('../../Text', async () => (await import('./fake-native')).controls.Text)
 import type { VideoLayout } from '@boardsesh/video-edit';
 import { buildStoryRegistry } from '../../../dev/stories/registry-core';
 import module from '../Crop.stories';
-import { CropView } from '../CropView';
+import { CropView, type CropViewProps } from '../CropView';
 import { fingers } from './fake-gestures';
 import { native, resetNative } from './fake-native';
 
@@ -77,6 +77,7 @@ describe('the stories of Crop', () => {
     ['no-zoom', 'Drag to move'],
     ['narrow', 'Drag to move, pinch to zoom'],
     ['posting', 'Left Hand First'],
+    ['posting-handle', 'Left Hand First'],
     ['posting-zoomed', 'Left Hand First'],
   ])('%s shows "%s"', (key, words) => {
     const story = registry.find(({ id }) => id === `crop--${key}`)?.story;
@@ -97,14 +98,26 @@ describe('the stories of Crop', () => {
 
 describe('the crop', () => {
   const MIDDLE: VideoLayout = { fit: 'fill', focusX: 0.5, focusY: 0.5 };
-  const open = ({ aspect = 16 / 9, first = MIDDLE, mostZoom = 2 } = {}) => {
+  type Opened = Partial<Omit<CropViewProps, 'playback'>> & { canPlay?: boolean };
+  const open = ({ canPlay = true, ...props }: Opened = {}) => {
     const onDone = vi.fn<(layout: VideoLayout) => void>();
     const onCancel = vi.fn();
-    render(
-      <CropView aspect={aspect} first={first} mostZoom={mostZoom} onCancel={onCancel} onDone={onDone}>
+    const toggle = vi.fn();
+    const page = (changed: Opened = {}) => (
+      <CropView
+        aspect={16 / 9}
+        first={MIDDLE}
+        mostZoom={2}
+        playback={{ isPlaying: false, canPlay, toggle }}
+        onCancel={onCancel}
+        onDone={onDone}
+        {...props}
+        {...changed}
+      >
         {null}
-      </CropView>,
+      </CropView>
     );
+    const { rerender } = render(page());
     const done = () => {
       press('Done');
       const [layout] = onDone.mock.lastCall ?? [];
@@ -113,78 +126,221 @@ describe('the crop', () => {
       }
       return layout;
     };
-    return { done, onDone, onCancel };
+    return { done, onDone, onCancel, toggle, change: (changed: Opened) => rerender(page(changed)) };
   };
-
-  it('moves and zooms with the buttons, and says how far in it is', () => {
-    const { done } = open();
-    press('Zoom in');
-    expect(done().zoom).toBeCloseTo(1.06);
-    expect(native.said).toEqual(['106%']);
-    press('Show more on the right');
-    expect(done().focusX).toBeGreaterThan(0.5);
-    expect(done().focusY).toBeCloseTo(0.5);
-  });
-
-  it('follows a finger, and two', () => {
-    const { done } = open();
+  const pan = (translationX: number, translationY = 0) =>
     act(() => {
       fingers.pan.onBegin({});
-      fingers.pan.onUpdate({ translationX: 100, translationY: 0 });
+      fingers.pan.onUpdate({ translationX, translationY });
       fingers.pan.onEnd({});
     });
-    // The video went to the right, so more of its left side shows.
-    expect(done().focusX).toBeCloseTo(0.5 - 100 / (400 * (16 / 9) - 225), 3);
+  const pinch = (...scales: number[]) =>
     act(() => {
       fingers.pan.onBegin({});
-      fingers.pinch.onUpdate({ scale: 1.5 });
+      fingers.pinch.onBegin({});
+      scales.forEach((scale) => fingers.pinch.onUpdate({ scale }));
       fingers.pinch.onEnd({});
     });
-    expect(done().zoom).toBeCloseTo(1.5);
-  });
+  const tapPicture = () => act(() => fingers.tap.onEnd({}));
 
-  it('never leaves a bar, however far it is dragged', () => {
-    const { done } = open();
-    act(() => {
-      fingers.pan.onBegin({});
-      fingers.pan.onUpdate({ translationX: -5000, translationY: 5000 });
-      fingers.pan.onEnd({});
+  describe('with fingers', () => {
+    it('follows one, and two', () => {
+      const { done } = open();
+      pan(100);
+      // The video went to the right, so more of its left side shows.
+      expect(done().focusX).toBeCloseTo(0.5 - 100 / (400 * (16 / 9) - 225), 3);
+      pinch(1.5);
+      expect(done().zoom).toBeCloseTo(1.5);
     });
-    expect(done()).toEqual({ fit: 'fill', focusX: 1, focusY: 0.5 });
-    expect(button('Show more on the right').disabled).toBe(true);
-    expect(button('Show more on the left').disabled).toBe(false);
-  });
 
-  it('has nothing to press where there is nothing more to see', () => {
-    open();
-    expect([button('Show more at the top').disabled, button('Show more at the bottom').disabled]).toEqual([true, true]);
-    expect([button('Zoom out').disabled, button('Zoom in').disabled]).toEqual([true, false]);
-    press('Zoom in');
-    expect([button('Show more at the top').disabled, button('Zoom out').disabled]).toEqual([false, false]);
-  });
-
-  it('goes no closer than the cutter does', () => {
-    const { done } = open({ mostZoom: 1.125 });
-    act(() => {
-      fingers.pan.onBegin({});
-      fingers.pinch.onUpdate({ scale: 4 });
-      fingers.pinch.onEnd({});
+    it('never leaves a bar, however far it is dragged', () => {
+      const { done } = open();
+      pan(-5000, 5000);
+      expect(done()).toEqual({ fit: 'fill', focusX: 1, focusY: 0.5 });
     });
-    expect(done().zoom).toBe(1.125);
-    expect(button('Zoom in').disabled).toBe(true);
+
+    it('goes no closer than the cutter does', () => {
+      const { done } = open({ mostZoom: 1.125 });
+      pinch(4);
+      expect(done().zoom).toBe(1.125);
+    });
+
+    it('only moves a video that has no pixels for a zoom', () => {
+      const { done } = open({ mostZoom: 1 });
+      expect(document.body.textContent).toContain('Drag to move');
+      expect(document.body.textContent).not.toContain('pinch');
+      pinch(3);
+      expect(done().zoom).toBeUndefined();
+    });
+
+    it('says what they do until they have done it', () => {
+      open();
+      expect(document.body.textContent).toContain('Drag to move, pinch to zoom');
+      pan(10);
+      expect(document.body.textContent).not.toContain('Drag to move');
+    });
+
+    it('has nothing under the video but what it is given', () => {
+      open();
+      expect(screen.queryAllByRole('button', { name: /^(Zoom|Show more)[^:]*$/ })).toEqual([]);
+    });
   });
 
-  it('only moves on a build that can’t zoom', () => {
-    const { done } = open({ mostZoom: 1 });
-    expect(document.body.textContent).toContain('Drag to move');
-    expect(document.body.textContent).not.toContain('pinch');
-    expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
-    act(() => {
-      fingers.pan.onBegin({});
-      fingers.pinch.onUpdate({ scale: 3 });
-      fingers.pinch.onEnd({});
+  describe('with taps', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(50_000);
     });
-    expect(done().zoom).toBeUndefined();
+    afterEach(() => vi.useRealTimers());
+
+    it('plays at once, and pauses with the next tap', () => {
+      const { toggle } = open();
+      tapPicture();
+      expect(toggle).toHaveBeenCalledTimes(1);
+      vi.setSystemTime(51_000);
+      tapPicture();
+      expect(toggle).toHaveBeenCalledTimes(2);
+    });
+
+    it('goes back out with two quick ones, and plays on as before', () => {
+      const { toggle, done } = open({ first: { ...MIDDLE, zoom: 1.6 } });
+      tapPicture();
+      vi.setSystemTime(50_200);
+      tapPicture();
+      expect(toggle).toHaveBeenCalledTimes(2);
+      expect(done()).toEqual(MIDDLE);
+    });
+
+    it('plays nothing while there is no video, and nothing to crop is nothing to zoom', () => {
+      const { toggle, done } = open({ canPlay: false, canCrop: false, first: { ...MIDDLE, zoom: 1.6 } });
+      tapPicture();
+      tapPicture();
+      expect(toggle).not.toHaveBeenCalled();
+      expect(done().zoom).toBe(1.6);
+    });
+  });
+
+  describe('where all of the video may show', () => {
+    const whole = (showsAll: boolean) => {
+      const onShowAll = vi.fn();
+      return { onShowAll, ...open({ showsAll, onShowAll }) };
+    };
+
+    it('asks for all of it when they pinch further than what fills the frame', () => {
+      const { onShowAll } = whole(false);
+      pinch(0.95);
+      expect(onShowAll).not.toHaveBeenCalled();
+      pinch(0.7);
+      expect(onShowAll.mock.calls).toEqual([[true]]);
+    });
+
+    it('comes back out of a zoom first', () => {
+      const { onShowAll, done } = whole(false);
+      pinch(1.8);
+      pinch(0.6);
+      expect(onShowAll).not.toHaveBeenCalled();
+      expect(done().zoom).toBeCloseTo(1.08);
+    });
+
+    it('fills the frame when they spread two fingers, once, and goes on with the same two', () => {
+      const { onShowAll, change, done } = whole(true);
+      expect(document.body.textContent).toContain('Double-tap to fill the frame');
+      act(() => {
+        fingers.pinch.onBegin({});
+        fingers.pinch.onUpdate({ scale: 1.02 });
+      });
+      expect(onShowAll).not.toHaveBeenCalled();
+      act(() => {
+        fingers.pinch.onUpdate({ scale: 1.1 });
+        fingers.pinch.onUpdate({ scale: 1.2 });
+      });
+      expect(onShowAll.mock.calls).toEqual([[false]]);
+      change({ showsAll: false });
+      act(() => {
+        fingers.pinch.onUpdate({ scale: 1.4 });
+        fingers.pinch.onEnd({});
+      });
+      expect(done().zoom).toBeCloseTo(1.4);
+    });
+
+    it.each([true, false])('turns that around with a double tap (%s)', (showsAll) => {
+      const { onShowAll } = whole(showsAll);
+      tapPicture();
+      tapPicture();
+      expect(onShowAll.mock.calls).toEqual([[!showsAll]]);
+    });
+
+    it('never asks where the video has to fill the frame', () => {
+      const { done } = open();
+      pinch(0.5);
+      expect(done()).toEqual(MIDDLE);
+    });
+  });
+
+  describe('without fingers on the video', () => {
+    /** What a screen reader and a switch find under Actions. */
+    const actions = () =>
+      screen
+        .getAllByRole('button', { name: /: crop-picture$/ })
+        .map(({ textContent }) => textContent?.replace(': crop-picture', ''));
+    const take = (name: string) => press(`${name}: crop-picture`);
+    const picture = () => screen.getByTestId('crop-picture');
+
+    it('moves and zooms by its actions, and says where that is', () => {
+      const { done } = open();
+      take('Zoom in');
+      expect(done().zoom).toBeCloseTo(1.1);
+      take('Show more on the right');
+      expect(done().focusX).toBeGreaterThan(0.53);
+      take('Show more at the top');
+      expect(done().focusY).toBe(0);
+      take('Zoom out');
+      expect(done()).not.toHaveProperty('zoom');
+      expect(native.said).toEqual(['110%', '54% from the left', '0% from the top', '100%']);
+      expect(picture().dataset.value).toBe('100%');
+    });
+
+    it('has only the actions that do something', () => {
+      open({ mostZoom: 1.1 });
+      expect(actions()).toEqual(['double tap', 'Show more on the left', 'Show more on the right', 'Zoom in']);
+      pan(-5000);
+      expect(actions()).toEqual(['double tap', 'Show more on the left', 'Zoom in']);
+      take('Zoom in');
+      expect(actions()).toEqual([
+        'double tap',
+        'Show more on the left',
+        'Show more on the right',
+        'Show more at the top',
+        'Show more at the bottom',
+        'Zoom out',
+      ]);
+    });
+
+    it('plays with a double tap, and is a picture until there is a video', () => {
+      const { toggle, change } = open();
+      expect(picture().dataset.role).toBe('button');
+      take('double tap');
+      expect(toggle).toHaveBeenCalledOnce();
+      change({ canCrop: false });
+      expect(actions()).toEqual(['double tap']);
+      cleanup();
+      open({ canPlay: false });
+      expect(picture().dataset.role).toBe('image');
+      expect(actions()).not.toContain('double tap');
+    });
+
+    it('goes from all of the video to a full frame and back', () => {
+      const onShowAll = vi.fn();
+      const { change } = open({ showsAll: true, onShowAll });
+      expect(picture().dataset.value).toBe('All of the video shows.');
+      expect(actions()).toEqual(['double tap', 'Zoom in']);
+      take('Zoom in');
+      expect(onShowAll).toHaveBeenLastCalledWith(false);
+      change({ showsAll: false });
+      take('Zoom out');
+      expect(onShowAll).toHaveBeenLastCalledWith(true);
+      expect(native.said).toEqual(['100%', 'All of the video shows.']);
+    });
   });
 
   it('gives back the very same crop when nothing was done, and nothing at all with Cancel', () => {
@@ -192,7 +348,7 @@ describe('the crop', () => {
     const { done, onCancel, onDone } = open({ first });
     expect(done()).toBe(first);
     onDone.mockClear();
-    press('Zoom in');
+    pinch(1.2);
     fireEvent.click(screen.getByTestId('sheet-top-bar-leading'));
     expect([onCancel.mock.calls.length, onDone.mock.calls.length]).toEqual([1, 0]);
   });

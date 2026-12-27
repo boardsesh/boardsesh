@@ -30,13 +30,16 @@ import { useVideoEdit } from '../use-video-edit';
 
 type SwitchProps = { label: string; value: boolean; onValueChange: (next: boolean) => void };
 
-// The page itself. What Edit does with a private video is in `video-player/__tests__/attempt-editor.test.tsx`.
+// The page itself. What it does with a private video is in `video-player/__tests__/attempt-editor.test.tsx`.
 
 const CLIP_MS = 84_000;
 const done = vi.fn<(layout: VideoLayout) => void>();
 const whole = () => screen.getByRole('switch', { name: 'Show the whole clip' });
+const fill = () => fireEvent.click(screen.getByRole('button', { name: 'Zoom in: crop-picture' }));
+const steps = () => screen.queryAllByRole('button', { name: /0\.1 seconds/ }).length;
 
-function Page({ isSaving = false }: { isSaving?: boolean }) {
+type PageProps = { isSaving?: boolean; isForInstagram?: boolean };
+function Page({ isSaving = false, isForInstagram = false }: PageProps) {
   const editor = useVideoEdit(CLIP_MS, () => {}, undefined, defaultEdit(CLIP_MS), CLIP_MS);
   const playhead = { value: 0 } as never;
   const playback = { isPlaying: false, canPlay: true, playhead, toggle: () => {}, look: () => {}, showCard: () => {} };
@@ -51,7 +54,7 @@ function Page({ isSaving = false }: { isSaving?: boolean }) {
       mostZoom={1}
       canCrop
       hasBars
-      hasSound={false}
+      isForInstagram={isForInstagram}
       isSaving={isSaving}
       video={<i data-testid="footage" />}
       stills={() => null}
@@ -69,12 +72,12 @@ describe('trim and crop of a private video', () => {
     expect(screen.getByTestId('footage').closest('[data-testid="masked"]')).not.toBeNull();
   });
 
-  it('starts from the whole clip, and fills the frame once that is off', async () => {
+  it('starts from the whole clip, and fills the frame once they zoom in', async () => {
     render(<Page />);
-    expect(whole().getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByRole('switch')).toBeNull();
     await tap('Done');
     expect(done).toHaveBeenLastCalledWith(ALL_OF_IT);
-    fireEvent.click(whole());
+    fill();
     await tap('Done');
     expect(done).toHaveBeenLastCalledWith({ ...ALL_OF_IT, fit: 'fill' });
   });
@@ -83,7 +86,7 @@ describe('trim and crop of a private video', () => {
     render(<Page />);
     await inBar('leading');
     expect([phone.questions, phone.left]).toEqual([[], 1]);
-    fireEvent.click(whole());
+    fill();
     await inBar('leading');
     expect([phone.questions, phone.left]).toEqual([['Discard your edits?'], 1]);
     phone.discards = true;
@@ -98,19 +101,45 @@ describe('trim and crop of a private video', () => {
   });
 });
 
+describe('trim and crop of a copy for Instagram', () => {
+  it('has the sound and a switch for the whole clip', async () => {
+    render(<Page isForInstagram />);
+    expect(screen.getByRole('switch', { name: 'Sound' })).toBeTruthy();
+    expect(whole().getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(whole());
+    expect(whole().getAttribute('aria-checked')).toBe('false');
+    await tap('Done');
+    expect(done).toHaveBeenLastCalledWith({ ...ALL_OF_IT, fit: 'fill' });
+  });
+});
+
+describe('the small steps', () => {
+  it('go away when they turn to the picture', () => {
+    render(<Page />);
+    expect(steps()).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'double tap: post-start' }));
+    expect(steps()).toBe(2);
+    fill();
+    expect(steps()).toBe(0);
+  });
+});
+
 describe('its stories', () => {
   const registry = buildStoryRegistry([{ path: 'video-post/TrimAndCrop.stories.tsx', module: stories }]);
   it.each([
-    ['upright', false, 'Drag to move, pinch to zoom'],
-    ['sideways', true, 'All of the video shows.'],
-    ['changed', false, 'Go back and open it again'],
-  ])('%s', (key, hasSwitch, words) => {
+    ['upright', 0, 'Drag to move, pinch to zoom'],
+    ['sideways', 0, 'Double-tap to fill the frame'],
+    ['filled', 0, 'Drag to move, pinch to zoom'],
+    ['start', 2, '0:09.0'],
+    ['end', 2, '1:20.0'],
+    ['changed', 0, 'Go back and open it again'],
+  ])('%s', (key, arrows, words) => {
     const onReady = vi.fn();
     const onError = vi.fn();
     const found = registry.find(({ id }) => id === `trim-and-crop--${key}`);
     render(<>{found?.story.render({ onReady, onError })}</>);
     expect(document.body.textContent).toContain(words);
-    expect([screen.queryByRole('switch') !== null, hasButton('Done')]).toEqual([hasSwitch, true]);
+    expect([steps(), hasButton('Done')]).toEqual([arrows, true]);
     expect([onReady.mock.calls.length > 0, onError.mock.calls.length]).toEqual([true, 0]);
   });
 });

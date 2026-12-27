@@ -8,10 +8,9 @@ import { groupReadings, readClips } from '../../../lib/attempts/review-groups';
 import type { OutcomeSuggestion } from '../../../lib/attempts/suggest-outcome';
 import type { AttemptProject } from '../../../lib/attempts/types';
 import type { Archive } from '../../../lib/attempts/use-archive';
+import type { ImportJob } from '../../../lib/attempts/import-job-state';
 import type { Ending, EndingScan } from '../../../lib/attempts/use-ending-scan';
 import { ReviewList } from '../ReviewList';
-import { ReviewTopBar } from '../ReviewTopBar';
-import type { VideoReview } from '../use-video-review';
 
 type Container = { children: ReactNode };
 type List = {
@@ -19,6 +18,7 @@ type List = {
   renderItem: (row: { item: unknown }) => ReactNode;
   keyExtractor: (item: unknown) => string;
   ListHeaderComponent: ReactNode;
+  ListFooterComponent?: ReactNode;
 };
 type Pressable = Container & {
   accessibilityValue?: { text: string };
@@ -27,27 +27,22 @@ type Pressable = Container & {
   disabled: boolean;
   testID: string;
 };
-type Action = { label: string; onPress: () => void; disabled?: boolean; accessibilityHint?: string };
-type Bar = {
-  title: string;
-  subtitle?: string;
-  leading?: { kind: string; onPress: () => void };
-  trailing?: Action;
-  trailingAccessory?: ReactNode;
-};
 
 const { drawn } = vi.hoisted(() => ({ drawn: vi.fn() }));
 vi.mock('react-native', () => ({
-  View: ({ children }: Container) => <div>{children}</div>,
+  // The room for longer words is not part of what anybody reads.
+  View: ({ children, testID }: Container & { testID?: string }) =>
+    testID === 'status-room' ? null : <div data-testid={testID}>{children}</div>,
   useWindowDimensions: () => ({ width: 375, fontScale: 1 }),
   Platform: { OS: 'android', select: (options: { default?: unknown }) => options.default },
   StyleSheet: { create: (styles: unknown) => styles },
-  FlatList: ({ data, renderItem, ListHeaderComponent, keyExtractor }: List) => (
+  FlatList: ({ data, renderItem, ListHeaderComponent, ListFooterComponent, keyExtractor }: List) => (
     <>
       {ListHeaderComponent}
       {data.map((item) => (
         <Fragment key={keyExtractor(item)}>{renderItem({ item })}</Fragment>
       ))}
+      {ListFooterComponent}
     </>
   ),
 }));
@@ -68,6 +63,7 @@ vi.mock('../AttemptStill', () => ({
     return null;
   },
 }));
+vi.mock('../../ClimbRowReservedLine', () => ({ ClimbRowReservedLine: () => null }));
 vi.mock('../FindVideos', () => ({ FindVideos: () => <p>find videos</p> }));
 vi.mock('../ClimbHeading', () => ({
   ClimbHeading: ({ project, detail }: { project: AttemptProject; detail: string }) => (
@@ -85,25 +81,6 @@ vi.mock('../../PressableSurface', () => ({
     >
       {children}
     </button>
-  ),
-}));
-vi.mock('../../ChromeIconButton', () => ({
-  ChromeIconButton: ({ accessibilityLabel, onPress, disabled }: Pressable) => (
-    <button aria-label={accessibilityLabel} onClick={onPress} disabled={disabled} />
-  ),
-}));
-vi.mock('../../SheetTopBar', () => ({
-  SheetTopBar: ({ title, subtitle, leading, trailing, trailingAccessory }: Bar) => (
-    <>
-      <h1>{[title, subtitle].filter(Boolean).join(' | ')}</h1>
-      {leading ? <button onClick={leading.onPress}>{leading.kind}</button> : null}
-      {trailingAccessory}
-      {trailing ? (
-        <button onClick={trailing.onPress} disabled={trailing.disabled} title={trailing.accessibilityHint}>
-          {trailing.label}
-        </button>
-      ) : null}
-    </>
   ),
 }));
 
@@ -145,7 +122,7 @@ const outcomes = new Map<string, OutcomeSuggestion>([
 const group = (clips: ReviewClip[]) =>
   groupReadings(readClips(clips, matches, outcomes), matches, () => suggested.tickAt);
 const actions = { onOpen: vi.fn(), onFlip: vi.fn(), onChange: vi.fn() };
-const props = { archive: {} as Archive, loading: false, busy: false, ...actions };
+const props = { archive: {} as Archive, isReading: false, busy: false, ...actions };
 const names = (id: string) => screen.queryAllByTestId(id).map((node) => node.getAttribute('aria-label'));
 
 beforeEach(() => {
@@ -156,7 +133,8 @@ afterEach(cleanup);
 describe('the list of imported videos', () => {
   it('piles videos per climb, flips a result in place and opens a video on a tap', () => {
     render(<ReviewList {...props} groups={group([tried, sent, ...unknown])} />);
-    expect(screen.getByText('bulk.matched 2 4')).toBeTruthy();
+    expect(screen.getByText('bulk.ready 2 4')).toBeTruthy();
+    expect(screen.getByText('bulk.readyRest 2')).toBeTruthy();
     const [logged, open] = screen.getAllByTestId<HTMLButtonElement>('review-group');
     // The whole heading is read out, grade included, and the size of the pile after it.
     expect(logged.getAttribute('aria-label')).toBeNull();
@@ -177,111 +155,61 @@ describe('the list of imported videos', () => {
     expect(actions.onChange).toHaveBeenCalledWith(['u1', 'u2']);
   });
 
-  it('names the day unless every video is from today, with its year when that is not this one', () => {
+  it('names the day, with its year when that is not this one', () => {
     const { rerender } = render(<ReviewList {...props} groups={group([tried, sent])} />);
+    expect(screen.getByText('bulk.today')).toBeTruthy();
     expect(screen.queryByText(/December/)).toBeNull();
     rerender(<ReviewList {...props} groups={group([film('old', -24 * 60), tried, film('undated', null)])} />);
-    const days = screen.getAllByText(/December|^bulk.unknown$/).map((node) => node.textContent);
-    expect(days[0]).toContain('21');
+    const days = screen.getAllByText(/December|^bulk.(today|unknown)$/).map((node) => node.textContent);
+    expect(days[0]).toBe('bulk.today');
     expect(days[1]).toContain('20');
     expect(days[2]).toBe('bulk.unknown');
     rerender(<ReviewList {...props} groups={group([film('ancient', -400 * 24 * 60)])} />);
     expect(screen.getByText(/2025/)).toBeTruthy();
   });
 
-  it('says a file is gone instead of asking what it shows, and claims no match while still looking', () => {
-    render(<ReviewList {...props} loading groups={group([gone])} />);
+  it('says a file is gone instead of asking what it shows, and never counts it as one to answer', () => {
+    render(<ReviewList {...props} groups={group([gone])} />);
     expect(names('review-outcome')).toEqual([]);
     expect(names('review-row')[0]).toContain('attempts.missing');
-    expect(screen.getByText('bulk.matching')).toBeTruthy();
-    expect(screen.queryByText(/bulk.matched/)).toBeNull();
+    expect(screen.getByText('bulk.videos 1')).toBeTruthy();
     cleanup();
-    render(<ReviewList {...props} groups={group(unknown)} />);
-    expect(screen.getByText('bulk.videos 2')).toBeTruthy();
-    expect(screen.queryByText(/bulk.matched/)).toBeNull();
-  });
-});
-
-describe('the bar above the review', () => {
-  const calls = { back: vi.fn(), add: vi.fn(), finish: vi.fn(), showList: vi.fn() };
-  const say = (patch: object) =>
-    ({
-      place: { screen: 'list' },
-      busy: false,
-      count: 2,
-      clips: [tried, sent],
-      ordered: [tried, sent],
-      canAdd: true,
-      ...calls,
-      ...patch,
-    }) as unknown as VideoReview;
-  const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
-
-  it('saves with the number it is about to file, and explains itself when there is nothing yet', () => {
-    const { rerender } = render(<ReviewTopBar review={say({})} />);
-    fireEvent.click(button('bulk.save 2'));
-    fireEvent.click(button('bulk.more'));
-    fireEvent.click(button('close'));
-    expect([calls.finish, calls.add, calls.back].map((call) => call.mock.calls.length)).toEqual([1, 1, 1]);
-    rerender(<ReviewTopBar review={say({ count: 0, canAdd: false })} />);
-    expect(button('bulk.saveNone').disabled).toBe(true);
-    expect(button('bulk.saveNone').title).toBe('bulk.saveNoneHint');
-    expect(button('bulk.more').disabled).toBe(true);
-    rerender(<ReviewTopBar review={say({ endings: { running: true } })} />);
-    expect(button('bulk.save 2').disabled).toBe(true);
-    rerender(<ReviewTopBar review={say({ clips: [], count: 0 })} />);
-    expect(screen.getAllByRole('button')).toHaveLength(1);
+    render(<ReviewList {...props} groups={group([sent, gone])} />);
+    expect(screen.getByText('bulk.ready 1 1')).toBeTruthy();
+    expect(screen.getByText('bulk.private')).toBeTruthy();
   });
 
-  it('offers Undo on the list only while there is something to take back', () => {
-    const undo = vi.fn();
-    const { rerender } = render(<ReviewTopBar review={say({ canUndo: true, undo })} />);
-    fireEvent.click(button('bulk.undo'));
-    expect(undo).toHaveBeenCalledTimes(1);
-    rerender(<ReviewTopBar review={say({ canUndo: false })} />);
-    expect(screen.queryByRole('button', { name: 'bulk.undo' })).toBeNull();
+  it('says why there is nothing to save, and when Save comes back during a check', () => {
+    const { rerender } = render(<ReviewList {...props} groups={group(unknown)} />);
+    expect(screen.getByText('bulk.nothingReady')).toBeTruthy();
+    expect(screen.getByText('bulk.saveNoneHint')).toBeTruthy();
+    const endings = { running: true, hints: new Map(), likely: [], checked: 1, total: 2 } as unknown as EndingScan;
+    rerender(<ReviewList {...props} groups={group([tried, sent])} endings={endings} onWatchEnding={vi.fn()} />);
+    expect(screen.getByText('bulk.scanningSave')).toBeTruthy();
   });
 
-  it('goes back to what is left after a save, and closes when nothing is', () => {
-    const { rerender } = render(<ReviewTopBar review={say({ place: { screen: 'saved' }, clips: [sent] })} />);
-    fireEvent.click(button('bulk.reviewSelection 1'));
-    expect(calls.showList).toHaveBeenCalledTimes(1);
-    rerender(<ReviewTopBar review={say({ place: { screen: 'saved' }, clips: [] })} />);
-    expect(screen.queryByText('close')).toBeNull();
-    fireEvent.click(button('actions.done'));
-    expect(calls.back).toHaveBeenCalledTimes(1);
+  it('asks nothing about a video while the logbook is still being read', () => {
+    render(<ReviewList {...props} isReading groups={group([tried, ...unknown])} />);
+    expect(screen.getByText('bulk.matching')).toBeTruthy();
+    expect(screen.queryAllByTestId('review-group')).toEqual([]);
+    expect(names('review-outcome')).toEqual([]);
+    // When it was filmed is known, and that stays.
+    expect(screen.getAllByText(/^6:\d\d/)).toHaveLength(3);
   });
 
-  it('leaves a single video with a close, and one of many with a way back to the list', () => {
-    const reading = { clip: tried };
-    const { rerender } = render(
-      <ReviewTopBar
-        review={say({ place: { screen: 'play' }, isAlone: true, reading, index: 0, ordered: [reading] })}
-      />,
-    );
-    expect(button('close')).toBeTruthy();
-    rerender(<ReviewTopBar review={say({ place: { screen: 'play' }, reading, index: 0 })} />);
-    expect(button('back')).toBeTruthy();
-    expect(screen.getByRole('heading').textContent).toContain('bulk.position 1 2');
-  });
-
-  it('offers a single scan, then switches between applying and undoing only that cut', () => {
-    const reading = { clip: tried };
-    const player = { place: { screen: 'play' }, reading, index: 0, ordered: [reading] };
-    const checkSingle = vi.fn();
-    const changeTrim = vi.fn();
-    const { rerender } = render(<ReviewTopBar review={say({ ...player, isAlone: true, checkSingle })} />);
-    fireEvent.click(button('bulk.scanOne'));
-    expect(checkSingle).toHaveBeenCalledOnce();
-    rerender(<ReviewTopBar review={say({ ...player, changeTrim })} />);
-    fireEvent.click(button('bulk.useTrim'));
-    rerender(<ReviewTopBar review={say({ ...player, changeTrim, trimmed: true, busy: true })} />);
-    expect(button('bulk.undoTrim').disabled).toBe(true);
-    rerender(<ReviewTopBar review={say({ ...player, changeTrim, trimmed: true })} />);
-    fireEvent.click(button('bulk.undoTrim'));
-    expect(changeTrim).toHaveBeenCalledTimes(2);
-    rerender(<ReviewTopBar review={say(player)} />);
-    expect(screen.getAllByRole('button')).toHaveLength(1);
+  it('keeps a place for the videos that are still coming in, and leaves the words to the row above', () => {
+    const slot = { fraction: null, received: null, slow: false };
+    const job = {
+      phase: 'importing',
+      total: 4,
+      slots: [
+        { ...slot, index: 2, state: 'loading' },
+        { ...slot, index: 3, state: 'waiting' },
+      ],
+    } as unknown as ImportJob;
+    render(<ReviewList {...props} groups={group([tried, sent])} job={job} />);
+    expect(screen.queryByTestId('review-status')).toBeNull();
+    expect(screen.getAllByTestId('skeleton-row')).toHaveLength(2);
   });
 });
 

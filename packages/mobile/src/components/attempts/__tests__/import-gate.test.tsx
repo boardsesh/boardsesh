@@ -7,21 +7,23 @@ import { linked } from '../../../lib/attempts/__tests__/linked-phone';
 import type { ImportWay } from '../import-way';
 
 type Container = { children?: ReactNode };
-type Action = { label?: string; onPress: () => void; disabled?: boolean };
+type Action = { label?: string; onPress: () => void; disabled?: boolean; loading?: boolean };
 const phone = vi.hoisted(() => ({
   // The colours are read while the files load, and those of iOS need more of React Native.
   os: 'android',
   hasModule: true,
   access: 'all' as string,
   hasSeen: null as boolean | null,
-  library: { access: vi.fn(), ask: vi.fn(), extend: vi.fn() },
+  library: { access: vi.fn(), ask: vi.fn() },
   settings: vi.fn(),
   returns: (_state: string) => {},
   said: vi.fn(),
+  window: { height: 844, fontScale: 1 },
 }));
 vi.mock('react-native', () => ({
   AccessibilityInfo: { announceForAccessibility: phone.said },
   View: ({ children }: Container) => <div>{children}</div>,
+  useWindowDimensions: () => phone.window,
   ScrollView: ({ children }: Container) => <div>{children}</div>,
   StyleSheet: { create: (styles: unknown) => styles },
   Platform: {
@@ -57,6 +59,7 @@ vi.mock('../../../providers/theme-provider', () => ({ AlwaysDark: ({ children }:
 vi.mock('../../ReadableColumn', () => ({ ReadableColumn: ({ children }: Container) => <div>{children}</div> }));
 vi.mock('../../InsetGroupedList', () => ({ InsetGroupedList: ({ children }: Container) => <div>{children}</div> }));
 vi.mock('../../Text', () => ({ Text: ({ children }: Container) => <p>{children}</p> }));
+vi.mock('../ImportPreview', () => ({ ImportPreview: () => <p>the preview</p> }));
 vi.mock('../../InsetGroupedActionRow', () => ({
   InsetGroupedActionRow: ({ label, onPress, disabled, loading }: Action & { loading?: boolean }) => (
     <button onClick={onPress} disabled={disabled || loading}>
@@ -65,13 +68,14 @@ vi.mock('../../InsetGroupedActionRow', () => ({
   ),
 }));
 vi.mock('../../SheetTopBar', () => ({
-  SheetTopBar: ({ leading, trailing }: { leading: Action; trailing?: Action }) => (
+  SheetTopBar: ({ title, leading, trailing }: { title: string; leading: Action; trailing?: Action }) => (
     <>
+      <h1>{title}</h1>
       <button onClick={leading.onPress} disabled={leading.disabled}>
         close
       </button>
       {trailing ? (
-        <button onClick={trailing.onPress} disabled={trailing.disabled}>
+        <button onClick={trailing.onPress} disabled={trailing.disabled || trailing.loading}>
           {trailing.label}
         </button>
       ) : null}
@@ -102,7 +106,7 @@ const allow = (access: LibraryAccess) => (phone.access = access);
 
 beforeEach(() => {
   vi.resetAllMocks();
-  Object.assign(phone, { os: 'ios', hasModule: true, hasSeen: true });
+  Object.assign(phone, { os: 'ios', hasModule: true, hasSeen: true, window: { height: 844, fontScale: 1 } });
   allow('all');
   phone.library.access.mockImplementation(async () => phone.access);
 });
@@ -111,12 +115,20 @@ afterEach(cleanup);
 describe('the tap on Import videos', () => {
   it.each<[LibraryAccess, ImportWay]>([
     ['all', { kind: 'link' }],
+    // One that we may not open is asked about after it is picked.
+    ['limited', { kind: 'link' }],
     ['denied', { kind: 'copy', reason: 'access' }],
     ['blocked', { kind: 'copy', reason: 'access' }],
   ])('goes straight on once they know, with access %s', async (access, way) => {
     allow(access);
     expect((await tapImport()).way).toEqual(way);
     expect(screen.getByText('the list')).toBeTruthy();
+  });
+
+  it('says it once more when the phone is about to ask again, after a reset', async () => {
+    allow('unasked');
+    expect((await tapImport()).way).toBeUndefined();
+    expect(screen.getByText('linking.introTitle')).toBeTruthy();
   });
 
   it('copies in an app without the native part, and asks the phone nothing', async () => {
@@ -180,13 +192,45 @@ describe('the first import', () => {
     expect(came.way).toEqual({ kind: 'chosen', videos: chosen });
   });
 
-  it('goes on to the choice when they gave some access and chose no video', async () => {
+  it('opens the picker when they gave some access and chose no video', async () => {
     allow('unasked');
     phone.library.ask.mockResolvedValue({ access: 'limited', chosen: [], skipped: 0 });
     const came = await tapImport();
     await press('linked.continue');
-    expect(came.way).toBeUndefined();
-    expect(screen.getByText('linking.limitedTitle')).toBeTruthy();
+    expect(came.way).toEqual({ kind: 'link' });
+  });
+
+  it.each([
+    [{ height: 844, fontScale: 1 }, true],
+    [{ height: 568, fontScale: 1 }, false],
+    [{ height: 844, fontScale: 1.12 }, true],
+    // Its rows are stacked from here, which is too high beside the words.
+    [{ height: 844, fontScale: 1.235 }, false],
+  ])('shows what comes out of it where the words leave room: %o', async (size, isShown) => {
+    phone.window = size;
+    await tapImport();
+    expect(screen.queryByText('the preview') !== null).toBe(isShown);
+  });
+
+  it('has a title that large text does not cut', async () => {
+    phone.window = { height: 844, fontScale: 2.35 };
+    await tapImport();
+    expect(screen.getByRole('heading').textContent).toBe('bulk.title');
+  });
+
+  it('leads to Settings with Photos off, and only then', async () => {
+    allow('denied');
+    await tapImport();
+    await press('linked.openSettings');
+    expect(phone.settings).toHaveBeenCalledOnce();
+  });
+
+  it('chooses nothing when the screen goes away, and comes back the next time', async () => {
+    const came = await tapImport();
+    came.unmount();
+    await act(async () => {});
+    expect(came.way).toBeNull();
+    expect(phone.hasSeen).toBeNull();
   });
 
   it('shows the words again after they went back', async () => {
@@ -209,45 +253,5 @@ describe('the first import', () => {
     expect(came.way).toBeUndefined();
     await press('linked.continue');
     expect(came.way).toEqual({ kind: 'link' });
-  });
-});
-
-describe('with access to some of their videos', () => {
-  beforeEach(() => {
-    allow('limited');
-  });
-
-  it('takes the new ones they add, without a second pick', async () => {
-    phone.library.extend.mockResolvedValue({ chosen, skipped: 0 });
-    const came = await tapImport();
-    await press('linking.chooseNew');
-    expect(came.way).toEqual({ kind: 'chosen', videos: chosen });
-  });
-
-  it('stays and says so when they added none', async () => {
-    phone.library.extend.mockResolvedValue({ chosen: [], skipped: 0 });
-    const came = await tapImport();
-    await press('linking.chooseNew');
-    expect(screen.getByText('linking.noneNew')).toBeTruthy();
-    expect(phone.said).toHaveBeenLastCalledWith('linking.noneNew');
-    expect(came.way).toBeUndefined();
-    await press('linking.pick');
-    expect(came.way).toEqual({ kind: 'link' });
-  });
-
-  it('opens Settings, and goes on by itself when they gave access to everything there', async () => {
-    const came = await tapImport();
-    await press('linking.giveAll');
-    expect(phone.settings).toHaveBeenCalledOnce();
-    allow('all');
-    await act(async () => phone.returns('active'));
-    expect(came.way).toEqual({ kind: 'link' });
-  });
-
-  it('chooses nothing when the screen goes away', async () => {
-    const came = await tapImport();
-    came.unmount();
-    await act(async () => {});
-    expect(came.way).toBeNull();
   });
 });

@@ -38,13 +38,14 @@ export function ReviewTopBar({ review }: { review: VideoReview }) {
     );
   }
   if (place.screen === 'saved') {
-    const rest = clips.length;
+    // No answer helps a video whose file is gone.
+    const rest = clips.filter(({ missing }) => !missing).length;
     return (
       <SheetTopBar
         title=""
         leading={rest ? close : undefined}
         trailing={{
-          label: rest ? t('bulk.reviewSelection', { number: rest }) : common('actions.done'),
+          label: rest ? t('bulk.labelRest', { count: rest }) : common('actions.done'),
           kind: 'forward',
           prominent: true,
           onPress: rest ? review.showList : review.back,
@@ -54,12 +55,17 @@ export function ReviewTopBar({ review }: { review: VideoReview }) {
       />
     );
   }
+  // Until the list is up there is nothing to add to or to save, also when some of it is here already.
+  const hasList = clips.length > 0 && !review.arrival;
+  // The intro and the frame before it have this title too, so it changes once: when the videos are here.
+  const isImport = review.arrival !== null && review.arrival.step !== 'matching';
+  const isOff = busy || review.isReading || !!review.endings?.running || !count;
   return (
     <SheetTopBar
-      title={t('bulk.title')}
+      title={isImport ? t('attempts.import') : t('bulk.title')}
       leading={close}
       trailingAccessory={
-        clips.length ? (
+        hasList ? (
           <View style={styles.actions}>
             {review.canUndo ? (
               <ChromeIconButton
@@ -83,14 +89,14 @@ export function ReviewTopBar({ review }: { review: VideoReview }) {
         ) : undefined
       }
       trailing={
-        clips.length
+        hasList
           ? {
               // A count, so `forward`: a confirm would show only a tick.
               label: count ? t('bulk.save', { number: count }) : t('bulk.saveNone'),
               kind: 'forward',
               prominent: true,
               onPress: review.finish,
-              disabled: busy || !!review.endings?.running || !count,
+              disabled: isOff,
               accessibilityHint: count ? t('bulk.saveHint') : t('bulk.saveNoneHint'),
               testID: 'save-reviewed-videos',
             }

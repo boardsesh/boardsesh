@@ -1,11 +1,10 @@
 import type { RefObject } from 'react';
 import type { ViewInstance } from 'react-native';
-import type { CropTools, Drawing } from '@boardsesh/video-edit';
+import type { Drawing } from '@boardsesh/video-edit';
 import {
   cutVideo,
   isVideoEditAvailable,
   isVideoOpeningAvailable,
-  isVideoZoomAvailable,
   snapshotView,
   type VideoCutOptions,
   type VideoCutRequest,
@@ -25,11 +24,8 @@ export const canDrawOnVideo = (): boolean => isVideoEditAvailable();
  */
 export const canOpenVideo = (): boolean => isVideoOpeningAvailable();
 
-/**
- * Whether it can crop, and zoom in while it does. The first builds with the exporter can only crop: there the
- * video moves in its frame and stays as large as it takes to fill it.
- */
-export const cropTools = (): CropTools => ({ canCrop: isVideoEditAvailable(), canZoom: isVideoZoomAvailable() });
+/** Whether it can crop. Only what a video may look like still asks (`shapeProblem`). */
+export const cropTools = () => ({ canCrop: isVideoEditAvailable() });
 
 /** A PNG of one view, this many pixels wide. The caller deletes it. */
 export const takePicture = (view: RefObject<ViewInstance | null>, width: number): Promise<ViewSnapshot> =>

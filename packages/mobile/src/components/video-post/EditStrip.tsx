@@ -11,25 +11,33 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { handleTime, type TrimHandle } from '@boardsesh/video-edit';
 import { storyColors } from '../story-player/story-palette';
+import { CompareText } from '../video-compare/CompareText';
+import { formatMoment } from '../video-compare/format-clock';
 import { STRIP_HEIGHT } from '../video-compare/StripStills';
 import { useSpokenTime } from './use-spoken-time';
 import { useStripDrag } from './use-strip-drag';
+import type { TrimTouch } from './use-trim-touch';
 import type { VideoEditor } from './use-video-edit';
 
 /** The handles stand outside what they keep, so the first and the last frame stay in sight. */
 const HANDLE = 16;
+/** The room for a handle on either side of the stills. */
+export const STRIP_GUTTER = HANDLE;
 /** What a screen reader focuses, around the handle that is drawn. */
 const FOCUS = 44;
+/** The most that the time above a handle takes, with the largest letters. */
+const HELD = 120;
 const PLAYHEAD = 3;
 const EDGE = 3;
 const STEP_MS = 500;
-const ACTIONS = [{ name: 'increment' }, { name: 'decrement' }];
+const ACTIONS = [{ name: 'activate' }, { name: 'increment' }, { name: 'decrement' }];
 
 type EditStripProps = {
   clipMs: number;
   editor: VideoEditor;
   playhead: SharedValue<number>;
   onLook: (atMs: number, isDone: boolean) => void;
+  touch: Pick<TrimTouch, 'held' | 'touch'>;
   /** The names of what can be dragged, for a screen reader. */
   names: Record<TrimHandle, string>;
   /** The whole video as a row of stills this wide. */
@@ -37,10 +45,18 @@ type EditStripProps = {
 };
 
 /** The picked video from end to end, with what is kept of it. */
-export const EditStrip = memo(function EditStrip({ clipMs, editor, playhead, onLook, names, stills }: EditStripProps) {
+export const EditStrip = memo(function EditStrip({
+  clipMs,
+  editor,
+  playhead,
+  onLook,
+  touch: { held, touch },
+  names,
+  stills,
+}: EditStripProps) {
   const [width, setWidth] = useState(0);
   const measure = useCallback(({ nativeEvent }: LayoutChangeEvent) => setWidth(nativeEvent.layout.width), []);
-  const gesture = useStripDrag({ width, gutter: HANDLE, clipMs, editor, onLook });
+  const gesture = useStripDrag({ width, gutter: HANDLE, clipMs, editor, onLook, onTouch: touch });
   const { start, end } = editor.places;
   const perMs = width / clipMs;
   const before = useAnimatedStyle(() => ({ width: start.value * perMs }));
@@ -49,7 +65,8 @@ export const EditStrip = memo(function EditStrip({ clipMs, editor, playhead, onL
   const line = useAnimatedStyle(() => ({ transform: [{ translateX: playhead.value * perMs }] }));
 
   const control = (which: TrimHandle, at: SharedValue<number>) => (
-    <Control name={names[which]} control={which} at={at} perMs={perMs} editor={editor}>
+    <Control name={names[which]} control={which} at={at} perMs={perMs} editor={editor} onTouch={touch}>
+      {held === which ? <HeldTime atMs={handleTime(editor.edit, which)} /> : null}
       <Handle side={which} />
     </Control>
   );
@@ -78,28 +95,47 @@ function Handle({ side }: { side: TrimHandle }) {
   );
 }
 
+/** Where the handle is, above the finger that has hold of it. */
+const HeldTime = ({ atMs }: { atMs: number }) => (
+  <View style={styles.above} testID="held-time">
+    <View style={styles.held}>
+      <CompareText variant="footnote" numeric emphasized color={storyColors.label} numberOfLines={1}>
+        {formatMoment(atMs / 1000)}
+      </CompareText>
+    </View>
+  </View>
+);
+
 type ControlProps = {
   name: string;
   control: TrimHandle;
   at: SharedValue<number>;
   perMs: number;
   editor: VideoEditor;
+  onTouch: (control: TrimHandle) => void;
   children: ReactNode;
 };
 
-/** One thing on the strip that a screen reader moves half a second at a time. Fingers go to the strip itself. */
-function Control({ name, control, at, perMs, editor, children }: ControlProps) {
+/**
+ * One end of the trim. A screen reader moves it half a second at a time, and activating it brings up the small steps,
+ * which are ordinary buttons. Fingers go to the strip itself.
+ */
+function Control({ name, control, at, perMs, editor, onTouch, children }: ControlProps) {
   const spoken = useSpokenTime();
   const { edit, nudge, read } = editor;
   const place = useAnimatedStyle(() => ({ transform: [{ translateX: at.value * perMs }] }));
   const step = useCallback(
     ({ nativeEvent }: AccessibilityActionEvent) => {
+      onTouch(control);
+      if (nativeEvent.actionName === 'activate') {
+        return;
+      }
       nudge(control, nativeEvent.actionName === 'increment' ? STEP_MS : -STEP_MS);
       if (Platform.OS === 'ios') {
         AccessibilityInfo.announceForAccessibility(spoken(handleTime(read(), control)));
       }
     },
-    [nudge, read, control, spoken],
+    [nudge, read, control, onTouch, spoken],
   );
   const now = spoken(handleTime(edit, control));
   // VoiceOver reads a value before a step has changed it, so on iOS the name carries it instead.
@@ -151,6 +187,20 @@ const styles = StyleSheet.create({
     width: FOCUS,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  above: {
+    position: 'absolute',
+    left: (FOCUS - HELD) / 2,
+    bottom: STRIP_HEIGHT + 6,
+    width: HELD,
+    alignItems: 'center',
+    pointerEvents: 'none',
+  },
+  held: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 14,
+    backgroundColor: storyColors.card,
   },
   handle: {
     position: 'absolute',

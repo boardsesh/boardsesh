@@ -21,12 +21,7 @@ export function PostSaved({ archive, clips }: { archive: Archive; clips: readonl
     <Button
       variant="tonal"
       title={number > 1 ? t('yours.post', { number }) : t('post.post')}
-      onPress={() =>
-        openPostSends(
-          archive,
-          sends.map(({ id }) => id),
-        )
-      }
+      onPress={() => openPostSends(archive, sends)}
       ignoreContainerSafeArea
     />
   );
