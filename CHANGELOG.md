@@ -12,6 +12,10 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Compare a saved video with another try or with beta, right from the player. ([#9376](https://github.com/boardsesh/boardsesh/pull/9376))
+  Wrong climb or log? Fix it from the ⋯ of the video.
+  Keep a copy, free up space or export the original without leaving your video.
+  Remove a video and see first whether it stays in your photos.
 - Sorting new videos now looks and works like watching beta. ([#9357](https://github.com/boardsesh/boardsesh/pull/9357))
   Swipe up for the next video, tap Attempt or Send right under it, and use slow motion, frame steps and loop to check the finish.
 - Tick your sends and post them all at once. You only stop at a video that needs a crop, a trim or a log. ([#9401](https://github.com/boardsesh/boardsesh/pull/9401))
@@ -55,6 +59,8 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Trimming a video is steadier: the small-step arrows stay put while you tap them. ([#9418](https://github.com/boardsesh/boardsesh/pull/9418))
+  VoiceOver no longer reads out stray English words when you trim or crop a video.
 - Tap another video in a climb's Beta and it plays straight away, without the page behind flashing up first ([#9409](https://github.com/boardsesh/boardsesh/pull/9409))
 - Large text no longer crowds out the buttons at the top of a sheet. Hold the title to read it big. ([#9407](https://github.com/boardsesh/boardsesh/pull/9407))
 - Videos matched to a send in your logbook stay marked as sends when you import them ([#9390](https://github.com/boardsesh/boardsesh/pull/9390))

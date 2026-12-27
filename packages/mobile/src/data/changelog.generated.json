@@ -1,6 +1,22 @@
 {
-  "generatedAt": "2026-12-27T14:13:43.857Z",
+  "generatedAt": "2026-12-27T15:07:17.823Z",
   "entries": [
+    {
+      "prNumber": 9376,
+      "category": "new",
+      "title": "Compare a saved video with another try or with beta, right from the player.",
+      "mergedAt": "2026-12-27T14:57:38Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9376",
+      "body": "Wrong climb or log? Fix it from the ⋯ of the video.\nKeep a copy, free up space or export the original without leaving your video.\nRemove a video and see first whether it stays in your photos."
+    },
+    {
+      "prNumber": 9418,
+      "category": "fixed",
+      "title": "Trimming a video is steadier: the small-step arrows stay put while you tap them.",
+      "mergedAt": "2026-12-27T14:48:22Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9418",
+      "body": "VoiceOver no longer reads out stray English words when you trim or crop a video."
+    },
     {
       "prNumber": 9357,
       "category": "new",
