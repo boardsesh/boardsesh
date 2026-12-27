@@ -70,7 +70,7 @@ describe('what is in ⋯', () => {
   it('says which storage to connect instead of Get it now, and has that once it is', async () => {
     await openPlayer([has('one', IN_STORAGE)]);
     await fails('one', 'cloud');
-    on(0).getByText('This video is in your personal storage. Reconnect it in Settings › Videos to watch.');
+    on(0).getByText('This video is in your personal storage. Reconnect it in Settings › Videos › Storage to watch.');
     expect(['Get it now', 'Try again'].map(hasButton)).toEqual([false, false]);
     cleanup();
     Object.assign(archive(), { sync: { enabled: true } });
