@@ -954,9 +954,10 @@ callback invoked _after_ the player already disappeared still returns `aborted` 
 `router.dismiss()` again. Repeated taps join neither a second dismiss nor a second push because
 the action guard is set before the first asynchronous boundary.
 
-`handleSwitchBoardFromDrawer` in `drawer-host-provider.tsx` does the same
+`handleSwitchBoardFromDrawer` (`use-drawer-board-switch.ts`) does the same
 `router.dismiss()` → `router.push('/boards')` when the player's Switch to {board} (#8510)
-routes to the board picker — but copy the shape, not the code: it is **ungated**, so in a
+routes to the board picker, and takes the videos under the player along (next section) —
+but copy the shape, not the code: it is **ungated**, so in a
 pane (the JS tablet shell or the iPhone Duo's split, where there is no `/play` route) it pops
 whatever is focused instead. The gated
 version is `useCreateClimbNavigation`
@@ -981,6 +982,35 @@ Two things that are easy to get wrong:
 
 The rule of thumb: **before pushing a route, ask which navigator it lands in.** Same navigator
 is fine. A navigator _below_ the modal you're standing in needs the dismiss first.
+
+## The player over a video (`/play` on `/video`)
+
+A tap on the climb of a video with no `/play` under it opens the player **over** the video:
+the stack is `…, video, play`, both root `transparentModal`s, so the drawer presents above the
+video and the video stays mounted, paused, under it (`use-open-climb.ts`). Closing the
+drawer pops one route and the video is in front again. With a `/play` already under the video
+the video closes first instead: `router.navigate('/play')` reuses only the route in front, so
+it would make a second `/play`, and both read the one `playTarget`.
+
+Three things follow, and each is handled in one place:
+
+- **A way out to a page takes the videos along.** Every `/play` exit that dismisses and then
+  pushes goes through `dismissPlayerAndWait`, built from `usePlayerDismissAndWait(leaves)` in
+  `app/play.tsx`. `leaves` counts `/play` plus every `video` directly under it
+  (`videosUnderPlayer` in `lib/climb-videos/drawer-over-video.ts`), and one `router.dismiss(n)`
+  takes them all before the push. A video left there would cover the page. A new exit must use
+  that callback, not its own `router.dismiss()`.
+- **A close takes them along once the climber has moved on.** `usePlaySwipeDismiss` asks
+  `closes` from `useWayBackToVideo` right before it dismisses: one route while the way back
+  holds, all of them once something ended it (queued, lit, logged, another page).
+- **A video opened from that drawer never stacks on it.** `openVideo` / `openOwnVideos` ask
+  `drawerOverVideo()` (registered by `/play`) first: back to the video underneath when it is
+  the same one, or leave the drawer and the videos under it, then push.
+
+The video route closes itself with `routesFrom` (it and whatever lies over it), because
+`router.back()` would pop the drawer in front of it instead, as after signing out. Its light
+`SystemBars` entry is only mounted while it has focus, so the drawer over it gets the app's
+bars. Product rules: [video-swiping.md](../product/video-swiping.md#over-the-video).
 
 ## Same-navigator modal inheritance (a root route pushed over a root modal)
 

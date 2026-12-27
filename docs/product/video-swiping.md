@@ -219,21 +219,53 @@ a second. In a development build the same line is in the log of Metro.
   There is no iOS back swipe on this screen.
 - **No swipe and no tap on a video lights a wall.** That takes a button in the play drawer.
 - **A tap on the climb's name or its picture opens the climb** in the play drawer, to look at: no wall lights and
-  nothing is queued (`use-open-climb.ts`). The video closes first, because the drawer never lies over a video. Another
-  video that was under this one, as after a notice, goes too.
-  - When that climb's drawer is already under the video, closing is all that happens. A `/play` says itself which climb
-    it shows (`route-player-handoff.ts`), so a video from a log in the drawer counts, and one from a drawer that has
-    gone on to another climb doesn't. The angle isn't compared: the drawer stays as they left it. A drawer beside a
-    list is not a page and doesn't say, so there it goes by whether that drawer opened the video from the climb.
+  nothing is queued (`use-open-climb.ts`). Where it opens depends on what is under the video:
+  - **No drawer under it** (from Home, a profile, a logbook row, a notice over a page): the drawer opens **over the
+    video**. The video stays where it is, paused at the same second, and lets go of its player like any page that
+    something covers. Closing the drawer shows it again: [Over the video](#over-the-video).
+  - **That climb's drawer under it:** closing the video is all that happens. A `/play` says itself which climb it
+    shows (`route-player-handoff.ts`), so a video from a log in the drawer counts, and one from a drawer that has gone
+    on to another climb doesn't. The angle isn't compared: the drawer stays as they left it.
+  - **A drawer on another climb under it:** the video closes first, and the climb opens in that drawer. A second
+    `/play` would read the same target as the first, and closing it would clear the board both of them show. Closing
+    the drawer opens the video again: [To the climb and back](#to-the-climb-and-back). Another video that was under
+    this one goes too. So does a page between the video and the drawer, and then the climb opens over that page.
+  - **A drawer beside a list** (a tablet, an open iPhone Duo) is not a page and doesn't say what it shows, so there it
+    goes by whether that drawer opened the video from the climb. The video closes, and nothing comes back.
   - A climb that the drawer wouldn't open, such as one that was withdrawn, leaves the video where it is, and a dialog
     says so. `drawerOpensClimb` is the question, for the drawer and for this.
-  - Closing the drawer again brings the video back: [To the climb and back](#to-the-climb-and-back).
 - The pages don't move while one is busy: getting a file, sharing to Instagram, deleting, or with its comments open.
+
+## Over the video
+
+They tap the climb of a video with no drawer under it. The drawer slides up over the video, and closing it (✕, a swipe
+down or Android's Back) shows the same page at the same second, **paused**. Nothing reloads the screen: the pager,
+its list and its places stay. Only the player of the page in front goes while the drawer covers it, as under any other
+screen, and comes back where it stood. A private attempt lets go of its file the same way and opens it again after.
+Nothing counts as [watched](#what-they-watched) while it is covered: the look ends when the drawer comes up.
+
+**What goes along with the drawer.** A drawer over its video follows the rules of the way back below:
+
+- **Leaving for a page** (a setter, a profile, a gym, the Climb later list, Settings, New climb, Switch to a board by
+  way of the picker, deleting the climb): the drawer and every video directly under it go in one dismiss, and then the
+  page opens. Left there, the video would cover that page (`/play`'s `usePlayerDismissAndWait(leaves)`, and the same
+  count in `use-drawer-board-switch.ts`).
+- **Climbing** (queueing, Put on board, lighting with swipes, logging, anything sent to a board over Bluetooth),
+  another climb opened in the drawer, a page that lay over it, or minutes in another app: the way back ends, and a close
+  takes the video too, so they land on the app and not back on a video (`closes` in `use-way-back-to-video.ts`).
+- **Only looking**, swiping to other climbs included: closing shows the video.
+- **A video from the drawer** (its Beta section, a log): the same video of the same climb's list is still under the
+  drawer, so the drawer closes and they are back in it. Any other video opens once the drawer and the videos under it
+  are gone, with nothing in its way. The stack never grows past video, drawer (`openVideo`, `drawerOverVideo()`).
+- **Signing out:** the video closes itself and takes the drawer along (`routesFrom` in `app/video.tsx`). A video that
+  was deleted elsewhere meanwhile says so on its page when the drawer closes.
+
+The video's light status bar gives way to the app's own while the drawer covers it.
 
 ## To the climb and back
 
-They tap the climb of a video, look at it, and close the drawer (✕, a swipe down or Android's Back). Then the video is
-there again: the same page of the same list, as long as that list had become, at the same second and speed, with the
+When the video had to close for the climb (a drawer on another climb was under it), closing the drawer again opens
+the video: the same page of the same list, as long as that list had become, at the same second and speed, with the
 sound as it was, and a hold still plays at the slow speed they picked. It is **paused**, and the next pages load as
 before. Nothing counts as [watched](#what-they-watched) until it plays again.
 
@@ -252,12 +284,15 @@ had come in, and the swipe goes on into the next ones.
 **Never** from a drawer beside a list, on a tablet or an open iPhone Duo, because that one doesn't close. And not where
 the climb's own drawer was under the video. Of two videos on top of each other only the top one comes back.
 
-**How.** One place in memory (`way-back.ts`) holds the way back and hands out a token. The token goes along with the
-climb (`videoToReturnTo`), so only the drawer that this tap opened can use it, once. `usePlaySwipeDismiss` says whether
-they closed the drawer or something opens after it, and a drawer that goes for any other reason brings nothing back.
-When in doubt there is no video: one that comes up out of nowhere is worse than one that stays away.
+**How.** One place in memory (`way-back.ts`) holds the way back and hands out a token. It either opens the video again
+or says that the video stayed under the drawer (`keepVideoUnder`). The token goes along with the climb
+(`videoToReturnTo`), so only the drawer that this tap opened can use it, once. `usePlaySwipeDismiss` says whether
+they closed the drawer or something opens after it, and asks `closes` how many routes the close takes. A drawer that
+goes for any other reason brings nothing back. When in doubt there is no video: one that comes up out of nowhere is
+worse than one that stays away.
 **A new action that queues, lights or logs a climb calls `forgetWayBack`**, or is wrapped in `endsWayBack` like the ones
-in the queue provider.
+in the queue provider. **A new way out of the drawer to a page goes through `dismissPlayerAndWait`**, which takes the
+videos under the drawer along.
 
 ## The buttons beside the video
 
@@ -376,7 +411,7 @@ In `packages/mobile/src/components/video-player/`:
 | Who has a player | `turns.ts` |
 | How much a player reads | `read-limits.ts`, `lib/connectivity/metered.ts` |
 | To the climb | `use-open-climb.ts` |
-| And back: whether, and to where | `play-drawer/use-way-back-to-video.ts`, `lib/climb-videos/way-back.ts`, `player-visit.ts` |
+| Over the video, and back: whether, and to where | `play-drawer/use-way-back-to-video.ts`, `lib/climb-videos/way-back.ts`, `lib/climb-videos/drawer-over-video.ts`, `player-visit.ts` |
 | Links, ten at a time | `link-batches.ts` |
 | How long the first swipe took | `use-swipe-wait.ts` |
 | The list itself, and who gets the finger | `PagerList.tsx` |
