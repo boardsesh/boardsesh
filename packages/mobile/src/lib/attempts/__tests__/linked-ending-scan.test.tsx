@@ -192,12 +192,13 @@ it.each(['try', 'send'] as const)('keeps a verified replay on a hot retry with a
   const { result } = mount([read()], outcome);
   await act(async () => result.current?.start());
   expect(result.current?.hints.get(clip.id)?.loop).toEqual([5.5, 10.5]);
+  expect(result.current?.defaults.size).toBe(0);
   native.endingNeedsCooling.mockReturnValueOnce(true);
   await act(async () => result.current?.start());
   expect(openVideo).toHaveBeenCalledOnce();
   expect(result.current).toMatchObject({ checked: 0, interrupted: true, cooling: true });
   expect(result.current?.hints.get(clip.id)?.loop).toEqual([5.5, 10.5]);
-  expect(result.current?.defaults.get(clip.id)?.outcome).toBe(outcome === 'try' ? 'try' : undefined);
+  expect(result.current?.defaults.size).toBe(0);
 });
 
 it('discards a selected opening trim on a same-duration Photos replacement', async () => {

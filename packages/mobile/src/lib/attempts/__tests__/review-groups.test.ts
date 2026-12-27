@@ -7,6 +7,7 @@ import {
   nextReviewClip,
   readClips,
   reconcileEndings,
+  reviewEnding,
   type Ending,
 } from '../review-groups';
 import { bringInto } from '../review-session';
@@ -47,6 +48,30 @@ const pile = (clips: ReviewClip[], matches = new Map<string, ReviewMatch>()) =>
   );
 
 describe('what one save takes', () => {
+  it('keeps an uncertain finish out of Save even when the log suggests an attempt', () => {
+    const clips = ['low', 'uncertain', 'high', 'waiting'].map((id) => film(id, 0));
+    const matches = new Map(clips.map(({ id }) => [id, match(noon)]));
+    const outcomes = new Map(clips.map(({ id }) => [id, says('try')]));
+    const hints = new Map<string, Ending>();
+    for (const [id, rank] of Object.entries({ low: 0.49, uncertain: 0.5, high: 0.8 })) {
+      const hint = reviewEnding({ anchorMs: 8000, rank }, 20_000);
+      if (hint) {
+        hints.set(id, hint);
+      }
+    }
+    const checked = reconcileEndings(clips, outcomes, { hints, visited: new Set(hints.keys()) });
+    const readings = readClips(clips, matches, checked.defaults);
+    expect([...acceptedReadings(readings).keys()]).toEqual(['low', 'waiting']);
+    expect(nextReviewClip(readings, 'low', new Set(), checked.hints)).toMatchObject({
+      clip: { id: 'uncertain' },
+      project,
+      outcome: null,
+      isReady: false,
+    });
+    expect(checked.hints.get('uncertain')).toMatchObject({ priority: 'check', loop: [4.5, 9.5] });
+    expect(outcomes.get('uncertain')).toEqual(says('try'));
+  });
+
   it('asks about each climber after splitting, including the original, and keeps manual answers', () => {
     const clips = ['source', 'first', 'second'].map((id) =>
       film(id, 0, { needsConfirmation: true, outcome: id === 'second' ? 'try' : null }),

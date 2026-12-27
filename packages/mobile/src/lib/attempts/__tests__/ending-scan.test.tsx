@@ -50,6 +50,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('private ending scans', () => {
+  const manual = { priority: 'check', needsConfirmation: true };
+
   it('keeps a review-only loop at its exact start even when Photos rounds the end down', () => {
     expect(reviewEnding({ reviewOnlyStartMs: 0 }, 5_000)).toEqual({
       priority: 'check',
@@ -146,7 +148,6 @@ describe('private ending scans', () => {
         .mockResolvedValueOnce({ anchorMs: 7_000, rank: 0.65, unavailable: 1 })
         .mockResolvedValueOnce({ unavailable: 1 });
       const { result } = renderHook(() => useEndingScan(owner, clips, true, logs));
-      const manual = { priority: 'check', needsConfirmation: true };
       for (let pass = 0; pass < 3; pass++) {
         await act(async () => result.current?.start());
         expect(result.current).toMatchObject({ interrupted: true, checked: 0 });
@@ -235,7 +236,7 @@ describe('private ending scans', () => {
 
   it('clamps the preview and never infers a send from missing or invalid evidence', () => {
     expect(reviewEnding({ anchorMs: 500, rank: 0.84 }, 2200)).toEqual({ loop: [0, 2.2], priority: 'possible' });
-    expect(reviewEnding({ anchorMs: 19999, rank: 0.79 }, 20000)).toEqual({ loop: [15, 20], priority: 'check' });
+    expect(reviewEnding({ anchorMs: 19999, rank: 0.79 }, 20000)).toEqual({ ...manual, loop: [15, 20] });
     expect(reviewEnding({ anchorMs: 11000 }, 20000)).toEqual({ loop: [7.5, 12.5], priority: 'replay' });
     expect(reviewEnding({ anchorMs: 5000, rank: 2 }, 20000)?.priority).toBe('replay');
     expect(reviewEnding({ anchorMs: 1000, rank: 0.5 }, 12000)?.priority).toBe('check');
@@ -388,7 +389,7 @@ describe('private ending scans', () => {
       });
       expect(result.current).toMatchObject({ checked: 0, interrupted: true });
       expect(result.current?.defaults.size).toBe(0);
-      expect(result.current?.hints.get('a')).toEqual({ priority: 'check', loop: [3.5, 8.5] });
+      expect(result.current?.hints.get('a')).toEqual({ ...manual, loop: [3.5, 8.5] });
     }
     await act(async () => {
       await result.current?.start();
