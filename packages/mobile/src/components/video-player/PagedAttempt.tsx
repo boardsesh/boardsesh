@@ -27,7 +27,7 @@ import type { AttemptTurn } from './VideoPager';
 import { useAttemptMenu } from './use-attempt-menu';
 import { useAttemptNotice } from './use-attempt-notice';
 import { useAttemptNow, useAttemptSource } from './use-attempt-source';
-import { useClimbSheet } from './use-climb-sheet';
+import { useOpenClimb } from './use-open-climb';
 import { useVideoClimb } from './use-video-climb';
 import { VideoNames } from './VideoNames';
 import { useOneAfterAnother, VideoPage } from './VideoPage';
@@ -155,17 +155,7 @@ export const PagedAttempt = memo(function PagedAttempt({
   );
   const known = useVideoClimb(climb, NO_CLIMB, true);
   const line = climbLine({ ...climb, difficulty: known?.climb.difficulty ?? null }, formatGrade, t);
-  const climbSheet = useClimbSheet({
-    known,
-    name: climbName,
-    line,
-    place: null,
-    isOverClimb: false,
-    later: null,
-    look: NO_LOOK,
-    dismiss,
-    onClose,
-  });
+  const openClimb = useOpenClimb({ known, isFromClimb: false, look: NO_LOOK, dismiss });
 
   const edit = useCallback(() => setEditing(true), []);
   const canRemove = (attempt.local || attempt.link !== undefined) && !attempt.cloud && !attempt.transferPending;
@@ -230,7 +220,7 @@ export const PagedAttempt = memo(function PagedAttempt({
         face={{ name: me.username ?? null, avatarUrl: me.avatarUrl ?? null }}
         climbName={climbName || null}
         climbLine={line}
-        onOpenClimb={climbSheet.open}
+        onOpenClimb={openClimb}
         place={isPosted ? null : t('attemptPage.onlyYou')}
         action={post.review && !isPosted ? { title: t('post.post'), onPress: post.review } : null}
       />
@@ -238,11 +228,7 @@ export const PagedAttempt = memo(function PagedAttempt({
     rail: (
       <AttemptRail
         onEdit={isStuck ? null : edit}
-        climb={
-          known && climbSheet.open && railLayout.visible.climb ? (
-            <RailClimb {...known} onPress={climbSheet.open} />
-          ) : null
-        }
+        climb={known && openClimb && railLayout.visible.climb ? <RailClimb {...known} onPress={openClimb} /> : null}
       />
     ),
   };
@@ -264,7 +250,6 @@ export const PagedAttempt = memo(function PagedAttempt({
         hasControls
       />
       <AttemptPill size={size} isPosted={isPosted} />
-      {climbSheet.sheet}
       {post.sheet}
     </>
   );

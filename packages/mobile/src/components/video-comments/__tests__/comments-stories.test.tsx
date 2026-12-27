@@ -12,7 +12,6 @@ vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ for
 vi.mock('../../climb-videos/VideoBoardSheet', () => ({ default: () => null }));
 vi.mock('../../play-drawer/climbers/FollowClimberButtonView', () => ({ FollowClimberButtonView: () => null }));
 vi.mock('../../video-compare/ComparePage', () => ({ CompareGetting: () => null }));
-vi.mock('../../video-player/ClimbSheet', () => ({ default: () => null }));
 vi.mock('../../video-player/LikeBurst', () => ({ LikeBurst: () => null }));
 vi.mock('../../video-player/PageTop', () => ({ PageTop: () => null }));
 vi.mock('../../video-player/RailClimb', async () => {

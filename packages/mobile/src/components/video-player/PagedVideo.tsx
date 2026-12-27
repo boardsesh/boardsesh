@@ -25,11 +25,11 @@ import type { VideoNews } from './turns';
 import { useChangeBoard } from './use-change-board';
 import { useChangeLog } from './use-change-log';
 import { useClimbLaterOnVideo } from './use-climb-later-on-video';
-import { useClimbSheet } from './use-climb-sheet';
 import { useCompareVideo } from './use-compare-video';
 import { useDeleteVideo } from './use-delete-video';
 import { useLeaveVideo } from './use-leave-video';
 import { useLikeVideo } from './use-like-video';
+import { useOpenClimb } from './use-open-climb';
 import { useOpenClimbLaterList } from './use-open-climb-later-list';
 import { useOwnWords } from './use-own-words';
 import { useReelFile } from './use-reel-file';
@@ -282,17 +282,7 @@ export const PagedVideo = memo(function PagedVideo({
     areWordsAway,
     onSeeList: seeClimbLater,
   });
-  const climbSheet = useClimbSheet({
-    known,
-    name: climb.name ?? '',
-    line,
-    place: where?.place ?? null,
-    isOverClimb: wholeClimb !== undefined,
-    later: later.inSheet,
-    look,
-    dismiss,
-    onClose,
-  });
+  const openClimb = useOpenClimb({ known, isFromClimb: wholeClimb !== undefined, look, dismiss });
 
   const label = isMine ? t('card.yours') : t('card.by', { name });
   const spot = total === null ? t('pager.number', { number }) : t('pager.position', { number, total });
@@ -359,7 +349,7 @@ export const PagedVideo = memo(function PagedVideo({
           climbName={climb.name}
           climbLine={line}
           audience={whoWatches}
-          onOpenClimb={climbSheet.open}
+          onOpenClimb={openClimb}
           place={where?.place ?? null}
           gym={openGym(where?.gym)}
           line={isSaidOnStage ? null : own?.line}
@@ -378,7 +368,7 @@ export const PagedVideo = memo(function PagedVideo({
           comments: comments.button,
           compare: startCompare ? compareButton(startCompare, t) : null,
           climbLater: later.button,
-          climb: known && climbSheet.open ? <RailClimb {...known} onPress={climbSheet.open} /> : null,
+          climb: known && openClimb ? <RailClimb {...known} onPress={openClimb} /> : null,
         },
         menu,
       ),
@@ -410,7 +400,6 @@ export const PagedVideo = memo(function PagedVideo({
       {page()}
       {trust.sheets}
       {comments.sheet}
-      {climbSheet.sheet}
       {logChange.sheet}
       {boardChange.sheet}
     </>

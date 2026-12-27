@@ -6,8 +6,7 @@ import { useTell } from '../../hooks/use-tell';
 import { announceQueued } from '../../lib/announce-queued';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import { hapticError, hapticSelection } from '../../lib/haptics';
-import { climbLaterButton, climbLaterLine, problemOf, problemWords, type ClimbLaterNews } from './climb-later-button';
-import type { ClimbSheetLater } from './ClimbSheet';
+import { climbLaterButton, climbLaterLine, problemWords, type ClimbLaterNews } from './climb-later-button';
 import type { SavedLineProps } from './SavedLine';
 import type { RailButton } from './VideoRail';
 
@@ -18,8 +17,6 @@ type ClimbLaterOnVideo = {
   button: RailButton | null;
   /** Above who is climbing, for a moment after a tap. */
   line: SavedLineProps | null;
-  /** For the climb's sheet, which is the only way on the climber's own videos. */
-  inSheet: ClimbSheetLater | null;
 };
 
 /**
@@ -51,7 +48,7 @@ export function useClimbLaterOnVideo(
   const tell = useTell();
   const isScreenReaderOn = useScreenReaderEnabled();
   // Without a name it is on a wall they can't see.
-  const isTheirsToSave = isWanted && uuid !== '' && name !== null;
+  const isTheirsToSave = isWanted && !isMine && uuid !== '' && name !== null;
   const { isSaved, isReady, toggle } = useClimbLater(
     isTheirsToSave ? { boardType: boardName, climbUuid: uuid, angle, isMirror } : null,
   );
@@ -108,7 +105,7 @@ export function useClimbLaterOnVideo(
       }
       hapticSelection();
       const isAdded = tap.action === 'added';
-      // Taken off on the rail or in the sheet, what they tapped says so itself.
+      // Taken off on the rail, what they tapped says so itself.
       const saidByButton = !isAdded && from === 'button';
       setLast(saidByButton ? null : { climbKey, news: isAdded ? 'saved' : 'removed' });
       announceQueued(isAdded ? t('climbLater.savedTo') : t('climbLater.removedFrom'));
@@ -118,18 +115,11 @@ export function useClimbLaterOnVideo(
   const press = useCallback(() => tapped('button'), [tapped]);
   const pressInMenu = useCallback(() => tapped('menu'), [tapped]);
 
-  const hasButton = canSave && !isMine && !isGone && stage.kind !== 'taken-down';
+  const hasButton = canSave && !isGone && stage.kind !== 'taken-down';
   const button = useMemo(
     () => (hasButton ? { ...climbLaterButton(t, isSaved, press), onMenuPress: pressInMenu } : null),
     [hasButton, t, isSaved, press, pressInMenu],
   );
   const line = useMemo(() => (news ? climbLaterLine(t, news, onSeeList) : null), [news, t, onSeeList]);
-  const inSheet = useMemo(() => {
-    if (!canSave) {
-      return null;
-    }
-    const problem = problemOf(news);
-    return { isSaved, problem: problem && problemWords(t, problem), onPress: press };
-  }, [canSave, news, t, isSaved, press]);
-  return { button, line, inSheet };
+  return { button, line };
 }

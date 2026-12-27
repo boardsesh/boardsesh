@@ -158,7 +158,16 @@ a second. In a development build the same line is in the log of Metro.
 - Pulling down only closes when the first page was at rest and is again, and the finger ended up lower. Up and flung
   back down is a changed mind. ✕ and Android's Back always close.
   There is no iOS back swipe on this screen.
-- **No swipe and no tap on a video lights a wall.** Only **Put on board** on the climb's sheet does.
+- **No swipe and no tap on a video lights a wall.** That takes a button in the play drawer.
+- **A tap on the climb's name or its picture opens the climb** in the play drawer, to look at: no wall lights and
+  nothing is queued (`use-open-climb.ts`). The video closes first, because the drawer never lies over a video. Another
+  video that was under this one, as after a notice, goes too.
+  - When that climb's drawer is already under the video, closing is all that happens. A `/play` says itself which climb
+    it shows (`route-player-handoff.ts`), so a video from a log in the drawer counts, and one from a drawer that has
+    gone on to another climb doesn't. The angle isn't compared: the drawer stays as they left it. A drawer beside a
+    list is not a page and doesn't say, so there it goes by whether that drawer opened the video from the climb.
+  - A climb that the drawer wouldn't open, such as one that was withdrawn, leaves the video where it is, and a dialog
+    says so. `drawerOpensClimb` is the question, for the drawer and for this.
 - The pages don't move while one is busy: getting a file, sharing to Instagram, deleting, or with its comments open.
 
 ## The buttons beside the video
@@ -168,7 +177,7 @@ Like, Comments, Compare, [Climb later](climb-later.md#on-a-video) and the climb'
 shows at once, also in a player that is open.
 
 - **Hidden is not gone.** Like, Comments, Compare and Climb later go to the top of ⋯, in the climber's order and with a
-  line under them. The climb gets no row there: a tap on its name opens the same sheet, and the name is there whenever
+  line under them. The climb gets no row there: a tap on its name opens the climb as well, and the name is there whenever
   the picture could be. Two quick taps like a video as before. ⋯ is where that like is taken back, and where a screen
   reader likes.
 - **What a video can't have stays away**, on the rail and in ⋯, whatever they chose: likes and comments on one that
@@ -233,8 +242,8 @@ for how long, is in [hosted-beta.md](../operations/hosted-beta.md#what-a-climber
 - **Not counted:** their own videos, one an admin opens from a queue of reports, one that is not there for everybody, and anybody
   who is signed out.
 - **How they watched** goes along only under an Allow of their own to a text that named it: how far, how long, replays,
-  slower than 1×, **Open climb** and **Put on board**. Without one that never gets into the phone's list, so it isn't
-  sent either. The "on" outside the regions where we ask is not an Allow.
+  slower than 1×, and whether they opened the climb. Without one that never gets into the phone's list, so it isn't
+  sent either. `putOnBoard` is still sent, and always false: that button is in the play drawer now. The "on" outside the regions where we ask is not an Allow.
 - **Which text that was**, only the account knows. The app asks `videoWatchDetail` when it starts, after every change of
   their answer, and again on coming back or finding a signal when there was no reply. The reply counts for that account,
   sign-in and Allow only. No reply counts as no, also from a server that is too old to say. An Allow given on this phone
