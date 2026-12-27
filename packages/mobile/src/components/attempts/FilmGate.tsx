@@ -10,7 +10,7 @@ export function FilmGateView({ busy, onContinue, onClose }: ViewProps) {
     <PhotosIntro
       doing={t('yours.title')}
       title={t('filmed.introTitle')}
-      lines={[t('filmed.intro'), t('filmed.introPrivate'), t('linking.introAsks')]}
+      lines={[t('filmed.intro'), t('filmed.introPrivate'), t('filmed.introAsks')]}
       busy={busy}
       onContinue={onContinue}
       onClose={onClose}

@@ -11,11 +11,12 @@ import {
 } from '../../lib/attempts/review-groups';
 import type { LoggedSend } from '../../lib/attempts/match-clips';
 import type { Attempt, AttemptProject } from '../../lib/attempts/types';
-import { useEndingScan } from '../../lib/attempts/use-ending-scan';
+import { canCheckEndings, useEndingScan } from '../../lib/attempts/use-ending-scan';
 import { useReviewMatches } from '../../lib/attempts/use-review-matches';
 import { hapticSelection, hapticSuccess } from '../../lib/haptics';
 import type { ReviewIntent } from './open-review';
 import type { SavedReview } from './ReviewSaved';
+import { useArrival } from './use-arrival';
 import { useReviewClips } from './use-review-clips';
 
 type Watching = {
@@ -48,6 +49,14 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   const inbox = useReviewClips(intent, focused, onClose);
   const { clips, setClips, loaded, before: known, job, run: write, active, isLocked, clearError, recover } = inbox;
   const { matches, outcomes, logs, sends, since, loading, recent } = useReviewMatches(archive, clips, session);
+  const { moment, isReading } = useArrival({
+    job,
+    count: clips.length,
+    isOpening: inbox.isOpening,
+    isLoaded: loaded,
+    hasError: inbox.error !== undefined,
+    isMatching: loading,
+  });
   const [asked, setPlace] = useState<Place>(list);
   const [last, setLast] = useState<Undo>();
   const times = useRef(new Map<string, { seconds: number; sourceRevision?: number; version?: string }>());
@@ -332,6 +341,10 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     recent,
     /** The logbook is still being read, so the suggestions are not complete. */
     loading,
+    /** What the list still waits for. Null once it is up. */
+    arrival: moment,
+    /** The list is up before the logbook answered. */
+    isReading,
     loaded,
     place,
     index,
@@ -350,6 +363,8 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     watch,
     watchEnding,
     endings,
+    /** Before the videos are here every one of them can still be checked. */
+    hasCheck: clips.length ? !!endings : canCheckEndings(),
     checkSingle,
     changeTrim,
     trimmed: !!preview,

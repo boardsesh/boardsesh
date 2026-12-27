@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goesBefore, mayBeLogged, savedPiles } from '../saved-piles';
+import { goesBefore, mayBeLogged, onePerClimb, savedPiles } from '../saved-piles';
 import { fixture, project } from './fixtures';
 
 const at = new Date(2026, 11, 21, 18).getTime();
@@ -44,6 +44,27 @@ describe('what one save filed', () => {
     const piles = savedPiles(clips, none);
     expect(piles).toHaveLength(5);
     expect(new Set(piles.map(({ key }) => key)).size).toBe(5);
+  });
+});
+
+describe('the rows after a save', () => {
+  it('puts every log and visit of a climb at one angle together, in the order they were filmed', () => {
+    const piles = savedPiles(
+      [
+        film('one', 0, { tickUuid: 'log' }),
+        film('steeper', 1, { angle: 45, tickUuid: 'steep' }),
+        film('later log', 3, { tickUuid: 'other' }),
+        film('tomorrow', 24 * 60),
+        film('mirrored', 5, { isMirror: true }),
+      ],
+      none,
+    );
+    expect(piles).toHaveLength(5);
+    expect(onePerClimb(piles).map(({ clips }) => clips.map(({ id }) => id))).toEqual([
+      ['one', 'later log', 'tomorrow'],
+      ['steeper'],
+      ['mirrored'],
+    ]);
   });
 });
 

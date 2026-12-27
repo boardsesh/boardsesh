@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { FlatList, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ReviewClip } from '../../lib/attempts/review';
-import { videoOnClimb, type SavedPile } from '../../lib/attempts/saved-piles';
+import { onePerClimb, videoOnClimb, type SavedPile } from '../../lib/attempts/saved-piles';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { Text } from '../Text';
@@ -16,6 +16,8 @@ import { reviewStill } from './review-still';
 type Props = {
   archive: Archive;
   count: number;
+  /** How many the save left in the review. */
+  left?: number;
   /** How many of them stay in the climber's photos. */
   linked: number;
   postAction?: ReactNode;
@@ -57,25 +59,35 @@ function Covers({ archive, covers }: Pick<Props, 'archive' | 'covers'>) {
 type Row = { pile: SavedPile; isLogged: boolean; isWaiting: boolean; isRest: boolean };
 const rowKey = ({ pile }: Row) => pile.clips[0].id;
 
-/** What is left to log first. A send logged from here keeps its place, so the list does not jump under a thumb. */
+/**
+ * What is left to log first. A send logged from here keeps its place, so the list does not jump under a thumb. The
+ * rest has one row per climb and angle: a second log of it would look like the same row twice.
+ */
 function orderRows(piles: readonly SavedPile[], logged: ReadonlySet<string>, waiting: ReadonlySet<string>): Row[] {
   const rows = piles.map((pile) => ({
     pile,
     isLogged: pile.clips.some((clip) => logged.has(videoOnClimb(clip))),
     isWaiting: waiting.has(pile.key),
+    isRest: false,
   }));
   const isFirst = ({ pile, isLogged }: (typeof rows)[number]) => pile.unloggedAt !== null || isLogged;
   const first = rows.filter(isFirst);
-  const rest = rows.filter((row) => !isFirst(row));
+  const rest = onePerClimb(rows.filter((row) => !isFirst(row)).map(({ pile }) => pile));
   return [
-    ...first.map((row) => ({ ...row, isRest: false })),
-    ...rest.map((row, index) => ({ ...row, isRest: index === 0 && first.length > 0 })),
+    ...first,
+    ...rest.map((pile, index) => ({
+      pile,
+      isLogged: false,
+      isWaiting: false,
+      isRest: index === 0 && first.length > 0,
+    })),
   ];
 }
 
 export function ReviewSavedView({
   archive,
   count,
+  left = 0,
   linked,
   covers,
   piles,
@@ -91,7 +103,11 @@ export function ReviewSavedView({
   const { bottom } = useSafeAreaInsets();
   const missing = piles.filter(({ unloggedAt }) => unloggedAt !== null).length;
   const staying = Platform.OS === 'android' ? t('linking.stayingAndroid') : t('linking.staying');
-  const notes = [...(linked ? [staying] : []), ...(count > linked && !isBackedUp ? [t('bulk.keepOriginals')] : [])];
+  const notes = [
+    ...(linked ? [staying] : []),
+    ...(count > linked && !isBackedUp ? [t('bulk.keepOriginals')] : []),
+    ...(left ? [t('bulk.left', { count: left })] : []),
+  ];
   const rows = useMemo(() => orderRows(piles, logged, waiting), [piles, logged, waiting]);
   const renderRow = useCallback(
     ({ item }: { item: Row }) => <SavedPileRow {...item} onOpen={onOpen} onLog={onLog} Heading={Heading} />,

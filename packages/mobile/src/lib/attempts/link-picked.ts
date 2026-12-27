@@ -10,8 +10,14 @@ export const mostCopies = 50;
  * - `room`: Android keeps no more links for one app.
  * - `many`: nothing but a copy will do, and that is a lot of space.
  */
-export type LinkQuestion = { about: 'access' | 'room' | 'many'; count: number };
-export type LinkAnswer = 'access' | 'copy' | 'leave';
+export type LinkQuestion = {
+  about: 'access' | 'room' | 'many';
+  count: number;
+  /** What the copies take. Null when the phone didn't say it for each of them, which an iPhone never does. */
+  bytes: number | null;
+};
+/** `again`: they may have changed the access in Settings, so look again. */
+export type LinkAnswer = 'access' | 'again' | 'copy' | 'leave';
 
 /** Why videos are copied that the climber expected to stay in their photos. `access`: they turned Photos off. */
 export type CopyReason = 'access' | 'cloud' | 'unsupported';
@@ -32,6 +38,8 @@ type Options = {
   job: string;
   /** Places in the pick. */
   indexes: readonly number[];
+  /** How big one is, where the phone says so before it is copied. */
+  sizeOf: (index: number) => number | undefined;
   ask: (question: LinkQuestion) => Promise<LinkAnswer>;
   /** False once the climber stopped it or the account changed. Then nobody is asked and nothing else comes in. */
   wanted: () => boolean;
@@ -43,7 +51,7 @@ type Options = {
  * Links what was picked, while the pick is open. A second one of a video is only stored when the climber says so, or
  * when there is no other way, and then they hear why.
  */
-export async function linkPicked({ links, job, indexes, ask, wanted, giveAccess }: Options): Promise<Picked> {
+export async function linkPicked({ links, job, indexes, sizeOf, ask, wanted, giveAccess }: Options): Promise<Picked> {
   const landed = new Map<number, string>();
   const repeats = new Map<number, string>();
   const refusals = new Map<number, NoLinkReason>();
@@ -77,8 +85,10 @@ export async function linkPicked({ links, job, indexes, ask, wanted, giveAccess 
       }
     }
   };
-  const answerTo = async (question: LinkQuestion): Promise<LinkAnswer> => {
-    const answer = wanted() ? await ask(question) : 'leave';
+  const answerTo = async (about: LinkQuestion['about'], those: readonly number[]): Promise<LinkAnswer> => {
+    const sizes = those.map(sizeOf);
+    const bytes = sizes.every((size) => size !== undefined) ? sizes.reduce((sum, size) => sum + size, 0) : null;
+    const answer = wanted() ? await ask({ about, count: those.length, bytes }) : 'leave';
     return wanted() ? answer : 'leave';
   };
   const refusedFor = (reason: NoLinkReason) => [...refusals].flatMap(([index, why]) => (why === reason ? [index] : []));
@@ -87,10 +97,12 @@ export async function linkPicked({ links, job, indexes, ask, wanted, giveAccess 
   const toCopy: number[] = [];
   let unlinked = refusedFor('access');
   while (unlinked.length) {
-    const answer = await answerTo({ about: 'access', count: unlinked.length });
-    if (answer === 'access' && giveAccess) {
-      // When that screen doesn't open, the same question comes again and they can still take copies.
-      await giveAccess().catch(() => {});
+    const answer = await answerTo('access', unlinked);
+    if ((answer === 'access' && giveAccess) || answer === 'again') {
+      if (answer === 'access') {
+        // When that screen doesn't open, the same question comes again and they can still take copies.
+        await giveAccess?.().catch(() => {});
+      }
       await take();
       unlinked = refusedFor('access');
       continue;
@@ -101,13 +113,13 @@ export async function linkPicked({ links, job, indexes, ask, wanted, giveAccess 
     break;
   }
   const noRoom = refusedFor('room');
-  if (noRoom.length && (await answerTo({ about: 'room', count: noRoom.length })) === 'copy') {
+  if (noRoom.length && (await answerTo('room', noRoom)) === 'copy') {
     toCopy.push(...noRoom);
   }
   const inCloud = refusedFor('cloud');
   const forced = [...inCloud, ...refusedFor('unsupported')];
   const isMany = forced.length > mostCopies;
-  if (forced.length && (!isMany || (await answerTo({ about: 'many', count: forced.length })) === 'copy')) {
+  if (forced.length && (!isMany || (await answerTo('many', forced)) === 'copy')) {
     toCopy.push(...forced);
   }
   const isTold = !isMany && forced.length > 0;

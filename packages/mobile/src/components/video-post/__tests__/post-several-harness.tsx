@@ -277,7 +277,9 @@ export const onward = () =>
 /** The Post screen for these. `now` is what the archive says later. */
 export async function open(clips: Attempt[] = list) {
   phone.clips = clips;
-  const element = () => <PostSeveral id="draft" several={{ archive, ids: IDS }} onClose={onClose} />;
+  const element = () => (
+    <PostSeveral id="draft" several={{ archive, ids: IDS, climbName: 'Night Shift' }} onClose={onClose} />
+  );
   const view = render(element());
   await settled();
   return {

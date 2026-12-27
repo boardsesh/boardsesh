@@ -8,6 +8,8 @@ import { STORY_BOARD, STORY_CLIMBS } from '../../dev/fixtures/climbs';
 import { NarrowPhone } from '../../dev/stories/NarrowPhone';
 import { StoryClimbThumbnail } from '../../dev/stories/StoryClimbRow';
 import type { StoryModule } from '../../dev/stories/types';
+import type { ArrivalMoment } from '../../lib/attempts/arrival';
+import type { ImportJob } from '../../lib/attempts/import-job-state';
 import type { ReviewClip } from '../../lib/attempts/review';
 import { groupReadings, readClips, type ReadClip } from '../../lib/attempts/review-groups';
 import { savedPiles } from '../../lib/attempts/saved-piles';
@@ -17,12 +19,19 @@ import type { Archive } from '../../lib/attempts/use-archive';
 import type { Ending, EndingScan } from '../../lib/attempts/use-ending-scan';
 import { i18n } from '../../lib/i18n';
 import { AlwaysDark } from '../../providers/theme-provider';
+import { spacing } from '../../theme/tokens';
 import { storyColors } from '../story-player/story-palette';
 import { ClimbHeadingView, type ClimbHeadingProps } from './ClimbHeading';
 import { FilmGateView } from './FilmGate';
 import { ImportGateView } from './ImportGate';
+import { example, ImportPreviewView } from './ImportPreview';
+import { ImportStatus } from './ImportStatus';
+import { ReviewArrival } from './ReviewArrival';
+import { untouchedScan } from './ReviewEndings';
 import { ReviewList } from './ReviewList';
 import { ReviewSavedView } from './ReviewSavedView';
+import { ReviewTopBar } from './ReviewTopBar';
+import type { VideoReview } from './use-video-review';
 
 const noop = () => {};
 const archive = { uri: () => null, current: () => true } as unknown as Archive;
@@ -60,6 +69,16 @@ const clips: readonly ReviewClip[] = [
   film('six', 42),
   film('gone', 55, { missing: true }),
 ];
+/** Nobody logged these, and nobody said what they show. */
+const bare = clips.map((clip) => ({ ...clip, project: null, outcome: null }));
+/** Two more are still being copied. */
+const importing = {
+  phase: 'importing',
+  total: 9,
+  landed: [],
+  repeats: 0,
+  slots: [7, 8].map((index) => ({ index, state: 'waiting', fraction: null, received: null, slow: false })),
+} as unknown as ImportJob;
 
 const filed = (id: string, minutes: number, project: AttemptProject, outcome: Attempt['outcome']): Attempt => ({
   ...project,
@@ -86,6 +105,8 @@ const piles = savedPiles(
     filed('three', 21, climbAt(1, 'b'), 'try'),
     filed('four', 30, unlogged, 'try'),
     filed('five', 34, unlogged, 'send'),
+    // Another log of the second climb, which stays one row.
+    filed('six', 50, climbAt(1, 'c'), 'send'),
   ],
   () => false,
 );
@@ -135,21 +156,11 @@ const endings = new Map<string, Ending>([
   ['no-climb', { priority: 'possible', loop: [15, 20] }],
 ]);
 const scanOf = (hints: ReadonlyMap<string, Ending>, total: number, checked: number): EndingScan => ({
-  running: false,
-  isRunning: () => false,
-  start: async () => {},
-  stop: noop,
-  enabled: true,
-  interrupted: false,
-  cooling: false,
-  trims: undefined,
+  ...untouchedScan,
   hints: new Map(hints),
-  defaults: new Map(),
   likely: hinted.filter(({ id }) => hints.get(id)?.priority === 'possible'),
-  uncertain: undefined,
   checked,
   total,
-  skipped: 0,
 });
 
 /** The longest words, with trims behind them, on the narrowest phone. */
@@ -162,26 +173,27 @@ function NarrowHints({ lng }: { lng: 'fr' | 'de' }) {
   return (
     <I18nextProvider i18n={instance}>
       <NarrowPhone>
-        <Stage>
+        <Review>
           <List start={hinted} outcomes={logged} scan={scan} />
-        </Stage>
+        </Review>
       </NarrowPhone>
     </I18nextProvider>
   );
 }
 
 type ListProps = {
-  loading?: boolean;
   start?: readonly ReviewClip[];
+  isReading?: boolean;
+  job?: ImportJob;
   outcomes?: ReadonlyMap<string, OutcomeSuggestion>;
   scan?: EndingScan;
 };
 const none = new Map<string, OutcomeSuggestion>();
 
-function List({ loading = false, start = clips, outcomes = none, scan }: ListProps) {
+function List({ start = clips, isReading = false, job, outcomes = none, scan = untouchedScan }: ListProps) {
   const [videos, setVideos] = useState(start);
   const groups = useMemo(
-    () => groupReadings(readClips(videos, new Map(), outcomes, scan?.hints), new Map(), () => evening + 7 * 60_000),
+    () => groupReadings(readClips(videos, new Map(), outcomes, scan.hints), new Map(), () => evening + 7 * 60_000),
     [videos, outcomes, scan],
   );
   const flip = ({ clip }: ReadClip, outcome: Attempt['outcome']) =>
@@ -190,7 +202,8 @@ function List({ loading = false, start = clips, outcomes = none, scan }: ListPro
     <ReviewList
       archive={archive}
       groups={groups}
-      loading={loading}
+      isReading={isReading}
+      job={job}
       busy={false}
       onOpen={noop}
       onFlip={flip}
@@ -211,12 +224,54 @@ function Stage({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Saved({ linked }: { linked: number }) {
+/** What the real bar reads of a review. */
+const listed = {
+  place: { screen: 'list' },
+  busy: false,
+  count: 3,
+  clips,
+  index: 0,
+  ordered: [],
+  arrival: null,
+  isReading: false,
+  canAdd: true,
+  canUndo: false,
+  back: noop,
+  add: noop,
+  finish: noop,
+  showList: noop,
+} as unknown as VideoReview;
+
+type ReviewProps = { state?: Partial<VideoReview>; children: React.ReactNode };
+
+function Review({ state, children }: ReviewProps) {
   return (
     <Stage>
+      <ReviewTopBar review={{ ...listed, ...state }} />
+      <View style={styles.fill}>{children}</View>
+    </Stage>
+  );
+}
+
+const arrival = (name: string, moment: Exclude<ArrivalMoment, { step: 'starting' }>, job?: ImportJob) => ({
+  name,
+  layout: 'fullscreen' as const,
+  render: () => (
+    <Review state={{ clips: [], arrival: moment }}>
+      {job ? <ImportStatus job={job} onStop={noop} /> : null}
+      <ReviewArrival moment={moment} hasRow={!!job} hasCheck />
+    </Review>
+  ),
+});
+
+function Saved({ linked }: { linked: number }) {
+  const left = 4;
+  return (
+    <Review state={{ place: { screen: 'saved' } as VideoReview['place'], clips: clips.slice(0, left) }}>
       <ReviewSavedView
         archive={archive}
-        count={5}
+        count={6}
+        left={left}
         linked={linked}
         covers={clips.slice(0, 3)}
         piles={piles}
@@ -227,20 +282,18 @@ function Saved({ linked }: { linked: number }) {
         onLog={noop}
         Heading={StoryHeading}
       />
-    </Stage>
+    </Review>
   );
 }
 
-function Gate({ screen, access }: { screen: 'intro' | 'limited'; access: 'unasked' | 'denied' | 'limited' }) {
+function Gate({ access }: { access: 'unasked' | 'denied' }) {
   return (
     <ImportGateView
-      screen={screen}
       access={access}
       busy={false}
       notice={null}
+      preview={<ImportPreviewView shown={example} />}
       onContinue={noop}
-      onChoose={noop}
-      onPick={noop}
       onSettings={noop}
       onClose={noop}
     />
@@ -249,37 +302,37 @@ function Gate({ screen, access }: { screen: 'intro' | 'limited'; access: 'unaske
 
 const styles = StyleSheet.create({
   stage: { flex: 1, backgroundColor: storyColors.ground },
-  narrow: { flex: 1, width: 375 },
+  fill: { flex: 1, paddingBottom: spacing[2] },
 });
 
 const stories: StoryModule = {
   title: 'Your videos / Review videos',
   stories: {
     list: {
-      name: 'A session, piled per climb',
+      name: 'A session, piled per climb, with some of it ready',
       layout: 'fullscreen',
       render: () => (
-        <Stage>
+        <Review>
           <List />
-        </Stage>
+        </Review>
       ),
     },
     'before-scan': {
       name: 'Three without a log, and Find the sends',
       layout: 'fullscreen',
       render: () => (
-        <Stage>
+        <Review>
           <List start={hinted} outcomes={logged} scan={scanOf(new Map(), 5, 0)} />
-        </Stage>
+        </Review>
       ),
     },
     hints: {
       name: 'The finish check beside logged and unlogged videos',
       layout: 'fullscreen',
       render: () => (
-        <Stage>
+        <Review>
           <List start={hinted} outcomes={logged} scan={scanOf(endings, 5, 5)} />
-        </Stage>
+        </Review>
       ),
     },
     'hints-fr': {
@@ -296,27 +349,63 @@ const stories: StoryModule = {
       name: 'Every video labelled, and Suggest trims',
       layout: 'fullscreen',
       render: () => (
-        <Stage>
+        <Review>
           <List start={hinted.slice(0, 2)} outcomes={logged} scan={scanOf(new Map(), 2, 0)} />
-        </Stage>
+        </Review>
       ),
     },
     'logged-send': {
       name: 'One logged send, with an unsure finish check',
       layout: 'fullscreen',
       render: () => (
-        <Stage>
+        <Review>
           <List start={hinted.slice(1, 2)} outcomes={logged} scan={scanOf(endings, 1, 1)} />
-        </Stage>
+        </Review>
       ),
     },
-    matching: {
-      name: 'Still reading the logbook',
+    'nothing-ready': {
+      name: 'Nothing to save yet',
       layout: 'fullscreen',
       render: () => (
-        <Stage>
-          <List loading />
-        </Stage>
+        <Review state={{ count: 0 }}>
+          <List start={bare} />
+        </Review>
+      ),
+    },
+    'arrival-opening': arrival('The picker is opening', { step: 'opening' }),
+    'arrival-getting': arrival('The picker closed with eight videos', { step: 'getting', count: 8 }),
+    'arrival-long': arrival(
+      'One long video from iCloud',
+      { step: 'getting', count: 1 },
+      {
+        ...importing,
+        total: 1,
+        slots: [{ index: 0, state: 'loading', fraction: 0.4, received: null, slow: false }],
+      },
+    ),
+    'arrival-copying': arrival(
+      'Copies the climber asked for',
+      { step: 'getting', count: 9 },
+      { ...importing, slots: Array.from({ length: 9 }, (_, index) => ({ ...importing.slots[0], index })) },
+    ),
+    'arrival-matching': arrival('They are here, and the logbook is being read', { step: 'matching', count: 8 }),
+    matching: {
+      name: 'The logbook takes longer than two seconds',
+      layout: 'fullscreen',
+      render: () => (
+        <Review state={{ isReading: true }}>
+          <List isReading />
+        </Review>
+      ),
+    },
+    'more-coming': {
+      name: 'Two more on their way',
+      layout: 'fullscreen',
+      render: () => (
+        <Review>
+          <ImportStatus job={importing} onStop={noop} />
+          <List job={importing} />
+        </Review>
       ),
     },
     saved: {
@@ -327,27 +416,22 @@ const stories: StoryModule = {
     'saved-linked': {
       name: 'Saved, and still in their photos',
       layout: 'fullscreen',
-      render: () => <Saved linked={5} />,
+      render: () => <Saved linked={6} />,
     },
     'import-intro': {
       name: 'Before the first import',
       layout: 'fullscreen',
-      render: () => <Gate screen="intro" access="unasked" />,
+      render: () => <Gate access="unasked" />,
     },
     'import-denied': {
       name: 'Before the first import, with Photos off',
       layout: 'fullscreen',
-      render: () => <Gate screen="intro" access="denied" />,
+      render: () => <Gate access="denied" />,
     },
     'film-intro': {
       name: 'After the first video filmed here',
       layout: 'fullscreen',
       render: () => <FilmGateView busy={false} onContinue={noop} onClose={noop} />,
-    },
-    'import-limited': {
-      name: 'Import with access to some photos',
-      layout: 'fullscreen',
-      render: () => <Gate screen="limited" access="limited" />,
     },
   },
 };

@@ -350,7 +350,10 @@ describe('selecting', () => {
     press('up');
     expect(has('yours.staysPrivate 1 · yours.isPosted 1')).toBe(true);
     press('yours.post 2');
-    expect(phone.post).toHaveBeenCalledWith(archive, ['a', 'b']);
+    expect(phone.post).toHaveBeenCalledWith(archive, [
+      expect.objectContaining({ id: 'a' }),
+      expect.objectContaining({ id: 'b' }),
+    ]);
   });
 
   it('posts the newest of two videos of one send, and says so', () => {
@@ -358,7 +361,7 @@ describe('selecting', () => {
     open('old', 'new');
     expect(has('yours.newest')).toBe(true);
     press('yours.post 1');
-    expect(phone.post).toHaveBeenCalledWith(archive, ['new']);
+    expect(phone.post).toHaveBeenCalledWith(archive, [expect.objectContaining({ id: 'new' })]);
   });
 
   it('never has Post for somebody who may not post', () => {

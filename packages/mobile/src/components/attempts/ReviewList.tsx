@@ -1,27 +1,31 @@
 import { useCallback, useMemo, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, StyleSheet, View, type ListRenderItemInfo } from 'react-native';
+import { FlatList, type ListRenderItemInfo } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { comingIn, needsImportRow, reviewStatus } from '../../lib/attempts/arrival';
+import type { ImportJob } from '../../lib/attempts/import-job-state';
 import { tappedOutcome, type ReadClip, type ReviewGroup } from '../../lib/attempts/review-groups';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import type { EndingScan } from '../../lib/attempts/use-ending-scan';
 import { spacing } from '../../theme/tokens';
-import { Icon } from '../Icon';
-import { Text } from '../Text';
-import { storyColors as colors } from '../story-player/story-palette';
 import type { ClimbHeadingProps } from './ClimbHeading';
+import { DayHeading } from './DayHeading';
 import { FindVideos } from './FindVideos';
-import { ReviewEndings } from './ReviewEndings';
+import { EndingsRoom, ReviewEndings } from './ReviewEndings';
 import { ReviewGroupHeader } from './ReviewGroupHeader';
 import { ReviewRow } from './ReviewRow';
+import { SkeletonPiles, WaitingHeader, WaitingRow } from './ReviewSkeleton';
+import { ReviewStatusLine } from './ReviewStatusLine';
 import { useReviewText } from './review-text';
 
 type Props = {
   archive: Archive;
   groups: readonly ReviewGroup[];
-  /** The logbook is still being read. */
-  loading: boolean;
+  /** The logbook is still being read, so nothing here says yet what it is. */
+  isReading: boolean;
+  /** More can still be coming in. The row over the list says so, and then the list has no line of its own. */
+  job?: ImportJob | null;
   busy: boolean;
   onOpen: (id: string) => void;
   endings?: EndingScan;
@@ -36,30 +40,49 @@ type Item =
   | { type: 'video'; key: string; reading: ReadClip; next: Attempt['outcome']; isLast: boolean };
 const keyOf = ({ key }: Item) => key;
 
-function Intro({ matched, total, loading }: { matched: number; total: number; loading: boolean }) {
+type StatusProps = { groups: readonly ReviewGroup[]; isReading: boolean; isScanning: boolean };
+
+/** Where the review stands, and why Save is off when it is. */
+function ListStatus({ groups, isReading, isScanning }: StatusProps) {
   const { t } = useTranslation('video');
-  // After a save the ones that matched are gone, and "0 of 8" would read as a failure.
-  const found = matched ? t('bulk.matched', { number: matched, total }) : t('bulk.videos', { count: total });
-  return (
-    <View style={styles.intro}>
-      <Text variant="headline" color={colors.label} accessibilityLiveRegion="polite">
-        {loading ? t('bulk.matching') : found}
-      </Text>
-      <View style={styles.private}>
-        <Icon name="lock" color={colors.secondaryLabel} size={14} />
-        <Text variant="footnote" color={colors.secondaryLabel} style={styles.words}>
-          {t('bulk.private')}
-        </Text>
-      </View>
-    </View>
+  const status = useMemo(
+    () => reviewStatus({ readings: groups.flatMap(({ clips }) => clips), isReading }),
+    [groups, isReading],
   );
+  const later = isScanning ? t('bulk.scanningSave') : null;
+  switch (status.kind) {
+    case 'reading':
+      return <ReviewStatusLine title={t('bulk.matching')} detail={t('bulk.private')} isPrivate />;
+    case 'nothing':
+      return <ReviewStatusLine title={t('bulk.nothingReady')} detail={t('bulk.saveNoneHint')} />;
+    case 'some':
+      return (
+        <ReviewStatusLine
+          title={t('bulk.ready', { number: status.ready, total: status.total })}
+          detail={later ?? t('bulk.readyRest', { count: status.rest })}
+        />
+      );
+    case 'all':
+      return (
+        <ReviewStatusLine
+          title={t('bulk.ready', { number: status.total, total: status.total })}
+          detail={later ?? t('bulk.private')}
+          isPrivate={!later}
+        />
+      );
+    case 'gone':
+      return (
+        <ReviewStatusLine title={t('bulk.videos', { count: status.total })} detail={t('bulk.private')} isPrivate />
+      );
+  }
 }
 
 /** Every video on one screen, piled per climb, so a whole session can be checked at a glance. */
 export function ReviewList({
   archive,
   groups,
-  loading,
+  isReading,
+  job = null,
   busy,
   onOpen,
   onFlip,
@@ -68,18 +91,22 @@ export function ReviewList({
   endings,
   onWatchEnding,
 }: Props) {
+  const { t } = useTranslation('video');
   const { day, isToday } = useReviewText();
   const { bottom } = useSafeAreaInsets();
   const inset = useMemo(() => ({ paddingHorizontal: spacing[4], paddingBottom: bottom + spacing[4] }), [bottom]);
-  const { items, total, matched, isLost, isOpen } = useMemo(() => {
+  const { items, total, isLost, isOpen } = useMemo(() => {
     const rows: Item[] = [];
-    const times = groups.map(({ clips }) => clips[0].clip.filmedMs);
-    // Today's session needs no date. Anything older does, or a climb is hard to remember.
-    const isDated = times.some((at) => at !== null && !isToday(at));
+    // Also over today's session: nobody knows the day before the videos are here, and its line keeps its place.
     let shown: string | null | undefined;
     for (const group of groups) {
-      if (isDated && group.day !== shown) {
-        rows.push({ type: 'day', key: 'day ' + group.key, day: day(group.clips[0].clip.filmedMs) });
+      if (group.day !== shown) {
+        const at = group.clips[0].clip.filmedMs;
+        rows.push({
+          type: 'day',
+          key: 'day ' + group.key,
+          day: at !== null && isToday(at) ? t('bulk.today') : day(at),
+        });
         shown = group.day;
       }
       rows.push({ type: 'group', key: 'group ' + group.key, group });
@@ -97,18 +124,20 @@ export function ReviewList({
     return {
       items: rows,
       total: readings.length,
-      matched: readings.filter(({ project }) => project?.tickUuid).length,
       isOpen: readings.some(({ clip, outcome }) => !clip.missing && outcome === null),
       isLost: readings.some(({ clip }) => clip.link === 'unmatched'),
     };
-  }, [day, groups, isToday]);
+  }, [day, groups, isToday, t]);
   const render = useCallback(
     ({ item }: ListRenderItemInfo<Item>) => {
       if (item.type === 'day') {
-        return (
-          <Text variant="title3" emphasized accessibilityRole="header" color={colors.label} style={styles.day}>
-            {item.day}
-          </Text>
+        return <DayHeading day={item.day} />;
+      }
+      if (isReading) {
+        return item.type === 'group' ? (
+          <WaitingHeader />
+        ) : (
+          <WaitingRow isLast={item.isLast} video={{ archive, clip: item.reading.clip }} />
         );
       }
       if (item.type === 'group') {
@@ -130,8 +159,19 @@ export function ReviewList({
         />
       );
     },
-    [Heading, archive, busy, endings?.hints, endings?.trims, onChange, onFlip, onOpen, onWatchEnding],
+    [Heading, archive, busy, endings?.hints, endings?.trims, onChange, isReading, onFlip, onOpen, onWatchEnding],
   );
+  const coming = comingIn(job);
+  const check = () => {
+    if (!endings || !onWatchEnding) {
+      return null;
+    }
+    return isReading ? (
+      <EndingsRoom />
+    ) : (
+      <ReviewEndings scan={endings} open={onWatchEnding} single={total === 1} hasOpen={isOpen} />
+    );
+  };
   return (
     <FlatList
       data={items}
@@ -143,21 +183,15 @@ export function ReviewList({
       windowSize={5}
       ListHeaderComponent={
         <>
-          <Intro matched={matched} total={total} loading={loading} />
+          {job && needsImportRow(job) ? null : (
+            <ListStatus groups={groups} isReading={isReading} isScanning={!!endings?.running} />
+          )}
           {isLost ? <FindVideos archive={archive} /> : null}
-          {endings && onWatchEnding ? (
-            <ReviewEndings scan={endings} open={onWatchEnding} single={total === 1} hasOpen={isOpen} />
-          ) : null}
+          {check()}
         </>
       }
+      ListFooterComponent={coming ? <SkeletonPiles count={coming} /> : undefined}
       testID="review-list"
     />
   );
 }
-
-const styles = StyleSheet.create({
-  intro: { gap: spacing[1], paddingTop: spacing[2], paddingHorizontal: spacing[1] },
-  private: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
-  words: { flexShrink: 1 },
-  day: { marginTop: spacing[6], paddingHorizontal: spacing[1] },
-});

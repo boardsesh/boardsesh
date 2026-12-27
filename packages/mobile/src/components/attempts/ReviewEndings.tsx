@@ -139,7 +139,43 @@ export function ReviewEndings({
   );
 }
 
+const ignore = () => {};
+/** A check that nobody started, which is how every import arrives. */
+export const untouchedScan: EndingScan = {
+  running: false,
+  isRunning: () => false,
+  start: async () => {},
+  stop: ignore,
+  enabled: true,
+  interrupted: false,
+  cooling: false,
+  trims: undefined,
+  hints: new Map(),
+  defaults: new Map(),
+  likely: [],
+  uncertain: undefined,
+  checked: 0,
+  total: 1,
+  skipped: 0,
+};
+
+/** The room of the check while there is nothing to check yet: the panel itself, unseen, so the two can't differ. */
+export function EndingsRoom() {
+  return (
+    <View
+      style={styles.room}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      testID="endings-room"
+    >
+      <ReviewEndings scan={untouchedScan} open={ignore} single={false} hasOpen />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  room: { opacity: 0 },
   // In line with the headings above and below it.
   panel: { paddingTop: spacing[1], paddingHorizontal: spacing[1] },
   action: { minHeight: ACTION_HEIGHT, justifyContent: 'center', alignSelf: 'flex-start' },

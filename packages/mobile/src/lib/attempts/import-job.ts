@@ -46,7 +46,8 @@ export function retryImport() {
  */
 export async function startImport(
   archive: ImportArchive,
-  open: (wanted: () => boolean) => Promise<Intake | null>,
+  /** `onPicked` hears how many were chosen, before any of them is here. */
+  open: (wanted: () => boolean, onPicked: (count: number) => void) => Promise<Intake | null>,
   /** The session the import was opened from. */
   sessionId?: string,
 ): Promise<'dismissed' | 'started' | false> {
@@ -90,7 +91,11 @@ export async function startImport(
   showImport(chosen);
   let intake: Intake | null;
   try {
-    intake = await open(wanted);
+    intake = await open(wanted, (total) => {
+      if (wanted() && turn === mine) {
+        showImport({ ...chosen, total });
+      }
+    });
   } catch (error) {
     const isWanted = wanted();
     putBack();
