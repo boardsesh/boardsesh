@@ -39,9 +39,18 @@ export const SheetTopBarLayout = React.memo(function SheetTopBarLayout({
   const isAtStart = hasAccent || titleAlign === 'start';
   const [leadingWidth, onLeadingLayout] = useMeasuredWidth();
   const [trailingWidth, onTrailingLayout] = useMeasuredWidth();
+  const [barWidth, onBarLayout] = useMeasuredWidth();
+  // A spacer asks for no more than there is between the actions. Yoga shrinks the spacer and the title in one pass.
+  // Where both would end at nothing it grows the title instead, and that pushed the trailing actions off the screen.
+  const room = barWidth > 0 ? barWidth - spacing[4] * 2 - spacing[2] * 2 - leadingWidth - trailingWidth : Infinity;
+  const balance = (missing: number) => Math.max(0, Math.min(missing, room));
 
   return (
-    <View style={[styles.bar, { paddingHorizontal: spacing[4], borderBottomColor: systemColors.separator }]}>
+    <View
+      testID="sheet-top-bar-row"
+      style={[styles.bar, { paddingHorizontal: spacing[4], borderBottomColor: systemColors.separator }]}
+      onLayout={onBarLayout}
+    >
       <View testID="sheet-top-bar-leading-flank" style={styles.flank} onLayout={onLeadingLayout}>
         {leading}
       </View>
@@ -57,7 +66,7 @@ export const SheetTopBarLayout = React.memo(function SheetTopBarLayout({
       {isAtStart ? null : (
         <View
           testID="sheet-top-bar-leading-balance"
-          style={[styles.balance, { width: Math.max(0, trailingWidth - leadingWidth) }]}
+          style={[styles.balance, { width: balance(trailingWidth - leadingWidth) }]}
         />
       )}
       <View
@@ -69,7 +78,7 @@ export const SheetTopBarLayout = React.memo(function SheetTopBarLayout({
       {isAtStart ? null : (
         <View
           testID="sheet-top-bar-trailing-balance"
-          style={[styles.balance, { width: Math.max(0, leadingWidth - trailingWidth) }]}
+          style={[styles.balance, { width: balance(leadingWidth - trailingWidth) }]}
         />
       )}
       <View

@@ -171,7 +171,8 @@ Moved from [ai-design-guidelines.md](ai-design-guidelines.md).
 **Dynamic Type.** Content `Text` and native `Button` default to an uncapped font scale (`0`) and
 accept the full accessibility text range. Grow and wrap content rather than introducing a blanket
 cap. Fixed-height chrome opts into an explicit cap: the queue capsule and iOS 26 bottom accessory
-use `CHROME_LABEL_MAX_FONT_SCALE` = `1.2`, with a native Large Content Viewer for their climb labels.
+use `CHROME_LABEL_MAX_FONT_SCALE` = `1.2`, with a native Large Content Viewer for their climb labels. So do the
+words in a sheet's top bar (`SheetTopBarTitle`); the sheet's body below it takes the full range.
 Only wrap chrome that has no competing long-press gesture; the viewer reveals the full name and
 grade, then opens the player on release. Binaries without that native module keep the ordinary view.
 Explicit native button caps resolve to a Dynamic Type step on iOS and the requested scale on

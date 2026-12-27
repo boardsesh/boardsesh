@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Text } from '../Text';
 import { AppMenu } from '../AppMenu';
+import { LargeContentViewer } from '../LargeContentViewer';
 import { SheetTopBarLayout, SheetTopBarLeadingButton, SheetTopBarTrailingButton } from '../SheetTopBar';
 import { GlassActionToolbar } from '../chrome/GlassActionToolbar';
 import {
@@ -10,8 +11,10 @@ import {
   type CreateOverflowAction,
   type CreateOverflowMenuState,
 } from './create-overflow-menu';
+import { useCappedTextProps } from '../../hooks/use-capped-text-props';
 import { useTheme } from '../../providers/theme-provider';
 import { topBarFor } from '../../theme/top-bar';
+import { CHROME_LABEL_MAX_FONT_SCALE } from '../../theme/typography';
 import { selectByVariant } from '../../theme/variants';
 import type { DraftStatusView } from './draft-status-view';
 import { useDraftStatusAnnouncement } from './CreateDraftStatusRow';
@@ -58,6 +61,8 @@ export const CreateDrawerHeader = memo(function CreateDrawerHeader({
   // a change in "is my work safe" is still spoken once.
   const announce = useRateLimitedAnnouncer();
   const statusText = useDraftStatusAnnouncement(status, announce);
+  const titleText = useCappedTextProps('headline', CHROME_LABEL_MAX_FONT_SCALE);
+  const statusLine = useCappedTextProps('caption1', CHROME_LABEL_MAX_FONT_SCALE);
 
   const overflowRows = useMemo(() => buildCreateOverflowMenu(overflow, t), [overflow, t]);
   // The menu reports a position; the rows carry what that position means, so a
@@ -105,8 +110,14 @@ export const CreateDrawerHeader = memo(function CreateDrawerHeader({
         />
       }
       center={
-        <>
-          <Text variant="headline" numberOfLines={1} accessibilityRole="header" style={styles.centred}>
+        <LargeContentViewer title={statusText ? `${title}\n${statusText}` : title}>
+          <Text
+            variant="headline"
+            {...titleText}
+            numberOfLines={1}
+            accessibilityRole="header"
+            style={[titleText.style, styles.centred]}
+          >
             {title}
           </Text>
           {/* One line whatever the locale: it shrinks before it wraps, so the
@@ -115,8 +126,9 @@ export const CreateDrawerHeader = memo(function CreateDrawerHeader({
             <Text
               testID="create-header-status"
               variant="caption1"
+              {...statusLine}
               color={statusColor ?? systemColors.secondaryLabel}
-              style={[styles.centred, styles.subtitle]}
+              style={[statusLine.style, styles.centred, styles.subtitle]}
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.8}
@@ -125,7 +137,7 @@ export const CreateDrawerHeader = memo(function CreateDrawerHeader({
               {statusText}
             </Text>
           ) : null}
-        </>
+        </LargeContentViewer>
       }
       trailing={
         <>
