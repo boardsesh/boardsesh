@@ -1,5 +1,32 @@
-Neu in 2.9.0
+Neu in 3.0
 
-- Leg einen Sticker über dein Beta-Video in Instagram Reels. „Board“ zeigt die Griffe, „Text“ den Namen des Boulders, den Grad und den Winkel. Verschieb den Sticker, damit jeder Zug zu sehen ist.
-- Teile Boulder, öffentliche Playlists und öffentliche Profile in Instagram-Storys und Reels.
-- Teile nach der Session deine eigenen Ergebnisse oder die deiner Crew. Auch deine Monats- und Jahresrückblicke kannst du teilen.
+Beta-Videos für jeden Boulder. Film deine Session, Boardsesh sortiert.
+
+VIDEOS POSTEN
+- Importiere alle Videos einer Session auf einmal. Boardsesh schlägt zu jedem den Boulder vor, den du zur Aufnahmezeit eingetragen hast.
+- Kürze und schneide vor dem Posten zu, auch ein quer gefilmtes Video.
+- Dein Video hängt an deinem Eintrag im Routenbuch. Wer den Eintrag sehen kann, kann das Video ansehen.
+- Videos bleiben privat, bis du sie postest. Importierte Videos bleiben in Fotos und brauchen keinen doppelten Platz.
+- Auf dem iPhone findet Boardsesh mögliche Begehungen in langen Aufnahmen und schlägt vor, wo du kürzt.
+
+BETA ANSEHEN
+- Beta-Videos laufen im Vollbild. Wisch zum nächsten, verlangsame einen Zug oder schau in doppeltem Tempo.
+- Like und kommentiere. Schreib eine Zeit wie 0:07 und der Kommentar springt genau dorthin.
+- Sobald es für dein Board genug Videos gibt, sammelt „Frische Beta“ die neuen von allen Bouldern.
+
+VERSUCHE VERGLEICHEN
+- Leg zwei Videos desselben Boulders nebeneinander oder übereinander. Sie verlassen dein Handy nicht.
+
+SPÄTER KLETTERN
+- Deine Favoriten sind jetzt „Später klettern“. Tipp auf das Lesezeichen an einem Boulder, einem Video oder der Begehung von jemand anderem. Alles, was du mit Herz markiert hast, steht schon auf der Liste.
+
+STERNE UND GRADE
+- Deine Sterne und dein Grad zählen jetzt einmal pro Boulder und Winkel, auch bei Versuchen. Trägst du eine Wiederholung ein, ist deine letzte Wahl schon ausgefüllt.
+
+AUSSERDEM NEU
+- Like den Eintrag von anderen Kletter*innen und antworte darauf, direkt am Boulder.
+- Dein Routenbuch an einem Boulder zeigt das ganze Projekt, Tag für Tag.
+- Sieh deine Punkte und deine Sprosse in deinem Profil.
+- Neu in einer Halle? Ihre Listen für den Einstieg stehen oben in Boulder.
+- Mach beim Wettkampf deiner Halle mit und verfolge ihn live.
+- Melde ein Video, einen Kommentar oder ein Profil und blockiere, wen du nicht sehen möchtest.

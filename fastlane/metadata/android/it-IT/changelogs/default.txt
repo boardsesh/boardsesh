@@ -1,5 +1,7 @@
-Novità della versione 2.9.0
+Novità della versione 3.0
 
-- Aggiungi un adesivo al video della beta su Instagram Reels. Scegli «Pannello» per mostrare le prese o «Testo» per vedere il nome del blocco, il grado e l’inclinazione. Sposta l’adesivo dove preferisci.
-- Condividi blocchi, playlist pubbliche e profili pubblici nelle storie e nei reel di Instagram.
-- A fine session, condividi i tuoi risultati o quelli della crew. Puoi condividere anche i riepiloghi mensili e annuali.
+- Video della beta per ogni blocco: importa un’intera session, Boardsesh propone il blocco di ogni video, poi tagli, ritagli e pubblichi.
+- Guarda la beta a tutto schermo: scorri, rallenta, metti mi piace e commenta.
+- Confronta due tentativi, affiancati o sovrapposti.
+- I tuoi preferiti ora sono «Scala più tardi».
+- Le tue stelle e il tuo grado contano una volta per blocco e inclinazione.

@@ -1,5 +1,32 @@
-New in 2.9.0
+New in 3.0
 
-- Add a sticker to your beta video in Instagram Reels. Choose Board to show the holds or Text for the climb name, grade and angle. Drag the sticker out of the way of the crux.
-- Share climbs, public playlists and public profiles to Instagram Stories and Reels.
-- After a session, share your own stats or the crew’s. You can also share your monthly and yearly recaps.
+Beta videos for every climb. Film your session and Boardsesh does the sorting.
+
+POST YOUR VIDEOS
+- Import a whole session of videos at once. Boardsesh suggests the climb you logged when you filmed each one.
+- Trim and crop before you post, even a video you filmed sideways.
+- Your video goes on your log. Whoever can see the log can watch it.
+- Videos stay private until you post them. Imports stay in your Photos, so they don't take up space twice.
+- On iPhone, Boardsesh finds likely sends in long recordings and suggests where to trim.
+
+WATCH BETA
+- Beta videos play full screen. Swipe to the next one, slow a move down or watch at double speed.
+- Like and comment. Type a time like 0:07 and the comment jumps right there.
+- Once your board has enough videos, Fresh beta puts the new ones from every climb in one feed.
+
+COMPARE TRIES
+- Line up two videos of the same climb, side by side or one over the other. They never leave your phone.
+
+CLIMB LATER
+- Your favorites are now Climb later. Tap the bookmark on a climb, a video or someone's send to save it. Every climb you hearted is already on the list.
+
+STARS AND GRADES
+- Your stars and grade now count once per climb and angle, attempts included. Log a repeat and your last choice is filled in.
+
+ALSO NEW
+- Like and reply to any climber's log, right from the climb.
+- Your logbook on a climb shows the whole project, day by day.
+- See your points and your rung on your Profile.
+- New at a gym? Its starter lists sit at the top of Climbs.
+- Join your gym's comp and follow it live.
+- Report a video, a comment or a climber, and block anyone you don't want to see.

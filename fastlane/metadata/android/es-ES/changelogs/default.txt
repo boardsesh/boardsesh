@@ -1,5 +1,7 @@
-Novedades de la versión 2.9.0
+Novedades de la versión 3.0
 
-- Añade un sticker a tu vídeo de beta en Instagram Reels. Elige «Plafón» para mostrar las presas o «Texto» para ver el nombre del bloque, el grado y el ángulo. Mueve el sticker para que se vea cada paso.
-- Comparte bloques, playlists públicas y perfiles públicos en historias y reels de Instagram.
-- Al terminar una sesión, comparte tus resultados o los del grupo. También puedes compartir tus resúmenes mensuales y anuales.
+- Vídeos de beta para cada bloque: importa una sesión entera, Boardsesh propone el bloque de cada vídeo, y tú recortas, encuadras y publicas.
+- Mira la beta a pantalla completa: desliza al siguiente, ralentiza, da me gusta y comenta.
+- Compara dos intentos, uno junto al otro o superpuestos.
+- Tus favoritos ahora son «Escalar más tarde».
+- Tus estrellas y tu grado cuentan una vez por bloque y ángulo.
