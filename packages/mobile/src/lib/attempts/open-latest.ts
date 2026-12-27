@@ -1,6 +1,6 @@
 import { VideoLibraryError, type VideoOpening } from '../../../modules/video-intake/src/library-contract';
 import type { Archive } from './archive';
-import { isSameVideo, VideoChanged } from './link-version';
+import { isSameVideo, sameLinkedSource, VideoChanged, type LinkedSource } from './link-version';
 import type { Attempt } from './types';
 
 type Steps<Key, Now> = {
@@ -97,7 +97,7 @@ function openAsking(archive: Archive, id: string, mayFetch: MayFetch): VideoOpen
   };
 }
 
-type Known = Pick<Attempt, 'id' | 'version'>;
+type Known = Pick<Attempt, 'id'> & LinkedSource;
 
 /**
  * The video of an attempt, open until `release`. `now` is the attempt the way it is, when its video is in the
@@ -105,20 +105,27 @@ type Known = Pick<Attempt, 'id' | 'version'>;
  */
 export function openLatest(
   archive: Archive,
-  { id, version }: Known,
+  before: Known,
   onProgress: (fraction: number) => void,
   mayFetch: MayFetch,
 ) {
+  const { id } = before;
   let answer: Promise<boolean> | undefined;
   const askOnce = () => (answer ??= mayFetch());
-  return openSteady<string | undefined, Attempt | undefined>({
+  return openSteady<LinkedSource | undefined, Attempt | undefined>({
     open: () => openAsking(archive, id, askOnce),
-    before: Promise.resolve({ key: version }),
+    before: Promise.resolve({ key: before }),
     read: async () => {
       const now = await archive.links.latest(id);
-      return now?.link ? { key: now.version, now } : { key: undefined, now: undefined };
+      return now?.link ? { key: now, now } : { key: undefined, now: undefined };
     },
-    isSame: isSameVideo,
+    isSame: (known, now) => {
+      // A saved comparison persists only the version. Its first opening has no in-memory item.
+      if (!known?.libraryItem || !now) {
+        return isSameVideo(known?.version, now?.version);
+      }
+      return sameLinkedSource(known, now);
+    },
     onProgress,
   });
 }

@@ -2,11 +2,12 @@ import { randomUUID } from 'expo-crypto';
 import { File, Paths } from 'expo-file-system';
 import { VideoLibraryError } from '../../../modules/video-intake/src/library';
 import type { Archive } from './archive';
-import { parseRow, type ClipRow } from './catalog';
+import { storedClip, type ClipRow } from './catalog';
 import { notifyArchive } from './changes';
 import { isSameVideo, readVersion, VideoChanged } from './link-version';
 import { followEdit, renewStill } from './link-rows';
 import { openSteady } from './open-latest';
+import { originalWhenDamaged } from './playable-attempts';
 import { linkedBytes, readClip, validId, type Attempt } from './types';
 
 type Waiting = { signal: AbortSignal; onProgress: (fraction: number) => void };
@@ -36,7 +37,7 @@ const mark = ({ catalog }: Archive, id: string, copy: 'making' | 'removing') =>
 async function setBytes({ catalog }: Archive, id: string, bytes: number) {
   const row = await catalog.find(id);
   if (row) {
-    const clip = readClip({ ...parseRow(row), bytes });
+    const clip = readClip({ ...storedClip(row), bytes });
     await catalog.change(id, clip, Math.max(Date.now(), row.revision + 1));
   }
 }
@@ -72,7 +73,13 @@ async function settle(archive: Archive, id: string) {
       await follow(archive, id, row.copyVersion, row.version);
     }
     await setBytes(archive, id, size);
-    await archive.catalog.db.runAsync("UPDATE sources SET copy='kept',copyVersion=version WHERE id=?", [id]);
+    // Stamp only on install. Subsequent edits to the trim, outcome or log leave this file intact.
+    await archive.catalog.db.runAsync(
+      `UPDATE sources SET copy='kept',
+         copyVersion=json_set(version,'$.installedRevision',(SELECT revision FROM clips WHERE id=?1))
+       WHERE id=?1`,
+      [id],
+    );
   });
   clear(earlier(archive, id));
 }
@@ -202,7 +209,10 @@ export async function withoutLostCopy(archive: Archive, clip: Attempt): Promise<
   const movie = archive.movie(clip.id);
   if (movie.exists) {
     // A damaged one doesn't play. It is not deleted here, because a phone that is locked can misread it.
-    return movie.size === clip.bytes ? clip : { ...clip, isKept: undefined, local: clip.link === 'here' };
+    if (movie.size === clip.bytes) {
+      return clip;
+    }
+    return originalWhenDamaged(archive, clip);
   }
   await finishDrop(archive, clip.id);
   const [now] = await archive.catalog.byIds([clip.id]);

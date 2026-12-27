@@ -40,6 +40,7 @@ export type ReelSource = {
   /** The picker's file, in the cache. It stays for as long as the screen does. */
   pickedUri: string;
   privateSource?: boolean;
+  isSame?: () => Promise<boolean>;
   /** The cut that went up, when this phone made one. Any other is for when the phone has cleared the cache. */
   kept: KeptClip | null;
   /** For the picked file. */
@@ -92,6 +93,7 @@ export function useReelShare(source: ReelSource): ReelShare {
   const [hasOpened, setOpened] = useState(false);
   const { clipFor, percent, clearPercent, markHandedOver } = useReelClip({
     pickedUri,
+    isSame: source.isSame,
     kept,
     edit,
     generation,

@@ -167,7 +167,15 @@ export function SendBatch({ archive, clips, onClose }: Props) {
         return;
       }
       setFailed(null);
-      const uri = archive.uri(attempt.id);
+      // The post owns its cut. Never offer a replacement at the same local path to Instagram.
+      const showPosted = (posted: QueuedSend) =>
+        edit(sendDraft(archive, posted.attempt, ''), posted.attempt, undefined, posted);
+      if (queued && !sameVideo(queued.attempt, attempt)) {
+        showPosted(queued);
+        return;
+      }
+      // A kept file may appear before the Photos row refreshes. Open that row with a source check.
+      const uri = !attempt.link || attempt.isKept ? archive.uri(attempt.id) : null;
       if (uri) {
         edit(sendDraft(archive, attempt, uri), attempt, chosen, queued);
         return;
@@ -176,9 +184,6 @@ export function SendBatch({ archive, clips, onClose }: Props) {
         setFailed(t('archivePublish.failed'));
         return;
       }
-      // The post is a file of its own, and stays when its video left their photos or became another one.
-      const showPosted = (posted: QueuedSend) =>
-        edit(sendDraft(archive, posted.attempt, ''), posted.attempt, undefined, posted);
       const send = openLinkedSend(
         archive,
         attempt,

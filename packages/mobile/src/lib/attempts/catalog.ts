@@ -1,5 +1,5 @@
-import { isSameVideo } from './link-version';
-import { postLinks } from './post-links';
+import { isSameVideo, LibraryItem } from './link-version';
+import { matchesPost, postLinks } from './post-links';
 import {
   linkedBytes,
   readClip,
@@ -75,6 +75,7 @@ export type ClipRow = {
   digest: string | null;
   synced: number | null;
   link?: LinkState | null;
+  libraryLink?: string | null;
   copy?: string | null;
   version?: string | null;
   copyVersion?: string | null;
@@ -83,39 +84,50 @@ const sourceOf = (table: 'clips' | 'review', column: string) => `(SELECT ${colum
 export const linkOf = (table: 'clips' | 'review') =>
   `${sourceOf(table, 'state')} AS link,${sourceOf(table, 'copy')} AS copy,
    ${sourceOf(table, 'version')} AS version,${sourceOf(table, 'copyVersion')} AS copyVersion`;
-export const fields = `payload,revision,state,digest,synced,${linkOf('clips')}`;
+export const fields = `payload,revision,state,digest,synced,${linkOf('clips')},${sourceOf('clips', 'link')} AS libraryLink`;
 const visible = "state IN ('ready','remote','missing')";
 
-function linkFields({ link, copy, version, copyVersion }: ClipRow): Partial<Attempt> {
+function linkFields({ link, libraryLink, copy, version, copyVersion }: ClipRow): Partial<Attempt> {
   if (!link) {
     return {};
   }
   if (copy !== 'kept') {
-    return { link, ...(version ? { version } : {}) };
+    return {
+      link,
+      ...(libraryLink ? { libraryItem: new LibraryItem(libraryLink) } : {}),
+      ...(version ? { version } : {}),
+    };
   }
+  // Copies installed before the stamp was added keep their original generation until replaced.
+  const { installedRevision = 0, ...metadata } = (copyVersion ? JSON.parse(copyVersion) : {}) as {
+    installedRevision?: number;
+  };
   return {
     link,
     isKept: true,
-    ...(copyVersion ? { version: copyVersion } : {}),
+    libraryItem: new LibraryItem(installedRevision),
+    ...(copyVersion ? { version: JSON.stringify(metadata) } : {}),
     ...(isSameVideo(copyVersion, version) ? {} : { isCopyOld: true }),
   };
 }
 
-/** The post that it became counts before the row has it: the library may have been locked just then. */
-function readPayload({ payload }: ClipRow): Clip {
-  const clip = readClip(JSON.parse(payload));
-  const link = postLinks.get(clip.id);
-  return link ? { ...clip, postId: link.postId } : clip;
-}
+/** An unrelated edit must not commit a pending post before its source is checked. */
+export const storedClip = ({ payload }: ClipRow): Clip => readClip(JSON.parse(payload));
 
-export const parseRow = (row: ClipRow): Attempt => ({
-  ...readPayload(row),
-  local: row.state === 'ready' && (!row.link || row.link === 'here' || row.copy === 'kept'),
-  ...linkFields(row),
-  cloud: row.synced !== null,
-  ...(row.synced === null && row.digest !== null ? { transferPending: true } : {}),
-  ...(row.state === 'ready' && row.synced === row.revision ? { canEvict: true } : {}),
-});
+export function parseRow(row: ClipRow): Attempt {
+  const clip = storedClip(row);
+  const source = linkFields(row);
+  const link = postLinks.get(clip.id);
+  return {
+    ...clip,
+    ...source,
+    ...(link && matchesPost(link, clip.id, source) ? { postId: link.postId } : {}),
+    local: row.state === 'ready' && (!row.link || row.link === 'here' || row.copy === 'kept'),
+    cloud: row.synced !== null,
+    ...(row.synced === null && row.digest !== null ? { transferPending: true } : {}),
+    ...(row.state === 'ready' && row.synced === row.revision ? { canEvict: true } : {}),
+  };
+}
 
 export class Catalog {
   constructor(readonly db: CatalogDb) {}

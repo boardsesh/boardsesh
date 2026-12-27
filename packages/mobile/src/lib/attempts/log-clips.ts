@@ -44,7 +44,9 @@ export async function filedClips(db: CatalogDb): Promise<FiledClips> {
 }
 
 const isSame = (before: readonly Attempt[] | undefined, clips: readonly Attempt[]) =>
-  before !== undefined && JSON.stringify(before) === JSON.stringify(clips);
+  before !== undefined &&
+  JSON.stringify(before) === JSON.stringify(clips) &&
+  before.every((attempt, index) => !attempt.libraryItem || attempt.libraryItem.matches(clips[index].libraryItem));
 
 /**
  * The saved attempts by log, for every row on screen. The library is read once after each change to it, and

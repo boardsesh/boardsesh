@@ -26,7 +26,9 @@ import { subscribeArchive } from '../changes';
 import { followPosts } from '../follow-posts';
 import { filedClips } from '../log-clips';
 import { moveAttempts } from '../move-attempts';
-import { createPostLinks, postLinks } from '../post-links';
+import { versionText } from './linked-phone';
+import { LibraryItem } from '../link-version';
+import { createPostLinks, matchesPost, postLinks } from '../post-links';
 import { markPublished } from '../published-attempt';
 
 const LOG = { uuid: 'log-2', angle: 45, isMirror: true };
@@ -209,6 +211,31 @@ describe('what is kept on the phone', () => {
     open().keep('two', { ...link('other'), log: null });
     expect([open().get('one'), open().get('two')]).toEqual([link('post'), { ...link('other'), log: null }]);
     kept.set('links', JSON.stringify([['one', { postId: 'post' }], ['two', null], 'three']));
+    expect(open().ids()).toEqual([]);
+  });
+
+  it('checks the approved item and edit after a restart without saving its address', () => {
+    const libraryItem = new LibraryItem('ph://private');
+    const version = versionText({ edited: true, editedAtMs: 191919199, bytes: 314159 });
+    const source = libraryItem.postFingerprint('one', version);
+    open().keep('one', { ...link('post'), source });
+    expect(kept.get('links')).not.toMatch(/private|191919199|314159/);
+    const restored = open().get('one');
+    expect(restored?.source).toEqual(source);
+    if (!restored) {
+      throw new Error('Missing link');
+    }
+    expect(matchesPost(restored, 'one', { libraryItem, version })).toBe(true);
+    expect(matchesPost(restored, 'one', { libraryItem, version: versionText({ edited: true }) })).toBe(true);
+    expect(matchesPost(restored, 'one', { libraryItem, version: versionText({ edited: true, bytes: 42 }) })).toBe(
+      false,
+    );
+    expect(matchesPost(restored, 'one', { libraryItem, version: versionText({ edited: true, editedAtMs: 1 }) })).toBe(
+      false,
+    );
+    expect(matchesPost(restored, 'one', { libraryItem: new LibraryItem('ph://other'), version })).toBe(false);
+    expect(matchesPost(restored, 'two', { libraryItem, version })).toBe(false);
+    kept.set('links', JSON.stringify([['one', { ...restored, source: { item: source.item } }]]));
     expect(open().ids()).toEqual([]);
   });
 

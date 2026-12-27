@@ -27,6 +27,7 @@ export type KeptClip = Pick<PostView, 'uri' | 'edit' | 'isCut'>;
 type ReelClipSource = {
   /** The picker's file, in the cache. It stays for as long as the screen does. */
   pickedUri: string;
+  isSame?: () => Promise<boolean>;
   /** The cut that went up, when this phone made one. Any other is for when the phone has cleared the cache. */
   kept: KeptClip | null;
   edit: VideoEdit;
@@ -67,7 +68,7 @@ async function tellHowFar<Copy>(
 }
 
 /** The file that Instagram gets, and its clean-up. */
-export function useReelClip({ pickedUri, kept, edit, generation, draw }: ReelClipSource) {
+export function useReelClip({ pickedUri, isSame, kept, edit, generation, draw }: ReelClipSource) {
   // Made once and used again for "Open Instagram again".
   const made = useRef<Made | null>(null);
   /** Android's Instagram can still be reading it. */
@@ -92,7 +93,11 @@ export function useReelClip({ pickedUri, kept, edit, generation, draw }: ReelCli
         made.current.release(false);
         made.current = null;
       }
-      const isPickedHere = keptVideos.sizeOf(pickedUri) !== null;
+      const unchanged = () => (isSame ? isSame().catch(() => false) : true);
+      const isPickedHere = !!pickedUri && keptVideos.sizeOf(pickedUri) !== null && (await unchanged());
+      if (!isPickedHere && !kept) {
+        throw new Error('The approved video is unavailable');
+      }
       const { uri: from, edit: fitting } =
         isPickedHere || kept === null
           ? { uri: pickedUri, edit }
@@ -101,6 +106,7 @@ export function useReelClip({ pickedUri, kept, edit, generation, draw }: ReelCli
       if (kind === 'whole' && isPickedHere) {
         return pickedUri;
       }
+      let usedOriginal = false;
       const make = async () => {
         if (kind === 'whole') {
           return copyClipForSharing(from, generation);
@@ -113,6 +119,7 @@ export function useReelClip({ pickedUri, kept, edit, generation, draw }: ReelCli
             return same;
           }
         }
+        usedOriginal = isPickedHere;
         const copyIt = kind === 'cut' ? cutOut : draw;
         if (!copyIt) {
           throw new Error('There is nothing to draw with');
@@ -135,6 +142,10 @@ export function useReelClip({ pickedUri, kept, edit, generation, draw }: ReelCli
       if (copy.uri === pickedUri || copy.uri === kept?.uri) {
         throw new Error('Expected a separate copy for sharing');
       }
+      if (usedOriginal && !(await unchanged())) {
+        copy.release(false);
+        throw new Error('The video changed during export');
+      }
       if (signal.aborted) {
         copy.release(false);
         throw new Error('The screen is gone');
@@ -142,7 +153,7 @@ export function useReelClip({ pickedUri, kept, edit, generation, draw }: ReelCli
       made.current = { kind, ...copy };
       return copy.uri;
     },
-    [pickedUri, kept, edit, generation, draw],
+    [pickedUri, isSame, kept, edit, generation, draw],
   );
   const markHandedOver = useCallback(() => {
     wasHandedOver.current = true;

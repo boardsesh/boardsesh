@@ -4,7 +4,7 @@ import { coverTime } from '@boardsesh/video-edit';
 import { StyleSheet, View } from 'react-native';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
-import type { ApprovedSend, QueuedSend, SkipReason } from '../../lib/video-post/send-batch';
+import { isSameFile, type ApprovedSend, type QueuedSend, type SkipReason } from '../../lib/video-post/send-batch';
 import type { Audience } from './audience';
 import { useShortAudience } from './use-short-audience';
 import { borderRadius, spacing } from '../../theme/tokens';
@@ -31,7 +31,20 @@ type Props = Attempt & {
   remove: (id: string) => void;
 };
 
-export const SendCard = memo(function SendCard({
+// A catalog read wraps the same Photos item in a fresh object. Compare its
+// private identity without passing the Photos address to React as a key.
+function sameCard(before: Props, after: Props) {
+  const keys = Object.keys(before) as (keyof Props)[];
+  return (
+    keys.length === Object.keys(after).length &&
+    keys.every(
+      (key) =>
+        Object.is(before[key], after[key]) || (key === 'libraryItem' && before.libraryItem?.matches(after.libraryItem)),
+    )
+  );
+}
+
+function SendCardView({
   archive,
   receipt,
   queued,
@@ -51,24 +64,29 @@ export const SendCard = memo(function SendCard({
   const problem = skipped === 'changed' ? t('post.changed') : t('sendBatch.skipped');
   const whySkipped = typeof skipped === 'object' ? skipped.words : problem;
   const edit = receipt?.edit ?? chosen?.edit;
+  const source = receipt?.attempt ?? item;
+  const showCover = !receipt || isSameFile(source, item);
   const trim = edit && [formatMoment(edit.trim.startMs / 1000), formatMoment(edit.trim.endMs / 1000)].join(' – ');
-  const title = [item.climbName, item.boardName, item.angle + '°', item.isMirror && t('attempts.mirror')]
+  const { angle, isMirror } = receipt?.on.target.climb ?? item;
+  const title = [source.climbName, source.boardName, angle + '°', isMirror && t('attempts.mirror')]
     .filter(Boolean)
     .join(' · ');
   return (
     <View style={styles.card}>
       <View style={styles.row}>
-        <AttemptStill
-          archive={archive}
-          attempt={edit ? { ...item, coverMs: coverTime(edit) } : item}
-          style={styles.poster}
-        />
+        {showCover ? (
+          <AttemptStill
+            archive={archive}
+            attempt={edit ? { ...item, coverMs: coverTime(edit) } : item}
+            style={styles.poster}
+          />
+        ) : null}
         <View style={styles.words}>
           <Text variant="headline" color={colors.label}>
             {title}
           </Text>
           <Text variant="footnote" color={colors.secondaryLabel}>
-            {t('sendBatch.take', { number: item.attemptNumber })}
+            {t('sendBatch.take', { number: source.attemptNumber })}
           </Text>
           {edit ? (
             <Text variant="footnote" color={colors.label}>
@@ -125,7 +143,9 @@ export const SendCard = memo(function SendCard({
       )}
     </View>
   );
-});
+}
+
+export const SendCard = memo(SendCardView, sameCard);
 
 const styles = StyleSheet.create({
   card: { padding: spacing[3], gap: spacing[2], borderRadius: borderRadius.xl, backgroundColor: colors.card },

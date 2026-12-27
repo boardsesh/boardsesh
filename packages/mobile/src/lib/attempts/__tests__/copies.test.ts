@@ -66,6 +66,8 @@ vi.mock('../../../../modules/video-intake/src/library', async () => ({
 }));
 import { VideoLibraryError } from '../../../../modules/video-intake/src/library';
 import { Archive } from '../archive';
+import { linkPosts, markPublished } from '../published-attempt';
+import { playableAttempts } from '../playable-attempts';
 import { planRemoval, removeConfirmed } from '../cleanup';
 import { copySizes, dropCopy, keepCopy } from '../copies';
 
@@ -131,6 +133,49 @@ it('keeps a copy that plays from Boardsesh, and gives its space back', async () 
   expect(await row()).toMatchObject({ link: 'here', local: true, bytes: 1 });
   expect([...files.keys()]).toEqual([original]);
   expect(release).toHaveBeenCalledTimes(2);
+});
+
+it('invalidates an approval after replacing a kept copy at the same path', async () => {
+  const { archive, id, row } = await phone();
+  await keepCopy(archive, id, waiting());
+  const approved = await row();
+  await archive.update(id, { outcome: 'try' });
+  expect(await archive.links.isSame(approved)).toBe(true);
+  const replacement = linked('other');
+  library.videos.set(replacement.link, replacement);
+  library.picked = [{ index: 0, video: replacement }];
+  expect(await archive.links.repair(id, 'repair')).toBe('done');
+  expect(await archive.links.isSame(approved)).toBe(true);
+  await dropCopy(archive, id);
+  await keepCopy(archive, id, waiting());
+  expect(await row()).toMatchObject({ bytes: approved.bytes, version: approved.version, isKept: true });
+  expect(await archive.links.isSame(approved)).toBe(false);
+});
+
+it('does not give a new copy a queued post while recovering the library', async () => {
+  const { archive, id, row } = await phone();
+  await keepCopy(archive, id, waiting());
+  vi.spyOn(archive, 'change').mockRejectedValueOnce(new Error('locked'));
+  await expect(markPublished(archive, await row(), 'post', null)).rejects.toThrow('locked');
+  expect((await row()).postId).toBe('post');
+  await dropCopy(archive, id);
+  await keepCopy(archive, id, waiting());
+  expect((await row()).postId).toBeNull();
+  await linkPosts(archive);
+  expect((await row()).postId).toBeNull();
+});
+
+it('a damaged copy needs approval of the original before posting', async () => {
+  const { archive, id, row, movie } = await phone();
+  await keepCopy(archive, id, waiting());
+  const approved = await row();
+  files.set(movie, 10);
+  expect(await archive.links.isSame(approved)).toBe(false);
+  const [fallback] = await archive.run(() => playableAttempts(archive, [id]));
+  expect(fallback.isKept).toBeUndefined();
+  expect(await archive.links.isSame(fallback)).toBe(true);
+  await markPublished(archive, fallback, 'posted', null);
+  expect(await row()).toMatchObject({ postId: 'posted' });
 });
 
 it('leaves the copy and its trim as they were when the video changes, until it is made anew', async () => {

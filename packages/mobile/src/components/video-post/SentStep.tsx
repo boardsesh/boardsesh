@@ -68,6 +68,7 @@ export function SentStep({ draft, sent, generation, onHandedOver, onClose }: Sen
     target,
     pickedUri: video.uri,
     privateSource: !!draft.archive,
+    isSame: draft.archive?.linked?.isSame,
     kept,
     edit: sent.edit,
     clipMs: video.seconds * 1000,

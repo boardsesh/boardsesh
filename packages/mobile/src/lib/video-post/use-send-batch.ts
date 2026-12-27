@@ -1,8 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import { isSameVideo } from '../attempts/link-version';
 import type { Attempt } from '../attempts/types';
 import { sendSlot } from './posted-sends';
-import { eligibleSend, isPostOf, isStillApproved, type ApprovedSend, type QueuedSend } from './send-batch';
+import { eligibleSend, isPostOf, isSameFile, isStillApproved, type ApprovedSend, type QueuedSend } from './send-batch';
 import { postViews, videoPosts } from './video-posts';
 
 /** The list shows queue membership, never progress. Follow a replacement ID by
@@ -81,9 +80,10 @@ export function useSendBatch(
   const changed = useMemo(() => {
     const now = new Map(clips.map((clip) => [clip.id, clip]));
     return new Set(
-      approved.flatMap(({ attempt: { id, link, version } }) =>
-        link && now.has(id) && !isSameVideo(version, now.get(id)?.version) ? [id] : [],
-      ),
+      approved.flatMap(({ attempt }) => {
+        const latest = now.get(attempt.id);
+        return attempt.link && latest && !isSameFile(attempt, latest) ? [attempt.id] : [];
+      }),
     );
   }, [approved, clips]);
   const chosen = useMemo(() => new Map(selected.map((entry) => [entry.attempt.id, entry])), [selected]);
