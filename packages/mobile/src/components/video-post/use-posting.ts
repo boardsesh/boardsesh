@@ -171,6 +171,8 @@ export function usePosting(
   const handOver = useCallback(() => {
     const wasOurs = isOurs.current;
     const lent = linked.current;
+    // This screen stops holding it when it goes.
+    const letGoOfFilm = archive?.hold?.();
     isOurs.current = false;
     linked.current = undefined;
     return (isAtInstagram: boolean) => {
@@ -178,7 +180,8 @@ export function usePosting(
         releaseClip(uri, generation, isAtInstagram);
       }
       lent?.release();
+      letGoOfFilm?.();
     };
-  }, [uri, generation]);
+  }, [uri, generation, archive]);
   return { sent, isPosting, making, problem, post, stop, handOver };
 }

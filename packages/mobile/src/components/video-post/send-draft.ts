@@ -35,6 +35,7 @@ export function sendDraft(
     savedTrim: { startMs: attempt.startMs, endMs: attempt.endMs },
     edit: { ...defaultEdit(durationMs), trim, ...(crop && { layout: { ...crop, fit: 'fill' } }) },
     current: () => archive.current(),
+    hold: () => archive.films.hold(),
     saveCrop: (kept) => void saveCrop(kept).catch(() => {}),
     ...(attempt.isKept && {
       linked: { isSame: () => archive.links.isSame(attempt), release: () => {} },

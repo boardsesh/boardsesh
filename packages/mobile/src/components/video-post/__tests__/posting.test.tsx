@@ -214,14 +214,18 @@ describe('usePosting', () => {
 
     it('never deletes a private video, and closes a linked one only then', async () => {
       const linked = { isSame: async () => true, release: vi.fn() };
-      const archive = { owner: 'alex', edit, current: () => true, saveCrop: () => {}, onQueued: () => {}, linked };
+      // What was filmed here would move to their photos, and Instagram still gets it from where it is.
+      const letGo = vi.fn();
+      const hold = vi.fn(() => letGo);
+      const lent = { owner: 'alex', edit, current: () => true, saveCrop: () => {}, onQueued: () => {} };
+      const archive = { ...lent, linked, hold };
       const { result, unmount } = open({ archive });
       const release = result.current.handOver();
       unmount();
       await settled();
-      expect(linked.release).not.toHaveBeenCalled();
+      expect([hold, letGo, linked.release].map(({ mock }) => mock.calls.length)).toEqual([1, 0, 0]);
       release(false);
-      expect([linked.release.mock.calls.length, phone.released]).toEqual([1, []]);
+      expect([letGo.mock.calls.length, linked.release.mock.calls.length, phone.released]).toEqual([1, 1, []]);
     });
   });
 

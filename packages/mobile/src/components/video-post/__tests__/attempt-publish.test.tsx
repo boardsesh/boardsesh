@@ -12,6 +12,7 @@ const phone = vi.hoisted(() => ({
   current: true,
   download: vi.fn(),
   holdBriefly: vi.fn(),
+  letGo: vi.fn(),
   update: vi.fn(),
   userVideos: vi.fn(),
   review: vi.fn<(draft: VideoDraft) => void>(),
@@ -50,7 +51,7 @@ vi.mock('../../../lib/attempts/use-archive', () => ({
     owner: 'alex',
     current: () => phone.current,
     download: phone.download,
-    films: { holdBriefly: phone.holdBriefly },
+    films: { holdBriefly: phone.holdBriefly, hold: () => phone.letGo },
     edit: phone.update,
     openVideo: phone.openVideo,
     links: { latest: phone.latest, isSame: phone.isSame },
@@ -145,6 +146,8 @@ describe('sharing a library send', () => {
       angle: 40,
       isMirror: false,
     });
+    // Something filmed here stays a file until this is called.
+    expect(draft.archive?.hold?.()).toBe(phone.letGo);
     expect(phone.update).not.toHaveBeenCalled();
     draft.archive?.onQueued('post', null);
     expect(phone.update).toHaveBeenCalledWith(attempt.id, { postId: 'post' });

@@ -23,6 +23,8 @@ export type VideoDraft = {
     savedTrim?: VideoTrim;
     edit: VideoEdit;
     current: () => boolean;
+    /** Keeps a file of ours where it is until the returned function is called. Nothing else moves it by itself. */
+    hold?: () => () => void;
     /** For the next time, on the private video itself. Null takes the one it has off. */
     saveCrop: (crop: ClipCrop | null) => void;
     /** With the log the video went on, when the phone knows which. */
