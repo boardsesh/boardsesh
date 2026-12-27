@@ -75,8 +75,9 @@ vi.mock('../../Button', () => ({
 vi.mock('../../SectionHeader', () => ({ SectionHeader: ({ title }: { title: string }) => <h2>{title}</h2> }));
 vi.mock('../../Text', () => ({ Text: ({ children }: Content) => <p>{children}</p> }));
 
-const first = { link: 'ph://first' };
-const second = { link: 'ph://second' };
+const version = { durationMs: 26000, width: 640, height: 480, bytes: null, edited: false, editedAtMs: null };
+const first = { link: 'ph://first', version };
+const second = { link: 'ph://second', version };
 const batch = { requested: 2, videos: [first, second] };
 const sample = {
   durationMs: 26000,
@@ -167,10 +168,78 @@ it('runs only the new picks, reverses that selection and copies masked totals so
   expect(screen.queryByText('All sends')).toBeNull();
 });
 
+it('checks a mixed batch without passing marks to the scanner and copies only one score', async () => {
+  await start();
+  phone.pick.mockResolvedValueOnce({ requested: 1, videos: [second] });
+  tap('Pick just the sends');
+  await screen.findByText('Check marked batch');
+  expect(screen.getByText(/Marked as sends · 1 · Counted as attempts · 1/)).toBeTruthy();
+  expect(screen.queryByText('All attempts')).toBeNull();
+  expect(phone.measure).not.toHaveBeenCalled();
+  const manual = { ...sample, priority: 'manual', uri: 'IMG_private' };
+  phone.measure
+    .mockResolvedValueOnce({ ...result, group: 'mixed', samples: [manual, sample] })
+    .mockResolvedValueOnce({ ...result, group: 'mixed', samples: [sample, manual] });
+  tap('Check marked batch');
+  await screen.findByText(/Precision 1\/1/);
+  expect(screen.queryByText('Change sends')).toBeNull();
+  tap('Run in reverse order');
+  await screen.findByText(/same top priority decision for 2 of 2/);
+  expect(phone.measure.mock.calls.map(([selection, group]) => [selection, group])).toEqual([
+    [batch, 'mixed'],
+    [{ requested: 2, videos: [second, first] }, 'mixed'],
+  ]);
+  expect(phone.copy).not.toHaveBeenCalled();
+  tap('Copy test totals');
+  await screen.findByText(/Copied totals/);
+  const [[copied]] = phone.copy.mock.calls;
+  expect(copied.match(/Recall 1\/1/g)).toHaveLength(1);
+  expect(copied).not.toMatch(/IMG|ph:|account-one|true|false/);
+  tap('Pick different videos');
+  await screen.findByText('Pick just the sends');
+  expect(screen.queryByText('Check marked batch')).toBeNull();
+  expect(screen.queryByText(/Precision/)).toBeNull();
+});
+
+it('keeps confirmed picks on cancellation or a wrong clip and lets the tester clear them', async () => {
+  await start();
+  phone.pick
+    .mockResolvedValueOnce({ requested: 1, videos: [first] })
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce({ requested: 1, videos: [{ ...second, link: 'ph://outside' }] });
+  tap('Pick just the sends');
+  await screen.findByText('Change sends');
+  tap('Change sends');
+  await screen.findByText('Previous selection kept.');
+  tap('Change sends');
+  await screen.findByText(/Pick only sends from this batch/);
+  expect(screen.queryByText(/ph:/)).toBeNull();
+  expect(screen.getByText('Check marked batch')).toBeTruthy();
+  tap('Clear answers');
+  expect(screen.getByText('Mixed or unknown')).toBeTruthy();
+  expect(phone.measure).not.toHaveBeenCalled();
+});
+
+it('keeps timing but withholds comparison and reverse on a skipped clip', async () => {
+  await start();
+  phone.pick.mockResolvedValueOnce({ requested: 1, videos: [first] });
+  tap('Pick just the sends');
+  await screen.findByText('Check marked batch');
+  phone.measure.mockResolvedValueOnce({ ...result, group: 'mixed', samples: [sample], skipped: 1 });
+  tap('Check marked batch');
+  await screen.findByText(/No comparison/);
+  expect(screen.getByText(/1 skipped/)).toBeTruthy();
+  expect(screen.queryByText('Run in reverse order')).toBeNull();
+  expect(screen.queryByText('Change sends')).toBeNull();
+  expect(screen.queryByText(/Recall/)).toBeNull();
+  expect(screen.getByText('Check marked batch')).toBeTruthy();
+});
+
 it('keeps results after picker cancellation or failure, but clears them on a new selection', async () => {
   await start();
   tap('Mixed or unknown');
   await screen.findByText('Copy test totals');
+  expect(screen.queryByText('Pick just the sends')).toBeNull();
   phone.pick
     .mockResolvedValueOnce(null)
     .mockRejectedValueOnce(new Error('IMG_private.mov'))
@@ -184,6 +253,7 @@ it('keeps results after picker cancellation or failure, but clears them on a new
   expect(screen.getByText('Copy test totals')).toBeTruthy();
   tap('Pick different videos');
   await screen.findByText('1 of 3 linked');
+  expect(screen.queryByText('Pick just the sends')).toBeNull();
   expect(screen.queryByText('Copy test totals')).toBeNull();
 });
 

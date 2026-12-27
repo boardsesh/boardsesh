@@ -6,6 +6,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as Device from 'expo-device';
 import { PostHogMaskView } from 'posthog-react-native';
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
+import { compareFinishes, markSends } from '../../lib/video-links/finish-accuracy';
 import { type FinishGroup, summarizeFinishes } from '../../lib/video-links/finish-summary';
 import { type FinishBatch, measureFinishes, pickFinishBatch } from '../../lib/video-links/measure-finishes';
 import { useTheme } from '../../providers/theme-provider';
@@ -14,7 +15,7 @@ import { SectionHeader } from '../SectionHeader';
 import { Text } from '../Text';
 
 type Run = { group: FinishGroup; reverse: boolean };
-type Report = { group: FinishGroup; complete: boolean; text: string };
+type Report = { group: FinishGroup; complete: boolean; text: string; top?: readonly boolean[] };
 const groups = [
   ['mixed', 'Mixed or unknown'],
   ['sends', 'All sends'],
@@ -34,6 +35,8 @@ function version() {
 export function FinishCheck({ back }: { back: () => void }) {
   const { systemColors, spacing } = useTheme();
   const [batch, setBatch] = useState<FinishBatch>();
+  const [answers, setAnswers] = useState<readonly boolean[]>();
+  const [started, setStarted] = useState(false);
   const [reports, setReports] = useState<Report[]>([]);
   const [note, setNote] = useState('');
   const [picking, setPicking] = useState(false);
@@ -62,7 +65,7 @@ export function FinishCheck({ back }: { back: () => void }) {
     };
   }, []);
 
-  const pick = async () => {
+  const pick = async (sendsFrom?: FinishBatch) => {
     if (pickingJob.current || scanningJob.current || AppState.currentState !== 'active') {
       return;
     }
@@ -83,8 +86,17 @@ export function FinishCheck({ back }: { back: () => void }) {
         setNote('Allow Photos access in Settings to check local videos.' + previous);
       } else if (!result.videos.length) {
         setNote('None of these videos can be checked. Allow them in Photos and try again.' + previous);
+      } else if (sendsFrom) {
+        const marks = markSends(sendsFrom, result);
+        if (marks) {
+          setAnswers(marks);
+        } else {
+          setNote('Pick only sends from this batch, leaving at least one attempt.' + previous);
+        }
       } else {
         setBatch(result);
+        setAnswers(undefined);
+        setStarted(false);
         setReports([]);
       }
     } catch {
@@ -106,6 +118,7 @@ export function FinishCheck({ back }: { back: () => void }) {
     const job = new AbortController();
     scanningJob.current = job;
     copyJob.current = null;
+    setStarted(true);
     setReports((current) => (reverse ? current.slice(0, 1) : []));
     setNote('');
     const order = reverse ? { ...batch, videos: [...batch.videos].reverse() } : batch;
@@ -117,7 +130,13 @@ export function FinishCheck({ back }: { back: () => void }) {
         return;
       }
       const label = reverse ? 'Reverse order' : 'Picker order';
-      const report = { group, complete: result.status === 'complete', text: label + '\n' + summarizeFinishes(result) };
+      const comparison = answers ? compareFinishes(answers, result, reverse ? reports[0].top : undefined) : undefined;
+      const report = {
+        group,
+        complete: result.status === 'complete' && (!answers || !!comparison?.top),
+        text: [label, comparison?.text, summarizeFinishes(result)].filter(Boolean).join('\n'),
+        top: comparison?.top,
+      };
       setReports((current) => (reverse ? [current[0], report] : [report]));
       if (result.status === 'cooling') {
         setNote('Let the phone cool down before trying again.');
@@ -137,6 +156,8 @@ export function FinishCheck({ back }: { back: () => void }) {
   };
 
   const first = reports[0];
+  const sends = answers?.filter(Boolean).length ?? 0;
+  const canMark = !started && batch && batch.requested > 1 && batch.requested === batch.videos.length;
   const totals = [version(), ...reports.map(({ text }) => text)].join('\n\n');
   const copy = async () => {
     const job = Symbol();
@@ -186,8 +207,8 @@ export function FinishCheck({ back }: { back: () => void }) {
               <>
                 <SectionHeader title={batch.videos.length + ' of ' + batch.requested + ' linked'} />
                 <Text variant="footnote" color={systemColors.secondaryLabel}>
-                  Start a run by choosing what you picked. This labels the whole batch for your report and never changes
-                  a prediction. Leave this screen open and unplug your phone to measure battery use.
+                  Leave this screen open and unplug your phone to measure battery use. Your answers stay on this screen
+                  and never change a prediction.
                 </Text>
                 <View style={{ gap: spacing[2] }}>
                   {first?.complete ? (
@@ -198,15 +219,53 @@ export function FinishCheck({ back }: { back: () => void }) {
                       onPress={() => void start({ group: first.group, reverse: true })}
                     />
                   ) : null}
-                  {groups.map(([group, label]) => (
-                    <Button
-                      key={group}
-                      title={label}
-                      variant="outlined"
-                      disabled={busy}
-                      onPress={() => void start({ group, reverse: false })}
-                    />
-                  ))}
+                  {canMark ? (
+                    <>
+                      <Text variant="footnote" color={systemColors.secondaryLabel}>
+                        Know every result? For a mixed batch with one try per video, pick all the sends again before
+                        scanning. Every other video counts as an attempt.
+                      </Text>
+                      <Button
+                        title={answers ? 'Change sends' : 'Pick just the sends'}
+                        variant="tonal"
+                        disabled={busy}
+                        onPress={() => void pick(batch)}
+                      />
+                      {answers ? (
+                        <Button
+                          title="Clear answers"
+                          variant="text"
+                          disabled={busy}
+                          onPress={() => {
+                            setAnswers(undefined);
+                            setNote('');
+                          }}
+                        />
+                      ) : null}
+                    </>
+                  ) : null}
+                  {answers ? (
+                    <>
+                      <Text color={systemColors.label}>
+                        Marked as sends · {sends} · Counted as attempts · {answers.length - sends}
+                      </Text>
+                      <Button
+                        title="Check marked batch"
+                        disabled={busy}
+                        onPress={() => void start({ group: 'mixed', reverse: false })}
+                      />
+                    </>
+                  ) : (
+                    groups.map(([group, label]) => (
+                      <Button
+                        key={group}
+                        title={label}
+                        variant="outlined"
+                        disabled={busy}
+                        onPress={() => void start({ group, reverse: false })}
+                      />
+                    ))
+                  )}
                 </View>
               </>
             ) : null}
