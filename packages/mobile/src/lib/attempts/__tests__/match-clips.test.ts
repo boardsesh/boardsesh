@@ -44,6 +44,15 @@ describe('suggestions from local timestamps', () => {
     });
   });
 
+  it('takes the server’s words for no name as no name, and lets the wall say it', () => {
+    const unnamed = { ...tick, climbName: 'Unknown Climb' };
+    expect(match([unnamed], [display]).suggested?.project.climbName).toBe('Tall Order');
+    expect(match([unnamed]).suggested?.project).toMatchObject({ climbName: '', tickUuid: 'tick' });
+    // Offered by name only, so without one there is nothing to offer.
+    const far = { ...unnamed, climbedAt: '2026-04-01 04:10:00' };
+    expect(match([far])).toMatchObject({ next: undefined, nearest: undefined, session: [] });
+  });
+
   it('can suggest a single tick for each of ten physical attempts without inventing an outcome', () => {
     const clips = Array.from({ length: 10 }, (_, index) => ({
       id: String(index),

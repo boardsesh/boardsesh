@@ -1,3 +1,4 @@
+import { NO_NAME } from '../climb-name';
 import { isSameVideo, LibraryItem } from './link-version';
 import { matchesPost, postLinks } from './post-links';
 import {
@@ -69,6 +70,22 @@ const SOURCES = `CREATE TABLE IF NOT EXISTS sources (
 );
 CREATE TABLE IF NOT EXISTS album (link TEXT PRIMARY KEY NOT NULL);`;
 
+type Named = 'payload' | 'project';
+/** `realClimbName` in SQL, about the JSON of a saved video (`payload`) or of one that still has to be sorted. */
+export const isNameless = (json: Named) => `trim(json_extract(${json},'$.climbName')) IN ('','${NO_NAME}')`;
+/**
+ * The names of climbs that a video was saved without, found later. They stay beside the videos: a new revision in
+ * the background would be an edit for personal storage, and two phones that both write one down would each have a
+ * version of their own. SQLite only uses the index for a question with that very text in it.
+ */
+const NAMES = `CREATE TABLE IF NOT EXISTS climb_names (
+  board TEXT NOT NULL, climb TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY(board,climb)
+);
+CREATE INDEX IF NOT EXISTS nameless ON clips(board,climb) WHERE ${isNameless('payload')};`;
+/** Null for a video that has a name of its own. The only place where a found name meets its video. */
+export const foundName = (json: Named) => `(SELECT name FROM climb_names WHERE ${isNameless(json)}
+  AND board=json_extract(${json},'$.boardName') AND climb=json_extract(${json},'$.climbUuid')) AS foundName`;
+
 export type RecordState = 'importing' | 'ready' | 'missing' | 'remote' | 'removing' | 'evicting';
 export type ClipRow = {
   payload: string;
@@ -81,12 +98,14 @@ export type ClipRow = {
   copy?: string | null;
   version?: string | null;
   copyVersion?: string | null;
+  foundName?: string | null;
 };
 const sourceOf = (table: 'clips' | 'review', column: string) => `(SELECT ${column} FROM sources WHERE id=${table}.id)`;
 export const linkOf = (table: 'clips' | 'review') =>
   `${sourceOf(table, 'state')} AS link,${sourceOf(table, 'copy')} AS copy,
    ${sourceOf(table, 'version')} AS version,${sourceOf(table, 'copyVersion')} AS copyVersion`;
-export const fields = `payload,revision,state,digest,synced,${linkOf('clips')},${sourceOf('clips', 'link')} AS libraryLink`;
+export const fields = `payload,revision,state,digest,synced,${linkOf('clips')},${sourceOf('clips', 'link')} AS libraryLink,
+  ${foundName('payload')}`;
 const visible = "state IN ('ready','remote','missing')";
 /** One page of a list is never longer than this. */
 export const LIST_AT_MOST = 250;
@@ -130,6 +149,7 @@ export function parseRow(row: ClipRow): Attempt {
   const link = postLinks.get(clip.id);
   return {
     ...clip,
+    climbName: row.foundName ?? clip.climbName,
     ...source,
     ...(link && matchesPost(link, clip.id, source) ? { postId: link.postId } : {}),
     local: row.state === 'ready' && (!row.link || row.link === 'here' || row.copy === 'kept'),
@@ -178,7 +198,8 @@ export class Catalog {
     CREATE TRIGGER IF NOT EXISTS protect_filed_movie BEFORE INSERT ON review
       WHEN EXISTS(SELECT 1 FROM clips WHERE id=NEW.id)
       BEGIN SELECT RAISE(ABORT, 'Recording already filed'); END;
-    ${SOURCES}`);
+    ${SOURCES}
+    ${NAMES}`);
   }
 
   async setting(key: string) {
@@ -275,7 +296,9 @@ export class Catalog {
   usage() {
     return this.db.getAllAsync<ProjectUsage>(
       `SELECT board AS boardName,climb AS climbUuid,
-      json_extract(payload,'$.climbName') AS climbName, COUNT(*) AS count,
+      COALESCE(MAX(CASE WHEN NOT ${isNameless('payload')} THEN json_extract(payload,'$.climbName') END),
+        (SELECT name FROM climb_names WHERE board=clips.board AND climb=clips.climb),
+        json_extract(payload,'$.climbName')) AS climbName, COUNT(*) AS count,
       SUM(CASE WHEN state='ready' AND bytes>${linkedBytes} THEN bytes ELSE 0 END) AS localBytes,
       SUM(CASE WHEN synced IS NOT NULL THEN bytes ELSE 0 END) AS cloudBytes,
       SUM(sent) AS sends,

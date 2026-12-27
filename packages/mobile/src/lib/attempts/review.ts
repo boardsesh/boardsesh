@@ -1,7 +1,7 @@
 import { coverTime, type VideoTrim } from '@boardsesh/video-edit';
 import { File } from 'expo-file-system';
 import type { Archive } from './archive';
-import { linkOf, type CatalogDb } from './catalog';
+import { foundName, linkOf, type CatalogDb } from './catalog';
 import { isLinked, linkedAs } from './link-rows';
 import { VideoChanged } from './link-version';
 import { matchesTrimSource, reviewSources } from './review-sources';
@@ -48,6 +48,7 @@ type ReviewRow = Omit<ReviewClip, 'project' | 'link' | 'version' | 'needsConfirm
   copy?: string | null;
   libraryLink?: string | null;
   version?: string | null;
+  foundName?: string | null;
 };
 const columns = 'id,filmedMs,addedAt,durationMs,width,height,bytes,outcome,project';
 export const visible = "state IN ('ready','missing')";
@@ -71,8 +72,9 @@ function checked(clip: ReviewClip): ReviewClip {
 }
 
 function decode(row: ReviewRow): ReviewClip {
-  const { link, copy, version, ...stored } = row;
-  const clip = checked({ ...stored, project: row.project === null ? null : JSON.parse(row.project) });
+  const { link, copy, version, foundName: found, ...stored } = row;
+  const project = row.project === null ? null : (JSON.parse(row.project) as AttemptProject);
+  const clip = checked({ ...stored, project: project && found ? { ...project, climbName: found } : project });
   if (row.isTurn) {
     clip.needsConfirmation = true;
   }
@@ -132,7 +134,7 @@ export async function filedSends(db: CatalogDb): Promise<ReadonlyMap<string, num
 export async function reviewClips(db: CatalogDb) {
   const rows = await db.getAllAsync<ReviewRow>(
     `SELECT ${columns},${linkOf('review')},(SELECT link FROM sources WHERE id=review.id) AS libraryLink,
-      EXISTS(SELECT 1 FROM review_turns WHERE id=review.id) AS isTurn
+      EXISTS(SELECT 1 FROM review_turns WHERE id=review.id) AS isTurn,${foundName('project')}
      FROM review WHERE ${visible} ORDER BY filmedMs IS NULL,filmedMs,addedAt,rowid`,
     [],
   );

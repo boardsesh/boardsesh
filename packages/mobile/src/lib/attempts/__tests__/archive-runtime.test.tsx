@@ -17,6 +17,8 @@ const phone = vi.hoisted(() => ({
   follow: vi.fn(),
   unfollow: vi.fn(),
   remember: vi.fn(),
+  fill: vi.fn(),
+  stopFilling: vi.fn(),
   forget: vi.fn(),
   stop: vi.fn(),
   wake: vi.fn(),
@@ -46,6 +48,7 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('../../video-compare/can-compare', () => ({ canCompareVideos: true }));
 vi.mock('../archive', () => ({ openArchive: phone.open }));
+vi.mock('../fill-names', () => ({ fillNames: phone.fill }));
 vi.mock('../follow-posts', () => ({ followPosts: phone.follow, rememberPosts: phone.remember }));
 
 beforeEach(() => {
@@ -56,6 +59,7 @@ beforeEach(() => {
   phone.start.mockResolvedValue(undefined);
   phone.follow.mockReturnValue(phone.unfollow);
   phone.remember.mockReturnValue(phone.forget);
+  phone.fill.mockReturnValue(phone.stopFilling);
   phone.open.mockImplementation(async (current: () => boolean) => {
     const archive = {
       current,
@@ -80,6 +84,14 @@ describe('archive account and cloud lifetimes', () => {
     expect(phone.unfollow).not.toHaveBeenCalled();
     screen.unmount();
     expect(phone.unfollow).toHaveBeenCalledOnce();
+  });
+
+  it('looks for names that its videos miss for as long as it is open', async () => {
+    const screen = render(<ArchiveRuntime />);
+    await waitFor(() => expect(phone.fill).toHaveBeenCalledExactlyOnceWith(currentArchive()));
+    expect(phone.stopFilling).not.toHaveBeenCalled();
+    screen.unmount();
+    expect(phone.stopFilling).toHaveBeenCalledOnce();
   });
 
   it('remembers what the queue sends even when the library does not open', async () => {

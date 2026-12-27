@@ -76,6 +76,12 @@ Rows have no buttons. A tap plays the video, a long press selects it. A row says
 
 Posted videos that this phone has no copy of are only on the page of a climb: the server lists them by climb.
 
+### Names that were missing
+
+A video on a climb of a board that isn't on the phone can be saved without the climb's name, or with the server's “Unknown Climb”. That text counts as no name (`lib/climb-name.ts`), also in an answer and when an import is matched with the logbook. `fillNames` (`fill-names.ts`) finds the name later, for saved videos and for those that still have to be sorted: from another video of that climb, from the boards on the phone, from the session or day of its log, or from the climb itself when its layout is known. It starts with the archive, and looks again after a change to it, when the app comes back and when there is a signal. It asks the server at most five questions in a row, rests 15 seconds, and repeats one that didn't help after half an hour. The server hears a session, a day of logs or a climb. It never hears that there is a video or when it was filmed.
+
+The name goes into the table `climb_names` of `attempts.db`. The catalog puts it beside its video in one place (`foundName` in `catalog.ts`), so every list, the player, the review and Post have it, and a name that a video was saved with always wins. The video itself is not edited. A new revision in the background would be an edit for personal storage, and two phones that both fill in the name would be two edits that don't agree. Another phone finds the name by itself. Until it is found the video keeps what it was saved with. A video without a log, a session and a layout can only get its name from this phone.
+
 ## Importing a session from Photos
 
 There are four ways in. **Import videos** always opens Photos, and videos that still wait for a climb or a result have their own **Sort videos** row next to it.

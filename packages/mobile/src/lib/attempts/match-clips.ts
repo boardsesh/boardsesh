@@ -1,6 +1,7 @@
 import { tickTimeMs } from '@boardsesh/profile-stats';
 import type { TickStatus } from '@boardsesh/shared-schema';
 import type { VideoTick } from '../../db/queries/video-ticks-local';
+import { realClimbName } from '../climb-name';
 import type { ReviewClip } from './review';
 import { sessionMargin, type ReviewSession } from './review-session';
 import { readProject, validTimestamp, type AttemptProject } from './types';
@@ -54,7 +55,7 @@ function tickEvidence(tick: VideoTick): Evidence | null {
     const project = readProject({
       boardName: tick.boardType,
       climbUuid: tick.climbUuid,
-      climbName: tick.climbName ?? '',
+      climbName: realClimbName(tick.climbName),
       layoutId: tick.layoutId ?? null,
       angle: tick.angle,
       isMirror: tick.isMirror,

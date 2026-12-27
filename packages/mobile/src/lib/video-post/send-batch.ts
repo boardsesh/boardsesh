@@ -6,6 +6,7 @@ import { markPublished } from '../attempts/published-attempt';
 import type { MayFetch } from '../attempts/open-latest';
 import type { Attempt } from '../attempts/types';
 import type { Archive } from '../attempts/use-archive';
+import { realClimbName } from '../climb-name';
 import { LogNotSaved } from './log-not-saved';
 import { isBeingSaved } from './log-to-post';
 import { openLinkedSend } from './open-linked-send';
@@ -35,7 +36,8 @@ export function sameVideo(before: Attempt, after: Attempt) {
     before.id === after.id &&
     before.boardName === after.boardName &&
     before.climbUuid === after.climbUuid &&
-    before.climbName === after.climbName &&
+    // A name that was missing can be found while they look at it.
+    (!realClimbName(before.climbName) || before.climbName === after.climbName) &&
     before.layoutId === after.layoutId &&
     before.recordedAt === after.recordedAt &&
     isSameFile(before, after) &&
