@@ -81,8 +81,8 @@ vi.mock('@expo/ui/jetpack-compose', () => {
     Text: ({ children }: { children?: ReactNode }) => createElement('span', { 'data-compose-text': true }, children),
     IconButton: ({ children, onClick }: { children?: ReactNode; onClick?: () => void }) =>
       createElement('button', { 'data-icon-button': true, onClick }, children),
-    Icon: ({ size, tint }: { size?: number; tint?: string }) =>
-      createElement('i', { 'data-compose-icon': true, 'data-size': size, 'data-tint': tint }),
+    Icon: ({ source, size, tint }: { source?: unknown; size?: number; tint?: string }) =>
+      createElement('i', { 'data-compose-icon': source, 'data-size': size, 'data-tint': tint }),
     HorizontalDivider: () => createElement('hr'),
     RNHostView: ({ children, matchContents }: { children?: ReactNode; matchContents?: boolean }) =>
       createElement('div', { 'data-rn-match-contents': String(Boolean(matchContents)) }, children),
@@ -142,7 +142,7 @@ vi.mock('../../providers/theme-provider', async () => {
   return { useTheme: () => theme };
 });
 
-vi.mock('../AppMenu.icons.android', () => ({ MORE_VERT_ICON: 1, ADD_ICON: 2 }));
+vi.mock('../AppMenu.icons.android', () => ({ MORE_VERT_ICON: 1, ADD_ICON: 2, SHARE_ICON: 3 }));
 
 import { AppMenu } from '../AppMenu.android';
 import { makeThemeMock } from '../../test/theme-mock';
@@ -184,6 +184,24 @@ describe('AppMenu (Android) overflow anchor', () => {
     );
     expect(container.querySelector('[data-compose-icon]')?.getAttribute('data-tint')).toBe('#ffffff');
   });
+
+  // Two top-bar buttons next to each other: a share menu must not look like the ⋮ beside it.
+  it.each([
+    { iconName: 'more', source: '1' },
+    { iconName: 'plus', source: '2' },
+    { iconName: 'share', source: '3' },
+  ] as const)(
+    'draws the Material icon for $iconName in the 48dp button, under its spoken name',
+    ({ iconName, source }) => {
+      const { container } = render(
+        createElement(AppMenu, { iconName, actions: ACTIONS, onSelectIndex: vi.fn(), accessibilityLabel: 'Its name' }),
+      );
+      const icon = container.querySelector('[data-trigger] [data-icon-button] [data-compose-icon]');
+      expect(icon?.getAttribute('data-compose-icon')).toBe(source);
+      expect(container.querySelector('[data-trigger]')?.textContent).toBe('');
+      expect(container.querySelector('[data-host]')?.getAttribute('aria-label')).toBe('Its name');
+    },
+  );
 
   it('opens the menu from the IconButton', () => {
     const { container } = render(

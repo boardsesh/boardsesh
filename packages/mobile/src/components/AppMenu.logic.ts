@@ -88,13 +88,17 @@ export const isOverflowAnchor = (iconName: IconName): boolean => OVERFLOW_ANCHOR
 /**
  * The Material vector an Android icon anchor draws in an M3 IconButton, or null
  * for a text glyph (`anchorGlyphForIcon`): `more_vert` for the overflow family,
- * `add` for the + that opens a "new thing" menu (the board picker's top bar).
+ * `add` for the + that opens a "new thing" menu (the board picker's top bar), `share`
+ * for a menu of places to share to (Compare's top bar).
  */
-export type AndroidAnchorIcon = 'more_vert' | 'add';
+export type AndroidAnchorIcon = 'more_vert' | 'add' | 'share';
 
 export const androidAnchorIcon = (iconName: IconName): AndroidAnchorIcon | null => {
   if (isOverflowAnchor(iconName)) {
     return 'more_vert';
   }
-  return iconName === 'plus' ? 'add' : null;
+  if (iconName === 'plus') {
+    return 'add';
+  }
+  return iconName === 'share' ? 'share' : null;
 };
