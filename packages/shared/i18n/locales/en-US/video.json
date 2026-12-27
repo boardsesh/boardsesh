@@ -750,7 +750,8 @@
     "end": "That was the last one",
     "noneNext": "No videos in the next part of your logbook",
     "keepLooking": "Keep looking",
-    "notHere": "This video isn’t on this phone."
+    "notHere": "This video isn’t on this phone.",
+    "away": "This video is in your personal storage. Reconnect it in Settings › Videos to watch."
   },
   "archiveCompare": {
     "beta": "Compare with beta",
@@ -762,9 +763,16 @@
     "provider": "Personal storage",
     "local": "Private videos are excluded from device backups. Export them before uninstalling.",
     "localLinked": "Linked videos stay in your photos. The others are excluded from device backups, so export them before uninstalling.",
-    "keepAll": "Keep everything",
-    "remove": "Delete from library",
-    "removeBody": "Permanently delete {{number}} videos ({{size}}) from this phone? Videos you recorded in Boardsesh have no other copy. Photos, synced videos and posted copies stay.",
+    "remove": "Remove",
+    "removeTitle_one": "Remove this video?",
+    "removeTitle_other": "Remove {{count}} videos?",
+    "removeOne": {
+      "stays": "It stays in your photos and only leaves Boardsesh.",
+      "gone": "This is the only copy Boardsesh has ({{size}}). Remove it and it’s gone for good. Anything you posted stays up.",
+      "last": "The copy in Boardsesh ({{size}}) is deleted for good. We couldn’t find the video in your photos, so this may be the only one left."
+    },
+    "removeBody_one": "{{count}} video ({{size}}) is deleted from this phone for good. Boardsesh has no other copy. Anything you posted stays up.",
+    "removeBody_other": "{{count}} videos ({{size}}) are deleted from this phone for good. Boardsesh has no other copies. Anything you posted stays up.",
     "removeLast_one": "{{count}} copy in Boardsesh ({{size}}) is deleted for good. We couldn’t find its video in your photos, so this may be the only one left.",
     "removeLast_other": "{{count}} copies in Boardsesh ({{size}}) are deleted for good. We couldn’t find their videos in your photos, so these may be the only ones left.",
     "removeFailed": "No more videos could be removed. Check which copies are on this device only.",

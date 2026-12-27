@@ -750,7 +750,8 @@
     "end": "Das war das letzte",
     "noneNext": "Keine Videos im nächsten Teil deines Routenbuchs",
     "keepLooking": "Weitersuchen",
-    "notHere": "Dieses Video ist nicht auf diesem Handy."
+    "notHere": "Dieses Video ist nicht auf diesem Handy.",
+    "away": "Dieses Video ist in deinem persönlichen Speicher. Verbinde ihn unter Einstellungen › Videos erneut, um es anzusehen."
   },
   "archiveCompare": {
     "beta": "Mit Beta vergleichen",
@@ -762,9 +763,16 @@
     "provider": "Persönlicher Speicher",
     "local": "Private Videos fehlen in Gerätesicherungen. Exportiere sie vor der Deinstallation.",
     "localLinked": "Verknüpfte Videos bleiben in deinen Fotos. Die anderen fehlen in Gerätesicherungen. Exportiere sie vor der Deinstallation.",
-    "keepAll": "Alle behalten",
-    "remove": "Aus der Mediathek löschen",
-    "removeBody": "{{number}} Videos ({{size}}) endgültig von diesem Handy löschen? Von Videos, die du in Boardsesh gefilmt hast, gibt es keine andere Kopie. Fotos, synchronisierte Videos und Beiträge bleiben erhalten.",
+    "remove": "Entfernen",
+    "removeTitle_one": "Dieses Video entfernen?",
+    "removeTitle_other": "{{count}} Videos entfernen?",
+    "removeOne": {
+      "stays": "Es bleibt in deinen Fotos und verschwindet nur aus Boardsesh.",
+      "gone": "Das ist die einzige Kopie, die Boardsesh hat ({{size}}). Entfernst du sie, ist sie endgültig weg. Was du gepostet hast, bleibt online.",
+      "last": "Die Kopie in Boardsesh ({{size}}) wird endgültig gelöscht. Das Video haben wir in deinen Fotos nicht gefunden, sie ist also vielleicht die letzte."
+    },
+    "removeBody_one": "{{count}} Video ({{size}}) wird endgültig von diesem Handy gelöscht. Boardsesh hat keine andere Kopie. Was du gepostet hast, bleibt online.",
+    "removeBody_other": "{{count}} Videos ({{size}}) werden endgültig von diesem Handy gelöscht. Boardsesh hat keine anderen Kopien. Was du gepostet hast, bleibt online.",
     "removeLast_one": "{{count}} Kopie in Boardsesh ({{size}}) wird endgültig gelöscht. Das Video dazu haben wir in deinen Fotos nicht gefunden, sie ist also vielleicht die letzte.",
     "removeLast_other": "{{count}} Kopien in Boardsesh ({{size}}) werden endgültig gelöscht. Die Videos dazu haben wir in deinen Fotos nicht gefunden, sie sind also vielleicht die letzten.",
     "removeFailed": "Keine weiteren Videos gelöscht. Prüfe, welche nur auf diesem Gerät sind.",

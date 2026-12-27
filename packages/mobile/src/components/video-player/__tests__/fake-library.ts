@@ -1,5 +1,9 @@
 import type { VideoLayout } from '@boardsesh/video-edit';
 import { vi } from 'vitest';
+import type { LogbookEntry } from '@boardsesh/board-react';
+import type { AttemptProject } from '../../../lib/attempts/types';
+
+type Copying = { signal: AbortSignal; onProgress: (fraction: number) => void };
 
 /** What the tests of private attempts set on the phone, and read back from it. */
 export const library = {
@@ -24,4 +28,19 @@ export const library = {
   download: null as (() => Promise<string>) | null,
   /** What this build can do with a video. */
   canCrop: true,
+  canCompare: true,
+  /** The climber's logs of whatever climb they ask about. */
+  logs: [] as LogbookEntry[],
+  /** What the sheet for a new log waits for before it is up. */
+  climb: null as Promise<void> | null,
+  /** Each move to another climb, and what stops the next one. */
+  moved: [] as { ids: readonly string[]; to: AttemptProject }[],
+  move: null as (() => Promise<void>) | null,
+  /** Each change of log. */
+  attached: [] as { ids: readonly string[]; log: string | null }[],
+  /** The pairs that were kept to compare, and what stops the next one. */
+  pairs: [] as { climb: string; videos: (string | undefined)[] }[],
+  pair: null as (() => Promise<void>) | null,
+  /** A copy of a video in their photos, for as long as the test takes. */
+  copy: null as ((id: string, waiting: Copying) => Promise<void>) | null,
 };

@@ -750,7 +750,8 @@
     "end": "Ese era el último",
     "noneNext": "No hay vídeos en la siguiente parte de tu logbook",
     "keepLooking": "Seguir buscando",
-    "notHere": "Este vídeo no está en este teléfono."
+    "notHere": "Este vídeo no está en este teléfono.",
+    "away": "Este vídeo está en tu almacenamiento personal. Vuelve a conectarlo en Ajustes › Vídeos para verlo."
   },
   "archiveCompare": {
     "beta": "Comparar con otra beta",
@@ -762,9 +763,16 @@
     "provider": "Almacenamiento personal",
     "local": "Los vídeos privados se excluyen de las copias de seguridad del dispositivo. Expórtalos antes de desinstalar la app.",
     "localLinked": "Los vídeos enlazados se quedan en tus fotos. Los demás se excluyen de las copias de seguridad del dispositivo. Expórtalos antes de desinstalar la app.",
-    "keepAll": "Conservar todo",
-    "remove": "Eliminar de la biblioteca",
-    "removeBody": "¿Eliminar para siempre {{number}} vídeos ({{size}}) de este teléfono? De los que grabaste en Boardsesh no hay otra copia. Se conservan Fotos, los vídeos sincronizados y las publicaciones.",
+    "remove": "Quitar",
+    "removeTitle_one": "¿Quitar este vídeo?",
+    "removeTitle_other": "¿Quitar {{count}} vídeos?",
+    "removeOne": {
+      "stays": "Se queda en tus fotos y solo sale de Boardsesh.",
+      "gone": "Es la única copia que tiene Boardsesh ({{size}}). Si la quitas, se pierde para siempre. Lo que hayas publicado se mantiene.",
+      "last": "La copia de Boardsesh ({{size}}) se elimina para siempre. No hemos encontrado el vídeo en tus fotos, así que puede ser la única que queda."
+    },
+    "removeBody_one": "Se elimina para siempre {{count}} vídeo ({{size}}) de este teléfono. Boardsesh no tiene otra copia. Lo que hayas publicado se mantiene.",
+    "removeBody_other": "Se eliminan para siempre {{count}} vídeos ({{size}}) de este teléfono. Boardsesh no tiene otras copias. Lo que hayas publicado se mantiene.",
     "removeLast_one": "Se elimina para siempre {{count}} copia de Boardsesh ({{size}}). No hemos encontrado su vídeo en tus fotos, así que puede ser la única que queda.",
     "removeLast_other": "Se eliminan para siempre {{count}} copias de Boardsesh ({{size}}). No hemos encontrado sus vídeos en tus fotos, así que pueden ser las únicas que quedan.",
     "removeFailed": "No se pudieron eliminar más vídeos. Comprueba cuáles están solo en este dispositivo.",

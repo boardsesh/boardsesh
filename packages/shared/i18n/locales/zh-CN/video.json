@@ -750,7 +750,8 @@
     "end": "已经是最后一个了",
     "noneNext": "你的攀爬记录接下来的部分没有视频",
     "keepLooking": "继续查找",
-    "notHere": "这个视频不在这部手机上。"
+    "notHere": "这个视频不在这部手机上。",
+    "away": "这个视频在你的个人存储中。请在“设置 › 视频”中重新连接后观看。"
   },
   "archiveCompare": {
     "beta": "与 Beta 对比",
@@ -762,9 +763,16 @@
     "provider": "个人存储",
     "local": "设备备份不包含私密视频。卸载前请先导出。",
     "localLinked": "关联的视频会留在你的相册中。设备备份不包含其他视频，卸载前请先导出。",
-    "keepAll": "全部保留",
-    "remove": "从视频库删除",
-    "removeBody": "从本机永久删除 {{number}} 个视频（{{size}}）？在 Boardsesh 中拍摄的视频没有其他副本。「照片」、已同步和已发布的视频不受影响。",
+    "remove": "移除",
+    "removeTitle_one": "移除这个视频？",
+    "removeTitle_other": "移除 {{count}} 个视频？",
+    "removeOne": {
+      "stays": "视频会留在你的相册中，只是从 Boardsesh 移除。",
+      "gone": "这是 Boardsesh 中仅有的一份（{{size}}）。移除后将永久删除，无法恢复。已发布的内容不受影响。",
+      "last": "将永久删除 Boardsesh 中的副本（{{size}}）。我们在你的相册中找不到原视频，这可能是仅存的一份。"
+    },
+    "removeBody_one": "将从本机永久删除 {{count}} 个视频（{{size}}）。Boardsesh 中没有其他副本。已发布的内容不受影响。",
+    "removeBody_other": "将从本机永久删除 {{count}} 个视频（{{size}}）。Boardsesh 中没有其他副本。已发布的内容不受影响。",
     "removeLast_one": "将永久删除 Boardsesh 中的 {{count}} 个副本（{{size}}）。我们在你的相册中找不到原视频，这可能是仅存的一份。",
     "removeLast_other": "将永久删除 Boardsesh 中的 {{count}} 个副本（{{size}}）。我们在你的相册中找不到原视频，这些可能是仅存的副本。",
     "removeFailed": "无法继续删除。请检查哪些视频仅存于本机。",

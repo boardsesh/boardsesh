@@ -750,7 +750,8 @@
     "end": "C’était la dernière",
     "noneNext": "Aucune vidéo dans la suite de ton carnet",
     "keepLooking": "Continuer à chercher",
-    "notHere": "Cette vidéo n’est pas sur ce téléphone."
+    "notHere": "Cette vidéo n’est pas sur ce téléphone.",
+    "away": "Cette vidéo est dans ton espace personnel. Reconnecte-le dans Paramètres › Vidéos pour la regarder."
   },
   "archiveCompare": {
     "beta": "Comparer avec une beta",
@@ -762,9 +763,16 @@
     "provider": "Espace personnel",
     "local": "La sauvegarde de l’appareil exclut les vidéos privées. Exporte-les avant de désinstaller l’appli.",
     "localLinked": "Les vidéos liées restent dans tes photos. La sauvegarde de l’appareil exclut les autres. Exporte-les avant de désinstaller l’appli.",
-    "keepAll": "Tout garder",
-    "remove": "Supprimer de la bibliothèque",
-    "removeBody": "Supprimer définitivement {{number}} vidéos ({{size}}) de ce téléphone ? Celles filmées dans Boardsesh n’existent nulle part ailleurs. Photos, les vidéos synchronisées et les publications restent intactes.",
+    "remove": "Retirer",
+    "removeTitle_one": "Retirer cette vidéo ?",
+    "removeTitle_other": "Retirer {{count}} vidéos ?",
+    "removeOne": {
+      "stays": "Elle reste dans tes photos et quitte seulement Boardsesh.",
+      "gone": "C’est la seule copie que Boardsesh possède ({{size}}). Si tu la retires, elle est perdue pour de bon. Tes publications restent en ligne.",
+      "last": "La copie dans Boardsesh ({{size}}) est supprimée définitivement. La vidéo est introuvable dans tes photos : c’est peut-être la seule qui reste."
+    },
+    "removeBody_one": "{{count}} vidéo ({{size}}) est supprimée définitivement de ce téléphone. Boardsesh n’en a pas d’autre copie. Tes publications restent en ligne.",
+    "removeBody_other": "{{count}} vidéos ({{size}}) sont supprimées définitivement de ce téléphone. Boardsesh n’en a pas d’autre copie. Tes publications restent en ligne.",
     "removeLast_one": "{{count}} copie dans Boardsesh ({{size}}) est supprimée définitivement. Sa vidéo est introuvable dans tes photos : c’est peut-être la seule qui reste.",
     "removeLast_other": "{{count}} copies dans Boardsesh ({{size}}) sont supprimées définitivement. Leurs vidéos sont introuvables dans tes photos : ce sont peut-être les seules qui restent.",
     "removeFailed": "Aucune autre vidéo supprimée. Vérifie celles qui sont uniquement sur cet appareil.",

@@ -117,6 +117,10 @@ With [a local archive](attempt-archive.md) available and Compare tries enabled, 
 to compare them, or select one and tap **Compare with beta**. Choose a climber’s posted video from
 the cards. Only their MP4 downloads. The seven-day offer has no bearing on this entry point.
 
+**Compare** in the ⋯ of [a private attempt in the player](video-swiping.md#private-attempts) does the same for the
+video in front. `CompareWithSheet.tsx` has their other videos of that climb and the beta cards, and both ways in use
+`use-compare-selected.tsx`.
+
 A borrowed side stores the account-scoped attempt ID and trim start with the length of that cut.
 Playback resolves the ID with the current archive and downloads a cloud-only file on demand.
 The clock and Line up count from the start of the cut. An earlier alignment still opens on its

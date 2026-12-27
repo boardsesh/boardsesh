@@ -5,12 +5,11 @@ import type { PrivacyAudience } from '@boardsesh/graphql/operations/privacy';
 import { STORY_BOARDS } from '../fixtures/boards';
 import { CREW_BOARD, FLAT_STILL, HOME_WALL, NAMED_BOARD } from '../fixtures/videos';
 import type { StoryRenderControls } from './types';
+import { useSceneAttempt, type SceneAttempt } from './use-scene-attempt';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { posterOf } from '../../lib/climb-videos/poster';
-import type { Trouble } from '../../lib/attempts/cant-play';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import { RAIL_BUTTONS, type RailLayout } from '../../lib/video-rail';
-import { useTroubleWords } from '../../components/attempts/use-trouble-words';
 import { audienceWord } from '../../components/climb-videos/audience-word';
 import VideoBoardSheet from '../../components/climb-videos/VideoBoardSheet';
 import { FollowClimberButtonView } from '../../components/play-drawer/climbers/FollowClimberButtonView';
@@ -32,7 +31,6 @@ import {
   climbLaterLine,
   type ClimbLaterNews,
 } from '../../components/video-player/climb-later-button';
-import { useAttemptMenu } from '../../components/video-player/use-attempt-menu';
 import type { UnderFinger } from '../../components/video-player/use-study';
 import { useIdlePlayback } from '../../components/video-player/use-idle-playback';
 import { useOwnWords } from '../../components/video-player/use-own-words';
@@ -73,9 +71,6 @@ const FINGERS: Partial<Record<VideoMoment, UnderFinger>> = {
   holding: { does: 'hold', rate: 1, ran: true },
 };
 const NOT_SAVED: SceneLater = {};
-
-/** `trouble`: why it doesn't play, which goes with the moment `error`. */
-export type SceneAttempt = { isSend?: boolean; trouble?: Trouble };
 
 export type VideoPageSceneProps = StoryRenderControls & {
   video: ShownVideo;
@@ -187,16 +182,7 @@ export function VideoPageScene({
     takeOffWall: null,
     remove: { label: common('actions.delete'), run: noop },
   });
-  const isStuck = attempt?.trouble !== undefined;
-  const attemptMenu = useAttemptMenu({
-    edit: isStuck ? null : noop,
-    isSend: attempt?.isSend === true,
-    mark: noop,
-    shareToInstagram: noop,
-    seeAttempts: noop,
-    remove: noop,
-  });
-  const trouble = useTroubleWords(attempt?.trouble ?? null);
+  const scene = useSceneAttempt(attempt);
   const where = useVideoPlace(video, video);
   const own = useOwnWords(video, {
     follow: noop,
@@ -244,7 +230,6 @@ export function VideoPageScene({
     />
   ) : null;
   if (attempt) {
-    const { message, action } = trouble;
     return (
       <>
         <FeedPage
@@ -252,7 +237,7 @@ export function VideoPageScene({
           size={video.size}
           still={hasFootage ? null : STILL}
           backdrop={STILL}
-          notice={isStuck ? { words: message, action: action ?? undefined, tryAgain: noop, isReadOut: true } : null}
+          notice={scene.notice}
           onClose={noop}
           sound={sound}
           like={null}
@@ -260,7 +245,7 @@ export function VideoPageScene({
           finger={finger}
           hasControls
           isActive
-          menu={attemptMenu}
+          menu={scene.menu}
           names={
             <VideoNames
               name={t('compare.you')}
@@ -269,10 +254,10 @@ export function VideoPageScene({
               climbLine={line}
               onOpenClimb={noop}
               place={t('attemptPage.onlyYou')}
-              action={attempt.isSend ? { title: t('post.post'), onPress: noop } : null}
+              action={scene.canPost ? { title: t('post.post'), onPress: noop } : null}
             />
           }
-          rail={<AttemptRail onEdit={isStuck ? null : noop} climb={climbPicture} />}
+          rail={<AttemptRail onEdit={scene.isStuck ? null : noop} isTaken={false} climb={climbPicture} />}
         >
           {hasFootage ? <View style={[styles.footage, { backgroundColor: footage }]} /> : null}
         </FeedPage>

@@ -11,13 +11,15 @@ import type { StageNotice } from './WatchStage';
 
 /**
  * What the stage of an attempt says while it doesn't play. For a video in their photos that is what Your videos
- * says, with the same way back to it. `sending`: its way out of iCloud for the Post screen.
+ * says, with the same way back to it. `sending`: its way out of iCloud for the Post screen. `isAway`: it is only in a
+ * storage that is not connected.
  */
 export function useAttemptNotice(
   archive: Archive,
   attempt: Pick<Attempt, 'id' | 'link' | 'isKept'>,
   { told, again }: Pick<AttemptSource, 'again'> & { told: FileTold },
   sending: CloudProgress | null,
+  isAway = false,
 ): StageNotice {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
@@ -49,6 +51,10 @@ export function useAttemptNotice(
     return 'loading';
   }
   if (!isLinked) {
+    if (isAway) {
+      // Trying again gets nowhere before they connect that storage.
+      return { words: t('attemptPage.away') };
+    }
     return code === 'cloud'
       ? { words: t('attemptPage.notHere'), tryAgain: () => again(true), action: t('linked.fetch') }
       : { words: t('attempts.unavailable'), tryAgain: () => again(true) };

@@ -9,7 +9,7 @@ import { app, resetApp } from './fake-app';
 
 vi.mock('react-native', async () => ({
   ...(await import('../../video-post/__tests__/fake-native')).reactNative,
-  FlatList: (await import('./fake-list')).PageList,
+  FlatList: (await import('./fake-list')).List,
 }));
 vi.mock(
   'react-native-reanimated',

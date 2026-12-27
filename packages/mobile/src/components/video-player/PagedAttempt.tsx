@@ -17,14 +17,13 @@ import { useTell } from '../../hooks/use-tell';
 import { announceQueued } from '../../lib/announce-queued';
 import { savedCrop } from '../../lib/attempts/clip-edit';
 import { sameLinkedSource } from '../../lib/attempts/link-version';
-import type { Attempt } from '../../lib/attempts/types';
+import { isWithinReach, readProject, type Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import { useRailLayout } from '../../lib/video-rail';
 import { usePartyProfile } from '../../providers/party-profile-provider';
+import { openAttempts } from '../attempts/open-attempts';
 import { useAttemptPicture } from '../attempts/use-attempt-picture';
-import { useOneAtATime } from '../attempts/use-one-at-a-time';
-import { useRemoval } from '../attempts/use-removal';
 import { useIsPosted } from '../climb-videos/use-post-fates';
 import { usePlayerDismissAndWait } from '../create-climb/use-player-dismiss-and-wait';
 import { climbLine } from '../video-compare/climb-line';
@@ -39,6 +38,7 @@ import { openVideo } from './open-video';
 import { useHasBeenInFront } from './player-visit';
 import { RailClimb } from './RailClimb';
 import type { AttemptTurn } from './VideoPager';
+import { useAttemptActions } from './use-attempt-actions';
 import { useAttemptMenu } from './use-attempt-menu';
 import { useAttemptNotice } from './use-attempt-notice';
 import { useAttemptNow, useAttemptSource } from './use-attempt-source';
@@ -121,15 +121,6 @@ export const PagedAttempt = memo(function PagedAttempt({
   );
   const openPosted = useCallback((video: ShownVideo) => void leave(() => openVideo({ video })), [leave]);
   const post = useReviewSend(archive, attempt, openPosted);
-  const { run, begin, busy: isRemoving, problem, setProblem } = useOneAtATime(archive);
-  const askRemoval = useRemoval(archive, run, begin);
-  // The app's own messages are under this page on iOS.
-  useEffect(() => {
-    if (problem) {
-      void tell(problem);
-      setProblem(undefined);
-    }
-  }, [problem, tell, setProblem]);
   const instagram = useShareClip(archive, attempt);
   useTellRefusal(post.error, tell);
   useTellRefusal(instagram.refusal, tell);
@@ -146,10 +137,26 @@ export const PagedAttempt = memo(function PagedAttempt({
   const [isEditing, setEditing] = useState(false);
   // From their yes on there is no file to go back to, also while this page is still closing.
   const [isRemoved, setRemoved] = useState(false);
-  const isWorking = post.busy || instagram.isBusy || isRemoving || isRemoved;
+  const onRemoved = useCallback(() => {
+    setRemoved(true);
+    if (isHere.current) {
+      onClose();
+    }
+  }, [onClose]);
+  const { share } = instagram;
+  const actions = useAttemptActions(archive, attempt, {
+    isActive,
+    isAlone,
+    isPosted,
+    share,
+    mark,
+    tell,
+    onRemoved,
+  });
+  const isWorking = post.busy || instagram.isBusy || actions.isWorking || isRemoved;
   const isFocused = useIsFocused();
   // A screen that comes over the editor, such as one from a notification, must not cost them what they did there.
-  const isUnderSomething = (!isFocused && !isEditing) || post.isAskingRules || isWorking;
+  const isUnderSomething = (!isFocused && !isEditing) || post.isAskingRules || actions.isOpen || isWorking;
   const isCovered = isUnderSomething || isEditing;
   const mayPlay = limits !== null;
   const source = useAttemptSource(archive, attempt, {
@@ -165,7 +172,9 @@ export const PagedAttempt = memo(function PagedAttempt({
       setEditing(false);
     }
   }, [mayPlay, isStuck, onNews]);
-  const isBusy = isActive && (isWorking || isEditing);
+  // One thing at a time. What they tap meanwhile would open under it, or be about the video as it was before.
+  const isTaken = isWorking || isEditing || actions.isOpen || post.isAskingRules;
+  const isBusy = isActive && isTaken;
   useEffect(() => {
     if (isBusy) {
       onBusy(true);
@@ -177,10 +186,10 @@ export const PagedAttempt = memo(function PagedAttempt({
     if (isCovered && isActive && hasBeenInFront) {
       // Back from there, it stands where they left it. Whoever keeps it after all just watches on.
       const { opening, runs } = place.current();
-      place.current = () => ({ opening, runs: isRemoving && runs });
+      place.current = () => ({ opening, runs: actions.isWorking && runs });
       onNews('lost');
     }
-  }, [isCovered, isActive, hasBeenInFront, isRemoving, place, onNews]);
+  }, [isCovered, isActive, hasBeenInFront, actions.isWorking, place, onNews]);
   // The editor has a player of its own. It gets one once this page and the next have let go of theirs.
   const editor = useOneAfterAnother(isEditing && told.kind === 'open' ? 'editor' : null, isAlone);
 
@@ -197,29 +206,35 @@ export const PagedAttempt = memo(function PagedAttempt({
   // Only the list knows whether the climb's own drawer opened it, and it says so itself.
   const openClimb = useOpenClimb({ known, isFromClimb: false, look: NO_LOOK, dismiss });
 
-  const edit = useCallback(() => setEditing(true), []);
-  const canRemove = (attempt.local || attempt.link !== undefined) && !attempt.cloud && !attempt.transferPending;
-  const seeAll = useCallback(() => (seeAttempts ? void leave(seeAttempts) : onClose()), [seeAttempts, leave, onClose]);
-  const remove = useCallback(
-    () =>
-      askRemoval({
-        selected: [attempt],
-        done: () => {
-          setRemoved(true);
-          if (isHere.current) {
-            onClose();
-          }
-        },
-      }),
-    [askRemoval, attempt, onClose],
-  );
+  const taken = useRef(false);
+  taken.current = isTaken;
+  const edit = useCallback(() => {
+    if (!taken.current) {
+      setEditing(true);
+    }
+  }, []);
+  // The trim, Post and Instagram all start with the video. Until this phone can get it, none of them would go anywhere.
+  const canOpen = isWithinReach(attempt, archive.sync?.enabled === true);
+  const startEdit = canOpen && !isStuck ? edit : null;
+  const { climbUuid: climbedAs, boardName: boardAs, tickUuid: loggedAs } = listed;
+  const seeAll = useCallback(() => {
+    if (!seeAttempts) {
+      // Your videos is under the player, with whatever changed here.
+      onClose();
+    } else if (attempt.climbUuid !== climbedAs || attempt.boardName !== boardAs || attempt.tickUuid !== loggedAs) {
+      // Their logbook only knows where the video was.
+      void leave(() => openAttempts(readProject(attempt), archive.owner));
+    } else {
+      void leave(seeAttempts);
+    }
+  }, [seeAttempts, attempt, climbedAs, boardAs, loggedAs, archive, leave, onClose]);
   const menu = useAttemptMenu({
-    edit: isStuck ? null : edit,
-    isSend: attempt.outcome === 'send',
-    mark,
-    shareToInstagram: instagram.share,
+    edit: startEdit,
+    compare: actions.compare,
     seeAttempts: seeAll,
-    remove: canRemove ? remove : null,
+    offered: actions.offered,
+    work: actions.work,
+    isTaken,
   });
 
   const label = [t('card.yours'), isPosted ? t('attempts.shared') : t('attemptPage.notPosted')].join(', ');
@@ -240,8 +255,11 @@ export const PagedAttempt = memo(function PagedAttempt({
     }),
     [next, hasPrevious, onTurn],
   );
-  const notice = useAttemptNotice(archive, attempt, source, post.cloud);
+  const notice = useAttemptNotice(archive, attempt, source, post.cloud ?? actions.copying, attempt.cloud && !canOpen);
 
+  if (actions.page) {
+    return actions.page;
+  }
   if (editor !== null && told.kind === 'open') {
     return (
       <AttemptEditor
@@ -269,6 +287,7 @@ export const PagedAttempt = memo(function PagedAttempt({
   }
   const size = crop ? DRAWN_FRAME : { width, height };
   const isWaiting = isWorking || isEditing;
+  const review = canOpen && !isPosted ? post.review : null;
   const parts: PageParts = {
     label,
     size,
@@ -287,12 +306,13 @@ export const PagedAttempt = memo(function PagedAttempt({
         climbLine={line}
         onOpenClimb={openClimb}
         place={isPosted ? null : t('attemptPage.onlyYou')}
-        action={post.review && !isPosted ? { title: t('post.post'), onPress: post.review } : null}
+        action={review ? { title: t('post.post'), onPress: () => !taken.current && review() } : null}
       />
     ),
     rail: (
       <AttemptRail
-        onEdit={isStuck ? null : edit}
+        onEdit={startEdit}
+        isTaken={isTaken}
         climb={known && openClimb && railLayout.visible.climb ? <RailClimb {...known} onPress={openClimb} /> : null}
       />
     ),
@@ -308,7 +328,7 @@ export const PagedAttempt = memo(function PagedAttempt({
         limits={limits}
         onNews={onNews}
         turns={turns}
-        notice={mayPlay && (isWaiting || !isCovered) ? notice : null}
+        notice={mayPlay ? (actions.notice ?? (isWaiting || !isCovered ? notice : null)) : null}
         seconds={(endMs - startMs) / 1000}
         place={place}
         look={NO_LOOK}
@@ -316,6 +336,7 @@ export const PagedAttempt = memo(function PagedAttempt({
       />
       <AttemptPill size={size} isPosted={isPosted} />
       {post.sheet}
+      {actions.sheets}
     </>
   );
 });

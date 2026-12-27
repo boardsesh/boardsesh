@@ -6,6 +6,7 @@ import type { GetVideo } from '../climb-videos/use-get-video';
 import type { InstagramSource } from '../video-editor/instagram-source';
 import type { VideoPostTarget } from '../video-post/video-post-target';
 import { hasSound } from './use-watch-source';
+import { useOneAfterAnother } from './VideoPage';
 
 const InstagramScreen = lazy(() => import('../video-editor/InstagramScreen'));
 
@@ -15,6 +16,8 @@ type OnInstagram = {
   original: InstagramSource | null;
   generation: number;
   get: GetVideo['get'];
+  /** No other page has a player. */
+  isAlone: boolean;
 };
 
 const nothing = () => {};
@@ -23,7 +26,7 @@ const nothing = () => {};
  * One of the climber's own videos on its way to Instagram: the file they picked for as long as it is there, then the
  * copy on this phone, and else a download that goes when this does.
  */
-export function useVideoOnInstagram(video: ShownVideo, { target, original, generation, get }: OnInstagram) {
+export function useVideoOnInstagram(video: ShownVideo, { target, original, generation, get, isAlone }: OnInstagram) {
   const { id, stage, post, seconds, size } = video;
   const isLive = stage.kind === 'live';
   const [source, setSource] = useState<InstagramSource | null>(null);
@@ -62,10 +65,14 @@ export function useVideoOnInstagram(video: ShownVideo, { target, original, gener
   const markOpened = useCallback(() => {
     setOpened(true);
   }, []);
-  const page: ReactNode = source ? (
-    <Suspense fallback={null}>
-      <InstagramScreen source={source} generation={generation} onOpened={markOpened} onClose={close} />
-    </Suspense>
-  ) : null;
-  return { share, page, hasOpened };
+  // It has a player of its own, and gets it once this page and the next have let go of theirs.
+  const mayOpen = useOneAfterAnother(source && 'instagram', isAlone) !== null;
+  const page: ReactNode =
+    source && mayOpen ? (
+      <Suspense fallback={null}>
+        <InstagramScreen source={source} generation={generation} onOpened={markOpened} onClose={close} />
+      </Suspense>
+    ) : null;
+  /** `isSharing` comes before the page: whatever plays has to stop first. */
+  return { share, page, isSharing: source !== null, hasOpened };
 }

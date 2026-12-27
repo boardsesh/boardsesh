@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+const asked = vi.hoisted(() =>
+  vi.fn<(question: { title: string; message: string }) => Promise<boolean>>(async () => false),
+);
 // The stories draw the real cards and the real player with no account, no queue and no server.
 vi.mock('react-native', async () => {
   const { reactNative } = await import('../../video-post/__tests__/fake-native');
   const Image = { getSize: (_uri: string, found: () => void) => found() };
-  const { PageList: FlatList } = await import('./fake-list');
+  const { List: FlatList } = await import('./fake-list');
   return { ...reactNative, Image, FlatList };
 });
 vi.mock('react-native-reanimated', async () => ({
@@ -43,6 +46,7 @@ vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: { error: 'red' } }),
   AlwaysDark: ({ children }: { children: ReactNode }) => children,
 }));
+vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => asked }));
 vi.mock('../../climb-videos/use-own-still', () => ({ useOwnStill: () => null }));
 vi.mock('../../play-drawer/BetaVideoCard', () => ({ BetaVideoCard: () => null }));
 vi.mock('../../you/ProfileBetaShelfView', () => ({
@@ -195,6 +199,8 @@ describe('the stories of the player', () => {
     ['rail-one-hidden', 'Blochaus13Comments'],
     ['attempt', 'Only you can see this'],
     ['attempt-send', 'Post'],
+    ['attempt-linked', 'Keep a copy in Boardsesh'],
+    ['attempt-away', 'This video is in your personal storage.'],
     ['attempt-in-cloud', 'Get it now'],
     ['attempt-gone', 'Pick it again'],
     ['rail-all-hidden', 'CloseTurn sound onRemove like, 13 likesCommentsCompareSave to Climb laterMaximiliana'],
@@ -221,11 +227,28 @@ describe('the stories of the player', () => {
   it('show a private attempt without anything that needs other people', () => {
     const attempt = read('video-screen--attempt');
     expect(attempt).toContain('Not posted');
-    expect(
-      ['Like', 'Comments', 'Compare', 'Follow', 'Share link', 'Post '].filter((each) => attempt.includes(each)),
-    ).toEqual([]);
+    expect(['Like', 'Comments', 'Follow', 'Share link', 'Post '].filter((each) => attempt.includes(each))).toEqual([]);
     cleanup();
     expect(read('video-screen--attempt-gone')).not.toContain('Trim and crop');
+    cleanup();
+    const away = read('video-screen--attempt-away');
+    expect(
+      ['Trim and crop', 'Post', 'Instagram', 'Compare', 'Export', 'Get it now', 'Try again'].filter((each) =>
+        away.includes(each),
+      ),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ['attempt', /only copy.*gone for good/],
+    ['attempt-linked', /^It stays in your photos/],
+  ])('ask before %s is removed, and say what goes', (key, message) => {
+    asked.mockClear();
+    read(`video-screen--${key}`);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(asked.mock.calls).toEqual([
+      [expect.objectContaining({ title: 'Remove this video?', message: expect.stringMatching(message) })],
+    ]);
   });
 
   it('show Trim and crop on every private attempt that plays, and Post only on a send', () => {

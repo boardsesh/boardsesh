@@ -99,10 +99,37 @@ Changing it is one more tap: **Trim and crop**.
 - **An edit is never lost, and never lands on another video.** Another screen on top, such as one from a notification,
   leaves the editor as it was, with the video still. When they changed the video in their photos after it was opened
   here, **Done** says so and saves nothing. Going back opens the video as it is now.
-- **⋯** has Trim and crop, **Mark as send** or **Mark as attempt**, **Share to Instagram**, **All your videos** and Delete, with
-  the same question as in Your videos. The video plays on while they mark it. **Share to Instagram** is there for
-  attempts and sends, also for who can't post, and not in a build that can't draw on a video. A posted video has no Trim and crop.
-  When the log also has an attempt that is [on no page](#your-own-logs), its ⋯ has **All your videos** too.
+- **⋯** has what Your videos can do with one video, with the same words and the same questions. Both ask
+  `selectionActions` what is offered, so a row is only there when this phone can do it with this video:
+  - **Trim and crop**, **Compare**, **Share to Instagram** and **All your videos**. **Share to Instagram** is there for
+    attempts and sends, also for who can't post, and not in a build that can't draw on a video.
+  - **Change log**, **Change climb** and **Mark as send** or **Mark as attempt**. The video plays on while they mark it.
+    One that is posted stays on its climb, so it has no **Change climb**.
+  - Where it is kept: **Keep a copy in Boardsesh**, **Update the copy** or **Remove the copy** for a video in their
+    photos, **Free device space** or **Delete provider copy** with personal storage connected, and **Export original**
+    when Boardsesh has a file of it, here or in that storage.
+  - **Remove**. The question says what is left. A video that links to their photos stays there, one that only Boardsesh
+    has is gone for good. A video that is in their personal storage doesn't have **Remove** here either.
+
+  A posted video has no Trim and crop. When the log also has an attempt that is [on no page](#your-own-logs), its ⋯
+  has **All your videos** too.
+- **What needs the video itself** is only there while the phone can get it: on this phone, in their photos or in
+  connected personal storage. For one that is only in storage they disconnected, Trim and crop, Post, Compare, Share
+  to Instagram and Export original are gone, here and in Your videos. The page says where to connect that storage. It
+  has no **Get it now**, because that would get nowhere.
+- **Compare** asks what to put next to it: another one of their videos of that climb, or beta that somebody posted.
+  Only the tap asks the server for beta, and it hears which climb and nothing about the private video. The row is there
+  for whoever can watch posted videos, and for others once they have a second video of the climb.
+- **Change log and Change climb** are about the video that was in front, and the pages stay where they are: it keeps its
+  page with the new climb on it, also when that climb isn't what the list was opened for. From a logbook or a climb, **All
+  your videos** then opens Your videos for the climb it is on now. Opened from Your videos, the player only closes, and
+  they are back in the list they came from.
+- **One thing at a time.** While one of these is up or being done, or Post or Share to Instagram is getting the video,
+  the pages don't move, Post and Trim and crop do nothing and the rest of ⋯ is off, except **All your videos**. That
+  includes the moment after **New log**: the log sheet waits up to two seconds for the climb, and the page shows that it
+  is loading until the sheet is up. A copy out of iCloud says how far it is, with **Cancel**. A sheet says itself what went wrong.
+  After it is gone, or without one, it is a question with only an OK, because the app's own messages are under the
+  player.
 - **Post and Share to Instagram** open the same screens as from Your videos. When one of them can't open the video, every
   tap says why, also in the same words as the last one.
 - **The file is open for as long as the page has a turn** (`use-attempt-source.ts`). It is let go of once: after a
@@ -110,10 +137,9 @@ Changing it is one more tap: **Trim and crop**.
   another app is let go of at once, and a download they asked for finishes first. While they edit it stays open.
 - **Nothing downloads by itself.** The page before its turn opens only what is on this phone, and asks nothing. One that
   is in iCloud or in their personal storage waits, and says so once it is in front, with **Get it now**. On mobile
-  data that asks first. A video that can't be found says why on the page, with the same way back to it as in My
-  attempts.
+  data that asks first. A video that can't be found says why on the page, with the same way back to it as in Your
+  videos.
 - **The sound** is the one all pages share. The library doesn't say which attempts have any, so the button is always there.
-- No Compare from here: it needs a second video, and Your videos is where they pick two.
 
 ## Sorting an import
 
@@ -151,7 +177,9 @@ of their own around `PagerList`:
 - **Two players at most**: the page in front, and first the one before it, then the next one
   ([The next video](#the-next-video-loads-before-the-swipe)). `turns.ts` decides, and the place to change it is there.
   A page lets go of its player for new links and in the background, and `VideoPage.tsx` only makes another one a step
-  later. So there are never three, not even for a moment.
+  later. So there are never three, not even for a moment. The same goes for everything that shows a video in place of
+  the page or over it: the editor, the Instagram screen, and the pictures of Compare and of **Change climb**. They wait
+  until the pages have let go of theirs (`useOneAfterAnother`).
 - The cover shows until the first frame.
 - **A new video starts at 1×.** Back on one they have seen, it goes on from the same second, at the same speed, and
   stays paused if it was. The places are kept until the player closes.
@@ -478,7 +506,8 @@ In `packages/mobile/src/components/video-player/`:
 | What is in that list | `components/climb-videos/`: `logbook-video-list.ts`, `climb-video-list.ts`, `use-play-logbook.ts`, `use-play-climb-logs.ts` |
 | A private attempt, its file, its buttons and its lock | `PagedAttempt.tsx`, `use-attempt-source.ts`, `use-attempt-notice.ts`, `AttemptRail.tsx`, `AttemptPill.tsx` |
 | Its trim and crop | `AttemptEditor.tsx`, around `components/video-post/TrimAndCrop.tsx`, and `lib/attempts/clip-edit.ts` for what is saved |
-| What its ⋯ does | `use-attempt-menu.ts`, `use-mark-attempt.ts`, `components/video-post/use-share-clip.ts` |
+| What its ⋯ does | `use-attempt-menu.ts`, `use-attempt-actions.tsx`, `use-mark-attempt.ts`, `components/video-post/use-share-clip.ts` |
+| What it shares with Your videos | `components/your-videos/`: `selection-actions.ts`, `selection-menu.ts`, `use-selection-menu.ts`, `use-compare-selected.tsx`, and `components/attempts/`: `use-attempt-log.tsx`, `use-copies.ts`, `use-removal.ts`. `use-move-attempts.tsx` is the player's own |
 | A video of an import, and its file | `components/your-videos/`: `SortingPlayer.tsx`, `SortingPage.tsx`, `ClipPage.tsx`, `ImportNews.tsx`, `use-sorting-source.ts` |
 | Where everything on a page goes | `page-layout.ts` |
 | The line, and the time over and under it | `PageScrubber.tsx` |

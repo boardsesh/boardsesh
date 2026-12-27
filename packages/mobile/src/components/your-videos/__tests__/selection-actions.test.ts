@@ -97,6 +97,20 @@ describe('what can be done with what is selected', () => {
     expect(selectionActions([{ ...both, local: false }], all)).not.toContain('removeRemote');
   });
 
+  it('offers nothing that starts with the video when it is only in storage that is not connected', () => {
+    const away = send('a', { cloud: true, local: false });
+    const needsVideo = ['compareBeta', 'shareInstagram', 'exportOriginal'];
+    const offered = (isSyncing: boolean) =>
+      selectionActions([away], { ...all, isSyncing }).filter((action) => needsVideo.includes(action));
+    expect([offered(false), offered(true)]).toEqual([[], needsVideo]);
+    const two = [away, send('b')];
+    expect(selectionActions(two, { ...all, isSyncing: false })).not.toContain('compareTries');
+    expect(selectionActions(two, all)).toContain('compareTries');
+    // One in their photos is there, and one that was lost from them is not.
+    expect(selectionActions([send('c', { ...linked, local: false })], all)).toContain('shareInstagram');
+    expect(selectionActions([send('d', { link: 'gone', local: false })], all)).not.toContain('shareInstagram');
+  });
+
   it('deletes only what no other phone shares', () => {
     expect(selectionActions([send('a'), send('b', { cloud: true })], all)).not.toContain('remove');
     expect(selectionActions([send('a', { transferPending: true })], all)).not.toContain('remove');

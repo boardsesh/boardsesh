@@ -78,7 +78,7 @@ describe('the page of an attempt', () => {
     await openPlayer([has('one', { outcome: 'send' })]);
     await starts('one');
     const all = buttons(0).join(' | ');
-    for (const word of ['Like', 'Comments', 'Share link', 'Follow', 'Climb later', 'Compare', 'Report', 'Save to']) {
+    for (const word of ['Like', 'Comments', 'Share link', 'Follow', 'Climb later', 'Report', 'Save to']) {
       expect(all).not.toContain(word);
     }
     expect(all).toContain('Trim and crop');
@@ -148,20 +148,20 @@ describe('the page of an attempt', () => {
     const opened: string[] = [];
     await openPlayer([has('one')], { seeAttempts: () => opened.push('my attempts') });
     await starts('one');
-    const inMenu = ['Trim and crop', 'Mark as send', 'Share to Instagram', 'All your videos', 'Delete from library'];
-    // Edit is on the rail as well.
+    const inMenu = ['Trim and crop', 'Compare', 'Share to Instagram', 'All your videos', 'Change log', 'Remove'];
+    // It is on the rail as well.
     expect(buttons(0).filter((name) => inMenu.includes(name ?? ''))).toEqual([...inMenu, 'Trim and crop']);
     press('All your videos');
     await settled();
     expect(opened).toEqual(['my attempts']);
 
     library.plan.mockResolvedValue([{ id: 'one', bytes: 1, isElsewhere: false, isLastCopy: true }]);
-    press('Delete from library');
+    press('Remove');
     await settled();
-    expect(app.asked).toHaveLength(1);
+    expect(app.asked).toMatchObject([{ title: 'Remove this video?', confirmLabel: 'Remove', cancelLabel: 'Cancel' }]);
     expect([library.remove.mock.calls.length, closed.mock.calls.length]).toEqual([0, 0]);
     app.answers = [true];
-    press('Delete from library');
+    press('Remove');
     await settled();
     expect([library.remove.mock.calls.length, closed.mock.calls.length]).toEqual([1, 1]);
   });
@@ -173,7 +173,7 @@ describe('the page of an attempt', () => {
     app.answers = [true];
     const atRemoval: unknown[] = [];
     library.remove.mockImplementation(async () => void atRemoval.push(releases('one'), files()));
-    press('Delete from library');
+    press('Remove');
     await settled();
     expect(atRemoval).toEqual([[1], []]);
     // The page is still there while it closes.
@@ -188,7 +188,7 @@ describe('the page of an attempt', () => {
     reports(fileOf('one'), 7);
     library.plan.mockResolvedValue([{ id: 'one', bytes: 1, isElsewhere: false, isLastCopy: true }]);
     app.answers = [false];
-    press('Delete from library');
+    press('Remove');
     await settled();
     expect([library.remove.mock.calls.length, releases('one')]).toEqual([0, [1, 0]]);
     await starts('one');
@@ -236,7 +236,7 @@ async function deleting() {
   app.answers = [true];
   let finish = () => {};
   library.remove.mockImplementation(() => new Promise<void>((resolve) => void (finish = resolve)));
-  press('Delete from library');
+  press('Remove');
   await settled();
   expect(library.remove).toHaveBeenCalledOnce();
   return { view, finish: () => act(async () => finish()) };

@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { deviceOnly, type Attempt } from '../../lib/attempts/types';
+import { deviceOnly, isWithinReach, type Attempt } from '../../lib/attempts/types';
 
 /** In the order of the menu. A line goes between the groups. */
 const GROUPS = {
@@ -46,11 +46,12 @@ export function selectionActions(clips: readonly Attempt[], facts: SelectionFact
   const isOneClimb = isOneOf(clips.map(climbKey));
   const isOneOutcome = isOneOf(clips.map(({ outcome }) => outcome));
   const isSend = clips[0].outcome === 'send';
+  const canOpen = clips.every((clip) => isWithinReach(clip, isSyncing));
   const hasBoth = isSyncing && !!one?.local && (one.cloud || !!one.transferPending);
   const offered: Record<SelectionAction, boolean> = {
-    compareTries: canCompare && clips.length === 2 && isOneClimb,
-    compareBeta: canCompare && canWatch && one !== null,
-    shareInstagram: canDraw && one !== null,
+    compareTries: canCompare && canOpen && clips.length === 2 && isOneClimb,
+    compareBeta: canCompare && canWatch && canOpen && one !== null,
+    shareInstagram: canDraw && canOpen && one !== null,
     changeLog: isOneClimb,
     // Its public copy is on this climb.
     changeClimb: !clips.some(isPosted),
@@ -59,7 +60,7 @@ export function selectionActions(clips: readonly Attempt[], facts: SelectionFact
     keepCopy: clips.some(needsCopy),
     updateCopy: clips.some(hasOldCopy),
     removeCopy: clips.some(hasCopy),
-    exportOriginal: one !== null && (!one.link || !!one.isKept),
+    exportOriginal: canOpen && one !== null && (!one.link || !!one.isKept),
     evict: hasBoth && !!one?.canEvict,
     removeRemote: hasBoth,
     remove: clips.every(deviceOnly),

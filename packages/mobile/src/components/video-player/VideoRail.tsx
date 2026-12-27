@@ -23,6 +23,8 @@ export type RailButton = {
   spoken?: string;
   /** What it is called in ⋯, where the word below is not enough. */
   menuLabel?: string;
+  /** For as long as something else has to end first. */
+  disabled?: boolean;
   onPress: () => void;
   /** The same from ⋯, where they can't see or hear the button change. Without it ⋯ does `onPress`. */
   onMenuPress?: () => void;
@@ -42,11 +44,24 @@ export type RailPicture = { key: string; picture: ReactNode };
 const inFull = (label: string, count?: number) => (count === undefined ? label : `${label}, ${count}`);
 
 function GlyphButton({ button }: { button: RailButton }) {
-  const { icon, label, count, spoken, hint, onPress, selected, prominent = false, wraps = false, ref } = button;
+  const {
+    icon,
+    label,
+    count,
+    spoken,
+    hint,
+    onPress,
+    selected,
+    disabled,
+    prominent = false,
+    wraps = false,
+    ref,
+  } = button;
   return (
     <PressableSurface
       ref={ref}
       onPress={onPress}
+      disabled={disabled}
       feedback="opacity"
       accessibilityRole="button"
       accessibilityLabel={spoken ?? inFull(label, count)}
@@ -54,7 +69,11 @@ function GlyphButton({ button }: { button: RailButton }) {
       accessibilityState={{ selected }}
       style={[styles.slot, prominent && styles.apart]}
     >
-      <LargeContentViewer title={inFull(label, count)} onActivate={onPress} style={styles.inSlot}>
+      <LargeContentViewer
+        title={inFull(label, count)}
+        onActivate={disabled ? undefined : onPress}
+        style={styles.inSlot}
+      >
         <View
           style={[
             prominent && styles.circle,

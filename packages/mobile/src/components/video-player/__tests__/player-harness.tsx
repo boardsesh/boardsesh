@@ -9,7 +9,7 @@ import { app } from './fake-app';
 
 vi.mock('react-native', async () => ({
   ...(await import('../../video-post/__tests__/fake-native')).reactNative,
-  FlatList: (await import('./fake-list')).PageList,
+  FlatList: (await import('./fake-list')).List,
 }));
 vi.mock('react-native-reanimated', async () => ({
   ...(await import('../../video-compare/__tests__/fake-reanimated')).reanimated,
@@ -108,7 +108,7 @@ vi.mock('../../comments/use-write-comment', () => {
 });
 vi.mock('../../video-comments/CommentsPanel', async () => (await import('./fake-app')).modules.comments);
 vi.mock('../../video-post/use-climb-video-access', () => ({
-  useClimbVideoAccess: () => ({ commentsOpen: app.commentsOpen, canPost: app.canPost, canWatch: true }),
+  useClimbVideoAccess: () => ({ commentsOpen: app.commentsOpen, canPost: app.canPost, canWatch: app.canWatch }),
 }));
 vi.mock('../../video-post/VideoPostHost', async () => (await import('./fake-app')).modules.postHost);
 vi.mock('../../video-post/video-post-target', () => ({
@@ -141,9 +141,12 @@ vi.mock('../../../lib/video-post/kept-videos', () => ({
   keptVideos: { sizeOf: (uri: string) => app.kept.get(uri) ?? null },
 }));
 vi.mock('../../video-post/use-who-watches', () => ({ useWhoWatches: () => app.whoWatches }));
-vi.mock('../../video-editor/InstagramScreen', () => ({
-  default: ({ source, onOpened, onClose }: InstagramScreenProps) => {
+vi.mock('../../video-editor/InstagramScreen', async () => {
+  const { useVideoPlayer } = await import('expo-video');
+  function Screen({ source, onOpened, onClose }: InstagramScreenProps) {
     app.instagram = source;
+    // The real one shows the video too.
+    useVideoPlayer(source.uri, () => {});
     const opens = () => {
       source.onOpened();
       onOpened?.();
@@ -154,8 +157,9 @@ vi.mock('../../video-editor/InstagramScreen', () => ({
         <button onClick={onClose}>Back</button>
       </>
     );
-  },
-}));
+  }
+  return { default: Screen };
+});
 vi.mock('../use-change-board', async () => (await import('./fake-app')).modules.changeBoard);
 vi.mock('../use-change-log', async () => (await import('./fake-app')).modules.changeLog);
 vi.mock('../use-video-trust', async () => (await import('./fake-app')).modules.trust);

@@ -122,4 +122,34 @@ describe('Personal sync consent', () => {
     expect(sync.removeRemote).toHaveBeenCalledWith('one');
     expect(done).toHaveBeenCalledOnce();
   });
+
+  it.each(['somebody else signed in', 'the storage was disconnected', 'it is another storage'])(
+    'deletes no copy when %s before they said yes',
+    async (happens) => {
+      const { sync, archive, current } = phone();
+      sync.enabled = true;
+      const { result } = renderHook(() =>
+        usePersonalCopies({ archive, run: async (work) => work(), done: () => undefined }),
+      );
+      const clip = { id: 'one', cloud: true, local: true } as Attempt;
+      for (const drop of [result.current.evict, result.current.removeRemote]) {
+        confirm.mockImplementationOnce(async () => {
+          if (happens === 'somebody else signed in') {
+            current.mockReturnValue(false);
+          } else if (happens === 'the storage was disconnected') {
+            sync.enabled = false;
+          } else {
+            Object.assign(archive, { sync: { ...sync } });
+          }
+          return true;
+        });
+        await act(async () => drop(clip));
+        current.mockReturnValue(true);
+        sync.enabled = true;
+        Object.assign(archive, { sync });
+      }
+      expect(confirm).toHaveBeenCalledTimes(2);
+      expect([sync.evict.mock.calls, sync.removeRemote.mock.calls]).toEqual([[], []]);
+    },
+  );
 });

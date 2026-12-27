@@ -91,9 +91,11 @@ it('opens without the flash when the archive does not answer', async () => {
 it('waits for the climb, and not for ever', async () => {
   vi.useFakeTimers();
   climb.isLoading = true;
-  open(async () => []);
+  const onShown = vi.fn();
+  const { props, rerender } = open(async () => []);
+  rerender(<LogSend {...props} onShown={onShown} />);
   await act(async () => {});
-  expect(last().visible).toBe(false);
+  expect([last().visible, onShown.mock.calls.length]).toEqual([false, 0]);
   await act(async () => void vi.advanceTimersByTime(2_000));
-  expect(last().visible).toBe(true);
+  expect([last().visible, onShown.mock.calls.length]).toEqual([true, 1]);
 });

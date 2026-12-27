@@ -77,6 +77,8 @@ export type PagedVideoProps = {
   limits: ReadLimits | null;
   /** It comes after the one in front, so it may load before its turn. */
   isNext: boolean;
+  /** No other page has a player. */
+  isAlone: boolean;
   /** What happens to the video, for the pager. Always the same function. */
   onNews: (index: number, news: VideoNews) => void;
   /** They swiped to get here, so a screen reader has not read the page yet. */
@@ -113,6 +115,7 @@ export const PagedVideo = memo(function PagedVideo({
   isActive,
   limits,
   isNext,
+  isAlone,
   onNews: tellPager,
   hasTurned,
   next,
@@ -195,8 +198,14 @@ export const PagedVideo = memo(function PagedVideo({
     };
   }, [climb, wholeClimb, board, t]);
   const justPosted = isFirst ? opened.justPosted : undefined;
-  const instagram = useVideoOnInstagram(video, { target, original: justPosted?.original ?? null, generation, get });
-  const isSharing = instagram.page !== null;
+  const instagram = useVideoOnInstagram(video, {
+    target,
+    original: justPosted?.original ?? null,
+    generation,
+    get,
+    isAlone,
+  });
+  const { isSharing } = instagram;
   const { dismiss, leave, openProfile, openGym, seeAttempts } = useLeaveVideo({
     leaveClimb,
     review,

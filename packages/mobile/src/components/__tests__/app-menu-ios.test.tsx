@@ -43,7 +43,8 @@ vi.mock('@expo/ui/swift-ui', () => ({
   HStack: ({ children, modifiers }: { children: ReactNode; modifiers?: Modifier[] }) =>
     createElement('div', { 'data-label-modifiers': JSON.stringify(modifiers ?? []) }, children),
   VStack: ({ children }: { children: ReactNode }) => createElement('div', { 'data-vstack': true }, children),
-  Text: ({ children }: { children: ReactNode }) => createElement('span', null, children),
+  Text: ({ children, modifiers }: { children: ReactNode; modifiers?: Modifier[] }) =>
+    createElement('span', { 'data-text-modifiers': JSON.stringify(modifiers ?? []) }, children),
   Image: ({ systemName, size, modifiers }: { systemName: string; size?: number; modifiers?: Modifier[] }) =>
     createElement('i', {
       'data-symbol': systemName,
@@ -64,6 +65,7 @@ vi.mock('@expo/ui/swift-ui/modifiers', () => ({
       'font',
       'foregroundStyle',
       'lineLimit',
+      'menuOrder',
       'truncationMode',
       'accessibilityLabel',
       'accessibilityHint',
@@ -187,20 +189,41 @@ describe('AppMenu (iOS) icon surfaces', () => {
     const { container } = render(createElement(AppMenu, { label: 'My crew', actions, onSelectIndex: vi.fn() }));
     expect(modifiersOf(container)).toContainEqual({ kind: 'buttonStyle', params: 'glass' });
     expect(modifiersOf(container)).toContainEqual({ kind: 'controlSize', params: 'large' });
+    expect(modifiersOf(container).map(({ kind }) => kind)).not.toContain('menuOrder');
+  });
+
+  it('keeps rows with an order of their own in it when the menu opens upwards', () => {
+    const { container } = render(
+      createElement(AppMenu, { label: 'Options', keepsOrder: true, actions, onSelectIndex: vi.fn() }),
+    );
+    expect(modifiersOf(container)).toContainEqual({ kind: 'menuOrder', params: 'fixed' });
   });
 });
 
 describe('AppMenu (iOS) dividers', () => {
-  it('draws a plain text anchor without the capsule, in its own colour and the full touch target', () => {
-    const { container } = render(
-      <AppMenu label="Sends" textAppearance="plain" labelColor="violet" actions={[]} onSelectIndex={vi.fn()} />,
-    );
-    const modifiers = container.querySelector('[data-menu-modifiers]')?.getAttribute('data-menu-modifiers');
-    expect(modifiers).toContain('plain');
-    expect(modifiers).not.toContain('glass');
-    const anchor = container.querySelector('[data-label-modifiers]')?.getAttribute('data-label-modifiers');
-    expect(anchor).toContain('"minHeight":44');
-  });
+  it.each([
+    ['plain', 'subheadline'],
+    ['plainHeadline', 'headline'],
+  ] as const)(
+    'draws a %s text anchor without the capsule, in its own colour and the full target',
+    (look, textStyle) => {
+      const { container } = render(
+        <AppMenu label="Sends" textAppearance={look} labelColor="violet" actions={[]} onSelectIndex={vi.fn()} />,
+      );
+      const text = container.querySelector('[data-text-modifiers]')?.getAttribute('data-text-modifiers');
+      expect(JSON.parse(text ?? '[]')).toEqual(
+        expect.arrayContaining([
+          { kind: 'font', params: { textStyle } },
+          { kind: 'foregroundStyle', params: 'violet' },
+        ]),
+      );
+      const modifiers = container.querySelector('[data-menu-modifiers]')?.getAttribute('data-menu-modifiers');
+      expect(modifiers).toContain('plain');
+      expect(modifiers).not.toContain('glass');
+      const anchor = container.querySelector('[data-label-modifiers]')?.getAttribute('data-label-modifiers');
+      expect(anchor).toContain('"minHeight":44');
+    },
+  );
 
   it('draws a Material headline as flat title text over the scope, read as one name', () => {
     const { container } = render(

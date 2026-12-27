@@ -94,6 +94,13 @@ describe('Add', () => {
 });
 
 describe('Options', () => {
+  it('is words like the ones beside it, and keeps its rows from before the video to its end', async () => {
+    open();
+    await choose('board');
+    const { dataset } = screen.getByRole('group', { name: 'Options' });
+    expect(dataset).toMatchObject({ text: 'plainHeadline', order: 'kept' });
+  });
+
   it('does everything two fingers do with buttons, and says where the sticker is', async () => {
     open();
     await choose('board');

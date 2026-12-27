@@ -125,22 +125,28 @@ describe('several sends, one page each', () => {
     expect(onward()).toBe('Post 3');
   });
 
-  it.each(['a', 'b'])('takes back the yes when the log or the board of %s is another one now', async (moved) => {
-    const { now } = await open();
+  it.each([false, true])('takes back the yes when the log or the board is another one now: %s', async (isMoved) => {
+    phone.posts = [{ id: 'first', uri: 'kept' }];
+    phone.queue.mockImplementationOnce(async ({ selected, onQueued, onSkipped }) => {
+      onQueued({ ...selected[0], on: await selected[0].log.settle(null), postId: 'first', queueUri: 'kept' });
+      onSkipped('b', 'other');
+    });
+    await open(list.slice(0, 2));
     await tap('Next');
-    if (moved === 'a') {
-      await tap('back');
-      phone.movedOn = ['a'];
-      await now();
-      await tap('Next');
-      expect(page()).toBe('Mountain b');
-      return;
+    await tap('Post 2');
+    phone.movedOn = isMoved ? ['b'] : [];
+    await tap(/^Mountain b, /);
+    expect(page()).toBe('Mountain b');
+    // They look at its page and go back to the list, without an answer to what it says now.
+    await tap('back');
+    const canPost = screen.queryByRole('button', { name: 'Post' }) !== null;
+    expect([barTitle(), canPost]).toEqual(isMoved ? ['On its way', false] : ['1 left to post', true]);
+    if (isMoved) {
+      phone.movedOn = [];
+      await tap(/^Mountain b, /);
     }
-    await question('Post 2');
-    phone.movedOn = ['b'];
-    await now();
-    // Nothing is posted for it before they tap that again.
-    expect([onward(), phone.queue.mock.calls]).toEqual(['Post 2', []]);
+    await tap('Post');
+    expect(batch(1).selected.map(({ attempt }) => attempt.id)).toEqual(['b']);
   });
 
   it('leaves one out, goes on with the others, and closes when none are left', async () => {

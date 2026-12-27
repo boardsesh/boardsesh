@@ -83,7 +83,11 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     ...cardCorners,
   },
+  // iOS draws a sheet that isn't full height at about 0.96 of its size. A line of one pixel is then a little less than
+  // a pixel and can fall between two, so one line in a list was missing. Drawn this much higher it always covers one,
+  // and still only one where nothing is scaled.
   separator: {
     height: StyleSheet.hairlineWidth,
+    transform: [{ scaleY: 1.05 }],
   },
 });
