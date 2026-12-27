@@ -1,33 +1,27 @@
-import { useCallback, useMemo, useState } from 'react';
-import { Image } from 'react-native';
-import { formatGrade } from '@boardsesh/play-view';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Image, StyleSheet, View } from 'react-native';
 import { STORY_ASCENTS } from '../../dev/fixtures/ascents';
-import { STORY_CLIMBS } from '../../dev/fixtures/climbs';
 import { FLAT_STILL } from '../../dev/fixtures/videos';
-import { StoryBoard } from '../../dev/stories/StoryBoard';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
-import { useVisibleArtReadiness } from '../../dev/stories/use-visible-art-readiness';
+import { useStoryClimbRows } from '../../dev/stories/use-story-climb-rows';
 import { nowMs } from '../../lib/clock';
-import { suggestedClimbs, type WhichClimbItem } from '../../lib/share-video/which-climb-list';
+import type { ClimbChoice } from '../../lib/which-climb/climb-choices';
+import { projectOf, suggestedClimbs } from '../../lib/which-climb/which-climb-list';
 import { AlwaysDark } from '../../providers/theme-provider';
-import { ShareBetaAscentRowView } from '../share-beta/ShareBetaAscentRowView';
+import { storyColors } from '../story-player/story-palette';
 import { PostPage } from '../video-post/PostPage';
+import { usePageTop } from '../video-post/use-page-top';
+import { WhichClimbView } from '../which-climb/WhichClimbView';
 import { CantPostView } from './CantPostView';
-import type { ClimbItem } from './chosen-target';
 import { HurdleView } from './HurdleView';
 import { SharedVideoCard } from './SharedVideoCard';
 import type { CantPostReason, Hurdle } from './share-video-step';
-import { WhichClimbView } from './WhichClimbView';
 
 // "Which climb?" for a video shared from Photos (#9081). One flat colour stands in for the footage.
 
 const noop = () => {};
 const HOUR_MS = 60 * 60_000;
-const [CLOSEST = null] = STORY_ASCENTS;
-const formatStoryGrade = (grade: string | null | undefined, board?: string | null) =>
-  formatGrade(grade, 'v-grade', board);
-const artOf = (item: WhichClimbItem) => (item.kind === 'log' ? item.log.uuid : null);
-
+const [CLOSEST] = STORY_ASCENTS;
 const Video = ({ filmedMs }: { filmedMs: number | null }) => (
   <SharedVideoCard
     still={<Image source={{ uri: FLAT_STILL }} style={{ width: '100%', height: '100%' }} />}
@@ -36,14 +30,31 @@ const Video = ({ filmedMs }: { filmedMs: number | null }) => (
   />
 );
 
-const NOTHING = { isLoadingMore: false, onEndReached: noop, onShowMore: noop, onRetry: noop } as const;
+const NOTHING = {
+  hasFailed: false,
+  isLoadingMore: false,
+  onEndReached: noop,
+  onShowMore: noop,
+  onRetry: noop,
+} as const;
+const CANCEL = { kind: 'cancel', onPress: noop } as const;
+
+function Page({ children }: { children: ReactNode }) {
+  const paddingTop = usePageTop();
+  return (
+    <AlwaysDark>
+      <View style={[styles.page, { paddingTop }]}>{children}</View>
+    </AlwaysDark>
+  );
+}
 
 const NoBoardsStory = () => (
-  <AlwaysDark>
+  <Page>
     <WhichClimbView
-      hasStepBack={false}
-      onLeave={noop}
+      title="Which climb?"
+      leading={CANCEL}
       video={<Video filmedMs={nowMs() - 2 * HOUR_MS} />}
+      isShared
       text=""
       onChangeText={noop}
       name=""
@@ -52,58 +63,46 @@ const NoBoardsStory = () => (
       isBusy={false}
       renderClimb={() => <></>}
     />
-  </AlwaysDark>
+  </Page>
 );
 
-function ChooseStory({ hasMatch, onReady, onError }: StoryRenderControls & { hasMatch: boolean }) {
+/** Logged 90 seconds after it was filmed. */
+const closest = (filmedMs: number): ClimbChoice => ({
+  project: projectOf({ kind: 'log', key: '', log: CLOSEST }),
+  kind: 'nearby',
+  wallAt: null,
+  tickAt: filmedMs + 90_000,
+  needsAngle: false,
+});
+
+function ChooseStory({ hasMatch, ...controls }: StoryRenderControls & { hasMatch: boolean }) {
   const [text, setText] = useState('');
-  const { onDisplayed, onViewableItemsChanged } = useVisibleArtReadiness(artOf, onReady);
+  const [filmedMs] = useState(() => nowMs() - 2 * HOUR_MS);
+  const rows = useStoryClimbRows(controls);
   const list = useMemo(
     () => ({
       ...NOTHING,
-      items: suggestedClimbs(hasMatch ? CLOSEST : null, STORY_ASCENTS),
+      items: suggestedClimbs(hasMatch ? [closest(filmedMs)] : [], STORY_ASCENTS),
       state: 'ready' as const,
     }),
-    [hasMatch],
-  );
-  const renderClimb = useCallback(
-    (item: ClimbItem) => {
-      if (item.kind !== 'log') {
-        throw new Error('This story has only logged climbs in it');
-      }
-      const { log } = item;
-      const climb = STORY_CLIMBS.find(({ uuid }) => uuid === log.climbUuid) ?? STORY_CLIMBS[0];
-      return (
-        <ShareBetaAscentRowView
-          ascent={log}
-          source="other"
-          onActivate={noop}
-          boardseshActive={false}
-          formatGrade={formatStoryGrade}
-          formatGradeByDifficultyId={() => null}
-          relativeTime="2 hours ago"
-          thumbnail={<StoryBoard climb={climb} onReady={() => onDisplayed(log.uuid)} onError={onError} />}
-        />
-      );
-    },
-    [onDisplayed, onError],
+    [hasMatch, filmedMs],
   );
   return (
-    <AlwaysDark>
+    <Page>
       <WhichClimbView
-        hasStepBack={false}
-        onLeave={noop}
-        video={<Video filmedMs={hasMatch ? nowMs() - 2 * HOUR_MS : null} />}
+        title="Which climb?"
+        leading={CANCEL}
+        video={<Video filmedMs={hasMatch ? filmedMs : null} />}
+        isShared
         text={text}
         onChangeText={setText}
         name=""
         list={list}
         isOffline={false}
         isBusy={false}
-        renderClimb={renderClimb}
-        onViewableItemsChanged={onViewableItemsChanged}
+        {...rows}
       />
-    </AlwaysDark>
+    </Page>
   );
 }
 
@@ -129,6 +128,8 @@ const CantPostStory = ({ reason }: { reason: CantPostReason }) => (
     </PostPage>
   </AlwaysDark>
 );
+
+const styles = StyleSheet.create({ page: { flex: 1, backgroundColor: storyColors.ground } });
 
 export default {
   title: 'Video / Which climb',

@@ -170,6 +170,21 @@ If the library is locked when a send is queued, the phone keeps a fingerprint of
 
 The phone compares the duration of an archive export with the trim you approved. A difference of more than 100 milliseconds skips that video and leaves the original alone. The other selected sends can still post. A newly exported Reel includes any board intro in this check. While the posting screen still has the approved edit, it can replace a mismatched queued cut for Instagram by making a fresh copy from the same original. When sharing later from the player, the video you’re watching supplies the edit. The player cannot recover a longer trim from an old, shortened upload.
 
+### Choosing a climb
+
+There is one climb picker, `components/which-climb/WhichClimb.tsx`. An import and **Change climb** in My attempts open it through `ClimbOfRecordings`, and a video [shared from Photos](instagram-stories-sharing.md#sharing-a-video-to-boardsesh) through `ShareVideoScreen`. Links from Instagram and TikTok keep `/share-beta` and its own list.
+
+The list starts with what the phone worked out, each climb and each log once, in this order (`climb-choices.ts`): the climb it is on now, the suggestion, what was logged or lit around then, the next log, the closest log of that day, the climb of the video before it, this session, and recent climbs. The logbook follows, a page at a time. Recent climbs only show logs while the logbook can't come, so a phone without a signal still has a list. A search looks through the offers, the logbook and every climb on their boards, or the downloaded boards without a signal.
+
+- A question is better than a wrong match. A row that doesn't say how the climb was up on the day of the video opens `AskAngle`. That goes for climbs from the search and recent climbs. For the climber's own recordings it also goes for the logbook, and then the log itself isn't chosen, only its climb.
+- A board with one angle and no mirror has nothing to ask, so the climb is chosen at once.
+- Back in the bar and Android's Back both leave the angle first, then the picker.
+- No request holds a filming time. The logbook is asked for its newest pages, the same for every video.
+
+There is one log picker too, `components/climb-videos/VideoLogSheet.tsx`: on Post, in a posted video's menu, and as **Change log** in My attempts (`use-attempt-log.tsx`). In My attempts it lists the logs at the videos' own angle and direction, with the log they came from on top. **New log** opens the normal log sheet at the time of the send and puts the videos on what was saved. **Not on a log** takes them off. Videos at two angles can only be taken off.
+
+`vp run mobile:ios-shots -- --story climb-of-videos` and `--story attempt-log` draw them without an account.
+
 ### How matching works
 
 The matcher runs on the phone. One account-checked SQLite read covers older ticks and queued offline logs. When online, the ordinary recent log page helps until that logbook is complete. Wall events come from the current login’s in-memory board feed, bounded to 200 displays and the existing seven-day history window. Opening review online can request up to 100 recent entries for the active wall. None of these requests includes recording times, filenames, media or clip IDs. A cold start offline relies on local ticks and downloaded board search. Board access denial removes that wall’s cached choices.
@@ -181,6 +196,8 @@ For each recorded interval, consider the last display per wall within five minut
 When nearby logs disagree, a climb lit on a single wall at the start can still appear with **Confirm**. The display must be recent, named, clear about its angle and direction, and consistent throughout the clip. Repeating the same display is fine. A different setup for the same climb still needs a choice. This fallback provides the climb alone. It leaves the log, session and outcome open, even when the ending looks like a send.
 
 A project is often logged once, after the last try. For a recording with no log inside ten minutes, the matcher also names the next climb logged in the same session, up to two hours later. It is offered under that name and never preselected. A wall display of a different climb rules it out. A session runs from 45 minutes before its first log to 45 minutes after its last one, and further when the review was opened from a session with a known earlier start or later end. A log that has no session yet, because it was made offline, is placed by its time. Those times stay in memory.
+
+Without a next log either, the picker offers the log closest to the recording, up to twelve hours before or after it, and a send of that climb before a try. It is never preselected. When that log has no name on the phone, the name is asked for by its session too. If none comes, nothing is offered as the closest, because the log after it isn’t. On a phone without its own copy of the logbook only the newest page can answer, so a recording from before the first log on that page gets neither a next nor a closest one.
 
 **Attempt or send.** `suggest-outcome.ts` proposes a result from the matched log until the climber gives one. Recordings started before a logged attempt are attempts. For a send, the last recording started before the log is the send and the earlier ones are attempts. Earlier recordings of a flash get no proposal, and neither does one started after the log. When the send of a log is already in My attempts, none of the videos left in review is proposed as the send. Missing recordings can lead to the wrong proposal. The optional ending check can withhold a proposal in this review. A tapped answer always wins. `finishReview` files exactly the climbs and results on screen in one transaction.
 

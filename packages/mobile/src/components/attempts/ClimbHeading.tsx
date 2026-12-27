@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useDisplayGrade } from '../../hooks/use-display-grade';
 import type { AttemptProject } from '../../lib/attempts/types';
+import type { BoardConfig } from '../../providers/drawer-host-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { ClimbListThumbnail } from '../ClimbListThumbnail';
 import { Text } from '../Text';
@@ -16,19 +17,19 @@ export type ClimbHeadingProps = {
   detail: string;
   /** A second line for what does not fit the first, such as when it was logged. */
   note?: string;
-  /** A search already brought it. Without it the climb is looked up. */
-  climb?: Climb;
 };
 type ViewProps = Pick<ClimbHeadingProps, 'detail' | 'note'> & {
   name: string;
   grade?: { label: string; color: string } | null;
   picture: ReactNode;
+  /** After the name: that it is a benchmark, or that somebody has a video on it. */
+  marks?: ReactNode;
 };
 
 const picture = { width: 44, height: 56 };
 
 /** A climb named the way the climb lists do: its board, its name and the whole grade. */
-export function ClimbHeadingView({ name, grade, detail, note, picture: art }: ViewProps) {
+export function ClimbHeadingView({ name, grade, detail, note, picture: art, marks }: ViewProps) {
   return (
     <View style={styles.row}>
       <View style={styles.picture} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -39,6 +40,7 @@ export function ClimbHeadingView({ name, grade, detail, note, picture: art }: Vi
           <Text variant="headline" emphasized color={colors.label} numberOfLines={2} style={styles.name}>
             {name}
           </Text>
+          {marks}
           {grade ? (
             <Text variant="headline" emphasized color={grade.color} numberOfLines={1} style={styles.grade}>
               {grade.label}
@@ -58,9 +60,28 @@ export function ClimbHeadingView({ name, grade, detail, note, picture: art }: Vi
   );
 }
 
-export const ClimbHeading = memo(function ClimbHeading({ project, detail, note, climb: known }: ClimbHeadingProps) {
+type ClimbPictureProps = { climb: Climb; board: Omit<BoardConfig, 'angle'>; isMirror: boolean };
+
+/** The climb on its board, at the size of a heading. */
+export function ClimbPicture({ climb, board, isMirror }: ClimbPictureProps) {
+  const boardName = toBoardName(board.boardName);
+  return boardName ? (
+    <ClimbListThumbnail
+      climbUuid={climb.uuid}
+      frames={climb.frames}
+      boardName={boardName}
+      layoutId={board.layoutId}
+      sizeId={board.sizeId}
+      setIds={board.setIds}
+      mirrored={isMirror}
+      size={picture}
+    />
+  ) : null;
+}
+
+export const ClimbHeading = memo(function ClimbHeading({ project, detail, note }: ClimbHeadingProps) {
   const { t: session } = useTranslation('session');
-  const { climb, config } = useProjectClimb(project, known);
+  const { climb, config } = useProjectClimb(project);
   const { resolveGrade } = useDisplayGrade();
   const boardName = toBoardName(project.boardName);
   const grade = climb && boardName ? resolveGrade(climb, boardName) : null;
@@ -72,15 +93,10 @@ export const ClimbHeading = memo(function ClimbHeading({ project, detail, note, 
       note={note}
       picture={
         climb && config ? (
-          <ClimbListThumbnail
-            climbUuid={climb.uuid}
-            frames={climb.frames}
-            boardName={config.boardName}
-            layoutId={config.layoutId}
-            sizeId={config.sizeId}
-            setIds={config.setIds.join(',')}
-            mirrored={project.isMirror}
-            size={picture}
+          <ClimbPicture
+            climb={climb}
+            board={{ ...config, setIds: config.setIds.join(',') }}
+            isMirror={project.isMirror}
           />
         ) : null
       }

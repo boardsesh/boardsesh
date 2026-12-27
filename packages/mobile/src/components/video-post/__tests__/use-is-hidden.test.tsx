@@ -15,13 +15,14 @@ vi.mock('../../../lib/graphql/hooks', () => ({
 }));
 
 import { STORY_ASCENTS } from '../../../dev/fixtures/ascents';
+import { projectOf } from '../../../lib/which-climb/which-climb-list';
 import { targetOf } from '../../share-video/chosen-target';
 import { audienceOf } from '../audience';
 import { useIsHidden } from '../use-is-hidden';
 import type { VideoPostTarget } from '../video-post-target';
 
 const [ascent] = STORY_ASCENTS;
-const logged = targetOf({ kind: 'log', key: 'log', log: ascent });
+const logged = targetOf({ project: projectOf({ kind: 'log', key: 'log', log: ascent }), log: ascent });
 const OPEN = { enabled: true, isPrivate: false };
 const watchers = (target: VideoPostTarget) => {
   const { result } = renderHook(() => useIsHidden(target));

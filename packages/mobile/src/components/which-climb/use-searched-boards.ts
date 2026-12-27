@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import type { MyBoardsInput, UserBoard } from '@boardsesh/shared-schema';
 import { useMyBoards } from '../../lib/graphql/hooks';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
-import { searchedBoards } from '../../lib/share-video/searched-boards';
+import { searchedBoards } from '../../lib/which-climb/searched-boards';
 import { useAuth } from '../../providers/auth-provider';
 import { useOfflineBoards } from '../../settings/offline-boards';
 import { isStuck } from './use-board-searches';

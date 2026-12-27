@@ -119,6 +119,59 @@ describe('batch reads', () => {
     expect(result.current.matches.size).toBe(8);
   });
 
+  it('calls no log the closest or the next when a closer one can be on a page that is not here', async () => {
+    const hour = 60 * 60_000;
+    const row = (uuid: string, at: number) => ({
+      uuid,
+      climbedAt: new Date(at).toISOString(),
+      climbUuid: uuid,
+      climbName: uuid,
+      boardType: 'kilter',
+      layoutId: 8,
+      angle: 40,
+      isMirror: false,
+      sessionId: null,
+      status: 'send',
+    });
+    fetchHistoryPage.mockResolvedValue({ entries: [] });
+    sources.readVideoTicksLocal.mockResolvedValue(null);
+    const first = now - 20 * hour;
+    const items = [row('last', now), row('first', first)];
+    const newest = (hasMore: boolean) => ({
+      isLoading: false,
+      data: { pages: [{ userAscentsFeed: { items, hasMore } }] },
+    });
+    const filmed = (id: string, filmedMs: number) => ({ ...clips[0], id, filmedMs });
+    const batch = [
+      filmed('long before', first - 3 * hour),
+      filmed('before', first - hour / 2),
+      filmed('after', first + 3 * hour),
+    ];
+    const archive = owner();
+    const read = async () => {
+      const { result, unmount } = renderHook(() => useReviewMatches(archive, batch), { wrapper: wrapper() });
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      const { matches } = result.current;
+      unmount();
+      return batch.map(({ id }) => {
+        const { next, nearest } = matches.get(id)!;
+        return [next?.project.tickUuid, nearest?.project.tickUuid];
+      });
+    };
+    sources.feed.mockReturnValue(newest(true));
+    expect(await read()).toEqual([
+      [undefined, undefined],
+      [undefined, undefined],
+      [undefined, 'first'],
+    ]);
+    sources.feed.mockReturnValue(newest(false));
+    expect(await read()).toEqual([
+      [undefined, 'first'],
+      ['first', undefined],
+      [undefined, 'first'],
+    ]);
+  });
+
   it('reuses a live display after leaving the wall offline without fetching at the gym', async () => {
     const archive = liveArchive();
     sources.offline = true;

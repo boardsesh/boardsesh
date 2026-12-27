@@ -2,6 +2,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { useEffect, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { VideoLogSheetProps } from '../../climb-videos/VideoLogSheet';
 
 // The stories draw the real views with no account and no server, as the story app does.
 vi.mock('react-native', async () => {
@@ -30,14 +31,30 @@ vi.mock('../../../lib/format-relative-time', () => ({ formatRelativeTime: () => 
 vi.mock('../../../providers/theme-provider', () => ({
   AlwaysDark: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock('../../share-beta/ShareBetaAscentRowView', () => ({
-  ShareBetaAscentRowView: ({ ascent, thumbnail }: { ascent: { climbName: string }; thumbnail: ReactNode }) => (
-    <button>
-      {thumbnail}
-      {ascent.climbName}
-    </button>
+vi.mock('../../ClimbAttributeIcons', () => ({ ClimbAttributeIcons: () => null }));
+vi.mock('../../SpokenGlyph', () => ({ SpokenGlyph: () => null }));
+vi.mock('../../attempts/ClimbHeading', () => ({
+  ClimbHeadingView: ({ name, note, picture }: { name: string; note?: string; picture: ReactNode }) => (
+    <p>
+      {picture}
+      {name} {note}
+    </p>
   ),
 }));
+vi.mock('../../which-climb/AskAngle', () => ({
+  AskAngleView: ({ project }: { project: { climbName: string } }) => <p>How steep was {project.climbName}?</p>,
+}));
+vi.mock('../../climb-videos/VideoLogSheet', () => ({
+  default: function VideoLogSheet({ note, cameFrom, onPresented }: VideoLogSheetProps) {
+    useEffect(onPresented!, [onPresented]);
+    return <p>{note ?? cameFrom}</p>;
+  },
+}));
+vi.mock('../../Icon', async () => (await import('../../video-post/__tests__/fake-native')).controls.Icon);
+vi.mock(
+  '../../PressableSurface',
+  async () => (await import('../../video-post/__tests__/fake-native')).controls.PressableSurface,
+);
 vi.mock('../../video-post/use-page-top', () => ({ usePageTop: () => 47 }));
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
 vi.mock(
@@ -63,28 +80,42 @@ vi.mock('../../SectionHeader', async () => (await import('./fake-app')).controls
 vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
 
 import { buildStoryRegistry } from '../../../dev/stories/registry-core';
-import module from '../WhichClimb.stories';
+import ownLogs from '../../attempts/AttemptLog.stories';
+import ownVideos from '../../which-climb/ClimbOfVideos.stories';
+import sharedVideos from '../WhichClimb.stories';
 
-const registry = buildStoryRegistry([{ path: 'share-video/WhichClimb.stories.tsx', module }]);
+const registry = buildStoryRegistry([
+  { path: 'share-video/WhichClimb.stories.tsx', module: sharedVideos },
+  { path: 'which-climb/ClimbOfVideos.stories.tsx', module: ownVideos },
+  { path: 'attempts/AttemptLog.stories.tsx', module: ownLogs },
+]);
 
 afterEach(cleanup);
 
-describe('the stories of "Which climb?"', () => {
+describe('the stories of "Which climb?" and "Which log?"', () => {
   it.each([
-    ['match', 'Closest to when it was filmed'],
-    ['no-match', 'Your logbook'],
-    ['no-boards', 'You haven’t added a board yet'],
-    ['signed-out', 'Sign in to post your video'],
-    ['too-large', 'That video is over 4 GB'],
-    ['cant-post', 'Add a reel link'],
-    ['sideways', 'This one was filmed sideways.'],
+    ['which-climb--match', 'Closest to when it was filmed'],
+    ['which-climb--no-match', 'Your logbook'],
+    ['which-climb--no-boards', 'You haven’t added a board yet'],
+    ['which-climb--signed-out', 'Sign in to post your video'],
+    ['which-climb--too-large', 'That video is over 4 GB'],
+    ['which-climb--cant-post', 'Add a reel link'],
+    ['which-climb--sideways', 'This one was filmed sideways.'],
+    ['climb-of-videos--suggested', 'Next log'],
+    ['climb-of-videos--move', 'Use the previous climb'],
+    ['climb-of-videos--search', 'More from Garage Board'],
+    ['climb-of-videos--offline', 'Recent climbs'],
+    ['climb-of-videos--angle', 'How steep was'],
+    ['attempt-log--from-log', 'Only logs at the same angle'],
+    ['attempt-log--offline', 'story-try'],
+    ['attempt-log--mixed', 'select videos at the same angle'],
   ])('%s shows "%s"', (key, words) => {
-    const found = registry.find(({ id }) => id === `which-climb--${key}`);
+    const found = registry.find(({ id }) => id === key);
     const onReady = vi.fn();
     render(<>{found?.story.render({ onReady, onError: () => {} })}</>);
     expect(document.body.textContent).toContain(words);
     expect(onReady.mock.calls.length > 0).toBe(found?.story.readiness === 'explicit');
   });
 
-  it('covers every story in the file', () => expect(registry).toHaveLength(7));
+  it('covers every story in these files', () => expect(registry).toHaveLength(15));
 });
