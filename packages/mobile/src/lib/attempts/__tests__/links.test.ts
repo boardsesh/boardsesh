@@ -6,6 +6,7 @@ import { files, here, library, phone, phoneLibrary } from './linked-archive';
 import { subscribeArchive } from '../changes';
 import { planRemoval, removeConfirmed } from '../cleanup';
 import { filedClips } from '../log-clips';
+import { needsALook } from '../../video-post/needs-a-look';
 import { pendingUploads } from '../manifests';
 
 const stills = 'documents/attempt-index/owner/';
@@ -185,6 +186,38 @@ describe('what the phone says later', () => {
     ]);
     // Another picture, so another part of it.
     expect((await archive.list(project))[0]).not.toHaveProperty('crop');
+  });
+
+  it('remembers an edit that took their trim away until somebody has seen the video', async () => {
+    const boardPhone = await phone();
+    const { archive } = boardPhone;
+    const id = await attempt(boardPhone, 'one', 'send');
+    const read = async () => (await archive.list(project))[0];
+    const look = async () => needsALook(await read(), { log: 'found', isChanged: false });
+    const edit = async (editedAtMs: number) => {
+      here(linked('one', { editedAtMs, edited: true, durationMs: 11_000 - editedAtMs }));
+      await archive.links.look();
+    };
+    const trim = { startMs: 1000, endMs: 5000, coverMs: 2000 };
+    await archive.update(id, trim);
+    expect(await look()).toEqual([]);
+    await edit(1);
+    expect([(await read()).endMs, await look()]).toEqual([10_999, ['changed']]);
+    // Another log or result says nothing about the picture.
+    await archive.update(id, { outcome: 'send', sessionId: null });
+    expect(await look()).toEqual(['changed']);
+    const seen = await read();
+    await archive.sawEdit(seen);
+    expect(await look()).toEqual([]);
+    // A yes that is about the video before the next edit.
+    await edit(2);
+    await archive.sawEdit(seen);
+    expect(await look()).toEqual(['changed']);
+    await archive.update(id, trim);
+    expect(await look()).toEqual([]);
+    await edit(3);
+    await archive.update(id, { crop: { focusX: 0, focusY: 0.5 } });
+    expect(await look()).toEqual([]);
   });
 
   it('follows an edit of one that is still in review', async () => {

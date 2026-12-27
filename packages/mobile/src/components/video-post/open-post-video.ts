@@ -48,7 +48,7 @@ export type SeveralDraft = {
   several: { archive: Archive } & (
     | {
         ids: readonly string[];
-        /** The climb of the first one, for the bar until its page is there. */
+        /** The climb of the first one, for the bar while a single send is read. */
         climbName: string;
       }
     | { session: ReviewSession }

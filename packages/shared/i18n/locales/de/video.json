@@ -788,7 +788,16 @@
     "left_other": "{{count}} noch nicht gepostet",
     "waiting": "Noch nicht gepostet",
     "keepOpen": "Lass Boardsesh offen, bis alle unterwegs sind.",
-    "changed": "Dieses Video hat sich in deinen Fotos geändert. Sieh es dir noch mal an."
+    "changed": "Dieses Video hat sich in deinen Fotos geändert. Sieh es dir noch mal an.",
+    "step": "{{index}} von {{total}} zu prüfen",
+    "stepOne": "1 zu prüfen",
+    "look": {
+      "crop": "Muss noch zugeschnitten werden.",
+      "long": "Länger als 60 Sekunden. Wähl den Ausschnitt.",
+      "changed": "In Fotos geändert. Sieh es dir an.",
+      "log": "Kein passender Eintrag. Prüf, wo es hingehört.",
+      "unsure": "Eintrag und Board ließen sich nicht prüfen. Sieh kurz nach."
+    }
   },
   "archivePublish": {
     "existing": "Du hast hier schon ein Video",
@@ -1112,6 +1121,7 @@
     "filterAngles": "Alle Winkel",
     "filterThisLog": "Nur dieser Eintrag",
     "filterNone": "Keine passenden Videos.",
+    "filterNoneYet": "Bisher nichts gefunden.",
     "filterReset": "Alle Videos zeigen",
     "sends": "Getoppt",
     "attempts": "Versuche",

@@ -23,10 +23,10 @@ export function GettingVideo({ target: { climb, difficulty }, isLastOne, onCance
     <PostPage
       bar={{
         title: climb.name,
-        subtitle: climbLine({ ...climb, difficulty }, formatGrade, t) ?? undefined,
         leading: { kind: 'cancel', onPress: onCancel },
         trailing: { kind: 'send', label: t('post.post'), prominent: true, disabled: true, onPress: () => {} },
       }}
+      about={[climbLine({ ...climb, difficulty }, formatGrade, t)]}
     >
       <View style={styles.room}>
         {isLastOne ? (

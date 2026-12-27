@@ -16,13 +16,14 @@ type Bar = Parameters<typeof PostPage>[0]['bar'];
 
 type OpeningClipProps = {
   bar: Bar & { leading: NonNullable<Bar['leading']> };
+  about?: Parameters<typeof PostPage>[0]['about'];
   opening: Omit<ReturnType<typeof useOpenedSend>, 'opened'>;
   /** What else can be done about it, as rows. */
   children?: ReactNode;
 };
 
 /** While a private video comes out of the climber's photos, or when it doesn't. */
-export function OpeningClip({ bar, opening: { cloud, problem, tryAgain }, children }: OpeningClipProps) {
+export function OpeningClip({ bar, about, opening: { cloud, problem, tryAgain }, children }: OpeningClipProps) {
   const { t } = useTranslation('video');
   const isFocused = useIsFocused();
   const leave = useEffectEvent(() => bar.leading.onPress());
@@ -38,7 +39,7 @@ export function OpeningClip({ bar, opening: { cloud, problem, tryAgain }, childr
     return () => back.remove();
   }, [isFocused]);
   return (
-    <PostPage bar={bar}>
+    <PostPage bar={bar} about={about}>
       <View style={styles.opening}>
         {cloud ? <FromCloud {...cloud} color={storyColors.label} /> : null}
         {!cloud && !problem ? <ActivityIndicator color={storyColors.label} /> : null}

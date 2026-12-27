@@ -172,3 +172,22 @@ it('stays that when a new log could not be saved', async () => {
   await review(undefined, approved);
   expect(verdict()).toBe('as approved');
 });
+
+it('counts another log as a change, until they pick the first one again', async () => {
+  const edit = () => screen.getByTestId('log-edit').textContent;
+  await review(['today']);
+  await approve();
+  expect(edit()).toBe('as opened');
+  await change();
+  await tap('Sent in 4 · 55°', 'radio');
+  expect(edit()).toBe('theirs');
+  await tap('Sent in 4 · 40°', 'radio');
+  expect(edit()).toBe('as opened');
+});
+
+it('counts what they say about a new log as a change', async () => {
+  phone.logbook = [];
+  await review();
+  await tap('Tries: 1');
+  expect(screen.getByTestId('log-edit').textContent).toBe('theirs');
+});

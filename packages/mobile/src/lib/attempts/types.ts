@@ -38,6 +38,8 @@ export type Attempt = AttemptProject & {
   coverMs: number;
   /** The part that fills an upright frame. Missing until they choose one, and an app from before it leaves it out. */
   crop?: ClipCrop;
+  /** An edit in their photos put the trim and the crop back to all of it, and they haven't looked at it since. */
+  isResetByEdit?: true;
   /** Plays without anything being fetched into Boardsesh. */
   local: boolean;
   /** Only for a video that stays in the phone's own library. */
@@ -174,6 +176,7 @@ export function readClip(input: unknown): Clip {
         endMs,
         coverMs,
         ...(crop && { crop }),
+        ...(clip.isResetByEdit === true && { isResetByEdit: true }),
         postId,
       };
     }

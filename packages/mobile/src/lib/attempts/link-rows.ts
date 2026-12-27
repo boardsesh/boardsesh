@@ -359,7 +359,8 @@ export async function followEdit(catalog: Catalog, id: string, version: VideoVer
   if (row) {
     let clip: Clip;
     try {
-      clip = readClip({ ...storedClip(row), ...media, startMs: 0, endMs: durationMs, coverMs: 0, crop: undefined });
+      const uncut = { startMs: 0, endMs: durationMs, coverMs: 0, crop: undefined, isResetByEdit: true };
+      clip = readClip({ ...storedClip(row), ...media, ...uncut });
     } catch {
       // One damaged row must not keep the news from the others.
       return false;

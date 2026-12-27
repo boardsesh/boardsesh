@@ -12,6 +12,7 @@ import { postFates } from '../../../lib/climb-videos/post-fates';
 import { keyOfOwn, type OwnVideoList } from '../../video-player/own-videos';
 import type { VideoRowProps } from '../VideoRow';
 import { YourVideos } from '../YourVideos';
+import { film, other, project } from './clips';
 
 type Container = { children?: ReactNode };
 type Choice = {
@@ -32,6 +33,9 @@ const { phone, move, chooser, back } = vi.hoisted(() => ({
     post: vi.fn(),
     pick: vi.fn(),
     query: vi.fn(),
+    /** Pages that are still to come, when the library has more than `clips`. */
+    pages: [] as unknown[][],
+    next: vi.fn(async () => {}),
   },
   move: vi.fn(async () => {}),
   chooser: vi.fn(),
@@ -154,44 +158,16 @@ vi.mock('../use-library', () => ({
     phone.query(project, filter);
     return {
       clips: phone.clips,
-      hasMore: false,
-      isLoading: false,
+      hasMore: phone.pages.length > 0,
+      isLoading: phone.pages.length > 0,
       hasFailed: false,
       extent: phone.extent ?? { count: phone.clips.length, angles: [40, 45] },
       reload: vi.fn(),
-      next: vi.fn(),
+      next: phone.next,
     };
   },
 }));
 
-const project: AttemptProject = {
-  boardName: 'kilter',
-  climbName: 'The ridge',
-  climbUuid: 'climb',
-  angle: 40,
-  isMirror: false,
-  layoutId: 1,
-  tickUuid: null,
-  sessionId: null,
-};
-const other = { ...project, climbUuid: 'other', climbName: 'Next door' };
-const film = (id: string, recordedAt: number, postId: string | null = null): Attempt => ({
-  ...project,
-  id,
-  recordedAt,
-  attemptNumber: 1,
-  outcome: 'try',
-  durationMs: 5000,
-  width: 720,
-  height: 1280,
-  bytes: 1,
-  startMs: 0,
-  endMs: 5000,
-  coverMs: 0,
-  local: true,
-  cloud: false,
-  postId,
-});
 const archive = {
   owner: 'me',
   current: () => true,
@@ -208,7 +184,7 @@ function open(...ids: string[]) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.assign(phone, { focused: true, toSort: 0, canPost: true, extent: null });
+  Object.assign(phone, { focused: true, toSort: 0, canPost: true, extent: null, pages: [] });
   phone.clips = [film('late', 9), film('early', 2), film('posted', 5, 'post')];
 });
 afterEach(() => {
@@ -443,6 +419,28 @@ it('says that some are posted only when some are', () => {
   expect(has('attempts.private')).toBe(true);
 });
 
+it('lets them ask for more when the last pages had nothing to show', async () => {
+  const gone = (id: string) => film(id, 1, id);
+  act(() => postFates.hear(['one', 'two', 'three'].map((id) => myRow({ id, state: 'REMOVED' }))));
+  phone.clips = [gone('one')];
+  phone.pages = [[gone('two')], [gone('three')], [film('up', 1, 'post')]];
+  const show = () => <YourVideos archive={archive} project={project} onClose={vi.fn()} />;
+  const page = render(show());
+  const arrives = () => {
+    phone.clips = [...phone.clips, ...(phone.pages.shift() ?? [])];
+    page.rerender(show());
+  };
+  press('attempts.shared');
+  arrives();
+  arrives();
+  await waitFor(() => expect(has('yours.filterNoneYet')).toBe(true));
+  phone.next.mockClear();
+  press('settings.showMore');
+  expect(phone.next).toHaveBeenCalledOnce();
+  arrives();
+  expect([has('up'), has('settings.showMore')]).toEqual([true, false]);
+});
+
 describe('where they came from', () => {
   const everything = () => render(<YourVideos archive={archive} project={null} onClose={vi.fn()} />);
 
@@ -475,4 +473,18 @@ describe('where they came from', () => {
     press('attempts.record');
     expect(has('camera')).toBe(true);
   });
+});
+
+it('puts the name over the page once it is found, and keeps it with a filter that has no videos', () => {
+  const nameless = { ...project, climbName: '' };
+  const show = () => <YourVideos archive={archive} project={nameless} onClose={vi.fn()} />;
+  phone.clips = [{ ...film('late', 9), climbName: 'Unknown Climb' }];
+  const page = render(show());
+  expect(has('detail.unknownClimb')).toBe(true);
+  phone.clips = [film('late', 9)];
+  page.rerender(show());
+  expect([has('The ridge'), has('detail.unknownClimb')]).toEqual([true, false]);
+  phone.clips = [];
+  page.rerender(show());
+  expect(has('The ridge')).toBe(true);
 });

@@ -44,6 +44,8 @@ export type BoardToPost = {
   board: ClimbVideoBoard | null;
   /** The board's type, which everybody sees. */
   boardName: string;
+  /** Whether the server has said which boards there are, and which one the log was on. */
+  list: BoardChoices['list'];
   /** What else they can pick, or null when they have no board that fits. */
   choices: BoardChoices | null;
 };
@@ -103,6 +105,7 @@ export function useBoardToPost(
   return {
     board,
     boardName,
+    list: list(),
     choices:
       boards.length > 0
         ? {

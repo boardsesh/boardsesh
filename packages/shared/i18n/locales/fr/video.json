@@ -788,7 +788,16 @@
     "left_other": "Encore {{count}} à publier",
     "waiting": "Pas encore publiée",
     "keepOpen": "Garde Boardsesh ouvert jusqu’à ce qu’elles soient toutes en route.",
-    "changed": "Cette vidéo a changé dans tes photos. Regarde-la à nouveau."
+    "changed": "Cette vidéo a changé dans tes photos. Regarde-la à nouveau.",
+    "step": "{{index}} sur {{total}} à vérifier",
+    "stepOne": "1 à vérifier",
+    "look": {
+      "crop": "À recadrer.",
+      "long": "Plus de 60 secondes. Choisis le passage.",
+      "changed": "Modifiée dans Photos. Vérifie-la.",
+      "log": "Aucune entrée ne correspond. Vérifie où elle va.",
+      "unsure": "Impossible de vérifier son entrée et sa board. Jette un œil."
+    }
   },
   "archivePublish": {
     "existing": "Tu as déjà une vidéo ici",
@@ -1112,6 +1121,7 @@
     "filterAngles": "Tous les angles",
     "filterThisLog": "Cette entrée seulement",
     "filterNone": "Aucune vidéo ne correspond.",
+    "filterNoneYet": "Rien pour l’instant.",
     "filterReset": "Afficher toutes les vidéos",
     "sends": "Croix",
     "attempts": "Essais",

@@ -60,6 +60,8 @@ export type LogToPost = {
   isWaiting: boolean;
   /** The server refuses the first send of a climb on a Spraywall that has no grade. */
   needsGrade: boolean;
+  /** They picked another log here, or said something else about the new one. A log that came in by itself is no change. */
+  isChanged: boolean;
   /** They chose something on this screen, so what comes in later doesn't change the log or who can watch. */
   pin: () => void;
   /** They tapped Post. What the screen says now is what is posted, however long the copy of the video takes. */
@@ -113,6 +115,9 @@ export function useLogToPost(
   );
   /** They chose something, so the log is pinned as soon as there is one to pin. */
   const [isHeld, setHeld] = useState(false);
+  const [openedForm] = useState(form);
+  /** The log that was up when they first picked one. */
+  const [pickedFrom, setPickedFrom] = useState<{ uuid: string | null | undefined } | null>(null);
   const [saved, setSaved] = useState<JustSaved | null>(
     before?.isSavedHere && before.uuid ? { uuid: before.uuid, audience: before.audience } : null,
   );
@@ -198,8 +203,8 @@ export function useLogToPost(
       settle,
     };
   };
-  const latest = useRef({ pinTo, begin, approve });
-  latest.current = { pinTo, begin, approve };
+  const latest = useRef({ pinTo, begin, approve, chosen });
+  latest.current = { pinTo, begin, approve, chosen };
   useEffect(() => {
     // One that is still being saved gets another name in a moment.
     if (isHeld && (!pinned || isPinnedToGone) && !isNameless) {
@@ -209,7 +214,10 @@ export function useLogToPost(
 
   const pick = useCallback(
     // The new log that is saved already is the new log.
-    (uuid: string | null) => latest.current.pinTo(uuid ?? saved?.uuid ?? null),
+    (uuid: string | null) => {
+      setPickedFrom((first) => first ?? { uuid: latest.current.chosen });
+      latest.current.pinTo(uuid ?? saved?.uuid ?? null);
+    },
     [saved],
   );
   const change = useCallback((next: NewLog) => {
@@ -257,6 +265,9 @@ export function useLogToPost(
     form: chosen === null ? { form, onChange: change } : null,
     isWaiting: isNameless && (chosen !== undefined || selection !== null),
     needsGrade: isNewSend && requiresGrade,
+    isChanged:
+      (pickedFrom !== null && pickedFrom.uuid !== chosen) ||
+      (chosen === null && (form.status !== openedForm.status || form.tries !== openedForm.tries)),
     pin: useCallback(() => setHeld(true), []),
     begin: useCallback(() => latest.current.begin(), []),
     approve: useCallback(() => latest.current.approve(), []),

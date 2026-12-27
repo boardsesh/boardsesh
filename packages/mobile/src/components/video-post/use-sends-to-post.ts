@@ -6,6 +6,7 @@ import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
+import { videoPlace } from '../../lib/climb-videos/video-place';
 import { useIsMetered } from '../../lib/connectivity/metered';
 import { sendSlot } from '../../lib/video-post/posted-sends';
 import {
@@ -17,6 +18,7 @@ import {
 } from '../../lib/video-post/send-batch';
 import { useSendBatch } from '../../lib/video-post/use-send-batch';
 import { useConfirm } from '../../providers/dialog-provider';
+import { useClimbName } from '../attempts/use-climb-name';
 import { useMayFetch } from '../attempts/use-may-fetch';
 import { opensUpTo } from '../climb-videos/who-watches';
 import { useBatchLogs } from './use-batch-logs';
@@ -33,6 +35,7 @@ export type SendsStage = 'choosing' | 'asking' | 'posting';
 export function useSendsToPost(archive: Archive, clips: readonly Attempt[]) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
+  const nameOf = useClimbName();
   const generation = useAuthGeneration();
   const focused = useIsFocused();
   const confirm = useConfirm();
@@ -151,13 +154,17 @@ export function useSendsToPost(archive: Archive, clips: readonly Attempt[]) {
       // For the people that the question names, whatever happens to the logs meanwhile.
       const names = new Map<string, string[]>();
       const asked = ready.flatMap((item) => {
-        const { attempt, log } = item;
+        const { attempt, log, board } = item;
         const now = latest.get(attempt.id);
         if (!now || now.needsReview) {
           return [];
         }
         const who = audiences[now.who];
-        names.set(who, [...(names.get(who) ?? []), attempt.climbName]);
+        // The post names its board, also of one that had no page.
+        const place = board && videoPlace(board, attempt.boardName, t);
+        // It can have been found since they said yes.
+        const name = nameOf((clips.find(({ id }) => id === attempt.id) ?? attempt).climbName);
+        names.set(who, [...(names.get(who) ?? []), place ? `${name} (${place})` : name]);
         return [{ ...item, log: { ...log, audience: now.audience } }];
       });
       if (!asked.length) {

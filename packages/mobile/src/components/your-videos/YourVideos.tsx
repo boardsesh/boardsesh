@@ -23,6 +23,7 @@ import { openReview, useReviewSummary } from '../attempts/open-review';
 import { RecordAttempts } from '../attempts/RecordAttempts';
 import { useAttemptImport } from '../attempts/use-attempt-import';
 import { useAttemptLog } from '../attempts/use-attempt-log';
+import { useClimbName, useFoundName } from '../attempts/use-climb-name';
 import { useFilmSave } from '../attempts/use-film-save';
 import { useFindVideos } from '../attempts/use-find-videos';
 import { useOneAtATime } from '../attempts/use-one-at-a-time';
@@ -41,6 +42,7 @@ import type { PostedElsewhere } from './PostedElsewhereRow';
 import { leftOut, selectionNote, sendsToPost } from './selection-actions';
 import { attemptOf, videoDays } from './sorted-videos';
 import { useCompareSelected } from './use-compare-selected';
+import { useEndReached } from './use-end-reached';
 import { useLibrary } from './use-library';
 import { usePostedElsewhere } from './use-posted-elsewhere';
 import { useSelection } from './use-selection';
@@ -68,9 +70,10 @@ const gradeOf = (video: SortedVideo) => {
 /** The one place for a climber's own private videos: of one climb, or all of them. */
 export function YourVideos({ archive, project, onClose }: YourVideosProps) {
   const { t, i18n } = useTranslation('video');
-  const { t: session } = useTranslation('session');
+  const nameOf = useClimbName();
   const [filter, setFilter] = useState(() => startingFilter(project));
   const library = useLibrary(archive, project, filter);
+  const climbName = useFoundName(project, library.clips);
   const [moving, setMoving] = useState<Attempt[]>();
   const [cloud, setCloud] = useState<CloudProgress | null>(null);
   const [isFilming, setFilming] = useState(false);
@@ -87,13 +90,8 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
     const shown = show === 'posted' ? library.clips.filter(({ id }) => posted.has(id)) : library.clips;
     return { clips: shown, days: videoDays(shown, posted, i18n.language) };
   }, [library.clips, postedIds, show, i18n.language]);
-  const { hasMore, next } = library;
-  const isHidingAll = clips.length === 0 && hasMore;
-  useEffect(() => {
-    if (isHidingAll) {
-      void next();
-    }
-  }, [isHidingAll, next, library.clips]);
+  const { hasMore } = library;
+  const { isStuck, onEndReached, showMore } = useEndReached(filter, library, clips.length);
   const elsewhere = usePostedElsewhere(project, filter, library.clips);
 
   const selection = useSelection({ archive, clips, filter, working });
@@ -139,12 +137,12 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
     ({ video }: PostedElsewhere) => {
       if (project && isBack.current) {
         hapticSelection();
-        const { boardName, climbUuid, climbName } = project;
+        const { boardName, climbUuid } = project;
         const videos = elsewhere.shown.map((posted) => posted.video);
         openVideo({ video, list: { videos, from: { kind: 'climb', boardName, uuid: climbUuid, name: climbName } } });
       }
     },
-    [project, elsewhere, isBack],
+    [project, climbName, elsewhere, isBack],
   );
   const stillOf = useCallback(
     (video: SortedVideo) => {
@@ -197,7 +195,7 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
         const ids = moving.map(({ id }) => id);
         await moveAttempts(archive, ids, to, isPostGone);
         stop();
-        const name = to.climbName || session('detail.unknownClimb');
+        const name = nameOf(to.climbName);
         setNotice(t('attempts.moved', { count: ids.length, name }));
       } finally {
         stopMoving();
@@ -240,6 +238,9 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
     if (library.hasFailed) {
       return 'failed';
     }
+    if (isStuck) {
+      return 'more';
+    }
     return library.isLoading ? 'loading' : 'all';
   };
 
@@ -264,7 +265,7 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
       <YourVideosView
         climb={
           project && {
-            name: project.climbName || session('detail.unknownClimb'),
+            name: nameOf(climbName),
             grade: <AttemptGrade project={project} />,
           }
         }
@@ -285,7 +286,8 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
         add={add}
         isBusy={busy}
         rest={resolveRest()}
-        onEndReached={next}
+        onEndReached={onEndReached}
+        onShowMore={showMore}
         onRetry={library.reload}
         onImport={bringIn}
         messages={

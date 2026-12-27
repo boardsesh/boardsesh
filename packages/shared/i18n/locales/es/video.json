@@ -788,7 +788,16 @@
     "left_other": "Quedan {{count}} por publicar",
     "waiting": "Aún sin publicar",
     "keepOpen": "Deja Boardsesh abierto hasta que todos estén en camino.",
-    "changed": "Este vídeo ha cambiado en tus fotos. Míralo de nuevo."
+    "changed": "Este vídeo ha cambiado en tus fotos. Míralo de nuevo.",
+    "step": "{{index}} de {{total}} por mirar",
+    "stepOne": "1 por mirar",
+    "look": {
+      "crop": "Hay que encuadrarlo.",
+      "long": "Dura más de 60 segundos. Elige la parte.",
+      "changed": "Ha cambiado en Fotos. Míralo.",
+      "log": "No hay ningún registro que encaje. Mira dónde va.",
+      "unsure": "No hemos podido comprobar su registro ni su plafón. Échale un ojo."
+    }
   },
   "archivePublish": {
     "existing": "Ya tienes un vídeo aquí",
@@ -1112,6 +1121,7 @@
     "filterAngles": "Todos los ángulos",
     "filterThisLog": "Solo este registro",
     "filterNone": "Ningún vídeo coincide.",
+    "filterNoneYet": "Nada por ahora.",
     "filterReset": "Mostrar todos los vídeos",
     "sends": "Encadenes",
     "attempts": "Intentos",

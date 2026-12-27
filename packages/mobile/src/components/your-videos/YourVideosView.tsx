@@ -66,9 +66,10 @@ export type YourVideosViewProps = Pick<VideoRowProps, 'stillOf' | 'gradeOf' | 'o
     onFilter: (filter: LibraryFilter) => void;
     /** What is selected, or null while nothing is being selected. */
     selected: ReadonlySet<string> | null;
-    /** `loading`: there is more to come. */
-    rest: 'loading' | 'failed' | 'all';
+    /** `loading`: there is more to come. `more`: there is, and it waits for them. */
+    rest: 'loading' | 'more' | 'failed' | 'all';
     onEndReached: () => void;
+    onShowMore: () => void;
     onRetry: () => void;
     onImport: () => void;
     /** What went wrong, what came of something, or how far it is. Between the bar and the list. */
@@ -79,7 +80,8 @@ export type YourVideosViewProps = Pick<VideoRowProps, 'stillOf' | 'gradeOf' | 'o
 export function YourVideosView(props: YourVideosViewProps) {
   const { climb, toSort, onSort, days, postedElsewhere, onOpenPosted, extent, filter, hasLog, onFilter } = props;
   const { isAnyOnClimb } = props;
-  const { selected, rest, onEndReached, onRetry, onImport, messages, stillOf, gradeOf, onOpen, onSelect } = props;
+  const { selected, rest, onEndReached, onShowMore, onRetry, onImport, messages, stillOf, gradeOf, onOpen, onSelect } =
+    props;
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const { systemColors } = useTheme();
@@ -176,22 +178,41 @@ export function YourVideosView(props: YourVideosViewProps) {
         </View>
       );
     }
-    return isEmpty ? null : (
+    if (isEmpty) {
+      return null;
+    }
+    if (rest === 'more') {
+      return (
+        <View style={styles.foot}>
+          <TextAction label={t('settings.showMore')} onPress={onShowMore} />
+        </View>
+      );
+    }
+    return (
       <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.foot}>
         {isAnyPosted ? t('attempts.private') : t('yours.private')}
       </Text>
     );
   };
   const empty = () => {
-    if (rest !== 'all') {
+    if (rest === 'loading' || rest === 'failed') {
       return null;
     }
     if (isFiltered(filter)) {
       return (
         <EmptyState
           size="section"
-          title={t('yours.filterNone')}
-          actions={<Button title={t('yours.filterReset')} variant="tonal" onPress={() => onFilter(EVERYTHING)} />}
+          title={rest === 'more' ? t('yours.filterNoneYet') : t('yours.filterNone')}
+          actions={
+            <>
+              <Button title={t('yours.filterReset')} variant="tonal" onPress={() => onFilter(EVERYTHING)} />
+              {rest === 'more' ? (
+                <View style={styles.underButton}>
+                  <TextAction label={t('settings.showMore')} onPress={onShowMore} />
+                </View>
+              ) : null}
+            </>
+          }
         />
       );
     }
@@ -205,7 +226,7 @@ export function YourVideosView(props: YourVideosViewProps) {
           <>
             <Button title={t('attempts.import')} onPress={onImport} disabled={props.isBusy} />
             {filter.isThisLog && isAnyOnClimb ? (
-              <View style={styles.wholeClimb}>
+              <View style={styles.underButton}>
                 <TextAction label={t('yours.wholeClimb')} onPress={() => onFilter(EVERYTHING)} />
               </View>
             ) : null}
@@ -255,6 +276,6 @@ const styles = StyleSheet.create({
   name: { flexShrink: 1 },
   filter: { flexDirection: 'row', paddingHorizontal: spacing[4] },
   /** Clear of the button above it, whose target it would reach into. */
-  wholeClimb: { paddingTop: spacing[4] },
+  underButton: { paddingTop: spacing[4] },
   foot: { alignItems: 'center', paddingHorizontal: spacing[4], paddingTop: spacing[4], textAlign: 'center' },
 });

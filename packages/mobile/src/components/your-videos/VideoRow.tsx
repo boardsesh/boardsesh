@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../providers/theme-provider';
 import { ArtRow } from '../ArtRow';
 import { ASCENT_STATUS_ICON } from '../ascent-status-icon';
+import { useClimbName } from '../attempts/use-climb-name';
 import { Icon } from '../Icon';
 import { StatusPill } from '../StatusPill';
 import { Text } from '../Text';
@@ -35,6 +36,7 @@ export const VideoRow = memo(function VideoRow({
   onSelect,
 }: VideoRowProps) {
   const { t } = useTranslation('video');
+  const nameOf = useClimbName();
   const { systemColors, brandColors, selection } = useTheme();
   const { id, climb, isMirror, outcome, when, seconds, state, canFind } = video;
   const isSend = outcome === 'send';
@@ -49,7 +51,7 @@ export const VideoRow = memo(function VideoRow({
     cloud: t('attempts.cloud'),
   };
   const length = [formatClock(seconds), state && where[state]];
-  const title = hasClimb ? climb.name : words(onWall);
+  const title = hasClimb ? nameOf(climb.name) : words(onWall);
   const line = hasClimb ? words([...onWall, ...length]) : words([when, ...length]);
   const mark = (
     <Icon

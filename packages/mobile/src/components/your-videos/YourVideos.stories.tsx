@@ -37,6 +37,8 @@ type PageProps = StoryRenderControls & {
   filtered?: Partial<LibraryFilter>;
   hasMessages?: boolean;
   isEmpty?: boolean;
+  /** The last pages had nothing to show, and there are others. */
+  hasMore?: boolean;
   /** Nothing on the log they came from, but there is on its climb. */
   isAnyOnClimb?: boolean;
 };
@@ -78,6 +80,7 @@ function Page({
   filtered,
   hasMessages = false,
   isEmpty = false,
+  hasMore = false,
   isAnyOnClimb = false,
   onReady,
   onError,
@@ -176,8 +179,9 @@ function Page({
         item(t('attempts.import'), 'photo.on.rectangle'),
       ]}
       isBusy={false}
-      rest="all"
+      rest={hasMore ? 'more' : 'all'}
       onEndReached={noop}
+      onShowMore={noop}
       onRetry={noop}
       onImport={noop}
       messages={
@@ -228,6 +232,8 @@ const stories: StoryModule = {
     short: page('All climbs, too few for a filter', { isShort: true }),
     filtered: page('All climbs, sends only', { filtered: { show: 'sends' } }),
     filteredEmpty: page('A filter that nothing passes', { filtered: { show: 'posted', angle: 45 } }),
+    filteredMore: page('A filter with nothing so far', { filtered: { show: 'posted', angle: 45 }, hasMore: true }),
+    listMore: page('A list that goes on when they ask', { isShort: true, hasMore: true }),
     messages: page('What came of an import', { hasMessages: true }),
     climb: page('One climb', { isOneClimb: true }),
     climbShort: page('One climb, too few for a filter', { isOneClimb: true, isShort: true }),

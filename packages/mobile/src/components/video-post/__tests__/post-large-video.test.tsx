@@ -225,7 +225,8 @@ describe('the Post screen while a large video gets smaller', () => {
     // A moment later Cancel means Cancel again.
     later(1_000);
     await stop();
-    expect(phone.questions).toHaveLength(1);
+    // The sound is one tap to put back, so nobody is asked about it.
+    expect([onClose.mock.calls.length, phone.questions]).toEqual([1, []]);
     await press(bar('trailing'));
     await act(async () => phone.cuts[1].end(null));
     expect(phone.posted).toMatchObject([{ uri: 'copy.mp4', edit: { muted: false } }]);

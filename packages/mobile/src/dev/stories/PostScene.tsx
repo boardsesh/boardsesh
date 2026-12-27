@@ -16,9 +16,11 @@ import { CropView } from '../../components/video-post/CropView';
 import { PostSendView, type PostSendViewProps } from '../../components/video-post/PostSendView';
 import { SavedTrimNote } from '../../components/video-post/SavedTrimNote';
 import type { NewLog } from '../../components/video-post/use-save-new-log';
+import { useLookWords } from '../../components/video-post/use-look-words';
 import { useVideoEdit } from '../../components/video-post/use-video-edit';
 import { VideoFrame } from '../../components/video-post/VideoFrame';
 import { useGradeFormat } from '../../hooks/use-grade-format';
+import type { LookReason } from '../../lib/video-post/needs-a-look';
 import { CLIMB_LOGS } from '../fixtures/climb-logs';
 import { NAMED_BOARD } from '../fixtures/videos';
 import { LEFT_HAND_FIRST } from '../fixtures/your-videos';
@@ -27,12 +29,15 @@ import type { StoryRenderControls } from './types';
 import { useStoryPhotos } from './use-story-photos';
 
 const noop = () => {};
+/** How many were ticked. */
+const SENDS = 3;
 const [LOG] = CLIMB_LOGS;
 const UPRIGHT = { width: 1080, height: 1920 };
 
 export const NEW_LOG_PLACE = { on: { kind: 'new', angle: 40, climbedAt: LOG.climbed_at } } as const;
 
 export type PostSceneProps = {
+  name?: string;
   clip?: { width: number; height: number };
   clipMs?: number;
   /** The part they kept of a private video, when it is longer than a post. */
@@ -43,8 +48,11 @@ export type PostSceneProps = {
   place?: Partial<Pick<PostSendViewProps['place'], 'on' | 'board' | 'onPress'>>;
   /** Which of the texts about who can watch. */
   who?: 'post.everyone' | 'post.followers' | 'post.onlyYou' | 'sendBatch.whoLog' | 'sendBatch.whoWall';
-  /** Which of `total` sends. Left out for a send on its own. */
+  /** Which of `total` that need a look. Left out for a send on its own. */
   index?: number;
+  total?: number;
+  /** Why it needs one. */
+  look?: readonly LookReason[];
   making?: PostSendViewProps['making'];
   problem?: string | null;
   canPost?: boolean;
@@ -54,6 +62,7 @@ export type PostSceneProps = {
 
 /** Post with a made-up video. Trim, sound, crop and the new log work here the way they do on the real screen. */
 export function PostScene({
+  name = LEFT_HAND_FIRST.name,
   clip = UPRIGHT,
   clipMs = 20_000,
   saved,
@@ -62,6 +71,8 @@ export function PostScene({
   place,
   who = 'post.everyone',
   index,
+  total = SENDS,
+  look = [],
   making = null,
   problem,
   canPost = true,
@@ -72,6 +83,7 @@ export function PostScene({
 }: PostSceneProps & StoryRenderControls) {
   const { t } = useTranslation('video');
   const { formatGrade } = useGradeFormat();
+  const lookWords = useLookWords();
   const photos = useStoryPhotos(onError);
   const [opened] = useState(() => {
     const trim = saved ? { startMs: Math.max(saved.startMs, saved.endMs - LONGEST_MS), endMs: saved.endMs } : null;
@@ -106,14 +118,13 @@ export function PostScene({
       </CropView>
     );
   }
-  const total = 3;
   const onward = () => {
     if (index === undefined) {
       return { kind: 'send' as const, label: t('post.post') };
     }
     return index < total
       ? { kind: 'forward' as const, label: t('yours.next') }
-      : { kind: 'send' as const, label: t('yours.post', { number: total }) };
+      : { kind: 'send' as const, label: t('yours.post', { number: SENDS }) };
   };
   const audience = {
     'post.everyone': t('post.everyone'),
@@ -130,7 +141,7 @@ export function PostScene({
   };
   return (
     <PostSendView
-      climbName={LEFT_HAND_FIRST.name}
+      climbName={name}
       climbLine={climbLine(LEFT_HAND_FIRST, formatGrade, t)}
       step={index === undefined ? null : { index, total, onLeaveOut: noop }}
       clipMs={clipMs}
@@ -147,6 +158,7 @@ export function PostScene({
       isPosting={making !== null}
       making={making}
       problem={problem}
+      look={lookWords(look)}
       notes={
         <>
           {saved ? <SavedTrimNote saved={saved} posting={edit.trim} /> : null}

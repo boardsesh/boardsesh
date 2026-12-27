@@ -6,6 +6,7 @@ import {
   canCrop,
   cropOf,
   isCropped,
+  isSameEdit,
   isSamePost,
   mostZoomOf,
   withCropFor,
@@ -26,7 +27,8 @@ import { aspectOf } from '../video-compare/stage-layout';
 import { CropView } from './CropView';
 import type { EditPlayback } from './edit-playback';
 import { PlayerStills } from './PlayerStills';
-import { PostSendView, type PostSendViewProps, type PostStepOf } from './PostSendView';
+import { PostSendView, type PostSendViewProps } from './PostSendView';
+import type { PostStepOf } from './use-step-words';
 import { PostVideo, VideoNotice } from './PostVideo';
 import { SavedTrimNote } from './SavedTrimNote';
 import type { PlaceToPost } from './use-place-to-post';
@@ -47,9 +49,11 @@ type PostStepProps = {
   /** What they said yes to earlier, for one of several. It doesn't open in Crop by itself then. */
   approvedEdit?: VideoEdit | null;
   /** Leads to the one before it, without a question: what they changed here is kept. */
-  onBack?: ((edit: VideoEdit) => void) | null;
-  /** Leaving throws something away, whatever they changed here. */
-  hasMore?: boolean;
+  onBack?: ((edit: VideoEdit, isChanged: boolean) => void) | null;
+  /** Leaving also throws away what they changed for another one of several. */
+  hasOtherChanges?: boolean;
+  /** Why it needs a look before it goes up, for one of several. */
+  look?: string | null;
   isPosting: boolean;
   /** The copy that is cropped or made smaller. */
   making: MakingCopy | null;
@@ -61,7 +65,8 @@ type PostStepProps = {
   /** The video is in the climber's own photos, where they can change it later. */
   isLinked?: boolean;
   onward: Pick<PostSendViewProps['onward'], 'kind' | 'label'>;
-  onPost: (edit: VideoEdit) => void;
+  /** `isChanged`: leaving would throw away a trim, a crop or a log that they chose here. */
+  onPost: (edit: VideoEdit, isChanged: boolean) => void;
   /** This is not what they said yes to any more. */
   onOther?: () => void;
   /** A crop is worth keeping, also when this is not posted. Null for all of the video, as it was filmed. */
@@ -102,7 +107,8 @@ export function PostStep({
   step = null,
   approvedEdit = null,
   onBack = null,
-  hasMore = false,
+  hasOtherChanges = false,
+  look = null,
   isPosting,
   making,
   canStop,
@@ -170,6 +176,8 @@ export function PostStep({
       onOther?.();
     }
   }, [isOther, onOther]);
+  // The sound is one tap to put back, so it isn't worth a question.
+  const isChanged = !isSameEdit({ ...edit, muted: opened.muted }, opened) || place.log.isChanged;
   const { pin } = place.log;
   useEffect(() => {
     if (isEdited) {
@@ -178,13 +186,13 @@ export function PostStep({
   }, [isEdited, pin]);
   const { requestClose } = useUnsavedSheetGuard({
     visible: true,
-    dirty: isEdited || hasMore,
+    dirty: isChanged || hasOtherChanges,
     busy: isPosting,
     onClose,
   });
   const goBack = () => {
     if (!isPosting) {
-      onBack?.(read());
+      onBack?.(read(), isChanged);
     }
   };
   const leave = useWayOut(making !== null, canStop, onStop, onBack ? goBack : requestClose);
@@ -207,8 +215,8 @@ export function PostStep({
 
   const post = useCallback(() => {
     pause();
-    onPost(read());
-  }, [pause, onPost, read]);
+    onPost(read(), isChanged);
+  }, [pause, onPost, read, isChanged]);
   const playback = useMemo<EditPlayback>(
     () => ({ isPlaying, canPlay: !hasFailed, playhead, toggle, look: showAt, showCard }),
     [isPlaying, hasFailed, playhead, toggle, showAt, showCard],
@@ -261,6 +269,7 @@ export function PostStep({
       isPosting={isPosting}
       making={making}
       problem={place.problem ?? problem}
+      look={look}
       notes={
         <>
           {savedTrim ? <SavedTrimNote saved={savedTrim} posting={edit.trim} /> : null}
