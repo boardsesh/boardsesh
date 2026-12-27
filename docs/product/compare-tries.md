@@ -132,8 +132,8 @@ comparison goes by the version. A filmed video that went to their photos after i
 
 ## Sharing
 
-**No build can do this yet.** The button is there only when the native module has `composePair`
-(`isPairExportAvailable()`). What that has to do is in [Exporting a comparison: the native half](compare-export-native.md).
+**iOS only for now.** The button is there only when the native module has `composePair`
+(`isPairExportAvailable()`), so on iOS builds from 3.0 on. What that has to do is in [Exporting a comparison: the native half](compare-export-native.md).
 
 The share button is in the top bar, left of ⋯: **Save to Photos**, **Share to Reels** (with Instagram on the phone)
 and **More…**, the phone's own share sheet. It is not in the Line up step, nor where one climber plays at a time.

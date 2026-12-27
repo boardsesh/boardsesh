@@ -13,7 +13,7 @@ Pod::Spec.new do |s|
   s.platforms = { ios: '16.4' }
   s.swift_version = '5.9'
   s.source_files = '*.swift'
-  s.frameworks = 'AVFoundation', 'CoreImage', 'CoreMedia', 'CoreVideo', 'ImageIO', 'UIKit'
+  s.frameworks = 'AVFoundation', 'CoreImage', 'CoreMedia', 'CoreVideo', 'ImageIO', 'Photos', 'UIKit'
   s.libraries = 'z'
   s.dependency 'ExpoModulesCore'
   # Its open videos of the phone's library.

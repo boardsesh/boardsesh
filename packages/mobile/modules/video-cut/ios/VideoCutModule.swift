@@ -14,7 +14,7 @@ private struct FrameRecord: Record {
     }
 }
 
-private struct LayerRecord: Record {
+struct LayerRecord: Record {
     @Field var imageUri = ""
     @Field var centerX = 0.5
     @Field var centerY = 0.5
@@ -33,9 +33,16 @@ private struct LayerRecord: Record {
 
 private struct ReservedCut {
     let job = VideoCutJob()
+    let pair = PairJob()
     var maxBytes: Int?
     var opening: VideoOpening?
     var zoom = 1.0
+
+    /// Only one of them runs.
+    func cancel() {
+        job.cancel()
+        pair.cancel()
+    }
 }
 
 public class VideoCutModule: Module {
@@ -87,6 +94,18 @@ public class VideoCutModule: Module {
             )
         }
 
+        AsyncFunction("composePair") { (id: String, pair: PairRecord) async throws -> [String: Any] in
+            try await self.compose(id, pair)
+        }
+
+        AsyncFunction("saveVideo") { (uri: String) async throws in
+            do {
+                try await PhotoSaver.save(try VideoCutJob.localFile(uri, inside: Self.ownFolders))
+            } catch {
+                throw Self.exception(VideoCutError.from(error))
+            }
+        }
+
         AsyncFunction("snapshotView") { (tag: Int, width: Int) async throws -> [String: Any] in
             do {
                 let image = try await MainActor.run {
@@ -104,13 +123,13 @@ public class VideoCutModule: Module {
 
         // Safe for an id that has finished: it only drops the reservation.
         Function("cancelCut") { (id: String) in
-            self.locked { self.cuts.removeValue(forKey: id) }?.job.cancel()
+            self.locked { self.cuts.removeValue(forKey: id) }?.cancel()
         }
 
         OnDestroy {
-            let running = self.locked { () -> [VideoCutJob] in
+            let running = self.locked { () -> [ReservedCut] in
                 defer { self.cuts = [:] }
-                return self.cuts.values.map(\.job)
+                return Array(self.cuts.values)
             }
             running.forEach { $0.cancel() }
         }
@@ -125,27 +144,51 @@ public class VideoCutModule: Module {
         do {
             var zoomed = frame
             zoomed?.zoom = reserved.zoom
-            let files = FileManager.default
             let request = VideoCutRequest(
                 sourceUri: sourceUri, opened: OpenVideos.shared.asset(for: sourceUri), start: start, end: end, muted: muted,
-                sourceRoots: files.urls(for: .cachesDirectory, in: .userDomainMask)
-                    + files.urls(for: .documentDirectory, in: .userDomainMask),
+                sourceRoots: Self.ownFolders,
                 outputFolder: try Self.cacheFolder("video-cut"), maxBytes: reserved.maxBytes,
                 frame: zoomed, layers: layers, opening: reserved.opening
             )
             let result = try await reserved.job.run(request) { fraction in
                 self.sendEvent("onCutProgress", ["id": id, "fraction": fraction])
             }
-            return [
-                "uri": result.url.absoluteString,
-                "seconds": result.seconds,
-                "width": result.width,
-                "height": result.height,
-                "bytes": result.bytes,
-            ]
+            return Self.answer(result)
         } catch {
             throw Self.exception(VideoCutError.from(error))
         }
+    }
+
+    private func compose(_ id: String, _ pair: PairRecord) async throws -> [String: Any] {
+        guard let job = locked({ cuts[id]?.pair }) else { throw Self.exception(.cancelled) }
+        defer { locked { cuts[id] = nil } }
+        // Enough to finish what is nearly done. iOS allows no drawing in the background, so anything else fails there.
+        let time = await BackgroundTime.take { job.interrupt() }
+        defer { Task { @MainActor in time.giveBack() } }
+        do {
+            let request = pair.request(sourceRoots: Self.ownFolders, outputFolder: try Self.cacheFolder("video-cut"))
+            return Self.answer(try await job.run(request) { fraction in
+                self.sendEvent("onCutProgress", ["id": id, "fraction": fraction])
+            })
+        } catch {
+            throw Self.exception(VideoCutError.from(error))
+        }
+    }
+
+    private static func answer(_ result: VideoCutResult) -> [String: Any] {
+        [
+            "uri": result.url.absoluteString,
+            "seconds": result.seconds,
+            "width": result.width,
+            "height": result.height,
+            "bytes": result.bytes,
+        ]
+    }
+
+    /// Where a video and a picture may come from.
+    private static var ownFolders: [URL] {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)
+            + FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)
     }
 
     private static func cacheFolder(_ name: String) throws -> URL {
