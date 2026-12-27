@@ -332,6 +332,10 @@ connection reliability. An exposed API or a mocked write does not prove a real
 board lit: Firefox/Linux lighting still needs a physical-board check. This
 change does not add an extension-specific transport or claim that check passed.
 
+### Climb video share links
+
+`www.boardsesh.com/video?id=<uuid>` (and `/es/video`, …) is the share link for one hosted climb video. iPhones with the app open it there, because `/video` stays claimed by the app's universal links. Everyone else gets a 307 from `packages/web/app/video/route.ts` to `<app origin>/video?id=<uuid>`. Only a lower-case UUID `id` is forwarded; a missing or malformed one goes to the app root. `/video-rules` is a separate web-only page.
+
 ### Signed-out read-only routes (the `?next=` return)
 
 The Next front door on `www` links every climb page into `app.boardsesh.com` at
