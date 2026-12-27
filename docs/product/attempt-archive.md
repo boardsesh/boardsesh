@@ -127,7 +127,11 @@ From **Continue** to the list there is one screen with one line on top, which is
 
 ### Reviewing likely sends on iPhone
 
-On a build with on-device ending detection, tap **Find the sends** after importing a batch. When every video has a label, the same button reads **Suggest trims**. The check is the same, and logged sends keep their label. For a single recording, tap **Scan video** in the player’s ⋯. The list shows progress and lets you stop or retry. The phone checks unanswered local videos one at a time. Leaving the list, stopping or backgrounding the app cancels the current check. Start again to continue during this review. Results live in memory for this archive only.
+On a build with on-device ending detection, tap **Find the sends** after importing a batch. The phone checks local videos one at a time and skips videos you already labelled yourself. For a single recording, tap **Scan video** in the player’s ⋯.
+
+When every video has a label, tap **Suggest trims** to include the videos you labelled yourself. Your answers stay in place even when the phone thinks the finish looks different. Logged sends keep their label too. The phone reuses completed checks in this review. Preview or accept the suggested cuts before saving.
+
+The list shows progress and lets you stop or retry. Leaving the list, stopping or backgrounding the app cancels the current check. Start again to continue during this review. Results live in memory for this archive only.
 
 Videos linked from Photos can use the same check and trim suggestions on iPhone. The scan only opens selected videos available on this phone. It never requests an iCloud download. If a video is in iCloud, **Get all** over the list brings it to the phone first. If the two players would use different timing, such as some slow-motion footage, review that video yourself.
 

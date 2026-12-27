@@ -1,12 +1,20 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { Ending, EndingScan } from '../../../lib/attempts/use-ending-scan';
+import type { ReviewClip } from '../../../lib/attempts/review';
+import { acceptedReadings, readClips } from '../../../lib/attempts/review-groups';
+import type { Archive } from '../../../lib/attempts/use-archive';
+import { type Ending, type EndingScan, useEndingScan } from '../../../lib/attempts/use-ending-scan';
 import { ReviewEndings } from '../ReviewEndings';
 
 type Pressable = { children: ReactNode; onPress: () => void; testID?: string };
+const reviewEnding = vi.hoisted(() => vi.fn());
+vi.mock('../../../../modules/attempt-storage/src', () => ({
+  attemptStorage: { reserveEnding: () => 'token', cancelEnding: vi.fn(), reviewEnding },
+}));
 vi.mock('react-native', () => ({
+  AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },
   // The room for longer notes is not part of what anybody reads.
   View: ({ children, style, testID }: { children: ReactNode; style: unknown; testID?: string }) =>
     testID === 'note-room' ? null : (
@@ -73,6 +81,101 @@ const trims = { offered, selected: new Map(), remaining: 1, choose: vi.fn(), app
 const applied = { ...trims, selected: offered, remaining: 0 };
 const hints = new Map<string, Ending>([['a', { priority: 'check', loop: [1, 6] }]]);
 const press = () => fireEvent.click(screen.getByTestId('review-endings'));
+
+const archive = { current: () => true, key: 'owner', uri: () => 'local' } as unknown as Archive;
+const project = {
+  boardName: 'kilter',
+  layoutId: 8,
+  climbUuid: 'a',
+  climbName: 'Slab',
+  angle: 40,
+  isMirror: false,
+  tickUuid: null,
+  sessionId: null,
+} as const;
+const labelled = (outcome: 'send' | 'try'): ReviewClip => ({
+  id: outcome,
+  outcome,
+  project,
+  addedAt: 1,
+  filmedMs: null,
+  durationMs: 30_000,
+  width: 540,
+  height: 960,
+  bytes: 1000,
+});
+
+it('offers trims after manual labels and saves only the approved cuts with the original answers', async () => {
+  const clips = [labelled('send'), labelled('try')];
+  reviewEnding.mockReset();
+  reviewEnding
+    .mockResolvedValueOnce({ anchorMs: 10_000, rank: 0.1, trimStartMs: 1000, trimEndMs: 12_000 })
+    .mockResolvedValueOnce({ anchorMs: 14_000, rank: 0.99, trimStartMs: 2000, trimEndMs: 16_000 });
+  const save = vi.fn();
+  function Review() {
+    const endings = useEndingScan(archive, clips, true);
+    if (!endings) {
+      return null;
+    }
+    const readings = readClips(clips, new Map(), endings.defaults, endings.hints);
+    const onSave = () => save(acceptedReadings(readings, endings.trims?.selected));
+    return (
+      <>
+        <ReviewEndings
+          scan={endings}
+          open={vi.fn()}
+          single={false}
+          hasOpen={readings.some(({ outcome }) => !outcome)}
+        />
+        <button onClick={onSave}>Save</button>
+      </>
+    );
+  }
+  render(<Review />);
+  expect(words()).toEqual(['bulk.suggestTrims', 'bulk.suggestTrimsNote']);
+  expect(reviewEnding).not.toHaveBeenCalled();
+  press();
+  await waitFor(() => expect(words()).toEqual(['bulk.useTrims 2']));
+  fireEvent.click(screen.getByText('Save'));
+  expect(save).toHaveBeenLastCalledWith(new Map(clips.map(({ id, outcome }) => [id, { project, outcome }])));
+  press();
+  expect(words()).toEqual(['bulk.undoTrims 2', 'bulk.previewTrims']);
+  fireEvent.click(screen.getByText('Save'));
+  expect(save).toHaveBeenLastCalledWith(
+    new Map([
+      ['send', { project, outcome: 'send', trim: { startMs: 1000, endMs: 12_000 } }],
+      ['try', { project, outcome: 'try', trim: { startMs: 2000, endMs: 16_000 } }],
+    ]),
+  );
+  press();
+  expect(words()).toEqual(['bulk.useTrims 2']);
+  expect(reviewEnding).toHaveBeenCalledTimes(2);
+});
+
+it.each(['interrupted', 'skipped'] as const)('retries the %s trim after a logged attempt reopens', async (cause) => {
+  const logged = { ...labelled('try'), outcome: null };
+  const clips = [logged, labelled('send')];
+  const outcomes = new Map([[logged.id, { source: 'log', outcome: 'try' } as const]]);
+  reviewEnding
+    .mockReset()
+    .mockResolvedValueOnce({ anchorMs: 8000, rank: 0.95 })
+    .mockResolvedValueOnce(cause === 'interrupted' ? { unavailable: 1, cooling: 1 } : { unreadable: 1 })
+    .mockResolvedValueOnce({ anchorMs: 9000, rank: 0.1, trimStartMs: 1500, trimEndMs: 12_000 });
+  const { result } = renderHook(() => useEndingScan(archive, clips, true, outcomes));
+  await act(async () => result.current?.start());
+  expect(result.current?.defaults.has(logged.id)).toBe(false);
+  expect(result.current).toMatchObject({
+    total: 2,
+    checked: 1,
+    running: false,
+    cooling: cause === 'interrupted',
+    skipped: cause === 'skipped' ? 1 : 0,
+  });
+  await act(async () => result.current?.start());
+  expect(reviewEnding.mock.calls.map(([, , id]) => id)).toEqual(['try', 'send', 'send']);
+  expect(result.current?.trims?.offered.get('send')).toEqual({ startMs: 1500, endMs: 12_000 });
+  expect(result.current?.hints.has('send')).toBe(false);
+});
 
 it('ends a check of labelled videos with its trims, or says there are none', () => {
   expect(show({ checked: 2, hints }, false)).toEqual(['bulk.noTrims']);

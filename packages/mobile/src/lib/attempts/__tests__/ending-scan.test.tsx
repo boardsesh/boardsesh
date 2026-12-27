@@ -224,7 +224,7 @@ describe('private ending scans', () => {
     expect(result.current?.trims?.remaining).toBe(2);
     expect([...result.current!.trims!.selected.keys()]).toEqual(['a']);
     rerender({ owner: archive, list: [clip('a', 'send')] });
-    expect(result.current?.total).toBe(0);
+    expect(result.current).toMatchObject({ checked: 1, total: 1, likely: [], uncertain: undefined });
     expect(result.current?.trims?.selected.size).toBe(1);
     rerender({ owner: archive, list: [{ ...clip('a'), missing: true }] });
     expect(result.current).toBeUndefined();
@@ -412,12 +412,14 @@ describe('private ending scans', () => {
     await act(async () => first.resolve({ anchorMs: 3000 }));
     expect(native.reviewEnding.mock.calls).toEqual(['a', 'c'].map((id) => ['token', 'current', id]));
     rerender([clip('a', 'send'), clip('b', 'try'), clip('c', 'try')]);
-    expect(result.current).toBeUndefined();
+    expect(result.current).toMatchObject({ running: false, checked: 1, total: 3 });
     expect(native.cancelEnding).toHaveBeenCalledWith('token');
     await act(async () => {
       last.resolve({ anchorMs: 3000 });
       await job;
     });
+    expect(native.reviewEnding).toHaveBeenCalledTimes(2);
+    expect(result.current?.hints.size).toBe(0);
   });
 
   it.each(['background', 'stop', 'new owner', 'blur', 'dismiss'])('ignores late returns on %s', async (cause) => {

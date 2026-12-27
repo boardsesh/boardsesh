@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import { attemptStorage } from '../../../modules/attempt-storage/src';
 import { readEnding } from './read-ending';
 import type { ReviewClip } from './review';
-import { openingTrim, reconcileEndings, reviewEnding, type Ending } from './review-groups';
+import { openingTrim, reconcileEndings, reviewEnding, reviewOutcome, type Ending } from './review-groups';
 import type { OutcomeSuggestion } from './suggest-outcome';
 import type { Archive } from './use-archive';
 
@@ -20,6 +20,7 @@ type Reading = {
   opening?: VideoTrim;
 };
 type Results = { owner: Archive; readings: ReadonlyMap<string, Reading> };
+type TrimRequests = { owner: Archive; sources: ReadonlyMap<string, number | undefined> };
 
 function scannable(clip: ReviewClip) {
   return (
@@ -136,6 +137,7 @@ export function useEndingScan(
 ) {
   const [results, setResults] = useState<Results>();
   const [running, setRunning] = useState(false);
+  const [trimRequests, setTrimRequests] = useState<TrimRequests>();
   const request = useRef<AbortController | null>(null);
   const stop = useCallback(() => {
     request.current?.abort();
@@ -164,15 +166,8 @@ export function useEndingScan(
   const owned = results?.owner === archive && archive.current() ? results : undefined;
   const checked = useMemo(() => currentReadings(clips, owned), [clips, owned]);
   const trims = useSuggestedTrims(clips, checked);
-  const readable = useMemo(() => clips.filter((clip) => scannable(clip) && clip.outcome === null), [clips]);
-  const remaining = useMemo(() => readable.filter(({ id }) => !checked.visited.has(id)), [readable, checked]);
-  const waiting = useRef(new Map<string, number | undefined>());
-  useEffect(() => {
-    waiting.current = new Map(remaining.map(({ id, sourceRevision }) => [id, sourceRevision]));
-    if (!remaining.length) {
-      stop();
-    }
-  }, [remaining, stop]);
+  const readable = useMemo(() => clips.filter(scannable), [clips]);
+  const unanswered = useMemo(() => readable.filter((clip) => clip.outcome === null), [readable]);
   const { hints, defaults } = useMemo(() => {
     // A read failure cannot confirm a logbook guess. Keep this temporary guard
     // separate from real observations so a successful retry can replace it.
@@ -182,17 +177,38 @@ export function useEndingScan(
         hintsForSave.set(id, { priority: 'check', needsConfirmation: true });
       }
     }
-    const reconciled = reconcileEndings(readable, outcomes, { hints: hintsForSave, visited: checked.visited });
+    const reconciled = reconcileEndings(unanswered, outcomes, { hints: hintsForSave, visited: checked.visited });
     // Keep the manual confirmation requirement without offering to replay a skipped video.
     for (const id of checked.skipped) {
       reconciled.hints.delete(id);
     }
     return reconciled;
-  }, [readable, checked, outcomes]);
+  }, [unanswered, checked, outcomes]);
+  // Suggest trims includes manual labels. Remember just those sources through
+  // a retry if the scan reopens a logged attempt. An answer during Find the
+  // sends still cancels work on that clip until the next explicit trim request.
+  const hasOpen = clips.some((clip) => !clip.missing && !reviewOutcome(clip, defaults.get(clip.id)));
+  const targets = useMemo(() => {
+    if (!running && !hasOpen) {
+      return readable;
+    }
+    const requested = trimRequests?.owner === archive ? trimRequests.sources : undefined;
+    return readable.filter(
+      ({ id, sourceRevision, outcome }) => !outcome || (requested?.has(id) && requested.get(id) === sourceRevision),
+    );
+  }, [running, hasOpen, readable, trimRequests, archive]);
+  const remaining = useMemo(() => targets.filter(({ id }) => !checked.visited.has(id)), [targets, checked]);
+  const waiting = useRef(new Map<string, number | undefined>());
+  useEffect(() => {
+    waiting.current = new Map(remaining.map(({ id, sourceRevision }) => [id, sourceRevision]));
+    if (!remaining.length) {
+      stop();
+    }
+  }, [remaining, stop]);
   // A video the logbook already labelled is not the first question.
   const isOpen = ({ id }: ReviewClip) => defaults.get(id)?.source !== 'log';
-  const likely = readable.filter((clip) => isOpen(clip) && hints.get(clip.id)?.priority === 'possible');
-  const unsure = readable.filter(({ id }) => hints.get(id)?.priority === 'check');
+  const likely = unanswered.filter((clip) => isOpen(clip) && hints.get(clip.id)?.priority === 'possible');
+  const unsure = unanswered.filter(({ id }) => hints.get(id)?.priority === 'check');
   const uncertain = unsure.find(isOpen) ?? unsure.at(0);
   const start = async () => {
     if (
@@ -209,6 +225,10 @@ export function useEndingScan(
     const controller = new AbortController();
     request.current = controller;
     const current = () => !controller.signal.aborted && archive.current() && AppState.currentState === 'active';
+    setTrimRequests({
+      owner: archive,
+      sources: new Map(targets.filter(({ outcome }) => outcome).map(({ id, sourceRevision }) => [id, sourceRevision])),
+    });
     setRunning(true);
     const readings = new Map(owned?.readings);
     try {
@@ -286,7 +306,7 @@ export function useEndingScan(
       }
     }
   };
-  if (!available || !archive.current() || (!readable.length && !trims)) {
+  if (!available || !archive.current() || (!targets.length && !trims)) {
     return undefined;
   }
   const paused = running ? undefined : remaining.find(({ id }) => checked.interrupted.has(id));
@@ -303,8 +323,8 @@ export function useEndingScan(
     defaults,
     likely,
     uncertain,
-    checked: readable.length - remaining.length,
-    total: readable.length,
+    checked: targets.length - remaining.length,
+    total: targets.length,
     skipped: remaining.filter(({ id }) => checked.skipped.has(id)).length,
   };
 }

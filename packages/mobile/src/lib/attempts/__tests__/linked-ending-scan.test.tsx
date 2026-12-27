@@ -455,3 +455,28 @@ it('leaves an edited video without an edit timestamp for manual review', () => {
   row.version = versionText({ edited: true, editedAtMs: null });
   expect(mount().result.current).toBeUndefined();
 });
+
+it('keeps a manual answer through a Photos edit but drops the accepted trim', async () => {
+  const { mount, read, row, openVideo, release } = phone();
+  const marked = () => ({ ...read(), outcome: 'try' as const });
+  const original = marked();
+  native.reviewOpenEnding.mockResolvedValueOnce({ ...earlier, earlierSupport: 1 });
+  const { result, rerender } = mount([original]);
+  await act(async () => result.current?.start());
+  expect(openVideo).toHaveBeenCalledWith(clip.id, { network: false, original: true });
+  expect(release).toHaveBeenCalledOnce();
+  expect(result.current?.hints.size).toBe(0);
+  act(() => result.current?.trims?.apply());
+  const save = (item: ReviewClip) =>
+    acceptedReadings(
+      readClips([item], new Map(), result.current!.defaults, result.current!.hints),
+      result.current?.trims?.selected,
+    ).get(item.id);
+  expect(save(original)).toMatchObject({ outcome: 'try', trim, trimRevision: original.sourceRevision });
+  row.libraryLink = 'replacement';
+  const updated = marked();
+  rerender([updated]);
+  expect(result.current).toMatchObject({ checked: 0, total: 1, trims: undefined });
+  expect(save(updated)).toEqual({ outcome: 'try', project: clip.project });
+  expect(native.reviewOpenEnding).toHaveBeenCalledOnce();
+});
