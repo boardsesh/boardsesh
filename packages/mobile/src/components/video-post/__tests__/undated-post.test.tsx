@@ -88,6 +88,7 @@ it('puts a new log in the session it was imported for, on that day and without a
   phone.past = { evening: { startedAt: startedAt.toISOString() } };
   await open(null, {}, EVENING);
   expect(row()).not.toContain('Today');
+  expect(row()).not.toContain(timeOf(72));
   await tap('Post');
   expect(phone.saves).toMatchObject([
     {
