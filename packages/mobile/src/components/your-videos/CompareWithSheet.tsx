@@ -160,10 +160,10 @@ function OtherTries({ archive, attempt, onChoose }: OtherTriesProps) {
 function OtherTry({ archive, attempt, onChoose }: OtherTriesProps) {
   const { t, i18n } = useTranslation('video');
   const { systemColors } = useTheme();
-  const { outcome, angle, isMirror, recordedAt } = attempt;
+  const { outcome, angle, isMirror, recordedAt, undated } = attempt;
   const title = outcome === 'send' ? t('bulk.ascent') : t('bulk.attempt');
   const about = [t('compare.angle', { angle }), isMirror && t('attempts.mirror')].filter(Boolean).join(' · ');
-  const when = attemptDate(recordedAt, i18n.language);
+  const when = undated ? t('bulk.unknown') : attemptDate(recordedAt, i18n.language);
   return (
     <PressableSurface
       onPress={() => onChoose(attempt)}

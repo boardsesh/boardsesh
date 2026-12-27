@@ -25,9 +25,17 @@ export type LinkState = 'here' | 'gone' | 'access' | 'unmatched';
  */
 export const linkedBytes = 1;
 
+/** What is known of a video whose file doesn't say when it was filmed. */
+export type Undated = {
+  /** The session it was imported from. Its climb says nothing about that, and moving it to another one changes nothing. */
+  sessionId: string | null;
+};
+
 export type Attempt = AttemptProject & {
   id: string;
+  /** When it was filmed. For an `undated` one, when it came in: good for keeping an order, never to show. */
   recordedAt: number;
+  undated?: Undated;
   attemptNumber: number;
   outcome: 'try' | 'send';
   durationMs: number;
@@ -58,6 +66,16 @@ export type Attempt = AttemptProject & {
   cloud: boolean;
   postId: string | null;
 };
+
+/** When it was filmed, or null when nobody knows. For anything that a filming time decides. */
+export const filmedMsOf = ({ recordedAt, undated }: Pick<Attempt, 'recordedAt' | 'undated'>): number | null =>
+  undated ? null : recordedAt;
+/** The newest first. Those that nobody knows the time of come after all others, the last that came in first. */
+export const newestAttemptFirst = (left: Attempt, right: Attempt): number =>
+  Number(!!left.undated) - Number(!!right.undated) || right.recordedAt - left.recordedAt;
+/** In the order they were filmed. Those that nobody knows the time of come last here too. */
+export const oldestAttemptFirst = (left: Attempt, right: Attempt): number =>
+  Number(!!left.undated) - Number(!!right.undated) || left.recordedAt - right.recordedAt;
 
 export type AttemptEdit = Partial<
   Pick<
@@ -151,6 +169,14 @@ export function readMedia(input: Partial<Pick<Clip, 'durationMs' | 'width' | 'he
 
 export const validTimestamp = (input: unknown): input is number => positive(input) && input < 8640000000000000;
 
+function readUndated(input: unknown): Undated | null {
+  if (!input || typeof input !== 'object') {
+    return null;
+  }
+  const { sessionId } = input as Partial<Undated>;
+  return { sessionId: bounded(sessionId) ? sessionId : null };
+}
+
 /** Extract only known fields. A manifest must never supply a path or change storage state. */
 export function readClip(input: unknown): Clip {
   if (input && typeof input === 'object') {
@@ -175,10 +201,12 @@ export function readClip(input: unknown): Clip {
     ) {
       // One that can't be read is no reason to lose the video.
       const crop = parseCrop(clip.crop);
+      const undated = readUndated(clip.undated);
       return {
         id,
         ...readProject(clip),
         recordedAt,
+        ...(undated && { undated }),
         attemptNumber,
         outcome,
         ...media,

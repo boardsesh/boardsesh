@@ -12,6 +12,7 @@ const { phone } = vi.hoisted(() => ({
     posts: [] as unknown[],
     links: { data: [] as { climb_uuid: string; link: string }[] | undefined, isLoading: false, isError: false },
     loadedLinks: 0,
+    isLoadingMore: false,
     refetchedLinks: 0,
   },
 }));
@@ -29,7 +30,7 @@ vi.mock('../../../lib/graphql/hooks', () => ({
   useUserBetaLinks: () => ({
     videos: phone.links.data ?? [],
     isLoading: phone.links.isLoading,
-    isLoadingMore: false,
+    isLoadingMore: phone.isLoadingMore,
     hasError: phone.links.isError,
     loadMore,
     refetch: refetchLinks,
@@ -73,6 +74,7 @@ beforeEach(() => {
     posts: [],
     links: { data: [reel('aaa')], isLoading: false, isError: false },
     loadedLinks: 0,
+    isLoadingMore: false,
     refetchedLinks: 0,
   });
 });
@@ -89,6 +91,16 @@ describe('the videos of a climb', () => {
     await settled();
     expect(keys(result.current.items)).toEqual(['kims', expect.stringContaining('aaa')]);
     expect([result.current.isLoading, result.current.isKnown]).toEqual([false, true]);
+  });
+
+  it('are one card and count as one when a send is also a reel, until the video goes', async () => {
+    phone.links.data = [reel('kims'), reel('aaa')];
+    server.climbVideos.mockResolvedValue([row({ id: 'kims', linksElsewhere: [reel('kims').link] })]);
+    const result = onClimb();
+    await settled();
+    expect(keys(result.current.items)).toEqual(['kims', expect.stringContaining('aaa')]);
+    act(() => goneVideos.hide(['kims']));
+    expect(keys(result.current.items)).toEqual([expect.stringContaining('kims'), expect.stringContaining('aaa')]);
   });
 
   it('are only links, without a request, for whoever can not watch the rest', async () => {
@@ -234,6 +246,40 @@ describe('the videos of a climber', () => {
     expect(result.current.items.at(-1)?.kind).toBe('link');
     act(() => result.current.loadMore());
     expect([server.userVideos.mock.calls.length, phone.loadedLinks]).toEqual([3, 1]);
+  });
+
+  it('are one card for a send that is also a reel, on that climb and no other', async () => {
+    phone.links.data = [linkOf('aaa', 'climb-1'), linkOf('aaa', 'climb-2')];
+    server.userVideos.mockResolvedValue([row({ id: 'kims', linksElsewhere: [reel('aaa').link] })]);
+    const result = of('kim');
+    await settled();
+    expect(
+      result.current.items.map((item) => (item.kind === 'link' ? item.link.betaLink.climb_uuid : item.key)),
+    ).toEqual(['kims', 'climb-2']);
+  });
+
+  it('go one page further, and no more, when a page of links all fold into videos', async () => {
+    const folded = ['aaa', 'bbb', 'ccc'];
+    server.userVideos.mockResolvedValue([row({ id: 'kims', linksElsewhere: folded.map((name) => reel(name).link) })]);
+    const { result, rerender } = renderHook(() => useUserVideos('kim', 2), { wrapper });
+    await settled();
+    const pageComesIn = (...names: string[]) => {
+      phone.isLoadingMore = true;
+      rerender();
+      phone.isLoadingMore = false;
+      phone.links.data = [...(phone.links.data ?? []), ...names.map((name) => linkOf(name))];
+      rerender();
+    };
+    act(() => result.current.loadMore());
+    expect(phone.loadedLinks).toBe(1);
+    pageComesIn('bbb');
+    expect(phone.loadedLinks).toBe(2);
+    pageComesIn('ccc');
+    expect([phone.loadedLinks, keys(result.current.items)]).toEqual([2, ['kims']]);
+    // The next time the end is reached it is one page again, and that one has a card.
+    act(() => result.current.loadMore());
+    pageComesIn('ddd');
+    expect([phone.loadedLinks, result.current.items.length]).toEqual([3, 2]);
   });
 
   it("have this phone's own on top on their own page, and never on someone else's", async () => {

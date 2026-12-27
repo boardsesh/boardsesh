@@ -107,6 +107,7 @@ import {
   useRoutePlayerBusy,
 } from '../../play-drawer/route-player-handoff';
 import { ReelCard } from '../../video-compare/ReelCard';
+import { useIsReportingLink } from '../link-report-context';
 import { LinkReportHost } from '../LinkReportHost';
 
 const REEL = 'https://www.instagram.com/reel/aaa/';
@@ -136,6 +137,7 @@ function Shelf() {
 function RouteState() {
   return <p>{useRoutePlayerBusy(true) ? 'the player has to stay' : 'the player can close'}</p>;
 }
+const Playing = () => (useIsReportingLink() ? 'the video stops' : 'the video plays');
 
 /** Long enough for the list and the sheet to load, and for an answer to come in. */
 const settled = () =>
@@ -150,7 +152,7 @@ async function show({ isPane = false }: { isPane?: boolean } = {}) {
   const page = (hasShelf: boolean) => (
     <QueryClientProvider client={client}>
       <RouteState />
-      <LinkReportHost isPane={isPane}>{hasShelf ? <Shelf /> : null}</LinkReportHost>
+      <LinkReportHost isPane={isPane}>{[<Playing key="p" />, hasShelf && <Shelf key="s" />]}</LinkReportHost>
     </QueryClientProvider>
   );
   const view = render(page(true));
@@ -474,9 +476,9 @@ describe('the sheet', () => {
     await show();
     expect(text()).toContain('the player can close');
     await openFor(KAIS);
-    expect(text()).toContain('the player has to stay');
+    expect(text()).toMatch(/the player has to stay.*the video stops/);
     await cancel();
-    expect(text()).toContain('the player can close');
+    expect(text()).toMatch(/the player can close.*the video plays/);
     cleanup();
     await show({ isPane: true });
     await openFor(KAIS);

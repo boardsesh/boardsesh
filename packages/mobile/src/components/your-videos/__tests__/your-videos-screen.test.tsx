@@ -38,7 +38,7 @@ it('moves nothing when they go back', () => {
 });
 
 it('has how their posts are doing at the top, which opens unless they are selecting', () => {
-  render(<YourVideos archive={archive} project={project} onClose={vi.fn()} />);
+  render(<YourVideos archive={archive} project={project} session={null} onClose={vi.fn()} />);
   press('posting');
   expect(phone.postingSheet).toHaveBeenCalledTimes(1);
   press('late');
@@ -96,7 +96,7 @@ describe('a tap on a row', () => {
     run: (work: () => unknown) => work(),
     catalog: { byIds: async (ids: string[]) => ids.flatMap((id) => kept.get(id) ?? []) },
   } as unknown as Archive;
-  const show = () => <YourVideos archive={library} project={project} onClose={vi.fn()} />;
+  const show = () => <YourVideos archive={library} project={project} session={null} onClose={vi.fn()} />;
   beforeEach(() => {
     phone.focused = true;
     kept.clear();
@@ -210,7 +210,7 @@ describe('selecting', () => {
       run: (work: () => unknown) => work(),
       catalog: { byIds: async () => [send('a', { postId: 'new' })] },
     } as unknown as Archive;
-    const show = () => <YourVideos archive={library} project={null} onClose={vi.fn()} />;
+    const show = () => <YourVideos archive={library} project={null} session={null} onClose={vi.fn()} />;
     const page = render(show());
     press('a');
     phone.focused = false;
@@ -226,7 +226,7 @@ describe('opened from a log', () => {
   const everyLog = { show: 'all', angle: null, isThisLog: false };
 
   it('starts with its videos, with the whole climb in the filter', () => {
-    render(<YourVideos archive={archive} project={log} onClose={vi.fn()} />);
+    render(<YourVideos archive={archive} project={log} session={null} onClose={vi.fn()} />);
     expect(phone.query).toHaveBeenLastCalledWith(log, { ...everyLog, isThisLog: true });
     // The control and its row in the menu both say it.
     expect(screen.getAllByText('yours.filterThisLog').length).toBeGreaterThan(0);
@@ -235,14 +235,14 @@ describe('opened from a log', () => {
   it('offers an import when it has none, and the videos of the climb only when there are some', () => {
     phone.clips = [];
     phone.extent = { count: 2, angles: [40] };
-    const page = render(<YourVideos archive={archive} project={log} onClose={vi.fn()} />);
+    const page = render(<YourVideos archive={archive} project={log} session={null} onClose={vi.fn()} />);
     expect(has('yours.emptyLog')).toBe(true);
     expect(has('yours.filterNone')).toBe(false);
     press('yours.wholeClimb');
     expect(phone.query).toHaveBeenLastCalledWith(log, everyLog);
     page.unmount();
     phone.extent = { count: 0, angles: [] };
-    render(<YourVideos archive={archive} project={log} onClose={vi.fn()} />);
+    render(<YourVideos archive={archive} project={log} session={null} onClose={vi.fn()} />);
     expect(has('yours.emptyLog')).toBe(true);
     expect(has('yours.wholeClimb')).toBe(false);
   });
@@ -263,7 +263,7 @@ it('lets them ask for more when the last pages had nothing to show', async () =>
   act(() => postFates.hear(['one', 'two', 'three'].map((id) => myRow({ id, state: 'REMOVED' }))));
   phone.clips = [gone('one')];
   phone.pages = [[gone('two')], [gone('three')], [film('up', 1, 'post')]];
-  const show = () => <YourVideos archive={archive} project={project} onClose={vi.fn()} />;
+  const show = () => <YourVideos archive={archive} project={project} session={null} onClose={vi.fn()} />;
   const page = render(show());
   const arrives = () => {
     phone.clips = [...phone.clips, ...(phone.pages.shift() ?? [])];
@@ -281,7 +281,7 @@ it('lets them ask for more when the last pages had nothing to show', async () =>
 });
 
 describe('where they came from', () => {
-  const everything = () => render(<YourVideos archive={archive} project={null} onClose={vi.fn()} />);
+  const everything = () => render(<YourVideos archive={archive} project={null} session={null} onClose={vi.fn()} />);
 
   it('has the videos to sort with all climbs, and never on the page of one', () => {
     phone.toSort = 3;
@@ -316,7 +316,7 @@ describe('where they came from', () => {
 
 it('puts the name over the page once it is found, and keeps it with a filter that has no videos', () => {
   const nameless = { ...project, climbName: '' };
-  const show = () => <YourVideos archive={archive} project={nameless} onClose={vi.fn()} />;
+  const show = () => <YourVideos archive={archive} project={nameless} session={null} onClose={vi.fn()} />;
   phone.clips = [{ ...film('late', 9), climbName: 'Unknown Climb' }];
   const page = render(show());
   expect(has('detail.unknownClimb')).toBe(true);

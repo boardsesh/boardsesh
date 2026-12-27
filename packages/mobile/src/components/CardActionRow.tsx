@@ -52,6 +52,11 @@ export type CardActionRowProps = {
   leading?: ReactNode;
   /** What the leading line's width depends on (its text), so a new line is measured again. */
   leadingKey?: string;
+  /**
+   * The edge a row of buttons sits at. `end`, the default, is a card's trailing edge. `start` is for a button on
+   * its own under a card, lined up with the card's leading edge.
+   */
+  align?: 'start' | 'end';
   /** Outer spacing only: the room the card leaves above its buttons. */
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -86,7 +91,15 @@ function measureKey(
   return [fontScale, describe(primary), secondary ? describe(secondary) : '', leadingKey ?? ''].join('\n');
 }
 
-function CardActionRowComponent({ primary, secondary, leading, leadingKey, style, testID }: CardActionRowProps) {
+function CardActionRowComponent({
+  primary,
+  secondary,
+  leading,
+  leadingKey,
+  align = 'end',
+  style,
+  testID,
+}: CardActionRowProps) {
   const { fontScale } = useWindowDimensions();
   const key = measureKey(fontScale, primary, secondary, leadingKey);
   const [containerWidth, setContainerWidth] = useState<number | null>(null);
@@ -163,8 +176,9 @@ function CardActionRowComponent({ primary, secondary, leading, leadingKey, style
   const second = stacked ? secondaryAction : primaryAction;
 
   if (!hasLeading) {
+    const row = align === 'start' ? styles.rowAtStart : styles.row;
     return (
-      <View style={[stacked ? styles.stack : styles.row, style]} onLayout={onContainerLayout} testID={testID}>
+      <View style={[stacked ? styles.stack : row, style]} onLayout={onContainerLayout} testID={testID}>
         {first}
         {second}
       </View>
@@ -208,6 +222,13 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     flexDirection: 'row',
     justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: CARD_ACTION_GAP,
+  },
+  rowAtStart: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    justifyContent: 'flex-start',
     alignItems: 'center',
     gap: CARD_ACTION_GAP,
   },

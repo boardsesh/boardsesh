@@ -55,6 +55,7 @@ export const theirVideo = (changes: Partial<ShownVideo> = {}): ShownVideo => ({
   id: 'story-theirs',
   climb: CLIMB,
   logUuid: null,
+  linksElsewhere: [],
   stage: LIVE,
   isMine: false,
   climber: { id: 'story-morgan', displayName: 'Morgan', avatarUrl: null },

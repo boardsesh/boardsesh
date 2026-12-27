@@ -27,6 +27,13 @@ const { phone } = vi.hoisted(() => ({
     gone: [] as string[],
     askedAudience: [] as unknown[],
     session: null as Session | null,
+    /** Sessions that are over, and what the server says when it is asked about one. */
+    past: {} as Record<string, Pick<Session, 'startedAt'>>,
+    sessionOf(id: string | null): Pick<Session, 'startedAt'> | undefined {
+      const isOn = id !== null && id === this.session?.id;
+      return isOn ? (this.session ?? undefined) : this.past[id ?? ''];
+    },
+    askSession: async (_id: string): Promise<{ data?: unknown; isError: boolean }> => ({ data: null, isError: false }),
     isOffline: false,
     saves: [] as SaveTickOptions[],
     save: async (): Promise<unknown> => ({}),
@@ -75,7 +82,10 @@ vi.mock('../../../lib/clock', () => ({ nowMs: () => phone.now }));
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => {} }));
 vi.mock('../../../lib/graphql/hooks', () => ({
   useBoardBySlug: () => ({ data: undefined }),
-  useSessionSummary: (id: string | null) => ({ data: id === null ? undefined : phone.session }),
+  useSessionSummary: (id: string | null) => ({
+    data: phone.sessionOf(id),
+    refetch: () => phone.askSession(id ?? ''),
+  }),
 }));
 vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({
   usePrivacySettings: () => ({ data: phone.account }),
@@ -224,7 +234,11 @@ function Page() {
     </QueryClientProvider>
   );
 }
-const draftOf = (filmedHoursAgo: number | null, target: Partial<VideoDraft['target']>): VideoDraft => ({
+const draftOf = (
+  filmedHoursAgo: number | null,
+  target: Partial<VideoDraft['target']>,
+  undated?: VideoDraft['undated'],
+): VideoDraft => ({
   target: {
     climb: { boardName: 'kilter', uuid: 'abc', name: 'The Slab', angle: 40, isMirror: false },
     layoutId: 1,
@@ -237,10 +251,15 @@ const draftOf = (filmedHoursAgo: number | null, target: Partial<VideoDraft['targ
   video: { uri: 'try.mov', seconds: 19, width: 1080, height: 1920, bytes: 1 },
   bytes: 1,
   filmedMs: filmedHoursAgo === null ? null : phone.now - filmedHoursAgo * HOUR,
+  ...(undated && { undated }),
 });
 /** The Post screen, for a video that was filmed so many hours ago, or whenever. */
-export async function open(filmedHoursAgo: number | null, target: Partial<VideoDraft['target']> = {}) {
-  openPostVideo(draftOf(filmedHoursAgo, target));
+export async function open(
+  filmedHoursAgo: number | null,
+  target: Partial<VideoDraft['target']> = {},
+  undated?: VideoDraft['undated'],
+) {
+  openPostVideo(draftOf(filmedHoursAgo, target, undated));
   phone.isClosed = false;
   resetJobs();
   const view = render(<Page />);
@@ -330,6 +349,8 @@ beforeEach(() => {
     gone: [],
     askedAudience: [],
     session: null,
+    past: {},
+    askSession: async () => ({ data: null, isError: false }),
     isOffline: false,
     saves: [],
     save: async () => ({}),

@@ -36,6 +36,9 @@ describe('the videos of one log', () => {
     expect(drawn(join({ rows: [live, busy, newer], clips }))).toEqual(['newer', 'live', 'busy']);
     expect(drawn(join({ rows: [busy], clips }))).toEqual(['busy', 'new', 'old']);
     expect(drawn(join({ clips }))).toEqual(['new', 'old']);
+    // It came in last, and nobody knows when it was filmed.
+    const unknown = saved('unknown', { recordedAt: 3, undated: { sessionId: null } });
+    expect(drawn(join({ clips: [unknown, ...clips] }))).toEqual(['new', 'old', 'unknown']);
   });
 
   it('draw three and count the rest, also the ones the server did not send', () => {

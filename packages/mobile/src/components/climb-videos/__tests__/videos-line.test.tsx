@@ -62,7 +62,7 @@ type Shown = {
   onSeePosting?: () => void;
 };
 function line({ posts = [], rows = [row({ id: 'kims' })], isError = false, isKnown = true, onSeePosting }: Shown) {
-  const items = mergeVideos({ posts, rows, gone: new Set(), links: [], linkKey: () => '' });
+  const items = mergeVideos({ posts, rows, gone: new Set(), links: [], linkKey: () => '', linkOf: (link) => link });
   return (
     <VideosLine
       items={items}
@@ -157,7 +157,7 @@ describe('what a screen reader hears', () => {
   const heard = () => native.said.splice(0);
   /** Whatever holds the line, whether the line is there or not. */
   function Host({ posts = [], rows = [row({ id: 'kims' })], climbUuid = 'climb-1' }: Shown & { climbUuid?: string }) {
-    const items = mergeVideos({ posts, rows, gone: new Set(), links: [], linkKey: () => '' });
+    const items = mergeVideos({ posts, rows, gone: new Set(), links: [], linkKey: () => '', linkOf: (link) => link });
     useVideoNews(climbUuid, { items, inTheLine: videoInTheLine(items) });
     return null;
   }

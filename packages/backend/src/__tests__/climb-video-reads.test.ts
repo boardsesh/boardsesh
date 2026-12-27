@@ -84,6 +84,7 @@ describe('a list of climb videos', () => {
       viewerLiked: false,
       commentCount: 0,
       logUuid: null,
+      linksElsewhere: [],
       removedReason: null,
       removedUntil: null,
       appeal: null,
@@ -155,17 +156,17 @@ describe('a list of climb videos', () => {
     await Promise.all(Array.from({ length: 12 }, () => world.addVideo(on)));
     const select = vi.spyOn(db, 'select');
     await expect(onClimb()).resolves.toHaveLength(12);
-    // The videos, the logs they are on, the likes and the comments. Two more only build the
+    // The videos, the logs they are on, the links they stand in for, the likes and the comments. Two more only build the
     // condition inside the comments.
-    expect(select).toHaveBeenCalledTimes(6);
+    expect(select).toHaveBeenCalledTimes(7);
     await expect(onProfile()).resolves.toHaveLength(12);
-    expect(select).toHaveBeenCalledTimes(12);
+    expect(select).toHaveBeenCalledTimes(14);
     // With all of them on logs it is a few more, and still nothing for each video.
     const { addLog } = climbVideoLogs(world);
     await db.update(videos).set({ tickUuid: await addLog(on) });
     select.mockClear();
     await expect(onClimb()).resolves.toMatchObject(Array.from({ length: 12 }, () => ({ logUuid: expect.any(String) })));
-    expect(select).toHaveBeenCalledTimes(9);
+    expect(select).toHaveBeenCalledTimes(10);
     expect(workerCalls).not.toHaveBeenCalled();
   });
 

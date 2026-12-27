@@ -12,7 +12,10 @@ import {
 import { LogAscentSheetView } from './LogAscentSheetView';
 
 /** What a video already knows about the send it shows. */
-export type FilmedSend = Pick<QuickTickFormInput, 'climbedOn' | 'tries' | 'isTried' | 'onSaving' | 'onLogged'>;
+export type FilmedSend = Pick<
+  QuickTickFormInput,
+  'climbedOn' | 'isDayOnly' | 'tries' | 'isTried' | 'onSaving' | 'onLogged'
+>;
 
 type LogAscentSheetProps = FilmedSend & {
   /** Only set when this host is physically inside another native sheet. */
@@ -90,6 +93,7 @@ function LogAscentSheetContent({
   consensusGradeName,
   boardLabel,
   climbedOn,
+  isDayOnly,
   tries,
   isTried,
   onSaving,
@@ -141,6 +145,7 @@ function LogAscentSheetContent({
     sessionId,
     consensusGradeName,
     climbedOn,
+    isDayOnly,
     tries,
     isTried,
     onSaving,

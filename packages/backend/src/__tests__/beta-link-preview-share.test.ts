@@ -13,13 +13,8 @@ vi.mock('../redis/client', () => ({
   redisClientManager: { isRedisConnected: () => false, getClients: () => ({ publisher: {} }) },
 }));
 vi.mock('../lib/instagram-meta', async () => {
-  const shared = await vi.importActual<typeof import('@boardsesh/shared-schema')>('@boardsesh/shared-schema');
-  return {
-    fetchInstagramMeta: fetchInstagramMetaMock,
-    isInstagramUrl: shared.isInstagramUrl,
-    getInstagramMediaId: shared.getInstagramMediaId,
-    normalizeBetaVideoUrl: shared.normalizeBetaVideoUrl,
-  };
+  const actual = await vi.importActual<typeof import('../lib/instagram-meta')>('../lib/instagram-meta');
+  return { ...actual, fetchInstagramMeta: fetchInstagramMetaMock };
 });
 vi.mock('../graphql/resolvers/beta-videos/instagram-share-link', () => ({
   resolveInstagramShareUrl: resolveShareMock,

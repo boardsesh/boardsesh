@@ -54,6 +54,13 @@ describe('the saved attempts of every log', () => {
       { id: '00000000-0000-4000-8000-000000000001', tickUuid: 'log-1', recordedAt: 1 },
       { id: '00000000-0000-4000-8000-000000000002', tickUuid: 'log-1', recordedAt: 2 },
       { id: '00000000-0000-4000-8000-000000000003', tickUuid: 'log-2', recordedAt: 3 },
+      // It came in last, and nobody knows when it was filmed.
+      {
+        id: '00000000-0000-4000-8000-000000000006',
+        tickUuid: 'log-1',
+        recordedAt: 9,
+        undated: { sessionId: null },
+      },
       { id: '00000000-0000-4000-8000-000000000004', tickUuid: null },
       { id: '00000000-0000-4000-8000-000000000005', tickUuid: null, postId: 'send' },
     ]);
@@ -66,7 +73,7 @@ describe('the saved attempts of every log', () => {
     await settled();
     expect(reads).toHaveBeenCalledTimes(1);
     expect(rows.every((listener) => listener.mock.calls.length === 1)).toBe(true);
-    expect(ids(clips.of('log-1')).map((id) => id.at(-1))).toEqual(['2', '1']);
+    expect(ids(clips.of('log-1')).map((id) => id.at(-1))).toEqual(['2', '1', '6']);
     expect(clips.of('log-2')).toHaveLength(1);
     expect(clips.of('log-3')).toEqual([]);
     expect([...(clips.postIds() ?? [])]).toEqual(['send']);

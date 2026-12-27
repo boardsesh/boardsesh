@@ -52,13 +52,13 @@ function isSameLog({ uuid, newUuid, form, audience }: ApprovedLog, now: LogToPos
  * to the server, and opens again with what they said yes to.
  */
 export function usePlaceToPost(
-  { target: picked, filmedMs }: Pick<VideoDraft, 'target' | 'filmedMs'>,
+  { target: picked, filmedMs, undated }: Pick<VideoDraft, 'target' | 'filmedMs' | 'undated'>,
   several: { approved: ApprovedPlace | null } | null = null,
 ): PlaceToPost {
   const { t: settingsT } = useTranslation('settings');
   const { t } = useTranslation('video');
   const audiences = useShortAudience();
-  const log = useLogToPost(picked, filmedMs, several && { chosen: several.approved?.log ?? null });
+  const log = useLogToPost(picked, { filmedMs, undated }, several && { chosen: several.approved?.log ?? null });
   const { pin, picker } = log;
   const approved = several?.approved ?? null;
   const [before] = useState(approved);

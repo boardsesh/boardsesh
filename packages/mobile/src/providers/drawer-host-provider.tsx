@@ -242,7 +242,7 @@ type DrawerHostValue = {
   /** Opens the share-your-beta sheet for the given climb. Snapshots the active
    *  boardConfig (for the angle) at open time. Used by the iOS climb context menu's
    *  shared action list (useClimbActions). */
-  openAddBetaVideo: (climb: Climb, boardConfigOverride?: BoardConfig) => void;
+  openAddBetaVideo: (climb: Climb, boardConfigOverride?: BoardConfig, logUuids?: readonly string[]) => void;
   /** Opens the "Report climb" sheet for the given climb (hide it, or argue its
    *  grade). Snapshots the active boardConfig at open time. Used by the shared
    *  action list (useClimbActions); the play drawer overrides it with its own
@@ -528,7 +528,7 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
     open: openBetaVideoSheet,
     close: closeBetaVideoSheet,
     clearIfClosed: clearBetaVideoSheet,
-  } = useDeferredSheetData<{ climb: Climb; boardConfig: BoardConfig }>();
+  } = useDeferredSheetData<{ climb: Climb; boardConfig: BoardConfig; logUuids?: readonly string[] }>();
   const {
     data: reportClimbData,
     visible: reportClimbVisible,
@@ -1004,17 +1004,15 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
   // Falls back to the stored active board, not the override-inclusive one, so a
   // temporary drawer board override can't leak into the beta-video surface.
   const openAddBetaVideo = useCallback(
-    (climb: Climb, boardConfigOverride?: BoardConfig) => {
+    (climb: Climb, boardConfigOverride?: BoardConfig, logUuids?: readonly string[]) => {
       const boardConfig = boardConfigOverride ?? storedActiveBoardConfigRef.current;
       if (!boardConfig || !isClimbBoardAvailable(climb, boardConfig, boardVisibilityRef.current)) {
         return;
       }
-      openBetaVideoSheet({ climb, boardConfig });
+      openBetaVideoSheet({ climb, boardConfig, logUuids });
     },
     [openBetaVideoSheet],
   );
-
-  const closeAddBetaVideo = closeBetaVideoSheet;
 
   // Single parameterized report opener (mirrors openAddBetaVideo), used by the
   // climb menus' shared commands (useClimbActions). Falls back to the
@@ -1507,7 +1505,8 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
                 climb={betaVideoData.climb}
                 {...betaVideoData.boardConfig}
                 boardName={betaVideoData.boardConfig.boardName as BoardName}
-                onClose={closeAddBetaVideo}
+                logUuids={betaVideoData.logUuids}
+                onClose={closeBetaVideoSheet}
                 onFullyDismissed={clearBetaVideoSheet}
               />
             ) : null}

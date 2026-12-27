@@ -1,5 +1,6 @@
 import type { ClimbVideo } from '../video-post/climb-video-requests';
 import type { PostView } from '../video-post/post-views';
+import { standInFor, type LinkOnClimb } from './fold-links';
 import { isHidden } from './gone-videos';
 import { isUnfinished, shownPost, shownRow, type ShownVideo, type VideoStage } from './shown-video';
 
@@ -18,6 +19,8 @@ type VideosToMerge<Link> = {
   gone: ReadonlySet<string>;
   links: readonly Link[];
   linkKey: (link: Link) => string;
+  /** The link itself, to tell whether one of the videos stands in for it. */
+  linkOf: (link: Link) => LinkOnClimb;
   /**
    * More of `rows` is still to come: the first answer, or another page. The links wait for it, because
    * cards that land in the middle would push away the one under someone's finger.
@@ -27,8 +30,9 @@ type VideosToMerge<Link> = {
 
 /**
  * Every video in one list. The climber's own unfinished ones first, newest first, then what the server
- * says in the order it says it, then the links. A video in both the queue and the server's list is one
- * card, and it keeps its place while it goes from posting to live: the queue remembers it for a while.
+ * says in the order it says it, then the links that no video here stands in for (`standInFor`). A video in
+ * both the queue and the server's list is one card, and it keeps its place while it goes from posting to
+ * live: the queue remembers it for a while.
  */
 export function mergeVideos<Link>({
   posts,
@@ -36,6 +40,7 @@ export function mergeVideos<Link>({
   gone,
   links,
   linkKey,
+  linkOf,
   hasMoreRows = false,
 }: VideosToMerge<Link>): VideoCardItem<Link>[] {
   const rowById = new Map(rows.map((row) => [row.id, row]));
@@ -48,9 +53,21 @@ export function mergeVideos<Link>({
     ...onServer.filter(ownUnfinished),
     ...onServer.filter((video) => !ownUnfinished(video)),
   ];
+  const shown = hosted.filter((video) => !isHidden(gone, video));
+  const standIn = standInFor(shown);
+  const seen = new Set<string>();
+  const ownCards = (hasMoreRows ? [] : links).filter((link) => {
+    const key = linkKey(link);
+    // Repeats go last: a link that has no card on one climb still has one for the other climb it is on.
+    if (standIn(linkOf(link)) !== undefined || seen.has(key)) {
+      return false;
+    }
+    seen.add(key);
+    return true;
+  });
   return [
-    ...hosted.flatMap((video) => (isHidden(gone, video) ? [] : { kind: 'video' as const, key: video.id, video })),
-    ...(hasMoreRows ? [] : links.map((link) => ({ kind: 'link' as const, key: linkKey(link), link }))),
+    ...shown.map((video) => ({ kind: 'video' as const, key: video.id, video })),
+    ...ownCards.map((link) => ({ kind: 'link' as const, key: linkKey(link), link })),
   ];
 }
 

@@ -151,7 +151,7 @@ export const choice = () => chooser.mock.lastCall?.[0] as Choice;
 export const press = (name: string) => fireEvent.click(screen.getByText(name));
 export const has = (name: string) => screen.queryByText(name) !== null;
 export function open(...ids: string[]) {
-  render(<YourVideos archive={archive} project={project} onClose={vi.fn()} />);
+  render(<YourVideos archive={archive} project={project} session={null} onClose={vi.fn()} />);
   ids.forEach(press);
 }
 

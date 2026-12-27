@@ -30,14 +30,16 @@ vi.mock('../LogSend', () => ({
   LogSend: ({
     project,
     at,
+    sessionId,
     onLogged,
     onClosed,
   }: Record<'onLogged' | 'onClosed', (uuid?: string | null) => void> & {
     project: AttemptProject;
-    at: number;
+    at: number | null;
+    sessionId: string | null;
   }) => {
     const save = () => {
-      phone.opened.push({ angle: project.angle, isMirror: project.isMirror, at });
+      phone.opened.push({ angle: project.angle, isMirror: project.isMirror, at, sessionId });
       onLogged(phone.logged);
       onClosed();
     };
@@ -81,6 +83,8 @@ const project: AttemptProject = {
 };
 const film = (id: string, changes: Partial<Attempt> = {}) =>
   ({ ...project, id, recordedAt: 5, outcome: 'try', ...changes }) as Attempt;
+const EVENING = { sessionId: 'evening' };
+const LOOSE = { sessionId: null };
 const attach = vi.fn(async () => {});
 const archive = { owner: 'me', attach } as unknown as Archive;
 const onDone = vi.fn();
@@ -164,8 +168,24 @@ describe('which log a video in Your videos goes on', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(attach).not.toHaveBeenCalled();
     await tap('Save the log');
-    expect(phone.opened).toEqual([{ angle: 40, isMirror: false, at: 7 }]);
+    expect(phone.opened).toEqual([{ angle: 40, isMirror: false, at: 7, sessionId: null }]);
     expect(attach.mock.calls).toEqual([[['try', 'sent'], 'fresh', null]]);
+  });
+
+  it.each<[string, Partial<Attempt>[], object]>([
+    ['no time and the session it was imported for', [{ undated: EVENING }], { at: null, sessionId: 'evening' }],
+    ['no time and no session', [{ undated: LOOSE }], { at: null, sessionId: null }],
+    ['no session when they are from two', [{ undated: EVENING }, { undated: LOOSE }], { at: null, sessionId: null }],
+    [
+      'the time of the one that has it, also next to the send',
+      [{ recordedAt: 3 }, { recordedAt: 9, undated: EVENING, outcome: 'send' }],
+      { at: 3, sessionId: null },
+    ],
+  ])('starts a new log for videos without a filming time with %s', async (_what, clips, starts) => {
+    await open(clips.map((changes, index) => film(`film-${index}`, changes)));
+    await tap('New log');
+    await tap('Save the log');
+    expect(phone.opened).toEqual([{ angle: 40, isMirror: false, ...starts }]);
   });
 
   it.each([null, 'temp-1'])('never points a video at a log without its real name yet: %s', async (logged) => {

@@ -381,6 +381,8 @@
     "soundOff": "关闭声音",
     "save": "保存视频",
     "shareLink": "分享链接",
+    "openOn": "在 {{site}} 打开",
+    "reportLink": "举报 {{site}} 链接",
     "profile": "{{name}} 的个人主页",
     "deleteTitle": "删除这段视频？",
     "deleteBody": "所有人都不会再在 {{climb}} 看到它。你的短视频和原视频会保留。",

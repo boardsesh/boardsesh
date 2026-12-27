@@ -125,3 +125,8 @@ it('sees an edit from before it had a version by what is missing, where the phon
   const cut = film({ durationMs: 5_000, startMs: 0, endMs: 5_000, version: version({ durationMs: 5_000 }) });
   expect(followEdits(saved, { a: cut, b: other })).toMatchObject({ moves: [], videos: { a: { seconds: 5 } } });
 });
+
+it('says when a try was filmed, and nothing about one that nobody knows it of', () => {
+  expect(borrowed(film()).filmedMs).toBe(5);
+  expect(borrowed(film({ undated: { sessionId: 'evening' } })).filmedMs).toBeNull();
+});

@@ -375,7 +375,7 @@ describe('MiniPlayerActionsMenu', () => {
     tap(container, 'actions.playlist.popover.title');
     expect(rootOpeners.openAddToPlaylist).toHaveBeenCalledWith(CLIMB, TENSION);
     tap(container, 'mobile.climbActions.addBetaVideo');
-    expect(rootOpeners.openAddBetaVideo).toHaveBeenCalledWith(CLIMB, TENSION);
+    expect(rootOpeners.openAddBetaVideo).toHaveBeenCalledWith(CLIMB, TENSION, undefined);
     tap(container, 'mobile.climbActions.report');
     expect(rootOpeners.openReportClimb).toHaveBeenCalledWith(CLIMB, TENSION);
     tap(container, 'session:playView.actionBar.changeAngle');

@@ -1,7 +1,7 @@
 import { NO_NAME } from '../climb-name';
 import { isSameVideo, LibraryItem } from './link-version';
 import { matchesPost, postLinks } from './post-links';
-import { savedInSession } from './review-session';
+import { isUndated, savedInSession } from './review-session';
 import {
   linkedBytes,
   readClip,
@@ -108,6 +108,8 @@ export const linkOf = (table: 'clips' | 'review') =>
 export const fields = `payload,revision,state,digest,synced,${linkOf('clips')},${sourceOf('clips', 'link')} AS libraryLink,
   ${foundName('payload')}`;
 const visible = "state IN ('ready','remote','missing')";
+/** The latest first. Those without a recording time come after all the others, as while they are being sorted. */
+const inOrder = `${isUndated},filmed DESC,id DESC`;
 /** One page of a list is never longer than this. */
 export const LIST_AT_MOST = 250;
 
@@ -135,7 +137,8 @@ function matching(query: AttemptQuery) {
     params.push(angle);
   }
   if (until !== undefined) {
-    where.push('filmed<?');
+    // One that nobody knows the time of may be from before.
+    where.push(`(filmed<? OR ${isUndated})`);
     params.push(until);
   }
   if (outcome !== undefined) {
@@ -244,7 +247,7 @@ export class Catalog {
     const { limit = 50, offset = 0 } = query;
     const { where, params } = matching(query);
     const rows = await this.db.getAllAsync<ClipRow>(
-      `SELECT ${fields} FROM clips WHERE ${where.join(' AND ')} ORDER BY filmed DESC,id DESC LIMIT ? OFFSET ?`,
+      `SELECT ${fields} FROM clips WHERE ${where.join(' AND ')} ORDER BY ${inOrder} LIMIT ? OFFSET ?`,
       [...params, Math.max(1, Math.min(limit, LIST_AT_MOST)), Math.max(0, offset)],
     );
     return rows.map(parseRow);
@@ -255,7 +258,7 @@ export class Catalog {
     const { where, params } = matching(query);
     const linked = "EXISTS(SELECT 1 FROM sources WHERE id=clips.id AND state='here' AND copy IS NOT 'kept')";
     const rows = await this.db.getAllAsync<{ id: string }>(
-      `SELECT id FROM clips WHERE ${[...where, linked].join(' AND ')} ORDER BY filmed DESC,id DESC`,
+      `SELECT id FROM clips WHERE ${[...where, linked].join(' AND ')} ORDER BY ${inOrder}`,
       params,
     );
     return rows.map(({ id }) => id);

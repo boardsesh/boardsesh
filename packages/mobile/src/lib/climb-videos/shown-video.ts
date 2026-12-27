@@ -56,6 +56,8 @@ export type ShownVideo = {
   namesLostBoard: boolean;
   /** The log it is on, for whoever may read that. */
   logUuid: string | null;
+  /** What its climber has of this climb on Instagram or TikTok, as addresses. `standInFor` folds those cards. */
+  linksElsewhere: readonly string[];
   seconds: number | null;
   size: { width: number; height: number } | null;
   hasAudio: boolean | null;
@@ -99,6 +101,7 @@ const secondsOf = (ms: number | null | undefined) => (ms ? ms / 1000 : null);
 
 /** Nobody can have liked one that no list has yet. */
 const NO_LIKES: VideoLike = { liked: false, count: 0 };
+const NO_LINKS: readonly string[] = [];
 
 const make = (id: string, post: PostView | null, row: ClimbVideo | null): ShownVideo => ({
   id,
@@ -119,6 +122,7 @@ const make = (id: string, post: PostView | null, row: ClimbVideo | null): ShownV
   namesLostBoard: row?.namesLostBoard ?? false,
   // The server can have put it on another log. A list kept by an older app says nothing about logs.
   logUuid: (row ? row.logUuid : post?.logUuid) ?? null,
+  linksElsewhere: row?.linksElsewhere ?? NO_LINKS,
   seconds: secondsOf(row?.durationMs) ?? (post && secondsOf(trimLength(post.edit))),
   size: row?.width && row.height ? { width: row.width, height: row.height } : null,
   hasAudio: row?.hasAudio ?? null,

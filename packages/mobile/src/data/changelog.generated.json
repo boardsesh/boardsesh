@@ -1,6 +1,28 @@
 {
-  "generatedAt": "2026-12-27T17:23:57.824Z",
+  "generatedAt": "2026-12-27T18:24:45.551Z",
   "entries": [
+    {
+      "prNumber": 9396,
+      "category": "fixed",
+      "title": "One card for your send, even when it's also on Instagram or TikTok",
+      "mergedAt": "2026-12-27T18:21:50Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9396",
+      "body": "Open the reel from the ⋯ menu of the video"
+    },
+    {
+      "prNumber": 9425,
+      "category": "fixed",
+      "title": "Comparing two tries now calls the one you filmed first \"Try 1\", and the video screens look more alike.",
+      "mergedAt": "2026-12-27T17:54:59Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9425"
+    },
+    {
+      "prNumber": 9431,
+      "category": "new",
+      "title": "See every video from a session in one place, right from its recap.",
+      "mergedAt": "2026-12-27T17:51:27Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9431"
+    },
     {
       "prNumber": 9417,
       "category": "new",

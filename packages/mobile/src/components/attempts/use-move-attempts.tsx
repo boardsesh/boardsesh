@@ -2,7 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { moveAttempts } from '../../lib/attempts/move-attempts';
 import { projectKey } from '../../lib/attempts/review-groups';
-import type { Attempt, AttemptProject } from '../../lib/attempts/types';
+import { oldestAttemptFirst, type Attempt, type AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { isPostGone } from '../climb-videos/use-post-fates';
 import { MoveAttempts } from './MoveAttempts';
@@ -27,10 +27,7 @@ export function useMoveAttempts({ archive, run, busy, onMoved }: Moving): {
   const { t } = useTranslation('video');
   const nameOf = useClimbName();
   const [moving, setMoving] = useState<readonly Attempt[]>();
-  const start = useCallback(
-    (clips: readonly Attempt[]) => setMoving([...clips].sort((left, right) => left.recordedAt - right.recordedAt)),
-    [],
-  );
+  const start = useCallback((clips: readonly Attempt[]) => setMoving([...clips].sort(oldestAttemptFirst)), []);
   const stop = useCallback(() => setMoving(undefined), []);
   const move = (to: AttemptProject) => {
     if (!moving || moving.every((clip) => projectKey(clip) === projectKey(to))) {

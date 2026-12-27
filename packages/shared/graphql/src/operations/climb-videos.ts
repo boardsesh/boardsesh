@@ -33,6 +33,7 @@ export const GET_CLIMB_VIDEO_ACCESS = gql`
   }
 `;
 
+/** `linksElsewhere` is only in the lists that cards are made of. The logs show no links, and need not ask. */
 export const CLIMB_VIDEO_FIELDS = gql`
   fragment ClimbVideoFields on ClimbVideo {
     id
@@ -79,6 +80,7 @@ export const GET_CLIMB_VIDEOS = gql`
   query ClimbVideos($boardName: String!, $climbUuid: String!) {
     climbVideos(boardName: $boardName, climbUuid: $climbUuid) {
       ...ClimbVideoFields
+      linksElsewhere
     }
   }
   ${CLIMB_VIDEO_FIELDS}
@@ -88,6 +90,7 @@ export const GET_USER_VIDEOS = gql`
   query UserVideos($userId: ID!, $limit: Int, $offset: Int) {
     userVideos(userId: $userId, limit: $limit, offset: $offset) {
       ...ClimbVideoFields
+      linksElsewhere
     }
   }
   ${CLIMB_VIDEO_FIELDS}
@@ -98,6 +101,7 @@ export const GET_CLIMB_VIDEO = gql`
   query ClimbVideo($id: ID!) {
     climbVideo(id: $id) {
       ...ClimbVideoFields
+      linksElsewhere
     }
   }
   ${CLIMB_VIDEO_FIELDS}
@@ -111,6 +115,7 @@ export const GET_CLIMB_VIDEO_FEED = gql`
         reason
         video {
           ...ClimbVideoFields
+          linksElsewhere
         }
       }
       endCursor

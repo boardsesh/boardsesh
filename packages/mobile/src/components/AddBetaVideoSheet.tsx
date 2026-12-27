@@ -16,6 +16,7 @@ import { Text } from './Text';
 import { Button } from './Button';
 import { SheetTopBar } from './SheetTopBar';
 import { BetaUrlField } from './beta-link/BetaUrlField';
+import { fromTheirLogs } from './beta-link/link-log';
 import { useBetaLinkForm } from './beta-link/use-beta-link-form';
 import { openInstagram } from '../lib/instagram';
 import { climbShareTarget } from '../lib/climb-share-target';
@@ -36,6 +37,8 @@ type AddBetaVideoSheetProps = {
   sizeId: number;
   setIds: string;
   angle: number;
+  /** Their own logs it was opened from. */
+  logUuids?: readonly string[];
   /** Request an animated close (pan-down, after submit). */
   onClose: () => void;
   /** Fired once the dismiss animation has settled — safe to unmount/clear.
@@ -51,6 +54,7 @@ export function AddBetaVideoSheet({
   sizeId,
   setIds,
   angle,
+  logUuids,
   onClose,
   onFullyDismissed,
 }: AddBetaVideoSheetProps) {
@@ -68,8 +72,8 @@ export function AddBetaVideoSheet({
 
   const climbUuid = climb?.uuid;
   const linkTarget = useMemo(
-    () => (climbUuid === undefined ? null : { boardName, climbUuid, angle }),
-    [boardName, climbUuid, angle],
+    () => (climbUuid === undefined ? null : { boardName, climbUuid, angle, ...fromTheirLogs(logUuids) }),
+    [boardName, climbUuid, angle, logUuids],
   );
   const handleAttached = useCallback(() => {
     showToast(t('mobile.betaVideos.attachSuccess'), 'success');

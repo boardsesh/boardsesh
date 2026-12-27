@@ -1,14 +1,10 @@
 import { useCallback, useState } from 'react';
-import type { Attempt } from '../../lib/attempts/types';
+import { newestAttemptFirst, type Attempt } from '../../lib/attempts/types';
 import type { LookReason } from '../../lib/video-post/needs-a-look';
 import { sendSlot } from '../../lib/video-post/posted-sends';
 
 /** One climb has one video, so of several the one filmed last goes up, as in Your videos. */
-const newestOf = (clips: readonly Attempt[]): Attempt | undefined =>
-  clips.reduce<Attempt | undefined>(
-    (newest, clip) => (newest && newest.recordedAt >= clip.recordedAt ? newest : clip),
-    undefined,
-  );
+const newestOf = (clips: readonly Attempt[]): Attempt | undefined => [...clips].sort(newestAttemptFirst).at(0);
 
 /** The video of a climb that goes up: the one that has a yes, or else the newest. */
 export function sendOf(slot: string | undefined, clips: readonly Attempt[], hasYes: (id: string) => boolean) {

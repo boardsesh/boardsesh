@@ -24,7 +24,7 @@ const answer = (changes: Partial<LogQuestion<ClimbLog>> = {}) => {
     isMirror: false,
     ...changes,
   });
-  return found.kind === 'log' ? found.uuid : 'new';
+  return found.kind === 'log' ? found.uuid : found.kind;
 };
 const filmed = (hoursAgo: number) => ({ filmedMs: NOW - hoursAgo * HOUR });
 
@@ -114,6 +114,21 @@ describe('without a time that helps', () => {
 
   it('is a new one without any log', () => {
     expect([answer(), answer(filmed(1)), answer(filmed(900))]).toEqual(['new', 'new', 'new']);
+  });
+});
+
+describe('a saved video that nobody knows the time of', () => {
+  const isUndated = true;
+
+  it('has no log picked for it, whichever is the newest and however few there are', () => {
+    expect(answer({ logs: [log('today', 1)], isUndated })).toBe('ask');
+    expect(answer({ logs: [log('today', 1), log('old', 500)], isUndated })).toBe('ask');
+  });
+
+  it('stays on the log that it is on, and gets a new one where there is none', () => {
+    const logs = [log('today', 1), log('old', 500)];
+    expect(answer({ logs, cameFrom: ['old'], isUndated })).toBe('old');
+    expect(answer({ isUndated })).toBe('new');
   });
 });
 

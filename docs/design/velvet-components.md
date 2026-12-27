@@ -29,13 +29,17 @@ from the next header's.
 
 ## `CardActionRow`
 
-**`CardActionRow`** `{ primary, secondary?, leading?, leadingKey?, style?, testID? }`: a card's own buttons, at its
+**`CardActionRow`** `{ primary, secondary?, leading?, leadingKey?, align?, style?, testID? }`: a card's own buttons, at its
 trailing edge, where the thumb rests. `primary` and `secondary` take every `Button` prop except
 `style`, because the row owns the layout. The primary goes last and a quieter action ("Not now",
 "Lighting settings") sits just before it, 8pt apart. Trailing is logical: the row is `flex-end` in
 its own direction, so a right-to-left layout puts the buttons on the left, and no style names a
 side. The row has no outer margin; the card keeps its own spacing above it, and `style` is for that
 margin only.
+
+`align="start"` is for a button on its own **under** a card, such as **Choose sends to post** under a session's
+videos: it lines up with the card's leading edge and follows the same wrap rule. A button inside a card
+stays at the trailing edge.
 
 **The wrap rule.** The buttons stack, each the card's full width with 8pt between them:
 

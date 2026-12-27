@@ -1,6 +1,6 @@
 import { inScope, type CatalogDb } from './catalog';
 import { visible } from './review';
-import { broughtInto, savedInSession, windowOf, type ReviewSession } from './review-session';
+import { broughtInto, isUndated, savedInSession, windowOf, type ReviewSession } from './review-session';
 
 export type SessionVideoCounts = {
   /** Imported and not labelled yet. */
@@ -13,7 +13,7 @@ export type SessionVideoCounts = {
 export async function sessionSendIds(db: CatalogDb, session: ReviewSession) {
   const { where, params } = savedInSession(session);
   const rows = await db.getAllAsync<{ id: string }>(
-    `SELECT id FROM clips WHERE state='ready' AND sent=1 AND ${where} ORDER BY filmed, id`,
+    `SELECT id FROM clips WHERE state='ready' AND sent=1 AND ${where} ORDER BY ${isUndated}, filmed, id`,
     params,
   );
   return rows.map(({ id }) => id);
@@ -21,7 +21,8 @@ export async function sessionSendIds(db: CatalogDb, session: ReviewSession) {
 
 /**
  * The private videos of one session: filed under one of its logs, or filmed while it was on. One without a
- * recording time counts when it was imported from this session. Older leftovers stay out, so they never stand in for the session on screen.
+ * recording time counts when it was imported from this session, also once it is saved. Older leftovers stay out, so
+ * they never stand in for the session on screen.
  */
 export async function sessionVideos(db: CatalogDb, session: ReviewSession): Promise<SessionVideoCounts> {
   const saved = inScope({ session });

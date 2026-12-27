@@ -17,7 +17,7 @@ export type SortedVideo = {
   climb: VideoClimb;
   isMirror?: boolean;
   outcome: Outcome;
-  /** Time of day. */
+  /** Time of day. Empty when nobody knows. */
   when: string;
   seconds: number;
   /** At most one: up on Boardsesh, no file to play, or only with their own provider. */

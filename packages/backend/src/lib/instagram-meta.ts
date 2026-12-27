@@ -373,6 +373,9 @@ async function fetchInstagramMetaUncached(url: string): Promise<UncachedResult> 
   return { status: 'ok', thumbnail, username, caption };
 }
 
+/** What we were told about it lately, without asking. Undefined when nothing is kept. */
+export const cachedInstagramMeta = (url: string): InstagramMetaResult | undefined => metaCache.get(url);
+
 export async function fetchInstagramMeta(url: string): Promise<InstagramMetaResult> {
   const cached = metaCache.get(url);
   if (cached) {

@@ -25,7 +25,8 @@ vi.mock('../../graphql/client', () => ({
     request: async (document: string, variables?: unknown) => {
       server.sent.push({ document, variables });
       if (server.refuses?.test(document)) {
-        throw new Error('Cannot query field "logUuid" on type "ClimbVideo". Did you mean "id"?');
+        const unknown = ['logUuid', 'linksElsewhere'].filter((field) => server.refuses?.test(field));
+        throw new Error(unknown.map((field) => `Cannot query field "${field}" on type "ClimbVideo".`).join(' '));
       }
       return server.answer;
     },
@@ -37,7 +38,7 @@ vi.mock('../../auth-store', () => ({
 }));
 
 import { postFates } from '../../climb-videos/post-fates';
-import { logUuidRefusal } from '../../climb-videos/server-refuses';
+import { linksElsewhereRefusal, logUuidRefusal } from '../../climb-videos/server-refuses';
 import { videoCommentCounts } from '../../climb-videos/video-comment-counts';
 import { videoLikes } from '../../climb-videos/video-likes';
 import { videoLogs } from '../../climb-videos/video-logs';
@@ -78,7 +79,10 @@ const post: requests.PostClimbVideoInput = {
   coverAtMs: null,
 };
 
-/** The fields of an object type that a request leaves out, which the app's own types say are always there. */
+/**
+ * The fields of an object type that a request leaves out, which the app's own types say are always there.
+ * `linksElsewhere` isn't: only the lists have it.
+ */
 function leftOut(document: DocumentNode) {
   const typeInfo = new TypeInfo(schema);
   const missing: string[] = [];
@@ -93,7 +97,9 @@ function leftOut(document: DocumentNode) {
         }
         const asked = selections.map((field) => (field.kind === 'Field' ? field.name.value : ''));
         missing.push(
-          ...Object.keys(type.getFields()).flatMap((field) => (asked.includes(field) ? [] : [`${type.name}.${field}`])),
+          ...Object.keys(type.getFields())
+            .filter((field) => !asked.includes(field) && field !== 'linksElsewhere')
+            .map((field) => `${type.name}.${field}`),
         );
       },
     }),
@@ -105,6 +111,7 @@ beforeEach(() => {
   server.sent = [];
   server.refuses = null;
   logUuidRefusal.forget();
+  linksElsewhereRefusal.forget();
   videoLogs.clear();
   videoCommentCounts.clear();
 });
@@ -209,6 +216,23 @@ describe('requests about climb videos, reports and blocks', () => {
     await expect(requests.climbVideos('kilter', 'abc')).resolves.toEqual([]);
     await expect(requests.climbVideos('kilter', 'def')).resolves.toEqual([]);
     expect(server.sent.map(({ document }) => document.includes('logUuid'))).toEqual([true, false, false]);
+  });
+
+  it('does without the links that a video stands in for on a server from before those, and keeps the logs', async () => {
+    server.refuses = /linksElsewhere/;
+    server.answer = { climbVideos: [] };
+    await expect(requests.climbVideos('kilter', 'abc')).resolves.toEqual([]);
+    await expect(requests.climbVideos('kilter', 'def')).resolves.toEqual([]);
+    expect(server.sent.map(({ document }) => document.includes('linksElsewhere'))).toEqual([true, false, false]);
+    expect(server.sent.every(({ document }) => document.includes('logUuid'))).toBe(true);
+  });
+
+  it('asks a server that knows neither only once more', async () => {
+    server.refuses = /logUuid|linksElsewhere/;
+    server.answer = { userVideos: [] };
+    await expect(requests.userVideos('kim', 20, 0)).resolves.toEqual([]);
+    expect(server.sent).toHaveLength(2);
+    expect(validate(schema, parse(server.sent[1]?.document ?? ''))).toEqual([]);
   });
 
   it('trusts the names of the logs again once that server was replaced', async () => {

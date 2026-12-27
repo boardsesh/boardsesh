@@ -16,6 +16,7 @@ import {
 import { PlayerVisitContext, type PlayerVisit } from './player-visit';
 import { useClimberVideoList, useClimbVideoList, type LiveList } from './use-video-list';
 import { VideoPager } from './VideoPager';
+import { LinkReportHost } from '../link-reports/LinkReportHost';
 
 // Only their own logs and Your videos have these.
 const OwnVideosPager = lazy(() => import('./OwnVideosPager'));
@@ -47,7 +48,10 @@ export function VideoScreen({ id, onClose: close }: VideoScreenProps) {
   const visit = useMemo<PlayerVisit>(() => ({ toWatch, pager }), [toWatch]);
   return toWatch ? (
     <PlayerVisitContext value={visit}>
-      <OpenVideos toWatch={toWatch} generation={generation} onClose={onClose} />
+      {/* The one around the play drawer is under this screen. */}
+      <LinkReportHost isPane>
+        <OpenVideos toWatch={toWatch} generation={generation} onClose={onClose} />
+      </LinkReportHost>
     </PlayerVisitContext>
   ) : null;
 }

@@ -381,6 +381,8 @@
     "soundOff": "Turn sound off",
     "save": "Save video",
     "shareLink": "Share link",
+    "openOn": "Open on {{site}}",
+    "reportLink": "Report {{site}} link",
     "profile": "{{name}}’s profile",
     "deleteTitle": "Delete this video?",
     "deleteBody": "It comes off {{climb}} for everyone. Your reel and your original stay.",

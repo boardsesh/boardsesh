@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { formatDateForDisplay } from '../../logbook/climbed-at';
 import { useQuickTickForm, type QuickTickFormInput } from '../use-quick-tick-form';
 
 type Saved = { onSaved: (tickUuid: string | null) => void };
@@ -49,6 +50,21 @@ it('opens a filmed send on its own moment and try, and says which log it became'
   act(() => onSaved('tick'));
   expect(onLogged).toHaveBeenCalledWith('tick');
   expect(props.onDismiss).toHaveBeenCalledTimes(1);
+});
+
+it('says only the day of a send that nobody knows the time of, until they pick one', () => {
+  const open = () => renderHook(() => useQuickTickForm({ ...props, climbedOn: filmed, isDayOnly: true })).result;
+  const first = open();
+  expect(first.current.climbedAt).toEqual(filmed);
+  act(() => first.current.onSave());
+  expect(save.mock.calls[0][0]).toMatchObject({
+    climbedAtIso: filmed.toISOString(),
+    reportingTime: { precision: 'day', date: formatDateForDisplay(filmed) },
+  });
+  const second = open();
+  act(() => second.current.onClimbedAtChange(new Date('2026-12-20T17:00:00Z'), 'time'));
+  act(() => second.current.onSave());
+  expect(save.mock.calls[1][0]).toMatchObject({ reportingTime: { precision: 'instant' } });
 });
 
 it('still opens on now with one try without a film', () => {

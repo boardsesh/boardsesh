@@ -8,6 +8,7 @@ import type { PrivacyPublicationInput } from '@boardsesh/graphql/operations/priv
 import { hasGraphqlErrorCode } from '@boardsesh/offline-sync/error-classification';
 import { clampAttempts } from '@boardsesh/play-view';
 import { track } from '../../lib/analytics';
+import type { Undated } from '../../lib/attempts/types';
 import { nowMs } from '../../lib/clock';
 import { isSprayFirstSendGradeRequired } from '../../lib/graphql/extract-error-message';
 import { useBoardBySlug, useSessionSummary } from '../../lib/graphql/hooks';
@@ -15,6 +16,8 @@ import { usePrivacySettingsNow } from '../../lib/graphql/hooks/use-privacy';
 import { sprayWallUuidFor } from '../../lib/spray/spray-wall-registry';
 import { LogNotSaved } from '../../lib/video-post/log-not-saved';
 import { QueueSessionIdContext, useSessionBoardPath } from '../../providers/queue/queue-contexts';
+import { selectedTickReportingTime } from '../logbook/climbed-at';
+import { climbedAtOf, startOf, type Filmed } from './use-new-log-day';
 import type { VideoPostTarget } from './video-post-target';
 
 /** What the climber says about a try that is not in their logbook yet. */
@@ -40,22 +43,43 @@ function useSessionFilmedIn({ climb, layoutId }: VideoPostTarget, filmedMs: numb
   return filmedMs !== null && filmedMs >= startedMs && isOnItsBoard ? sessionId : null;
 }
 
-/** When the climb in the video was climbed. A phone whose clock was off while filming can say tomorrow. */
-export const climbedAtOf = (filmedMs: number | null, now: number) =>
-  new Date(Math.min(filmedMs ?? now, now)).toISOString();
+/**
+ * Asks when the session started that a video without a filming time was imported for. Null without one, or when it is
+ * gone by now. Rejects while nobody can say, because the log would land on the day it is posted.
+ */
+function useAskImportedFor(undated: Undated | undefined): () => Promise<{ id: string; startedMs: number } | null> {
+  const id = undated?.sessionId ?? null;
+  const { data: known, refetch } = useSessionSummary(id);
+  return async () => {
+    if (id === null) {
+      return null;
+    }
+    // Without a signal the question would wait for one, and Post with it.
+    const session = known ?? (onlineManager.isOnline() ? (await refetch()).data : undefined);
+    if (session === undefined) {
+      throw new Error('Nobody knows when the session was');
+    }
+    const startedMs = startOf(session);
+    return startedMs === null ? null : { id, startedMs };
+  };
+}
 
 /**
  * Puts the climb in the logbook the way the video shows it. Rejects with `LogNotSaved` when this phone can't
  * keep it. With offline logs it waits in the phone's queue from here on, so the server can still refuse it
  * later: then the video is on a log that isn't there, and only its climber can watch it (`useVideoAudience`).
  */
-export function useSaveNewLog(target: VideoPostTarget, filmedMs: number | null): (log: LogToSave) => Promise<void> {
+export function useSaveNewLog(
+  target: VideoPostTarget,
+  { filmedMs, undated }: Filmed,
+): (log: LogToSave) => Promise<void> {
   const { t } = useTranslation('video');
   const { t: climbsT } = useTranslation('climbs');
   const { t: settingsT } = useTranslation('settings');
   const client = useQueryClient();
   const { climb, layoutId, isBenchmark = false } = target;
-  const sessionId = useSessionFilmedIn(target, filmedMs);
+  const filmedIn = useSessionFilmedIn(target, filmedMs);
+  const askImportedFor = useAskImportedFor(undated);
   const { mutateAsync } = useSaveTick(toBoardName(climb.boardName));
   const accountNow = usePrivacySettingsNow();
 
@@ -85,6 +109,8 @@ export function useSaveNewLog(target: VideoPostTarget, filmedMs: number | null):
     const wallUuid = layoutId === undefined ? undefined : sprayWallUuidFor(climb.boardName, layoutId);
     const onBoard = wallUuid ?? boardUuid;
     try {
+      const importedFor = await askImportedFor();
+      const sessionId = importedFor?.id ?? filmedIn;
       await mutateAsync({
         uuid,
         ...(privacy && { privacy }),
@@ -100,8 +126,8 @@ export function useSaveNewLog(target: VideoPostTarget, filmedMs: number | null):
         opinionAt: new Date(now).toISOString(),
         isBenchmark,
         comment: '',
-        climbedAt: climbedAtOf(filmedMs, now),
-        reportingTime: { precision: 'instant' },
+        climbedAt: climbedAtOf(importedFor?.startedMs ?? filmedMs, now),
+        reportingTime: selectedTickReportingTime(new Date(importedFor?.startedMs ?? now), importedFor === null),
         ...(sessionId && { sessionId }),
         ...(layoutId !== undefined && { layoutId }),
         ...(onBoard && { boardUuid: onBoard }),

@@ -12,6 +12,7 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- See every video from a session in one place, right from its recap. ([#9431](https://github.com/boardsesh/boardsesh/pull/9431))
 - Tap Post and get back to climbing. Keep Boardsesh open until Your videos says it's posting. Then it goes up by itself. ([#9417](https://github.com/boardsesh/boardsesh/pull/9417))
   See how your posts are doing in Your videos, and fix one that got stuck.
 - See which climbs' videos take up space, biggest first. ([#9419](https://github.com/boardsesh/boardsesh/pull/9419))
@@ -68,6 +69,9 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- One card for your send, even when it's also on Instagram or TikTok ([#9396](https://github.com/boardsesh/boardsesh/pull/9396))
+  Open the reel from the ⋯ menu of the video
+- Comparing two tries now calls the one you filmed first "Try 1", and the video screens look more alike. ([#9425](https://github.com/boardsesh/boardsesh/pull/9425))
 - Trimming a video is steadier: the small-step arrows stay put while you tap them. ([#9418](https://github.com/boardsesh/boardsesh/pull/9418))
   VoiceOver no longer reads out stray English words when you trim or crop a video.
 - Tap another video in a climb's Beta and it plays straight away, without the page behind flashing up first ([#9409](https://github.com/boardsesh/boardsesh/pull/9409))
