@@ -41,7 +41,8 @@ export const pressBack = () => act(() => void native.back.at(-1)?.());
 
 type Style = Record<string, unknown> | null | undefined;
 /** One style, or a list of them. The last one that sets something wins, as it does on the phone. */
-const flat = (style: Style | readonly Style[]): Record<string, unknown> => Object.assign({}, ...[style].flat());
+// As deep as React Native's own, so a style in a style counts.
+const flat = (style: Style | readonly Style[]): Record<string, unknown> => Object.assign({}, ...[style].flat(Infinity));
 /** The style that a box, or the words, were last drawn with. */
 export const styleOf = (drawn: Element | null): Record<string, unknown> =>
   JSON.parse(drawn?.getAttribute('data-style') ?? '{}');
