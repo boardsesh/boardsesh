@@ -215,7 +215,8 @@ a second. In a development build the same line is in the log of Metro.
 - On the half of a page that is on its way out or in, the speeds and the line do nothing, and neither do the names
   (the climb, the gym, Follow) and the rail.
 - Pulling down only closes when the first page was at rest and is again, and the finger ended up lower. Up and flung
-  back down is a changed mind. ✕ and Android's Back always close.
+  back down is a changed mind. ✕ and Android's Back always close. A delete that finishes after Back closes nothing
+  more: the video is no longer in the stack, so going back would take the page under it (`app/video.tsx`).
   There is no iOS back swipe on this screen.
 - **No swipe and no tap on a video lights a wall.** That takes a button in the play drawer.
 - **A tap on the climb's name or its picture opens the climb** in the play drawer, to look at: no wall lights and
@@ -231,7 +232,8 @@ a second. In a development build the same line is in the log of Metro.
     the drawer opens the video again: [To the climb and back](#to-the-climb-and-back). Another video that was under
     this one goes too. So does a page between the video and the drawer, and then the climb opens over that page.
   - **A drawer beside a list** (a tablet, an open iPhone Duo) is not a page and doesn't say what it shows, so there it
-    goes by whether that drawer opened the video from the climb. The video closes, and nothing comes back.
+    goes by whether that drawer opened the video from the climb. Their own videos from the drawer's logbook count too,
+    posted or private: that list says so itself (`OwnToWatch.isFromClimb`). The video closes, and nothing comes back.
   - A climb that the drawer wouldn't open, such as one that was withdrawn, leaves the video where it is, and a dialog
     says so. `drawerOpensClimb` is the question, for the drawer and for this.
 - The pages don't move while one is busy: getting a file, sharing to Instagram, deleting, or with its comments open.
@@ -242,7 +244,9 @@ They tap the climb of a video with no drawer under it. The drawer slides up over
 down or Android's Back) shows the same page at the same second, **paused**. Nothing reloads the screen: the pager,
 its list and its places stay. Only the player of the page in front goes while the drawer covers it, as under any other
 screen, and comes back where it stood. A private attempt lets go of its file the same way and opens it again after.
-Nothing counts as [watched](#what-they-watched) while it is covered: the look ends when the drawer comes up.
+Nothing counts as [watched](#what-they-watched) while it is covered, because there is no player then. The look doesn't
+end there: when they play it again after the drawer, it goes on, so one viewing is one look. Leaving the app, or the
+video going while it is covered, still ends it.
 
 **What goes along with the drawer.** A drawer over its video follows the rules of the way back below:
 
@@ -259,7 +263,9 @@ Nothing counts as [watched](#what-they-watched) while it is covered: the look en
 - **A video from the drawer** (its Beta section, a log): the same video of the same climb's list is still under the
   drawer, so the drawer closes and they are back in it. Any other video opens once the drawer and the videos under it
   are gone, with nothing in its way. A video that comes without its own way out, such as a notice, uses the drawer's
-  (`leave`). The stack never grows past video, drawer (`openVideo`, `drawerOverVideo()`).
+  (`leave`). The stack never grows past video, drawer (`openVideo`, `drawerOverVideo()`). The page under them shows
+  for a moment then, and no single step avoids it on iOS: react-native-screens dismisses every modal above the one that
+  stays before it presents the next, and refuses to keep a presented one while those under it go.
 - **Signing out:** the video closes itself and takes the drawer along (`routesFrom` in `app/video.tsx`). A video that
   was deleted elsewhere meanwhile says so on its page when the drawer closes.
 
@@ -365,7 +371,8 @@ The app remembers which videos a climber watched, so the feed can show them othe
 for how long, is in [hosted-beta.md](../operations/hosted-beta.md#what-a-climber-watched).
 
 - **A look** starts when the video in front really plays, not when its page comes up. It ends when they swipe on, close
-  the player or leave the app. Coming back starts another one. A glance at the notifications ends nothing.
+  the player or leave the app. Coming back starts another one. A glance at the notifications ends nothing, and neither
+  does another screen over the video, such as the drawer of its climb.
 - **`watchedAt` is when the look ended**, by the phone's clock, and never changes. `sentAt` is that clock again, taken
   for every try.
 - **Not counted:** their own videos, one an admin opens from a queue of reports, one that is not there for everybody, and anybody
