@@ -11,6 +11,7 @@ import { NO_TOTALS, totalsOf, type ThreadTotals } from '../../../services/hosted
 import { placeKey } from '../shared/social-places';
 import { consensusDifficultyExpr } from '../shared/sql-expressions';
 import { boardsOnVideos, type BoardOnVideo } from './boards';
+import { linksOfVideos } from './links';
 import { logsOfVideos } from './logs';
 
 type Page = {
@@ -81,6 +82,7 @@ export function describeVideo(
   onBoard: BoardOnVideo | undefined,
   { upvotes, viewerLiked, commentCount }: ThreadTotals = NO_TOTALS,
   logUuid: string | null = null,
+  linksElsewhere: string[] = [],
 ): ClimbVideo {
   return {
     id: video.id,
@@ -107,6 +109,7 @@ export function describeVideo(
     viewerLiked,
     commentCount,
     logUuid,
+    linksElsewhere,
     ...describeRemoval(video),
   };
 }
@@ -122,7 +125,7 @@ export async function videoTotals(videoIds: string[], viewerId: string | null) {
 
 /**
  * The videos in `scope` that this viewer may know about, without the Worker. One query,
- * one more each for the boards and the logs, and a few for the likes and comments of all of them.
+ * one more each for the boards, the logs and the links, and a few for the likes and comments of all of them.
  */
 export async function listVideos(
   viewerId: string | null,
@@ -138,13 +141,16 @@ export async function listVideos(
     .limit(limit)
     .offset(offset);
   const watchable = rows.flatMap(({ video, isWatchable }) => (isWatchable ? [video.id] : []));
-  const [boards, totals, logs] = await Promise.all([
+  // The climber still watches one that is hidden, but on the climb it is gone.
+  const onClimb = rows.flatMap(({ video, isWatchable }) => (isWatchable && !video.hiddenAt ? [video] : []));
+  const [boards, totals, logs, links] = await Promise.all([
     boardsOnVideos(rows, viewerId),
     counted ?? videoTotals(watchable, viewerId),
     logsOfVideos(rows, viewerId),
+    linksOfVideos(onClimb, viewerId),
   ]);
   return rows.map((row) => {
     const { id } = row.video;
-    return describeVideo(row, viewerId, boards.get(id), totals.get(placeKey(onVideo(id))), logs.get(id));
+    return describeVideo(row, viewerId, boards.get(id), totals.get(placeKey(onVideo(id))), logs.get(id), links.get(id));
   });
 }

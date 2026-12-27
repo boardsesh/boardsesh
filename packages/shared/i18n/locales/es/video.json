@@ -381,6 +381,7 @@
     "soundOff": "Quitar el sonido",
     "save": "Guardar el vídeo",
     "shareLink": "Compartir enlace",
+    "openOn": "Abrir en {{site}}",
     "profile": "Perfil de {{name}}",
     "deleteTitle": "¿Eliminar este vídeo?",
     "deleteBody": "Se quita de {{climb}} para todo el mundo. Tu reel y tu original se quedan.",

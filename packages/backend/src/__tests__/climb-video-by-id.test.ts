@@ -46,7 +46,7 @@ describe('one video by its id', () => {
       const list = await climbVideoQueries.climbVideos(null, on, ctx);
       const select = vi.spyOn(db, 'select');
       await expect(single(id, ctx)).resolves.toEqual(list.find((video) => video.id === id));
-      expect(select).toHaveBeenCalledTimes(ctx.isAuthenticated ? 6 : 5);
+      expect(select).toHaveBeenCalledTimes(ctx.isAuthenticated ? 7 : 6);
       select.mockRestore();
     }
     await expect(single(failed, climber())).resolves.toMatchObject({ id: failed, state: 'FAILED', posterUrl: null });

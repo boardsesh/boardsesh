@@ -52,6 +52,8 @@ const untouched = () => ({
   /** The analytics events that went out. */
   tracked: [] as { name: string; properties: unknown }[],
   /** The climb's own list, and how it stands. */
+  /** The links the climb asked for before. Undefined from a profile. */
+  knownLinks: undefined as BetaLink[] | undefined,
   climbList: { items: [] as VideoCardItem<BetaLink>[], isKnown: true, isError: false, isRefetching: false },
   /** A climber's, a page at a time. */
   climberList: { rows: [] as ClimbVideo[], isKnown: true, hasMore: false, isLoadingMore: false, isError: false },
@@ -310,6 +312,7 @@ export const modules = {
   },
   hooks: {
     useVote: () => ({ mutateAsync: vote }),
+    useBetaLinks: () => ({ data: app.knownLinks }),
     useBoard: (uuid: string | null) => ({ data: uuid !== null && app.wall ? { name: app.wall.name } : undefined }),
   },
   auth: { useAuth: () => ({ isAuthenticated: app.isSignedIn }) },

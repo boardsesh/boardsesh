@@ -134,6 +134,9 @@ afterEach(cleanup);
 describe('the stories of the video cards', () => {
   it.each([
     ['visitor', '50°1:11Morgan'],
+    ['folded', '1:11Morgan'],
+    ['not-folded', 'samclimbs'],
+    ['folded-taken-down', 'samclimbs'],
     ['no-picture', '0:24Morgan'],
     ['queued', 'Yours is next up.'],
     ['posting', 'Posting yours, 43%'],
@@ -152,6 +155,8 @@ describe('the stories of the video cards', () => {
     ['shelf', 'Left Hand First'],
     ['grid', 'Posting, 43%'],
   ])('%s shows "%s"', (key, words) => expect(read(`video-cards--${key}`)).toContain(words));
+
+  it('folded has no card for the reel', () => expect(read('video-cards--folded')).not.toContain('samclimbs'));
 });
 
 describe('the stories of the player', () => {

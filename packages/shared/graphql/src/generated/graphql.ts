@@ -2611,6 +2611,13 @@ export type ClimbVideo = {
   /** Everyone who liked it. Like and unlike it with vote: entityType climb_video, the id, value 1. */
   likeCount: Scalars['Int']['output'];
   /**
+   * Instagram and TikTok posts that this climber added to the same climb, and that betaLinks
+   * gives this viewer too. Show the video and leave those cards out: it is the same send. Empty
+   * for one that is not ready or is taken down, also for its climber: the links are back then.
+   * betaLinks keeps giving them, for apps and pages that have no player for this video.
+   */
+  linksElsewhere: Array<Scalars['String']['output']>;
+  /**
    * The log it is on, when this viewer may read that log. Null without one, and for others
    * when its climber goes unnamed on that wall. The log and its videos share one thread.
    */
@@ -21167,6 +21174,7 @@ export type ClimbVideosQuery = {
   __typename?: 'Query';
   climbVideos: Array<{
     __typename?: 'ClimbVideo';
+    linksElsewhere: Array<string>;
     id: string;
     boardName: string;
     climbUuid: string;
@@ -21214,6 +21222,7 @@ export type UserVideosQuery = {
   __typename?: 'Query';
   userVideos: Array<{
     __typename?: 'ClimbVideo';
+    linksElsewhere: Array<string>;
     id: string;
     boardName: string;
     climbUuid: string;
@@ -21259,6 +21268,7 @@ export type ClimbVideoQuery = {
   __typename?: 'Query';
   climbVideo?: {
     __typename?: 'ClimbVideo';
+    linksElsewhere: Array<string>;
     id: string;
     boardName: string;
     climbUuid: string;
@@ -21316,6 +21326,7 @@ export type ClimbVideoFeedQuery = {
       reason: ClimbVideoFeedReason;
       video: {
         __typename?: 'ClimbVideo';
+        linksElsewhere: Array<string>;
         id: string;
         boardName: string;
         climbUuid: string;
@@ -30680,7 +30691,10 @@ export const ClimbVideosDocument = {
             ],
             selectionSet: {
               kind: 'SelectionSet',
-              selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'ClimbVideoFields' } }],
+              selections: [
+                { kind: 'FragmentSpread', name: { kind: 'Name', value: 'ClimbVideoFields' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'linksElsewhere' } },
+              ],
             },
           },
         ],
@@ -30798,7 +30812,10 @@ export const UserVideosDocument = {
             ],
             selectionSet: {
               kind: 'SelectionSet',
-              selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'ClimbVideoFields' } }],
+              selections: [
+                { kind: 'FragmentSpread', name: { kind: 'Name', value: 'ClimbVideoFields' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'linksElsewhere' } },
+              ],
             },
           },
         ],
@@ -30896,7 +30913,10 @@ export const ClimbVideoDocument = {
             ],
             selectionSet: {
               kind: 'SelectionSet',
-              selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'ClimbVideoFields' } }],
+              selections: [
+                { kind: 'FragmentSpread', name: { kind: 'Name', value: 'ClimbVideoFields' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'linksElsewhere' } },
+              ],
             },
           },
         ],
@@ -31047,7 +31067,10 @@ export const ClimbVideoFeedDocument = {
                         name: { kind: 'Name', value: 'video' },
                         selectionSet: {
                           kind: 'SelectionSet',
-                          selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'ClimbVideoFields' } }],
+                          selections: [
+                            { kind: 'FragmentSpread', name: { kind: 'Name', value: 'ClimbVideoFields' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'linksElsewhere' } },
+                          ],
                         },
                       },
                     ],

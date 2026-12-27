@@ -6,19 +6,7 @@ import { useUserBetaLinks, type RecentBetaVideo } from '../../lib/graphql/hooks'
 import { useHostedOfClimber } from './use-hosted-of-climber';
 
 const linkKey = ({ betaLink }: RecentBetaVideo) => betaLinkIdentity(betaLink.link);
-
-/** Repeats go last: a video that was reported on one climb is still there for the other one it is on. */
-function shownLinks(known: readonly RecentBetaVideo[], gone: ReadonlySet<string>): RecentBetaVideo[] {
-  const seen = new Set<string>();
-  return known.filter((video) => {
-    const key = linkKey(video);
-    if (seen.has(key) || isLinkHidden(gone, video.betaLink)) {
-      return false;
-    }
-    seen.add(key);
-    return true;
-  });
-}
+const linkOf = ({ betaLink }: RecentBetaVideo) => betaLink;
 
 export type UserVideoItem = VideoCardItem<RecentBetaVideo>;
 
@@ -28,9 +16,9 @@ export function useUserVideos(userId: string | null | undefined, pageSize?: numb
   const hosted = useHostedOfClimber(userId, pageSize);
   const { posts, rows, gone, canWatch, isWaiting, hasMore } = hosted;
   const { videos: known, loadMore: loadMoreLinks, refetch: refetchLinks } = linked;
-  const links = useMemo(() => shownLinks(known, gone), [known, gone]);
+  const links = useMemo(() => known.filter(({ betaLink }) => !isLinkHidden(gone, betaLink)), [known, gone]);
   const items = useMemo(
-    () => mergeVideos({ posts, rows, gone, links, linkKey, hasMoreRows: hasMore || isWaiting }),
+    () => mergeVideos({ posts, rows, gone, links, linkKey, linkOf, hasMoreRows: hasMore || isWaiting }),
     [posts, rows, gone, links, hasMore, isWaiting],
   );
 

@@ -19,7 +19,8 @@ import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
-import { HOME_BETA_ITEM_HEIGHT, HomeBetaShelf, type HomeBetaClimb, type HomeBetaItem } from './HomeBetaShelf';
+import { HOME_BETA_ITEM_HEIGHT, HomeBetaShelf, type HomeBetaClimb } from './HomeBetaShelf';
+import { homeBetaItems } from './home-beta-items';
 import { useLinksFirst } from './use-links-first';
 
 // One page, never more: the shelf is a glance, not a feed.
@@ -75,11 +76,7 @@ export const HomeBetaSection = memo(function HomeBetaSection({
     hasVideos: first !== undefined,
     hasLinks: enabled && links.length > 0,
   });
-  const items = useMemo<HomeBetaItem[]>(() => {
-    const videoCards = posted.map((video) => ({ kind: 'video' as const, video }));
-    const linkCards = links.map((video) => ({ kind: 'link' as const, video }));
-    return linksFirst ? [...linkCards, ...videoCards] : [...videoCards, ...linkCards];
-  }, [posted, links, linksFirst]);
+  const items = useMemo(() => homeBetaItems(posted, links, linksFirst), [posted, links, linksFirst]);
   const handleRetry = useCallback(() => {
     void refetch();
   }, [refetch]);

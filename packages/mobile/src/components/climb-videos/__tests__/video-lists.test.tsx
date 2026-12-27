@@ -91,6 +91,16 @@ describe('the videos of a climb', () => {
     expect([result.current.isLoading, result.current.isKnown]).toEqual([false, true]);
   });
 
+  it('are one card and count as one when a send is also a reel, until the video goes', async () => {
+    phone.links.data = [reel('kims'), reel('aaa')];
+    server.climbVideos.mockResolvedValue([row({ id: 'kims', linksElsewhere: [reel('kims').link] })]);
+    const result = onClimb();
+    await settled();
+    expect(keys(result.current.items)).toEqual(['kims', expect.stringContaining('aaa')]);
+    act(() => goneVideos.hide(['kims']));
+    expect(keys(result.current.items)).toEqual([expect.stringContaining('kims'), expect.stringContaining('aaa')]);
+  });
+
   it('are only links, without a request, for whoever can not watch the rest', async () => {
     phone.access = { canPost: false, canWatch: false, isAsking: false };
     const result = onClimb();
@@ -234,6 +244,16 @@ describe('the videos of a climber', () => {
     expect(result.current.items.at(-1)?.kind).toBe('link');
     act(() => result.current.loadMore());
     expect([server.userVideos.mock.calls.length, phone.loadedLinks]).toEqual([3, 1]);
+  });
+
+  it('are one card for a send that is also a reel, on that climb and no other', async () => {
+    phone.links.data = [linkOf('aaa', 'climb-1'), linkOf('aaa', 'climb-2')];
+    server.userVideos.mockResolvedValue([row({ id: 'kims', linksElsewhere: [reel('aaa').link] })]);
+    const result = of('kim');
+    await settled();
+    expect(
+      result.current.items.map((item) => (item.kind === 'link' ? item.link.betaLink.climb_uuid : item.key)),
+    ).toEqual(['kims', 'climb-2']);
   });
 
   it("have this phone's own on top on their own page, and never on someone else's", async () => {

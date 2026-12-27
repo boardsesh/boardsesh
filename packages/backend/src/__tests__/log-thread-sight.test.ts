@@ -312,6 +312,6 @@ it('asks the same number of queries for one log and for many', async () => {
   expect([await calls('owner'), await calls('stranger')]).toEqual(forOne);
   const [forOwner, forStranger] = forOne;
   // One more for the owner: which other logs a delete would take along.
-  expect(forOwner).toBeLessThanOrEqual(15);
-  expect(forStranger).toBeLessThanOrEqual(14);
+  expect(forOwner).toBeLessThanOrEqual(16);
+  expect(forStranger).toBeLessThanOrEqual(15);
 });

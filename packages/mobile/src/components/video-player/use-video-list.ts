@@ -28,6 +28,7 @@ export type LiveList = {
 const NEAR_THE_END = 2;
 const NO_LINKS: readonly BetaLink[] = [];
 const noKey = () => '';
+const linkOf = (link: BetaLink) => link;
 
 /** One page at a time, for a list of `count` videos: `loadMore` is null until that one is in, and the end is further away by then. */
 export function useMoreInTime(count: number, loadMore: LiveList['loadMore'], active: number): void {
@@ -76,7 +77,7 @@ export function useClimberVideoList(
   const hosted = useHostedOfClimber(userId, pageSize);
   const { posts, rows, gone, isKnown, hasMore, isLoadingMore, isError, isRefetching, loadMore, refetch } = hosted;
   const live = useMemo(
-    () => videosOf(mergeVideos({ posts, rows, gone, links: NO_LINKS, linkKey: noKey })),
+    () => videosOf(mergeVideos({ posts, rows, gone, links: NO_LINKS, linkKey: noKey, linkOf })),
     [posts, rows, gone],
   );
   const videos = useGrowingList(opened, list, live);

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Climb } from '@boardsesh/shared-schema';
+import type { BetaLink, Climb } from '@boardsesh/shared-schema';
 import { app, resetApp } from './fake-app';
 import { finger } from './fake-gestures';
 import './player-harness';
@@ -342,6 +342,39 @@ describe('where it was filmed', () => {
 });
 
 describe('the menu', () => {
+  const REEL = 'https://www.instagram.com/reel/Mine/';
+  const TIKTOK = 'https://www.tiktok.com/@kim/video/7312345678901234567';
+  const linkOn = (link: string, tick_uuid: string | null) => ({ climb_uuid: 'climb-1', link, tick_uuid }) as BetaLink;
+
+  it('opens the links that have no card because of this video, wherever it was opened from', async () => {
+    await watch({ linksElsewhere: [REEL, TIKTOK] }, {});
+    press('Open on Instagram');
+    press('Open on TikTok');
+    await settled();
+    expect(app.done).toEqual([`open ${REEL}`, `open ${TIKTOK}`]);
+    expect(native.said).toEqual([]);
+  });
+
+  it('says so when Instagram does not open', async () => {
+    app.linkOpens = false;
+    await watch({ linksElsewhere: [REEL] });
+    press('Open on Instagram');
+    await settled();
+    expect(app.told).toHaveLength(1);
+  });
+
+  it('has a link on the same log once, and none that has its own card', async () => {
+    app.knownLinks = [linkOn(REEL, 'log-1'), linkOn(TIKTOK, 'log-2')];
+    await watch({ logUuid: 'log-1', linksElsewhere: [REEL] });
+    expect(buttons().filter((label) => label.startsWith('Open on'))).toEqual(['Open on Instagram']);
+  });
+
+  it('has none for a video that is taken down: the link has its card back', async () => {
+    app.knownLinks = [linkOn(REEL, 'log-1')];
+    await watch({ isMine: true, removedReason: 'CHECKING', logUuid: 'log-1' });
+    expect(buttons()).not.toContain('Open on Instagram');
+  });
+
   it("goes to the climber's profile once the player is out of the way", async () => {
     const leaveClimb = vi.fn((push: () => void) => push());
     app.dismissed = 'aborted';
