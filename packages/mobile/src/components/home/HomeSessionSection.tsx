@@ -7,6 +7,7 @@ import { workoutMainBlocksText } from '@boardsesh/workout-summary';
 import { CardActionRow } from '../CardActionRow';
 import { Card } from '../Card';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
@@ -99,7 +100,7 @@ export const HomeSessionSection = memo(function HomeSessionSection() {
             <Text variant="body" color={systemColors.label} style={insetGroupedRowStyles.text}>
               {t('mobile.home.sections.session.open')}
             </Text>
-            <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} />
+            <NavigationChevron />
           </PressableSurface>
         </InsetGroupedList>
       ) : (

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { SessionSummary } from '@boardsesh/shared-schema';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { useTheme } from '../../providers/theme-provider';
@@ -94,7 +95,7 @@ export function SaveToAppleHealthButton({ summary, exportContext = {} }: SaveToA
       <Text variant="body" color={systemColors.accent} style={styles.label}>
         {title}
       </Text>
-      <Icon name="chevron.right" size={14} color={systemColors.tertiaryLabel} />
+      <NavigationChevron size={14} />
     </PressableSurface>
   );
 }

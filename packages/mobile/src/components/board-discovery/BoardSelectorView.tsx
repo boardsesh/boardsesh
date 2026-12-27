@@ -5,7 +5,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
 import { EmptyState } from '../EmptyState';
-import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { SHELF_SECTION_GAP } from '../ShelfHeader';
 import { Text } from '../Text';
@@ -90,7 +90,7 @@ export function BoardSelectorView({
             <Text variant="body" color={systemColors.accent} style={styles.detailsLabel}>
               {t('mobile.boardDetail.activeSprayDetails', { name: activeSprayName })}
             </Text>
-            <Icon name="chevron.right" size={14} color={systemColors.tertiaryLabel} />
+            <NavigationChevron size={14} />
           </PressableSurface>
         ) : null}
         {showFirstBoardChoice ? (

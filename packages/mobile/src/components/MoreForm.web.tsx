@@ -169,7 +169,7 @@ function RenderRow({ row }: { row: MoreRow }): ReactNode {
                   {row.value}
                 </Text>
               ) : null}
-              <List.Icon {...props} icon={row.external ? 'open-in-new' : 'chevron-right'} />
+              {row.external ? <List.Icon {...props} icon="open-in-new" /> : null}
             </View>
           )}
         />

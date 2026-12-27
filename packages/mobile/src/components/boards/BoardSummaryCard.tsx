@@ -5,6 +5,7 @@ import { formatBoardDisplayName } from '@boardsesh/board-config';
 import { Card } from '../Card';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { CardActionRow } from '../CardActionRow';
 import { PressableSurface } from '../PressableSurface';
 import { ArtRow } from '../ArtRow';
@@ -105,7 +106,7 @@ export function BoardSummaryCardView({
           <Text variant="body" color={systemColors.label} style={insetGroupedRowStyles.text}>
             {t('mobile.session.changeBoard')}
           </Text>
-          <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} />
+          <NavigationChevron />
         </PressableSurface>
       </InsetGroupedList>
     );

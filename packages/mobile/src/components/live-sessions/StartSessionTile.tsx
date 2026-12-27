@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '../Avatar';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { useTheme } from '../../providers/theme-provider';
@@ -114,7 +115,7 @@ export const StartSessionRow = memo(function StartSessionRow({ onPress }: StartS
       <Text variant="body" color={colors.label} numberOfLines={1} style={styles.rowLabel}>
         {label}
       </Text>
-      <Icon name="chevron.right" size={16} color={colors.meta} />
+      <NavigationChevron color={colors.meta} />
     </PressableSurface>
   );
 });

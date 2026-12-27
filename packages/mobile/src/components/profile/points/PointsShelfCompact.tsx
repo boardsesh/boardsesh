@@ -1,16 +1,16 @@
 // The Points shelf's one row (#8409): the rung, the points to the next one and
-// the progress track, with a chevron. The whole row opens Your points. Neither
+// the progress track, with a chevron on Liquid Glass. The whole row opens Your points. Neither
 // line has a line limit: at the largest text sizes they wrap and the row grows,
 // so "Rung 4" and the numbers are never cut off.
 
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useTheme } from '../../../providers/theme-provider';
 import { textFontScale } from '../../../theme/dynamic-type';
 import { spacing } from '../../../theme/tokens';
 import type { TypeStyle } from '../../../theme/typography';
 import { POINTS_PROGRESS_TRACK_BLOCK_HEIGHT, PointsProgressTrack } from '../../contributions/PointsProgressTrack';
-import { Icon } from '../../Icon';
+import { useTheme } from '../../../providers/theme-provider';
+import { hidesNavigationChevron, NavigationChevron } from '../../NavigationChevron';
 import { InsetGroupedList, insetGroupedRowStyles } from '../../InsetGroupedList';
 import { PressableSurface } from '../../PressableSurface';
 import { Text } from '../../Text';
@@ -45,12 +45,12 @@ export function pointsRungRowHeight(
 export type PointsShelfCompactProps = { model: PointsShelfModel; onOpen: () => void };
 
 export const PointsShelfCompact = memo(function PointsShelfCompact({ model, onOpen }: PointsShelfCompactProps) {
-  const { systemColors } = useTheme();
+  const { variant } = useTheme();
   return (
     <View style={styles.list}>
       <InsetGroupedList separatorInset="gutter">
         <PressableSurface
-          feedback="none"
+          feedback={hidesNavigationChevron(variant) ? 'opacity' : 'none'}
           onPress={onOpen}
           accessibilityLabel={model.rowAccessibilityLabel}
           style={[insetGroupedRowStyles.row, styles.row]}
@@ -63,7 +63,7 @@ export const PointsShelfCompact = memo(function PointsShelfCompact({ model, onOp
             </Text>
             <PointsProgressTrack fraction={model.progressFraction} />
           </View>
-          <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} />
+          <NavigationChevron />
         </PressableSurface>
       </InsetGroupedList>
     </View>

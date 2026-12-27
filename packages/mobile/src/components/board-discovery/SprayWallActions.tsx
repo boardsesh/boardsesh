@@ -7,6 +7,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { spacing, borderRadius } from '../../theme/tokens';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import type { IconName } from '../icon-map';
 import { useSprayWallForActions } from '../../lib/spray/use-spray-wall-archive';
 import { SprayWallArchivedBanner } from '../spray-wall/SprayWallArchivedBanner';
@@ -155,7 +156,7 @@ const WallActionRow = memo(function WallActionRow({
           {hint}
         </Text>
       </View>
-      {onPress ? <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} /> : null}
+      {onPress ? <NavigationChevron /> : null}
     </>
   );
   if (!onPress) {

@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import type { Comment } from '@boardsesh/shared-schema';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { useClimbProposals } from '../../lib/graphql/hooks/use-climb-proposals';
 import { useComments } from '../../lib/graphql/hooks/use-social';
@@ -64,7 +65,7 @@ const ModerationLink = memo(function ModerationLink({
         <Text variant="footnote" color={systemColors.accent}>
           {label}
         </Text>
-        <Icon name="chevron.right" size={12} color={systemColors.accent} />
+        <NavigationChevron size={12} color={systemColors.accent} />
       </View>
     </PressableSurface>
   );

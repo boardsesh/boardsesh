@@ -19,6 +19,7 @@ import type { WorkoutRun } from '@boardsesh/playlist-generator';
 import type { ClimbQueueItem } from '@boardsesh/queue';
 import { Card } from '../../Card';
 import { Icon } from '../../Icon';
+import { NavigationChevron } from '../../NavigationChevron';
 import { PressableSurface } from '../../PressableSurface';
 import { Text } from '../../Text';
 import {
@@ -48,6 +49,7 @@ import type {
   WorkoutRunnerStageReadout,
 } from '../../../lib/workout-runner-readout';
 import { spacing } from '../../../theme/tokens';
+import { AddWorkoutPrompt } from './AddWorkoutPrompt';
 
 const STAGE_MARKER_SIZE = 10;
 
@@ -67,33 +69,6 @@ export const WorkoutRunCard = memo(function WorkoutRunCard({ onAddBlock }: Worko
   }
   return onAddBlock ? <AddWorkoutPrompt onPress={onAddBlock} /> : null;
 });
-
-/** One quiet row for a session with no workout: tap it to add the first block. */
-function AddWorkoutPrompt({ onPress }: { onPress: () => void }) {
-  const { t } = useTranslation('session');
-  const { systemColors } = useTheme();
-  // Card gives the tap its own haptic.
-  return (
-    <Card
-      onPress={onPress}
-      accessibilityLabel={t('mobile.session.addWorkoutPromptTitle')}
-      accessibilityHint={t('mobile.session.addWorkoutPromptSubtitle')}
-    >
-      <View style={styles.promptRow} testID="workout-add-prompt">
-        <Icon name="add" size={22} color={systemColors.accent} />
-        <View style={styles.promptText}>
-          <Text variant="body" color={systemColors.accent} style={styles.promptTitle}>
-            {t('mobile.session.addWorkoutPromptTitle')}
-          </Text>
-          <Text variant="footnote" color={systemColors.secondaryLabel}>
-            {t('mobile.session.addWorkoutPromptSubtitle')}
-          </Text>
-        </View>
-        <Icon name="chevron.right" size={18} color={systemColors.tertiaryLabel} />
-      </View>
-    </Card>
-  );
-}
 
 const TALLY_SEPARATOR = ' · ';
 /** Between the parts of one spoken sentence, as the rest timer sheet's hero clock joins its own. */
@@ -266,7 +241,7 @@ function StartWorkoutRow({ item, onPress }: { item: ClimbQueueItem; onPress: () 
           {item.climb.name}
         </Text>
       </View>
-      <Icon name="chevron.right" size={18} color={systemColors.tertiaryLabel} />
+      <NavigationChevron size={18} />
     </PressableSurface>
   );
 }
@@ -356,7 +331,7 @@ function CurrentClimbRow({ readout, item }: { readout: WorkoutRunnerReadout; ite
           ) : null}
         </View>
       </View>
-      <Icon name="chevron.right" size={18} color={systemColors.tertiaryLabel} />
+      <NavigationChevron size={18} />
     </PressableSurface>
   );
 }
@@ -396,7 +371,7 @@ function ResumeWorkoutRow({ readout, item }: { readout: WorkoutRunnerReadout; it
           {item.climb.name}
         </Text>
       </View>
-      <Icon name="chevron.right" size={18} color={systemColors.tertiaryLabel} />
+      <NavigationChevron size={18} />
     </PressableSurface>
   );
 }
@@ -592,18 +567,6 @@ const styles = StyleSheet.create({
     marginTop: spacing[2],
   },
   addText: {
-    fontWeight: '600',
-  },
-  promptRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[3],
-  },
-  promptText: {
-    flex: 1,
-    gap: 2,
-  },
-  promptTitle: {
     fontWeight: '600',
   },
   headerRow: {

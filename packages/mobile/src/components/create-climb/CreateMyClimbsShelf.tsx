@@ -8,6 +8,7 @@ import { ArtRow } from '../ArtRow';
 import { ART_SLOTS } from '../art-slot';
 import { ClimbListThumbnail } from '../ClimbListThumbnail';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
@@ -101,7 +102,7 @@ export function CreateMyClimbsShelf({
               <Text variant="body" color={systemColors.accent} style={styles.rowTitle} numberOfLines={1}>
                 {t('mobile.create.wizard.myClimbs.seeAll')}
               </Text>
-              <Icon name="chevron.right" size={14} color={systemColors.tertiaryLabel} />
+              <NavigationChevron size={14} />
             </PressableSurface>
           </InsetGroupedList>
         </View>

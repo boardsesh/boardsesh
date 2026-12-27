@@ -104,7 +104,7 @@ export default function CompareReelSheet({
             line={t('reel.saveHow')}
             news={unopened === reel ? t('reel.unopened') : null}
             failed={unopened === reel}
-            icon="open.external"
+            opens="reel"
             done={picked.b !== null}
             onPress={() => void openReel()}
             testID="compare-reel-save"
@@ -113,7 +113,7 @@ export default function CompareReelSheet({
             number={2}
             title={t('reel.theirs')}
             {...video('b', t('reel.theirsHow'))}
-            icon="chevron.right"
+            opens="picker"
             onPress={pickReel}
             testID="compare-reel-theirs"
           />
@@ -121,7 +121,7 @@ export default function CompareReelSheet({
             number={3}
             title={t('reel.yours')}
             {...video('a', t('reel.yoursHow', { climb: reel.climb.name }))}
-            icon="chevron.right"
+            opens="picker"
             onPress={pickOwn}
             testID="compare-reel-yours"
           />

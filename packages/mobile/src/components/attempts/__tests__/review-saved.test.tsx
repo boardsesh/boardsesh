@@ -63,6 +63,7 @@ vi.mock('../LogSend', () => ({
 }));
 vi.mock('../AttemptStill', () => ({ AttemptStill: () => null }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
+vi.mock('../../NavigationChevron', () => ({ NavigationChevron: () => null }));
 vi.mock('../../Text', () => ({ Text: ({ children }: Container) => <p>{children}</p> }));
 vi.mock('../../Button', () => ({
   Button: ({ title, onPress, disabled }: { title: string; onPress: () => void; disabled?: boolean }) => (

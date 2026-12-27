@@ -5,6 +5,7 @@ import { View, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { Text } from '../Text';
 import { AccessoryClimbThumbnail } from '../queue-control/AccessoryClimbThumbnail';
 import { useLiveWallClimb } from '../queue-control/use-wall-or-queue-climb';
@@ -88,7 +89,7 @@ function WallStripComponent() {
           {grade}
         </Text>
       ) : null}
-      <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} />
+      <NavigationChevron />
     </PressableSurface>
   );
 }

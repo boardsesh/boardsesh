@@ -6,7 +6,7 @@ import { formatRelativeTime } from '../../lib/format-relative-time';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { ActivityIndicator } from '../ActivityIndicator';
-import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { ReportLines } from '../moderation/ReportLines';
 import { postingAction, ReviewCard, type ReviewCardChoice } from '../moderation/ReviewCard';
 import { ReviewedClimber } from '../moderation/ReviewedClimber';
@@ -123,11 +123,7 @@ export const CommentReviewCard = memo(function CommentReviewCard({
           style={styles.place}
         >
           <Text variant="subheadline">{words.place(entityType)}</Text>
-          {isOpening ? (
-            <ActivityIndicator />
-          ) : (
-            <Icon name="chevron.right" size={14} color={systemColors.tertiaryLabel} />
-          )}
+          {isOpening ? <ActivityIndicator /> : <NavigationChevron size={14} />}
         </PressableSurface>
         <View style={[styles.comment, { backgroundColor: systemColors.tertiaryFill }]} accessible>
           {repliesTo ? (

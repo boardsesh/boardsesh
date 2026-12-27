@@ -14,6 +14,7 @@ import { CardActionRow } from '../CardActionRow';
 import { Card } from '../Card';
 import { EmptyState } from '../EmptyState';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import type { IconName } from '../icon-map';
 import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
 import { PressableSurface } from '../PressableSurface';
@@ -77,11 +78,7 @@ const GymLinkRow = memo(function GymLinkRow({
       <Text variant="body" color={systemColors.label} style={insetGroupedRowStyles.text}>
         {label}
       </Text>
-      <Icon
-        name={external ? 'open.external' : 'chevron.right'}
-        size={external ? 15 : 16}
-        color={systemColors.tertiaryLabel}
-      />
+      {external ? <Icon name="open.external" size={15} color={systemColors.tertiaryLabel} /> : <NavigationChevron />}
     </PressableSurface>
   );
 });

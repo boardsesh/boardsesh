@@ -6,6 +6,7 @@ import type { SavedPile } from '../../lib/attempts/saved-piles';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { Button } from '../Button';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { storyColors as colors } from '../story-player/story-palette';
@@ -54,9 +55,7 @@ export const SavedPileRow = memo(function SavedPileRow(props: Props) {
             </Text>
           </View>
         ) : null}
-        {unloggedAt === null ? (
-          <Icon name="chevron.right" size={16} weight="semibold" color={colors.secondaryLabel} />
-        ) : null}
+        {unloggedAt === null ? <NavigationChevron weight="semibold" color={colors.secondaryLabel} /> : null}
       </PressableSurface>
       {unloggedAt === null ? null : (
         <Button

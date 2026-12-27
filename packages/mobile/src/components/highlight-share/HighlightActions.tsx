@@ -5,6 +5,7 @@ import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg'
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 
@@ -147,7 +148,7 @@ export function HighlightActions({ climb, available, copied, onCopy, onShare, on
         <Text variant="callout" style={styles.exportLabel}>
           {exportLabel}
         </Text>
-        <Icon name="chevron.right" size={16} color={systemColors.secondaryLabel} maxFontSizeMultiplier={1} />
+        <NavigationChevron color={systemColors.secondaryLabel} maxFontSizeMultiplier={1} />
       </PressableSurface>
     </View>
   );

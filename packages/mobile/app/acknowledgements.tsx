@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../src/components/Button';
 import { Icon } from '../src/components/Icon';
+import { NavigationChevron } from '../src/components/NavigationChevron';
 import { PressableSurface } from '../src/components/PressableSurface';
 import { SectionHeader } from '../src/components/SectionHeader';
 import { Text } from '../src/components/Text';
@@ -42,11 +43,13 @@ function ThanksCard({
   title,
   body,
   onPress,
+  leavesApp = false,
 }: {
   icon: IconName;
   title: string;
   body: string;
   onPress?: () => void;
+  leavesApp?: boolean;
 }) {
   const { systemColors } = useTheme();
   const content = (
@@ -62,7 +65,7 @@ function ThanksCard({
           {body}
         </Text>
       </View>
-      {onPress ? <Icon name="chevron.right" size={16} color={systemColors.secondaryLabel} /> : null}
+      {onPress ? <NavigationChevron color={systemColors.secondaryLabel} leavesApp={leavesApp} /> : null}
     </>
   );
   if (onPress) {
@@ -235,6 +238,7 @@ export default function AcknowledgementsScreen() {
               title="xprem"
               body={t('mobile.acknowledgements.xpremBody')}
               onPress={handleOpenXprem}
+              leavesApp
             />
           </View>
         </View>
@@ -247,6 +251,7 @@ export default function AcknowledgementsScreen() {
               title={t('mobile.acknowledgements.discordTitle')}
               body={t('mobile.acknowledgements.discordBody')}
               onPress={handleJoinDiscord}
+              leavesApp
             />
             <ThanksCard
               icon="people"
@@ -282,7 +287,7 @@ export default function AcknowledgementsScreen() {
               {t('mobile.acknowledgements.ossLicensesBody')}
             </Text>
           </View>
-          <Icon name="chevron.right" size={16} color={systemColors.secondaryLabel} />
+          <NavigationChevron color={systemColors.secondaryLabel} />
         </PressableSurface>
       </ScrollView>
     </>

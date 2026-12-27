@@ -1,7 +1,7 @@
 import { memo, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Icon } from '../../Icon';
+import { NavigationChevron } from '../../NavigationChevron';
 import { PressableSurface } from '../../PressableSurface';
 import { Text } from '../../Text';
 import { ClimberCellLine } from './ClimberCell';
@@ -129,7 +129,7 @@ export const ClimbersCardView = memo(function ClimbersCardView({
         <Text emphasized variant="subheadline" style={styles.seeAllLabel}>
           {seeAll}
         </Text>
-        <Icon name="chevron.right" size={CHEVRON_SIZE} color={systemColors.secondaryLabel} />
+        <NavigationChevron size={CHEVRON_SIZE} color={systemColors.secondaryLabel} />
       </PressableSurface>
     </View>
   );

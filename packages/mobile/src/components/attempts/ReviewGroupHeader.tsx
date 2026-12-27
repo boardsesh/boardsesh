@@ -4,6 +4,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { ReviewGroup } from '../../lib/attempts/review-groups';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { storyColors as colors } from '../story-player/story-palette';
@@ -69,7 +70,7 @@ export const ReviewGroupHeader = memo(function ReviewGroupHeader({
           {evidenceKind === 'lit' ? t('bulk.confirm') : t('bulk.change')}
         </Text>
       ) : (
-        <Icon name="chevron.right" size={16} weight="semibold" color={colors.secondaryLabel} />
+        <NavigationChevron weight="semibold" color={colors.secondaryLabel} />
       )}
     </PressableSurface>
   );

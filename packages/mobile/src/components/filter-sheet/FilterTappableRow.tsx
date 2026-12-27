@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
-import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { useTheme } from '../../providers/theme-provider';
 import { opacity, spacing } from '../../theme/tokens';
 
@@ -48,7 +48,7 @@ export const FilterTappableRow = memo(function FilterTappableRow({
         <Text tone="secondary" variant="footnote">
           {value}
         </Text>
-        <Icon name="chevron.right" size={14} color={systemColors.tertiaryLabel} />
+        <NavigationChevron size={14} />
       </View>
     </PressableSurface>
   );

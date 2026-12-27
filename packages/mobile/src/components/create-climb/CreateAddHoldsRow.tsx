@@ -5,6 +5,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { cardCorners, spacing } from '../../theme/tokens';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 
@@ -54,9 +55,7 @@ export const CreateAddHoldsRow = memo(function CreateAddHoldsRow({
             {t('mobile.create.holds.hint')}
           </Text>
         </View>
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Icon name="chevron.right" size={14} color={systemColors.secondaryLabel} maxFontSizeMultiplier={1} />
-        </View>
+        <NavigationChevron size={14} color={systemColors.secondaryLabel} maxFontSizeMultiplier={1} />
       </PressableSurface>
       {failed ? (
         <Text variant="caption1" color={systemColors.error} accessibilityLiveRegion="polite">

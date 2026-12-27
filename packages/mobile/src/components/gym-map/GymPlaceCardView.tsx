@@ -4,7 +4,7 @@ import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list';
 import { directionsUrl, GYM_FINDER_COPY, copy as copyRef, type GymCardModel } from '@boardsesh/gym-finder';
 import { Text } from '../Text';
 import { CardActionRow } from '../CardActionRow';
-import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { ChromeIconButton } from '../ChromeIconButton';
 import { PressableSurface } from '../PressableSurface';
 import { useTheme } from '../../providers/theme-provider';
@@ -195,7 +195,7 @@ export const GymPlaceCardView = memo(function GymPlaceCardView({
           <Text variant="body" style={styles.flex}>
             {copy.render(model.claim)}
           </Text>
-          <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} />
+          <NavigationChevron />
         </PressableSurface>
       ) : null}
     </View>

@@ -1,4 +1,3 @@
-import { PressableSurface } from '../PressableSurface';
 import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet, type ColorValue } from 'react-native';
@@ -16,6 +15,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { spacing, borderRadius } from '../../theme/tokens';
 import { getBoardDetailFields, isActiveBoard } from './board-detail-fields';
 import { sprayShareTarget, type SprayShareTarget } from './spray-detail-rows';
+import { WallRow } from './WallRow';
 import { BoardShareSheet } from './BoardShareSheet';
 import { HomeBoardShareSheet } from './HomeBoardShareSheet';
 import { ReportSprayWallSheet } from '../spray-wall/ReportSprayWallSheet';
@@ -370,7 +370,6 @@ function BoardDetailBody({
             label={t('mobile.boardDetail.atGym', { gym: board.gymName })}
             hint={t('mobile.gyms.seeGym')}
             showSeparator={false}
-            systemColors={systemColors}
             onPress={onOpenGym}
           />
         </View>
@@ -420,7 +419,6 @@ function BoardDetailBody({
                 : t('mobile.boardDetail.spray.shareLinkUnlistedHint')
             }
             showSeparator={false}
-            systemColors={systemColors}
             onPress={onOpenShare}
           />
         </View>
@@ -433,7 +431,6 @@ function BoardDetailBody({
             label={t('mobile.boardDetail.share.shareLink')}
             hint={homeShareHint(homeShareTarget, t)}
             showSeparator={false}
-            systemColors={systemColors}
             onPress={onOpenHomeShare}
           />
         </View>
@@ -446,7 +443,6 @@ function BoardDetailBody({
             label={t('reportReview.open')}
             hint={t('reportReview.title')}
             showSeparator={false}
-            systemColors={systemColors}
             onPress={reviewRow.onPress}
           />
         </View>
@@ -465,7 +461,6 @@ function BoardDetailBody({
                 : t('report.relistAskHint')
             }
             showSeparator={false}
-            systemColors={systemColors}
             onPress={relistRow.status === 'idle' ? relistRow.onPress : undefined}
             testID="board-detail-relist"
           />
@@ -479,7 +474,6 @@ function BoardDetailBody({
             label={t('sprayModeration.reportTitle')}
             hint={t('sprayModeration.reportHint')}
             showSeparator={false}
-            systemColors={systemColors}
             onPress={onOpenReport}
           />
         </View>
@@ -496,7 +490,6 @@ function BoardDetailBody({
               label={t('report.reported')}
               hint={t('report.alreadyReported')}
               showSeparator={false}
-              systemColors={systemColors}
             />
           ) : (
             <WallRow
@@ -504,7 +497,6 @@ function BoardDetailBody({
               label={t('report.action')}
               accessibilityLabel={t('report.actionAria', { name: board.name })}
               showSeparator={false}
-              systemColors={systemColors}
               onPress={boardReportRow.onPress}
               testID="board-detail-report"
             />
@@ -523,66 +515,6 @@ function homeShareHint(target: HomeBoardShareTarget, t: TFn): string {
   return target.visibility === 'public'
     ? t('mobile.boardDetail.share.publicHint')
     : t('mobile.boardDetail.share.unlistedHint');
-}
-
-function WallRow({
-  icon,
-  label,
-  hint,
-  accessibilityLabel,
-  showSeparator,
-  systemColors,
-  onPress,
-  testID,
-}: {
-  icon: Parameters<typeof Icon>[0]['name'];
-  label: string;
-  hint?: string;
-  accessibilityLabel?: string;
-  showSeparator: boolean;
-  systemColors: SystemColors;
-  /** Absent: a row that only says something (Reported), drawn without a chevron. */
-  onPress?: () => void;
-  testID?: string;
-}) {
-  const body = (
-    <>
-      <Icon name={icon} size={20} color={systemColors.secondaryLabel} />
-      <View style={styles.wallRowText}>
-        <Text variant="body" color={onPress ? systemColors.label : systemColors.secondaryLabel}>
-          {label}
-        </Text>
-        {hint ? (
-          <Text variant="caption1" color={systemColors.secondaryLabel}>
-            {hint}
-          </Text>
-        ) : null}
-      </View>
-      {onPress ? <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} /> : null}
-    </>
-  );
-  const separator = showSeparator
-    ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: systemColors.separator }
-    : null;
-  if (!onPress) {
-    return (
-      <View style={[styles.wallRow, separator]} accessible accessibilityLabel={hint ? `${label}, ${hint}` : label}>
-        {body}
-      </View>
-    );
-  }
-  return (
-    <PressableSurface
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityHint={hint}
-      onPress={onPress}
-      testID={testID}
-      style={({ pressed }) => [styles.wallRow, separator, pressed ? { opacity: 0.6 } : null]}
-    >
-      {body}
-    </PressableSurface>
-  );
 }
 
 function Stat({ value, label, systemColors }: { value: number; label: string; systemColors: SystemColors }) {
@@ -667,18 +599,6 @@ const styles = StyleSheet.create({
   wallRows: {
     borderRadius: borderRadius.lg,
     overflow: 'hidden',
-  },
-  wallRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[3],
-    paddingHorizontal: spacing[4],
-    // 44pt minimum tap target with room for the two-line label.
-    paddingVertical: spacing[3],
-  },
-  wallRowText: {
-    flex: 1,
-    gap: spacing[1],
   },
   activePill: {
     flexDirection: 'row',

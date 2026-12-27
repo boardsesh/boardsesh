@@ -76,7 +76,7 @@ vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({
     brandColors: { primaryFill: '#6D28D9' },
     systemColors: {},
-    m3SurfaceContainers: {},
+    m3SurfaceContainers: { low: '#low' },
     variant: 'material',
   }),
 }));
@@ -171,5 +171,25 @@ describe('Logbook rows inside the hold menu', () => {
       />,
     );
     expect(measureBody(captured.headerStyle, hostDirection)).toEqual(filled);
+  });
+
+  it('fills the pinned header on its target, so the ripple is not covered', () => {
+    render(
+      <LogbookSessionHeaderView
+        leading="Tuesday"
+        leadingIsName={false}
+        secondary={null}
+        caption={null}
+        gradeLabel="V5"
+        gradeColor="#fff"
+        liveLabel={null}
+        openable
+        pinned
+        stacked={false}
+        accessibilityLabel="Tuesday"
+        onPress={() => {}}
+      />,
+    );
+    expect(flattenStyle(captured.headerStyle).backgroundColor).toBe('#low');
   });
 });

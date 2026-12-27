@@ -4,7 +4,7 @@ import { memo, useCallback, useMemo } from 'react';
 import { RefreshControl, StyleSheet, View, type ColorValue } from 'react-native';
 import { useTheme } from '../../../providers/theme-provider';
 import { borderRadius, cardCorners, spacing } from '../../../theme/tokens';
-import { Icon } from '../../Icon';
+import { NavigationChevron } from '../../NavigationChevron';
 import { PressableSurface } from '../../PressableSurface';
 import { Text } from '../../Text';
 import { barShare } from '../bar-scale';
@@ -70,7 +70,7 @@ const MonthRowView = memo(function MonthRowView({ row, maxSends, maxDays, onOpen
           </Text>
         )}
       </View>
-      {open ? <Icon name="chevron.right" size={14} color={systemColors.tertiaryLabel} /> : null}
+      {open ? <NavigationChevron size={14} /> : null}
     </View>
   );
   const cardStyle = [styles.row, { backgroundColor: surfaces.plain.card, borderColor: systemColors.separator }];

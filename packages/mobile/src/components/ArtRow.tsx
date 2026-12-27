@@ -2,6 +2,7 @@ import { memo, useCallback, useMemo, type ReactElement, type ReactNode } from 'r
 import { Platform, StyleSheet, View, type AccessibilityActionEvent, type AccessibilityActionInfo } from 'react-native';
 import { Text } from './Text';
 import { Icon } from './Icon';
+import { NavigationChevron } from './NavigationChevron';
 import { PressableSurface } from './PressableSurface';
 import { insetGroupedRowStyles } from './InsetGroupedList';
 import { ART_SLOTS, ROW_ART_GAP, ROW_GUTTER, type ArtSize } from './art-slot';
@@ -199,7 +200,7 @@ export const ArtRow = memo(function ArtRow({
 
   const renderRowAccessory = () => {
     if (accessory === 'chevron') {
-      return <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} />;
+      return <NavigationChevron />;
     }
     if (accessory === 'checkmark') {
       return (

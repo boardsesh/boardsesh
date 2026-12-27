@@ -6,6 +6,7 @@ import type { DiscoverablePlaylist, PlaylistCreator } from '@boardsesh/graphql/o
 import { Avatar } from '../Avatar';
 import { BoardThumbnail } from '../boards/BoardThumbnail';
 import { Icon } from '../Icon';
+import { hidesNavigationChevron, NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { StatusPill } from '../StatusPill';
 import { Text } from '../Text';
@@ -99,11 +100,6 @@ const SearchResultRow = memo(function SearchResultRow({
     </PressableSurface>
   );
 });
-
-function Chevron() {
-  const { systemColors } = useTheme();
-  return <Icon name="chevron.right" size={14} color={systemColors.tertiaryLabel} />;
-}
 
 // --- Playlists -------------------------------------------------------------
 
@@ -210,6 +206,7 @@ type MixesFoldRowProps = {
 /** Every Boardsesh list for the query folded into one row: "Boardsesh mixes", "20 lists" ›. */
 export const MixesFoldRow = memo(function MixesFoldRow({ count, covers, onPress }: MixesFoldRowProps) {
   const { t } = useTranslation('playlists');
+  const { variant } = useTheme();
   const title = t('library.search.mixesTitle');
   const subtitle = t('library.search.mixesCount', { count });
   const art = useMemo(() => <StackedMixArt covers={covers} />, [covers]);
@@ -218,7 +215,7 @@ export const MixesFoldRow = memo(function MixesFoldRow({ count, covers, onPress 
       art={art}
       title={title}
       subtitle={subtitle}
-      trailing={<Chevron />}
+      trailing={hidesNavigationChevron(variant) ? undefined : <NavigationChevron size={14} />}
       onPress={onPress}
       accessibilityLabel={`${title}, ${subtitle}`}
     />

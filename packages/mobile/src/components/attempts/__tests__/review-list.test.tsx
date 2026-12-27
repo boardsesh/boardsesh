@@ -56,6 +56,7 @@ vi.mock('react-i18next', () => {
 });
 vi.mock('../../../lib/clock', () => ({ nowMs: () => new Date(2026, 11, 21, 23, 0).getTime() }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
+vi.mock('../../NavigationChevron', () => ({ NavigationChevron: () => null }));
 vi.mock('../../Text', () => ({ Text: ({ children }: Container) => <span>{children}</span> }));
 vi.mock('../use-cloud-line', () => ({
   useCloudMarkWords: () => null,

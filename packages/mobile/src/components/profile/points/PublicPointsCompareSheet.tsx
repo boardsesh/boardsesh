@@ -9,12 +9,12 @@
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useTheme } from '../../../providers/theme-provider';
 import { spacing } from '../../../theme/tokens';
 import { ART_SLOTS } from '../../art-slot';
 import { Avatar } from '../../Avatar';
 import { HowPointsWorkBody } from '../../contributions/HowPointsWorkBody';
-import { Icon } from '../../Icon';
+import { useTheme } from '../../../providers/theme-provider';
+import { hidesNavigationChevron, NavigationChevron } from '../../NavigationChevron';
 import { InsetGroupedList, insetGroupedRowStyles } from '../../InsetGroupedList';
 import { ModalSheet } from '../../ModalSheet';
 import { PressableSurface } from '../../PressableSurface';
@@ -58,6 +58,7 @@ export const PublicPointsCompareSheet = memo(function PublicPointsCompareSheet({
   viewer,
   onOpenYourPoints,
 }: PublicPointsCompareSheetProps) {
+  const { variant } = useTheme();
   const { t, i18n } = useTranslation('contributions');
   const { t: tCommon } = useTranslation('common');
   const locale = i18n.language;
@@ -95,7 +96,7 @@ export const PublicPointsCompareSheet = memo(function PublicPointsCompareSheet({
             row.key === 'viewer' ? (
               <PressableSurface
                 key={row.key}
-                feedback="none"
+                feedback={hidesNavigationChevron(variant) ? 'opacity' : 'none'}
                 onPress={onOpenYourPoints}
                 accessibilityRole="button"
                 accessibilityLabel={row.accessibilityLabel}
@@ -134,7 +135,6 @@ export const PublicPointsCompareSheet = memo(function PublicPointsCompareSheet({
  * column that leaves the name and rung too narrow for one word.
  */
 function CompareRowContent({ row, chevron }: { row: CompareRowModel; chevron: boolean }) {
-  const { systemColors } = useTheme();
   const stacked = heroStatsStack(useWindowDimensions().fontScale);
   return (
     <>
@@ -164,7 +164,7 @@ function CompareRowContent({ row, chevron }: { row: CompareRowModel; chevron: bo
           </Text>
         </>
       )}
-      {chevron ? <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} /> : null}
+      {chevron ? <NavigationChevron /> : null}
     </>
   );
 }
