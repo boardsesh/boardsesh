@@ -15,11 +15,13 @@ vi.mock('../../../lib/attempts/use-archive', () => ({ currentArchive: () => app.
 vi.mock('../../attempts/open-attempts', () => ({ openAttempts: app.attempts }));
 vi.mock('../../video-player/open-video', () => ({ openOwnVideos: app.opened }));
 
+import { myRow } from '../../../lib/climb-videos/__tests__/fixture';
 import { saved } from '../../../lib/climb-videos/__tests__/saved';
 import type { LogVideos } from '../../../lib/climb-videos/log-videos';
 import type { OwnVideoList } from '../../video-player/own-videos';
 import type { LogbookGroupUnit } from '../../you/logbook-list-rows';
 import { ownRowVideosNow, ownVideosNow } from '../log-videos-now';
+import type { VideosByLog } from '../use-log-videos';
 import { usePlayClimbLogs } from '../use-play-climb-logs';
 import { usePlayLogbook } from '../use-play-logbook';
 
@@ -89,4 +91,24 @@ it('plays one climb from its drawer, and leads from there without the drawer in 
   );
   pages[2].seeAttempts?.();
   expect(app.attempts).toHaveBeenLastCalledWith(expect.objectContaining({ tickUuid: null }), 'alex');
+});
+
+it('passes on the answer about posted videos to the player that is open, and never that of another climb', async () => {
+  phone.clips.set('log', [saved('try')]);
+  const none = { byLog: new Map(), own: [], isAnswered: false, isComing: true };
+  const post = myRow({ id: 'post', logUuid: 'log' });
+  const answer = { byLog: new Map([['log', [post]]]), own: [post], isAnswered: true, isComing: false };
+  const climb = { boardName: 'kilter', layoutId: 1, uuid: 'climb-1', name: 'Slow Burn' };
+  const logs = [{ uuid: 'log', angle: 40, is_mirror: false }];
+  const { result, rerender } = renderHook(
+    ({ source, uuid }: { source: VideosByLog; uuid: string }) =>
+      usePlayClimbLogs({ climb: { ...climb, uuid }, logs, source }),
+    { initialProps: { source: none as VideosByLog, uuid: 'climb-1' } },
+  );
+  result.current('log', there(ownVideosNow(['log'], { rows: [], isAnswered: false, audience: null })));
+  await soon();
+  rerender({ source: answer, uuid: 'climb-2' });
+  expect(keys(opened())).toEqual(['attempt-try']);
+  rerender({ source: answer, uuid: 'climb-1' });
+  expect(keys(opened())).toEqual(['attempt-try', 'post']);
 });

@@ -1,5 +1,6 @@
-import type { LogVideos } from '../../lib/climb-videos/log-videos';
-import { attemptPages, type OwnPage } from '../video-player/own-videos';
+import { postOf, type LogVideos } from '../../lib/climb-videos/log-videos';
+import { postFates } from '../../lib/climb-videos/post-fates';
+import { attemptPages, onceEach, type OwnPage } from '../video-player/own-videos';
 
 /**
  * The videos of one of their own logs as pages of the player: what is posted first, and then its private attempts.
@@ -14,4 +15,14 @@ export function ownPages(videos: LogVideos | null, seeAttempts: (() => void) | n
     ...posted.map((video) => ({ kind: 'posted', video, seeAttempts: hasUncounted ? seeAttempts : null }) as const),
     ...attemptPages(saved, seeAttempts),
   ];
+}
+
+/**
+ * What of these is new after the pages there are. An attempt can be on a page already when its own post turns up, and
+ * that is the same video.
+ */
+export function pagesAfter(known: readonly OwnPage[], found: readonly OwnPage[]): readonly OwnPage[] {
+  const names = postFates.names();
+  const seen = new Set(known.flatMap((page) => (page.kind === 'attempt' ? (postOf(page.attempt, names) ?? []) : [])));
+  return onceEach(found, known).filter((page) => page.kind === 'attempt' || !seen.has(page.video.id));
 }

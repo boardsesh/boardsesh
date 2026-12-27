@@ -25,6 +25,9 @@ import { useStoredUserId } from '../../../hooks/use-current-user-id';
 import { useFreshVoteSummary } from '../../../lib/graphql/hooks/use-social';
 import { getDifficultyIdForGradeName } from '../../../lib/grade-label';
 
+/** While it is closed. */
+const NO_CLIMB = { boardName: '', layoutId: null, uuid: '', name: '' };
+
 type LogThreadSheetProps = {
   /** The log whose thread is open; null while the sheet is closed. */
   target: LogThreadTarget | null;
@@ -96,12 +99,14 @@ export function LogThreadSheet({
     climbUuid: shown?.climb.uuid ?? null,
     enabled: visible,
   });
-  const climb = {
-    boardName: shown?.boardName ?? '',
-    layoutId: shown?.climb.layoutId ?? null,
-    uuid: shown?.climb.uuid ?? '',
-    name: shown?.climb.name ?? '',
-  };
+  const climb = shown
+    ? {
+        boardName: shown.boardName,
+        layoutId: shown.climb.layoutId ?? null,
+        uuid: shown.climb.uuid,
+        name: shown.climb.name,
+      }
+    : NO_CLIMB;
   const { logs } = useClimbLogs(climb, visible && isOwnLog && playOwn === undefined);
   const playClimb = usePlayClimbLogs({ climb, logs, source, leaveClimb });
 
