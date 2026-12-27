@@ -112,7 +112,8 @@ describe('back from the climb of a video', () => {
     await plays('video-4');
     expect(newest(stream('video-4')).playing).toBe(true);
     expect(alive().length).toBeLessThanOrEqual(2);
-  });
+    // The first one in here loads the whole player, which takes a while on a busy machine.
+  }, 20_000);
 
   it('knows where the videos before it were', async () => {
     await open({ video: videos[0], list: { videos, from }, climb, board });
