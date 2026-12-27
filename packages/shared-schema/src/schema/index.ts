@@ -26,6 +26,7 @@ import { setterSitemapTypeDefs } from './setter-sitemap';
 import { notificationsTypeDefs } from './notifications';
 import { proposalsTypeDefs } from './proposals';
 import { socialTypeDefs } from './social';
+import { commentTypeDefs } from './comments';
 import { newClimbFeedTypeDefs } from './new-climb-feed';
 import { publicClimbRelatedContentTypeDefs } from './public-climb-related-content';
 import { queriesTypeDefs } from './queries';
@@ -113,6 +114,7 @@ export const typeDefs = [
   notificationsTypeDefs,
   proposalsTypeDefs,
   socialTypeDefs,
+  commentTypeDefs,
   newClimbFeedTypeDefs,
   publicClimbRelatedContentTypeDefs,
   betaLinksTypeDefs,

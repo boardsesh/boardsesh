@@ -307,6 +307,9 @@ can post.
   have to agree to something new, and everybody is asked again before their next video. A better word doesn't
   need that. An app that is out already sends the number the server names, so it keeps working.
 - Version 2, of 25 December 2026, added comments.
+- A comment on a log with a video asks for them too, but only in an app that can show them: it sends
+  `canShowVideoRules` with `addComment`. 2.9.1 and older and www don't, and their comments on such a log go up without
+  the rules, also under the video. [What that leaves refused](../product/video-comments.md#who-may-read-and-write).
 - A video that the server already has can go on under the version of its day.
 
 ### Limits
@@ -1579,7 +1582,8 @@ key may have leaked. For one video, delete it.
 the admins' queue in apps that already ask for it (`board`, `layoutId` and `likeCount` so far). Fix it forward, or roll
 the app update back first and the backend after it. Below the version that added a type of notice, as
 `comment_on_climb_video`, it breaks the whole inbox of everybody who has one. Fix it forward. The app's inbox also asks for `commentUuid` and
-`parentCommentUuid`, so below the version that has those it breaks for everybody.
+`parentCommentUuid`, so below the version that has those it breaks for everybody. And the app sends
+`canShowVideoRules` with every comment on a log, so below the version that knows it those comments fail.
 
 **Never roll the backend back below `e4f5d47e7271`** (#9298, 26 December 2026), whatever is wrong. Fix it forward.
 A video on a log has no audience of its own: its row is deleted when it goes on the log. The older backend looks

@@ -56,6 +56,8 @@ export type AddCommentInput = {
   entityId: string;
   parentCommentUuid?: string;
   body: string;
+  /** This client shows the rules for climb videos when it hears `CLIMB_VIDEO_RULES`. */
+  canShowVideoRules?: boolean;
 };
 
 export type UpdateCommentInput = {
