@@ -1121,6 +1121,7 @@
     "filterAngles": "Alle Winkel",
     "filterThisLog": "Nur dieser Eintrag",
     "filterNone": "Keine passenden Videos.",
+    "filterNoneYet": "Bisher nichts gefunden.",
     "filterReset": "Alle Videos zeigen",
     "sends": "Getoppt",
     "attempts": "Versuche",

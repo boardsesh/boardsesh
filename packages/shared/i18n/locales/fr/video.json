@@ -1121,6 +1121,7 @@
     "filterAngles": "Tous les angles",
     "filterThisLog": "Cette entrée seulement",
     "filterNone": "Aucune vidéo ne correspond.",
+    "filterNoneYet": "Rien pour l’instant.",
     "filterReset": "Afficher toutes les vidéos",
     "sends": "Croix",
     "attempts": "Essais",

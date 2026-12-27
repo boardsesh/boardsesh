@@ -41,6 +41,7 @@ import type { PostedElsewhere } from './PostedElsewhereRow';
 import { leftOut, selectionNote, sendsToPost } from './selection-actions';
 import { attemptOf, videoDays } from './sorted-videos';
 import { useCompareSelected } from './use-compare-selected';
+import { useEndReached } from './use-end-reached';
 import { useLibrary } from './use-library';
 import { usePostedElsewhere } from './use-posted-elsewhere';
 import { useSelection } from './use-selection';
@@ -87,13 +88,8 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
     const shown = show === 'posted' ? library.clips.filter(({ id }) => posted.has(id)) : library.clips;
     return { clips: shown, days: videoDays(shown, posted, i18n.language) };
   }, [library.clips, postedIds, show, i18n.language]);
-  const { hasMore, next } = library;
-  const isHidingAll = clips.length === 0 && hasMore;
-  useEffect(() => {
-    if (isHidingAll) {
-      void next();
-    }
-  }, [isHidingAll, next, library.clips]);
+  const { hasMore } = library;
+  const { isStuck, onEndReached, showMore } = useEndReached(filter, library, clips.length);
   const elsewhere = usePostedElsewhere(project, filter, library.clips);
 
   const selection = useSelection({ archive, clips, filter, working });
@@ -240,6 +236,9 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
     if (library.hasFailed) {
       return 'failed';
     }
+    if (isStuck) {
+      return 'more';
+    }
     return library.isLoading ? 'loading' : 'all';
   };
 
@@ -285,7 +284,8 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
         add={add}
         isBusy={busy}
         rest={resolveRest()}
-        onEndReached={next}
+        onEndReached={onEndReached}
+        onShowMore={showMore}
         onRetry={library.reload}
         onImport={bringIn}
         messages={

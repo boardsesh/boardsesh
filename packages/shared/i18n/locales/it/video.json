@@ -1121,6 +1121,7 @@
     "filterAngles": "Tutte le inclinazioni",
     "filterThisLog": "Solo questa salita",
     "filterNone": "Nessun video corrisponde.",
+    "filterNoneYet": "Ancora niente.",
     "filterReset": "Mostra tutti i video",
     "sends": "Chiusi",
     "attempts": "Tentativi",

@@ -1121,6 +1121,7 @@
     "filterAngles": "Todos los ángulos",
     "filterThisLog": "Solo este registro",
     "filterNone": "Ningún vídeo coincide.",
+    "filterNoneYet": "Nada por ahora.",
     "filterReset": "Mostrar todos los vídeos",
     "sends": "Encadenes",
     "attempts": "Intentos",

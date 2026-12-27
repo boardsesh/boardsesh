@@ -1121,6 +1121,7 @@
     "filterAngles": "所有角度",
     "filterThisLog": "仅这条记录",
     "filterNone": "没有符合条件的视频。",
+    "filterNoneYet": "目前还没有符合条件的视频。",
     "filterReset": "显示全部视频",
     "sends": "完攀",
     "attempts": "尝试",

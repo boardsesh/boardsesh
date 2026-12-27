@@ -1121,6 +1121,7 @@
     "filterAngles": "All angles",
     "filterThisLog": "Only this log",
     "filterNone": "No videos match.",
+    "filterNoneYet": "No matches so far.",
     "filterReset": "Show all videos",
     "sends": "Sends",
     "attempts": "Attempts",
