@@ -227,7 +227,6 @@
     "sentIn_one": "Enchaîné en {{count}} essai",
     "sentIn_other": "Enchaîné en {{count}} essais",
     "askTries": "Enchaîné en…",
-    "more": "Plus",
     "back": "Revenir aux stickers",
     "fewerTries": "Un essai de moins",
     "moreTries": "Un essai de plus",
@@ -798,7 +797,6 @@
   },
   "turns": {
     "find": "Repérer les essais",
-    "title": "Diviser la vidéo",
     "finding": "Recherche des pauses entre les essais…",
     "none": "Aucune pause nette détectée. Mets la vidéo en pause là où tu veux la diviser.",
     "found": "Vérifie le début et la fin de chaque essai. Seuls les extraits que tu sélectionnes seront copiés.",

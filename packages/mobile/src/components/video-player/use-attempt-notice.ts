@@ -6,7 +6,7 @@ import type { Archive } from '../../lib/attempts/use-archive';
 import { useTroubleWords } from '../attempts/use-trouble-words';
 import type { CloudProgress } from '../attempts/FromCloud';
 import { useCantPlay } from '../attempts/use-cant-play';
-import type { AttemptSource } from './use-attempt-source';
+import type { AttemptSource, FileTold } from './use-attempt-source';
 import type { StageNotice } from './WatchStage';
 
 /**
@@ -15,8 +15,8 @@ import type { StageNotice } from './WatchStage';
  */
 export function useAttemptNotice(
   archive: Archive,
-  attempt: Attempt,
-  { told, again }: Pick<AttemptSource, 'told' | 'again'>,
+  attempt: Pick<Attempt, 'id' | 'link' | 'isKept'>,
+  { told, again }: Pick<AttemptSource, 'again'> & { told: FileTold },
   sending: CloudProgress | null,
 ): StageNotice {
   const { t } = useTranslation('video');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LibraryAccess, LibraryErrorCode } from '../../../../modules/video-intake/src/library-contract';
-import { canRemove, troubleOf, type Trouble } from '../cant-play';
+import { troubleOf, type Trouble } from '../cant-play';
 import type { LinkState } from '../types';
 
 describe('why a linked video can not play', () => {
@@ -31,21 +31,5 @@ describe('why a linked video can not play', () => {
     expect(troubleOf('access', 'access', 'all', true)).toBe('gone');
     expect(troubleOf('gone', 'gone', 'all', true)).toBe('gone');
     expect(troubleOf('unreadable', 'here', 'all', true)).toBe('broken');
-  });
-
-  it('offers Remove only where the video may never come back', () => {
-    const all: Trouble[] = [
-      'ask',
-      'settings',
-      'blocked',
-      'choose',
-      'find',
-      'gone',
-      'cloud',
-      'offline',
-      'full',
-      'broken',
-    ];
-    expect(all.filter(canRemove)).toEqual(['choose', 'find', 'gone']);
   });
 });

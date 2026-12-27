@@ -21,6 +21,7 @@ import { speedWithSign } from './SpeedBar';
 import { StudyControls } from './StudyControls';
 import { useFade } from './use-fade';
 import { usePageGestures } from './use-page-gestures';
+import { usePartLoop } from './use-part-loop';
 import { useStudy, type UnderFinger } from './use-study';
 import { useStudyRow } from './use-study-row';
 import { useTapFlash } from './use-tap-flash';
@@ -61,6 +62,8 @@ export type PageParts = {
   top?: PageTopExtras;
   /** Under everything else, such as the two answers while sorting. The rest of the page goes up by its height. */
   under?: { height: number; node: ReactNode } | null;
+  /** What Loop plays over and over, such as a finish that was found. Without it, the seconds around the playhead. */
+  part?: readonly [number, number] | null;
   /** Null for a video with nothing to hear. */
   sound: TransportSound | null;
   /** For a double tap. False when it was not liked. Null when it can't be, and then two taps are two taps. */
@@ -110,6 +113,7 @@ export function FeedPage({
   onClose,
   top: topExtras,
   under = null,
+  part = null,
   sound,
   like,
   comments = null,
@@ -140,7 +144,8 @@ export function FeedPage({
   const { deck, timeline, view, ready, playhead } = playback;
   const ownSlow = useRef(FIRST_SLOW);
   const study = useStudy(playback, finger, lastSlow ?? ownSlow);
-  const { isStudying, touch, grab, release, cutOff, nudge, setRate, hold, letGo } = study;
+  const { isStudying, touch, grab: take, release, cutOff, nudge, setRate, hold, letGo } = study;
+  const { toggleLoop, grab } = usePartLoop(playback, part, take);
   const isScreenReaderOn = useScreenReaderEnabled();
   // At the very end it is about to start over, which is no reason to change the buttons.
   const isPaused = ready && view.phase === 'paused';
@@ -165,9 +170,9 @@ export function FeedPage({
     [nudge, keepOpen],
   );
   const onLoop = useCallback(() => {
-    deck.toggleLoop();
+    toggleLoop();
     keepOpen();
-  }, [deck, keepOpen]);
+  }, [toggleLoop, keepOpen]);
   const onRate = useCallback(
     (rate: number) => {
       setRate(rate);

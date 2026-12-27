@@ -72,7 +72,6 @@ const links = {
 };
 const archive = { key: 'key', current: () => true, links } as unknown as Archive;
 const again = vi.fn();
-const onRemove = vi.fn();
 const settled = () => act(async () => {});
 const press = (title: string) => act(async () => void fireEvent.click(screen.getByText(title)));
 const allow = (access: LibraryAccess) => (phone.access = access);
@@ -97,7 +96,7 @@ afterEach(cleanup);
 
 const show = async (code: LibraryErrorCode, link: LinkState) => {
   const panel = (now: LinkState) => (
-    <CantPlay archive={archive} attempt={{ id: 'one', link: now }} code={code} again={again} onRemove={onRemove} />
+    <CantPlay archive={archive} attempt={{ id: 'one', link: now }} code={code} again={again} />
   );
   const { rerender } = render(panel(link));
   await settled();
@@ -116,8 +115,6 @@ describe('a video that can not play', () => {
     expect(links.repair).toHaveBeenCalledExactlyOnceWith('one', 'job');
     expect(phone.intake.release).toHaveBeenCalledWith('job');
     expect(again).toHaveBeenCalledOnce();
-    await press('bulk.removeAction');
-    expect(onRemove).toHaveBeenCalledOnce();
   });
 
   it.each([true, false])('asks before a different video takes its place (%s)', async (isSure) => {

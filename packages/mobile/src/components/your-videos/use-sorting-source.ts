@@ -1,0 +1,143 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { VideoLibraryError } from '../../../modules/video-intake/src/library-contract';
+import type { ReviewClip } from '../../lib/attempts/review';
+import type { Archive } from '../../lib/attempts/use-archive';
+import { useAttemptPicture } from '../attempts/use-attempt-picture';
+import { useMayFetch } from '../attempts/use-may-fetch';
+import { reviewStill } from '../attempts/review-still';
+import type { KeptPart } from '../video-compare/use-one-player';
+import type { PageParts } from '../video-player/FeedPage';
+import { useAttemptNotice } from '../video-player/use-attempt-notice';
+import type { FileTold } from '../video-player/use-attempt-source';
+import type { Watchable } from '../video-player/use-watch-source';
+import type { StageNotice } from '../video-player/WatchStage';
+
+const CLOSED: FileTold = { kind: 'closed' };
+let openings = 0;
+
+/**
+ * A video that waits to be sorted, open for as long as it is wanted. It is no attempt yet, so nothing that looks one
+ * up in the library knows it. By itself it never goes over the network: that takes a tap, and on mobile data a yes.
+ */
+function useSortingFile(archive: Archive, clip: ReviewClip, isWanted: boolean) {
+  const mayFetch = useMayFetch();
+  const { id, link, version, sourceRevision, missing } = clip;
+  /** Another recording, or the same one after an edit. */
+  const revision = [link, version, sourceRevision, missing].join(':');
+  const [told, tell] = useState<FileTold>(CLOSED);
+  const [visit, setVisit] = useState(0);
+  const isAsked = useRef(false);
+  /** How many of them were let go of. */
+  const closed = useRef(0);
+  useEffect(() => {
+    if (!isWanted || !archive.current()) {
+      return;
+    }
+    let isHere = true;
+    const show = (next: FileTold) => isHere && tell(next);
+    const close = () => {
+      isHere = false;
+      closed.current += 1;
+      tell(CLOSED);
+    };
+    const open = (uri: string) => {
+      openings += 1;
+      show({ kind: 'open', uri, serial: openings });
+    };
+    // A file in Boardsesh is here at once. Asking the archive would wait for a whole import.
+    const file = archive.uri(id);
+    if (file !== null) {
+      open(file);
+      return close;
+    }
+    if (link === undefined) {
+      show({ kind: 'stuck', code: 'gone' });
+      return close;
+    }
+    // Only this time. Whoever comes back to it later has not asked again.
+    const network = isAsked.current;
+    isAsked.current = false;
+    const again = () => setVisit((last) => last + 1);
+    const opening = archive.openVideo(id, { network });
+    show({ kind: 'opening', fraction: null, stop: null });
+    opening.onProgress((fraction) => show({ kind: 'opening', fraction, stop: again }));
+    opening.opened.then(
+      ({ uri }) => open(uri),
+      (failure: unknown) =>
+        show({ kind: 'stuck', code: failure instanceof VideoLibraryError ? failure.code : 'unreadable' }),
+    );
+    return () => {
+      close();
+      opening.release();
+    };
+  }, [archive, id, link, revision, isWanted, visit]);
+
+  const isRemote = told.kind === 'stuck' && (told.code === 'cloud' || told.code === 'offline');
+  const again = useCallback(
+    (isTapped: boolean) => {
+      const reopen = (network: boolean) => {
+        isAsked.current = network;
+        setVisit((last) => last + 1);
+      };
+      if (!isTapped || !isRemote) {
+        reopen(false);
+        return;
+      }
+      const before = closed.current;
+      const isStillHere = () => closed.current === before;
+      void mayFetch(isStillHere).then((may) => may && isStillHere() && reopen(true));
+    },
+    [isRemote, mayFetch],
+  );
+  const onBroke = useCallback(() => tell({ kind: 'stuck', code: 'unreadable' }), []);
+  return { told: isWanted ? told : CLOSED, again, onBroke };
+}
+
+type Options = {
+  /** Its page is in front, with nothing over it. */
+  isWanted: boolean;
+  /** The part that plays, in seconds. Null for all of it. */
+  kept: KeptPart | null;
+};
+type SortingSource = Pick<PageParts, 'size' | 'still'> & {
+  /** Null while there is nothing to play. */
+  watchable: Watchable | null;
+  /** What to say then. */
+  notice: StageNotice | null;
+};
+
+/** The video of a page while sorting, what the page says without it, and its picture. */
+export function useSortingSource(archive: Archive, clip: ReviewClip, { isWanted, kept }: Options): SortingSource {
+  const { t } = useTranslation('video');
+  const source = useSortingFile(archive, clip, isWanted);
+  const { told, onBroke } = source;
+  const isMissing = clip.link === undefined && (!!clip.missing || (told.kind === 'stuck' && told.code === 'gone'));
+  const notice = useAttemptNotice(archive, clip, source, null);
+
+  const uri = told.kind === 'open' ? told.uri : null;
+  const serial = told.kind === 'open' ? told.serial : 0;
+  const start = kept?.start;
+  const end = kept?.end;
+  const seconds = clip.durationMs / 1000;
+  const watchable = useMemo<Watchable | null>(
+    () =>
+      uri === null
+        ? null
+        : {
+            key: [serial, start, end].join('-'),
+            source: uri,
+            seconds,
+            kept: start === undefined || end === undefined ? null : { start, end },
+            onBroke,
+          },
+    [uri, serial, start, end, seconds, onBroke],
+  );
+
+  const picture = useAttemptPicture(archive, reviewStill(clip), false).source;
+  const still = useMemo(() => picture && { source: picture, cachePolicy: 'none' as const }, [picture]);
+  const { width, height } = clip;
+  const size = useMemo(() => ({ width, height }), [width, height]);
+  const instead = isWanted ? notice : null;
+  return { size, still, watchable, notice: isMissing ? { words: t('attempts.missing') } : instead };
+}

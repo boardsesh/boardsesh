@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { useEffect, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ImportJob, ImportSlot } from '../../../lib/attempts/import-job-state';
 import type { Archive } from '../../../lib/attempts/use-archive';
+import type { SortingHabits } from '../../your-videos/use-sorting-habits';
 
 const state = vi.hoisted(() => ({
   screen: 'list' as string,
   linked: 0,
   splitting: false,
-  job: null as object | null,
+  job: null as Partial<ImportJob> | null,
   gate: null as { access: string } | null,
   arrival: null as { step: string } | null,
   hasClips: true,
@@ -42,14 +44,26 @@ vi.mock('react-native-reanimated', () => {
   const fade = { duration: () => undefined };
   return { default: { View: pass }, FadeIn: fade, FadeOut: fade };
 });
-vi.mock('posthog-react-native', () => ({ PostHogMaskView: pass }));
+vi.mock('posthog-react-native', () => ({
+  PostHogMaskView: ({ children }: { children?: ReactNode }) => <div data-testid="masked">{children}</div>,
+}));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: vi.fn() }));
 vi.mock('../../../providers/theme-provider', () => ({ AlwaysDark: pass }));
 vi.mock('../../Button', () => ({ Button: ({ title }: { title: string }) => <button>{title}</button> }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
-vi.mock('../../ReadableColumn', () => ({ ReadableColumn: pass }));
+vi.mock('../../ReadableColumn', () => ({
+  ReadableColumn: ({ children, accessibilityElementsHidden, importantForAccessibility }: Record<string, unknown>) => (
+    <section
+      data-testid="column"
+      data-hidden={String(!!accessibilityElementsHidden)}
+      data-important={String(importantForAccessibility)}
+    >
+      {children as ReactNode}
+    </section>
+  ),
+}));
 vi.mock('../../Text', () => ({ Text: pass }));
 vi.mock('../ImportStatus', () => ({ ImportStatus: () => <p>import row</p> }));
 vi.mock('../ImportGate', () => ({ ImportGate: () => <p>gate</p> }));
@@ -62,7 +76,21 @@ vi.mock('../ReviewBackdrop', () => ({ ReviewBackdrop: () => <p>wash</p> }));
 vi.mock('../ClimbOfRecordings', () => ({ ClimbOfRecordings: () => <p>choice</p> }));
 vi.mock('../ReviewSaved', () => ({ ReviewSaved: () => <p>saved</p> }));
 vi.mock('../ReviewTopBar', () => ({ ReviewTopBar: () => <p>review bar</p> }));
-vi.mock('../ReviewWatch', () => ({ ReviewWatch: () => <p>player</p> }));
+vi.mock('../../your-videos/SortingPlayer', () => ({
+  SortingPlayer: ({ habits: { sound, lastSlow } }: { habits: SortingHabits }) => (
+    <>
+      <p>player</p>
+      <button
+        onClick={() => {
+          sound.onToggle();
+          lastSlow.current = 0.25;
+        }}
+      >
+        {`${sound.isOn ? 'sound' : 'silent'} ${lastSlow.current}`}
+      </button>
+    </>
+  ),
+}));
 vi.mock('../review-text', () => ({ useReviewText: () => ({ whenOf: () => 'when' }) }));
 vi.mock('../ReviewList', () => ({
   ReviewList: () => {
@@ -105,10 +133,22 @@ vi.mock('../use-video-review', () => ({
 }));
 
 const { ReviewVideos } = await import('../ReviewVideos');
-const screen = () => <ReviewVideos archive={{} as Archive} mode="resume" focused onClose={vi.fn()} />;
+const screen = (focused = true) => (
+  <ReviewVideos archive={{} as Archive} mode="resume" focused={focused} onClose={vi.fn()} />
+);
+
+/** One video of an import could not be read. */
+const missedOne = (): Partial<ImportJob> => ({
+  phase: 'done',
+  total: 3,
+  repeats: 0,
+  slots: [{ index: 2, state: 'failed', problem: 'unreadable', slow: false } as ImportSlot],
+});
+const timesSaid = (words: string) => state.said.mock.calls.filter(([said]) => said === words).length;
 
 afterEach(() => {
   cleanup();
+  state.said.mockClear();
   Object.assign(state, {
     screen: 'list',
     linked: 0,
@@ -123,21 +163,76 @@ afterEach(() => {
 });
 
 describe('ReviewVideos', () => {
-  it('restores the player bar after splitting and leaves the climb picker its own bar', () => {
+  it('has the player over the list, out of sight of session replay and with nothing behind it to land on', () => {
     state.screen = 'play';
     const view = render(screen());
-    view.getByText('review bar');
+    const column = () => {
+      const { hidden, important } = view.getByTestId('column').dataset;
+      return [hidden, important];
+    };
+    expect(view.getByText('player').closest('[data-testid="masked"]')).toBeTruthy();
+    expect(view.getByText('player').closest('[data-testid="column"]')).toBeNull();
+    expect(column()).toEqual(['true', 'no-hide-descendants']);
     state.splitting = true;
     view.rerender(screen());
-    expect(view.queryByText('review bar')).toBeNull();
-    expect(state.said).toHaveBeenLastCalledWith('turns.title');
+    expect(state.said).toHaveBeenLastCalledWith('turns.find');
     state.splitting = false;
-    view.rerender(screen());
-    view.getByText('review bar');
     state.screen = 'choose';
     view.rerender(screen());
     view.getByText('choice');
+    expect(column()).toEqual(['false', 'auto']);
+    expect(view.queryByText('player')).toBeNull();
     expect(view.queryByText('review bar')).toBeNull();
+  });
+
+  it('keeps the row of an import under the player, where only the player has one to land on', () => {
+    state.job = missedOne();
+    state.screen = 'play';
+    const view = render(screen());
+    expect(view.getByText('import row').closest('[data-testid="column"]')?.getAttribute('data-hidden')).toBe('true');
+  });
+
+  it('says what happened to an import once, wherever they go meanwhile', () => {
+    state.job = missedOne();
+    const view = render(screen());
+    expect(timesSaid('bulk.arriving.missed')).toBe(1);
+    for (const patch of [
+      { screen: 'play' },
+      { screen: 'play', splitting: true },
+      { screen: 'play', splitting: false },
+      { screen: 'choose' },
+      { screen: 'list' },
+    ]) {
+      Object.assign(state, patch);
+      view.rerender(screen());
+    }
+    expect(timesSaid('bulk.arriving.missed')).toBe(1);
+    // They tried again, and it went wrong again.
+    state.job = { ...missedOne(), phase: 'importing', slots: [] };
+    view.rerender(screen());
+    state.job = missedOne();
+    view.rerender(screen());
+    expect(timesSaid('bulk.arriving.missed')).toBe(2);
+  });
+
+  it('keeps what an import has to say until they are back from another screen', () => {
+    state.job = missedOne();
+    const view = render(screen(false));
+    expect(timesSaid('bulk.arriving.missed')).toBe(0);
+    view.rerender(screen());
+    expect(timesSaid('bulk.arriving.missed')).toBe(1);
+  });
+
+  it('keeps the sound and the slow speed they picked over a climb choice', () => {
+    state.screen = 'play';
+    const view = render(screen());
+    fireEvent.click(view.getByText('silent 0.5'));
+    state.screen = 'choose';
+    view.rerender(screen());
+    expect(view.queryByText('player')).toBeNull();
+    state.screen = 'play';
+    view.rerender(screen());
+    view.getByText('sound 0.25');
   });
 
   it('keeps the list where it was while a video or a climb choice is open, out of reach', () => {
@@ -206,7 +301,7 @@ describe('ReviewVideos', () => {
   });
 
   it('says how copies come in once, in the row that has Stop', () => {
-    const job = { phase: 'importing', slots: [{ state: 'waiting' }] };
+    const job: Partial<ImportJob> = { phase: 'importing', slots: [{ state: 'waiting' } as ImportSlot] };
     Object.assign(state, { hasClips: false, arrival: { step: 'getting' }, job });
     const view = render(screen());
     view.getByText('import row');

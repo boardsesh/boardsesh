@@ -227,7 +227,6 @@
     "sentIn_one": "Chiuso in {{count}} tentativo",
     "sentIn_other": "Chiuso in {{count}} tentativi",
     "askTries": "Chiuso in…",
-    "more": "Altro",
     "back": "Torna agli adesivi",
     "fewerTries": "Un tentativo in meno",
     "moreTries": "Un tentativo in più",
@@ -798,7 +797,6 @@
   },
   "turns": {
     "find": "Trova i tentativi",
-    "title": "Dividi video",
     "finding": "Ricerca delle pause tra i tentativi…",
     "none": "Nessuna pausa evidente. Metti in pausa il video nel punto in cui vuoi dividerlo.",
     "found": "Controlla l’inizio e la fine di ogni tentativo. Verranno copiate solo le clip che selezioni.",

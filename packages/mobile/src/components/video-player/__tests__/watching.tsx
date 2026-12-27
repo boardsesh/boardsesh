@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { vi } from 'vitest';
 import type { Climb } from '@boardsesh/shared-schema';
 import { app, resetApp } from './fake-app';
 import './player-harness';
@@ -14,6 +13,7 @@ import { VideoScreen } from '../VideoScreen';
 
 // Somebody who watches a video on its page.
 
+export { alive, mostWhile } from '../../video-compare/__tests__/fake-video';
 export const STREAM = '.m3u8';
 const climb = { uuid: 'climb-1', name: 'Floats Your Boat', difficulty: '6a/V3' } as Climb;
 const board = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2', angle: 40 };
@@ -28,21 +28,6 @@ export const pickSpeed = (name: string) => {
 };
 export const has = (name: string) => screen.queryByRole('button', { name }) !== null;
 export const player = () => newest(STREAM);
-/** The players this phone has right now. */
-export const alive = () => players.filter(({ released }) => !released);
-/** The most players there were at once, counted each time one is made. */
-export async function mostWhile(run: () => void | Promise<void>): Promise<number> {
-  let most = 0;
-  const made = players.push.bind(players);
-  const push = vi.spyOn(players, 'push').mockImplementation((...added) => {
-    const length = made(...added);
-    most = Math.max(most, alive().length);
-    return length;
-  });
-  await run();
-  push.mockRestore();
-  return most;
-}
 /** The names, the rail and the fade behind them. */
 export const words = () => {
   const { opacity, pointerEvents } = styleOf(screen.getByTestId('page-words'));

@@ -49,6 +49,3 @@ export function troubleOf(
   }
   return 'broken';
 }
-
-/** Removing it is only offered where the video itself may never come back. */
-export const canRemove = (trouble: Trouble) => trouble === 'gone' || trouble === 'choose' || trouble === 'find';

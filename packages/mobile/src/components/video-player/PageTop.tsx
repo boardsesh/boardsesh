@@ -9,18 +9,18 @@ import { AppMenu } from '../AppMenu';
 import { ChromeIconButton, useChromeIconButtonSize } from '../ChromeIconButton';
 import { storyColors } from '../story-player/story-palette';
 import type { CompareMenuAction } from '../video-compare/CompareTopBar';
-import { CompareText } from '../video-compare/CompareText';
 import type { TransportSound } from '../video-compare/CompareTransport';
 import { overVideo } from './over-video';
 import { useFade } from './use-fade';
+import { VideoPill } from './VideoPill';
 
 /** What a climber's own private video has in its bar on top of ✕ and ⋯. */
 export type PageTopExtras = {
   /** ‹ for a page that came out of a list. ✕ otherwise. */
   leading?: 'close' | 'back';
-  /** Which one of several it is. */
+  /** Which one of several it is. Not together with `after`, which leaves no room for it. */
   title?: string;
-  /** In front of ⋯, such as Undo. */
+  /** One button in front of the sound, such as Undo. */
   before?: ReactNode;
   /** After ⋯, for the one thing to do with it. */
   after?: ReactNode;
@@ -53,6 +53,8 @@ export function PageTop({
   const insets = useSafeAreaInsets();
   const fadeStyle = useFade(isAway);
   const size = useChromeIconButtonSize();
+  const beside = size + spacing[2];
+  const trailing = [before, sound, menu.length > 0].filter(Boolean).length;
   return (
     <Animated.View
       style={[
@@ -70,10 +72,9 @@ export function PageTop({
         style={overVideo.circle}
       />
       {title ? (
-        <View style={styles.title}>
-          <CompareText variant="headline" numeric color={storyColors.label} numberOfLines={1} style={overVideo.words}>
-            {title}
-          </CompareText>
+        // With nothing on the other side it is in the middle of the page.
+        <View style={[styles.title, { left: beside, right: Math.max(1, trailing) * beside }]} testID="page-title">
+          <VideoPill words={title} variant="footnote" numeric numberOfLines={1} isReadOut />
         </View>
       ) : null}
       <View style={styles.trailing}>
@@ -119,8 +120,15 @@ const styles = StyleSheet.create({
     pointerEvents: 'box-none',
   },
   untouchable: { pointerEvents: 'none' },
-  /** Centred on the page whatever stands on either side. */
-  title: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
+  /** In the middle of what the buttons leave free, so it is never under one. */
+  title: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    pointerEvents: 'none',
+  },
   trailing: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], pointerEvents: 'box-none' },
   menu: { alignItems: 'center', justifyContent: 'center' },
 });

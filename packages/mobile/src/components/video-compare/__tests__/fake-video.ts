@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react';
 import { useEffect, useState } from 'react';
+import { vi } from 'vitest';
 
 type Report = { currentTime: number; bufferedPosition: number; status: string; isPlaying: boolean };
 type ReadOptions = { maxBufferBytes?: number; preferredForwardBufferDuration?: number };
@@ -87,6 +88,21 @@ class FakePlayer {
 
 /** Every player made since the test emptied this. */
 export const players: FakePlayer[] = [];
+/** The ones this phone has right now. */
+export const alive = () => players.filter(({ released }) => !released);
+/** The most players there were at once, counted each time one is made. */
+export async function mostWhile(run: () => void | Promise<void>): Promise<number> {
+  let most = 0;
+  const made = players.push.bind(players);
+  const push = vi.spyOn(players, 'push').mockImplementation((...added) => {
+    const length = made(...added);
+    most = Math.max(most, alive().length);
+    return length;
+  });
+  await run();
+  push.mockRestore();
+  return most;
+}
 
 /** Stands in for the `expo-video` module. */
 export const expoVideo = {

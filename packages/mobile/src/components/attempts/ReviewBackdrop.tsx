@@ -5,7 +5,7 @@ import { AttemptStill } from './AttemptStill';
 import { reviewStill } from './review-still';
 import { ReviewWash } from './ReviewWash';
 
-/** Static, low-resolution poster, shared with the strip. Never run a second player
+/** Static, low-resolution poster. Never run a second player
  * for the backdrop. The entire surface is inside the screen's replay mask. */
 export function ReviewBackdrop({ archive, clip }: { archive: Archive; clip?: ReviewClip }) {
   return (

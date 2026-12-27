@@ -80,7 +80,6 @@ export function yourVideos(t: TFunction<'video'>, locale: string) {
     lines: {
       sorting: logged(at(11, 18, 21, 15)),
       noClimb: time(at(11, 19, 15, 51)),
-      own: `${t('bulk.ascent')} · ${t('log.when', { day: day(tuesday), time: time(tuesday) })}`,
     },
   };
 }

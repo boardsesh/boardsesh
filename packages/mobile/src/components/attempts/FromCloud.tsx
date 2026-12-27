@@ -30,28 +30,6 @@ export function FromCloud({ fraction, stop, color }: CloudProgress & { color?: s
   );
 }
 
-/**
- * A video that is only in iCloud. Fetching it can cost mobile data, so the climber asks for it. `problem`: that was
- * tried, and the button went while it had the focus of a screen reader.
- */
-export function InCloud({ fetch, problem, color }: { fetch: () => void; problem?: string | null; color?: string }) {
-  const { t } = useTranslation('video');
-  const words = problem ?? t('linked.inCloud');
-  useEffect(() => {
-    if (problem) {
-      announceQueued(problem);
-    }
-  }, [problem]);
-  return (
-    <View style={styles.row}>
-      <Text variant="body" color={color} style={styles.words}>
-        {words}
-      </Text>
-      <Button title={t('linked.fetch')} variant="tonal" onPress={fetch} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   row: { alignItems: 'center', justifyContent: 'center', gap: spacing[2], padding: spacing[3] },
   words: { textAlign: 'center', fontVariant: ['tabular-nums'] },

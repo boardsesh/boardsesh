@@ -7,13 +7,16 @@ import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive
 import { useMayFetch } from '../attempts/use-may-fetch';
 import type { Watchable } from './use-watch-source';
 
-type Told =
+/** What can be said about the file of any video of theirs, saved or not. */
+export type FileTold =
   | { kind: 'closed' }
   /** `fraction` is null until the phone says how far it is. `stop` is null while nothing is being fetched. */
   | { kind: 'opening'; fraction: number | null; stop: (() => void) | null }
-  /** `serial`: no two openings have the same, so another one is another player. `of`: the video as it was then. */
-  | { kind: 'open'; uri: string; serial: number; of: Attempt }
+  /** `serial`: no two openings have the same, so another one is another player. */
+  | { kind: 'open'; uri: string; serial: number }
   | { kind: 'stuck'; code: LibraryErrorCode };
+/** `of`: the attempt as it was when it opened. */
+type Told = Exclude<FileTold, { kind: 'open' }> | (Extract<FileTold, { kind: 'open' }> & { of: Attempt });
 
 export type AttemptSource = {
   told: Told;
