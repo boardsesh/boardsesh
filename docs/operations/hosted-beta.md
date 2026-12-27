@@ -1466,14 +1466,20 @@ Homebrew's has. The code is `infra/video/encoder/bench.py`.
 - **Time is CPU time on this machine**, on all cores together, so other work on the machine doesn't change it.
   A Mac's core is several times faster than a vCPU of the container, so the cost of encoding in the table is a
   lower limit. Bytes are exact.
-||||||| parent of 0a7ba90366 (feat: encode hosted videos at a set quality and keep 60 fps)
-- **Time is this machine's.** A Mac encodes several times faster than the two vCPUs of the container, so the
-  cost of encoding in the table is a lower limit. Bytes are exact.
 
 The target is a mean of 93 or more on the 1080 size.
 
 The measured totals are kept with the research evidence: [hosted video quality and cost, 27 December 2026](https://github.com/boardsesh/boardsesh-science/blob/e8f1469ee6493a9a9c0a0c94d29d7ec2ba016c4c/evidence/hosted-video-quality-2026-12-27/README.md).
 Put new measurements there, not in this file.
+
+What they led to:
+
+- **Both kinds of camera original meet the target now**, phone clips at 30 fps and 3K clips at 60 fps. Storage
+  rises by up to half, and encoding takes about twice the CPU time at 30 fps.
+- **A heavy source**, over 1080 at 50 or 60 fps, keeps the quick preset and gets its quality from bits
+  (`HEAVY_PRESET` and the last column of `PROFILES`). The slower presets scored a little higher but took up to
+  2.5 times the CPU time, and a video that runs out of the seven minutes is lost. #9386 is to time these in
+  the container.
 
 ## Recovery and rollback
 
