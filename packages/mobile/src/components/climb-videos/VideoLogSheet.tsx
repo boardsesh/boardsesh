@@ -14,6 +14,7 @@ import { ModalSheet } from '../ModalSheet';
 import { RadioGroup } from '../RadioGroup';
 import type { RadioOption } from '../RadioGroup.types';
 import { LARGE_SNAP_POINTS, MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
+import type { NestedSheet } from '../report-problem/ReportProblemSheet';
 import { SectionHeader } from '../SectionHeader';
 import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
@@ -47,6 +48,8 @@ export type VideoLogSheetProps = Pick<ClimbLogs, 'list'> & {
   /** What else it asks, under the logs. */
   children?: ReactNode;
   isSaving?: boolean;
+  /** For one that comes up over another sheet. */
+  nested?: NestedSheet;
   problem?: string | null;
   visible: boolean;
   /** A tap is the answer. Whoever shows the sheet closes it. */
@@ -75,6 +78,7 @@ export default function VideoLogSheet({
   title,
   children,
   isSaving = false,
+  nested,
   problem = null,
   visible,
   onPick,
@@ -133,6 +137,7 @@ export default function VideoLogSheet({
   };
   return (
     <ModalSheet
+      {...nested}
       visible={visible}
       // The board is under the logs, and has to be in sight for whoever came to change that.
       snapPoints={children ? LARGE_SNAP_POINTS : MEDIUM_LARGE_SNAP_POINTS}

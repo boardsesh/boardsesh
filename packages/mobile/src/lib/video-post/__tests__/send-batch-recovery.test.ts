@@ -60,9 +60,8 @@ it('recovers only the approved cuts when the phone restarts before a batch uploa
   app.close();
   const resumed = signedIn({ disk: app.disk, server: app.server }, owner);
   await settle();
-  for (const { attempt, postId, queueUri } of receipts) {
+  for (const { attempt, postId } of receipts) {
     const post = resumed.view(postId);
-    expect(post?.uri).toBe(queueUri);
     expect(post).toMatchObject({
       climb: { uuid: attempt.climbUuid },
       logUuid: 'log-' + attempt.id,

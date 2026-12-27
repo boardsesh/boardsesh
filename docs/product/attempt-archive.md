@@ -71,6 +71,7 @@ Where the app has the module, a video that is filmed here goes to the climber's 
 Rows have no buttons. A tap plays the video, a long press selects it. A row says at most one thing about its state: Posted, Cloud only or File missing. A tap on a missing one opens the player, which asks for it (**Find it** or **Pick it again**).
 
 - **Videos to sort** is one row on top of all climbs, for videos without a climb or a result. `openSorting` in `open-sorting.ts` is the only way there from here.
+- **What they are posting** is one row under that, while something is on its way or has failed: “Getting 2 of 5 ready” until a video is in the upload queue, then “Posting 2 of 3” with a bar, or what it waits for (`PostingRow.tsx`). It reads its own state, so a percent never draws the list again. A tap opens [the sheet with all of them](../operations/hosted-beta.md#posting-a-video-from-a-climb). The row has no buttons.
 - **+** has Record (only on a climb), Import videos, and Find videos while some are missing. With only one of them it does that at once, without a menu. An import with all climbs open goes to the review. On a climb it goes straight on that climb.
 - **The filter** is one menu, and it is there from 8 videos or 2 angles on, while something is filtered, or after a log. It is plain text, in the accent colour while it leaves something out. The rules are in `library-filter.ts`.
 - **Selecting** puts everything in the top bar. **Post N** counts climbs: of two videos of one climb the one filmed last goes up, and the bar says so. It is not there when nothing can be posted. It opens the Post screen (`postSelectedSends`), and nothing uploads before Post there. The ⋯ has only what can be done with this selection (`selection-actions.ts`). Attempt and Send only change what the video is called here, never the logbook. An action that went through ends selecting.
@@ -212,7 +213,7 @@ Longer recordings take more time to check. If the phone gets hot or Vision becom
 
 Open **Choose sends to post** from the session summary or the session in your logbook. The button appears alongside import or review when you're online, posting is available and the session has a local send without a linked post. A video filed under a different session stays there, even if the recording times overlap.
 
-Boardsesh checks the session again when you open the Post screen. It follows those videos through any log changes made while posting. You can open a queued copy to share it to Instagram separately. Coming back later starts a fresh review. Opening this screen never starts a Photos import.
+Boardsesh checks the session again when you open the Post screen. Coming back later starts a fresh review. Opening this screen never starts a Photos import.
 
 Session videos appear in recording order. If the session has several takes of one climb, the newest goes up. On its page, tap **Leave this one out** to see another take. You can post one video per climb.
 
@@ -238,7 +239,7 @@ The log also decides who can watch. Each page says who that is, from the log as 
 
 After saving a new log, the phone checks the selection again. If you changed the video, its trim or its result during the save, the log stays in your logbook and that video waits for review. The rest of the batch continues.
 
-**Post 3** asks for the video rules if needed and then a separate confirmation, which names the climbs, the board of each and who can watch. The app checks for existing posts and exports each approved cut in sequence. Stopping, leaving the screen or backgrounding cancels the remaining work. Copies already accepted by the upload queue stay there. Check a skipped climb before trying again.
+**Post 3** asks for the video rules if needed and then a separate confirmation, which names the climbs, the board of each and who can watch. The app checks for existing posts and exports each approved cut in sequence. With the yes all of them are handed over at once (`send-jobs.ts`) and the screen closes. Each is then a job of its own that no screen owns, so leaving loses nothing. An app that is closed before the uploads began goes on with them at the next start. One that can't be posted stays under **What they are posting** with the reason, and the others go on. Its own **Try again** posts it with the same choices. When its log is gone or opens up to more people than the question named, it can't be tried again there: post it anew.
 
 A send that stays in the climber's own photos is cut straight from there (`open-linked-send.ts`), so nothing is copied in full first. The cut is the post. After an edit in Photos that post stops and says why, before the cut and after it. Deleting the video once the cut is there changes nothing. The post form says that it posts a copy.
 
@@ -248,13 +249,13 @@ Boardsesh compares the library item in memory. Its address stays out of saved at
 
 If the library is locked when a send is queued, the phone keeps a fingerprint of the approved item and edit for that attempt. It checks the fingerprint before showing the post on the attempt and again before saving the link, even after a restart. The phone drops the pending link once the save succeeds or the video changes.
 
-After that there is a list of where each of them is. A tap on one opens its own page, which has Share to Instagram. The private original stays in the archive.
+Where each of them is, is on [the sheet of what they are posting](../operations/hosted-beta.md#posting-a-video-from-a-climb). Once one is up, its page in the player has Share to Instagram. The private original stays in the archive.
 
 ### Straight to Instagram
 
 **Share to Instagram**, in Your videos and in the player's ⋯, takes one private video, a send or an attempt, to [the Instagram screen](../operations/hosted-beta.md#the-copy-for-instagram). It works for climbers who can't post to Boardsesh too. Instagram gets a copy, and Boardsesh gets nothing: no post, no analytics and no error report. The trim and the crop from there stay on the private video for the next time, as `startMs`, `endMs` and the optional `crop`.
 
-The phone compares the duration of an archive export with the trim you approved. A difference of more than 100 milliseconds skips that video and leaves the original alone. The other selected sends can still post. A newly exported Reel includes any board intro in this check. While the posting screen still has the approved edit, it can replace a mismatched queued cut for Instagram by making a fresh copy from the same original. When sharing later from the player, the video you’re watching supplies the edit. The player cannot recover a longer trim from an old, shortened upload.
+The phone compares the duration of an archive export with the trim you approved. A difference of more than 100 milliseconds skips that video and leaves the original alone. The other selected sends can still post. A newly exported Reel includes any board intro in this check. When sharing later from the player, the video you’re watching supplies the edit. The player cannot recover a longer trim from an old, shortened upload.
 
 ### Choosing a climb
 

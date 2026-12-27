@@ -82,14 +82,14 @@ describe('after the last video of a climb', () => {
 
   it('lets them add a video where they can post one, of this climb the way it hangs', async () => {
     const pick = vi.fn();
-    app.posting = { pick, addLink: () => {} };
+    app.posting = { pick, addLink: () => {}, showPosting: () => {} };
     await open(ON_CLIMB, theirs('one'), { climb, board });
     press('Add video');
     expect(pick).toHaveBeenCalledWith('climb-1 at 6a/V3, from the climb');
   });
 
   it('has no Add video when nobody knows the board, as after a notice', async () => {
-    app.posting = { pick: () => {}, addLink: () => {} };
+    app.posting = { pick: () => {}, addLink: () => {}, showPosting: () => {} };
     await open(ON_CLIMB, theirs('one'));
     expect(has('Add video')).toBe(false);
   });
@@ -134,7 +134,7 @@ describe('after the last video of a climber', () => {
     ],
     ['their own', myRow(), 'That’s all of your videos'],
   ])('says whose they were: %s', async (_whose, video, words) => {
-    app.posting = { pick: () => {}, addLink: () => {} };
+    app.posting = { pick: () => {}, addLink: () => {}, showPosting: () => {} };
     await open(BY_KIM, [shownRow(video)]);
     expect([title(), has('Add video')]).toEqual([words, false]);
   });

@@ -11,11 +11,9 @@ import type { SheetTopBarLeading, SheetTopBarTrailing } from '../SheetTopBar';
 import type { EditPlayback } from './edit-playback';
 import { EditPill } from './EditPill';
 import { LogAndBoardRow, type LogAndBoardRowProps } from './LogAndBoardRow';
-import { MakingSmaller } from './MakingSmaller';
 import { NewLogStatus, NewLogTries, type NewLogFormProps } from './NewLogForm';
 import { PostPage } from './PostPage';
 import { SoundButton, TrimTools } from './TrimTools';
-import type { MakingCopy } from './use-smaller-copy';
 import { useTrimTouch } from './use-trim-touch';
 import { useStepWords, type PostStepOf } from './use-step-words';
 import type { VideoEditor } from './use-video-edit';
@@ -35,10 +33,8 @@ export type PostSendViewProps = {
   place: Omit<LogAndBoardRowProps, 'disabled'>;
   /** How it went, for a log that is made when this is posted. */
   newLog: NewLogFormProps | null;
-  /** The video is on its way into the queue, and nothing can be changed meanwhile. */
+  /** The question about it is up, or it is posted and this closes. Nothing can be changed meanwhile. */
   isPosting?: boolean;
-  /** The cropped or smaller copy of it, which takes longer than a moment. */
-  making?: Pick<MakingCopy, 'percent' | 'isCropping'> | null;
   problem?: string | null;
   /** Why it needs a look before it goes up. Gives way to a problem. */
   look?: string | null;
@@ -48,7 +44,7 @@ export type PostSendViewProps = {
   onCrop: (() => void) | null;
   /** The handle whose small steps are there from the start. */
   opensOn?: TrimHandle;
-  /** Back for the second of several. While a copy is being made it stops that. */
+  /** Back for the second of several. */
   leading: Pick<SheetTopBarLeading, 'kind' | 'onPress' | 'disabled'>;
   /** Post, Next, or Post for all of them on the last one. */
   onward: Pick<SheetTopBarTrailing, 'kind' | 'label' | 'onPress' | 'disabled'>;
@@ -67,7 +63,6 @@ export function PostSendView({
   place,
   newLog,
   isPosting = false,
-  making = null,
   problem = null,
   look = null,
   notes,
@@ -86,17 +81,13 @@ export function PostSendView({
         leading,
         trailing: { prominent: true, loading: isPosting, ...onward },
       }}
-      about={[climbLine, [stepWords, making || problem ? null : look].filter(Boolean).join(' · ')]}
+      about={[climbLine, [stepWords, problem ? null : look].filter(Boolean).join(' · ')]}
       status={
-        making ? (
-          <MakingSmaller {...making} />
-        ) : (
-          <ReadableColumn>
-            <View style={styles.problem}>
-              <InlineSheetError message={problem} visible scope="post" />
-            </View>
-          </ReadableColumn>
-        )
+        <ReadableColumn>
+          <View style={styles.problem}>
+            <InlineSheetError message={problem} visible scope="post" />
+          </View>
+        </ReadableColumn>
       }
       isHeld={isPosting}
     >

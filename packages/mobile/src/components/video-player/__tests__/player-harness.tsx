@@ -140,20 +140,15 @@ vi.mock('../use-open-climb-later-list', async () => (await import('./fake-climb-
 vi.mock('../../../lib/video-post/kept-videos', () => ({
   keptVideos: { sizeOf: (uri: string) => app.kept.get(uri) ?? null },
 }));
-vi.mock('../../video-post/use-who-watches', () => ({ useWhoWatches: () => app.whoWatches }));
 vi.mock('../../video-editor/InstagramScreen', async () => {
   const { useVideoPlayer } = await import('expo-video');
-  function Screen({ source, onOpened, onClose }: InstagramScreenProps) {
+  function Screen({ source, onClose }: InstagramScreenProps) {
     app.instagram = source;
     // The real one shows the video too.
     useVideoPlayer(source.uri, () => {});
-    const opens = () => {
-      source.onOpened();
-      onOpened?.();
-    };
     return (
       <>
-        <button onClick={opens}>Instagram opens</button>
+        <button onClick={source.onOpened}>Instagram opens</button>
         <button onClick={onClose}>Back</button>
       </>
     );

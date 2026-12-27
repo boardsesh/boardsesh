@@ -1,4 +1,5 @@
 import { trimLength } from '@boardsesh/video-edit';
+import { realClimbName } from '../climb-name';
 import type {
   ClimbVideo,
   ClimbVideoAppeal,
@@ -105,7 +106,8 @@ const make = (id: string, post: PostView | null, row: ClimbVideo | null): ShownV
     boardName: row?.boardName ?? post?.climb.boardName ?? '',
     uuid: row?.climbUuid ?? post?.climb.uuid ?? '',
     layoutId: row?.layoutId ?? null,
-    name: row?.climbName ?? post?.climb.name ?? null,
+    // One that was saved without its name has '' here, and the server has a name for a climb it doesn't know.
+    name: realClimbName(row?.climbName ?? post?.climb.name) || null,
     difficulty: row?.difficulty ?? null,
     angle: row?.angle ?? post?.climb.angle ?? 0,
     isMirror: row?.isMirror ?? post?.climb.isMirror ?? false,
@@ -149,3 +151,7 @@ export const isOnServer = ({ stage }: Pick<ShownVideo, 'stage'>) =>
 
 /** Not on the climb for others yet, or not any more. */
 export const isUnfinished = ({ stage }: Pick<ShownVideo, 'stage'>) => stage.kind !== 'live';
+
+/** It is in this phone's queue and not up yet: there is more to say about it than there is to watch. */
+export const isPosting = ({ post, stage }: Pick<ShownVideo, 'post' | 'stage'>) =>
+  post !== null && stage.kind !== 'live' && stage.kind !== 'taken-down';

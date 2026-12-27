@@ -1,0 +1,207 @@
+// What is written down about a send that is still being made ready, so that an app that was closed meanwhile goes on
+// with it. A private video is named by its attempt, and one in the climber's photos by a digest of it: never by an
+// address, neither of a file nor of their photos.
+
+import { parseVideoEdit } from '@boardsesh/video-edit';
+import type { LogAudience } from '../../components/video-post/audience';
+import type { VideoPostTarget } from '../../components/video-post/video-post-target';
+import type { ApprovedLog } from '../../components/video-post/use-log-to-post';
+import { matchesPost, parsePostSource, type PostSource } from '../attempts/post-links';
+import { readClip, type Attempt, type LinkState } from '../attempts/types';
+import type { Archive } from '../attempts/use-archive';
+import { isBeingSaved } from './log-to-post';
+import { fields, finite, isId, parseClimb, text } from './parse-video-post';
+import type { JobProblem } from './post-jobs';
+import type { PostView } from './post-views';
+import type { SendToPost } from './send-batch';
+
+type SavedTarget = Pick<VideoPostTarget, 'climb' | 'layoutId' | 'isBenchmark' | 'isHidden'>;
+
+/** One of their own archive, as they approved it. All that posting it takes is in here or still on the phone. */
+export type SavedSend = {
+  attempt: Omit<Attempt, 'libraryItem'>;
+  /** Tells the video in their photos from another one. */
+  source?: PostSource;
+  boardUuid: string | null;
+  log: Omit<ApprovedLog, 'settle' | 'target'> & { target: SavedTarget };
+};
+
+export type PostMarker = Pick<PostView, 'id' | 'climb' | 'logUuid' | 'edit' | 'clipMs' | 'bytes'> & {
+  version: 1;
+  /** Why it is not in the queue, once that was tried. */
+  problem: JobProblem | null;
+  /** Null for a video from the phone's picker. Its file doesn't outlive the app. */
+  send: SavedSend | null;
+};
+
+export function savedSend({ attempt, board, log }: Omit<SendToPost, 'edit'>, before?: PostSource): SavedSend {
+  const { libraryItem, ...kept } = attempt;
+  const { settle: _settle, target, ...said } = log;
+  const { climb, layoutId, isBenchmark, isHidden } = target;
+  const source = libraryItem?.postFingerprint(attempt.id, attempt.version) ?? before;
+  return {
+    attempt: kept,
+    ...(source && { source }),
+    boardUuid: board?.uuid ?? null,
+    log: { ...said, target: { climb, layoutId, isBenchmark, isHidden } },
+  };
+}
+
+const LINK_STATES: readonly unknown[] = ['here', 'gone', 'access', 'unmatched'] satisfies LinkState[];
+const AUDIENCES: readonly unknown[] = ['public', 'followers', 'only_me', 'unknown'] satisfies LogAudience[];
+const FORMS: readonly unknown[] = ['flash', 'send', 'attempt'] satisfies ApprovedLog['form']['status'][];
+const isLink = (stored: unknown): stored is LinkState => LINK_STATES.includes(stored);
+const isAudience = (stored: unknown): stored is LogAudience => AUDIENCES.includes(stored);
+const isForm = (stored: unknown): stored is ApprovedLog['form']['status'] => FORMS.includes(stored);
+
+function parseLog(stored: unknown): SavedSend['log'] | null {
+  const { uuid, newUuid, form, audience, privacyRevision, isSavedHere, target } = fields(stored) ?? {};
+  const { status, tries } = fields(form) ?? {};
+  const { climb: savedClimb, layoutId, isBenchmark, isHidden } = fields(target) ?? {};
+  const climb = parseClimb(savedClimb);
+  const isNamed = uuid === null || (text(uuid) && !isBeingSaved(uuid));
+  if (!climb || !isNamed || !text(newUuid) || !isForm(status) || !finite(tries) || !isAudience(audience)) {
+    return null;
+  }
+  return {
+    uuid,
+    newUuid,
+    form: { status, tries },
+    audience,
+    privacyRevision: finite(privacyRevision) ? privacyRevision : null,
+    isSavedHere: isSavedHere === true,
+    target: {
+      climb,
+      ...(finite(layoutId) && { layoutId }),
+      isBenchmark: isBenchmark === true,
+      isHidden: typeof isHidden === 'boolean' ? isHidden : null,
+    },
+  };
+}
+
+function parseSend(stored: unknown): SavedSend | null {
+  const { attempt, source, boardUuid, log: savedLog } = fields(stored) ?? {};
+  const { link, version, isKept, isCopyOld, local, cloud } = fields(attempt) ?? {};
+  const log = parseLog(savedLog);
+  const known = parsePostSource(source);
+  if (!log) {
+    return null;
+  }
+  try {
+    return {
+      attempt: {
+        ...readClip(attempt),
+        local: local === true,
+        cloud: cloud === true,
+        ...(isLink(link) && { link }),
+        ...(text(version) && { version }),
+        ...(isKept === true && { isKept }),
+        ...(isCopyOld === true && { isCopyOld }),
+      },
+      ...(known && { source: known }),
+      boardUuid: text(boardUuid) ? boardUuid : null,
+      log,
+    };
+  } catch {
+    // Without its attempt there is nothing to go on with. It is still on the list, as one that didn't go up.
+    return null;
+  }
+}
+
+function parseMarker(stored: unknown): PostMarker | null {
+  const {
+    version,
+    id,
+    climb: savedClimb,
+    logUuid,
+    edit: savedEdit,
+    clipMs,
+    bytes,
+    problem,
+    send,
+  } = fields(stored) ?? {};
+  const climb = parseClimb(savedClimb);
+  if (version !== 1 || !isId(id) || !climb || !finite(clipMs) || !finite(bytes)) {
+    return null;
+  }
+  const edit = parseVideoEdit(savedEdit, clipMs);
+  const { words, canTryAgain } = fields(problem) ?? {};
+  return (
+    edit && {
+      version,
+      id,
+      climb,
+      logUuid: text(logUuid) ? logUuid : null,
+      edit,
+      clipMs,
+      bytes,
+      problem: typeof words === 'string' ? { words, canTryAgain: canTryAgain === true } : null,
+      send: parseSend(send),
+    }
+  );
+}
+
+/** Never throws. One that can't be read is left out: its video is still where the climber has it. */
+export function parseMarkers(saved: string | null): PostMarker[] {
+  try {
+    const stored: unknown = saved ? JSON.parse(saved) : [];
+    return (Array.isArray(stored) ? (stored as unknown[]) : []).flatMap((each) => parseMarker(each) ?? []);
+  } catch {
+    return [];
+  }
+}
+
+/** The phone measures a video that was filmed here a little differently once it is in their photos. */
+const SAME_LENGTH_MS = 500;
+
+/**
+ * What they approved, with what this phone calls the video by now. After a restart one in their photos has to be
+ * found again, and what was filmed here can have moved to their photos since. Anything else that changed stays
+ * different, and `queueSends` sees that.
+ */
+export async function asItIsNow(archive: Archive, send: SendToPost, source?: PostSource): Promise<SendToPost> {
+  const { attempt, edit } = send;
+  if (attempt.libraryItem) {
+    return send;
+  }
+  if (attempt.link) {
+    const row = await archive.links.certain(attempt.id);
+    const isIt = source !== undefined && row !== undefined && matchesPost({ source }, attempt.id, row);
+    return isIt ? { ...send, attempt: { ...attempt, libraryItem: row.libraryItem } } : send;
+  }
+  const [stored] = await archive.run(() => archive.catalog.byIds([attempt.id]));
+  const row = stored?.link ? await archive.links.certain(attempt.id) : undefined;
+  if (
+    !row ||
+    row.isResetByEdit ||
+    row.recordedAt !== attempt.recordedAt ||
+    row.startMs !== attempt.startMs ||
+    Math.abs(row.durationMs - attempt.durationMs) > SAME_LENGTH_MS
+  ) {
+    return send;
+  }
+  const { link, libraryItem, version, isKept, local, bytes, durationMs, width, height, endMs, coverMs } = row;
+  const { startMs } = edit.trim;
+  return {
+    ...send,
+    edit: {
+      ...edit,
+      trim: { startMs, endMs: Math.min(edit.trim.endMs, durationMs) },
+      coverAtMs: edit.coverAtMs === null ? null : Math.min(edit.coverAtMs, durationMs),
+    },
+    attempt: {
+      ...attempt,
+      link,
+      libraryItem,
+      version,
+      isKept,
+      local,
+      bytes,
+      durationMs,
+      width,
+      height,
+      endMs,
+      coverMs,
+    },
+  };
+}

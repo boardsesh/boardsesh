@@ -5,6 +5,7 @@ import { HostedVideoCard } from '../climb-videos/HostedVideoCard';
 import { useOpenClimberVideo } from '../climb-videos/use-open-climber-video';
 import { useUserVideos, type UserVideoItem } from '../climb-videos/use-user-videos';
 import { BetaVideoCard } from '../play-drawer/BetaVideoCard';
+import { usePostingSheet } from '../video-post/use-posting-sheet';
 import { ProfileBetaShelfView } from './ProfileBetaShelfView';
 
 const ON_THEIR_PAGE = { page: 'climber', isNamedBelow: false } as const;
@@ -29,7 +30,8 @@ export const ProfileBetaShelf = memo(function ProfileBetaShelf({ userId }: Profi
   // together. Covered by `__tests__/profile-beta-shelf-collapse.test.tsx`.
   const { items, isLoading, isLoadingMore, loadMore } = useUserVideos(userId);
   const { expanded, toggle } = useBetaShelfCollapse();
-  const open = useOpenClimberVideo(userId, items);
+  const { open: showPosting, sheet } = usePostingSheet();
+  const open = useOpenClimberVideo(userId, items, undefined, showPosting);
   const renderCard = useCallback(
     ({ item }: { item: UserVideoItem }) =>
       item.kind === 'video' ? (
@@ -45,16 +47,19 @@ export const ProfileBetaShelf = memo(function ProfileBetaShelf({ userId }: Profi
   }, [userId]);
 
   return (
-    <ProfileBetaShelfView
-      items={items}
-      renderItem={renderCard}
-      keyExtractor={keyOf}
-      isLoading={isLoading}
-      isLoadingMore={isLoadingMore}
-      expanded={expanded}
-      onToggle={toggle}
-      onLoadMore={loadMore}
-      onSeeAll={handleSeeAll}
-    />
+    <>
+      <ProfileBetaShelfView
+        items={items}
+        renderItem={renderCard}
+        keyExtractor={keyOf}
+        isLoading={isLoading}
+        isLoadingMore={isLoadingMore}
+        expanded={expanded}
+        onToggle={toggle}
+        onLoadMore={loadMore}
+        onSeeAll={handleSeeAll}
+      />
+      {sheet}
+    </>
   );
 });

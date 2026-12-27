@@ -102,12 +102,7 @@ const stories: StoryModule = {
       'playing',
       { at },
     ),
-    justPosted: player('Just posted: on its way', posting, 'playing', { at, isReceipt: true }),
-    justPostedAsks: player('Just posted: on mobile data', ownVideo({ kind: 'mobile-data-question' }), 'playing', {
-      at,
-      isReceipt: true,
-    }),
-    justPostedLive: player('Just posted: it is up', ownVideo({ kind: 'live' }), 'playing', { at, isReceipt: true }),
+    asks: player('Yours: on mobile data', ownVideo({ kind: 'mobile-data-question' }), 'playing', { at }),
     posting: player('Yours: posting, 43%', posting, 'playing', { at }),
     failed: player('Yours: did not post', failed, 'paused'),
     hidden: player('Yours: hidden while we check', ownVideo(takenDown('CHECKING')), 'paused', { at }),

@@ -3,12 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { announceQueued } from '../../lib/announce-queued';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import { formatBytes } from '../../lib/format-bytes';
-import { hapticSuccess } from '../../lib/haptics';
 import type { PostStatus } from '../../lib/video-post/post-queue';
 import { videoPostActions } from '../../lib/video-post/use-video-posts';
 import { useVideoWords } from '../climb-videos/use-video-words';
 import { useSentWords } from '../video-post/use-sent-words';
-import type { WhoWatches } from '../video-post/use-who-watches';
 
 export type OwnWords = {
   line: string | null;
@@ -26,19 +24,15 @@ type OwnActions = {
   follow: (id: string) => void;
   seeRules: () => void;
   seeWhy: () => void;
-  /** Straight after Post. Then it also says that it is up, and who can watch it. */
-  receipt?: { audience: WhoWatches; wasInInstagram: boolean } | null;
 };
 
 const QUEUED: PostStatus = { kind: 'queued' };
+const NOTHING = { line: '', note: null, spoken: '' };
 
-/**
- * How the climber's own video is doing and what they can do about it. Null once it is live, except on the page that
- * comes after Post, and for anyone else's.
- */
+/** How the climber's own video is doing and what they can do about it. Null once it is live, and for anyone else's. */
 export function useOwnWords(
   { id, stage, post, isMine }: ShownVideo,
-  { isActive = true, follow, seeRules, seeWhy, receipt = null }: OwnActions,
+  { isActive = true, follow, seeRules, seeWhy }: OwnActions,
 ): OwnWords | null {
   const { t, i18n } = useTranslation('video');
   const card = useVideoWords()({ stage, post });
@@ -46,10 +40,7 @@ export function useOwnWords(
   const sent = useSentWords({
     status: isInQueue ? stage : QUEUED,
     percent: post?.percent ?? 0,
-    audience: receipt?.audience ?? 'unknown',
-    wasInInstagram: receipt?.wasInInstagram ?? false,
   });
-  const isLive = stage.kind === 'live';
   const read = () => {
     if (stage.kind === 'taken-down') {
       const line = stage.because === 'CHECKING' ? t('player.hidden') : t('player.takenDown');
@@ -59,6 +50,9 @@ export function useOwnWords(
     if (stage.kind === 'mobile-data-question' || stage.kind === 'elsewhere') {
       const line = card?.line ?? '';
       return { line, note: null, spoken: line };
+    }
+    if (!sent) {
+      return NOTHING;
     }
     if (stage.kind === 'waiting-for-wifi' && post) {
       return { ...sent, note: t('sent.askBody', { size: formatBytes(post.bytes, i18n.language) }) };
@@ -71,26 +65,14 @@ export function useOwnWords(
   // What was there when the screen opened is read with it. After that only the news is.
   const last = useRef(spoken);
   useEffect(() => {
-    if (isMine && isActive && spoken !== last.current) {
+    if (isMine && isActive && spoken && spoken !== last.current) {
       announceQueued(spoken);
     }
     last.current = spoken;
   }, [isMine, isActive, spoken]);
 
-  const wasLive = useRef(isLive);
-  const isReceipt = receipt !== null;
-  useEffect(() => {
-    if (isReceipt && isLive && !wasLive.current) {
-      hapticSuccess();
-    }
-    wasLive.current = isLive;
-  }, [isReceipt, isLive]);
-
-  if (!isMine || (isLive && !isReceipt)) {
+  if (!isMine || stage.kind === 'live') {
     return null;
-  }
-  if (isLive) {
-    return { line: null, note: line, isWrong: false, action: null };
   }
   const action = () => {
     if (stage.kind === 'taken-down') {

@@ -108,15 +108,12 @@ vi.mock('../../launch-update/hold-until-launch-ready', () => ({ holdUntilLaunchR
 vi.mock('../use-is-hidden', () => ({ useIsHidden: () => false }));
 vi.mock('../use-board-to-post', async () => (await import('./fake-native')).controls.NoBoard);
 vi.mock('../use-log-to-post', async () => (await import('./fake-native')).controls.NoLog);
-vi.mock('../use-posting', () => ({
-  usePosting: (_id: string, draft: VideoDraft) => {
+vi.mock('../use-post-draft', () => ({
+  usePostDraft: (_id: string, draft: VideoDraft) => {
     phone.draft = draft;
-    return { sent: null, problem: null };
+    return { isPosted: false, post: () => {} };
   },
 }));
-vi.mock('../../../lib/video-post/video-posts', () => ({ postViews: { byId: () => null } }));
-vi.mock('../../../lib/climb-videos/shown-video', () => ({ shownPost: (post: object) => post }));
-vi.mock('../../video-player/open-video', () => ({ openVideo: () => {} }));
 vi.mock('../PostStep', () => ({
   PostStep: () => <pre data-testid="post">{JSON.stringify(phone.draft)}</pre>,
 }));

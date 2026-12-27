@@ -54,7 +54,7 @@ function Mark({ video, isAlone }: { video: LogVideo; isAlone: boolean }) {
     if (stage.kind === 'failed' || stage.kind === 'taken-down') {
       return <Icon name="warning" size={16} maxFontSizeMultiplier={1} color={iosSystemColors.white} />;
     }
-    const isBusy = stage.kind === 'almost-live' || stage.kind === 'elsewhere';
+    const isBusy = stage.kind === 'preparing' || stage.kind === 'almost-live' || stage.kind === 'elsewhere';
     return <VideoRing size={DISC} percent={isBusy ? null : (post?.percent ?? 0)} />;
   }
   if (!isAlone) {

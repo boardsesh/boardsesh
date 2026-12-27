@@ -14,7 +14,7 @@ import { PressableSurface } from '../PressableSurface';
 import { TextAction } from '../TextAction';
 import { useIsOffline } from '../../hooks/use-is-offline';
 import { videosOf } from '../../lib/climb-videos/merge-videos';
-import type { ShownVideo } from '../../lib/climb-videos/shown-video';
+import { isPosting, type ShownVideo } from '../../lib/climb-videos/shown-video';
 import { hapticSelection } from '../../lib/haptics';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
 import { useTheme } from '../../providers/theme-provider';
@@ -27,6 +27,7 @@ import { ReelCard } from '../video-compare/ReelCard';
 import { openVideo } from '../video-player/open-video';
 import { PostingStoppedLine } from '../video-post/PostingStoppedLine';
 import { ReelLinkLine } from '../video-post/ReelLinkLine';
+import { useVideoPosting } from '../video-post/video-posting';
 import { BETA_CARD_WIDTH, BETA_CARD_HEIGHT } from './BetaVideoCard';
 
 type BetaVideosSectionProps = BoardConfig & {
@@ -42,6 +43,9 @@ const CARD_STEP = BETA_CARD_WIDTH + CARD_GAP;
 
 type CardItem = BetaVideos['items'][number];
 const keyOf = ({ key }: CardItem) => key;
+/** Also from another phone of theirs. One that is up says nothing about a reel of the same send. */
+const isOnItsWay = ({ isMine, stage }: ShownVideo) =>
+  isMine && stage.kind !== 'live' && stage.kind !== 'failed' && stage.kind !== 'taken-down';
 const placeOf = (_items: unknown, index: number) => ({ length: CARD_STEP, offset: CARD_STEP * index, index });
 const CardGap = () => <View style={styles.cardGap} />;
 
@@ -89,8 +93,14 @@ export const BetaVideosSection = memo(function BetaVideosSection({
     },
     [climb, boardName, board, isMirrored, leaveClimb],
   );
-  const open = useCallback((video: ShownVideo) => watch(video, false), [watch]);
-  const seeWhy = useCallback((video: ShownVideo) => watch(video, true), [watch]);
+  const showPosting = useVideoPosting()?.showPosting;
+  const openCard = useCallback(
+    (video: ShownVideo, whyFirst: boolean) =>
+      showPosting && isPosting(video) ? showPosting() : watch(video, whyFirst),
+    [showPosting, watch],
+  );
+  const open = useCallback((video: ShownVideo) => openCard(video, false), [openCard]);
+  const seeWhy = useCallback((video: ShownVideo) => openCard(video, true), [openCard]);
   const page = useMemo(() => ({ page: 'climb', angle }) as const, [angle]);
 
   const renderCard = useCallback(
@@ -104,6 +114,8 @@ export const BetaVideosSection = memo(function BetaVideosSection({
   );
 
   const hasContent = items.length > 0;
+  // Theirs is on its way, so this is not the moment to ask about a reel.
+  const isPostingOwn = useMemo(() => videosOf(items).some(isOnItsWay), [items]);
 
   const resolveBetaVideosSection = () => {
     // Their own video shows at once, whatever is still on its way from the server.
@@ -216,10 +228,12 @@ export const BetaVideosSection = memo(function BetaVideosSection({
   };
   return (
     <View>
-      {hasContent && <VideosLine {...videos} onSeeWhy={seeWhy} />}
+      {hasContent && <VideosLine {...videos} onSeeWhy={seeWhy} onSeePosting={showPosting} />}
       {resolveBetaVideosSection()}
       <PostingStoppedLine />
-      {effectiveOffline ? null : <ReelLinkLine boardName={boardName} climbUuid={climb.uuid} angle={angle} />}
+      {effectiveOffline || isPostingOwn ? null : (
+        <ReelLinkLine boardName={boardName} climbUuid={climb.uuid} angle={angle} />
+      )}
     </View>
   );
 });

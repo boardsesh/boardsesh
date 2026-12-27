@@ -68,8 +68,6 @@ export type LogToPost = {
   begin: () => Settle;
   /** For a selection: what the screen says now, for later. Null while the log has no name yet. */
   approve: () => ApprovedLog | null;
-  /** It wasn't posted after all. */
-  letGo: () => void;
 };
 
 /** For the sheet with their logs. */
@@ -271,10 +269,5 @@ export function useLogToPost(
     pin: useCallback(() => setHeld(true), []),
     begin: useCallback(() => latest.current.begin(), []),
     approve: useCallback(() => latest.current.approve(), []),
-    // What is left to the server is a guess again. The rest was chosen.
-    letGo: useCallback(
-      () => setPinned((last) => (last?.uuid === undefined ? null : { ...last, isPosting: false })),
-      [],
-    ),
   };
 }

@@ -9,11 +9,16 @@ import { climbVideoServer, explainTrouble } from './climb-video-server';
 import { keptVideo, keptVideos } from './kept-videos';
 import { watchPhone } from './phone-state';
 import { createPostEngine } from './post-engine';
-import { postStorage } from './post-storage';
+import { createPostJobs } from './post-jobs';
+import { jobStorage, postStorage } from './post-storage';
 import { createPostViews } from './post-views';
+import { preparesWith } from './posts-at-work';
+import { withJobs } from './posts-with-jobs';
 import { videoParts } from './video-parts';
 
-export const videoPosts = createPostEngine({
+const report = (error: unknown) => reportHandledError(error, { tags: { source: 'video-post' } });
+
+const queue = createPostEngine({
   storage: postStorage,
   files: keptVideos,
   parts: videoParts,
@@ -26,7 +31,23 @@ export const videoPosts = createPostEngine({
   now: () => Date.now(),
   setTimer: (run, ms) => setTimeout(run, ms),
   clearTimer: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
-  report: (error) => reportHandledError(error, { tags: { source: 'video-post' } }),
+  report,
 });
 
-export const postViews = createPostViews(videoPosts.getState, ({ owner, file }) => keptVideo(owner, file).uri);
+const jobs = createPostJobs({
+  makeId: randomUUID,
+  report,
+  storage: jobStorage,
+  isQueued: (id) => queue.getState().posts.some((post) => post.id === id || post.earlierIds.includes(id)),
+});
+
+export const { posts: videoPosts, views: postViews } = withJobs(
+  queue,
+  createPostViews(queue.getState, ({ owner, file }) => keptVideo(owner, file).uri),
+  jobs,
+);
+
+preparesWith({
+  stop: jobs.stop,
+  left: () => jobs.views().filter(({ status }) => status.kind !== 'failed' || status.canTryAgain).length,
+});

@@ -2,26 +2,20 @@
 import { act, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  barTitle,
   batch,
   clip,
   EDITED,
-  holdQueue,
-  list,
   onClose,
   onward,
   open,
   page,
   phone,
-  problem,
   question,
-  result,
   savedTrim,
   step,
   tap,
   trim,
 } from './post-several-harness';
-import { appGoes, pressBack } from './fake-native';
 
 const counted = vi.hoisted(() => vi.fn());
 vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: counted }));
@@ -36,7 +30,7 @@ describe('several sends, one page each', () => {
     expect([page(), step(), onward()]).toEqual(['Mountain b', '2 of 3', 'Next']);
     await tap('Next');
     expect([page(), step(), onward()]).toEqual(['Mountain f', '3 of 3', 'Post 3']);
-    expect([phone.confirm.mock.calls, phone.queue.mock.calls]).toEqual([[], []]);
+    expect([phone.confirm.mock.calls, phone.add.mock.calls]).toEqual([[], []]);
     expect(counted).not.toHaveBeenCalled();
     await tap('Post 3');
     expect(phone.confirm.mock.lastCall?.[0].title).toBe('Post 3 videos?');
@@ -64,25 +58,9 @@ describe('several sends, one page each', () => {
     await open();
     await tap('Next');
     await question('Post 2');
-    expect([phone.queue.mock.calls, page(), onward()]).toEqual([[], 'Mountain b', 'Post 2']);
+    expect([phone.add.mock.calls, page(), onward()]).toEqual([[], 'Mountain b', 'Post 2']);
     await tap('Post 2');
     expect(ids()).toEqual(['a', 'b']);
-  });
-
-  it.each([true, false])('is cut for the connection when they say yes, mobile data: %s', async (isMetered) => {
-    phone.isMetered = !isMetered;
-    const { now } = await open([clip('a')]);
-    const answer = Promise.withResolvers<boolean>();
-    phone.confirm.mockReturnValueOnce(answer.promise);
-    await tap('Post');
-    phone.isMetered = isMetered;
-    await now();
-    await act(async () => answer.resolve(true));
-    expect(batch().isMetered()).toBe(isMetered);
-    // They walk on while the first one is being cut.
-    phone.isMetered = !isMetered;
-    await now();
-    expect(batch().isMetered()).toBe(!isMetered);
   });
 
   it('goes back without an answer, and has what was changed there later', async () => {
@@ -131,28 +109,22 @@ describe('several sends, one page each', () => {
     expect(onward()).toBe('Post 3');
   });
 
-  it.each([false, true])('takes back the yes when the log or the board is another one now: %s', async (isMoved) => {
-    phone.posts = [{ id: 'first', uri: 'kept' }];
-    phone.queue.mockImplementationOnce(async ({ selected, onQueued, onSkipped }) => {
-      onQueued({ ...selected[0], on: await selected[0].log.settle(null), postId: 'first', queueUri: 'kept' });
-      onSkipped('b', 'other');
-    });
-    await open(list.slice(0, 2));
+  it.each(['a', 'b'])('takes back the yes when the log or the board of %s is another one now', async (moved) => {
+    const { now } = await open();
     await tap('Next');
-    await tap('Post 2');
-    phone.movedOn = isMoved ? ['b'] : [];
-    await tap(/^Mountain b, /);
-    expect(page()).toBe('Mountain b');
-    // They look at its page and go back to the list, without an answer to what it says now.
-    await tap('back');
-    const canPost = screen.queryByRole('button', { name: 'Post' }) !== null;
-    expect([barTitle(), canPost]).toEqual(isMoved ? ['On its way', false] : ['1 left to post', true]);
-    if (isMoved) {
-      phone.movedOn = [];
-      await tap(/^Mountain b, /);
+    if (moved === 'a') {
+      await tap('back');
+      phone.movedOn = ['a'];
+      await now();
+      await tap('Next');
+      expect(page()).toBe('Mountain b');
+      return;
     }
-    await tap('Post');
-    expect(batch(1).selected.map(({ attempt }) => attempt.id)).toEqual(['b']);
+    await question('Post 2');
+    phone.movedOn = ['b'];
+    await now();
+    // Nothing is posted for it before they tap that again.
+    expect([onward(), phone.add.mock.calls]).toEqual(['Post 2', []]);
   });
 
   it('leaves one out, goes on with the others, and closes when none are left', async () => {
@@ -213,7 +185,7 @@ describe('the question about all of them', () => {
     phone.confirm.mockResolvedValue(false);
     await now();
     await act(async () => phone.ask.mock.calls[0][0]());
-    expect([phone.confirm.mock.calls.length, phone.queue.mock.calls]).toEqual([1, []]);
+    expect([phone.confirm.mock.calls.length, phone.add.mock.calls]).toEqual([1, []]);
   });
 
   it('has no say any more after the video was changed, or when they may not post', async () => {
@@ -230,7 +202,7 @@ describe('the question about all of them', () => {
     phone.canPost = false;
     await now();
     await act(async () => answer.resolve(true));
-    expect([phone.queue.mock.calls, onClose.mock.calls.length > 0]).toEqual([[], true]);
+    expect([phone.add.mock.calls, onClose.mock.calls.length > 0]).toEqual([[], true]);
   });
 
   it('is gone when they went somewhere else meanwhile, also after they come back', async () => {
@@ -243,101 +215,34 @@ describe('the question about all of them', () => {
     phone.focused = true;
     await now();
     await act(async () => answer.resolve(true));
-    expect([phone.queue.mock.calls, onward()]).toEqual([[], 'Post']);
+    expect([phone.add.mock.calls, onward()]).toEqual([[], 'Post']);
   });
 });
 
 describe('after a yes', () => {
-  it('can only be stopped, and stops by itself when the app goes away', async () => {
-    const goesOn = holdQueue();
-    await open();
+  it('hands over all of them in one call, and closes', async () => {
+    await open(THREE);
     await tap('Next');
-    await tap('Post 2');
-    const { signal } = batch();
-    expect([page(), result()]).toEqual([null, expect.stringContaining('Not posted yet')]);
-    pressBack();
-    expect([signal.aborted, onClose.mock.calls]).toEqual([false, []]);
-    expect(screen.queryByRole('button', { name: /Post|close/ })).toBeNull();
-    appGoes('background');
-    expect(signal.aborted).toBe(true);
-    await goesOn();
+    await tap('Next');
+    await tap('Post 3');
+    expect([phone.add.mock.calls.length, ids(), batch().left]).toEqual([1, ['a', 'b', 'f'], []]);
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it.each([
-    ['not-cropped', 'We couldn’t crop this video, so nothing was posted. Try again.'],
-    ['phone-full', 'This phone is full. Free up some space and try again.'],
-  ] as const)('goes back to the pages with the reason when nothing went up: %s', async (reason, words) => {
-    phone.queue.mockImplementationOnce(async ({ onSkipped }) => {
-      onSkipped('a', reason);
-      onSkipped('b', 'other');
-    });
-    await open();
+  it('shows one that the question could not name as failed, instead of dropping it', async () => {
+    await open(THREE);
     await tap('Next');
-    await tap('Post 2');
-    expect([page(), problem()]).toEqual(['Mountain a', words]);
-  });
-
-  it('shows where each one is, opens its page, and has a way back to one that is left', async () => {
-    phone.posts = [{ id: 'first', uri: 'kept' }];
-    phone.queue.mockImplementationOnce(async ({ selected, onQueued, onSkipped }) => {
-      onQueued({ ...selected[0], on: await selected[0].log.settle(null), postId: 'first', queueUri: 'kept' });
-      onSkipped('b', 'other');
-    });
-    const { now } = await open(list.slice(0, 2));
     await tap('Next');
-    await tap('Post 2');
-    expect(barTitle()).toBe('1 left to post');
-    await tap(/^Mountain a, On its way/);
-    expect(phone.opened).toMatchObject([{ video: { id: 'first' }, justPosted: { original: null } }]);
-    // A new try has another name in the queue, and the same file.
-    phone.posts = [{ id: 'again', uri: 'kept' }];
-    await now();
-    await tap(/^Mountain a, On its way/);
-    expect(phone.opened.at(-1)).toMatchObject({ video: { id: 'again' } });
-    phone.posts = [];
-    await now([clip('a', { postId: 'again' }), clip('b')]);
-    expect(result()).toContain('This upload has left the queue');
-    await tap(/^Mountain b, Everyone can watch, This one didn’t post/);
-    expect([page(), onward()]).toEqual(['Mountain b', 'Post']);
-  });
-
-  it.each([{ outcome: 'try' as const }, { postId: 'other' }, { local: false }])(
-    'keeps a skipped video visible without opening a different climb after %o',
-    async (change) => {
-      phone.posts = [{ id: 'first', uri: 'kept' }];
-      phone.queue.mockImplementationOnce(async ({ selected, onQueued, onSkipped }) => {
-        onQueued({ ...selected[0], on: await selected[0].log.settle(null), postId: 'first', queueUri: 'kept' });
-        onSkipped('b', 'other');
-        onSkipped('c', 'other');
-      });
-      const { now } = await open([clip('a'), clip('b'), clip('c')]);
-      await tap('Next');
-      await tap('Next');
-      await tap('Post 3');
-      await now([clip('a', { postId: 'first' }), clip('b', change), clip('c')]);
-      expect(barTitle()).toBe('1 left to post');
-      expect(screen.getByText('Mountain b')).toBeTruthy();
-      expect(screen.queryByRole('button', { name: /^Mountain b,/ })).toBeNull();
-      await tap(/^Mountain a, On its way/);
-      expect(phone.opened).toMatchObject([{ video: { id: 'first' } }]);
-      await tap(/^Mountain c,/);
-      expect(page()).toBe('Mountain c');
-    },
-  );
-
-  it('is done when all of them are in the queue', async () => {
-    phone.posts = list.slice(0, 2).map(({ id }) => ({ id: `post ${id}`, uri: id }));
-    phone.queue.mockImplementationOnce(async ({ selected, onQueued }) => {
-      for (const item of selected) {
-        const { id } = item.attempt;
-        onQueued({ ...item, on: await item.log.settle(null), postId: `post ${id}`, queueUri: id });
-      }
-    });
-    await open(list.slice(0, 2));
-    await tap('Next');
-    await tap('Post 2');
-    expect([barTitle(), screen.queryByRole('button', { name: /^Post/ })]).toEqual(['On its way', null]);
-    await tap('close');
-    expect([onClose.mock.calls.length, phone.confirm.mock.calls.length]).toEqual([1, 1]);
+    phone.asksAgain = async (uuids) => uuids.map((uuid) => ({ audience: 'public', isGone: uuid === 'log-b' }));
+    await tap('Post 3');
+    expect(phone.confirm.mock.lastCall?.[0].title).toBe('Post 2 videos?');
+    expect([phone.add.mock.calls.length, ids()]).toEqual([1, ['a', 'f']]);
+    expect(batch().left).toEqual([
+      {
+        id: 'b',
+        words: 'Its log or your privacy settings changed. Check this video again.',
+        canTryAgain: false,
+      },
+    ]);
   });
 });

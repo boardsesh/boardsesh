@@ -4,9 +4,13 @@ import { act, render, type RenderResult } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const { account, heard, queue } = vi.hoisted(() => ({
-  account: { isAuthenticated: true, userId: undefined as string | undefined },
+  account: { isAuthenticated: true, userId: undefined as string | undefined, isAwake: false },
   heard: [] as string[],
-  queue: { state: { posts: [] as unknown[] }, listeners: new Set<() => void>() },
+  queue: {
+    state: { posts: [] as unknown[] },
+    views: [] as unknown[],
+    listeners: new Set<() => void>(),
+  },
 }));
 vi.mock('../../../providers/auth-provider', () => ({
   useAuth: () => ({ isAuthenticated: account.isAuthenticated }),
@@ -15,17 +19,26 @@ vi.mock('../../../hooks/use-current-user-id', () => ({ useStoredUserId: () => ({
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => {} }));
 vi.mock('../../../lib/video-post/video-posts', () => ({
   videoPosts: {
-    setOwner: (owner: string | null) => heard.push(`queue for ${owner}`),
     getState: () => queue.state,
+    setOwner: (owner: string | null) => heard.push(`queue for ${owner}`),
     subscribe: (listener: () => void) => {
       queue.listeners.add(listener);
       return () => queue.listeners.delete(listener);
     },
   },
+  postViews: { all: () => queue.views, byId: () => null },
 }));
+vi.mock('../../../hooks/use-keep-awake-while', () => ({
+  useKeepAwakeWhile: (isOn: boolean) => {
+    account.isAwake = isOn;
+  },
+}));
+vi.mock('../ResumePosts', () => ({ ResumePosts: ({ owner }: { owner: string }) => ` and leftovers of ${owner}` }));
+vi.mock('../PostedToast', () => ({ PostedToast: ({ owner }: { owner: string }) => `toasts for ${owner}` }));
 vi.mock('../../../lib/account-files', () => ({
   clearVideosOfOthers: async (owner: string) => heard.push(`all but ${owner} go`),
 }));
+import { whileCutting } from '../../../lib/video-post/cutting';
 import { VideoPostRuntime } from '../VideoPostRuntime';
 
 const client = new QueryClient();
@@ -42,7 +55,7 @@ const queueHas = (stages: Record<string, string>) =>
 
 beforeEach(() => {
   heard.length = 0;
-  queue.state = { posts: [] };
+  Object.assign(queue, { state: { posts: [] }, views: [] });
   account.isAuthenticated = true;
   account.userId = undefined;
 });
@@ -84,5 +97,28 @@ describe('VideoPostRuntime', () => {
     ]);
     view?.unmount();
     expect(queue.listeners.size).toBe(0);
+  });
+
+  it('keeps the phone awake for a video that is being cut, and not for one that waits', async () => {
+    account.userId = 'alex';
+    const { container } = render(runtime());
+    expect([account.isAwake, container.textContent]).toEqual([false, 'toasts for alex and leftovers of alex']);
+    // One can wait for an answer about mobile data for as long as they take.
+    act(() => {
+      queue.views = [{ id: 'one', status: { kind: 'preparing' } }];
+      queue.listeners.forEach((tell) => tell());
+    });
+    expect(account.isAwake).toBe(false);
+    const cut = Promise.withResolvers<void>();
+    let cutting: Promise<void> | undefined;
+    act(() => {
+      cutting = whileCutting(() => cut.promise);
+    });
+    expect(account.isAwake).toBe(true);
+    await act(async () => {
+      cut.resolve();
+      await cutting;
+    });
+    expect(account.isAwake).toBe(false);
   });
 });

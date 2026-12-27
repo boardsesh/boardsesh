@@ -26,6 +26,7 @@ import { useBluetoothConnectedStatus } from '../../src/lib/ble/bluetooth-status-
 import { useActiveBoard } from '../../src/lib/graphql/use-active-board';
 import { usePendingBoardSyncPoll } from '../../src/lib/integrations/use-pending-board-sync-poll';
 import { isAccessoryHiddenRoute } from '../../src/lib/route-segments';
+import { usePostingState } from '../../src/lib/video-post/use-posting-now';
 import { useWallDisplayOpen } from '../../src/lib/wall-display-presence';
 import { useBoardPresenceControls } from '../../src/providers/board-presence-provider';
 import { useQueueSessionId } from '../../src/providers/queue-provider';
@@ -100,6 +101,8 @@ export default function TabLayout() {
   );
   const hasLiveSession = sessionId !== null;
   const showRecordBadge = isBluetoothConnected || hasLiveSession;
+  // One word, so a percent of an upload never draws the tabs again.
+  const profileBadge = usePostingState();
   // Keep blurred tabs' native (Fabric) trees resident on Android so a tab switch is a
   // re-attach, not a createNode/completeRoot rebuild (#3153). Android-only: an iPhone
   // on the Material variant keeping every tab resident would add to the 4GB-device
@@ -222,6 +225,7 @@ export default function TabLayout() {
           deviceLayout={deviceLayout}
           showRecordBadge={showRecordBadge}
           hasLiveSession={hasLiveSession}
+          profileBadge={profileBadge}
           tabBarMinimizeBehavior={tabBarMinimizeBehavior}
           accessoryNativeProps={accessoryNativeProps}
           prominentClimbsTab={prominentClimbsTab}

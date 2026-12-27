@@ -15,6 +15,7 @@ import { useConfirm } from '../../providers/dialog-provider';
 import { useClimbLogs } from '../climb-videos/use-climb-logs';
 import { audienceWord } from '../climb-videos/audience-word';
 import { opensUpTo } from '../climb-videos/who-watches';
+import type { NestedSheet } from '../report-problem/ReportProblemSheet';
 import type { LogAudience } from '../video-post/audience';
 import { useIsLogRefused } from '../video-post/use-is-log-refused';
 import { forgetVideoAudience, useVideoAudience, type VideoAudience } from '../video-post/use-video-audience';
@@ -26,6 +27,8 @@ export type ChangeLog = {
   logUuid: string | null;
   /** For its climber, on a video that not everyone can watch. */
   whoWatches: string | null;
+  /** The server doesn't have its log, so nobody else can watch. `refused`: and it won't come in by itself. */
+  noLog: 'refused' | 'not-yet' | null;
   /** Null where it can't be changed. */
   open: (() => void) | null;
   isOpen: boolean;
@@ -36,7 +39,7 @@ export type ChangeLog = {
 export function useChangeLog(
   video: ShownVideo,
   generation: number,
-  { canChange, isActive }: { canChange: boolean; isActive: boolean },
+  { canChange, isActive, nested }: { canChange: boolean; isActive: boolean; nested?: NestedSheet },
 ): ChangeLog {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
@@ -131,15 +134,18 @@ export function useChangeLog(
     public: null,
     unknown: null,
   };
+  const missing = isRefused ? 'refused' : 'not-yet';
   return {
     logUuid,
     whoWatches: whoWatches[audience],
+    noLog: audience === 'no-log' ? missing : null,
     // Until it is live its log goes up with it, and nobody else sees one that was taken down.
     open: isTheirs ? open : null,
     isOpen: visible,
     sheet: isMounted ? (
       <Suspense fallback={null}>
         <VideoLogSheet
+          nested={nested}
           logs={logs}
           list={list}
           // Null would be a new log, and a video without one says that it has none.

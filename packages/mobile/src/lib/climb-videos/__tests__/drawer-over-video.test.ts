@@ -9,7 +9,6 @@ vi.mock('../../auth-store', () => ({
 vi.mock('expo-router', () => ({
   router: {
     push: (to: { params: { id: string } }) => phone.done.push(['push', to.params.id]),
-    replace: (to: { params: { id: string } }) => phone.done.push(['replace', to.params.id]),
   },
 }));
 
@@ -153,19 +152,15 @@ describe('a video opened from the drawer', () => {
     ]);
   });
 
-  it('goes on top as before from a drawer that lies on a page, and replaces in place', () => {
+  it('goes on top as before from a drawer that lies on a page', () => {
     videosUnder = 0;
     keepWayBack(1, () => {});
     openVideo({ video: video('video-1'), leaveClimb });
     openVideo({ video: video('video-2') });
-    videosUnder = 1;
-    openVideo({ video: video('video-3'), leaveClimb }, { replaces: true });
     expect(phone.done).toEqual([
       ['push', 'video-1'],
       ['push', 'video-2'],
-      ['replace', 'video-3'],
     ]);
-    expect(drawerOverVideo()).not.toBeNull();
   });
 
   it('asks only the drawer that is still there', () => {

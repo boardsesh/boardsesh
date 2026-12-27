@@ -14,7 +14,6 @@ import { registerPlayerRoute, registerVideoRoute } from '../../../lib/climb-vide
 import { forgetWayBack, isWayBackKept, keepVideoUnder } from '../../../lib/climb-videos/way-back';
 import { shownRow } from '../../../lib/climb-videos/shown-video';
 import { becomes, newest, players, reports } from '../../video-compare/__tests__/fake-video';
-import type { InstagramSource } from '../../video-editor/instagram-source';
 import { openOwnVideos, openVideo, videoToWatch, type VideoToWatch } from '../open-video';
 import { attemptPages, fixedVideos } from '../own-videos';
 import { VideoScreen } from '../VideoScreen';
@@ -189,16 +188,6 @@ describe('another video from the drawer', () => {
     await drawerIsOff();
     await plays('video-3');
     expect(app.tracked.filter(({ name }) => name === 'Video Swipe Timed')).toEqual([]);
-  });
-
-  it('gives the file they posted from back once', async () => {
-    const original = { release: vi.fn() } as unknown as InstagramSource;
-    openVideo(ofClimb(0, { justPosted: { original } }));
-    await shows('video-1');
-    await drawerComesUp();
-    await taps(() => openVideo(ofClimb(2)));
-    cleanup();
-    expect(original.release).toHaveBeenCalledTimes(1);
   });
 
   it('comes under a new id, also for the same video from another list', async () => {

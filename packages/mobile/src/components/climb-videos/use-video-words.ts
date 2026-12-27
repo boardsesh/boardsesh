@@ -38,6 +38,8 @@ export function useVideoWords(): (video: Pick<ShownVideo, 'stage' | 'post'>) => 
             spoken: t('card.postingSpoken'),
           });
         }
+        case 'preparing':
+          return say(t('card.preparing'), t('card.short.onItsWay'));
         case 'queued':
           return say(t('card.queued'), t('card.short.onItsWay'));
         case 'elsewhere':

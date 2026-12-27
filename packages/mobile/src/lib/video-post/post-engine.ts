@@ -389,7 +389,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
 
   return {
     setOwner,
-    async post({ uri, climb, boardUuid, logUuid, isBoundToLog, edit, clipMs, isCut, expectedOwner }) {
+    async post({ id = io.makeId(), uri, climb, boardUuid, logUuid, isBoundToLog, edit, clipMs, isCut, expectedOwner }) {
       const poster = owner;
       if (poster === null || (expectedOwner !== undefined && expectedOwner !== poster)) {
         throw new PostNotQueued('signed-out');
@@ -398,7 +398,6 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
       if (!bytes || bytes > MAX_BYTES) {
         throw new PostNotQueued(bytes ? 'too-large' : 'file-gone');
       }
-      const id = io.makeId();
       const file = io.files.nameFor(id, uri);
       setPosts([
         ...state.posts,

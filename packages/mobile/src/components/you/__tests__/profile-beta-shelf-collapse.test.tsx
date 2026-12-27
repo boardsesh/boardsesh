@@ -81,7 +81,7 @@ type HostedCardProps = {
 };
 
 const linkItem = (link: string) => ({ kind: 'link', key: link, link: { betaLink: { link } } });
-const videoItem = (id: string) => ({ kind: 'video', key: id, video: { id } });
+const videoItem = (id: string) => ({ kind: 'video', key: id, video: { id, stage: { kind: 'live' } } });
 
 describe('ProfileBetaShelf collapse', () => {
   beforeEach(() => {
@@ -130,8 +130,11 @@ describe('ProfileBetaShelf collapse', () => {
     expect(getByTestId('shelf-scroll').children).toHaveLength(2);
     fireEvent.click(card);
     expect(opened).toHaveBeenCalledWith({
-      video: { id: 'video-1' },
-      list: { videos: [{ id: 'video-1' }], from: { kind: 'climber', userId: 'user-1', pageSize: undefined } },
+      video: { id: 'video-1', stage: { kind: 'live' } },
+      list: {
+        videos: [{ id: 'video-1', stage: { kind: 'live' } }],
+        from: { kind: 'climber', userId: 'user-1', pageSize: undefined },
+      },
     });
   });
 });

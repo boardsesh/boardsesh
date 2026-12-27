@@ -21,12 +21,15 @@ export type VideoDraft = {
   /** For a library video, keep ownership and its private id out of the upload queue. */
   archive?: {
     owner: string;
+    attempt: Attempt;
     /** Private bounds stay here, even when a batch reopens a shorter post edit. */
     savedTrim?: VideoTrim;
     edit: VideoEdit;
     current: () => boolean;
     /** Keeps a file of ours where it is until the returned function is called. Nothing else moves it by itself. */
     hold?: () => () => void;
+    /** For a file of ours: whether it is still there. */
+    isHere?: () => boolean;
     /** For the next time, on the private video itself. Null takes the one it has off. */
     saveCrop: (crop: ClipCrop | null) => void;
     /** With the log the video went on, when the phone knows which. */

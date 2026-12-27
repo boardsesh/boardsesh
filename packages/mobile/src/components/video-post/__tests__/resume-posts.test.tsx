@@ -1,0 +1,200 @@
+// @vitest-environment jsdom
+import { act, cleanup, render } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { phone, setup } from '../../../lib/video-post/__tests__/send-batch-harness';
+
+const { app } = vi.hoisted(() => ({
+  app: {
+    archive: null as unknown,
+    jobs: null as unknown,
+    save: vi.fn(async (_log: object) => {}),
+    logs: new Map<string, { audience: string; needsReview: boolean }>(),
+    asked: 0,
+  },
+}));
+vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
+vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 1 }));
+vi.mock('../../../lib/connectivity/metered', () => ({ isMeteredNow: async () => true }));
+vi.mock('../../../lib/attempts/use-archive', async (original) => ({
+  ...(await original()),
+  useArchive: () => app.archive,
+}));
+vi.mock('../../attempts/use-may-fetch', () => ({ useMayFetch: () => async () => true }));
+vi.mock('../use-save-new-log', () => ({ useSaveNewLog: () => app.save }));
+vi.mock('../use-batch-logs', () => ({ useBatchLogs: () => ({ askAgain: async () => app.logs }) }));
+
+import type { ApprovedLog } from '../use-log-to-post';
+import type { Attempt } from '../../../lib/attempts/types';
+import type { Archive } from '../../../lib/attempts/use-archive';
+import { choice } from '../../../lib/video-post/__tests__/approved-send';
+import { fakeStorage } from '../../../lib/video-post/__tests__/fake-storage';
+import { createPostJobs, type PostJobs } from '../../../lib/video-post/post-jobs';
+import { savedSend } from '../../../lib/video-post/post-markers';
+import { ResumePosts } from '../ResumePosts';
+
+const uuid = (at: number) => `3f2504e0-4f89-41d3-9a0c-0305e82c330${at}`;
+const settled = () => act(() => new Promise((resolve) => setTimeout(resolve)));
+let kept: Map<string, string>;
+let hold: ReturnType<typeof vi.fn>;
+let current: ReturnType<typeof setup>;
+
+const jobs = () => app.jobs as PostJobs;
+/** The app starts with what is on the phone. */
+function launch() {
+  let made = 5;
+  const next = createPostJobs({
+    makeId: () => uuid((made += 1)),
+    report: vi.fn(),
+    storage: fakeStorage(kept),
+    isQueued: () => false,
+  });
+  next.setOwner('alice');
+  next.wake();
+  app.jobs = next;
+}
+/** They tapped Post, and the app was closed before the first cut was done. */
+function postAndClose(...logs: Partial<ApprovedLog>[]) {
+  launch();
+  const sends = logs.map((log, index) => {
+    const approved = choice(index === 0 ? 'a' : 'b', log);
+    return { ...approved, attempt: { ...approved.attempt, id: uuid(index + 1) } };
+  });
+  const rows = new Map(sends.map(({ attempt }) => [attempt.id, attempt]));
+  current.batch.archive.catalog.byIds = async ([id]) => [rows.get(id)].filter((row): row is Attempt => !!row);
+  jobs().add(
+    sends.map((send) => ({
+      climb: send.log.target.climb,
+      logUuid: send.log.uuid,
+      edit: send.edit,
+      clipMs: send.attempt.durationMs,
+      bytes: 1,
+      uri: '',
+      run: () => new Promise(() => {}),
+      dispose() {},
+      saved: () => savedSend(send),
+    })),
+  );
+  launch();
+  return rows;
+}
+const open = async () => {
+  const page = render(<ResumePosts owner="alice" />);
+  await vi.waitFor(() =>
+    expect(
+      jobs()
+        .views()
+        .filter(({ status }) => status.kind === 'preparing'),
+    ).toEqual([]),
+  );
+  await settled();
+  return page;
+};
+const words = () =>
+  jobs()
+    .views()
+    .map(({ status }) => 'words' in status && status.words);
+
+// The jobs are the real ones. Everything after them is the harness's.
+Object.assign(phone.videoPosts, {
+  subscribe: (listener: () => void) => jobs().subscribe(listener),
+  leftovers: () => jobs().leftovers(),
+  resume: (...answer: Parameters<PostJobs['resume']>) => jobs().resume(...answer),
+  giveUp: () => jobs().giveUp(),
+});
+
+beforeEach(() => {
+  kept = new Map();
+  current = setup();
+  hold = vi.fn(() => current.letGo);
+  Object.assign(current.batch.archive, { films: { hold } });
+  Object.assign(app, { archive: current.batch.archive as Archive, logs: new Map() });
+  for (const at of [1, 2]) {
+    app.logs.set(uuid(at), { audience: 'public', needsReview: false });
+  }
+  app.save.mockClear();
+  phone.queue.mockReset();
+  phone.queue.mockImplementation(async ({ id }: { id: string }) => id);
+});
+afterEach(cleanup);
+
+it('posts what was left once, under the ids it had, and looks once for all of them', async () => {
+  postAndClose({}, {});
+  const page = await open();
+  page.rerender(<ResumePosts owner="alice" />);
+  await settled();
+  expect(phone.queue.mock.calls.map(([sent]) => [sent.id, sent.climb.uuid, sent.logUuid])).toEqual([
+    [uuid(6), 'climb-a', 'log-a'],
+    [uuid(7), 'climb-b', 'log-b'],
+  ]);
+  expect([jobs().views(), kept.size, phone.posts.mock.calls.length]).toEqual([[], 0, 1]);
+  expect(current.letGo).toHaveBeenCalledTimes(hold.mock.calls.length);
+  // And the next start has nothing left to do.
+  launch();
+  await open();
+  expect(phone.queue).toHaveBeenCalledTimes(2);
+});
+
+it('saves the new log that they made for it, for the people they chose', async () => {
+  postAndClose({ uuid: null, audience: 'followers', privacyRevision: 3 });
+  app.logs.set(uuid(1), { audience: 'followers', needsReview: false });
+  await open();
+  expect(app.save.mock.calls).toEqual([
+    [
+      {
+        status: 'send',
+        tries: 1,
+        uuid: 'new-a',
+        boardUuid: null,
+        privacy: { audience: 'followers', privacyRevision: 3 },
+      },
+    ],
+  ]);
+  expect(phone.queue.mock.calls[0][0]).toMatchObject({ logUuid: 'new-a', isBoundToLog: true });
+});
+
+it.each([
+  [
+    'its log is open to more people now',
+    () => app.logs.set(uuid(1), { audience: 'public', needsReview: false }),
+    'Its log',
+  ],
+  [
+    'the climb has a video of theirs by now',
+    () => phone.posts.mockResolvedValue([OTHER]),
+    'may be on the climb already',
+  ],
+  ['there is no signal', () => phone.posts.mockRejectedValue(new Error('offline')), 'Check your connection'],
+])('posts nothing when %s, and says so', async (_what, happens, why) => {
+  postAndClose({ audience: 'only_me' });
+  app.logs.set(uuid(1), { audience: 'only_me', needsReview: false });
+  happens();
+  await open();
+  expect(phone.queue).not.toHaveBeenCalled();
+  expect(words()[0]).toContain(why);
+});
+
+it('posts nothing when the video is gone', async () => {
+  postAndClose({}).clear();
+  await open();
+  expect([phone.queue.mock.calls.length, words()]).toEqual([
+    0,
+    ['This one didn’t post. It may be on the climb already.'],
+  ]);
+});
+
+it('gives up on an archive that doesn’t open, and goes on when it does', async () => {
+  vi.useFakeTimers();
+  postAndClose({});
+  const { archive } = app;
+  app.archive = null;
+  const page = render(<ResumePosts owner="alice" />);
+  act(() => void vi.advanceTimersByTime(60_000));
+  vi.useRealTimers();
+  expect(jobs().views()[0].status).toMatchObject({ kind: 'failed', canTryAgain: true });
+  app.archive = archive;
+  act(() => void jobs().tryAgain(uuid(6)));
+  page.rerender(<ResumePosts owner="alice" />);
+  await vi.waitFor(() => expect(phone.queue).toHaveBeenCalledTimes(1));
+});
+
+const OTHER = { id: 'x', isMine: true, state: 'READY', boardName: 'kilter', climbUuid: 'climb-a' };

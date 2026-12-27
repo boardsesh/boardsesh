@@ -462,7 +462,7 @@ describe('sharing', () => {
     expect(screen.queryByTestId('editor-stage')).toBeNull();
     await tap('Copy caption');
     expect(app.copied).toBe('Floats Your Boat V3');
-    expect(hasButton('Add the reel to the climb') || says(/reel link/i)).toBe(true);
+    expect(says(/reel link/i)).toBe(false);
     await inBar('leading');
     expect([closed.mock.calls.length, phone.questions]).toEqual([1, []]);
   });

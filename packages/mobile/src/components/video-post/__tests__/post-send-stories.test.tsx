@@ -49,7 +49,7 @@ vi.mock('../../Text', async () => (await import('./fake-native')).controls.Text)
 
 import { buildStoryRegistry } from '../../../dev/stories/registry-core';
 import post from '../PostSend.stories';
-import posted from '../PostedSends.stories';
+import approved from '../ApprovedSends.stories';
 import { LogAndBoardRow, type LogAndBoardRowProps } from '../LogAndBoardRow';
 import { STORY_CLIMBS } from '../../../dev/fixtures/climbs';
 import { CLIMB_LOGS } from '../../../dev/fixtures/climb-logs';
@@ -57,7 +57,7 @@ import { HOME_WALL } from '../../../dev/fixtures/videos';
 
 const registry = buildStoryRegistry([
   { path: 'video-post/PostSend.stories.tsx', module: post },
-  { path: 'video-post/PostedSends.stories.tsx', module: posted },
+  { path: 'video-post/ApprovedSends.stories.tsx', module: approved },
 ]);
 
 const nobody = { onReady: () => {}, onError: () => {} };
@@ -87,17 +87,13 @@ describe('the stories of Post', () => {
     ['post-send--needs-crop', 'Needs a crop.'],
     ['post-send--needs-trim', 'Over 60 seconds. Pick the part.'],
     ['post-send--changed-in-photos', 'Changed in Photos. Check it.'],
-    ['posted-sends--asking', '3 left to post'],
-    ['posted-sends--asking', 'Kilter Fullride · Blochaus'],
-    ['posted-sends--after-no', 'Post 3'],
-    ['posted-sends--posting', 'Keep Boardsesh open until they’re all on their way.'],
-    ['posted-sends--one-left', '1 left to post'],
-    ['posted-sends--done', 'On its way'],
+    ['approved-sends--asking', '3 left to post'],
+    ['approved-sends--asking', 'Kilter Fullride · Blochaus'],
+    ['approved-sends--after-no', 'Post 3'],
+    ['approved-sends--log-changed', 'Check this video again.'],
     ['post-send--last', 'Post 3'],
     ['post-send--long', '1:00'],
     ['post-send--long-send', 'This post skips 14 seconds at the start of your saved clip.'],
-    ['post-send--cropping', '43%'],
-    ['post-send--smaller', '43%'],
     ['post-send--not-cropped', 'crop'],
     ['post-send--narrow-several', 'Next'],
   ])('%s shows "%s"', (id, words) => {
@@ -135,7 +131,7 @@ describe('the stories of Post', () => {
     expect(screen.queryByText(/This post skips/)).toBeNull();
   });
 
-  it('covers every story in the files', () => expect(registry).toHaveLength(37));
+  it('covers every story in the files', () => expect(registry).toHaveLength(33));
 
   it.each([
     ['first-to-check', ['V6 · 40°', '1 of 2 to check · We couldn’t check its log and board. Take a look.']],

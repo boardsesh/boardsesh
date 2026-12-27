@@ -14,7 +14,6 @@ import type { PageParts } from '../FeedPage';
 import type { PageScrubber } from '../PageScrubber';
 import { PlayerVisitContext, type PlayerVisit } from '../player-visit';
 import type { InstagramSource } from '../../video-editor/instagram-source';
-import type { WhoWatches } from '../../video-post/use-who-watches';
 
 type Question = { title: string; message?: string; confirmLabel: string };
 type Get = { id: string; use: (file: VideoFile) => Promise<void> };
@@ -78,7 +77,6 @@ const untouched = () => ({
   instagram: null as InstagramSource | null,
   kept: new Map<string, number>(),
   /** Who can see the log of a video that they posted just now. */
-  whoWatches: 'everyone' as WhoWatches,
   /** How often the phone said that something is done. */
   successes: 0,
   shared: [] as unknown[],

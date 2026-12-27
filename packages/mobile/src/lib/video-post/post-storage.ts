@@ -1,10 +1,9 @@
 import { createMMKV } from 'react-native-mmkv';
 import type { PostEngineIO } from './post-engine-io';
 
-// Its own MMKV instance, one key per account. Read once per sign-in, without waiting for anything.
+// Its own MMKV instance, with two keys per account: the videos in the upload queue, and what is still being made
+// ready for it. Each is read once per sign-in, without waiting for anything.
 const STORAGE_ID = 'boardsesh-video-posts-v1';
-const PREFIX = 'posts:';
-const keyOf = (owner: string) => `${PREFIX}${owner}`;
 
 let opened: ReturnType<typeof createMMKV> | null = null;
 const storage = () => (opened ??= createMMKV({ id: STORAGE_ID }));
@@ -18,19 +17,24 @@ function quietly<Answer>(use: () => Answer, otherwise: Answer): Answer {
   }
 }
 
-export const postStorage = {
-  read: (owner: string) => quietly(() => storage().getString(keyOf(owner)) ?? null, null),
-  write: (owner: string, posts: string) => quietly(() => storage().set(keyOf(owner), posts), undefined),
-  remove: (owner: string) =>
+const perOwner = (prefix: string): PostEngineIO['storage'] => ({
+  read: (owner) => quietly(() => storage().getString(prefix + owner) ?? null, null),
+  write: (owner, posts) => quietly(() => storage().set(prefix + owner, posts), undefined),
+  remove: (owner) =>
     quietly(() => {
-      storage().remove(keyOf(owner));
+      storage().remove(prefix + owner);
     }, undefined),
   owners: () =>
     quietly(
       () =>
         storage()
           .getAllKeys()
-          .flatMap((key) => (key.startsWith(PREFIX) ? [key.slice(PREFIX.length)] : [])),
+          .flatMap((key) => (key.startsWith(prefix) ? [key.slice(prefix.length)] : [])),
       [],
     ),
-} satisfies PostEngineIO['storage'];
+});
+
+/** The upload queue's own list. */
+export const postStorage = perOwner('posts:');
+/** What they said yes to and the queue doesn't have yet (`post-markers.ts`). */
+export const jobStorage = perOwner('jobs:');

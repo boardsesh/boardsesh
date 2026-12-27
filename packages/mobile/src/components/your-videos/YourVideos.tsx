@@ -34,6 +34,7 @@ import { useCompareTriesOn } from '../video-compare/use-compare-tries-on';
 import { openOwnVideos, openVideo } from '../video-player/open-video';
 import { attemptPages, fixedVideos } from '../video-player/own-videos';
 import { useClimbVideoAccess } from '../video-post/use-climb-video-access';
+import { usePostingSheet } from '../video-post/use-posting-sheet';
 import { AttemptGrade } from './AttemptGrade';
 import { CloudVideoRow, type RowOfVideo } from './CloudVideoRow';
 import { EVERYTHING, startingFilter, type LibraryFilter } from './library-filter';
@@ -41,6 +42,7 @@ import { LibraryMessages } from './LibraryMessages';
 import { openSorting } from './open-sorting';
 import { postSelectedSends } from './post-selected-sends';
 import type { PostedElsewhere } from './PostedElsewhereRow';
+import { PostingRow } from './PostingRow';
 import { leftOut, selectionNote, sendsToPost } from './selection-actions';
 import { attemptOf, videoDays } from './sorted-videos';
 import { useCompareSelected } from './use-compare-selected';
@@ -206,6 +208,7 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
     }, t('attempts.changeFailed'));
   };
 
+  const postingSheet = usePostingSheet();
   const isSelecting = selected !== null;
   const isFocused = useIsFocused();
   useEffect(() => {
@@ -274,6 +277,7 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
         }
         toSort={toSort.count}
         onSort={() => openSorting(archive)}
+        posting={<PostingRow onOpen={selected || busy ? null : postingSheet.open} />}
         cloudLine={<LibraryCloudLine archive={archive} query={library.query} loaded={clips} />}
         days={days}
         rowOf={rowOf}
@@ -314,6 +318,7 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
       />
       {log.sheet}
       {compare.sheet}
+      {postingSheet.sheet}
     </PostHogMaskView>
   );
 }

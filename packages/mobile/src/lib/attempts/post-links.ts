@@ -2,7 +2,7 @@ import { keptByOwner } from '../climb-videos/kept-by-owner';
 import type { KeptStorage } from '../climb-videos/kept-map';
 import type { LibraryItem, LinkedSource } from './link-version';
 
-type PostSource = ReturnType<LibraryItem['postFingerprint']>;
+export type PostSource = ReturnType<LibraryItem['postFingerprint']>;
 
 /** The log a video went on, and how the climb was up for it. */
 export type PublishedOn = { uuid: string; angle: number; isMirror: boolean };
@@ -10,7 +10,7 @@ export type PublishedOn = { uuid: string; angle: number; isMirror: boolean };
 export type PostLink = { owner: string; postId: string; log: PublishedOn | null; source?: PostSource };
 
 /** Older receipts and recordings in the archive have no library address. */
-export function matchesPost(link: PostLink, id: string, clip: LinkedSource) {
+export function matchesPost(link: Pick<PostLink, 'source'>, id: string, clip: LinkedSource) {
   const before = link.source;
   if (!before) {
     return true;
@@ -24,6 +24,13 @@ export function matchesPost(link: PostLink, id: string, clip: LinkedSource) {
 const fieldsOf = (stored: unknown) =>
   typeof stored === 'object' && stored !== null ? (stored as Record<string, unknown>) : {};
 
+export function parsePostSource(stored: unknown): PostSource | undefined {
+  const { item, bytes, editedAt } = fieldsOf(stored);
+  const digest = (field: unknown): field is string => typeof field === 'string' && /^[0-9a-f]{64}$/.test(field);
+  const digestOrNull = (field: unknown): field is string | null => field === null || digest(field);
+  return digest(item) && digestOrNull(bytes) && digestOrNull(editedAt) ? { item, bytes, editedAt } : undefined;
+}
+
 function parse(stored: unknown): PostLink | undefined {
   const { owner, postId, log, source } = fieldsOf(stored);
   if (typeof owner !== 'string' || typeof postId !== 'string') {
@@ -35,12 +42,8 @@ function parse(stored: unknown): PostLink | undefined {
   if (source === undefined) {
     return link;
   }
-  const { item, bytes, editedAt } = fieldsOf(source);
-  const digest = (field: unknown): field is string => typeof field === 'string' && /^[0-9a-f]{64}$/.test(field);
-  if (!digest(item) || !(bytes === null || digest(bytes)) || !(editedAt === null || digest(editedAt))) {
-    return undefined;
-  }
-  return { ...link, source: { item, bytes, editedAt } };
+  const parsed = parsePostSource(source);
+  return parsed && { ...link, source: parsed };
 }
 
 /**

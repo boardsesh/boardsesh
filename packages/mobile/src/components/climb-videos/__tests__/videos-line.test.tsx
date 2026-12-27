@@ -31,6 +31,10 @@ vi.mock('../../Text', () => ({
     </p>
   ),
 }));
+vi.mock(
+  '../../PressableSurface',
+  async () => (await import('../../video-post/__tests__/fake-native')).controls.PressableSurface,
+);
 vi.mock('../../TextAction', () => ({
   TextAction: ({ label, onPress }: { label: string; onPress: () => void }) => (
     <button onClick={onPress}>{label}</button>
@@ -50,8 +54,14 @@ type TextGiven = { children: string; accessibilityLabel?: string; numberOfLines?
 
 const opened = vi.fn();
 const refetch = vi.fn();
-type Shown = { posts?: PostView[]; rows?: ClimbVideo[]; isError?: boolean; isKnown?: boolean };
-function line({ posts = [], rows = [row({ id: 'kims' })], isError = false, isKnown = true }: Shown) {
+type Shown = {
+  posts?: PostView[];
+  rows?: ClimbVideo[];
+  isError?: boolean;
+  isKnown?: boolean;
+  onSeePosting?: () => void;
+};
+function line({ posts = [], rows = [row({ id: 'kims' })], isError = false, isKnown = true, onSeePosting }: Shown) {
   const items = mergeVideos({ posts, rows, gone: new Set(), links: [], linkKey: () => '' });
   return (
     <VideosLine
@@ -61,6 +71,7 @@ function line({ posts = [], rows = [row({ id: 'kims' })], isError = false, isKno
       isError={isError}
       refetch={refetch}
       onSeeWhy={opened}
+      onSeePosting={onSeePosting}
     />
   );
 }
@@ -94,7 +105,7 @@ describe('the line above the cards', () => {
     [mine({ kind: 'failed', reason: 'too-long', canTryAgain: false }), 'Yours didn’t post.', 'See why'],
     [mine({ kind: 'failed', reason: 'removed', canTryAgain: false }), 'Yours was deleted.', 'Remove this video'],
     [{ rows: [myRow({ state: 'REMOVED' })] }, 'Yours was deleted.', null],
-    [{ rows: [myRow({ state: 'UPLOADING' })] }, 'Yours is on its way.', null],
+    [{ rows: [myRow({ state: 'UPLOADING' })] }, 'Yours is posting.', null],
     [mine({ kind: 'live' }), '2 videos', null],
   ])('replaces the count while theirs is on its way: %#', (shown, words, action) => {
     render(line(shown));
@@ -114,6 +125,15 @@ describe('the line above the cards', () => {
     rerender(line(mine({ kind: 'failed', reason: 'removed', canTryAgain: false })));
     fireEvent.click(screen.getByRole('button'));
     expect(phone.done.at(-1)).toBe('discard video-1');
+  });
+
+  it('opens how all of theirs are doing with a tap on the words, until it is on the climb', () => {
+    const onSeePosting = vi.fn();
+    const { rerender } = render(line({ ...mine(UPLOADING), onSeePosting }));
+    fireEvent.click(screen.getByRole('button', { name: 'Posting yours.' }));
+    expect(onSeePosting).toHaveBeenCalledTimes(1);
+    rerender(line({ ...mine({ kind: 'live' }), onSeePosting }));
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('never cuts a sentence, at any text size', () => {

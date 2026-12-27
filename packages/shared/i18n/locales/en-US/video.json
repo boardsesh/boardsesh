@@ -234,15 +234,10 @@
     "tooLargeBody": "Trim it in your photos first, or pick a shorter one.",
     "pickFailed": "That video didn’t open",
     "signedOut": "Sign in, then pick your video again.",
-    "making": "Making a smaller copy to send, {{percent}}%. Keep Boardsesh open.",
-    "makingSpoken": "Making a smaller copy to send. Keep Boardsesh open.",
-    "cropping": "Cropping your video, {{percent}}%. Keep Boardsesh open.",
-    "croppingSpoken": "Cropping your video. Keep Boardsesh open.",
     "notSmaller": "We couldn’t make this video small enough to send. Pick a shorter part and try again.",
     "notCropped": "We couldn’t crop this video, so nothing was posted. Try again.",
     "failed": "That didn’t post. Try again.",
     "copyNote": "This posts a copy. Later changes in your photos won’t change it.",
-    "changed": "This video changed in your photos. Go back, check it and post it again.",
     "onlyYou": "Only you can watch"
   },
   "editor": {
@@ -288,12 +283,11 @@
     "seconds_other": "{{seconds}} seconds"
   },
   "sent": {
-    "title": "On its way",
-    "posted": "Posted",
+    "title": "Posting",
     "failed": "Didn’t post",
-    "queued": "Next up. You can close this.",
-    "uploading": "Uploading, {{percent}}%. You can close this.",
-    "uploadingSpoken": "Uploading. You can close this.",
+    "queued": "Next up.",
+    "uploading": "Uploading, {{percent}}%.",
+    "uploadingSpoken": "Uploading.",
     "noSignal": "Waiting for signal. Open Boardsesh when you’re back online.",
     "wifi": "Waiting for Wi-Fi. Open Boardsesh when you’re on it.",
     "askTitle": "Use mobile data?",
@@ -301,14 +295,9 @@
     "waitForWifi": "Wait for Wi-Fi",
     "postNow": "Post now",
     "paused": "Paused. It carries on by itself.",
-    "pausedInInstagram": "Paused while you were in Instagram. Carrying on.",
     "pausedAway": "Paused while you were away. Carrying on.",
     "keepsOpen": "It pauses while you’re in another app.",
     "almostLive": "Getting it ready.",
-    "liveEveryone": "It’s on the climb. Everyone can watch.",
-    "liveFollowers": "It’s on the climb. Only your followers can watch.",
-    "liveWall": "It’s on the climb. Anyone who can see this wall can watch.",
-    "liveOwner": "It’s on the climb. Only you can watch for now.",
     "live": "It’s on the climb.",
     "reason": {
       "tooLong": "It’s longer than 60 seconds. Pick it again and trim it.",
@@ -345,11 +334,7 @@
     "captionCopied": "Caption copied",
     "captionNote": "Instagram starts with a blank caption. Once your video is open there, come back, tap Copy caption, then paste it in Instagram.",
     "captionNoteAndroid": "Instagram starts with a blank caption. We copy this one when it opens, so you can paste it there.",
-    "addLink": "Add the reel link",
-    "linkAdded": "Link added",
-    "liveOnlyYou": "It’s on the climb. Only you can watch.",
-    "liveUntilLog": "It’s on the climb, but only you can watch until it’s on a log.",
-    "liveLogRefused": "It’s on the climb, but your log didn’t save, so only you can watch. To put it on another log, open the video and pick {{change}} from ⋯."
+    "preparing": "Making a copy to post. Keep Boardsesh open."
   },
   "link": {
     "title": "Add a reel link",
@@ -363,7 +348,7 @@
     "posting": "Posting yours, {{percent}}%",
     "postingSpoken": "Posting yours.",
     "queued": "Yours is next up.",
-    "elsewhere": "Yours is on its way.",
+    "elsewhere": "Yours is posting.",
     "noSignal": "Waiting for signal.",
     "wifi": "Waiting for Wi-Fi.",
     "askMobileData": "Use {{size}} of mobile data?",
@@ -380,7 +365,7 @@
     "hint": "Plays the video",
     "short": {
       "posting": "Posting, {{percent}}%",
-      "onItsWay": "On its way",
+      "onItsWay": "Posting",
       "paused": "Paused",
       "waiting": "Waiting",
       "almostLive": "Almost live",
@@ -388,7 +373,8 @@
       "takenDown": "Taken down",
       "hidden": "Hidden"
     },
-    "hidden": "Yours is hidden while we check it."
+    "hidden": "Yours is hidden while we check it.",
+    "preparing": "Getting yours ready to post."
   },
   "player": {
     "soundOn": "Turn sound on",
@@ -814,10 +800,8 @@
   "sendBatch": {
     "choose": "Choose sends to post",
     "empty": "No sends are available to post from this phone right now.",
-    "noLongerQueued": "This upload has left the queue. Check your videos before posting again.",
     "confirm": "Check anyone you can recognise is fine with it. Instagram stays separate.",
     "skipped": "This one didn’t post. It may be on the climb already.",
-    "stop": "Stop",
     "whoWall": "Anyone who can see this wall can watch",
     "whoLog": "Whoever can see your log can watch",
     "whoClimbers": "Climbers can watch",
@@ -827,7 +811,6 @@
     "left_one": "{{count}} left to post",
     "left_other": "{{count}} left to post",
     "waiting": "Not posted yet",
-    "keepOpen": "Keep Boardsesh open until they’re all on their way.",
     "changed": "This video changed in your photos. Check it again.",
     "step": "{{index}} of {{total}} to check",
     "stepOne": "1 to check",
@@ -837,7 +820,8 @@
       "changed": "Changed in Photos. Check it.",
       "log": "No matching log. Check where it goes.",
       "unsure": "We couldn’t check its log and board. Take a look."
-    }
+    },
+    "offline": "We couldn’t check this climb. Check your connection and try again."
   },
   "archivePublish": {
     "existing": "You already have a video here",
@@ -1230,5 +1214,27 @@
     "down": "{{percent}}% from the top",
     "closer": "Zoom in",
     "wider": "Zoom out"
+  },
+  "postingNow": {
+    "one": "Posting your video",
+    "position": "Posting {{number}} of {{total}}",
+    "wifi": "Waiting for Wi-Fi",
+    "signal": "Waiting for signal",
+    "waiting_one": "{{count}} video",
+    "waiting_other": "{{count}} videos",
+    "failed_one": "{{count}} didn’t go up",
+    "failed_other": "{{count}} didn’t go up",
+    "nothing": "Nothing is posting right now.",
+    "hint": "Shows what you’re posting",
+    "toast_one": "Your video is up",
+    "toast_other": "{{count}} videos are up",
+    "watch": "Watch",
+    "getting": "Getting {{number}} of {{total}} ready",
+    "gettingOne": "Getting your video ready",
+    "keepOpen_one": "Keep Boardsesh open until it’s uploading.",
+    "keepOpen_other": "Keep Boardsesh open until they’re uploading.",
+    "again": "Didn’t go up. Post it again.",
+    "onlyYou_one": "Only you can watch your video. Its log isn’t saved yet.",
+    "onlyYou_other": "Only you can watch {{count}} videos. Their logs aren’t saved yet."
   }
 }

@@ -9,11 +9,13 @@ import {
   log,
   open,
   phone,
+  problem,
   row,
   serverError,
   settled,
   tap,
   timeOf,
+  tryAgain,
 } from './post-on-log-harness';
 
 describe('a video of a climb they logged', () => {
@@ -169,7 +171,7 @@ describe('a video of a climb without a log that fits', () => {
     expect([phone.saves.length, phone.posts.length, isSent()]).toEqual([1, 1, false]);
     // The logbook has it by now, and it is a log like any other.
     phone.post = async () => 'one';
-    await tap('Post');
+    await tryAgain();
     expect(phone.saves).toHaveLength(1);
     expect(phone.posts.map(({ logUuid }) => logUuid)).toEqual(['new-2', 'new-2']);
     expect(isSent()).toBe(true);
@@ -191,10 +193,10 @@ describe('a video of a climb without a log that fits', () => {
     phone.save = () => Promise.reject(serverError('INTERNAL_SERVER_ERROR'));
     await open(3);
     await tap('Post');
-    expect(screen.getByRole('alert').textContent).toBe('Your log didn’t save, so your video isn’t posted. Try again.');
+    expect(problem()).toBe('Your log didn’t save, so your video isn’t posted. Try again.');
     expect(phone.posts).toEqual([]);
     phone.save = async () => ({});
-    await tap('Post');
+    await tryAgain();
     expect(phone.saves.map(({ uuid }) => uuid)).toEqual(['new-2', 'new-2']);
     expect(phone.posts).toMatchObject([{ logUuid: 'new-2' }]);
   });

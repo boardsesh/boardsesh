@@ -50,6 +50,14 @@ export function usePrivacySettings({ enabled = true, userId }: { enabled?: boole
   });
 }
 
+/** What the phone knows at the moment it is called, also for work that goes on after its screen has closed. */
+export function usePrivacySettingsNow(): () => PrivacySettings | undefined {
+  const client = useQueryClient();
+  const { data: profile } = useProfile();
+  const { data: settings } = usePrivacySettings();
+  return () => client.getQueryData<PrivacySettings>(['privacySettings', profile?.id]) ?? settings;
+}
+
 function requireConnected(): void {
   if (getConnectivitySnapshot().effectiveOffline) {
     throw new Error('Privacy changes require a connection.');

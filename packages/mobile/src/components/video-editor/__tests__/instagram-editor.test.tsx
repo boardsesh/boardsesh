@@ -164,13 +164,10 @@ describe('its stories', () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['after', true],
-    ['after-private', false],
-  ])('%s asks for the link of the reel: %s', (key, asks) => {
+  it.each(['after', 'after-private'])('%s has the caption and Instagram once more, and asks for nothing', (key) => {
     const found = registry.find(({ id }) => id === `instagram-editor--${key}`);
     render(<>{found?.story.render({ onReady: vi.fn(), onError: vi.fn() })}</>);
     expect(document.body.textContent).toContain('Open Instagram again');
-    expect(document.body.textContent?.includes('Add the reel link')).toBe(asks);
+    expect(document.body.textContent).not.toMatch(/reel link/i);
   });
 });

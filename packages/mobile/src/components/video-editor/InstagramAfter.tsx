@@ -12,13 +12,12 @@ import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { PostPage } from '../video-post/PostPage';
-import { useReelLinkSheet } from '../video-post/use-reel-link-sheet';
 import type { ReelShare } from '../video-post/use-reel-share';
 import type { VideoPostTarget } from '../video-post/video-post-target';
 
 type InstagramAfterProps = {
   target: VideoPostTarget;
-  /** It is on the climb here too, so its reel can go there as well. */
+  /** On Boardsesh too. Nothing is counted about a video that isn't. */
   isPosted: boolean;
   reel: Pick<ReelShare, 'share' | 'isSharing' | 'making'>;
   /** Why it didn't go a second time. */
@@ -26,12 +25,12 @@ type InstagramAfterProps = {
   onClose: () => void;
 };
 
-/** Back from Instagram: the caption, which only fits in there once the video is open, and the reel's own link. */
+/** Back from Instagram: the caption, which only fits in there once the video is open. */
 export function InstagramAfter({ target, isPosted, reel, problem, onClose }: InstagramAfterProps) {
   const { t } = useTranslation('video');
   const { brandColors } = useTheme();
   const { caption, climb } = target;
-  const { boardName, uuid: climbUuid, angle } = climb;
+  const { boardName, uuid: climbUuid } = climb;
   const { share, isSharing, making } = reel;
   const [isCopied, setCopied] = useState(false);
   const copy = useCallback(async () => {
@@ -47,7 +46,6 @@ export function InstagramAfter({ target, isPosted, reel, problem, onClose }: Ins
     setCopied(false);
     share();
   }, [share]);
-  const { open, sheet, isAdded } = useReelLinkSheet();
   const leave = making?.stop ?? onClose;
   const isFocused = useIsFocused();
   useEffect(() => {
@@ -61,43 +59,33 @@ export function InstagramAfter({ target, isPosted, reel, problem, onClose }: Ins
     return () => back.remove();
   }, [isFocused, leave]);
   return (
-    <>
-      <PostPage bar={{ title: 'Instagram', leading: { kind: 'close', onPress: leave } }}>
-        {problem ? (
-          <Text variant="footnote" color={brandColors.error} accessibilityRole="alert">
-            {problem}
-          </Text>
-        ) : null}
-        <InsetGroupedList>
-          <View style={insetGroupedRowStyles.row} accessible>
-            <View style={insetGroupedRowStyles.text}>
-              <Text variant="subheadline">{caption}</Text>
-            </View>
-          </View>
-          <InsetGroupedActionRow
-            icon={isCopied ? 'check.small' : 'copy'}
-            label={isCopied ? t('sent.captionCopied') : t('sent.copyCaption')}
-            onPress={copy}
-          />
-          <InsetGroupedActionRow
-            icon="instagram"
-            label={making ? t('sent.making', { percent: making.percent }) : t('sent.openAgain')}
-            onPress={openAgain}
-            loading={isSharing}
-          />
-          {isPosted ? (
-            <InsetGroupedActionRow
-              icon={isAdded ? 'check.small' : 'link'}
-              label={isAdded ? t('sent.linkAdded') : t('sent.addLink')}
-              onPress={() => open({ boardName, climbUuid, angle })}
-            />
-          ) : null}
-        </InsetGroupedList>
-        <Text variant="footnote" color={storyColors.secondaryLabel}>
-          {Platform.OS === 'android' ? t('sent.captionNoteAndroid') : t('sent.captionNote')}
+    <PostPage bar={{ title: 'Instagram', leading: { kind: 'close', onPress: leave } }}>
+      {problem ? (
+        <Text variant="footnote" color={brandColors.error} accessibilityRole="alert">
+          {problem}
         </Text>
-      </PostPage>
-      {sheet}
-    </>
+      ) : null}
+      <InsetGroupedList>
+        <View style={insetGroupedRowStyles.row} accessible>
+          <View style={insetGroupedRowStyles.text}>
+            <Text variant="subheadline">{caption}</Text>
+          </View>
+        </View>
+        <InsetGroupedActionRow
+          icon={isCopied ? 'check.small' : 'copy'}
+          label={isCopied ? t('sent.captionCopied') : t('sent.copyCaption')}
+          onPress={copy}
+        />
+        <InsetGroupedActionRow
+          icon="instagram"
+          label={making ? t('sent.making', { percent: making.percent }) : t('sent.openAgain')}
+          onPress={openAgain}
+          loading={isSharing}
+        />
+      </InsetGroupedList>
+      <Text variant="footnote" color={storyColors.secondaryLabel}>
+        {Platform.OS === 'android' ? t('sent.captionNoteAndroid') : t('sent.captionNote')}
+      </Text>
+    </PostPage>
   );
 }

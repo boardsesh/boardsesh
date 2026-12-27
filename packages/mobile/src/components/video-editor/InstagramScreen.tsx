@@ -25,12 +25,11 @@ export type InstagramScreenProps = {
   source: InstagramSource;
   /** The account that shares. Whatever is made here never outlives its sign-out. */
   generation: number;
-  onOpened?: () => void;
   onClose: () => void;
 };
 
 /** A video of the climber on its way to Instagram, whether it is on Boardsesh or not. */
-export default function InstagramScreen({ source, generation, onOpened, onClose }: InstagramScreenProps) {
+export default function InstagramScreen({ source, generation, onClose }: InstagramScreenProps) {
   const { t } = useTranslation('video');
   const { uri, clipMs, bytes, isLent, isSame, isPosted, isSend } = source;
   const target = useInstagramTarget(source.target);
@@ -63,8 +62,7 @@ export default function InstagramScreen({ source, generation, onOpened, onClose 
     });
     setAfter(true);
     source.onOpened();
-    onOpened?.();
-  }, [edit, opened, source, onOpened]);
+  }, [edit, opened, source]);
   const reel = useReelShare({
     target,
     uri,

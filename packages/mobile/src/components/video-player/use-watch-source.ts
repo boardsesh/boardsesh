@@ -38,10 +38,10 @@ type LocalFile = 'plays' | 'broke' | 'unused';
 export function useWatchSource(video: ShownVideo, isWanted: boolean, askForLinks: AskForLinks): WatchSource {
   const { id, post, seconds } = video;
   const canStream = isOnServer(video);
-  const [local, setLocal] = useState<LocalFile>(post && !canStream ? 'plays' : 'unused');
+  const [local, setLocal] = useState<LocalFile>(post?.uri && !canStream ? 'plays' : 'unused');
   const [tries, setTries] = useState(0);
   // The queue clears the file a while after the video went live. Then the server has it.
-  const isLocal = post !== null && (local === 'plays' || (local === 'broke' && !canStream));
+  const isLocal = !!post?.uri && (local === 'plays' || (local === 'broke' && !canStream));
   const { links, serial, problem, onBroke, tryAgain } = useVideoLinks(
     id,
     isWanted && canStream && !isLocal,
