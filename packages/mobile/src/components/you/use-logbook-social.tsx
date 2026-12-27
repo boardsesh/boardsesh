@@ -10,6 +10,8 @@ import { openSignIn } from '../../lib/routing/open-sign-in';
 import { useScopedRouter } from '../../lib/routing/scoped-navigation';
 import { tickToClimb } from '../../lib/tick-to-climb';
 import { useAuth } from '../../providers/auth-provider';
+import type { PlayLogbookRow } from '../climb-videos/use-play-logbook';
+import type { PlayOwnLog } from '../climb-videos/open-log-videos';
 import type { ClimberLog } from '../play-drawer/climbers/climber-log-model';
 import { LogThreadSheet } from '../play-drawer/climbers/LogThreadSheet';
 import { trackThreadOpened, type LogThreadTarget } from '../play-drawer/climbers/use-climbers-sheets';
@@ -46,7 +48,11 @@ export function logbookThreadTarget(ascent: AscentFeedItem, userId: string, clim
   return { log, climb, boardName: ascent.boardType, angle: ascent.angle };
 }
 
-export function useLogbookSocial(userId: string | undefined): {
+export function useLogbookSocial(
+  userId: string | undefined,
+  /** Their own logbook: the video of the log goes on with the next one there. */
+  onPlayVideos?: PlayLogbookRow,
+): {
   openSocial: (ascent: AscentFeedItem) => void;
   overlay: ReactNode;
 } {
@@ -78,6 +84,10 @@ export function useLogbookSocial(userId: string | undefined): {
     (climberId: string) => router.push({ pathname: '/users/[userId]', params: { userId: climberId } }),
     [router],
   );
+  const playOwn = useMemo<PlayOwnLog | undefined>(
+    () => (onPlayVideos && ascent ? (_log, videos) => onPlayVideos(ascent, videos) : undefined),
+    [onPlayVideos, ascent],
+  );
   const signIn = useCallback(() => openSignIn(router, 'root'), [router]);
 
   return {
@@ -90,6 +100,7 @@ export function useLogbookSocial(userId: string | undefined): {
         onClose={close}
         onOpenProfile={openProfile}
         onSignIn={signIn}
+        playOwn={playOwn}
       />
     ) : null,
   };

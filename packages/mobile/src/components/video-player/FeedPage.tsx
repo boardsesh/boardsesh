@@ -2,29 +2,39 @@ import { useCallback, useEffect, useMemo, useRef, type ReactNode, type RefObject
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
-import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useReduceMotion } from '../../hooks/use-reduce-motion';
 import { useScreenReaderEnabled } from '../../hooks/use-screen-reader-enabled';
+import { spacing } from '../../theme/tokens';
 import { COMPARE_TEXT_SCALE } from '../video-compare/compare-styles';
 import type { CompareMenuAction } from '../video-compare/CompareTopBar';
 import type { TransportSound } from '../video-compare/CompareTransport';
 import type { Size } from '../video-compare/stage-layout';
 import type { Playback } from '../video-compare/use-deck';
 import { useCommentsStage, type OpenComments } from '../video-comments/use-comments-stage';
-import { PageBar } from './PageBar';
-import { pageLayout } from './page-layout';
-import { PageScrubber, SCRUBBER_ABOVE } from './PageScrubber';
-import { PageTop } from './PageTop';
+import { CONTROLS, CONTROLS_GAP, pageLayout, UNDER_NAMES } from './page-layout';
+import { PageScrubber, type LineLook } from './PageScrubber';
+import { PageTop, type PageTopExtras } from './PageTop';
+import { FIRST_SLOW } from './slow-speed';
+import { speedWithSign } from './SpeedBar';
+import { StudyControls } from './StudyControls';
+import { useFade } from './use-fade';
 import { usePageGestures } from './use-page-gestures';
 import { useStudy, type UnderFinger } from './use-study';
+import { useStudyRow } from './use-study-row';
 import { useTapFlash } from './use-tap-flash';
+import { VideoPill } from './VideoPill';
 import { WatchStage, type PageTurns, type StageNotice, type WatchStill } from './WatchStage';
 
-const FADE_MS = 160;
-/** How far up the video the dark behind the names starts, at the usual text size. */
-const FADE_HEIGHT = 219;
-const FADE = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.65)'] as const;
+/**
+ * How far above the last line the dark starts, at the usual text size, and from where it gets darker quickly: behind
+ * the names. What is over them is for the upper buttons of the rail, which are white on what can be a white wall.
+ */
+const FADE_ABOVE = 340;
+const NAMES_FADE_ABOVE = 190;
+/** Under the row of ✕, where the video's own pill can be. */
+const HOLD_BELOW = CONTROLS + CONTROLS_GAP;
+const FADE = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.25)', 'rgba(0,0,0,0.65)', 'rgba(0,0,0,0.65)'] as const;
 
 /** What is on a page whether or not its video is there. */
 export type PageParts = {
@@ -41,6 +51,10 @@ export type PageParts = {
   isRailHidden?: boolean;
   menu: CompareMenuAction[];
   onClose: () => void;
+  /** What else is in the bar, for a climber's own private video. */
+  top?: PageTopExtras;
+  /** Under everything else, such as the two answers while sorting. The rest of the page goes up by its height. */
+  under?: { height: number; node: ReactNode } | null;
   /** Null for a video with nothing to hear. */
   sound: TransportSound | null;
   /** For a double tap. False when it was not liked. Null when it can't be, and then two taps are two taps. */
@@ -60,6 +74,14 @@ type FeedPageProps = PageParts & {
   hasControls: boolean;
   /** The one in front of them. Half of the next one shows during a swipe, and that half does nothing. */
   isActive: boolean;
+  /** The still for behind the video. Unlike `still` it stays there once the video shows. */
+  backdrop?: WatchStill | null;
+  /** All speeds are there at all times, as they chose in Settings › Videos. */
+  hasAllSpeeds?: boolean;
+  /** Called once they know that a drag goes through the video. Null when they already do. */
+  onDragHintSeen?: (() => void) | null;
+  /** The slow speed they picked last, on any video. A page on its own keeps one itself. */
+  lastSlow?: RefObject<number>;
   /** To the videos before and after this one. */
   turns?: PageTurns;
   /** The video. */
@@ -79,6 +101,8 @@ export function FeedPage({
   isRailHidden = false,
   menu,
   onClose,
+  top: topExtras,
+  under = null,
   sound,
   like,
   comments = null,
@@ -88,30 +112,63 @@ export function FeedPage({
   notice,
   hasControls,
   isActive,
+  backdrop = null,
+  hasAllSpeeds = false,
+  onDragHintSeen = null,
+  lastSlow,
   turns,
   children,
 }: FeedPageProps) {
   const { t } = useTranslation('video');
   const { width, height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const underHeight = under?.height ?? 0;
   const layout = useMemo(
-    () => pageLayout({ width, height }, insets, size, !isRailHidden),
-    [width, height, insets, size, isRailHidden],
+    () => pageLayout({ width, height }, insets, size, !isRailHidden, underHeight),
+    [width, height, insets, underHeight, size, isRailHidden],
   );
-  const { room, video, bar } = layout;
+  const { room, video } = layout;
 
   const { deck, timeline, view, ready, playhead } = playback;
-  const { isStudying, grab, release, cutOff, nudge, setRate, hold, letGo } = useStudy(playback, finger);
+  const ownSlow = useRef(FIRST_SLOW);
+  const study = useStudy(playback, finger, lastSlow ?? ownSlow);
+  const { isStudying, touch, grab, release, cutOff, nudge, setRate, hold, letGo } = study;
+  const isScreenReaderOn = useScreenReaderEnabled();
   // At the very end it is about to start over, which is no reason to change the buttons.
   const isPaused = ready && view.phase === 'paused';
+  const row = useStudyRow({ isActive, isPaused, rate: view.rate, touch, hasAllSpeeds, isScreenReaderOn });
+  const { isResting, open, keepOpen, fold } = row;
   const { flash, burst, clear, mark } = useTapFlash();
   const { frameStyle, panel } = useCommentsStage(comments, layout, playback);
   const wasPaused = useRef(false);
   const toggle = useCallback(() => {
     wasPaused.current = isPaused;
     flash(isPaused ? 'play.fill' : 'pause.fill');
+    if (isPaused) {
+      fold();
+    }
     deck.toggle();
-  }, [flash, isPaused, deck]);
+  }, [flash, isPaused, fold, deck]);
+  const onNudge = useCallback(
+    (by: number) => {
+      nudge(by);
+      keepOpen();
+    },
+    [nudge, keepOpen],
+  );
+  const onLoop = useCallback(() => {
+    deck.toggleLoop();
+    keepOpen();
+  }, [deck, keepOpen]);
+  const onRate = useCallback(
+    (rate: number) => {
+      setRate(rate);
+      // With all speeds always there none of them goes away, so a speed doesn't open the rest of the row. Out of slow
+      // motion it was open, and goes as slowly as after any other touch.
+      (hasAllSpeeds && view.rate >= 1 ? keepOpen : open)();
+    },
+    [setRate, hasAllSpeeds, view.rate, keepOpen, open],
+  );
   const { left, top } = room;
   const likeAt = useCallback(
     (x: number, y: number) => {
@@ -148,27 +205,60 @@ export function FeedPage({
   // With something to say there is no footage to look at. And a screen reader can only find what is on the
   // screen, so for one nothing goes away.
   const hasFootage = notice === null || notice === 'loading';
-  const isScreenReaderOn = useScreenReaderEnabled();
   const isAway = panel !== null || (isStudying && hasFootage && !isScreenReaderOn);
   useEffect(() => {
     if (areWordsAway) {
       areWordsAway.current = isAway;
     }
   }, [areWordsAway, isAway]);
-  const reduceMotion = useReduceMotion();
-  const fadeStyle = useAnimatedStyle(
-    () => ({ opacity: withTiming(isAway ? 0 : 1, { duration: reduceMotion ? 0 : FADE_MS }) }),
-    [isAway, reduceMotion],
-  );
+  const fadeStyle = useFade(isAway);
+  /** Under a finger that holds or drags there is only footage, and the line. */
+  const isBare = touch !== null && !isScreenReaderOn;
+
+  const hasHint = onDragHintSeen !== null && isResting && !isAway && !isBare && !isScreenReaderOn && hasFootage;
+  const wasHinted = useRef(false);
+  useEffect(() => {
+    wasHinted.current ||= hasHint;
+    // They found it, or they had the whole of their first pause to read it.
+    if (touch === 'drag' || (wasHinted.current && !isResting)) {
+      wasHinted.current = false;
+      onDragHintSeen?.();
+    }
+  }, [hasHint, touch, isResting, onDragHintSeen]);
+
+  const lineLook = (): LineLook => {
+    if (touch) {
+      return touch === 'drag' ? 'held' : 'thin';
+    }
+    return isActive && (isResting || isStudying) ? 'big' : 'thin';
+  };
+  const lastLine = height - layout.names.bottom - UNDER_NAMES;
+  const videoBottom = room.top + video.top + video.height;
+  const textScale = Math.min(Math.max(fontScale, 1), COMPARE_TEXT_SCALE);
+  const fadeHeight = Math.min(videoBottom - lastLine + FADE_ABOVE * textScale, (room.height * 2) / 3);
+  /** So far above the last line, as a share of the fade from its top. */
+  const inFade = (above: number) =>
+    Math.min(1, Math.max(0, (fadeHeight - (videoBottom - lastLine) - above * textScale) / fadeHeight));
   return (
     <View style={styles.page}>
-      {panel ? null : <PageTop top={layout.top} menu={menu} onClose={onClose} />}
+      {panel ? null : (
+        <PageTop
+          top={layout.top}
+          menu={menu}
+          sound={hasControls ? sound : null}
+          isAway={isBare}
+          onClose={onClose}
+          {...topExtras}
+        />
+      )}
       <WatchStage
         label={label}
         room={room}
         frame={video}
         frameStyle={frameStyle}
         still={still}
+        backdrop={layout.hasBackdrop ? backdrop : null}
+        isBackdropAway={panel !== null}
         notice={notice}
         gesture={gesture}
         isActive={isActive}
@@ -184,33 +274,40 @@ export function FeedPage({
         importantForAccessibility={isAway ? 'no-hide-descendants' : 'auto'}
         testID="page-words"
       >
-        {names && layout.namesOnVideo ? (
+        {names && layout.namesOnVideo && fadeHeight > 0 ? (
           <LinearGradient
             colors={FADE}
+            // As dark as it gets from the last line down, wherever the video ends.
+            locations={[0, inFade(NAMES_FADE_ABOVE), inFade(0), 1]}
             style={[
               styles.fade,
               {
                 left: room.left + video.left,
                 width: video.width,
-                bottom: height - bar.top,
-                height: Math.min(room.height / 2, FADE_HEIGHT * Math.min(Math.max(fontScale, 1), COMPARE_TEXT_SCALE)),
+                bottom: height - videoBottom,
+                height: fadeHeight,
               },
             ]}
           />
         ) : null}
-        <View style={[styles.placed, layout.names]}>{names}</View>
+        <View style={[styles.placed, styles.names, layout.names]}>
+          {hasHint ? <VideoPill words={t('player.dragHint')} variant="footnote" testID="drag-hint" /> : null}
+          <View style={styles.betweenTouchable}>{names}</View>
+        </View>
         <View style={[styles.placed, layout.rail]}>{rail}</View>
       </Animated.View>
       {panel ? null : mark}
       {hasControls && !panel ? (
         <>
-          <View style={[styles.placed, { left: room.left, width: room.width, top: bar.top - SCRUBBER_ABOVE }]}>
+          <View style={[styles.placed, { left: room.left, width: room.width, top: layout.scrubberTop }]}>
             <PageScrubber
               playhead={playhead}
               total={timeline.total}
               elapsed={view.elapsed}
               loop={view.loop}
-              isBig={isPaused || isStudying}
+              look={lineLook()}
+              hasTimes={isResting && touch === null}
+              lineAt={layout.line - layout.scrubberTop}
               disabled={!isActive}
               onGrab={grab}
               onSeek={deck.seek}
@@ -219,22 +316,33 @@ export function FeedPage({
               accessibilityLabel={t('compare.position')}
             />
           </View>
-          <View style={[styles.placed, { left: bar.left, width: bar.width, top: bar.top + bar.controlsTop }]}>
-            <PageBar
-              isPaused={isPaused}
-              rate={view.rate}
-              looping={view.loop !== null}
-              elapsed={view.elapsed}
-              total={timeline.total}
-              disabled={!ready || !isActive}
-              sound={sound}
-              onToggle={deck.toggle}
-              onNudge={nudge}
-              onLoop={deck.toggleLoop}
-              onRate={setRate}
-            />
-          </View>
+          <StudyControls
+            place={layout.controls}
+            hasTools={row.hasTools}
+            hasSpeeds={row.hasSpeeds}
+            hasPlay={isScreenReaderOn}
+            isPaused={isPaused}
+            rate={view.rate}
+            looping={view.loop !== null}
+            isAway={isBare}
+            disabled={!ready || !isActive}
+            onToggle={deck.toggle}
+            onNudge={onNudge}
+            onLoop={onLoop}
+            onRate={onRate}
+            onOpen={open}
+          />
+          {touch === 'hold' ? (
+            <View style={[styles.holding, { top: layout.top + HOLD_BELOW }]}>
+              <VideoPill words={t('player.holding', { speed: speedWithSign(view.rate) })} testID="hold-pill" />
+            </View>
+          ) : null}
         </>
+      ) : null}
+      {under && !panel ? (
+        <View style={[styles.placed, layout.under]} testID="page-under">
+          {under.node}
+        </View>
       ) : null}
       {panel}
     </View>
@@ -247,5 +355,7 @@ const styles = StyleSheet.create({
   untouchable: { pointerEvents: 'none' },
   betweenTouchable: { pointerEvents: 'box-none' },
   placed: { position: 'absolute', pointerEvents: 'box-none' },
+  names: { alignItems: 'stretch', gap: spacing[2] },
+  holding: { position: 'absolute', left: 0, right: 0, alignItems: 'center', pointerEvents: 'none' },
   fade: { position: 'absolute', pointerEvents: 'none' },
 });

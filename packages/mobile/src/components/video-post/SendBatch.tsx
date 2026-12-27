@@ -156,6 +156,11 @@ export function SendBatch({ archive, clips, onClose }: Props) {
               ]);
               setSkipped((before) => new Map([...before].filter(([id]) => id !== attempt.id)));
             },
+            takeBack: () => {
+              if (current() && !flight.current) {
+                setApproved((before) => before.filter((item) => item.attempt.id !== attempt.id));
+              }
+            },
           };
       openPostVideo(draft);
     },

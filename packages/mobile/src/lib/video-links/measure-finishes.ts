@@ -1,0 +1,240 @@
+import * as Battery from 'expo-battery';
+import { attemptStorage } from '../../../modules/attempt-storage/src';
+import { videoIntake } from '../../../modules/video-intake/src';
+import {
+  isSameVersion,
+  videoLibrary,
+  type LinkedVideo,
+  type VideoLibrary,
+  type VideoLink,
+} from '../../../modules/video-intake/src/library';
+import { withEndingReservation } from '../attempts/read-ending';
+import { openingTrim, reviewEnding } from '../attempts/review-groups';
+import type { FinishGroup, FinishMeasurement, FinishSample } from './finish-summary';
+
+const holder = 'finish-timings';
+const limit = 50;
+
+export function canMeasureFinishes() {
+  return !!(
+    videoLibrary &&
+    videoIntake &&
+    attemptStorage?.reserveEnding &&
+    attemptStorage.cancelEnding &&
+    attemptStorage.reviewOpenEnding
+  );
+}
+
+// iOS only. Pick a new set in memory rather than reusing the linked-video tester's saved list.
+export type FinishBatch = {
+  requested: number;
+  videos: Pick<LinkedVideo, 'link' | 'version'>[];
+};
+
+export async function pickFinishBatch(signal: AbortSignal): Promise<FinishBatch | 'access' | null> {
+  if (!videoLibrary || !videoIntake || signal.aborted) {
+    return null;
+  }
+  let access = await videoLibrary.access();
+  if (access === 'unasked' && !signal.aborted) {
+    // Never turn a permission grant into a selection. Only the subsequent picker defines this batch.
+    access = (await videoLibrary.ask({ readChosen: false })).access;
+  }
+  if (access !== 'all' && access !== 'limited') {
+    return 'access';
+  }
+  if (signal.aborted) {
+    return null;
+  }
+  const pick = await videoIntake.pick({ owner: holder, limit });
+  if (!pick) {
+    return null;
+  }
+  try {
+    const requested = pick.items.length;
+    if (signal.aborted || !requested || requested > limit) {
+      return null;
+    }
+    const linked = await videoLibrary.link(pick.job, holder);
+    const videos: FinishBatch['videos'] = [];
+    const taken = new Set<VideoLink>();
+    // Keep the order of the picker even when Photos could not link every item.
+    for (const item of pick.items) {
+      const entry = linked.find(({ index }) => index === item.index);
+      if (!entry || !('video' in entry)) {
+        continue;
+      }
+      const { link, version } = entry.video;
+      if (
+        taken.has(link) ||
+        !Number.isSafeInteger(version.durationMs) ||
+        version.durationMs <= 0 ||
+        (version.edited && version.editedAtMs === null)
+      ) {
+        continue;
+      }
+      taken.add(link);
+      videos.push({ link, version });
+    }
+    return signal.aborted ? null : { requested, videos };
+  } finally {
+    // iOS keeps no persistent holder. This only releases the picker's own job.
+    await videoIntake.release(pick.job);
+  }
+}
+
+type Reading = FinishSample | 'skip' | 'stopped' | 'interrupted' | 'cooling';
+
+async function currentVersion(library: VideoLibrary, { link, version }: FinishBatch['videos'][number]) {
+  const [found] = await library.look([link]).catch(() => []);
+  return (
+    found?.state === 'here' &&
+    found.video.link === link &&
+    isSameVersion(version, found.video.version) &&
+    version.editedAtMs === found.video.version.editedAtMs
+  );
+}
+
+async function timeVideo(
+  library: VideoLibrary,
+  video: FinishBatch['videos'][number],
+  signal: AbortSignal,
+): Promise<Reading> {
+  const { link, version } = video;
+  if (!(await currentVersion(library, video))) {
+    return 'skip';
+  }
+  if (signal.aborted) {
+    return 'stopped';
+  }
+  if (attemptStorage?.endingNeedsCooling?.()) {
+    return 'cooling';
+  }
+  const start = performance.now();
+  const opening = library.open(link, { network: false });
+  let released = false;
+  const release = () => {
+    if (!released) {
+      released = true;
+      opening.release();
+    }
+  };
+  signal.addEventListener('abort', release, { once: true });
+  try {
+    const movie = await opening.opened.catch(() => null);
+    if (!movie) {
+      return signal.aborted ? 'stopped' : 'skip';
+    }
+    const openMs = performance.now() - start;
+    // While Vision is reading this asset the native scanner owns cancellation.
+    signal.removeEventListener('abort', release);
+    if (signal.aborted) {
+      return 'stopped';
+    }
+    if (
+      !Number.isSafeInteger(movie.durationMs) ||
+      movie.durationMs <= 0 ||
+      Math.abs(movie.durationMs - version.durationMs) > 1
+    ) {
+      return 'skip';
+    }
+    const scanStart = performance.now();
+    const raw = await withEndingReservation(signal, (token) => attemptStorage!.reviewOpenEnding!(token, movie.uri));
+    const scanMs = performance.now() - scanStart;
+    if (signal.aborted) {
+      return 'stopped';
+    }
+    // The optional trim pass may quietly stop when the phone gets too hot.
+    if (raw?.cooling || attemptStorage?.endingNeedsCooling?.()) {
+      return 'cooling';
+    }
+    if (!raw || raw.unavailable) {
+      return 'interrupted';
+    }
+    release();
+    if (!(await currentVersion(library, video))) {
+      return 'skip';
+    }
+    const { durationMs } = version;
+    const hint = reviewEnding(raw, durationMs);
+    return {
+      durationMs,
+      scanMs,
+      openMs,
+      priority: hint?.priority ?? 'manual',
+      loop: !!hint?.loop,
+      crowded: raw.reviewOnlyCrowded === 1 || raw.reviewOnlyStartMs !== undefined || raw.reviewOnlyInterrupted === 1,
+      trim: !!(hint?.trim ?? openingTrim(raw, durationMs)),
+    };
+  } finally {
+    signal.removeEventListener('abort', release);
+    release();
+  }
+}
+
+/** Omit the estimate if the charger was connected, state was unknown or battery monitoring failed. */
+async function unpluggedLevel() {
+  try {
+    const { batteryLevel, batteryState } = await Battery.getPowerStateAsync();
+    if (batteryState === Battery.BatteryState.UNPLUGGED && batteryLevel >= 0 && batteryLevel <= 1) {
+      return batteryLevel;
+    }
+  } catch {
+    // No battery reading on some devices.
+  }
+  return undefined;
+}
+
+export async function measureFinishes(
+  batch: FinishBatch,
+  group: FinishGroup,
+  signal: AbortSignal,
+  onProgress: (processed: number) => void,
+): Promise<FinishMeasurement> {
+  const samples: FinishSample[] = [];
+  const { requested, videos } = batch;
+  let skipped = requested - videos.length;
+  let status: FinishMeasurement['status'] = 'complete';
+  let stayedUnplugged = true;
+  let listener: { remove(): void } | undefined;
+  try {
+    listener = Battery.addBatteryStateListener(({ batteryState }) => {
+      if (batteryState !== Battery.BatteryState.UNPLUGGED) {
+        stayedUnplugged = false;
+      }
+    });
+  } catch {
+    stayedUnplugged = false;
+  }
+  try {
+    const before = await unpluggedLevel();
+    const start = performance.now();
+    for (const video of videos) {
+      if (signal.aborted || !videoLibrary) {
+        status = signal.aborted ? 'stopped' : 'interrupted';
+        break;
+      }
+      const reading = await timeVideo(videoLibrary, video, signal).catch(() => 'interrupted' as const);
+      if (signal.aborted) {
+        status = 'stopped';
+        break;
+      }
+      if (reading === 'skip') {
+        skipped++;
+      } else if (typeof reading === 'string') {
+        status = reading;
+        break;
+      } else {
+        samples.push(reading);
+      }
+      onProgress(samples.length + skipped);
+    }
+    const elapsedMs = performance.now() - start;
+    const after = await unpluggedLevel();
+    const batteryDrop =
+      stayedUnplugged && before !== undefined && after !== undefined ? Math.round((before - after) * 100) : undefined;
+    return { group, requested, skipped, samples, elapsedMs, status: signal.aborted ? 'stopped' : status, batteryDrop };
+  } finally {
+    listener?.remove();
+  }
+}

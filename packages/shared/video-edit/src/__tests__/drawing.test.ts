@@ -21,6 +21,7 @@ import {
 const PORTRAIT = 9 / 16;
 const PHOTO = 3 / 4;
 const LANDSCAPE = 16 / 9;
+const CENTRED = { fit: 'fill', focusX: 0.5, focusY: 0.5 } as const;
 const FRAME = { width: 1080, height: 1920 };
 /** Seconds 5 to 15 of a clip of 19. */
 const TRIMMED: VideoEdit = { ...defaultEdit(19_000), trim: { startMs: 5_000, endMs: 15_000 } };
@@ -84,13 +85,15 @@ describe('how the clip sits in the frame', () => {
     Object.entries(rect).forEach(([edge, at]) => expect(placed[edge as keyof typeof rect]).toBeCloseTo(at, 2));
   });
 
-  it('only counts as a change when the frame looks different', () => {
+  it('only counts as a change when one of the two copies looks different', () => {
     const fit = { fit: 'fit', focusX: 0.5, focusY: 0.5 } as const;
     const changed = withLayout(TRIMMED, PORTRAIT, fit);
     expect(changed.layout).toBe(fit);
     // That is how a sideways clip starts anyway, and without anything hidden there is nothing to point at.
     expect(withLayout(TRIMMED, LANDSCAPE, fit)).toBe(TRIMMED);
-    expect(withLayout(changed, PORTRAIT, { ...fit, focusX: 0.9 })).toBe(changed);
+    expect(withLayout(changed, PORTRAIT, { ...fit })).toBe(changed);
+    // Instagram still gets all of it. Boardsesh shows another part.
+    expect(withLayout(changed, PORTRAIT, { ...fit, zoom: 1.5 }).layout?.zoom).toBe(1.5);
     // Changed and changed back is not an edit, so nobody is asked about losing it.
     expect(withLayout(changed, PORTRAIT, { ...fit, fit: 'fill' })).toEqual(TRIMMED);
     expect('layout' in withLayout(changed, PORTRAIT, { ...fit, fit: 'fill' })).toBe(false);
@@ -194,31 +197,27 @@ describe('what goes on top at Instagram', () => {
     ['a board and another', withStickers({ kind: 'board' }, { kind: 'flash' }), 'drawn'],
     ['a layer nobody can read', { ...TRIMMED, layers: [{ id: 'a', kind: 'blur', version: 1, content: {} }] }, 'drawn'],
     ['another layout', { ...TRIMMED, layout: { fit: 'fit', focusX: 0.5, focusY: 0.5 } }, 'drawn'],
-    ['the layout it had anyway', { ...TRIMMED, layout: { fit: 'fill', focusX: 0.5, focusY: 0.5 } }, 'nothing'],
-  ] as const)('%s', (_what, edit, onTop) => expect(onTopOf(edit, PORTRAIT, true)).toBe(onTop));
+    ['a crop, which Boardsesh gets too', { ...TRIMMED, layout: { ...CENTRED, focusX: 0.2, zoom: 1.5 } }, 'nothing'],
+    ['the layout it had anyway', { ...TRIMMED, layout: CENTRED }, 'nothing'],
+  ] as const)('%s', (_what, edit, onTop) => expect(onTopOf(edit, true)).toBe(onTop));
 
   it.each(['board', 'nameGrade'] as const)('is drawn where Instagram gets no sticker of its own: %s', (kind) =>
-    expect(onTopOf(withStickers({ kind }), PORTRAIT, false)).toBe('drawn'),
+    expect(onTopOf(withStickers({ kind }), false)).toBe('drawn'),
   );
 
-  it('is nothing at all there when there is no sticker', () =>
-    expect(onTopOf(TRIMMED, PORTRAIT, false)).toBe('nothing'));
+  it('is nothing at all there when there is no sticker', () => expect(onTopOf(TRIMMED, false)).toBe('nothing'));
 
-  // An untouched 3:4 clip goes along as it is, so it has to show whole until the climber fills the frame with it.
-  it('is a picked Fill on a clip of another shape, also after going back and forth', () => {
-    const fill = { fit: 'fill', focusX: 0.5, focusY: 0.5 } as const;
+  // Boardsesh always gets a 3:4 clip cropped, so only a picked Fit makes the one for Instagram another video.
+  it('is a picked Fit on a clip of another shape, also after going back and forth', () => {
     const plain = withStickers({ kind: 'board' });
-    const filled = withLayout(plain, PHOTO, fill);
-    const back = withLayout(filled, PHOTO, { ...fill, fit: 'fit' });
-    const again = withLayout(back, PHOTO, fill);
-    expect([plain, filled, back, again].map((edit) => [layoutOf(edit, PHOTO).fit, onTopOf(edit, PHOTO, true)])).toEqual(
-      [
-        ['fit', 'board'],
-        ['fill', 'drawn'],
-        ['fit', 'board'],
-        ['fill', 'drawn'],
-      ],
-    );
+    const filled = withLayout(plain, PHOTO, CENTRED);
+    const back = withLayout(filled, PHOTO, { ...CENTRED, fit: 'fit' });
+    const again = withLayout(back, PHOTO, CENTRED);
+    expect([filled, back, again].map((edit) => [layoutOf(edit, PHOTO).fit, onTopOf(edit, true)])).toEqual([
+      ['fill', 'board'],
+      ['fit', 'drawn'],
+      ['fill', 'board'],
+    ]);
   });
 });
 

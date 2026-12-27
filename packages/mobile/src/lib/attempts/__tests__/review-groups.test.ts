@@ -47,6 +47,17 @@ const pile = (clips: ReviewClip[], matches = new Map<string, ReviewMatch>()) =>
   );
 
 describe('what one save takes', () => {
+  it('asks about each climber after splitting, including the original, and keeps manual answers', () => {
+    const clips = ['source', 'first', 'second'].map((id) =>
+      film(id, 0, { needsConfirmation: true, outcome: id === 'second' ? 'try' : null }),
+    );
+    const matches = new Map(clips.map(({ id }) => [id, match(noon)]));
+    const outcomes = new Map(clips.map(({ id }) => [id, says('send')]));
+    const readings = readClips(clips, matches, outcomes);
+    expect(readings.map(({ outcome }) => outcome)).toEqual([null, null, 'try']);
+    expect([...acceptedReadings(readings).keys()]).toEqual(['second']);
+  });
+
   it('holds a logbook send for a tap when the scan cannot support it, including an absent replay', () => {
     const clips = ['high', 'low', 'missing-release', 'waiting', 'try', 'conflict', 'no-log'].map((id) => film(id, 0));
     const matches = new Map(clips.map(({ id }) => [id, match(noon)]));

@@ -107,6 +107,7 @@ describe('the stories of posting a video', () => {
     ['spray', 'Anyone who can see this wall can watch this.'],
     ['stickers', 'only go on your Instagram copy'],
     ['smaller', 'Making a smaller copy to send, 43%. Keep Boardsesh open.'],
+    ['cropping', 'Cropping your video, 43%. Keep Boardsesh open.'],
     ['uploading', '62%'],
     ['wifi', 'Post now'],
     ['live', 'Open Instagram again'],
@@ -141,5 +142,5 @@ describe('the stories of posting a video', () => {
     expect(screen.queryByText(/This post skips/)).toBeNull();
   });
 
-  it('covers every story in the file', () => expect(registry).toHaveLength(30));
+  it('covers every story in the file', () => expect(registry).toHaveLength(32));
 });

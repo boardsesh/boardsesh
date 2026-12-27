@@ -2,10 +2,21 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Climb } from '@boardsesh/shared-schema';
-import { closed, fileOf, has as hasAttempt, openPlayer, starts, startLibrary } from './attempt-harness';
+import { keys, serverSays, startOver as startLogs } from '../../climb-videos/__tests__/own-library';
+import {
+  archive,
+  closed,
+  fileOf,
+  has as hasAttempt,
+  openOwn,
+  openPlayer,
+  starts,
+  startLibrary,
+} from './attempt-harness';
 import { app } from './fake-app';
+import { finger } from './fake-gestures';
 import { list } from './fake-list';
-import { alive, press, settled } from './watching';
+import { alive, pickSpeed, press, settled } from './watching';
 
 import { row } from '../../../lib/climb-videos/__tests__/fixture';
 import { NO_PAGES, withFeedPage } from '../../../lib/climb-videos/feed-pages';
@@ -13,6 +24,9 @@ import { goneVideos } from '../../../lib/climb-videos/gone-videos';
 import { shownRow } from '../../../lib/climb-videos/shown-video';
 import type { ClimbVideoFeed } from '../../../lib/video-post/climb-video-requests';
 import { becomes, newest, players, reports } from '../../video-compare/__tests__/fake-video';
+import { climbVideos } from '../../climb-videos/climb-video-list';
+import { logbookVideos } from '../../climb-videos/logbook-video-list';
+import type { LogbookGroupUnit } from '../../you/logbook-list-rows';
 import { openAgain, openVideo, type VideoToWatch } from '../open-video';
 import { watchAgain, type PlayerVisit } from '../player-visit';
 import { VideoScreen } from '../VideoScreen';
@@ -48,12 +62,13 @@ const runs = (id: string, seconds: number) => {
   reports(stream(id), ...Array.from({ length: seconds * 20 + 1 }, (_, step) => currentTime + step * 0.05));
 };
 /** As a tap on the climb and closing its drawer do. */
-async function goesAndComesBack({ isClimbGone = false } = {}) {
+async function goesAndComesBack({ isClimbGone = false, meanwhile = () => {} } = {}) {
   const again = watchAgain(app.visit as PlayerVisit, { isClimbGone });
   if (!again) {
     throw new Error('Nothing to come back to');
   }
   cleanup();
+  meanwhile();
   await settled();
   expect(alive()).toEqual([]);
   app.pushed = [];
@@ -71,6 +86,7 @@ const inFront = () =>
 
 beforeEach(() => {
   startLibrary();
+  startLogs();
   goneVideos.clear();
   app.links = async (id) => ({ hlsUrl: `https://videos/${id}.m3u8`, mp4Url: '', posterUrl: '', expiresAt: '' });
 });
@@ -82,13 +98,13 @@ describe('back from the climb of a video', () => {
     await list.dragsTo(2);
     await plays('video-3');
     press('Turn sound on');
-    press('Half speed');
+    pickSpeed('Half speed');
     reports(stream('video-3'), 7);
     await goesAndComesBack();
     expect([inFront(), list.count()]).toEqual([['page 2'], 5]);
     await plays('video-3');
     expect(newest(stream('video-3'))).toMatchObject({ playing: false, currentTime: 7, muted: false });
-    press('Play');
+    act(() => finger.taps());
     expect(newest(stream('video-3'))).toMatchObject({ playing: true, playbackRate: 0.5 });
     // Swiping goes on as before, and the next one plays.
     await list.dragsTo(3);
@@ -131,13 +147,13 @@ describe('back from the climb of a video', () => {
     expect(app.watched).toHaveLength(1);
   });
 
-  it('counts one more once they press Play', async () => {
+  it('counts one more once they play it', async () => {
     await open({ video: videos[0], climb, board });
     await plays('video-1');
     runs('video-1', 5);
     await goesAndComesBack();
     await plays('video-1');
-    press('Play');
+    act(() => finger.taps());
     runs('video-1', 5);
     cleanup();
     expect(app.watched).toHaveLength(2);
@@ -156,6 +172,41 @@ describe('back from the climb of a video', () => {
     await open({ video: videos[0], climb, board });
     cleanup();
     expect(watchAgain(app.visit as PlayerVisit, { isClimbGone: false })).toBeNull();
+  });
+});
+
+describe('the slow speed they picked', () => {
+  it('is still what a hold plays at, on any video', async () => {
+    await open({ video: videos[0], list: { videos, from }, climb, board });
+    await plays('video-1');
+    pickSpeed('Quarter speed');
+    await goesAndComesBack();
+    await list.dragsTo(1);
+    await plays('video-2');
+    act(() => finger.holds());
+    expect(newest(stream('video-2')).playbackRate).toBe(0.25);
+  });
+});
+
+describe('back in the videos of a climber', () => {
+  it('has every page it had by then, also while the server is asked again, and goes on from there', async () => {
+    const rows = (count: number) => Array.from({ length: count }, (_, index) => row({ id: `video-${index + 1}` }));
+    const asked = () => app.done.filter((what) => what.startsWith('more of kim')).length;
+    app.climberList = { ...app.climberList, rows: rows(10), hasMore: true };
+    // The shelf that they tapped had five of them.
+    const shelf = { videos: rows(5).map(shownRow), from: { kind: 'climber', userId: 'kim' } as const };
+    await open({ video: shelf.videos[0], list: shelf });
+    await list.dragsTo(6);
+    expect([list.count(), asked()]).toEqual([11, 0]);
+    app.climberList = { ...app.climberList, rows: [], isKnown: false, hasMore: false };
+    await goesAndComesBack();
+    expect([inFront(), list.count()]).toEqual([['page 6'], 11]);
+    // The answer is there, and they went and came back once more.
+    app.climberList = { ...app.climberList, rows: rows(10), isKnown: true, hasMore: true };
+    await goesAndComesBack();
+    expect([inFront(), list.count(), asked()]).toEqual([['page 6'], 11, 0]);
+    await list.dragsTo(8);
+    expect(asked()).toBe(1);
   });
 });
 
@@ -180,6 +231,67 @@ describe('back in the feed', () => {
     expect(screen.getAllByText('You tried this').length).toBeGreaterThan(0);
     await list.dragsTo(8);
     expect([app.feedAsked, list.count()]).toEqual([['after video-5', 'after video-10'], 16]);
+  });
+});
+
+describe('back in their own logbook', () => {
+  const entry = (uuid: string) => ({ uuid }) as unknown as LogbookGroupUnit;
+  const logs = (first: number, count: number) =>
+    Array.from({ length: count }, (_, index) => {
+      serverSays(`log-${first + index}`, `video-${first + index}`);
+      return entry(`log-${first + index}`);
+    });
+
+  it('has the logs that came in, stays on the same video, and goes on with the next page of the logbook', async () => {
+    let rows = logs(1, 3);
+    const loadMore = vi.fn(async () => {
+      rows = [...rows, ...logs(rows.length + 1, 3)];
+      return { rows, hasMore: true };
+    });
+    const [video] = videos;
+    const own = logbookVideos({
+      owner: null,
+      rows,
+      hasMore: true,
+      loadMore,
+      pictures: 'all',
+      tapped: rows[0],
+      videos: { posted: [video], saved: [], hasUncounted: false } as never,
+      seeAttempts: () => null,
+    });
+    await openOwn(own);
+    await list.dragsTo(1);
+    await settled();
+    expect([loadMore.mock.calls.length, keys(own).length]).toEqual([1, 6]);
+    await list.dragsTo(3);
+    await plays('video-4');
+    reports(stream('video-4'), 6);
+    await goesAndComesBack();
+    expect([inFront(), list.count(), loadMore.mock.calls.length]).toEqual([['page 3'], 7, 1]);
+    await plays('video-4');
+    expect(newest(stream('video-4'))).toMatchObject({ playing: false, currentTime: 6 });
+    await list.dragsTo(4);
+    await settled();
+    expect([loadMore.mock.calls.length, list.count()]).toEqual([2, 10]);
+  });
+
+  it('has what came in for one climb while they were away', async () => {
+    let answer = (_attempts: unknown[]) => {};
+    const library = { owner: archive().owner, list: () => new Promise((resolve) => (answer = resolve)) };
+    const own = climbVideos({
+      archive: library as never,
+      climb: { boardName: 'kilter', climbUuid: 'climb-1' },
+      logs: ['log-1'],
+      source: { byLog: new Map(), own: [], isAnswered: true },
+      tapped: 'log-1',
+      videos: { posted: [], saved: [hasAttempt('one')], hasUncounted: false } as never,
+      seeAttempts: () => null,
+    });
+    await openOwn(own);
+    expect(list.count()).toBe(2);
+    const late = hasAttempt('two');
+    await goesAndComesBack({ meanwhile: () => answer([late]) });
+    expect([inFront(), list.count()]).toEqual([['page 0'], 3]);
   });
 });
 

@@ -2,7 +2,6 @@ import { boardSupportsMirroring } from '@boardsesh/board-config';
 import { BOARD_HISTORY_WINDOW_MS, boardHistoryExpiresAt, isSupportedBoardClimb } from '@boardsesh/board-presence-react';
 import { resolveBoardPresenceAngle } from '@boardsesh/board-presence-react/presentation';
 import type { BoardPresenceClimb, UserBoard } from '@boardsesh/shared-schema';
-import type { Archive } from './archive';
 import type { WallDisplay } from './match-clips';
 import { readProject, validTimestamp } from './types';
 
@@ -111,13 +110,14 @@ class WallSnapshot {
   }
 }
 
-const snapshots = new WeakMap<Archive, WallSnapshot>();
-export function wallSnapshot(archive: Archive) {
-  const previous = snapshots.get(archive);
+const snapshots = new WeakMap<object, WallSnapshot>();
+/** One per login: the archive, or whatever stands in for it on a phone that has none. */
+export function wallSnapshot(login: object) {
+  const previous = snapshots.get(login);
   if (previous) {
     return previous;
   }
   const snapshot = new WallSnapshot();
-  snapshots.set(archive, snapshot);
+  snapshots.set(login, snapshot);
   return snapshot;
 }

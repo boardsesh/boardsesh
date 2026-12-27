@@ -80,16 +80,6 @@ describe('the ⋯ on their own video', () => {
     expect(buttons()).not.toContain('Edit');
     expect(buttons()).not.toContain('All my attempts');
   });
-
-  it('leads to My attempts on a log with an attempt that is on no page', async () => {
-    const seen = vi.fn();
-    await open(live(), { attemptsOfLog: { videos: ['video-1'], open: seen } });
-    await press('All my attempts');
-    expect(seen).toHaveBeenCalledOnce();
-    cleanup();
-    await open(live(), { attemptsOfLog: { videos: ['another'], open: seen } });
-    expect(buttons()).not.toContain('All my attempts');
-  });
 });
 
 describe('their own video, before it is live', () => {
@@ -191,7 +181,7 @@ describe('their own video, before it is live', () => {
     expect(text()).toContain('This video was taken down.');
     expect(app.linksAsked).toBe(1);
     // Not to share: somebody in it may not want it seen.
-    expect(buttons().slice(0, 4)).toEqual(['Close', 'Save video', 'Delete', 'See why']);
+    expect(buttons().slice(0, 5)).toEqual(['Close', 'Turn sound on', 'Save video', 'Delete', 'See why']);
     // Read with the screen, not once more by the stage.
     expect(native.said).toEqual([]);
     await press('See why');

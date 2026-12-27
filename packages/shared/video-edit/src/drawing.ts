@@ -11,7 +11,7 @@ export const DESIGN_FRAME: Size = { width: 540, height: 960 };
 /** How long a sticker shows at the start or at the end. */
 export const SHOWN_MS = 3_000;
 
-/** All of the clip. This is also how Boardsesh shows it, whatever the climber picks for Instagram. */
+/** All of the clip. */
 export const ALL_OF_IT: VideoLayout = { fit: 'fit', focusX: 0.5, focusY: 0.5 };
 /** Cutting off less than this share of a clip is nothing anyone sees, and thin black bars are. */
 const NEARLY = 0.02;
@@ -20,7 +20,8 @@ export const MOST_ZOOM = 2;
 /** This many of the clip's own pixels stay across the frame. Fewer look soft on a phone. */
 const LEAST_PIXELS_ACROSS = 540;
 
-const isLikeFrame = (aspect: number) => Math.abs((aspect * DRAWN_FRAME.height) / DRAWN_FRAME.width - 1) < NEARLY;
+/** Whether a clip of this width over height fills the frame by itself. */
+export const isLikeFrame = (aspect: number) => Math.abs((aspect * DRAWN_FRAME.height) / DRAWN_FRAME.width - 1) < NEARLY;
 
 /**
  * Whether a video fills a phone held upright, which one on a climb has to. The size is the one it is watched
@@ -56,11 +57,7 @@ export function zoomFor(frame: Size, clip: Size, wanted: number): number {
  *
  * `test-cases/placement.json` beside this file holds this sum and the exporter's on both phones to the same numbers.
  */
-export function placeVideo(
-  frame: Size,
-  aspect: number,
-  { fit, focusX, focusY, zoom = 1 }: VideoLayout & { zoom?: number },
-) {
+export function placeVideo(frame: Size, aspect: number, { fit, focusX, focusY, zoom = 1 }: VideoLayout) {
   'worklet';
   const across = frame.width;
   const down = frame.height * aspect;
@@ -146,24 +143,27 @@ export function drawingOf(
   };
 }
 
-const isSameLayout = (one: VideoLayout, other: VideoLayout) =>
-  one.fit === other.fit && (one.fit === 'fit' || (one.focusX === other.focusX && one.focusY === other.focusY));
+const isSameCrop = (one: VideoLayout, other: VideoLayout) =>
+  one.focusX === other.focusX && one.focusY === other.focusY && (one.zoom ?? 1) === (other.zoom ?? 1);
 
 /**
  * Puts the clip another way in the frame. The same edit comes back when that is how it was, and one that
- * is back at how the clip started has no layout of its own any more.
+ * is back at how the clip started has no layout of its own any more. A clip of another shape than the frame
+ * keeps it: without one nobody could tell a picked Fit from a clip that was never cropped.
  */
 export function withLayout(edit: VideoEdit, aspect: number, layout: VideoLayout): VideoEdit {
-  if (isSameLayout(layoutOf(edit, aspect), layout)) {
+  const isLike = (other: VideoLayout) => layout.fit === other.fit && isSameCrop(layout, other);
+  if (isLike(layoutOf(edit, aspect))) {
     return edit;
   }
   const { layout: _before, ...rest } = edit;
-  return isSameLayout(layout, defaultLayout(aspect)) ? rest : { ...rest, layout };
+  return isLikeFrame(aspect) && isLike(defaultLayout(aspect)) ? rest : { ...rest, layout };
 }
 
 /**
  * What Instagram gets on top of the video. A board, or a name and grade, that nobody touched goes along
- * as Instagram's own sticker, which can still be moved there. Anything more is `drawn` into the video.
+ * as Instagram's own sticker, which can still be moved there. Anything more is `drawn` into the video, and so
+ * is a picked Fit. A crop isn't: that is in the file that Boardsesh gets too, and Instagram gets a copy of it.
  */
 export type OnTop = 'nothing' | 'board' | 'nameGrade' | 'drawn';
 
@@ -171,8 +171,8 @@ export type OnTop = 'nothing' | 'board' | 'nameGrade' | 'drawn';
  * `canHaveOwn` is false for a climb that Instagram gets no sticker of its own for, such as one on a spray
  * wall. Every sticker is drawn then: handed over, it would be missing there.
  */
-export function onTopOf(edit: Pick<VideoEdit, 'layers' | 'layout'>, aspect: number, canHaveOwn: boolean): OnTop {
-  if (!isSameLayout(layoutOf(edit, aspect), defaultLayout(aspect))) {
+export function onTopOf(edit: Pick<VideoEdit, 'layers' | 'layout'>, canHaveOwn: boolean): OnTop {
+  if (edit.layout?.fit === 'fit') {
     return 'drawn';
   }
   if (edit.layers.length === 0) {
@@ -185,7 +185,10 @@ export function onTopOf(edit: Pick<VideoEdit, 'layers' | 'layout'>, aspect: numb
   return canHaveOwn && isUntouched(only) ? only.kind : 'drawn';
 }
 
-/** The edit without anything that is only for Instagram. This is what Boardsesh gets. */
+/**
+ * The edit without anything that is only for Instagram. This is what Boardsesh gets. The crop isn't in it either:
+ * the phone makes it before the file goes up (`postFrame`), and nobody crops that file again.
+ */
 export const cleanEdit = ({ version, trim, muted, coverAtMs }: VideoEdit): VideoEdit => ({
   version,
   trim,

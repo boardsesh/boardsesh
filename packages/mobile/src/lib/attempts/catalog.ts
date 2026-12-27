@@ -159,6 +159,9 @@ export class Catalog {
       project TEXT,
       state TEXT NOT NULL CHECK(state IN ('importing','ready','missing','removing'))
     );
+    CREATE TABLE IF NOT EXISTS review_turns (id TEXT PRIMARY KEY NOT NULL);
+    CREATE TRIGGER IF NOT EXISTS forget_review_turn AFTER DELETE ON review
+      BEGIN DELETE FROM review_turns WHERE id=OLD.id; END;
     CREATE TRIGGER IF NOT EXISTS protect_review_movie BEFORE INSERT ON clips
       WHEN EXISTS(SELECT 1 FROM review WHERE id=lower(NEW.id))
       BEGIN SELECT RAISE(ABORT, 'Recording still in review'); END;

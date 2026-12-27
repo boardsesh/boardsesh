@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { coverTime } from '@boardsesh/video-edit';
+import { coverTime, cropOf } from '@boardsesh/video-edit';
 import { StyleSheet, View } from 'react-native';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
@@ -61,8 +61,16 @@ function SendCardView({
   const { t } = useTranslation('video');
   const audiences = useShortAudience();
   const isNewLog = chosen?.log.uuid === null;
-  const problem = skipped === 'changed' ? t('post.changed') : t('sendBatch.skipped');
-  const whySkipped = typeof skipped === 'object' ? skipped.words : problem;
+  const whySkipped = () => {
+    if (typeof skipped === 'object') {
+      return skipped.words;
+    }
+    return {
+      changed: t('post.changed'),
+      'not-cropped': t('post.notCropped'),
+      other: t('sendBatch.skipped'),
+    }[skipped ?? 'other'];
+  };
   const edit = receipt?.edit ?? chosen?.edit;
   const source = receipt?.attempt ?? item;
   const showCover = !receipt || isSameFile(source, item);
@@ -78,6 +86,7 @@ function SendCardView({
           <AttemptStill
             archive={archive}
             attempt={edit ? { ...item, coverMs: coverTime(edit) } : item}
+            focus={edit && cropOf(edit, source.width / source.height)}
             style={styles.poster}
           />
         ) : null}
@@ -105,7 +114,7 @@ function SendCardView({
           ) : null}
           {skipped && !needsReview ? (
             <Text variant="footnote" color={colors.error}>
-              {whySkipped}
+              {whySkipped()}
             </Text>
           ) : null}
         </View>

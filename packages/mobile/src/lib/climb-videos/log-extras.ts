@@ -15,6 +15,9 @@ type Social = Pick<LogExtras, 'likeCount' | 'viewerLiked' | 'commentCount'>;
 export function createLogExtras() {
   const known = new Map<string, { extras: LogExtras; changedAt: number }>();
   const listeners = new Map<string, Set<() => void>>();
+  /** The logs there was an answer about, also when that was nothing. */
+  const heard = new Set<string>();
+  const answerListeners = new Set<() => void>();
   /** Counts the changes made here, to tell an answer that was asked for before one of them. */
   let clock = 0;
   const tell = (tickUuid: string) => {
@@ -25,6 +28,13 @@ export function createLogExtras() {
   return {
     /** The same object until something in it changes. Undefined for a log nobody asked about, or that can't be read. */
     get: (tickUuid: string): LogExtras | undefined => known.get(tickUuid)?.extras,
+    /** Whether the server had its say on this log. */
+    wasHeard: (tickUuid: string): boolean => heard.has(tickUuid),
+    /** Whenever an answer came in, also one that changes nothing. */
+    onAnswer: (listener: () => void) => {
+      answerListeners.add(listener);
+      return () => void answerListeners.delete(listener);
+    },
     subscribe(tickUuids: readonly string[], listener: () => void) {
       for (const tickUuid of tickUuids) {
         listeners.set(tickUuid, (listeners.get(tickUuid) ?? new Set()).add(listener));
@@ -45,6 +55,7 @@ export function createLogExtras() {
     hear(asked: readonly string[], answers: readonly LogExtras[], askedAt: number) {
       const byLog = new Map(answers.map((answer) => [answer.tickUuid, answer]));
       for (const tickUuid of asked) {
+        heard.add(tickUuid);
         const before = known.get(tickUuid);
         const answer = byLog.get(tickUuid);
         if (!answer) {
@@ -60,6 +71,7 @@ export function createLogExtras() {
           tell(tickUuid);
         }
       }
+      answerListeners.forEach((listener) => listener());
     },
     /** What this phone just did or heard. It wins over an answer that was already on its way. */
     patch(tickUuid: string, change: Partial<Social>) {
@@ -74,6 +86,7 @@ export function createLogExtras() {
     clear() {
       const tickUuids = [...known.keys()];
       known.clear();
+      heard.clear();
       tickUuids.forEach(tell);
     },
   };

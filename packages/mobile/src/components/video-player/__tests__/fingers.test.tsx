@@ -2,7 +2,7 @@
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { finger } from './fake-gestures';
-import { AWAY, player, plays, press, SHOWN, startOver, STREAM, watch, words } from './watching';
+import { AWAY, pickSpeed, player, plays, press, SHOWN, startOver, STREAM, watch, words } from './watching';
 import { reports } from '../../video-compare/__tests__/fake-video';
 import { styleOf } from '../../video-post/__tests__/fake-native';
 
@@ -28,8 +28,8 @@ describe('a finger on the footage', () => {
     expect([player().playbackRate, words()]).toEqual([0.5, AWAY]);
     finger.letsGo();
     expect([player().playbackRate, player().playing, words()]).toEqual([1, true, SHOWN]);
-    press('Quarter speed');
-    press('Normal speed');
+    pickSpeed('Quarter speed');
+    pickSpeed('Normal speed');
     finger.holds();
     expect(player().playbackRate).toBe(0.25);
     finger.letsGo();
@@ -50,7 +50,7 @@ describe('a finger on the footage', () => {
     expect([player().playing, player().playbackRate]).toEqual([true, 0.5]);
     finger.letsGo();
     expect(player().playing).toBe(false);
-    press('Play');
+    finger.taps();
     expect([player().playing, player().playbackRate]).toEqual([true, 1]);
   });
 
@@ -80,7 +80,7 @@ describe('a finger on the footage', () => {
     }
     // Nobody let go, so it doesn't play on.
     expect([player().playing, words()]).toEqual([false, AWAY]);
-    press('Play');
+    finger.taps();
     finger.holds();
     expect([player().playbackRate, player().playing]).toEqual([0.5, true]);
     finger.letsGo();
@@ -121,7 +121,7 @@ describe('a finger on the footage', () => {
     }
     expect(player().playing).toBe(ran);
     if (!ran) {
-      press('Play');
+      finger.taps();
     }
     expect(player().playbackRate).toBe(1);
   });

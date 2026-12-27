@@ -11,6 +11,7 @@ type SheetProps = {
   onSignIn: () => void;
   onClose: () => void;
   leaveClimb?: unknown;
+  playOwn?: (log: string, videos: unknown) => void;
 };
 const phone = vi.hoisted(() => ({
   account: 1,
@@ -68,6 +69,7 @@ vi.mock('../../play-drawer/climbers/LogThreadSheet', () => ({
 vi.mock('../../play-drawer/climbers/use-climbers-sheets', () => ({ trackThreadOpened: phone.opened }));
 
 import { logExtras } from '../../../lib/climb-videos/log-extras';
+import type { PlayLogbookRow } from '../../climb-videos/use-play-logbook';
 import { useLogbookSocial } from '../use-logbook-social';
 
 const ascent = {
@@ -83,8 +85,8 @@ const ascent = {
   consensusDifficultyName: '6a/V3',
 } as AscentFeedItem;
 let openSocial: (ascent: AscentFeedItem) => void = () => {};
-function Logbook() {
-  const social = useLogbookSocial('robin');
+function Logbook({ onPlayVideos }: { onPlayVideos?: PlayLogbookRow }) {
+  const social = useLogbookSocial('robin', onPlayVideos);
   openSocial = social.openSocial;
   return social.overlay;
 }
@@ -141,4 +143,15 @@ it('opens nothing for a climb it can not draw', () => {
   render(<Logbook />);
   act(() => openSocial({ ...ascent, layoutId: null }));
   expect([screen.queryByTestId('thread'), phone.opened.mock.calls]).toEqual([null, []]);
+});
+
+it('plays the videos of their own log as its row does, and leaves the log of another climber to the sheet', () => {
+  const onPlayVideos = vi.fn();
+  const { rerender } = render(<Logbook onPlayVideos={onPlayVideos} />);
+  act(() => openSocial(ascent));
+  const videos = { posted: [] };
+  phone.sheet?.playOwn?.('log', videos);
+  expect(onPlayVideos).toHaveBeenCalledExactlyOnceWith(ascent, videos);
+  rerender(<Logbook />);
+  expect(phone.sheet?.playOwn).toBeUndefined();
 });

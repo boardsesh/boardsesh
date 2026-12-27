@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BackHandler, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useFocusEffect, useIsFocused } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
-import { useDebouncedSearchQuery } from '../../hooks/use-debounced-search-query';
 import { useConnectivity } from '../../lib/connectivity/use-connectivity';
 import type { LookedAt } from '../../lib/share-video/look-at-video';
 import { dropSharedVideo } from '../../lib/share-video/receive-video';
@@ -18,16 +17,19 @@ import { useCompareTriesOn } from '../video-compare/use-compare-tries-on';
 import { GettingNote } from '../video-post/GettingNote';
 import { PostPage } from '../video-post/PostPage';
 import { useClimbVideoAccess } from '../video-post/use-climb-video-access';
+import { usePageTop } from '../video-post/use-page-top';
+import { storyColors } from '../story-player/story-palette';
+import { useReviewText } from '../attempts/review-text';
+import type { ClimbPick } from '../which-climb/climb-pick';
+import { WhichClimb } from '../which-climb/WhichClimb';
 import { CantPostView } from './CantPostView';
-import { targetOf, type ClimbItem } from './chosen-target';
-import { ClimbChoiceRow } from './ClimbChoiceRow';
+import { targetOf } from './chosen-target';
 import { HurdleView } from './HurdleView';
 import { SharedVideoCard } from './SharedVideoCard';
 import { shareVideoStep, type Purpose } from './share-video-step';
 import { useChosenClimb } from './use-chosen-climb';
 import { useVideoLook } from './use-video-look';
-import { useWhichClimb } from './use-which-climb';
-import { WhichClimbView } from './WhichClimbView';
+import { useSharedMatch } from './use-shared-match';
 
 export type ShareVideoScreenProps = {
   /** Which video, in the app's memory. */
@@ -96,7 +98,6 @@ function OpenVideo({ shared, stage, onClose, onSignIn }: OpenVideoProps) {
         looked={step.looked}
         bytes={step.bytes}
         purpose={purpose}
-        isOffline={isOffline}
         onLeave={purpose === 'post' ? onClose : () => setPurpose('post')}
       />
     );
@@ -141,15 +142,13 @@ function Getting({ isCopying }: { isCopying: boolean }) {
   );
 }
 
+const Still = ({ of }: { of: LookedAt }) => (
+  <Image source={of.still} style={styles.still} contentFit="cover" accessible={false} />
+);
+
 function VideoCard({ looked }: { looked: LookedAt }) {
-  const { still, video, filmedMs } = looked;
-  return (
-    <SharedVideoCard
-      still={<Image source={still} style={styles.still} contentFit="cover" accessible={false} />}
-      seconds={video.seconds}
-      filmedMs={filmedMs}
-    />
-  );
+  const { video, filmedMs } = looked;
+  return <SharedVideoCard still={<Still of={looked} />} seconds={video.seconds} filmedMs={filmedMs} />;
 }
 
 type ChooseClimbProps = {
@@ -157,54 +156,43 @@ type ChooseClimbProps = {
   looked: LookedAt;
   bytes: number;
   purpose: Purpose;
-  isOffline: boolean;
   onLeave: () => void;
 };
 
-function ChooseClimb({ id, looked, bytes, purpose, isOffline, onLeave }: ChooseClimbProps) {
-  const [text, setText] = useState('');
-  const { debouncedSearchQuery: name } = useDebouncedSearchQuery(text);
-  const list = useWhichClimb(looked.filmedMs, name, isOffline);
+function ChooseClimb({ id, looked, bytes, purpose, onLeave }: ChooseClimbProps) {
+  const { t } = useTranslation('video');
+  const { timeOf } = useReviewText();
+  const paddingTop = usePageTop();
+  const isFocused = useIsFocused();
   const { video, filmedMs } = looked;
+  const { logs, ...known } = useSharedMatch(id, looked, bytes);
   const toPlace = useMemo(() => ({ id, video, bytes, filmedMs }), [id, video, bytes, filmedMs]);
   const { choose, isBusy, sheet } = useChosenClimb(toPlace, purpose);
-  const isFocused = useIsFocused();
-  const hasStepBack = purpose !== 'post';
-  useEffect(() => {
-    if (!isFocused || !hasStepBack) {
-      return;
-    }
-    // Android's Back is the same as the one in the bar. Without a step back it closes the screen by itself.
-    const back = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!isBusy) {
-        onLeave();
-      }
-      return true;
-    });
-    return () => back.remove();
-  }, [isFocused, hasStepBack, isBusy, onLeave]);
-  const onChoose = useCallback((item: ClimbItem) => choose(targetOf(item)), [choose]);
-  const renderClimb = useCallback((item: ClimbItem) => <ClimbChoiceRow item={item} onChoose={onChoose} />, [onChoose]);
+  const onChoose = useCallback((pick: ClimbPick) => choose(targetOf(pick)), [choose]);
   return (
-    <>
-      <WhichClimbView
-        hasStepBack={hasStepBack}
+    <View style={[styles.page, { paddingTop }]}>
+      <WhichClimb
+        title={t('share.title')}
+        leading={purpose === 'post' ? 'cancel' : 'back'}
         onLeave={onLeave}
+        isFocused={isFocused}
+        isShared
         video={<VideoCard looked={looked} />}
-        text={text}
-        onChangeText={setText}
-        name={name}
-        list={list}
-        isOffline={isOffline}
+        picture={<Still of={looked} />}
+        when={timeOf(looked)}
+        known={known}
+        logs={logs}
         isBusy={isBusy}
-        renderClimb={renderClimb}
+        busyLabel={t('post.getting')}
+        onChoose={onChoose}
       />
       {sheet}
-    </>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: storyColors.ground },
   getting: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   still: { width: '100%', height: '100%' },
 });

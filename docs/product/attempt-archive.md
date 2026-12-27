@@ -69,7 +69,7 @@ There are four ways in. **Import videos** always opens Photos, and videos that s
 
 The session row counts videos filed under one of the session's logs, or filmed from 45 minutes before its start to 45 minutes after its end (`session-videos.ts`). A video without a recording time counts for the session it was imported from, until the app restarts. Older leftovers never stand in for the session on screen. After an import that missed some videos the row says so and leads to their **Try again**. Import videos in the Logbook and in Settings always opens Photos, and the videos that did not come through wait under **Review videos**. The session travels to the review in memory only.
 
-A log shows its videos once it has some, saved and posted ones in [one picture](../operations/hosted-beta.md#the-picture-on-a-log). A tap plays them: what is posted first, then the private ones. **All my attempts** in the player's ⋯ opens My attempts for that log. There a tap on a row plays it too, and **Edit** in the player opens the trim. "Posted" on an attempt goes off once its post is known to be gone, and it can then be moved to another climb again. A post that another phone may still have to send is not known to be gone. Videos of theirs on the climb that this phone has no copy of are at the top there, for watching only. The first ones go in from the row's menu, **Attach videos**, next to Edit. A row without a menu keeps the button in sight.
+A log shows its videos once it has some, saved and posted ones in [one picture](../operations/hosted-beta.md#the-picture-on-a-log). A tap plays them: what is posted first, then the private ones. A swipe goes on to [the next log](video-swiping.md#your-own-logs), or in the climb's player to all of your videos of that climb. **All my attempts** in the player's ⋯ opens My attempts for that log. There a tap on a row plays it too, and **Edit** in the player opens the trim. "Posted" on an attempt goes off once its post is known to be gone, and it can then be moved to another climb again. A post that another phone may still have to send is not known to be gone. Videos of theirs on the climb that this phone has no copy of are at the top there, for watching only. The first ones go in from the row's menu, **Attach videos**, next to Edit. A row without a menu keeps the button in sight.
 
 ### Links instead of copies
 
@@ -122,6 +122,18 @@ Save pauses while checking. A clip promoted by the second pass always needs a ta
 
 If Vision cannot run during an ending check, the review screen receives a fixed availability flag. Checking stops before counting the interrupted video. Earlier results stay visible. If Vision becomes unavailable during the second pass, the first replay stays under **Check finish** and a logbook send still needs confirmation. **Try again** checks the remaining videos, including the interrupted one unless you already reviewed it yourself. A damaged recording or invalid image stays available for manual review and does not stop the batch.
 
+### Splitting a shared recording on iPhone
+
+Open a video in review and choose **More → Find tries**. On a supported iPhone this checks the full recording for pauses between climbs. It uses the original timeline even if you previewed a trim. For a Photos link the original must be available locally with a verifiable edit. You can stop at any point.
+
+1. Tap **Before the break** and **After the break** to check who was climbing. **Play clip** returns to the whole part.
+2. Tap **Join with next** if a rest interrupted one try. For a missed changeover, pause or drag to where the next try starts and tap **Split here**. Leave at least a second on either side.
+3. Use **Next clip** and **Select clip** to choose what to keep. Changing a boundary clears the selection for the affected clips.
+4. Tap **Add selected clips**. Each selection becomes a private copy with sound. The original stays in review. Stopping leaves completed copies in review. If you retry here, only outstanding selections are copied.
+5. Check the climb and answer **Send** or **Attempt** for each clip you want to save. Logbook times can suggest a climb. The original and copies still need your answer after reopening review. An answer you already gave stays in place.
+
+The phone looks for climbing on either side of a quiet gap with no detected person. It can miss quick swaps or split a rest. It cannot identify climbers or assign clips to other accounts. There is no automatic recording, posting or training upload. [Development checks and limitations](https://github.com/boardsesh/boardsesh-science/blob/267aa745103564f85fe93c5a62984e46cfc0ef60/evidence/beta-video-finish-detection/capture.md) explain the choice to preserve the entire original.
+
 ### Trimming a batch on iPhone
 
 After checking, tap **Use suggested trims** to apply the remaining suggestions together. Each trimmed row shows its new length. Open a video marked **Trim available** and tap **Use trim** to try just that cut. The player loops the selected interval. Tap **Undo trim** in the player to watch the full recording from the beginning. A single recording also has both actions on the list.
@@ -148,7 +160,7 @@ Longer recordings take more time to check. If the phone gets hot or Vision becom
 
 ### Posting saved sends together
 
-When hosted videos and posting from the archive are enabled, **Choose sends to post** opens an empty selection after saving. Only local portrait sends without a linked post are eligible. Review the trim, cover and sound for each video, then tap **Add to selection**. Sound starts off. Select one video per board and climb. Reopening the editor restores the approved edit and the log. Leaving the batch discards unposted selections.
+When hosted videos and posting from the archive are enabled, **Choose sends to post** opens an empty selection after saving. Only local sends without a linked post are eligible, and only [full-screen portrait](../operations/hosted-beta.md#full-screen-portrait-only) ones on a build that can't crop. Review the crop, trim, cover and sound for each video, then tap **Add to selection**. Sound starts off. Select one video per board and climb. Reopening the editor restores the approved edit and the log. Changing the video there takes it out of the selection until it is added again. Leaving the batch discards unposted selections.
 
 **Check both ends.** A post starts with up to the last 60 seconds of your saved clip. If your clip is longer, the editor shows how much the post leaves out at each end, to the nearest tenth of a second. Moving one handle can move the other to keep the post within a minute. If you include footage outside the saved clip, the editor flags that instead. Reopening a selection keeps your posting edit and still compares it to the private clip. Your saved clip stays the same.
 
@@ -170,6 +182,21 @@ If the library is locked when a send is queued, the phone keeps a fingerprint of
 
 The phone compares the duration of an archive export with the trim you approved. A difference of more than 100 milliseconds skips that video and leaves the original alone. The other selected sends can still post. A newly exported Reel includes any board intro in this check. While the posting screen still has the approved edit, it can replace a mismatched queued cut for Instagram by making a fresh copy from the same original. When sharing later from the player, the video you’re watching supplies the edit. The player cannot recover a longer trim from an old, shortened upload.
 
+### Choosing a climb
+
+There is one climb picker, `components/which-climb/WhichClimb.tsx`. An import and **Change climb** in My attempts open it through `ClimbOfRecordings`, and a video [shared from Photos](instagram-stories-sharing.md#sharing-a-video-to-boardsesh) through `ShareVideoScreen`. Links from Instagram and TikTok keep `/share-beta` and its own list.
+
+The list starts with what the phone worked out, each climb and each log once, in this order (`climb-choices.ts`): the climb it is on now, the suggestion, what was logged or lit around then, the next log, the closest log of that day, the climb of the video before it, this session, and recent climbs. The logbook follows, a page at a time. Recent climbs only show logs while the logbook can't come, so a phone without a signal still has a list. A search looks through the offers, the logbook and every climb on their boards, or the downloaded boards without a signal.
+
+- A question is better than a wrong match. A row that doesn't say how the climb was up on the day of the video opens `AskAngle`. That goes for climbs from the search and recent climbs. For the climber's own recordings it also goes for the logbook, and then the log itself isn't chosen, only its climb.
+- A board with one angle and no mirror has nothing to ask, so the climb is chosen at once.
+- Back in the bar and Android's Back both leave the angle first, then the picker.
+- No request holds a filming time. The logbook is asked for its newest pages, the same for every video.
+
+There is one log picker too, `components/climb-videos/VideoLogSheet.tsx`: on Post, in a posted video's menu, and as **Change log** in My attempts (`use-attempt-log.tsx`). In My attempts it lists the logs at the videos' own angle and direction, with the log they came from on top. **New log** opens the normal log sheet at the time of the send and puts the videos on what was saved. **Not on a log** takes them off. Videos at two angles can only be taken off.
+
+`vp run mobile:ios-shots -- --story climb-of-videos` and `--story attempt-log` draw them without an account.
+
 ### How matching works
 
 The matcher runs on the phone. One account-checked SQLite read covers older ticks and queued offline logs. When online, the ordinary recent log page helps until that logbook is complete. Wall events come from the current login’s in-memory board feed, bounded to 200 displays and the existing seven-day history window. Opening review online can request up to 100 recent entries for the active wall. None of these requests includes recording times, filenames, media or clip IDs. A cold start offline relies on local ticks and downloaded board search. Board access denial removes that wall’s cached choices.
@@ -182,9 +209,22 @@ When nearby logs disagree, a climb lit on a single wall at the start can still a
 
 A project is often logged once, after the last try. For a recording with no log inside ten minutes, the matcher also names the next climb logged in the same session, up to two hours later. It is offered under that name and never preselected. A wall display of a different climb rules it out. A session runs from 45 minutes before its first log to 45 minutes after its last one, and further when the review was opened from a session with a known earlier start or later end. A log that has no session yet, because it was made offline, is placed by its time. Those times stay in memory.
 
+Without a next log either, the picker offers the log closest to the recording, up to twelve hours before or after it, and a send of that climb before a try. It is never preselected. When that log has no name on the phone, the name is asked for by its session too. If none comes, nothing is offered as the closest, because the log after it isn’t. On a phone without its own copy of the logbook only the newest page can answer, so a recording from before the first log on that page gets neither a next nor a closest one.
+
 **Attempt or send.** `suggest-outcome.ts` proposes a result from the matched log until the climber gives one. Recordings started before a logged attempt are attempts. For a send, the last recording started before the log is the send and the earlier ones are attempts. Earlier recordings of a flash get no proposal, and neither does one started after the log. When the send of a log is already in My attempts, none of the videos left in review is proposed as the send. Missing recordings can lead to the wrong proposal. The optional ending check can withhold a proposal in this review. A tapped answer always wins. `finishReview` files exactly the climbs and results on screen in one transaction.
 
 Undated videos sort last and have no automatic climb suggestion. They use the import date in the existing library after confirmation. The phone's metadata can reflect a re-export or an incorrect clock. Check the suggested times before saving. Climb matching uses timestamps without reading or uploading frames. It leaves the full tick history available for subsequent matches.
+
+### Timing finish checks on a tester iPhone
+
+1. Open **Settings → Developer → Video links → Time finish checks** on an iPhone with the native Photos scanner. Use **Pick videos for this test**. If Photos asks for permission, grant access and then pick the actual test batch. The test never reuses or saves the Video links list.
+2. Start with ten local clips. Use **Mixed or unknown** for a general timing run. To check ranking on new footage, run known sends and known attempts separately. **All sends** or **All attempts** labels the whole batch for the report. The scanner never sees this label, the logbook or board history.
+3. For sustained performance, unplug the phone and pick up to 50 similar-length videos. Leave the screen open. **Stop** or leaving the foreground interrupts the run. If the phone needs to cool, wait before restarting. After a complete run, let it cool and use **Run in reverse order** on the same selection.
+4. **Copy test totals** copies the displayed counts, timings, phone model and software versions to the clipboard. Copy before replacing the selection or leaving the screen. The test does not upload anything, request iCloud downloads, import videos, create ticks or submit posts.
+
+Photos opening time and native scan time are measured separately. Elapsed time includes version checks. A completed call can still mean an unreadable recording. Skips include missing, changed or incompatible assets. A multiple-person flag covers the ending only and cannot identify climbers or count turns. The report gives review priorities before matching, not confirmed outcomes or trim accuracy.
+
+Battery change covers the whole phone and appears only for uninterrupted, fully measured batches with valid unplugged readings. The first and last ten calls are compared only for clean runs with at least 20 clips and similar sorted lengths. Format, content and caching can still affect timing. Use a device profiler for peak memory.
 
 ### Bulk import handset checks
 
@@ -193,6 +233,14 @@ Undated videos sort last and have no automatic climb suggestion. They use the im
 3. With VoiceOver and TalkBack, confirm the selected recording, choose a mirrored climb, undo a label and save a subset. Check large text and small screens.
 4. Confirm in a test environment that requests for wall history and logbook pages contain no clip metadata. Inspect replay masking and confirm no hosted media transfer on Ascent.
 5. On an iPhone, scan a quick match and a one-handed miss after a two-hand rest. Watch both finishes. Check that any newly prioritised clip still needs an answer and that answering Attempt keeps your chosen trim. Review priority alone must never add a tick or start a post.
+
+### Checking a shared recording on iPhone
+
+1. Use an iPhone build with **Find tries**. Film two climbs with the board empty for at least six seconds between them. Include sound. Import the video, then open **More → Find tries**.
+2. Check **Before the break** and **After the break**. Scrub past the end of the first clip. The preview should stay within that clip. Try **Join with next**, then **Reset splits**.
+3. Choose both clips. Stop while the second is copying. Check that the completed clip stays in review. Retry without leaving the editor and check that the first clip appears only once.
+4. Reopen review. Play the original and both copies. Check the first move, landing and picture orientation. A nearby logged send should leave unanswered clips waiting for your tap. Review playback is muted. Check the audio in the video editor after saving a clip privately.
+5. Try a quick handoff with no empty wall. If there is no suggestion, pause between climbs and tap **Split here**. Select one clip and check that only that copy is added.
 
 ### Checking an opening trim on iPhone
 

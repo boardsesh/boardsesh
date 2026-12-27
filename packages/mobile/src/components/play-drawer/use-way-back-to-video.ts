@@ -4,6 +4,7 @@ import { useNavigation, useNavigationContainerRef } from 'expo-router';
 import { forgetWayBack, takeWayBack } from '../../lib/climb-videos/way-back';
 import { pageInFront } from '../../lib/page-in-front';
 import { PLAYER_DISMISS_CEILING_MS } from '../../lib/player-dismiss-timing';
+import { isAnySheetVisible } from '../../lib/sheet-visibility-store';
 import { useBluetoothWriteActivityStore } from '../../providers/bluetooth-write-activity';
 
 /** Away from the app for longer than this, and they no longer expect the video. */
@@ -17,7 +18,7 @@ const LATEST_MS = 2_000;
  * - queueing, lighting or logging a climb, which say so themselves (`forgetWayBack`), and anything that goes to a
  *   board over Bluetooth meanwhile
  * - another climb that is opened in this drawer, because that open comes without `token`
- * - another page, over the drawer or after it
+ * - another page, over the drawer or after it, and a sheet that they opened since
  * - minutes in another app, or another account
  *
  * Give the answer to `usePlaySwipeDismiss`, which knows a close from a page that opens after it.
@@ -87,7 +88,8 @@ export function useWayBackToVideo(token: string | undefined): (isClosed: boolean
       const closedAt = Date.now();
       setTimeout(() => {
         const open = takeWayBack(token);
-        if (open && Date.now() - closedAt < LATEST_MS && readPage.current(0) === under) {
+        const isStillThere = readPage.current(0) === under && !isAnySheetVisible();
+        if (open && isStillThere && Date.now() - closedAt < LATEST_MS) {
           open();
         }
       }, PLAYER_DISMISS_CEILING_MS);

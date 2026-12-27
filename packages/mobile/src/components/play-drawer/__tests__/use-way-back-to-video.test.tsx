@@ -51,6 +51,7 @@ vi.mock('../../../lib/auth-store', () => ({
 import { createBleWriteActivityStore } from '../../../lib/ble/write-activity-store';
 import { forgetWayBack, keepWayBack } from '../../../lib/climb-videos/way-back';
 import { PLAYER_DISMISS_CEILING_MS } from '../../../lib/player-dismiss-timing';
+import { publishSheetVisibility } from '../../../lib/sheet-visibility-store';
 import { BluetoothWriteActivityProvider } from '../../../providers/bluetooth-write-activity';
 import { LONGEST_AWAY_MS, useWayBackToVideo } from '../use-way-back-to-video';
 
@@ -100,6 +101,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   forgetWayBack();
+  publishSheetVisibility(false);
   vi.useRealTimers();
 });
 
@@ -206,6 +208,11 @@ describe('no video comes back', () => {
   it('when they already went somewhere while the drawer was closing', () => {
     drawer().goes();
     phone.pages = ['home', 'climb'];
+  });
+
+  it('when they opened a sheet on the page under it while the drawer was closing', () => {
+    drawer().goes();
+    publishSheetVisibility(true);
   });
 
   it('when something ended it while the drawer was closing', () => {

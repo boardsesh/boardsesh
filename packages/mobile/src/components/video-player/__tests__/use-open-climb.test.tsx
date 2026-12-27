@@ -256,7 +256,13 @@ describe('a climb that the drawer would not open', () => {
 
 describe('the way back to the video', () => {
   const video = shownRow(row());
-  const place: PagerNow['place'] = { page: video.id, isSoundOn: true, seen: new Map(), places: new Map() };
+  const place: PagerNow['place'] = {
+    page: video.id,
+    isSoundOn: true,
+    slowSpeed: 0.5,
+    seen: new Map(),
+    places: new Map(),
+  };
   const visit: PlayerVisit = {
     toWatch: { video },
     pager: { current: () => ({ place, videos: [video], video, feed: undefined }) },

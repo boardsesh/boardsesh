@@ -21,6 +21,10 @@ import type { ClimbLogs } from './use-climb-logs';
 
 /** No log has an empty uuid. */
 const NEW_LOG = '';
+/** Nor this one. */
+const NO_LOG = 'none';
+/** Enough of what they wrote to know the log by. */
+const NOTE_LENGTH = 80;
 /** How many it shows, and how many more each time. Someone's project can have hundreds. */
 const AT_ONCE = 20;
 
@@ -31,6 +35,12 @@ export type VideoLogSheetProps = Pick<ClimbLogs, 'list'> & {
   chosenUuid: string | null | undefined;
   /** How the climb is up for a new log. Null where there is no making one. */
   newAngle: number | null;
+  /** The log that they opened the video from. It is on top, and says so. */
+  cameFrom?: string | null;
+  /** Lets them take it off its log. A video that others can watch always needs one. */
+  noLog?: { isChosen: boolean; onPick: () => void };
+  /** What to know about this list, such as why some logs aren't in it. */
+  note?: string;
   isSaving?: boolean;
   problem?: string | null;
   visible: boolean;
@@ -42,12 +52,21 @@ export type VideoLogSheetProps = Pick<ClimbLogs, 'list'> & {
   onPresented?: () => void;
 };
 
-/** Which of the climber's logs a video goes on. */
+function detailOf(log: LogbookEntry, when: string, mirrored: string): string {
+  const written = log.comment?.trim() ?? '';
+  const comment = written.length > NOTE_LENGTH ? `${written.slice(0, NOTE_LENGTH).trimEnd()}…` : written;
+  return [when, log.is_mirror && mirrored, comment].filter(Boolean).join(' · ');
+}
+
+/** Which of the climber's logs a video goes on. The only place that asks, for posted videos and their own. */
 export default function VideoLogSheet({
   logs,
   list,
   chosenUuid,
   newAngle,
+  cameFrom = null,
+  noLog,
+  note,
   isSaving = false,
   problem = null,
   visible,
@@ -64,29 +83,47 @@ export default function VideoLogSheet({
   // Far enough down for the one it is on.
   const [room, setRoom] = useState(() => Math.max(AT_ONCE, logs.findIndex(({ uuid }) => uuid === chosenUuid) + 1));
   const options = useMemo(() => {
-    const own = logs.slice(0, room).map((log): RadioOption<string> => {
+    const first = logs.find(({ uuid }) => uuid === cameFrom);
+    const shown = logs.slice(0, room).filter((log) => log !== first);
+    const own = (first ? [first, ...shown] : shown).map((log): RadioOption<string> => {
       const { title, when } = logWords(log, now, t, sessionT);
       const isWaiting = isBeingSaved(log.uuid);
+      const detail = detailOf(log, when, t('attempts.mirror'));
       return {
         value: log.uuid,
         label: title,
-        description: isWaiting ? t('log.beingSaved') : when,
+        description: isWaiting
+          ? t('log.beingSaved')
+          : [log === first && t('log.from'), detail].filter(Boolean).join(' · '),
         disabled: isSaving || isWaiting,
       };
     });
-    const fresh: RadioOption<string>[] =
-      newAngle === null
-        ? []
-        : [
-            {
-              value: NEW_LOG,
-              label: t('log.new'),
-              description: t('log.newLine', { angle: newAngle }),
-              disabled: isSaving,
-            },
-          ];
-    return [...fresh, ...own];
-  }, [logs, room, now, newAngle, isSaving, t, sessionT]);
+    const others: RadioOption<string>[] = [];
+    if (newAngle !== null) {
+      others.push({ value: NEW_LOG, label: t('log.new'), description: t('log.newLine', { angle: newAngle }) });
+    }
+    if (noLog) {
+      others.push({ value: NO_LOG, label: t('log.noLog') });
+    }
+    if (cameFrom !== null && !first && !isBeingSaved(cameFrom)) {
+      // The list isn't here, and the video can still go on the log that they came from.
+      others.push({ value: cameFrom, label: t('log.from') });
+    }
+    return [...others.map((option) => ({ ...option, disabled: isSaving })), ...own];
+  }, [logs, room, now, newAngle, cameFrom, noLog, isSaving, t, sessionT]);
+  const resolveValue = () => {
+    if (chosenUuid === null) {
+      return NEW_LOG;
+    }
+    return chosenUuid ?? (noLog?.isChosen ? NO_LOG : null);
+  };
+  const pick = (value: string) => {
+    if (value === NO_LOG) {
+      noLog?.onPick();
+    } else {
+      onPick(value === NEW_LOG ? null : value);
+    }
+  };
   return (
     <ModalSheet
       visible={visible}
@@ -103,12 +140,11 @@ export default function VideoLogSheet({
     >
       <View style={styles.body}>
         <InlineSheetError message={problem} visible={visible} scope="video-log" />
-        {options.length > 0 ? (
-          <RadioGroup
-            options={options}
-            value={chosenUuid === null ? NEW_LOG : (chosenUuid ?? null)}
-            onChange={(uuid) => onPick(uuid === NEW_LOG ? null : uuid)}
-          />
+        {options.length > 0 ? <RadioGroup options={options} value={resolveValue()} onChange={pick} /> : null}
+        {note !== undefined ? (
+          <Text variant="footnote" color={systemColors.secondaryLabel}>
+            {note}
+          </Text>
         ) : null}
         {logs.length > room ? (
           <InsetGroupedList separatorInset="gutter">

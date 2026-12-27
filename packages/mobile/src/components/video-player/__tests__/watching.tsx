@@ -19,6 +19,13 @@ const climb = { uuid: 'climb-1', name: 'Floats Your Boat', difficulty: '6a/V3' }
 const board = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2', angle: 40 };
 export const settled = () => act(async () => {});
 export const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+/** At 1× and faster the speeds are behind one button. */
+export const pickSpeed = (name: string) => {
+  if (!has(name)) {
+    press('Speed');
+  }
+  press(name);
+};
 export const has = (name: string) => screen.queryByRole('button', { name }) !== null;
 export const player = () => newest(STREAM);
 /** The players this phone has right now. */

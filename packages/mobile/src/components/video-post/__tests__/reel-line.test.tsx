@@ -54,6 +54,7 @@ vi.mock('../../../../modules/video-cut/src', () => ({
   }),
   isVideoCutAvailable: () => phone.canCut,
   isVideoEditAvailable: () => false,
+  isVideoZoomAvailable: () => false,
   isVideoOpeningAvailable: () => false,
 }));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));

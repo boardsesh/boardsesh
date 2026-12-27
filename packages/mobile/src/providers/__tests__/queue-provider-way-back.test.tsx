@@ -92,6 +92,7 @@ const toast = vi.hoisted(() => ({ showToast: vi.fn() }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios', select: (options: Record<string, unknown>) => options.ios ?? options.default },
+  AccessibilityInfo: { announceForAccessibility: vi.fn() },
   AppState: { addEventListener: vi.fn(() => ({ remove: vi.fn() })) },
 }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'test-correlation-id' }));
@@ -142,14 +143,15 @@ vi.mock('../queue/use-board-continuation-feed', () => ({ useBoardContinuationFee
 
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
 import { keepWayBack, takeWayBack } from '../../lib/climb-videos/way-back';
+import { usePlaySelectionController } from '../../components/play-drawer/use-play-selection-controller';
 import { QueueProvider, useQueueActions } from '../queue-provider';
 
 type Actions = ReturnType<typeof useQueueActions>;
 
-const item: ClimbQueueItem = {
-  uuid: 'item-1',
+const itemOf = (uuid: string): ClimbQueueItem => ({
+  uuid: `item of ${uuid}`,
   climb: {
-    uuid: 'climb-1',
+    uuid,
     name: 'Floats Your Boat',
     frames: 'p1r12',
     setter_username: 'setter',
@@ -161,7 +163,8 @@ const item: ClimbQueueItem = {
     difficulty_error: '0.3',
     benchmark_difficulty: null,
   },
-};
+});
+const item = itemOf('climb-1');
 
 describe('the way back to a video', () => {
   beforeEach(() => {
@@ -183,6 +186,65 @@ describe('the way back to a video', () => {
     await act(async () => {});
     const token = keepWayBack(captureAuthCredentialGeneration(), () => {}) ?? '';
     await act(async () => void (await does(result.current)));
+    expect(takeWayBack(token) !== null).toBe(isThere);
+    unmount();
+  });
+
+  // The drawer opened on a climb to look at, and they swipe to the next one, with the real queue behind it.
+  it.each([
+    ['stays after a swipe to another climb, which only looks', false, true],
+    ['ends with a swipe that puts the climb on the wall they are driving', true, false],
+  ])('%s', async (_what, driving, isThere) => {
+    const setPreview = vi.fn();
+    const useDrawer = () => {
+      const { setCurrentClimb, previousClimb, nextClimb } = useQueueActions();
+      return usePlaySelectionController({
+        openTarget: null,
+        viewer: 'member',
+        showBoardMismatch: false,
+        preview: {
+          drawerPreviewItem: item,
+          drawerPreviewSuggestionSource: null,
+          setDrawerPreviewItem: setPreview,
+          setDrawerPreviewSuggestionSource: vi.fn(),
+          setDrawerPreviewIsWallClimb: vi.fn(),
+          setSharedBrowseLatched: vi.fn(),
+        },
+        queue: { currentClimbQueueItem: null, setCurrentClimb, previousClimb, nextClimb },
+        similarTrack: { boardKey: 'kilter:1:10:1,2', committedBoardKey: 'kilter:1:10:1,2', label: 'Similar climbs' },
+        navigation: {
+          navigationState: { prevItem: null, nextItem: itemOf('climb-2') },
+          nextPreviewSource: null,
+          previousPreviewSource: null,
+          browseByDefault: false,
+          driving,
+          previewOnOtherBoard: false,
+        },
+        chrome: {
+          clearMirror: vi.fn(),
+          restoreMirror: vi.fn(),
+          setIsTickBarActive: vi.fn(),
+          setActiveSubDrawer: vi.fn(),
+        },
+        confirmation: {
+          busyWallConfirmArmed: false,
+          browseLatchActive: false,
+          wallClimbUuid: null,
+          displayedClimbUuid: 'climb-1',
+          wallUuidAtLatchStartRef: { current: null },
+          setBusyWallConfirmArmed: vi.fn(),
+          markLatchExit: vi.fn(),
+        },
+        hold: { heldQueueItemUuid: null, putHeldClimbOnWall: vi.fn() },
+        onNavigationStep: vi.fn(),
+      });
+    };
+    const { result, unmount } = renderHook(useDrawer, { wrapper: QueueProvider });
+    await act(async () => {});
+    const token = keepWayBack(captureAuthCredentialGeneration(), () => {}) ?? '';
+    await act(async () => result.current.handleNext('swipe'));
+    // It did swipe, one way or the other.
+    expect(setPreview).toHaveBeenLastCalledWith(driving ? null : expect.objectContaining({ uuid: 'item of climb-2' }));
     expect(takeWayBack(token) !== null).toBe(isThere);
     unmount();
   });

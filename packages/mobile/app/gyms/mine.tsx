@@ -24,7 +24,7 @@ import { OfflineState } from '../../src/components/OfflineState';
 import { useOfflineQueryState } from '../../src/hooks/use-offline-query-state';
 import { MyGymRow } from '../../src/components/gym-directory/MyGymRow';
 import { gymPageHref } from '../../src/components/gym-page/gym-page-route';
-import { useOpenGymFinder } from '../../src/lib/gym-map/use-gym-finder-v2';
+import { useOpenGymFinder } from '../../src/lib/gym-map/use-full-screen-gym-map';
 import { spacing, borderRadius } from '../../src/theme/tokens';
 
 /**

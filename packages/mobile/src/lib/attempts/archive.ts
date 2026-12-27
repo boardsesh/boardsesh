@@ -23,9 +23,11 @@ import {
   reviewClips,
   reviewSummary,
   stageReview,
+  stageTurn,
   type ReviewClip,
   type ReviewPatch,
   type ReviewSave,
+  type ReviewTurn,
 } from './review';
 import { sessionVideos } from './session-videos';
 import {
@@ -264,7 +266,9 @@ export class Archive {
     await destination.move(this.movie(id));
   }
 
-  importForReview(source: ImportSource): Promise<ReviewClip> {
+  /** A derived clip checks its original on this same queue, just before the first write.
+   * matchesOriginal must read the catalogue directly, never enqueue another archive job. */
+  importForReview(source: ImportSource, turn?: ReviewTurn): Promise<ReviewClip> {
     return this.run(async () => {
       const file = new File(source.uri);
       const clip: ReviewClip = {
@@ -277,8 +281,11 @@ export class Archive {
         bytes: file.size,
         outcome: null,
         project: null,
+        ...(turn ? { needsConfirmation: true } : {}),
       };
-      await this.storeMovie(clip.id, file, clip.bytes, () => stageReview(this.catalog.db, clip));
+      await this.storeMovie(clip.id, file, clip.bytes, () =>
+        turn ? stageTurn(this, clip, turn) : stageReview(this.catalog.db, clip),
+      );
       await this.catalog.db.runAsync("UPDATE review SET state='ready' WHERE id=?", [clip.id]);
       notifyArchive();
       return clip;

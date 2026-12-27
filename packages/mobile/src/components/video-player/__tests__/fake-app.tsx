@@ -363,6 +363,7 @@ export const modules = {
     ),
   },
   chrome: {
+    useChromeIconButtonSize: () => 44,
     ChromeIconButton: ({ accessibilityLabel, onPress }: { accessibilityLabel: string; onPress: () => void }) => (
       <button onClick={onPress}>{accessibilityLabel}</button>
     ),
@@ -396,17 +397,18 @@ export const modules = {
     }) => <Page {...page} words={typeof notice === 'string' ? undefined : notice?.words} plays={watchable !== null} />,
   },
   scrubber: {
-    SCRUBBER_ABOVE: 34,
     PageScrubber: ({
       elapsed,
       total,
       disabled,
+      look,
+      hasTimes,
       onGrab,
       onSeek,
       onRelease,
       onCutOff,
     }: ComponentProps<typeof PageScrubber>) => (
-      <div data-testid="scrubber" data-disabled={disabled}>
+      <div data-testid="scrubber" data-disabled={disabled} data-look={look} data-times={hasTimes}>
         {`${elapsed} of ${total}`}
         <button aria-label="grab the line" onClick={onGrab} />
         <button onClick={() => onSeek(9)}>go to 9</button>

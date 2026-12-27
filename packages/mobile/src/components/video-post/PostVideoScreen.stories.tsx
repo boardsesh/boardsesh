@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
-import { buildInstagramCaption } from '@boardsesh/climb-actions';
+import { useTranslation } from 'react-i18next';
 import { defaultEdit } from '@boardsesh/video-edit';
 import { CLIMB_LOGS, MANY_CLIMB_LOGS } from '../../dev/fixtures/climb-logs';
+import { ON_A_LOG, postTarget } from '../../dev/fixtures/post-form';
 import { CREW_BOARD, HOME_WALL, NAMED_BOARD } from '../../dev/fixtures/videos';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import type { ClimbVideoBoard } from '../../lib/video-post/climb-video-requests';
@@ -31,15 +32,8 @@ const FLAT =
 const PORTRAIT = 9 / 16;
 const noop = () => {};
 
-const target = (boardName: string, name: string): VideoPostTarget => ({
-  climb: { boardName, uuid: 'story', name, angle: 40, isMirror: false },
-  difficulty: '7a/V6',
-  isHidden: false,
-  sticker: null,
-  caption: buildInstagramCaption({ climbName: name, angle: 40, boardType: boardName, grade: '7a/V6', setter: 'maya' }),
-});
-const ON_KILTER = target('kilter', 'Left Hand First');
-const ON_A_WALL = target('spray', 'Past the door');
+const ON_KILTER = postTarget('kilter', 'Left Hand First');
+const ON_A_WALL = postTarget('spray', 'Past the door');
 
 const styles = StyleSheet.create({ footage: { width: '100%', height: '100%', backgroundColor: '#4A6A73' } });
 const flat = () => <View style={styles.footage} />;
@@ -54,19 +48,10 @@ type PostStoryProps = {
   longSend?: boolean;
   isDrawn?: boolean;
   making?: MakingCopy;
+  problem?: string;
   log?: Partial<PostFormProps['log']>;
 };
 
-/** The log that the video fits, with others to pick. */
-const ON_A_LOG: PostFormProps['log'] = {
-  audience: 'public',
-  picker: null,
-  row: { on: { kind: 'log', log: CLIMB_LOGS[0] }, onPress: noop },
-  form: null,
-  isWaiting: false,
-  needsGrade: false,
-  pin: noop,
-};
 const ON_A_NEW_LOG: PostFormProps['log'] = {
   ...ON_A_LOG,
   row: { on: { kind: 'new', angle: 40, climbedAt: CLIMB_LOGS[0].climbed_at }, onPress: null },
@@ -81,6 +66,7 @@ function PostStory({
   longSend = false,
   isDrawn = false,
   making,
+  problem,
   log,
 }: PostStoryProps) {
   // A two-minute recording with the climb saved from 0:24 to 1:38.
@@ -108,13 +94,19 @@ function PostStory({
         stills={flat}
         isPosting={making !== undefined}
         making={making ?? null}
-        problem={null}
+        problem={problem ?? null}
         onCancel={noop}
         onEdit={noop}
+        onCrop={noop}
         onPost={noop}
       />
     </AlwaysDark>
   );
+}
+
+function NotCropped() {
+  const { t } = useTranslation('video');
+  return <PostStory problem={t('post.notCropped')} />;
 }
 
 const GettingStory = ({ isLastOne = false }) => (
@@ -362,7 +354,17 @@ const stories: StoryModule = {
     smaller: {
       name: 'Post: making a smaller copy',
       layout: 'fullscreen',
-      render: () => <PostStory making={{ percent: 43, canStop: true }} />,
+      render: () => <PostStory making={{ percent: 43, isCropping: false, canStop: true }} />,
+    },
+    cropping: {
+      name: 'Post: cropping the video',
+      layout: 'fullscreen',
+      render: () => <PostStory making={{ percent: 43, isCropping: true, canStop: true }} />,
+    },
+    notCropped: {
+      name: 'Post: the crop did not work',
+      layout: 'fullscreen',
+      render: () => <NotCropped />,
     },
     uploading: {
       name: 'On its way: 62%',

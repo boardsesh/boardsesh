@@ -4,6 +4,36 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-27
+
+### App update
+
+A new version shipped to the App Store and Play Store.
+
+### New
+
+- Crop a video before you post it, even one you filmed sideways ([#9352](https://github.com/boardsesh/boardsesh/pull/9352))
+- Pick the climb for a video the same way everywhere, with the likeliest ones on top ([#9349](https://github.com/boardsesh/boardsesh/pull/9349))
+  Log a send straight from its video in My attempts
+- On iPhone, trim the wait before you walk in, even when your landing is off camera. ([#9345](https://github.com/boardsesh/boardsesh/pull/9345))
+- Find more quick two-hand finishes in Possible send when reviewing videos on iPhone. ([#9338](https://github.com/boardsesh/boardsesh/pull/9338))
+- Compare two tries on the same climb, side by side or one over the other ([#9341](https://github.com/boardsesh/boardsesh/pull/9341))
+  Videos you import stay in your Photos, so they don't take up space twice
+  Keep your private climbing videos in iCloud Drive, or in a folder you pick on Android
+  Import videos no longer covers your logs when you scroll the Logbook
+
+### Improved
+
+- Your profile photo is there as soon as the app opens ([#9116](https://github.com/boardsesh/boardsesh/pull/9116))
+
+### Fixed
+
+- Fixed an Android crash after leaving Home while your crew's feed was still loading ([#9104](https://github.com/boardsesh/boardsesh/pull/9104))
+  Editing a workout on the Session tab responds faster
+- The Account menu no longer jumps down just after you open it ([#9115](https://github.com/boardsesh/boardsesh/pull/9115))
+- On iPhone and iPad, Put on board retries sooner if your board stops responding during setup. ([#9246](https://github.com/boardsesh/boardsesh/pull/9246))
+- Replace a saved video and Boardsesh asks you to review it again before posting. Your other selected sends stay ready. ([#9326](https://github.com/boardsesh/boardsesh/pull/9326))
+
 ## 2026-12-26
 
 ### App update

@@ -1,6 +1,7 @@
 import { ReadableColumn } from '../ReadableColumn';
 import { useNativeRootHeader } from '../../hooks/use-native-root-header';
 import { ScrollEdgeListReset, type ScrollEdgeBackdrop } from '../../hooks/use-scroll-edge-backdrop';
+import { useEndReachedWhileFocused } from '../../hooks/use-end-reached-while-focused';
 import { useHideOnScroll } from '../../hooks/use-hide-on-scroll';
 import { PressableSurface } from '../PressableSurface';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -133,11 +134,11 @@ export function SocialTab({ userId, scrollEdge, topInset = 0, registerScrollToTo
     }
   }, [activeQuery, canRefetchActiveQuery, publicProfile]);
 
-  const handleEndReached = useCallback(() => {
+  const handleEndReached = useEndReachedWhileFocused(() => {
     if (canRefetchActiveQuery && activeQuery.hasNextPage && !activeQuery.isFetchingNextPage) {
       void activeQuery.fetchNextPage();
     }
-  }, [activeQuery, canRefetchActiveQuery]);
+  });
 
   const handleToggleFollow = useCallback(
     (person: PublicUserProfile) => {

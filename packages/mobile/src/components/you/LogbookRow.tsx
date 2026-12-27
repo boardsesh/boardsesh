@@ -8,6 +8,7 @@ import { climbLaterTargetOfTick } from '../../lib/climb-later/climb-later-target
 import { useClimbMenu } from '../climb-actions/ClimbActionsMenu';
 import { useRowBookmark } from '../climb-later/ClimbLaterBookmark';
 import type { LogPictures } from '../climb-videos/use-log-videos';
+import type { PlayLogbookRow } from '../climb-videos/use-play-logbook';
 import { useRowSocial } from '../climb-videos/use-row-social';
 import { useRowVideos } from '../climb-videos/use-row-videos';
 import { LogbookRowView, type LogbookRowViewProps } from './LogbookRowView';
@@ -21,6 +22,8 @@ type Props = Omit<
   climberId?: string;
   /** Which videos the rows show. The list decides it once for all of them. */
   pictures?: LogPictures;
+  /** Their own logbook: plays the videos of a row, and then those of the next. */
+  onPlayVideos?: PlayLogbookRow;
   /** View options: how many likes and comments the log has. */
   showSocial?: boolean;
   /** Opens the likes and comments of the log. For the row's menu. */
@@ -30,6 +33,7 @@ export const LogbookRow = memo(function LogbookRow({
   canSaveForLater = false,
   climberId,
   pictures = 'off',
+  onPlayVideos,
   showSocial = false,
   onOpenSocial,
   ...props
@@ -39,7 +43,7 @@ export const LogbookRow = memo(function LogbookRow({
   const { ascent, onOpenActions } = props;
   const target = useMemo(() => onOpenActions?.(ascent) ?? null, [onOpenActions, ascent]);
   const menu = useLogMenu(useClimbMenu(target), ascent, !!props.onEdit, onOpenSocial);
-  const rowVideos = useRowVideos(ascent, { isOwn: !!props.onEdit, pictures, climberId });
+  const rowVideos = useRowVideos(ascent, { isOwn: !!props.onEdit, pictures, climberId, playOwn: onPlayVideos });
   const social = useRowSocial(ascent, showSocial);
   const saveTarget = useMemo(() => climbLaterTargetOfTick(ascent), [ascent]);
   const bookmark = useRowBookmark({

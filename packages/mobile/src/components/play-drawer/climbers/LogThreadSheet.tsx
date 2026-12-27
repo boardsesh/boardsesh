@@ -5,11 +5,13 @@
 // card it is a sheet of the player. From the Everyone list it is mounted inside
 // that list, with the list's sheet as its parent, so the list is still there
 // when the thread closes.
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SheetTopBar } from '../../SheetTopBar';
-import { logOnClimb } from '../../attempts/log-project';
 import { ClimbLogVideos } from '../../climb-videos/ClimbLogVideos';
+import type { PlayOwnLog } from '../../climb-videos/open-log-videos';
+import { useClimbLogs } from '../../climb-videos/use-climb-logs';
+import { usePlayClimbLogs } from '../../climb-videos/use-play-climb-logs';
 import { CommentSheet } from '../../you/CommentSheet';
 import { ClimberLogSocial } from './ClimberLogSocial';
 import { LogThreadLead, THREAD_PICTURE } from './LogThreadLead';
@@ -37,6 +39,8 @@ type LogThreadSheetProps = {
   leaveClimb?: (push: () => void) => void;
   /** The parent's way to take both sheets down first. Only with a parent. */
   leaveSheet?: (open: () => void) => void;
+  /** From a list of their own logs, which goes on after this one. Otherwise their videos of this climb play. */
+  playOwn?: PlayOwnLog;
 };
 
 /** The log with the likes as the server has them now. Until it has said, as the tapped row had them. */
@@ -54,6 +58,7 @@ export function LogThreadSheet({
   onSignIn,
   leaveClimb,
   leaveSheet,
+  playOwn,
 }: LogThreadSheetProps) {
   const { t } = useTranslation('session');
   const { userId: viewerId } = useStoredUserId(isAuthenticated);
@@ -91,13 +96,14 @@ export function LogThreadSheet({
     climbUuid: shown?.climb.uuid ?? null,
     enabled: visible,
   });
-  const project = useMemo(() => {
-    if (!isOwnLog || !shown) {
-      return undefined;
-    }
-    const { climb: on, boardName } = shown;
-    return logOnClimb({ boardName, layoutId: on.layoutId ?? null, uuid: on.uuid, name: on.name }, shown.log);
-  }, [isOwnLog, shown]);
+  const climb = {
+    boardName: shown?.boardName ?? '',
+    layoutId: shown?.climb.layoutId ?? null,
+    uuid: shown?.climb.uuid ?? '',
+    name: shown?.climb.name ?? '',
+  };
+  const { logs } = useClimbLogs(climb, visible && isOwnLog && playOwn === undefined);
+  const playClimb = usePlayClimbLogs({ climb, logs, source, leaveClimb });
 
   return (
     <CommentSheet
@@ -127,7 +133,7 @@ export function LogThreadSheet({
                   logUuid={log.uuid}
                   climberId={log.userId}
                   source={source}
-                  project={project}
+                  playOwn={isOwnLog ? (playOwn ?? playClimb) : undefined}
                   leaveClimb={leaveClimb}
                   leaveSheet={leaveSheet ?? leave}
                   style={THREAD_PICTURE}

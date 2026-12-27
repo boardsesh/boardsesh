@@ -10,7 +10,7 @@ import { useClimberVideoList, useClimbVideoList, type LiveList } from './use-vid
 import { VideoPager } from './VideoPager';
 
 // Only their own logs and My attempts have these.
-const AttemptVideos = lazy(() => import('./AttemptVideos'));
+const OwnVideosPager = lazy(() => import('./OwnVideosPager'));
 
 export type VideoScreenProps = { id: string | undefined; onClose: () => void };
 
@@ -53,10 +53,10 @@ function OpenVideos({
     }
   }, [isTheirs, onClose]);
 
-  if ('attempts' in toWatch) {
+  if ('own' in toWatch) {
     return (
       <Suspense fallback={null}>
-        <AttemptVideos toWatch={toWatch} generation={generation} onClose={onClose} />
+        <OwnVideosPager toWatch={toWatch} generation={generation} onClose={onClose} />
       </Suspense>
     );
   }

@@ -39,6 +39,18 @@ const read = (clips: ReviewClip[], status: TickStatus, predict?: OutcomePredicto
 };
 
 describe('attempt or send from the logbook', () => {
+  it('does not turn earlier recordings into tries when a shared video competes for the send', () => {
+    const earlier = take('first', 10);
+    const shared = take('shared', 50, { needsConfirmation: true });
+    const clips = [earlier, shared];
+    expect(read(clips, 'send')).toEqual({});
+    expect(read(clips, 'flash')).toEqual({});
+    expect(read(clips, 'send', ({ id }) => (id === 'shared' ? { outcome: 'send', confidence: 1 } : null))).toEqual({});
+    expect(read(clips, 'send', undefined, 80)).toEqual({ first: 'try' });
+    expect(read([earlier, { ...shared, outcome: 'send' }], 'send')).toEqual({ first: 'try' });
+    expect(read(clips, 'attempt')).toEqual({ first: 'try' });
+  });
+
   it('reads videos started before a logged attempt as attempts, and says nothing about later ones', () => {
     // The climber may have sent it right after giving up on the log.
     expect(read([take('a', 10), take('b', 95), take('c', 150)], 'attempt')).toEqual({ a: 'try', b: 'try' });

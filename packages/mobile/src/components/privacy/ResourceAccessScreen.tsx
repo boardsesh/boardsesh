@@ -10,6 +10,7 @@ import { SearchField } from '../SearchField';
 import { useTheme } from '../../providers/theme-provider';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
 import { useBoard, useProfile, useSearchUsers } from '../../lib/graphql/hooks';
+import { useEndReachedWhileFocused } from '../../hooks/use-end-reached-while-focused';
 import { usePrivacySettings } from '../../lib/graphql/hooks/use-privacy';
 import {
   type ResourceAccessActionName,
@@ -198,12 +199,12 @@ export function ResourceAccessScreen() {
     ),
     [disabled, onAction],
   );
-  const loadNext = useCallback(() => {
+  const loadNext = useEndReachedWhileFocused(() => {
     const list = isSearching ? search : grants;
     if (list.hasNextPage && !list.isFetchingNextPage) {
       void list.fetchNextPage();
     }
-  }, [isSearching, search, grants]);
+  });
   const hasError = action.isError || grants.isError || search.isError || statuses.isError;
   return (
     <View style={{ flex: 1, backgroundColor: systemColors.groupedBackground }}>

@@ -1,10 +1,11 @@
 import type { RefObject } from 'react';
 import type { ViewInstance } from 'react-native';
-import type { Drawing } from '@boardsesh/video-edit';
+import type { CropTools, Drawing } from '@boardsesh/video-edit';
 import {
   cutVideo,
   isVideoEditAvailable,
   isVideoOpeningAvailable,
+  isVideoZoomAvailable,
   snapshotView,
   type VideoCutOptions,
   type VideoCutRequest,
@@ -23,6 +24,12 @@ export const canDrawOnVideo = (): boolean => isVideoEditAvailable();
  * gets this code too, so the board can't go before the video there.
  */
 export const canOpenVideo = (): boolean => isVideoOpeningAvailable();
+
+/**
+ * Whether it can crop, and zoom in while it does. The first builds with the exporter can only crop: there the
+ * video moves in its frame and stays as large as it takes to fill it.
+ */
+export const cropTools = (): CropTools => ({ canCrop: isVideoEditAvailable(), canZoom: isVideoZoomAvailable() });
 
 /** A PNG of one view, this many pixels wide. The caller deletes it. */
 export const takePicture = (view: RefObject<ViewInstance | null>, width: number): Promise<ViewSnapshot> =>

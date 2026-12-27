@@ -50,7 +50,7 @@ const combine = (answers: UseQueryResult<NamedLog[]>[]) => ({
  * arrive stay when the signal drops.
  */
 export function useLogNames(
-  archive: Archive,
+  archive: Pick<Archive, 'key' | 'owner' | 'current'>,
   ticks: readonly VideoTick[],
   clips: readonly ReviewClip[],
   { enabled, offline }: { enabled: boolean; offline: boolean },

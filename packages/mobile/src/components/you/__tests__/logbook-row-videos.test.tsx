@@ -120,10 +120,12 @@ const show = (fontScale = 1) =>
       onActivate={onActivate}
       onEdit={vi.fn()}
       pictures="all"
+      onPlayVideos={onPlayVideos}
       climberId="alex"
       fontScale={fontScale}
     />,
   );
+const onPlayVideos = vi.fn();
 const spoken = () => phone.row as RowProps;
 const videos = (): LogVideos | null =>
   joinLogVideos({ rows: [myRow()], logs: ['tick-1'], isAnswered: true, gone: new Set(), isOwn: true });
@@ -141,14 +143,12 @@ describe('a logbook row with a video', () => {
     const [row, picture] = phone.taps;
     expect(picture.block).toBe(row);
     act(() => picture.onActivate());
-    expect(openLogVideos).toHaveBeenCalledWith(phone.videos, {
-      climberId: 'alex',
-      project: expect.objectContaining({ climbUuid: 'climb-1', tickUuid: 'tick-1' }),
-    });
+    expect(onPlayVideos).toHaveBeenCalledWith(ascent, phone.videos);
+    expect(openLogVideos).not.toHaveBeenCalled();
     expect(onActivate).not.toHaveBeenCalled();
     act(() => row.onActivate());
     expect(onActivate).toHaveBeenCalledTimes(1);
-    expect(openLogVideos).toHaveBeenCalledTimes(1);
+    expect(onPlayVideos).toHaveBeenCalledTimes(1);
   });
 
   it('belongs to somebody else on a row that can not be edited', () => {
@@ -160,8 +160,7 @@ describe('a logbook row with a video', () => {
     render(<LogbookRow ascent={ascent} onActivate={onActivate} pictures="all" climberId="kim" />);
     expect(phone.isOwn).toBe(false);
     act(() => phone.taps[1].onActivate());
-    // No project: My attempts can not open from here.
-    expect(openLogVideos).toHaveBeenCalledWith(phone.videos, { climberId: 'kim', project: undefined });
+    expect(openLogVideos).toHaveBeenCalledWith(phone.videos, { climberId: 'kim' });
   });
 
   it('says so with the row, and offers it to a screen reader as an action of the row', () => {
@@ -170,7 +169,7 @@ describe('a logbook row with a video', () => {
     expect(spoken().accessibilityLabel).toMatch(/, 1 video$/);
     expect(spoken().accessibilityActions).toContainEqual({ name: 'openVideos', label: 'Play video' });
     act(() => phone.perform('openVideos'));
-    expect(openLogVideos).toHaveBeenCalledTimes(1);
+    expect(onPlayVideos).toHaveBeenCalledTimes(1);
   });
 
   it('shows the picture instead of the small video mark', () => {

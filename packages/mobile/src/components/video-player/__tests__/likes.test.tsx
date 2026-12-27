@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from './fake-app';
 import { finger } from './fake-gestures';
 import { list } from './fake-list';
-import { AWAY, has, player, plays, press, settled, startOver, STREAM, watch, words } from './watching';
+import { AWAY, has, pickSpeed, player, plays, press, settled, startOver, STREAM, watch, words } from './watching';
 
 import { takenDown } from '../../../dev/fixtures/videos';
 import { myRow, post, row, UPLOADING } from '../../../lib/climb-videos/__tests__/fixture';
@@ -171,8 +171,9 @@ describe('two taps on the video', () => {
     finger.tapsAgain(350, { x: 100, y: 200 });
     expect([isPlaying(), app.votes, app.haptics]).toEqual([true, [true], 1]);
     expect(has('Remove like, 13 likes')).toBe(true);
+    // The video starts under the clock, 47 points down.
     const { width, height, left, top } = styleOf(heart()?.firstElementChild ?? null);
-    expect([Number(left) + Number(width) / 2, Number(top) + Number(height) / 2]).toEqual([100, 200]);
+    expect([Number(left) + Number(width) / 2, Number(top) + Number(height) / 2]).toEqual([100, 247]);
     await settled();
   });
 
@@ -232,7 +233,7 @@ describe('two taps on the video', () => {
   it('work in slow motion, where the rail is away', async () => {
     await watch();
     await plays();
-    press('Half speed');
+    pickSpeed('Half speed');
     finger.tapsTwice();
     expect([words(), app.votes, heart() !== null, player().playbackRate]).toEqual([AWAY, [true], true, 0.5]);
   });

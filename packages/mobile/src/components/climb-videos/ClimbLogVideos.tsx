@@ -1,9 +1,8 @@
 import { memo } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
-import type { AttemptProject } from '../../lib/attempts/types';
 import { useTheme } from '../../providers/theme-provider';
 import { LogVideoThumb } from './LogVideoThumb';
-import { openLogVideos } from './open-log-videos';
+import { openLogVideos, type PlayOwnLog } from './open-log-videos';
 import { useClimbLogVideos, type VideosByLog } from './use-log-videos';
 import { useLogVideoWords } from './use-log-video-words';
 
@@ -12,8 +11,8 @@ type ClimbLogVideosProps = {
   /** Whose log it is. */
   climberId: string;
   source: VideosByLog;
-  /** Only on the viewer's own log: what My attempts opens for. */
-  project?: AttemptProject;
+  /** Only on the viewer's own log: plays it, and what comes after it there. */
+  playOwn?: PlayOwnLog;
   /** Closes the climb's own player. The video player's way out of it. */
   leaveClimb?: (push: () => void) => void;
   /** Closes the sheet this is in, and only then opens. A page pushed over a sheet lands under it. */
@@ -28,19 +27,19 @@ export const ClimbLogVideos = memo(function ClimbLogVideos({
   logUuid,
   climberId,
   source,
-  project,
+  playOwn,
   leaveClimb,
   leaveSheet,
   about,
   style,
 }: ClimbLogVideosProps) {
   const { systemColors } = useTheme();
-  const videos = useClimbLogVideos({ uuid: logUuid, userId: climberId }, source, project !== undefined);
+  const videos = useClimbLogVideos({ uuid: logUuid, userId: climberId }, source, playOwn !== undefined);
   const words = useLogVideoWords();
   if (!videos) {
     return null;
   }
-  const open = () => openLogVideos(videos, { climberId, project, leaveClimb });
+  const open = () => (playOwn ? playOwn(logUuid, videos) : openLogVideos(videos, { climberId, leaveClimb }));
   return (
     <LogVideoThumb
       videos={videos}

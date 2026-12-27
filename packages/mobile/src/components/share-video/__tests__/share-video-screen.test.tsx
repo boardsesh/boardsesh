@@ -3,11 +3,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
+import type { AttemptProject } from '../../../lib/attempts/types';
 import type { LookedAt, LookProblem } from '../../../lib/share-video/look-at-video';
 import type { SharedVideo } from '../../../lib/share-video/shared-video-store';
+import type { ClimbChoice } from '../../../lib/which-climb/climb-choices';
+import type { ClimbItem } from '../../../lib/which-climb/which-climb-list';
 import type { VideoPostTarget } from '../../video-post/video-post-target';
+import type { KnownClimbs, WhichClimbList } from '../../which-climb/use-which-climb';
 import type { Purpose } from '../share-video-step';
-import type { WhichClimbList } from '../use-which-climb';
 
 const YES = { canPost: true, postingStopped: false, isAsking: false, isKnown: true };
 const { app } = vi.hoisted(() => ({
@@ -18,7 +21,8 @@ const { app } = vi.hoisted(() => ({
     access: {} as Record<string, boolean>,
     look: null as LookedAt | LookProblem | null,
     list: {} as WhichClimbList,
-    asked: [] as { filmedMs: number | null; name: string }[],
+    asked: [] as { known: KnownClimbs; name: string }[],
+    matched: [] as { id: string; filmedMs: number | null; bytes: number }[],
     chosen: [] as { purpose: Purpose; target: VideoPostTarget }[],
     isBusy: false,
     refetched: [] as unknown[],
@@ -43,6 +47,8 @@ vi.mock('../../../lib/connectivity/use-connectivity', () => ({
   useConnectivity: () => ({ effectiveOffline: app.isOffline }),
 }));
 vi.mock('../../../lib/format-relative-time', () => ({ formatRelativeTime: () => '2 hours ago' }));
+// A phone build from before Crop.
+vi.mock('../../../lib/video-edit/exporter', () => ({ cropTools: () => ({ canCrop: false, canZoom: false }) }));
 vi.mock('../../../lib/share-video/look-at-video', () => ({ lookAtVideo: async () => app.look }));
 vi.mock('../../../lib/share-video/receive-video', async () => {
   const { forgetSharedVideo } = await import('../../../lib/share-video/shared-video-store');
@@ -57,10 +63,18 @@ vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthent
 vi.mock('../../video-compare/use-compare-tries-on', () => ({ useCompareTriesOn: () => app.canCompare }));
 vi.mock('../../video-post/use-climb-video-access', () => ({ useClimbVideoAccess: () => app.access }));
 vi.mock('../../video-post/use-page-top', () => ({ usePageTop: () => 47 }));
-vi.mock('../use-which-climb', () => ({
-  useWhichClimb: (filmedMs: number | null, name: string) => {
-    app.asked.push({ filmedMs, name });
+vi.mock('../../../hooks/use-is-offline', () => ({ useIsOffline: () => app.isOffline }));
+vi.mock('../../which-climb/use-which-climb', () => ({
+  useWhichClimb: (known: KnownClimbs, name: string) => {
+    app.asked.push({ known, name });
     return app.list;
+  },
+}));
+// What the phone makes of the time is in use-shared-match.test.tsx.
+vi.mock('../use-shared-match', () => ({
+  useSharedMatch: (id: string, { filmedMs }: LookedAt, bytes: number) => {
+    app.matched.push({ id, filmedMs, bytes });
+    return { recent: [], logs: new Map(), isMatching: false };
   },
 }));
 // What becomes of the video after that is in use-chosen-climb.test.tsx.
@@ -71,20 +85,18 @@ vi.mock('../use-chosen-climb', () => ({
     sheet: null,
   }),
 }));
-vi.mock('../../share-beta/ShareBetaAscentRow', () => ({
-  ShareBetaAscentRow: ({
-    ascent,
-    onActivate,
-    labelFor,
-  }: {
-    ascent: AscentFeedItem;
-    onActivate: () => void;
-    labelFor: (details: string) => string;
-  }) => <button onClick={onActivate}>{labelFor(ascent.climbName)}</button>,
-}));
-vi.mock('../../ClimbListRow', () => ({
-  ClimbListRow: ({ climb, onPress }: { climb: { name: string }; onPress: () => void }) => (
-    <button onClick={onPress}>{climb.name}</button>
+vi.mock('../../which-climb/ClimbRow', async () => {
+  const { projectOf } = await import('../../../lib/which-climb/which-climb-list');
+  return {
+    ClimbRow: ({ item, onChoose }: { item: ClimbItem; onChoose: (item: ClimbItem, found: undefined) => void }) => (
+      <button onClick={() => onChoose(item, undefined)}>{projectOf(item).climbName}</button>
+    ),
+  };
+});
+vi.mock('../../which-climb/AskAngle', () => ({
+  canBeUpInOtherWays: () => true,
+  AskAngle: ({ project, onChange }: { project: AttemptProject; onChange: (project: AttemptProject) => void }) => (
+    <button onClick={() => onChange({ ...project, angle: 25, isMirror: true })}>25°, mirrored</button>
   ),
 }));
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
@@ -112,7 +124,7 @@ vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake
 
 import { STORY_ASCENTS } from '../../../dev/fixtures/ascents';
 import { STORY_CLIMBS } from '../../../dev/fixtures/climbs';
-import { suggestedClimbs } from '../../../lib/share-video/which-climb-list';
+import { projectOf, suggestedClimbs } from '../../../lib/which-climb/which-climb-list';
 import {
   allSharedVideos,
   changeSharedVideo,
@@ -131,9 +143,17 @@ const LOOKED = {
   filmedMs: FILMED,
 } as LookedAt;
 const [first, second, project] = STORY_ASCENTS;
+const closest = (log: AscentFeedItem): ClimbChoice => ({
+  project: projectOf({ kind: 'log', key: '', log }),
+  kind: 'nearby',
+  wallAt: null,
+  tickAt: FILMED,
+  needsAngle: false,
+});
 const listOf = (changes: Partial<WhichClimbList> = {}): WhichClimbList => ({
-  items: suggestedClimbs(first, [second]),
+  items: suggestedClimbs([closest(first)], [first, second]),
   state: 'ready',
+  hasFailed: false,
   isLoadingMore: false,
   onEndReached: () => {},
   onShowMore: () => {},
@@ -163,6 +183,7 @@ beforeEach(() => {
     look: LOOKED,
     list: listOf(),
     asked: [],
+    matched: [],
     chosen: [],
     isBusy: false,
     refetched: [],
@@ -184,7 +205,7 @@ describe('"Which climb?"', () => {
     expect(screen.getByTestId('sheet-top-bar-title').textContent).toBe('Which climb?');
     expect(screen.getByTestId('masked').contains(screen.getByTestId('frame'))).toBe(true);
     expect(screen.getByLabelText('Your video, Filmed 2 hours ago, 24 seconds')).toBeTruthy();
-    expect(app.asked.at(-1)).toEqual({ filmedMs: FILMED, name: '' });
+    expect(app.matched.at(-1)).toEqual({ id: 'one', filmedMs: FILMED, bytes: 42 });
   });
 
   it('has the closest one above the others, and a tap on it chooses that climb', async () => {
@@ -193,20 +214,20 @@ describe('"Which climb?"', () => {
       'Closest to when it was filmed',
       'More from your logbook',
     ]);
-    press(`Choose ${first.climbName}`);
+    press(first.climbName);
     expect(app.chosen).toMatchObject([{ purpose: 'post', target: { climb: { uuid: first.climbUuid } } }]);
   });
 
   it('takes a climb that they only tried', async () => {
-    app.list = listOf({ items: suggestedClimbs(project, [second]) });
+    app.list = listOf({ items: suggestedClimbs([closest(project)], [project, second]) });
     await open();
-    press(`Choose ${project.climbName}`);
+    press(project.climbName);
     expect(app.chosen).toMatchObject([{ purpose: 'post', target: { climb: { uuid: project.climbUuid } } }]);
   });
 
   it('claims nothing when the file does not say when it was filmed', async () => {
     app.look = { ...LOOKED, filmedMs: null };
-    app.list = listOf({ items: suggestedClimbs(null, [first, second]) });
+    app.list = listOf({ items: suggestedClimbs([], [first, second]) });
     await open();
     expect(words()).not.toContain('ilmed');
     expect(screen.getByRole('heading').textContent).toBe('Your logbook');
@@ -238,8 +259,14 @@ describe('"Which climb?"', () => {
     expect(onShowMore).toHaveBeenCalledExactlyOnceWith('garage');
     press('More from your logbook');
     expect(onShowMore).toHaveBeenLastCalledWith(null);
+    // The board may have been at another angle that day, so that is asked first.
     press(STORY_CLIMBS[0].name);
-    expect(app.chosen).toMatchObject([{ target: { climb: { uuid: STORY_CLIMBS[0].uuid, angle: 40 } } }]);
+    expect([app.chosen, leading().dataset.kind]).toEqual([[], 'back']);
+    press('25°, mirrored');
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(app.chosen).toMatchObject([
+      { target: { climb: { uuid: STORY_CLIMBS[0].uuid, angle: 25, isMirror: true } } },
+    ]);
   });
 
   it.each([
@@ -336,7 +363,7 @@ describe('a video in the wrong shape for a climb', () => {
     expect(words()).toContain('This one was filmed sideways.');
     expect(words()).not.toContain('You can’t post videos');
     press('Compare tries');
-    press(`Choose ${first.climbName}`);
+    press(first.climbName);
     expect(app.chosen).toMatchObject([{ purpose: 'compare' }]);
   });
 });
@@ -354,7 +381,7 @@ describe('somebody who can’t post', () => {
     expect(words()).toContain('You can’t post videos yet');
     expect(screen.getByTestId('masked')).toBeTruthy();
     press(label);
-    press(`Choose ${first.climbName}`);
+    press(first.climbName);
     expect(app.chosen).toMatchObject([{ purpose }]);
   });
 

@@ -33,6 +33,7 @@ import {
   type ClimbLaterNews,
 } from '../../components/video-player/climb-later-button';
 import { useAttemptMenu } from '../../components/video-player/use-attempt-menu';
+import type { UnderFinger } from '../../components/video-player/use-study';
 import { useIdlePlayback } from '../../components/video-player/use-idle-playback';
 import { useOwnWords } from '../../components/video-player/use-own-words';
 import { useVideoMenu } from '../../components/video-player/use-video-menu';
@@ -44,13 +45,33 @@ const STILL = posterOf('story', FLAT_STILL);
 const { board, climbs } = STORY_BOARDS.kilter;
 const [CLIMB] = climbs;
 
-/** What there is to show. `expired`: its link ran out while they watched, and the next one is on its way. */
-export type VideoMoment = 'playing' | 'slow' | 'paused' | 'loading' | 'expired' | 'error' | 'gone' | 'getting';
+/**
+ * What there is to show. `fast` is 2×. `dragging` and `holding` have a finger on the footage. `expired`: its link
+ * ran out while they watched, and the next one is on its way.
+ */
+export type VideoMoment =
+  | 'playing'
+  | 'slow'
+  | 'fast'
+  | 'paused'
+  | 'dragging'
+  | 'holding'
+  | 'loading'
+  | 'expired'
+  | 'error'
+  | 'gone'
+  | 'getting';
 /** The sheet over the page. `board-failed`: Change board, when the new one did not save. */
 type Sheet = 'board-failed';
 
 /** Climb later on a video of somebody else. `news` is the line of the last tap, for as long as it is there. */
 export type SceneLater = { isSaved?: boolean; news?: ClimbLaterNews };
+const RATES: Partial<Record<VideoMoment, number>> = { slow: 0.25, fast: 2, holding: 0.5 };
+/** What the finger does, and how the video was before it. */
+const FINGERS: Partial<Record<VideoMoment, UnderFinger>> = {
+  dragging: { does: 'drag', rate: 1, ran: true },
+  holding: { does: 'hold', rate: 1, ran: true },
+};
 const NOT_SAVED: SceneLater = {};
 
 /** `trouble`: why it doesn't play, which goes with the moment `error`. */
@@ -80,6 +101,10 @@ export type VideoPageSceneProps = StoryRenderControls & {
   attempt?: SceneAttempt;
   /** The colour that stands in for the footage. */
   footage?: string;
+  /** All speeds at all times, as chosen in Settings › Videos. */
+  hasAllSpeeds?: boolean;
+  /** The first video they ever pause. */
+  isFirstPause?: boolean;
 };
 
 /** Says it is ready once everything in `parts` has. */
@@ -110,6 +135,8 @@ export function VideoPageScene({
   audience = null,
   attempt,
   footage = '#4A6A73',
+  hasAllSpeeds = false,
+  isFirstPause = false,
   onReady,
   onError,
 }: VideoPageSceneProps) {
@@ -124,11 +151,11 @@ export function VideoPageScene({
   const { climb, climber, isMine, stage } = video;
   const seconds = video.seconds ?? 0;
   const climberName = climber?.displayName ?? '';
-  const [opening] = useState({ at, rate: moment === 'slow' ? 0.25 : 1 });
+  const [opening] = useState({ at, rate: RATES[moment] ?? 1 });
   const idle = useIdlePlayback(seconds, opening);
-  const finger = useRef(null);
-  const isGoing = moment === 'playing' || moment === 'slow';
-  const hasFootage = isGoing || moment === 'paused';
+  const finger = useRef<UnderFinger | null>(FINGERS[moment] ?? null);
+  const isGoing = moment === 'playing' || moment === 'slow' || moment === 'fast' || moment === 'holding';
+  const hasFootage = isGoing || moment === 'paused' || moment === 'dragging';
   const { view } = idle;
   const playback = useMemo(
     () => ({ ...idle, ready: hasFootage, view: { ...view, phase: isGoing ? ('running' as const) : view.phase } }),
@@ -183,7 +210,10 @@ export function VideoPageScene({
   const notices = {
     playing: null,
     slow: null,
+    fast: null,
     paused: null,
+    dragging: null,
+    holding: null,
     loading: 'loading',
     expired: 'loading',
     error: { words: t('player.notHere'), tryAgain: noop, isReadOut: true },
@@ -206,6 +236,7 @@ export function VideoPageScene({
           label={[t('card.yours'), t('attemptPage.notPosted')].join(', ')}
           size={video.size}
           still={hasFootage ? null : STILL}
+          backdrop={STILL}
           notice={isStuck ? { words: message, action: action ?? undefined, tryAgain: noop, isReadOut: true } : null}
           onClose={noop}
           sound={sound}
@@ -240,6 +271,9 @@ export function VideoPageScene({
         label={isMine ? t('card.yours') : t('card.by', { name: climberName })}
         size={video.size}
         still={hasFootage ? null : STILL}
+        backdrop={STILL}
+        hasAllSpeeds={hasAllSpeeds}
+        onDragHintSeen={isFirstPause ? noop : null}
         notice={notices[moment]}
         onClose={noop}
         sound={sound}

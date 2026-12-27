@@ -2,8 +2,8 @@
 // part that is kept, at the size the server would make of it anyway. Only that copy goes up.
 
 import type { videoMadeSmaller } from '@boardsesh/analytics';
-import { editOfCut, trimLength, type VideoEdit } from '@boardsesh/video-edit';
-import type { VideoCutOptions } from '../../../modules/video-cut/src';
+import { editOfCut, isFullScreenPortrait, trimLength, type VideoEdit } from '@boardsesh/video-edit';
+import type { VideoCutOptions, VideoFrame } from '../../../modules/video-cut/src';
 import { cutAgainWhenBack, isPhoneFull, type CutterIO } from './cut-again';
 import { MAX_BYTES } from './video-post';
 
@@ -33,6 +33,8 @@ export type PickedClip = ClipToPost & {
   bytes: number;
   /** Only an independent export of the approved interval may leave the private library. */
   requireCut?: boolean;
+  /** The part of the picture that goes up. The picked video shows more than that, so it never goes in its place. */
+  frame?: VideoFrame | null;
 };
 export type ClipToSend = ClipToPost & {
   /** This phone made the file: only what is kept is in it, and no sound when the climber turned that off. */
@@ -52,7 +54,7 @@ export type SmallerCopyIO = CutterIO & {
 
 /** No usable copy, and the original cannot be sent in its place. */
 export class NoSmallerCopy extends Error {
-  readonly reason: 'phone-full' | 'file-gone' | 'not-smaller' | 'wrong-length';
+  readonly reason: 'phone-full' | 'file-gone' | 'not-smaller' | 'wrong-length' | 'not-cropped';
 
   constructor(reason: NoSmallerCopy['reason']) {
     super(`No smaller copy of the video: ${reason}`);
@@ -68,6 +70,8 @@ export const needsSmallerCopy = (bytes: number, canCut: boolean) => canCut && by
  * The file to send for a large video, with the edit that fits it: a smaller copy of what is kept, or the
  * picked video when there is no such copy and it is small enough itself. Null when it was stopped. Rejects
  * with a `NoSmallerCopy` when there is nothing to send. No copy is left behind in any of these.
+ *
+ * With a `frame` it is the crop that goes up, also when that file is the larger one, or nothing at all.
  */
 export async function makeSmallerCopy(
   clip: PickedClip,
@@ -78,12 +82,15 @@ export async function makeSmallerCopy(
     return null;
   }
   const { trim, muted } = clip.edit;
+  const frame = clip.frame ?? undefined;
+  const mustCut = clip.requireCut || frame !== undefined;
   const request = {
     sourceUri: clip.uri,
     startSeconds: trim.startMs / 1000,
     endSeconds: trim.endMs / 1000,
     muted,
     maxBytes: COPY_MAX_BYTES,
+    ...(frame && { frame }),
   };
   let tookMs = 0;
   /** Only the last go counts: not the time they were away. */
@@ -98,8 +105,10 @@ export async function makeSmallerCopy(
   const attempt = await cutAgainWhenBack(request, { signal, onProgress }, { cut: timed, app: io.app });
 
   const { copy } = attempt;
+  // A crop of a small video says nothing about large ones.
+  const isCounted = !clip.requireCut && (!frame || clip.bytes > COPY_OVER_BYTES);
   const count = (outcome: 'made' | 'kept-original' | 'failed' | 'stopped') =>
-    !clip.requireCut &&
+    isCounted &&
     io.count({ outcome, fromBytes: clip.bytes, toBytes: copy?.bytes ?? null, clipMs: trimLength(clip.edit), tookMs });
   if (signal.aborted) {
     // It can be finished in the moment they stop it.
@@ -111,12 +120,14 @@ export async function makeSmallerCopy(
   }
   if (copy && copy.uri !== clip.uri) {
     const { uri, seconds, bytes } = copy;
+    // An encoder may give up size, never shape.
+    const isInFrame = !frame || isFullScreenPortrait(copy);
     const clipMs = seconds * 1000;
     if (clip.requireCut && !matchesCutLength(clipMs, trimLength(clip.edit))) {
       io.discard(uri);
       throw new NoSmallerCopy('wrong-length');
     }
-    if (seconds > 0 && bytes > 0 && (clip.requireCut || bytes < clip.bytes) && bytes <= MAX_BYTES) {
+    if (isInFrame && seconds > 0 && bytes > 0 && (mustCut || bytes < clip.bytes) && bytes <= MAX_BYTES) {
       count('made');
       return { uri, edit: editOfCut(clip.edit, clipMs), clipMs, isCut: true, release: () => io.discard(uri) };
     }
@@ -125,7 +136,7 @@ export async function makeSmallerCopy(
 
   const isOriginalGone = io.sizeOf(clip.uri) === null;
   const isFull = !attempt.copy && isPhoneFull(attempt.error);
-  const canSendOriginal = !clip.requireCut && !isOriginalGone && clip.bytes <= MAX_BYTES;
+  const canSendOriginal = !mustCut && !isOriginalGone && clip.bytes <= MAX_BYTES;
   if (!clip.requireCut && !attempt.copy && !isOriginalGone && !isFull && !attempt.wasAway) {
     io.report(attempt.error);
   }
@@ -141,5 +152,8 @@ export async function makeSmallerCopy(
   if (isOriginalGone) {
     throw new NoSmallerCopy('file-gone');
   }
-  throw new NoSmallerCopy(isFull ? 'phone-full' : 'not-smaller');
+  if (isFull) {
+    throw new NoSmallerCopy('phone-full');
+  }
+  throw new NoSmallerCopy(frame ? 'not-cropped' : 'not-smaller');
 }

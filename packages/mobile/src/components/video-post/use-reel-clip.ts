@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { drawnLength, trimLength, type VideoEdit } from '@boardsesh/video-edit';
-import type { VideoCutResult } from '../../../modules/video-cut/src';
+import type { VideoCutResult, VideoFrame } from '../../../modules/video-cut/src';
 import { copyClipForSharing, releaseClip } from '../../lib/temporary-share-image';
 import { keptVideos } from '../../lib/video-post/kept-videos';
 import { cutVideoAgainWhenBack } from '../../lib/video-post/phone-copy';
@@ -17,10 +17,24 @@ export type DrawClip = (
   options: { signal: AbortSignal; onProgress: (fraction: number) => void },
 ) => Promise<Pick<VideoCutResult, 'uri' | 'seconds'>>;
 
-const cutOut: DrawClip = async (sourceUri, { trim, muted }, options) => {
-  const kept = { startSeconds: trim.startMs / 1000, endSeconds: trim.endMs / 1000, muted };
-  return cutVideoAgainWhenBack({ sourceUri, ...kept, maxBytes: COPY_MAX_BYTES }, options);
-};
+const cutOut =
+  (frame: VideoFrame | null): DrawClip =>
+  async (sourceUri, { trim, muted }, options) => {
+    const kept = { startSeconds: trim.startMs / 1000, endSeconds: trim.endMs / 1000, muted };
+    return cutVideoAgainWhenBack({ sourceUri, ...kept, maxBytes: COPY_MAX_BYTES, ...(frame && { frame }) }, options);
+  };
+
+/** Their edit, for the queue's own file. A cropped one has nothing left to crop, and can't show all of the clip. */
+function editOfKept(edit: VideoEdit, { trim, coverAtMs }: VideoEdit, isLaidOutAgain: boolean): VideoEdit {
+  const fitting = { ...edit, trim, coverAtMs };
+  if (!isLaidOutAgain) {
+    return fitting;
+  }
+  if (edit.layout?.fit === 'fit') {
+    throw new Error('Only the cropped video is left');
+  }
+  return { ...fitting, layout: { fit: 'fill', focusX: 0.5, focusY: 0.5 } };
+}
 
 /** The queue's own copy. Of a large video that is only the part that was kept, so it has its own trim. */
 export type KeptClip = Pick<PostView, 'uri' | 'edit' | 'isCut' | 'clipMs'>;
@@ -31,6 +45,7 @@ type ReelClipSource = {
   isSame?: () => Promise<boolean>;
   /** The cut that went up, when this phone made one. Any other is for when the phone has cleared the cache. */
   kept: KeptClip | null;
+  frame?: VideoFrame | null;
   edit: VideoEdit;
   /** The account that posts. Whatever is made here never outlives its sign-out. */
   generation: number;
@@ -69,7 +84,7 @@ async function tellHowFar<Copy>(
 }
 
 /** The file that Instagram gets, and its clean-up. */
-export function useReelClip({ pickedUri, isSame, kept, edit, generation, draw }: ReelClipSource) {
+export function useReelClip({ pickedUri, isSame, kept, frame = null, edit, generation, draw }: ReelClipSource) {
   // Made once and used again for "Open Instagram again".
   const made = useRef<Made | null>(null);
   /** Android's Instagram can still be reading it. */
@@ -85,7 +100,9 @@ export function useReelClip({ pickedUri, isSame, kept, edit, generation, draw }:
   );
 
   const clipFor = useCallback(
-    async (kind: ReelClipKind, signal: AbortSignal): Promise<string> => {
+    async (wanted: ReelClipKind, signal: AbortSignal): Promise<string> => {
+      // The file as it was picked shows more than what was posted.
+      const kind = wanted === 'whole' && frame ? 'cut' : wanted;
       if (made.current) {
         if (made.current.kind === kind && keptVideos.sizeOf(made.current.uri) !== null) {
           return made.current.uri;
@@ -102,18 +119,15 @@ export function useReelClip({ pickedUri, isSame, kept, edit, generation, draw }:
       if (!isPickedHere && !usable) {
         throw new Error('The approved video is unavailable');
       }
-      const { uri: from, edit: fitting } =
-        isPickedHere || usable === null
-          ? { uri: pickedUri, edit }
-          : // The queue knows nothing of what is only for Instagram.
-            { uri: usable.uri, edit: { ...edit, trim: usable.edit.trim, coverAtMs: usable.edit.coverAtMs } };
+      const from =
+        isPickedHere || usable === null ? { uri: pickedUri, edit, frame } : { ...usable, frame: null, isKept: true };
       if (kind === 'whole' && isPickedHere) {
         return pickedUri;
       }
       let usedOriginal = false;
       const make = async () => {
         if (kind === 'whole') {
-          return copyClipForSharing(from, generation);
+          return copyClipForSharing(from.uri, generation);
         }
         if (kind === 'cut' && usable?.isCut) {
           // What went up is this very cut. Instagram gets a copy of it: the app may only hand over files in the
@@ -124,10 +138,12 @@ export function useReelClip({ pickedUri, isSame, kept, edit, generation, draw }:
           }
         }
         usedOriginal = isPickedHere;
-        const copyIt = kind === 'cut' ? cutOut : draw;
+        const copyIt = kind === 'cut' ? cutOut(from.frame) : draw;
         if (!copyIt) {
           throw new Error('There is nothing to draw with');
         }
+        // The queue knows nothing of what is only for Instagram.
+        const fitting = 'isKept' in from ? editOfKept(edit, from.edit, kind === 'drawn' && frame !== null) : edit;
         // Gone as soon as the file is there: its Cancel would stop nothing while Instagram is being opened.
         const tell = (now: number | null) => {
           if (!signal.aborted) {
@@ -135,7 +151,7 @@ export function useReelClip({ pickedUri, isSame, kept, edit, generation, draw }:
           }
         };
         const { uri, seconds } = await tellHowFar(
-          (onProgress) => copyIt(from, fitting, { signal, onProgress }),
+          (onProgress) => copyIt(from.uri, fitting, { signal, onProgress }),
           kind === 'cut' ? WORTH_SAYING_MS : 0,
           tell,
         ).finally(() => tell(null));
@@ -162,7 +178,7 @@ export function useReelClip({ pickedUri, isSame, kept, edit, generation, draw }:
       made.current = { kind, ...copy };
       return copy.uri;
     },
-    [pickedUri, isSame, kept, edit, generation, draw],
+    [pickedUri, isSame, kept, frame, edit, generation, draw],
   );
   const markHandedOver = useCallback(() => {
     wasHandedOver.current = true;

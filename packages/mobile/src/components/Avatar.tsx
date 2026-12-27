@@ -31,6 +31,12 @@ type AvatarProps = {
    * Defaults to the name's own hue.
    */
   monogramHueIndex?: number;
+  /**
+   * Paint the photo as soon as it is decoded: no Android fade-in, and a saved
+   * copy of a versioned photo is used without asking the server. For the header
+   * avatar, on screen from launch. Applies to the `initials` fallback only.
+   */
+  immediate?: boolean;
   testID?: string;
 };
 
@@ -59,6 +65,14 @@ export function sizedAvatarUri(uri: string, displaySize: number): string {
   return `${uri}${separator}size=${bucket}`;
 }
 
+/**
+ * An uploaded avatar's `?v=` changes with every upload, so a saved copy of that
+ * URL is never out of date. Any other URL keeps the platform's own cache rules.
+ */
+function isVersionedAvatarUri(uri: string): boolean {
+  return uri.includes('/static/avatars/') && /[?&]v=/.test(uri);
+}
+
 export function Avatar({
   uri,
   name,
@@ -66,6 +80,7 @@ export function Avatar({
   accessibilityLabel: accessibilityLabelProp,
   fallback = 'initials',
   monogramHueIndex: monogramHueIndexProp,
+  immediate = false,
   testID,
 }: AvatarProps) {
   const theme = useOptionalTheme();
@@ -142,7 +157,11 @@ export function Avatar({
       // the expo-image main-thread hang this PR fixes.
       <Image
         testID={testID}
-        source={{ uri: sizedAvatarUri(photoUri, size) }}
+        source={{
+          uri: sizedAvatarUri(photoUri, size),
+          ...(immediate && isVersionedAvatarUri(photoUri) ? { cache: 'force-cache' as const } : null),
+        }}
+        fadeDuration={immediate ? 0 : undefined}
         accessibilityLabel={accessibilityLabel}
         onError={() => setFailedUri(photoUri)}
         style={{ width: size, height: size, borderRadius, backgroundColor: neutralFill }}

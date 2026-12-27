@@ -1,7 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useRef, type RefObject } from 'react';
 import type { StartedFeed } from '../../lib/climb-videos/feed-pages';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
-import type { AttemptsToWatch, VideoToWatch } from './open-video';
+import type { OwnToWatch, VideoToWatch } from './open-video';
 import type { SeenVideo } from './PagedVideo';
 import type { ReadPlace } from './WatchPlayer';
 
@@ -10,6 +10,8 @@ export type PagerPlace = {
   /** The page in front, by its key in the pager. */
   page: string;
   isSoundOn: boolean;
+  /** The slow speed they picked last. */
+  slowSpeed: number;
   seen: ReadonlyMap<string, SeenVideo>;
   /** The same for attempts, by the id of the attempt. */
   places: ReadonlyMap<string, RefObject<ReadPlace>>;
@@ -27,7 +29,7 @@ export type PagerNow = {
 
 /** One time that the player is open, between the screen, which knows what was opened, and the pager and its pages. */
 export type PlayerVisit = {
-  toWatch: VideoToWatch | AttemptsToWatch | null;
+  toWatch: VideoToWatch | OwnToWatch | null;
   /** The pager's answer to where they are. Null without one. */
   pager: RefObject<(() => PagerNow) | null>;
 };
@@ -66,14 +68,15 @@ const goOn = (push: () => void) => push();
 export function watchAgain(
   { toWatch, pager }: PlayerVisit,
   { isClimbGone }: { isClimbGone: boolean },
-): VideoToWatch | AttemptsToWatch | null {
+): VideoToWatch | OwnToWatch | null {
   const now = pager.current?.();
   if (!toWatch || !now) {
     return null;
   }
   const { place: startsAt, videos, video, feed } = now;
   const leaveClimb = isClimbGone && toWatch.leaveClimb ? goOn : toWatch.leaveClimb;
-  if ('attempts' in toWatch) {
+  if ('own' in toWatch) {
+    // The list itself lives on, with what came in and the way to more.
     return { ...toWatch, leaveClimb, startsAt };
   }
   const { list } = toWatch;

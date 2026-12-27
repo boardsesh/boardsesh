@@ -9,15 +9,17 @@ Only climbers who can watch hosted videos (`useClimbVideoAccess()`) get to those
 
 ## What the next swipe shows
 
-The list they came from, in the order of its cards. Only Fresh beta on Home goes from climb to climb.
+The list they came from, in the order of its cards. Fresh beta on Home, a climber's videos and your own logbook go
+from climb to climb. Each page names its own climb, grade and angle.
 
 | Opened from | Swipe up | Last page |
 | --- | --- | --- |
 | A climb, card or **See why** | The climb's other hosted videos | "That's every video on Left Hand First", **Add video**, the Instagram and TikTok links |
 | A profile, shelf or See all | The climber's other hosted videos | "That's all of Morgan's videos" |
 | Fresh beta on Home, a card or **Watch all** | [The feed](video-feed.md#in-the-app): videos on many climbs, each with why it is there | "You're up to date" |
-| The picture on a log | The log's posted videos, then the climber's others | "That's all of Morgan's videos" |
-| The same, with private attempts on the log | The log's posted videos, then its private attempts, newest first | "That was the last one" |
+| The picture on another climber's log | The log's posted videos, then the climber's others | "That's all of Morgan's videos" |
+| The picture on a log in your own logbook | The log's posted videos, then its private attempts, newest first. Then the same for the next log in the list that has any | "That was the last one", after the last log |
+| The picture on your own log in the climb's player | All of your videos of that climb: log by log as listed there, then what is on no log there. Never another climb | "That was the last one" |
 | A row in **My attempts** | The attempts under it in that list, then the ones above it | "That was the last one" |
 | A notice about a video | That climb's videos | As for a climb, without **Add video**: a notice doesn't say which board |
 | The admin's list of reports | Nothing | None |
@@ -38,6 +40,31 @@ The list they came from, in the order of its cards. Only Fresh beta on Home goes
   is on its way there is a spinner and not "That's every video". When it did not load, it says that.
 - **With one video** the first swipe is the last page.
 
+## Your own logs
+
+A tap on the picture of your own log opens on that log, with the ones above it before it and the ones under it after
+(`OwnVideosPager.tsx`). Swiping back from the first video of a log leads to the last one of the log above. Only the very
+first page closes with a swipe down.
+
+**From the logbook** (`logbook-video-list.ts`), as days or as sessions, and from the thread of a log opened there:
+
+- **The list on screen decides**, with its filters and its order. Only its rows count, and a row without a video is not
+  in it. For a row with several logs, all of them are.
+- **More logs are asked for with two videos to go**, one request per end, by the same `loadMoreEntries` as the list
+  itself. What is posted on them comes in an answer of its own (`logExtras`). The list waits up to 3 seconds for it, so
+  a posted video never has to go in between two pages later. After that it goes on with what the phone has.
+- **At most three pages of logs without a video**, or a climber who films once a year would load years of logs. Then the
+  last page says "No videos in the next part of your logbook" and has **Keep looking**. When a page did not load, it
+  has **Try again**.
+
+**From the climb's player** (`climb-video-list.ts`), and from the thread of a log opened there:
+
+- **One climb, and then it ends.** It has the logs of the drawer's own logbook, so all angles and both directions.
+- **Attempts on no log there** come after the logged ones, in the order of My attempts. They are read from the phone
+  after the player opens, and only go in at the end.
+- **All my attempts** is then only in the ⋯ of an attempt. If they can't be read, a posted video keeps it as well when
+  its log has more.
+
 ## Private attempts
 
 A saved attempt that is not posted plays on a page of the same pager (#9347). A tap on a video plays it, wherever it is.
@@ -46,15 +73,17 @@ Changing it is one more tap: **Edit**.
 - **It never passes for a post.** The pager has a page of its own kind for it, and `PagedAttempt.tsx` draws it. So
   there is no Like, Comments, Share link, Follow, Climb later or double tap, nothing in the
   [watch history](#what-they-watched), and no request for links. The server never hears of it.
-- **What it says.** "Not posted" with a lock between ✕ and ⋯, which stays when the names fade. "Only you can see this"
+- **What it says.** "Not posted" with a lock between ✕ and the sound, which stays when the names fade. "Only you can see this"
   is where the board and the gym are on a posted video. A send has **Post** next to the name, for who can post. Once
   it is posted the lock and **Post** go.
+- **The rest of the page** is that of a posted video: the attempt's own still behind it, the line, the speeds, the study
+  row and the hint about dragging. The slow speed they picked last goes for both.
 - **Edit** is the first button on the rail and the first row of ⋯. It has no switch in Settings. `AttemptRail.tsx` is
   the one place that decides where it is. The trim editor takes the place of the page, and the pages don't move
   meanwhile. So nothing is stacked, and the way back is always the player: paused where they were, or from the start
   of the new part after Save.
 - **⋯** has Edit, **All my attempts** and Delete, with the same question as in My attempts. A posted video has no Edit.
-  When the log also has an attempt that is not counted on it, its ⋯ has **All my attempts** too.
+  When the log also has an attempt that is [on no page](#your-own-logs), its ⋯ has **All my attempts** too.
 - **The file is open for as long as the page has a turn** (`use-attempt-source.ts`). It is let go of once: after a
   swipe, on closing, under another screen, before it is deleted and in the background. One that opens while they are in
   another app is let go of at once, and a download they asked for finishes first. While they edit it stays open.
@@ -75,6 +104,7 @@ Changing it is one more tap: **Edit**.
 - The cover shows until the first frame.
 - **A new video starts at 1×.** Back on one they have seen, it goes on from the same second, at the same speed, and
   stays paused if it was. The places are kept until the player closes.
+- **The slow speed** they picked last is kept for the whole player. A hold plays at it, on every video.
 - **The sound** starts off and stays as they set it. Only the video in front is heard.
 
 ## The next video loads before the swipe
@@ -143,7 +173,7 @@ a second. In a development build the same line is in the log of Metro.
 
 | Finger | Does |
 | --- | --- |
-| Up or down | The next or the previous video. Also from the line in the bar |
+| Up or down | The next or the previous video. Also from the line at the bottom |
 | Down on the first video | Closes, past 120 points or with a flick |
 | Tap, hold, sideways | As on one video |
 | Two quick taps | [Likes it](#likes) |
@@ -153,9 +183,16 @@ a second. In a development build the same line is in the log of Metro.
   direction without turning the page. Sideways first is a drag, until the finger is up.
 - **How.** `PagerList.tsx` has a pan of its own next to the list's scroll. It moves nothing and only takes the touch
   away from the page. Without it a slow swipe on Android could become a hold halfway and stop between two pages.
-- The line in the bar has the same rule: 10 points sideways to drag it, 10 up or down and it is a swipe. The one in
+- **A finger that holds or drags leaves only the footage and the line.** ✕, the sound, ⋯, the speeds, the names and the
+  rail fade, and come back when it is up. A hold says how slow the video is, at the top. A drag makes the line thicker
+  and has the time above the thumb, on the footage and on the line alike. With a screen reader nothing fades.
+- The first pause ever says that a drag sideways moves through the video. It goes at the first drag, or when that pause
+  is over, and doesn't come back (`videoDragHintSeen`).
+- The speeds and the study row stand next to the footage and not in it (`StudyControls.tsx`), so a tap on them never
+  pauses. They are inside the pages, so a finger that goes up or down from them turns the page.
+- The line at the bottom has the same rule: 10 points sideways to drag it, 10 up or down and it is a swipe. The one in
   Compare still takes 4.
-- On the half of a page that is on its way out or in, the bar and the line do nothing, and neither do the names
+- On the half of a page that is on its way out or in, the speeds and the line do nothing, and neither do the names
   (the climb, the gym, Follow) and the rail.
 - Pulling down only closes when the first page was at rest and is again, and the finger ended up lower. Up and flung
   back down is a changed mind. ✕ and Android's Back always close.
@@ -177,8 +214,11 @@ a second. In a development build the same line is in the log of Metro.
 
 They tap the climb of a video, look at it, and close the drawer (✕, a swipe down or Android's Back). Then the video is
 there again: the same page of the same list, as long as that list had become, at the same second and speed, with the
-sound as it was. It is **paused**, and the next pages load as before. A private attempt comes back the same way.
-Nothing counts as [watched](#what-they-watched) until it plays again.
+sound as it was, and a hold still plays at the slow speed they picked. It is **paused**, and the next pages load as
+before. Nothing counts as [watched](#what-they-watched) until it plays again.
+
+[Their own logs](#your-own-logs) come back the same way, posted videos and private attempts alike: with every log that
+had come in, and the swipe goes on into the next ones.
 
 **Only when they just looked.** Swiping to other climbs in the drawer is still looking. These end it for good:
 
@@ -187,7 +227,7 @@ Nothing counts as [watched](#what-they-watched) until it plays again.
 - Another climb that is opened in the drawer, as from the queue.
 - Another page, over the drawer or after it: a setter, a gym, another video.
 - More than 5 minutes in another app, signing out, or another account.
-- Going somewhere in the half second that the drawer takes to close.
+- Going somewhere in the half second that the drawer takes to close, or opening a sheet on the page under it.
 
 **Never** from a drawer beside a list, on a tablet or an open iPhone Duo, because that one doesn't close. And not where
 the climb's own drawer was under the video. Of two videos on top of each other only the top one comes back.
@@ -321,8 +361,15 @@ In `packages/mobile/src/components/video-player/`:
 | How long the first swipe took | `use-swipe-wait.ts` |
 | The list itself, and who gets the finger | `PagerList.tsx` |
 | One video and all that can be done with it | `PagedVideo.tsx` |
-| A private attempt, its file, its buttons and its lock | `AttemptVideos.tsx`, `PagedAttempt.tsx`, `use-attempt-source.ts`, `use-attempt-notice.ts`, `AttemptRail.tsx`, `AttemptPill.tsx` |
+| Your own videos in one list, and the pager around it | `own-videos.ts`, `OwnVideosPager.tsx` |
+| What is in that list | `components/climb-videos/`: `logbook-video-list.ts`, `climb-video-list.ts`, `use-play-logbook.ts`, `use-play-climb-logs.ts` |
+| A private attempt, its file, its buttons and its lock | `PagedAttempt.tsx`, `use-attempt-source.ts`, `use-attempt-notice.ts`, `AttemptRail.tsx`, `AttemptPill.tsx` |
 | Its trim editor | `AttemptEditor.tsx`, around `components/attempts/WatchAttempt.tsx` |
+| Where everything on a page goes | `page-layout.ts` |
+| The line, and the time over and under it | `PageScrubber.tsx` |
+| The speeds and the study row, and when they are there | `StudyControls.tsx`, `SpeedBar.tsx`, `use-study-row.ts` |
+| A hold, a drag, a frame, a speed | `use-page-gestures.ts`, `use-study.ts` |
+| Always show every speed | `components/settings/videos/use-speed-settings.ts` |
 | The last page | `EndPage.tsx`, `EndPageView.tsx` |
 | Which buttons are beside it, what goes in ⋯ | `rail-parts.tsx`, `VideoRail.tsx`, `lib/video-rail.ts` |
 | Their switches and arrows | `components/settings/videos/use-rail-settings.ts`, `components/section-layout/use-arranged-rows.ts` |
@@ -336,5 +383,7 @@ In `packages/mobile/src/components/video-player/`:
 `lib/`, `components/settings/` and `components/section-layout/` are in `packages/mobile/src/`.
 
 Stories: `video-pager--*`, `videos-settings--*`, `rail-settings--*`, and `video-screen--liked`, `--not-liked-with-count`,
-`--big-count`, `--like-burst`, `--rail-reordered`, `--rail-one-hidden`, `--rail-all-hidden`, `--attempt`,
-`--attempt-send`, `--attempt-in-cloud` and `--attempt-gone`, in the story index of a development build.
+`--big-count`, `--like-burst`, `--rail-reordered`, `--rail-one-hidden` and `--rail-all-hidden`. For the controls `video-screen--playing`, `--paused`,
+`--slow`, `--fast`, `--dragging`, `--holding`, `--all-speeds`, `--first-pause`, `--playing-on-white` and
+`--paused-on-white`. For private attempts `video-screen--attempt`, `--attempt-send`, `--attempt-in-cloud` and
+`--attempt-gone`. All of them are in the story index of a development build.

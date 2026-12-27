@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
-import { onTopOf } from '@boardsesh/video-edit';
+import { DRAWN_FRAME, onTopOf, postFrame } from '@boardsesh/video-edit';
 import { announceQueued } from '../../lib/announce-queued';
 import { formatBytes } from '../../lib/format-bytes';
 import { hapticSuccess } from '../../lib/haptics';
@@ -48,10 +48,13 @@ export function SentStep({ draft, sent, generation, onHandedOver, onClose }: Sen
   const ownStill = useOwnStill(sent.still ? null : post);
   const still = sent.still ?? ownStill;
   const aspect = aspectOf(video);
+  // Only this part went up. The queue's own still is of that file, so nothing of it is cut off again.
+  const frame = useMemo(() => postFrame(sent.edit, video), [sent.edit, video]);
+  const shape = frame && !sent.still ? { aspect: aspectOf(DRAWN_FRAME) } : { aspect, crop: frame };
   const [canDraw] = useState(canDrawOnVideo);
   // What they left on it in the editor. Without the editor's stickers it is what they picked in Settings.
   const firstSticker = useFirstSticker();
-  const onTop = canDraw ? onTopOf(sent.edit, aspect, target.sticker !== null) : firstSticker;
+  const onTop = canDraw ? onTopOf(sent.edit, target.sticker !== null) : firstSticker;
   const { draw, sheet: stickers } = useDrawnClip({
     target,
     edit: sent.edit,
@@ -70,6 +73,7 @@ export function SentStep({ draft, sent, generation, onHandedOver, onClose }: Sen
     privateSource: !!draft.archive,
     isSame: draft.archive?.linked?.isSame,
     kept,
+    frame,
     edit: sent.edit,
     clipMs: video.seconds * 1000,
     bytes,
@@ -111,7 +115,7 @@ export function SentStep({ draft, sent, generation, onHandedOver, onClose }: Sen
         target={target}
         words={words}
         still={
-          <VideoFrame aspect={aspect}>
+          <VideoFrame {...shape}>
             {still ? <Image source={still} style={styles.still} contentFit="cover" /> : null}
           </VideoFrame>
         }

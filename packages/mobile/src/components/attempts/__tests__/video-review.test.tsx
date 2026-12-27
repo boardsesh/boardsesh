@@ -272,10 +272,6 @@ describe('private video review', () => {
     await waitFor(() => expect(result.current.loaded).toBe(true));
     act(() => result.current.chooseFor(['a', 'b']));
     expect(result.current.chosen.map(({ clip }) => clip.id)).toEqual(['a', 'b']);
-    act(() => result.current.setManual(project));
-    act(() => result.current.back());
-    expect(at(result).screen).toBe('choose');
-    expect(result.current.manual).toBeUndefined();
     act(() => result.current.choose(project));
     await waitFor(() => expect(at(result).screen).toBe('list'));
     expect(database.updateReview.mock.calls).toEqual([[['a', 'b'], { project }]]);

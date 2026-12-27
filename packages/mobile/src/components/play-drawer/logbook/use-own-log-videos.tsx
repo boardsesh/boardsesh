@@ -5,9 +5,9 @@ import type { Climb } from '@boardsesh/shared-schema';
 import { spacing } from '../../../theme/tokens';
 import { logClips } from '../../../lib/attempts/log-clips';
 import { useProfile } from '../../../lib/graphql/hooks';
-import { logOnClimb } from '../../attempts/log-project';
 import { ClimbLogVideos } from '../../climb-videos/ClimbLogVideos';
 import { useVideosByLog } from '../../climb-videos/use-log-videos';
+import { usePlayClimbLogs } from '../../climb-videos/use-play-climb-logs';
 import { withVideoDays } from './full-logbook-items';
 
 export const UNDER_THE_NOTE = { alignSelf: 'flex-start', marginTop: spacing[2] } as const;
@@ -50,6 +50,8 @@ export function useOwnLogVideos({
       byLog.has(log.uuid) || (library !== null && logClips.of(log.uuid).length > 0);
     return withVideoDays(timeline.days, openedDays, hasVideo);
   }, [timeline, openedDays, byLog, library]);
+  const logs = useMemo(() => timeline.days.flatMap(({ entries }) => entries), [timeline]);
+  const playOwn = usePlayClimbLogs({ climb: { boardName, layoutId, uuid, name }, logs, source, leaveClimb });
   const renderVideos = useCallback(
     (entry: LogbookEntry, about: string) =>
       climberId ? (
@@ -57,14 +59,14 @@ export function useOwnLogVideos({
           logUuid={entry.uuid}
           climberId={climberId}
           source={source}
-          project={logOnClimb({ boardName, layoutId, uuid, name }, { ...entry, isMirror: entry.is_mirror })}
+          playOwn={playOwn}
           leaveClimb={leaveClimb}
           leaveSheet={leaveSheet}
           about={about}
           style={UNDER_THE_NOTE}
         />
       ) : null,
-    [climberId, source, boardName, layoutId, uuid, name, leaveClimb, leaveSheet],
+    [climberId, source, playOwn, leaveClimb, leaveSheet],
   );
   return { renderVideos, openDays };
 }
