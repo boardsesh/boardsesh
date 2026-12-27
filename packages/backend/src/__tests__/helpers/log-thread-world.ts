@@ -31,8 +31,15 @@ export async function logThreadWorld() {
   const likesAt = async (place: ThreadPlace) =>
     (await db.select().from(schema.votes).where(isAt(schema.votes, place))).map(({ userId }) => userId).sort();
 
-  const comment = (place: ThreadPlace, name: Name, body: string, parentCommentUuid?: string) =>
-    socialCommentMutations.addComment(null, { input: { ...place, body, parentCommentUuid } }, as(name));
+  /** As the app sends it: only on a log it says that it can show the rules. */
+  const comment = (place: ThreadPlace, name: Name, body: string, parentCommentUuid?: string) => {
+    const aboutLog = place.entityType === 'tick' ? { canShowVideoRules: true } : null;
+    return socialCommentMutations.addComment(
+      null,
+      { input: { ...place, body, parentCommentUuid, ...aboutLog } },
+      as(name),
+    );
+  };
   /** A comment that is just there. */
   async function giveComment(place: ThreadPlace, name: keyof typeof world.people, body: string, parent?: number) {
     const row = { ...place, uuid: randomUUID(), userId: world.people[name], body, parentCommentId: parent };

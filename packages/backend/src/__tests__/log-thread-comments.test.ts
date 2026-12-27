@@ -155,6 +155,30 @@ describe('writing on a log', () => {
     await expect(world.comment(world.log, 'follower', 'Hi')).resolves.toMatchObject(world.log);
   });
 
+  it('takes a comment without the rules from a client that can’t show them, and only on the log', async () => {
+    await db.delete(schema.climbVideoRulesAcceptances);
+    // What the apps from before videos and www send.
+    const send = (place: ThreadPlace, name: Name, more: { parentCommentUuid?: string } = {}) =>
+      socialCommentMutations.addComment(null, { input: { ...place, body: 'Hi', ...more } }, world.as(name));
+    const { uuid } = await send(world.log, 'stranger');
+    await expect(world.read(world.video, 'follower')).resolves.toEqual(['Hi']);
+    await expect(edit(uuid, 'stranger')).resolves.toMatchObject({ body: 'Changed' });
+
+    const rules = refusedWith('CLIMB_VIDEO_RULES');
+    await expect(send(world.video, 'stranger')).rejects.toMatchObject(rules);
+    // On www this is a reply on the log like any other. It goes to the video with its comment, so it is refused.
+    const onVideo = await world.giveComment(world.video, 'member', 'on the video');
+    await expect(send(world.log, 'stranger', { parentCommentUuid: onVideo.uuid })).rejects.toMatchObject(rules);
+    // And under a video the rules come first, also for a reply that goes to the log.
+    await expect(send(world.video, 'stranger', { parentCommentUuid: uuid })).rejects.toMatchObject(rules);
+    await acceptRules(world.people.stranger, CLIMB_VIDEO_RULES_VERSION);
+    await expect(send(world.video, 'stranger', { parentCommentUuid: uuid })).resolves.toMatchObject(world.log);
+
+    await stop('stranger');
+    await expect(send(world.log, 'stranger')).rejects.toMatchObject(refusedWith('CLIMB_VIDEO_POSTING_STOPPED'));
+    await expect(edit(uuid, 'stranger')).rejects.toMatchObject(refusedWith('CLIMB_VIDEO_POSTING_STOPPED'));
+  });
+
   it('says that there is no such log, and nothing about rules, to whoever can’t read it', async () => {
     await world.setAudience(world.tickUuid, 'only_me');
     await db.delete(schema.climbVideoRulesAcceptances);

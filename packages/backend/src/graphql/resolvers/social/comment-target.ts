@@ -45,12 +45,24 @@ export async function isThreadOpen(
   return (await canWatch(ctx)) && (await likeableVideoQuery(db, entityId, viewerOf(ctx))).length > 0;
 }
 
-/** What a kind of item asks of somebody before they comment on it at all. */
-export async function requireCommenting(ctx: ConnectionContext, item: CommentTarget, userId: string) {
+/**
+ * What a kind of item asks of somebody before they comment on it at all.
+ *
+ * `sent` is the `AddCommentInput`, for the rules on a log: a client can show them when it says so,
+ * or when it wrote under a video and the comment only went to the log because it answers one there.
+ * No client that edits a comment on a log can show them, so an edit leaves it out.
+ */
+export async function requireCommenting(
+  ctx: ConnectionContext,
+  item: CommentTarget,
+  userId: string,
+  sent?: { entityType: SocialEntityType; canShowVideoRules?: boolean | null },
+) {
   if (item.entityType === 'climb_video') {
     await requireVideoCommenting(ctx, userId);
   } else if (item.entityType === 'tick') {
-    await requireLogCommenting(item.entityId, userId);
+    const canShowVideoRules = sent?.canShowVideoRules === true || sent?.entityType === 'climb_video';
+    await requireLogCommenting(item.entityId, userId, canShowVideoRules);
   }
   if (await isCommentOnVideo(item)) {
     throw new Error('Content not available');

@@ -175,6 +175,12 @@ export type AddClimbToPlaylistInput = {
 export type AddCommentInput = {
   /** Comment body text */
   body: Scalars['String']['input'];
+  /**
+   * This client can show the rules for climb videos and send acceptClimbVideoRules. Only then is a
+   * comment on a log with a video refused with CLIMB_VIDEO_RULES. Clients from before videos leave
+   * it out and have no way to agree. A comment on a video itself always needs the rules.
+   */
+  canShowVideoRules?: InputMaybe<Scalars['Boolean']['input']>;
   /** Entity ID to comment on */
   entityId: Scalars['String']['input'];
   /** Entity type to comment on */
