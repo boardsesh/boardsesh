@@ -191,6 +191,7 @@ export type Ending =
       loop: readonly [number, number];
       priority: EndingPriority;
       needsConfirmation?: true;
+      confirmLoggedAttempt?: true;
       trim?: VideoTrim;
     }
   | { priority: 'check'; loop?: undefined; needsConfirmation?: true; trim?: undefined };
@@ -357,6 +358,11 @@ export function reviewEnding(reading: EndingReading, durationMs: number): Ending
       ? { loop, trim, priority: 'possible', needsConfirmation: true }
       : { ...manual, loop, trim };
   }
+  // Some sends fall just below the second-view threshold. Keep the usual
+  // replay order, but ask before accepting a nearby logbook attempt.
+  if (score >= 0.3 && score < 0.5) {
+    return { loop, trim, priority: 'replay', confirmLoggedAttempt: true };
+  }
   return { loop, trim, priority: score >= 0.8 ? 'possible' : 'replay' };
 }
 
@@ -378,7 +384,8 @@ export function reconcileEndings(
       const proposal = outcomes?.get(id);
       const logged = proposal?.source === 'log' ? proposal.outcome : null;
       const likelySend = hint?.priority === 'possible';
-      if (logged === 'try' && (likelySend || hint?.needsConfirmation)) {
+      const confirmAttempt = hint?.needsConfirmation || (hint?.priority === 'replay' && hint.confirmLoggedAttempt);
+      if (logged === 'try' && (likelySend || confirmAttempt)) {
         // Save must not file what may be a send as an attempt, so the climber decides (#9360).
         // Without this line a logged attempt keeps its label too, beside the same hint.
         defaults.delete(id);
@@ -386,9 +393,9 @@ export function reconcileEndings(
       if (hint?.priority === 'check') {
         // Preserve the replay and any suggested trim while the result is open.
         hints.set(id, hint);
-      } else if (logged === 'try' && hint?.needsConfirmation) {
+      } else if (logged === 'try' && hint && confirmAttempt) {
         // Keep the replay and the cut when the log disagrees.
-        hints.set(id, { ...hint, priority: 'check' });
+        hints.set(id, { ...hint, priority: 'check', needsConfirmation: true });
       } else if (logged && (logged === 'send') !== likelySend) {
         // Without a reliable release time the player opens the original.
         hints.set(id, { priority: 'check', loop: hint?.loop });

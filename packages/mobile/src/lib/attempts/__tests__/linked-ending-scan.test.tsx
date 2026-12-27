@@ -222,6 +222,18 @@ it.each([
   expect(result.current?.hints.get(clip.id)).toMatchObject({ priority, needsConfirmation: true, loop: [3.5, 8.5] });
 });
 
+it('keeps a hand match visible without a log when the retry returns a borderline replay', async () => {
+  const { archive, read } = phone();
+  const clips = [read()];
+  native.reviewOpenEnding
+    .mockResolvedValueOnce({ rank: 0.28, matchReview: 0, anchorMs: 9000, unavailable: 1 })
+    .mockResolvedValueOnce({ rank: 0.4, anchorMs: 7000 });
+  const { result } = renderHook(() => useEndingScan(archive, clips, true));
+  await act(async () => result.current?.start());
+  await act(async () => result.current?.start());
+  expect(result.current?.hints.get(clip.id)).toMatchObject({ ...manual, loop: [3.5, 8.5] });
+});
+
 it('discards a selected opening trim on a same-duration Photos replacement', async () => {
   const { mount, row, read } = phone();
   native.reviewOpenEnding.mockResolvedValueOnce({ setupStartMs: 12_000, setupDurationMs: clip.durationMs });

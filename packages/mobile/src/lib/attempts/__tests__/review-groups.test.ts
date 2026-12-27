@@ -135,11 +135,11 @@ describe('what one save takes', () => {
   });
 
   it('keeps an uncertain finish out of Save even when the log suggests an attempt', () => {
-    const clips = ['low', 'uncertain', 'high', 'waiting'].map((id) => film(id, 0));
+    const clips = ['low', 'borderline', 'uncertain', 'high', 'waiting'].map((id) => film(id, 0));
     const matches = new Map(clips.map(({ id }) => [id, match(noon)]));
     const outcomes = new Map(clips.map(({ id }) => [id, says('try')]));
     const hints = new Map<string, Ending>();
-    for (const [id, rank] of Object.entries({ low: 0.49, uncertain: 0.5, high: 0.8 })) {
+    for (const [id, rank] of Object.entries({ low: 0.299, borderline: 0.3, uncertain: 0.5, high: 0.8 })) {
       const hint = reviewEnding({ anchorMs: 8000, rank }, 20_000);
       if (hint) {
         hints.set(id, hint);
@@ -149,13 +149,45 @@ describe('what one save takes', () => {
     const readings = readClips(clips, matches, checked.defaults);
     expect([...acceptedReadings(readings).keys()]).toEqual(['low', 'waiting']);
     expect(nextReviewClip(readings, 'low', new Set(), checked.hints)).toMatchObject({
-      clip: { id: 'uncertain' },
+      clip: { id: 'borderline' },
       project,
       outcome: null,
       isReady: false,
     });
     expect(checked.hints.get('uncertain')).toMatchObject({ priority: 'check', loop: [4.5, 9.5] });
     expect(outcomes.get('uncertain')).toEqual(says('try'));
+  });
+
+  it('asks only about the logged attempt on a borderline replay and keeps the cut', () => {
+    const clips = ['attempt', 'send', 'unlogged', 'chosen'].map((id) =>
+      film(id, 0, { outcome: id === 'chosen' ? 'try' : null }),
+    );
+    const matches = new Map(clips.map(({ id }) => [id, match(noon)]));
+    const hint = reviewEnding({ anchorMs: 9000, rank: 0.49, trimStartMs: 1000, trimEndMs: 13000 }, 20_000);
+    if (!hint) {
+      throw new Error('Expected a replay');
+    }
+    const outcomes = new Map([
+      ['attempt', says('try')],
+      ['send', says('send')],
+    ]);
+    const { defaults, hints } = reconcileEndings(clips, outcomes, {
+      visited: new Set(clips.map(({ id }) => id)),
+      hints: new Map(clips.map(({ id }) => [id, hint])),
+    });
+    expect(hints.get('attempt')).toMatchObject({
+      priority: 'check',
+      loop: [5.5, 10.5],
+      trim: { startMs: 1000, endMs: 13000 },
+    });
+    expect(hints.get('unlogged')?.priority).toBe('replay');
+    const readings = readClips(clips, matches, defaults, hints);
+    expect(readings[0]).toMatchObject({ outcome: null, hint: 'check', isReady: false, project });
+    expect(readings[2]).toMatchObject({ outcome: null, hint: null, isReady: false });
+    const saved = acceptedReadings(readings);
+    expect([...saved.keys()]).toEqual(['send', 'chosen']);
+    expect(saved.get('send')?.outcome).toBe('send');
+    expect(saved.get('chosen')?.outcome).toBe('try');
   });
 
   it('asks about each climber after splitting, including the original, and keeps manual answers', () => {

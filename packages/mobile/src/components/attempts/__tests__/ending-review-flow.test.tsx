@@ -241,13 +241,13 @@ it('plays an opening-only trim to the original end, then restores the whole vide
 });
 
 it.each([
-  {
-    kind: 'logged attempt',
-    response: { anchorMs: 9000, rank: 0.65 },
+  ...[0.3, 0.65].map((rank) => ({
+    kind: `logged attempt at ${rank}`,
+    response: { anchorMs: 9000, rank },
     loop: [5.5, 10.5],
     durationMs: 20_000,
     logged: 'try',
-  },
+  })),
   { kind: 'isolated bystander', response: { reviewOnlyStartMs: 12_250 }, loop: [12.25, 17.25], durationMs: 20_000 },
   {
     kind: 'steady match',
