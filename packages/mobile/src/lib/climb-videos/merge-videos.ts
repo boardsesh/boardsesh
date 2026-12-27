@@ -61,6 +61,7 @@ export const videosOf = <Link>(items: readonly VideoCardItem<Link>[]): ShownVide
 /** What the line is about when several of their own are on the climb: first what needs an answer, then what moves. */
 const LINE_ORDER: readonly VideoStage['kind'][] = [
   'mobile-data-question',
+  'preparing',
   'uploading',
   'almost-live',
   'paused',
