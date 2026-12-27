@@ -173,6 +173,7 @@ export function buildSprayDetailsModel(input: SprayDetailsModelInput): MoreFormM
         key: 'gym',
         label: t('mobile.create.gym'),
         value: input.gymName ?? t('mobile.create.gymNone'),
+        valuePlacement: 'below',
         onPress: input.onOpenGym,
       },
     ],

@@ -158,6 +158,7 @@ function SelectableInfoText({ text, detail = false }: { text: string; detail?: b
 
 function NavRow({ row, colors }: { row: MoreNavRow; colors: RowColors }) {
   const opensOutsideAppHint = useOpensOutsideAppHint();
+  const valueBelow = row.valuePlacement === 'below';
   return (
     <Row modifiers={[fillMaxWidth(), clickable(row.onPress), ROW_PADDING]} verticalAlignment="center">
       {/* Leading Material icon (a bundled XML vector drawable), tinted to the
@@ -172,11 +173,11 @@ function NavRow({ row, colors }: { row: MoreNavRow; colors: RowColors }) {
           modifiers={[padding(0, 0, spacing[3], 0)]}
         />
       ) : null}
-      {/* M3 puts a setting's current value in the supporting text under its
-          label, not trailing like iOS. */}
+      {/* The value trails, as on iOS and in the select rows. Under the label it
+          made its row 72dp beside 48dp neighbours. */}
       <Column modifiers={[weight(1)]} verticalArrangement={{ spacedBy: spacing[1] }}>
         <Text style={{ typography: 'bodyLarge' }}>{row.label}</Text>
-        {row.value ? (
+        {valueBelow && row.value ? (
           <Text style={{ typography: 'bodyMedium' }} modifiers={[alpha(0.6)]}>
             {row.value}
           </Text>
@@ -191,6 +192,11 @@ function NavRow({ row, colors }: { row: MoreNavRow; colors: RowColors }) {
         <Badge containerColor={colors.brandColors.primaryFill} contentColor={colors.brandColors.onPrimary}>
           <Text style={{ typography: 'labelSmall' }}>{row.badge}</Text>
         </Badge>
+      ) : null}
+      {!valueBelow && row.value ? (
+        <Text style={{ typography: 'bodyMedium' }} modifiers={[padding(spacing[2], 0, 0, 0), alpha(0.6)]}>
+          {row.value}
+        </Text>
       ) : null}
       <Spacer modifiers={[padding(spacing[2], 0, 0, 0)]} />
       {row.external ? (
