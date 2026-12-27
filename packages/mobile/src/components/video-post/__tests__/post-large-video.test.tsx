@@ -14,6 +14,7 @@ const { phone } = vi.hoisted(() => ({
     awake: [] as unknown[],
     questions: [] as string[],
     pushed: '',
+    receipt: null as object | null,
   },
 }));
 vi.mock('react-native', async () => {
@@ -101,25 +102,27 @@ vi.mock('../../../providers/theme-provider', () => ({
 vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateClimbPresentation: () => 'cover' }));
 vi.mock('../use-board-to-post', () => ({
   useBoardToPost: () => ({
-    boardUuid: 'board-1',
-    row: { board: null, boardName: 'kilter', onPress: () => {} },
-    sheet: <p>the boards</p>,
+    board: { uuid: 'board-1', name: 'Garage', gymUuid: null, gymName: null, seenBy: 'EVERYONE' },
+    boardName: 'kilter',
+    choices: { boards: [], chosenUuid: 'board-1', list: 'ready', onPick: () => {}, onAskAgain: () => {} },
   }),
 }));
 vi.mock('../use-log-to-post', async () => (await import('./fake-native')).controls.NoLog);
 vi.mock('../AudienceChoice', () => ({ AudienceChoice: () => null }));
 vi.mock('../use-who-watches', () => ({ useWhoWatches: () => 'everyone' }));
 vi.mock('../../Stepper', () => ({ Stepper: () => null }));
-vi.mock('../use-reel-handoff', () => ({
-  useReelHandoff: () => ({ state: 'ready', choices: ['none'], alone: true }),
-  useReelPlan: () => ({ cut: false, extra: 'none', fit: 'ok' }),
+vi.mock('../../../lib/video-post/video-posts', () => ({ postViews: { byId: (id: string) => ({ id }) } }));
+vi.mock('../../../lib/climb-videos/shown-video', () => ({ shownPost: (post: object) => post }));
+vi.mock('../../video-player/open-video', () => ({
+  openVideo: (toWatch: object) => {
+    phone.receipt = toWatch;
+  },
 }));
-vi.mock('../SentStep', () => ({ SentStep: () => <p>on its way</p> }));
-vi.mock('../../video-editor/VideoEditor', () => ({ VideoEditor: () => null }));
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
 vi.mock('../../CardActionRow', async () => (await import('./fake-native')).controls.CardActionRow);
 vi.mock('../../Icon', async () => (await import('./fake-native')).controls.Icon);
 vi.mock('../../InlineSheetError', async () => (await import('./fake-native')).controls.InlineSheetError);
+vi.mock('../../InsetGroupedActionRow', async () => (await import('./fake-native')).controls.InsetGroupedActionRow);
 vi.mock('../../InsetGroupedList', async () => (await import('./fake-native')).controls.InsetGroupedList);
 vi.mock('../../PressableSurface', async () => (await import('./fake-native')).controls.PressableSurface);
 vi.mock('../../ReadableColumn', async () => (await import('./fake-native')).controls.ReadableColumn);
@@ -144,7 +147,7 @@ const press = async (button: HTMLElement) => {
 const scrolls = () => screen.getByTestId('scrolls');
 const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
 
-/** A video of 513 MB that is being made smaller, with its sound off unless it is `asPicked`. */
+/** A video of 513 MB that is being made smaller, with its sound on unless it is `asPicked`. */
 async function open({ asPicked = false } = {}) {
   openPostVideo({
     target: {
@@ -172,7 +175,7 @@ beforeEach(() => {
   resetNative();
   players.length = 0;
   onClose.mockClear();
-  Object.assign(phone, { cuts: [], posted: [], keep: () => {}, awake: [], questions: [] });
+  Object.assign(phone, { cuts: [], posted: [], keep: () => {}, awake: [], questions: [], receipt: null });
 });
 afterEach(() => {
   cleanup();
@@ -195,10 +198,10 @@ describe('the Post screen while a large video gets smaller', () => {
     expect([bar('leading').disabled, bar('trailing').disabled]).toEqual([false, true]);
   });
 
-  it('goes on to the next step with the smaller copy', async () => {
+  it('goes on to the page of the video with the smaller copy', async () => {
     await open();
     await act(async () => phone.cuts[0].end(null));
-    expect(phone.posted).toMatchObject([{ uri: 'copy.mp4', edit: { muted: true } }]);
+    expect(phone.posted).toMatchObject([{ uri: 'copy.mp4', edit: { muted: false } }]);
     // From here on it can't be stopped, and the bar shows that.
     expect(bar('leading').disabled).toBe(true);
     await press(bar('leading'));
@@ -206,7 +209,7 @@ describe('the Post screen while a large video gets smaller', () => {
     expect([phone.cuts[0].signal.aborted, onClose.mock.calls, phone.questions]).toEqual([false, [], []]);
     expect(making()).toBe('Making a smaller copy to send, 100%. Keep Boardsesh open.');
     await act(async () => phone.keep());
-    expect(screen.getByText('on its way')).toBeTruthy();
+    expect(phone.receipt).toMatchObject({ video: { id: 'one' } });
   });
 
   it.each([
@@ -217,7 +220,7 @@ describe('the Post screen while a large video gets smaller', () => {
     await stop();
     expect([phone.cuts[0].signal.aborted, making(), onClose.mock.calls, phone.questions]).toEqual([true, null, [], []]);
     expect(document.querySelector('[data-touch="none"]')).toBeNull();
-    expect(sound().textContent).toBe('Sound off');
+    expect(sound().getAttribute('aria-checked')).toBe('true');
     await act(async () => phone.cuts[0].end('ERR_CANCELLED'));
     expect(screen.queryByRole('alert')).toBeNull();
     // A moment later Cancel means Cancel again.
@@ -226,7 +229,7 @@ describe('the Post screen while a large video gets smaller', () => {
     expect(phone.questions).toHaveLength(1);
     await press(bar('trailing'));
     await act(async () => phone.cuts[1].end(null));
-    expect(phone.posted).toMatchObject([{ uri: 'copy.mp4', edit: { muted: true } }]);
+    expect(phone.posted).toMatchObject([{ uri: 'copy.mp4', edit: { muted: false } }]);
   });
 
   it.each([
@@ -262,8 +265,8 @@ describe('the Post screen while a large video gets smaller', () => {
 
   it('sends the board along, which can not be changed any more', async () => {
     await open();
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Which board?, Optional' }).disabled).toBe(true);
-    expect(screen.getByText('the boards')).toBeTruthy();
+    expect(screen.getByTestId('post-place').textContent).toContain('Garage');
+    expect(screen.getByTestId<HTMLButtonElement>('post-place').disabled).toBe(true);
     await act(async () => phone.cuts[0].end(null));
     expect(phone.posted).toEqual([expect.objectContaining({ boardUuid: 'board-1' })]);
   });

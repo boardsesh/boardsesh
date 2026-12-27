@@ -255,7 +255,7 @@ export const controls = {
   },
   ReadableColumn: { ReadableColumn: Box },
   /** A climber without a board that fits. The row and its guess have a test of their own. */
-  NoBoard: { useBoardToPost: () => ({ boardUuid: null, row: null, sheet: null }) },
+  NoBoard: { useBoardToPost: () => ({ board: null, boardName: 'kilter', choices: null }) },
   /** A climber who has no log of the climb, on a server that finds one. What goes on which log is tested apart. */
   NoLog: {
     useLogToPost: (target: VideoPostTarget): LogToPost => {
@@ -264,7 +264,16 @@ export const controls = {
         target,
         audience: 'public',
         picker: null,
-        row: { on: { kind: 'waiting' }, onPress: null },
+        on: { kind: 'waiting' },
+        choices: {
+          logs: [],
+          list: 'ready',
+          chosenUuid: undefined,
+          newAngle: null,
+          onPick: () => {},
+          onAskAgain: () => {},
+        },
+        canPick: false,
         form: null,
         isWaiting: false,
         needsGrade: false,
@@ -274,7 +283,6 @@ export const controls = {
         begin: () => async () => log,
         approve: () => null,
         letGo: () => {},
-        sheet: null,
       };
     },
   },

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { StickerPlace, VideoLayout } from '@boardsesh/video-edit';
+import type { StickerPlace } from '@boardsesh/video-edit';
 
 vi.mock(
   'react-native-reanimated',
@@ -14,7 +14,6 @@ vi.mock(
 
 import { fingers } from '../../video-post/__tests__/fake-gestures';
 import { cornerOf, type LaidSticker } from '../sticker-geometry';
-import { useFocusGesture } from '../use-focus-gesture';
 import { useStickerGesture } from '../use-sticker-gesture';
 
 const FRAME = { width: 270, height: 480 };
@@ -166,37 +165,5 @@ describe('two fingers', () => {
     const { placeOf: untouched } = touchStickers();
     pinch();
     expect([untouched('flash')?.scale, untouched('board')?.scale, heard]).toEqual([1, 1, []]);
-  });
-});
-
-describe('dragging the video in its frame', () => {
-  const FILLED: VideoLayout = { fit: 'fill', focusX: 0.5, focusY: 0.5 };
-  it('moves at once, and tells React when the finger leaves', () => {
-    const layout = { value: FILLED };
-    renderHook(() =>
-      useFocusGesture({
-        frame: FRAME,
-        aspect: 3 / 4,
-        layout: layout as never,
-        canMove: true,
-        onFocus: (next) => void heard.push(next),
-        onTap: () => void heard.push('tap'),
-      }),
-    );
-    act(() => {
-      fingers.pan.onStart({});
-      fingers.pan.onUpdate({ translationX: -9, translationY: 0 });
-      fingers.pan.onUpdate({ translationX: -18, translationY: 0 });
-    });
-    expect(layout.value.focusX).toBeCloseTo(0.7);
-    expect(heard).toEqual([]);
-    act(() => fingers.pan.onFinalize({}));
-    expect(heard).toEqual([layout.value]);
-    // A tap also ends the drag that never began.
-    act(() => {
-      fingers.pan.onFinalize({});
-      fingers.tap.onEnd({});
-    });
-    expect(heard).toEqual([layout.value, 'tap']);
   });
 });

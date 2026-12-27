@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addSticker, defaultEdit, newSticker, parseVideoEdit, type NewSticker, type VideoEdit } from '..';
+import { addSticker, defaultEdit, newSticker, parseCrop, parseVideoEdit, type NewSticker, type VideoEdit } from '..';
 
 const clipMs = 90_000;
 const saved: VideoEdit = {
@@ -132,4 +132,20 @@ describe('parseVideoEdit', () => {
     expect(parseVideoEdit(saved, Number.NaN)).toBeNull();
     expect(parseVideoEdit(saved, 0)).toBeNull();
   });
+});
+
+describe('parseCrop', () => {
+  it.each([
+    ['a crop', { focusX: 0.2, focusY: 0.5 }],
+    ['one with a zoom', { focusX: 0, focusY: 1, zoom: 1.4 }],
+  ])('reads %s, and nothing else that came along', (_, crop) => {
+    expect(parseCrop({ ...crop, fit: 'fit', path: 'private' })).toEqual(crop);
+  });
+
+  it.each([undefined, null, 'crop', [], {}, { focusX: 2, focusY: 0 }, { focusX: 0, focusY: 0, zoom: 9 }])(
+    'has nothing for %j',
+    (stored) => {
+      expect(parseCrop(stored)).toBeNull();
+    },
+  );
 });

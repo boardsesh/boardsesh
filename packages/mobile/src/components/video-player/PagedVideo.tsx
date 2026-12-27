@@ -14,13 +14,14 @@ import { CompareGetting } from '../video-compare/ComparePage';
 import { useVideoComments } from '../video-comments/use-video-comments';
 import type { CompareMenuAction } from '../video-compare/CompareTopBar';
 import type { TransportSound } from '../video-compare/CompareTransport';
+import { useWhoWatches } from '../video-post/use-who-watches';
+import { targetWithoutClimb, videoPostTarget } from '../video-post/video-post-target';
 import type { PageParts } from './FeedPage';
 import { FollowOnVideo } from './FollowOnVideo';
 import type { VideoToWatch } from './open-video';
 import { compareButton, railParts } from './rail-parts';
 import { RailClimb } from './RailClimb';
 import type { ReadLimits } from './read-limits';
-import { ShareReelStep } from './ShareReelStep';
 import type { VideoNews } from './turns';
 import { useChangeBoard } from './use-change-board';
 import { useChangeLog } from './use-change-log';
@@ -32,10 +33,10 @@ import { useLikeVideo } from './use-like-video';
 import { useOpenClimb } from './use-open-climb';
 import { useOpenClimbLaterList } from './use-open-climb-later-list';
 import { useOwnWords } from './use-own-words';
-import { useReelFile } from './use-reel-file';
 import { saveVideo, useShareVideoLink } from './use-share-video';
 import { useVideoClimb } from './use-video-climb';
 import { useVideoMenu } from './use-video-menu';
+import { useVideoOnInstagram } from './use-video-on-instagram';
 import { useVideoPlace } from './use-video-place';
 import type { AskForLinks } from './use-video-links';
 import { useVideoTrust } from './use-video-trust';
@@ -176,7 +177,22 @@ export const PagedVideo = memo(function PagedVideo({
     [get, id],
   );
 
-  const reel = useReelFile({ video, wholeClimb, board, generation, get });
+  const target = useMemo(() => {
+    const { boardName, uuid, angle, isMirror } = climb;
+    if (wholeClimb && board) {
+      const difficulty = climb.difficulty ?? wholeClimb.difficulty;
+      return videoPostTarget({ ...wholeClimb, difficulty }, { ...board, angle }, isMirror);
+    }
+    const name = climb.name ?? t('card.climb');
+    const { layoutId, difficulty } = climb;
+    return {
+      ...targetWithoutClimb({ boardName, uuid, name, angle, isMirror }, difficulty),
+      ...(layoutId !== null && { layoutId }),
+    };
+  }, [climb, wholeClimb, board, t]);
+  const justPosted = isFirst ? opened.justPosted : undefined;
+  const instagram = useVideoOnInstagram(video, { target, original: justPosted?.original ?? null, generation, get });
+  const isSharing = instagram.page !== null;
   const { dismiss, leave, openProfile, openGym, seeAttempts } = useLeaveVideo({
     leaveClimb,
     review,
@@ -194,7 +210,7 @@ export const PagedVideo = memo(function PagedVideo({
   const canPlay = source.kind !== 'gone' && source.kind !== 'nothing';
   const shareLink = useShareVideoLink({ video, climb: wholeClimb, board });
   // Not for one that was taken down: somebody in it may not want it seen.
-  const canShareReel = canPlay && stage.kind !== 'taken-down' && (post !== null || seconds !== null);
+  const canShare = canPlay && stage.kind !== 'taken-down' && (post !== null || seconds !== null);
   const saveIt = canPlay && isOnServer(video) ? save : null;
   const trust = useVideoTrust({
     video,
@@ -223,7 +239,7 @@ export const PagedVideo = memo(function PagedVideo({
   const menu = useVideoMenu({
     isMine,
     climberName: name,
-    shareToReels: canShareReel ? reel.shareToReels : null,
+    shareToInstagram: canShare ? instagram.share : null,
     save: saveIt,
     shareLink: isSocial ? shareLink : null,
     changeLog,
@@ -240,8 +256,8 @@ export const PagedVideo = memo(function PagedVideo({
   const sound = hasSound(video) ? sharedSound : null;
   const isWorking = isGetting || compare.isGetting || remove.isDeleting || trust.working !== null;
   const isCovered =
-    !useIsFocused() || isWorking || reel.step !== null || trust.isCovered || boardChange.isOpen || logChange.isOpen;
-  const isBusy = isActive && (isWorking || reel.step !== null || comments.open !== null);
+    !useIsFocused() || isWorking || isSharing || trust.isCovered || boardChange.isOpen || logChange.isOpen;
+  const isBusy = isActive && (isWorking || isSharing || comments.open !== null);
   useEffect(() => {
     if (isBusy) {
       onBusy(true);
@@ -257,7 +273,15 @@ export const PagedVideo = memo(function PagedVideo({
     }
   }, [isCovered, isActive, place, onNews]);
 
-  const own = useOwnWords(video, { isActive, follow, seeRules: trust.seeRules, seeWhy: trust.seeWhy });
+  const isUp = stage.kind === 'almost-live' || isLive;
+  const audience = useWhoWatches(target, justPosted && isUp ? id : null, logUuid ?? post?.logUuid ?? null);
+  const own = useOwnWords(video, {
+    isActive,
+    follow,
+    seeRules: trust.seeRules,
+    seeWhy: trust.seeWhy,
+    receipt: justPosted ? { audience, wasInInstagram: instagram.hasOpened } : null,
+  });
   const ownStill = useOwnStill(post);
   const still = useMemo(() => {
     if (ownStill) {
@@ -306,8 +330,8 @@ export const PagedVideo = memo(function PagedVideo({
   );
 
   const page = () => {
-    if (reel.step) {
-      return <ShareReelStep {...reel.step} />;
+    if (instagram.page) {
+      return instagram.page;
     }
     if (isWorking) {
       const bar = { title: climb.name ?? t('card.yours'), subtitle: line, onClose };
@@ -350,7 +374,8 @@ export const PagedVideo = memo(function PagedVideo({
           face={face}
           climbName={climb.name}
           climbLine={line}
-          audience={whoWatches}
+          // Right after posting the note says it.
+          audience={own?.line === null ? null : whoWatches}
           onOpenClimb={openClimb}
           place={where?.place ?? null}
           gym={openGym(where?.gym)}
@@ -358,6 +383,12 @@ export const PagedVideo = memo(function PagedVideo({
           note={isSaidOnStage ? null : note}
           isWrong={own?.isWrong}
           action={own?.action}
+          more={[
+            ...(own?.other ? [own.other] : []),
+            ...(justPosted && canShare && !instagram.hasOpened
+              ? [{ title: t('yours.shareInstagram'), onPress: instagram.share }]
+              : []),
+          ]}
           saved={later.line}
           follow={climber && !isMine && !review ? <FollowOnVideo climber={climber} /> : null}
         />

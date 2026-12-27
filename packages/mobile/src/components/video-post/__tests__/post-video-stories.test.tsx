@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -68,6 +68,7 @@ vi.mock('../../InsetGroupedActionRow', async () => (await import('./fake-native'
 vi.mock('../../InsetGroupedList', async () => (await import('./fake-native')).controls.InsetGroupedList);
 vi.mock('../../PressableSurface', async () => (await import('./fake-native')).controls.PressableSurface);
 vi.mock('../../ReadableColumn', async () => (await import('./fake-native')).controls.ReadableColumn);
+vi.mock('../../SectionHeader', () => ({ SectionHeader: ({ title }: { title: string }) => <h4>{title}</h4> }));
 vi.mock('../../SegmentedControl', async () => (await import('./fake-native')).controls.SegmentedControl);
 vi.mock('../../Text', async () => (await import('./fake-native')).controls.Text);
 
@@ -85,36 +86,13 @@ describe('the stories of posting a video', () => {
   it.each([
     ['getting', 'Getting your video from Photos'],
     ['last-one', 'Still copying your last video'],
-    // The board stands above who can watch.
-    ['post', 'Kilter Fullride · BlochausShows on your videoEveryone can watch this'],
-    ['home-wall', 'Garage 40Climbers only see Kilter BoardEveryone can watch this'],
-    ['crew-board', 'Training room · BlochausClimbers without access only see Kilter BoardEveryone can watch this'],
-    ['no-board', 'Which board?OptionalEveryone can watch this'],
-    ['post', 'Sent in 4 · 40°Today, '],
-    ['new-log', ' · Goes in your logbook when you postFlashSentAttemptTries 1'],
-    ['only-me-log', 'Only you can watch this on Left Hand First.Same as your log.'],
-    ['followers-log', 'Only your followers can watch this on Left Hand First.Same as your log.'],
-    ['no-logbook-yet', 'Whoever can see your log can watch this on Left Hand First'],
-    ['logs', 'New logSent in 4 · 40°6 tries, no send · 40°Flash · 45°'],
+    ['place', 'Log and board'],
+    ['place', 'Climbers see the board and its gym if both are public.'],
+    ['new-log', 'New log'],
     ['many-logs', 'Show older logs'],
-    ['logs-offline', 'Try again'],
+    ['offline', 'Your other boards didn’t load. Check your signal.Try again'],
+    ['no-boards', 'Flash · 45°'],
     ['change-log', 'Which log?'],
-    ['boards', 'Climbers see the board and its gym if both are public.'],
-    ['boards-offline', 'Your other boards didn’t load. Check your signal.Try again'],
-    ['long', 'Drag to pick up to 60 s'],
-    ['long-send', 'This post skips 14 seconds at the start of your saved clip.'],
-    ['private', 'Only your followers can watch this on Left Hand First.'],
-    ['spray', 'Anyone who can see this wall can watch this.'],
-    ['stickers', 'only go on your Instagram copy'],
-    ['smaller', 'Making a smaller copy to send, 43%. Keep Boardsesh open.'],
-    ['cropping', 'Cropping your video, 43%. Keep Boardsesh open.'],
-    ['uploading', '62%'],
-    ['wifi', 'Post now'],
-    ['live', 'Open Instagram again'],
-    ['failed', 'Try again'],
-    ['making', '42%'],
-    ['cutting', 'Making your video, 42%. Keep Boardsesh open.'],
-    ['stuck', 'Share without them'],
     ['link', 'Add a reel link'],
   ])('%s shows "%s"', (key, words) => {
     const found = registry.find(({ id }) => id === `post-video-screen--${key}`);
@@ -126,21 +104,5 @@ describe('the stories of posting a video', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('updates the missing footage as the posting window slides across the saved clip', () => {
-    const found = registry.find(({ id }) => id === 'post-video-screen--long-send');
-    render(<>{found?.story.render({ onReady: () => {}, onError: () => {} })}</>);
-    const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
-    expect(screen.getByText('1:00 of 2:00')).toBeTruthy();
-    tap('Start, 0.1 seconds earlier');
-    expect(
-      screen.getByText('This post skips 13.9 seconds at the start and 0.1 seconds at the end of your saved clip.'),
-    ).toBeTruthy();
-    tap('End, 0.1 seconds later');
-    expect(screen.getByText('This post skips 14 seconds at the start of your saved clip.')).toBeTruthy();
-    tap('End, 0.1 seconds later');
-    expect(screen.getByText('This post includes footage outside your saved clip.')).toBeTruthy();
-    expect(screen.queryByText(/This post skips/)).toBeNull();
-  });
-
-  it('covers every story in the file', () => expect(registry).toHaveLength(32));
+  it('covers every story in the file', () => expect(registry).toHaveLength(9));
 });

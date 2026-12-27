@@ -1,13 +1,12 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { VideoPlayer } from 'expo-video';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { LogbookEntry, SaveTickOptions } from '@boardsesh/board-react';
 import type { UpdateTickVariables } from '@boardsesh/graphql/operations';
 import { defaultEdit } from '@boardsesh/video-edit';
 import type { PrivacyAudience, PrivacySettings } from '@boardsesh/graphql/operations/privacy';
 import type { NewPost } from '../../../lib/video-post/post-engine-io';
-import type { SentVideo } from '../use-posting';
+import type { VideoToWatch } from '../../video-player/open-video';
 
 // The Post screen with the logbook, the save, the account and the queue under it as fakes. Everything between
 // them is real. Import this before anything of the app: it is what puts the stand-ins in place.
@@ -43,8 +42,8 @@ const { phone } = vi.hoisted(() => ({
     post: async (): Promise<string> => 'one',
     invalidated: [] as unknown[],
     opened: '',
-    /** How the climb was up, as the step after posting has it. */
-    sentAngle: null as number | null,
+    /** The page of the video, which opens in place of Post. */
+    receipt: null as VideoToWatch | null,
   },
 }));
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
@@ -107,6 +106,13 @@ vi.mock('../../../lib/video-post/phone-copy', () => ({
     return { ...clip, isCut: true, release: () => {} };
   },
 }));
+vi.mock('../../../lib/video-post/video-posts', () => ({ postViews: { byId: (id: string) => ({ id }) } }));
+vi.mock('../../../lib/climb-videos/shown-video', () => ({ shownPost: (post: object) => post }));
+vi.mock('../../video-player/open-video', () => ({
+  openVideo: (toWatch: VideoToWatch, { replaces }: { replaces?: boolean } = {}) => {
+    phone.receipt = replaces ? toWatch : null;
+  },
+}));
 vi.mock('../../../lib/video-post/use-video-posts', () => ({
   videoPostActions: {
     post: (input: NewPost) => {
@@ -134,11 +140,8 @@ vi.mock('../../play-drawer/use-spray-tick-stats', () => ({
 vi.mock('../use-board-to-post', () => ({
   useBoardToPost: (_target: unknown, onPicked: () => void) => {
     phone.pickBoard = onPicked;
-    return { boardUuid: 'board-1', row: null, sheet: null };
+    return { board: { uuid: 'board-1' }, boardName: 'kilter', choices: null };
   },
-}));
-vi.mock('../ArchiveDraft', () => ({
-  default: ({ source, children }: { source: object; children: (source: object) => unknown }) => children(source),
 }));
 vi.mock('../use-is-hidden', () => ({ useIsHidden: () => false }));
 vi.mock('../use-pick-video-to-post', () => ({ usePickVideoToPost: () => 'hidden' }));
@@ -171,53 +174,45 @@ vi.mock('../../Stepper', () => ({
   ),
 }));
 vi.mock('../../Text', async () => (await import('./fake-native')).controls.Text);
-vi.mock('../EditPanel', () => ({ EditPanel: () => null }));
+vi.mock('../TrimTools', () => ({ TrimTools: () => null, SoundButton: () => null }));
+vi.mock('../../SectionHeader', () => ({ SectionHeader: ({ title }: { title: string }) => <h4>{title}</h4> }));
 vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ formatGrade: () => 'V3' }) }));
 vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateClimbPresentation: () => 'cover' }));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 47, bottom: 34 }) }));
-// The preview and the trim have tests of their own. The form around them is the real one.
+// The preview and the trim have tests of their own. The rest of the page is the real one.
 vi.mock('../PostStep', async () => {
-  const { PostForm } = await import('../PostForm');
+  const { PostSendView } = await import('../PostSendView');
   type Step = Parameters<typeof import('../PostStep').PostStep>[0];
-  const player = { generateThumbnailsAsync: async () => [] } as unknown as VideoPlayer;
   const nothing = () => {};
   return {
-    PostStep: ({ draft, audience, log, board, isPosting, problem, onPost }: Step) => (
-      <PostForm
-        target={draft.target}
-        audience={audience}
-        log={log}
-        board={board}
+    PostStep: ({ place, isPosting, problem, onward, onPost }: Step) => (
+      <PostSendView
+        climbName={place.target.climb.name}
+        climbLine={`V3 · ${place.target.climb.angle}°`}
+        step={null}
         clipMs={19_000}
         editor={null as never}
         playback={null as never}
-        reel={{ state: 'no-instagram', plan: { cut: false, extra: 'none', fit: 'ok' }, hasStickers: false }}
         video={null}
         stills={() => null}
+        place={place.row}
+        newLog={place.newLog}
         isPosting={isPosting}
-        making={null}
+        problem={place.problem ?? problem}
         onCrop={null}
-        problem={typeof problem === 'object' ? (problem?.words ?? null) : problem}
-        onCancel={nothing}
-        onEdit={null}
-        selecting={draft.archive?.batch?.kind === 'select'}
-        onPost={() => onPost(defaultEdit(19_000), player)}
+        leading={{ kind: 'cancel', onPress: nothing }}
+        onward={{ ...onward, disabled: !place.isReady, onPress: () => onPost(defaultEdit(19_000)) }}
       />
     ),
   };
 });
-// What it says about a video that is up comes from the server, and has a test of its own.
-vi.mock('../SentStep', () => ({
-  SentStep: ({ sent, draft }: { sent: SentVideo; draft: VideoDraft }) => {
-    phone.sentAngle = draft.target.climb.angle;
-    return <h1>{`sent, ${sent.log.audience}`}</h1>;
-  },
-}));
 
 import { climbLog } from '../../../dev/fixtures/climb-logs';
 import { openPostVideo, type VideoDraft } from '../open-post-video';
+import { PostStep } from '../PostStep';
 import { PostVideoScreen } from '../PostVideoScreen';
+import { usePlaceToPost, type ApprovedPlace } from '../use-place-to-post';
 
 export { phone };
 export const HOUR = 60 * 60_000;
@@ -240,40 +235,92 @@ function Page() {
     </QueryClientProvider>
   );
 }
+const draftOf = (filmedHoursAgo: number | null, target: Partial<VideoDraft['target']>): VideoDraft => ({
+  target: {
+    climb: { boardName: 'kilter', uuid: 'abc', name: 'The Slab', angle: 40, isMirror: false },
+    layoutId: 1,
+    difficulty: '6a/V3',
+    isHidden: false,
+    sticker: null,
+    caption: '',
+    ...target,
+  },
+  video: { uri: 'try.mov', seconds: 19, width: 1080, height: 1920, bytes: 1 },
+  bytes: 1,
+  filmedMs: filmedHoursAgo === null ? null : phone.now - filmedHoursAgo * HOUR,
+});
 /** The Post screen, for a video that was filmed so many hours ago, or whenever. */
-export async function open(
-  filmedHoursAgo: number | null,
-  target: Partial<VideoDraft['target']> = {},
-  archive?: VideoDraft['archive'],
-) {
-  openPostVideo({
-    target: {
-      climb: { boardName: 'kilter', uuid: 'abc', name: 'The Slab', angle: 40, isMirror: false },
-      layoutId: 1,
-      difficulty: '6a/V3',
-      isHidden: false,
-      sticker: null,
-      caption: '',
-      ...target,
-    },
-    video: { uri: 'try.mov', seconds: 19, width: 1080, height: 1920, bytes: 1 },
-    bytes: 1,
-    filmedMs: filmedHoursAgo === null ? null : phone.now - filmedHoursAgo * HOUR,
-    archive,
-  });
+export async function open(filmedHoursAgo: number | null, target: Partial<VideoDraft['target']> = {}) {
+  openPostVideo(draftOf(filmedHoursAgo, target));
+  phone.receipt = null;
   const view = render(<Page />);
   await settled();
   return { again: () => view.rerender(<Page />) };
 }
-export const row = () => screen.getByTestId('post-log').textContent;
-export const who = () => screen.getByTestId('post-audience').textContent;
+
+type OneOfSeveralProps = { draft: VideoDraft; approved: ApprovedPlace | null; onNext: (place: ApprovedPlace) => void };
+/** The page of one of several sends, as far as its log goes. */
+function OneOfSeveral({ draft, approved, onNext }: OneOfSeveralProps) {
+  const place = usePlaceToPost(draft, { approved });
+  const next = () => {
+    const chosen = place.log.approve();
+    if (chosen) {
+      onNext({ log: { ...chosen, target: place.target }, board: place.board });
+    }
+  };
+  return (
+    <>
+      <PostStep
+        video={draft.video}
+        edit={defaultEdit(19_000)}
+        place={place}
+        isPosting={false}
+        making={null}
+        canStop={false}
+        problem={null}
+        onward={{ kind: 'forward', label: 'Next' }}
+        onPost={next}
+        onStop={next}
+        onClose={next}
+      />
+      <output>{place.isAsApproved ? 'as approved' : 'changed'}</output>
+      {place.sheet}
+    </>
+  );
+}
+export async function openOneOfSeveral(
+  filmedHoursAgo: number,
+  target: Partial<VideoDraft['target']>,
+  approved: ApprovedPlace | null,
+  onNext: (place: ApprovedPlace) => void,
+) {
+  const draft = draftOf(filmedHoursAgo, target);
+  const page = () => (
+    <QueryClientProvider client={client}>
+      <OneOfSeveral draft={draft} approved={approved} onNext={onNext} />
+    </QueryClientProvider>
+  );
+  const view = render(page());
+  await settled();
+  return { again: () => view.rerender(page()) };
+}
+/** The log, who can watch because of it, and what there is to know about the log. */
+export const row = () => screen.getByTestId('post-place').textContent ?? '';
+/** Opens the sheet with the logs and who can watch. */
+export const change = async () => {
+  fireEvent.click(screen.getByTestId('post-place'));
+  await settled();
+};
+export const closeSheet = () => tap('close');
 export const bar = () => screen.queryByTestId('sheet-top-bar-subtitle')?.textContent;
 export const tap = async (name: string | RegExp, role = 'button') => {
   fireEvent.click(screen.getByRole(role, { name }));
   await settled();
 };
 export const post = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Post' });
-export const sent = () => screen.queryByRole('heading')?.textContent ?? null;
+/** The page of the video took the place of Post. */
+export const isSent = () => phone.receipt !== null;
+export const sentAngle = () => phone.receipt?.justPosted?.original?.target.climb.angle ?? null;
 
 beforeEach(() => {
   client = new QueryClient();
@@ -300,6 +347,7 @@ beforeEach(() => {
     posts: [],
     post: async () => 'one',
     invalidated: [],
+    receipt: null,
   });
 });
 afterEach(cleanup);

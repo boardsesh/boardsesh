@@ -9,7 +9,6 @@ import {
   isFullScreenPortrait,
   layoutOf,
   newSticker,
-  onTopOf,
   placeVideo,
   shownDuring,
   toPostInput,
@@ -21,7 +20,6 @@ import {
 const PORTRAIT = 9 / 16;
 const PHOTO = 3 / 4;
 const LANDSCAPE = 16 / 9;
-const CENTRED = { fit: 'fill', focusX: 0.5, focusY: 0.5 } as const;
 const FRAME = { width: 1080, height: 1920 };
 /** Seconds 5 to 15 of a clip of 19. */
 const TRIMMED: VideoEdit = { ...defaultEdit(19_000), trim: { startMs: 5_000, endMs: 15_000 } };
@@ -173,51 +171,6 @@ describe('drawingOf', () => {
     expect(() => drawingOf(before, PORTRAIT, { 1: sizes[1] })).toThrow('board');
     const unknown = { ...TRIMMED, layers: [{ id: 'a', kind: 'blur', version: 1, content: {} }] };
     expect(() => drawingOf(unknown, PORTRAIT, { a: { width: 10 } })).toThrow('blur');
-  });
-});
-
-describe('what goes on top at Instagram', () => {
-  it.each([
-    ['nothing at all', TRIMMED, 'nothing'],
-    ['one board nobody touched', withStickers({ kind: 'board' }), 'board'],
-    ['one name and grade nobody touched', withStickers({ kind: 'nameGrade' }), 'nameGrade'],
-    ['a board that was timed', changeSticker(withStickers({ kind: 'board' }), '1', { show: 'end' }), 'drawn'],
-    ['a board before the video', changeSticker(withStickers({ kind: 'board' }), '1', { show: 'before' }), 'drawn'],
-    [
-      'a board that was before it',
-      changeSticker(withStickers({ kind: 'board' }), '1', { show: 'whole', beforeMs: 3_000 }),
-      'board',
-    ],
-    [
-      'a board that was moved',
-      changeSticker(withStickers({ kind: 'board' }), '1', { place: { x: 0.3, y: 0.3, scale: 1, turn: 0 } }),
-      'drawn',
-    ],
-    ['another sticker', withStickers({ kind: 'flash' }), 'drawn'],
-    ['a board and another', withStickers({ kind: 'board' }, { kind: 'flash' }), 'drawn'],
-    ['a layer nobody can read', { ...TRIMMED, layers: [{ id: 'a', kind: 'blur', version: 1, content: {} }] }, 'drawn'],
-    ['another layout', { ...TRIMMED, layout: { fit: 'fit', focusX: 0.5, focusY: 0.5 } }, 'drawn'],
-    ['a crop, which Boardsesh gets too', { ...TRIMMED, layout: { ...CENTRED, focusX: 0.2, zoom: 1.5 } }, 'nothing'],
-    ['the layout it had anyway', { ...TRIMMED, layout: CENTRED }, 'nothing'],
-  ] as const)('%s', (_what, edit, onTop) => expect(onTopOf(edit, true)).toBe(onTop));
-
-  it.each(['board', 'nameGrade'] as const)('is drawn where Instagram gets no sticker of its own: %s', (kind) =>
-    expect(onTopOf(withStickers({ kind }), false)).toBe('drawn'),
-  );
-
-  it('is nothing at all there when there is no sticker', () => expect(onTopOf(TRIMMED, false)).toBe('nothing'));
-
-  // Boardsesh always gets a 3:4 clip cropped, so only a picked Fit makes the one for Instagram another video.
-  it('is a picked Fit on a clip of another shape, also after going back and forth', () => {
-    const plain = withStickers({ kind: 'board' });
-    const filled = withLayout(plain, PHOTO, CENTRED);
-    const back = withLayout(filled, PHOTO, { ...CENTRED, fit: 'fit' });
-    const again = withLayout(back, PHOTO, CENTRED);
-    expect([filled, back, again].map((edit) => [layoutOf(edit, PHOTO).fit, onTopOf(edit, true)])).toEqual([
-      ['fill', 'board'],
-      ['fit', 'drawn'],
-      ['fill', 'board'],
-    ]);
   });
 });
 

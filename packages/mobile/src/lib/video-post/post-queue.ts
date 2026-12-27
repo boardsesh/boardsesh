@@ -193,12 +193,20 @@ export function mustStop(post: VideoPost, phone: PhoneState, systemCarriesOn: bo
   return hold !== 'signal' && phone.front;
 }
 
+/** The server takes one video per climb, and still has the one that the climber took back. */
+const isBehindDelete = ({ climb }: VideoPost, posts: Posts) =>
+  posts.some(
+    ({ stage, climb: other }) =>
+      stage.kind === 'stopping' && other.uuid === climb.uuid && other.boardName === climb.boardName,
+  );
+
 /**
  * The post that may upload now: the first one, so videos appear on a climb in the order they were
  * posted. One that waits for an answer or for Wi-Fi lets the next one pass: that wait can take days.
+ * So does one whose climb still has to lose another video first.
  */
 export function nextUp(posts: Posts, phone: PhoneState, systemCarriesOn: boolean): VideoPost | null {
-  for (const post of posts.filter(isMoving)) {
+  for (const post of posts.filter((each) => isMoving(each) && !isBehindDelete(each, posts))) {
     const hold = holdOn(post, phone, systemCarriesOn);
     if (hold !== 'wifi' && hold !== 'mobile-data-question') {
       return hold === null && post.stage.kind === 'uploading' ? post : null;

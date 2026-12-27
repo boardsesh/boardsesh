@@ -1,3 +1,4 @@
+import { parseCrop, type ClipCrop } from '@boardsesh/video-edit';
 import type { LibraryItem } from './link-version';
 
 export type AttemptProject = {
@@ -35,6 +36,8 @@ export type Attempt = AttemptProject & {
   startMs: number;
   endMs: number;
   coverMs: number;
+  /** The part that fills an upright frame. Missing until they choose one, and an app from before it leaves it out. */
+  crop?: ClipCrop;
   /** Plays without anything being fetched into Boardsesh. */
   local: boolean;
   /** Only for a video that stays in the phone's own library. */
@@ -54,7 +57,10 @@ export type Attempt = AttemptProject & {
 };
 
 export type AttemptEdit = Partial<
-  Pick<Attempt, 'tickUuid' | 'sessionId' | 'outcome' | 'startMs' | 'endMs' | 'coverMs' | 'attemptNumber' | 'postId'>
+  Pick<
+    Attempt,
+    'tickUuid' | 'sessionId' | 'outcome' | 'startMs' | 'endMs' | 'coverMs' | 'crop' | 'attemptNumber' | 'postId'
+  >
 >;
 export type ImportSource = Pick<Attempt, 'width' | 'height' | 'durationMs'> &
   Partial<Pick<Attempt, 'recordedAt' | 'outcome'>> & { uri: string };
@@ -145,6 +151,8 @@ export function readClip(input: unknown): Clip {
       coverMs <= endMs &&
       (postId === null || bounded(postId))
     ) {
+      // One that can't be read is no reason to lose the video.
+      const crop = parseCrop(clip.crop);
       return {
         id,
         ...readProject(clip),
@@ -155,6 +163,7 @@ export function readClip(input: unknown): Clip {
         startMs,
         endMs,
         coverMs,
+        ...(crop && { crop }),
         postId,
       };
     }

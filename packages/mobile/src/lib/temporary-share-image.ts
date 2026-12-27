@@ -112,22 +112,6 @@ export function reserveClip(extension: string, generation: number) {
   return { file, release: trackTemporaryFile(file, generation) };
 }
 
-/**
- * Instagram's handoff only reads from the app's cache. This copies in a clip that
- * lives somewhere else. Call `release` when nothing shows or sends the copy any more.
- */
-export async function copyClipForSharing(uri: string, generation: number) {
-  const extension = /\.[a-z\d]+$/i.exec(uri)?.[0] ?? '.mp4';
-  const { file, release } = reserveClip(extension, generation);
-  try {
-    await new File(uri).copy(file);
-  } catch (error) {
-    release(false);
-    throw error;
-  }
-  return { uri: file.uri, release };
-}
-
 /** Deletes a clip in the cache. With `handedOver`, Android's Instagram first gets time to read it. */
 export function releaseClip(uri: string, generation: number, handedOver: boolean): void {
   trackTemporaryFile(new File(uri), generation)(handedOver);

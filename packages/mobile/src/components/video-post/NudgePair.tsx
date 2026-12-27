@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import type { EditControl } from '@boardsesh/video-edit';
+import type { TrimHandle } from '@boardsesh/video-edit';
 import { storyColors } from '../story-player/story-palette';
 import { CompareText } from '../video-compare/CompareText';
 import { formatMoment } from '../video-compare/format-clock';
@@ -11,13 +11,13 @@ import { StripArrow } from '../video-compare/StripArrow';
 const NUDGE_MS = 100;
 
 type NudgePairProps = {
-  control: EditControl;
+  control: TrimHandle;
   name: string;
   atMs: number;
-  onNudge: (control: EditControl, byMs: number) => void;
+  onNudge: (control: TrimHandle, byMs: number) => void;
 };
 
-/** Where one end of the trim or the cover is, with a small step either way. */
+/** Where one end of the trim is, with a small step either way. */
 export function NudgePair({ control, name, atMs, onNudge }: NudgePairProps) {
   const { t } = useTranslation('video');
   const nudge = useCallback((byMs: number) => onNudge(control, byMs), [control, onNudge]);

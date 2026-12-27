@@ -63,8 +63,4 @@ export type VideoMenuOf = (video: SortedVideo) => CompareMenuAction[];
 
 // Only the stories say these until the real screens build the menus and Post's Next.
 // i18n-keep video.yours.change
-// i18n-keep video.yours.markAttempt
-// i18n-keep video.yours.markSend
 // i18n-keep video.yours.next
-// i18n-keep video.yours.shareInstagram
-// i18n-keep video.yours.trimCrop

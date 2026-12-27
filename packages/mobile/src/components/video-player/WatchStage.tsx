@@ -69,6 +69,8 @@ type WatchStageProps = {
   children?: ReactNode;
   /** Shows until the video does. */
   still: WatchStill | null;
+  /** Where all of the footage is in `frame`, when only a part of it shows. */
+  footage?: Rect | null;
   /** For what the video leaves free of the page. Null leaves that black. */
   backdrop: WatchStill | null;
   /** Black for now, and the still stays ready behind it. */
@@ -90,6 +92,7 @@ export function WatchStage({
   frameStyle,
   children,
   still,
+  footage = null,
   backdrop,
   isBackdropAway,
   notice,
@@ -114,6 +117,12 @@ export function WatchStage({
   ].filter(({ run }) => run);
   const act = ({ nativeEvent }: AccessibilityActionEvent) =>
     actions.find(({ name }) => name === nativeEvent.actionName)?.run?.();
+  const picture = (
+    <>
+      {children}
+      {still ? <Image {...still} style={styles.over} contentFit="contain" /> : null}
+    </>
+  );
   return (
     // Only as big as what it hides: the whole page where the still is behind the video, and else the room.
     <PostHogMaskView style={[styles.betweenTouchable, backdrop ? styles.over : [styles.stage, room]]}>
@@ -130,9 +139,14 @@ export function WatchStage({
             onAccessibilityAction={actions.length > 0 ? act : undefined}
             testID="watch-stage"
           >
-            <Animated.View style={[styles.frame, frame, frameStyle]}>
-              {children}
-              {still ? <Image {...still} style={styles.over} contentFit="contain" /> : null}
+            <Animated.View style={[styles.frame, footage ? styles.cut : null, frame, frameStyle]}>
+              {footage ? (
+                <View style={[styles.frame, footage]} testID="cropped-footage">
+                  {picture}
+                </View>
+              ) : (
+                picture
+              )}
             </Animated.View>
           </View>
         </GestureDetector>
@@ -169,6 +183,7 @@ const styles = StyleSheet.create({
   darker: { backgroundColor: 'rgba(0, 0, 0, 0.55)' },
   fill: { flex: 1 },
   frame: { position: 'absolute' },
+  cut: { overflow: 'hidden' },
   over: { ...StyleSheet.absoluteFill },
   untouchable: { pointerEvents: 'none' },
   notice: { alignItems: 'center', justifyContent: 'center', gap: spacing[4], padding: spacing[8] },

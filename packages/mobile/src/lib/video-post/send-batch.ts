@@ -1,5 +1,6 @@
 import { cleanEdit, parseVideoEdit, postFrame, type VideoEdit } from '@boardsesh/video-edit';
-import type { ApprovedLog, LogOfPost } from '../../components/video-post/use-log-to-post';
+import type { ApprovedPlace } from '../../components/video-post/use-place-to-post';
+import type { LogOfPost } from '../../components/video-post/use-log-to-post';
 import { sameLinkedSource, VideoChanged } from '../attempts/link-version';
 import { markPublished } from '../attempts/published-attempt';
 import type { MayFetch } from '../attempts/open-latest';
@@ -15,8 +16,11 @@ import { videoPostActions } from './use-video-posts';
 import { postViews } from './video-posts';
 import { shapeProblem } from './video-shape';
 
-/** Each video has a log of its own. That also says who can watch it, so it is approved together with the edit. */
-export type ApprovedSend = { attempt: Attempt; edit: VideoEdit; log: ApprovedLog };
+/**
+ * Each video has a log and a board of its own. The log also says who can watch it, so both are approved together
+ * with the edit.
+ */
+export type ApprovedSend = ApprovedPlace & { attempt: Attempt; edit: VideoEdit };
 export type QueuedSend = ApprovedSend & { on: LogOfPost; postId: string; queueUri?: string };
 
 export const eligibleSend = (attempt: Attempt) =>
@@ -26,7 +30,7 @@ export const eligibleSend = (attempt: Attempt) =>
 export const isSameFile = (before: Attempt, after: Attempt) =>
   before.link ? sameLinkedSource(before, after) : !after.link && before.bytes === after.bytes;
 
-/** Another climb, edit or file is another video. */
+/** Another climb, trim or file is another video. What they approved has its crop with it. */
 export function sameVideo(before: Attempt, after: Attempt) {
   return (
     before.id === after.id &&
@@ -152,6 +156,7 @@ async function queueEach({ archive, selected, generation, signal, mayFetch, ...t
     }
     const { attempt, edit, log } = item;
     const { id, durationMs } = attempt;
+    const boardUuid = item.board?.uuid ?? null;
     let source: Awaited<ReturnType<typeof openSource>> | null = null;
     try {
       const before = await isApproved(item);
@@ -184,7 +189,7 @@ async function queueEach({ archive, selected, generation, signal, mayFetch, ...t
           skip(id, after);
           continue;
         }
-        const on = await log.settle();
+        const on = await log.settle(boardUuid);
         if (log.uuid === null && archive.current()) {
           onLogSaved(id, on);
         }
@@ -200,7 +205,7 @@ async function queueEach({ archive, selected, generation, signal, mayFetch, ...t
         const postId = await videoPostActions.post({
           uri: copy.uri,
           climb: on.target.climb,
-          boardUuid: null,
+          boardUuid,
           logUuid: on.uuid,
           isBoundToLog: log.audience !== 'public',
           edit: copy.edit,

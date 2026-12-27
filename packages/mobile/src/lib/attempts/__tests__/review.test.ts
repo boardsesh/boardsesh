@@ -212,9 +212,9 @@ describe('Bulk import inbox', () => {
     expect(picked).toMatchObject({
       clipMs: 420000,
       bytes: 2200000000,
-      edit: { trim: hint.trim, coverAtMs: 217500, muted: true },
+      edit: { trim: hint.trim, coverAtMs: null, muted: true },
     });
-    expect(reelPlan(picked, { canCut: true, isIphone: true })).toEqual({ cut: true, extra: 'none', fit: 'ok' });
+    expect(reelPlan(picked, { canCut: true, isIphone: true })).toEqual({ cut: true, fit: 'ok' });
     const cut = vi.fn(async () => ({ uri: 'export.mp4', seconds: 21, bytes: 4000000, width: 720, height: 1280 }));
     const discard = vi.fn();
     const copy = await makeSmallerCopy(
@@ -238,7 +238,7 @@ describe('Bulk import inbox', () => {
       uri: 'export.mp4',
       isCut: true,
       clipMs: 21000,
-      edit: { trim: { startMs: 0, endMs: 21000 }, coverAtMs: 10500 },
+      edit: { trim: { startMs: 0, endMs: 21000 }, coverAtMs: null },
     });
     copy?.release();
     expect(discard).toHaveBeenCalledExactlyOnceWith('export.mp4');

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { useTranslation } from 'react-i18next';
@@ -6,25 +6,20 @@ import {
   addSticker,
   cardOf,
   changeSticker,
-  coverTime,
-  layoutOf,
   MOST_TRIES,
   newSticker,
   removeSticker,
   shownDuring,
   stickersOf,
-  withLayout,
   type EditPart,
   type NewSticker,
   type Sticker,
   type StickerShow,
   type TextLook,
   type VideoEdit,
-  type VideoLayout,
 } from '@boardsesh/video-edit';
 import { hapticSelection } from '../../lib/haptics';
-import type { EditorTab } from '../../lib/video-edit/editor-tabs';
-import type { EditPlayback } from '../video-post/EditPanel';
+import type { EditPlayback } from '../video-post/edit-playback';
 import type { VideoEditor } from '../video-post/use-video-edit';
 import type { StageActions } from './EditorStage';
 import { nudgeSticker } from './sticker-geometry';
@@ -32,8 +27,6 @@ import { useCardInPreview } from './use-card-in-preview';
 import { usePartNames } from './use-part-names';
 import { useStickerNames } from './use-sticker-names';
 
-/** What the first row under the video holds: the stickers to pick from, or buttons for the chosen one. */
-export type StickerRow = 'pick' | 'emoji' | 'tries' | 'adjust' | 'length';
 /** The ones that are on a video once at most, and need nothing more than a tap. */
 export type PickedKind = 'board' | 'nameGrade' | 'flash' | 'send' | 'attempts';
 /** What the climber sent it in when the logbook doesn't say. The buttons beside it are one tap away. */
@@ -43,59 +36,33 @@ const NO_WORDS: { text: string; look: TextLook } = { text: '', look: 'white' };
 type EditorToolsInput = {
   editor: VideoEditor;
   playback: EditPlayback;
-  aspect: number;
-  tabs: readonly EditorTab[];
   /** From the logbook, or null. */
   tries: number | null;
   /** For a story: how it opens. */
-  opensOn?: { tab: EditorTab; chosen?: string; row?: StickerRow; isWriting?: boolean };
+  opensOn?: { chosen?: string };
 };
 
 const find = (edit: VideoEdit, id: string | null) => stickersOf(edit).find((sticker) => sticker.id === id) ?? null;
-/** What a sticker opens: the board before the video its length, and any other the stickers there are. */
-const rowOf = ({ content }: Sticker): StickerRow => (content.show === 'before' ? 'length' : 'pick');
-/** A row for a sticker goes when the sticker does, and when it shows somewhere else. Undo does both. */
-function rowFor(row: StickerRow, chosen: Sticker | null): StickerRow {
-  if (!chosen) {
-    return row === 'emoji' ? row : 'pick';
-  }
-  return (row === 'adjust' && rowOf(chosen) === 'length') || row === 'length' ? rowOf(chosen) : row;
-}
-const homeOf = ({ kind }: Sticker): EditorTab => (kind === 'text' ? 'text' : 'stickers');
 
-/** Which tab is open, which sticker is chosen, and everything that can be done to it. */
-export function useEditorTools({ editor, playback, aspect, tabs, tries, opensOn }: EditorToolsInput) {
+/** Which sticker is chosen, and everything that can be done to it. */
+export function useEditorTools({ editor, playback, tries, opensOn }: EditorToolsInput) {
   const { t } = useTranslation('video');
   const { nameOf } = useStickerNames();
   const partNames = usePartNames();
   const { edit, read, change } = editor;
-  const [tab, setTab] = useState<EditorTab>(opensOn?.tab ?? tabs[0]);
   const [chosenId, setChosen] = useState(opensOn?.chosen ?? null);
-  const [row, setRow] = useState<StickerRow>(opensOn?.row ?? 'pick');
+  /** The buttons that move it are out, in place of Options and Remove. */
+  const [isAdjusting, setAdjusting] = useState(false);
   /** The sticker whose words are being written, or `new`. */
-  const [writing, setWriting] = useState<string | null>(opensOn?.isWriting ? 'new' : null);
+  const [writing, setWriting] = useState<string | null>(null);
   /** Counts drags, so each one is a step of its own to undo. */
   const drags = useRef(0);
-  const { look } = playback;
-  const opensOnCover = useRef(tab === 'cover');
-  useEffect(() => {
-    // The climber can have put Cover first. Then the frame it is about has to be there from the start.
-    if (opensOnCover.current) {
-      opensOnCover.current = false;
-      look(coverTime(read()), true);
-    }
-  }, [look, read]);
-  const cardMs = useCardInPreview(tab, editor, playback);
+  useCardInPreview(editor, playback);
   const chosen = find(edit, chosenId);
   const writer = find(edit, writing);
   const written = writer?.kind === 'text' ? writer.content : NO_WORDS;
 
   const say = (words: string) => AccessibilityInfo.announceForAccessibility(words);
-  const goTo = (next: EditorTab) => {
-    if (tabs.includes(next)) {
-      setTab(next);
-    }
-  };
   /** Stands still at the start of when a sticker shows, unless it shows already. */
   const showItsTime = (sticker: Sticker, always = false) => {
     const { trim } = read();
@@ -114,7 +81,7 @@ export function useEditorTools({ editor, playback, aspect, tabs, tries, opensOn 
   };
   const letGo = () => {
     setChosen(null);
-    setRow('pick');
+    setAdjusting(false);
   };
   const choose = (id: string | null) => {
     const sticker = find(read(), id);
@@ -123,9 +90,8 @@ export function useEditorTools({ editor, playback, aspect, tabs, tries, opensOn 
       return;
     }
     hapticSelection();
-    goTo(homeOf(sticker));
     setChosen(sticker.id);
-    setRow(rowOf(sticker));
+    setAdjusting(false);
     showItsTime(sticker);
   };
   /** False when there was no room for it. */
@@ -138,32 +104,20 @@ export function useEditorTools({ editor, playback, aspect, tabs, tries, opensOn 
     choose(added.id);
     return true;
   };
-  const openTab = (next: EditorTab) => {
-    setTab(next);
-    letGo();
-    if (next === 'cover') {
-      playback.look(coverTime(read()), true);
-    }
-  };
   /** Changes the chosen sticker. Steps with the same name in a row are undone together. */
   const changeChosen = (changes: Parameters<typeof changeSticker>[2], what: string) => {
     if (chosen) {
       change((now) => changeSticker(now, chosen.id, changes), `${what} ${chosen.id}`);
     }
   };
-  const takeBack = (which: 'undo' | 'redo') => {
-    const part: EditPart | null = editor[which]();
-    if (!part) {
-      return;
+  const undo = () => {
+    const part: EditPart | null = editor.undo();
+    if (part) {
+      hapticSelection();
+      say(`${t('editor.undo')}, ${partNames[part]}`);
+      setAdjusting(false);
     }
-    hapticSelection();
-    say(`${t(`editor.${which}`)}, ${partNames[part]}`);
-    if (part !== 'sound') {
-      goTo(part);
-    }
-    setRow('pick');
   };
-  const setLayout = (layout: VideoLayout, what: string) => void change((now) => withLayout(now, aspect, layout), what);
 
   const stage: StageActions = {
     choose,
@@ -173,9 +127,8 @@ export function useEditorTools({ editor, playback, aspect, tabs, tries, opensOn 
       }
       const sticker = find(read(), id);
       if (sticker && id !== chosenId) {
-        goTo(homeOf(sticker));
         setChosen(id);
-        setRow('pick');
+        setAdjusting(false);
       }
     },
     place: (id, place) => {
@@ -188,10 +141,6 @@ export function useEditorTools({ editor, playback, aspect, tabs, tries, opensOn 
         return sticker ? changeSticker(now, id, { place: nudgeSticker(sticker.content.place, nudge) }) : now;
       }, `nudge ${id}`);
       return find(next, id);
-    },
-    focus: (layout) => {
-      drags.current += 1;
-      setLayout(layout, `drag ${drags.current}`);
     },
     tap: (id) => {
       if (playback.isPlaying) {
@@ -219,33 +168,26 @@ export function useEditorTools({ editor, playback, aspect, tabs, tries, opensOn 
       grab: (id) => latest.current.grab(id),
       place: (id, place) => latest.current.place(id, place),
       nudge: (id, nudge) => latest.current.nudge(id, nudge),
-      focus: (layout) => latest.current.focus(layout),
       tap: (id) => latest.current.tap(id),
     }),
     [],
   );
 
   return {
-    tab,
-    openTab,
     chosen,
     /** The chosen one is the board before the video. It fills the screen, so it can't be moved. */
     isCard: chosen?.content.show === 'before',
-    /** How long the board shows before the video on this tab, 0 when it doesn't. */
-    cardMs,
-    row: rowFor(row, chosen),
-    openRow: setRow,
+    /** The board before the video has no place to move to, so Options says no such thing. */
+    isAdjusting: isAdjusting && chosen !== null && chosen.content.show !== 'before',
+    adjust: setAdjusting,
     stageActions,
     /** Puts one on the video, or goes to the one that is there. */
     pick: (kind: PickedKind) => {
       const there = stickersOf(read()).find((sticker) => sticker.kind === kind);
       if (there) {
         choose(there.id);
-      } else if (!add(kind === 'attempts' ? { kind, tries: tries ?? LIKELY_TRIES } : { kind })) {
-        return;
-      }
-      if (kind === 'attempts') {
-        setRow('tries');
+      } else {
+        add(kind === 'attempts' ? { kind, tries: tries ?? LIKELY_TRIES } : { kind });
       }
     },
     addEmoji: (emoji: string) => void add({ kind: 'emoji', emoji }),
@@ -267,7 +209,7 @@ export function useEditorTools({ editor, playback, aspect, tabs, tries, opensOn 
         hapticSelection();
         changeChosen({ show }, `show ${show}`);
         const timed = { ...chosen, content: { ...chosen.content, show } } as Sticker;
-        setRow(rowOf(timed));
+        setAdjusting(false);
         showItsTime(timed, true);
       }
     },
@@ -276,7 +218,6 @@ export function useEditorTools({ editor, playback, aspect, tabs, tries, opensOn 
       hapticSelection();
       changeChosen({ beforeMs }, `length ${beforeMs}`);
     },
-    setLook: (look: TextLook) => changeChosen({ look }, `look ${look}`),
     remove: () => {
       if (chosen) {
         hapticSelection();
@@ -302,13 +243,7 @@ export function useEditorTools({ editor, playback, aspect, tabs, tries, opensOn 
         add({ kind: 'text', text: text.trim(), look });
       }
     },
-    setFit: (fit: VideoLayout['fit']) => {
-      hapticSelection();
-      setLayout({ ...layoutOf(read(), aspect), fit }, `fit ${fit}`);
-    },
-    setLayout,
-    undo: () => takeBack('undo'),
-    redo: () => takeBack('redo'),
+    undo,
   };
 }
 

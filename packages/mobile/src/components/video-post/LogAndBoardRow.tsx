@@ -1,33 +1,69 @@
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import type { LogbookEntry } from '@boardsesh/board-react';
 import { videoPlace, whatOthersSee } from '../../lib/climb-videos/video-place';
 import { nowMs } from '../../lib/clock';
+import type { ClimbVideoBoard } from '../../lib/video-post/climb-video-requests';
+import { isBeingSaved } from '../../lib/video-post/log-to-post';
 import { spacing } from '../../theme/tokens';
 import { logTime, logWords } from '../climb-videos/log-words';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
-import type { BoardRowProps } from './BoardRow';
-import type { LogOnPost } from './LogRow';
+
+/** What the video goes on. `waiting` while the logbook has not answered, and then the server picks. */
+export type LogOnPost =
+  | { kind: 'log'; log: LogbookEntry }
+  /** One they came from, before the logbook has it. */
+  | { kind: 'unseen' }
+  | { kind: 'new'; angle: number; climbedAt: string }
+  | { kind: 'waiting' }
+  /** The same where the server can't pick, so they wait for the logbook, or make a new log. */
+  | { kind: 'getting'; hasFailed: boolean };
 
 export type LogAndBoardRowProps = {
-  on: Extract<LogOnPost, { kind: 'log' | 'new' }>;
+  on: LogOnPost;
   /** Who can watch because of the log. */
   audience: string;
   /** Null when none of their boards have the climb. One that isn't picked yet is asked for. */
-  board: Pick<BoardRowProps, 'board' | 'boardName'> | null;
-  onPress: () => void;
+  board: { board: ClimbVideoBoard | null; boardName: string } | null;
+  disabled?: boolean;
+  /** Null when there is nothing to change. */
+  onPress: (() => void) | null;
 };
 
-/** The log and the board of a video in one row, which leaves the room to the video. */
-export function LogAndBoardRow({ on, audience, board, onPress }: LogAndBoardRowProps) {
+/** The log as a name, what there is to know about it, and whether that is a sentence. */
+function useLogOnPost(on: LogOnPost): { title: string; about: string; isSentence: boolean } {
   const { t } = useTranslation('video');
   const { t: sessionT } = useTranslation('session');
-  const { title, when } =
-    on.kind === 'log'
-      ? logWords(on.log, nowMs(), t, sessionT)
-      : { title: t('log.newAt', { angle: on.angle }), when: logTime(on.climbedAt, nowMs(), t, sessionT) };
+  const sentence = (about: string, title = t('log.yours')) => ({ title, about, isSentence: true });
+  switch (on.kind) {
+    case 'log': {
+      const { title, when } = logWords(on.log, nowMs(), t, sessionT);
+      return isBeingSaved(on.log.uuid)
+        ? sentence(t('log.beingSaved'), title)
+        : { title, about: when, isSentence: false };
+    }
+    case 'new':
+      return {
+        title: t('log.newAt', { angle: on.angle }),
+        about: logTime(on.climbedAt, nowMs(), t, sessionT),
+        isSentence: false,
+      };
+    case 'unseen':
+      return sentence(t('log.cameFrom'));
+    case 'waiting':
+      return sentence(t('log.fits'));
+    case 'getting':
+      return sentence(on.hasFailed ? t('log.failed') : t('log.loading'));
+  }
+}
+
+/** The log and the board of a video in one row, which leaves the room to the video. */
+export function LogAndBoardRow({ on, audience, board, disabled = false, onPress }: LogAndBoardRowProps) {
+  const { t } = useTranslation('video');
+  const { title, about, isSentence } = useLogOnPost(on);
   const where = () => {
     if (!board?.board) {
       return board ? [t('place.which')] : [];
@@ -40,24 +76,39 @@ export function LogAndBoardRow({ on, audience, board, onPress }: LogAndBoardRowP
     ];
   };
   const heading = `${title} · ${audience}`;
-  const line = [when, ...where()].join(' · ');
+  const place = where();
+  // Only names and times fit on one line with the board.
+  const lines = isSentence ? [about, place.join(' · ')].filter(Boolean) : [[about, ...place].join(' · ')];
+  const content = (
+    <View style={styles.words}>
+      <Text variant="body" color={storyColors.label}>
+        {heading}
+      </Text>
+      {lines.map((line) => (
+        <Text key={line} variant="subheadline" color={storyColors.secondaryLabel}>
+          {line}
+        </Text>
+      ))}
+    </View>
+  );
+  if (!onPress) {
+    return (
+      <View style={styles.row} accessible testID="post-place">
+        {content}
+      </View>
+    );
+  }
   return (
     <PressableSurface
       testID="post-place"
       onPress={onPress}
+      disabled={disabled}
       feedback="opacity"
       accessibilityRole="button"
-      accessibilityLabel={`${heading}, ${line}`}
+      accessibilityLabel={[heading, ...lines].join(', ')}
       style={styles.row}
     >
-      <View style={styles.words}>
-        <Text variant="body" color={storyColors.label}>
-          {heading}
-        </Text>
-        <Text variant="subheadline" color={storyColors.secondaryLabel}>
-          {line}
-        </Text>
-      </View>
+      {content}
       <Icon name="chevron.right" size={16} color={storyColors.tertiaryLabel} />
     </PressableSurface>
   );

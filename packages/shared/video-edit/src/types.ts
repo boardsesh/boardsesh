@@ -20,12 +20,15 @@ export type VideoLayout = {
   zoom?: number;
 };
 
+/** Which part of a clip fills an upright frame. What a private clip remembers, because a post always fills it. */
+export type ClipCrop = Omit<VideoLayout, 'fit'>;
+
 /** What to do with a picked clip. The clip itself is never changed: this is applied to it later. */
 export type VideoEdit = {
   version: 1;
   trim: VideoTrim;
   muted: boolean;
-  /** The frame people see before they tap play. Null until the climber picks one: then the server does. */
+  /** The frame people see before they tap play. Null for the middle. Only an edit from an older app has another. */
   coverAtMs: number | null;
   /** Only on the copy for Instagram. Boardsesh always gets the clip without them. */
   layers: readonly VideoLayer[];
@@ -34,8 +37,6 @@ export type VideoEdit = {
 };
 
 export type TrimHandle = 'start' | 'end';
-/** Everything on the strip a climber can drag. */
-export type EditControl = TrimHandle | 'cover';
 
 /** The least that Reels takes. A clip that is shorter by itself is kept whole. */
 export const SHORTEST_MS = 3_000;

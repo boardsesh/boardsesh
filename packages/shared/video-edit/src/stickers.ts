@@ -151,10 +151,6 @@ export function cardOf(edit: Pick<VideoEdit, 'layers'>): { id: string; ms: numbe
 const isSamePlace = (one: StickerPlace, other: StickerPlace) =>
   one.x === other.x && one.y === other.y && one.scale === other.scale && one.turn === other.turn;
 
-/** Still where and how it started: nobody moved, turned, sized or timed it. */
-export const isUntouched = ({ kind, content: { place, show } }: Sticker): boolean =>
-  isSamePlace(place, START[kind]) && show === startOf(kind).show;
-
 /** The board goes last, so nothing ever covers the climb. */
 const boardOnTop = (layers: readonly VideoLayer[]): VideoLayer[] => [
   ...layers.filter(({ kind }) => kind !== 'board'),

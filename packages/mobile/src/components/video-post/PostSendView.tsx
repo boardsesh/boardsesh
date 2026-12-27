@@ -1,46 +1,52 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { LONGEST_MS, trimLength, type EditControl } from '@boardsesh/video-edit';
-import { hapticSelection } from '../../lib/haptics';
 import { spacing } from '../../theme/tokens';
-import { Icon } from '../Icon';
+import { InlineSheetError } from '../InlineSheetError';
 import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
 import { InsetGroupedList } from '../InsetGroupedList';
-import { PressableSurface } from '../PressableSurface';
-import type { SheetTopBarTrailing } from '../SheetTopBar';
-import { storyColors } from '../story-player/story-palette';
-import { Text } from '../Text';
-import { formatClock } from '../video-compare/format-clock';
-import type { EditPlayback } from './EditPanel';
+import { ReadableColumn } from '../ReadableColumn';
+import type { SheetTopBarLeading, SheetTopBarTrailing } from '../SheetTopBar';
+import type { EditPlayback } from './edit-playback';
 import { EditPill } from './EditPill';
-import { EditStrip } from './EditStrip';
 import { LogAndBoardRow, type LogAndBoardRowProps } from './LogAndBoardRow';
-import { NewLogStatus, NewLogTries, type NewLogFormProps } from './LogRow';
-import { NudgePair } from './NudgePair';
+import { MakingSmaller } from './MakingSmaller';
+import { NewLogStatus, NewLogTries, type NewLogFormProps } from './NewLogForm';
 import { PostPage } from './PostPage';
-import { useControlNames } from './StripNudges';
+import { SoundButton, TrimTools } from './TrimTools';
+import type { MakingCopy } from './use-smaller-copy';
 import type { VideoEditor } from './use-video-edit';
+
+export type PostStepOf = { index: number; total: number; onLeaveOut: () => void };
 
 export type PostSendViewProps = {
   climbName: string;
   /** Grade and angle. Behind the step, so it is the name that gets cut. */
   climbLine: string | null;
   /** Which one of several sends, or null for one. */
-  step: { index: number; total: number; onLeaveOut: () => void } | null;
+  step: PostStepOf | null;
   clipMs: number;
   editor: VideoEditor;
   playback: EditPlayback;
   video: ReactNode;
   stills: (width: number) => ReactNode;
   /** What it goes on, who can watch because of that, and where it was. */
-  place: LogAndBoardRowProps;
+  place: Omit<LogAndBoardRowProps, 'disabled'>;
   /** How it went, for a log that is made when this is posted. */
   newLog: NewLogFormProps | null;
-  onCrop: () => void;
-  onCancel: () => void;
+  /** The video is on its way into the queue, and nothing can be changed meanwhile. */
+  isPosting?: boolean;
+  /** The cropped or smaller copy of it, which takes longer than a moment. */
+  making?: Pick<MakingCopy, 'percent' | 'isCropping'> | null;
+  problem?: string | null;
+  /** What to know about this video, under everything else. */
+  notes?: ReactNode;
+  /** Null when all of the video is posted, or when this build can't crop. */
+  onCrop: (() => void) | null;
+  /** Back for the second of several. While a copy is being made it stops that. */
+  leading: Pick<SheetTopBarLeading, 'kind' | 'onPress' | 'disabled'>;
   /** Post, Next, or Post for all of them on the last one. */
-  onward: Pick<SheetTopBarTrailing, 'kind' | 'label' | 'onPress'>;
+  onward: Pick<SheetTopBarTrailing, 'kind' | 'label' | 'onPress' | 'disabled'>;
 };
 
 /** The one screen between a send on video and everybody else: trim, sound, crop, and where it goes. */
@@ -55,99 +61,50 @@ export function PostSendView({
   stills,
   place,
   newLog,
+  isPosting = false,
+  making = null,
+  problem = null,
+  notes,
   onCrop,
-  onCancel,
+  leading,
   onward,
 }: PostSendViewProps) {
   const { t } = useTranslation('video');
-  const names = useControlNames();
-  const [touched, setTouched] = useState<EditControl>('end');
-  const { edit, move, nudge, toggleSound } = editor;
-  // The small steps are for whichever end they had last.
-  const watched = useMemo<VideoEditor>(
-    () => ({
-      ...editor,
-      move: (control, toMs, isDone) => {
-        setTouched(control);
-        move(control, toMs, isDone);
-      },
-    }),
-    [editor, move],
-  );
-  const kept = formatClock(trimLength(edit) / 1000);
   return (
     <PostPage
       bar={{
         title: climbName,
         subtitle: [step && t('yours.step', step), climbLine].filter(Boolean).join(' · ') || undefined,
-        leading: { kind: 'cancel', onPress: onCancel },
-        trailing: { prominent: true, ...onward },
+        leading,
+        trailing: { prominent: true, loading: isPosting, ...onward },
       }}
+      status={
+        making ? (
+          <MakingSmaller {...making} />
+        ) : (
+          <ReadableColumn>
+            <View style={styles.problem}>
+              <InlineSheetError message={problem} visible scope="post" />
+            </View>
+          </ReadableColumn>
+        )
+      }
+      isHeld={isPosting}
     >
       <View style={styles.video}>{video}</View>
-      <View style={styles.row}>
-        <PressableSurface
-          onPress={playback.toggle}
-          disabled={!playback.canPlay}
-          feedback="opacity"
-          accessibilityRole="button"
-          accessibilityLabel={playback.isPlaying ? t('compare.pause') : t('compare.play')}
-          style={styles.play}
-        >
-          <Icon
-            name={playback.isPlaying ? 'pause.fill' : 'play.fill'}
-            size={24}
-            color={storyColors.label}
-            maxFontSizeMultiplier={1}
-          />
-        </PressableSurface>
-        <EditStrip
-          clipMs={clipMs}
-          tool="trim"
-          editor={watched}
-          playhead={playback.playhead}
-          onLook={playback.look}
-          names={names}
-          stills={stills}
-        />
-      </View>
-      <View style={styles.tools}>
-        <NudgePair
-          control={touched}
-          name={names[touched]}
-          atMs={touched === 'start' ? edit.trim.startMs : edit.trim.endMs}
-          onNudge={nudge}
-        />
-        <View style={styles.pills}>
-          <PressableSurface
-            onPress={() => {
-              hapticSelection();
-              toggleSound();
-            }}
-            feedback="opacity"
-            accessibilityRole="switch"
-            accessibilityLabel={t('post.sound')}
-            accessibilityState={{ checked: !edit.muted }}
-            style={styles.sound}
-          >
-            <Icon name={edit.muted ? 'sound.off' : 'sound.on'} size={20} color={storyColors.label} />
-          </PressableSurface>
-          <EditPill icon="crop" words={t('crop.title')} onPress={onCrop} />
-        </View>
-      </View>
-      {clipMs > LONGEST_MS ? (
-        <Text variant="footnote" numeric color={storyColors.secondaryLabel}>
-          {`${t('post.length', { kept, whole: formatClock(clipMs / 1000) })} · ${t('post.long')}`}
-        </Text>
-      ) : null}
+      <TrimTools clipMs={clipMs} editor={editor} playback={playback} stills={stills}>
+        <SoundButton editor={editor} />
+        {onCrop ? <EditPill icon="crop" words={t('crop.title')} onPress={onCrop} /> : null}
+      </TrimTools>
       <InsetGroupedList separatorInset="gutter">
-        <LogAndBoardRow {...place} />
+        <LogAndBoardRow {...place} disabled={isPosting} />
         {newLog ? <NewLogStatus {...newLog} /> : null}
         {newLog && newLog.form.status !== 'flash' ? <NewLogTries {...newLog} /> : null}
       </InsetGroupedList>
+      {notes}
       {step ? (
         <InsetGroupedList separatorInset="gutter">
-          <InsetGroupedActionRow label={t('yours.leaveOut')} onPress={step.onLeaveOut} />
+          <InsetGroupedActionRow label={t('yours.leaveOut')} disabled={isPosting} onPress={step.onLeaveOut} />
         </InsetGroupedList>
       ) : null}
     </PostPage>
@@ -157,16 +114,5 @@ export function PostSendView({
 const styles = StyleSheet.create({
   // Takes the room the rest leaves, and scrolls away with it when that is too little to see anything.
   video: { flexGrow: 1, flexShrink: 0, flexBasis: 240 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
-  play: { width: 44, height: 56, alignItems: 'center', justifyContent: 'center' },
-  tools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
-  pills: { flexDirection: 'row', gap: spacing[2] },
-  sound: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: storyColors.chromeFill,
-  },
+  problem: { paddingHorizontal: spacing[4] },
 });

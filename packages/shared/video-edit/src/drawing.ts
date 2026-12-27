@@ -1,5 +1,5 @@
 import { trimLength } from './edit';
-import { asSticker, cardOf, isUntouched, stickersOf, type ShowOverVideo } from './stickers';
+import { asSticker, cardOf, type ShowOverVideo } from './stickers';
 import type { VideoEdit, VideoLayout, VideoTrim } from './types';
 
 type Size = { width: number; height: number };
@@ -158,31 +158,6 @@ export function withLayout(edit: VideoEdit, aspect: number, layout: VideoLayout)
   }
   const { layout: _before, ...rest } = edit;
   return isLikeFrame(aspect) && isLike(defaultLayout(aspect)) ? rest : { ...rest, layout };
-}
-
-/**
- * What Instagram gets on top of the video. A board, or a name and grade, that nobody touched goes along
- * as Instagram's own sticker, which can still be moved there. Anything more is `drawn` into the video, and so
- * is a picked Fit. A crop isn't: that is in the file that Boardsesh gets too, and Instagram gets a copy of it.
- */
-export type OnTop = 'nothing' | 'board' | 'nameGrade' | 'drawn';
-
-/**
- * `canHaveOwn` is false for a climb that Instagram gets no sticker of its own for, such as one on a spray
- * wall. Every sticker is drawn then: handed over, it would be missing there.
- */
-export function onTopOf(edit: Pick<VideoEdit, 'layers' | 'layout'>, canHaveOwn: boolean): OnTop {
-  if (edit.layout?.fit === 'fit') {
-    return 'drawn';
-  }
-  if (edit.layers.length === 0) {
-    return 'nothing';
-  }
-  const [only] = edit.layers.length === 1 ? stickersOf(edit) : [];
-  if (only?.kind !== 'board' && only?.kind !== 'nameGrade') {
-    return 'drawn';
-  }
-  return canHaveOwn && isUntouched(only) ? only.kind : 'drawn';
 }
 
 /**

@@ -12,6 +12,9 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Tap any of your videos and it plays, private attempts too. ([#9351](https://github.com/boardsesh/boardsesh/pull/9351))
+  In your logbook, swipe up to go from log to log. On a climb, swipe through all your tries on it.
+  Tap Edit to change the trim, and you're back in the player when you're done.
 - Split a long video into separate tries on iPhone. Check the breaks, choose your clips and keep the original. ([#9346](https://github.com/boardsesh/boardsesh/pull/9346))
 - Beta videos fill your screen, with floating buttons instead of a bar ([#9354](https://github.com/boardsesh/boardsesh/pull/9354))
   Tap 1× for slow motion, frame steps and the loop

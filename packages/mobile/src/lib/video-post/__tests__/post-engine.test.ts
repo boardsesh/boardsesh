@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { connectionLost, fakeDisk, MB, PART_MS, Refused, settle, signedIn, startApp, wait } from './fake-phone';
+import { CLIMB, connectionLost, fakeDisk, MB, PART_MS, Refused, settle, signedIn, startApp, wait } from './fake-phone';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -376,6 +376,33 @@ describe('taking a video back', () => {
     await settle();
     expect(app.server.removed).toEqual([id]);
     expect(app.server.rows.size).toBe(0);
+  });
+
+  it.each([
+    ['at once', 0, 0],
+    ['when the first delete does not get through', 1, 10_000],
+  ])('sends another video of the climb only after the delete, %s', async (_, troubles, ms) => {
+    const app = signedIn();
+    const order = vi.spyOn(app.server, 'post');
+    const first = await app.engine.post(app.pick());
+    await wait(PART_MS / 2);
+    app.setPhone({ online: false });
+    app.engine.discard(first);
+    const second = await app.engine.post(app.pick());
+    const other = { ...app.pick(), climb: { ...CLIMB, uuid: 'climb-2' } };
+    order.mockImplementation(async (video) => {
+      // One video per climb: this is where the server says no.
+      expect(video.climb.uuid === CLIMB.uuid && app.server.rows.has(first)).toBe(false);
+      return { state: 'PROCESSING', failure: null, partSize: 1, urls: [], uploadedParts: [] };
+    });
+    app.server.removeTrouble = Array.from({ length: troubles }, connectionLost);
+    // A video of another climb has nothing to wait for, so it goes first.
+    const third = await app.engine.post(other);
+    app.setPhone({ online: true });
+    await wait(ms + PART_MS);
+    expect(app.server.removed).toEqual([first]);
+    expect(order.mock.calls.map(([video]) => video.id).slice(1)).toEqual([third, second]);
+    expect(app.status(second)).toBe('almost-live');
   });
 
   it('keeps telling the server until it has heard, also after a restart', async () => {

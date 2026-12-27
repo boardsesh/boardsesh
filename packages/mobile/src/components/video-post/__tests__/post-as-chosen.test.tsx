@@ -1,7 +1,20 @@
 // @vitest-environment jsdom
 import { act, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { bar, log, open, OPEN, phone, post, row, sent, serverError, settled, tap, who } from './post-on-log-harness';
+import {
+  change,
+  isSent,
+  log,
+  open,
+  OPEN,
+  phone,
+  post,
+  row,
+  sentAngle,
+  serverError,
+  settled,
+  tap,
+} from './post-on-log-harness';
 
 /** The logbook comes in, or comes in again. */
 type Page = Awaited<ReturnType<typeof open>>;
@@ -22,21 +35,21 @@ describe('after they chose something, a logbook that comes in changes nothing', 
   });
 
   it.each([
-    ['who can see the new log', async () => tap('Only me'), 'only_me', /^Only you can watch/],
-    ['another board', async () => act(async () => phone.pickBoard()), 'public', /^Everyone can watch/],
-    ['how it went', async () => tap('Attempt', 'radio'), 'public', /^Everyone can watch/],
+    ['who can see the new log', async () => tap('Only me'), 'only_me', / · Only you/],
+    ['another board', async () => act(async () => phone.pickBoard()), 'public', / · Everyone can watch/],
+    ['how it went', async () => tap('Attempt', 'radio'), 'public', / · Everyone can watch/],
     // Looking at who can watch is what they go by from then on.
-    ['nothing, but they looked who can watch', async () => {}, 'public', /^Everyone can watch/],
+    ['nothing, but they looked who can watch', async () => {}, 'public', / · Everyone can watch/],
   ] as const)('of a new log: %s', async (what, choose, audience, words) => {
     const page = await open(3);
     if (what.includes('who can')) {
-      await tap(/^Everyone can watch this/);
+      await change();
     }
     await choose();
     phone.audiences = { nearer: 'public' };
     await comesIn(page, nearer);
     expect(row()).toContain('New log');
-    expect(who()).toMatch(words);
+    expect(row()).toMatch(words);
     await tap('Post');
     expect(phone.saves).toMatchObject([{ uuid: 'new-2', privacy: { audience } }]);
     expect(phone.posts).toMatchObject([{ logUuid: 'new-2', isBoundToLog: audience !== 'public' }]);
@@ -46,9 +59,9 @@ describe('after they chose something, a logbook that comes in changes nothing', 
     phone.logbook = [log('today', 4)];
     phone.audiences = { today: 'only_me', nearer: 'public' };
     const page = await open(3);
-    await tap(/^Only you can watch this/);
+    await change();
     await comesIn(page, log('today', 4), nearer);
-    expect(who()).toMatch(/^Only you can watch/);
+    expect(row()).toMatch(/ · Only you/);
     await tap('Post');
     expect(phone.posts).toMatchObject([{ logUuid: 'today', isBoundToLog: true }]);
   });
@@ -59,7 +72,7 @@ describe('after they chose something, a logbook that comes in changes nothing', 
     await act(async () => phone.pickBoard());
     phone.audiences = { saved: 'only_me', nearer: 'public' };
     await comesIn(page, log('saved', 2.9));
-    expect([who(), post().disabled]).toEqual([expect.stringMatching(/^Only you can watch/), false]);
+    expect([row(), post().disabled]).toEqual([expect.stringMatching(/ · Only you/), false]);
     await comesIn(page, log('saved', 2.9), log('nearer', 3));
     await tap('Post');
     expect(phone.posts).toMatchObject([{ logUuid: 'saved', isBoundToLog: true }]);
@@ -72,7 +85,7 @@ describe('after they chose something, a logbook that comes in changes nothing', 
     phone.fetched = new Set(['abc']);
     await comesIn(page, log('today', 4));
     await comesIn(page, log('today', 4), nearer);
-    expect(who()).toMatch(/^Only you can watch/);
+    expect(row()).toMatch(/ · Only you/);
   });
 });
 
@@ -100,7 +113,7 @@ describe('from the tap on Post', () => {
     const page = await open(3);
     await tap('Post');
     await comesIn(page, log('today', 4), log('nearer', 2.9));
-    expect(who()).toMatch(/^Only you can watch/);
+    expect(row()).toMatch(/ · Only you/);
     isMade();
     await settled();
     expect(phone.posts).toMatchObject([{ logUuid: 'today', isBoundToLog: true }]);
@@ -111,9 +124,9 @@ describe('from the tap on Post', () => {
     phone.audiences = { steep: 'public' };
     const page = await open(3);
     await tap('Post');
-    expect([sent(), phone.sentAngle]).toEqual(['sent, public', 55]);
+    expect(sentAngle()).toBe(55);
     await comesIn(page);
-    expect(phone.sentAngle).toBe(55);
+    expect(sentAngle()).toBe(55);
   });
 
   it('is a guess again when it was left to the server and did not go up', async () => {
@@ -142,7 +155,8 @@ describe('from the tap on Post', () => {
     isMade();
     await settled();
     // Without a log it also needs a server that knows logs: any other shows it to everyone.
-    expect([phone.posts, sent()]).toMatchObject([[{ logUuid: null, isBoundToLog: true }], 'sent, unknown']);
+    expect(phone.posts).toMatchObject([{ logUuid: null, isBoundToLog: true }]);
+    expect(isSent()).toBe(true);
   });
 
   it('posts nothing when the settings change before the log is saved', async () => {
@@ -171,7 +185,7 @@ describe('what the server would refuse is said before Post', () => {
 
   it('asks again who can see it when the settings changed after they chose', async () => {
     const { again } = await open(3);
-    await tap(/^Everyone can watch this/);
+    await change();
     await tap('Followers');
     phone.account = { ...OPEN, isPrivate: true, privacyRevision: 4 };
     again();
@@ -190,7 +204,8 @@ describe('what the server would refuse is said before Post', () => {
     phone.account = { ...OPEN, privacyRevision: 4 };
     again();
     await settled();
-    expect([bar(), post().disabled]).toEqual(['V3 · 40° · Followers', true]);
+    expect([row(), post().disabled]).toEqual([expect.stringContaining(' · Only your followers can watch'), true]);
+    expect(screen.getByRole('alert').textContent).toBeTruthy();
   });
 
   it('follows settings that changed before they chose anything', async () => {
@@ -198,12 +213,12 @@ describe('what the server would refuse is said before Post', () => {
     phone.account = { ...OPEN, isPrivate: true, privacyRevision: 4 };
     again();
     await settled();
-    expect([post().disabled, bar()]).toEqual([false, 'V3 · 40° · Followers']);
+    expect([post().disabled, row()]).toEqual([false, expect.stringContaining(' · Only your followers can watch')]);
   });
 });
 
 describe('a second try after an answer that got lost', () => {
-  const change = (uuid = 'new-2') => ({ uuid, input: expect.objectContaining({ privacy: expect.anything() }) });
+  const update = (uuid = 'new-2') => ({ uuid, input: expect.objectContaining({ privacy: expect.anything() }) });
   beforeEach(() => {
     phone.save = () => Promise.reject(new TypeError('Network request failed'));
   });
@@ -217,11 +232,11 @@ describe('a second try after an answer that got lost', () => {
 
   it('makes the log say what they say now, before the video goes on it', async () => {
     await tryAgain(async () => {
-      await tap(/^Everyone can watch this/);
+      await change();
       await tap('Only me');
       await tap('Tries: 1');
     });
-    expect(phone.updates).toEqual([change()]);
+    expect(phone.updates).toEqual([update()]);
     expect(phone.updates[0].input).toMatchObject({
       status: 'send',
       attemptCount: 2,
@@ -234,10 +249,10 @@ describe('a second try after an answer that got lost', () => {
   it('posts nothing when that does not work', async () => {
     phone.update = () => Promise.reject(serverError('INTERNAL_SERVER_ERROR'));
     await tryAgain(async () => {
-      await tap(/^Everyone can watch this/);
+      await change();
       await tap('Only me');
     });
-    expect([phone.updates.length, phone.posts, sent()]).toEqual([1, [], null]);
+    expect([phone.updates.length, phone.posts, isSent()]).toEqual([1, [], false]);
   });
 
   it('changes nothing when they say the same', async () => {
@@ -261,7 +276,7 @@ describe('the log they came from is not in their logbook', () => {
   });
 
   it.each([
-    ['looked who can watch', async () => tap(/^Everyone can watch this/)],
+    ['looked who can watch', change],
     ['picked another board', async () => act(async () => phone.pickBoard())],
   ])('also when the server says so after they %s', async (_what, choose) => {
     // What this phone knew of it from before.

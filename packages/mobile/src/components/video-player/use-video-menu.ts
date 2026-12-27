@@ -7,7 +7,7 @@ type VideoActions = {
   isMine: boolean;
   climberName: string;
   /** Each is null where it can't be done. */
-  shareToReels: (() => void) | null;
+  shareToInstagram: (() => void) | null;
   save: (() => void) | null;
   shareLink: (() => void) | null;
   changeLog: (() => void) | null;
@@ -27,7 +27,7 @@ type VideoActions = {
 export function useVideoMenu({
   isMine,
   climberName,
-  shareToReels,
+  shareToInstagram,
   save,
   shareLink,
   changeLog,
@@ -53,7 +53,7 @@ export function useVideoMenu({
         // What they can still change about it is on top.
         ...row(t('log.change'), 'text.book.closed', changeLog),
         ...row(t('place.change'), 'building.2', changeBoard),
-        ...row(t('sent.share'), 'camera', shareToReels),
+        ...row(t('yours.shareInstagram'), 'camera', shareToInstagram),
         ...row(t('player.save'), 'square.and.arrow.down', save),
         ...row(t('player.shareLink'), 'link', shareLink),
         ...row(t('attemptPage.all'), iconMap.frames.ios, seeAttempts),
@@ -75,7 +75,7 @@ export function useVideoMenu({
     t,
     isMine,
     climberName,
-    shareToReels,
+    shareToInstagram,
     save,
     shareLink,
     changeLog,
