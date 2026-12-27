@@ -41,7 +41,8 @@ nonisolated enum AttemptTrim {
       let opening = openingStart(lead, motion: firstMotion())
       if rankedLanding, let release,
         let cut = bounds(lead: lead, ending: ending, samples: samples, release: release,
-                         observedUntil: duration, duration: duration, opening: opening)
+                         observedUntil: duration, duration: duration, opening: opening,
+                         allowUpright: (result["rank"] ?? 0) >= 0.8)
       {
         return proposal(result, cut: cut)
       }
@@ -156,7 +157,7 @@ nonisolated enum AttemptTrim {
     return Effort(earlierDrop: candidate, observations: drops)
   }
 
-  private struct Reach {
+  struct Reach {
     let time: Double
     let hip: Double
     let paired: Bool
@@ -172,7 +173,7 @@ nonisolated enum AttemptTrim {
   }
 
   // Vision coordinates increase towards the floor. Ignore unobserved joints.
-  private static func height(_ point: [Double]?) -> Double? {
+  static func height(_ point: [Double]?) -> Double? {
     guard let point, point.count == 3, point.allSatisfy({ (0...1).contains($0) }),
       point[2] >= 0.2 else { return nil }
     return point[1]
@@ -186,7 +187,7 @@ nonisolated enum AttemptTrim {
     height(frame.right) ?? height(frame.rightWrist)
   }
 
-  private static func handHeights(_ frame: PoseFrame) -> [Double] {
+  static func handHeights(_ frame: PoseFrame) -> [Double] {
     [leftHand(frame), rightHand(frame)].compactMap { $0 }
   }
 
@@ -348,12 +349,13 @@ nonisolated enum AttemptTrim {
 
   private static func bounds(
     lead: [PoseFrame], ending: [PoseFrame], samples: [PoseFrame],
-    release: Double, observedUntil: Double, duration: Double, opening: Double?
+    release: Double, observedUntil: Double, duration: Double, opening: Double?, allowUpright: Bool = false
   ) -> ClosedRange<Double>? {
     let reaches = samples.compactMap(Reach.init)
     let climb = reaches.filter { $0.time <= release + 0.001 }
     guard let start = pullOn(climb, release: release),
-      let landing = landingTime(ending, release: release, initialHip: start.hip),
+      let landing = landingTime(ending, release: release, initialHip: start.hip)
+        ?? (allowUpright ? uprightLanding(ending, release: release, initialHip: start.hip) : nil),
       firstReach(in: reaches.filter { $0.time > landing + 0.5 }) == nil
     else { return nil }
 
@@ -455,24 +457,5 @@ nonisolated enum AttemptTrim {
     let lowClimb = replay && release - start.time >= 5 && rise >= 0.055
     guard lowClimb || start.hip - highest >= 0.10 else { return nil }
     return start
-  }
-
-  private static func landingTime(
-    _ samples: [PoseFrame], release: Double, initialHip: Double
-  ) -> Double? {
-    guard let frame = samples.first(where: { abs($0.t - release) < 0.002 }),
-      let high = height(frame.torso) else { return nil }
-    // Landing upright after a sit start can leave the hips above the starting height.
-    let threshold = high + max(0.12, (initialHip - high) * 0.60)
-    var consecutive = 0
-    for frame in samples where frame.t >= release + 0.30 && frame.t <= release + 2 {
-      if frame.people == 1, let hip = height(frame.torso), hip >= threshold {
-        consecutive += 1
-        if consecutive == 3 { return frame.t }
-      } else {
-        consecutive = 0
-      }
-    }
-    return nil
   }
 }

@@ -358,7 +358,73 @@ enum AttemptTrimTests {
         }
     }
 
+    // Hips start at 0.8, rise to 0.4, then land standing at 0.56.
+    // The usual descent back towards the seated height would need 0.64.
+    private static func uprightLanding() throws {
+        let result: Hint = ["anchorMs": 10_000, "rank": 0.91]
+        let movie = stride(from: 0.0, to: 16, by: 0.125).map { time -> PoseFrame in
+            if time <= 10 { return frame(time, start: 5, drop: 10) }
+            return PoseFrame(t: time, people: 1, left: [0.4, 0.57, 1],
+                             right: [0.6, 0.57, 1], torso: [0.5, 0.56, 1])
+        }
+        func trim(_ frames: [PoseFrame]) throws -> Hint {
+            try AttemptTrim.suggest(result, ending: frames, duration: 16) {
+                fatalError("A standing landing should not require another pass")
+            }
+        }
+        let expected = result.merging(["trimStartMs": 3000, "trimEndMs": 12000]) { first, _ in first }
+        let cut = try trim(movie)
+        precondition(cut == expected)
+
+        for change in ["held", "hidden", "brief", "shallow", "retry", "early retry", "one-hand retry", "missing release"] {
+            let altered = movie.map { pose -> PoseFrame in
+                let time = pose.t
+                if change == "missing release" && time == 10 {
+                    return PoseFrame(t: time, people: 1, left: pose.left, right: nil, torso: pose.torso)
+                }
+                guard time > 10 else { return pose }
+                if change == "retry" && time == 10.875 { return frame(time, start: 10.75, drop: 11) }
+                if change == "early retry" && time == 10.625 { return frame(time, start: 10.5, drop: 11) }
+                if change == "shallow" {
+                    return PoseFrame(t: time, people: 1, left: pose.left, right: pose.right, torso: [0.5, 0.47, 1])
+                }
+                let retry = change == "one-hand retry" && (10.875...11.0).contains(time)
+                if change == "held" || retry {
+                    return PoseFrame(t: time, people: 1, left: pose.left, right: [0.6, 0.3, 1], torso: pose.torso)
+                }
+                if change == "hidden" || (change == "brief" && time > 10.5) {
+                    return PoseFrame(t: time, people: 1, left: pose.left, right: nil, torso: pose.torso)
+                }
+                return pose
+            }
+            let kept = try trim(altered)
+            precondition(kept == result, change)
+        }
+    }
+
+    private static func weakLanding() throws {
+        // The possible drop is within 2.5 seconds of the join. Even if this
+        // view shows hands down, keep the earlier effort's detailed check.
+        func sample(_ time: Double) -> PoseFrame {
+            if time <= 8 { return frame(time, start: 3, drop: 8) }
+            return PoseFrame(t: time, people: 1, left: [0.4, 0.57, 1],
+                             right: [0.6, 0.57, 1], torso: [0.5, 0.56, 1])
+        }
+        let lead = stride(from: 0.0, to: 6, by: 0.5).map(sample)
+        let ending = stride(from: 6.0, to: 25, by: 0.125).map(sample)
+        let hint: Hint = ["anchorMs": 8000, "rank": 0.2]
+        var reads = 0
+        let result = try AttemptTrim.suggest(hint, ending: ending, duration: 25, detail: { start, stop in
+            reads += 1
+            let frames = stride(from: start, to: stop, by: 0.125).map { frame($0, start: 3, drop: 8) }
+            return AttemptTrim.Detail(frames: frames, release: 8, score: 0.9)
+        }, earlier: { lead })
+        precondition(reads == 1 && result["trimReleaseMs"] == 8000 && result["earlierSupport"] == 1)
+    }
+
     static func run() throws {
+        try weakLanding()
+        try uprightLanding()
         lowTraverse()
         try walkBack()
         try pairedAtSplit()
