@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { useEffect, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// The mock-ups of the 3.0 Post and Crop screens draw with no account and no server, as the story app does.
+// The mock-ups of the 3.0 Post screen draw with no account and no server, as the story app does.
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
 vi.mock('react-native-reanimated', async () => ({
   ...(await import('../../video-compare/__tests__/fake-reanimated')).reanimated,
@@ -45,23 +45,17 @@ vi.mock('../../SegmentedControl', async () => (await import('./fake-native')).co
 vi.mock('../../Text', async () => (await import('./fake-native')).controls.Text);
 
 import { buildStoryRegistry } from '../../../dev/stories/registry-core';
-import crop from '../Crop.stories';
 import post from '../PostSend.stories';
-import { CropView } from '../CropView';
 import { LogAndBoardRow, type LogAndBoardRowProps } from '../LogAndBoardRow';
 import { CLIMB_LOGS } from '../../../dev/fixtures/climb-logs';
 import { HOME_WALL } from '../../../dev/fixtures/videos';
 
-const registry = buildStoryRegistry([
-  { path: 'video-post/Crop.stories.tsx', module: crop },
-  { path: 'video-post/PostSend.stories.tsx', module: post },
-]);
+const registry = buildStoryRegistry([{ path: 'video-post/PostSend.stories.tsx', module: post }]);
 
 afterEach(cleanup);
 
-describe('the mock-ups of Post and Crop', () => {
+describe('the mock-ups of Post', () => {
   it.each([
-    ['crop--landscape', 'Drag to move, pinch to zoom'],
     ['post-send--one', 'Sent in 4 · 40° · Everyone can watch'],
     ['post-send--one', 'Kilter Fullride · Blochaus'],
     ['post-send--new-log', 'New log · 40° · Everyone can watch'],
@@ -103,42 +97,5 @@ describe('the log and the board in one row', () => {
   it('says when nobody can tell yet who sees the name of the board', () => {
     const board = { ...HOME_WALL, seenBy: null };
     expect(spoken({ board, boardName: 'kilter' })).toContain('Garage 40 · Shows on your video if its gym is public');
-  });
-});
-
-describe('the crop', () => {
-  const open = (first = { x: 0.5, y: 0.5, zoom: 1 }) => {
-    const onDone = vi.fn();
-    render(
-      <CropView aspect={16 / 9} first={first} onCancel={() => {}} onDone={onDone}>
-        {null}
-      </CropView>,
-    );
-    const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
-    const done = () => {
-      press('Done');
-      return onDone.mock.lastCall?.[0];
-    };
-    return { press, done };
-  };
-
-  it('moves and zooms with the buttons', () => {
-    const { press, done } = open();
-    press('Zoom in');
-    expect(done().zoom).toBeCloseTo(1.06);
-    press('Show more on the right');
-    expect(done().x).toBeGreaterThan(0.5);
-  });
-
-  it('never leaves a bar: it can’t be zoomed out past the frame', () => {
-    const { press, done } = open();
-    press('Zoom out');
-    press('Show more at the top');
-    expect(done()).toEqual({ x: 0.5, y: 0.5, zoom: 1 });
-  });
-
-  it('hides the video from recordings', () => {
-    open();
-    expect(screen.getByTestId('masked')).toBeTruthy();
   });
 });

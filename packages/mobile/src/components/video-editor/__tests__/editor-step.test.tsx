@@ -30,10 +30,13 @@ describe('the tabs', () => {
     open();
     expect(tabs()).toEqual(['Trim', 'Stickers', 'Text', 'Layout', 'Cover']);
     expect([openTab(), says('0:20 of 0:20'), says(ONLY_THERE)]).toEqual(['Trim', true, false]);
-    for (const name of ['Stickers', 'Text', 'Layout']) {
+    for (const name of ['Stickers', 'Text']) {
       goTo(name);
       expect([openTab(), says(ONLY_THERE)]).toEqual([name, true]);
     }
+    goTo('Layout');
+    // Which part shows is for both of them, and only Fit is not.
+    expect(says('Fit only shows on Instagram. Boardsesh always fills the screen.')).toBe(true);
     goTo('Cover');
     expect(says('Climbers see this before they tap play. Instagram picks its own.')).toBe(true);
   });
@@ -57,17 +60,17 @@ describe('the tabs', () => {
       ['Trim', false, false],
       ['Stickers', true, true],
       ['Text', true, true],
-      ['Layout', true, true],
+      ['Layout', true, false],
       ['Cover', false, false],
     ]);
   });
 
-  it('show all of the video on Trim and Cover, the way Boardsesh does, however it fills the one for Instagram', () => {
+  it('show the crop on Trim and Cover, the way Boardsesh does, also when Instagram gets all of the video', () => {
     // A stage of 225 by 400, and a sideways video that fills it is 711 wide.
     open({ aspect: 16 / 9 });
-    change((now) => withLayout(now, 16 / 9, { fit: 'fill', focusX: 0.5, focusY: 0.5 }));
+    change((now) => withLayout(now, 16 / 9, { fit: 'fit', focusX: 0.5, focusY: 0.5 }));
     const width = () => styleOf(onVideo().getByTestId('frames').parentElement).width;
-    expect(tabs().map((name) => (goTo(name ?? ''), Math.round(Number(width()))))).toEqual([225, 711, 711, 711, 225]);
+    expect(tabs().map((name) => (goTo(name ?? ''), Math.round(Number(width()))))).toEqual([711, 225, 225, 225, 711]);
   });
 
   it('go to the frame of the cover, also when the climber put that tab first', () => {

@@ -8,10 +8,17 @@ export type VideoTrim = { startMs: number; endMs: number };
 export type VideoLayer = { id: string; kind: string; version: number; content: unknown };
 
 /**
- * How the clip sits in the upright copy for Instagram. `fill` crops it around the focus, from 0 to 1 of
- * what sticks out. `fit` shows all of it on black.
+ * How the clip sits in an upright frame. `fill` crops it around the focus, from 0 to 1 of what sticks out, and
+ * `zoom` goes in further from there. `fit` shows all of it on black. Only Instagram ever gets that one: Boardsesh
+ * fills the frame around the same focus, so both are kept with `fit` too.
  */
-export type VideoLayout = { fit: 'fill' | 'fit'; focusX: number; focusY: number };
+export type VideoLayout = {
+  fit: 'fill' | 'fit';
+  focusX: number;
+  focusY: number;
+  /** From 1, which is what it is when it isn't there. Apps from before the zoom read the rest and leave it out. */
+  zoom?: number;
+};
 
 /** What to do with a picked clip. The clip itself is never changed: this is applied to it later. */
 export type VideoEdit = {
@@ -20,9 +27,9 @@ export type VideoEdit = {
   muted: boolean;
   /** The frame people see before they tap play. Null until the climber picks one: then the server does. */
   coverAtMs: number | null;
-  /** Only on the copy for Instagram, like `layout`. Boardsesh always gets the clean clip. */
+  /** Only on the copy for Instagram. Boardsesh always gets the clip without them. */
   layers: readonly VideoLayer[];
-  /** Not there until the climber picks one. Then `layoutOf` decides by the shape of the clip. */
+  /** Not there until the climber picks one. `layoutOf` decides by the shape of the clip then. */
   layout?: VideoLayout;
 };
 

@@ -2,18 +2,19 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Gesture } from 'react-native-gesture-handler';
 import { runOnJS, useSharedValue } from 'react-native-reanimated';
 import type { VideoCrop } from '../../lib/video-compare/comparison';
-import { cropAfter, type Size } from './stage-layout';
+import { cropAfter, MAX_ZOOM, type Size } from './stage-layout';
 
 type CropGestureProps = {
   frame: Size;
   aspect: number;
   isEnabled: boolean;
   crop: VideoCrop;
+  mostZoom?: number;
   onCrop: (crop: VideoCrop) => void;
 };
 
 /** One finger moves a video inside its frame and two zoom it. `shown` follows them, ahead of `crop`. */
-export function useCropGesture({ frame, aspect, isEnabled, crop, onCrop }: CropGestureProps) {
+export function useCropGesture({ frame, aspect, isEnabled, crop, mostZoom = MAX_ZOOM, onCrop }: CropGestureProps) {
   const shown = useSharedValue(crop);
   const start = useSharedValue(crop);
   const pinch = useSharedValue(1);
@@ -44,7 +45,7 @@ export function useCropGesture({ frame, aspect, isEnabled, crop, onCrop }: CropG
     };
     const apply = () => {
       'worklet';
-      shown.value = cropAfter(frame, aspect, start.value, moved.value, pinch.value);
+      shown.value = cropAfter(frame, aspect, start.value, moved.value, pinch.value, mostZoom);
     };
     const save = () => {
       'worklet';
@@ -68,7 +69,7 @@ export function useCropGesture({ frame, aspect, isEnabled, crop, onCrop }: CropG
       })
       .onEnd(save);
     return Gesture.Simultaneous(pan, zoom);
-  }, [frame, aspect, isEnabled, keep, shown, start, pinch, moved]);
+  }, [frame, aspect, isEnabled, mostZoom, keep, shown, start, pinch, moved]);
 
   return { shown, gesture };
 }

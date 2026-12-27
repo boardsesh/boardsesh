@@ -220,7 +220,10 @@
     "signedOut": "请先登录，再重新选择视频。",
     "making": "正在制作更小的视频用于上传，{{percent}}%。请不要关闭 Boardsesh。",
     "makingSpoken": "正在制作更小的视频用于上传。请不要关闭 Boardsesh。",
+    "cropping": "正在裁切视频画面，{{percent}}%。请不要关闭 Boardsesh。",
+    "croppingSpoken": "正在裁切视频画面。请不要关闭 Boardsesh。",
     "notSmaller": "没能把视频压缩到可以上传的大小。请选更短的一段，再试一次。",
+    "notCropped": "没能裁切这段视频，所以什么都没有发布。请重试。",
     "failed": "没有发布成功，请重试。",
     "copyNote": "发布的是一份副本。之后在相册中的改动不会影响它。",
     "changed": "这个视频在你的相册中有改动。请返回检查后重新发布。",
@@ -240,6 +243,7 @@
     "undo": "撤销",
     "redo": "重做",
     "onlyInstagram": "只出现在给 Instagram 的那份视频上。Boardsesh 显示原本的视频。",
+    "layoutNote": "“完整”只在 Instagram 上生效。在 Boardsesh 里，视频总是填满屏幕。",
     "tooShort": "贴纸、文字和画面设置只会在 Instagram 上显示，而 Reels 至少需要 3 秒。",
     "pick": "点按贴纸，把它放到视频上。",
     "tapToChange": "点按视频上的贴纸即可修改。",
@@ -839,7 +843,7 @@
   "sendBatch": {
     "noLongerQueued": "这段视频已离开上传队列。再次发布前请检查你的视频。",
     "choose": "选择要发布的完攀视频",
-    "note": "每条线路可选一段手机里的竖屏视频。请检查剪辑范围和声音。发布后可逐个分享到 Instagram。",
+    "note": "每条线路可选一段手机里的视频。请检查剪辑范围和声音。发布后可逐个分享到 Instagram。",
     "add": "加入所选视频",
     "private": "确认发布前，剪辑只对你可见。贴纸仅在 Instagram 显示。",
     "post": "发布所选视频（{{number}}）",
@@ -1156,6 +1160,7 @@
   "crop": {
     "title": "画面裁切",
     "hint": "拖动移动画面，双指缩放",
+    "hintMove": "拖动移动画面",
     "closer": "放大",
     "wider": "缩小"
   }

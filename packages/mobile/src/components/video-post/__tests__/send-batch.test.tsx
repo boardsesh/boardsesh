@@ -189,4 +189,18 @@ describe('sharing saved videos', () => {
     expect(signal.aborted).toBe(true);
     await act(async () => waiting.resolve());
   });
+
+  it('takes a send out of the selection once its video was changed, and waits for a new yes', () => {
+    open();
+    select();
+    expect(screen.getByText('Post selected (1)')).toBeTruthy();
+    tap('Review send for beta');
+    const batch = phone.editor.mock.lastCall?.[0].archive?.batch;
+    if (batch?.kind !== 'select') {
+      throw new Error('Expected the edit screen');
+    }
+    act(() => batch.takeBack());
+    expect(screen.queryByText('Post selected (1)')).toBeNull();
+    expect(phone.queue).not.toHaveBeenCalled();
+  });
 });

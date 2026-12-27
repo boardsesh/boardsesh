@@ -1,4 +1,5 @@
 import { asSticker, isOurs } from './stickers';
+import { MOST_ZOOM } from './drawing';
 import { LONGEST_MS, type VideoEdit, type VideoLayer, type VideoLayout, type VideoTrim } from './types';
 
 type Fields = Record<string, unknown>;
@@ -39,11 +40,14 @@ function parseLayout(stored: unknown): { layout?: VideoLayout } | null {
   if (stored === undefined) {
     return {};
   }
-  const { fit, focusX, focusY } = fields(stored) ?? {};
+  const { fit, focusX, focusY, zoom } = fields(stored) ?? {};
   if ((fit !== 'fill' && fit !== 'fit') || !share(focusX) || !share(focusY)) {
     return null;
   }
-  return { layout: { fit, focusX, focusY } };
+  if (zoom === undefined) {
+    return { layout: { fit, focusX, focusY } };
+  }
+  return typeof zoom === 'number' && zoom >= 1 && zoom <= MOST_ZOOM ? { layout: { fit, focusX, focusY, zoom } } : null;
 }
 
 /** Every layer has its own id, and there is at most one board, with nothing on top of it. */

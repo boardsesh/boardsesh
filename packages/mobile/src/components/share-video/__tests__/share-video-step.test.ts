@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const phone = vi.hoisted(() => ({ canCrop: false }));
+vi.mock('../../../lib/video-edit/exporter', () => ({ cropTools: () => ({ canCrop: phone.canCrop, canZoom: false }) }));
+
 import type { LookedAt } from '../../../lib/share-video/look-at-video';
 import { shareVideoStep, type StepFacts } from '../share-video-step';
 
@@ -16,6 +20,10 @@ const step = (changes: Partial<StepFacts>) => shareVideoStep({ ...READY, ...chan
 const cant = { ...READY.access, canPost: false };
 const GETTING = { kind: 'getting' };
 const stoppedBy = (hurdle: string) => ({ kind: 'hurdle', hurdle });
+
+beforeEach(() => {
+  phone.canCrop = false;
+});
 
 describe('shareVideoStep', () => {
   it('lets somebody who can post choose a climb', () => {
@@ -70,6 +78,12 @@ describe('shareVideoStep', () => {
     // They can still compare it, or add a link.
     expect(step({ look, purpose: 'compare' })).toMatchObject({ kind: 'choose', looked: look });
     expect(step({ look, purpose: 'link' })).toMatchObject({ kind: 'choose' });
+  });
+
+  it('takes any shape for a climb on a build that can crop', () => {
+    phone.canCrop = true;
+    expect(step({ look: shot(1920, 1080) })).toMatchObject({ kind: 'choose' });
+    expect(step({ look: shot(1080, 1440) })).toMatchObject({ kind: 'choose' });
   });
 
   it('says nothing about the shape to somebody who can’t post any video', () => {

@@ -91,7 +91,11 @@ vi.mock('../../../lib/video-post/kept-videos', () => ({ keptVideos: { sizeOf: ()
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 42 }));
 vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => phone.confirm }));
-vi.mock('../../../../modules/video-cut/src', () => ({ isVideoCutAvailable: () => true }));
+vi.mock('../../../../modules/video-cut/src', () => ({
+  isVideoCutAvailable: () => true,
+  isVideoEditAvailable: () => true,
+  isVideoZoomAvailable: () => true,
+}));
 vi.mock('../use-climb-video-access', () => ({
   useClimbVideoAccess: () => ({ canWatch: true, canPost: phone.canPost }),
 }));

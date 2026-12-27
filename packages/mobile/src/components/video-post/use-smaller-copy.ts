@@ -4,11 +4,13 @@ import type { ClipToSend, PickedClip } from '../../lib/video-post/smaller-copy';
 
 export type MakingCopy = {
   percent: number;
+  /** It is made to crop the video, whatever its size. */
+  isCropping: boolean;
   /** Not any more once it is finished and on its way to the queue. */
   canStop: boolean;
 };
 
-/** Makes the smaller copy of a large video and says how far it is. None outlives the screen. */
+/** Makes the copy that goes up, smaller or cropped, and says how far it is. None outlives the screen. */
 export function useSmallerCopy(generation: number) {
   const [making, setMaking] = useState<MakingCopy | null>(null);
   const running = useRef<AbortController | null>(null);
@@ -25,10 +27,11 @@ export function useSmallerCopy(generation: number) {
       const run = new AbortController();
       const { signal } = run;
       running.current = run;
+      const isCropping = !!clip.frame;
       const onProgress = (done: number) => {
         const percent = Math.floor(done * 100);
         if (!signal.aborted) {
-          setMaking((shown) => (shown?.percent === percent ? shown : { percent, canStop: true }));
+          setMaking((shown) => (shown?.percent === percent ? shown : { percent, isCropping, canStop: true }));
         }
       };
       onProgress(0);
@@ -37,7 +40,7 @@ export function useSmallerCopy(generation: number) {
       const copy = await copying;
       if (copy && !signal.aborted) {
         running.current = null;
-        setMaking({ percent: 100, canStop: false });
+        setMaking({ percent: 100, isCropping, canStop: false });
       }
       return copy;
     },

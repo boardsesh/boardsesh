@@ -47,6 +47,8 @@ vi.mock('../../../lib/connectivity/use-connectivity', () => ({
   useConnectivity: () => ({ effectiveOffline: app.isOffline }),
 }));
 vi.mock('../../../lib/format-relative-time', () => ({ formatRelativeTime: () => '2 hours ago' }));
+// A phone build from before Crop.
+vi.mock('../../../lib/video-edit/exporter', () => ({ cropTools: () => ({ canCrop: false, canZoom: false }) }));
 vi.mock('../../../lib/share-video/look-at-video', () => ({ lookAtVideo: async () => app.look }));
 vi.mock('../../../lib/share-video/receive-video', async () => {
   const { forgetSharedVideo } = await import('../../../lib/share-video/shared-video-store');
