@@ -260,7 +260,9 @@ describe('to add a reel link', () => {
   it('keeps the log that they chose, so it is a video of their own', () => {
     const { result } = open('link');
     act(() => result.current.choose({ ...target, logUuids: ['log-1'] }));
-    expect(app.links).toEqual([{ boardName: 'kilter', climbUuid: 'slab', angle: 40, tickUuid: 'log-1', isOwnVideo: true }]);
+    expect(app.links).toEqual([
+      { boardName: 'kilter', climbUuid: 'slab', angle: 40, tickUuid: 'log-1', isOwnVideo: true },
+    ]);
   });
 
   it('is done with the video once the link is added and the sheet is gone', () => {

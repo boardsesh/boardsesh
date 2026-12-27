@@ -1,10 +1,14 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { boardBetaLinks as links, userProfiles, type HostedBetaRow } from '@boardsesh/db/schema';
-import { isBetaVideoUrl, isInstagramUrl, normalizeBetaVideoUrl } from '@boardsesh/shared-schema';
+import {
+  extractInstagramHandle,
+  isBetaVideoUrl,
+  isInstagramUrl,
+  normalizeBetaVideoUrl,
+} from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
 import { betaPrivacyCondition } from '../shared/beta-privacy';
 import { isKnownGone } from '../beta-videos/link-meta';
-import { extractInstagramHandle } from '../beta-videos/queries';
 
 type VideoOnClimb = Pick<HostedBetaRow, 'userId' | 'boardName' | 'climbUuid'>;
 type LinkRow = { link: string; tickUuid: string | null; foreignUsername: string | null; instagramUrl: string | null };

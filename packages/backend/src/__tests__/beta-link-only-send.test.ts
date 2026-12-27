@@ -48,15 +48,18 @@ it('puts a link to their own video on the only send of the climb, so that one ca
   ]);
 });
 
-it.each([undefined, false])('leaves a link that can be of somebody else off their only send: %s', async (isOwnVideo) => {
-  const id = await world.addVideo(on);
-  await logs.addLog(on);
-  await attach(clip(1), { isOwnVideo });
-  await expect(stored(clip(1))).resolves.toEqual({ tickUuid: null, angle: 40 });
-  await expect(climbVideoQueries.climbVideos(null, on, viewer(world.people.stranger))).resolves.toMatchObject([
-    { id, linksElsewhere: [] },
-  ]);
-});
+it.each([undefined, false])(
+  'leaves a link that can be of somebody else off their only send: %s',
+  async (isOwnVideo) => {
+    const id = await world.addVideo(on);
+    await logs.addLog(on);
+    await attach(clip(1), { isOwnVideo });
+    await expect(stored(clip(1))).resolves.toEqual({ tickUuid: null, angle: 40 });
+    await expect(climbVideoQueries.climbVideos(null, on, viewer(world.people.stranger))).resolves.toMatchObject([
+      { id, linksElsewhere: [] },
+    ]);
+  },
+);
 
 it('keeps the angle the link was added at, whatever the send was at', async () => {
   const send = await logs.addLog(on, { angle: 25 });

@@ -908,6 +908,12 @@ export type AttachBetaLinkInput = {
   boardType: Scalars['String']['input'];
   /** Climb UUID */
   climbUuid: Scalars['String']['input'];
+  /**
+   * The caller says this is a video of their own climbing. Without a tickUuid it
+   * then goes on their send of the climb, when they have exactly one that is
+   * public and has no video link yet. Leave it out for anybody else's video.
+   */
+  isOwnVideo?: InputMaybe<Scalars['Boolean']['input']>;
   /** Instagram or TikTok video URL */
   link: Scalars['String']['input'];
   privacy?: InputMaybe<PrivacyPublicationInput>;
