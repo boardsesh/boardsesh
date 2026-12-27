@@ -18,6 +18,12 @@ describe('parseComparison', () => {
     expect(parseComparison(stored({ rate: 9 }))?.rate).toBeUndefined();
   });
 
+  it('never takes a pair for two tries of their own that does not say so', () => {
+    for (const other of [{ kind: 'friend' }, {}]) {
+      expect(parseComparison(stored({ other }))?.other).toEqual({ kind: 'climber', name: null, reel: null });
+    }
+  });
+
   it('takes a climber whose video came from somewhere else than a reel', () => {
     const { other } = parseComparison(stored({ other: { kind: 'climber', name: 7 } })) ?? {};
     expect(other).toEqual({ kind: 'climber', name: null, reel: null });

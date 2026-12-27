@@ -21,6 +21,11 @@ const FOLDER = 'compared-videos';
 /** Phone videos are large. Older comparisons keep their moves and give up their copies. */
 export const KEPT_WITH_VIDEOS = 5;
 
+/** A comparison that became a video of its own: which one, and a key for the way it looked. */
+const SHARED = /^shared_(.+)_([\da-f]+)\.mp4$/;
+const sharedName = (id: string, look: string) => `shared_${id}_${look}.mp4`;
+const sharedFrom = ({ name }: { name: string }) => SHARED.exec(name)?.[1];
+
 const listeners = new Set<() => void>();
 const tellEveryone = () => listeners.forEach((listener) => listener());
 
@@ -53,14 +58,21 @@ const arriving = new Set<string>();
  * is saved in the meantime is not in here, so it can't be taken for one that nobody wants.
  */
 function settledVideos(): File[] {
-  const directory = folder();
-  const entries = directory.exists ? directory.list() : [];
-  return entries.flatMap((entry) => (entry instanceof File && !arriving.has(entry.name) ? [entry] : []));
+  return allVideos().filter(({ name }) => !arriving.has(name));
 }
 
-function removeAllBut(videos: readonly File[], names: readonly string[]) {
+function allVideos(): File[] {
+  const directory = folder();
+  return directory.exists ? directory.list().filter((entry) => entry instanceof File) : [];
+}
+
+const videosSharedFrom = (id: string) => allVideos().filter((file) => sharedFrom(file) === id);
+
+/** Keeps the copies with these names, and what these comparisons became. */
+function removeAllBut(videos: readonly File[], names: readonly string[], ids: readonly string[]) {
   const wanted = new Set(names);
-  videos.filter(({ name }) => !wanted.has(name)).forEach(removeQuietly);
+  const comparisons = new Set(ids);
+  videos.filter((file) => !wanted.has(file.name) && !comparisons.has(sharedFrom(file) ?? '')).forEach(removeQuietly);
 }
 
 /** Takes a picked video over from the picker's cache. */
@@ -87,6 +99,29 @@ export function videoUri({ file, attempt }: Pick<ComparedVideo, 'file' | 'attemp
   }
   const stored = new File(folder(), file);
   return stored.exists ? stored.uri : null;
+}
+
+/** The video that a comparison became before, when it still looks the same and the system left it alone. */
+export function sharedVideoUri(id: string, look: string): string | null {
+  const kept = new File(folder(), sharedName(id, look));
+  return kept.exists ? kept.uri : null;
+}
+
+/** In bytes. */
+export const sharedVideoSize = (uri: string): number => new File(uri).size;
+
+/**
+ * Takes over the video that a comparison became, in place of an earlier one. It goes with the comparison, and with
+ * everything else here at a sign-out.
+ */
+export function keepSharedVideo(id: string, look: string, uri: string): string {
+  const directory = folder();
+  directory.create({ intermediates: true, idempotent: true });
+  videosSharedFrom(id).forEach(removeQuietly);
+  const kept = new File(directory, sharedName(id, look));
+  new File(uri).moveSync(kept);
+  tellEveryone();
+  return new File(directory, sharedName(id, look)).uri;
 }
 
 export async function readComparison(id: string, owner: string): Promise<Comparison | null> {
@@ -165,12 +200,16 @@ function cachedNames(videos: Comparison['videos']): string[] {
 export async function deleteComparison({ id, videos }: Comparison): Promise<void> {
   await removePreference(`${KEY_PREFIX}${id}`);
   cachedNames(videos).forEach((name) => removeQuietly(new File(folder(), name)));
+  videosSharedFrom(id).forEach(removeQuietly);
   tellEveryone();
 }
 
-/** How much room these comparisons' video copies take up, in bytes. */
+/** How much room these comparisons' video copies take up, and what they became, in bytes. */
 export function comparedVideosSize(comparisons: readonly Comparison[]): number {
-  const files = comparisons.flatMap(({ videos }) => cachedNames(videos).map((name) => new File(folder(), name)));
+  const files = comparisons.flatMap(({ id, videos }) => [
+    ...cachedNames(videos).map((name) => new File(folder(), name)),
+    ...videosSharedFrom(id),
+  ]);
   return files.reduce((bytes, file) => bytes + (file.exists ? file.size : 0), 0);
 }
 
@@ -180,11 +219,16 @@ export async function dropOldVideos(): Promise<void> {
   if (copies.length === 0) {
     return;
   }
-  const recent = (await allComparisons())
+  const all = await allComparisons();
+  const recent = all
     .map(({ videos }) => cachedNames(videos))
     .filter((names) => names.length > 0)
     .slice(0, KEPT_WITH_VIDEOS);
-  removeAllBut(copies, recent.flat());
+  removeAllBut(
+    copies,
+    recent.flat(),
+    all.slice(0, KEPT_WITH_VIDEOS).map(({ id }) => id),
+  );
   tellEveryone();
 }
 
@@ -212,6 +256,7 @@ async function clearAllBut(keep: string): Promise<void> {
   removeAllBut(
     copies,
     own.flatMap(({ files }) => files),
+    own.map(({ key }) => key.slice(KEY_PREFIX.length)),
   );
   await removePreferencesMatching((key) => others.has(key));
 }

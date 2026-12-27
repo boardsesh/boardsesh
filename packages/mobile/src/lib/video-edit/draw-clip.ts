@@ -5,7 +5,8 @@ import { VideoCutError, type VideoCutResult } from '../../../modules/video-cut/s
 import { isAuthCredentialGenerationCurrent, subscribeAuthCredentialGenerationChanges } from '../auth-store';
 import { releaseClip } from '../temporary-share-image';
 import { COPY_MAX_BYTES } from '../video-post/smaller-copy';
-import { cutWithDrawing, takePicture } from './exporter';
+import { cutWithDrawing } from './exporter';
+import { takePicture } from './take-picture';
 
 /** No edge of a picture may be longer than this. The exporter makes a smaller one larger again. */
 const LONGEST_PICTURE_EDGE = 4096;

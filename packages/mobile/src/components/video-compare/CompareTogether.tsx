@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode, type RefObject } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useSharedValue } from 'react-native-reanimated';
+import type { SharedValue } from 'react-native-reanimated';
 import { PostHogMaskView } from 'posthog-react-native';
 import { compareMoveLinedUp } from '@boardsesh/analytics';
-import type { LinedUpMove, Side } from '@boardsesh/video-compare';
+import type { LinedUpMove, Side, Timeline } from '@boardsesh/video-compare';
 import { track } from '../../lib/analytics';
 import { announceQueued } from '../../lib/announce-queued';
 import { hapticSelection } from '../../lib/haptics';
@@ -27,7 +27,6 @@ import { useClashWords } from './use-clash-words';
 import { useLineUp } from './use-line-up';
 import { useSyncedPlayers } from './use-synced-players';
 
-const HALF = 0.5;
 const NO_CLASHES: readonly number[] = [];
 
 export type CompareBodyProps = {
@@ -40,7 +39,14 @@ export type CompareBodyProps = {
   onChange: (change: ComparisonChange) => void;
 };
 
+/** What is on screen, for making a video of it. */
+export type ShownPair = { timeline: Timeline; moves: readonly LinedUpMove[]; pause: () => void };
+
 type CompareTogetherProps = CompareBodyProps & {
+  /** How strongly the ghost shows, 0 to 1. */
+  fade: SharedValue<number>;
+  /** Kept up to date with the clock that these videos really have. */
+  shown: RefObject<ShownPair | null>;
   /** Where to start, and where the climber was once this is gone. */
   place: RefObject<Opening>;
   /** This phone can't play both. */
@@ -62,6 +68,8 @@ export function CompareTogether({
   onFailed,
   onLost,
   opensLiningUp,
+  fade,
+  shown,
 }: CompareTogetherProps) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
@@ -69,6 +77,10 @@ export function CompareTogether({
   const [opening] = useState(() => place.current);
   const synced = useSyncedPlayers(sources, { a: videos.a.seconds, b: videos.b.seconds }, moves, opening, videos);
   const { deck, players, ghost, failed, lost, ready, view } = synced;
+  const { timeline, moves: usable } = synced;
+  useLayoutEffect(() => {
+    shown.current = { timeline, moves: usable, pause: deck.pause };
+  }, [shown, timeline, usable, deck]);
   // A layout effect, because the deck forgets where it was in an ordinary one.
   useLayoutEffect(
     () => () => {
@@ -76,7 +88,6 @@ export function CompareTogether({
     },
     [deck, place],
   );
-  const fade = useSharedValue(HALF);
   const keepMoves = useCallback((next: LinedUpMove[]) => onChange({ moves: next }), [onChange]);
   const keepLinedUp = useCallback(
     (next: LinedUpMove[]) => {

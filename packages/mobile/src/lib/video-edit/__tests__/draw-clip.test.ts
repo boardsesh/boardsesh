@@ -38,6 +38,12 @@ vi.mock('../../../../modules/video-cut/src', () => ({
     return { uri: 'copy.mp4', seconds: request.endSeconds - request.startSeconds + (request.opening?.seconds ?? 0) };
   },
 }));
+// Every view is drawn right away here. take-picture.test.ts has the wait.
+vi.mock('react-native-reanimated', () => ({
+  runOnUI: (worklet: () => void) => worklet,
+  runOnJS: (callback: () => void) => callback,
+}));
+vi.stubGlobal('requestAnimationFrame', (frame: () => void) => frame());
 vi.mock('../../auth-store', () => ({
   isAuthCredentialGenerationCurrent: (generation: number) => generation === phone.generation,
   subscribeAuthCredentialGenerationChanges: (listener: () => void) => {

@@ -28,7 +28,7 @@ import {
 import { redisClientManager } from '../../../redis/client';
 import { logger } from '../../../utils/logger';
 import { REDISLESS_FALLBACK_TTL_MS, singleFlight } from '../../../utils/single-flight';
-import type { ConnectionContext } from '@boardsesh/shared-schema';
+import { extractInstagramHandle, type ConnectionContext } from '@boardsesh/shared-schema';
 import { isSprayBoardType, sprayClimbUuidIsReadable, sprayLayoutIsReadable } from '../climbs/spray-read-access';
 import { applyRateLimit, requireAuthenticated } from '../shared/helpers';
 
@@ -89,23 +89,6 @@ const RECENT_BETA_LINKS_REDIS_LOCK_KEY = 'boardsesh:recent-beta-links:lock';
 // cannot start a duplicate while the key is being overwritten in place.
 const RECENT_BETA_LINKS_REDIS_LOCK_TTL_SECONDS = 600;
 const RECENT_BETA_LINKS_CACHE_SIZE = RECENT_BETA_LINKS_MAX_LIMIT;
-
-// Extract an Instagram handle from `userProfiles.instagramUrl`. The field
-// holds a profile URL — we only want the handle so we can match against
-// `board_beta_links.foreign_username`. Returns null for anything that
-// doesn't look like a recognisable instagram.com profile URL. Exported for
-// the ascents feed's hasBetaVideo, which shares these ownership semantics.
-export function extractInstagramHandle(profileUrl: string | null): string | null {
-  if (!profileUrl) {
-    return null;
-  }
-  const trimmed = profileUrl.trim();
-  if (!trimmed) {
-    return null;
-  }
-  const match = trimmed.match(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\/([A-Za-z0-9._]+)\/?/i);
-  return match ? match[1] : null;
-}
 
 // We never surface KayaClimb beta links — we don't want to drive traffic to a
 // competing climbing app from our slider. Filter them out at the resolver.

@@ -4,6 +4,7 @@ import {
   BETA_VIDEO_URL_VALIDATION_MESSAGE,
   betaLinkIdentity,
   dedupeBetaLinks,
+  extractInstagramHandle,
   getInstagramMediaId,
   getTikTokVideoId,
   isBetaVideoUrl,
@@ -407,5 +408,23 @@ describe('mapBetaLinksResponse', () => {
 
   it('returns an empty array for empty input', () => {
     expect(mapBetaLinksResponse([])).toEqual([]);
+  });
+});
+
+describe('extractInstagramHandle', () => {
+  it('reads the handle from a profile link', () => {
+    for (const link of [
+      'https://www.instagram.com/sam.climbs/',
+      'instagram.com/sam.climbs',
+      ' https://instagram.com/sam.climbs?igsh=abc ',
+    ]) {
+      expect(extractInstagramHandle(link)).toBe('sam.climbs');
+    }
+  });
+
+  it('is null for anything else', () => {
+    for (const link of [null, '', 'sam.climbs', 'https://www.tiktok.com/@sam', 'https://instagram.com/']) {
+      expect(extractInstagramHandle(link)).toBeNull();
+    }
   });
 });

@@ -4,9 +4,9 @@ Two videos of one climb, played side by side (**Split**) or one over the other (
 lined up on the same moves (#9043). They are two tries of your own, or your try and somebody else's video: a
 reel, or one they posted here. The faster climber waits at each lined-up move.
 
-**Watch only.** Nothing here is uploaded, exported or shared, and no request to our servers carries
-a video, a file name or a moment. A video that was posted here comes in as a download, and nothing goes
-back out. Keep it that way.
+**Nothing leaves the phone unless they tap Share.** The video of a comparison is made on the phone. No request
+to our servers carries a video, a file name or a moment. Only two tries of your own can be shared: somebody
+else's video is theirs to share, and a reel was saved to watch. See [Sharing](#sharing).
 
 ## Where the code lives
 
@@ -17,6 +17,7 @@ back out. Keep it that way.
 | Screen: load, menu, picking other videos | `CompareScreen.tsx`, `SavedCompare.tsx`, `CompareView.tsx` in `packages/mobile/src/components/video-compare/` |
 | Both videos at once | `CompareTogether.tsx`, `use-synced-players.ts`, `compare-deck.ts` |
 | One climber at a time | `CompareAlone.tsx`, `use-one-player.ts` |
+| Sharing | `CompareShareButton.tsx`, `use-share-comparison.ts`, `make-shared-video.ts`, `export-plan.ts`, `SharingPage.tsx`, `ShareArt.tsx`, `exportSegments` and `watermarkStays` in `packages/shared/video-compare` |
 | The Line up step | `use-line-up.ts`, `use-line-up-course.ts`, `LineUpStrips.tsx`, `ZoomStrip.tsx`, `use-strip-pan.ts`, `use-tile-stills.ts`, `use-match-preview.ts`, `LineUpScrubber.tsx`, `LineUpActions.tsx` |
 | The Logbook row and picking two tries | `CompareOffer.tsx`, `use-compare-tries.ts` |
 | "Compare with this reel" | `ReelCard.tsx`, `CompareReelHost.tsx`, `CompareReelSheet.tsx`, `use-reel-pair.ts` |
@@ -129,11 +130,42 @@ their photos the same second is another moment, so `followEdits` (`borrowed.ts`)
 centres the crop and starts the moves again. The size says nothing about such a video, so finding an earlier
 comparison goes by the version. A filmed video that went to their photos after it was compared gets its version then, and keeps its moves.
 
+## Sharing
+
+**No build can do this yet.** The button is there only when the native module has `composePair`
+(`isPairExportAvailable()`). What that has to do is in [Exporting a comparison: the native half](compare-export-native.md).
+
+The share button is in the top bar, left of ⋯: **Save to Photos**, **Share to Reels** (with Instagram on the phone)
+and **More…**, the phone's own share sheet. It is not in the Line up step, nor where one climber plays at a time.
+
+- **Whose video is in it decides** (`isOwnPair`): `other.kind` has to be `try`. With anybody else in it, the button
+  stays and a dialog says whose video it is, because a missing button looks like a bug. A video of your own that
+  you posted here is stored as a try, so it can be shared. A record that says nothing we know counts as somebody
+  else's. **Known limit**: a video that is picked from Photos, or shared into Boardsesh from another app, counts as
+  their own. We can't tell a saved reel from a try.
+- **What you see is what you share**: Split or Ghost, crops, flips, the ghost's place and visibility, and the waits
+  at the moves. It is the whole shared clock at normal speed, without sound. The loop and the speed stay out of it.
+  Longer than 3 minutes is refused, and Reels takes 3 to 60 seconds and 45 MB from here.
+- **1080 × 1920.** Split keeps the shape of the stage on an iPhone, with the climb above it and the names below.
+  Ghost fills the frame in the shape of the other video. `export-plan.ts` works all of it out, so it can change
+  over the air.
+- **The mark** is the word Boardsesh with the climber's Instagram handle under it, when their profile has one. It
+  is only on comparisons. A link to a post or a reel on their profile is not a handle (`markHandle`), and neither is
+  the profile while it loads: a share before that has the word alone, and the next one is made again with the handle. It jumps between the corners of the stage every 4 seconds, and stays out of the middle
+  third and the black bands. It is one picture in many timed layers.
+- **The players let go of their videos** while it is made, because the phone needs its decoders. They come back
+  where they were. Cancel, closing the page and signing out all stop it and leave no file.
+- **The finished video is kept** in `compared-videos/` as `shared_<id>_<look>.mp4`, one for each comparison. `look`
+  is a key of everything that shapes it (`lookOf`), so a second destination is instant and any change makes a new
+  one. It goes when the comparison's copies go. Raise `VERSION` in `export-plan.ts` when the same comparison would
+  come out differently.
+- The stories under **Compare / Share** go through all of it with a phone that only acts as if it makes the video.
+
 ## What is saved, and where
 
 - The record is in AsyncStorage under `boardsesh_comparison:<id>`: climb, layout, crops, flips,
   lined-up moves and, for somebody else's video, their name with the reel's link or the video's id. It carries its owner, and another account on the phone never sees it.
-- **Only picker copies and downloaded beta** are in `compared-videos/` in the app's cache. The 5 newest pairs keep theirs
+- **Only picker copies, downloaded beta and shared comparisons** are in `compared-videos/` in the app's cache. The 5 newest pairs keep theirs
   (`KEPT_WITH_VIDEOS`). Older pairs, and any the system clears, keep their moves and ask for the
   videos again.
 - Signing out or deleting the account clears the comparison records and their cache, leaving library media alone, as the first step after the token is gone. That
@@ -143,7 +175,7 @@ comparison goes by the version. A filmed video that went to their photos after i
   same place (`packages/mobile/src/lib/account-files.ts`). `VideoPostRuntime` asks for it at every sign-in
   and start.
 - PostHog session recordings mask images but not videos, so the stage and the filmstrips sit in a
-  `PostHogMaskView`. Any new view that shows a frame needs the same.
+  `PostHogMaskView`. Any new view that shows a frame needs the same. The page that makes a shared video shows none.
 
 ## Playing two videos
 
@@ -228,7 +260,7 @@ drift. That is a limit of placing by hand.
 
 `Compare Opened` (surface, source, against a try or a climber, layout, number of moves),
 `Compare Reel Started`, `Compare Move Lined Up`, `Compare Pick Failed` and `Compare Fell Back`.
-Closed values and small counts only: no climb, climber, reel, file or length.
+Closed values and small counts only: no climb, climber, reel, file or length. Sharing sends no event yet.
 
 Surface `share` is a video that another app shared, from somebody who can't post it.
 

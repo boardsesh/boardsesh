@@ -79,10 +79,11 @@ function parseClimb(stored: unknown): ComparedClimb | null {
   };
 }
 
+/** Only a pair that says so is two tries of their own, because that is one that they may share. */
 const parseOther = ({ kind, name, reel, video }: Fields): ComparedWith =>
-  kind === 'climber'
-    ? { kind, name: textOrNull(name), reel: textOrNull(reel), ...(text(video) ? { video } : null) }
-    : { kind: 'try' };
+  kind === 'try'
+    ? { kind }
+    : { kind: 'climber', name: textOrNull(name), reel: textOrNull(reel), ...(text(video) ? { video } : null) };
 
 /**
  * Whose record this is and which videos it names. Also for one this version can't open, because a

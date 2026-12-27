@@ -7,6 +7,7 @@ const SHORTEST_REEL_MS = 3_000;
 const SHORT_BY_A_FRAME_MS = 50;
 const LONGEST_REEL_MS = 60_000;
 export const isTooLongForReels = (ms: number): boolean => ms > LONGEST_REEL_MS;
+export const isTooShortForReels = (ms: number): boolean => ms < SHORTEST_REEL_MS - SHORT_BY_A_FRAME_MS;
 
 export type ReelPlan = {
   /** Make a copy of just the part that was kept. */
@@ -47,7 +48,7 @@ export function reelPlan(
   const keptMs = isDrawn ? drawnLength(edit) : trimLength(edit);
   const sentMs = cut ? keptMs : clipMs;
   const fit = () => {
-    if (sentMs < SHORTEST_REEL_MS - SHORT_BY_A_FRAME_MS) {
+    if (isTooShortForReels(sentMs)) {
       return 'too-short';
     }
     if (!isTooLongForReels(sentMs)) {

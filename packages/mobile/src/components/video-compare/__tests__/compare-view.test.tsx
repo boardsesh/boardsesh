@@ -12,6 +12,10 @@ const { screenNow } = vi.hoisted(() => ({
   screenNow: { ghost: null as unknown, fade: null as unknown, said: [] as string[] },
 }));
 
+const { sharing } = vi.hoisted(() => ({
+  sharing: { isAvailable: false, shown: null as unknown, fade: null as unknown },
+}));
+
 type HostProps = { children?: ReactNode };
 vi.mock('react-native', () => ({
   View: function View({ children, onLayout }: HostProps & { onLayout?: (event: unknown) => void }) {
@@ -143,12 +147,42 @@ vi.mock('../../ChromeIconButton', () => ({
   ),
 }));
 vi.mock('../CompareTopBar', () => ({
-  CompareTopBar: ({ menu }: { menu: { label: string; onSelect: () => void }[] }) =>
-    menu.map(({ label, onSelect }) => (
-      <button key={label} onClick={onSelect}>
-        {label}
-      </button>
-    )),
+  CompareTopBar: ({ menu, share }: { menu: { label: string; onSelect: () => void }[]; share?: ReactNode }) => (
+    <>
+      {share}
+      {menu.map(({ label, onSelect }) => (
+        <button key={label} onClick={onSelect}>
+          {label}
+        </button>
+      ))}
+    </>
+  ),
+}));
+vi.mock('../../../../modules/video-cut/src/pair', () => ({
+  isPairExportAvailable: () => sharing.isAvailable,
+  canSaveVideo: () => true,
+}));
+vi.mock('../CompareShareButton', () => ({
+  CompareShareButton: ({ onPick }: { onPick: (destination: 'photos', handle: null) => void }) => (
+    <button onClick={() => onPick('photos', null)}>share</button>
+  ),
+}));
+vi.mock('../use-share-comparison', () => ({
+  useShareComparison: ({ shown, fade }: { shown: { current: unknown }; fade: Shared<number> }) => {
+    const [making, setMaking] = useState<object | null>(null);
+    return {
+      making,
+      pick: () => {
+        sharing.shown = shown.current;
+        sharing.fade = fade.value;
+        setMaking({});
+      },
+      stop: () => setMaking(null),
+    };
+  },
+}));
+vi.mock('../SharingPage', () => ({
+  SharingPage: ({ onCancel }: { onCancel: () => void }) => <button onClick={onCancel}>stop making</button>,
 }));
 
 import { CompareView } from '../CompareView';
@@ -195,6 +229,7 @@ const asGhost = () => comparison({ mode: 'ghost', moves: [{ id: 'hold', at: { a:
 beforeEach(() => {
   players.length = 0;
   Object.assign(screenNow, { ghost: null, fade: null, said: [] });
+  Object.assign(sharing, { isAvailable: false, shown: null, fade: null });
 });
 afterEach(cleanup);
 
@@ -285,5 +320,32 @@ describe('CompareView', () => {
     press('compare.flip @samclimbs');
     press('lineUp.undo');
     expect(kept.now.moves[0].ghost).toEqual(PLACED);
+  });
+});
+
+describe('sharing from the view', () => {
+  it('is not there on a build that cannot make the video, nor while moves are lined up', () => {
+    show(asGhost());
+    expect(screen.queryByRole('button', { name: 'share' })).toBeNull();
+    cleanup();
+    sharing.isAvailable = true;
+    show(asGhost());
+    expect(screen.queryByRole('button', { name: 'share' })).not.toBeNull();
+    press('lineUp.start');
+    expect(screen.queryByRole('button', { name: 'share' })).toBeNull();
+  });
+
+  it('gives what is on screen, lets go of both videos and brings them back', () => {
+    sharing.isAvailable = true;
+    show(asGhost());
+    const shown = screenNow.fade as Shared<number>;
+    shown.value = 0.3;
+    press('share');
+    expect(sharing.fade).toBe(0.3);
+    expect(sharing.shown).toMatchObject({ moves: [{ id: 'hold' }], timeline: { dots: [7] } });
+    expect(screen.queryByRole('button', { name: 'go to the first dot' })).toBeNull();
+    press('stop making');
+    expect(screen.queryByRole('button', { name: 'go to the first dot' })).not.toBeNull();
+    expect((screenNow.fade as Shared<number>).value).toBe(0.3);
   });
 });

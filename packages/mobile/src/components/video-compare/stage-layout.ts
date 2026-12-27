@@ -57,26 +57,34 @@ export function cropAfter(
   };
 }
 
+/** Both filmed sideways, so Split puts one above the other. */
+export const isStacked = ({ a, b }: { a: number; b: number }) => a > 1 && b > 1;
+
 /**
  * Where each video's frame sits on the stage. Split puts them side by side, or
  * one above the other when both were filmed sideways. Ghost gives both the same
  * frame, shaped like video `b`.
  */
-export function stageFrames(stage: Size, mode: CompareMode, aspects: { a: number; b: number }): { a: Rect; b: Rect } {
+export function stageFrames(
+  stage: Size,
+  mode: CompareMode,
+  aspects: { a: number; b: number },
+  gap = STAGE_GAP,
+): { a: Rect; b: Rect } {
   if (mode === 'ghost') {
     const shared = fitInside(stage, aspects.b);
     return { a: shared, b: shared };
   }
-  if (aspects.a > 1 && aspects.b > 1) {
-    const height = (stage.height - STAGE_GAP) / 2;
+  if (isStacked(aspects)) {
+    const height = (stage.height - gap) / 2;
     return {
       a: { left: 0, top: 0, width: stage.width, height },
-      b: { left: 0, top: height + STAGE_GAP, width: stage.width, height },
+      b: { left: 0, top: height + gap, width: stage.width, height },
     };
   }
-  const width = (stage.width - STAGE_GAP) / 2;
+  const width = (stage.width - gap) / 2;
   return {
     a: { left: 0, top: 0, width, height: stage.height },
-    b: { left: width + STAGE_GAP, top: 0, width, height: stage.height },
+    b: { left: width + gap, top: 0, width, height: stage.height },
   };
 }

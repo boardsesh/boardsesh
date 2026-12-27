@@ -1,15 +1,11 @@
-import type { RefObject } from 'react';
-import type { ViewInstance } from 'react-native';
 import type { Drawing } from '@boardsesh/video-edit';
 import {
   cutVideo,
   isVideoEditAvailable,
   isVideoOpeningAvailable,
-  snapshotView,
   type VideoCutOptions,
   type VideoCutRequest,
   type VideoCutResult,
-  type ViewSnapshot,
 } from '../../../modules/video-cut/src';
 
 /**
@@ -26,10 +22,6 @@ export const canOpenVideo = (): boolean => isVideoOpeningAvailable();
 
 /** Whether it can crop. Only what a video may look like still asks (`shapeProblem`). */
 export const cropTools = () => ({ canCrop: isVideoEditAvailable() });
-
-/** A PNG of one view, this many pixels wide. The caller deletes it. */
-export const takePicture = (view: RefObject<ViewInstance | null>, width: number): Promise<ViewSnapshot> =>
-  snapshotView(view, { width });
 
 /** The kept part of a clip with everything on it. The caller deletes it. */
 export const cutWithDrawing = (

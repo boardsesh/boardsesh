@@ -8,6 +8,7 @@ import { findNodeHandle, type ViewInstance } from 'react-native';
  * - `ERR_CANCELLED`: the signal was aborted.
  * - `ERR_NO_SPACE`: the phone ran out of space while writing.
  * - `ERR_CUT`: the phone could not decode or encode this clip.
+ * - `ERR_UNSUPPORTED`: this phone can never make this video. Only `composePair` has it: see pair.ts.
  * - `ERR_FRAME`: the frame has an odd edge, is larger than 1080 x 1920 either way up, its focus is not 0 to 1, or
  *   its zoom is below 1.
  * - `ERR_LAYER`: a picture is missing, broken or outside the app's own folders, a layer's numbers make no
@@ -24,6 +25,7 @@ export type VideoCutErrorCode =
   | 'ERR_CANCELLED'
   | 'ERR_NO_SPACE'
   | 'ERR_CUT'
+  | 'ERR_UNSUPPORTED'
   | 'ERR_FRAME'
   | 'ERR_LAYER'
   | 'ERR_SNAPSHOT'
@@ -167,6 +169,7 @@ const NATIVE_CODES: readonly VideoCutErrorCode[] = [
   'ERR_CANCELLED',
   'ERR_NO_SPACE',
   'ERR_CUT',
+  'ERR_UNSUPPORTED',
   'ERR_FRAME',
   'ERR_LAYER',
   'ERR_SNAPSHOT',
@@ -202,7 +205,8 @@ export function isVideoZoomAvailable(): boolean {
   return isVideoEditAvailable() && typeof nativeModule?.zoomTo === 'function';
 }
 
-function toVideoCutError(failure: unknown, otherwise: VideoCutErrorCode = 'ERR_CUT'): VideoCutError {
+/** What the native side rejected with, as an error of ours. */
+export function toVideoCutError(failure: unknown, otherwise: VideoCutErrorCode = 'ERR_CUT'): VideoCutError {
   const { code, message } = (failure ?? {}) as { code?: unknown; message?: unknown };
   return new VideoCutError(
     NATIVE_CODES.find((known) => known === code) ?? otherwise,
@@ -221,8 +225,13 @@ function checkEdit(frame: VideoFrame | undefined, layers: readonly VideoLayerIma
       throw new VideoCutError('ERR_FRAME', 'The zoom starts at 1');
     }
   }
-  if (layers.length > MAX_LAYERS) {
-    throw new VideoCutError('ERR_LAYER', `A video can have ${MAX_LAYERS} layers, not ${layers.length}`);
+  checkLayers(layers, MAX_LAYERS);
+}
+
+/** The same for the pictures alone, of which a phone takes only so many. */
+export function checkLayers(layers: readonly VideoLayerImage[], most: number): void {
+  if (layers.length > most) {
+    throw new VideoCutError('ERR_LAYER', `A video can have ${most} layers, not ${layers.length}`);
   }
   layers.forEach(({ centerX, centerY, width, rotationDegrees, startSeconds, endSeconds }, index) => {
     const isPlaced = [centerX, centerY, width, rotationDegrees, startSeconds].every(Number.isFinite) && width > 0;

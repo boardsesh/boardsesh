@@ -32,6 +32,7 @@ a production rollout or a physical-device result.
 | [The word filter on comments](comment-filter.md) | `comment-filter.md` |
 | [CNC build packs](cnc-packs.md) | `cnc-packs.md` |
 | [Compare tries](compare-tries.md) | `compare-tries.md` |
+| [Exporting a comparison: the native half](compare-export-native.md) | `compare-export-native.md` |
 | [Contribution points](contribution-points.md) | `contribution-points.md` |
 | [The current climb outside the queue (F3)](current-climb-outside-queue.md) | `current-climb-outside-queue.md` |
 | [Existing-wall check: finding a gym's walls before adding another](existing-wall-check.md) | `existing-wall-check.md` |

@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { spacing } from '../../theme/tokens';
@@ -16,15 +16,23 @@ export type CompareTopBarProps = {
   /** Grade and angle, on their own line so a long climb name never cuts the grade. */
   subtitle: string | null;
   menu: CompareMenuAction[];
+  /** The button for sharing, left of the menu. */
+  share?: ReactNode;
   onClose: () => void;
 };
 
-export const CompareTopBar = memo(function CompareTopBar({ title, subtitle, menu, onClose }: CompareTopBarProps) {
+export const CompareTopBar = memo(function CompareTopBar({
+  title,
+  subtitle,
+  menu,
+  share,
+  onClose,
+}: CompareTopBarProps) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   return (
     <View style={styles.bar}>
-      <View style={styles.side}>
+      <View style={[styles.side, share ? styles.wide : null]}>
         <ChromeIconButton icon="close" onPress={onClose} accessibilityLabel={common('actions.close')} />
       </View>
       <View style={styles.titles} accessible accessibilityRole="header">
@@ -37,7 +45,8 @@ export const CompareTopBar = memo(function CompareTopBar({ title, subtitle, menu
           </CompareText>
         ) : null}
       </View>
-      <View style={[styles.side, styles.trailing]}>
+      <View style={[styles.side, share ? styles.wide : null, styles.trailing]}>
+        {share}
         {menu.length > 0 ? (
           <AppMenu
             iconName="more"
@@ -60,6 +69,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[4],
   },
   side: { width: 48 },
-  trailing: { alignItems: 'flex-end' },
+  /** As much on both sides, so the title stays in the middle. */
+  wide: { width: 96 },
+  trailing: { flexDirection: 'row', justifyContent: 'flex-end' },
   titles: { flex: 1, alignItems: 'center' },
 });
