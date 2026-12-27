@@ -73,6 +73,10 @@ climber who comes back without picking any is where they were.
 Two tries of your own open in Ghost, because they were most likely filmed from about the same spot.
 A reel opens in Split.
 
+Of two tries, the one filmed first is "Try 1" (side `a`), whatever was picked first. `keepPair` takes the
+time from the library for its videos and from the file for a picked one. When either doesn't say, the
+picked order stays. A pair saved before this keeps its sides, so its lined-up moves still fit.
+
 Picking the same two videos again finds their lined-up moves. `comparisonFor` matches on climb, board,
 and each video's length, dimensions and size in bytes. Two tries match in either order. A reel matches
 only on its own side, and only a pair with that same reel: plenty of reels are exactly 15 or 30 seconds
