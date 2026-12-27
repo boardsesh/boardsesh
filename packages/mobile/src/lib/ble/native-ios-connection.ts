@@ -158,12 +158,7 @@ export class NativeIosConnection {
         iosFirstConnectMs: Math.max(0, Date.now() - startedAt),
         iosFirstConnectFailure: failure,
       };
-      if (
-        !retryable ||
-        generation !== latestPreparation ||
-        !canRetry?.() ||
-        !retryIsFresh()
-      ) {
+      if (!retryable || generation !== latestPreparation || !canRetry?.() || !retryIsFresh()) {
         throw error;
       }
     }

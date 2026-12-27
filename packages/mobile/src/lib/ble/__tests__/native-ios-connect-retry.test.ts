@@ -165,6 +165,22 @@ describe('native iOS connection timeout during Put on board', () => {
     });
   });
 
+  it('reports a cancellation when the climber leaves before a short first attempt fails', async () => {
+    const retry = new AbortController();
+    const { adapter } = setup(retry.signal);
+    const linkTimeout = Object.assign(new Error(timeout.message), { code: 'BLE_LINK_TIMEOUT' });
+    Object.assign(native, {
+      connectPreparedBoardFirstAttempt: async () => {
+        retry.abort();
+        throw linkTimeout;
+      },
+    });
+    await adapter.prepareBoardConnection(configuration);
+    await expect(adapter.requestAndConnect()).rejects.toThrow('Device selection cancelled');
+    expect(native.connectPreparedBoard).not.toHaveBeenCalled();
+    expect(native.prepareBoardConnection).toHaveBeenCalledOnce();
+  });
+
   it('does not infer a stage or retry eligibility from an unknown failure code', async () => {
     const { adapter } = setup();
     const unrelated = Object.assign(new Error(timeout.message), { code: 'BLE_WRITE_FAILED' });
