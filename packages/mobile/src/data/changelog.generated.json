@@ -1,6 +1,21 @@
 {
-  "generatedAt": "2026-12-27T05:27:14.438Z",
+  "generatedAt": "2026-12-27T08:37:28.875Z",
   "entries": [
+    {
+      "prNumber": 9370,
+      "category": "new",
+      "title": "Post a video in one screen: trim it, crop it, pick the log, done.",
+      "mergedAt": "2026-12-27T08:30:33Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9370",
+      "body": "Got a few sends to share? Check them one by one, then post them together.\nShare any of your videos to Instagram with the board on it, posted here or not.\nTrim and crop your saved videos right from the player, and mark them as a send or an attempt."
+    },
+    {
+      "prNumber": 9374,
+      "category": "fixed",
+      "title": "On iPhone, Watch ending can now replay a low fall even after a sit start or a walk back to the phone.",
+      "mergedAt": "2026-12-27T08:21:26Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9374"
+    },
     {
       "prNumber": 9351,
       "category": "new",

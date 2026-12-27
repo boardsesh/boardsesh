@@ -12,6 +12,10 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Post a video in one screen: trim it, crop it, pick the log, done. ([#9370](https://github.com/boardsesh/boardsesh/pull/9370))
+  Got a few sends to share? Check them one by one, then post them together.
+  Share any of your videos to Instagram with the board on it, posted here or not.
+  Trim and crop your saved videos right from the player, and mark them as a send or an attempt.
 - Tap any of your videos and it plays, private attempts too. ([#9351](https://github.com/boardsesh/boardsesh/pull/9351))
   In your logbook, swipe up to go from log to log. On a climb, swipe through all your tries on it.
   Tap Edit to change the trim, and you're back in the player when you're done.
@@ -36,6 +40,7 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- On iPhone, Watch ending can now replay a low fall even after a sit start or a walk back to the phone. ([#9374](https://github.com/boardsesh/boardsesh/pull/9374))
 - Session and Profile now match the other tabs on Android, with one background from top to bottom ([#9110](https://github.com/boardsesh/boardsesh/pull/9110))
 - When a finish is unclear, choose Send or Attempt before saving. A nearby log can still suggest the climb. ([#9360](https://github.com/boardsesh/boardsesh/pull/9360))
 - Fixed an Android crash after leaving Home while your crew's feed was still loading ([#9104](https://github.com/boardsesh/boardsesh/pull/9104))
