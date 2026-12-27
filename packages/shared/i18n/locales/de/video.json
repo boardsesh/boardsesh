@@ -136,7 +136,7 @@
     "failed": "Diese Videos ließen sich nicht öffnen",
     "failedBody": "Prüf deine Verbindung und den freien Speicher auf diesem Handy.",
     "readyTitle": "Deine Videos von {{climb}} sind bereit",
-    "readyBody": "Du kannst sie auch später unter Einstellungen › Videos öffnen.",
+    "readyBody": "Du kannst sie auch später im Routenbuch dieses Boulders öffnen.",
     "notNow": "Jetzt nicht"
   },
   "reel": {
@@ -480,9 +480,6 @@
     "saved": "Deine Vergleiche",
     "savedFooter": "Die {{kept}} neuesten behalten ihre Videos. Ältere behalten deine abgeglichenen Züge. Alles bleibt auf diesem Handy.",
     "showMore": "Mehr anzeigen",
-    "gone": "Videos von diesem Handy gelöscht",
-    "none": "Noch nichts verglichen",
-    "noneBody": "Trag einen Boulder ein und tipp dann im Routenbuch auf Versuche vergleichen. Oder tipp bei seinen Beta-Videos auf ⋯ an einem Reel.",
     "size": "Belegter Speicher",
     "deleteAll": "Alle Vergleiche löschen",
     "deleteAllTitle": "Alle Vergleiche löschen?",
@@ -751,7 +748,7 @@
     "noneNext": "Keine Videos im nächsten Teil deines Routenbuchs",
     "keepLooking": "Weitersuchen",
     "notHere": "Dieses Video ist nicht auf diesem Handy.",
-    "away": "Dieses Video ist in deinem persönlichen Speicher. Verbinde ihn unter Einstellungen › Videos erneut, um es anzusehen."
+    "away": "Dieses Video ist in deinem persönlichen Speicher. Verbinde ihn unter Einstellungen › Videos › Speicher erneut, um es anzusehen."
   },
   "archiveCompare": {
     "beta": "Mit Beta vergleichen",
@@ -761,7 +758,13 @@
   },
   "storage": {
     "provider": "Persönlicher Speicher",
-    "local": "Private Videos fehlen in Gerätesicherungen. Exportiere sie vor der Deinstallation.",
+    "byClimb": "Nach Boulder",
+    "inICloud": "In iCloud Drive",
+    "inFolder": "In deinem Ordner",
+    "sizeICloud": "{{size}} in iCloud Drive",
+    "sizeFolder": "{{size}} in deinem Ordner",
+    "nothing": "Noch nichts belegt Speicher",
+    "nothingBody": "Videos, die in deinen Fotos bleiben, brauchen keinen zusätzlichen Platz.",
     "localLinked": "Verknüpfte Videos bleiben in deinen Fotos. Die anderen fehlen in Gerätesicherungen. Exportiere sie vor der Deinstallation.",
     "remove": "Entfernen",
     "removeTitle_one": "Dieses Video entfernen?",
@@ -806,7 +809,7 @@
     "verify": "Prüfe zuerst, ob sich die Datei auf einem anderen Gerät öffnen lässt.",
     "remove": "Kopie beim Anbieter löschen",
     "removeBody": "Video und Verknüpfungen zum Routenbuch beim Anbieter löschen? Dieses Gerät behält eine geprüfte Kopie und synchronisiert das Video nicht mehr. Andere Geräte können den Zugriff verlieren. Veröffentlichte Videos bleiben online.",
-    "clipFailed": "Prüfe die Synchronisierung unter Einstellungen → Videos und versuche es erneut."
+    "clipFailed": "Prüfe die Synchronisierung unter Einstellungen → Videos → Speicher und versuche es erneut."
   },
   "sendBatch": {
     "choose": "Durchstiege zum Posten auswählen",

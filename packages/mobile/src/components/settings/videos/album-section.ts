@@ -15,6 +15,13 @@ export type AlbumState = {
   onOpenSettings: () => void;
 };
 
+/** Until the phone has read whether there is one. As tall as the switch, so nothing under it moves. */
+export const buildAlbumLoading = (t: SettingsTranslate): MoreSection => ({
+  key: 'album',
+  footer: t('video:album.note'),
+  rows: [{ kind: 'value', key: 'albumLoading', label: t('video:album.title'), busy: true }],
+});
+
 /** Settings › Videos, on an iPhone or iPad: an album in their photos with all of their linked videos. */
 export function buildAlbumSection(t: SettingsTranslate, state: AlbumState): MoreSection {
   const { isOn, trouble, busy, onChange, onOpenSettings } = state;

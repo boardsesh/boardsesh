@@ -11,12 +11,17 @@ vi.mock('../../../MoreForm', () => ({
     return null;
   },
 }));
+vi.mock('../../../../providers/dialog-provider', () => ({ useConfirm: () => async () => false }));
 vi.mock('../../../../lib/video-compare/comparison-store', () => ({ KEPT_WITH_VIDEOS: 5 }));
 
 import { buildStoryRegistry } from '../../../../dev/stories/registry-core';
+import storage from '../VideoStorage.stories';
 import videos from '../VideosSettings.stories';
 
-const registry = buildStoryRegistry([{ path: 'settings/videos/VideosSettings.stories.tsx', module: videos }]);
+const registry = buildStoryRegistry([
+  { path: 'settings/videos/VideosSettings.stories.tsx', module: videos },
+  { path: 'settings/videos/VideoStorage.stories.tsx', module: storage },
+]);
 
 /** The rows about what they watched, and the line under them. */
 function draw(id: string) {
@@ -30,17 +35,17 @@ afterEach(cleanup);
 
 describe('the Settings › Videos stories', () => {
   it('has every state of what they watched', () => {
-    expect(registry.map(({ id }) => id)).toEqual([
-      'videos-settings--album',
+    expect(registry.map(({ id }) => id).filter((id) => id.startsWith('videos-settings--'))).toEqual([
       'videos-settings--album-paused',
       'videos-settings--clearing',
       'videos-settings--failed',
-      'videos-settings--loading',
       'videos-settings--never-answered',
       'videos-settings--no-signal',
       'videos-settings--off',
       'videos-settings--on',
       'videos-settings--on-with-detail',
+      'videos-settings--opening',
+      'videos-settings--storage-trouble',
       'videos-settings--watcher-only',
     ]);
     expect(draw('videos-settings--on')).toEqual({
@@ -52,8 +57,30 @@ describe('the Settings › Videos stories', () => {
     expect(draw('videos-settings--failed').rows).toEqual(['watchHistoryFailed', 'watchHistoryRetry']);
   });
 
-  it('has nothing but watching for somebody who can only watch', () => {
+  it('has only watching, the buttons and notices for somebody who can only watch', () => {
     draw('videos-settings--watcher-only');
-    expect(drawn.model?.sections.map(({ key }) => key)).toEqual(['watching']);
+    expect(drawn.model?.sections.map(({ key }) => key)).toEqual(['buttons', 'watching', 'videoNotices']);
+  });
+
+  it('opens with every row but the notices, so nothing moves when the rest comes in', () => {
+    const rows = () => drawn.model?.sections.flatMap((section) => section.rows.slice(0, 1).map(() => section.key));
+    draw('videos-settings--opening');
+    const first = rows();
+    draw('videos-settings--on');
+    expect(rows()).toEqual([...(first ?? []), 'videoNotices']);
+  });
+
+  it('has what is wrong with personal storage on the Storage row', () => {
+    draw('videos-settings--storage-trouble');
+    expect(drawn.model?.sections[0].rows[1]).toMatchObject({
+      key: 'storage',
+      subtitle: expect.stringContaining('Access lost'),
+    });
+  });
+
+  it('draws no more than twenty of 300 climbs at first', () => {
+    draw('video-storage--many');
+    expect(drawn.model?.sections.map(({ key }) => key)).toEqual(['total', 'climbs', 'personal', 'compared']);
+    expect(drawn.model?.sections[1].rows).toHaveLength(21);
   });
 });

@@ -136,7 +136,7 @@
     "failed": "Questi video non si sono aperti",
     "failedBody": "Controlla la connessione e lo spazio libero su questo telefono.",
     "readyTitle": "I tuoi video di {{climb}} sono pronti",
-    "readyBody": "Puoi aprirli anche più tardi da Impostazioni › Video.",
+    "readyBody": "Puoi aprirli anche più tardi dal Diario di questo blocco.",
     "notNow": "Non ora"
   },
   "reel": {
@@ -480,9 +480,6 @@
     "saved": "I tuoi confronti",
     "savedFooter": "I {{kept}} più recenti conservano i video. Quelli più vecchi conservano i movimenti che hai allineato. Resta tutto su questo telefono.",
     "showMore": "Mostra altri",
-    "gone": "Video eliminati da questo telefono",
-    "none": "Ancora nessun confronto",
-    "noneBody": "Registra un blocco, poi tocca Confronta i tentativi nel suo Diario. Oppure tocca ⋯ su un reel tra i suoi Video della beta.",
     "size": "Spazio usato",
     "deleteAll": "Elimina tutti i confronti",
     "deleteAllTitle": "Eliminare tutti i confronti?",
@@ -751,7 +748,7 @@
     "noneNext": "Nessun video nella parte successiva del tuo diario",
     "keepLooking": "Continua a cercare",
     "notHere": "Questo video non è su questo telefono.",
-    "away": "Questo video è nel tuo spazio personale. Ricollegalo in Impostazioni › Video per guardarlo."
+    "away": "Questo video è nel tuo spazio personale. Ricollegalo in Impostazioni › Video › Archiviazione per guardarlo."
   },
   "archiveCompare": {
     "beta": "Confronta con una beta",
@@ -761,7 +758,13 @@
   },
   "storage": {
     "provider": "Spazio personale",
-    "local": "I video privati sono esclusi dal backup del dispositivo. Esportali prima di disinstallare l’app.",
+    "byClimb": "Per blocco",
+    "inICloud": "Su iCloud Drive",
+    "inFolder": "Nella tua cartella",
+    "sizeICloud": "{{size}} su iCloud Drive",
+    "sizeFolder": "{{size}} nella tua cartella",
+    "nothing": "Ancora niente occupa spazio",
+    "nothingBody": "I video che restano nelle tue foto non occupano altro spazio.",
     "localLinked": "I video collegati restano nelle tue foto. Gli altri sono esclusi dal backup del dispositivo. Esportali prima di disinstallare l’app.",
     "remove": "Rimuovi",
     "removeTitle_one": "Rimuovere questo video?",
@@ -806,7 +809,7 @@
     "verify": "Prima controlla che il file si apra su un altro dispositivo.",
     "remove": "Elimina copia del gestore",
     "removeBody": "Eliminare il video e i collegamenti al diario presso il gestore? Questo dispositivo conserva una copia verificata e smette di sincronizzare il video. Altri dispositivi potrebbero perdere l’accesso. I video pubblicati restano online.",
-    "clipFailed": "Controlla la sincronizzazione in Impostazioni → Video e riprova."
+    "clipFailed": "Controlla la sincronizzazione in Impostazioni → Video → Archiviazione e riprova."
   },
   "sendBatch": {
     "choose": "Scegli le chiusure da pubblicare",

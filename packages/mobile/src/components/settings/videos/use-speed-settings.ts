@@ -5,7 +5,7 @@ import { trackSettingChanged } from '../../../lib/settings-analytics';
 import { useSetting } from '../../../settings';
 import type { MoreSection } from '../../MoreForm.types';
 
-/** Settings › Videos: all five speeds on a video at all times, or one button that opens them. */
+/** Settings › Videos › Buttons beside a video: all five speeds on a video at all times, or one button that opens them. */
 export function useSpeedSettings(): MoreSection {
   const { t } = useTranslation('common');
   const [isOn, setOn] = useSetting('videoAllSpeeds');

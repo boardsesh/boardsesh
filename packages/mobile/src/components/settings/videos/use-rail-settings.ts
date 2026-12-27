@@ -13,7 +13,7 @@ import { useArrangedRows } from '../../section-layout/use-arranged-rows';
 import { useCompareTriesOn } from '../../video-compare/use-compare-tries-on';
 import { useClimbVideoAccess } from '../../video-post/use-climb-video-access';
 
-/** Settings › Videos: which buttons are beside a video, and in what order. `store` is another one in a story. */
+/** Settings › Videos › Buttons beside a video: which ones are there, and in what order. `store` is another one in a story. */
 export function useRailSection(
   { comments, compare, climbLater }: OfferedRailButtons,
   store = videoRailStore,

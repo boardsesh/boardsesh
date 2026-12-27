@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fixture, project, testCatalog } from './fixtures';
 import { isNameless } from '../catalog';
-import { readClip, type Attempt, type AttemptQuery } from '../types';
+import { linkedBytes, readClip, type Attempt, type AttemptQuery } from '../types';
 
 describe('Private video index', () => {
   it('survives re-opening and rejects another owner and future schemas without resetting', async () => {
@@ -114,6 +114,19 @@ describe('Private video index', () => {
     expect(await catalog.linkedIds({ ...scope, climbUuid: 'another' })).toEqual([]);
     db.close();
   });
+
+  it('counts no space for a linked video, on the phone or in personal storage', async () => {
+    const { db, catalog } = await testCatalog();
+    for (const bytes of [linkedBytes, 15_000_000]) {
+      const clip = fixture({ bytes });
+      await catalog.stage(clip);
+      await catalog.setState(clip.id, 'ready');
+    }
+    db.prepare('UPDATE clips SET synced=revision').run();
+    expect(await catalog.usage()).toMatchObject([{ count: 2, localBytes: 15_000_000, cloudBytes: 15_000_000 }]);
+    db.close();
+  });
+
   it('lists the videos of every climb together, and only the posted ones when asked', async () => {
     const { db, catalog } = await testCatalog();
     const save = async (recordedAt: number, more: Partial<Attempt>) => {

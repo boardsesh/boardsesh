@@ -167,6 +167,8 @@ const SETTINGS_PAGES = [
   'climb-view',
   'quick-filters',
   'storage',
+  'video-storage',
+  'video-buttons',
   'privacy-access',
   'edit',
   'change-email',

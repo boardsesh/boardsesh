@@ -1,210 +1,275 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Comparison } from '../../../../lib/video-compare/comparison';
-import type { MoreFormModel } from '../../../MoreForm.types';
+import type { Archive } from '../../../../lib/attempts/use-archive';
+import type { MoreFormModel, MoreSection } from '../../../MoreForm.types';
 import type { SavedComparison } from '../../../video-compare/use-comparisons';
 import type { NoticesState } from '../notices-section';
 
 const { phone } = vi.hoisted(() => ({
   phone: {
-    on: true as boolean | undefined,
+    compares: true as boolean | undefined,
     model: null as MoreFormModel | null,
+    /** Every page that was drawn, to see what it does while things come in. */
+    drawn: [] as MoreFormModel[],
+    masks: 0,
+    archive: null as Archive | null,
     saved: null as SavedComparison[] | null,
     shown: true,
     posts: false,
     watches: false,
     asking: false,
     notices: null as NoticesState | null,
-    sure: true,
-    broken: false,
-    deleted: [] as string[],
-    cleanups: 0,
+    album: null as MoreSection | null,
     pushed: [] as unknown[],
-    toasts: [] as string[],
+    opened: [] as unknown[],
     tracked: [] as unknown[],
   },
 }));
-vi.mock('expo-router', () => ({
-  Redirect: ({ href }: { href: string }) => <p>to {href}</p>,
-  router: { push: (to: unknown) => phone.pushed.push(to) },
+vi.mock('expo-router', () => ({ Redirect: ({ href }: { href: string }) => <p>to {href}</p> }));
+vi.mock('react-native', () => ({ StyleSheet: { create: (styles: unknown) => styles } }));
+vi.mock('posthog-react-native', async () => {
+  const { useEffect } = await import('react');
+  return {
+    PostHogMaskView: ({ children }: { children: ReactNode }) => {
+      useEffect(() => {
+        phone.masks += 1;
+      }, []);
+      return children;
+    },
+  };
+});
+vi.mock('react-i18next', async () => (await import('../../../video-post/__tests__/english')).reactI18next);
+vi.mock('../../../../lib/routing/scoped-navigation', () => ({
+  scopedRouter: { push: (to: unknown) => phone.pushed.push(to) },
 }));
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string, values?: Record<string, unknown>) => (values ? `${key} ${Object.values(values).join(' ')}` : key),
-  }),
+vi.mock('../../../../lib/attempts/use-archive', () => ({
+  useArchive: () => phone.archive,
+  useArchiveRevision: () => 0,
 }));
+vi.mock('../../../attempts/open-attempts', () => ({ openAllVideos: (owner: string) => phone.opened.push(owner) }));
 vi.mock('../../../../hooks/use-current-user-id', () => ({ useStoredUserId: () => ({ userId: 'me' }) }));
-vi.mock('../../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ formatGrade: () => 'V5' }) }));
-vi.mock('../../../attempts/use-find-videos', () => ({ useFindVideos: () => ({ count: 0 }) }));
-vi.mock('../../../../../modules/video-intake/src/library', () => ({ videoLibrary: null }));
-vi.mock('../../../../lib/analytics', () => ({
-  track: (name: string, properties: unknown) => phone.tracked.push([name, properties]),
-}));
 vi.mock('../../../../lib/error-reporting', () => ({ reportError: () => {} }));
 vi.mock('../../../../lib/haptics', () => ({ hapticLight: () => {}, hapticSelection: () => {} }));
-vi.mock('../../../../lib/settings-analytics', () => ({ withSettingTracking: (model: MoreFormModel) => model }));
+vi.mock('../../../../lib/settings-analytics', () => ({
+  trackSettingChanged: (...changed: unknown[]) => phone.tracked.push(changed),
+}));
 vi.mock('../../../../lib/video-compare/comparison-store', () => ({
-  KEPT_WITH_VIDEOS: 5,
-  comparedVideosSize: (comparisons: Comparison[]) => comparisons.length * 80_000_000,
-  deleteComparison: async ({ id }: Comparison) => {
-    if (phone.broken) {
-      throw new Error('locked');
-    }
-    phone.deleted.push(id);
-  },
-  dropOldVideos: async () => {
-    phone.cleanups += 1;
-  },
+  comparedVideosSize: (comparisons: unknown[]) => comparisons.length * 80_000_000,
 }));
 vi.mock('../../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
-vi.mock('../../../../providers/dialog-provider', () => ({ useConfirm: () => async () => phone.sure }));
-vi.mock('../../../../providers/toast-provider', () => ({
-  useToast: () => ({ showToast: (message: string) => phone.toasts.push(message) }),
-}));
+vi.mock('../../../../providers/dialog-provider', () => ({ useConfirm: () => async () => true }));
+vi.mock('../../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: () => {} }) }));
 vi.mock('../../../../settings', () => ({
-  useSetting: () => [
-    phone.shown,
-    (shown: boolean) => {
-      phone.shown = shown;
-    },
-  ],
+  useSetting: () => [phone.shown, (shown: boolean) => void (phone.shown = shown)],
 }));
 vi.mock('../../../MoreForm', () => ({
   MoreForm: ({ model }: { model: MoreFormModel }) => {
     phone.model = model;
+    phone.drawn.push(model);
     return null;
   },
 }));
 vi.mock('../use-video-notices', () => ({
   useVideoNotices: (isEnabled: boolean) => (isEnabled ? phone.notices : null),
 }));
-vi.mock('../use-album', () => ({ useAlbum: () => null }));
+vi.mock('../use-album', () => ({ useAlbum: (archive: unknown) => (archive ? phone.album : null) }));
 vi.mock('../use-watching', () => ({ useWatching: () => ({ kind: 'loading' }) }));
 vi.mock('../use-speed-settings', () => ({ useSpeedSettings: () => ({ key: 'videoSpeeds', rows: [] }) }));
 vi.mock('../use-rail-settings', () => ({ useRailSettings: () => ({ key: 'railButtons', rows: [] }) }));
-vi.mock('../../../video-compare/use-compare-tries-on', () => ({ useCompareTriesOn: () => phone.on }));
-vi.mock('../../../video-compare/use-comparisons', () => ({ useComparisons: () => phone.saved }));
+vi.mock('../../../video-compare/use-compare-tries-on', () => ({ useCompareTriesOn: () => phone.compares }));
+vi.mock('../../../video-compare/use-comparisons', () => ({
+  useComparisons: (owner: string | undefined) => (owner ? phone.saved : null),
+}));
 vi.mock('../../../video-post/use-climb-video-access', () => ({
   useClimbVideoAccess: () => ({ canPost: phone.posts, canWatch: phone.watches, isAsking: phone.asking }),
 }));
 
+import { notifyArchive } from '../../../../lib/attempts/changes';
 import { comparison } from '../../../../lib/video-compare/__tests__/comparison-fixture';
-import { formatStorageSize } from '../../../../lib/format-storage-size';
+import { setPersonalFailure } from '../personal-status';
+import { VideoButtonsScreen } from '../VideoButtonsScreen';
 import { VideosSettingsScreen } from '../VideosSettingsScreen';
+import { fakeLibrary, stored } from './fake-library';
 
 /** A row, by its key, of the kind the test expects. */
-function row<Kind extends 'nav' | 'button' | 'toggle' | 'value' | 'info'>(kind: Kind, key: string) {
-  const found = phone.model?.sections.flatMap(({ rows }) => rows).find((each) => each.key === key);
+function row<Kind extends 'nav' | 'button' | 'toggle' | 'value'>(kind: Kind, key: string, model = phone.model) {
+  const found = model?.sections.flatMap(({ rows }) => rows).find((each) => each.key === key);
   if (found?.kind !== kind) {
     throw new Error(`no ${kind} row ${key}`);
   }
   return found as Extract<typeof found, { kind: Kind }>;
 }
-const sections = () => phone.model?.sections.map(({ key }) => key);
+const keys = () => phone.model?.sections.map(({ key, rows }) => [key, ...rows.map((each) => each.key)].join(' '));
+const settle = () => act(async () => {});
 
 beforeEach(() => {
   Object.assign(phone, {
-    on: true,
+    compares: true,
     model: null,
-    saved: [
-      { comparison: comparison(), playable: true },
-      { comparison: comparison({ id: 'old', other: { kind: 'try' }, moves: [] }), playable: false },
-    ],
+    drawn: [],
+    masks: 0,
+    archive: null,
+    saved: [{ comparison: comparison(), playable: true }],
     shown: true,
     posts: false,
     watches: false,
     asking: false,
     notices: null,
-    sure: true,
-    broken: false,
-    deleted: [],
-    cleanups: 0,
+    album: null,
     pushed: [],
-    toasts: [],
+    opened: [],
     tracked: [],
   });
 });
 afterEach(cleanup);
 
 describe('Settings › Videos', () => {
-  it('sends a link back to Settings when this climber can do nothing with videos, once that is known', () => {
-    phone.on = undefined;
-    const { container, rerender } = render(<VideosSettingsScreen />);
-    expect([container.textContent, phone.model]).toEqual(['', null]);
-    Object.assign(phone, { on: false, asking: true });
-    rerender(<VideosSettingsScreen />);
-    expect([container.textContent, phone.model]).toEqual(['', null]);
-    phone.asking = false;
-    rerender(<VideosSettingsScreen />);
-    expect([container.textContent, phone.model]).toEqual(['to /settings', null]);
-  });
+  it.each([VideosSettingsScreen, VideoButtonsScreen])(
+    'sends a link back when this climber can do nothing with videos, once that is known',
+    (Screen) => {
+      const back = Screen === VideosSettingsScreen ? 'to /settings' : 'to /settings/videos';
+      phone.compares = undefined;
+      const { container, rerender } = render(<Screen />);
+      expect([container.textContent, phone.model]).toEqual(['', null]);
+      Object.assign(phone, { compares: false, asking: true });
+      rerender(<Screen />);
+      expect([container.textContent, phone.model]).toEqual(['', null]);
+      phone.asking = false;
+      rerender(<Screen />);
+      expect([container.textContent, phone.model]).toEqual([back, null]);
+    },
+  );
 
-  it('lists every pair on this phone, and what room they take', () => {
-    render(<VideosSettingsScreen />);
-    expect(sections()).toEqual(['offer', 'pairs', 'room']);
-    expect(row('nav', 'one')).toMatchObject({
-      label: 'Proud Mary',
-      subtitle: 'V5 · video:compare.angle 40 · @samclimbs · video:lineUp.onMoves 1',
+  it('is short: their videos, the storage and one row for the buttons', async () => {
+    const { asArchive } = fakeLibrary([stored(), stored({ climbUuid: 'two', localBytes: 1_000_000_000 })], {
+      count: 3,
+      bytes: 40_000_000,
     });
-    expect(row('nav', 'old').subtitle).toBe('V5 · video:compare.angle 40 · video:settings.gone');
-    expect(row('value', 'size').value).toBe(formatStorageSize(160_000_000));
-  });
-
-  it('lists a long history a page at a time, and still counts and deletes all of it', async () => {
-    phone.saved = Array.from({ length: 45 }, (_, at) => ({
-      comparison: comparison({ id: `pair-${at}` }),
-      playable: at < 5,
-    }));
+    Object.assign(phone, { archive: asArchive, watches: true, posts: true });
     render(<VideosSettingsScreen />);
-    const keys = () => phone.model?.sections.find(({ key }) => key === 'pairs')?.rows.map(({ key }) => key);
-    const upTo = (count: number) => Array.from({ length: count }, (_, at) => `pair-${at}`);
-    expect(keys()).toEqual([...upTo(20), 'showMore']);
-    expect(row('value', 'size').value).toBe(formatStorageSize(45 * 80_000_000));
-    act(() => row('button', 'showMore').onPress());
-    expect(keys()).toEqual([...upTo(40), 'showMore']);
-    act(() => row('button', 'showMore').onPress());
-    expect(keys()).toEqual(upTo(45));
-    await act(async () => row('button', 'deleteAll').onPress());
-    expect(phone.deleted).toHaveLength(45);
+    await settle();
+    expect(keys()).toEqual([
+      'videos library storage',
+      'buttons rail logbookCompareOfferShown',
+      'watching watchHistoryLoading',
+    ]);
+    expect(row('nav', 'library')).toMatchObject({ label: 'Your videos', value: '4', subtitle: '3 videos to sort' });
+    // Two climbs, what waits to be sorted and the copies of a comparison.
+    expect(row('nav', 'storage')).toMatchObject({ label: 'Storage', value: '1.2 GB' });
+    row('nav', 'library').onPress();
+    row('nav', 'storage').onPress();
+    row('nav', 'rail').onPress();
+    expect(phone.opened).toEqual(['me']);
+    expect(phone.pushed).toEqual(['/settings/video-storage', '/settings/video-buttons']);
+    expect(phone.tracked).toEqual([]);
   });
 
-  it('names everything its switch hides in the Logbook', () => {
+  it('says on the Storage row what is wrong with personal storage, and nothing else about it', async () => {
+    const library = fakeLibrary();
+    phone.archive = library.asArchive;
+    render(<VideosSettingsScreen />);
+    await settle();
+    const says = (status: string) => {
+      library.archive.sync = { status, enabled: status !== 'off' };
+      act(notifyArchive);
+      return row('nav', 'storage').subtitle;
+    };
+    for (const status of ['off', 'active', 'current', 'pending']) {
+      expect(says(status)).toBeUndefined();
+    }
+    expect(says('permission')).toBe('Access lost. Reconnect the same storage to restore your videos.');
+    expect(says('space')).toBe('Free up space on your device or with your provider, then retry.');
+    expect(says('unavailable')).toBe('Storage unavailable. Check your account and connection.');
+    expect(says('failed')).toBe('Sync couldn’t finish. Retry or reconnect your storage.');
+    expect(says('current')).toBeUndefined();
+    act(() => setPersonalFailure(library.asArchive, true));
+    expect(row('nav', 'storage').subtitle).toBe('Sync couldn’t finish. Retry or reconnect your storage.');
+  });
+
+  it('has the album right under the videos, for whoever has a library', async () => {
+    const onValueChange = vi.fn();
+    phone.album = {
+      key: 'album',
+      rows: [{ kind: 'toggle', key: 'album', label: 'Album', value: true, onValueChange }],
+    };
+    Object.assign(phone, { archive: fakeLibrary().asArchive, watches: true });
+    render(<VideosSettingsScreen />);
+    await settle();
+    expect(phone.model?.sections.map(({ key }) => key)).toEqual(['videos', 'album', 'buttons', 'watching']);
+    row('toggle', 'album').onValueChange(false);
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith(false);
+    // What they keep in Photos is not reported.
+    expect(phone.tracked).toEqual([]);
+    cleanup();
+    phone.archive = null;
+    render(<VideosSettingsScreen />);
+    expect(phone.model?.sections.map(({ key }) => key)).toEqual(['videos', 'buttons', 'watching']);
+  });
+
+  it('has every row from its first frame, and fills in all numbers together', async () => {
+    const { asArchive, now } = fakeLibrary();
+    Object.assign(phone, { archive: asArchive, watches: true });
+    render(<VideosSettingsScreen />);
+    const [first] = phone.drawn;
+    expect([row('nav', 'library', first).value, row('nav', 'storage', first).value]).toEqual([undefined, undefined]);
+    const before = keys();
+    await settle();
+    expect(keys()).toEqual(before);
+    expect([row('nav', 'library').value, row('nav', 'storage').value]).toEqual(['2', '160 MB']);
+    const seen = new Set(phone.drawn.map((model) => row('nav', 'storage', model).value));
+    expect([...seen]).toEqual([undefined, '160 MB']);
+    // The form is never drawn anew inside another wrapper.
+    expect(phone.masks).toBe(1);
+    // The next visit starts with the last answer.
+    cleanup();
+    phone.drawn = [];
+    now.isLocked = true;
+    render(<VideosSettingsScreen />);
+    expect(row('nav', 'library', phone.drawn[0]).value).toBe('2');
+    await settle();
+    expect(row('nav', 'storage').value).toBe('160 MB');
+  });
+
+  it('has no storage for somebody who can only watch, and no library without one', () => {
+    Object.assign(phone, { compares: false, watches: true });
+    render(<VideosSettingsScreen />);
+    expect(keys()).toEqual(['buttons rail', 'watching watchHistoryLoading']);
+    cleanup();
+    Object.assign(phone, { compares: true, watches: false });
+    render(<VideosSettingsScreen />);
+    expect(keys()).toEqual(['videos storage', 'buttons logbookCompareOfferShown']);
+  });
+
+  it('names everything its switch hides in the Logbook, and reports only that change', () => {
     const { rerender } = render(<VideosSettingsScreen />);
-    expect(row('toggle', 'logbookCompareOfferShown').label).toBe('video:settings.offer');
+    expect(row('toggle', 'logbookCompareOfferShown').label).toBe('Compare tries in the Logbook');
     phone.posts = true;
     rerender(<VideosSettingsScreen />);
-    expect(row('toggle', 'logbookCompareOfferShown').label).toBe('video:settings.offerVideos');
+    expect(row('toggle', 'logbookCompareOfferShown')).toMatchObject({
+      label: 'Compare tries and Add video in the Logbook',
+      value: true,
+    });
+    act(() => row('toggle', 'logbookCompareOfferShown').onValueChange(false));
+    expect([phone.shown, phone.tracked]).toEqual([false, [['videos', 'logbookCompareOfferShown', false]]]);
   });
 
   it('has only the switch for Add video for someone who can not compare', () => {
-    Object.assign(phone, { on: false, posts: true });
+    Object.assign(phone, { compares: false, posts: true });
     render(<VideosSettingsScreen />);
     expect(phone.model?.sections).toMatchObject([
-      { key: 'offer', footer: 'video:settings.offerAddVideoFooter', rows: [{ label: 'video:settings.offerAddVideo' }] },
+      { footer: 'Shows for a week after you log a climb.', rows: [{ label: 'Add video in the Logbook' }] },
     ]);
-    act(() => row('toggle', 'logbookCompareOfferShown').onValueChange(false));
-    expect(phone.shown).toBe(false);
   });
 
-  it('has what they watched first, and the buttons beside a video, also for someone who can only watch', () => {
-    phone.watches = true;
-    render(<VideosSettingsScreen />);
-    expect(sections()).toEqual(['watching', 'railButtons', 'videoSpeeds', 'offer', 'pairs', 'room']);
-    cleanup();
-    phone.on = false;
-    render(<VideosSettingsScreen />);
-    expect(sections()).toEqual(['watching', 'railButtons', 'videoSpeeds']);
-  });
-
-  it('has the switches for notices after that, once the server has said how they are', () => {
+  it('puts the switches for notices last, because the server has to answer first', () => {
     phone.watches = true;
     const { rerender } = render(<VideosSettingsScreen />);
-    expect(sections()).not.toContain('videoNotices');
-    const saved = { likes: true, comments: true, commentPushes: true };
+    const before = keys();
     const nothing = () => {};
     phone.notices = {
-      saved,
+      saved: { likes: true, comments: true, commentPushes: true },
       picked: {},
       isOffline: false,
       phone: 'on',
@@ -213,71 +278,19 @@ describe('Settings › Videos', () => {
       onOpenSettings: nothing,
     };
     rerender(<VideosSettingsScreen />);
-    expect(sections()).toEqual(['watching', 'videoNotices', 'railButtons', 'videoSpeeds', 'offer', 'pairs', 'room']);
-    cleanup();
-    // Somebody who can only compare hears nothing about videos.
-    phone.watches = false;
-    render(<VideosSettingsScreen />);
-    expect(sections()).not.toContain('videoNotices');
+    expect(keys()?.slice(0, -1)).toEqual(before);
+    expect(phone.model?.sections.at(-1)?.key).toBe('videoNotices');
   });
+});
 
-  it('does not pass a reel off as your own try when nobody knows who posted it', () => {
-    phone.saved = [
-      { comparison: comparison({ other: { kind: 'climber', name: null, reel: 'https://x' } }), playable: true },
-    ];
-    render(<VideosSettingsScreen />);
-    expect(row('nav', 'one').subtitle).toContain(' · video:compare.otherClimber · ');
-  });
+it('sends whoever can not watch from the page about the buttons to the first one', () => {
+  Object.assign(phone, { archive: fakeLibrary().asArchive, posts: true, watches: false });
+  const { container } = render(<VideoButtonsScreen />);
+  expect([container.textContent, phone.model]).toEqual(['to /settings/videos', null]);
+});
 
-  it('opens a pair, and counts that only when its videos are there', () => {
-    render(<VideosSettingsScreen />);
-    row('nav', 'one').onPress();
-    row('nav', 'old').onPress();
-    expect(phone.pushed).toEqual([
-      { pathname: '/compare', params: { id: 'one' } },
-      { pathname: '/compare', params: { id: 'old' } },
-    ]);
-    expect(phone.tracked).toEqual([
-      ['Compare Opened', { surface: 'settings', source: 'saved', against: 'climber', mode: 'split', moves: 1 }],
-    ]);
-  });
-
-  it('turns the Logbook row off', () => {
-    render(<VideosSettingsScreen />);
-    const toggle = row('toggle', 'logbookCompareOfferShown');
-    expect(toggle.value).toBe(true);
-    act(() => toggle.onValueChange(false));
-    expect(phone.shown).toBe(false);
-  });
-
-  it('says so when there is nothing yet, and nothing at all while it is still reading', () => {
-    phone.saved = null;
-    render(<VideosSettingsScreen />);
-    expect(sections()).toEqual(['offer']);
-    cleanup();
-    phone.saved = [];
-    render(<VideosSettingsScreen />);
-    expect(sections()).toEqual(['offer', 'pairs']);
-    expect(row('info', 'none').label).toBe('video:settings.none');
-  });
-
-  it('deletes everything, once the climber is sure', async () => {
-    phone.sure = false;
-    render(<VideosSettingsScreen />);
-    await act(async () => row('button', 'deleteAll').onPress());
-    expect(phone.deleted).toEqual([]);
-    phone.sure = true;
-    await act(async () => row('button', 'deleteAll').onPress());
-    expect(phone.deleted).toEqual(['one', 'old']);
-    expect(phone.cleanups).toBe(1);
-    expect(row('button', 'deleteAll').loading).toBe(false);
-  });
-
-  it('says so when it could not', async () => {
-    phone.broken = true;
-    render(<VideosSettingsScreen />);
-    await act(async () => row('button', 'deleteAll').onPress());
-    expect(phone.toasts).toEqual(['video:compare.deleteFailed']);
-    expect(row('button', 'deleteAll').loading).toBe(false);
-  });
+it('has the buttons beside a video and their speeds on a page of their own', () => {
+  phone.watches = true;
+  render(<VideoButtonsScreen />);
+  expect(phone.model?.sections.map(({ key }) => key)).toEqual(['railButtons', 'videoSpeeds']);
 });

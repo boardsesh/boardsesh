@@ -11,9 +11,11 @@ type NativeProps = Record<string, unknown> & { children?: ReactNode; modifiers?:
 
 const nativeCalls = vi.hoisted(() => ({ toggle: [] as NativeProps[], picker: [] as NativeProps[] }));
 
+const phone = vi.hoisted(() => ({ fontScale: 1 }));
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   PlatformColor: (name: string) => name,
+  useWindowDimensions: () => ({ fontScale: phone.fontScale }),
   Platform: { OS: 'ios', select: (options: { ios?: unknown }) => options.ios },
   StyleSheet: { create: (styles: unknown) => styles },
 }));
@@ -108,6 +110,23 @@ afterEach(() => {
 });
 
 describe('renderSettingsRow (iOS)', () => {
+  it.each([
+    { fontScale: 1.353, reads: 'Your videos3 to sort276' },
+    { fontScale: 1.786, reads: 'Your videos2763 to sort' },
+  ])('puts a value under its label once the text is large ($fontScale)', ({ fontScale, reads }) => {
+    phone.fontScale = fontScale;
+    const words = { key: 'videos', label: 'Your videos', value: '276', subtitle: '3 to sort' };
+    for (const row of [
+      { ...words, kind: 'nav' as const, onPress: vi.fn() },
+      { ...words, kind: 'value' as const },
+    ]) {
+      const view = render(createElement('div', null, renderSettingsRow(row, TINTS)));
+      expect(view.container.textContent).toBe(reads);
+      view.unmount();
+    }
+    phone.fontScale = 1;
+  });
+
   it('names a switch on its own, its description riding as the hint', () => {
     const view = render(createElement('div', null, renderSettingsRow(inSession(false), TINTS)));
     expect(view.getByRole('switch').getAttribute('aria-label')).toBe('Keep lighting in a session too');

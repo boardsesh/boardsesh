@@ -136,7 +136,7 @@
     "failed": "Esos vídeos no se han abierto",
     "failedBody": "Revisa la conexión y el espacio libre de este teléfono.",
     "readyTitle": "Tus vídeos de {{climb}} están listos",
-    "readyBody": "También puedes abrirlos más tarde en Ajustes › Vídeos.",
+    "readyBody": "También puedes abrirlos más tarde en el Registro de este bloque.",
     "notNow": "Ahora no"
   },
   "reel": {
@@ -480,9 +480,6 @@
     "saved": "Tus comparaciones",
     "savedFooter": "Las {{kept}} más recientes conservan sus vídeos. Las anteriores conservan los movimientos que alineaste. Todo se queda en este teléfono.",
     "showMore": "Ver más",
-    "gone": "Vídeos borrados de este teléfono",
-    "none": "Aún no has comparado nada",
-    "noneBody": "Registra un bloque y toca Comparar intentos en su Registro. O toca ⋯ en un reel de sus Videos Beta.",
     "size": "Espacio usado",
     "deleteAll": "Eliminar todas las comparaciones",
     "deleteAllTitle": "¿Eliminar todas las comparaciones?",
@@ -751,7 +748,7 @@
     "noneNext": "No hay vídeos en la siguiente parte de tu logbook",
     "keepLooking": "Seguir buscando",
     "notHere": "Este vídeo no está en este teléfono.",
-    "away": "Este vídeo está en tu almacenamiento personal. Vuelve a conectarlo en Ajustes › Vídeos para verlo."
+    "away": "Este vídeo está en tu almacenamiento personal. Vuelve a conectarlo en Ajustes › Vídeos › Almacenamiento para verlo."
   },
   "archiveCompare": {
     "beta": "Comparar con otra beta",
@@ -761,7 +758,13 @@
   },
   "storage": {
     "provider": "Almacenamiento personal",
-    "local": "Los vídeos privados se excluyen de las copias de seguridad del dispositivo. Expórtalos antes de desinstalar la app.",
+    "byClimb": "Por bloque",
+    "inICloud": "En iCloud Drive",
+    "inFolder": "En tu carpeta",
+    "sizeICloud": "{{size}} en iCloud Drive",
+    "sizeFolder": "{{size}} en tu carpeta",
+    "nothing": "Nada ocupa espacio todavía",
+    "nothingBody": "Los vídeos que se quedan en tus fotos no ocupan espacio extra.",
     "localLinked": "Los vídeos enlazados se quedan en tus fotos. Los demás se excluyen de las copias de seguridad del dispositivo. Expórtalos antes de desinstalar la app.",
     "remove": "Quitar",
     "removeTitle_one": "¿Quitar este vídeo?",
@@ -806,7 +809,7 @@
     "verify": "Primero comprueba que el archivo se abre en otro dispositivo.",
     "remove": "Eliminar copia del proveedor",
     "removeBody": "¿Eliminar el vídeo y sus enlaces al logbook de tu proveedor? Este dispositivo conserva una copia verificada y deja de sincronizar el vídeo. Otros dispositivos podrían perder el acceso. Las publicaciones se mantienen.",
-    "clipFailed": "Revisa la sincronización en Ajustes → Vídeos e inténtalo de nuevo."
+    "clipFailed": "Revisa la sincronización en Ajustes → Vídeos → Almacenamiento e inténtalo de nuevo."
   },
   "sendBatch": {
     "choose": "Elige los encadenes que vas a publicar",

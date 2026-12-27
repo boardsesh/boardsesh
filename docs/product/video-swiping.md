@@ -383,7 +383,7 @@ videos under the drawer along.
 ## The buttons beside the video
 
 Like, Comments, Compare, [Climb later](climb-later.md#on-a-video) and the climb's picture, from the top.
-**Settings › Videos** has a switch and ↑/↓ for each, and **Restore defaults**. ✕ and ⋯ are not among them. A change
+**Settings › Videos › Buttons beside a video** has a switch and ↑/↓ for each, and **Restore defaults**. ✕ and ⋯ are not among them. A change
 shows at once, also in a player that is open.
 
 - **Hidden is not gone.** Like, Comments, Compare and Climb later go to the top of ⋯, in the climber's order and with a
@@ -473,7 +473,7 @@ for how long, is in [hosted-beta.md](../operations/hosted-beta.md#what-a-climber
 **Settings › Videos** has **Remember what I watched** and **Clear what I watched**, for whoever can watch. Off clears
 too, and the question before it says so. The line under them says what is kept for this account now: which videos and
 when, or also how. When it is not how, it says that and leaves it there.
-Under that are the [switches for notices](video-comments.md#what-a-climber-can-switch-off).
+Under that, last on the page, are the [switches for notices](video-comments.md#what-a-climber-can-switch-off).
 
 ## Without seeing it, or without motion
 
@@ -527,7 +527,7 @@ In `packages/mobile/src/components/video-player/`:
 
 `lib/`, `components/settings/` and `components/section-layout/` are in `packages/mobile/src/`.
 
-Stories: `video-pager--*`, `videos-settings--*`, `rail-settings--*`, and `video-screen--liked`, `--not-liked-with-count`,
+Stories: `video-pager--*`, `videos-settings--*`, `video-storage--*`, `rail-settings--*`, and `video-screen--liked`, `--not-liked-with-count`,
 `--big-count`, `--like-burst`, `--rail-reordered`, `--rail-one-hidden` and `--rail-all-hidden`. For the controls `video-screen--playing`, `--paused`,
 `--slow`, `--fast`, `--dragging`, `--holding`, `--all-speeds`, `--first-pause`, `--playing-on-white` and
 `--paused-on-white`. For private attempts `video-screen--attempt`, `--attempt-send`, `--attempt-in-cloud` and

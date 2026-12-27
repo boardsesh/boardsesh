@@ -317,7 +317,7 @@ export class Catalog {
         (SELECT name FROM climb_names WHERE board=clips.board AND climb=clips.climb),
         json_extract(payload,'$.climbName')) AS climbName, COUNT(*) AS count,
       SUM(CASE WHEN state='ready' AND bytes>${linkedBytes} THEN bytes ELSE 0 END) AS localBytes,
-      SUM(CASE WHEN synced IS NOT NULL THEN bytes ELSE 0 END) AS cloudBytes,
+      SUM(CASE WHEN synced IS NOT NULL AND bytes>${linkedBytes} THEN bytes ELSE 0 END) AS cloudBytes,
       SUM(sent) AS sends,
       SUM(CASE WHEN state='ready' AND synced=revision THEN bytes ELSE 0 END) AS reclaimable
       FROM clips WHERE ${visible} GROUP BY board,climb ORDER BY localBytes DESC,board,climb`,
