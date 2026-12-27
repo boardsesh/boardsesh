@@ -23,8 +23,4 @@ describe('spokenControl', () => {
       kept: { minutes: 0, seconds: 20, tenths: 0 },
     });
   });
-
-  it('says the cover the climber would get before picking one', () => {
-    expect(spokenControl(edit, 30_000, 'cover').range).toEqual({ min: 0, max: 20_000, now: 10_000 });
-  });
 });

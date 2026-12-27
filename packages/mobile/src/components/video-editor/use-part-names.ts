@@ -11,7 +11,6 @@ export function usePartNames(): Record<EditPart, string> {
       stickers: t('editor.stickers'),
       text: t('editor.text'),
       layout: t('crop.title'),
-      cover: t('post.cover'),
       sound: t('post.sound'),
     }),
     [t],

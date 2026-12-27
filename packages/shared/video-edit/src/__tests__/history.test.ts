@@ -5,7 +5,6 @@ import {
   changeSticker,
   defaultEdit,
   isSameEdit,
-  moveCover,
   moveTrim,
   newSticker,
   NO_HISTORY,
@@ -17,20 +16,20 @@ import {
 const CLIP_MS = 19_000;
 const start = defaultEdit(CLIP_MS);
 const trimmed = moveTrim(start, CLIP_MS, 'start', 2_000);
-const covered = moveCover(trimmed, 5_000);
-const stickered = addSticker(covered, newSticker('1', { kind: 'flash' }));
+const silent = { ...trimmed, muted: !trimmed.muted };
+const stickered = addSticker(silent, newSticker('1', { kind: 'flash' }));
 
 describe('undo', () => {
-  it('goes back through a trim, a cover and a sticker', () => {
+  it('goes back through a trim, the sound and a sticker', () => {
     let history = remember(NO_HISTORY, start, 'trim', 0);
-    history = remember(history, trimmed, 'cover', 10);
-    history = remember(history, covered, 'sticker', 20);
+    history = remember(history, trimmed, 'sound off', 10);
+    history = remember(history, silent, 'sticker', 20);
     const seen: VideoEdit[] = [];
     for (let step = undo(history); step; step = undo(history)) {
       ({ history } = step);
       seen.push(step.edit);
     }
-    expect(seen).toEqual([covered, trimmed, start]);
+    expect(seen).toEqual([silent, trimmed, start]);
   });
 
   it('takes fast taps on one button back in one go, and slow ones or another button on their own', () => {
@@ -38,8 +37,8 @@ describe('undo', () => {
     history = remember(history, trimmed, 'start', 500);
     expect(history.past).toEqual([start]);
     history = remember(history, trimmed, 'end', 600);
-    history = remember(history, covered, 'end', 1_600);
-    expect(history.past).toEqual([start, trimmed, covered]);
+    history = remember(history, silent, 'end', 1_600);
+    expect(history.past).toEqual([start, trimmed, silent]);
   });
 
   it('starts a new step after an undo', () => {
@@ -61,12 +60,11 @@ describe('what changed', () => {
   const text = addSticker(start, newSticker('2', { kind: 'text', text: 'Heel!', look: 'white' }));
   it.each([
     ['trim', start, trimmed],
-    ['cover', trimmed, covered],
-    ['stickers', covered, stickered],
+    ['sound', trimmed, silent],
+    ['stickers', silent, stickered],
     ['stickers', stickered, changeSticker(stickered, '1', { show: 'whole' })],
     ['text', start, text],
     ['text', text, changeSticker(text, '2', { look: 'black' })],
-    ['sound', start, { ...start, muted: false }],
     ['layout', start, { ...start, layout: { fit: 'fit', focusX: 0.5, focusY: 0.5 } }],
     [null, start, { ...start }],
   ] as const)('is the %s', (part, from, to) => {

@@ -1,5 +1,5 @@
 export * from './types';
-export { controlTime, coverTime, defaultEdit, editOfCut, moveCover, moveTrim, nudge, reach, trimLength } from './edit';
+export { coverTime, defaultEdit, editOfCut, handleTime, moveTrim, nudge, reach, trimLength } from './edit';
 export {
   ALL_OF_IT,
   cleanEdit,

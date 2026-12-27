@@ -222,7 +222,7 @@ describe('the stories of the player', () => {
     const attempt = read('video-screen--attempt');
     expect(attempt).toContain('Not posted');
     expect(
-      ['Like', 'Comments', 'Compare', 'Follow', 'Share', 'Post '].filter((each) => attempt.includes(each)),
+      ['Like', 'Comments', 'Compare', 'Follow', 'Share link', 'Post '].filter((each) => attempt.includes(each)),
     ).toEqual([]);
     cleanup();
     expect(read('video-screen--attempt-gone')).not.toContain('Edit');

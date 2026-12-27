@@ -9,10 +9,9 @@ import {
 } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
-import { controlTime, type EditControl } from '@boardsesh/video-edit';
+import { handleTime, type TrimHandle } from '@boardsesh/video-edit';
 import { storyColors } from '../story-player/story-palette';
 import { STRIP_HEIGHT } from '../video-compare/StripStills';
-import type { StripTool } from './strip-grab';
 import { useSpokenTime } from './use-spoken-time';
 import { useStripDrag } from './use-strip-drag';
 import type { VideoEditor } from './use-video-edit';
@@ -21,7 +20,6 @@ import type { VideoEditor } from './use-video-edit';
 const HANDLE = 16;
 /** What a screen reader focuses, around the handle that is drawn. */
 const FOCUS = 44;
-const COVER = 36;
 const PLAYHEAD = 3;
 const EDGE = 3;
 const STEP_MS = 500;
@@ -29,39 +27,30 @@ const ACTIONS = [{ name: 'increment' }, { name: 'decrement' }];
 
 type EditStripProps = {
   clipMs: number;
-  tool: StripTool;
   editor: VideoEditor;
   playhead: SharedValue<number>;
   onLook: (atMs: number, isDone: boolean) => void;
   /** The names of what can be dragged, for a screen reader. */
-  names: Record<EditControl, string>;
+  names: Record<TrimHandle, string>;
   /** The whole video as a row of stills this wide. */
   stills: (width: number) => ReactNode;
 };
 
-/** The picked video from end to end, with what is kept of it, or the frame that is its cover. */
-export const EditStrip = memo(function EditStrip({
-  clipMs,
-  tool,
-  editor,
-  playhead,
-  onLook,
-  names,
-  stills,
-}: EditStripProps) {
+/** The picked video from end to end, with what is kept of it. */
+export const EditStrip = memo(function EditStrip({ clipMs, editor, playhead, onLook, names, stills }: EditStripProps) {
   const [width, setWidth] = useState(0);
   const measure = useCallback(({ nativeEvent }: LayoutChangeEvent) => setWidth(nativeEvent.layout.width), []);
-  const gesture = useStripDrag({ width, gutter: HANDLE, clipMs, tool, editor, onLook });
-  const { start, end, cover } = editor.places;
+  const gesture = useStripDrag({ width, gutter: HANDLE, clipMs, editor, onLook });
+  const { start, end } = editor.places;
   const perMs = width / clipMs;
   const before = useAnimatedStyle(() => ({ width: start.value * perMs }));
   const after = useAnimatedStyle(() => ({ left: end.value * perMs, width: (clipMs - end.value) * perMs }));
   const kept = useAnimatedStyle(() => ({ left: start.value * perMs, width: (end.value - start.value) * perMs }));
   const line = useAnimatedStyle(() => ({ transform: [{ translateX: playhead.value * perMs }] }));
 
-  const control = (which: EditControl, at: SharedValue<number>, drawn: ReactNode) => (
+  const control = (which: TrimHandle, at: SharedValue<number>) => (
     <Control name={names[which]} control={which} at={at} perMs={perMs} editor={editor}>
-      {drawn}
+      <Handle side={which} />
     </Control>
   );
   return (
@@ -71,23 +60,17 @@ export const EditStrip = memo(function EditStrip({
           {stills(width)}
           <Animated.View style={[styles.left, before]} />
           <Animated.View style={[styles.left, after]} />
-          {tool === 'trim' ? (
-            <>
-              <Animated.View style={[styles.kept, kept]} />
-              <Animated.View style={[styles.playhead, line]} />
-              {control('start', start, <Handle side="start" />)}
-              {control('end', end, <Handle side="end" />)}
-            </>
-          ) : (
-            control('cover', cover, <View style={styles.cover} />)
-          )}
+          <Animated.View style={[styles.kept, kept]} />
+          <Animated.View style={[styles.playhead, line]} />
+          {control('start', start)}
+          {control('end', end)}
         </View>
       </View>
     </GestureDetector>
   );
 });
 
-function Handle({ side }: { side: 'start' | 'end' }) {
+function Handle({ side }: { side: TrimHandle }) {
   return (
     <View style={[styles.handle, side === 'start' ? styles.startHandle : styles.endHandle]}>
       <View style={styles.grip} />
@@ -97,7 +80,7 @@ function Handle({ side }: { side: 'start' | 'end' }) {
 
 type ControlProps = {
   name: string;
-  control: EditControl;
+  control: TrimHandle;
   at: SharedValue<number>;
   perMs: number;
   editor: VideoEditor;
@@ -113,12 +96,12 @@ function Control({ name, control, at, perMs, editor, children }: ControlProps) {
     ({ nativeEvent }: AccessibilityActionEvent) => {
       nudge(control, nativeEvent.actionName === 'increment' ? STEP_MS : -STEP_MS);
       if (Platform.OS === 'ios') {
-        AccessibilityInfo.announceForAccessibility(spoken(controlTime(read(), control)));
+        AccessibilityInfo.announceForAccessibility(spoken(handleTime(read(), control)));
       }
     },
     [nudge, read, control, spoken],
   );
-  const now = spoken(controlTime(edit, control));
+  const now = spoken(handleTime(edit, control));
   // VoiceOver reads a value before a step has changed it, so on iOS the name carries it instead.
   const isIos = Platform.OS === 'ios';
   return (
@@ -181,13 +164,4 @@ const styles = StyleSheet.create({
   startHandle: { right: FOCUS / 2, borderTopLeftRadius: 6, borderBottomLeftRadius: 6 },
   endHandle: { left: FOCUS / 2, borderTopRightRadius: 6, borderBottomRightRadius: 6 },
   grip: { width: 3, height: 20, borderRadius: 1.5, backgroundColor: storyColors.ground },
-  cover: {
-    position: 'absolute',
-    top: -4,
-    bottom: -4,
-    width: COVER,
-    borderRadius: 6,
-    borderWidth: EDGE,
-    borderColor: storyColors.progress,
-  },
 });

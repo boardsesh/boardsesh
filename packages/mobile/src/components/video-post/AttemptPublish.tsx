@@ -30,15 +30,9 @@ function Review({ attempt, archive }: { attempt: Attempt; archive: Archive }) {
       {cloud ? (
         <FromCloud {...cloud} />
       ) : (
-        <Button
-          title={t('post.post')}
-          variant="tonal"
-          loading={busy}
-          onPress={review}
-          ignoreContainerSafeArea
-        />
+        <Button title={t('post.post')} variant="tonal" loading={busy} onPress={review} ignoreContainerSafeArea />
       )}
-      <InlineSheetError message={error ?? ''} visible={error !== null} scope="publish" />
+      <InlineSheetError message={error?.words ?? ''} visible={error !== null} scope="publish" />
       {sheet}
     </>
   );

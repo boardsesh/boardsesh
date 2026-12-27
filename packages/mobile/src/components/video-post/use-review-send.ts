@@ -18,6 +18,9 @@ import { linkedDraft, sendDraft } from './send-draft';
 import { useClimbVideoAccess } from './use-climb-video-access';
 import { useVideoRules } from './use-video-rules';
 
+/** Why a tap did nothing. A new one every time, because the same words again are news too. */
+export type Refusal = { words: string };
+
 type ReviewSend = {
   /** Null where it can't be posted: only a send can, and not by everyone. */
   review: (() => void) | null;
@@ -25,7 +28,7 @@ type ReviewSend = {
   /** Its way out of iCloud. */
   cloud: CloudProgress | null;
   /** Why the last try didn't open it. */
-  error: string | null;
+  error: Refusal | null;
   /** The rules, the first time. It has to be rendered by whoever calls this. */
   sheet: ReactNode;
   isAskingRules: boolean;
@@ -45,7 +48,7 @@ export function useReviewSend(archive: Archive, attempt: Attempt, openPosted: (v
   const { access } = usePhotoAccess();
   const queued = useVideoPosts(attempt);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Refusal | null>(null);
   const [cloud, setCloud] = useState<CloudProgress | null>(null);
   const active = useRef(false);
   const getting = useRef<{ release: () => void } | null>(null);
@@ -59,9 +62,9 @@ export function useReviewSend(archive: Archive, attempt: Attempt, openPosted: (v
   }, [canPost, canWatch]);
 
   const current = () => active.current && archive.current();
-  const shapeWords = (video: Attempt) => {
+  const shapeRefusal = (video: Attempt): Refusal | null => {
     const problem = shapeProblem(video);
-    return problem && (problem === 'sideways' ? t('post.sidewaysBody') : t('post.notPortraitBody'));
+    return problem && { words: problem === 'sideways' ? t('post.sidewaysBody') : t('post.notPortraitBody') };
   };
   const reviewLinked = async () => {
     const send = openLinkedSend(
@@ -74,7 +77,7 @@ export function useReviewSend(archive: Archive, attempt: Attempt, openPosted: (v
     try {
       const opened = await send.opened;
       // They can have cropped it in their photos since.
-      const problem = shapeWords(opened.attempt);
+      const problem = shapeRefusal(opened.attempt);
       if (problem || !current()) {
         send.release();
         setError(problem);
@@ -94,7 +97,7 @@ export function useReviewSend(archive: Archive, attempt: Attempt, openPosted: (v
     if (waiting.current || !current()) {
       return;
     }
-    const problem = shapeWords(attempt);
+    const problem = shapeRefusal(attempt);
     if (problem) {
       setError(problem);
       return;
@@ -135,7 +138,7 @@ export function useReviewSend(archive: Archive, attempt: Attempt, openPosted: (v
       }
       openPostVideo(sendDraft(archive, attempt, uri));
     } catch (failure) {
-      setError(linkedProblem(failure, t, access, attempt) ?? t('archivePublish.failed'));
+      setError({ words: linkedProblem(failure, t, access, attempt) ?? t('archivePublish.failed') });
     } finally {
       waiting.current = false;
       setBusy(false);

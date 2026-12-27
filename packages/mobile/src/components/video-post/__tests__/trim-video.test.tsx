@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { StripTool } from '../strip-grab';
 
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
 vi.mock('react-native-reanimated', async () => ({
@@ -87,10 +86,10 @@ describe('useVideoEdit', () => {
 
 describe('useStripDrag', () => {
   // 190 points for 19 seconds: ten points a second, after a gutter of 16.
-  function strip(tool: StripTool = 'trim') {
+  function strip() {
     const { result } = renderHook(() => {
       const editor = useVideoEdit(CLIP_MS, () => {});
-      useStripDrag({ width: 190, gutter: 16, clipMs: CLIP_MS, tool, editor, onLook: onShow });
+      useStripDrag({ width: 190, gutter: 16, clipMs: CLIP_MS, editor, onLook: onShow });
       return editor;
     });
     const drag = (from: number, ...to: number[]) =>
@@ -118,14 +117,6 @@ describe('useStripDrag', () => {
     expect(editor().trim).toEqual({ startMs: 0, endMs: CLIP_MS });
     act(() => fingers.tap.onEnd({ x: 66 }));
     expect(looks.at(-1)).toEqual([5_000, true]);
-  });
-
-  it('puts the cover where a finger taps or drags', () => {
-    const { editor, drag } = strip('cover');
-    act(() => fingers.tap.onEnd({ x: 66 }));
-    expect(editor().coverAtMs).toBe(5_000);
-    drag(120, 136);
-    expect(editor().coverAtMs).toBe(12_000);
   });
 
   it('keeps what a drag did when the phone takes the touch away before the first move', () => {

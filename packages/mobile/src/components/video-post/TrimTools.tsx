@@ -12,7 +12,7 @@ import { formatClock } from '../video-compare/format-clock';
 import type { EditPlayback } from './edit-playback';
 import { EditStrip } from './EditStrip';
 import { NudgePair } from './NudgePair';
-import { useControlNames } from './StripNudges';
+import { useControlNames } from './use-control-names';
 import type { VideoEditor } from './use-video-edit';
 
 type TrimToolsProps = {
@@ -20,35 +20,33 @@ type TrimToolsProps = {
   editor: VideoEditor;
   playback: EditPlayback;
   stills: (width: number) => ReactNode;
+  /** The most that can be kept. A private video may keep all of it. */
+  longestMs?: number;
   /** What else there is to change, beside the small steps. */
   children?: ReactNode;
 };
 
 /** Play, the strip with both ends, and one pair of small steps, for whichever end they had last. */
-export function TrimTools({ clipMs, editor, playback, stills, children }: TrimToolsProps) {
+export function TrimTools({ clipMs, editor, playback, stills, longestMs = LONGEST_MS, children }: TrimToolsProps) {
   const { t } = useTranslation('video');
   const names = useControlNames();
   const [touched, setTouched] = useState<TrimHandle>('end');
   const { edit, move, nudge } = editor;
-  const watched = useMemo<VideoEditor>(() => {
-    const touch = (control: Parameters<typeof move>[0]) => {
-      if (control !== 'cover') {
-        setTouched(control);
-      }
-    };
-    return {
+  const watched = useMemo<VideoEditor>(
+    () => ({
       ...editor,
       move: (control, toMs, isDone) => {
-        touch(control);
+        setTouched(control);
         move(control, toMs, isDone);
       },
       // How a screen reader moves one.
       nudge: (control, byMs) => {
-        touch(control);
+        setTouched(control);
         nudge(control, byMs);
       },
-    };
-  }, [editor, move, nudge]);
+    }),
+    [editor, move, nudge],
+  );
   const kept = formatClock(trimLength(edit) / 1000);
   return (
     <>
@@ -70,7 +68,6 @@ export function TrimTools({ clipMs, editor, playback, stills, children }: TrimTo
         </PressableSurface>
         <EditStrip
           clipMs={clipMs}
-          tool="trim"
           editor={watched}
           playhead={playback.playhead}
           onLook={playback.look}
@@ -87,7 +84,7 @@ export function TrimTools({ clipMs, editor, playback, stills, children }: TrimTo
         />
         <View style={styles.others}>{children}</View>
       </View>
-      {clipMs > LONGEST_MS ? (
+      {clipMs > longestMs ? (
         <Text variant="footnote" numeric color={storyColors.secondaryLabel}>
           {`${t('post.length', { kept, whole: formatClock(clipMs / 1000) })} · ${t('post.long')}`}
         </Text>

@@ -188,7 +188,14 @@ export function VideoPageScene({
     remove: { label: common('actions.delete'), run: noop },
   });
   const isStuck = attempt?.trouble !== undefined;
-  const attemptMenu = useAttemptMenu({ edit: isStuck ? null : noop, seeAttempts: noop, remove: noop });
+  const attemptMenu = useAttemptMenu({
+    edit: isStuck ? null : noop,
+    isSend: attempt?.isSend === true,
+    mark: noop,
+    shareToInstagram: noop,
+    seeAttempts: noop,
+    remove: noop,
+  });
   const trouble = useTroubleWords(attempt?.trouble ?? null);
   const where = useVideoPlace(video, video);
   const own = useOwnWords(video, {

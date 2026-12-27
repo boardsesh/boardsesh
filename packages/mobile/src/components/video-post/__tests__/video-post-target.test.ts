@@ -106,7 +106,7 @@ describe('audienceOf', () => {
 describe('grabAt', () => {
   const trim = { startMs: 20_000, endMs: 60_000 };
   // 300 points for a minute and a half: the handles are at 67 and 200.
-  const grab = (x: number, tool: 'trim' | 'cover' = 'trim') => grabAt(x, 300, 90_000, trim, tool);
+  const grab = (x: number) => grabAt(x, 300, 90_000, trim);
 
   it('takes the handle under the thumb, and looks around anywhere else', () => {
     expect([grab(60), grab(98), grab(190), grab(231)]).toEqual(['start', 'start', 'end', 'end']);
@@ -115,11 +115,7 @@ describe('grabAt', () => {
 
   it('tells two handles on top of each other apart by the side of the thumb', () => {
     const short = { startMs: 30_000, endMs: 31_000 };
-    expect(grabAt(98, 300, 90_000, short, 'trim')).toBe('start');
-    expect(grabAt(106, 300, 90_000, short, 'trim')).toBe('end');
-  });
-
-  it('moves the cover from wherever the thumb lands', () => {
-    expect([grab(10, 'cover'), grab(190, 'cover')]).toEqual(['cover', 'cover']);
+    expect(grabAt(98, 300, 90_000, short)).toBe('start');
+    expect(grabAt(106, 300, 90_000, short)).toBe('end');
   });
 });

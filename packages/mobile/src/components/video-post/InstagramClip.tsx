@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import type { VideoLayout, VideoTrim } from '@boardsesh/video-edit';
+import type { VideoLayout } from '@boardsesh/video-edit';
+import { cropPatch, trimPatch } from '../../lib/attempts/clip-edit';
 import type { Attempt } from '../../lib/attempts/types';
 import { useArchive, type Archive } from '../../lib/attempts/use-archive';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
@@ -28,23 +29,14 @@ export default function InstagramClip({ id, clip: { archive, attempt }, onClose 
 
 const nothing = () => {};
 
-/** The middle of the trim is the picture of a video, here and in the library. */
-const trimmed = ({ startMs, endMs }: VideoTrim) => ({ startMs, endMs, coverMs: Math.round((startMs + endMs) / 2) });
-
-function cropped(layout: VideoLayout | null) {
-  if (layout === null) {
-    return { crop: undefined };
-  }
-  const { fit, ...crop } = layout;
-  // All of it, with bars, is only for Instagram.
-  return fit === 'fill' ? { crop } : {};
-}
+/** All of it, with bars, is only for Instagram. */
+const cropped = (layout: VideoLayout | null) => (layout?.fit === 'fit' ? {} : cropPatch(layout));
 
 function sourceOf(archive: Archive, { attempt, draft }: OpenedSend): InstagramSource {
   const { target, video, bytes, archive: lent } = draft;
   const isSame = lent.linked?.isSame;
   const keep = async ({ trim, layout }: Parameters<NonNullable<InstagramSource['onTrimCrop']>>[0]) => {
-    const patch = { ...(trim && trimmed(trim)), ...(layout !== undefined && cropped(layout)) };
+    const patch = { ...(trim && trimPatch(trim)), ...(layout !== undefined && cropped(layout)) };
     // Both were picked on this video. After an edit in their photos they say nothing.
     if (Object.keys(patch).length > 0 && (!isSame || (await isSame()))) {
       await archive.update(attempt.id, patch);

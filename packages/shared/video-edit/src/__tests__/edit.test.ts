@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverTime, defaultEdit, moveCover, moveTrim, nudge, reach, toPostInput, type VideoEdit } from '..';
+import { coverTime, defaultEdit, moveTrim, nudge, reach, toPostInput, type VideoEdit } from '..';
 
 const edit = (startMs: number, endMs: number, coverAtMs: number | null = null): VideoEdit => ({
   version: 1,
@@ -70,26 +70,16 @@ describe('moveTrim', () => {
   });
 });
 
-describe('the cover', () => {
-  it('is the middle of what is kept until one is picked', () => {
-    expect(coverTime(edit(10_000, 21_001))).toBe(15_501);
-    expect(coverTime(edit(10_000, 21_001, 11_000))).toBe(11_000);
-  });
-
-  it('stays inside what is kept', () => {
-    expect(moveCover(edit(10_000, 20_000), 3_000).coverAtMs).toBe(10_000);
-    expect(moveCover(edit(10_000, 20_000), 33_000).coverAtMs).toBe(20_000);
-    const picked = edit(10_000, 20_000, 20_000);
-    expect(moveCover(picked, 33_000)).toBe(picked);
-  });
+it('has the middle of what is kept as its cover, unless an older app picked one', () => {
+  expect(coverTime(edit(10_000, 21_001))).toBe(15_501);
+  expect(coverTime(edit(10_000, 21_001, 11_000))).toBe(11_000);
 });
 
 describe('nudge', () => {
-  it('steps each control from where it is', () => {
+  it('steps each end from where it is', () => {
     const before = edit(10_000, 20_000);
     expect(nudge(before, 30_000, 'start', 500).trim.startMs).toBe(10_500);
     expect(nudge(before, 30_000, 'end', -500).trim.endMs).toBe(19_500);
-    expect(nudge(before, 30_000, 'cover', -100).coverAtMs).toBe(14_900);
   });
 
   it('obeys the same limits as dragging', () => {
@@ -100,11 +90,10 @@ describe('nudge', () => {
 });
 
 describe('reach', () => {
-  it('says how far each control can go', () => {
+  it('says how far each end can go', () => {
     const at = edit(10_000, 20_000);
     expect(reach(at, 30_000, 'start')).toEqual([0, 17_000]);
     expect(reach(at, 30_000, 'end')).toEqual([13_000, 30_000]);
-    expect(reach(at, 30_000, 'cover')).toEqual([10_000, 20_000]);
   });
 });
 

@@ -7,11 +7,11 @@ import { StoryFootage, storyStills } from '../../dev/stories/StoryFootage';
 import type { ComponentStory, StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useStoryPhotos } from '../../dev/stories/use-story-photos';
 import { AlwaysDark } from '../../providers/theme-provider';
+import { TrimAndCrop } from '../video-post/TrimAndCrop';
 import { useVideoEdit } from '../video-post/use-video-edit';
 import { videoPostTarget } from '../video-post/video-post-target';
 import { InstagramAfter } from './InstagramAfter';
 import { InstagramEditorView, type InstagramEditorViewProps } from './InstagramEditorView';
-import { InstagramTrimCrop } from './InstagramTrimCrop';
 
 // The copy for Instagram (3.0). A spray wall photo stands in for the footage.
 
@@ -68,7 +68,7 @@ function TrimCrop({ onReady, onError }: StoryRenderControls) {
   const aspect = SIDEWAYS.width / SIDEWAYS.height;
   const stills = useMemo(() => storyStills(photos ?? [], 1, PORTRAIT), [photos]);
   return photos ? (
-    <InstagramTrimCrop
+    <TrimAndCrop
       clipMs={CLIP_MS}
       aspect={aspect}
       editor={editor}

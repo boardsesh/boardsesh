@@ -8,10 +8,10 @@ import { setSetting, useSetting } from '../../settings';
 import { PlainVideo } from '../video-compare/PlainVideo';
 import { PlayerStills } from '../video-post/PlayerStills';
 import { VideoNotice } from '../video-post/PostVideo';
+import { TrimAndCrop } from '../video-post/TrimAndCrop';
 import { useReelShare } from '../video-post/use-reel-share';
 import { InstagramAfter } from './InstagramAfter';
 import { InstagramEditorView } from './InstagramEditorView';
-import { InstagramTrimCrop } from './InstagramTrimCrop';
 import type { InstagramSource } from './instagram-source';
 import { useStickerClimb } from './sticker-climb';
 import { useDrawnClip } from './use-drawn-clip';
@@ -126,7 +126,7 @@ export default function InstagramScreen({ source, generation, onOpened, onClose 
   return (
     <>
       {isTrimming ? (
-        <InstagramTrimCrop
+        <TrimAndCrop
           clipMs={clipMs}
           aspect={aspect}
           editor={trimmer}

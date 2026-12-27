@@ -45,7 +45,7 @@ export function undo({ past }: EditHistory): Step | null {
   return before ? { edit: before, history: { past: past.slice(0, -1), last: null } } : null;
 }
 
-export type EditPart = 'trim' | 'sound' | 'cover' | 'layout' | 'stickers' | 'text';
+export type EditPart = 'trim' | 'sound' | 'layout' | 'stickers' | 'text';
 
 const isText = (layer: VideoLayer | undefined) => layer !== undefined && asSticker(layer)?.kind === 'text';
 
@@ -53,9 +53,6 @@ const isText = (layer: VideoLayer | undefined) => layer !== undefined && asStick
 export function changedPart(from: VideoEdit, to: VideoEdit): EditPart | null {
   if (from.trim.startMs !== to.trim.startMs || from.trim.endMs !== to.trim.endMs) {
     return 'trim';
-  }
-  if (from.coverAtMs !== to.coverAtMs) {
-    return 'cover';
   }
   if (from.muted !== to.muted) {
     return 'sound';

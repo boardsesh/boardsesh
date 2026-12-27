@@ -44,6 +44,8 @@ export type CropViewProps = {
   canCrop?: boolean;
   /** What else there is to change, right under the video. */
   tools?: ReactNode;
+  /** Done is being saved. */
+  isSaving?: boolean;
   /** The crop is not what it was. */
   onMoved?: () => void;
   onCancel: () => void;
@@ -61,6 +63,7 @@ export function CropView({
   showsAll = false,
   canCrop = true,
   tools,
+  isSaving = false,
   onMoved,
   onCancel,
   onDone,
@@ -118,8 +121,14 @@ export function CropView({
     <View style={[styles.page, { paddingTop, paddingBottom: Math.max(bottom, spacing[2]) }]}>
       <SheetTopBar
         title={title ?? t('crop.title')}
-        leading={{ kind: 'cancel', onPress: onCancel }}
-        trailing={{ kind: 'confirm', label: common('actions.done'), prominent: true, onPress: finish }}
+        leading={{ kind: 'cancel', onPress: onCancel, disabled: isSaving }}
+        trailing={{
+          kind: 'confirm',
+          label: common('actions.done'),
+          prominent: true,
+          loading: isSaving,
+          onPress: finish,
+        }}
       />
       <GestureDetector gesture={gesture}>
         <View style={styles.stage} onLayout={measure} testID="crop-stage">

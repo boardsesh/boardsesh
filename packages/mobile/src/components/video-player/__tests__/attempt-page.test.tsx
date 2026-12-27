@@ -63,7 +63,7 @@ describe('the page of an attempt', () => {
     await openPlayer([has('one', { outcome: 'send' })]);
     await starts('one');
     const all = buttons(0).join(' | ');
-    for (const word of ['Like', 'Comments', 'Share', 'Follow', 'Climb later', 'Compare', 'Report', 'Save to']) {
+    for (const word of ['Like', 'Comments', 'Share link', 'Follow', 'Climb later', 'Compare', 'Report', 'Save to']) {
       expect(all).not.toContain(word);
     }
     expect(all).toContain('Edit');
@@ -100,12 +100,11 @@ describe('the page of an attempt', () => {
     expect([app.done, app.isFromClimb]).toEqual([['open the climb'], false]);
   });
 
-  it('masks every frame, also in the editor', async () => {
+  // The editor's own frames are in `trim-and-crop.test.tsx`.
+  it('masks every frame', async () => {
     await openPlayer([has('one')]);
     await starts('one');
     expect(screen.getByTestId('frames').closest('[data-testid="masked"]')).not.toBeNull();
-    await edit();
-    expect(screen.getByTestId('editor').closest('[data-testid="masked"]')).not.toBeNull();
   });
 
   it('offers Post for a send, to somebody who can post, and opens the Post screen', async () => {
@@ -130,13 +129,13 @@ describe('the page of an attempt', () => {
     expect(buttons(0)).not.toContain('Post');
   });
 
-  it('has Edit, All my attempts and Delete in ⋯, and closes once it is deleted', async () => {
+  it('has everything there is to do with it in ⋯, and closes once it is deleted', async () => {
     const opened: string[] = [];
     await openPlayer([has('one')], { seeAttempts: () => opened.push('my attempts') });
     await starts('one');
-    const inMenu = buttons(0).filter((name) => ['Edit', 'All my attempts', 'Delete from library'].includes(name ?? ''));
+    const inMenu = ['Edit', 'Mark as send', 'Share to Instagram', 'All my attempts', 'Delete from library'];
     // Edit is on the rail as well.
-    expect(inMenu).toEqual(['Edit', 'All my attempts', 'Delete from library', 'Edit']);
+    expect(buttons(0).filter((name) => inMenu.includes(name ?? ''))).toEqual([...inMenu, 'Edit']);
     press('All my attempts');
     await settled();
     expect(opened).toEqual(['my attempts']);
@@ -223,7 +222,7 @@ describe('editing from the player', () => {
   });
 
   it('plays the new part from its start after Save', async () => {
-    library.edit = { startMs: 12_000, endMs: 20_000 };
+    library.trim = { startMs: 12_000, endMs: 20_000 };
     await openPlayer([has('one')]);
     await starts('one');
     await edit();

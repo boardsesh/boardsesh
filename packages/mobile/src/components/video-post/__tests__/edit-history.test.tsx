@@ -91,7 +91,7 @@ describe('Cancel', () => {
     const before = editor.current.read();
     act(() => {
       editor.current.toggleSound();
-      editor.current.move('cover', 9_000, true);
+      editor.current.move('end', 9_000, true);
       void editor.current.undo();
       editor.current.restore(before);
     });

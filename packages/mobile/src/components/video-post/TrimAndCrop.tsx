@@ -6,12 +6,13 @@ import type { VideoLayout } from '@boardsesh/video-edit';
 import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
 import { hapticSelection } from '../../lib/haptics';
 import { SwitchRow } from '../SwitchRow';
-import { CropView } from '../video-post/CropView';
-import type { EditPlayback } from '../video-post/edit-playback';
-import { SoundButton, TrimTools } from '../video-post/TrimTools';
-import type { VideoEditor } from '../video-post/use-video-edit';
+import { Text } from '../Text';
+import { CropView } from './CropView';
+import type { EditPlayback } from './edit-playback';
+import { SoundButton, TrimTools } from './TrimTools';
+import type { VideoEditor } from './use-video-edit';
 
-export type InstagramTrimCropProps = {
+export type TrimAndCropProps = {
   clipMs: number;
   aspect: number;
   /** Its trim and its sound. Nothing else of it matters here. */
@@ -22,6 +23,14 @@ export type InstagramTrimCropProps = {
   mostZoom: number;
   /** Whether part of the clip can be cut off. */
   canCrop: boolean;
+  /** The most that can be kept, where that isn't what a post can have. */
+  longestMs?: number;
+  /** False where the video keeps its own sound, whatever is picked here. */
+  hasSound?: boolean;
+  /** Done is being saved. */
+  isSaving?: boolean;
+  /** Why it was not. */
+  problem?: string | null;
   /** Whether all of the clip leaves room around it. One in the shape of the frame always fills it. */
   hasBars: boolean;
   /** The video, filling whatever it is put in, and its stills for the strip. */
@@ -32,8 +41,8 @@ export type InstagramTrimCropProps = {
   onDone: (layout: VideoLayout) => void;
 };
 
-/** The length, the sound and the shape of the copy for Instagram, on one page. */
-export function InstagramTrimCrop({
+/** Which part of a video is kept, and how much of its picture, on one page. */
+export function TrimAndCrop({
   clipMs,
   aspect,
   editor,
@@ -42,12 +51,16 @@ export function InstagramTrimCrop({
   mostZoom,
   canCrop,
   hasBars,
+  longestMs,
+  hasSound = true,
+  isSaving = false,
+  problem = null,
   video,
   notice,
   stills,
   onCancel,
   onDone,
-}: InstagramTrimCropProps) {
+}: TrimAndCropProps) {
   const { t } = useTranslation('video');
   const [showsAll, setShowsAll] = useState(first.fit === 'fit');
   const [isMoved, setMoved] = useState(false);
@@ -55,6 +68,7 @@ export function InstagramTrimCrop({
   const { requestClose } = useUnsavedSheetGuard({
     visible: true,
     dirty: editor.canUndo || isMoved || showsAll !== (first.fit === 'fit'),
+    busy: isSaving,
     onClose: onCancel,
     question: { title: t('editor.discard'), confirm: t('editor.discardConfirm') },
   });
@@ -78,11 +92,17 @@ export function InstagramTrimCrop({
       canCrop={canCrop}
       showsAll={showsAll}
       notice={notice}
+      isSaving={isSaving}
       onMoved={markMoved}
       tools={
         <>
-          <TrimTools clipMs={clipMs} editor={editor} playback={playback} stills={stills}>
-            <SoundButton editor={editor} />
+          {problem ? (
+            <Text variant="body" accessibilityRole="alert">
+              {problem}
+            </Text>
+          ) : null}
+          <TrimTools clipMs={clipMs} editor={editor} playback={playback} stills={stills} longestMs={longestMs}>
+            {hasSound ? <SoundButton editor={editor} /> : null}
           </TrimTools>
           {hasBars ? (
             <SwitchRow
