@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Climb } from '@boardsesh/shared-schema';
 
-type PictureProps = { logUuid: string; climberId: string; project?: { tickUuid: string }; style?: object };
+type PictureProps = { logUuid: string; climberId: string; playOwn?: unknown; style?: object };
 const pictures = vi.hoisted(() => ({ last: null as unknown }));
 vi.mock('../../../climb-videos/ClimbLogVideos', () => ({
   ClimbLogVideos: (props: PictureProps) => {
@@ -13,6 +13,14 @@ vi.mock('../../../climb-videos/ClimbLogVideos', () => ({
     return <i data-testid="videos" />;
   },
 }));
+const playing = vi.hoisted(() => ({ asked: [] as boolean[], climb: vi.fn() }));
+vi.mock('../../../climb-videos/use-climb-logs', () => ({
+  useClimbLogs: (_climb: unknown, enabled: boolean) => {
+    playing.asked.push(enabled);
+    return { logs: [] };
+  },
+}));
+vi.mock('../../../climb-videos/use-play-climb-logs', () => ({ usePlayClimbLogs: () => playing.climb }));
 vi.mock('../use-climber-videos', () => import('../../../../../test/log-videos-stub'));
 vi.mock('react-native', async () => (await import('./helpers/native-stubs')).reactNative);
 vi.mock('react-i18next', () => import('./helpers/english'));
@@ -98,6 +106,7 @@ function renderThread(overrides: SheetProps = {}) {
 }
 
 beforeEach(() => {
+  playing.asked = [];
   vote.mutate.mockReset();
   request.mockReset();
   // No answer about the likes unless a test gives one: the tapped row's stand.
@@ -193,14 +202,22 @@ describe('LogThreadSheet', () => {
     const onWall = (log: ReturnType<typeof serverLog>) => ({ ...targetFor(log), boardName: 'spray' });
     const unnamed = (userId: string) => serverLog(userId, { userDisplayName: null });
 
-    it('are offered as those of their climber, and never open My attempts', () => {
+    it('are offered as those of their climber, and never as the viewer’s own', () => {
       renderThread();
-      expect(pictures.last).toMatchObject({ logUuid: 'log-Mika', climberId: 'Mika', project: undefined });
+      expect(pictures.last).toMatchObject({ logUuid: 'log-Mika', climberId: 'Mika', playOwn: undefined });
+      expect(playing.asked).not.toContain(true);
     });
 
-    it('open My attempts for that log on the climber’s own', () => {
+    it('go on with the climb on the climber’s own log, or with the list that opened the thread', () => {
       renderThread({ target: targetFor(serverLog('me')) });
-      expect(pictures.last).toMatchObject({ climberId: 'me', project: { tickUuid: 'log-me' } });
+      expect(pictures.last).toMatchObject({ climberId: 'me', playOwn: playing.climb });
+      expect(playing.asked).toContain(true);
+      cleanup();
+      playing.asked = [];
+      const playOwn = vi.fn();
+      renderThread({ target: targetFor(serverLog('me')), playOwn });
+      expect(pictures.last).toMatchObject({ playOwn });
+      expect(playing.asked).not.toContain(true);
     });
 
     it('stay away from a climber who goes unnamed on a wall, but not from themselves', () => {

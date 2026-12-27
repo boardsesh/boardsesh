@@ -20,7 +20,8 @@ import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
 import { AttemptPublish } from '../video-post/AttemptPublish';
 import { AttemptCompare } from '../video-compare/AttemptCompare';
-import { openAttemptVideos } from '../video-player/open-video';
+import { openOwnVideos } from '../video-player/open-video';
+import { attemptPages, fixedVideos } from '../video-player/own-videos';
 import { RecordAttempts } from './RecordAttempts';
 import { MoveAttempts } from './MoveAttempts';
 import { Filters } from './AttemptFilters';
@@ -89,8 +90,8 @@ export function MyAttempts({ archive, project, onClose }: MyAttemptsProps) {
     (attempt: Attempt) => {
       // A second quick tap comes while the player is on its way.
       if (!working.current && isBack.current && archive.current()) {
-        const attempts = playedFrom(attempt, listed.current);
-        openAttemptVideos({ owner: archive.owner, posted: [], attempts, seeAttempts: null });
+        const pages = attemptPages(playedFrom(attempt, listed.current), null);
+        openOwnVideos({ own: fixedVideos(archive.owner, pages) });
       }
     },
     [archive, working],

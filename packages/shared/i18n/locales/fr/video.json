@@ -784,6 +784,8 @@
     "edit": "Modifier",
     "all": "Tous mes essais",
     "end": "C’était la dernière",
+    "noneNext": "Aucune vidéo dans la suite de ton carnet",
+    "keepLooking": "Continuer à chercher",
     "notHere": "Cette vidéo n’est pas sur ce téléphone."
   },
   "archiveCompare": {

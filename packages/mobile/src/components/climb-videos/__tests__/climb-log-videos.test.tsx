@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { ComponentProps } from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -21,8 +22,8 @@ import { joinLogVideos } from '../../../lib/climb-videos/log-videos';
 import { ClimbLogVideos } from '../ClimbLogVideos';
 import type { VideosByLog } from '../use-log-videos';
 
-const source: VideosByLog = { byLog: new Map([['log-1', [row()]]]), isAnswered: true };
-const show = (logUuid: string, props: { about?: string; leaveSheet?: (open: () => void) => void } = {}) =>
+const source: VideosByLog = { byLog: new Map([['log-1', [row()]]]), own: [], isAnswered: true };
+const show = (logUuid: string, props: Partial<ComponentProps<typeof ClimbLogVideos>> = {}) =>
   render(<ClimbLogVideos logUuid={logUuid} climberId="kim" source={source} {...props} />);
 
 afterEach(() => {
@@ -48,4 +49,15 @@ it('closes the sheet it is in first, and only then opens', () => {
   expect(openLogVideos).not.toHaveBeenCalled();
   leaveSheet.mock.calls[0][0]();
   expect(openLogVideos).toHaveBeenCalledTimes(1);
+});
+
+it('leaves their own log to whoever knows what comes after it, once the sheet is gone', () => {
+  const playOwn = vi.fn();
+  const leaveSheet = vi.fn<(open: () => void) => void>();
+  show('log-1', { playOwn, leaveSheet });
+  screen.getByRole('button').click();
+  expect(playOwn).not.toHaveBeenCalled();
+  leaveSheet.mock.calls[0][0]();
+  expect(playOwn).toHaveBeenCalledWith('log-1', expect.objectContaining({ total: 1 }));
+  expect(openLogVideos).not.toHaveBeenCalled();
 });

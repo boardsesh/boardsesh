@@ -80,16 +80,6 @@ describe('the ⋯ on their own video', () => {
     expect(buttons()).not.toContain('Edit');
     expect(buttons()).not.toContain('All my attempts');
   });
-
-  it('leads to My attempts on a log with an attempt that is on no page', async () => {
-    const seen = vi.fn();
-    await open(live(), { attemptsOfLog: { videos: ['video-1'], open: seen } });
-    await press('All my attempts');
-    expect(seen).toHaveBeenCalledOnce();
-    cleanup();
-    await open(live(), { attemptsOfLog: { videos: ['another'], open: seen } });
-    expect(buttons()).not.toContain('All my attempts');
-  });
 });
 
 describe('their own video, before it is live', () => {

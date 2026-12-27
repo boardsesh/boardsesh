@@ -784,6 +784,8 @@
     "edit": "编辑",
     "all": "我的全部尝试",
     "end": "已经是最后一个了",
+    "noneNext": "你的攀爬记录接下来的部分没有视频",
+    "keepLooking": "继续查找",
     "notHere": "这个视频不在这部手机上。"
   },
   "archiveCompare": {

@@ -31,6 +31,8 @@ export type EndPageProps = {
   title: string;
   rest: RestOfList;
   onTryAgain: () => void;
+  /** One more thing to do about the list itself. */
+  onward?: { label: string; onPress: () => void } | null;
   /** Null where nobody can add one. */
   onAdd?: (() => void) | null;
   /** On Instagram and TikTok. */
@@ -47,6 +49,7 @@ export function EndPageView({
   title,
   rest,
   onTryAgain,
+  onward = null,
   onAdd = null,
   links = [],
   onOpenLink,
@@ -103,6 +106,9 @@ export function EndPageView({
         </View>
         {isFailed ? (
           <TextAction label={t('sent.tryAgain')} onPress={onTryAgain} maxFontSizeMultiplier={COMPARE_TEXT_SCALE} />
+        ) : null}
+        {onward ? (
+          <TextAction label={onward.label} onPress={onward.onPress} maxFontSizeMultiplier={COMPARE_TEXT_SCALE} />
         ) : null}
         {onAdd ? (
           <Button title={t('offer.addVideo')} onPress={onAdd} maxFontSizeMultiplier={COMPARE_TEXT_SCALE} />

@@ -8,12 +8,12 @@ type UseLeaveVideo = {
   leaveClimb: VideoToWatch['leaveClimb'];
   review: VideoToWatch['review'];
   climberId: string | undefined;
-  /** Null for a video that is not on a log with more attempts. */
-  attempts: { open: () => void } | null;
+  /** Opens My attempts. Null for a video that is not on a log with more attempts. */
+  openAttempts: (() => void) | null;
 };
 
 /** The ways out of the video: the player goes first, then the climb's own player where that is under it. */
-export function useLeaveVideo({ leaveClimb, review, climberId, attempts }: UseLeaveVideo) {
+export function useLeaveVideo({ leaveClimb, review, climberId, openAttempts }: UseLeaveVideo) {
   const dismiss = usePlayerDismissAndWait();
   /** The player goes first: whatever comes next is under it. */
   const leaveFor = useCallback(
@@ -44,6 +44,6 @@ export function useLeaveVideo({ leaveClimb, review, climberId, attempts }: UseLe
     return { name: gym.name, onOpen: () => leave(() => router.push(gymPageHref(gym.uuid))) };
   };
   // My attempts lies on whatever the player lay on, as when a log opens it.
-  const seeAttempts = useMemo(() => attempts && (() => void leaveFor(attempts.open)), [attempts, leaveFor]);
+  const seeAttempts = useMemo(() => openAttempts && (() => void leaveFor(openAttempts)), [openAttempts, leaveFor]);
   return { dismiss, leave, openProfile, openGym, seeAttempts };
 }

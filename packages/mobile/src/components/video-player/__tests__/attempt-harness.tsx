@@ -6,9 +6,11 @@ import { settled, startOver } from './watching';
 import { fakeOpenings } from '../../../lib/attempts/__tests__/fake-opening';
 import { saved } from '../../../lib/climb-videos/__tests__/saved';
 import type { Attempt } from '../../../lib/attempts/types';
+import type { ShownVideo } from '../../../lib/climb-videos/shown-video';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import { becomes, newest, reports } from '../../video-compare/__tests__/fake-video';
-import { openAttemptVideos, type AttemptsToWatch } from '../open-video';
+import { openOwnVideos } from '../open-video';
+import { attemptPages, fixedVideos, type OwnPage, type OwnVideoList } from '../own-videos';
 import { VideoScreen } from '../VideoScreen';
 
 // A private attempt on its page, with the phone's library and everything around it as a stand-in. On top of
@@ -116,14 +118,22 @@ export function has(id: string, changes: Partial<Attempt> = {}): Attempt {
 
 const screenOf = (id: string) => <VideoScreen id={id} onClose={() => closed()} />;
 
-/** Opens the player on these, as a tap on a log does. */
-export async function openPlayer(attempts: readonly Attempt[], more: Partial<AttemptsToWatch> = {}) {
+export type OpenedWith = { posted?: readonly ShownVideo[]; seeAttempts?: (() => void) | null };
+
+/** Opens the player on these, as a tap in My attempts does. */
+export async function openPlayer(attempts: readonly Attempt[], { posted = [], seeAttempts = null }: OpenedWith = {}) {
+  const pages: OwnPage[] = posted.map((video) => ({ kind: 'posted', video, seeAttempts: null }));
+  return openOwn(fixedVideos('alex', [...pages, ...attemptPages(attempts, seeAttempts)]));
+}
+
+/** Opens the player on a list of their own, as a tap on one of their logs does. */
+export async function openOwn(own: OwnVideoList) {
   const { app } = await import('./fake-app');
-  openAttemptVideos({ owner: 'alex', posted: [], attempts, seeAttempts: null, ...more });
+  openOwnVideos({ own });
   const { params } = app.pushed.at(-1) as { params: { id: string } };
   const view = render(screenOf(params.id));
   // The page is a file of its own, which only loads here.
-  await act(async () => void (await import('../AttemptVideos')));
+  await act(async () => void (await import('../OwnVideosPager')));
   await settled();
   return {
     ...view,

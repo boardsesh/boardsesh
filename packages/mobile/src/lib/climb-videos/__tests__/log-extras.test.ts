@@ -57,6 +57,20 @@ describe('what hangs on each log', () => {
     expect(store.get('one')).toBeUndefined();
   });
 
+  it('knows which logs there was an answer about, also when the answer was nothing', () => {
+    const store = createLogExtras();
+    const answered = vi.fn();
+    const stop = store.onAnswer(answered);
+    expect(store.wasHeard('one')).toBe(false);
+    store.hear(['one', 'gone'], [extras('one')], store.now());
+    expect([store.wasHeard('one'), store.wasHeard('gone'), store.wasHeard('two')]).toEqual([true, true, false]);
+    expect(answered).toHaveBeenCalledOnce();
+    stop();
+    store.clear();
+    store.hear(['two'], [], store.now());
+    expect([store.wasHeard('one'), answered.mock.calls.length]).toEqual([false, 1]);
+  });
+
   it('keeps a like of this phone over an answer that was already on its way, and takes the next one', () => {
     const store = createLogExtras();
     store.hear(['one'], [extras('one')], store.now());

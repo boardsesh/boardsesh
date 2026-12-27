@@ -944,10 +944,10 @@ thread.
   counts what deleting the log would take, with the videos on a hidden copy of it, and those open nowhere.
 - **Who sees what.** On their own log a climber sees every video of theirs, whoever else may watch it, and their
   saved attempts. On somebody else's log there are only live videos, and only those that the server gives to this viewer.
-- **The tap.** With posted videos alone the player opens: this log's first, then the climber's videos that come after
-  these in their own list. Newer ones are not in it. With private attempts it
-  opens as well: what is posted first, then the attempts, and nothing after those
-  ([Private attempts](../product/video-swiping.md#private-attempts)). A tap always plays. Editing is behind **Edit**.
+- **The tap** always plays. On another climber's log: that log's videos first, then the climber's videos that come after
+  these in their own list. Newer ones are not in it. On your own: what is posted first, then the private attempts, and
+  then your next logs, or all of your videos of the climb in its own player
+  ([Your own logs](../product/video-swiping.md#your-own-logs)). Editing is behind **Edit**.
 - **One request for a page.** `logExtras` takes up to 100 logs. The list asks, and each row reads its own answer, so a new
   page draws no row again. The same answer has the likes and comments of each log, which a row
   [says in words](../mobile/screens/19-logbook.md). The answers have links in them and stay in memory only. A logbook that stays open asks

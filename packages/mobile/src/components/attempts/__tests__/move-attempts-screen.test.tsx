@@ -8,6 +8,7 @@ import type { Archive } from '../../../lib/attempts/use-archive';
 import { myRow } from '../../../lib/climb-videos/__tests__/fixture';
 import { postFates } from '../../../lib/climb-videos/post-fates';
 import type { AttemptRow } from '../AttemptRow';
+import { keyOfOwn, type OwnVideoList } from '../../video-player/own-videos';
 import { MyAttempts } from '../MyAttempts';
 
 type Container = { children: ReactNode };
@@ -30,7 +31,7 @@ vi.mock('../../../lib/video-post/video-posts', () => ({
   videoPosts: { subscribe: () => () => {} },
   postViews: { byId: () => null },
 }));
-vi.mock('../../video-player/open-video', () => ({ openAttemptVideos: phone.player }));
+vi.mock('../../video-player/open-video', () => ({ openOwnVideos: phone.player }));
 vi.mock('../PostedRows', () => import('../../../../test/log-videos-stub'));
 vi.mock('react-native', () => ({
   View: ({ children }: Container) => <div>{children}</div>,
@@ -244,8 +245,13 @@ describe('a tap on a row', () => {
     press('watch early');
     expect(phone.player).toHaveBeenCalledTimes(1);
     const [toWatch] = phone.player.mock.calls[0];
-    expect(toWatch).toMatchObject({ owner: 'me', posted: [], seeAttempts: null });
-    expect(toWatch.attempts.map(({ id }: Attempt) => id)).toEqual(['early', 'posted', 'late']);
+    const { owner, start, now } = toWatch.own as OwnVideoList;
+    expect([owner, start, now().rest]).toEqual(['me', 0, 'all']);
+    expect(now().pages.map((page) => [keyOfOwn(page), page.seeAttempts])).toEqual([
+      ['attempt-early', null],
+      ['attempt-posted', null],
+      ['attempt-late', null],
+    ]);
     expect(screen.queryByText('ticked early')).toBeNull();
   });
 

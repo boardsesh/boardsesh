@@ -64,7 +64,7 @@ export function useLogbookSessionList({
   }, [sessionMode, listRows, viewOptions.gradeStrip]);
   const workoutHeadlines = useSessionWorkoutHeadlines(sessionIdPages);
   const { actions, overlay } = useLogbookSessionActions({ viewerIsOwner });
-  const { onActivate, onOpenActions, onOpenSocial, onEdit, onDeleteRequest } = entryHandlers;
+  const { onActivate, onOpenActions, onOpenSocial, onEdit, onDeleteRequest, onPlayVideos } = entryHandlers;
   const { headerDetails, headerSocial, tickTime, social: showSocial } = viewOptions;
 
   const renderItem = useCallback<NonNullable<FlashListProps<LogbookSessionScreenRow>['renderItem']>>(
@@ -123,6 +123,7 @@ export function useLogbookSessionList({
                 canSaveForLater={!viewerIsOwner}
                 climberId={userId}
                 pictures={pictures}
+                onPlayVideos={onPlayVideos}
                 showSocial={showSocial}
                 onOpenSocial={onOpenSocial}
               />
@@ -141,6 +142,7 @@ export function useLogbookSessionList({
                 canSaveForLater={!viewerIsOwner}
                 climberId={userId}
                 pictures={pictures}
+                onPlayVideos={onPlayVideos}
                 showSocial={showSocial}
                 onOpenSocial={onOpenSocial}
               />
@@ -164,6 +166,7 @@ export function useLogbookSessionList({
       onOpenSocial,
       onEdit,
       onDeleteRequest,
+      onPlayVideos,
     ],
   );
 

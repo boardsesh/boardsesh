@@ -11,6 +11,7 @@ import { useLogbookViewOptions } from '../../lib/logbook-view-options';
 import { useTickListActivation } from '../../lib/playlists/use-tick-list-activation';
 import { useLogExtras } from '../climb-videos/use-log-extras';
 import { useLogPictures } from '../climb-videos/use-log-videos';
+import { usePlayLogbook } from '../climb-videos/use-play-logbook';
 import { logsOf } from '../climb-videos/use-row-logs';
 import { LogbookDayDivider, LogbookWallSubDivider } from './LogbookDayDivider';
 import { LogbookGradeReminder } from './LogbookGradeReminder';
@@ -63,7 +64,14 @@ export function useLogbookList({
   const logUuids = useMemo(() => entryRows.flatMap(logsOf), [entryRows]);
   const [{ social: showSocial }] = useLogbookViewOptions();
   useLogExtras(logUuids, pictures === 'all' || showSocial);
-  const { openSocial, overlay: socialOverlay } = useLogbookSocial(userId);
+  const playLogbook = usePlayLogbook({
+    rows: entryRows,
+    hasMore: feed.hasNextPage ?? false,
+    loadMore: logbookFeed.loadMoreEntries,
+    pictures,
+  });
+  const onPlayVideos = viewerIsOwner ? playLogbook : undefined;
+  const { openSocial, overlay: socialOverlay } = useLogbookSocial(userId, onPlayVideos);
 
   // Tap → the climb opens playing from this logbook (own and another climber's
   // alike, issue #6665): swipes walk the rows on screen, in their order, and
@@ -121,6 +129,7 @@ export function useLogbookList({
           canSaveForLater={!viewerIsOwner}
           climberId={userId}
           pictures={pictures}
+          onPlayVideos={onPlayVideos}
           showSocial={showSocial}
           onOpenSocial={handleOpenSocial}
         />
@@ -136,6 +145,7 @@ export function useLogbookList({
       viewerIsOwner,
       fontScale,
       pictures,
+      onPlayVideos,
       showSocial,
     ],
   );
@@ -193,8 +203,9 @@ export function useLogbookList({
       onOpenSocial: handleOpenSocial,
       onEdit: viewerIsOwner ? handleEdit : undefined,
       onDeleteRequest: viewerIsOwner ? handleDeleteRequest : undefined,
+      onPlayVideos,
     }),
-    [handleActivate, handleOpenActions, handleOpenSocial, handleEdit, handleDeleteRequest, viewerIsOwner],
+    [handleActivate, handleOpenActions, handleOpenSocial, handleEdit, handleDeleteRequest, viewerIsOwner, onPlayVideos],
   );
 
   const gradeRecovery =

@@ -67,6 +67,8 @@ export type PagedVideoProps = {
   total: number | null;
   /** Why it is in the feed, for under the names. */
   why: string | null;
+  /** Opens My attempts, for their own log with an attempt that is on no page here. */
+  openAttempts?: (() => void) | null;
   /** The one in front of them. */
   isActive: boolean;
   /** Null when it can't have a player. The pager says who can. */
@@ -105,6 +107,7 @@ export const PagedVideo = memo(function PagedVideo({
   number,
   total,
   why,
+  openAttempts = null,
   isActive,
   limits,
   isNext,
@@ -174,12 +177,11 @@ export const PagedVideo = memo(function PagedVideo({
   );
 
   const reel = useReelFile({ video, wholeClimb, board, generation, get });
-  const attempts = opened.attemptsOfLog?.videos.includes(shown.id) ? opened.attemptsOfLog : null;
   const { dismiss, leave, openProfile, openGym, seeAttempts } = useLeaveVideo({
     leaveClimb,
     review,
     climberId: climber?.id,
-    attempts,
+    openAttempts,
   });
 
   const name = climber?.displayName?.trim() || t('compare.climber');
