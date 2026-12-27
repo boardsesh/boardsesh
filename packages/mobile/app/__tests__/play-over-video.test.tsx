@@ -14,6 +14,8 @@ const wayBack = vi.hoisted(() => ({
   closes: () => 1,
   leaves: () => 1 + wayBack.videos,
   videosUnder: () => wayBack.videos,
+  videoUnder: () => 'video',
+  keepVideoOnClose: () => void done.push('keep the video on close'),
 }));
 const route = vi.hoisted(() => ({
   close: () => void done.push('close'),
@@ -104,6 +106,13 @@ it('is the drawer a video opens from while it lies on a video, and closes the wa
   // On a page instead of a video it has nothing to say.
   wayBack.videos = 0;
   expect(drawerOverVideo()).toBeNull();
+});
+
+it('closes only itself for a video that came in place of the one under it, and knows which route that is', () => {
+  render(createElement(PlayScreen));
+  const drawer = drawerOverVideo();
+  drawer?.closeOverVideo();
+  expect([done, drawer?.videoUnder()]).toEqual([['keep the video on close', 'close'], 'video']);
 });
 
 it('leaves the way its exits to a page do: itself and the videos under it go, and only then the video opens', async () => {

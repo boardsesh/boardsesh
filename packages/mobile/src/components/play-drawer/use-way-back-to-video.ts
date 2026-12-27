@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { useNavigation, useNavigationContainerRef } from 'expo-router';
-import { videosUnderPlayer } from '../../lib/climb-videos/drawer-over-video';
+import { videoKeyUnderPlayer, videosUnderPlayer } from '../../lib/climb-videos/drawer-over-video';
 import { forgetVideoToOpen, forgetWayBack, isWayBackKept, takeWayBack } from '../../lib/climb-videos/way-back';
 import { pageInFront } from '../../lib/page-in-front';
 import { PLAYER_DISMISS_CEILING_MS } from '../../lib/player-dismiss-timing';
@@ -22,6 +22,10 @@ export type WayBackToVideo = {
   leaves: () => number;
   /** The videos right under the drawer now. */
   videosUnder: () => number;
+  /** The key of the video right under the drawer, when it is the only one. */
+  videoUnder: () => string | null;
+  /** The next close takes only the drawer: the video under it was chosen just now, after whatever ended the way back. */
+  keepVideoOnClose: () => void;
 };
 
 /**
@@ -119,17 +123,32 @@ export function useWayBackToVideo(token: string | undefined): WayBackToVideo {
     };
   }, [token]);
 
+  /** A new video under the drawer, for the close that comes next. */
+  const isVideoNew = useRef(false);
   const onLeaving = useCallback((isClosed: boolean) => {
     closedOver.current = isClosed ? readPage.current(1) : null;
+    // It stays after all, or goes for a page, which takes the videos anyway.
+    if (!isClosed) {
+      isVideoNew.current = false;
+    }
   }, []);
   const videosUnder = useCallback(
     () => (container.isReady() ? videosUnderPlayer(container.getRootState()) : 0),
     [container],
   );
+  const videoUnder = useCallback(
+    () => (container.isReady() ? videoKeyUnderPlayer(container.getRootState()) : null),
+    [container],
+  );
+  const keepVideoOnClose = useCallback(() => {
+    isVideoNew.current = true;
+  }, []);
   const closes = useCallback(() => {
     const opened = had.current;
-    return opened !== undefined && !isWayBackKept(opened) ? 1 + videosUnder() : 1;
+    const isNew = isVideoNew.current;
+    isVideoNew.current = false;
+    return !isNew && opened !== undefined && !isWayBackKept(opened) ? 1 + videosUnder() : 1;
   }, [videosUnder]);
   const leaves = useCallback(() => 1 + videosUnder(), [videosUnder]);
-  return { onLeaving, closes, leaves, videosUnder };
+  return { onLeaving, closes, leaves, videosUnder, videoUnder, keepVideoOnClose };
 }

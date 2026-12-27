@@ -264,11 +264,23 @@ video going while it is covered, still ends it.
   drawer, a page that lay over it and came off again, and any time in another app: the video never went, so it is
   still theirs to see (`forgetVideoToOpen` in `way-back.ts` ends only a video that has to open again).
 - **A video from the drawer** (its Beta section, a log): the same video of the same climb's list is still under the
-  drawer, so the drawer closes and they are back in it. Any other video opens once the drawer and the videos under it
-  are gone, with nothing in its way. A video that comes without its own way out, such as a notice, uses the drawer's
-  (`leave`). The stack never grows past video, drawer (`openVideo`, `drawerOverVideo()`). The page under them shows
-  for a moment then, and no single step avoids it on iOS: react-native-screens dismisses every modal above the one that
-  stays before it presents the next, and refuses to keep a presented one while those under it go.
+  drawer, so the drawer closes and they are back in it. Any other video, posted or their own, **comes in place of the
+  one under the drawer**, and then only the drawer slides off: nothing shows between the two. The `/video` route
+  stays and is told the new video's id (`registerVideoRoute` in `app/video.tsx`, `navigation.setParams`), and its
+  screen starts again on that id, so the one before goes exactly as on a close: its files are given back, its look
+  ends and is kept, the file they posted from is given back, and its place, sound and slow speed go with it. The new
+  one plays from the start once the drawer is off (a page that came up under the drawer was never left, so it doesn't
+  stand still). It counts as a new choice: the way back ends, so nothing opens again after it, and the close takes
+  only the drawer even when they queued or logged the climb before the tap (`closeOverVideo`, `keepVideoOnClose` in
+  `use-way-back-to-video.ts`). A tap on its climb later starts over. The id is a new one, also for the same video
+  from another list, and remembers the account that tapped it: one that signs out before the screen is there closes
+  it at once.
+  - With **more than one video** under the drawer, or once the video under it is on its way out, the video opens
+    once the drawer and the videos under it are gone, with nothing in its way. A video that comes without its own way
+    out, such as a notice, uses the drawer's (`leave`). The stack never grows past video, drawer (`openVideo`,
+    `drawerOverVideo()`). The page under them shows for a moment then, and no single navigation step avoids it on
+    iOS: react-native-screens dismisses every modal above the one that stays before it presents the next, and refuses
+    to keep a presented one while those under it go. That is why the common case changes what the route shows instead.
 - **Signing out:** the video closes itself and takes the drawer along (`routesFrom` in `app/video.tsx`). A video that
   was deleted elsewhere meanwhile says so on its page when the drawer closes.
 

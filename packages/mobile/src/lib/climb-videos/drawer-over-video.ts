@@ -15,12 +15,26 @@ export function videosUnderPlayer(rootState: unknown): number {
   return below.length - 1 - page;
 }
 
+/** The key of the video right under the `/play` in front, when it is the only one there. */
+export function videoKeyUnderPlayer(rootState: unknown): string | null {
+  const stack = resolveAppStackState(rootState);
+  const video = videosUnderPlayer(rootState) === 1 ? stack?.routes[stack.index - 1] : undefined;
+  const { key } = (video ?? {}) as { key?: unknown };
+  return typeof key === 'string' ? key : null;
+}
+
 /** The `/play` route, for a video that opens from it. */
 export type PlayerRoute = {
   /** `videosUnderPlayer` for the stack as it is now. */
   videosUnder: () => number;
   /** Closes the drawer the way ✕ does. */
   close: () => void;
+  /** `videoKeyUnderPlayer` for the stack as it is now. */
+  videoUnder: () => string | null;
+  /**
+   * Closes the drawer and nothing under it, whatever ended the way back before: the video there was chosen just now.
+   */
+  closeOverVideo: () => void;
   /** Takes the drawer and the videos under it away, then `push`, the way its exits to a page do. */
   leave: (push: () => void) => void;
 };
@@ -40,6 +54,25 @@ export function registerPlayerRoute(route: PlayerRoute): () => void {
 /** The drawer in front, when it lies on one or more videos. */
 export function drawerOverVideo(): PlayerRoute | null {
   return player && player.videosUnder() > 0 ? player : null;
+}
+
+/** Each `/video` route by its key, and how it shows another video in place of its own. */
+const videoRoutes = new Map<string, (id: string) => void>();
+
+/** For `/video`, while it is there. `show` takes the id that `openVideo` keeps the video under. */
+export function registerVideoRoute(key: string, show: (id: string) => void): () => void {
+  videoRoutes.set(key, show);
+  return () => {
+    if (videoRoutes.get(key) === show) {
+      videoRoutes.delete(key);
+    }
+  };
+}
+
+/** How the one video right under the drawer shows another in its place. Null with none there, or more than one. */
+export function videoRouteUnder(drawer: PlayerRoute): ((id: string) => void) | null {
+  const key = drawer.videoUnder();
+  return key === null ? null : (videoRoutes.get(key) ?? null);
 }
 
 /**

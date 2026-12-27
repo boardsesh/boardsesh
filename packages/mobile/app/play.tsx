@@ -226,8 +226,14 @@ function PlayScreen() {
   });
   const leaveClimb = usePushAfterPlayerDismiss(dismissPlayerAndWait);
   // A video opened from this drawer while it lies on another one asks it first (`openVideo`).
-  const { videosUnder } = wayBack;
-  useEffect(() => registerPlayerRoute({ videosUnder, close, leave: leaveClimb }), [videosUnder, close, leaveClimb]);
+  const { videosUnder, videoUnder, keepVideoOnClose } = wayBack;
+  useEffect(() => {
+    const closeOverVideo = () => {
+      keepVideoOnClose();
+      close();
+    };
+    return registerPlayerRoute({ videosUnder, videoUnder, close, closeOverVideo, leave: leaveClimb });
+  }, [videosUnder, videoUnder, keepVideoOnClose, close, leaveClimb]);
   const renderSidePanel = useCallback(
     (displayed: PlayerSidePanelClimb | null) => (
       <PlayerSidePanel

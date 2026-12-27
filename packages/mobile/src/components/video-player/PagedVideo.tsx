@@ -19,6 +19,7 @@ import { targetWithoutClimb, videoPostTarget } from '../video-post/video-post-ta
 import type { PageParts } from './FeedPage';
 import { FollowOnVideo } from './FollowOnVideo';
 import type { VideoToWatch } from './open-video';
+import { useHasBeenInFront } from './player-visit';
 import { compareButton, railParts } from './rail-parts';
 import { RailClimb } from './RailClimb';
 import type { ReadLimits } from './read-limits';
@@ -266,14 +267,15 @@ export const PagedVideo = memo(function PagedVideo({
       return () => onBusy(false);
     }
   }, [isBusy, onBusy]);
+  const hasBeenInFront = useHasBeenInFront(isFocused);
   useEffect(() => {
-    if (isCovered && isActive) {
+    if (isCovered && isActive && hasBeenInFront) {
       // Back from there, it stands where they left it.
       const { opening } = place.current();
       place.current = () => ({ opening, runs: false });
       onNews('lost');
     }
-  }, [isCovered, isActive, place, onNews]);
+  }, [isCovered, isActive, hasBeenInFront, place, onNews]);
 
   const isUp = stage.kind === 'almost-live' || isLive;
   const audience = useWhoWatches(target, justPosted && isUp ? id : null, logUuid ?? post?.logUuid ?? null);

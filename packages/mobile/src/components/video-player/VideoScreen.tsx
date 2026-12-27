@@ -5,7 +5,14 @@ import { captureAuthCredentialGeneration } from '../../lib/auth-store';
 import { VideoPostHost } from '../video-post/VideoPostHost';
 import { ClimbEnd, ClimberEnd } from './EndPage';
 import { FeedVideos } from './FeedVideos';
-import { dropVideoToWatch, videoToWatch, type VideoList, type VideosFrom, type VideoToWatch } from './open-video';
+import {
+  dropVideoToWatch,
+  openedFor,
+  videoToWatch,
+  type VideoList,
+  type VideosFrom,
+  type VideoToWatch,
+} from './open-video';
 import { PlayerVisitContext, type PlayerVisit } from './player-visit';
 import { useClimberVideoList, useClimbVideoList, type LiveList } from './use-video-list';
 import { VideoPager } from './VideoPager';
@@ -19,6 +26,8 @@ export type VideoScreenProps = { id: string | undefined; onClose: () => void };
 export function VideoScreen({ id, onClose: close }: VideoScreenProps) {
   const onClose = useCloseOnce(close);
   const [toWatch] = useState(() => videoToWatch(id));
+  // The account that opened it, which may have signed out before this screen was there.
+  const [generation] = useState(() => openedFor(id) ?? captureAuthCredentialGeneration());
   const isGone = toWatch === null;
   useEffect(() => {
     if (isGone) {
@@ -38,7 +47,7 @@ export function VideoScreen({ id, onClose: close }: VideoScreenProps) {
   const visit = useMemo<PlayerVisit>(() => ({ toWatch, pager }), [toWatch]);
   return toWatch ? (
     <PlayerVisitContext value={visit}>
-      <OpenVideos toWatch={toWatch} onClose={onClose} />
+      <OpenVideos toWatch={toWatch} generation={generation} onClose={onClose} />
     </PlayerVisitContext>
   ) : null;
 }
@@ -72,13 +81,14 @@ function useCloseOnce(close: () => void): () => void {
 
 function OpenVideos({
   toWatch,
+  generation,
   onClose,
 }: {
   toWatch: NonNullable<ReturnType<typeof videoToWatch>>;
+  generation: number;
   onClose: () => void;
 }) {
-  // The account that opened it. Nothing here outlives its sign-out.
-  const [generation] = useState(captureAuthCredentialGeneration);
+  // Nothing here outlives the sign-out of the account that opened it.
   const isTheirs = useAuthGeneration() === generation;
   useEffect(() => {
     if (!isTheirs) {

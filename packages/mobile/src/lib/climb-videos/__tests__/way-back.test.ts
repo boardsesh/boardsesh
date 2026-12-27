@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const account = vi.hoisted(() => ({ generation: 1, listeners: new Set<() => void>() }));
 vi.mock('../../auth-store', () => ({
+  captureAuthCredentialGeneration: () => account.generation,
   isAuthCredentialGenerationCurrent: (generation: number) => generation === account.generation,
   subscribeAuthCredentialGenerationChanges: (listener: () => void) => {
     account.listeners.add(listener);

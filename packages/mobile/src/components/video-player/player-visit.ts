@@ -1,4 +1,4 @@
-import { createContext, useContext, useLayoutEffect, useRef, type RefObject } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { StartedFeed } from '../../lib/climb-videos/feed-pages';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import type { OwnToWatch, VideoToWatch } from './open-video';
@@ -51,6 +51,18 @@ export function usePagerPlace(read: () => PagerNow): PagerPlace | undefined {
     };
   }, [pager]);
   return toWatch?.startsAt;
+}
+
+/**
+ * Whether the player was in front since this page was there. A page that comes up under the climb's drawer, in place of
+ * the video that was there, was never left, so it plays once the drawer is off and doesn't stand still.
+ */
+export function useHasBeenInFront(isFocused: boolean): boolean {
+  const [hasBeen, setHasBeen] = useState(isFocused);
+  if (isFocused && !hasBeen) {
+    setHasBeen(true);
+  }
+  return hasBeen || isFocused;
 }
 
 /** The place in a video, standing still. A copy: the player that goes has the last word on its own. */
