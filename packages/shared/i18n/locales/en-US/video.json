@@ -874,7 +874,7 @@
   "archivePublish": {
     "review": "Review send for beta",
     "existing": "You already have a video here",
-    "occupied": "One send per climb. To replace it, open the video and delete the posted copy or stop its upload. Your private attempts stay in your library.",
+    "occupied": "You can post one video per climb. To replace it, open the one that’s there and delete it, or stop its upload.",
     "open": "Open video",
     "failed": "Couldn’t open this send. Check your connection and try again."
   },

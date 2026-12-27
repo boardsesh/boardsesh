@@ -874,7 +874,7 @@
   "archivePublish": {
     "review": "Revisar el encadene para publicar la beta",
     "existing": "Ya tienes un vídeo aquí",
-    "occupied": "Un encadene por bloque. Para sustituirlo, abre el vídeo y borra la copia publicada o detén la subida. Tus intentos privados se quedan en tu biblioteca.",
+    "occupied": "Puedes publicar un vídeo por bloque. Para sustituirlo, abre el que ya está y bórralo, o detén la subida.",
     "open": "Abrir vídeo",
     "failed": "No se ha podido abrir este encadene. Comprueba tu conexión y vuelve a intentarlo."
   },

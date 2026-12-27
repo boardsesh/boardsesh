@@ -874,7 +874,7 @@
   "archivePublish": {
     "review": "Vérifier la vidéo avant de publier la bêta",
     "existing": "Tu as déjà une vidéo ici",
-    "occupied": "Une croix par bloc. Pour la remplacer, ouvre la vidéo et supprime la copie publiée ou arrête la mise en ligne. Tes essais privés restent dans ta bibliothèque.",
+    "occupied": "Tu peux publier une vidéo par bloc. Pour la remplacer, ouvre celle qui y est déjà et supprime-la, ou arrête sa mise en ligne.",
     "open": "Ouvrir la vidéo",
     "failed": "Impossible d’ouvrir cette vidéo. Vérifie ta connexion et réessaie."
   },

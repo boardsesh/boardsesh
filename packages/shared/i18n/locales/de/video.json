@@ -874,7 +874,7 @@
   "archivePublish": {
     "review": "Begehung als Beta prüfen",
     "existing": "Du hast hier schon ein Video",
-    "occupied": "Eine Begehung pro Boulder. Zum Ersetzen öffne das Video und lösche die veröffentlichte Kopie oder stoppe den Upload. Deine privaten Versuche bleiben in deiner Mediathek.",
+    "occupied": "Du kannst pro Boulder ein Video posten. Zum Ersetzen öffne das vorhandene und lösche es, oder stoppe den Upload.",
     "open": "Video öffnen",
     "failed": "Das Video lässt sich nicht öffnen. Prüfe deine Verbindung und versuche es erneut."
   },

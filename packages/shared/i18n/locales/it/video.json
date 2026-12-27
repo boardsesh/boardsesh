@@ -874,7 +874,7 @@
   "archivePublish": {
     "review": "Controlla il video prima di pubblicare la beta",
     "existing": "Hai già un video qui",
-    "occupied": "Una chiusura per blocco. Per sostituirla, apri il video ed elimina la copia pubblicata o interrompi il caricamento. I tuoi tentativi privati restano nella libreria.",
+    "occupied": "Puoi pubblicare un video per blocco. Per sostituirlo, apri quello che c’è già ed eliminalo, oppure interrompi il caricamento.",
     "open": "Apri video",
     "failed": "Impossibile aprire questo video. Controlla la connessione e riprova."
   },
