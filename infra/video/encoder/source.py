@@ -56,7 +56,8 @@ class Clip:
     seconds: float
     # Counted from the start. Sound can begin well before it.
     first_picture: float
-    high_fps: bool
+    # Pictures a second on the sizes people watch: 30, 50 or 60.
+    fps: int
     hdr: bool
     video: int
     audio: int | None
@@ -79,6 +80,18 @@ class Part:
     start: float
     seconds: float
     cover: float | None
+
+
+def shown_fps(fps: Fraction) -> int:
+    """Climbing is quick, so a clip filmed at 48 a second or more keeps that smoothness.
+
+    It keeps its own rhythm too: 50 stays 50 and 100 becomes 50, because showing
+    50 pictures in 60 slots repeats every fifth one and stutters. Slow motion at
+    120 or 240 comes down to 60. Anything slower plays at a steady 30.
+    """
+    if fps < 48:
+        return 30
+    return 50 if round(fps) % 50 == 0 else 60
 
 
 def remaining(deadline: float) -> float:
@@ -169,7 +182,7 @@ def probe(source: Path, deadline: float) -> Clip:
         # spatial sound track that nothing here can read.
         audio = next((stream["index"] for stream in streams
                       if stream["codec_type"] == "audio" and stream.get("codec_name")), None)
-        return Clip(width, height, start, seconds, offset, fps >= 48, hdr, video["index"], audio)
+        return Clip(width, height, start, seconds, offset, shown_fps(fps), hdr, video["index"], audio)
     except (KeyError, ValueError, ZeroDivisionError, subprocess.CalledProcessError) as exc:
         raise InvalidMedia("unreadable") from exc
 

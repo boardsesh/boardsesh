@@ -15,8 +15,8 @@ export interface Env {
 export const isStrong = (secret: string | undefined) => (secret?.length ?? 0) >= 32;
 export const PART_SIZE = 8 * 1024 * 1024;
 export const MAX_SIZE = 250 * 1024 * 1024;
-// 60 s at 1080 is about 33 MiB. The encoder has the same limit.
-export const MAX_OUTPUT_SIZE = 64 * 1024 * 1024;
+// 60 s at 1080 and 60 pictures a second is at most 66 MiB. The encoder has the same limit.
+export const MAX_OUTPUT_SIZE = 96 * 1024 * 1024;
 export const DAY = 86_400_000;
 export const PART_LINK_MS = DAY;
 // The backend ends an unfinished upload after a day and says so. This is the

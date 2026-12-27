@@ -29,12 +29,12 @@ class Sums(unittest.TestCase):
         self.assertAlmostEqual(storage_dollars(1e9), 0.015)
 
     def test_summary_keeps_frame_rates_apart_and_names_no_clip(self):
-        slow = Result(30, False, 40, 50 * 2**20, [Score(720, 30, 90, 80, 2000), Score(1080, 30, 94, 85, 4000)])
-        fast = Result(60, True, 180, 100 * 2**20, [Score(1080, 60, 88, 70, 4500)])
+        slow = Result(30, 30, 40, 50 * 2**20, [Score(720, 30, 90, 80, 2000), Score(1080, 30, 94, 85, 4000)])
+        fast = Result(60, 60, 180, 100 * 2**20, [Score(1080, 60, 88, 70, 4500)])
         text = summary([slow, slow, fast], 2, 8)
-        self.assertIn("under 48 fps: 2 clips, 1.0 minutes", text)
+        self.assertIn("shown at 30 fps: 2 clips, 1.0 minutes", text)
         self.assertIn("| 1080 | 30 | 94.0 | 94.0 | 85.0 | 4,000 |", text)
-        self.assertIn("48 fps and over: 1 clips, 1.0 minutes", text)
+        self.assertIn("shown at 60 fps: 1 clips, 1.0 minutes", text)
         self.assertIn("180 CPU-seconds to encode here ($0.0054 at 2 vCPU and 8 GiB), 100 MiB stored", text)
 
 

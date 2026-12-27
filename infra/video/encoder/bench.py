@@ -45,7 +45,7 @@ class Score:
 @dataclass(frozen=True)
 class Result:
     seconds: float
-    high_fps: bool
+    fps: int
     encode_seconds: float
     stored_bytes: int
     scores: list[Score]
@@ -128,20 +128,18 @@ def bench(source: Path, scratch: Path) -> Result | None:
             ]
         except (InvalidMedia, RuntimeError, subprocess.SubprocessError, OSError, ValueError, KeyError):
             return None
-        return Result(part.seconds, clip.high_fps, took, sum(path.stat().st_size for path in files), scores)
+        return Result(part.seconds, clip.fps, took, sum(path.stat().st_size for path in files), scores)
 
 
 def summary(results: list[Result], vcpus: float, gib: float) -> str:
     """Totals only. A row per clip would say which of somebody's videos is which."""
     lines = []
-    for high_fps in (False, True):
-        group = [result for result in results if result.high_fps == high_fps]
-        if not group:
-            continue
+    for fps in sorted({result.fps for result in results}):
+        group = [result for result in results if result.fps == fps]
         minutes = sum(result.seconds for result in group) / 60
         encode = sum(result.encode_seconds for result in group) / minutes
         stored = sum(result.stored_bytes for result in group) / minutes
-        lines.append(f"\nSources at {'48 fps and over' if high_fps else 'under 48 fps'}: {len(group)} clips, "
+        lines.append(f"\nSources shown at {fps} fps: {len(group)} clips, "
                      f"{minutes:.1f} minutes")
         lines.append("| Size | fps | VMAF mean | Worst clip | Lowest 1% | kbps |")
         lines.append("|---|---|---|---|---|---|")
@@ -168,8 +166,8 @@ def main() -> int:
     parser.add_argument("--seed", type=int, default=SEED, help="which clips: the same seed takes the same ones")
     parser.add_argument("--scratch", type=Path, default=Path.home() / ".cache/boardsesh/video-bench",
                         help="encodes go in a new folder inside this one, which is deleted again")
-    parser.add_argument("--vcpus", type=float, default=2, help="of the Cloudflare instance (standard-3 has 2)")
-    parser.add_argument("--gib", type=float, default=8, help="of the Cloudflare instance (standard-3 has 8)")
+    parser.add_argument("--vcpus", type=float, default=4, help="of the Cloudflare instance (standard-4 has 4)")
+    parser.add_argument("--gib", type=float, default=12, help="of the Cloudflare instance (standard-4 has 12)")
     options = parser.parse_args()
 
     if "libvmaf" not in subprocess.check_output(["ffmpeg", "-hide_banner", "-filters"], text=True):
