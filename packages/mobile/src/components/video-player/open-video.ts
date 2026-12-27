@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import type { Climb } from '@boardsesh/shared-schema';
+import type { Attempt } from '../../lib/attempts/types';
 import type { StartedFeed } from '../../lib/climb-videos/feed-pages';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
@@ -42,10 +43,26 @@ export type VideoToWatch = {
   review?: { askForLinks: AskForLinks };
   /** For an admin who checks a comment on it: the player as it always is, and nothing in their watch history. */
   isForWork?: boolean;
+  /** Their own log has a saved attempt that is on no page here. For the ⋯ of the videos on that log, and no others. */
+  attemptsOfLog?: { videos: readonly string[]; open: () => void };
 };
 
+/**
+ * Private attempts that are saved on this phone. They never pass for a post: a post has an id on the server, and
+ * people who like it.
+ */
+export type AttemptsToWatch = {
+  /** Whose library they are in. */
+  owner: string;
+  /** The posted videos of the same log, which come before them. */
+  posted: readonly ShownVideo[];
+  attempts: readonly Attempt[];
+  /** Opens My attempts. Null when that is what the player lies on, and closing it is enough. */
+  seeAttempts: (() => void) | null;
+} & Pick<VideoToWatch, 'leaveClimb' | 'attemptsOfLog'>;
+
 // In memory, because a route's address is written to logs and to analytics, and has no room for this.
-const videos = new Map<string, VideoToWatch>();
+const videos = new Map<string, VideoToWatch | AttemptsToWatch>();
 
 /** Opens the player on one video posted here, with the rest of its list after it. */
 export function openVideo(toWatch: VideoToWatch): void {
@@ -54,7 +71,16 @@ export function openVideo(toWatch: VideoToWatch): void {
   router.push({ pathname: '/video', params: { id } });
 }
 
-export const videoToWatch = (id: string | undefined): VideoToWatch | null =>
+let visits = 0;
+/** Opens the player on the first of them. The id of an attempt stays out of the address. */
+export function openAttemptVideos(toWatch: AttemptsToWatch): void {
+  visits += 1;
+  const id = `attempts-${visits}`;
+  videos.set(id, toWatch);
+  router.push({ pathname: '/video', params: { id } });
+}
+
+export const videoToWatch = (id: string | undefined): VideoToWatch | AttemptsToWatch | null =>
   (id === undefined ? undefined : videos.get(id)) ?? null;
 
 export const dropVideoToWatch = (id: string): void => {

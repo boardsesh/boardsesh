@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { joinLogVideos, whatOpens, type LogVideos } from '../log-videos';
+import { joinLogVideos, type LogVideos } from '../log-videos';
 import type { PostFate } from '../post-fates';
 import { myRow, post, row } from './fixture';
 import { saved } from './saved';
@@ -153,25 +153,5 @@ describe('the videos on the log of another climber', () => {
   it('never have a saved attempt among them, even when one is handed over', () => {
     expect(join({ isOwn: false, clips: [saved('clip')] })).toBeNull();
     expect(join({ isOwn: false, rows: [row()], clips: [saved('clip')] })).toMatchObject({ total: 1, privateCount: 0 });
-  });
-});
-
-describe('a tap on the picture', () => {
-  const opens = (input: Partial<Input>) => {
-    const videos = join(input);
-    return videos && whatOpens(videos);
-  };
-  it('opens posted videos in the player, and anything with a private one in My attempts', () => {
-    expect(opens({ rows: [myRow({ id: 'one' }), myRow({ id: 'two' })] })).toBe('player');
-    expect(opens({ rows: [myRow({ id: 'one' })], clips: [saved('try')] })).toBe('attempts');
-    expect(opens({ clips: [saved('try'), saved('again')] })).toBe('attempts');
-  });
-  it('plays a single private one at once', () => {
-    expect(opens({ clips: [saved('try')] })).toBe('attempt');
-  });
-  it('opens My attempts when it has one that is not counted on the row', () => {
-    const clips = [saved('clip', { postId: 'elsewhere' })];
-    expect(opens({ rows: [myRow({ id: 'one' })], clips })).toBe('attempts');
-    expect(opens({ clips: [...clips, saved('try')] })).toBe('attempts');
   });
 });

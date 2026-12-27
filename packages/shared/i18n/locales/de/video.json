@@ -784,6 +784,14 @@
     "inPhotos": "In deinen Fotos",
     "kept": "Kopie in Boardsesh"
   },
+  "attemptPage": {
+    "notPosted": "Nicht gepostet",
+    "onlyYou": "Nur du kannst das sehen",
+    "edit": "Bearbeiten",
+    "all": "Alle meine Versuche",
+    "end": "Das war das letzte",
+    "notHere": "Dieses Video ist nicht auf diesem Handy."
+  },
   "archiveCompare": {
     "beta": "Mit Beta vergleichen",
     "empty": "Für diesen Boulder hat noch niemand sonst eine Beta gepostet.",

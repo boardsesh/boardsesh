@@ -174,7 +174,13 @@ export const PagedVideo = memo(function PagedVideo({
   );
 
   const reel = useReelFile({ video, wholeClimb, board, generation, get });
-  const { dismiss, leave, openProfile, openGym } = useLeaveVideo({ leaveClimb, review, climberId: climber?.id });
+  const attempts = opened.attemptsOfLog?.videos.includes(shown.id) ? opened.attemptsOfLog : null;
+  const { dismiss, leave, openProfile, openGym, seeAttempts } = useLeaveVideo({
+    leaveClimb,
+    review,
+    climberId: climber?.id,
+    attempts,
+  });
 
   const name = climber?.displayName?.trim() || t('compare.climber');
   // One of their own that has not reached the server yet does not say whose it is.
@@ -226,6 +232,7 @@ export const PagedVideo = memo(function PagedVideo({
     block: trust.block,
     takeOffWall: trust.takeOffWall,
     remove,
+    seeAttempts,
   });
 
   const sound = hasSound(video) ? sharedSound : null;

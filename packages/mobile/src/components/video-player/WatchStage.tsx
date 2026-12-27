@@ -19,6 +19,10 @@ export type StageNotice =
   | {
       words: string;
       tryAgain?: () => void;
+      /** What the button says, where it does something else than trying again. */
+      action?: string;
+      /** It is being done. */
+      isWorking?: boolean;
       /** A screen reader has it already. `useOwnWords` reads out how the climber's own video is doing. */
       isReadOut?: boolean;
     };
@@ -114,7 +118,14 @@ export function WatchStage({
             {says.words}
           </Text>
           {says.tryAgain ? (
-            <Button title={t('sent.tryAgain')} variant="tonal" over="content" onPress={says.tryAgain} />
+            <Button
+              title={says.action ?? t('sent.tryAgain')}
+              variant="tonal"
+              over="content"
+              loading={says.isWorking}
+              disabled={says.isWorking}
+              onPress={says.tryAgain}
+            />
           ) : null}
         </View>
       ) : null}

@@ -69,6 +69,26 @@ export function selectionAfterMark(
   return selected.map((clip) => (clip.id === id ? { ...clip, outcome } : clip));
 }
 
+/** What is ticked, after they were somewhere else: the way each is stored now, without the ones that are gone. */
+export function selectionNow(
+  selected: readonly Attempt[],
+  asked: readonly string[],
+  found: readonly Attempt[],
+  { onlySends }: AttemptFilters,
+) {
+  const byId = new Map(found.map((clip) => [clip.id, clip]));
+  return selected.flatMap((clip) => {
+    const now = asked.includes(clip.id) ? byId.get(clip.id) : clip;
+    return now && !(onlySends && now.outcome === 'try') ? [now] : [];
+  });
+}
+
+/** The one they tapped, the ones under it in the list, and then the ones above it, so a swipe reaches them all. */
+export function playedFrom(attempt: Attempt, clips: readonly Attempt[]): readonly Attempt[] {
+  const at = clips.findIndex(({ id }) => id === attempt.id);
+  return at === -1 ? [attempt] : [...clips.slice(at), ...clips.slice(0, at)];
+}
+
 /** A video that was filmed here becomes a link while it is ticked, and its file is gone then. */
 export function withNewLinks(ticked: Attempt[], listed: readonly Attempt[]) {
   const links = new Map(listed.flatMap((clip) => (clip.link ? [[clip.id, clip] as const] : [])));

@@ -45,9 +45,12 @@ export function openSteady<Key, Now>({ open, before, read, isSame, onProgress }:
       opening = start();
     }
   };
+  // Whoever stops an opening hears that it failed, and lets go of it again.
   const release = () => {
-    isReleased = true;
-    opening.release();
+    if (!isReleased) {
+      isReleased = true;
+      opening.release();
+    }
   };
   const opened = settle().catch((failure: unknown) => {
     release();
@@ -61,9 +64,10 @@ export type MayFetch = () => Promise<boolean>;
 
 /**
  * What is on the phone opens at once. Only a video that has to come from the climber's photos asks first, and a no
- * is a `cancelled`. It asks the archive, because one that was filmed here can have become a link since.
+ * is a `cancelled`. It asks the archive, because one that was filmed here can have become a link since. Without
+ * `mayFetch` nothing comes over the network, and one that would have to is a `cloud`.
  */
-function openAsking(archive: Archive, id: string, mayFetch: MayFetch): VideoOpening {
+function openAsking(archive: Archive, id: string, mayFetch: MayFetch | null): VideoOpening {
   const listeners = new Set<(fraction: number) => void>();
   let isReleased = false;
   let opening = archive.openVideo(id, { network: false });
@@ -71,7 +75,7 @@ function openAsking(archive: Archive, id: string, mayFetch: MayFetch): VideoOpen
     try {
       return await opening.opened;
     } catch (failure) {
-      if (!(failure instanceof VideoLibraryError) || failure.code !== 'cloud') {
+      if (!mayFetch || !(failure instanceof VideoLibraryError) || failure.code !== 'cloud') {
         throw failure;
       }
     }
@@ -107,13 +111,14 @@ export function openLatest(
   archive: Archive,
   before: Known,
   onProgress: (fraction: number) => void,
-  mayFetch: MayFetch,
+  /** Null for a video that nobody asked for yet: then only what is on the phone opens. */
+  mayFetch: MayFetch | null,
 ) {
   const { id } = before;
   let answer: Promise<boolean> | undefined;
-  const askOnce = () => (answer ??= mayFetch());
+  const askOnce = () => (answer ??= mayFetch ? mayFetch() : Promise.resolve(false));
   return openSteady<LinkedSource | undefined, Attempt | undefined>({
-    open: () => openAsking(archive, id, askOnce),
+    open: () => openAsking(archive, id, mayFetch && askOnce),
     before: Promise.resolve({ key: before }),
     read: async () => {
       const now = await archive.links.latest(id);

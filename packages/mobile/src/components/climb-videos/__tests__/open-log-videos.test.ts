@@ -1,20 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { phone, openVideo, openAttempts } = vi.hoisted(() => ({
+const { phone, openVideo, openAttemptVideos, openAttempts } = vi.hoisted(() => ({
   phone: { archive: { owner: 'alex' } as { owner: string } | null },
   openVideo: vi.fn(),
+  openAttemptVideos: vi.fn(),
   openAttempts: vi.fn(),
 }));
 vi.mock('../../../lib/attempts/use-archive', () => ({ currentArchive: () => phone.archive }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
 vi.mock('../../attempts/open-attempts', () => ({ openAttempts }));
-vi.mock('../../video-player/open-video', () => ({ openVideo }));
+vi.mock('../../video-player/open-video', () => ({ openVideo, openAttemptVideos }));
 
 import type { Attempt } from '../../../lib/attempts/types';
 import { myRow, row } from '../../../lib/climb-videos/__tests__/fixture';
 import { saved } from '../../../lib/climb-videos/__tests__/saved';
 import { joinLogVideos } from '../../../lib/climb-videos/log-videos';
 import type { ClimbVideo } from '../../../lib/video-post/climb-video-requests';
+import type { AttemptsToWatch, VideoToWatch } from '../../video-player/open-video';
 import { openLogVideos } from '../open-log-videos';
 
 const { id: _id, ...project } = saved('any');
@@ -46,21 +48,61 @@ describe('a tap on the videos of a log', () => {
     expect(openAttempts).not.toHaveBeenCalled();
   });
 
-  it('lists all of them as soon as one is private, and never puts that one in the player for posted videos', () => {
-    tap([myRow()], [saved('try')]);
-    expect(openVideo).not.toHaveBeenCalled();
-    expect(openAttempts).toHaveBeenCalledWith(project, 'alex', undefined);
+  /** The only player that opened, by what is on its pages. */
+  const played = () => {
+    const calls = openAttemptVideos.mock.calls as [AttemptsToWatch][];
+    expect([calls.length, openVideo.mock.calls.length, openAttempts.mock.calls.length]).toEqual([1, 0, 0]);
+    const [[toWatch]] = calls;
+    return { ...toWatch, ids: [...toWatch.posted, ...toWatch.attempts].map(({ id }) => id) };
+  };
+
+  it('plays what is posted first, and then the private attempts of the log, newest first', () => {
+    const leaveClimb = vi.fn();
+    tap(
+      [myRow({ id: 'posted' })],
+      [saved('old', { recordedAt: 1 }), saved('new', { recordedAt: 2 })],
+      true,
+      leaveClimb,
+    );
+    expect(played()).toMatchObject({ owner: 'alex', ids: ['posted', 'new', 'old'], leaveClimb });
   });
 
-  it('plays a single private one at once', () => {
-    const only = saved('try');
-    tap([], [only]);
-    expect(openAttempts).toHaveBeenCalledWith(project, 'alex', only);
+  it('plays private attempts without a posted one: a single one, and several', () => {
+    tap([], [saved('try')]);
+    expect(played().ids).toEqual(['try']);
+    vi.clearAllMocks();
+    tap([], [saved('one', { recordedAt: 2 }), saved('two', { recordedAt: 1 })]);
+    expect(played().ids).toEqual(['one', 'two']);
+  });
+
+  it('has My attempts one step away, and opens it for this log', () => {
+    tap([], [saved('try')]);
+    const { seeAttempts, attemptsOfLog } = played();
+    expect(attemptsOfLog).toBeUndefined();
+    seeAttempts?.();
+    expect(openAttempts).toHaveBeenCalledWith(project, 'alex');
+  });
+
+  it('plays a log with an attempt that is not counted on it, and says so on its own videos only', () => {
+    tap([myRow({ id: 'posted' })], [saved('clip', { postId: 'elsewhere' })]);
+    expect([openAttemptVideos, openAttempts].flatMap(({ mock }) => mock.calls)).toEqual([]);
+    const [[{ video, attemptsOfLog }]] = openVideo.mock.calls as [VideoToWatch][];
+    expect([video.id, attemptsOfLog?.videos]).toEqual(['posted', ['posted']]);
+    attemptsOfLog?.open();
+    expect(openAttempts).toHaveBeenCalledWith(project, 'alex');
+  });
+
+  it('plays the posted one while the saved attempts are not open yet', () => {
+    phone.archive = null;
+    tap([myRow({ id: 'posted' })], [saved('try')]);
+    expect(openVideo).toHaveBeenCalledWith(
+      expect.objectContaining({ video: expect.objectContaining({ id: 'posted' }) }),
+    );
   });
 
   it('opens nothing for an account that just left', () => {
     phone.archive = null;
     tap([], [saved('try')]);
-    expect([openVideo, openAttempts].flatMap(({ mock }) => mock.calls)).toEqual([]);
+    expect([openVideo, openAttemptVideos, openAttempts].flatMap(({ mock }) => mock.calls)).toEqual([]);
   });
 });

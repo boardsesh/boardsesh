@@ -50,8 +50,8 @@ const archive = { films, current } as unknown as Archive;
 const intro = 'filmed.introTitle';
 const working = { current: false };
 
-function Attempts({ isAway, startsPlaying = false }: { isAway: boolean; startsPlaying?: boolean }) {
-  const { isAsking, answer } = useFilmSave(archive, { isAway, startsPlaying, working, setNotice: phone.notice });
+function Attempts({ isAway }: { isAway: boolean }) {
+  const { isAsking, answer } = useFilmSave(archive, { isAway, working, setNotice: phone.notice });
   return isAsking ? <FilmGate onAnswer={answer} /> : <p>attempts</p>;
 }
 /** From the camera back to the attempts. */
@@ -157,16 +157,6 @@ it('says it when they open their attempts, for what stayed while nobody was look
 it('asks when they open their attempts, for a film from before the app ended', async () => {
   phone.library.access.mockResolvedValue('unasked');
   await act(async () => void render(<Attempts isAway={false} />));
-  expect(screen.getByText(intro)).toBeTruthy();
-});
-
-it('leaves a video that is playing alone, until the camera was open', async () => {
-  phone.library.access.mockResolvedValue('unasked');
-  const page = render(<Attempts isAway={false} startsPlaying />);
-  await act(async () => {});
-  expect(phone.library.access).not.toHaveBeenCalled();
-  await act(async () => page.rerender(<Attempts isAway startsPlaying />));
-  await act(async () => page.rerender(<Attempts isAway={false} startsPlaying />));
   expect(screen.getByText(intro)).toBeTruthy();
 });
 

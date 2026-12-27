@@ -4,7 +4,8 @@ A video posted on Boardsesh opens on a page of its own (`/video`, #9143). Swipe 
 part of #9083). What one page looks like and how one video plays is in
 [hosted-beta.md](../operations/hosted-beta.md#watching-a-video). This is about several of them.
 
-Only climbers who can watch hosted videos (`useClimbVideoAccess()`) get here.
+Only climbers who can watch hosted videos (`useClimbVideoAccess()`) get to those. A climber's own
+[private attempts](#private-attempts) play here for everybody who has any.
 
 ## What the next swipe shows
 
@@ -15,6 +16,9 @@ The list they came from, in the order of its cards. Only Fresh beta on Home goes
 | A climb, card or **See why** | The climb's other hosted videos | "That's every video on Left Hand First", **Add video**, the Instagram and TikTok links |
 | A profile, shelf or See all | The climber's other hosted videos | "That's all of Morgan's videos" |
 | Fresh beta on Home, a card or **Watch all** | [The feed](video-feed.md#in-the-app): videos on many climbs, each with why it is there | "You're up to date" |
+| The picture on a log | The log's posted videos, then the climber's others | "That's all of Morgan's videos" |
+| The same, with private attempts on the log | The log's posted videos, then its private attempts, newest first | "That was the last one" |
+| A row in **My attempts** | The attempts under it in that list, then the ones above it | "That was the last one" |
 | A notice about a video | That climb's videos | As for a climb, without **Add video**: a notice doesn't say which board |
 | The admin's list of reports | Nothing | None |
 
@@ -33,6 +37,31 @@ The list they came from, in the order of its cards. Only Fresh beta on Home goes
 - **The last page only shows what is real.** No links, no heading. Nobody who can post, no **Add video**. While more
   is on its way there is a spinner and not "That's every video". When it did not load, it says that.
 - **With one video** the first swipe is the last page.
+
+## Private attempts
+
+A saved attempt that is not posted plays on a page of the same pager (#9347). A tap on a video plays it, wherever it is.
+Changing it is one more tap: **Edit**.
+
+- **It never passes for a post.** The pager has a page of its own kind for it, and `PagedAttempt.tsx` draws it. So
+  there is no Like, Comments, Share link, Follow, Climb later or double tap, nothing in the
+  [watch history](#what-they-watched), and no request for links. The server never hears of it.
+- **What it says.** "Not posted" with a lock between ✕ and ⋯, which stays when the names fade. "Only you can see this"
+  is where the board and the gym are on a posted video. A send has **Post** next to the name, for who can post. Once
+  it is posted the lock and **Post** go.
+- **Edit** is the first button on the rail and the first row of ⋯. It has no switch in Settings. `AttemptRail.tsx` is
+  the one place that decides where it is. The trim editor takes the place of the page, and the pages don't move
+  meanwhile. So nothing is stacked, and the way back is always the player: paused where they were, or from the start
+  of the new part after Save.
+- **⋯** has Edit, **All my attempts** and Delete, with the same question as in My attempts. A posted video has no Edit.
+  When the log also has an attempt that is not counted on it, its ⋯ has **All my attempts** too.
+- **The file is open for as long as the page has a turn** (`use-attempt-source.ts`). It is let go of once: after a
+  swipe, on closing, under another screen and in the background. While they edit it stays open.
+- **Nothing downloads by itself.** The page before its turn opens only what is on this phone, and asks nothing. One that
+  is in iCloud or in their personal storage waits, and says so once it is in front, with **Get it now**. On mobile
+  data that asks first. A video that can't be found says why on the page, with the same way back to it as in My
+  attempts.
+- No Compare from here: it needs a second video, and My attempts is where they pick two.
 
 ## Which video plays
 
@@ -252,6 +281,8 @@ In `packages/mobile/src/components/video-player/`:
 | How long the first swipe took | `use-swipe-wait.ts` |
 | The list itself, and who gets the finger | `PagerList.tsx` |
 | One video and all that can be done with it | `PagedVideo.tsx` |
+| A private attempt, its file, its buttons and its lock | `AttemptVideos.tsx`, `PagedAttempt.tsx`, `use-attempt-source.ts`, `use-attempt-notice.ts`, `AttemptRail.tsx`, `AttemptPill.tsx` |
+| Its trim editor | `AttemptEditor.tsx`, around `components/attempts/WatchAttempt.tsx` |
 | The last page | `EndPage.tsx`, `EndPageView.tsx` |
 | Which buttons are beside it, what goes in ⋯ | `rail-parts.tsx`, `VideoRail.tsx`, `lib/video-rail.ts` |
 | Their switches and arrows | `components/settings/videos/use-rail-settings.ts`, `components/section-layout/use-arranged-rows.ts` |
@@ -265,5 +296,5 @@ In `packages/mobile/src/components/video-player/`:
 `lib/`, `components/settings/` and `components/section-layout/` are in `packages/mobile/src/`.
 
 Stories: `video-pager--*`, `videos-settings--*`, `rail-settings--*`, and `video-screen--liked`, `--not-liked-with-count`,
-`--big-count`, `--like-burst`, `--rail-reordered`, `--rail-one-hidden` and `--rail-all-hidden`, in the
-story index of a development build.
+`--big-count`, `--like-burst`, `--rail-reordered`, `--rail-one-hidden`, `--rail-all-hidden`, `--attempt`,
+`--attempt-send`, `--attempt-in-cloud` and `--attempt-gone`, in the story index of a development build.

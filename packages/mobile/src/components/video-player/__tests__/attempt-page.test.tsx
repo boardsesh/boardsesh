@@ -1,0 +1,344 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  archive,
+  closed,
+  fails,
+  fileOf,
+  has,
+  hasRead,
+  openings,
+  openingsOf,
+  openPlayer,
+  releases,
+  starts,
+  startLibrary,
+} from './attempt-harness';
+import { app } from './fake-app';
+import { library } from './fake-library';
+import { list } from './fake-list';
+import { alive, mostWhile, press, settled } from './watching';
+
+import { row } from '../../../lib/climb-videos/__tests__/fixture';
+import { shownRow } from '../../../lib/climb-videos/shown-video';
+import { becomes, newest, reports } from '../../video-compare/__tests__/fake-video';
+import { appGoes, native } from '../../video-post/__tests__/fake-native';
+
+// A private attempt in the player: it plays from this phone, and every file is let go of once.
+
+const on = (index: number) => within(screen.getByTestId(`page ${index}`));
+const words = (index: number) => on(index).getByTestId('page-words').textContent ?? '';
+const buttons = (index: number) =>
+  on(index)
+    .getAllByRole('button')
+    .map((each) => each.getAttribute('aria-label') ?? each.textContent);
+/** The one on the rail, which comes after its twin in ⋯. */
+const edit = async () => {
+  const button = on(0).getAllByRole('button', { name: 'Edit' }).at(-1);
+  fireEvent.click(button ?? document.body);
+  await settled();
+  await settled();
+};
+const files = () => alive().map(({ source }) => (typeof source === 'string' ? source : source.uri).split('/').at(-1));
+
+beforeEach(startLibrary);
+afterEach(cleanup);
+
+describe('the page of an attempt', () => {
+  it('plays the part they kept, from this phone, and says that nobody else sees it', async () => {
+    await openPlayer([has('one', { startMs: 4_000, endMs: 10_000 })]);
+    await starts('one');
+    expect(newest(fileOf('one'))).toMatchObject({ playing: true, currentTime: 4 });
+    expect(screen.getByTestId('scrubber').textContent).toContain('0 of 6');
+    expect(words(0)).toContain('You');
+    expect(words(0)).toContain('Only you can see this');
+    expect(words(0)).toContain('Climb one');
+    expect(screen.getByTestId('attempt-pill').textContent).toBe('Not posted');
+    // The words on the page fade. This is no part of them.
+    expect(within(screen.getByTestId('page-words')).queryByTestId('attempt-pill')).toBeNull();
+  });
+
+  it('has nothing on it that needs other people', async () => {
+    await openPlayer([has('one', { outcome: 'send' })]);
+    await starts('one');
+    const all = buttons(0).join(' | ');
+    for (const word of ['Like', 'Comments', 'Share', 'Follow', 'Climb later', 'Compare', 'Report', 'Save to']) {
+      expect(all).not.toContain(word);
+    }
+    expect(all).toContain('Edit');
+  });
+
+  it('tells the server nothing: no links, no likes and no watch history', async () => {
+    await openPlayer([has('one'), has('two')]);
+    await starts('one');
+    await hasRead('one');
+    reports(fileOf('one'), 20, 29.9);
+    await list.dragsTo(1);
+    await starts('two');
+    cleanup();
+    await settled();
+    expect([app.linksAsked, app.batches, app.votes, app.sent, app.watched]).toEqual([0, [], [], [], []]);
+  });
+
+  it('masks every frame, also in the editor', async () => {
+    await openPlayer([has('one')]);
+    await starts('one');
+    expect(screen.getByTestId('frames').closest('[data-testid="masked"]')).not.toBeNull();
+    await edit();
+    expect(screen.getByTestId('editor').closest('[data-testid="masked"]')).not.toBeNull();
+  });
+
+  it('offers Post for a send, to somebody who can post, and opens the Post screen', async () => {
+    await openPlayer([has('try'), has('sent', { outcome: 'send' })]);
+    expect(buttons(0)).not.toContain('Post');
+    await list.dragsTo(1);
+    expect(on(1).getByRole('button', { name: 'Post' })).toBeTruthy();
+    press('Post');
+    await settled();
+    expect(library.reviewed).toEqual([{ id: 'sent', uri: 'file:///sent.mp4' }]);
+    cleanup();
+
+    app.canPost = false;
+    await openPlayer([has('sent', { outcome: 'send' })]);
+    expect(buttons(0)).not.toContain('Post');
+  });
+
+  it('no longer says it is not posted once it is', async () => {
+    await openPlayer([has('sent', { outcome: 'send', postId: 'video-9' })]);
+    expect(screen.getByTestId('attempt-pill').textContent).toBe('Posted');
+    expect(words(0)).not.toContain('Only you can see this');
+    expect(buttons(0)).not.toContain('Post');
+  });
+
+  it('has Edit, All my attempts and Delete in ⋯, and closes once it is deleted', async () => {
+    const opened: string[] = [];
+    await openPlayer([has('one')], { seeAttempts: () => opened.push('my attempts') });
+    await starts('one');
+    const inMenu = buttons(0).filter((name) => ['Edit', 'All my attempts', 'Delete from library'].includes(name ?? ''));
+    // Edit is on the rail as well.
+    expect(inMenu).toEqual(['Edit', 'All my attempts', 'Delete from library', 'Edit']);
+    press('All my attempts');
+    await settled();
+    expect(opened).toEqual(['my attempts']);
+
+    library.plan.mockResolvedValue([{ id: 'one', bytes: 1, isElsewhere: false, isLastCopy: true }]);
+    press('Delete from library');
+    await settled();
+    expect(app.asked).toHaveLength(1);
+    expect([library.remove.mock.calls.length, closed.mock.calls.length]).toEqual([0, 0]);
+    app.answers = [true];
+    press('Delete from library');
+    await settled();
+    expect([library.remove.mock.calls.length, closed.mock.calls.length]).toEqual([1, 1]);
+  });
+
+  it('goes back to My attempts by closing when the player lies on it, so there is never a second one', async () => {
+    await openPlayer([has('one')]);
+    const before = app.pushed.length;
+    press('All my attempts');
+    expect([closed.mock.calls.length, app.pushed.length]).toEqual([1, before]);
+  });
+
+  it('closes when somebody else signs in', async () => {
+    const view = await openPlayer([has('one')]);
+    library.archive = Object.assign({}, archive(), { owner: 'kim' });
+    await view.again();
+    expect(closed).toHaveBeenCalled();
+    expect(releases('one')).toEqual([1]);
+  });
+});
+
+describe('editing from the player', () => {
+  it('has one player at a time, and comes back where they were', async () => {
+    await openPlayer([has('one'), has('two')]);
+    await starts('one');
+    await hasRead('one');
+    await starts('two');
+    expect(files()).toEqual(['one.mp4', 'two.mp4']);
+    reports(fileOf('one'), 7);
+    const pushes = app.pushed.length;
+    // Both of these are gone before the editor makes its own.
+    expect(await mostWhile(edit)).toBe(1);
+    expect(screen.getByTestId('editor')).toBeTruthy();
+    expect(files()).toEqual(['one.mp4']);
+    // Still the same opening of the file, and nothing was pushed that could end up under it.
+    expect([releases('one'), app.pushed.length]).toEqual([[0], pushes]);
+    await list.dragsTo(1);
+    expect(screen.getByTestId('pages').dataset.offset).toBe('0');
+    press('Back to the player');
+    await settled();
+    expect(screen.queryByTestId('editor')).toBeNull();
+    becomes(fileOf('one'), 'readyToPlay', 30);
+    await settled();
+    expect(newest(fileOf('one'))).toMatchObject({ currentTime: 7, playing: false });
+  });
+
+  it('plays the new part from its start after Save', async () => {
+    library.edit = { startMs: 12_000, endMs: 20_000 };
+    await openPlayer([has('one')]);
+    await starts('one');
+    await edit();
+    press('Save');
+    await settled();
+    becomes(fileOf('one'), 'readyToPlay', 30);
+    await settled();
+    reports(fileOf('one'), newest(fileOf('one')).currentTime);
+    expect(newest(fileOf('one'))).toMatchObject({ currentTime: 12, playing: true });
+    expect(screen.getByTestId('scrubber').textContent).toContain('0 of 8');
+  });
+
+  it('keeps the file open while they are in another app, so no edit is lost', async () => {
+    await openPlayer([has('one')]);
+    await starts('one');
+    await edit();
+    appGoes('background');
+    appGoes('active');
+    await settled();
+    expect(screen.getByTestId('editor')).toBeTruthy();
+    expect(releases('one')).toEqual([0]);
+  });
+});
+
+describe('the files behind the pages', () => {
+  it('are let go of once each: when they swipe on, and when they close', async () => {
+    const most = await mostWhile(async () => {
+      const view = await openPlayer([has('one'), has('two'), has('three'), has('four')]);
+      await starts('one');
+      await hasRead('one');
+      await starts('two');
+      expect(releases('one')).toEqual([0]);
+      await list.dragsTo(1);
+      await hasRead('two');
+      await starts('three');
+      await list.dragsTo(2);
+      await hasRead('three');
+      await starts('four');
+      expect([releases('one'), releases('two'), releases('three')]).toEqual([[1], [1], [0]]);
+      view.unmount();
+      await settled();
+    });
+    expect(most).toBe(2);
+    expect(openings.asked.map(({ release }) => release.mock.calls.length)).toEqual([1, 1, 1, 1]);
+    expect(alive()).toEqual([]);
+  });
+
+  it('are let go of in another app, and open again when they come back', async () => {
+    await openPlayer([has('one')]);
+    await starts('one');
+    reports(fileOf('one'), 8);
+    appGoes('background');
+    await settled();
+    expect([releases('one'), files()]).toEqual([[1], []]);
+    appGoes('active');
+    await settled();
+    expect(releases('one')).toEqual([1, 0]);
+    await starts('one');
+    expect(newest(fileOf('one')).currentTime).toBe(8);
+    cleanup();
+    expect(releases('one')).toEqual([1, 1]);
+  });
+
+  it('are never more than two, with posted videos before them', async () => {
+    app.links = async (id) => ({ hlsUrl: `https://videos/${id}.m3u8`, mp4Url: '', posterUrl: '', expiresAt: '' });
+    const posted = [shownRow(row({ id: 'video-1' })), shownRow(row({ id: 'video-2' }))];
+    const stream = async (id: string) => {
+      becomes(`${id}.m3u8`, 'readyToPlay', 20);
+      await settled();
+      newest(`${id}.m3u8`).bufferedPosition = 20;
+      reports(`${id}.m3u8`, 0);
+      await settled();
+    };
+    const most = await mostWhile(async () => {
+      await openPlayer([has('one'), has('two')], { posted });
+      await stream('video-1');
+      await stream('video-2');
+      expect(files()).toEqual(['video-1.m3u8', 'video-2.m3u8']);
+      expect(openings.asked).toHaveLength(0);
+      await list.dragsTo(1);
+      await stream('video-2');
+      // The attempt after it loads before its turn, and stands still.
+      await starts('one');
+      expect(files()).toEqual(['video-2.m3u8', 'one.mp4']);
+      expect(newest(fileOf('one')).playing).toBe(false);
+      await list.dragsTo(2);
+      await hasRead('one');
+      expect(newest(fileOf('one')).playing).toBe(true);
+      await starts('two');
+      expect(files()).toEqual(['one.mp4', 'two.mp4']);
+      await list.dragsTo(1);
+      expect(releases('two')).toEqual([1]);
+    });
+    expect(most).toBe(2);
+    // An attempt has no links to ask for.
+    expect(app.batches.flat()).not.toContain('one');
+  });
+
+  it('keep the place in each video for when they swipe back', async () => {
+    await openPlayer([has('one'), has('two')]);
+    await starts('one');
+    reports(fileOf('one'), 11);
+    await list.dragsTo(1);
+    await starts('two');
+    await list.dragsTo(0);
+    // It never went away: the next one had not loaded enough yet.
+    expect(releases('one')).toEqual([0]);
+    expect(newest(fileOf('one')).currentTime).toBe(11);
+  });
+});
+
+describe('an attempt that is not on this phone', () => {
+  const inCloud = { link: 'here' as const, version: undefined, local: false };
+
+  it('is not fetched before its turn, nor asked about, and waits for the button when it is in front', async () => {
+    library.network = { type: 'cellular', details: null };
+    await openPlayer([has('one'), has('far', inCloud)]);
+    await starts('one');
+    await hasRead('one');
+    expect(openingsOf('far').map(({ network }) => network)).toEqual([false]);
+    await fails('far', 'cloud');
+    expect([openingsOf('far').length, app.asked.length]).toEqual([1, 0]);
+
+    await list.dragsTo(1);
+    // Its page looks once more, on the phone only.
+    expect(openingsOf('far').map(({ network }) => network)).toEqual([false, false]);
+    await fails('far', 'cloud');
+    expect(app.asked).toEqual([]);
+    app.answers = [true];
+    fireEvent.click(on(1).getByRole('button', { name: 'Get it now' }));
+    await settled();
+    await fails('far', 'cloud');
+    expect(app.asked).toHaveLength(1);
+    expect(openingsOf('far').at(-1)?.network).toBe(true);
+    await starts('far');
+    expect(newest(fileOf('far')).playing).toBe(true);
+  });
+
+  it('says what is wrong on the page, with ✕ and ⋯ still there and no Edit', async () => {
+    await openPlayer([has('one', { local: true })]);
+    await fails('one', 'unreadable');
+    expect(buttons(0)).toContain('Try again');
+    expect(buttons(0)).toContain('Close');
+    expect(buttons(0)).toContain('All my attempts');
+    expect(buttons(0)).not.toContain('Edit');
+    press('Try again');
+    await settled();
+    await starts('one');
+    expect(newest(fileOf('one')).playing).toBe(true);
+    expect(buttons(0)).toContain('Edit');
+  });
+});
+
+describe('the list', () => {
+  it('starts with the first one, says where they are, and ends without Add video or links', async () => {
+    await openPlayer([has('one'), has('two', { angle: 45 })]);
+    expect(list.count()).toBe(3);
+    await list.dragsTo(1);
+    expect(native.said.at(-1)).toMatch(/^Video 2 of 2, Your video, Not posted, Climb two/);
+    await list.dragsTo(2);
+    const end = screen.getByTestId('page 2').textContent;
+    expect(end).toContain('That was the last one');
+    expect(end).not.toContain('Add video');
+    expect(alive()).toEqual([]);
+  });
+});

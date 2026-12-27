@@ -247,7 +247,8 @@ export class Links {
     return this.known(id);
   }
 
-  private known(id: string) {
+  /** The attempt the way it is stored, without asking the phone. */
+  known(id: string): Promise<Attempt | undefined> {
     const { archive } = this;
     return archive.run(async () => {
       const [now] = await archive.catalog.byIds([id]);

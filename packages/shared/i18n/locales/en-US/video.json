@@ -784,6 +784,14 @@
     "inPhotos": "In your photos",
     "kept": "Copy in Boardsesh"
   },
+  "attemptPage": {
+    "notPosted": "Not posted",
+    "onlyYou": "Only you can see this",
+    "edit": "Edit",
+    "all": "All my attempts",
+    "end": "That was the last one",
+    "notHere": "This video isn’t on this phone."
+  },
   "archiveCompare": {
     "beta": "Compare with beta",
     "empty": "No other climber has posted beta for this climb yet.",

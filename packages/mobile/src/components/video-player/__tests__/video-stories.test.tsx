@@ -186,6 +186,10 @@ describe('the stories of the player', () => {
     ['like-burst', 'Blochaus13CommentsCompare'],
     ['rail-reordered', 'BlochausComments13Compare'],
     ['rail-one-hidden', 'Blochaus13Comments'],
+    ['attempt', 'Only you can see this'],
+    ['attempt-send', 'Post'],
+    ['attempt-in-cloud', 'Get it now'],
+    ['attempt-gone', 'Pick it again'],
     ['rail-all-hidden', 'CloseRemove like, 13 likesCommentsCompareSave to Climb laterMaximiliana'],
   ])('%s shows "%s"', (key, words) => expect(read(`video-screen--${key}`)).toContain(words));
 
@@ -206,6 +210,16 @@ describe('the stories of the player', () => {
       false,
       false,
     ]);
+  });
+
+  it('show a private attempt without anything that needs other people', () => {
+    const attempt = read('video-screen--attempt');
+    expect(attempt).toContain('Not posted');
+    expect(
+      ['Like', 'Comments', 'Compare', 'Follow', 'Share', 'Post '].filter((each) => attempt.includes(each)),
+    ).toEqual([]);
+    cleanup();
+    expect(read('video-screen--attempt-gone')).not.toContain('Edit');
   });
 
   it('spin while there is something on its way, and only then', () => {

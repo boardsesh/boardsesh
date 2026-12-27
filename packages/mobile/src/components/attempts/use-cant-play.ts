@@ -14,9 +14,10 @@ import { usePhotoAccess } from './use-photo-access';
 type Options = {
   archive: Archive;
   attempt: Pick<Attempt, 'id' | 'link'>;
-  code: LibraryErrorCode;
-  /** Opens it once more. */
-  again: () => void;
+  /** Null while nothing is wrong with it. */
+  code: LibraryErrorCode | null;
+  /** Opens it once more. `isAsked` is false when it turned up by itself, and nobody pressed anything. */
+  again: (isAsked: boolean) => void;
 };
 
 /** What is wrong with a linked video, and what the climber can do about it right there. */
@@ -28,7 +29,7 @@ export function useCantPlay({ archive, attempt: { id, link }, code, again }: Opt
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const working = useRef(false);
-  const trouble = access && troubleHere(code, link, access);
+  const trouble = code && access && troubleHere(code, link, access);
   // Whoever left meanwhile gets no question, and no video that starts over another screen.
   const here = useRef(false);
   useEffect(() => {
@@ -49,11 +50,11 @@ export function useCantPlay({ archive, attempt: { id, link }, code, again }: Opt
     before.current = { access, link };
     const isAllowed = access && last.access && canRead(access) && !canRead(last.access);
     const isBack = link === 'here' && last.link !== 'here' && !hasReturned.current;
-    if ((isAllowed || isBack) && !working.current) {
+    if (code && (isAllowed || isBack) && !working.current) {
       hasReturned.current ||= isBack;
-      again();
+      again(false);
     }
-  }, [access, link, again]);
+  }, [code, access, link, again]);
 
   const isSure = async () =>
     here.current &&
@@ -102,7 +103,7 @@ export function useCantPlay({ archive, attempt: { id, link }, code, again }: Opt
       setBusy(false);
     }
     if (isSolved && here.current && archive.current()) {
-      again();
+      again(true);
     }
   };
   return { trouble, busy, notice, act: () => void act() };

@@ -1,0 +1,160 @@
+import { act, render } from '@testing-library/react';
+import { vi } from 'vitest';
+import type { VideoLibraryError } from '../../../../modules/video-intake/src/library-contract';
+import { library } from './fake-library';
+import { settled, startOver } from './watching';
+import { fakeOpenings } from '../../../lib/attempts/__tests__/fake-opening';
+import { saved } from '../../../lib/climb-videos/__tests__/saved';
+import type { Attempt } from '../../../lib/attempts/types';
+import type { Archive } from '../../../lib/attempts/use-archive';
+import { becomes, newest, reports } from '../../video-compare/__tests__/fake-video';
+import { openAttemptVideos, type AttemptsToWatch } from '../open-video';
+import { VideoScreen } from '../VideoScreen';
+
+// A private attempt on its page, with the phone's library and everything around it as a stand-in. On top of
+// `player-harness`, which `watching` imports.
+
+vi.mock('../../../lib/attempts/use-archive', () => ({
+  currentArchive: () => library.archive,
+  useArchive: () => library.archive,
+  useArchiveRevision: () => library.revision,
+}));
+vi.mock('../../../lib/attempts/cleanup', () => ({
+  planRemoval: (...asked: unknown[]) => library.plan(...asked),
+  removeConfirmed: (...asked: unknown[]) => library.remove(...asked),
+}));
+vi.mock('../../../lib/climb-videos/video-still', () => ({
+  openForStill: () => {
+    throw new Error('A page with a player never gets a decoder for its picture');
+  },
+}));
+vi.mock('../../../../modules/video-cut/src', () => ({ isVideoCutAvailable: () => true }));
+vi.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => null }));
+vi.mock('@react-native-community/netinfo', () => ({ default: { fetch: async () => library.network } }));
+vi.mock('../../attempts/use-photo-access', () => ({ usePhotoAccess: () => library.access }));
+vi.mock('../../attempts/find-videos', () => ({ askForPhotos: async () => 'all', findVideo: async () => 'done' }));
+vi.mock('../../climb-videos/use-post-fates', () => ({
+  useIsPosted: (ids: readonly (string | null)[]) => ids.some((id) => id !== null),
+}));
+vi.mock('../../video-post/use-video-rules', () => ({
+  useVideoRules: () => ({ rulesAccepted: library.rulesAccepted, ask: () => {}, sheet: null, isOpen: false }),
+}));
+vi.mock('../../video-post/open-post-video', () => ({
+  openPostVideo: (draft: unknown) => library.reviewed.push(draft),
+}));
+vi.mock('../../../lib/video-post/posted-sends', () => ({ postedSends: async () => new Map(), sendSlot: () => '' }));
+vi.mock('../../video-post/send-draft', () => ({
+  sendDraft: (_archive: unknown, { id }: Attempt, uri: string) => ({ id, uri }),
+  linkedDraft: () => ({}),
+}));
+// The real editor has a player of its own too.
+vi.mock('../../attempts/WatchAttempt', async () => {
+  const { useVideoPlayer } = await import('expo-video');
+  type Editor = { attempt: Attempt; uri: string; onClose: () => void; onSaved: (attempt: Attempt) => void };
+  return {
+    WatchAttempt: ({ attempt, uri, onClose, onSaved }: Editor) => {
+      useVideoPlayer(uri, () => {});
+      return (
+        <div data-testid="editor">
+          <button onClick={onClose}>Back to the player</button>
+          <button onClick={() => onSaved({ ...attempt, ...library.edit })}>Save</button>
+        </div>
+      );
+    },
+  };
+});
+
+export let openings: ReturnType<typeof fakeOpenings>;
+/** The attempts as the library has them by now. */
+export const known = new Map<string, Attempt>();
+export const closed = vi.fn();
+
+/** Before every test. */
+export function startLibrary() {
+  startOver();
+  known.clear();
+  closed.mockClear();
+  openings = fakeOpenings();
+  library.plan.mockReset();
+  library.remove.mockReset();
+  Object.assign(library, {
+    revision: 0,
+    network: { type: 'wifi', details: null },
+    rulesAccepted: true,
+    reviewed: [],
+    edit: {},
+  });
+  library.archive = {
+    owner: 'alex',
+    current: () => true,
+    uri: () => null,
+    openVideo: openings.openVideo,
+    links: {
+      latest: async (id: string) => known.get(id),
+      known: async (id: string) => known.get(id),
+      stills: { get: async () => null },
+    },
+    catalog: { byIds: async (ids: string[]) => ids.flatMap((id) => known.get(id) ?? []) },
+    run: (work: () => unknown) => work(),
+    films: { holdBriefly: () => {} },
+    download: async (id: string) => `file:///${id}.mp4`,
+  } as unknown as Archive;
+}
+
+/** The library as the screen gets it. */
+export const archive = () => library.archive as Archive;
+
+/** One that this phone has, and the library too. */
+export function has(id: string, changes: Partial<Attempt> = {}): Attempt {
+  const attempt = saved(id, { climbName: `Climb ${id}`, ...changes });
+  known.set(id, attempt);
+  return attempt;
+}
+
+const screenOf = (id: string) => <VideoScreen id={id} onClose={() => closed()} />;
+
+/** Opens the player on these, as a tap on a log does. */
+export async function openPlayer(attempts: readonly Attempt[], more: Partial<AttemptsToWatch> = {}) {
+  const { app } = await import('./fake-app');
+  openAttemptVideos({ owner: 'alex', posted: [], attempts, seeAttempts: null, ...more });
+  const { params } = app.pushed.at(-1) as { params: { id: string } };
+  const view = render(screenOf(params.id));
+  // The page is a file of its own, which only loads here.
+  await act(async () => void (await import('../AttemptVideos')));
+  await settled();
+  return {
+    ...view,
+    again: async () => {
+      view.rerender(screenOf(params.id));
+      await settled();
+    },
+  };
+}
+
+/** Every time this one was opened, in order. */
+export const openingsOf = (id: string) => openings.asked.filter((asked) => asked.id === id);
+/** How often each opening of it was let go of. */
+export const releases = (id: string) => openingsOf(id).map(({ release }) => release.mock.calls.length);
+export const fileOf = (id: string) => `${id}.mp4`;
+/** The phone has it, and it loads in its player. */
+export async function starts(id: string, seconds = 30) {
+  await act(async () =>
+    openingsOf(id)
+      .at(-1)
+      ?.opens(`file:///${fileOf(id)}`),
+  );
+  await settled();
+  becomes(fileOf(id), 'readyToPlay', seconds);
+  await settled();
+  reports(fileOf(id), newest(fileOf(id)).currentTime);
+}
+/** It has read all of it, so there is room for the next one. */
+export async function hasRead(id: string, seconds = 30) {
+  newest(fileOf(id)).bufferedPosition = seconds;
+  reports(fileOf(id), newest(fileOf(id)).currentTime);
+  await settled();
+}
+export async function fails(id: string, code: VideoLibraryError['code']) {
+  await act(async () => openingsOf(id).at(-1)?.fails(code));
+  await settled();
+}
