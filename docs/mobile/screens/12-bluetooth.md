@@ -128,14 +128,18 @@ board, or the active board) another phone comes second, in its own wording: an
 older box can keep the first phone until it is switched off and on. The Android
 location hints replace the tips from the same 5 s, but only when nothing at all
 was heard; once location is sorted their copy asks for a fresh connect, so Scan
-again comes with it while the scan still runs. "Browse for now" sits under the
-tips: it closes the picker without connecting, so the climber keeps picking
-climbs as previews. It is not "This wall has no lights", which still shows only
-after an empty scan and takes the wall with no Bluetooth. `BLE Picker Devices
+again comes with it while the scan still runs. "Browse for now" comes with
+the tips: above them when nothing is listed, so it shows without dragging the
+sheet up, and under them at the foot of a list. It closes the picker without
+connecting, so the climber keeps picking climbs as previews. It is not "This wall
+has no lights", which still shows only after an empty scan and takes the wall
+with no Bluetooth. `BLE Picker Devices
 Resolved` carries `tipsShownAtMs` and `browsedForNow`. The sheet opens at a
 medium detent, so the hints never sit pinned under the rest: with boards listed
 they are the list's footer, and with none the state above them ("No boards
-found" or the spinner) scrolls with them. The `/boards` Bluetooth
+found" or the spinner) sits at the top of the sheet and scrolls with them. Never
+centre that state: Android lays the body out for the full sheet even at half
+height, which put the spinner below the fold (#9015). The `/boards` Bluetooth
 quickstart sheet showed the same tips until the picker's In range slot replaced
 it in 2026-11. The picker shows no tips: a scan that heard nothing draws nothing
 at the top (no "No boards in range" line and no Scan again; the next shelf leads),
