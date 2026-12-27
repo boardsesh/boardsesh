@@ -40,6 +40,15 @@ vi.mock('react-native', async () => {
 vi.mock('expo-application', () => ({ nativeApplicationVersion: '3.0', nativeBuildVersion: '55' }));
 vi.mock('expo-clipboard', () => ({ setStringAsync: phone.copy }));
 vi.mock('expo-device', () => ({ modelName: 'iPhone 13', osVersion: '18' }));
+vi.mock('../../../lib/release-context', () => ({
+  readMobileReleaseContext: () => ({
+    isEmbeddedLaunch: false,
+    runtimeVersion: 'a'.repeat(40),
+    updateId: 'abcdef00-1111-4222-8333-444444444444',
+    branch: 'private-branch',
+    channel: 'other-channel',
+  }),
+}));
 vi.mock('expo-router', () => ({ useIsFocused: () => phone.focused, Redirect: () => <p>Redirected</p> }));
 vi.mock('expo-video', () => ({}));
 vi.mock('posthog-react-native', () => ({
@@ -157,6 +166,9 @@ it('runs only the new picks, reverses that selection and copies masked totals so
   await screen.findByText(/Copied totals/);
   const [[copied]] = phone.copy.mock.calls;
   expect(copied).toContain('Boardsesh 3.0 (55) · iPhone 13 · iOS 18');
+  expect(copied.split('\n')[1]).toBe(`Software · ${'a'.repeat(40)} · update abcdef00-1111-4222-8333-444444444444`);
+  expect(copied.match(/Software ·/g)).toHaveLength(1);
+  expect(copied).not.toMatch(/private-branch|other-channel/);
   expect(copied).toContain('Picker order');
   expect(copied).toContain('Reverse order');
   expect(copied).toContain('same top priority decision for 2 of 2 videos');
