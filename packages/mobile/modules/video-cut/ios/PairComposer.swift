@@ -3,6 +3,25 @@ import CoreImage
 
 // No Expo import here: tests/PairComposerTests.swift runs this on macOS with generated clips.
 
+/// Where a video is written before it is finished. A job clears its own folder, unless the app is killed first.
+enum PairScratch {
+    private static let prefix = "video-pair-"
+    /// In the name of every folder of this launch, which tells them from what an earlier one left.
+    private static let launch = prefix + UUID().uuidString
+
+    static func folder(in parent: URL = FileManager.default.temporaryDirectory) -> URL {
+        parent.appendingPathComponent("\(launch)-\(UUID().uuidString)", isDirectory: true)
+    }
+
+    /// Safe while a job runs: it leaves alone what this launch made.
+    static func sweep(_ parent: URL = FileManager.default.temporaryDirectory) {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: parent.path)) ?? []
+        for name in names where name.hasPrefix(prefix) && !name.hasPrefix(launch) {
+            try? FileManager.default.removeItem(at: parent.appendingPathComponent(name))
+        }
+    }
+}
+
 /// Two videos drawn into one. `cancel` may arrive on any thread, before, during or after `run`.
 ///
 /// Readers and a writer, and not an export session like a cut: with a reader a hold is simply not reading, while a
@@ -58,7 +77,7 @@ final class PairJob: @unchecked Sendable {
             let painter = try PairPainter(request, readers: readers)
             let files = FileManager.default
             // A writer that is stopped leaves files of its own beside the one it was asked for.
-            let scratch = files.temporaryDirectory.appendingPathComponent("video-pair-\(UUID().uuidString)", isDirectory: true)
+            let scratch = PairScratch.folder()
             try files.createDirectory(at: scratch, withIntermediateDirectories: true)
             defer { try? files.removeItem(at: scratch) }
             let written = scratch.appendingPathComponent("\(UUID().uuidString).mp4")

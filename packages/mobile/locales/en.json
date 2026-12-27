@@ -8,6 +8,6 @@
     "NSLocationWhenInUseUsageDescription": "Boardsesh uses your location to show boards and gyms near you, and to put a board you add on the map.",
     "NSCameraUsageDescription": "Boardsesh uses your camera to record attempts, scan a board code, and photograph a wall to set climbs.",
     "NSPhotoLibraryUsageDescription": "Boardsesh opens the videos you pick or film right from your library, saves new ones there, and lets you choose photos for your profile, wall or feedback.",
-    "NSPhotoLibraryAddUsageDescription": "Boardsesh saves the cards and stickers you choose to your photo library."
+    "NSPhotoLibraryAddUsageDescription": "Boardsesh saves the cards, stickers and videos you choose to your photo library."
   }
 }

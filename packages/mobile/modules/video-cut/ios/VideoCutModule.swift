@@ -126,6 +126,9 @@ public class VideoCutModule: Module {
             self.locked { self.cuts.removeValue(forKey: id) }?.cancel()
         }
 
+        // A video of two is large, and only an app that was killed leaves part of one.
+        OnCreate { DispatchQueue.global(qos: .utility).async { PairScratch.sweep() } }
+
         OnDestroy {
             let running = self.locked { () -> [ReservedCut] in
                 defer { self.cuts = [:] }

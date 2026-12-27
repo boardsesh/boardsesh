@@ -51,6 +51,12 @@ func testPairPlan() async {
         near(steps.sourceTime(at: time), want, "the source time at \(time)")
     }
 
+    let jump = pairSide(segments: [
+        PairSegment(at: 0, seconds: 0.5, from: 0, to: 0.5), PairSegment(at: 0.5000000001, seconds: 0.5, from: 3, to: 3.5),
+    ])
+    expect(jump.sourceTime(at: 0.5) > 2.99, "a jump a hair late still shows \(jump.sourceTime(at: 0.5))")
+    near(jump.sourceTime(at: 14.0 / 30), 14.0 / 30, "the frame before the jump")
+
     expect(steps.place(at: 1) == PairKeyframe(), "no keyframes move it to \(steps.place(at: 1))")
     let moving = pairSide(segments: still, keyframes: [
         PairKeyframe(at: 1, opacity: 0, x: 0, y: 0.2, scale: 1, turn: 350),
@@ -97,6 +103,8 @@ func testPairPlan() async {
         (await refused(plain, layers: 65), "ERR_LAYER"),
         (await refused(plain, seconds: .nan), "ERR_RANGE"),
         (await refused(plain, seconds: 0), "ERR_RANGE"),
+        (await refused(plain, seconds: 180.002), "none"),
+        (await refused(plain, seconds: 180.01), "ERR_RANGE"),
         (await refused(plain, size: CGSize(width: 101, height: 200)), "ERR_FRAME"),
         (await refused(pairSide(segments: [])), "ERR_RANGE"),
         (await refused(pairSide(segments: [PairSegment(at: 0, seconds: 1, from: 2, to: 1)])), "ERR_RANGE"),

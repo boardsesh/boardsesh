@@ -101,9 +101,9 @@ the climber can still save it.
 - **iOS allows no GPU work in the background.** `CIContext.render(_:to:)` hides that, `startTask` and
   `waitUntilCompleted` throw. A background task gives the end of a render some time. Anything else fails with `ERR_CUT`.
 - The writer works in a temporary folder and the finished file is moved to ours, because a stopped `AVAssetWriter`
-  leaves files of its own beside the one it was asked for.
+  leaves files of its own beside the one it was asked for. What a killed app leaves there goes at the next start.
 - `saveVideo`: `PHPhotoLibrary` with add-only permission. The image `save` in `InstagramShareModule` asks for it
-  already, so there is no new permission text.
+  too. The permission text names cards, stickers and videos.
 
 ## Android
 

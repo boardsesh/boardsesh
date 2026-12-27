@@ -8,6 +8,6 @@
     "NSLocationWhenInUseUsageDescription": "Boardsesh usa tu ubicación para mostrarte plafones y rocódromos cerca de ti, y para situar en el mapa el plafón que añadas.",
     "NSCameraUsageDescription": "Boardsesh usa tu cámara para grabar intentos, escanear el código de un plafón y fotografiar un plafón para crear bloques.",
     "NSPhotoLibraryUsageDescription": "Boardsesh abre directamente desde tu fototeca los vídeos que eliges o grabas, guarda ahí los nuevos y te deja elegir fotos para tu perfil, tu muro o tus comentarios.",
-    "NSPhotoLibraryAddUsageDescription": "Boardsesh guarda las tarjetas y los stickers que elijas en tu fototeca."
+    "NSPhotoLibraryAddUsageDescription": "Boardsesh guarda las tarjetas, los stickers y los vídeos que elijas en tu fototeca."
   }
 }

@@ -37,9 +37,12 @@ struct PairSide {
     let segments: [PairSegment]
     var keyframes: [PairKeyframe] = []
 
+    /// Sums in JS leave an `at` a hair past the frame it was meant for.
+    private static let hair = 1e-6
+
     /// Which moment of the source shows at `time` of the finished video.
     func sourceTime(at time: Double) -> Double {
-        let segment = segments.last { $0.at <= time } ?? segments[0]
+        let segment = segments.last { $0.at <= time + Self.hair } ?? segments[0]
         return min(segment.to, segment.from + (time - segment.at))
     }
 
@@ -102,7 +105,8 @@ struct PairSide {
 
 struct PairRequest {
     static let frameRate: Int32 = 30
-    static let longest = 180.0
+    /// 180, and the 2 ms that src/pair.ts leaves for rounding.
+    static let longest = 180.002
     static let mostLayers = 64
     private static let mostBitsPerSecond = 8_000_000.0
     /// The container and an encoder that overshoots a little fit in the rest.
@@ -128,7 +132,7 @@ struct PairRequest {
     /// JS has checked all of it. This is for what would crash here.
     func check() throws {
         try VideoFrame(width: Int(size.width), height: Int(size.height), fills: true, focus: .zero).check()
-        guard seconds.isFinite, seconds > 0, seconds < Self.longest + 1, maxBytes ?? 1 > 0 else {
+        guard seconds.isFinite, seconds > 0, seconds <= Self.longest, maxBytes ?? 1 > 0 else {
             throw VideoCutError.range("The finished video cannot be \(seconds) seconds long")
         }
         guard layers.count <= Self.mostLayers else { throw VideoCutError.layer("There are \(layers.count) layers") }

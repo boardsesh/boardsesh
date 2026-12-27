@@ -20,7 +20,7 @@ private func step(_ number: Int) -> Colour {
 /// A frame left out of `frames` keeps the one before it on screen, or delays the start of the picture.
 private func makePairClip(
     in folder: URL, frames: [Int] = Array(0..<clipLength), transform: CGAffineTransform = .identity, isHDR: Bool = false,
-    shown: CGRect? = nil
+    shown: CGRect? = nil, rate: Int32 = 30, pixelAspect: (Int, Int)? = nil
 ) async throws -> URL {
     let size = CGSize(width: 640, height: 360)
     let url = folder.appendingPathComponent("\(UUID().uuidString).mp4")
@@ -42,6 +42,11 @@ private func makePairClip(
             AVVideoCleanApertureVerticalOffsetKey: shown.midY - size.height / 2,
         ]
     }
+    if let pixelAspect {
+        settings[AVVideoPixelAspectRatioKey] = [
+            AVVideoPixelAspectRatioHorizontalSpacingKey: pixelAspect.0, AVVideoPixelAspectRatioVerticalSpacingKey: pixelAspect.1,
+        ]
+    }
     let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
     input.transform = transform
     let pixels = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
@@ -60,10 +65,10 @@ private func makePairClip(
         var buffer: CVPixelBuffer?
         CVPixelBufferPoolCreatePixelBuffer(nil, pixels.pixelBufferPool!, &buffer)
         if isHDR { paintHDR(buffer!, frame: frame) } else { paint(buffer!, frame: frame, shown: shown) }
-        expect(pixels.append(buffer!, withPresentationTime: CMTime(value: Int64(frame), timescale: 30)), "append")
+        expect(pixels.append(buffer!, withPresentationTime: CMTime(value: Int64(frame), timescale: rate)), "append")
     }
     input.markAsFinished()
-    writer.endSession(atSourceTime: CMTime(value: Int64(clipLength), timescale: 30))
+    writer.endSession(atSourceTime: CMTime(value: Int64(clipLength), timescale: rate))
     await writer.finishWriting()
     expect(writer.status == .completed, "the clip was not written: \(String(describing: writer.error))")
     return url
@@ -167,6 +172,14 @@ func testPairTimes() async throws {
         [between, pairSide(clip, frame: right, clip: right, segments: [PairSegment(at: 0, seconds: 1, from: 0, to: 1)])],
         seconds: 1, in: folder))
     expectFrames(steps, (0..<30).map { ($0 < 16 ? 6 + $0 : 22, $0) }, "a wait between two frames")
+
+    // A second at 60 frames a second: every other one shows.
+    let quick = try await makePairClip(in: folder, rate: 60)
+    let one = [PairSegment(at: 0, seconds: 1, from: 0, to: 1)]
+    let (halved, _) = try await compose(pairRequest(
+        [pairSide(quick, frame: left, clip: left, segments: one), pairSide(clip, frame: right, clip: right, segments: one)],
+        seconds: 1, in: folder))
+    expectFrames(halved, (0..<30).map { (2 * $0, $0) }, "60 frames a second")
     try FileManager.default.removeItem(at: folder.deletingLastPathComponent())
 }
 
@@ -202,6 +215,12 @@ func testPairPlaces() async throws {
     let turned = try await makePairClip(in: folder, transform: CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 360, ty: 0))
     // As a front camera's file: turned and mirrored. Red is then top left on screen, green bottom left, blue top right.
     let mirrored = try await makePairClip(in: folder, transform: CGAffineTransform(a: 0, b: 1, c: 1, d: 0, tx: 0, ty: 0))
+    let upsideDown = try await makePairClip(in: folder, transform: CGAffineTransform(a: -1, b: 0, c: 0, d: -1, tx: 640, ty: 360))
+    let turnedBack = try await makePairClip(in: folder, transform: CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: 640))
+    let narrow = try await makePairClip(
+        in: folder, transform: CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 360, ty: 0), pixelAspect: (3, 4))
+    let width = try await AVURLAsset(url: narrow).loadTracks(withMediaType: .video)[0].load(.naturalSize).width
+    expect(width == 480, "640 narrow pixels count as \(width)")
     let trimmed = try await makePairClip(in: folder, shown: CGRect(x: 60, y: 12, width: 480, height: 320))
 
     typealias Point = (x: Double, y: Double, want: Colour)
@@ -221,6 +240,11 @@ func testPairPlaces() async throws {
     try await look([none, pairSide(clip, flipped: true, segments: still)], corners(green, red, half, blue), "flipped")
     try await look([none, pairSide(turned, segments: still)], corners(blue, red, half, green), "turned")
     try await look([none, pairSide(turned, flipped: true, segments: still)], corners(red, blue, green, half), "turned and flipped")
+    try await look([none, pairSide(upsideDown, segments: still)], corners(half, blue, green, red), "upside down")
+    try await look([none, pairSide(upsideDown, flipped: true, segments: still)], corners(blue, half, red, green), "upside down and flipped")
+    try await look([none, pairSide(turnedBack, segments: still)], corners(green, half, red, blue), "turned back")
+    try await look([none, pairSide(turnedBack, flipped: true, segments: still)], corners(half, green, blue, red), "turned back and flipped")
+    try await look([none, pairSide(narrow, segments: still)], corners(blue, red, half, green), "narrow pixels, turned")
     try await look([none, pairSide(mirrored, segments: still)], corners(red, blue, green, half), "mirrored")
     try await look([none, pairSide(trimmed, segments: still)], corners(red, green, blue, half), "with a hidden edge")
     try await look([none, pairSide(trimmed, segments: still)], corners(red, green, blue, half), "made smaller, with a hidden edge", longestEdge: 330)
@@ -347,6 +371,15 @@ func testPairFile() async throws {
 
 func testPairStops() async throws {
     let folder = try scratchFolder("pair-stops")
+    let (old, ours, other) = (folder.appendingPathComponent("video-pair-\(UUID().uuidString)"),
+                              PairScratch.folder(in: folder), folder.appendingPathComponent("video-library"))
+    for place in [old, ours, other] {
+        try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+        try Data("part of a video".utf8).write(to: place.appendingPathComponent("a.mp4"))
+    }
+    PairScratch.sweep(folder)
+    let left = try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()
+    expect(left == [ours, other].map(\.lastPathComponent).sorted(), "the sweep left \(left)")
     let clip = try await makePairClip(in: folder)
     let request = pairRequest([pairSide(clip, segments: play), pairSide(clip, segments: play)], seconds: 2,
                               size: CGSize(width: 1080, height: 1920), in: folder)
