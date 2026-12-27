@@ -227,7 +227,37 @@ a second. In a development build the same line is in the log of Metro.
     list is not a page and doesn't say, so there it goes by whether that drawer opened the video from the climb.
   - A climb that the drawer wouldn't open, such as one that was withdrawn, leaves the video where it is, and a dialog
     says so. `drawerOpensClimb` is the question, for the drawer and for this.
+  - Closing the drawer again brings the video back: [To the climb and back](#to-the-climb-and-back).
 - The pages don't move while one is busy: getting a file, sharing to Instagram, deleting, or with its comments open.
+
+## To the climb and back
+
+They tap the climb of a video, look at it, and close the drawer (✕, a swipe down or Android's Back). Then the video is
+there again: the same page of the same list, as long as that list had become, at the same second and speed, with the
+sound as it was, and a hold still plays at the slow speed they picked. It is **paused**, and the next pages load as
+before. Nothing counts as [watched](#what-they-watched) until it plays again.
+
+[Their own logs](#your-own-logs) come back the same way, posted videos and private attempts alike: with every log that
+had come in, and the swipe goes on into the next ones.
+
+**Only when they just looked.** Swiping to other climbs in the drawer is still looking. These end it for good:
+
+- Queueing a climb, putting one on the board, starting to light climbs with swipes, or logging one. Also anything this
+  phone sends to a board over Bluetooth meanwhile, such as a climb of the crew.
+- Another climb that is opened in the drawer, as from the queue.
+- Another page, over the drawer or after it: a setter, a gym, another video.
+- More than 5 minutes in another app, signing out, or another account.
+- Going somewhere in the half second that the drawer takes to close, or opening a sheet on the page under it.
+
+**Never** from a drawer beside a list, on a tablet or an open iPhone Duo, because that one doesn't close. And not where
+the climb's own drawer was under the video. Of two videos on top of each other only the top one comes back.
+
+**How.** One place in memory (`way-back.ts`) holds the way back and hands out a token. The token goes along with the
+climb (`videoToReturnTo`), so only the drawer that this tap opened can use it, once. `usePlaySwipeDismiss` says whether
+they closed the drawer or something opens after it, and a drawer that goes for any other reason brings nothing back.
+When in doubt there is no video: one that comes up out of nowhere is worse than one that stays away.
+**A new action that queues, lights or logs a climb calls `forgetWayBack`**, or is wrapped in `endsWayBack` like the ones
+in the queue provider.
 
 ## The buttons beside the video
 
@@ -345,6 +375,8 @@ In `packages/mobile/src/components/video-player/`:
 | The page in front, sound, places | `VideoPager.tsx` |
 | Who has a player | `turns.ts` |
 | How much a player reads | `read-limits.ts`, `lib/connectivity/metered.ts` |
+| To the climb | `use-open-climb.ts` |
+| And back: whether, and to where | `play-drawer/use-way-back-to-video.ts`, `lib/climb-videos/way-back.ts`, `player-visit.ts` |
 | Links, ten at a time | `link-batches.ts` |
 | How long the first swipe took | `use-swipe-wait.ts` |
 | The list itself, and who gets the finger | `PagerList.tsx` |

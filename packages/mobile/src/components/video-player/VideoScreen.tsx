@@ -1,10 +1,11 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
 import { VideoPostHost } from '../video-post/VideoPostHost';
 import { ClimbEnd, ClimberEnd } from './EndPage';
 import { FeedVideos } from './FeedVideos';
 import { dropVideoToWatch, videoToWatch, type VideoList, type VideosFrom, type VideoToWatch } from './open-video';
+import { PlayerVisitContext, type PlayerVisit } from './player-visit';
 import { useClimberVideoList, useClimbVideoList, type LiveList } from './use-video-list';
 import { VideoPager } from './VideoPager';
 
@@ -27,7 +28,13 @@ export function VideoScreen({ id, onClose }: VideoScreenProps) {
       }
     };
   }, [isGone, id, onClose]);
-  return toWatch ? <OpenVideos toWatch={toWatch} onClose={onClose} /> : null;
+  const pager = useRef<PlayerVisit['pager']['current']>(null);
+  const visit = useMemo<PlayerVisit>(() => ({ toWatch, pager }), [toWatch]);
+  return toWatch ? (
+    <PlayerVisitContext value={visit}>
+      <OpenVideos toWatch={toWatch} onClose={onClose} />
+    </PlayerVisitContext>
+  ) : null;
 }
 
 function OpenVideos({

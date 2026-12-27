@@ -22,6 +22,7 @@ import { usePlayDrawerSurface } from '../src/hooks/use-play-drawer-surface';
 import { usePlayerDismissAndWait } from '../src/components/create-climb/use-player-dismiss-and-wait';
 import { usePlaySwipeDismiss } from '../src/components/play-drawer/use-play-swipe-dismiss';
 import { usePushAfterPlayerDismiss } from '../src/components/play-drawer/use-push-after-player-dismiss';
+import { useWayBackToVideo } from '../src/components/play-drawer/use-way-back-to-video';
 import type { Climb } from '@boardsesh/shared-schema';
 import { dismissManagedSheetAndWait, type DismissAndWaitResult } from '../src/providers/sheet-presentation-provider';
 import { holdUntilLaunchReady } from '../src/components/launch-update/hold-until-launch-ready';
@@ -70,8 +71,10 @@ function PlayScreen() {
   const { setCurrentClimb } = useQueueActions();
   const { sessionId } = useQueueSessionControls();
   const { backgroundProps, fieldColor } = usePlayDrawerSurface();
+  const onLeaving = useWayBackToVideo(playTarget?.options?.videoToReturnTo);
   const { swipeDismiss, animatedStyle, onLayout, close, canConsumeTarget, dismissAndWait } = usePlaySwipeDismiss(
     playTarget?.nonce,
+    onLeaving,
   );
 
   // Landscape iPad: the board on the left, Up next / Logbook / Beta on the right.

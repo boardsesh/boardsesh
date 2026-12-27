@@ -1,9 +1,11 @@
-import { useRef } from 'react';
+import { useContext, useRef } from 'react';
 import { useNavigationContainerRef, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useIsBoardConfigVisible } from '../../hooks/use-board-visibility';
 import { usePhoneSplit } from '../../hooks/use-phone-split';
 import { useTell } from '../../hooks/use-tell';
+import { captureAuthCredentialGeneration } from '../../lib/auth-store';
+import { keepWayBack } from '../../lib/climb-videos/way-back';
 import { drawerOpensClimb } from '../../lib/drawer-opens-climb';
 import { openClimbInPlayDrawer } from '../../lib/open-climb-in-play-drawer';
 import { resolveAppStackState } from '../../lib/phone-split-player';
@@ -13,6 +15,8 @@ import { useDrawerHost } from '../../providers/drawer-host-provider';
 import type { usePlayerDismissAndWait } from '../create-climb/use-player-dismiss-and-wait';
 import { readRoutePlayerSnapshot } from '../play-drawer/route-player-handoff';
 import { usePushAfterPlayerDismiss } from '../play-drawer/use-push-after-player-dismiss';
+import { openAgain } from './open-video';
+import { PlayerVisitContext, watchAgain } from './player-visit';
 import type { VideoClimb } from './use-video-climb';
 
 type OpenClimbOptions = {
@@ -37,6 +41,9 @@ function whatIsUnder(rootState: unknown): { page: string | undefined; videos: nu
  * Opens the climb of a video in the play drawer, to look at: no wall lights and nothing is queued. The video goes
  * first, so the drawer never lies over one. Where that climb's drawer is under the video, closing is all there is
  * to do. Null where there is nothing to open.
+ *
+ * When they only look and close the drawer again, they are back in the video (`use-way-back-to-video.ts`). Not from a
+ * drawer beside a list: that one never closes.
  */
 export function useOpenClimb({ known, isFromClimb, look, dismiss }: OpenClimbOptions): (() => void) | null {
   const { t } = useTranslation('video');
@@ -47,6 +54,7 @@ export function useOpenClimb({ known, isFromClimb, look, dismiss }: OpenClimbOpt
   const isBoardVisible = useIsBoardConfigVisible();
   const tell = useTell();
   const leaveVideo = usePushAfterPlayerDismiss(dismiss, 'video-open-climb');
+  const visit = useContext(PlayerVisitContext);
   const isAsking = useRef(false);
 
   const open = async ({ climb, board }: VideoClimb) => {
@@ -62,15 +70,25 @@ export function useOpenClimb({ known, isFromClimb, look, dismiss }: OpenClimbOpt
       return;
     }
     look.did('openedClimb');
+    // Now, because the pager is gone once the video has closed.
+    const generation = captureAuthCredentialGeneration();
+    const returns = !isUnder && !usesDetailPane && !isPhoneSplit;
+    const again = returns ? watchAgain(visit, { isClimbGone: page === 'play' }) : null;
     leaveVideo(() => {
       const show = () => {
-        if (!isUnder) {
-          openClimbInPlayDrawer(
-            { kind: 'climb', climb, boardConfig: board },
-            { openPlayDrawer, router },
-            { preview: true },
-          );
+        if (isUnder) {
+          return;
         }
+        const videoToReturnTo = again ? keepWayBack(generation, () => openAgain(again)) : undefined;
+        openClimbInPlayDrawer(
+          { kind: 'climb', climb, boardConfig: board },
+          {
+            router,
+            openPlayDrawer: (shown, how) =>
+              openPlayDrawer(shown, videoToReturnTo === undefined ? how : { ...how, videoToReturnTo }),
+          },
+          { preview: true },
+        );
       };
       if (videos === 0) {
         show();

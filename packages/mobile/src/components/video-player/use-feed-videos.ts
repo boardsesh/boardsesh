@@ -82,5 +82,6 @@ export function useFeedVideos(videos: readonly ShownVideo[], { board, ...start }
     loadMore: hasMore && asking === 'no' ? ask : null,
     tryAgain,
     whyOf,
+    feed: { board, reasons, after: pages.after, hasMore },
   };
 }

@@ -12,6 +12,7 @@ import { batchLinks } from './link-batches';
 import type { VideoToWatch } from './open-video';
 import { keyOfOwn, type OwnPage } from './own-videos';
 import { PagedVideo, type SeenVideo } from './PagedVideo';
+import { paused, usePagerPlace } from './player-visit';
 import { PagerList, type PagerListHandle } from './PagerList';
 import { limitsFor, type ReadLimits } from './read-limits';
 import { FIRST_SLOW, SlowSpeedContext } from './slow-speed';
@@ -80,15 +81,25 @@ export function VideoPager({ opened, generation, list, own, renderEnd, onClose }
     () => own?.pages ?? videos.map((video) => ({ kind: 'posted', video, seeAttempts: null })),
     [own?.pages, videos],
   );
-  const [told, setTurn] = useState(() =>
-    startAt(
-      own?.start ??
-        Math.max(
-          0,
-          videos.findIndex(({ id }) => id === opened?.video.id),
-        ),
-    ),
-  );
+  const back = usePagerPlace(() => {
+    const page = pages.at(active) ?? END;
+    const video = page !== END && page.kind === 'posted' ? page.video : undefined;
+    const known = new Map(seen.current);
+    const spots = new Map(places.current);
+    if (video) {
+      const { place, video: last } = seenOf(video);
+      known.set(video.id, { place: paused(place), video: last });
+    } else if (page !== END && page.kind === 'attempt') {
+      spots.set(page.attempt.id, paused(placeOf(page.attempt)));
+    }
+    const place = { page: keyOf(page), isSoundOn, slowSpeed: lastSlow.current, seen: known, places: spots };
+    return { place, videos, video, feed: list.feed };
+  });
+  const [told, setTurn] = useState(() => {
+    const first = back?.page ?? opened?.video.id;
+    const start = own && !back ? own.start : shown.findIndex((page) => keyOf(page) === first);
+    return startAt(Math.max(0, start));
+  });
   const { active } = told;
   const [hasTurned, setHasTurned] = useState(false);
   const isMetered = useIsMetered();
@@ -149,12 +160,12 @@ export function VideoPager({ opened, generation, list, own, renderEnd, onClose }
 
   useMoreInTime(shown.length, list.loadMore, active);
 
-  const [isSoundOn, setSoundOn] = useState(false);
+  const [isSoundOn, setSoundOn] = useState(back?.isSoundOn ?? false);
   const sound = useMemo(() => ({ isOn: isSoundOn, onToggle: () => setSoundOn((isOn) => !isOn) }), [isSoundOn]);
-  const lastSlow = useRef(FIRST_SLOW);
+  const lastSlow = useRef(back?.slowSpeed ?? FIRST_SLOW);
   const [isBusy, setBusy] = useState(false);
-  const seen = useRef(new Map<string, SeenVideo>());
-  const places = useRef(new Map<string, RefObject<ReadPlace>>());
+  const seen = useRef(new Map<string, SeenVideo>(back?.seen));
+  const places = useRef(new Map<string, RefObject<ReadPlace>>(back?.places));
   const placeOf = useCallback(({ id }: Attempt) => {
     const place = places.current.get(id) ?? { current: () => ({ opening: FROM_THE_START, runs: true }) };
     places.current.set(id, place);

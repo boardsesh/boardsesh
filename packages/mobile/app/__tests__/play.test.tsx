@@ -17,7 +17,7 @@ const navigation = vi.hoisted(() => ({
   beforeRemove: null as ((event: { defaultPrevented: boolean }) => void) | null,
   addListener: vi.fn<(event: string, listener: (event: { defaultPrevented: boolean }) => void) => () => void>(),
 }));
-const onClosed = vi.hoisted(() => vi.fn());
+const { onClosed, leaving } = vi.hoisted(() => ({ onClosed: vi.fn(), leaving: vi.fn() }));
 const routeTarget = vi.hoisted(() => ({ current: null as PlayDrawerOpenTarget | null, consumed: vi.fn() }));
 const player = vi.hoisted(() => ({
   swipeDismiss: null as SwipeDismissAnimation | null,
@@ -38,9 +38,7 @@ const device = vi.hoisted(() => ({ isPad: false, width: 400, height: 900 }));
 const drawerProps = vi.hoisted(() => ({ fitBoardToHeight: undefined as boolean | undefined }));
 const boardConfig = { boardName: 'kilter', layoutId: 1, sizeId: 1, setIds: '1', angle: 40 };
 vi.mock('../../src/components/comp-climber/CompSheetHost', () => ({ CompSheetHost: () => null }));
-// The play route now asks which boards stand at this gym, to decide whether a
-// foreign climb blocks or invites. Both are React Query hooks this harness does
-// not mount; an empty set means "nothing else in reach", i.e. today's behaviour.
+// The route asks which boards stand at this gym. An empty set: nothing else is in reach.
 vi.mock('../../src/providers/queue/use-reachable-board-keys', () => ({
   useReachableBoardKeys: () => new Set<string>(),
 }));
@@ -94,6 +92,9 @@ vi.mock('expo-router', () => ({
   useRouter: () => router,
   useNavigation: () => navigation,
   router: { push: vi.fn() },
+}));
+vi.mock('../../src/components/play-drawer/use-way-back-to-video', () => ({
+  useWayBackToVideo: (token: string | undefined) => (isClosed: boolean) => leaving(token, isClosed),
 }));
 vi.mock('../../src/components/ScreenBackground', () => ({
   ScreenBackground: () => createElement('div', { 'data-testid': 'background' }),
@@ -193,8 +194,7 @@ vi.mock('../../src/providers/theme-provider', () => ({
     variant: 'material',
   }),
 }));
-// The route uses its real surface resolver and palette. Only the native
-// capability/accessibility decision is fixed to this harness's Material theme.
+// The real surface resolver and palette. Only the native capability is fixed, to Material.
 vi.mock('../../src/hooks/use-effective-surface-mode', () => ({ useEffectiveSurfaceMode: () => 'material' }));
 vi.mock('../../src/components/create-climb/use-player-dismiss-and-wait', () => ({
   usePlayerDismissAndWait: () => player.nativeWait,
@@ -227,10 +227,9 @@ beforeEach(() => {
   drawerProps.fitBoardToHeight = undefined;
   vi.clearAllMocks();
   navigation.isFocused.mockReturnValue(true);
-  navigation.beforeRemove = null;
   navigation.removalListeners.clear();
-  navigation.beforeRemove = (event) =>
-    navigation.removalListeners.get(event.defaultPrevented ? 'removePrevented' : 'removed')?.();
+  navigation.beforeRemove = ({ defaultPrevented }) =>
+    navigation.removalListeners.get(defaultPrevented ? 'removePrevented' : 'removed')?.();
   navigation.addListener.mockImplementation((event, listener) => {
     const callback = () => listener({ defaultPrevented: event === 'removePrevented' });
     navigation.removalListeners.set(event, callback);
@@ -287,10 +286,11 @@ describe('player swipe dismissal', () => {
   });
 
   it('leaves a fresh target unconsumed after the old native pop has already been requested', () => {
-    routeTarget.current = { nonce: 1, climb: { uuid: 'first' } } as PlayDrawerOpenTarget;
+    routeTarget.current = { nonce: 1, options: { videoToReturnTo: 'way-back-1' } } as PlayDrawerOpenTarget;
     const { rerender, unmount } = renderPlayer();
     fireEvent.click(screen.getByRole('button', { name: 'Close player' }));
     expect(router.dismiss).toHaveBeenCalledTimes(1);
+    expect(leaving.mock.calls).toEqual([['way-back-1', true]]);
     routeTarget.current = { nonce: 2, climb: { uuid: 'fresh' } } as PlayDrawerOpenTarget;
     rerender(createElement(PlayScreen));
     expect(routeTarget.consumed).toHaveBeenCalledTimes(1);

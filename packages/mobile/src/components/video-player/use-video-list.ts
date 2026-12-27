@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { BetaLink } from '@boardsesh/shared-schema';
+import type { StartedFeed } from '../../lib/climb-videos/feed-pages';
 import { growList, startList } from '../../lib/climb-videos/grow-list';
 import { mergeVideos, videosOf } from '../../lib/climb-videos/merge-videos';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
@@ -19,6 +20,8 @@ export type LiveList = {
   tryAgain: () => void;
   /** Only in the feed: why this video is in it, in words. */
   whyOf?: (video: ShownVideo) => string | null;
+  /** Only in the feed: how far it is by now. */
+  feed?: StartedFeed;
 };
 
 /** The next page of the list is asked for with this many videos to go. */
