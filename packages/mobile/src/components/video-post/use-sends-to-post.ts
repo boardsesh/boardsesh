@@ -6,6 +6,7 @@ import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
+import { videoPlace } from '../../lib/climb-videos/video-place';
 import { useIsMetered } from '../../lib/connectivity/metered';
 import { sendSlot } from '../../lib/video-post/posted-sends';
 import {
@@ -151,13 +152,15 @@ export function useSendsToPost(archive: Archive, clips: readonly Attempt[]) {
       // For the people that the question names, whatever happens to the logs meanwhile.
       const names = new Map<string, string[]>();
       const asked = ready.flatMap((item) => {
-        const { attempt, log } = item;
+        const { attempt, log, board } = item;
         const now = latest.get(attempt.id);
         if (!now || now.needsReview) {
           return [];
         }
         const who = audiences[now.who];
-        names.set(who, [...(names.get(who) ?? []), attempt.climbName]);
+        // The post names its board, also of one that had no page.
+        const place = board && videoPlace(board, attempt.boardName, t);
+        names.set(who, [...(names.get(who) ?? []), place ? `${attempt.climbName} (${place})` : attempt.climbName]);
         return [{ ...item, log: { ...log, audience: now.audience } }];
       });
       if (!asked.length) {

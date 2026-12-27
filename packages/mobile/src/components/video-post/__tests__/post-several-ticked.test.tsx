@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, screen } from '@testing-library/react';
+import { act, cleanup, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Attempt } from '../../../lib/attempts/types';
 import {
@@ -56,6 +56,33 @@ describe('ticked sends that need no look', () => {
     expect([phone.ask.mock.calls.length, phone.confirm.mock.calls.length, page()]).toEqual([1, 0, null]);
   });
 
+  it('are checked four at a time, however many there are', async () => {
+    const many = Array.from({ length: 20 }, (_, index) => send(`m${index}`));
+    phone.known = many.map(({ id }) => id);
+    phone.loading = [...phone.known];
+    Object.assign(phone.audiences, Object.fromEntries(many.map(({ id }) => [`log-${id}`, 'public'])));
+    const { now } = await open(many);
+    expect([...phone.lookedUp]).toEqual(['m0', 'm1', 'm2', 'm3']);
+    expect(phone.confirm).not.toHaveBeenCalled();
+    // One that takes longer keeps none of the others waiting.
+    phone.loading = ['m0'];
+    await now();
+    expect([...phone.lookedUp]).toEqual(['m0']);
+    phone.loading = [];
+    await now();
+    expect([phone.mostAtOnce, ids().length]).toEqual([4, 20]);
+  });
+
+  it('post nothing when they leave while the check goes on', async () => {
+    phone.loading = ['a'];
+    await open([send('a'), send('b')]);
+    await tap('cancel');
+    expect(onClose).toHaveBeenCalledOnce();
+    cleanup();
+    await act(async () => {});
+    expect([phone.confirm.mock.calls, phone.queue.mock.calls]).toEqual([[], []]);
+  });
+
   it('are a list after a no, which asks nothing by itself, names the board and opens their pages', async () => {
     phone.confirm.mockResolvedValue(false);
     phone.board = NAMED_BOARD;
@@ -86,6 +113,24 @@ describe('ticked sends that need no look', () => {
 });
 
 describe('ticked sends of which some need a look', () => {
+  it('names the board of each in the question, also of one without a page', async () => {
+    phone.board = NAMED_BOARD;
+    await open([send('a'), send('b', SIDEWAYS)]);
+    await tap('Post 2');
+    expect(phone.confirm.mock.lastCall?.[0].message).toContain(
+      'Everyone can watch: Mountain a (Kilter Fullride · Blochaus), Mountain b (Kilter Fullride · Blochaus)',
+    );
+  });
+
+  it('has a page for one that an edit in Photos put back to all of it, until they say yes there', async () => {
+    await open([send('a'), send('b', { isResetByEdit: true })]);
+    expect([page(), look()]).toEqual(['Mountain b', 'Changed in Photos. Check it.']);
+    expect(phone.sawEdit).not.toHaveBeenCalled();
+    await tap('Post 2');
+    expect(phone.sawEdit).toHaveBeenCalledExactlyOnceWith('b');
+    expect(ids()).toEqual(['a', 'b']);
+  });
+
   it('has a page for only those, and then one question about all of them', async () => {
     await open([send('a'), send('b', SIDEWAYS), send('f', { endMs: 71_000, durationMs: 80_000 })]);
     expect([page(), step(), onward(), look()]).toEqual(['Mountain b', '1 of 2', 'Next', 'Needs a crop.']);

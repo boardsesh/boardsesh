@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import type { Attempt } from '../../../lib/attempts/types';
@@ -34,6 +34,12 @@ const { phone } = vi.hoisted(() => ({
     movedOn: [] as string[],
     /** Climbs whose log and board are there for a video that has no page yet. Otherwise the logbook didn't load. */
     known: [] as string[],
+    /** Climbs whose logbook is on its way for as long as the test says. */
+    loading: [] as string[],
+    /** Climbs that are looked up right now, and the most there were at once. */
+    lookedUp: new Set<string>(),
+    mostAtOnce: 0,
+    sawEdit: vi.fn(),
     /** Climbs whose log is another one than the page opened with. */
     relogged: [] as string[],
     /** A log that is still being saved has no name yet. */
@@ -156,6 +162,12 @@ vi.mock('../use-place-to-post', () => ({
     const { uuid } = target.climb;
     const logs = [climbLog('log-' + uuid, 0, { angle: 35 })];
     const isKnown = phone.known.includes(uuid);
+    useEffect(() => {
+      phone.lookedUp.add(uuid);
+      phone.mostAtOnce = Math.max(phone.mostAtOnce, phone.lookedUp.size);
+      return () => void phone.lookedUp.delete(uuid);
+    }, [uuid]);
+    const list = isKnown ? 'ready' : 'failed';
     return {
       target: approved?.log.target ?? { ...target, isHidden: false },
       board: phone.board,
@@ -164,7 +176,7 @@ vi.mock('../use-place-to-post', () => ({
       problem: null,
       log: {
         on: isKnown ? { kind: 'log', log: logs[0] } : { kind: 'getting', hasFailed: true },
-        choices: { list: isKnown ? 'ready' : 'failed', logs },
+        choices: { list: phone.loading.includes(uuid) ? 'loading' : list, logs },
         isWaiting: false,
         audience: 'public',
         isChanged: phone.relogged.includes(uuid),
@@ -224,6 +236,7 @@ export const archive = {
   uri: (id: string) => 'private-' + id,
   films: { hold: () => () => {} },
   update: async (id: string, changes: object) => phone.saveCrop(id, changes),
+  sawEdit: async (seen: Attempt) => phone.sawEdit(seen.id),
 } as unknown as Archive;
 export const clip = (id: string, patch: Partial<Attempt> = {}): Attempt => ({
   id,
@@ -341,6 +354,7 @@ beforeEach(() => {
   Object.assign(phone, { account: OPEN, audiences: { 'log-a': 'public', 'log-b': 'public' }, gone: [] });
   Object.assign(phone, { logs: {}, movedOn: [], nameless: [], isMetered: true });
   Object.assign(phone, { known: [], relogged: [], board: null });
+  Object.assign(phone, { loading: [], lookedUp: new Set(), mostAtOnce: 0 });
   Object.assign(archive, { uri: (id: string) => `private-${id}` });
   phone.asksAgain = async () => {};
   phone.confirm.mockResolvedValue(true);

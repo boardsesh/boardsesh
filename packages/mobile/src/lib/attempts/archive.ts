@@ -10,7 +10,7 @@ import { recoverLateTakes } from './late-take';
 import { Album } from './album';
 import { Films, markFilm } from './films';
 import { Links } from './links';
-import { VideoChanged } from './link-version';
+import { sameLinkedSource, VideoChanged } from './link-version';
 import { openVideo, type OpenOptions } from './open-video';
 import { withoutLostCopy } from './copies';
 import { recoverArchive } from './recover';
@@ -378,6 +378,16 @@ export class Archive {
     return this.change([id], () => this.edit(id, patch));
   }
 
+  /** They said yes to this one after an edit in their photos. An edit that came in since is one they didn't see. */
+  sawEdit(attempt: Attempt) {
+    return this.change([attempt.id], async (id) => {
+      const row = await this.catalog.find(id);
+      if (row && sameLinkedSource(attempt, parseRow(row))) {
+        await this.edit(id, { isResetByEdit: undefined });
+      }
+    });
+  }
+
   /** All of them or none. */
   change(ids: readonly string[], apply: (id: string) => Promise<void>) {
     return this.run(async () => {
@@ -387,12 +397,14 @@ export class Archive {
   }
 
   /** Inside `change` only. */
-  async edit(id: string, patch: AttemptEdit & Partial<AttemptProject>) {
+  async edit(id: string, patch: AttemptEdit & Partial<AttemptProject> & Pick<Attempt, 'isResetByEdit'>) {
     const row = await this.catalog.find(id);
     if (!row || !['ready', 'missing', 'remote'].includes(row.state)) {
       throw new Error('Missing clip');
     }
-    const clip = readClip({ ...storedClip(row), ...patch, id });
+    // Whoever saves a trim or a crop has seen the video as it is now.
+    const isSeen = 'startMs' in patch || 'endMs' in patch || 'crop' in patch;
+    const clip = readClip({ ...storedClip(row), ...patch, id, ...(isSeen && { isResetByEdit: undefined }) });
     await this.catalog.change(id, clip, Math.max(Date.now(), row.revision + 1));
   }
 

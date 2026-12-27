@@ -57,6 +57,9 @@ function Waiting({ several, onClose }: Pick<PostSeveralProps, 'several' | 'onClo
   );
 }
 
+/** Each asks the server and the phone a few things, and a library can have a lot of ticks. */
+const CHECKS_AT_ONCE = 4;
+
 type SendsProps = { archive: Archive; clips: readonly Attempt[]; waiting: ReactNode; onClose: () => void };
 
 function Sends({ archive, clips, waiting: stillChecking, onClose }: SendsProps) {
@@ -154,6 +157,10 @@ function Sends({ archive, clips, waiting: stillChecking, onClose }: SendsProps) 
       return;
     }
     unfinished.current.delete(send.attempt.id);
+    if (send.attempt.isResetByEdit) {
+      // Without that written down it only has a page once more.
+      void archive.sawEdit(send.attempt).catch(() => {});
+    }
     show(send.attempt.id);
     keepEdited(send.attempt.id, isEdited);
     // The other videos of that climb are out from here on, so this page has to stay the one it is.
@@ -249,7 +256,7 @@ function Sends({ archive, clips, waiting: stillChecking, onClose }: SendsProps) 
   };
   return (
     <>
-      {checking.map((clip) => (
+      {checking.slice(0, CHECKS_AT_ONCE).map((clip) => (
         <SendCheck key={clip.id} archive={archive} clip={clip} onChecked={onChecked} />
       ))}
       {content()}

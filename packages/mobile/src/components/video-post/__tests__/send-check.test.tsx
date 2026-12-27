@@ -15,7 +15,8 @@ import { NAMED_BOARD } from '../../../dev/fixtures/videos';
 import { SendCheck, type Checked } from '../SendCheck';
 
 const NEWEST = climbLog('newest');
-const OLDER = climbLog('older', 30);
+const OLDER = climbLog('older', 20);
+const HOUR = 60 * 60_000;
 const clip = {
   id: 'one',
   climbName: 'Floats Your Boat',
@@ -94,6 +95,7 @@ describe('a ticked send', () => {
     ['boards that didn’t load', { board: null, boardList: 'failed' }, {}, ['unsure']],
     ['a log that would be a new one', { log: { on: { kind: 'new' } } }, {}, ['log']],
     ['the board of a newer log', { log: { on: { kind: 'log', log: OLDER } } }, { tickUuid: 'older' }, ['unsure']],
+    ['a second send of that day', {}, { tickUuid: null, recordedAt: Date.parse(OLDER.climbed_at) + 8 * HOUR }, ['log']],
     ['something they have to do first', { isReady: false, problem: 'Pick a grade' }, {}, ['unsure']],
     ['a log without a name', { log: { approve: () => null } }, {}, ['unsure']],
     ['a video that lies on its side', {}, { width: 1920, height: 1080 }, ['crop']],
@@ -110,6 +112,18 @@ describe('a ticked send', () => {
     isSame.mockImplementation(says);
     await check({}, { link: 'here' });
     expect(answer()).toEqual({ reasons: [reason] });
+  });
+
+  it('says nothing any more once they left', async () => {
+    const photos = Promise.withResolvers<boolean>();
+    isSame.mockReturnValue(photos.promise);
+    await check({}, { link: 'here' });
+    cleanup();
+    await act(async () => {
+      photos.resolve(true);
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(onChecked).not.toHaveBeenCalled();
   });
 
   it.each<[string, Changes]>([
