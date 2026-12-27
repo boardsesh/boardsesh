@@ -8,6 +8,7 @@ export function useLookWords() {
   return useCallback(
     (reasons: readonly LookReason[]): string | null => {
       const words: Record<LookReason, string> = {
+        finish: t('sendBatch.look.finish'),
         crop: t('sendBatch.look.crop'),
         long: t('sendBatch.look.long'),
         changed: t('sendBatch.look.changed'),

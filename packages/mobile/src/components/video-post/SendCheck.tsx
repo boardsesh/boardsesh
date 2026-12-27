@@ -47,7 +47,7 @@ function useIsChanged(archive: Archive, clip: Attempt, isAsked: boolean): boolea
 export function SendCheck({ archive, clip: listed, onChecked }: SendCheckProps) {
   // The list gets news as soon as the phone has looked at the video. The question is about the one that was ticked.
   const [clip] = useState(listed);
-  const [ofItself] = useState(() => needsALook(clip, { log: 'found', isChanged: false }));
+  const [ofItself] = useState(() => needsALook(clip));
   const [isLate, setLate] = useState(false);
   const place = usePlaceToPost(
     useMemo(() => ({ target: sendTarget(clip), filmedMs: filmedMsOf(clip), undated: clip.undated }), [clip]),

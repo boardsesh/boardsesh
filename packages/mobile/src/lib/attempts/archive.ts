@@ -409,6 +409,9 @@ export class Archive {
     const isSeen = 'startMs' in patch || 'endMs' in patch || 'crop' in patch;
     const clip = readClip({ ...storedClip(row), ...patch, id, ...(isSeen && { isResetByEdit: undefined }) });
     await this.catalog.change(id, clip, Math.max(Date.now(), row.revision + 1));
+    if (row.checkFinishBeforePost && patch.outcome) {
+      await this.catalog.db.runAsync('DELETE FROM post_finish_checks WHERE id=?', [id]);
+    }
   }
 
   private batch(ids: readonly string[], apply: (id: string) => Promise<void>) {

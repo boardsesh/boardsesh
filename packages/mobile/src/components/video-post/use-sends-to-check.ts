@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { newestAttemptFirst, type Attempt } from '../../lib/attempts/types';
-import type { LookReason } from '../../lib/video-post/needs-a-look';
+import { needsALook, type LookReason } from '../../lib/video-post/needs-a-look';
 import { sendSlot } from '../../lib/video-post/posted-sends';
 
 /** One climb has one video, so of several the one filmed last goes up, as in Your videos. */
@@ -11,8 +11,6 @@ export function sendOf(slot: string | undefined, clips: readonly Attempt[], hasY
   const those = clips.filter((clip) => sendSlot(clip) === slot);
   return those.find(({ id }) => hasYes(id)) ?? newestOf(those);
 }
-
-const NO_REASONS: readonly LookReason[] = [];
 
 /**
  * Which of the ticked sends the climber has to see before they go up. Only the ones that were ticked are looked at:
@@ -30,7 +28,8 @@ export function useSendsToCheck(open: readonly Attempt[]) {
     /** The ones that nobody has an answer about yet. */
     checking: ticked.filter(({ id }) => isOpen.has(id) && !reasons.has(id)),
     isCleared: (id: string) => cleared.has(id),
-    reasonsOf: (id: string) => reasons.get(id) ?? NO_REASONS,
+    // An alternate take never went through SendCheck. Its page still needs the local reminders.
+    reasonsOf: (clip: Attempt) => reasons.get(clip.id) ?? needsALook(clip),
     answer: useCallback((id: string, why: readonly LookReason[]) => {
       setReasons((before) => new Map(before).set(id, why));
       if (why.length === 0) {

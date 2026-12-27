@@ -441,6 +441,9 @@ it('drops a provisional loop if the retry cannot open its source', async () => {
   expect(result.current?.hints.get(clip.id)?.loop).toBeUndefined();
   expect(result.current?.hints.get('other')?.loop).toBeDefined();
   expect(result.current?.uncertain).toBeUndefined();
+  const { defaults, hints } = result.current!;
+  const saved = acceptedReadings(readClips([read()], new Map(), defaults, hints));
+  expect(saved.get(clip.id)).toMatchObject({ outcome: 'send', checkFinishBeforePost: true });
   native.reviewOpenEnding.mockResolvedValueOnce(earlier);
   await act(async () => result.current?.start());
   expect(result.current).toMatchObject({ checked: 2, skipped: 0 });
@@ -454,8 +457,9 @@ it('replaces a temporary manual check with a verified replay and trim', async ()
   const { result } = mount();
   await act(async () => result.current?.start());
   expect(result.current).toMatchObject({ skipped: 1, trims: undefined });
-  expect(result.current?.defaults.size).toBe(1);
+  expect(result.current?.defaults.get(clip.id)?.isDisputed).toBe(true);
   await act(async () => result.current?.start());
+  expect(result.current?.defaults.get(clip.id)?.isDisputed).toBeUndefined();
   expect(result.current?.hints.get(clip.id)).toMatchObject({
     priority: 'possible',
     trim: { startMs: 1000, endMs: 12000 },

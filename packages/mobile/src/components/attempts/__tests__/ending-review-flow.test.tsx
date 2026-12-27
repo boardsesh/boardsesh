@@ -450,7 +450,7 @@ it('saves only ready results after a check and remembers the position in full-le
   expect(finishReview).toHaveBeenCalledExactlyOnceWith(
     ['no-release', 'possible', 'waiting'],
     new Map([
-      ['no-release', { project: project('no-release'), outcome: 'send' }],
+      ['no-release', { project: project('no-release'), outcome: 'send', checkFinishBeforePost: true }],
       ['possible', { project: project('possible'), outcome: 'send' }],
       ['waiting', { project: project('waiting'), outcome: 'try' }],
     ]),
@@ -493,8 +493,8 @@ it.each([
   });
   expect(result.current.endings).toMatchObject({ checked: 1, interrupted: true });
   await act(async () => result.current.finish());
-  expect(finishReview).toHaveBeenCalledExactlyOnceWith(
-    saved,
-    new Map(saved.map((id) => [id, { project, outcome: 'send' }])),
-  );
+  const ready = { project, outcome: 'send' };
+  const interrupted = { ...ready, checkFinishBeforePost: true };
+  const expected = new Map(saved.map((id) => [id, id === 'ready' ? ready : interrupted]));
+  expect(finishReview).toHaveBeenCalledExactlyOnceWith(saved, expected);
 });
