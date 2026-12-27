@@ -12,12 +12,11 @@ import { Icon } from '../Icon';
 import { ReadableColumn } from '../ReadableColumn';
 import { Text } from '../Text';
 import { storyColors as colors } from '../story-player/story-palette';
+import { ClimbOfRecordings } from './ClimbOfRecordings';
 import { ImportGate } from './ImportGate';
 import { ImportStatus, ImportWaiting } from './ImportStatus';
 import type { ReviewIntent } from './open-review';
-import { ReviewAngle } from './ReviewAngle';
 import { ReviewBackdrop } from './ReviewBackdrop';
-import { ReviewChoice } from './ReviewChoice';
 import { ReviewList } from './ReviewList';
 import { ReviewSaved, type SavedReview } from './ReviewSaved';
 import { ReviewTopBar } from './ReviewTopBar';
@@ -46,15 +45,16 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
   const { whenOf } = useReviewText();
   const { top, bottom } = useSafeAreaInsets();
   const review = useVideoReview(intent, focused, onClose);
-  const { clips, reading, chosen, place, manual, busy, job, error, back } = review;
+  const { clips, reading, chosen, place, busy, job, error, back } = review;
   // A locked phone interrupts copying and ending checks.
   useKeepAwakeWhile(focused && (isImporting(job) || !!review.endings?.running), 'video-import');
   const isEmpty = !clips.length && place.screen === 'list';
   const hasStatus = !!job && !isEmpty;
   const isListShown = place.screen === 'list';
   // A list runs on under the home indicator and keeps the room inside itself.
-  const isList =
-    (place.screen === 'list' && !isEmpty) || (place.screen === 'choose' && !manual) || place.screen === 'saved';
+  const isList = (place.screen === 'list' && !isEmpty) || place.screen === 'choose' || place.screen === 'saved';
+  // Those two have a bar of their own, and Android's Back goes the way that bar does.
+  const hasOwnBar = place.screen === 'choose' || place.screen === 'saved';
   const savedTitle = ({ ids, linked }: SavedReview) =>
     linked ? t('linking.saved', { count: ids.length }) : t('bulk.saved', { count: ids.length });
   const titles = {
@@ -71,7 +71,7 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
   useSpokenPlace(review.gate.step ? null : spoken.filter(Boolean).join(', '), focused);
 
   useEffect(() => {
-    if (!focused || place.screen === 'saved') {
+    if (!focused || hasOwnBar) {
       return;
     }
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -79,7 +79,21 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
       return true;
     });
     return () => listener.remove();
-  }, [focused, back, place.screen]);
+  }, [focused, back, hasOwnBar]);
+
+  const notice = (
+    <>
+      {error ? (
+        <View style={styles.error} accessibilityRole="alert">
+          <Icon name="error" size={18} color={colors.error} />
+          <Text variant="body" color={colors.label} style={styles.words}>
+            {error}
+          </Text>
+        </View>
+      ) : null}
+      {hasStatus ? <ImportStatus job={job} onStop={review.stop} /> : null}
+    </>
+  );
 
   const content = () => {
     if (place.screen === 'saved') {
@@ -96,22 +110,21 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
     }
     if (place.screen === 'choose') {
       const { clip } = chosen[0];
-      if (manual) {
-        return (
-          <ReviewAngle archive={archive} clip={clip} project={manual} onChange={review.setManual} disabled={busy} />
-        );
-      }
       return (
-        <ReviewChoice
+        <ClimbOfRecordings
+          title={titles.choose}
           archive={archive}
           chosen={chosen}
           match={review.matches.get(clip.id)}
           logs={review.logs}
           recent={review.recent}
           previous={review.climbBefore(clip.id)}
-          disabled={busy}
+          isMatching={review.loading}
+          isFocused={focused}
+          isBusy={busy}
+          notice={notice}
+          onLeave={back}
           onChoose={review.choose}
-          onAskAngle={review.setManual}
         />
       );
     }
@@ -139,16 +152,8 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
       <PostHogMaskView style={styles.stage}>
         <ReviewBackdrop archive={archive} clip={place.screen === 'saved' ? place.saved.covers[0] : reading?.clip} />
         <ReadableColumn style={[styles.column, { paddingTop: top, paddingBottom: isList ? 0 : bottom }]}>
-          {place.screen !== 'saved' ? <ReviewTopBar review={review} /> : null}
-          {error ? (
-            <View style={styles.error} accessibilityRole="alert">
-              <Icon name="error" size={18} color={colors.error} />
-              <Text variant="body" color={colors.label} style={styles.words}>
-                {error}
-              </Text>
-            </View>
-          ) : null}
-          {hasStatus ? <ImportStatus job={job} onStop={review.stop} /> : null}
+          {hasOwnBar ? null : <ReviewTopBar review={review} />}
+          {place.screen !== 'choose' ? notice : null}
           <View style={styles.column}>
             {clips.length && place.screen !== 'saved' ? (
               // Stays under the player and the climb choice, so it is where it was on the way back.

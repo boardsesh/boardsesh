@@ -1,5 +1,5 @@
-import type { ReviewCandidate, ReviewMatch } from './match-clips';
-import type { AttemptProject } from './types';
+import type { ReviewCandidate, ReviewMatch } from '../attempts/match-clips';
+import type { AttemptProject } from '../attempts/types';
 
 export type ClimbChoice = {
   project: AttemptProject;
@@ -19,7 +19,7 @@ export const choiceKey = ({ boardName, layoutId, climbUuid, angle, isMirror }: A
  * What to offer before anything is typed, the likeliest first. Each climb and each log appears once,
  * under the first heading that has it.
  */
-export function reviewChoices({
+export function climbChoices({
   current,
   match,
   previous,
@@ -53,9 +53,12 @@ export function reviewChoices({
   };
   const wall = match?.suggested?.tickAt === null ? match.suggested : null;
   const evidenceFor = (project: AttemptProject) =>
-    [...(wall ? [wall] : []), ...(match?.candidates ?? []), ...(match?.session ?? [])].find(
-      (item) => item.project.tickUuid === project.tickUuid && choiceKey(item.project) === choiceKey(project),
-    );
+    [
+      ...(wall ? [wall] : []),
+      ...(match?.candidates ?? []),
+      ...(match?.session ?? []),
+      ...(match?.nearest ? [match.nearest] : []),
+    ].find((item) => item.project.tickUuid === project.tickUuid && choiceKey(item.project) === choiceKey(project));
   if (current) {
     add(current, 'current', evidenceFor(current));
     if (wall) {
@@ -73,6 +76,9 @@ export function reviewChoices({
   }
   if (match?.next) {
     add(match.next.project, 'next', match.next);
+  }
+  if (match?.nearest) {
+    add(match.nearest.project, 'nearby', match.nearest);
   }
   if (previous) {
     const sameLog = match?.session?.find(({ project }) => project.tickUuid === previous.tickUuid);

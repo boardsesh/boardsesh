@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { VideoTick } from '../../../db/queries/video-ticks-local';
 import type { Archive } from '../archive';
 import type { ReviewClip } from '../review';
-import { reviewChoices } from '../review-choices';
+import { climbChoices } from '../../which-climb/climb-choices';
 import { useReviewMatches } from '../use-review-matches';
 
 const sources = vi.hoisted(() => ({
@@ -123,7 +123,7 @@ describe('videos of a session that is not on the newest logbook page', () => {
     expect(matches.get('first')?.suggested).toBeNull();
     // Two climbs, seconds apart.
     expect(matches.get('third')?.suggested).toBeNull();
-    const offered = reviewChoices({ current: null, match: matches.get('third'), recent });
+    const offered = climbChoices({ current: null, match: matches.get('third'), recent });
     expect(offered.slice(0, 3).map(({ project, kind }) => [project.climbName, project.tickUuid, kind])).toEqual([
       ['Bulge', 'b3', 'nearby'],
       ['Crimps', 'c1', 'nearby'],

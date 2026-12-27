@@ -6,9 +6,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   whichClimbKey,
   whichClimbType,
+  type ClimbItem,
   type WhichClimbItem,
   type WhichClimbTitle,
-} from '../../lib/share-video/which-climb-list';
+} from '../../lib/which-climb/which-climb-list';
 import { spacing } from '../../theme/tokens';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { Button } from '../Button';
@@ -17,18 +18,19 @@ import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
 import { ReadableColumn } from '../ReadableColumn';
 import { SearchField } from '../SearchField';
 import { SectionHeader } from '../SectionHeader';
-import { SheetTopBar } from '../SheetTopBar';
-import { storyColors } from '../story-player/story-palette';
-import { usePageTop } from '../video-post/use-page-top';
-import type { ClimbItem } from './chosen-target';
+import { SheetTopBar, type SheetTopBarLeading } from '../SheetTopBar';
+import { useReviewText } from '../attempts/review-text';
 import type { WhichClimbList } from './use-which-climb';
 
 type WhichClimbViewProps = {
-  /** They came from "You can't post videos yet", so leaving goes back there. */
-  hasStepBack: boolean;
-  onLeave: () => void;
-  /** The video they shared, on top of what it could be of. */
+  title: string;
+  leading: SheetTopBarLeading;
+  /** Something to say above everything else: what went wrong, or that more videos are coming in. */
+  notice?: ReactNode;
+  /** The video, on top of what it could be of. */
   video: ReactNode;
+  /** It came from another app, so it is gone once this closes. */
+  isShared: boolean;
   text: string;
   onChangeText: (text: string) => void;
   /** What was searched for, or nothing while they are not searching. */
@@ -37,59 +39,69 @@ type WhichClimbViewProps = {
   isOffline: boolean;
   /** Something is on its way, so another climb can't be chosen just now. */
   isBusy: boolean;
+  /** What that is, when it can take long enough to wonder. */
+  busyLabel?: string;
   renderClimb: (item: ClimbItem) => ReactElement;
   onViewableItemsChanged?: FlashListProps<WhichClimbItem>['onViewableItemsChanged'];
 };
 
 function useTitleWords() {
   const { t } = useTranslation('video');
+  const { clock } = useReviewText();
   return useCallback(
     (title: WhichClimbTitle) => {
       switch (title.of) {
         case 'closest':
           return t('share.closest');
+        case 'next':
+          return t('bulk.next', { time: clock(title.at) });
+        case 'previous':
+          return t('bulk.same');
+        case 'session':
+          return t('bulk.session');
+        case 'recent':
+          return t('bulk.recent');
         case 'logbook':
-          return title.hasClosest ? t('share.moreLogbook') : t('share.logbook');
+          return title.isRest ? t('share.moreLogbook') : t('share.logbook');
         case 'board':
           return t('share.board', { board: title.board.name, angle: title.board.config.angle });
       }
     },
-    [t],
+    [t, clock],
   );
 }
 
 /** Why the list has nothing in it. */
 function NothingToChoose({
   name,
-  list,
+  state,
+  onRetry,
   isOffline,
-}: {
-  name: string;
-  list: Pick<WhichClimbList, 'state' | 'onRetry'>;
-  isOffline: boolean;
-}) {
+  isShared,
+}: Pick<WhichClimbViewProps, 'name' | 'isOffline' | 'isShared'> & Pick<WhichClimbList, 'state' | 'onRetry'>) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
-  if (list.state === 'loading') {
+  if (state === 'loading') {
     return (
       <View style={styles.loading}>
         <ActivityIndicator accessibilityLabel={t('share.loading')} />
       </View>
     );
   }
-  if (list.state === 'failed') {
+  if (state === 'failed') {
     return isOffline && name.length === 0 ? (
       <EmptyState size="section" title={t('share.offlineTitle')} body={t('share.offlineBody')} />
     ) : (
       <EmptyState
         size="section"
         title={t('share.failed')}
-        actions={<Button title={common('actions.retry')} variant="tonal" onPress={list.onRetry} />}
+        actions={<Button title={common('actions.retry')} variant="tonal" onPress={onRetry} />}
       />
     );
   }
-  if (list.state === 'no-boards') {
-    return <EmptyState size="section" title={t('share.noBoards')} body={t('share.noBoardsBody')} />;
+  if (state === 'no-boards') {
+    const body = isShared ? t('share.noBoardsBody') : undefined;
+    return <EmptyState size="section" title={t('share.noBoards')} body={body} />;
   }
   return name.length > 0 ? (
     <EmptyState size="section" title={isOffline ? t('share.notDownloaded', { name }) : t('share.notFound', { name })} />
@@ -100,24 +112,26 @@ function NothingToChoose({
 
 /** The video, what it could be of, and a search over everything else. */
 export function WhichClimbView({
-  hasStepBack,
-  onLeave,
+  title,
+  leading,
+  notice,
   video,
+  isShared,
   text,
   onChangeText,
   name,
   list,
   isOffline,
   isBusy,
+  busyLabel,
   renderClimb,
   onViewableItemsChanged,
 }: WhichClimbViewProps) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const { bottom } = useSafeAreaInsets();
-  const paddingTop = usePageTop();
   const titleWords = useTitleWords();
-  const { items, state, isLoadingMore, onEndReached, onShowMore, onRetry } = list;
+  const { items, state, hasFailed, isLoadingMore, onEndReached, onShowMore, onRetry } = list;
   const content = useMemo(() => ({ paddingBottom: bottom + spacing[4] }), [bottom]);
 
   const renderItem = useCallback(
@@ -139,12 +153,18 @@ export function WhichClimbView({
     },
     [titleWords, t, onShowMore, renderClimb],
   );
+  const footer = () => {
+    if (isLoadingMore) {
+      return <ActivityIndicator style={styles.more} accessibilityLabel={t('share.loading')} />;
+    }
+    return hasFailed ? (
+      <InsetGroupedActionRow icon="refresh" label={common('actions.retry')} onPress={onRetry} />
+    ) : null;
+  };
   return (
-    <View style={[styles.page, { paddingTop }]}>
-      <SheetTopBar
-        title={t('share.title')}
-        leading={{ kind: hasStepBack ? 'back' : 'cancel', onPress: onLeave, disabled: isBusy }}
-      />
+    <View style={styles.page}>
+      <SheetTopBar title={title} leading={{ ...leading, disabled: isBusy }} />
+      {notice}
       <ReadableColumn style={styles.column}>
         {/* While they search, the room is for what it finds. */}
         {name.length > 0 ? null : video}
@@ -168,12 +188,14 @@ export function WhichClimbView({
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             contentContainerStyle={content}
-            ListEmptyComponent={<NothingToChoose name={name} list={{ state, onRetry }} isOffline={isOffline} />}
-            ListFooterComponent={isLoadingMore ? <ActivityIndicator style={styles.more} /> : null}
+            ListEmptyComponent={
+              <NothingToChoose name={name} state={state} onRetry={onRetry} isOffline={isOffline} isShared={isShared} />
+            }
+            ListFooterComponent={footer()}
           />
-          {isBusy ? (
+          {isBusy && busyLabel !== undefined ? (
             <View style={styles.busy}>
-              <ActivityIndicator size="large" accessibilityLabel={t('post.getting')} />
+              <ActivityIndicator size="large" accessibilityLabel={busyLabel} />
             </View>
           ) : null}
         </View>
@@ -183,7 +205,7 @@ export function WhichClimbView({
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, gap: spacing[3], backgroundColor: storyColors.ground },
+  page: { flex: 1, gap: spacing[3] },
   column: { flex: 1, gap: spacing[3] },
   search: { paddingHorizontal: spacing[4] },
   list: { flex: 1 },

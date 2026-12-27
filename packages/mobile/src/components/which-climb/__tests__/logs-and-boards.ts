@@ -1,7 +1,7 @@
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
 import type { UserBoard } from '@boardsesh/shared-schema';
 
-export const FILMED = Date.UTC(2026, 11, 24, 17, 0, 0);
+const FILMED = Date.UTC(2026, 11, 24, 17, 0, 0);
 const HOUR = 60 * 60_000;
 export const sent = (uuid: string, hoursAfter: number, changes: Partial<AscentFeedItem> = {}) =>
   ({

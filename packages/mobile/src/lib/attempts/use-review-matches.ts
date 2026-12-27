@@ -26,7 +26,11 @@ import { suggestOutcomes, type OutcomeSuggestion } from './suggest-outcome';
 
 export type { LoggedTick, ReviewCandidate, ReviewMatch };
 
-function useWallHistory(archive: Archive, enabled: boolean) {
+/** Whose logbook answers. The archive does, and a phone that has none can still ask for a climb by the clock. */
+export type MatchLogin = Pick<Archive, 'key' | 'owner' | 'current'> & Partial<Pick<Archive, 'filedSends'>>;
+const nothingFiled: ReadonlyMap<string, number> = new Map();
+
+function useWallHistory(archive: MatchLogin, enabled: boolean) {
   const snapshot = wallSnapshot(archive);
   const displays = useSyncExternalStore(snapshot.subscribe, snapshot.read);
   useEffect(() => {
@@ -72,7 +76,7 @@ function useWallHistory(archive: Archive, enabled: boolean) {
 }
 
 export function useReviewMatches(
-  archive: Archive,
+  archive: MatchLogin,
   clips: readonly ReviewClip[],
   session?: ReviewSession,
 ): {
@@ -116,7 +120,7 @@ export function useReviewMatches(
     gcTime: 0,
     retry: false,
     placeholderData: keepPreviousData,
-    queryFn: () => archive.filedSends(),
+    queryFn: async () => (await archive.filedSends?.()) ?? nothingFiled,
   });
 
   // The newest logs, for when the phone's own logbook is not complete yet. Never query for the recording times.

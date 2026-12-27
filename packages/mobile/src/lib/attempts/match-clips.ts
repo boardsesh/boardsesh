@@ -17,6 +17,9 @@ export type ReviewMatch = {
   candidates: readonly ReviewCandidate[];
   /** The next climb logged in this session, further away than a match may be. Offered by name, never preselected. */
   next?: ReviewCandidate;
+  /** The log of that half day closest to this recording, when none is close enough to be a candidate. Offered by
+   * name, never preselected. */
+  nearest?: ReviewCandidate;
   /** Every climb logged in the session this recording belongs to, in the order they were logged. */
   session?: readonly ReviewCandidate[];
 };
@@ -39,6 +42,8 @@ const maxTickGap = 10 * minute;
 const maxWallGap = 5 * minute;
 const closeCall = 90_000;
 export const maxNextGap = 120 * minute;
+/** People log a good while after the climb, but a log from another day says nothing about this recording. */
+const maxNearestGap = 12 * 60 * minute;
 
 function tickEvidence(tick: VideoTick): Evidence | null {
   try {
@@ -189,6 +194,29 @@ function nextLog(session: LoggedSession, events: Evidence[], start: number, end:
   return contradicted ? undefined : logged(next);
 }
 
+/** Of a climb that was tried and sent around then it is the send, whichever of the two was closer. */
+function nearestLog(events: Evidence[], start: number, end: number): ReviewCandidate | undefined {
+  const near: Evidence[] = [];
+  for (let i = firstAtOrAfter(events, start - maxNearestGap); i < events.length; i++) {
+    const event = events[i];
+    if (event.at > end + maxNearestGap) {
+      break;
+    }
+    if (!event.wall && event.project.climbName) {
+      near.push(event);
+    }
+  }
+  const distance = ({ at }: Evidence) => Math.max(start - at, at - end, 0);
+  const closest = (logs: Evidence[]) =>
+    logs.reduce<Evidence | undefined>((best, log) => (best && distance(best) < distance(log) ? best : log), undefined);
+  const best = closest(near);
+  if (best?.status !== 'attempt') {
+    return best && logged(best);
+  }
+  const sends = near.filter(({ project, status }) => status !== 'attempt' && sameProject(best.project, project));
+  return logged(closest(sends) ?? best);
+}
+
 /** When the clock leaves several possibilities, show what was lit for confirmation.
  * A single display during filming could already be the next climber's problem. */
 function litAtStart(displays: WallDisplay[], ticks: Evidence[], start: number): ReviewCandidate | null {
@@ -331,12 +359,14 @@ export function createReviewMatcher(
       const match = matchRecording(events, clip);
       const start = clip.filmedMs;
       const session = validTimestamp(start) ? sessionOf(sessions, start, opened) : undefined;
-      if (session && validTimestamp(start)) {
+      if (session) {
         match.session = session.ticks.filter(({ project }) => project.climbName).map(logged);
-        // A log close enough to be a candidate already explains the recording.
-        if (!match.candidates.some(({ tickAt }) => tickAt !== null)) {
-          match.next = nextLog(session, events, start, start + clip.durationMs);
-        }
+      }
+      // A log close enough to be a candidate already explains the recording.
+      if (validTimestamp(start) && !match.candidates.some(({ tickAt }) => tickAt !== null)) {
+        const end = start + clip.durationMs;
+        match.next = session && nextLog(session, events, start, end);
+        match.nearest = match.next ? undefined : nearestLog(events, start, end);
       }
       matches.set(clip.id, match);
     }

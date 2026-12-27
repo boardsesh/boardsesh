@@ -334,3 +334,57 @@ describe('wall evidence', () => {
     expect(readWallDisplays(board, [event], now + wallRetentionMs)).toEqual([]);
   });
 });
+
+describe('the log closest to a video that none of them explains', () => {
+  const HOUR = 60 * 60_000;
+  const log = (uuid: string, hours: number, changes: Partial<VideoTick> = {}): VideoTick => ({
+    ...tick,
+    uuid,
+    climbUuid: uuid,
+    climbName: uuid,
+    sessionId: null,
+    climbedAt: new Date(now + hours * HOUR).toISOString(),
+    ...changes,
+  });
+  const nearest = (...ticks: VideoTick[]) => match(ticks).nearest?.project.tickUuid;
+
+  it('is the nearest in time, before or after, and is only offered', () => {
+    expect(nearest(log('before', -2), log('after', 1))).toBe('after');
+    expect(nearest(log('before', -2), log('after', 3))).toBe('before');
+    expect(match([log('after', 1)])).toMatchObject({ suggested: null, candidates: [] });
+  });
+
+  it('is a try when they never sent it', () => {
+    expect(nearest(log('other', -2), log('project', -0.5, { status: 'attempt' }))).toBe('project');
+  });
+
+  it('is the send of a climb that they tried and sent around then, whichever was closer', () => {
+    const on = { climbUuid: 'same' };
+    const lap = log('lap', -0.3, { ...on, status: 'attempt' });
+    expect(nearest(log('warm-up', -0.5), lap, log('top', -1, on))).toBe('top');
+    expect(nearest(log('warm-up', -0.5), lap, log('top', 5, on))).toBe('top');
+  });
+
+  it('is still the try when they sent it at another angle, or on another day', () => {
+    const on = { climbUuid: 'same' };
+    const project = log('project', -0.5, { ...on, status: 'attempt' });
+    expect(nearest(project, log('flatter', -0.6, { ...on, angle: 20 }), log('last-week', -170, on))).toBe('project');
+  });
+
+  it('is nothing from another day, without a name, or when the file does not say when it was filmed', () => {
+    expect(nearest(log('yesterday', -13), log('tomorrow', 12.5))).toBeUndefined();
+    expect(nearest(log('nameless', 1, { climbName: null }))).toBeUndefined();
+    const undated = createReviewMatcher([log('after', 1)], [])([{ ...clip, filmedMs: null }]);
+    expect(undated.matches.get('clip')?.nearest).toBeUndefined();
+  });
+
+  it('gives way to the next log of the session, which says when it was', () => {
+    const result = match([log('soon', 0.5)]);
+    expect([result.next?.project.tickUuid, result.nearest]).toEqual(['soon', undefined]);
+  });
+
+  it('gives way to a log that is close enough to be the one', () => {
+    const result = match([tick, log('after', 1)]);
+    expect([result.suggested?.project.tickUuid, result.nearest]).toEqual(['tick', undefined]);
+  });
+});

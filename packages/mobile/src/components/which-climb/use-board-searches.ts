@@ -4,8 +4,8 @@ import { DEFAULT_CLIMB_FILTER_STATE, toClimbSearchInput } from '@boardsesh/climb
 import { offlineAwareRequest } from '../../lib/graphql/offline-request';
 import { SEARCH_CLIMBS, type SearchClimbsQueryResponse } from '../../lib/graphql/operations';
 import { SEARCH_CLIMBS_QUERY_KEY } from '../../lib/graphql/query-keys';
-import type { SearchedBoard } from '../../lib/share-video/searched-boards';
-import type { BoardResults } from '../../lib/share-video/which-climb-list';
+import type { SearchedBoard } from '../../lib/which-climb/searched-boards';
+import type { BoardResults } from '../../lib/which-climb/which-climb-list';
 
 const PAGE_SIZE = 20;
 const STALE_AFTER_MS = 60_000;

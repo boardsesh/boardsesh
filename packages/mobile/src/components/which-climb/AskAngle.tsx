@@ -1,13 +1,12 @@
 import { boardSupportsMirroring, getBoardCapabilities, toBoardName } from '@boardsesh/board-config';
 import { getLayoutDisplayName } from '@boardsesh/profile-stats';
-import { useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBoardAngleOptions } from '../../hooks/use-board-angle-options';
 import { useBoardAngleState } from '../../hooks/use-board-angle-state';
-import type { ReviewClip } from '../../lib/attempts/review';
 import type { AttemptProject } from '../../lib/attempts/types';
-import type { Archive } from '../../lib/attempts/use-archive';
 import { borderRadius, cardCorners, spacing } from '../../theme/tokens';
 import { PressableSurface } from '../PressableSurface';
 import { SwitchRow } from '../SwitchRow';
@@ -15,48 +14,73 @@ import { Text } from '../Text';
 import { AngleSlider } from '../play-drawer/AngleSlider';
 import { withCurrentAngle } from '../play-drawer/AngleSlider.logic';
 import { storyColors as colors } from '../story-player/story-palette';
-import { AttemptStill } from './AttemptStill';
-import { useReviewText } from './review-text';
-import { reviewStill } from './review-still';
 
 type Props = {
-  archive: Archive;
-  clip: ReviewClip;
+  /** The video, big enough to see how steep the wall is. */
+  picture: ReactNode;
+  /** When it was filmed. */
+  when: string;
   project: AttemptProject;
   onChange: (project: AttemptProject) => void;
   disabled: boolean;
 };
 
-// An old recording can be at a different angle from the board today. These
-// controls edit only the local video and never change the connected wall. Done is in the top bar.
-export function ReviewAngle({ archive, clip, project, onChange, disabled }: Props) {
-  const { t } = useTranslation('video');
-  const { timeOf } = useReviewText();
-  const { t: common } = useTranslation('common');
-  const { t: session } = useTranslation('session');
-  const [first] = useState(project.angle);
-  const { angle, isMirror } = project;
-  const setAngle = (next: number) => onChange({ ...project, angle: next });
-  const boardName = toBoardName(project.boardName) ?? undefined;
+/** Whether there is anything to ask: on a fixed board that can't be mirrored every climb is up in one way. */
+export function canBeUpInOtherWays({ boardName, layoutId }: AttemptProject): boolean {
+  const board = toBoardName(boardName);
+  if (!board) {
+    return false;
+  }
+  return (
+    !getBoardCapabilities(board).angleBoundClimbs || (layoutId !== null && boardSupportsMirroring(board, layoutId))
+  );
+}
+
+type ViewProps = Props & {
+  /** What the board can be set to. */
+  angles: number[];
+  snapAngles: readonly number[];
+  /** Those are known, and there is more than one to choose from. */
+  canAdjust: boolean;
+};
+
+/** An old recording can be at a different angle from the board today. */
+export function AskAngle(props: Props) {
+  const { boardName: name, layoutId, angle } = props.project;
+  const boardName = toBoardName(name) ?? undefined;
   const bundledAngles = useBoardAngleOptions(boardName);
   const fixed = getBoardCapabilities(boardName).angleBoundClimbs;
   const { angles, snapAngles, ready } = useBoardAngleState(boardName, {
-    layoutId: project.layoutId,
+    layoutId,
     enabled: !fixed,
     bundledAngles,
     currentAngle: angle,
   });
+  return <AskAngleView {...props} angles={angles} snapAngles={snapAngles} canAdjust={!fixed && ready} />;
+}
+
+/** These controls edit only the local video and never change the connected wall. Done is in the top bar. */
+export function AskAngleView({ picture, when, project, onChange, disabled, angles, snapAngles, canAdjust }: ViewProps) {
+  const { t } = useTranslation('video');
+  const { t: common } = useTranslation('common');
+  const { t: session } = useTranslation('session');
+  const { bottom } = useSafeAreaInsets();
+  const inset = useMemo(() => [styles.content, { paddingBottom: bottom + spacing[5] }], [bottom]);
+  const [first] = useState(project.angle);
+  const { angle, isMirror } = project;
+  const setAngle = (next: number) => onChange({ ...project, angle: next });
+  const boardName = toBoardName(project.boardName) ?? undefined;
   const mirror = boardName && project.layoutId != null && boardSupportsMirroring(boardName, project.layoutId);
   const board = getLayoutDisplayName(project.boardName, project.layoutId);
   // Keep legacy tick angles between the current presets selectable even after a drag.
   const stops = withCurrentAngle(angles, first);
-  const adjustable = !fixed && ready && stops.length > 1;
+  const adjustable = canAdjust && stops.length > 1;
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView contentContainerStyle={inset}>
       <View style={styles.hero}>
-        <AttemptStill archive={archive} attempt={reviewStill(clip)} style={styles.poster} />
+        <View style={styles.poster}>{picture}</View>
         <Text variant="footnote" color={colors.secondaryLabel}>
-          {timeOf(clip)}
+          {when}
         </Text>
       </View>
       <View style={styles.project}>
@@ -123,7 +147,7 @@ export function ReviewAngle({ archive, clip, project, onChange, disabled }: Prop
 const styles = StyleSheet.create({
   content: { gap: spacing[6], padding: spacing[5] },
   hero: { alignItems: 'center', gap: spacing[3] },
-  poster: { ...cardCorners, width: 152, height: 196 },
+  poster: { ...cardCorners, width: 152, height: 196, overflow: 'hidden', backgroundColor: colors.quiet },
   project: { gap: spacing[1] },
   controls: { gap: spacing[2] },
   heading: { flex: 1 },
