@@ -1,3 +1,4 @@
+import { formatTickAbsoluteTime } from '@boardsesh/profile-stats';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LEFT_HAND_FIRST, yourVideos } from '../../dev/fixtures/your-videos';
@@ -40,6 +41,8 @@ const POSTING: PostingNow = {
   preparing: 0,
   percent: 51,
 };
+/** As the session screens say it without a name. The fixture has its videos on that day. */
+const sessionDay = () => formatTickAbsoluteTime('2026-11-17T12:00:00Z', 'MMM D, YYYY');
 const NO_POSTS: readonly PostedElsewhere[] = [];
 
 type CloudWord = 'inCloud' | 'next' | 'paused' | 'notHere' | number;
@@ -77,6 +80,8 @@ const POSTED: CloudScene = {
 
 type PageProps = StoryRenderControls & {
   isOneClimb?: boolean;
+  /** The videos of one evening. Without a name its day is the heading. */
+  session?: { name?: string };
   /** What is selected, or null while nothing is being selected. */
   selecting?: readonly string[] | null;
   toSort?: number;
@@ -128,6 +133,7 @@ const gradeOf = ({ climb }: SortedVideo) => <ClimbGrade climb={climb} />;
 
 function Page({
   isOneClimb = false,
+  session,
   selecting = null,
   toSort = 0,
   posting,
@@ -149,8 +155,8 @@ function Page({
   const [filter, setFilter] = useState<LibraryFilter>({ ...EVERYTHING, ...filtered });
   const every = useMemo(() => {
     const ofScope = isOneClimb ? fixture.ofOneClimb : fixture.days;
-    return isEmpty ? [] : ofScope.slice(0, isShort ? 1 : undefined);
-  }, [fixture, isOneClimb, isEmpty, isShort]);
+    return isEmpty ? [] : ofScope.slice(0, isShort || session ? 1 : undefined);
+  }, [fixture, isOneClimb, session, isEmpty, isShort]);
   const days = useMemo(
     () =>
       every
@@ -218,7 +224,7 @@ function Page({
     chosen,
     (clip) => clip.outcome === 'send' && !isPosted(clip) && clip.local,
   );
-  const count = isShort ? 3 : 24;
+  const count = isShort || session ? 4 : 24;
   return (
     <YourVideosView
       climb={
@@ -226,6 +232,7 @@ function Page({
           ? { name: LEFT_HAND_FIRST.name, grade: <ClimbGrade climb={LEFT_HAND_FIRST} variant="title2" /> }
           : null
       }
+      session={session ? (session.name ?? sessionDay()) : null}
       toSort={toSort}
       onSort={noop}
       posting={posting && <PostingRowView posting={posting} onOpen={selected ? null : noop} />}
@@ -345,6 +352,13 @@ const stories: StoryModule = {
       filtered: { isThisLog: true },
     }),
     selectTwice: page('Select, two videos of one send', { selecting: ['send', 'send-2'] }),
+    session: narrow('One session', { session: {} }),
+    sessionNamed: narrow('One session with a name, and videos to sort', {
+      session: { name: 'Tuesday crew' },
+      toSort: 5,
+    }),
+    sessionSelect: narrow('One session, two sends selected', { session: {}, selecting: ['send', 'long'] }),
+    sessionEmpty: narrow('One session without videos', { session: {}, isEmpty: true }),
     narrow: narrow('All climbs at 375 points', { toSort: 5 }),
     narrowSelect: narrow('Select at 375 points', { selecting: ['send', 'try', 'long', 'posted'] }),
   },

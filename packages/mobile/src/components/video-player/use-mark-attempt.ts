@@ -4,6 +4,27 @@ import { announceQueued } from '../../lib/announce-queued';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { hapticSelection } from '../../lib/haptics';
+import type { Run } from '../attempts/use-one-at-a-time';
+
+/** All of them or none. Never writes to the logbook: only what these videos are called here changes. */
+const markAs = (archive: Archive, ids: readonly string[], outcome: Attempt['outcome']) =>
+  archive.change(ids, (id) => archive.edit(id, { outcome }));
+
+type Selected = { archive: Archive; selected: readonly Attempt[]; run: Run; done: () => void };
+
+/** Makes all that is selected sends, or attempts. */
+export function useMarkSelected({ archive, selected, run, done }: Selected) {
+  const { t } = useTranslation('video');
+  return (outcome: Attempt['outcome']) =>
+    void run(async () => {
+      await markAs(
+        archive,
+        selected.map(({ id }) => id),
+        outcome,
+      );
+      done();
+    }, t('attempts.changeFailed'));
+}
 
 /** Makes an attempt a send, or a send an attempt. The video plays on meanwhile. */
 export function useMarkAttempt(
@@ -21,7 +42,7 @@ export function useMarkAttempt(
     isMarking.current = true;
     const outcome = attempt.outcome === 'send' ? 'try' : 'send';
     try {
-      await archive.update(attempt.id, { outcome });
+      await markAs(archive, [attempt.id], outcome);
       if (archive.current()) {
         hapticSelection();
         onMarked({ ...attempt, outcome });

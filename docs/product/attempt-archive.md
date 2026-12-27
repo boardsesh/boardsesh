@@ -63,16 +63,17 @@ Where the app has the module, a video that is filmed here goes to the climber's 
 
 ## Your videos
 
-`components/your-videos/YourVideos.tsx` is the one library screen, on the route `/my-attempts`. It has two scopes:
+`components/your-videos/YourVideos.tsx` is the one library screen, on the route `/my-attempts`. It has three scopes:
 
 - **One climb**, from a log, the climb or the player (`openAttempts`). Opened from a log it starts with the videos of that log. The filter always has the way to the rest of the climb then, and a log without videos offers an import and **Show all videos of this climb**.
+- **One session**, from the session row on a recap or a past session (`openSessionVideos`). The heading is the session's name, or its day or time when it has none, as on the screen it came from. Rows name their climb. **Videos to sort** counts only this session's, and what is sorted or imported from here goes to a review of this session. The list and the number on the session row come from one rule (`savedInSession` in `review-session.ts`), so they always agree. There is no Record, because that needs a climb.
 - **All climbs**, from Settings → Videos and the end of their own Profile (`openAllVideos`). The link `/my-attempts` without a key opens it too, for whoever is signed in. An unknown or used key closes the screen, because the key is all that a URL ever has.
 
 Rows have no buttons. A tap plays the video, a long press selects it. A row says at most one thing about its state: Posted, Cloud only or File missing. A tap on a missing one opens the player, which asks for it (**Find it** or **Pick it again**).
 
-- **Videos to sort** is one row on top of all climbs, for videos without a climb or a result. `openSorting` in `open-sorting.ts` is the only way there from here.
+- **Videos to sort** is one row on top of all climbs and of a session, for videos without a climb or a result. `openSorting` in `open-sorting.ts` is the only way there from here.
 - **What they are posting** is one row under that, while something is on its way or has failed: “Getting 2 of 5 ready” until a video is in the upload queue, then “Posting 2 of 3” with a bar, or what it waits for (`PostingRow.tsx`). It reads its own state, so a percent never draws the list again. A tap opens [the sheet with all of them](../operations/hosted-beta.md#posting-a-video-from-a-climb). The row has no buttons.
-- **+** has Record (only on a climb), Import videos, and Find videos while some are missing. With only one of them it does that at once, without a menu. An import with all climbs open goes to the review. On a climb it goes straight on that climb.
+- **+** has Record (only on a climb), Import videos, and Find videos while some are missing. With only one of them it does that at once, without a menu. An import with all climbs or a session open goes to the review. On a climb it goes straight on that climb.
 - **The filter** is one menu, and it is there from 8 videos or 2 angles on, while something is filtered, or after a log. It is plain text, in the accent colour while it leaves something out. The rules are in `library-filter.ts`.
 - **Selecting** puts everything in the top bar. **Post N** counts climbs: of two videos of one climb the one filmed last goes up, and the bar says so. It is not there when nothing can be posted. It opens the Post screen (`postSelectedSends`), and nothing uploads before Post there. The ⋯ has only what can be done with this selection (`selection-actions.ts`). Attempt and Send only change what the video is called here, never the logbook. An action that went through ends selecting.
 - **Messages** are on the page under the bar. The screen is a cover on iOS, and a toast would be behind it.
@@ -89,7 +90,7 @@ The name goes into the table `climb_names` of `attempts.db`. The catalog puts it
 
 There are four ways in. **Import videos** always opens Photos, and videos that still wait for a climb or a result have their own **Sort videos** row next to it.
 
-- **The recap after a session** has one row under the numbers. It reads Import videos, the running import, Sort videos or Import more videos, whichever comes first for this session. It is not a prompt, so the store review, Strava and offline offers keep their order. Opening it cancels a store review that was about to show.
+- **The recap after a session** has one row under the numbers. It reads the running import, Sort videos, Your videos with how many are saved, or Import videos, whichever comes first for this session. **Your videos** opens the videos of this session, also without a signal, and more are added with the **+** there. It is not a prompt, so the store review, Strava and offline offers keep their order. Opening it cancels a store review that was about to show.
 - **The page of a past session** has the same row for a climber with logs in it. It covers everyone who leaves a crew session without a recap, and clips that reach the phone later. The toast for them links there with **See session**.
 - **Logbook** and **Your videos**.
 
@@ -211,7 +212,7 @@ Longer recordings take more time to check. If the phone gets hot or Vision becom
 
 ### Posting saved sends together
 
-Open **Choose sends to post** from the session summary or the session in your logbook. The button appears alongside import or review when you're online, posting is available and the session has a local send without a linked post. A video filed under a different session stays there, even if the recording times overlap.
+Open **Choose sends to post** from the session summary or the session in your logbook. The button appears under the session row when you're online, posting is available and the session has a local send without a linked post. A video filed under a different session stays there, even if the recording times overlap.
 
 Boardsesh checks the session again when you open the Post screen. Coming back later starts a fresh review. Opening this screen never starts a Photos import.
 
@@ -428,7 +429,7 @@ picture, and there is no event per video. Builders: `packages/shared/analytics/s
 
 | Event | When | Properties |
 |-------|------|------------|
-| `Video Import Started` | A tap that leads to the video picker | `surface`: logbook, session, library, climb |
+| `Video Import Started` | A tap that leads to the video picker | `surface`: logbook, session (also from Your videos of a session), library, climb |
 | `Video Import Picked` | The picker answers with at least one video | `count_bucket`: 1, 2-5, 6-20, 21+; `access`: all, limited, copied |
 | `Video Sort Saved` | The sorting list is saved | `saved_bucket`; `left_bucket` (also 0); `matched_share_bucket`: 0, <50, >=50, 100 (saved videos that went on a log) |
 | `Video Post Confirmed` | Yes to "Post N videos?", or Post on the page of one video | `count_bucket`; `surface`: saved, library, climb |

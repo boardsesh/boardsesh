@@ -189,6 +189,7 @@ export default function SessionDetailScreen() {
       {hasOwnLogs && !isDaily ? (
         <SessionVideos
           sessionId={session.sessionId}
+          title={title}
           startedAt={session.firstTickAt}
           endedAt={session.lastTickAt}
           hasLogs

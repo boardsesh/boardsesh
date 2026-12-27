@@ -116,6 +116,12 @@ export function changes(ids: readonly string[], change: Partial<Attempt>) {
   }
 }
 
+async function edit(id: string, patch: Partial<Attempt>) {
+  await library.update?.();
+  library.updated.push([id, patch]);
+  known.set(id, { ...(known.get(id) as Attempt), ...patch });
+}
+
 /** Before every test. */
 export function startLibrary() {
   startOver();
@@ -172,11 +178,13 @@ export function startLibrary() {
       changes(ids, { tickUuid: log });
     },
     download: async (id: string) => library.download?.() ?? `file:///${id}.mp4`,
-    update: async (id: string, patch: Partial<Attempt>) => {
-      await library.update?.();
-      library.updated.push([id, patch]);
-      known.set(id, { ...(known.get(id) as Attempt), ...patch });
+    update: edit,
+    change: async (ids: string[], apply: (id: string) => Promise<void>) => {
+      for (const id of ids) {
+        await apply(id);
+      }
     },
+    edit,
   } as unknown as Archive;
 }
 

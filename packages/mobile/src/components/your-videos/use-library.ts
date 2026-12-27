@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LIST_AT_MOST } from '../../lib/attempts/catalog';
+import type { ReviewSession } from '../../lib/attempts/review-session';
 import type { Attempt, AttemptProject, AttemptQuery, LibraryExtent } from '../../lib/attempts/types';
 import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
-import { filterQuery, type LibraryFilter } from './library-filter';
+import { filterQuery, scopeOf, type LibraryFilter } from './library-filter';
 
 const PAGE = 40;
 const NO_CLIPS: readonly Attempt[] = [];
@@ -11,13 +12,18 @@ const NOTHING: LibraryExtent = { count: 0, angles: [] };
 type Read = { query: AttemptQuery; clips: readonly Attempt[]; hasMore: boolean };
 
 /**
- * The videos of one climb, or of all of them, a page at a time. A change to the library reads again what is on the
- * screen and swaps it in one go, so the list never blinks and stays where it is.
+ * The videos of one climb, of one session, or all of them, a page at a time. A change to the library reads again what
+ * is on the screen and swaps it in one go, so the list never blinks and stays where it is.
  */
-export function useLibrary(archive: Archive, project: AttemptProject | null, filter: LibraryFilter) {
+export function useLibrary(
+  archive: Archive,
+  project: AttemptProject | null,
+  filter: LibraryFilter,
+  session?: ReviewSession,
+) {
   const revision = useArchiveRevision();
   const [retries, setRetries] = useState(0);
-  const query = useMemo(() => filterQuery(project, filter), [project, filter]);
+  const query = useMemo(() => filterQuery(project, filter, session), [project, filter, session]);
   const [read, setRead] = useState<Read>();
   const [failed, setFailed] = useState<AttemptQuery>();
   const [extent, setExtent] = useState<LibraryExtent>(NOTHING);
@@ -72,7 +78,7 @@ export function useLibrary(archive: Archive, project: AttemptProject | null, fil
 
   useEffect(() => {
     let isHere = true;
-    void archive.extent(project ?? {}).then(
+    void archive.extent(scopeOf(project, session)).then(
       (found) => {
         if (isHere && archive.current()) {
           setExtent(found);
@@ -83,7 +89,7 @@ export function useLibrary(archive: Archive, project: AttemptProject | null, fil
     return () => {
       isHere = false;
     };
-  }, [archive, project, revision, retries]);
+  }, [archive, project, session, revision, retries]);
 
   const isSettled = read?.query === query;
   const next = useCallback(() => {

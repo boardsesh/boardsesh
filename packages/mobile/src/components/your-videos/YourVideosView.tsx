@@ -39,8 +39,10 @@ const kindOf = ({ kind }: Line) => kind;
 
 export type YourVideosViewProps = Pick<RowOfVideo, 'stillOf' | 'gradeOf' | 'onOpen' | 'onSelect'> &
   Omit<YourVideosBarProps, 'canSelect'> & {
-    /** The page of one climb. Null for every video there is. */
+    /** The page of one climb. */
     climb: { name: string; grade: ReactElement | null } | null;
+    /** The page of one session, by its name or its day. Without a climb and a session it is every video there is. */
+    session: string | null;
     /** Videos without a climb or a result yet. */
     toSort: number;
     onSort: () => void;
@@ -75,7 +77,8 @@ export type YourVideosViewProps = Pick<RowOfVideo, 'stillOf' | 'gradeOf' | 'onOp
 
 /** Every video a climber saved, by day. What to do with them is in the bar. */
 export function YourVideosView(props: YourVideosViewProps) {
-  const { climb, toSort, onSort, days, postedElsewhere, onOpenPosted, extent, filter, hasLog, onFilter } = props;
+  const { climb, session, toSort, onSort, days, postedElsewhere, onOpenPosted, extent, filter, hasLog, onFilter } =
+    props;
   const { isAnyOnClimb, cloudLine, rowOf } = props;
   const { selected, rest, onEndReached, onShowMore, onRetry, onImport, messages, stillOf, gradeOf, onOpen, onSelect } =
     props;
@@ -140,14 +143,15 @@ export function YourVideosView(props: YourVideosViewProps) {
     () => postedElsewhere.length > 0 || days.some(({ videos }) => videos.some(({ state }) => state === 'posted')),
     [days, postedElsewhere],
   );
+  const heading = climb?.name ?? session;
   const head = (
     <View style={styles.head}>
-      {climb ? (
+      {heading ? (
         <View style={styles.climb} accessible accessibilityRole="header">
           <Text variant="title2" emphasized style={styles.name}>
-            {climb.name}
+            {heading}
           </Text>
-          {climb.grade}
+          {climb?.grade}
         </View>
       ) : null}
       {toSort > 0 ? <ToSortRow count={toSort} onOpen={selected || props.isBusy ? null : onSort} /> : null}
@@ -193,6 +197,12 @@ export function YourVideosView(props: YourVideosViewProps) {
       </Text>
     );
   };
+  const emptyTitle = () => {
+    if (filter.isThisLog) {
+      return t('yours.emptyLog');
+    }
+    return session === null ? t('yours.empty') : t('yours.emptySession');
+  };
   const empty = () => {
     if (rest === 'loading' || rest === 'failed') {
       return null;
@@ -219,7 +229,7 @@ export function YourVideosView(props: YourVideosViewProps) {
       <EmptyState
         size="section"
         icon="video"
-        title={filter.isThisLog ? t('yours.emptyLog') : t('yours.empty')}
+        title={emptyTitle()}
         body={t('yours.emptyBody')}
         actions={
           <>

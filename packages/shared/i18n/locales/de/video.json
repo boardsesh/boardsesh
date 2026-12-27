@@ -960,7 +960,6 @@
       "pick": "Wähle für jedes Video den Boulder",
       "offline": "Videos, die nicht auf diesem Handy liegen, brauchen eine Verbindung",
       "waiting": "Markiere sie als Versuch oder getoppt",
-      "more": "Weitere Videos importieren",
       "saved_one": "{{count}} Video aus dieser Session gespeichert",
       "saved_other": "{{count}} Videos aus dieser Session gespeichert"
     },
@@ -1197,6 +1196,7 @@
     "newest": "Eins pro Boulder: das neueste geht hoch",
     "private": "Nur du siehst diese Videos.",
     "emptyLog": "Noch keine Videos zu diesem Eintrag",
+    "emptySession": "Noch keine Videos aus dieser Session",
     "wholeClimb": "Alle Videos zu diesem Boulder zeigen",
     "canFind": "Datei fehlt, zum Suchen tippen",
     "empty": "Noch keine Videos",

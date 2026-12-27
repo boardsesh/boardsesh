@@ -5,10 +5,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ImportJob } from '../../../lib/attempts/import-job-state';
 import { SessionVideos } from '../SessionVideos';
 
-const { phone, open } = vi.hoisted(() => ({
+const { phone, open, see } = vi.hoisted(() => ({
   open: vi.fn(),
+  see: vi.fn(),
   phone: {
-    archive: null as { current: () => boolean; sessionVideos: () => Promise<unknown> } | null,
+    archive: null as { owner: string; current: () => boolean; sessionVideos: () => Promise<unknown> } | null,
     job: null as ImportJob | null,
     offline: false,
   },
@@ -29,6 +30,7 @@ vi.mock('../../../lib/attempts/import-job-state', () => ({
   hasFailed: (job: ImportJob | null) => job?.phase === 'done' && job.slots.length > 0,
 }));
 vi.mock('../open-review', () => ({ openReview: open }));
+vi.mock('../open-attempts', () => ({ openSessionVideos: see }));
 vi.mock('../../video-post/SessionPostOffer', () => ({
   SessionPostOffer: () => <span>Choose sends</span>,
 }));
@@ -55,9 +57,15 @@ vi.mock('../SessionVideosView', () => ({
 }));
 
 const session = { id: 's1', startedAt: Date.UTC(2026, 11, 20, 18), endedAt: Date.UTC(2026, 11, 20, 20) };
-const props = { sessionId: 's1', startedAt: '2026-12-20T18:00:00Z', endedAt: '2026-12-20T20:00:00Z', hasLogs: true };
+const props = {
+  sessionId: 's1',
+  title: 'Tuesday crew',
+  startedAt: '2026-12-20T18:00:00Z',
+  endedAt: '2026-12-20T20:00:00Z',
+  hasLogs: true,
+};
 const has = (waiting: number, saved: number) => {
-  phone.archive = { current: () => true, sessionVideos: vi.fn(async () => ({ waiting, saved })) };
+  phone.archive = { owner: 'me', current: () => true, sessionVideos: vi.fn(async () => ({ waiting, saved })) };
 };
 const row = async () => (await screen.findByRole('button')).textContent;
 
@@ -86,7 +94,7 @@ it('says what an import can do here', async () => {
   expect(await row()).toContain('bulk.entry.offline');
 });
 
-it('comes back to videos that wait before it offers more, and still offers more once some are saved', async () => {
+it('comes back to videos that wait first, and then opens the ones that are saved and says how many', async () => {
   has(8, 3);
   render(<SessionVideos {...props} />);
   expect(await row()).toBe('bulk.resume 8 | bulk.entry.waiting');
@@ -94,19 +102,23 @@ it('comes back to videos that wait before it offers more, and still offers more 
   fireEvent.click(screen.getByRole('button'));
   expect(open).toHaveBeenLastCalledWith(phone.archive, 'resume', 'session', session);
   cleanup();
+  open.mockClear();
   has(0, 12);
-  render(<SessionVideos {...props} />);
-  expect(await row()).toBe('bulk.entry.more | bulk.entry.saved 12');
+  const onOpen = vi.fn(() => expect(see).not.toHaveBeenCalled());
+  render(<SessionVideos {...props} onOpen={onOpen} />);
+  expect(await row()).toBe('yours.title | bulk.entry.saved 12');
   expect(screen.getByText('Choose sends')).toBeTruthy();
   fireEvent.click(screen.getByRole('button'));
-  expect(open).toHaveBeenLastCalledWith(phone.archive, 'add', 'session', session);
+  expect(onOpen).toHaveBeenCalledTimes(1);
+  expect(see).toHaveBeenCalledWith({ session, title: 'Tuesday crew' }, 'me');
+  expect(open).not.toHaveBeenCalled();
 });
 
-it('keeps posting out of an offline or busy session without hiding import', async () => {
+it('keeps posting out of an offline or busy session, and still shows what is saved', async () => {
   has(0, 3);
   phone.offline = true;
   const view = render(<SessionVideos {...props} />);
-  expect(await row()).toContain('bulk.entry.offline');
+  expect(await row()).toContain('bulk.entry.saved 3');
   expect(screen.queryByText('Choose sends')).toBeNull();
   phone.offline = false;
   phone.job = { phase: 'importing' } as ImportJob;

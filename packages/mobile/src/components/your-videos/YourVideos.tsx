@@ -5,8 +5,6 @@ import { BackHandler, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { isVideoCutAvailable } from '../../../modules/video-cut/src';
 import { useStoreList } from '../../hooks/use-store-list';
-import { moveAttempts } from '../../lib/attempts/move-attempts';
-import { projectKey } from '../../lib/attempts/review-groups';
 import { readProject, type Attempt, type AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { isBoardCodeScannerAvailable } from '../../lib/board-code-scanner/camera-module';
@@ -19,15 +17,17 @@ import { LibraryCloudLine } from '../attempts/CloudLine';
 import { FilmGate } from '../attempts/FilmGate';
 import type { CloudProgress } from '../attempts/FromCloud';
 import { ImportGate } from '../attempts/ImportGate';
-import { MoveAttempts } from '../attempts/MoveAttempts';
-import { openReview, useReviewSummary } from '../attempts/open-review';
+import type { SessionVisit } from '../attempts/open-attempts';
+import { useReviewSummary } from '../attempts/open-review';
 import { RecordAttempts } from '../attempts/RecordAttempts';
 import { useAttemptImport } from '../attempts/use-attempt-import';
 import { useAttemptLog } from '../attempts/use-attempt-log';
 import { useClimbName, useFoundName } from '../attempts/use-climb-name';
 import { useFilmSave } from '../attempts/use-film-save';
 import { useFindVideos } from '../attempts/use-find-videos';
+import { useMoveAttempts } from '../attempts/use-move-attempts';
 import { useOneAtATime } from '../attempts/use-one-at-a-time';
+import { useSessionCounts } from '../attempts/use-session-counts';
 import { isPostGone, toPosts } from '../climb-videos/use-post-fates';
 import type { CompareMenuAction } from '../video-compare/CompareTopBar';
 import { useCompareTriesOn } from '../video-compare/use-compare-tries-on';
@@ -39,7 +39,7 @@ import { AttemptGrade } from './AttemptGrade';
 import { CloudVideoRow, type RowOfVideo } from './CloudVideoRow';
 import { EVERYTHING, startingFilter, type LibraryFilter } from './library-filter';
 import { LibraryMessages } from './LibraryMessages';
-import { openSorting } from './open-sorting';
+import { importToSort, openSorting } from './open-sorting';
 import { postSelectedSends } from './post-selected-sends';
 import type { PostedElsewhere } from './PostedElsewhereRow';
 import { PostingRow } from './PostingRow';
@@ -57,8 +57,10 @@ import { YourVideosView } from './YourVideosView';
 
 export type YourVideosProps = {
   archive: Archive;
-  /** One climb, and the log they came from if there was one. Null for every video there is. */
+  /** One climb, and the log they came from if there was one. */
   project: AttemptProject | null;
+  /** One session, on whichever climbs. Without a climb and a session it is every video there is. */
+  session?: SessionVisit | null;
   onClose: () => void;
 };
 
@@ -71,19 +73,20 @@ const gradeOf = (video: SortedVideo) => {
   return clip ? <AttemptGrade project={clip} /> : null;
 };
 
-/** The one place for a climber's own private videos: of one climb, or all of them. */
-export function YourVideos({ archive, project, onClose }: YourVideosProps) {
+/** The one place for a climber's own private videos: of one climb, of one session, or all of them. */
+export function YourVideos({ archive, project, session: visit = null, onClose }: YourVideosProps) {
   const { t, i18n } = useTranslation('video');
   const nameOf = useClimbName();
   const [filter, setFilter] = useState(() => startingFilter(project));
-  const library = useLibrary(archive, project, filter);
+  const session = visit?.session;
+  const library = useLibrary(archive, project, filter, session);
   const climbName = useFoundName(project, library.clips);
-  const [moving, setMoving] = useState<Attempt[]>();
   const [cloud, setCloud] = useState<CloudProgress | null>(null);
   const [isFilming, setFilming] = useState(false);
   const { run, begin, working, busy, problem, setProblem, notice, setNotice } = useOneAtATime(archive);
-  const films = useFilmSave(archive, { isAway: isFilming || moving !== undefined, working, setNotice });
-  const toSort = useReviewSummary(project ? null : archive);
+  const everyToSort = useReviewSummary(project || session ? null : archive).count;
+  // Only its own: a session never sends them to what is left over from another one.
+  const toSort = useSessionCounts(session ? archive : null, session)?.waiting ?? everyToSort;
   const lost = useFindVideos(archive);
 
   const postedIds = useStoreList(toPosts, () => library.clips.filter(isOnBoardsesh).map(({ id }) => id));
@@ -101,6 +104,16 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
   const selection = useSelection({ archive, clips, filter, working });
   const { selected, isBack, start, stop, empty, toggle } = selection;
   const chosen = selected ?? NO_CLIPS;
+  const move = useMoveAttempts({
+    archive,
+    run,
+    busy,
+    onMoved: (words) => {
+      stop();
+      setNotice(words);
+    },
+  });
+  const films = useFilmSave(archive, { isAway: isFilming || move.isOpen, working, setNotice });
   const onFilter = useCallback(
     (wanted: LibraryFilter) => {
       empty();
@@ -121,7 +134,7 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
       setFilter(({ isThisLog }) => ({ ...EVERYTHING, isThisLog: isThisLog && !everyLog }));
     },
   });
-  const bringIn = () => (project ? pick() : openReview(archive, 'add', 'library'));
+  const bringIn = () => (project ? pick() : importToSort(archive, session));
 
   /** This one, and then the others. The list stays under the player, so its ⋯ only has to close for it. */
   const listed = useRef(clips);
@@ -184,35 +197,18 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
     done: stop,
     compare,
     onChangeLog: log.open,
-    onChangeClimb: () => setMoving([...chosen].sort((left, right) => left.recordedAt - right.recordedAt)),
+    onChangeClimb: () => move.start(chosen),
   });
   const mayPost = canWatch && canPost && isVideoCutAvailable();
   const { sends, isNewestOnly } = sendsToPost(chosen, (clip) => mayPost && eligibleSend(clip));
   const note = selectionNote(t, leftOut(chosen, isOnBoardsesh), isNewestOnly);
 
-  const stopMoving = useCallback(() => setMoving(undefined), []);
-  const move = (to: AttemptProject) => {
-    if (!moving || moving.every((clip) => projectKey(clip) === projectKey(to))) {
-      return stopMoving();
-    }
-    void run(async () => {
-      try {
-        const ids = moving.map(({ id }) => id);
-        await moveAttempts(archive, ids, to, isPostGone);
-        stop();
-        const name = nameOf(to.climbName);
-        setNotice(t('attempts.moved', { count: ids.length, name }));
-      } finally {
-        stopMoving();
-      }
-    }, t('attempts.changeFailed'));
-  };
-
   const postingSheet = usePostingSheet();
   const isSelecting = selected !== null;
+  const isMoving = move.isOpen;
   const isFocused = useIsFocused();
   useEffect(() => {
-    if (!isFocused || !(busy || isSelecting) || isFilming || moving) {
+    if (!isFocused || !(busy || isSelecting) || isFilming || isMoving) {
       return undefined;
     }
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -224,7 +220,7 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
       return true;
     });
     return () => back.remove();
-  }, [isFocused, busy, isSelecting, isFilming, moving, working, cloud, stop]);
+  }, [isFocused, busy, isSelecting, isFilming, isMoving, working, cloud, stop]);
 
   const film = () => {
     setProblem(undefined);
@@ -256,8 +252,8 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
   if (films.isAsking) {
     return <FilmGate onAnswer={films.answer} />;
   }
-  if (moving) {
-    return <MoveAttempts archive={archive} clips={moving} busy={busy} onMove={move} onClose={stopMoving} />;
+  if (move.page) {
+    return move.page;
   }
   if (isFilming && project) {
     return (
@@ -275,8 +271,9 @@ export function YourVideos({ archive, project, onClose }: YourVideosProps) {
             grade: <AttemptGrade project={project} />,
           }
         }
-        toSort={toSort.count}
-        onSort={() => openSorting(archive)}
+        session={visit && (visit.title || t('bulk.session'))}
+        toSort={toSort}
+        onSort={() => openSorting(archive, session)}
         posting={<PostingRow onOpen={selected || busy ? null : postingSheet.open} />}
         cloudLine={<LibraryCloudLine archive={archive} query={library.query} loaded={clips} />}
         days={days}

@@ -1,5 +1,6 @@
 import { parseCrop, type ClipCrop } from '@boardsesh/video-edit';
 import type { LibraryItem } from './link-version';
+import type { ReviewSession } from './review-session';
 
 export type AttemptProject = {
   boardName: string;
@@ -78,8 +79,10 @@ export const deviceOnly = (clip: Attempt) => (clip.local || !!clip.link) && !cli
 export const isWithinReach = ({ local, link, cloud }: Attempt, isSyncing: boolean) =>
   local || link === 'here' || (cloud && isSyncing);
 
-/** Without a climb it is about every video there is. */
-export type LibraryScope = ProjectKey | { boardName?: undefined; climbUuid?: undefined };
+/** Of one climb, or of one session. Without either it is about every video there is. */
+export type LibraryScope =
+  | (ProjectKey & { session?: undefined })
+  | { boardName?: undefined; climbUuid?: undefined; session?: ReviewSession };
 
 export type AttemptQuery = LibraryScope & {
   tickUuid?: string | null;

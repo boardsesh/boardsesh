@@ -46,6 +46,7 @@ export function SessionSummaryContent({
       ? renderBoardToPlaylistConfig(hardest.boardType, hardest.layoutId, hardest.renderBoard)
       : null;
   const when = summary.endedAt ?? summary.startedAt ?? null;
+  const sessionWhen = when ? formatSessionWhen(when, t) : '';
   const renderRecap = useCallback(
     (onEditorFocus: () => void) => (
       <SessionRecapCard sessionId={summary.sessionId} notes={summary.notes} editable onEditorFocus={onEditorFocus} />
@@ -57,7 +58,7 @@ export function SessionSummaryContent({
       {...props}
       summary={summary}
       formatGrade={formatGrade}
-      sessionWhen={when ? formatSessionWhen(when, t) : ''}
+      sessionWhen={sessionWhen}
       avatars={<AvatarGroup participants={summary.participants} size={36} />}
       gradeTile={hardest ? <GradeTile grade={hardest.grade} boardName={hardest.boardType} /> : undefined}
       thumbnail={
@@ -77,6 +78,7 @@ export function SessionSummaryContent({
       videos={
         <SessionVideos
           sessionId={summary.sessionId}
+          title={sessionWhen}
           startedAt={summary.startedAt}
           endedAt={summary.endedAt}
           hasLogs={hasLogs}

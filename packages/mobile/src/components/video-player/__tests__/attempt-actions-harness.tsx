@@ -2,6 +2,7 @@ import { useVideoPlayer } from 'expo-video';
 import { useEffect, useState } from 'react';
 import { vi } from 'vitest';
 import type { Attempt, AttemptProject } from '../../../lib/attempts/types';
+import type { ComparedWith } from '../../../lib/video-compare/comparison';
 import type { PickedVideo } from '../../../lib/video-compare/new-comparison';
 import { library } from './fake-library';
 
@@ -28,9 +29,9 @@ vi.mock('../../../lib/attempts/copies', () => ({
   dropCopy: async () => {},
 }));
 vi.mock('../../../lib/video-compare/keep-pair', () => ({
-  keepPair: async ({ climb, picked }: { climb: { uuid: string }; picked: PickedVideo[] }) => {
+  keepPair: async ({ climb, picked, other }: NewPair) => {
     await library.pair?.();
-    library.pairs.push({ climb: climb.uuid, videos: picked.map(({ attempt, uri }) => attempt?.id ?? uri) });
+    library.pairs.push({ climb: climb.uuid, videos: picked.map(({ attempt, uri }) => attempt?.id ?? uri), other });
     return { comparison: { id: 'pair-1', moves: [] }, restored: false };
   },
 }));
@@ -101,6 +102,7 @@ vi.mock('../../RadioGroup', async () => (await import('./fake-sheets')).sheets.R
 vi.mock('../../SectionHeader', () => ({ SectionHeader: ({ title }: { title: string }) => <h3>{title}</h3> }));
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
 
+type NewPair = { climb: { uuid: string }; picked: PickedVideo[]; other: ComparedWith };
 type NewLogProps = { onShown: () => void; onLogged: (uuid: string) => void; onClosed: () => void };
 type MoveProps = {
   clips: readonly Attempt[];
