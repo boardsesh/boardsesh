@@ -825,7 +825,7 @@ describe('useClimbActions colours and dispatch', () => {
     const onAfterAction = vi.fn();
     const { result } = renderActions({ climb, boardConfig: kilterBoard, isAuthenticated: true, onAfterAction });
     result.current.find((action) => action.id === 'betaVideo')?.run();
-    expect(openers.openAddBetaVideo).toHaveBeenCalledWith(climb, kilterBoard);
+    expect(openers.openAddBetaVideo).toHaveBeenCalledWith(climb, kilterBoard, undefined);
     expect(onAfterAction).toHaveBeenCalledTimes(1);
   });
 

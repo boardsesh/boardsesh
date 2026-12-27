@@ -210,10 +210,14 @@ describe('climb menu commands through the root command host', () => {
       expect(pick).not.toHaveBeenCalled();
     });
 
-    it('opens the sheet it always opened for everyone else', async () => {
-      renderRow({ climb, boardConfig: board });
+    it.each([
+      ['a climb', undefined],
+      ['a log of theirs', ['log-1']],
+      ['a row for several logs', ['log-1', 'log-2']],
+    ])('opens the sheet it always opened for everyone else, from %s', async (_what, logUuids) => {
+      renderRow({ climb, boardConfig: board, logUuids });
       add();
-      await waitFor(() => expect(openers.openAddBetaVideo).toHaveBeenCalledOnce());
+      await waitFor(() => expect(openers.openAddBetaVideo.mock.calls).toEqual([[climb, board, logUuids]]));
     });
   });
 });

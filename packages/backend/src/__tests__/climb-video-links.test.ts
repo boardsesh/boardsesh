@@ -16,10 +16,14 @@ let world: ClimbVideoWorld;
 let on: On;
 
 const reel = (code: string) => `https://www.instagram.com/reel/${code}/`;
-const { fetchMeta } = vi.hoisted(() => ({ fetchMeta: vi.fn<(url: string) => Promise<{ status: string }>>() }));
+const { fetchMeta, cachedMeta } = vi.hoisted(() => ({
+  fetchMeta: vi.fn<(url: string) => Promise<{ status: string }>>(),
+  cachedMeta: vi.fn<(url: string) => { status: string } | undefined>(),
+}));
 vi.mock('../lib/instagram-meta', async (original) => ({
   ...(await original<typeof import('../lib/instagram-meta')>()),
   fetchInstagramMeta: fetchMeta,
+  cachedInstagramMeta: cachedMeta,
 }));
 
 const TIKTOK = 'https://www.tiktok.com/@ada/video/7312345678901234567';
@@ -60,9 +64,14 @@ beforeEach(async () => {
   world = await climbVideoWorld();
   on = await world.addClimb();
   switchVideosOn();
+  fetchMeta.mockReset();
+  cachedMeta.mockReset();
 });
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 describe('the links a climb video stands in for', () => {
   it('are those its climber added to the same climb, before or after the video', async () => {
@@ -116,16 +125,32 @@ describe('the links a climb video stands in for', () => {
     await expect(named()).resolves.toEqual({ [id]: [link] });
   });
 
-  it('leave out a post that is gone, as betaLinks does, and keep one that the site is slow about', async () => {
+  it('leave out a post that we know is gone, as betaLinks does, and keep one that the site was slow about', async () => {
     const id = await world.addVideo(on);
     await addLink(reel('Gone'), { thumbnail: null });
     await addLink(reel('Slow'), { thumbnail: null });
     // We have its picture, so its card stays whatever Instagram says.
     await addLink(reel('Kept'));
-    fetchMeta.mockImplementation(async (url) => ({ status: url.includes('Slow') ? 'transient_error' : 'gone' }));
+    const answer = (url: string) => ({ status: url.includes('Slow') ? 'transient_error' : 'gone' });
+    fetchMeta.mockImplementation(async (url) => answer(url));
+    cachedMeta.mockImplementation(answer);
     const cards = [reel('Kept'), reel('Slow')];
     expect((await listed()).sort()).toEqual(cards);
     expect([...((await named())[id] ?? [])].sort()).toEqual(cards);
+  });
+
+  it('are there without asking another site, when nothing is known about the post', async () => {
+    const id = await world.addVideo(on);
+    await addLink(reel('Unknown'), { thumbnail: null, createdAt: '2025-01-01T00:00:00.000Z' });
+    await addLink(TIKTOK, { thumbnail: null });
+    const request = vi.fn(() => new Promise(() => {}));
+    vi.stubGlobal('fetch', request);
+    fetchMeta.mockReturnValue(new Promise(() => {}));
+    await expect(named()).resolves.toEqual({ [id]: [reel('Unknown'), TIKTOK] });
+    await expect(climbVideoQueries.userVideos(null, { userId: world.people.owner }, stranger())).resolves.toMatchObject(
+      [{ linksElsewhere: [reel('Unknown'), TIKTOK] }],
+    );
+    expect([fetchMeta.mock.calls, request.mock.calls]).toEqual([[], []]);
   });
 
   it('are not looked up for answers that never have them', async () => {

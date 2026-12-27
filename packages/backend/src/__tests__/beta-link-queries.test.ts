@@ -121,22 +121,13 @@ beforeEach(() => {
 });
 
 vi.mock('../lib/instagram-meta', async () => {
-  const shared = await vi.importActual<typeof import('@boardsesh/shared-schema')>('@boardsesh/shared-schema');
-  return {
-    fetchInstagramMeta: fetchInstagramMetaMock,
-    isInstagramUrl: shared.isInstagramUrl,
-    getInstagramMediaId: shared.getInstagramMediaId,
-    normalizeBetaVideoUrl: shared.normalizeBetaVideoUrl,
-  };
+  const actual = await vi.importActual<typeof import('../lib/instagram-meta')>('../lib/instagram-meta');
+  return { ...actual, fetchInstagramMeta: fetchInstagramMetaMock };
 });
 
 vi.mock('../lib/tiktok-meta', async () => {
-  const shared = await vi.importActual<typeof import('@boardsesh/shared-schema')>('@boardsesh/shared-schema');
-  return {
-    fetchTikTokMeta: fetchTikTokMetaMock,
-    isTikTokUrl: shared.isTikTokUrl,
-    getTikTokCacheId: (url: string) => shared.getTikTokVideoId(url) ?? null,
-  };
+  const actual = await vi.importActual<typeof import('../lib/tiktok-meta')>('../lib/tiktok-meta');
+  return { ...actual, fetchTikTokMeta: fetchTikTokMetaMock };
 });
 
 vi.mock('../storage/s3', () => ({

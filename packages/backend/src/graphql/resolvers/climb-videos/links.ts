@@ -3,7 +3,7 @@ import { boardBetaLinks as links, userProfiles, type HostedBetaRow } from '@boar
 import { isBetaVideoUrl, isInstagramUrl, normalizeBetaVideoUrl } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
 import { betaPrivacyCondition } from '../shared/beta-privacy';
-import { isGoneFromItsSite } from '../beta-videos/link-meta';
+import { isKnownGone } from '../beta-videos/link-meta';
 import { extractInstagramHandle } from '../beta-videos/queries';
 
 type VideoOnClimb = Pick<HostedBetaRow, 'userId' | 'boardName' | 'climbUuid'>;
@@ -61,10 +61,11 @@ export async function linksOfVideos(videos: HostedBetaRow[], viewerId: string | 
     .orderBy(links.createdAt, links.link);
   // Only links of a climber on a climb with a video of theirs: the lists above also match across.
   const places = new Set(videos.map(placeOf));
-  const own = found.filter((row) => places.has(placeOf(row)) && isBetaVideoUrl(row.link) && isTheirOwn(row));
-  const isGone = await Promise.all(own.map(isGoneFromItsSite));
+  const own = found.filter(
+    (row) => places.has(placeOf(row)) && isBetaVideoUrl(row.link) && isTheirOwn(row) && !isKnownGone(row),
+  );
   const byPlace = new Map<string, string[]>();
-  for (const row of own.filter((_, at) => !isGone[at])) {
+  for (const row of own) {
     const place = placeOf(row);
     byPlace.set(place, [...(byPlace.get(place) ?? []), normalizeBetaVideoUrl(row.link)]);
   }

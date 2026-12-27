@@ -1,7 +1,12 @@
 import type { boardBetaLinks } from '@boardsesh/db/schema';
 import { cacheInstagramThumbnail, cacheTikTokThumbnail, isOurS3Url } from '../../../lib/beta-link-thumbnails';
-import { fetchInstagramMeta, getInstagramMediaId, isInstagramUrl } from '../../../lib/instagram-meta';
-import { fetchTikTokMeta, getTikTokCacheId, isTikTokUrl } from '../../../lib/tiktok-meta';
+import {
+  cachedInstagramMeta,
+  fetchInstagramMeta,
+  getInstagramMediaId,
+  isInstagramUrl,
+} from '../../../lib/instagram-meta';
+import { cachedTikTokMeta, fetchTikTokMeta, getTikTokCacheId, isTikTokUrl } from '../../../lib/tiktok-meta';
 
 type MetaResult =
   | { status: 'ok'; thumbnail: string; username: string | null }
@@ -10,18 +15,22 @@ type MetaResult =
 
 export type EnrichConfig = {
   fetchMeta: (url: string) => Promise<MetaResult>;
+  /** The answer that is kept from the last time, if there is one. Never asks. */
+  cachedMeta: (url: string) => MetaResult | undefined;
   cacheThumbnail: (cacheId: string, sourceUrl: string) => Promise<string | null>;
   getCacheId: (url: string) => string | null;
 };
 
 const INSTAGRAM_ENRICH: EnrichConfig = {
   fetchMeta: fetchInstagramMeta,
+  cachedMeta: cachedInstagramMeta,
   cacheThumbnail: cacheInstagramThumbnail,
   getCacheId: getInstagramMediaId,
 };
 
 const TIKTOK_ENRICH: EnrichConfig = {
   fetchMeta: fetchTikTokMeta,
+  cachedMeta: cachedTikTokMeta,
   cacheThumbnail: cacheTikTokThumbnail,
   getCacheId: getTikTokCacheId,
 };
@@ -49,10 +58,9 @@ export const fetchMissingMeta = async (row: AskedRow, cfg: EnrichConfig): Promis
   isOurS3Url(row.thumbnail) ? null : cfg.fetchMeta(row.link);
 
 /**
- * The post is no longer there, so `betaLinks` leaves it out. The answers are kept for a while in
- * `lib/instagram-meta.ts` and `lib/tiktok-meta.ts`, so both asking is one request.
+ * Whether we know that the post is no longer there, which is when `betaLinks` leaves it out. This only looks at the
+ * answers we keep, because a list of videos never waits for another site. A post we know nothing about is there.
  */
-export async function isGoneFromItsSite(row: AskedRow): Promise<boolean> {
-  const cfg = enrichConfigOf(row.link);
-  return cfg !== null && (await fetchMissingMeta(row, cfg))?.status === 'gone';
+export function isKnownGone({ link, thumbnail }: AskedRow): boolean {
+  return !isOurS3Url(thumbnail) && enrichConfigOf(link)?.cachedMeta(link)?.status === 'gone';
 }

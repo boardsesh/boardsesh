@@ -47,7 +47,7 @@ vi.mock('../graphql/resolvers/shared/helpers', async () => {
 });
 
 import * as dbSchema from '@boardsesh/db/schema';
-import { resolveBetaLinkTickContext } from '../graphql/resolvers/ticks/mutations';
+import { resolveBetaLinkTickContext } from '../graphql/resolvers/ticks/beta-link-log';
 
 type TickRow = {
   uuid: string;

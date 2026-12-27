@@ -129,6 +129,7 @@ export function useClimbActions(args: UseClimbActionsArgs): ClimbActionItem[] {
     isAuthenticated,
     onEditEntry,
     onRemoveFromClimbLater,
+    logUuids,
     onAfterAction,
     onSelectPlaylist,
     onAddBetaVideo,
@@ -341,7 +342,7 @@ export function useClimbActions(args: UseClimbActionsArgs): ClimbActionItem[] {
         if (onAddBetaVideo) {
           onAddBetaVideo(climb, boardConfig);
         } else {
-          openAddBetaVideo(climb, boardConfig);
+          openAddBetaVideo(climb, boardConfig, logUuids);
         }
         after();
       },
@@ -443,6 +444,7 @@ export function useClimbActions(args: UseClimbActionsArgs): ClimbActionItem[] {
     onEditEntry,
     onRemoveFromClimbLater,
     onSelectPlaylist,
+    logUuids,
     onAddBetaVideo,
     onTick,
     onReportClimb,

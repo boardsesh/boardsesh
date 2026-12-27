@@ -376,11 +376,22 @@ this viewer gets it from `betaLinks` too, and one of these is true:
 
 Any other link keeps its card: anybody can add somebody else's reel, and two cards for one send are better than
 hiding that. So a reel without a log, by a climber with no Instagram account on their profile, has its own card.
-A post that `betaLinks` leaves out because it is gone is left out here too (`link-meta.ts`). The list is empty when
+A post that we already know is gone is left out here too (`link-meta.ts`). Only the answers `betaLinks` got earlier
+count: a list of videos never asks Instagram or TikTok, and a post nobody asked about is there. The list is empty when
 the video is not live or is taken down, also for its climber. Only the lists, the feed and `climbVideo` look the
 links up: a mutation and `logExtras` give an empty list. `betaLinks` still gives every link: www, a phone that has no
 video player and an older version of the app have no video to show instead. Nothing is stored or deleted, so the
 link has its card back when the video goes.
+
+**Which log a new link goes on** (`attachBetaLink`, `beta-link-log.ts`). The app names the log when the link is added
+from a log, or from their own video once that was shared to Instagram. If that log can't take it (an attempt, one
+that has a link, one the server doesn't have yet), the app adds it to the climb instead. `isOwnVideo` says that the
+link is of the climber's own video. The app sends it from "Already posted a reel?", from the page after Instagram,
+from the menu of their own log and for a shared video that they put on a log. Such a link without a log goes on their
+only send of the climb, at any angle. With several sends, or none, it stays off every log. "Add beta video" on a climb
+doesn't send it, because that can be anybody's reel: without `isOwnVideo` and without a log, a link never goes on one.
+It also stays off when their only send has a link already, and when the send is for followers or "Only me": a link on a log
+is only for whoever may read the log.
 
 One condition decides who may watch, for all six: `climbVideoWatchableCondition`
 in `packages/db/src/queries/climb-videos.ts`. Every new way to a video has to ask it.
