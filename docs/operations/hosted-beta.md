@@ -505,7 +505,8 @@ Worker answers with 404.
 
 - One unfinished upload per account, ten starts per day and twenty retained clips.
 - Portrait MP4 or MOV, H.264 or HEVC. What goes up is at most 60 seconds and 250 MiB. What a tester picks can be
-  longer and larger: they trim on the Post screen, and the phone makes [a large video](#a-large-video) smaller.
+  longer and larger: they trim on the Post screen, and the phone makes [a large video](#a-large-video) smaller
+  when it has to.
   The pilot screens set the portrait and 60-second limits. The encoder accepts more.
 - In the pilot's screens, an owner removes an incomplete clip, or one on a wall whose access has
   changed, from any climb they can open. Losing access prevents new playback grants.
@@ -708,16 +709,36 @@ never bars, and the screen shows only that part. Done keeps it. Cancel and Andro
 
 ### A large video
 
-A camera can fill 500 MB with 45 seconds of 3K. What goes up is at most 250 MiB, so the phone makes a smaller
-copy first (#9134). `lib/video-post/smaller-copy.ts` decides, `use-smaller-copy.ts` is what the screen sees of it.
+A camera can fill 500 MB with 45 seconds of 3K. The server encodes every video again, so a copy that the phone makes
+first costs detail twice. Over Wi-Fi the picked video therefore goes up as it is when it can. Otherwise the phone makes
+a smaller copy first (#9134). `lib/video-post/smaller-copy.ts` decides, `use-smaller-copy.ts` is what the screen sees
+of it.
 
-- **When.** Over 100 MiB, or cropped, in a build with the `VideoCut` module. Such a build takes a video of any size
-  from the picker. A build without it still refuses one over 250 MiB, and says to trim it in Photos. Below 100 MiB
-  sending the video is quicker than waiting for a copy.
-- **How large.** About 45 MB (`COPY_MAX_BYTES`), so also under the 50 MiB from which the climber is asked about
-  mobile data. Every copy the phone makes has this one limit, because the file that goes up is also the one for
-  Instagram, and Meta asks for less than 50 MB on an iPhone. The phone gives up detail for it, never length. It costs
-  a little of the picture that people watch: VMAF 84.2 where it was 86.9 for a clip of 60 seconds, and 86.3 where it
+| | Mobile data, or not known | Wi-Fi |
+|---|---|---|
+| A copy of a video that isn't cropped | Over 100 MiB | Over 250 MiB, or over 120 Mbit/s |
+| A copy of a picture that the server refuses as `too_large`, such as 8K | Always | Always |
+| A copy of a cropped one, or one from the private library | Always | Always |
+| What the copy may weigh | About 45 MB (`COPY_MAX_BYTES`) | Twice what the kept part weighs in the picked file, at least 45 MB and at most 200 MB (`copyLimit()`) |
+
+- **Which connection.** The one at the tap on Post, by `useIsMetered()`. For several sends it is asked before
+  each cut. Which file goes up is not decided again later.
+- **Leaving the Wi-Fi during the upload.** With Boardsesh in front, the upload stops and the climber is asked, when over
+  50 MiB is left. In the background an iPhone finishes the parts that iOS already has over mobile data, without
+  asking (`mustStop()`). That can now be up to 250 MiB, where a copy was about 45 MB. A personal hotspot counts as
+  Wi-Fi on an iPhone, so the original goes up over one too.
+- **When.** Only a build with the `VideoCut` module makes copies. Such a build takes a video of any size from the
+  picker. A build without it still refuses one over 250 MiB, and says to trim it in Photos. Below 100 MiB sending the
+  video over mobile data is quicker than waiting for a copy. A picture that is too large for the server never
+  goes up itself: when its copy fails, nothing is posted and the screen says to try again.
+- **ProRes.** The server takes only H.264 and HEVC, and the picker doesn't say what is in a file. A camera's own H.264
+  or HEVC stays under about 100 Mbit/s and ProRes is well over 120, so over Wi-Fi a video above that gets a copy as well.
+  Without a known length there is no such check. AV1, VP9 and MKV picked on Android still go up as picked and are
+  refused, at any size that needs no copy.
+- **How large.** Over Wi-Fi it is twice the source because that is often HEVC and the copy is H.264. Without a known
+  length the limit is 45 MB. That is under the 50 MiB from which the climber is asked about mobile data. It is also the
+  limit of every copy for Instagram, whatever went up, because Meta asks for less than 50 MB on an iPhone. The phone
+  gives up detail for the limit, never length. 45 MB costs a little of the picture that people watch: VMAF 84.2 where it was 86.9 for a clip of 60 seconds, and 86.3 where it
   was 87.5 for one of 44 seconds. Those were measured on a Mac with two clips at 60 frames a second. Android's
   encoders have not been measured. A build whose cutter has no `limitCut` makes the larger copy of before: 120 to
   176 MB for a minute at 60 frames a second, and about half that at 30.
@@ -736,7 +757,8 @@ copy first (#9134). `lib/video-post/smaller-copy.ts` decides, `use-smaller-copy.
   has a player of its own inside, from media3, which holds about 31 MiB of a file on the phone. expo-video has an
   older copy of that class, without the lower limit for files, so its players need ours (#9171).
 - **When there is no copy**, or it is no smaller, the picked video goes up if it is at most 250 MiB, and never when
-  it was [cropped](#cropping-a-video). If not, the screen says to pick a shorter part, or that the phone is full.
+  it was [cropped](#cropping-a-video) or the server would refuse it. If not, the screen says to pick a shorter part, to
+  try again, or that the phone is full.
 - **Clean-up.** The copy goes once the queue has its own, and also after a failure, Cancel, closing the screen and
   signing out. Signing out during the copy posts nothing.
 
@@ -1283,7 +1305,7 @@ which climb or by whom. The other two come from the phone, for a climber who agr
 | `Climb Video Failed` | `reason` | `INTERNAL` or `TIMEOUT` is on us. `EXPIRED` is a phone that never came back. The others are clips the app should have refused |
 | `Climb Video Reported` | `reason`, `hidVideo` | Reports against `Climb Video Live`. Every one needs an admin |
 | `Climb Video Taken Down` | `reason` | Take-downs against reports |
-| `Video Made Smaller` | `outcome`, `from_mb`, `to_mb`, `clip_seconds`, `took_ms` | Once per tap on Post for a [large video](#a-large-video). `failed` is a climber who could not post. `kept-original` waited for nothing. Many `stopped` with a high `took_ms` means that it takes too long |
+| `Video Made Smaller` | `outcome`, `from_mb`, `to_mb`, `clip_seconds`, `took_ms` | Once per tap on Post for a [large video](#a-large-video) that needs a copy. One that goes up as it is over Wi-Fi is not counted, and neither is a copy that came out larger than the picked file. `failed` is a climber who could not post. `kept-original` waited for nothing. Many `stopped` with a high `took_ms` means that it takes too long |
 | `Video Swipe Timed` | `outcome`, `wait_ms`, `preloaded`, `metered` | The first swipe to a [next video](../product/video-swiping.md#the-next-video-loads-before-the-swipe), once at most each time the player is open. `played` with `preloaded` should be under 300 ms. Many without `preloaded` means that the next video starts to load too late. `left` and `failed` never played |
 
 Next to those, at least once a day while a step is new:
@@ -1399,7 +1421,7 @@ The owner decides about the filter, the one that is missing, before step 6 of
    What plays on the climb is the part that Crop showed. Do the same with one in HDR. Then post a portrait video larger than 8 MiB. Leave the app and come back, and follow its card until it is live.
 3. Post a video over 250 MB, trimmed. The line above the page counts up. Cancel once,
    go to another app once, then let it finish. The cover on the climb is the middle of the trim. Share it to
-   Instagram from its page as well.
+   Instagram from its page as well. Post one of 150 MB over Wi-Fi: it starts to go up at once, without that line.
 4. Watch it on iOS and Android: rotation, sound with music playing, seeking, going to another app and back.
    Leave it paused for more than two hours, then press play.
 5. As another climber, compare it with a try. Cancel once during the download.

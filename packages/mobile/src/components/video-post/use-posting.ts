@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { cleanEdit, postFrame, type VideoEdit } from '@boardsesh/video-edit';
 import { VideoChanged } from '../../lib/attempts/link-version';
 import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
+import { useIsMetered } from '../../lib/connectivity/metered';
 import { reportHandledError } from '../../lib/error-reporting';
 import { releaseClip } from '../../lib/temporary-share-image';
 import { isCopiedSmaller } from '../../lib/video-post/phone-copy';
@@ -19,9 +20,9 @@ export type PostProblem = PostNotQueued['reason'] | NoSmallerCopy['reason'] | 'c
 export type SentVideo = { id: string; edit: VideoEdit; log: LogOfPost };
 
 /**
- * Hands the picked video to the queue, once, or a smaller copy of it when it is large. The picker's file is
- * this screen's to clean up: it goes when the screen does, but never while something still reads it. A lent
- * file stays until it is posted, because whoever lent it can pick another climb.
+ * Hands the picked video to the queue, once, or a copy of it when it is cropped or too large for the connection.
+ * The picker's file is this screen's to clean up: it goes when the screen does, but never while something still
+ * reads it. A lent file stays until it is posted, because whoever lent it can pick another climb.
  *
  * A new log is saved right before that, or put in the phone's own queue. When neither works the video goes
  * nowhere: without its log it could be open to more people than the climber chose.
@@ -38,6 +39,7 @@ export function usePosting(
   const [isPosting, setPosting] = useState(false);
   const [problem, setProblem] = useState<PostProblem | null>(null);
   const { making, make, clear, stop: stopCopy } = useSmallerCopy(generation);
+  const isMetered = useIsMetered();
   const isBusy = useRef(false);
   const flight = useRef<Promise<unknown> | null>(null);
   const isOurs = useRef(!lender && !archive);
@@ -81,6 +83,8 @@ export function usePosting(
         clipMs: seconds * 1000,
         requireCut: !!archive,
         frame,
+        isMetered,
+        picture: video,
       };
       const send = async ({ uri: sentUri, edit: sentEdit, clipMs, isCut }: Omit<ClipToSend, 'release'>) => {
         const checkOwner = () => {
@@ -127,7 +131,7 @@ export function usePosting(
           copy?.release();
         }
       };
-      const sending = archive || frame || isCopiedSmaller(bytes) ? sendSmaller() : send({ ...picked, isCut: false });
+      const sending = archive || frame || isCopiedSmaller(picked) ? sendSmaller() : send({ ...picked, isCut: false });
       flight.current = sending.then(
         (posted) => {
           // Null for a copy that was stopped. The page may be posting again by now.
@@ -159,7 +163,7 @@ export function usePosting(
         },
       );
     },
-    [uri, bytes, seconds, video, boardUuid, begin, make, letGo, lender, archive, generation],
+    [uri, bytes, seconds, video, boardUuid, begin, make, letGo, lender, archive, generation, isMetered],
   );
   /** Back to the page as it was. Nothing happens once the video is on its way to the queue. */
   const stop = useCallback(() => {

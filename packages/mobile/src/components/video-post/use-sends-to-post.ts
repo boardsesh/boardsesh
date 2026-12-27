@@ -6,6 +6,7 @@ import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
+import { useIsMetered } from '../../lib/connectivity/metered';
 import { sendSlot } from '../../lib/video-post/posted-sends';
 import {
   eligibleSend,
@@ -36,6 +37,9 @@ export function useSendsToPost(archive: Archive, clips: readonly Attempt[]) {
   const focused = useIsFocused();
   const confirm = useConfirm();
   const mayFetch = useMayFetch();
+  const isMetered = useIsMetered();
+  const latestMetered = useRef(isMetered);
+  latestMetered.current = isMetered;
   const { rulesAccepted, ask: askRules, sheet: rulesSheet } = useVideoRules();
   const [approved, setApproved] = useState<ApprovedSend[]>([]);
   const [receipts, setReceipts] = useState<QueuedSend[]>([]);
@@ -183,6 +187,8 @@ export function useSendsToPost(archive: Archive, clips: readonly Attempt[]) {
         generation,
         signal: controller.signal,
         mayFetch,
+        // They may leave the Wi-Fi while the question is open, or between two cuts.
+        isMetered: () => latestMetered.current,
         isLogGood: (item) => isLogGood(item),
         isLogStillGood: async (item) => {
           const answer = await askAgain([item], controller.signal);
@@ -257,7 +263,12 @@ export function useSendsToPost(archive: Archive, clips: readonly Attempt[]) {
       return t('sendBatch.logChanged');
     }
     return why
-      ? { changed: t('sendBatch.changed'), 'not-cropped': t('post.notCropped'), other: t('sendBatch.skipped') }[why]
+      ? {
+          changed: t('sendBatch.changed'),
+          'not-cropped': t('post.notCropped'),
+          'phone-full': t('sent.reason.phoneFull'),
+          other: t('sendBatch.skipped'),
+        }[why]
       : null;
   };
   const slotsReady = new Set(ready.map(({ attempt }) => attempt.id));
