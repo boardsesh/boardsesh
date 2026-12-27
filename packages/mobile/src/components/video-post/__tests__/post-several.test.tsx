@@ -273,6 +273,30 @@ describe('after a yes', () => {
     expect([page(), onward()]).toEqual(['Mountain b', 'Post']);
   });
 
+  it.each([{ outcome: 'try' as const }, { postId: 'other' }, { local: false }])(
+    'keeps a skipped video visible without opening a different climb after %o',
+    async (change) => {
+      phone.posts = [{ id: 'first', uri: 'kept' }];
+      phone.queue.mockImplementationOnce(async ({ selected, onQueued, onSkipped }) => {
+        onQueued({ ...selected[0], on: await selected[0].log.settle(null), postId: 'first', queueUri: 'kept' });
+        onSkipped('b', 'other');
+        onSkipped('c', 'other');
+      });
+      const { now } = await open([clip('a'), clip('b'), clip('c')]);
+      await tap('Next');
+      await tap('Next');
+      await tap('Post 3');
+      await now([clip('a', { postId: 'first' }), clip('b', change), clip('c')]);
+      expect(barTitle()).toBe('1 left to post');
+      expect(screen.getByText('Mountain b')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /^Mountain b,/ })).toBeNull();
+      await tap(/^Mountain a, On its way/);
+      expect(phone.opened).toMatchObject([{ video: { id: 'first' } }]);
+      await tap(/^Mountain c,/);
+      expect(page()).toBe('Mountain c');
+    },
+  );
+
   it('is done when all of them are in the queue', async () => {
     phone.posts = list.slice(0, 2).map(({ id }) => ({ id: `post ${id}`, uri: id }));
     phone.queue.mockImplementationOnce(async ({ selected, onQueued }) => {

@@ -28,20 +28,23 @@ type PostedSendsProps = {
     'stage' | 'receipts' | 'approved' | 'readyCount' | 'problemOf' | 'whoOf' | 'failed' | 'post' | 'stop'
   >;
   clips: readonly Attempt[];
+  /** A skipped video can stay in the report after it loses its posting page. */
+  pageIds: ReadonlySet<string>;
   /** Back to the page of one that is still here. */
   onOpenPage: (id: string) => void;
   onClose: () => void;
 };
 
 /** After Post for several: where each of them is. The videos go on without this screen. */
-export function PostedSends({ archive, sends, clips, onOpenPage, onClose }: PostedSendsProps) {
+export function PostedSends({ archive, sends, clips, pageIds, onOpenPage, onClose }: PostedSendsProps) {
   const { t } = useTranslation('video');
   const audiences = useShortAudience();
   const { stage, receipts, approved, readyCount, problemOf, whoOf, failed, post, stop } = sends;
   const isPosting = stage === 'posting';
+  const remaining = approved.filter(({ attempt }) => pageIds.has(attempt.id)).length;
   const { requestClose } = useUnsavedSheetGuard({
     visible: true,
-    dirty: approved.length > 0,
+    dirty: remaining > 0,
     busy: stage !== 'choosing',
     onClose,
   });
@@ -78,14 +81,14 @@ export function PostedSends({ archive, sends, clips, onOpenPage, onClose }: Post
         about={who && audiences[who]}
         line={problem ?? t('sendBatch.waiting')}
         isWrong={problem !== null}
-        onPress={isPosting ? null : () => onOpenPage(clip.id)}
+        onPress={isPosting || !pageIds.has(clip.id) ? null : () => onOpenPage(clip.id)}
       />
     );
   });
   return (
     <PostPage
       bar={{
-        title: isPosting || approved.length === 0 ? t('sent.title') : t('sendBatch.left', { count: approved.length }),
+        title: isPosting || remaining === 0 ? t('sent.title') : t('sendBatch.left', { count: remaining }),
         leading: isPosting
           ? { kind: 'cancel', label: t('sendBatch.stop'), onPress: stop }
           : { kind: 'close', onPress: () => void requestClose() },

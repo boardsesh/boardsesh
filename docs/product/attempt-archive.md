@@ -178,6 +178,8 @@ Every video goes on its own log: the one the attempt is filed under, or the one 
 
 The log also decides who can watch. Each page says who that is, from the log as it is now, and the confirmation names the videos per audience. Nothing is claimed for a log the phone couldn't ask about. When a log was deleted, or the privacy settings changed under a new log, that video needs its page looked at again and the rest can be posted. The same goes for an attempt that was filed under another log after it was approved.
 
+After saving a new log, the phone checks the selection again. If you changed the video, its trim or its result during the save, the log stays in your logbook and that video waits for review. The rest of the batch continues.
+
 **Post 3** asks for the video rules if needed and then a separate confirmation, which names the climbs and who can watch. The app checks for existing posts and exports each approved cut in sequence. Stopping, leaving the screen or backgrounding cancels the remaining work. Copies already accepted by the upload queue stay there. Check a skipped climb before trying again.
 
 A send that stays in the climber's own photos is cut straight from there (`open-linked-send.ts`), so nothing is copied in full first. The cut is the post. After an edit in Photos that post stops and says why, before the cut and after it. Deleting the video once the cut is there changes nothing. The post form says that it posts a copy.
