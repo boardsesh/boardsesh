@@ -5,7 +5,7 @@ import type { ClimberReviewItem } from '../../lib/user-reports/climber-report-re
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { Avatar } from '../Avatar';
-import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 
@@ -44,7 +44,7 @@ export function ReviewedClimber({
         <Text variant="headline" style={styles.name}>
           {name}
         </Text>
-        <Icon name="chevron.right" size={14} color={systemColors.tertiaryLabel} />
+        <NavigationChevron size={14} />
       </PressableSurface>
       <View style={styles.about}>
         <Text variant="footnote" color={secondary}>

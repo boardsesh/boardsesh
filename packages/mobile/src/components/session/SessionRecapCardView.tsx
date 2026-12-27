@@ -8,6 +8,7 @@ import { AccessibleTextInput as TextInput } from '../AccessibleTextInput';
 import { Card } from '../Card';
 import { CardActionRow } from '../CardActionRow';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 
@@ -111,7 +112,7 @@ export function SessionRecapCardView({
         <Text variant="body" color={systemColors.accent} style={styles.addLabel}>
           {t('summary.addRecap')}
         </Text>
-        <Icon name="chevron.right" size={14} color={systemColors.tertiaryLabel} />
+        <NavigationChevron size={14} />
       </PressableSurface>
     );
   }

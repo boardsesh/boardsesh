@@ -6,6 +6,7 @@ import { useSmartPlaylistCounts } from '@boardsesh/playlists-react';
 import type { SmartPlaylistType } from '@boardsesh/graphql/operations/playlists';
 import { ArtRow } from '../ArtRow';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
@@ -98,7 +99,7 @@ export const HomePlaylistsSection = memo(function HomePlaylistsSection() {
           <Text variant="body" color={systemColors.label} style={insetGroupedRowStyles.text}>
             {allPlaylistsLabel}
           </Text>
-          <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} />
+          <NavigationChevron />
         </PressableSurface>
       </InsetGroupedList>
     </HomeSectionFrame>

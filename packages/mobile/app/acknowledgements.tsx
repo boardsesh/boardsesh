@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../src/components/Button';
 import { Icon } from '../src/components/Icon';
+import { NavigationChevron } from '../src/components/NavigationChevron';
 import { PressableSurface } from '../src/components/PressableSurface';
 import { SectionHeader } from '../src/components/SectionHeader';
 import { Text } from '../src/components/Text';
@@ -62,7 +63,7 @@ function ThanksCard({
           {body}
         </Text>
       </View>
-      {onPress ? <Icon name="chevron.right" size={16} color={systemColors.secondaryLabel} /> : null}
+      {onPress ? <NavigationChevron color={systemColors.secondaryLabel} /> : null}
     </>
   );
   if (onPress) {
@@ -282,7 +283,7 @@ export default function AcknowledgementsScreen() {
               {t('mobile.acknowledgements.ossLicensesBody')}
             </Text>
           </View>
-          <Icon name="chevron.right" size={16} color={systemColors.secondaryLabel} />
+          <NavigationChevron color={systemColors.secondaryLabel} />
         </PressableSurface>
       </ScrollView>
     </>

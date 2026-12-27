@@ -52,6 +52,7 @@ import { WorkoutRunCard } from './WorkoutRunCard';
 import { SessionHistoryRow } from './SessionHistoryRow';
 import { isSessionHistoryStatus, type SessionHistoryStatus } from '../../session/SessionHistoryRowView';
 import { AddWorkoutBlockSheet } from './AddWorkoutBlockSheet';
+import { SessionInviteCard } from './SessionInviteCard';
 import { SessionLeaderboard } from './SessionLeaderboard';
 import { SessionPresenceRow } from './SessionPresenceRow';
 import { SessionVisibilityControl } from './SessionVisibilityControl';
@@ -504,22 +505,7 @@ export function InSessionView({
           friend joins. Laid out as a ListRow-style leading icon / label / chevron
           inside a pressable Card (so it picks up the glass-vs-material surface)
           without ListRow's extra inset doubling the card padding. */}
-      {showChrome && onShare && soloInvite ? (
-        <Card onPress={onShare}>
-          <View style={styles.inviteRow}>
-            <Icon name="person.badge.plus" size={22} color={systemColors.accent} />
-            <View style={styles.inviteTextColumn}>
-              <Text emphasized variant="body" color={systemColors.accent}>
-                {t('mobile.session.invite')}
-              </Text>
-              <Text variant="footnote" color={systemColors.secondaryLabel}>
-                {t('mobile.session.inviteSubtitle')}
-              </Text>
-            </View>
-            <Icon name="chevron.right" size={18} color={systemColors.tertiaryLabel} />
-          </View>
-        </Card>
-      ) : null}
+      {showChrome && onShare && soloInvite ? <SessionInviteCard onPress={onShare} /> : null}
 
       <SessionAnalytics
         sends={sends}
@@ -697,14 +683,5 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: borderRadius.lg,
     borderBottomRightRadius: borderRadius.lg,
     overflow: 'hidden',
-  },
-  inviteRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[3],
-  },
-  inviteTextColumn: {
-    flex: 1,
-    gap: 2,
   },
 });

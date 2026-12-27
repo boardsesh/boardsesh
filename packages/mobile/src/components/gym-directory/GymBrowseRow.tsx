@@ -18,6 +18,7 @@ import { boardConfigLabel, formatBoardDisplayName } from '@boardsesh/board-confi
 import type { Gym, UserBoard } from '@boardsesh/shared-schema';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { PressableSurface } from '../PressableSurface';
 import { namedAccessibilityActions, onNamedAccessibilityAction } from '../../lib/named-accessibility-action';
@@ -264,7 +265,7 @@ const SeeGymRow = memo(function SeeGymRow({
       <Text variant="subheadline" color={systemColors.accent} style={styles.seeGymLabel}>
         {label}
       </Text>
-      <Icon name="chevron.right" size={14} color={systemColors.tertiaryLabel} />
+      <NavigationChevron size={14} />
     </PressableSurface>
   );
 });

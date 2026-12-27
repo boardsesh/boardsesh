@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { BoardseshLogo } from '../src/components/BoardseshLogo';
 import { Button } from '../src/components/Button';
 import { Icon } from '../src/components/Icon';
+import { NavigationChevron } from '../src/components/NavigationChevron';
 import { PressableSurface } from '../src/components/PressableSurface';
 import { SectionHeader } from '../src/components/SectionHeader';
 import { ShareAppSheet } from '../src/components/ShareAppSheet';
@@ -112,7 +113,7 @@ export default function AboutScreen() {
               {t('mobile.about.shareApp.linkBody')}
             </Text>
           </View>
-          <Icon name="chevron.right" size={16} color={systemColors.secondaryLabel} />
+          <NavigationChevron color={systemColors.secondaryLabel} />
         </PressableSurface>
 
         <View style={styles.section}>
@@ -206,7 +207,7 @@ export default function AboutScreen() {
               {t('mobile.about.acknowledgementsLinkBody')}
             </Text>
           </View>
-          <Icon name="chevron.right" size={16} color={systemColors.secondaryLabel} />
+          <NavigationChevron color={systemColors.secondaryLabel} />
         </PressableSurface>
 
         <Button title={t('mobile.about.joinDiscord')} icon="open.external" onPress={handleJoinDiscord} />

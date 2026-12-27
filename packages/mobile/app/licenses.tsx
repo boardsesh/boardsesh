@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList } from '@shopify/flash-list';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator } from '../src/components/ActivityIndicator';
-import { Icon } from '../src/components/Icon';
+import { NavigationChevron } from '../src/components/NavigationChevron';
 import { SheetTopBar } from '../src/components/SheetTopBar';
 import { PressableSurface } from '../src/components/PressableSurface';
 import { Text } from '../src/components/Text';
@@ -48,7 +48,7 @@ const LicenseRow = memo(function LicenseRow({ license, onPress }: LicenseRowProp
           {license.version} · {license.license}
         </Text>
       </View>
-      <Icon name="chevron.right" size={14} color={systemColors.tertiaryLabel} />
+      <NavigationChevron size={14} />
     </PressableSurface>
   );
 });

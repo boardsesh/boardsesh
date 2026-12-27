@@ -30,6 +30,7 @@ import { announceQueued } from '../../lib/announce-queued';
 import { SwitchRow } from '../SwitchRow';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { Button } from '../Button';
 import { SegmentedControl } from '../SegmentedControl';
 import { sprayWallVisibility, type SprayWallVisibility } from '../../lib/spray/spray-share';
@@ -230,7 +231,7 @@ export function BoardGymField({
         >
           {selectedGym?.name ?? t('mobile.create.gymNone')}
         </Text>
-        <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} />
+        <NavigationChevron />
       </PressableSurface>
     </>
   );

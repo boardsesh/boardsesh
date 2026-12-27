@@ -8,6 +8,7 @@ import { useTheme } from '../providers/theme-provider';
 import { spacing } from '../theme/tokens';
 import { ArtRow } from './ArtRow';
 import { Icon } from './Icon';
+import { NavigationChevron } from './NavigationChevron';
 import { InsetGroupedActionRow } from './InsetGroupedActionRow';
 import { InsetGroupedList, insetGroupedRowStyles } from './InsetGroupedList';
 import { PressableSurface } from './PressableSurface';
@@ -52,7 +53,7 @@ function RowStates() {
             <Text variant="body" style={insetGroupedRowStyles.text}>
               All playlists
             </Text>
-            <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} />
+            <NavigationChevron />
           </View>
         </InsetGroupedList>
       </View>

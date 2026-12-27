@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { formatSprayArchiveDate } from '../../lib/spray/spray-archive-date';
@@ -65,7 +66,7 @@ export const ArchivedWallManageRow = memo(function ArchivedWallManageRow({
             </Text>
           </View>
         ) : (
-          <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} />
+          <NavigationChevron />
         )}
       </PressableSurface>
       <PressableSurface

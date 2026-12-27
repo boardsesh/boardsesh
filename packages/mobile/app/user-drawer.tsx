@@ -14,7 +14,7 @@ import { useTheme } from '../src/providers/theme-provider';
 import { spacing, borderRadius, shadows, overlays } from '../src/theme/tokens';
 import { Avatar } from '../src/components/Avatar';
 import { Text } from '../src/components/Text';
-import { Icon } from '../src/components/Icon';
+import { NavigationChevron } from '../src/components/NavigationChevron';
 import { DrawerRow } from '../src/components/user-drawer/DrawerRow';
 import { useUserDrawer } from '../src/components/user-drawer/UserDrawerProvider';
 import { latestEntryDate } from '../src/lib/changelog';
@@ -334,7 +334,7 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
           accessibilityLabel={tSettings('profile.editAction')}
         >
           <ProfileHeaderBody avatarUrl={profile.avatarUrl} displayName={profileDisplayName} email={profileEmail} />
-          <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} />
+          <NavigationChevron />
         </PressableSurface>
       ) : (
         <View style={styles.profileHeader}>

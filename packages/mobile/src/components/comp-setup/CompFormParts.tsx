@@ -7,7 +7,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { AccessibleTextInput as TextInput } from '../AccessibleTextInput';
 import { AppMenu } from '../AppMenu';
-import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import type { AppMenuAction } from '../AppMenu.types';
 import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
@@ -161,7 +161,7 @@ export const CompValueRow = memo(function CompValueRow({ label, value, onPress, 
           {value}
         </Text>
       ) : null}
-      {onPress ? <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} /> : null}
+      {onPress ? <NavigationChevron /> : null}
     </>
   );
   if (!onPress) {

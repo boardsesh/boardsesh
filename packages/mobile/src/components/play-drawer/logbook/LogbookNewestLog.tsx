@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Avatar } from '../../Avatar';
 import { Text } from '../../Text';
 import { Icon } from '../../Icon';
+import { NavigationChevron } from '../../NavigationChevron';
 import { PressableSurface } from '../../PressableSurface';
 import { LogbookHeadline } from './LogbookHeadline';
 import { LogbookNote, LogbookNoteGap } from './LogbookNotePrompt';
@@ -105,7 +106,7 @@ export const LogbookNewestLog = memo(function LogbookNewestLog({
               <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.seeAllLabel}>
                 {social.label}
               </Text>
-              <Icon name="chevron.right" size={CHEVRON_SIZE} color={systemColors.secondaryLabel} />
+              <NavigationChevron size={CHEVRON_SIZE} color={systemColors.secondaryLabel} />
             </PressableSurface>
           ) : null}
         </View>
@@ -123,7 +124,7 @@ export const LogbookNewestLog = memo(function LogbookNewestLog({
           <Text emphasized variant="subheadline" style={styles.seeAllLabel}>
             {seeAll.label}
           </Text>
-          <Icon name="chevron.right" size={CHEVRON_SIZE} color={systemColors.secondaryLabel} />
+          <NavigationChevron size={CHEVRON_SIZE} color={systemColors.secondaryLabel} />
         </PressableSurface>
       ) : null}
     </View>

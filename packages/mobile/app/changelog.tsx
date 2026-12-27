@@ -9,6 +9,7 @@ import { Button } from '../src/components/Button';
 import { AppUpdatesCard } from '../src/components/AppUpdatesCard';
 import { CurrentBuildDetails } from '../src/components/CurrentBuildDetails';
 import { Icon } from '../src/components/Icon';
+import { NavigationChevron } from '../src/components/NavigationChevron';
 import { PressableSurface } from '../src/components/PressableSurface';
 import { changelogCategoryTone } from '../src/lib/changelog-category-tone';
 import { StatusPill } from '../src/components/StatusPill';
@@ -77,7 +78,7 @@ const ChangelogEntryRow = memo(function ChangelogEntryRow({ entry, onPress }: Ch
         <Text variant="caption1" color={systemColors.secondaryLabel} numberOfLines={1} style={styles.cardDate}>
           {formatRelativeTime(entry.mergedAt)}
         </Text>
-        {pressable ? <Icon name="chevron.right" size={14} color={systemColors.tertiaryLabel} /> : null}
+        {pressable ? <NavigationChevron size={14} /> : null}
       </View>
       <Text emphasized variant="body" style={styles.cardTitle}>
         {entry.title}

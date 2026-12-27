@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTheme } from '../../providers/theme-provider';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { insetGroupedRowStyles } from '../InsetGroupedList';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
@@ -34,7 +35,7 @@ export const HomeSeeAllRow = memo(function HomeSeeAllRow({
       <Text variant="body" color={systemColors.label} style={insetGroupedRowStyles.text}>
         {label}
       </Text>
-      <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} />
+      <NavigationChevron />
     </PressableSurface>
   );
 });

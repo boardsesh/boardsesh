@@ -5,8 +5,8 @@ import { useTheme } from '../../providers/theme-provider';
 import { borderRadius } from '../../theme/tokens';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { Icon } from '../Icon';
-import type { IconName } from '../icon-map';
 import { insetGroupedRowStyles } from '../InsetGroupedList';
+import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 
@@ -20,8 +20,8 @@ type ReelStepProps = {
   failed?: boolean;
   /** Another step reads out the same news. */
   quiet?: boolean;
-  /** What a tap does: `open.external` leaves the app, `chevron.right` opens the picker. */
-  icon: IconName;
+  /** What a tap opens: the reel, outside the app, or the picker. */
+  opens: 'reel' | 'picker';
   done: boolean;
   busy?: boolean;
   /** Another step has to finish first. */
@@ -38,7 +38,7 @@ export const ReelStep = memo(function ReelStep({
   news = null,
   failed = false,
   quiet = false,
-  icon,
+  opens,
   done,
   busy = false,
   disabled = false,
@@ -87,7 +87,9 @@ export const ReelStep = memo(function ReelStep({
           {shown}
         </Text>
       </View>
-      {busy ? <ActivityIndicator size="small" /> : <Icon name={icon} size={16} color={systemColors.tertiaryLabel} />}
+      {busy ? <ActivityIndicator size="small" /> : null}
+      {!busy && opens === 'reel' ? <Icon name="open.external" size={16} color={systemColors.tertiaryLabel} /> : null}
+      {!busy && opens === 'picker' ? <NavigationChevron /> : null}
     </PressableSurface>
   );
 });

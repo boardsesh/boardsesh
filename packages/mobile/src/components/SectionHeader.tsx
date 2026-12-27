@@ -1,10 +1,12 @@
 import { View, StyleSheet } from 'react-native';
-import { Text } from './Text';
-import { Icon } from './Icon';
+import { Text, type TextVariant } from './Text';
+import { NavigationChevron } from './NavigationChevron';
 import { PressableSurface } from './PressableSurface';
 import { SectionDisclosureChevron } from './SectionDisclosureChevron';
 import { useTheme } from '../providers/theme-provider';
 import { sectionHeaderText } from './section-header-text';
+import type { UiVariant } from '../theme/resolve-ui-variant';
+import { selectByVariant } from '../theme/variants/select-by-variant';
 import { applySectionCaption } from '../theme/variants/variant-tokens';
 import { spacing } from '../theme/tokens';
 
@@ -18,6 +20,14 @@ export type SectionDisclosure = {
   expanded: boolean;
   onToggle: () => void;
 };
+
+type ActionText = { variant: TextVariant; emphasized: boolean };
+
+/** The action's type, as `TextAction` sets it: M3's text button is labelLarge. */
+const ACTION_TEXT = {
+  liquidGlass: { variant: 'footnote', emphasized: true },
+  material: { variant: 'label', emphasized: false },
+} as const satisfies Record<UiVariant, ActionText>;
 
 type SectionHeaderProps = {
   title: string;
@@ -92,10 +102,10 @@ export function SectionHeader({ title, actionLabel, onActionPress, disclosure }:
           accessibilityLabel={actionLabel}
           style={styles.action}
         >
-          <Text emphasized variant="footnote" color={systemColors.accent}>
+          <Text {...selectByVariant<ActionText>(variant, ACTION_TEXT)} color={systemColors.accent}>
             {actionLabel}
           </Text>
-          <Icon maxFontSizeMultiplier={1} name="chevron.right" size={12} color={systemColors.accent} />
+          <NavigationChevron maxFontSizeMultiplier={1} size={12} color={systemColors.accent} />
         </PressableSurface>
       ) : null}
     </View>

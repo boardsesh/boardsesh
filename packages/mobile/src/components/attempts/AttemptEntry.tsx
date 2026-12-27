@@ -9,6 +9,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import type { LogbookGroupUnit } from '../you/logbook-list-rows';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { attemptDate } from './attempt-view';
@@ -59,7 +60,7 @@ function Entry({ archive, project, climbedAt }: { archive: Archive; project: Att
       <Text variant="subheadline" color={brandColors.primary} style={styles.words}>
         {title}
       </Text>
-      <Icon name="chevron.right" size={16} color={systemColors.secondaryLabel} />
+      <NavigationChevron color={systemColors.secondaryLabel} />
     </PressableSurface>
   );
 }

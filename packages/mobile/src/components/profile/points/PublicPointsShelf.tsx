@@ -9,9 +9,8 @@
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useTheme } from '../../../providers/theme-provider';
 import { spacing } from '../../../theme/tokens';
-import { Icon } from '../../Icon';
+import { NavigationChevron } from '../../NavigationChevron';
 import { InsetGroupedList, insetGroupedRowStyles } from '../../InsetGroupedList';
 import { PressableSurface } from '../../PressableSurface';
 import { ShelfHeader, SHELF_HEADER_CONTENT_GAP, SHELF_SECTION_GAP } from '../../ShelfHeader';
@@ -28,7 +27,6 @@ export type PublicPointsShelfProps = {
 
 export const PublicPointsShelf = memo(function PublicPointsShelf({ standing, onOpen }: PublicPointsShelfProps) {
   const { t, i18n } = useTranslation('contributions');
-  const { systemColors } = useTheme();
   const locale = i18n.language;
   const model = useMemo(() => buildPublicPointsShelfModel(standing, t, locale), [standing, t, locale]);
   const stacked = heroStatsStack(useWindowDimensions().fontScale);
@@ -65,7 +63,7 @@ export const PublicPointsShelf = memo(function PublicPointsShelf({ standing, onO
                 </Text>
               </>
             )}
-            <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} />
+            <NavigationChevron />
           </PressableSurface>
         </InsetGroupedList>
       </View>

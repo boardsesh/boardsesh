@@ -15,6 +15,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { Card } from '../Card';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { StatusPill } from '../StatusPill';
 import { Text } from '../Text';
@@ -140,7 +141,7 @@ export const HomeWeekCardView = memo(function HomeWeekCardView({
           <Text variant="subheadline" color={systemColors.label} numberOfLines={2} style={styles.recordText}>
             {recordText}
           </Text>
-          <Icon name="chevron.right" size={14} color={systemColors.tertiaryLabel} />
+          <NavigationChevron size={14} />
         </PressableSurface>
       );
     }

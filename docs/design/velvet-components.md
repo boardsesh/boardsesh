@@ -9,7 +9,7 @@ the heading of a shelf of content (Home's sections, Discover's shelves, the pick
 emphasized: 22/700 on Liquid Glass and 22/500 on Material (M3 title large in medium; M3 keeps heavy
 weights for display roles). That outranks a card's 15pt title and sits under a hero's 28pt title 1, so
 the ladder reads 34 > 28 > 22 > 15. A VoiceOver heading, at the 16pt gutter with no minimum height; "See
-all" is accent text and a chevron that reaches its tap target through its own padded box. The title
+all" is accent text (with a chevron on Liquid Glass) that reaches its tap target through its own padded box. The title
 wraps rather than truncates, and keeps at least 70% of the row: at large text sizes the action wraps
 under it instead. **`ShelfSection`** takes the same props plus `children` and owns the spacing: 8pt
 from the header to the content, 28pt to the next shelf.
@@ -87,6 +87,16 @@ card's corners, `only` rounds all four, and every cell but the last draws the ha
 row at the same insets as `InsetGroupedList`. A card split across cells has no shadow. The pure
 model gives each row its `position` (New benchmarks' See all and Your points do this). Don't
 hand-roll the corners in a screen.
+
+## `NavigationChevron`
+
+**`NavigationChevron`** `{ size?, color?, weight?, maxFontSizeMultiplier? }`: the trailing `›` of a row or
+text action that opens another screen, 16pt in `tertiaryLabel` unless told otherwise. It draws on
+Liquid Glass and renders nothing on Material, where the ripple says the row can be tapped (M3 lists).
+`ListRow`'s `showChevron`, `ArtRow`'s `accessory="chevron"` and `TextAction`'s `chevron` all use it; in
+a hand-rolled row use it instead of `<Icon name="chevron.right">`, which `navigation-chevron.test.tsx`
+rejects outside its short allowlist. A neutral tappable `Card` keeps a plain chevron on both: Paper's
+card has no ripple to say it can be tapped. An arrow that leaves the app (`open.external`) stays on both.
 
 ## `ArtRow`
 

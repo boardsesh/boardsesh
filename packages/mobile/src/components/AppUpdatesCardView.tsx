@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { AppMenu } from './AppMenu';
 
 import { Icon } from './Icon';
+import { NavigationChevron } from './NavigationChevron';
 import { PressableSurface } from './PressableSurface';
 import { SwitchRow } from './SwitchRow';
 import { Text } from './Text';
@@ -165,7 +166,7 @@ export function AppUpdatesCardView({
               <Text variant="body" style={styles.releaseLabel}>
                 {t('mobile.changelog.updates.testPreview')}
               </Text>
-              <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} />
+              <NavigationChevron />
             </PressableSurface>
           ) : null}
         </View>
@@ -193,7 +194,7 @@ export function AppUpdatesCardView({
                 { prNumber: currentPrNumber },
               )}
             </Text>
-            <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} />
+            <NavigationChevron />
           </PressableSurface>
         </View>
       ) : null}

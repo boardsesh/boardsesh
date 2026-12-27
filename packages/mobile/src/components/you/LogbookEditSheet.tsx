@@ -14,6 +14,7 @@ import type { AscentFeedItem, UpdateTickInput, TickBoardOption } from '@boardses
 import { Text } from '../Text';
 import { getGradeColor } from '@boardsesh/board-constants/grade-colors';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { TickBoardPicker } from './TickBoardPicker';
 import { Sheet } from '../Sheet';
@@ -375,7 +376,7 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose, gradeRequired = fa
                   <Text variant="body" style={styles.boardName}>
                     {boardLabel ?? t('mobile.logbook.boardNone')}
                   </Text>
-                  <Icon name="chevron.right" size={18} color={systemColors.secondaryLabel} />
+                  <NavigationChevron size={18} color={systemColors.secondaryLabel} />
                 </PressableSurface>
               </TickFormRow>
             </>

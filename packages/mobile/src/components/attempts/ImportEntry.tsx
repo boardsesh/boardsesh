@@ -5,6 +5,7 @@ import { useArchive } from '../../lib/attempts/use-archive';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import type { IconName } from '../icon-map';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
@@ -53,7 +54,7 @@ function EntryRow({ icon, label, onPress, testID }: EntryRowProps) {
       <Text variant="subheadline" color={brandColors.primary} style={styles.label}>
         {label}
       </Text>
-      <Icon name="chevron.right" size={15} color={brandColors.primary} />
+      <NavigationChevron size={15} color={brandColors.primary} />
     </PressableSurface>
   );
 }

@@ -164,6 +164,13 @@ describe('ShelfHeader', () => {
     expect(onPress).toHaveBeenCalledOnce();
   });
 
+  it('leaves the chevron off See all on Material, as an M3 text button', () => {
+    ctrl.variant = 'material';
+    render(<ShelfHeader title="Your boards" action={{ label: 'See all', onPress: vi.fn() }} />);
+    expect(screen.getByRole('button', { name: 'See all' }).querySelector('[data-icon]')).toBeNull();
+    expect(screen.getByText('See all').getAttribute('data-variant')).toBe('label');
+  });
+
   it('lets the action drop under the title rather than squeeze it at large text sizes', () => {
     render(<ShelfHeader title="Your boards" action={{ label: 'See all', onPress: vi.fn() }} />);
     const title = screen.getByRole('heading', { name: 'Your boards' });

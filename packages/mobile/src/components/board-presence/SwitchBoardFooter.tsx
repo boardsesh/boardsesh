@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 
@@ -55,7 +56,7 @@ export const SwitchBoardFooter = memo(function SwitchBoardFooter({
           </Text>
         ) : null}
       </View>
-      <Icon name="chevron.right" size={16} color={systemColors.secondaryLabel} />
+      <NavigationChevron color={systemColors.secondaryLabel} />
     </PressableSurface>
   );
 });

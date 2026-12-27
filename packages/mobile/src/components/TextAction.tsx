@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { Text, type TextVariant } from './Text';
-import { Icon } from './Icon';
+import { NavigationChevron } from './NavigationChevron';
 import { PressableSurface } from './PressableSurface';
 import { useTheme } from '../providers/theme-provider';
 import { selectByVariant } from '../theme/variants';
@@ -12,7 +12,7 @@ export type TextActionProps = {
   onPress: () => void;
   /** Defaults to `label`. Set it when the label alone is ambiguous ("See all" what?). */
   accessibilityLabel?: string;
-  /** A trailing chevron, for an action that opens more of the same ("See all"). */
+  /** A trailing chevron, for an action that opens more of the same ("See all"). Liquid Glass only. */
   chevron?: boolean;
   /**
    * Which way the target's extra height goes (`TextActionReach`). Defaults to
@@ -168,7 +168,7 @@ export function TextAction({
         >
           {label}
         </Text>
-        {chevron ? <Icon maxFontSizeMultiplier={1} name="chevron.right" size={12} color={systemColors.accent} /> : null}
+        {chevron ? <NavigationChevron maxFontSizeMultiplier={1} size={12} color={systemColors.accent} /> : null}
       </PressableSurface>
     </View>
   );

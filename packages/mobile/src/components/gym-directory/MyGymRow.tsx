@@ -4,6 +4,7 @@ import type { Gym } from '@boardsesh/shared-schema';
 import { StatusPill } from '../StatusPill';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing, borderRadius } from '../../theme/tokens';
@@ -120,7 +121,7 @@ function MyGymRowComponent({
             <Text variant="subheadline" color={systemColors.label} style={styles.manageLabel}>
               {analyticsLabel}
             </Text>
-            <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} />
+            <NavigationChevron />
           </PressableSurface>
           <View style={[styles.separator, { backgroundColor: systemColors.separator }]} />
           {/* Kiosk/TV management is web-only by design — this is a hand-off to the

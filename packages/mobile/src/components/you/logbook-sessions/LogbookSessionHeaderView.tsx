@@ -16,7 +16,7 @@ import { selectByVariant } from '../../../theme/variants';
 import { BRAND_CHIP_WASH_ALPHA } from '../../../theme/variants/variant-tokens';
 import { AppMenu } from '../../AppMenu';
 import type { AppMenuAction } from '../../AppMenu.types';
-import { Icon } from '../../Icon';
+import { hidesNavigationChevron, NavigationChevron } from '../../NavigationChevron';
 import { PressableSurface } from '../../PressableSurface';
 import { StatusPill } from '../../StatusPill';
 import { Text } from '../../Text';
@@ -78,6 +78,8 @@ export const LogbookSessionHeaderView = memo(function LogbookSessionHeaderView({
       : [styles.materialRow],
   });
 
+  const showsChevron = openable && !hidesNavigationChevron(variant);
+  const hasTrailing = Boolean(caption || liveLabel || gradeLabel || showsChevron);
   const trailing = (
     <>
       {caption ? (
@@ -91,7 +93,7 @@ export const LogbookSessionHeaderView = memo(function LogbookSessionHeaderView({
           {gradeLabel}
         </Text>
       ) : null}
-      {openable ? <Icon name="chevron.right" size={13} color={systemColors.tertiaryLabel} /> : null}
+      {showsChevron ? <NavigationChevron size={13} /> : null}
     </>
   );
   const leadingText = (
@@ -107,10 +109,12 @@ export const LogbookSessionHeaderView = memo(function LogbookSessionHeaderView({
   const content = stacked ? (
     <View style={styles.stack}>
       {leadingText}
-      <View style={styles.line}>
-        <View style={styles.spacer} />
-        {trailing}
-      </View>
+      {hasTrailing ? (
+        <View style={styles.line}>
+          <View style={styles.spacer} />
+          {trailing}
+        </View>
+      ) : null}
     </View>
   ) : (
     <View style={styles.line}>

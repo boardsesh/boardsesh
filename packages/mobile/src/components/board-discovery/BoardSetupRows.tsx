@@ -7,7 +7,7 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { AppMenu, type AppMenuAction } from '../AppMenu';
-import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
@@ -112,7 +112,7 @@ const SetupChoiceRow = memo(function SetupChoiceRow({
           <Text variant="body" color={systemColors.label} numberOfLines={1} style={styles.valueText}>
             {value}
           </Text>
-          <Icon name="chevron.right" size={VALUE_GLYPH_SIZE} color={systemColors.secondaryLabel} />
+          <NavigationChevron size={VALUE_GLYPH_SIZE} color={systemColors.secondaryLabel} />
         </View>
       </PressableSurface>
     );

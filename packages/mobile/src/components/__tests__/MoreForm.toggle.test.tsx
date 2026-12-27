@@ -218,24 +218,23 @@ it('gives a full-bleed preview the screen width while keeping normal settings ca
 });
 
 describe('nav rows', () => {
-  it('shows the current value before the chevron', () => {
+  it('shows the current value, with no iOS disclosure chevron', () => {
     const onPress = vi.fn();
     renderRows({ kind: 'nav', key: 'grades', label: 'Grades', value: 'V-scale', onPress });
     const row = screen.getByRole('button', { name: /Grades/ });
     expect(row.textContent).toContain('V-scale');
-    expect(row.querySelector('[data-icon="chevron-right"]')).toBeTruthy();
+    expect(row.querySelector('[data-icon="chevron-right"]')).toBeNull();
     expect(row.querySelector('[data-icon="open-in-new"]')).toBeNull();
     expect(row.getAttribute('aria-description')).toBeNull();
     fireEvent.click(row);
     expect(onPress).toHaveBeenCalledOnce();
   });
 
-  it('swaps the chevron for an outward arrow and says so when the row leaves the app', () => {
+  it('shows an outward arrow and says so when the row leaves the app', () => {
     const onPress = vi.fn();
     renderRows({ kind: 'nav', key: 'policy', label: 'Privacy policy', external: true, onPress });
     const row = screen.getByRole('button', { name: /Privacy policy/ });
     expect(row.querySelector('[data-icon="open-in-new"]')).toBeTruthy();
-    expect(row.querySelector('[data-icon="chevron-right"]')).toBeNull();
     expect(row.getAttribute('aria-description')).toBe('mobile.a11y.opensOutsideApp');
     fireEvent.click(row);
     expect(onPress).toHaveBeenCalledOnce();

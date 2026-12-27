@@ -6,7 +6,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { ActivityIndicator } from '../ActivityIndicator';
-import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { SearchField } from '../SearchField';
 import { Text } from '../Text';
@@ -556,7 +556,7 @@ const QaPickRowItem = memo(function QaPickRowItem({ row, disabled, busy, onPress
       </View>
 
       {busy ? <ActivityIndicator /> : null}
-      {!busy && row.loadable ? <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} /> : null}
+      {!busy && row.loadable ? <NavigationChevron /> : null}
     </PressableSurface>
   );
 });

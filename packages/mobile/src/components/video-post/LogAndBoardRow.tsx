@@ -7,7 +7,7 @@ import type { ClimbVideoBoard } from '../../lib/video-post/climb-video-requests'
 import { isBeingSaved } from '../../lib/video-post/log-to-post';
 import { spacing } from '../../theme/tokens';
 import { logTime, logWords } from '../climb-videos/log-words';
-import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
@@ -109,7 +109,7 @@ export function LogAndBoardRow({ on, audience, board, disabled = false, onPress 
       style={styles.row}
     >
       {content}
-      <Icon name="chevron.right" size={16} color={storyColors.tertiaryLabel} />
+      <NavigationChevron color={storyColors.tertiaryLabel} />
     </PressableSurface>
   );
 }

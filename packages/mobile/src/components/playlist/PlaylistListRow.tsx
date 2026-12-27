@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
+import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
@@ -119,7 +120,7 @@ export const PlaylistListRow = memo(function PlaylistListRow({
           </Text>
         </View>
       ) : null}
-      <Icon name="chevron.right" size={14} color={systemColors.tertiaryLabel} />
+      <NavigationChevron size={14} />
     </>
   );
 

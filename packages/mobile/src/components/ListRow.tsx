@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
 import { View, StyleSheet, type AccessibilityState, type ViewStyle } from 'react-native';
 import { Text } from './Text';
-import { Icon } from './Icon';
+import { hidesNavigationChevron, NavigationChevron } from './NavigationChevron';
 import { PressableSurface } from './PressableSurface';
 import { hapticLight } from '../lib/haptics';
 import { useTheme } from '../providers/theme-provider';
@@ -18,6 +18,7 @@ type ListRowProps = {
    * large text sizes would otherwise squeeze the title away and clip a button.
    */
   trailingPlacement?: 'end' | 'below';
+  /** Marks a row that opens another screen. Liquid Glass only: see `NavigationChevron`. */
   showChevron?: boolean;
   onPress?: () => void;
   haptic?: boolean;
@@ -63,7 +64,7 @@ export function ListRow({
   disabled = false,
   testID,
 }: ListRowProps) {
-  const { systemColors } = useTheme();
+  const { systemColors, variant } = useTheme();
 
   const handlePress = () => {
     if (disabled) {
@@ -96,9 +97,9 @@ export function ListRow({
           {trailing && trailingPlacement === 'below' ? <View style={styles.trailingBelow}>{trailing}</View> : null}
         </View>
         {trailing && trailingPlacement === 'end' ? <View style={styles.trailing}>{trailing}</View> : null}
-        {showChevron && (
+        {showChevron && !hidesNavigationChevron(variant) && (
           <View style={styles.chevron}>
-            <Icon name="chevron.right" size={14} color={systemColors.tertiaryLabel} />
+            <NavigationChevron size={14} />
           </View>
         )}
       </View>
