@@ -272,7 +272,8 @@ no percentage any more, and PostHog has no say.
 - **Watching has none of its own.** It needs the [playback key](#keys) as well, because without that there are no links.
   Liking, and reading and writing [comments](../product/video-comments.md), go with watching. The code is
   `packages/backend/src/services/hosted-beta/switches.ts`.
-- **Signed out**, somebody can watch and never post. Private accounts, private spray walls, blocks, hidden videos
+- **Signed out**, the server lets somebody watch and never post. The app asks about videos only for whoever is signed
+  in, so signed out it shows links. Private accounts, private spray walls, blocks, hidden videos
   and the [audience of a log](#one-audience-for-both) are not up to a switch, see the
   [table](#watching-videos-on-a-climb) below.
 - **One climber** is stopped with [`setClimbVideoPosting`](../product/video-moderation.md#for-admins), at once.
@@ -299,6 +300,7 @@ their climbers do meet, now that everybody can post:
 | **Beta Videos** on a climb | Links to Instagram and TikTok, as before. Not a word about our own videos |
 | A log with a public video | The likes and comments of both together, because that is [one conversation](../product/video-comments.md#one-conversation-with-the-log). A like there also takes back one they gave the video elsewhere |
 | A comment on such a log | It goes up **without the rules**, which those apps can't show, and is read under the video too. An app that can show them says so with `canShowVideoRules` in `addComment`. Whoever an admin stopped is still refused |
+| A reply on www to a comment that sits on the video of a log | **Refused** for whoever never agreed to the rules, because a reply goes where its comment is. www says to agree to them in the app first. A new comment on that log goes up. 2.9.1 and older have no replies on a log |
 | A notice about a video | The general line with the bell. It opens the climb when it has one, and a reply opens the comments. Only somebody who also uses a newer app gets these |
 | A push about a comment on a video | Opens the app |
 
@@ -1408,7 +1410,8 @@ does every step.
 3. **Post one and play it** from that account, on a phone with 3.0. A video that is live without a cover and doesn't play means
    that Railway and the Worker have different playback keys. Then report it from another account, answer that in the
    queue and delete it.
-4. **Watch [the numbers](#what-to-watch)** for a week. [How to go back](#how-to-go-back) has every way to stop.
+4. **Watch [the numbers](#what-to-watch)** for a week. [How to go back](#how-to-go-back) has every way to stop. All of
+   them are switches: **don't redeploy an older backend**.
 5. **After that week**, archive the flags `climb-video-watching` and `climb-video-posting` in PostHog, and take both names out
    of `FEATURE_FLAG_OVERRIDES` on Railway when they are there. Nothing reads them. Not sooner: a backend from before the
    merge still goes by them, and with the flags gone it shows videos to nobody.
@@ -1431,11 +1434,35 @@ which climb or by whom. The other two come from the phone, for a climber who agr
 Next to those, at least once a day in the first two weeks:
 
 - The admins' queue: how long the first video in it waits.
-- Cloudflare: the oldest message in the encode queue, anything in `boardsesh-beta-failures`, and the size of the
-  two buckets.
+- Cloudflare: [how long the encode queue is](#when-the-encode-queue-is-too-long), anything in
+  `boardsesh-beta-failures`, and the size of the two buckets.
 - Backend warnings with `[HostedBeta]`.
 
+#### When the encode queue is too long
+
+**Set `HOSTED_BETA_POSTING_ENABLED=false` when the oldest message in `boardsesh-beta-encode` is older than 60 minutes.**
+Take it out again once that is under 30.
+
+- **Why 60.** Two videos are encoded at a time. The most that one climber can send in a day holds the queue up for
+  [about 36 minutes](#limits), so an hour is more than one busy climber. From 30 minutes on, look whether it is one
+  climber's doing, and stop that one. A video that isn't done a day after its upload is given up as `INTERNAL`, so 60
+  minutes leaves room to catch up. The 36 come from encodes timed in CI. Nobody has timed the encoder on
+  Cloudflare under load, so change both numbers once there are real ones.
+- **Where to read it.** Ask Cloudflare's [API](https://developers.cloudflare.com/queues/observability/metrics/#realtime-backlog)
+  for `/accounts/{account_id}/queues/{queue_id}/metrics`: now minus `oldest_message_timestamp_ms` is the age. The charts of the queue
+  in the dashboard come from averages, the backlog and the lag, and are enough to see that it grows. Nothing sends an alert.
+- **Go by the age, not by the number of messages.** A video that waits longer than 12 minutes gets a second message from
+  the alarm that looks for lost work. That one does nothing once the video is done.
+- **What it does.** No new videos. What is on its way up still goes in the queue, so the age can rise for a while.
+  Watching and comments go on. If the queue doesn't get shorter at all, the encoder is broken and not busy: look in
+  `boardsesh-beta-failures` and at [Recovery and rollback](#recovery-and-rollback).
+
 ### How to go back
+
+**Use a switch. Don't redeploy an older backend.** The app sends `canShowVideoRules` with every comment on a log, and a
+backend from before #9424 (28 December 2026) doesn't know that field and refuses the comment, on logs without a video
+too. One from before launch day goes by the PostHog flags again, so only testers have videos. What else breaks is in
+[Recovery and rollback](#recovery-and-rollback).
 
 | You want to stop | Do this | Done in |
 |---|---|---|
@@ -1529,8 +1556,9 @@ The owner decides about the filter, the one that is missing, before [launch day]
 
 ### Phone checks
 
-1. Signed out, watch a video from a climb's Beta Videos. Nothing there lets you post, like or comment without an
-   account. On a phone with 2.9.1, check the same climb: links only.
+1. Sign in with an account that was never a tester, and watch a video from a climb's Beta Videos. Sign out: the same
+   climb has links only, because the app shows videos only to whoever is signed in. On a phone with 2.9.1 it has links
+   only, signed in too.
 2. Pick a video that was filmed sideways: it opens in Crop. Move it, zoom in, tap Done and post it.
    What plays on the climb is the part that Crop showed. Do the same with one in HDR. Then post a portrait video larger than 8 MiB. Leave the app and come back, and follow its card until it is live.
 3. Post a video over 250 MB, trimmed. The screen closes, and Your videos has a row for it on top. Open that and

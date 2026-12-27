@@ -96,11 +96,6 @@ Editing a comment on a video asks all of the same. Deleting your own asks nothin
 and the rules for whoever can watch one of those on the log. On any other log neither is asked.
 
 **The rules are only asked there of an app that can show them.** It says so with `canShowVideoRules: true` in
-`addComment`. Apps from before videos and the comments on www leave it out. For them a refusal would be a comment that can
-never be sent, on a log that looks like any other. Editing on a log never asks for the rules, because only www can
-edit. The stop goes for all of them.
-
-**The rules are only asked there of an app that can show them.** It says so with `canShowVideoRules: true` in
 `addComment`, and our app does for every comment on a log. Apps from before videos and the comments on www leave it out.
 For them a refusal would be a comment that can never be sent, on a log that looks like any other. Editing on a log never
 asks for the rules, because only www can edit. The stop goes for all of them.
@@ -109,8 +104,9 @@ asks for the rules, because only www can edit. The stop goes for all of them.
   on the log.
 - **A reply on www to a comment that sits on the video of a log is still refused** for somebody who never agreed to the
   rules. It goes [where its comment is](#one-conversation-with-the-log), on the video. www shows that comment on the log
-  with a **Reply** like any other, can't show the rules, and says "Failed to post reply". They can comment on the log
-  itself there, or reply in the app. 2.9.1 and older have no replies on a log.
+  with a **Reply** like any other and can't show the rules, so it says to agree to them in the app first
+  (`comment.refused.rules`). They can comment on the log itself there, which needs no rules. 2.9.1 and older have no
+  replies on a log.
 
 ## The count
 

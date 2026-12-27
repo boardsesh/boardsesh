@@ -224,6 +224,7 @@
       "off": "Los comentarios en los vídeos están desactivados ahora mismo.",
       "stopped": "Ahora mismo no puedes comentar en los vídeos.",
       "stoppedLog": "Ahora mismo no puedes comentar en este registro.",
+      "rules": "Acepta primero las normas para los vídeos en la app. Se abren cuando comentas allí.",
       "gone": "Ya no puedes comentar aquí.",
       "parentGone": "Ese comentario ya no está, así que no puedes responder."
     },

@@ -129,6 +129,12 @@ describe('writing on a log', () => {
       reason: 'NOT_THE_CLIMB',
     });
     await expect(world.comment(world.log, 'stranger', 'Hi')).rejects.toMatchObject(stopped);
+    // Nor does having had no videos at all in the pilot, or never having agreed to the rules.
+    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-posting=false,climb-video-watching=false');
+    await db
+      .delete(schema.climbVideoRulesAcceptances)
+      .where(eq(schema.climbVideoRulesAcceptances.userId, world.people.stranger));
+    await expect(world.comment(world.log, 'stranger', 'Hi')).rejects.toMatchObject(stopped);
     await expect(world.comment(world.log, 'follower', 'Hi')).resolves.toMatchObject(world.log);
 
     const plain = { ...world.log, entityId: await world.addLog(world.on) };

@@ -16,8 +16,8 @@ export function useCommentTrouble(): (error: unknown, otherwise: string) => void
         words: t('comment.refused.words'),
         off: t('comment.refused.off'),
         stopped: t('comment.refused.stopped'),
-        // The rules are for comments on videos, and those are only in the app.
-        rules: otherwise,
+        // www shows a comment on a log's video with the log, and can't show the rules it needs.
+        rules: t('comment.refused.rules'),
         gone: t('comment.refused.gone'),
         parentGone: t('comment.refused.parentGone'),
       };

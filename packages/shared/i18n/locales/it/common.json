@@ -1323,6 +1323,7 @@
       "off": "I commenti sui video sono disattivati al momento.",
       "stopped": "Al momento non puoi commentare i video.",
       "stoppedLog": "Al momento non puoi commentare questa salita.",
+      "rules": "Prima accetta le regole per i video nell’app. Si aprono quando commenti lì.",
       "gone": "Non puoi più commentare qui.",
       "parentGone": "Quel commento non c’è più, quindi non puoi rispondere."
     },
