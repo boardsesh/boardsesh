@@ -155,6 +155,19 @@ describe('a private video on the Instagram screen', () => {
     expect(update).toHaveBeenCalledWith('1', { startMs: 4_000, endMs: 14_000, coverMs: 9_000, crop });
   });
 
+  it('leaves a long video its whole saved trim, and still keeps the crop', async () => {
+    await open({ ...clip, durationMs: 180_000, startMs: 0, endMs: 180_000 });
+    // All that Instagram opens with.
+    expect(source().edit.trim).toEqual({ startMs: 120_000, endMs: 180_000 });
+    source().onTrimCrop?.({ trim: { startMs: 121_000, endMs: 180_000 } });
+    await settled();
+    expect(update).not.toHaveBeenCalled();
+    const crop = { focusX: 0.1, focusY: 0.5, zoom: 2 };
+    source().onTrimCrop?.({ trim: { startMs: 121_000, endMs: 180_000 }, layout: { ...crop, fit: 'fill' } });
+    await settled();
+    expect(update.mock.calls).toStrictEqual([['1', { crop }]]);
+  });
+
   it('keeps nothing when nothing changed, and no bars: those are only for Instagram', async () => {
     await open();
     source().onTrimCrop?.({});
