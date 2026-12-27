@@ -13,7 +13,10 @@ export const ReelLinkLine = memo(function ReelLinkLine({ boardName, climbUuid, a
   const { t } = useTranslation('video');
   const { systemColors } = useTheme();
   const addLink = useVideoPosting()?.addLink;
-  const press = useCallback(() => addLink?.({ boardName, climbUuid, angle }), [addLink, boardName, climbUuid, angle]);
+  const press = useCallback(
+    () => addLink?.({ boardName, climbUuid, angle, isOwnVideo: true }),
+    [addLink, boardName, climbUuid, angle],
+  );
   if (!addLink) {
     return null;
   }

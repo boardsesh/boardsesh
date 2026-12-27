@@ -366,6 +366,32 @@ with `CLIMB_VIDEO_SLOT_TAKEN`. Nothing replaces a video by itself.
 With the watching switch off, the lists and the feed are empty, `climbVideo` is null and there are no links. Beta links,
 `betaLinks` and the pilot screens are not affected.
 
+**A link and a video of the same send** (#9364). `ClimbVideo.linksElsewhere` has the Instagram and TikTok links a video
+stands in for (`links.ts`). A link folds when it is by the climber of the video, on the same board type and climb,
+this viewer gets it from `betaLinks` too, and one of these is true:
+
+1. It is on a log of that climber. This is the only way for a TikTok link.
+2. It is an Instagram link, their profile has an Instagram account, and the post is from that account. Capitals don't
+   matter.
+
+Any other link keeps its card: anybody can add somebody else's reel, and two cards for one send are better than
+hiding that. So a reel without a log, by a climber with no Instagram account on their profile, has its own card.
+A post that we already know is gone is left out here too (`link-meta.ts`). Only the answers `betaLinks` got earlier
+count: a list of videos never asks Instagram or TikTok, and a post nobody asked about is there. The list is empty when
+the video is not live or is taken down, also for its climber. Only the lists, the feed and `climbVideo` look the
+links up: a mutation and `logExtras` give an empty list. `betaLinks` still gives every link: www, a phone that has no
+video player and an older version of the app have no video to show instead. Nothing is stored or deleted, so the
+link has its card back when the video goes.
+
+**Which log a new link goes on** (`attachBetaLink`, `beta-link-log.ts`). The app names the log when the link is added
+from a log. If that log can't take it (an attempt, one
+that has a link, one the server doesn't have yet), the app adds it to the climb instead. `isOwnVideo` says that the
+link is of the climber's own video. The app sends it from "Already posted a reel?", from the menu of their own log and for a shared video that they put on a log. Such a link without a log goes on their
+only send of the climb, at any angle. With several sends, or none, it stays off every log. "Add beta video" on a climb
+doesn't send it, because that can be anybody's reel: without `isOwnVideo` and without a log, a link never goes on one.
+It also stays off when their only send has a link already, and when the send is for followers or "Only me": a link on a log
+is only for whoever may read the log.
+
 One condition decides who may watch, for all six: `climbVideoWatchableCondition`
 in `packages/db/src/queries/climb-videos.ts`. Every new way to a video has to ask it.
 
@@ -391,7 +417,7 @@ in `packages/db/src/queries/climb-videos.ts`. Every new way to a video has to as
 - A climber gets their own video from `climbVideo` in every state, also failed or taken down, as in the lists.
 - `layoutId` on a video is the climb's, so the app can open the climb from a profile without having that board on
   the phone. For a Spraywall it is the wall. It is null when the viewer can't open the climb, like the name.
-- A list is one database query, likes included, one more for the boards when a video in it has one, one for the logs when a video in it names one, and one for the comments when those are on. The backend signs the
+- A list is one database query, likes included, one more for the boards when a video in it has one, one for the logs when a video in it names one, one for the links they stand in for, and one for the comments when those are on. The backend signs the
   links itself, so no list and no link waits for the Worker. Links to ten videos are one query too.
 - The two lists and `climbVideo` together answer 300 times a minute. `climbVideoPlayback` and
   `climbVideoPlaybacks` together answer 120 times, and ten videos in one request count once. That is per account, or per
@@ -933,7 +959,7 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
 
 | Piece | Where, in `packages/mobile/src/` |
 | --- | --- |
-| One list from the queue, the server and the links. Pure | `lib/climb-videos/merge-videos.ts`, `shown-video.ts` |
+| One list from the queue, the server and the links. Pure | `lib/climb-videos/merge-videos.ts`, `fold-links.ts`, `shown-video.ts` |
 | The one card, its ring, the line above the cards | `components/climb-videos/VideoCardFace.tsx`, `HostedVideoCard.tsx`, `VideosLine.tsx` |
 | The player: the pages, and what can be done with the video on one | `components/video-player/VideoPager.tsx`, `PagedVideo.tsx` |
 | One video on a whole screen, and where everything on it goes | `components/video-player/FeedPage.tsx`, `page-layout.ts` |
@@ -952,6 +978,9 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
 - **The order.** The climber's own unfinished videos, newest first, then the server's list as it comes, then
   the links. A video that is both in the queue and in the server's list is one card. It keeps its place from
   the first percent until after it is live, because the queue remembers it for a while.
+- **A send that is both here and on Instagram or TikTok** is one card, the video's, on the climb, on a profile and
+  in Fresh beta on Home. The line counts one. A live video stands in for its `linksElsewhere` and for a link on the
+  same log (`fold-links.ts`). While it is on its way, failed, taken down or gone, the link has its own card.
 - **The words.** How the climber's own video is doing replaces "3 videos" in the line above the cards, so no
   card moves. Words that don't fit on one line take a second one, because nothing in it is ever cut. With
   Beta Videos folded the header has the short form. `useVideoWords()` has them all, for the climb, the
@@ -1011,7 +1040,9 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
   line says when others see less than they do. While a video of theirs is not live, how it is doing stands there.
 - **⋯** has **Change log**, **Change board**, Share to Instagram, Save video, Share link and Delete on the climber's own. **Change
   board** is there once the video is live, however old it is. On someone else's it has
-  their profile and Share link, and after a line **Report video**, **Report Sam**, **Block Sam** and, for the
+  their profile and Share link. **Open on Instagram** or **Open on TikTok** is on both when the video stands in for a
+  link (`use-links-elsewhere.ts`), with **Report Instagram link** or **Report TikTok link** next to it for whoever is
+  signed in. After a line come **Report video**, **Report Sam**, **Block Sam** and, for the
   owner of the Spraywall, **Take off my wall** ([Reports](#reports-blocks-and-the-rules)). Whoever is signed out
   can watch, but has no Report and no Block: the server takes neither without an account. **Save video**
   goes through the phone's share sheet. **Share link** gives the climb's public page, because www has no page

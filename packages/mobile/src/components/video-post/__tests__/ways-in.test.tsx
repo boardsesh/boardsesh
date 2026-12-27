@@ -255,7 +255,13 @@ describe('a reel that is on Instagram already', () => {
     fireEvent.click(add());
     await settled();
     expect(phone.attached).toEqual([
-      { boardType: 'kilter', climbUuid: 'abc', link: 'https://www.instagram.com/reel/DAbCdEfGhIj/', angle: 40 },
+      {
+        boardType: 'kilter',
+        climbUuid: 'abc',
+        link: 'https://www.instagram.com/reel/DAbCdEfGhIj/',
+        angle: 40,
+        isOwnVideo: true,
+      },
     ]);
     expect(field()).toBeNull();
     expect(phone.busy.at(-1)).toEqual(['post', false, true]);

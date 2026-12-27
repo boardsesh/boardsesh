@@ -150,6 +150,7 @@ export const AttachBetaLinkInputSchema = z
     // supplied and disagree, the resolver throws BETA_LINK_TICK_MISMATCH.
     angle: z.number().int().min(-5).max(90).optional().nullable(),
     tickUuid: UUIDSchema.optional().nullable(),
+    isOwnVideo: z.boolean().optional().nullable(),
   })
   .refine((data) => isBoardAngleSupported(data.boardType, data.angle), {
     message: BOARD_ANGLE_VALIDATION_MESSAGE,

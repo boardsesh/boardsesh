@@ -16,6 +16,7 @@ import { openCompare } from '../video-compare/open-compare';
 import { trackOpened } from '../video-compare/track-opened';
 import { usePickTry } from '../video-compare/use-pick-try';
 import { openPostVideo } from '../video-post/open-post-video';
+import { fromTheirLogs } from '../beta-link/link-log';
 import { useReelLinkSheet } from '../video-post/use-reel-link-sheet';
 import { useVideoRules } from '../video-post/use-video-rules';
 import type { VideoPostTarget } from '../video-post/video-post-target';
@@ -147,7 +148,7 @@ export function useChosenClimb(toPlace: ToPlace, purpose: Purpose) {
           return void compare(target);
         case 'link': {
           const { boardName, uuid, angle } = target.climb;
-          return openLink({ boardName, climbUuid: uuid, angle });
+          return openLink({ boardName, climbUuid: uuid, angle, ...fromTheirLogs(target.logUuids) });
         }
       }
     },

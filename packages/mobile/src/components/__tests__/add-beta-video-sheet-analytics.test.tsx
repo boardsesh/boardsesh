@@ -131,7 +131,7 @@ beforeEach(() => {
 });
 
 let rendered: ReturnType<typeof render> | null = null;
-function renderSheet() {
+function renderSheet(logUuids?: string[]) {
   rendered = render(
     createElement(AddBetaVideoSheet, {
       visible: true,
@@ -141,6 +141,7 @@ function renderSheet() {
       sizeId: 7,
       setIds: '1,20',
       angle: 40,
+      logUuids,
       onClose: vi.fn(),
     }),
   );
@@ -204,6 +205,19 @@ describe('AddBetaVideoSheet attach analytics', () => {
       { boardType: 'kilter', climbUuid: 'climb-1', angle: 40, link: 'https://www.instagram.com/reel/ABC123/' },
       expect.anything(),
     );
+  });
+
+  it.each([
+    ['a log of theirs', ['log-1'], { isOwnVideo: true, tickUuid: 'log-1' }],
+    ['a row for several logs', ['log-1', 'log-2'], { isOwnVideo: true }],
+    // It can be a reel of anybody.
+    ['the climb', undefined, {}],
+  ])('says whose video it is, from %s', (_where, logUuids, says) => {
+    renderSheet(logUuids);
+    const link = 'https://www.tiktok.com/@user/video/123';
+    typeAndSubmit(link);
+    const onClimb = { boardType: 'kilter', climbUuid: 'climb-1', link, angle: 40 };
+    expect(attach.mutate.mock.calls.map(([input]) => input)).toEqual([{ ...onClimb, ...says }]);
   });
 
   it('fires "Beta Video Added" with platform "TikTok" on a successful submit', () => {

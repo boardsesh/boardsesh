@@ -1,9 +1,8 @@
 import { setContentPrivacy, betaPrivacyEntityId, resourceAccessCondition } from '../../../services/privacy';
 import { v4 as uuidv4 } from 'uuid';
 import { eq, and, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
-import { aliasedTable } from 'drizzle-orm/alias';
 import { GraphQLError } from 'graphql';
-import { betaLinkIdentity, type ConnectionContext, type TickStatus } from '@boardsesh/shared-schema';
+import type { ConnectionContext, TickStatus } from '@boardsesh/shared-schema';
 import type { MutationDeleteTickArgs } from '@boardsesh/shared-schema/generated';
 import { rowsFromResult } from '@boardsesh/db/client';
 import { db } from '../../../db/client';
@@ -32,6 +31,7 @@ import { describeNewBetaLink, validateAndEnrichBetaLinkInsert, type BetaLinkInse
 import { deleteTickSocialRows, deleteVideosOfMissingLog, finishTickRemoval } from './tick-social-cleanup';
 import { lockSprayClimbAgainstDelete } from '../climbs/spray-climb-lock';
 import { insertUserBetaLink } from './insert-beta-link';
+import { lockLogForLink, resolveBetaLinkTickContext } from './beta-link-log';
 import { canonicalizeBetaVideoUrl } from '../beta-videos/instagram-share-link';
 import { invalidateRecentBetaLinksCache } from '../beta-videos/queries';
 import { resolveClimbCatalogPresence } from '../../../db/queries/climbs';
@@ -376,102 +376,6 @@ async function reportTickClimbCatalogPresence(
   } catch (error) {
     logger.error('[saveTick] climb catalog presence check failed:', error);
   }
-}
-
-type BetaLinkTickContext = {
-  tickUuid: string | null;
-  boardId: number | null;
-  angle: number | null;
-};
-
-const tickClimbAlias = aliasedTable(dbSchema.boardClimbAliases, 'beta_link_tick_climb_alias');
-const inputClimbAlias = aliasedTable(dbSchema.boardClimbAliases, 'beta_link_input_climb_alias');
-
-export async function resolveBetaLinkTickContext(
-  input: { boardType: string; climbUuid: string; angle?: number | null; tickUuid?: string | null; link?: string },
-  userId: string,
-  executor: Pick<typeof db, 'select'> = db,
-): Promise<BetaLinkTickContext> {
-  if (!input.tickUuid) {
-    return { tickUuid: null, boardId: null, angle: input.angle ?? null };
-  }
-
-  const [tick] = await executor
-    .select({
-      uuid: dbSchema.boardseshTicks.uuid,
-      userId: dbSchema.boardseshTicks.userId,
-      boardType: dbSchema.boardseshTicks.boardType,
-      climbUuid: dbSchema.boardseshTicks.climbUuid,
-      canonicalClimbUuid: tickClimbAlias.canonicalUuid,
-      inputCanonicalClimbUuid: inputClimbAlias.canonicalUuid,
-      angle: dbSchema.boardseshTicks.angle,
-      status: dbSchema.boardseshTicks.status,
-      boardId: dbSchema.boardseshTicks.boardId,
-    })
-    .from(dbSchema.boardseshTicks)
-    .leftJoin(
-      tickClimbAlias,
-      and(
-        eq(tickClimbAlias.boardType, dbSchema.boardseshTicks.boardType),
-        eq(tickClimbAlias.aliasUuid, dbSchema.boardseshTicks.climbUuid),
-      ),
-    )
-    .leftJoin(
-      inputClimbAlias,
-      and(eq(inputClimbAlias.boardType, input.boardType), eq(inputClimbAlias.aliasUuid, input.climbUuid)),
-    )
-    .where(eq(dbSchema.boardseshTicks.uuid, input.tickUuid))
-    .limit(1);
-
-  if (!tick) {
-    throw new GraphQLError('Tick not found', { extensions: { code: 'TICK_NOT_FOUND' } });
-  }
-  if (tick.userId !== userId) {
-    throw new GraphQLError('You can only attach beta to your own ticks', { extensions: { code: 'FORBIDDEN' } });
-  }
-  if (tick.status === 'attempt') {
-    throw new GraphQLError('Beta videos can only be attached to sends or flashes', {
-      extensions: { code: 'BETA_LINK_TICK_NOT_ASCENT' },
-    });
-  }
-  if (tick.boardType !== input.boardType) {
-    throw new GraphQLError('The selected tick is for a different board type', {
-      extensions: { code: 'BETA_LINK_TICK_MISMATCH' },
-    });
-  }
-
-  const canonicalTickClimbUuid = tick.canonicalClimbUuid ?? tick.climbUuid;
-  const canonicalInputClimbUuid = tick.inputCanonicalClimbUuid ?? input.climbUuid;
-  if (canonicalTickClimbUuid !== canonicalInputClimbUuid) {
-    throw new GraphQLError('The selected tick is for a different climb', {
-      extensions: { code: 'BETA_LINK_TICK_MISMATCH' },
-    });
-  }
-  if (input.angle != null && input.angle !== tick.angle) {
-    throw new GraphQLError('The selected tick is for a different angle', {
-      extensions: { code: 'BETA_LINK_TICK_MISMATCH' },
-    });
-  }
-
-  const [existingTickBetaLink] = await executor
-    .select({ link: dbSchema.boardBetaLinks.link })
-    .from(dbSchema.boardBetaLinks)
-    .where(eq(dbSchema.boardBetaLinks.tickUuid, tick.uuid))
-    .limit(1);
-  if (existingTickBetaLink) {
-    // Idempotency: if the same canonical video is being re-submitted for the
-    // same tick (e.g. mobile retry after a network blip), treat it as a
-    // no-op success. A different video URL on an already-linked tick is
-    // a genuine conflict and still throws.
-    if (input.link && betaLinkIdentity(input.link) === betaLinkIdentity(existingTickBetaLink.link)) {
-      return { tickUuid: tick.uuid, boardId: tick.boardId, angle: tick.angle };
-    }
-    throw new GraphQLError('This tick already has a beta video linked', {
-      extensions: { code: 'BETA_LINK_TICK_ALREADY_LINKED' },
-    });
-  }
-
-  return { tickUuid: tick.uuid, boardId: tick.boardId, angle: tick.angle };
 }
 
 function tickResult(tick: dbSchema.BoardseshTick): Record<string, unknown> {
@@ -1402,32 +1306,7 @@ export const tickMutations = {
           const newLink = await describeNewBetaLink(tx, { ...validated, link: normalizedLink }, betaPlan, 'throw');
           // The validation fetch deliberately held no database locks. Its tick
           // may now belong to the merge survivor, so derive the context again.
-          let tickContext = await resolveBetaLinkTickContext({ ...validated, link: normalizedLink }, userId, tx);
-          if (tickContext.tickUuid) {
-            if (tickContext.boardId !== null) {
-              // Board-before-tick matches tick edits and merge. Ordinary deleted
-              // boards retain historical beta attribution; merge tombstones do not.
-              const [board] = await tx
-                .select({ id: dbSchema.userBoards.id, mergedIntoBoardUuid: dbSchema.userBoards.mergedIntoBoardUuid })
-                .from(dbSchema.userBoards)
-                .where(eq(dbSchema.userBoards.id, tickContext.boardId))
-                .for('share')
-                .limit(1);
-              if (!board || board.mergedIntoBoardUuid) {
-                throw new TickMutationSurfaceChangedError();
-              }
-            }
-            const [lockedTick] = await tx
-              .select({ boardId: dbSchema.boardseshTicks.boardId })
-              .from(dbSchema.boardseshTicks)
-              .where(eq(dbSchema.boardseshTicks.uuid, tickContext.tickUuid))
-              .for('share')
-              .limit(1);
-            if (!lockedTick || lockedTick.boardId !== tickContext.boardId) {
-              throw new TickMutationSurfaceChangedError();
-            }
-            tickContext = await resolveBetaLinkTickContext({ ...validated, link: normalizedLink }, userId, tx);
-          }
+          const tickContext = await lockLogForLink(tx, { ...validated, link: normalizedLink }, userId);
           const inserted = await insertUserBetaLink(tx, {
             boardType: validated.boardType,
             climbUuid: validated.climbUuid,

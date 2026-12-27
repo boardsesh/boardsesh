@@ -1,13 +1,23 @@
 import { describe, expect, it } from 'vitest';
+import type { BetaLink } from '@boardsesh/shared-schema';
 import type { ClimbVideo } from '../../video-post/climb-video-requests';
 import type { PostStatus } from '../../video-post/post-queue';
 import type { PostView } from '../../video-post/post-views';
+import type { LinkOnClimb } from '../fold-links';
 import { mergeVideos, videoInTheLine } from '../merge-videos';
 import { myRow, post, row, UPLOADING } from './fixture';
 
 type Side = { posts?: PostView[]; rows?: ClimbVideo[]; gone?: string[]; links?: string[]; hasMoreRows?: boolean };
 const merge = ({ posts = [], rows = [], gone = [], links = [], hasMoreRows }: Side) =>
-  mergeVideos({ posts, rows, gone: new Set(gone), links, linkKey: (link) => link, hasMoreRows });
+  mergeVideos({
+    posts,
+    rows,
+    gone: new Set(gone),
+    links,
+    linkKey: (link) => link,
+    linkOf: (link) => ({ climb_uuid: 'climb-1', link, tick_uuid: null }),
+    hasMoreRows,
+  });
 const keys = (side: Side) => merge(side).map(({ key }) => key);
 
 describe('every video in one list', () => {
@@ -87,6 +97,71 @@ describe('every video in one list', () => {
 
   it('counts a video once when two pages both have it', () => {
     expect(keys({ rows: [row(), row({ id: 'kims' }), row()] })).toEqual(['video-1', 'kims']);
+  });
+});
+
+describe('one card for one send', () => {
+  const REEL = 'https://www.instagram.com/reel/Mine/';
+  const TIKTOK = 'https://www.tiktok.com/@kim/video/7312345678901234567';
+  const link = (changes: Partial<BetaLink> = {}): LinkOnClimb & Pick<BetaLink, 'created_at'> => ({
+    climb_uuid: 'climb-1',
+    link: REEL,
+    tick_uuid: null,
+    created_at: '2026-12-21T10:00:00.000Z',
+    ...changes,
+  });
+  type With = { posts?: PostView[]; rows?: ClimbVideo[]; gone?: string[]; links: LinkOnClimb[] };
+  const cards = ({ posts = [], rows = [], gone = [], links }: With) =>
+    mergeVideos({
+      posts,
+      rows,
+      gone: new Set(gone),
+      links,
+      linkKey: ({ link: address }) => address,
+      linkOf: (each) => each,
+    }).map(({ key }) => key);
+
+  it('is the video when the server says its climber added the link', () => {
+    const rows = [row({ linksElsewhere: [REEL] })];
+    expect(cards({ rows, links: [link()] })).toEqual(['video-1']);
+    // However the address is written.
+    expect(cards({ rows, links: [link({ link: 'https://instagram.com/p/Mine?igsh=abc' })] })).toEqual(['video-1']);
+    // A link that was there first is folded all the same.
+    expect(cards({ rows, links: [link({ created_at: '2024-01-01T00:00:00.000Z' })] })).toEqual(['video-1']);
+  });
+
+  it('is the video when both are on the same log, also from a server that names no links', () => {
+    expect(cards({ rows: [row({ logUuid: 'log-1' })], links: [link({ tick_uuid: 'log-1' })] })).toEqual(['video-1']);
+    const live = post({ status: { kind: 'live' }, logUuid: 'log-1' });
+    expect(cards({ posts: [live], links: [link({ tick_uuid: 'log-1' })] })).toEqual(['video-1']);
+  });
+
+  it("leaves another climber's link its card, on a log or not", () => {
+    const rows = [row({ logUuid: 'log-1', linksElsewhere: [REEL] })];
+    const sams = [link({ link: TIKTOK }), link({ link: 'https://www.instagram.com/reel/Sams/', tick_uuid: 'log-2' })];
+    expect(cards({ rows, links: sams })).toEqual(['video-1', TIKTOK, 'https://www.instagram.com/reel/Sams/']);
+    // No log is not the same log.
+    expect(cards({ rows: [row({ logUuid: null })], links: [link()] })).toEqual(['video-1', REEL]);
+  });
+
+  it('folds every link of that climber, and the same reel on another climb keeps its card', () => {
+    const rows = [row({ linksElsewhere: [REEL, TIKTOK] })];
+    const links = [link(), link({ link: TIKTOK }), link({ climb_uuid: 'climb-2' })];
+    expect(cards({ rows, links })).toEqual(['video-1', REEL]);
+  });
+
+  it('gives the link its card back once the video is gone, whichever way', () => {
+    const mine = { logUuid: 'log-1', linksElsewhere: [REEL] };
+    const links = [link({ tick_uuid: 'log-1' })];
+    expect(cards({ rows: [myRow(mine)], links })).toEqual(['video-1']);
+    expect(cards({ rows: [], links })).toEqual([REEL]);
+    // Deleted here, or its climber blocked, while the server's list is still the old one.
+    expect(cards({ rows: [myRow(mine)], gone: ['video-1'], links })).toEqual([REEL]);
+    expect(cards({ rows: [row(mine)], gone: ['kim'], links })).toEqual([REEL]);
+    // Taken down, or not up yet: its climber sees both, because nobody else can watch the video.
+    expect(cards({ rows: [myRow({ ...mine, removedReason: 'CHECKING' })], links })).toEqual(['video-1', REEL]);
+    expect(cards({ rows: [myRow({ ...mine, state: 'PROCESSING' })], links })).toEqual(['video-1', REEL]);
+    expect(cards({ posts: [post({ logUuid: 'log-1' })], links })).toEqual(['video-1', REEL]);
   });
 });
 

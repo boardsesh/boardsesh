@@ -10,7 +10,7 @@ import { comesOffEverywhere, linkReportTrouble } from '../../lib/link-reports/re
 import { useAuth } from '../../providers/auth-provider';
 import { useReportRoutePlayerBusy } from '../play-drawer/route-player-handoff';
 import { useReport } from '../report-problem/use-report';
-import { LinkReportContext, type LinkToReport } from './link-report-context';
+import { LinkReportContext, LinkReportOpenContext, type LinkToReport } from './link-report-context';
 
 const ReportLinkSheet = lazy(() => import('./ReportLinkSheet'));
 
@@ -27,6 +27,7 @@ export function LinkReportHost({ isPane = false, children }: { isPane?: boolean;
   const generation = useAuthGeneration();
   const visits = useRef(0);
   const [opened, setOpened] = useState<Opened | null>(null);
+  const [isReporting, setIsReporting] = useState(false);
   const report = useMemo(
     () =>
       isAuthenticated
@@ -41,14 +42,18 @@ export function LinkReportHost({ isPane = false, children }: { isPane?: boolean;
   const shown = opened?.generation === generation ? opened : null;
   return (
     <LinkReportContext value={report}>
-      {children}
-      {shown ? <LinkReport key={linkId(shown.link)} opened={shown} isPane={isPane} /> : null}
+      <LinkReportOpenContext value={isReporting}>{children}</LinkReportOpenContext>
+      {shown ? (
+        <LinkReport key={linkId(shown.link)} opened={shown} isPane={isPane} onOpenChange={setIsReporting} />
+      ) : null}
     </LinkReportContext>
   );
 }
 
+type LinkReportProps = { opened: Opened; isPane: boolean; onOpenChange: (isOpen: boolean) => void };
+
 /** One link's report. The next link gets one of its own, also while this one is on its way. */
-function LinkReport({ opened, isPane }: { opened: Opened; isPane: boolean }) {
+function LinkReport({ opened, isPane, onOpenChange }: LinkReportProps) {
   const { link, boardName, climbName, generation, visit } = opened;
   const client = useQueryClient();
   const { effectiveOffline } = useConnectivity();
@@ -70,6 +75,12 @@ function LinkReport({ opened, isPane }: { opened: Opened; isPane: boolean }) {
     onSent: () => {},
   });
   useEffect(() => open(), [open, visit]);
+  useEffect(() => {
+    if (isOpen) {
+      onOpenChange(true);
+      return () => onOpenChange(false);
+    }
+  }, [isOpen, onOpenChange]);
   // Unfolding an iPhone Duo closes the player route, and what they wrote with it.
   useReportRoutePlayerBusy('report', isOpen, !isPane);
   return isOpen ? (

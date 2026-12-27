@@ -32,5 +32,8 @@ export function createServerRefusal(field: RegExp) {
 /** The server is from before videos named their log. Its lists work without that. */
 export const logUuidRefusal = createServerRefusal(/Cannot query field \\?"logUuid\\?"/);
 
+/** The server is from before a video named the links it stands in for. Those keep their cards then. */
+export const linksElsewhereRefusal = createServerRefusal(/Cannot query field \\?"linksElsewhere\\?"/);
+
 /** The server is from before `logExtras`, or before all of it. Rows of a logbook are then as they were. */
 export const logExtrasRefusal = createServerRefusal(/Cannot query field \\?"(?:logExtras|logUuid|audience)\\?"/);

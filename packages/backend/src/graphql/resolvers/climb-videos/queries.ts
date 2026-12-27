@@ -73,7 +73,7 @@ export const climbVideoQueries = {
     await applyRateLimit(ctx, LISTS_A_MINUTE, 'climb-video-list');
     const { boardName, climbUuid } = validateInput(ClimbTargetSchema, args);
     const onClimb = and(eq(videos.boardName, boardName), eq(videos.climbUuid, climbUuid));
-    return listVideos(viewerOf(ctx), onClimb, { limit: PAGE_SIZE });
+    return listVideos(viewerOf(ctx), onClimb, { limit: PAGE_SIZE, withLinks: true });
   },
 
   userVideos: async (
@@ -86,6 +86,7 @@ export const climbVideoQueries = {
     }
     await applyRateLimit(ctx, LISTS_A_MINUTE, 'climb-video-list');
     return listVideos(viewerOf(ctx), eq(videos.userId, userId), {
+      withLinks: true,
       limit: Math.min(Math.max(limit ?? PAGE_SIZE, 1), MAX_PAGE_SIZE),
       offset: Math.max(offset ?? 0, 0),
     });
@@ -98,7 +99,7 @@ export const climbVideoQueries = {
     }
     await applyRateLimit(ctx, LISTS_A_MINUTE, 'climb-video-list');
     const { success: isVideoId } = ClimbVideoIdSchema.safeParse(id);
-    const [video] = isVideoId ? await listVideos(viewerOf(ctx), eq(videos.id, id), { limit: 1 }) : [];
+    const [video] = isVideoId ? await listVideos(viewerOf(ctx), eq(videos.id, id), { limit: 1, withLinks: true }) : [];
     return video ?? null;
   },
 

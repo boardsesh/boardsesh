@@ -11,6 +11,7 @@ import { useHostedOnClimb } from './use-hosted-on-climb';
 const NO_LINKS: readonly BetaLink[] = [];
 
 const linkKey = ({ link }: BetaLink) => betaLinkIdentity(link);
+const linkOf = (link: BetaLink) => link;
 
 export type BetaVideos = {
   items: readonly VideoCardItem<BetaLink>[];
@@ -38,7 +39,7 @@ export function useBetaVideos(boardName: string, climbUuid: string, enabled = tr
   const known = (linked.isError ? undefined : linked.data) ?? NO_LINKS;
   const links = useMemo(() => known.filter((link) => !isLinkHidden(gone, link)), [known, gone]);
   const items = useMemo(
-    () => mergeVideos({ posts, rows, gone, links, linkKey, hasMoreRows: isWaiting }),
+    () => mergeVideos({ posts, rows, gone, links, linkKey, linkOf, hasMoreRows: isWaiting }),
     [posts, rows, gone, links, isWaiting],
   );
   const inTheLine = useMemo(() => videoInTheLine(items), [items]);

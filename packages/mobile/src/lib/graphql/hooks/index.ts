@@ -1155,12 +1155,9 @@ export function useUpdateSession() {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   GET_USER_BETA_LINKS,
-  ATTACH_BETA_LINK,
   type GetUserBetaLinksQueryResponse,
   type GetUserBetaLinksQueryVariables,
   type RecentBetaLinkGqlRow,
-  type AttachBetaLinkMutationVariables,
-  type AttachBetaLinkMutationResponse,
 } from '@boardsesh/graphql/operations/beta-links';
 import { betaLinkIdentity, isBetaVideoUrl, type BetaLink } from '@boardsesh/shared-schema';
 import { mapBetaLink } from '../../beta-video-url';
@@ -1169,7 +1166,7 @@ export type RecentBetaVideo = Omit<RecentBetaLinkGqlRow, 'betaLink'> & {
   betaLink: BetaLink;
 };
 
-export { useBetaLinks } from './use-beta-links';
+export { useAttachBetaLink, useBetaLinks } from './use-beta-links';
 export { selectRecentBetaVideos, useRecentBetaLinks } from './use-recent-beta-links';
 
 const USER_BETA_LINKS_PAGE_SIZE = 20;
@@ -1413,20 +1410,6 @@ export function useBoardseshGradesForAngles(
     select: (data) => data.boardseshGradesForAngles,
     enabled: (options?.enabled ?? true) && !!climbUuid,
     staleTime: 5 * 60 * 1000,
-  });
-}
-
-export function useAttachBetaLink() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (input: AttachBetaLinkMutationVariables['input']) =>
-      getHttpClient().request<AttachBetaLinkMutationResponse, AttachBetaLinkMutationVariables>(ATTACH_BETA_LINK, {
-        input,
-      }),
-    onSuccess: (_data, vars) => {
-      void queryClient.invalidateQueries({ queryKey: ['betaLinks', vars.boardType, vars.climbUuid] });
-    },
   });
 }
 

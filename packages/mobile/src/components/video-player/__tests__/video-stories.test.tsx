@@ -134,6 +134,10 @@ afterEach(cleanup);
 describe('the stories of the video cards', () => {
   it.each([
     ['visitor', '50°1:11Morgan'],
+    ['folded', '1 video0:24Morgan'],
+    ['folded-two-angles', '2 videos0:24Morgan50°1:11Morgan'],
+    ['not-folded', 'samclimbs'],
+    ['folded-taken-down', 'samclimbs'],
     ['no-picture', '0:24Morgan'],
     ['queued', 'Yours is next up.'],
     ['posting', 'Posting yours, 43%'],
@@ -152,6 +156,10 @@ describe('the stories of the video cards', () => {
     ['shelf', 'Left Hand First'],
     ['grid', 'Posting, 43%'],
   ])('%s shows "%s"', (key, words) => expect(read(`video-cards--${key}`)).toContain(words));
+
+  it.each(['folded', 'folded-two-angles'])('%s has no card for the reel', (key) =>
+    expect(read(`video-cards--${key}`)).not.toContain('samclimbs'),
+  );
 });
 
 describe('the stories of the player', () => {
@@ -168,6 +176,7 @@ describe('the stories of the player', () => {
     ['long-names', 'Maximiliana Featherstonehaugh-Montgomery'],
     ['board-not-known', 'Kilter'],
     ['paused', 'Report videoReport MorganBlock Morgan'],
+    ['also-a-reel', 'Share linkOpen on InstagramReport Instagram linkReport video'],
     ['at-gym', '40°Kilter Fullride · BlochausLikeCommentsCompare'],
     ['at-long-gym', 'Kilter Fullride · Boulderhalle am alten Güterbahnhof Berlin-Friedrichshain'],
     ['yours-only-you', '40°Only you'],

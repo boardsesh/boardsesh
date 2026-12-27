@@ -11,6 +11,7 @@ describe('a video as a card shows it', () => {
       id: 'video-1',
       board: null,
       namesLostBoard: false,
+      linksElsewhere: [],
       climb: {
         boardName: 'kilter',
         uuid: 'climb-1',

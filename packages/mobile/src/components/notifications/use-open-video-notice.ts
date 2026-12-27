@@ -78,7 +78,14 @@ export function useOpenVideoNotice(): (notice: OpenVideoNotice, isSuperseded: ()
         }
         const video = shownRow(row);
         // As the climb's own page has them.
-        const around = { posts: [], rows: rows ?? [], gone: goneVideos.get(), links: [], linkKey: () => '' };
+        const around = {
+          posts: [],
+          rows: rows ?? [],
+          gone: goneVideos.get(),
+          links: [],
+          linkKey: () => '',
+          linkOf: (link: never) => link,
+        };
         const from = { kind: 'climb', boardName, uuid: climbUuid, name: video.climb.name } as const;
         const list = { videos: videosOf(mergeVideos(around)), from };
         openVideo({ video, list, leaveClimb, ...(commentsAt ? { commentsAt } : { whyFirst: true }) });

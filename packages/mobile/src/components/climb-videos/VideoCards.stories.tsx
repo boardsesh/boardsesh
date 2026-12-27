@@ -3,6 +3,7 @@ import { Image, StyleSheet, View } from 'react-native';
 import type { BetaLink } from '@boardsesh/shared-schema';
 import { FLAT_STILL, ownVideo, takenDown, theirVideo } from '../../dev/fixtures/videos';
 import type { ComponentStory, StoryModule, StoryRenderControls } from '../../dev/stories/types';
+import { standInFor } from '../../lib/climb-videos/fold-links';
 import type { ShownVideo, VideoStage } from '../../lib/climb-videos/shown-video';
 import { videoInTheLine } from '../../lib/climb-videos/merge-videos';
 import { spacing } from '../../theme/tokens';
@@ -32,6 +33,8 @@ const reel: BetaLink = {
 const theirs = theirVideo();
 const { climb } = theirs;
 const steeper = theirVideo({ id: 'story-steeper', climb: { ...climb, angle: 50 }, seconds: 71 });
+/** Its climber added the reel above to the same climb. */
+const alsoAReel = { linksElsewhere: [reel.link] };
 const withoutPicture = theirVideo({ id: 'story-dark', posterUrl: null });
 
 type Ready = Pick<StoryRenderControls, 'onReady' | 'onError'>;
@@ -45,7 +48,7 @@ function WithPosters({ onReady, onError, children }: Ready & { children: ReactNo
 function OnAClimb({ videos }: { videos: readonly ShownVideo[] }) {
   const items = [
     ...videos.map((video) => ({ kind: 'video' as const, key: video.id, video })),
-    { kind: 'link' as const, key: reel.link, link: reel },
+    ...(standInFor(videos)(reel) ? [] : [{ kind: 'link' as const, key: reel.link, link: reel }]),
   ];
   return (
     <View>
@@ -133,6 +136,15 @@ const stories: StoryModule = {
   title: 'Beta videos / Cards',
   stories: {
     visitor: onAClimb('What a visitor sees', [theirs, steeper]),
+    folded: onAClimb('A send that is also a reel: one card', [theirVideo(alsoAReel)]),
+    foldedTwoAngles: onAClimb('The same climber at two angles: a card each, none for the reel', [
+      theirVideo(alsoAReel),
+      steeper,
+    ]),
+    notFolded: onAClimb('A reel of somebody else: its own card', [theirs]),
+    foldedTakenDown: onAClimb('Taken down, so its reel has a card again', [
+      { ...ownVideo(takenDown('DID_NOT_AGREE')), ...alsoAReel },
+    ]),
     noPicture: onAClimb('A poster that did not load', [withoutPicture]),
     queued: yours('up next', { kind: 'queued' }),
     posting: yours('posting, 43%', POSTING, 43),

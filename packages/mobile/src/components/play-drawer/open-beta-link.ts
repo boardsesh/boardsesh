@@ -6,7 +6,7 @@ import { openValidatedUrl } from '../../lib/open-external-link';
 import { detectPlatform } from './BetaVideoCardView';
 
 /** Opens a video on Instagram or TikTok over there. False when it didn't open, which the caller has to say. */
-export function openBetaLink({ link, climb_uuid: climbUuid }: BetaLink): Promise<boolean> {
+export function openBetaLink({ link, climb_uuid: climbUuid }: Pick<BetaLink, 'link' | 'climb_uuid'>): Promise<boolean> {
   void Haptics.selectionAsync();
   track(SHARED_EVENTS.BetaVideoLinkClicked, { climbUuid, platform: detectPlatform(link)?.name ?? null });
   return openValidatedUrl(link, isBetaVideoUrl);

@@ -126,6 +126,9 @@ async function fetchTikTokMetaUncached(url: string): Promise<TikTokMetaResult> {
   };
 }
 
+/** What we were told about it lately, without asking. Undefined when nothing is kept. */
+export const cachedTikTokMeta = (url: string): TikTokMetaResult | undefined => metaCache.get(url);
+
 export async function fetchTikTokMeta(url: string): Promise<TikTokMetaResult> {
   const cached = metaCache.get(url);
   if (cached) {

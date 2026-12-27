@@ -1326,17 +1326,12 @@ describe('DrawerHostProvider climb actions', () => {
 
     const climb = makeQueueItem('queue-x', 'climb-x').climb as unknown as Climb;
     act(() => {
-      hosts.at(-1)?.openAddBetaVideo(climb);
+      hosts.at(-1)?.openAddBetaVideo(climb, undefined, ['log-1']);
     });
 
     await waitFor(() => expect(container.querySelector('[data-add-beta-video]')).not.toBeNull());
-    expect(betaVideoSheet.props).toMatchObject({
-      visible: true,
-      climb,
-      boardName: 'kilter',
-      layoutId: 1,
-      angle: 40,
-    });
+    const board = { boardName: 'kilter', layoutId: 1, angle: 40 };
+    expect(betaVideoSheet.props).toMatchObject({ visible: true, climb, ...board, logUuids: ['log-1'] });
   });
 });
 

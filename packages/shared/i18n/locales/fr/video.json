@@ -381,6 +381,8 @@
     "soundOff": "Couper le son",
     "save": "Enregistrer la vidéo",
     "shareLink": "Partager le lien",
+    "openOn": "Ouvrir sur {{site}}",
+    "reportLink": "Signaler le lien {{site}}",
     "profile": "Profil de {{name}}",
     "deleteTitle": "Supprimer cette vidéo ?",
     "deleteBody": "Elle disparaît de {{climb}} pour tout le monde. Ton reel et ton original restent.",

@@ -37,6 +37,7 @@ const failed = ownVideo({ kind: 'failed', reason: 'kept-dropping', canTryAgain: 
 const needsRules = ownVideo({ kind: 'failed', reason: 'rules', canTryAgain: true });
 const likedBy = (isLiked: boolean, count: number) => theirVideo({ like: { liked: isLiked, count } });
 const liked = likedBy(true, 13);
+const alsoAReel = theirVideo({ linksElsewhere: ['https://www.instagram.com/reel/story/'] });
 const at = 7;
 const WHITE_WALL = '#EDEDE8';
 const rail = (order: readonly RailButtonId[], hidden: readonly RailButtonId[] = []): RailLayout => {
@@ -71,6 +72,7 @@ const stories: StoryModule = {
     expired: player('Its link ran out', theirs, 'expired', { at }),
     gone: player('Deleted meanwhile', theirs, 'gone'),
     getting: player('Getting it for Compare', theirs, 'getting'),
+    alsoAReel: player('Also a reel: ⋯ has Open on Instagram', alsoAReel, 'playing', { at }),
     atGym: player('On a named board in a gym', theirs, 'playing', { at }),
     atLongGym: player('In a gym with a long name', longGym, 'playing', { at }),
     unnamed: player('On a board without a name', theirVideo({ board: null }), 'playing', { at }),

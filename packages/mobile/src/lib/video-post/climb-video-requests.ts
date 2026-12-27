@@ -53,6 +53,8 @@ export type ClimbVideoUpload = ServerAnswer<SchemaClimbVideoUpload>;
 export type ClimbVideo = ServerAnswer<SchemaClimbVideo> & {
   /** The log it is on. Null when the viewer may not know, and missing from an older server. */
   logUuid?: string | null;
+  /** Links to the same send. Only the lists of videos have them, and not those of an older server. */
+  linksElsewhere?: readonly string[];
 };
 export type ClimbVideoClimber = ClimbVideo['climber'];
 export type ClimbVideoBoardChoices = ServerAnswer<SchemaClimbVideoBoardChoices>;
