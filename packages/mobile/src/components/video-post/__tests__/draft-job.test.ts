@@ -71,12 +71,14 @@ vi.mock('../../../../modules/video-cut/src', () => ({
 import { addSticker, defaultEdit, newSticker, type VideoEdit } from '@boardsesh/video-edit';
 import { LogNotSaved } from '../../../lib/video-post/log-not-saved';
 import { PostNotQueued } from '../../../lib/video-post/post-engine-io';
-import type { JobProblem } from '../../../lib/video-post/post-jobs';
+import { createPostJobs, type JobProblem } from '../../../lib/video-post/post-jobs';
+import { parseMarkers } from '../../../lib/video-post/post-markers';
 import { draftJob } from '../draft-job';
 import type { VideoDraft } from '../open-post-video';
 import type { LogOfPost } from '../use-log-to-post';
 import { appGoes, resetNative } from './fake-native';
-import { video } from '../../../lib/video-post/__tests__/approved-send';
+import { choice, video } from '../../../lib/video-post/__tests__/approved-send';
+import { fakeStorage } from '../../../lib/video-post/__tests__/fake-storage';
 
 const MB = 1024 * 1024;
 const edit: VideoEdit = {
@@ -371,6 +373,39 @@ describe('a private video', () => {
       },
     };
   };
+
+  it('stays written down as one that can go on when the session runs out during the cut', async () => {
+    const kept = new Map<string, string>();
+    const id = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+    const jobs = createPostJobs({
+      makeId: () => id,
+      report: vi.fn(),
+      storage: fakeStorage(kept),
+      isQueued: () => false,
+      dropUncopied: () => {},
+      session: () => phone.generation,
+    });
+    jobs.setOwner('alex');
+    const { archive } = lend();
+    const { board, log } = choice('a');
+    const approved = { attempt: { ...video('a'), id }, board, log };
+    const draft = { target: log.target, video: { uri: 'mine.mov', seconds: 60, ...UPRIGHT }, bytes: 5 * MB, archive };
+    const given = { edit, boardUuid: null, logUuid: 'log-a', approved, settle: async () => ON_A_LOG, generation: 1, t };
+    jobs.add([draftJob({ draft: draft as unknown as VideoDraft, ...given })]);
+    await settled();
+    // The token goes first. Nobody has told the jobs that they have no owner yet.
+    phone.generation = 2;
+    phone.signedOut.forEach((listener) => listener());
+    expect(cut().signal.aborted).toBe(true);
+    await cut().fail('ERR_ABORTED');
+    expect(jobs.leftovers()).toMatchObject([{ id, isWaiting: true, isPreparing: true }]);
+    jobs.setOwner(null);
+    expect(parseMarkers(kept.get('alex') ?? null)).toMatchObject([{ id, problem: null, send: { attempt: { id } } }]);
+    expect(phone.posts).toEqual([]);
+    jobs.setOwner('alex');
+    jobs.wake();
+    expect(jobs.leftovers()).toMatchObject([{ id, isWaiting: true, isPreparing: true }]);
+  });
 
   it('goes up as a cut copy only, however small it is, and stays where it is', async () => {
     const { archive, onQueued, letGo } = lend();

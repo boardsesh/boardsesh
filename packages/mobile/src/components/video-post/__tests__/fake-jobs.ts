@@ -10,6 +10,8 @@ export function resetJobs() {
     report: () => {},
     storage: fakeStorage(),
     isQueued: () => false,
+    dropUncopied: () => {},
+    session: () => 1,
   });
 }
 resetJobs();

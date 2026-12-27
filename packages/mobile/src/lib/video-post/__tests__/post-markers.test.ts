@@ -11,7 +11,7 @@ vi.mock('react-native-mmkv', () => ({
 }));
 vi.mock('../kept-videos', () => ({ keptVideos: {} }));
 vi.mock('../video-parts', () => ({ videoParts: {} }));
-vi.mock('../saved-posts', () => ({ forgetAccounts: () => {} }));
+vi.mock('../saved-posts', async (original) => ({ ...(await original<object>()), forgetAccounts: () => {} }));
 
 import { defaultEdit } from '@boardsesh/video-edit';
 import { LibraryItem } from '../../attempts/link-version';
@@ -21,7 +21,10 @@ import { jobStorage, postStorage } from '../post-storage';
 import { createPostJobs, type JobProblem, type JobRun, type PostJob } from '../post-jobs';
 import { asItIsNow, parseMarkers, savedSend, type SavedSend } from '../post-markers';
 import { choice } from './approved-send';
+import { restart, signedIn, type FakeApp } from './fake-phone';
 import { fakeStorage } from './fake-storage';
+import type { PostsState } from '../post-engine-io';
+import { queueOfJobs } from '../queue-of-jobs';
 
 const ID = '3f2504e0-4f89-41d3-9a0c-0305e82c33';
 const uuid = (at: number) => `${ID}${String(at).padStart(2, '0')}`;
@@ -47,6 +50,8 @@ function start(owner: string | null = 'alex') {
     report: vi.fn(),
     storage: fakeStorage(kept),
     isQueued: (id) => queued.has(id),
+    dropUncopied: () => {},
+    session: () => 1,
   });
   jobs.setOwner(owner);
   jobs.wake();
@@ -93,6 +98,13 @@ describe('what is written down while a send is made ready', () => {
     finish(null);
     await settled();
     expect(kept.size).toBe(0);
+  });
+
+  it('has only what is known to be needed, whatever else an attempt or a log gets', () => {
+    const approved = send({ secret: 'where', canEvict: true, transferPending: true });
+    const log = Object.assign(approved.log, { secret: 'who' });
+    const text = JSON.stringify(savedSend({ ...approved, log }));
+    expect(text).not.toMatch(/secret|canEvict|transferPending|settle/);
   });
 
   it('goes when they remove it, and when they sign out', () => {
@@ -203,6 +215,74 @@ describe('after the app was closed', () => {
     await settled();
     expect(shown(jobs)).toEqual([['preparing', false]]);
     expect(after.run).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('closed while the queue copied it', () => {
+  /** The app from its start, with the real queue. */
+  const together = (app: FakeApp) => {
+    const jobs = createPostJobs({
+      makeId: () => uuid(11),
+      report: vi.fn(),
+      storage: fakeStorage(kept),
+      session: () => 1,
+      ...queueOfJobs(app.engine),
+    });
+    jobs.setOwner('alex');
+    jobs.wake();
+    return jobs;
+  };
+  const closedAt = async (copy: 'halfway' | 'done') => {
+    const app = signedIn({ phone: { online: false } });
+    const jobs = together(app);
+    app.copy = () => new Promise(() => {});
+    const { all } = job(savedSend(send()));
+    const run = async ({ id }: JobRun) => {
+      await app.engine.post({ ...app.pick(), id });
+      return null;
+    };
+    jobs.add([{ ...all, run }]);
+    await settled();
+    expect(app.engine.getState().posts).toMatchObject([{ id: uuid(11), stage: { kind: 'copying' } }]);
+    if (copy === 'done') {
+      app.disk.kept.set(`alex/${uuid(11)}.mp4`, app.disk.picked.get('picked-1') ?? 0);
+    }
+    return restart(app, { phone: { online: false } });
+  };
+
+  it('is made again from their archive, and the queue has nothing left of it by then', async () => {
+    const app = await closedAt('halfway');
+    expect(app.view(uuid(11))?.status).toMatchObject({ kind: 'failed', reason: 'file-gone' });
+    const jobs = together(app);
+    expect(app.engine.getState().posts).toEqual([]);
+    expect(jobs.leftovers()).toMatchObject([{ id: uuid(11), isWaiting: true, isPreparing: true }]);
+    expect(app.server.asked).toEqual([]);
+    const again = job(jobs.leftovers()[0].send);
+    jobs.resume(uuid(11), {
+      ...again.all,
+      run: async ({ id }) => {
+        await app.engine.post({ ...app.pick(), id });
+        return null;
+      },
+    });
+    await settled();
+    expect(app.engine.getState().posts.map(({ id }) => id)).toEqual([uuid(11)]);
+    expect([jobs.views(), kept.size]).toEqual([[], 0]);
+  });
+
+  it('is the queue’s alone when its copy was done', async () => {
+    const app = await closedAt('done');
+    const jobs = together(app);
+    expect([jobs.views(), kept.size]).toEqual([[], 0]);
+    expect(app.engine.getState().posts.map(({ id }) => id)).toEqual([uuid(11)]);
+  });
+
+  it('leaves one alone that the server has heard of', () => {
+    const discard = vi.fn();
+    const gone = { id: 'a', asked: true, earlierIds: [], stage: { kind: 'failed', reason: 'file-gone' } };
+    const queue = queueOfJobs({ getState: () => ({ posts: [gone] }) as unknown as PostsState, discard });
+    queue.dropUncopied('a');
+    expect([queue.isQueued('a'), discard.mock.calls]).toEqual([true, []]);
   });
 });
 

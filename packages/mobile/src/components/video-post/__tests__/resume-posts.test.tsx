@@ -9,7 +9,7 @@ const { app } = vi.hoisted(() => ({
     jobs: null as unknown,
     save: vi.fn(async (_log: object) => {}),
     logs: new Map<string, { audience: string; needsReview: boolean }>(),
-    asked: 0,
+    session: 1,
   },
 }));
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
@@ -47,6 +47,8 @@ function launch() {
     report: vi.fn(),
     storage: fakeStorage(kept),
     isQueued: () => false,
+    dropUncopied: () => {},
+    session: () => app.session,
   });
   next.setOwner('alice');
   next.wake();
@@ -107,7 +109,7 @@ beforeEach(() => {
   current = setup();
   hold = vi.fn(() => current.letGo);
   Object.assign(current.batch.archive, { films: { hold } });
-  Object.assign(app, { archive: current.batch.archive as Archive, logs: new Map() });
+  Object.assign(app, { archive: current.batch.archive as Archive, logs: new Map(), session: 1 });
   for (const at of [1, 2]) {
     app.logs.set(uuid(at), { audience: 'public', needsReview: false });
   }
@@ -180,6 +182,31 @@ it('posts nothing when the video is gone', async () => {
     0,
     ['This one didn’t post. It may be on the climb already.'],
   ]);
+});
+
+it('goes on once with all of them after the session ran out under the first', async () => {
+  postAndClose({}, {});
+  const { archive } = app;
+  phone.make.mockImplementationOnce(async () => {
+    app.session = 2;
+    app.archive = null;
+    current.current.mockReturnValue(false);
+    return null;
+  });
+  const page = render(<ResumePosts owner="alice" />);
+  await vi.waitFor(() => expect(phone.make).toHaveBeenCalled());
+  await settled();
+  expect(jobs().leftovers()).toMatchObject([
+    { isWaiting: true, isPreparing: true },
+    { isWaiting: true, isPreparing: true },
+  ]);
+  expect(phone.queue).not.toHaveBeenCalled();
+  // They are back, and so is their archive.
+  current.current.mockReturnValue(true);
+  app.archive = archive;
+  page.rerender(<ResumePosts owner="alice" />);
+  await vi.waitFor(() => expect(jobs().views()).toEqual([]));
+  expect(phone.queue.mock.calls.map(([{ id }]) => id)).toEqual([uuid(6), uuid(7)]);
 });
 
 it('gives up on an archive that doesn’t open, and goes on when it does', async () => {

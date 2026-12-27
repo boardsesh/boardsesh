@@ -34,16 +34,69 @@ export type PostMarker = Pick<PostView, 'id' | 'climb' | 'logUuid' | 'edit' | 'c
   send: SavedSend | null;
 };
 
-export function savedSend({ attempt, board, log }: Omit<SendToPost, 'edit'>, before?: PostSource): SavedSend {
-  const { libraryItem, ...kept } = attempt;
-  const { settle: _settle, target, ...said } = log;
-  const { climb, layoutId, isBenchmark, isHidden } = target;
-  const source = libraryItem?.postFingerprint(attempt.id, attempt.version) ?? before;
+/** Field by field, so that nothing new on an attempt or a log is written down without a thought. */
+function savedAttempt(attempt: Attempt): SavedSend['attempt'] {
+  const { id, boardName, climbUuid, climbName, layoutId, angle, isMirror, sessionId, tickUuid } = attempt;
+  const { recordedAt, attemptNumber, outcome, durationMs, width, height, bytes, startMs, endMs, coverMs } = attempt;
+  const { crop, isResetByEdit, local, link, isKept, isCopyOld, version, cloud, postId } = attempt;
   return {
-    attempt: kept,
+    id,
+    boardName,
+    climbUuid,
+    climbName,
+    layoutId,
+    angle,
+    isMirror,
+    sessionId,
+    tickUuid,
+    recordedAt,
+    attemptNumber,
+    outcome,
+    durationMs,
+    width,
+    height,
+    bytes,
+    startMs,
+    endMs,
+    coverMs,
+    local,
+    cloud,
+    postId,
+    ...(crop && { crop }),
+    ...(isResetByEdit && { isResetByEdit }),
+    ...(link && { link }),
+    ...(isKept && { isKept }),
+    ...(isCopyOld && { isCopyOld }),
+    ...(version !== undefined && { version }),
+  };
+}
+
+export function savedSend({ attempt, board, log }: Omit<SendToPost, 'edit'>, before?: PostSource): SavedSend {
+  const { uuid, newUuid, form, audience, privacyRevision, isSavedHere, target } = log;
+  const { status, tries } = form;
+  const { climb, layoutId, isBenchmark, isHidden } = target;
+  const source = attempt.libraryItem?.postFingerprint(attempt.id, attempt.version) ?? before;
+  return {
+    attempt: savedAttempt(attempt),
     ...(source && { source }),
     boardUuid: board?.uuid ?? null,
-    log: { ...said, target: { climb, layoutId, isBenchmark, isHidden } },
+    log: {
+      uuid,
+      newUuid,
+      audience,
+      privacyRevision,
+      isSavedHere,
+      form: {
+        status,
+        tries,
+      },
+      target: {
+        climb,
+        layoutId,
+        isBenchmark,
+        isHidden,
+      },
+    },
   };
 }
 

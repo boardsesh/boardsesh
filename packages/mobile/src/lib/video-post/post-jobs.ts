@@ -34,6 +34,10 @@ type JobsIO = {
   storage: Pick<PostEngineIO['storage'], 'read' | 'write' | 'remove'>;
   /** The upload queue has it, under this id or the one it got after that. */
   isQueued: (id: string) => boolean;
+  /** Has the upload queue forget this one when the app was closed before its own copy was done. */
+  dropUncopied: (id: string) => void;
+  /** Another number once the session of now is over. */
+  session: () => number;
 };
 
 type Entry = {
@@ -41,6 +45,8 @@ type Entry = {
   job: PostJob | null;
   view: PostView;
   stop: AbortController | null;
+  /** The one its job was made in, which can post in no other. */
+  session: number | null;
   send: SavedSend | null;
   isLeftover: boolean;
 };
@@ -75,7 +81,7 @@ function entryOf({ problem, send, ...marker }: PostMarker): Entry {
   const wrong = send ? problem : CANT_GO_ON;
   const status = wrong ? failed(wrong) : PREPARING;
   const view = { id, climb, logUuid, edit, clipMs, bytes, uri: '', isCut: false, percent: 0, status };
-  return { job: null, view, stop: null, send, isLeftover: true };
+  return { job: null, view, stop: null, session: null, send, isLeftover: true };
 }
 
 export type PostJobs = {
@@ -106,7 +112,7 @@ export type PostJobs = {
 
 const NO_LEFTOVERS: readonly Leftover[] = [];
 
-export function createPostJobs({ makeId, report, storage, isQueued }: JobsIO): PostJobs {
+export function createPostJobs({ makeId, report, storage, isQueued, dropUncopied, session }: JobsIO): PostJobs {
   const listeners = new Set<() => void>();
   let entries: readonly Entry[] = [];
   let views: readonly PostView[] = [];
@@ -154,7 +160,7 @@ export function createPostJobs({ makeId, report, storage, isQueued }: JobsIO): P
     }
   };
 
-  const start = async (job: PostJob, view: PostView) => {
+  const start = async (job: PostJob, { view, session: madeIn }: Entry) => {
     const { id } = view;
     // The same id can be back in here by the time this one has stopped, as another job.
     const isIt = (entry: Entry) => entry.job === job;
@@ -170,7 +176,14 @@ export function createPostJobs({ makeId, report, storage, isQueued }: JobsIO): P
       problem = NOT_NOW;
     }
     running = null;
-    if (problem && !stop.signal.aborted) {
+    // The session ran out under it. That says nothing about the video, so it waits for the next one to go on with it.
+    const isCutShort = !stop.signal.aborted && session() !== madeIn && !isQueued(id);
+    const send = isCutShort ? job.saved() : null;
+    if (send) {
+      const waiting = { ...view, status: PREPARING };
+      patch(isIt, { job: null, view: waiting, stop: null, session: null, send, isLeftover: true });
+      job.dispose();
+    } else if (problem && !stop.signal.aborted) {
       patch(isIt, { view: { ...view, status: failed(problem) }, stop: null });
     } else {
       if (entries.some(isIt)) {
@@ -184,7 +197,7 @@ export function createPostJobs({ makeId, report, storage, isQueued }: JobsIO): P
   function pump(): void {
     const next = running === null && entries.find(({ job, view }) => job && view.status.kind === 'preparing');
     if (next && next.job) {
-      void start(next.job, next.view);
+      void start(next.job, next);
     }
   }
 
@@ -194,7 +207,7 @@ export function createPostJobs({ makeId, report, storage, isQueued }: JobsIO): P
         const { climb, logUuid, edit, clipMs, bytes, uri, problem } = job;
         const status = problem ? failed(problem) : PREPARING;
         const view = { id: makeId(), climb, logUuid, edit, clipMs, bytes, uri, isCut: false, percent: 0, status };
-        return { job, view, stop: null, send: job.saved(), isLeftover: false };
+        return { job, view, stop: null, session: session(), send: job.saved(), isLeftover: false };
       });
       set([...entries, ...added]);
       pump();
@@ -228,6 +241,8 @@ export function createPostJobs({ makeId, report, storage, isQueued }: JobsIO): P
       isAwake = true;
       const left = parseMarkers(storage.read(owner));
       if (left.length > 0) {
+        // Closed while the queue copied one, there is nothing left of it there, and here it can be made again.
+        left.filter(({ send }) => send).forEach(({ id }) => dropUncopied(id));
         // The app can be closed after the queue took one and before it was crossed off here.
         set([...entries, ...left.filter(({ id }) => !isQueued(id)).map(entryOf)]);
       }
@@ -236,7 +251,7 @@ export function createPostJobs({ makeId, report, storage, isQueued }: JobsIO): P
     resume(id, job) {
       const entry = entries.find(({ view }) => view.id === id);
       if (entry?.isLeftover && entry.job === null) {
-        patch((each) => each === entry, { job, view: { ...entry.view, uri: job.uri } });
+        patch((each) => each === entry, { job, session: session(), view: { ...entry.view, uri: job.uri } });
         pump();
       }
     },

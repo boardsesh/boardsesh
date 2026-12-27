@@ -35,6 +35,8 @@ function post(archive: Archive, sends: readonly SendToPost[]) {
     report: vi.fn(),
     storage: fakeStorage(),
     isQueued: () => false,
+    dropUncopied: () => {},
+    session: () => 1,
   });
   jobs.add(sendJobs({ archive, sends, generation: 1, mayFetch, askLogs, t }));
   const left = () =>

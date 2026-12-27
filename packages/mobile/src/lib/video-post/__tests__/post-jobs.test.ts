@@ -38,6 +38,8 @@ function start() {
     report,
     storage: fakeStorage(),
     isQueued: () => false,
+    dropUncopied: () => {},
+    session: () => 1,
   });
   jobs.setOwner('alex');
   const shown = () => jobs.views().map(({ climb: { uuid }, status }) => [uuid, status.kind]);

@@ -3,6 +3,7 @@
 
 import { randomUUID } from 'expo-crypto';
 import { Platform } from 'react-native';
+import { captureAuthCredentialGeneration } from '../auth-store';
 import { reportHandledError } from '../error-reporting';
 import { isSignedInAs } from '../is-signed-in-as';
 import { climbVideoServer, explainTrouble } from './climb-video-server';
@@ -14,6 +15,7 @@ import { jobStorage, postStorage } from './post-storage';
 import { createPostViews } from './post-views';
 import { preparesWith } from './posts-at-work';
 import { withJobs } from './posts-with-jobs';
+import { queueOfJobs } from './queue-of-jobs';
 import { videoParts } from './video-parts';
 
 const report = (error: unknown) => reportHandledError(error, { tags: { source: 'video-post' } });
@@ -38,7 +40,8 @@ const jobs = createPostJobs({
   makeId: randomUUID,
   report,
   storage: jobStorage,
-  isQueued: (id) => queue.getState().posts.some((post) => post.id === id || post.earlierIds.includes(id)),
+  ...queueOfJobs(queue),
+  session: captureAuthCredentialGeneration,
 });
 
 export const { posts: videoPosts, views: postViews } = withJobs(
