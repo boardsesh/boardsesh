@@ -46,8 +46,8 @@ export type VideoDraft = {
 /** Only the climb. The Post screen opens the phone's picker for the video itself. */
 export type EmptyDraft = { target: VideoPostTarget; video: null };
 
-/** One private video that goes to Instagram and nowhere else. */
-export type ClipDraft = { instagram: { archive: Archive; attempt: Attempt } };
+/** A single private video or a selection of sends, only for Instagram. */
+export type ClipDraft = { instagram: { archive: Archive } & ({ attempt: Attempt } | { ids: readonly string[] }) };
 
 /** The last save has known IDs. A session needs a fresh lookup when Post opens. */
 export type SeveralDraft = {
@@ -95,6 +95,13 @@ export const openSessionPosts = (archive: Archive, session: ReviewSession): void
 /** Opens the copy for Instagram of a private video, a send or an attempt. */
 export const openClipForInstagram = (archive: Archive, attempt: Attempt): void =>
   openDraft({ instagram: { archive, attempt } });
+
+/** Keep the order they tapped, including different videos of the same climb. */
+export function openSendsForInstagram(archive: Archive, sends: readonly Attempt[]): void {
+  if (archive.current() && sends.length > 0 && sends.every(({ outcome }) => outcome === 'send')) {
+    openDraft({ instagram: { archive, ids: sends.map(({ id }) => id) } });
+  }
+}
 
 /**
  * Opens the phone's picker for a video of this climb, on top of a Post screen that nobody sees yet. The phone

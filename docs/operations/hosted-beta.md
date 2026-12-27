@@ -877,9 +877,15 @@ a smaller copy first (#9134), after the screen has closed. `lib/video-post/small
 
 ## The copy for Instagram
 
-**Share to Instagram** opens `InstagramScreen` (#9080): from the page of a posted video, and from a private video, a
-send or an attempt, which then goes to Instagram and nowhere else. One tap is one clip. It opens ready to share:
-Cancel, Share, the video as it will be, and one row with **Add** and **Trim and crop**. There are no tabs.
+**Share to Instagram** opens `InstagramScreen` (#9080) from a posted video or a private send or attempt.
+Each clip opens with **Cancel**, **Share**, a preview, **Add** and **Trim and crop**.
+
+In **Your videos**, selecting multiple accessible sends also offers **Share to Instagram**. The draft keeps
+the IDs in memory in selection order. `InstagramClip` checks the current account and looks up each send as
+it opens, so returning from Instagram picks up changes to the next video. **Skip** uses the same discard
+prompt as **Cancel**. Each **Share** needs a ready preview and a fresh tap. After Instagram opens, **Next
+video** releases the previous preview and its Photos file. Nothing advances automatically. Only Instagram
+can confirm publication.
 
 | Piece | Where |
 | --- | --- |

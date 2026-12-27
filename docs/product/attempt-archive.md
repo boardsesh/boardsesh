@@ -266,7 +266,9 @@ Where each of them is, is on [the sheet of what they are posting](../operations/
 
 ### Straight to Instagram
 
-**Share to Instagram**, in Your videos and in the player's ⋯, takes one private video, a send or an attempt, to [the Instagram screen](../operations/hosted-beta.md#the-copy-for-instagram). It works for climbers who can't post to Boardsesh too. Instagram gets a copy, and Boardsesh gets nothing: no post, no analytics and no error report. The trim and the crop from there stay on the private video for the next time, as `startMs`, `endMs` and the optional `crop`.
+**Share to Instagram** opens [the Instagram screen](../operations/hosted-beta.md#the-copy-for-instagram) for a single send or attempt from **Your videos** or the player's **⋯**. It works even if you can't post on Boardsesh. Instagram gets a copy. The trim and crop you shared stay on the private video for next time as `startMs`, `endMs` and the optional `crop`.
+
+In **Your videos**, select several sends and choose **⋯ → Share to Instagram**. Each opens in the order you tapped it, including separate videos of the same climb. **Skip** moves past a video. **Share** opens just that Reel in Instagram. Back in Boardsesh, copy the caption or tap **Next video**. Closing ends the selection's review. Nothing posts to Boardsesh. The existing sharing event records the Reels destination without identifying the video or climb.
 
 The phone compares the duration of an archive export with the trim you approved. A difference of more than 100 milliseconds skips that video and leaves the original alone. The other selected sends can still post. A newly exported Reel includes any board intro in this check. When sharing later from the player, the video you’re watching supplies the edit. The player cannot recover a longer trim from an old, shortened upload.
 

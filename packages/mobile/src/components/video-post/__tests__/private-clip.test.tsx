@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // What can be done with a private video, on its own: straight to Instagram, or on to the Post screen with others.
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Attempt } from '../../../lib/attempts/types';
 import type { Archive } from '../../../lib/attempts/use-archive';
@@ -17,6 +17,7 @@ const { phone } = vi.hoisted(() => ({
     page: null as InstagramScreenProps | null,
     pushed: [] as { pathname: string; params: { id: string } }[],
     linked: async (): Promise<unknown> => null,
+    release: vi.fn(),
   },
 }));
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
@@ -33,7 +34,7 @@ vi.mock('../../../lib/attempts/published-attempt', () => ({ markPublished: async
 vi.mock('../../../lib/auth-store', () => ({ captureAuthCredentialGeneration: () => 7 }));
 vi.mock('../../../lib/video-post/open-linked-send', () => ({
   wasCancelled: () => false,
-  openLinkedSend: () => ({ opened: phone.linked(), release: () => {} }),
+  openLinkedSend: () => ({ opened: phone.linked(), release: phone.release }),
 }));
 vi.mock('../../../lib/video-post/send-batch', () => ({
   eligibleSend: ({ outcome, local, postId }: Attempt) => outcome === 'send' && local && !postId,
@@ -53,15 +54,25 @@ vi.mock('../../video-editor/InstagramScreen', () => ({
   },
 }));
 vi.mock('../OpeningClip', () => ({
-  OpeningClip: ({ opening: { problem, tryAgain } }: { opening: { problem: string | null; tryAgain: () => void } }) =>
-    problem ? <button onClick={tryAgain}>{problem}</button> : <p>opening</p>,
+  OpeningClip: ({
+    bar,
+    opening: { problem, tryAgain },
+  }: {
+    bar: { trailing?: { onPress: () => void; label: string } };
+    opening: { problem: string | null; tryAgain: () => void };
+  }) => (
+    <>
+      {problem ? <button onClick={tryAgain}>{problem}</button> : <p>opening</p>}
+      {bar.trailing && <button onClick={bar.trailing.onPress}>{bar.trailing.label}</button>}
+    </>
+  ),
 }));
 vi.mock('../../Button', () => ({
   Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
 }));
 
 import InstagramClip from '../InstagramClip';
-import { openSessionPosts, videoDraft } from '../open-post-video';
+import { openSendsForInstagram, openSessionPosts, videoDraft } from '../open-post-video';
 import { PostSaved } from '../PostSaved';
 import { shareClip } from '../use-share-clip';
 
@@ -93,15 +104,17 @@ const update = vi.fn(async (_id: string, _patch: object) => {});
 const download = vi.fn(async (_id: string) => 'private.mp4');
 const letGo = vi.fn();
 const isSame = vi.fn(async () => true);
+const known = vi.fn(async (id: string): Promise<Attempt | undefined> => ({ ...clip, id }));
+const uri = vi.fn((_id: string): string | null => 'private.mp4');
 const makeArchive = (owner = 'alex') =>
   ({
     owner,
     current: () => phone.archive?.owner === owner,
-    uri: () => 'private.mp4',
+    uri,
     update,
     download,
     films: { hold: () => letGo },
-    links: { isSame },
+    links: { isSame, known },
   }) as unknown as Archive;
 const settled = () => act(async () => {});
 const open = async (attempt: Attempt = clip) => {
@@ -116,6 +129,8 @@ const source = () => (phone.page as InstagramScreenProps).source;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  known.mockReset();
+  uri.mockReset();
   isSame.mockResolvedValue(true);
   Object.assign(phone, { canDraw: true, canCut: true, canWatch: true, canPost: true, page: null, pushed: [] });
   phone.archive = makeArchive();
@@ -231,6 +246,105 @@ describe('Share to Instagram on a private video', () => {
     });
     await share(clip);
     expect(phone.pushed).toEqual([]);
+  });
+});
+
+describe('selected sends for Instagram', () => {
+  const other = { ...clip, id: '2', postId: 'posted' };
+  const last = { ...clip, id: '3', climbUuid: 'another' };
+  const start = async (...sends: Attempt[]) => {
+    openSendsForInstagram(phone.archive as Archive, sends);
+    const { params } = phone.pushed[0];
+    expect(Object.keys(params)).toEqual(['id']);
+    const draft = videoDraft(params.id);
+    if (!draft || !('instagram' in draft)) {
+      throw new Error('Missing Instagram draft');
+    }
+    const onClose = vi.fn();
+    const page = () => <InstagramClip id={params.id} clip={draft.instagram} onClose={onClose} />;
+    const view = render(page());
+    await settled();
+    return { ...view, id: params.id, onClose, again: () => view.rerender(page()) };
+  };
+
+  it('opens each video in tap order, rereads the trim, and ignores double taps', async () => {
+    const { unmount, id } = await start(other, clip, last);
+    expect(known.mock.calls).toEqual([['2']]);
+    expect(phone.page?.sequence?.position).toBe('Video 1 of 3');
+    expect(source().isPosted).toBe(false);
+    const next = phone.page?.sequence?.onNext;
+    known.mockResolvedValueOnce({ ...clip, startMs: 8000 });
+    await act(async () => {
+      next?.();
+      next?.();
+    });
+    expect(known.mock.calls).toEqual([['2'], ['1']]);
+    expect(source().edit).toMatchObject({ muted: true, trim: { startMs: 8000, endMs: 24000 } });
+    expect(phone.page?.sequence?.position).toBe('Video 2 of 3');
+    expect(phone.page?.sequence?.isAdvancing).toBe(true);
+    expect(phone.page?.sequence?.onNext).toBeUndefined();
+    await waitFor(() => expect(phone.page?.sequence?.isAdvancing).toBe(false));
+    await act(async () => phone.page?.sequence?.onNext?.());
+    expect(phone.page?.sequence?.position).toBe('Video 3 of 3');
+    expect(phone.page?.sequence?.onNext).toBeUndefined();
+    expect(letGo).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(download).not.toHaveBeenCalled();
+    expect(phone.pushed).toHaveLength(1);
+    unmount();
+    expect(videoDraft(id)).toBeNull();
+    expect(letGo).toHaveBeenCalledOnce();
+  });
+
+  it('only downloads the current video and retries a failed download', async () => {
+    uri.mockReturnValueOnce(null).mockReturnValueOnce(null);
+    download.mockRejectedValueOnce(new Error('offline'));
+    await start(clip, other);
+    expect(download.mock.calls).toEqual([['1']]);
+    expect(phone.page).toBeNull();
+    await act(async () => fireEvent.click(screen.getByText(/Try selecting/)));
+    expect(download.mock.calls).toEqual([['1'], ['1']]);
+    expect(source().uri).toBe('private.mp4');
+  });
+
+  it('ignores a late download when they skip it', async () => {
+    const loading = Promise.withResolvers<string>();
+    uri.mockReturnValueOnce(null);
+    download.mockReturnValueOnce(loading.promise);
+    await start(clip, other);
+    await act(async () => fireEvent.click(screen.getByText('Skip')));
+    await act(async () => loading.resolve('old.mp4'));
+    expect(known.mock.calls).toEqual([['1'], ['2']]);
+    expect(phone.page?.sequence?.position).toBe('Video 2 of 2');
+    expect(source().uri).toBe('private.mp4');
+  });
+
+  it('releases a Photos file before moving on and refuses a send changed to an attempt', async () => {
+    const linked = { ...clip, local: false, link: 'here' as const };
+    known.mockResolvedValueOnce(linked).mockResolvedValueOnce({ ...other, outcome: 'try' });
+    phone.linked = async () => ({ attempt: linked, uri: 'photos.mov', bytes: 1, isSame, release: phone.release });
+    await start(clip, other, last);
+    expect(source().uri).toBe('photos.mov');
+    await act(async () => phone.page?.sequence?.onNext?.());
+    expect(phone.release).toHaveBeenCalledOnce();
+    expect(screen.queryByText('Instagram')).toBeNull();
+    expect(screen.getByText(/Try selecting/)).toBeTruthy();
+    await screen.findByText('Skip');
+    await act(async () => fireEvent.click(screen.getByText('Skip')));
+    expect(phone.page?.sequence?.position).toBe('Video 3 of 3');
+    expect(download).not.toHaveBeenCalled();
+  });
+
+  it('cannot open or advance a selection after switching accounts', async () => {
+    const { onClose, again } = await start(clip, other);
+    const archive = phone.archive as Archive;
+    phone.archive = makeArchive('robin');
+    await act(async () => phone.page?.sequence?.onNext?.());
+    again();
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(known.mock.calls).toEqual([['1']]);
+    openSendsForInstagram(archive, [clip, other]);
+    expect(phone.pushed).toHaveLength(1);
   });
 });
 

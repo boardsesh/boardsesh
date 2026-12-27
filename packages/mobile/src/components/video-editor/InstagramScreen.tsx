@@ -12,7 +12,7 @@ import { TrimAndCrop } from '../video-post/TrimAndCrop';
 import { useReelShare } from '../video-post/use-reel-share';
 import { InstagramAfter } from './InstagramAfter';
 import { InstagramEditorView } from './InstagramEditorView';
-import type { InstagramSource } from './instagram-source';
+import type { InstagramSequence, InstagramSource } from './instagram-source';
 import { useStickerClimb } from './sticker-climb';
 import { useDrawnClip } from './use-drawn-clip';
 import { useInstagramEdit, useLateOpening } from './use-instagram-edit';
@@ -25,11 +25,12 @@ export type InstagramScreenProps = {
   source: InstagramSource;
   /** The account that shares. Whatever is made here never outlives its sign-out. */
   generation: number;
+  sequence?: InstagramSequence;
   onClose: () => void;
 };
 
 /** A video of the climber on its way to Instagram, whether it is on Boardsesh or not. */
-export default function InstagramScreen({ source, generation, onClose }: InstagramScreenProps) {
+export default function InstagramScreen({ source, generation, sequence, onClose }: InstagramScreenProps) {
   const { t } = useTranslation('video');
   const { uri, clipMs, bytes, isLent, isSame, isPosted, isSend } = source;
   const target = useInstagramTarget(source.target);
@@ -80,36 +81,59 @@ export default function InstagramScreen({ source, generation, onClose }: Instagr
   const { share, isSharing, making } = reel;
   byItself.current = useLateOpening(copy, isAfter || isSharing);
 
+  // One discard prompt for Cancel and Skip. Keep the action they tapped until they answer.
+  const departure = useRef<(() => void) | null>(null);
   const { requestClose } = useUnsavedSheetGuard({
     visible: true,
     dirty: editor.canUndo,
-    onClose,
+    busy: isSharing,
+    onClose: () => departure.current?.(),
     question: { title: t('editor.discard'), confirm: t('editor.discardConfirm') },
   });
+  const leave = useCallback(
+    async (go: () => void) => {
+      if (isSharing || departure.current) {
+        return;
+      }
+      departure.current = go;
+      try {
+        await requestClose();
+      } finally {
+        departure.current = null;
+      }
+    },
+    [isSharing, requestClose],
+  );
+  const next = sequence?.onNext;
   const stop = making?.stop;
   const cancel = useCallback(() => {
     if (stop) {
       stop();
-    } else if (!isSharing) {
-      void requestClose();
+    } else {
+      void leave(onClose);
     }
-  }, [stop, isSharing, requestClose]);
+  }, [stop, leave, onClose]);
   const stills = useCallback(
     (width: number) => (
       <PlayerStills player={player} isReady={isReady} seconds={clipMs / 1000} aspect={aspect} width={width} />
     ),
     [player, isReady, clipMs, aspect],
   );
+  const waitingForPreview = !!sequence && (sequence.isAdvancing || !isReady || hasFailed);
   const shareIt = useCallback(() => {
+    if (departure.current || waitingForPreview) {
+      return;
+    }
     pause();
     share();
-  }, [pause, share]);
+  }, [pause, share, waitingForPreview]);
 
   if (isAfter) {
     return (
       <>
         <InstagramAfter
           target={target}
+          sequence={sequence}
           isPosted={isPosted}
           reel={reel}
           problem={words.problem ?? words.wrong}
@@ -143,6 +167,8 @@ export default function InstagramScreen({ source, generation, onClose }: Instagr
       ) : (
         <InstagramEditorView
           target={target}
+          position={sequence?.position}
+          onSkip={next && !isSharing ? () => void leave(next) : undefined}
           aspect={aspect}
           editor={editor}
           playback={playback}
@@ -152,6 +178,7 @@ export default function InstagramScreen({ source, generation, onClose }: Instagr
           notice={notice}
           sharing={{
             isSharing,
+            waitingForPreview,
             percent: making?.percent ?? null,
             problem: words.problem,
             // Once is enough: the rules say it too.

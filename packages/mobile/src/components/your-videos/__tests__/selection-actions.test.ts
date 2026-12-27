@@ -69,6 +69,17 @@ describe('what can be done with what is selected', () => {
     expect(actions).toContain('changeLog');
   });
 
+  it('offers Instagram for single attempts or a selection of reachable sends, even on the same climb', () => {
+    const choices = [send('a'), send('b', { postId: 'posted' }), send('c', { ...linked, climbUuid: 'other' })];
+    expect(selectionActions([attempt('a')], all)).toContain('shareInstagram');
+    expect(selectionActions(choices, all)).toContain('shareInstagram');
+    expect(selectionActions(choices, { ...all, canDraw: false })).not.toContain('shareInstagram');
+    expect(selectionActions([...choices, attempt('d')], all)).not.toContain('shareInstagram');
+    expect(selectionActions([...choices, send('d', { link: 'gone', local: false })], all)).not.toContain(
+      'shareInstagram',
+    );
+  });
+
   it('needs what this climber and this build can do', () => {
     const none = { ...all, canCompare: false, canWatch: false, canDraw: false };
     expect(selectionActions([send('a')], none)).not.toEqual(expect.arrayContaining(['compareBeta']));

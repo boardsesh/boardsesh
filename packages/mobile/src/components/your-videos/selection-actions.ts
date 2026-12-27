@@ -51,7 +51,7 @@ export function selectionActions(clips: readonly Attempt[], facts: SelectionFact
   const offered: Record<SelectionAction, boolean> = {
     compareTries: canCompare && canOpen && clips.length === 2 && isOneClimb,
     compareBeta: canCompare && canWatch && canOpen && one !== null,
-    shareInstagram: canDraw && canOpen && one !== null,
+    shareInstagram: canDraw && canOpen && (one !== null || (isOneOutcome && isSend)),
     changeLog: isOneClimb,
     // Its public copy is on this climb.
     changeClimb: !clips.some(isPosted),

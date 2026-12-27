@@ -8,6 +8,7 @@ import { usePersonalCopies } from '../attempts/use-personal-copies';
 import { useRemoval } from '../attempts/use-removal';
 import type { CompareMenuAction } from '../video-compare/CompareTopBar';
 import { useMarkSelected } from '../video-player/use-mark-attempt';
+import { openSendsForInstagram } from '../video-post/open-post-video';
 import { shareClip } from '../video-post/use-share-clip';
 import {
   hasCopy,
@@ -48,7 +49,11 @@ export function useSelectionWork(options: Work): Record<SelectionAction, () => v
   const share = () =>
     void run(async () => {
       const { signal } = begin();
-      await shareClip(archive, first, () => !signal.aborted);
+      if (second) {
+        openSendsForInstagram(archive, selected);
+      } else {
+        await shareClip(archive, first, () => !signal.aborted);
+      }
     }, t('archivePublish.failed'));
 
   return {

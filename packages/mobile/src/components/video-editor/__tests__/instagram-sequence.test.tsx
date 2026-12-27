@@ -1,0 +1,152 @@
+// @vitest-environment jsdom
+
+import { app, closed, kept, open, openedThere, share, target } from './instagram-screen-harness';
+import { add, button, hasButton, inBar, onVideo, phone, says, tap } from './editor-harness';
+import { act } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+const privateSend = { isPosted: false, isLent: true };
+async function openFirst() {
+  const onNext = vi.fn();
+  await open(privateSend, { position: '1 of 3', onNext });
+  return onNext;
+}
+
+describe('sharing selected videos one at a time', () => {
+  it('requires a ready preview and a fresh tap after advancing', async () => {
+    const sequence = { position: '2 of 3', isAdvancing: true };
+    const { again } = await open(privateSend, sequence);
+    expect(button('Share').disabled).toBe(true);
+    await tap('Share');
+    sequence.isAdvancing = false;
+    app.isReady = false;
+    await again();
+    expect(button('Share').disabled).toBe(true);
+    await tap('Share');
+    app.isReady = true;
+    app.hasFailed = true;
+    await again();
+    expect(button('Share').disabled).toBe(true);
+    await tap('Share');
+    expect(app.opened).toHaveLength(0);
+    app.hasFailed = false;
+    await again();
+    await tap('Share');
+    expect(app.opened).toHaveLength(1);
+  });
+
+  it('shows the position and skips a clean video without sharing or leaving', async () => {
+    const next = await openFirst();
+    expect(says(/1 of 3/)).toBe(true);
+    expect(hasButton('Next video')).toBe(false);
+    await tap('Skip');
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(closed).not.toHaveBeenCalled();
+    expect(phone.questions).toEqual([]);
+    expect(app.drawn).toEqual([]);
+    expect(app.opened).toEqual([]);
+    expect(openedThere).not.toHaveBeenCalled();
+  });
+
+  it('keeps the edits when they decline to discard them and skips only after confirmation', async () => {
+    const next = await openFirst();
+    await add('Flash');
+    await tap('Skip');
+    expect(phone.questions).toEqual(['Discard your edits?']);
+    expect(next).not.toHaveBeenCalled();
+    expect(onVideo().getByText('Flash')).toBeTruthy();
+    phone.discards = true;
+    await tap('Skip');
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(closed).not.toHaveBeenCalled();
+    expect(kept).not.toHaveBeenCalled();
+    expect(app.opened).toEqual([]);
+  });
+
+  it('closes the series from Cancel after a declined Skip', async () => {
+    const next = await openFirst();
+    await add('Flash');
+    await tap('Skip');
+    phone.discards = true;
+    await inBar('leading');
+    expect(phone.questions).toEqual(['Discard your edits?', 'Discard your edits?']);
+    expect(next).not.toHaveBeenCalled();
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks Skip and a second Share until Instagram opens, then waits for Next video', async () => {
+    const handoff = Promise.withResolvers<'opened'>();
+    app.handoff = () => handoff.promise;
+    const next = await openFirst();
+    await share();
+    expect(app.opened).toHaveLength(1);
+    expect(hasButton('Skip')).toBe(false);
+    expect(button('Share').disabled).toBe(true);
+    await tap('Share');
+    expect(app.opened).toHaveLength(1);
+    expect(openedThere).not.toHaveBeenCalled();
+    expect(hasButton('Next video')).toBe(false);
+    expect(next).not.toHaveBeenCalled();
+
+    await act(async () => handoff.resolve('opened'));
+    expect(openedThere).toHaveBeenCalledTimes(1);
+    expect(says(/1 of 3/)).toBe(true);
+    expect(hasButton('Skip')).toBe(false);
+    await tap('Copy caption');
+    expect(app.copied).toBe(target.caption);
+    expect(app.tracked).toEqual(['Video Shared Out']);
+    expect(next).not.toHaveBeenCalled();
+    await tap('Next video');
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(closed).not.toHaveBeenCalled();
+    expect(app.opened).toHaveLength(1);
+  });
+
+  it('stays on the current caption while opening Instagram again', async () => {
+    const next = await openFirst();
+    await share();
+    const handoff = Promise.withResolvers<'opened'>();
+    app.handoff = () => handoff.promise;
+    await tap('Open Instagram again');
+    expect(app.opened).toHaveLength(2);
+    expect(button('Next video').disabled).toBe(true);
+    await tap('Next video');
+    expect(next).not.toHaveBeenCalled();
+    await act(async () => handoff.resolve('opened'));
+    expect(next).not.toHaveBeenCalled();
+    await tap('Next video');
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(app.opened).toHaveLength(2);
+  });
+
+  it('lets them skip after an unsuccessful handoff without marking the video shared', async () => {
+    app.handoff = async () => 'unavailable';
+    const next = await openFirst();
+    await share();
+    expect(app.opened).toHaveLength(1);
+    expect(openedThere).not.toHaveBeenCalled();
+    expect(hasButton('Next video')).toBe(false);
+    await tap('Skip');
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows closing from the caption instead of continuing', async () => {
+    const next = await openFirst();
+    await share();
+    await inBar('leading');
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('shows the final position with no further Skip or Next video', async () => {
+    await open(privateSend, { position: '3 of 3' });
+    expect(says(/3 of 3/)).toBe(true);
+    expect(hasButton('Skip')).toBe(false);
+    await share();
+    expect(says(/3 of 3/)).toBe(true);
+    expect(hasButton('Copy caption')).toBe(true);
+    expect(hasButton('Next video')).toBe(false);
+    await inBar('leading');
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+});

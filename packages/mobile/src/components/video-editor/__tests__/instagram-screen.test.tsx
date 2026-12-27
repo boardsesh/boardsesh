@@ -1,158 +1,13 @@
 // @vitest-environment jsdom
 //
 // A video of the climber on its way to Instagram: how it opens, trim and crop, sharing, and what is kept of that.
-import { add, button, choose, hasButton, inBar, ON_A_BOARD, onVideo, phone, says, tap } from './editor-harness';
-import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DrawClipRequest } from '../../../lib/video-edit/draw-clip';
-import type { CropViewProps } from '../../video-post/CropView';
-
-const makes = async ({ edit: { trim } }: DrawClipRequest) => ({
-  uri: 'cache/drawn.mp4',
-  seconds: (trim.endMs - trim.startMs) / 1000,
-});
-const fresh = () => ({
-  settings: {} as Record<string, unknown>,
-  logbook: [] as unknown[],
-  /** What the climb turns out to be, for a video that only has its name. */
-  known: null as object | null,
-  drawn: [] as DrawClipRequest[],
-  draw: makes as (request: DrawClipRequest) => Promise<unknown>,
-  hasInstagram: true,
-  opened: [] as object[],
-  tracked: [] as string[],
-  reported: 0,
-  copied: '',
-});
-const { app } = vi.hoisted(() => ({ app: {} as ReturnType<typeof fresh> }));
-vi.mock('../../../settings', async () => {
-  const { useState, useEffect } = await import('react');
-  const heard = new Set<() => void>();
-  return {
-    setSetting: (key: string, value: unknown) => {
-      app.settings[key] = value;
-      heard.forEach((listener) => listener());
-    },
-    useSetting: (key: string) => {
-      const [, draw] = useState(0);
-      useEffect(() => {
-        const listener = () => draw((count) => count + 1);
-        heard.add(listener);
-        return () => void heard.delete(listener);
-      }, []);
-      return [app.settings[key]];
-    },
-  };
-});
-vi.mock('@boardsesh/board-react', () => ({ useLogbook: () => ({ logbook: app.logbook }) }));
-vi.mock('../../video-player/use-video-climb', () => ({
-  useVideoClimb: (_climb: object, _from: object, isAsked: boolean) => (isAsked ? app.known : null),
-}));
-vi.mock('../../../lib/analytics', () => ({ track: (name: string) => void app.tracked.push(name) }));
-vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => void (app.reported += 1) }));
-vi.mock('../../../lib/video-edit/exporter', () => ({
-  canDrawOnVideo: () => true,
-  canOpenVideo: () => true,
-  cropTools: () => ({ canCrop: true }),
-}));
-vi.mock('../../../lib/video-edit/draw-clip', () => ({
-  drawClip: (request: DrawClipRequest) => {
-    app.drawn.push(request);
-    return app.draw(request);
-  },
-}));
-vi.mock('../use-sticker-sheet', () => ({
-  useStickerSheet: () => ({ sheet: null, waitForStickers: async () => ({}) }),
-}));
-vi.mock('../../../lib/video-post/kept-videos', () => ({ keptVideos: { sizeOf: () => 100 } }));
-vi.mock('../../../lib/temporary-share-image', () => ({ releaseClip: () => {} }));
-vi.mock('../../../lib/instagram-share', () => ({
-  hasInstagramShareModule: () => true,
-  isInstagramAvailable: async () => app.hasInstagram,
-  isReelVideoAvailable: async () => app.hasInstagram,
-  openReelVideo: async (sent: object) => {
-    app.opened.push(sent);
-    return 'opened';
-  },
-}));
-vi.mock('../../../../modules/video-cut/src', () => ({
-  VideoCutError: class VideoCutError extends Error {},
-  isVideoCutAvailable: () => true,
-}));
-vi.mock('expo-clipboard', () => ({ setStringAsync: async (words: string) => void (app.copied = words) }));
-vi.mock('expo-image', () => ({ Image: () => null }));
-vi.mock('../../video-post/use-post-preview', () => ({
-  usePostPreview: () => ({
-    player: {},
-    isReady: true,
-    hasFailed: false,
-    isPlaying: false,
-    playhead: { value: 0, get: () => 0 },
-    toggle: () => {},
-    showAt: () => {},
-    showCard: () => {},
-    pause: () => {},
-  }),
-}));
-vi.mock('../../video-post/PostVideo', () => ({ VideoNotice: () => null }));
-vi.mock('../../video-post/PlayerStills', () => ({ PlayerStills: () => null }));
-vi.mock('../../video-post/use-reel-link-sheet', () => ({
-  useReelLinkSheet: () => ({ open: () => {}, sheet: null, isAdded: false }),
-}));
-vi.mock(
-  '../../InsetGroupedActionRow',
-  async () => (await import('../../video-post/__tests__/fake-native')).controls.InsetGroupedActionRow,
-);
-vi.mock('../../SwitchRow', () => ({
-  SwitchRow: ({
-    label,
-    value,
-    onValueChange,
-  }: {
-    label: string;
-    value: boolean;
-    onValueChange: (on: boolean) => void;
-  }) => <button role="switch" aria-label={label} aria-checked={value} onClick={() => onValueChange(!value)} />,
-}));
-// Dragging and zooming have tests of their own.
-vi.mock('../../video-post/CropView', () => ({
-  CropView: ({ title, tools, first, onMoved, onCancel, onDone }: CropViewProps) => (
-    <section aria-label={title}>
-      {tools}
-      <button onClick={onMoved}>Drag</button>
-      <button onClick={onCancel}>Back</button>
-      <button onClick={() => onDone(first)}>Done</button>
-      <button onClick={() => onDone({ ...first, focusX: 0.1 })}>Done further left</button>
-      <button onClick={() => onDone({ fit: 'fill', focusX: 0.5, focusY: 0.5 })}>Done with all of it</button>
-    </section>
-  ),
-}));
-
-import { defaultEdit, stickersOf } from '@boardsesh/video-edit';
+import { app, closed, kept, makes, open, openedThere, share, source, target } from './instagram-screen-harness';
+import { add, button, choose, hasButton, inBar, onVideo, phone, says, tap } from './editor-harness';
+import { act, fireEvent, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { stickersOf } from '@boardsesh/video-edit';
 import { native, pressBack } from '../../video-post/__tests__/fake-native';
-import InstagramScreen from '../InstagramScreen';
-import type { InstagramSource } from '../instagram-source';
 
-const CLIP_MS = 20_000;
-const kept = vi.fn();
-const openedThere = vi.fn();
-const closed = vi.fn();
-const target = { ...ON_A_BOARD, caption: 'Floats Your Boat V3' };
-const source: InstagramSource = {
-  target,
-  uri: 'picked.mov',
-  width: 1080,
-  height: 1920,
-  clipMs: CLIP_MS,
-  bytes: 100,
-  edit: { ...defaultEdit(CLIP_MS), trim: { startMs: 2_000, endMs: 12_000 }, muted: true },
-  isLent: false,
-  isSend: true,
-  isPosted: true,
-  onTrimCrop: kept,
-  onOpened: openedThere,
-  release: () => {},
-};
 const send = (tries: number) => ({
   climb_uuid: 'abc',
   angle: 40,
@@ -160,30 +15,12 @@ const send = (tries: number) => ({
   tries,
   climbed_at: '2026-12-01T10:00:00Z',
 });
-const settled = () => act(async () => {});
-async function open(changes: Partial<InstagramSource> = {}) {
-  const page = () => <InstagramScreen source={{ ...source, ...changes }} generation={1} onClose={closed} />;
-  const view = render(page());
-  await settled();
-  return { again: () => act(async () => view.rerender(page())) };
-}
-const share = async () => {
-  await inBar('trailing');
-  await act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
-};
 /** What went into the copy the last time. */
 const made = () => {
   const { edit } = app.drawn.at(-1) ?? { edit: null };
   return edit && { ...edit, layers: stickersOf(edit).map(({ kind }) => kind) };
 };
 const sticker = (words: string) => onVideo().queryByText(words) !== null;
-
-beforeEach(() => {
-  Object.assign(app, fresh());
-  for (const spy of [kept, openedThere, closed]) {
-    spy.mockClear();
-  }
-});
 
 describe('the video as it opens', () => {
   it('has the board on it the first time, and is ready to go', async () => {
@@ -458,8 +295,10 @@ describe('sharing', () => {
 
   it('has the caption and Instagram once more when they are back', async () => {
     await open();
+    expect(hasButton('Skip')).toBe(false);
     await share();
     expect(screen.queryByTestId('editor-stage')).toBeNull();
+    expect(hasButton('Next video')).toBe(false);
     await tap('Copy caption');
     expect(app.copied).toBe('Floats Your Boat V3');
     expect(says(/reel link/i)).toBe(false);
