@@ -181,7 +181,7 @@ describe('their own video, before it is live', () => {
     expect(text()).toContain('This video was taken down.');
     expect(app.linksAsked).toBe(1);
     // Not to share: somebody in it may not want it seen.
-    expect(buttons().slice(0, 4)).toEqual(['Close', 'Save video', 'Delete', 'See why']);
+    expect(buttons().slice(0, 5)).toEqual(['Close', 'Turn sound on', 'Save video', 'Delete', 'See why']);
     // Read with the screen, not once more by the stage.
     expect(native.said).toEqual([]);
     await press('See why');

@@ -55,6 +55,11 @@ describe('parseVideoEdit', () => {
     expect(roundTrip(edit)).toEqual(edit);
   });
 
+  it.each([1, 1.125, 2])('reads back a zoom of %s', (zoom) => {
+    const edit = { ...saved, layout: { fit: 'fill', focusX: 0.2, focusY: 0.5, zoom } } as const;
+    expect(roundTrip(edit)).toEqual(edit);
+  });
+
   it('reads back a board before the video, with or without its length', () => {
     const before = { ...saved, layers: [other(board, { show: 'before' })] };
     const longer = { ...saved, layers: [other(board, { show: 'before', beforeMs: 3_000 })] };
@@ -91,6 +96,9 @@ describe('parseVideoEdit', () => {
     ['a layout that is null', { ...saved, layout: null }],
     ['a layout of another sort', { ...saved, layout: { fit: 'cover', focusX: 0.5, focusY: 0.5 } }],
     ['a focus past the edge', { ...saved, layout: { fit: 'fill', focusX: 1.5, focusY: 0.5 } }],
+    ['a zoom that leaves a bar', { ...saved, layout: { fit: 'fill', focusX: 0.5, focusY: 0.5, zoom: 0.9 } }],
+    ['a zoom past the most', { ...saved, layout: { fit: 'fill', focusX: 0.5, focusY: 0.5, zoom: 2.1 } }],
+    ['a zoom that is a word', { ...saved, layout: { fit: 'fill', focusX: 0.5, focusY: 0.5, zoom: '2' } }],
     ['a layout without a focus', { ...saved, layout: { fit: 'fill' } }],
   ])('refuses %s', (_, stored) => expect(roundTrip(stored)).toBeNull());
 

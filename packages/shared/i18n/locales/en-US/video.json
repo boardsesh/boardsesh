@@ -220,7 +220,10 @@
     "signedOut": "Sign in, then pick your video again.",
     "making": "Making a smaller copy to send, {{percent}}%. Keep Boardsesh open.",
     "makingSpoken": "Making a smaller copy to send. Keep Boardsesh open.",
+    "cropping": "Cropping your video, {{percent}}%. Keep Boardsesh open.",
+    "croppingSpoken": "Cropping your video. Keep Boardsesh open.",
     "notSmaller": "We couldn’t make this video small enough to send. Pick a shorter part and try again.",
+    "notCropped": "We couldn’t crop this video, so nothing was posted. Try again.",
     "failed": "That didn’t post. Try again.",
     "copyNote": "This posts a copy. Later changes in your photos won’t change it.",
     "changed": "This video changed in your photos. Go back, check it and post it again.",
@@ -240,6 +243,7 @@
     "undo": "Undo",
     "redo": "Redo",
     "onlyInstagram": "Only on your Instagram copy. Boardsesh shows the plain video.",
+    "layoutNote": "Fit only shows on Instagram. Boardsesh always fills the screen.",
     "tooShort": "Stickers, text and layout only show on Instagram, and Reels need at least 3 seconds.",
     "pick": "Tap one to put it on your video.",
     "tapToChange": "Tap a sticker on the video to change it.",
@@ -426,6 +430,8 @@
     "speedThreeQuarters": "Three-quarter speed",
     "speedHalf": "Half speed",
     "speedQuarter": "Quarter speed",
+    "holding": "{{speed}} · hold",
+    "dragHint": "Drag sideways to move through the video",
     "openClimbHint": "Closes the video and opens the climb",
     "climbNotOpened": "This climb can’t be opened.",
     "openGym": "Open {{gym}}",
@@ -489,6 +495,8 @@
     "rail": "Buttons beside a video",
     "railClimb": "Picture of the climb",
     "railFooter": "Hidden buttons move to ⋯. Two quick taps still like a video, and the climb’s name still opens the climb.",
+    "allSpeeds": "Always show every speed",
+    "allSpeedsFooter": "Off, one button opens the speeds. They’re also there while a video is paused or slow.",
     "firstSticker": "First sticker",
     "firstStickerFooter": "It’s on your video from the start. Only Instagram gets it.",
     "saved": "Your comparisons",
@@ -845,7 +853,7 @@
   "sendBatch": {
     "noLongerQueued": "This upload has left the queue. Check your videos before posting again.",
     "choose": "Choose sends to post",
-    "note": "Review one local portrait video per climb. Check the trim and sound. You can share each one to Instagram separately after posting.",
+    "note": "Review one local video per climb. Check the trim and sound. You can share each one to Instagram separately after posting.",
     "add": "Add to selection",
     "private": "Your edit stays private until you confirm posting. Stickers only appear on Instagram.",
     "post": "Post selected ({{number}})",
@@ -1162,6 +1170,7 @@
   "crop": {
     "title": "Crop",
     "hint": "Drag to move, pinch to zoom",
+    "hintMove": "Drag to move",
     "closer": "Zoom in",
     "wider": "Zoom out"
   }

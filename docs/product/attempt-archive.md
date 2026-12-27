@@ -148,7 +148,7 @@ Longer recordings take more time to check. If the phone gets hot or Vision becom
 
 ### Posting saved sends together
 
-When hosted videos and posting from the archive are enabled, **Choose sends to post** opens an empty selection after saving. Only local portrait sends without a linked post are eligible. Review the trim, cover and sound for each video, then tap **Add to selection**. Sound starts off. Select one video per board and climb. Reopening the editor restores the approved edit and the log. Leaving the batch discards unposted selections.
+When hosted videos and posting from the archive are enabled, **Choose sends to post** opens an empty selection after saving. Only local sends without a linked post are eligible, and only [full-screen portrait](../operations/hosted-beta.md#full-screen-portrait-only) ones on a build that can't crop. Review the crop, trim, cover and sound for each video, then tap **Add to selection**. Sound starts off. Select one video per board and climb. Reopening the editor restores the approved edit and the log. Changing the video there takes it out of the selection until it is added again. Leaving the batch discards unposted selections.
 
 **Check both ends.** A post starts with up to the last 60 seconds of your saved clip. If your clip is longer, the editor shows how much the post leaves out at each end, to the nearest tenth of a second. Moving one handle can move the other to keep the post within a minute. If you include footage outside the saved clip, the editor flags that instead. Reopening a selection keeps your posting edit and still compares it to the private clip. Your saved clip stays the same.
 

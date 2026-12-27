@@ -58,7 +58,9 @@ import { buildStoryRegistry } from '../../../../dev/stories/registry-core';
 import { videoRailStore } from '../../../../lib/video-rail';
 import { native, resetNative } from '../../../video-post/__tests__/fake-native';
 import railStories from '../RailSettings.stories';
+import { getSetting, setSetting } from '../../../../settings';
 import { useRailSettings } from '../use-rail-settings';
+import { useSpeedSettings } from '../use-speed-settings';
 
 const ALL = ['Like', 'Comments', 'Compare', 'Climb later', 'Picture of the climb'];
 /** Android's native rows, which can be read without drawing them. */
@@ -154,5 +156,24 @@ describe('the buttons beside a video, in Settings › Videos', () => {
     expect([list(), phone.said]).toEqual([['Picture of the climb', 'Like'], ['Picture of the climb, 1 of 2']]);
     // The ones they can't see keep their switches.
     expect(videoRailStore.getLayout().visible).toMatchObject({ comments: true, compare: true, climbLater: true });
+  });
+});
+
+describe('the speeds on a video, in Settings › Videos', () => {
+  it('are behind one button until they ask for all of them', () => {
+    setSetting('videoAllSpeeds', false);
+    const { result } = renderHook(useSpeedSettings);
+    const toggle = () => {
+      const [only] = result.current.rows;
+      if (only.kind !== 'toggle') {
+        throw new Error('no switch');
+      }
+      return only;
+    };
+    expect([toggle().label, toggle().value]).toEqual(['Always show every speed', false]);
+    act(() => toggle().onValueChange(true));
+    expect([toggle().value, getSetting('videoAllSpeeds')]).toEqual([true, true]);
+    expect(phone.tracked).toEqual([['videos', 'videoAllSpeeds', true]]);
+    setSetting('videoAllSpeeds', false);
   });
 });

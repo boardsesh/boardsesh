@@ -13,9 +13,10 @@ import { OutcomeButtons } from './OutcomeButtons';
 import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
 import { storyColors } from '../story-player/story-palette';
+import { PlainVideo } from '../video-compare/PlainVideo';
 import { EditStrip } from '../video-post/EditStrip';
 import { PlayerStills } from '../video-post/PlayerStills';
-import { PostVideo, VideoPicture } from '../video-post/PostVideo';
+import { PostVideo, VideoNotice } from '../video-post/PostVideo';
 import { StripNudges, useControlNames } from '../video-post/StripNudges';
 import { usePostPreview, type PostPreview } from '../video-post/use-post-preview';
 import { useVideoEdit } from '../video-post/use-video-edit';
@@ -108,8 +109,13 @@ export function WatchAttempt({ attempt, uri, archive, onClose, onSaved }: Props)
               : undefined
           }
         />
-        <PostVideo aspect={aspect} canPlay={isReady} onToggle={toggle}>
-          <VideoPicture player={player} isReady={isReady} hasFailed={hasFailed} />
+        <PostVideo
+          aspect={aspect}
+          canPlay={isReady}
+          onToggle={toggle}
+          notice={<VideoNotice isReady={isReady} hasFailed={hasFailed} />}
+        >
+          <PlainVideo player={player} />
         </PostVideo>
         <ScrollView style={styles.actions} contentContainerStyle={styles.controls} alwaysBounceVertical={false}>
           {failed ? (

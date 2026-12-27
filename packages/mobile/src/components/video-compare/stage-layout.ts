@@ -30,17 +30,18 @@ export function fillFrame(frame: Size, aspect: number, crop: VideoCrop): Rect {
   };
 }
 
-/** The crop that puts the video where a drag or pinch left it. */
+/** The crop that puts the video where a drag or pinch left it. A post zooms in less far than Compare. */
 export function cropAfter(
   frame: Size,
   aspect: number,
   from: VideoCrop,
   moved: { x: number; y: number },
   pinch: number,
+  mostZoom = MAX_ZOOM,
 ) {
   'worklet';
   const start = fillFrame(frame, aspect, from);
-  const zoom = Math.min(MAX_ZOOM, Math.max(1, from.zoom * pinch));
+  const zoom = Math.min(mostZoom, Math.max(1, from.zoom * pinch));
   const grown = zoom / from.zoom;
   // What was in the middle stays in the middle while the video grows, then follows the finger.
   const target = {

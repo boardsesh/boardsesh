@@ -11,7 +11,7 @@ type Mark = { icon: FlashIcon } | { at: BurstPlace };
 
 /**
  * Says what a tap on the footage did, for a moment: played, paused, or liked. One at a time, so the heart of a
- * double tap takes the place of what its first tap said. The bar and the rail say it for longer.
+ * double tap takes the place of what its first tap said. The study row and the rail say it for longer.
  */
 export function useTapFlash() {
   // An object of its own for each tap, so the second of two starts its own moment.

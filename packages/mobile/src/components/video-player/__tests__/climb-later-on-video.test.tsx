@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app } from './fake-app';
 import { finger } from './fake-gestures';
 import { lose, resetSaves, saves } from './fake-climb-later';
-import { AWAY, has, player, plays, press, settled, startOver, watch, words } from './watching';
+import { AWAY, has, pickSpeed, player, plays, press, settled, startOver, watch, words } from './watching';
 
 import { NAMED_BOARD, ownVideo, takenDown, theirVideo } from '../../../dev/fixtures/videos';
 import { myRow, row } from '../../../lib/climb-videos/__tests__/fixture';
@@ -34,7 +34,7 @@ const looks = () => {
   return [button().textContent, button().getAttribute('aria-selected'), circle?.backgroundColor];
 };
 const VIOLET = storyColors.fill;
-const DARK = 'rgba(20, 20, 20, 0.45)';
+const DARK = 'rgba(20, 20, 20, 0.6)';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -99,7 +99,7 @@ describe('Climb later on a video', () => {
   it('goes away with the rest below 1×, and comes back with it', async () => {
     await watch();
     await plays();
-    press('Half speed');
+    pickSpeed('Half speed');
     expect(words()).toEqual(AWAY);
     const hidden = screen.getByRole('button', { name: LATER, hidden: true });
     expect(screen.getByTestId('page-words').contains(hidden)).toBe(true);

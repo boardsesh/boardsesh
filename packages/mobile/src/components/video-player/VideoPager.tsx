@@ -14,6 +14,7 @@ import { keyOfOwn, type OwnPage } from './own-videos';
 import { PagedVideo, type SeenVideo } from './PagedVideo';
 import { PagerList, type PagerListHandle } from './PagerList';
 import { limitsFor, type ReadLimits } from './read-limits';
+import { FIRST_SLOW, SlowSpeedContext } from './slow-speed';
 import { hear, secondPlayer, settle, startAt, turnTo, type VideoNews } from './turns';
 import { useSwipeWait } from './use-swipe-wait';
 import { useMoreInTime, type LiveList } from './use-video-list';
@@ -71,7 +72,7 @@ type VideoPagerProps = {
 
 /**
  * One video under the other, and a last page. What outlives a page is in here: which one is in front, who has a
- * player, the sound, and what every video they have seen was like when they left it.
+ * player, the sound, the slow speed they like, and what every video they have seen was like when they left it.
  */
 export function VideoPager({ opened, generation, list, own, renderEnd, onClose }: VideoPagerProps) {
   const { videos, rest } = list;
@@ -150,6 +151,7 @@ export function VideoPager({ opened, generation, list, own, renderEnd, onClose }
 
   const [isSoundOn, setSoundOn] = useState(false);
   const sound = useMemo(() => ({ isOn: isSoundOn, onToggle: () => setSoundOn((isOn) => !isOn) }), [isSoundOn]);
+  const lastSlow = useRef(FIRST_SLOW);
   const [isBusy, setBusy] = useState(false);
   const seen = useRef(new Map<string, SeenVideo>());
   const places = useRef(new Map<string, RefObject<ReadPlace>>());
@@ -233,15 +235,17 @@ export function VideoPager({ opened, generation, list, own, renderEnd, onClose }
     ) : null;
   };
   return (
-    <PagerList
-      ref={pager}
-      pages={pages}
-      keyOf={keyOf}
-      renderPage={renderPage}
-      active={active}
-      onActive={onActive}
-      isLocked={isBusy}
-      onPullDown={onClose}
-    />
+    <SlowSpeedContext value={lastSlow}>
+      <PagerList
+        ref={pager}
+        pages={pages}
+        keyOf={keyOf}
+        renderPage={renderPage}
+        active={active}
+        onActive={onActive}
+        isLocked={isBusy}
+        onPullDown={onClose}
+      />
+    </SlowSpeedContext>
   );
 }

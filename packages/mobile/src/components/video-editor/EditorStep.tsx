@@ -54,6 +54,7 @@ export type EditorStepProps = {
   tries: number | null;
   /** The video, filling whatever it is put in, and its stills for the strip. */
   video: ReactNode;
+  notice?: ReactNode;
   stills: (width: number) => ReactNode;
   /** Back to Post. The edit is kept, or as it was before. */
   onDone: () => void;
@@ -72,6 +73,7 @@ export function EditorStep({
   canOpen,
   tries,
   video,
+  notice,
   stills,
   onDone,
   opensOn,
@@ -152,7 +154,10 @@ export function EditorStep({
     }
     if (isOnlyForInstagram(tab)) {
       // Only a clip that was this short to begin with. The handles stop before that.
-      return drawnMs < SHORTEST_MS ? t('editor.tooShort') : t('editor.onlyInstagram');
+      if (drawnMs < SHORTEST_MS) {
+        return t('editor.tooShort');
+      }
+      return tab === 'layout' ? t('editor.layoutNote') : t('editor.onlyInstagram');
     }
     const length = { kept: formatClock(trimLength(edit) / 1000), whole: formatClock(clipMs / 1000) };
     return clipMs > LONGEST_MS ? `${t('post.length', length)} · ${t('post.long')}` : t('post.length', length);
@@ -184,11 +189,12 @@ export function EditorStep({
                 isPlain={!isOnlyForInstagram(tab)}
                 actions={tools.stageActions}
                 video={video}
+                notice={notice}
                 onStickerShown={onStickerShown}
                 onStickerFailed={onStickerFailed}
               />
             ) : (
-              <PostVideo aspect={aspect} canPlay={playback.canPlay} onToggle={playback.toggle}>
+              <PostVideo aspect={aspect} canPlay={playback.canPlay} onToggle={playback.toggle} notice={notice}>
                 {video}
               </PostVideo>
             )}

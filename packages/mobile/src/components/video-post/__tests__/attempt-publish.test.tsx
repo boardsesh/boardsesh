@@ -8,6 +8,7 @@ import type { VideoDraft } from '../open-post-video';
 
 const phone = vi.hoisted(() => ({
   canPost: true,
+  canCrop: false,
   current: true,
   download: vi.fn(),
   holdBriefly: vi.fn(),
@@ -59,7 +60,11 @@ vi.mock('../../../lib/attempts/use-archive', () => ({
   }),
 }));
 vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => phone.confirm }));
-vi.mock('../../../../modules/video-cut/src', () => ({ isVideoCutAvailable: () => true }));
+vi.mock('../../../../modules/video-cut/src', () => ({
+  isVideoCutAvailable: () => true,
+  isVideoEditAvailable: () => phone.canCrop,
+  isVideoZoomAvailable: () => phone.canCrop,
+}));
 vi.mock('../../../lib/video-post/climb-video-requests', () => ({ userVideos: phone.userVideos }));
 vi.mock('../../../lib/video-post/use-video-posts', () => ({ useVideoPosts: () => phone.queued }));
 vi.mock('../use-video-rules', () => ({ useVideoRules: () => ({ rulesAccepted: true }) }));
@@ -102,7 +107,7 @@ const press = () =>
   });
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.assign(phone, { canPost: true, current: true, queued: [] });
+  Object.assign(phone, { canPost: true, canCrop: false, current: true, queued: [] });
   phone.userVideos.mockResolvedValue([]);
   phone.download.mockResolvedValue('private.mp4');
   phone.update.mockResolvedValue(undefined);
@@ -259,6 +264,15 @@ describe('a send that stays in their own photos', () => {
     unmount();
     expect(openings.asked[1].release).toHaveBeenCalled();
     expect(phone.review).not.toHaveBeenCalled();
+  });
+
+  it('takes any shape on a build that can crop', async () => {
+    phone.canCrop = true;
+    phone.latest.mockResolvedValue({ ...linked, width: 1280, height: 720 });
+    render(<AttemptPublish attempt={{ ...linked, width: 1280, height: 720 }} />);
+    await press();
+    await act(async () => openings.asked[0].opens('file:///photos/one.mov'));
+    expect(phone.review.mock.calls[0][0].video).toMatchObject({ width: 1280, height: 720 });
   });
 
   it('posts the copy in Boardsesh when there is one', async () => {

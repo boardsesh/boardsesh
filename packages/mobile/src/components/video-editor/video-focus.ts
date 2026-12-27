@@ -29,26 +29,25 @@ export function focusAfter(
   'worklet';
   const { across, down } = sticksOut(frame, aspect, from);
   return {
-    fit: from.fit,
+    ...from,
     focusX: across > 0 ? share(from.focusX - moved.x / across) : from.focusX,
     focusY: down > 0 ? share(from.focusY - moved.y / down) : from.focusY,
   };
 }
 
-/** Which way there is more of the video than shows. A clip only ever sticks out one way. */
-export function hiddenWay(aspect: number, layout: VideoLayout): 'across' | 'down' | null {
+export type HiddenWay = 'across' | 'down';
+
+/** Which ways there is more of the video than shows. Both, for one that is zoomed in. */
+export function hiddenWays(aspect: number, layout: VideoLayout): HiddenWay[] {
   if (layout.fit === 'fit') {
-    return null;
+    return [];
   }
   const { across, down } = sticksOut({ width: 1080, height: 1920 }, aspect, layout);
-  if (across > 0) {
-    return 'across';
-  }
-  return down > 0 ? 'down' : null;
+  return [...(across > 0 ? (['across'] as const) : []), ...(down > 0 ? (['down'] as const) : [])];
 }
 
 /** One step towards the start (-1) or the end (1) of what sticks out, for the buttons. */
-export function stepFocus(layout: VideoLayout, way: 'across' | 'down', step: -1 | 1): VideoLayout {
+export function stepFocus(layout: VideoLayout, way: HiddenWay, step: -1 | 1): VideoLayout {
   const edge = way === 'across' ? 'focusX' : 'focusY';
   // Tenths, so ten steps end exactly at the edge.
   return { ...layout, [edge]: share(Math.round((layout[edge] + step * STEP) * 100) / 100) };

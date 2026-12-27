@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { app } from './fake-app';
 import { lose, resetSaves, saves } from './fake-climb-later';
 import { list } from './fake-list';
-import { AWAY, plays, press, settled, startOver, watch, words } from './watching';
+import { AWAY, pickSpeed, plays, press, settled, startOver, watch, words } from './watching';
 
 import { row } from '../../../lib/climb-videos/__tests__/fixture';
 import { NO_PAGES, withFeedPage } from '../../../lib/climb-videos/feed-pages';
@@ -127,10 +127,10 @@ describe('a save that fails', () => {
     await watch();
     await plays();
     press('Climb later');
-    press('Half speed');
+    pickSpeed('Half speed');
     expect(words()).toEqual(AWAY);
     lose();
-    press('Normal speed');
+    pickSpeed('Normal speed');
     expect([app.told, text(0).includes(FAILED)]).toEqual([[FAILED], false]);
 
     press('Climb later');

@@ -24,9 +24,6 @@ import type { SavedLineProps } from '../SavedLine';
 import { VideoNames, type VideoNamesProps } from '../VideoNames';
 import { VideoRail } from '../VideoRail';
 
-/** Where the scrubber takes a finger, above its own line. As in `PageScrubber`. */
-const SCRUBBER_ABOVE = 34;
-
 /** Whether a finger here is taken, by the rules of React Native: `none` hides all of it, `box-none` only itself. */
 function takesTouch(target: Element, root: Element): boolean {
   const chain: Element[] = [];
@@ -98,7 +95,7 @@ describe('a finger on what stands over the video', () => {
     expect([onOpen.mock.calls.length, onOpenClimb.mock.calls.length]).toEqual([1, 1]);
   });
 
-  /** Every line from the bottom up, in points above the line of the scrubber, and what each button takes. */
+  /** Every line from the bottom up, in points from the bottom of the screen, and what each button takes. */
   const linesUp = (more: Partial<VideoNamesProps>) => {
     const root = names({ place: 'Kilter Fullride · Blochaus', onOpenClimb: () => {}, ...more }).firstElementChild!;
     const height = root.children.length === 4 ? [44, 22, 18, 18] : [44, 22, 18];
@@ -107,9 +104,9 @@ describe('a finger on what stands over the video', () => {
       { top: 62, bottom: 34, left: 0, right: 0 },
     ];
     const page = pageLayout(size, insets, null);
-    // The box of the names is out of the scrubber's reach, with everything in it that takes a finger.
-    const box = page.names.bottom - (size.height - page.bar.top);
-    expect(box).toBeGreaterThanOrEqual(SCRUBBER_ABOVE);
+    // The box of the names is out of the reach of the line, with everything in it that takes a finger.
+    const box = page.names.bottom;
+    expect(size.height - box).toBeLessThanOrEqual(page.scrubberTop);
     let bottom = box + Number(styleOf(root).paddingBottom);
     const lines = [...root.children].reverse().map((line, up) => {
       const { marginVertical: air = 0, ...style } = styleOf(line) as { marginVertical?: number; minHeight?: number };

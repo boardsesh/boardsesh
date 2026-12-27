@@ -269,17 +269,17 @@ describe('text', () => {
 });
 
 describe('layout', () => {
-  it('shows all of the video or fills the frame, and puts back what it was', async () => {
+  it('fills the frame or shows all of the video, and puts back what it was', async () => {
     open({ first: [], aspect: 3 / 4 });
     goTo('Layout');
-    expect([isPicked('Fit'), says('All of the video shows.'), hasButton('Show more on the left')]).toEqual([
-      true,
+    expect([isPicked('Fill'), says('Drag the video to choose what shows.')]).toEqual([true, true]);
+    pick('Fit');
+    expect([edit().layout?.fit, says('All of the video shows.'), hasButton('Show more on the left')]).toEqual([
+      'fit',
       true,
       false,
     ]);
     pick('Fill');
-    expect([edit().layout?.fit, says('Drag the video to choose what shows.')]).toEqual(['fill', true]);
-    pick('Fit');
     await inBar('leading');
     expect([phone.closed, phone.questions]).toEqual([1, []]);
   });
@@ -287,18 +287,16 @@ describe('layout', () => {
   it('moves the part that shows with buttons, along the side that is cut off', async () => {
     open({ first: [], aspect: 3 / 4 });
     goTo('Layout');
-    pick('Fill');
     expect(hasButton('Show more at the top')).toBe(false);
     await tap('Show more on the left');
     await tap('Show more on the left');
     expect([edit().layout?.focusX, native.said.at(-1)]).toEqual([0.3, '30%']);
   });
 
-  it('starts a sideways video with all of it in sight, and one that fits has nothing to move', () => {
+  it('starts a sideways video in the crop that Boardsesh gets', () => {
     open({ first: [], aspect: 16 / 9 });
     goTo('Layout');
-    expect(isPicked('Fit')).toBe(true);
-    pick('Fill');
+    expect(isPicked('Fill')).toBe(true);
     expect(hasButton('Show more on the right')).toBe(true);
   });
 

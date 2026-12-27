@@ -67,7 +67,11 @@ vi.mock('expo-router', async () => {
   };
 });
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
-vi.mock('../../../../modules/video-cut/src', () => ({ isVideoCutAvailable: () => phone.canCut }));
+vi.mock('../../../../modules/video-cut/src', () => ({
+  isVideoCutAvailable: () => phone.canCut,
+  isVideoEditAvailable: () => false,
+  isVideoZoomAvailable: () => false,
+}));
 vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ formatGrade: () => 'V6' }) }));
 vi.mock('../../../lib/auth-store', () => ({
   captureAuthCredentialGeneration: () => phone.generation,

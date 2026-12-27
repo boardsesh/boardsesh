@@ -9,7 +9,7 @@ const player = (
   name: string,
   video: ShownVideo,
   moment: VideoMoment,
-  more: Pick<VideoPageSceneProps, 'at' | 'isKnown' | 'sheet' | 'hasBurst' | 'railLayout' | 'audience' | 'attempt'> = {},
+  more: Omit<VideoPageSceneProps, 'video' | 'moment' | 'onReady' | 'onError'> = {},
 ): ComponentStory => ({
   name,
   layout: 'fullscreen',
@@ -38,6 +38,7 @@ const needsRules = ownVideo({ kind: 'failed', reason: 'rules', canTryAgain: true
 const likedBy = (isLiked: boolean, count: number) => theirVideo({ like: { liked: isLiked, count } });
 const liked = likedBy(true, 13);
 const at = 7;
+const WHITE_WALL = '#EDEDE8';
 const rail = (order: readonly RailButtonId[], hidden: readonly RailButtonId[] = []): RailLayout => {
   const isShown = (id: RailButtonId) => !hidden.includes(id);
   const visible = {
@@ -55,7 +56,14 @@ const stories: StoryModule = {
   stories: {
     playing: player('Playing', theirs, 'playing', { at }),
     slow: player('Slower than 1×: nothing in front', theirs, 'slow', { at }),
+    fast: player('At 2×', theirs, 'fast', { at }),
     paused: player('Paused', theirs, 'paused', { at }),
+    firstPause: player('The first pause ever: what a drag does', theirs, 'paused', { at, isFirstPause: true }),
+    dragging: player('A finger drags', theirs, 'dragging', { at: 9.4 }),
+    holding: player('A finger holds', theirs, 'holding', { at }),
+    allSpeeds: player('All speeds at all times, from Settings', theirs, 'playing', { at, hasAllSpeeds: true }),
+    playingOnWhite: player('Playing, on a white wall', theirs, 'playing', { at, footage: WHITE_WALL }),
+    pausedOnWhite: player('Paused, on a white wall', theirs, 'paused', { at, footage: WHITE_WALL }),
     longNames: player('Long names', longNames, 'playing', { at }),
     boardNotKnown: player('From a profile, board not on this phone', theirs, 'playing', { at, isKnown: false }),
     loading: player('Loading', theirs, 'loading'),

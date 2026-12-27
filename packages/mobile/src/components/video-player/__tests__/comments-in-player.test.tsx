@@ -106,7 +106,7 @@ describe('a video with its comments open', () => {
   it('keeps playing, with everything of its own out of the way', async () => {
     await open();
     expect(panel()).not.toBeNull();
-    expect([player().playing, words(), has('Close'), has('Half speed'), screen.queryByTestId('scrubber')]).toEqual([
+    expect([player().playing, words(), has('Close'), has('Speed'), screen.queryByTestId('scrubber')]).toEqual([
       true,
       AWAY,
       false,
@@ -114,13 +114,7 @@ describe('a video with its comments open', () => {
       null,
     ]);
     press('close the comments');
-    expect([panel(), player().playing, words(), has('Close'), has('Half speed')]).toEqual([
-      null,
-      true,
-      SHOWN,
-      true,
-      true,
-    ]);
+    expect([panel(), player().playing, words(), has('Close'), has('Speed')]).toEqual([null, true, SHOWN, true, true]);
   });
 
   it('can’t be swiped away, and two taps give no heart', async () => {

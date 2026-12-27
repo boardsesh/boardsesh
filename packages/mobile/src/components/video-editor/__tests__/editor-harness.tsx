@@ -63,7 +63,7 @@ vi.mock(
 );
 vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
 
-import { newSticker, type Sticker } from '@boardsesh/video-edit';
+import { defaultEdit, newSticker, withCropFor, type Sticker } from '@boardsesh/video-edit';
 import { resetNative } from '../../video-post/__tests__/fake-native';
 import { useVideoEdit, type VideoEditor } from '../../video-post/use-video-edit';
 import type { VideoPostTarget } from '../../video-post/video-post-target';
@@ -113,6 +113,7 @@ type HarnessProps = {
   tries?: number | null;
   clipMs?: number;
 };
+const NO_ZOOM = { canCrop: true, canZoom: false };
 const ALL: readonly EditorTab[] = ['trim', 'stickers', 'text', 'layout', 'cover'];
 
 const playhead = {
@@ -134,7 +135,9 @@ function Harness({
   tries = null,
   clipMs = CLIP_MS,
 }: HarnessProps) {
-  editor = useVideoEdit(clipMs, look, first);
+  // The page that opens it does the same: a video of another shape fills the frame from the start.
+  const opened = withCropFor(defaultEdit(clipMs), { width: 1_000 * aspect, height: 1_000 }, NO_ZOOM);
+  editor = useVideoEdit(clipMs, look, first, opened);
   const toggle = () => void (phone.toggled += 1);
   return (
     <EditorStep

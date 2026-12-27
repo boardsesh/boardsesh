@@ -220,7 +220,10 @@
     "signedOut": "Inicia sesión y vuelve a elegir tu vídeo.",
     "making": "Creando una copia más pequeña para subirla, {{percent}} %. Deja Boardsesh abierto.",
     "makingSpoken": "Creando una copia más pequeña para subirla. Deja Boardsesh abierto.",
+    "cropping": "Encuadrando tu vídeo, {{percent}} %. Deja Boardsesh abierto.",
+    "croppingSpoken": "Encuadrando tu vídeo. Deja Boardsesh abierto.",
     "notSmaller": "No hemos podido reducir este vídeo lo suficiente para subirlo. Elige un trozo más corto e inténtalo de nuevo.",
+    "notCropped": "No hemos podido encuadrar este vídeo, así que no se ha publicado nada. Inténtalo de nuevo.",
     "failed": "No se ha publicado. Inténtalo de nuevo.",
     "copyNote": "Se publica una copia. Los cambios que hagas después en tus fotos no la afectan.",
     "changed": "Este vídeo ha cambiado en tus fotos. Vuelve atrás, revísalo y publícalo de nuevo.",
@@ -240,6 +243,7 @@
     "undo": "Deshacer",
     "redo": "Rehacer",
     "onlyInstagram": "Solo en tu copia para Instagram. Boardsesh muestra el vídeo sin nada encima.",
+    "layoutNote": "«Entero» solo se ve en Instagram. En Boardsesh el vídeo siempre llena la pantalla.",
     "tooShort": "Los stickers, el texto y el encuadre solo se ven en Instagram, y un reel necesita al menos 3 segundos.",
     "pick": "Toca uno para ponerlo en tu vídeo.",
     "tapToChange": "Toca un sticker del vídeo para cambiarlo.",
@@ -426,6 +430,8 @@
     "speedThreeQuarters": "Tres cuartos de velocidad",
     "speedHalf": "Mitad de velocidad",
     "speedQuarter": "Un cuarto de velocidad",
+    "holding": "{{speed}} · mantén",
+    "dragHint": "Desliza hacia los lados para moverte por el vídeo",
     "openClimbHint": "Cierra el vídeo y abre el bloque",
     "climbNotOpened": "Este bloque no se puede abrir.",
     "openGym": "Abrir {{gym}}",
@@ -489,6 +495,8 @@
     "rail": "Botones junto al vídeo",
     "railClimb": "Imagen del bloque",
     "railFooter": "Los botones que ocultas pasan a ⋯. Dos toques rápidos siguen dando me gusta a un vídeo, y el nombre del bloque sigue abriendo el bloque.",
+    "allSpeeds": "Mostrar siempre todas las velocidades",
+    "allSpeedsFooter": "Si está desactivado, un botón abre las velocidades. También aparecen con el vídeo en pausa o a cámara lenta.",
     "firstSticker": "Primer sticker",
     "firstStickerFooter": "Está en tu vídeo desde el principio. Solo lo recibe Instagram.",
     "saved": "Tus comparaciones",
@@ -845,7 +853,7 @@
   "sendBatch": {
     "noLongerQueued": "Este vídeo ya no está en la cola. Revisa tus vídeos antes de volver a publicarlo.",
     "choose": "Elige los encadenes que vas a publicar",
-    "note": "Revisa un vídeo vertical del móvil por bloque. Comprueba el recorte y el sonido. Después podrás compartir cada vídeo por separado en Instagram.",
+    "note": "Revisa un vídeo del móvil por bloque. Comprueba el recorte y el sonido. Después podrás compartir cada vídeo por separado en Instagram.",
     "add": "Añadir a la selección",
     "private": "El vídeo editado sigue siendo privado hasta que confirmes la publicación. Las pegatinas solo aparecen en Instagram.",
     "post": "Publicar selección ({{number}})",
@@ -1162,6 +1170,7 @@
   "crop": {
     "title": "Encuadrar",
     "hint": "Arrastra para mover, pellizca para ampliar",
+    "hintMove": "Arrastra para mover",
     "closer": "Ampliar",
     "wider": "Reducir"
   }
