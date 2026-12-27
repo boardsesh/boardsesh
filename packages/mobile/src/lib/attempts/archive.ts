@@ -19,7 +19,7 @@ import {
   findRecording,
   editReview,
   fileReview,
-  filedSends,
+  filedOutcomes,
   reviewClips,
   reviewSummary,
   stageReview,
@@ -39,7 +39,6 @@ import {
   type AttemptQuery,
   type LibraryScope,
   type ImportSource,
-  type ProjectKey,
 } from './types';
 
 export async function openArchive(current: () => boolean) {
@@ -338,9 +337,9 @@ export class Archive {
     });
   }
 
-  /** When the send of each log was filmed, for the logs whose send is already in Your videos. */
-  filedSends() {
-    return this.run(() => filedSends(this.catalog.db));
+  /** Which saved recordings can affect the results proposed in review. */
+  filedOutcomes() {
+    return this.run(() => filedOutcomes(this.catalog.db));
   }
 
   reviewSummary() {

@@ -1,5 +1,5 @@
 import type { LoggedTick, ReviewMatch } from './match-clips';
-import type { ReviewClip } from './review';
+import type { FiledLog, ReviewClip } from './review';
 import type { Attempt } from './types';
 
 type Outcome = Attempt['outcome'];
@@ -21,9 +21,9 @@ type Take = { id: string; start: number; outcome: Outcome | null; needsConfirmat
 
 /**
  * One log covers every try at a climb, so only one of its recordings can be the send.
- * `filedSend` is when the one already in Your videos was filmed.
+ * A partial save can leave just one of several recordings with the same start in review.
  */
-function fromLog(takes: Take[], { at, status }: LoggedTick, filedSend?: number) {
+function fromLog(takes: Take[], { at, status }: LoggedTick, filed?: FiledLog) {
   const suggested = new Map<string, Outcome>();
   // People log with the camera still running, so a take only has to start before the log.
   // The log says nothing about one that starts afterwards.
@@ -32,21 +32,22 @@ function fromLog(takes: Take[], { at, status }: LoggedTick, filedSend?: number) 
     before.forEach(({ id }) => suggested.set(id, 'try'));
     return suggested;
   }
-  const known = filedSend ?? takes.find(({ outcome }) => outcome === 'send')?.start;
+  const known = filed?.send ?? takes.find(({ outcome }) => outcome === 'send')?.start;
   // A shared recording might belong to another climber. Until the send is
   // accounted for it cannot turn earlier videos into failed attempts.
   if (known === undefined && before.some(({ needsConfirmation, outcome }) => needsConfirmation && !outcome)) {
     return suggested;
   }
-  const send = known ?? before.at(-1)?.start ?? at;
+  const last = before.at(-1);
+  const send = known ?? last?.start ?? at;
   for (const { id, start } of before) {
     if (start < send && status !== 'flash') {
       // A flash had no earlier try, so an earlier video shows something else.
       suggested.set(id, 'try');
     }
   }
-  const last = before.at(-1);
-  if (known === undefined && last) {
+  // An edit can keep the original start time. Pick order can't tell us which video shows the send.
+  if (known === undefined && last && before.at(-2)?.start !== last.start && !filed?.attempts?.has(last.start)) {
     suggested.set(last.id, 'send');
   }
   return suggested;
@@ -60,7 +61,7 @@ export function suggestOutcomes(
   clips: readonly ReviewClip[],
   matches: ReadonlyMap<string, ReviewMatch>,
   logs: ReadonlyMap<string, LoggedTick>,
-  filedSends: ReadonlyMap<string, number> = new Map(),
+  filed: ReadonlyMap<string, FiledLog> = new Map(),
   predict?: OutcomePredictor,
 ): ReadonlyMap<string, OutcomeSuggestion> {
   const byLog = new Map<string, Take[]>();
@@ -80,7 +81,7 @@ export function suggestOutcomes(
   for (const [uuid, takes] of byLog) {
     const log = logs.get(uuid);
     if (log) {
-      for (const [id, outcome] of fromLog(takes, log, filedSends.get(uuid))) {
+      for (const [id, outcome] of fromLog(takes, log, filed.get(uuid))) {
         logged.set(id, outcome);
       }
     }

@@ -81,7 +81,7 @@ const archive = {
   key: 'key',
   owner: 'owner',
   current: () => true,
-  filedSends: () => Promise.resolve(new Map()),
+  filedOutcomes: () => Promise.resolve(new Map()),
 } as unknown as Archive;
 
 const freshQueries = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });

@@ -20,15 +20,15 @@ import {
 import { useArchiveRevision } from './use-archive';
 import { useLogNames } from './use-log-names';
 import { isBoundWall, readWallDisplays, wallRetentionMs, wallSnapshot } from './match-wall';
-import type { ReviewClip } from './review';
+import type { FiledLog, ReviewClip } from './review';
 import type { ReviewSession } from './review-session';
 import { suggestOutcomes, type OutcomeSuggestion } from './suggest-outcome';
 
 export type { LoggedTick, ReviewCandidate, ReviewMatch };
 
 /** Whose logbook answers. The archive does, and a phone that has none can still ask for a climb by the clock. */
-export type MatchLogin = Pick<Archive, 'key' | 'owner' | 'current'> & Partial<Pick<Archive, 'filedSends'>>;
-const nothingFiled: ReadonlyMap<string, number> = new Map();
+export type MatchLogin = Pick<Archive, 'key' | 'owner' | 'current'> & Partial<Pick<Archive, 'filedOutcomes'>>;
+const nothingFiled: ReadonlyMap<string, FiledLog> = new Map();
 
 function useWallHistory(archive: MatchLogin, enabled: boolean) {
   const snapshot = wallSnapshot(archive);
@@ -114,14 +114,25 @@ export function useReviewMatches(
   // Filing part of a batch must not hand the log's send to one of the videos left behind.
   const revision = useArchiveRevision();
   const filed = useQuery({
-    queryKey: ['localTicks', 'filedSends', archive.key, revision],
+    queryKey: ['localTicks', 'filedOutcomes', archive.key, revision],
     enabled,
     networkMode: 'always',
     gcTime: 0,
     retry: false,
     placeholderData: keepPreviousData,
-    queryFn: async () => (await archive.filedSends?.()) ?? nothingFiled,
+    queryFn: async () => ({
+      key: archive.key,
+      inbox: new Set(clips.map(({ id }) => id)),
+      logs: (await archive.filedOutcomes?.()) ?? nothingFiled,
+    }),
   });
+  // Keep labels steady during an edit. After a partial Save, wait for the archive
+  // to tell us which of the missing videos were filed before suggesting results.
+  const saved = filed.data;
+  const staleInbox =
+    filed.isPlaceholderData &&
+    (saved?.key !== archive.key || saved.inbox.size !== clips.length || clips.some(({ id }) => !saved.inbox.has(id)));
+  const history = staleInbox ? undefined : saved?.logs;
 
   // The newest logs, for when the phone's own logbook is not complete yet. Never query for the recording times.
   const feed = useUserAscentsFeed(
@@ -168,7 +179,7 @@ export function useReviewMatches(
     }
     return [...byUuid.values()];
   }, [local.data, feed.data, deleted]);
-  const isReading = local.isLoading || filed.isLoading || (!offline && feed.isLoading);
+  const isReading = local.isLoading || filed.isLoading || staleInbox || (!offline && feed.isLoading);
   const { named, isNaming } = useLogNames(archive, ticks, clips, { enabled: enabled && !isReading, offline });
   const loading = isReading || isNaming;
   const match = useMemo(() => {
@@ -196,8 +207,11 @@ export function useReviewMatches(
         }
       }
     }
-    return { ...found, outcomes: suggestOutcomes(clips, found.matches, found.logs, filed.data) };
-  }, [match, clips, filed.data, loading, since]);
+    const outcomes = history
+      ? suggestOutcomes(clips, found.matches, found.logs, history)
+      : new Map<string, OutcomeSuggestion>();
+    return { ...found, outcomes };
+  }, [match, clips, history, loading, since]);
   if (!enabled) {
     return {
       loading: false,

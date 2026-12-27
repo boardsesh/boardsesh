@@ -3,7 +3,7 @@ import type { VideoTick } from '../../../db/queries/video-ticks-local';
 import { createReviewMatcher, type WallDisplay } from '../match-clips';
 import { isBoundWall, readWallDisplays, wallRetentionMs, wallSnapshot } from '../match-wall';
 import type { Archive } from '../archive';
-import { acceptedReadings, readClips } from '../review-groups';
+import { acceptedReadings, readClips, reconcileEndings, reviewEnding } from '../review-groups';
 import { suggestOutcomes } from '../suggest-outcome';
 
 const now = Date.parse('2026-04-01T03:40:00.000Z');
@@ -65,6 +65,29 @@ describe('suggestions from local timestamps', () => {
       expect(result.suggested?.project.tickUuid).toBe('tick');
       expect(result.suggested?.project).not.toHaveProperty('outcome');
     }
+  });
+
+  it('keeps the climb and the finish replay without saving either tied recording as the send', () => {
+    const recording = { ...clip, addedAt: now, width: 720, height: 1280, bytes: 500, outcome: null, project: null };
+    const clips = [recording, { ...recording, id: 'edit', durationMs: 18_000, addedAt: now + 1000 }];
+    const { matches, logs } = createReviewMatcher([tick], [display])(clips);
+    const outcomes = suggestOutcomes(clips, matches, logs);
+    const ending = reviewEnding({ rank: 0.92, anchorMs: 9000 }, recording.durationMs);
+    if (!ending) {
+      throw new Error('Expected a finish replay');
+    }
+    const { defaults, hints } = reconcileEndings(clips, outcomes, {
+      hints: new Map([[recording.id, ending]]),
+      visited: new Set(clips.map(({ id }) => id)),
+    });
+    const readings = readClips(clips, matches, defaults, hints);
+    expect(readings.map(({ project }) => project?.tickUuid)).toEqual(['tick', 'tick']);
+    expect(readings.map(({ hint }) => hint)).toEqual(['send', null]);
+    expect(hints.get(recording.id)?.loop).toEqual([5.5, 10.5]);
+    expect(acceptedReadings(readings).size).toBe(0);
+    const picked = [{ ...recording, outcome: 'send' as const }, clips[1]];
+    const confirmed = suggestOutcomes(picked, matches, logs);
+    expect([...acceptedReadings(readClips(picked, matches, confirmed)).keys()]).toEqual([recording.id]);
   });
 
   it('never substitutes the import time and detaches unrelated tick and session IDs from recents', () => {

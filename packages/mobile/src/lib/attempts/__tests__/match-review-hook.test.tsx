@@ -19,7 +19,7 @@ const sources = vi.hoisted(() => ({
   archive: null as Archive | null,
   offline: false,
   revision: 0,
-  filedSends: vi.fn(),
+  filedOutcomes: vi.fn(),
   readVideoTicksLocal: vi.fn(),
   pending: new Set<string>(),
   feed: vi.fn(),
@@ -60,7 +60,7 @@ const clips: ReviewClip[] = Array.from({ length: 10 }, (_, index) => ({
   outcome: null,
 }));
 const owner = () =>
-  ({ key: 'key', owner: 'owner', current: () => true, filedSends: sources.filedSends }) as unknown as Archive;
+  ({ key: 'key', owner: 'owner', current: () => true, filedOutcomes: sources.filedOutcomes }) as unknown as Archive;
 const fetchHistoryPage = vi.fn();
 const transport = { fetchHistoryPage } as unknown as BoardPresenceClient;
 
@@ -97,7 +97,7 @@ beforeEach(() => {
   sources.offline = false;
   sources.feed.mockReturnValue({ isLoading: false });
   sources.readVideoTicksLocal.mockResolvedValue([]);
-  sources.filedSends.mockResolvedValue(new Map());
+  sources.filedOutcomes.mockResolvedValue(new Map());
   fetchHistoryPage.mockResolvedValue({ entries: [led] });
 });
 afterEach(cleanup);
@@ -232,10 +232,50 @@ describe('batch reads', () => {
       wrapper: wrapper(),
     });
     await waitFor(() => expect(result.current.outcomes.get(clips[0].id)?.outcome).toBe('send'));
-    sources.filedSends.mockResolvedValue(new Map([['tick', clips[0].filmedMs]]));
+    sources.filedOutcomes.mockResolvedValue(new Map([['tick', { send: clips[0].filmedMs }]]));
     sources.revision += 1;
     rerender(clips.slice(1));
+    expect(result.current.outcomes.size).toBe(0);
     await waitFor(() => expect(result.current.outcomes.get(clips[1].id)?.outcome).toBe('try'));
+  });
+
+  it('never selects the remaining tied copy while the archive refreshes or if its read fails', async () => {
+    sources.readVideoTicksLocal.mockResolvedValue([
+      {
+        uuid: 'tick',
+        climbedAt: new Date(now + 60_000).toISOString(),
+        status: 'flash',
+        climbUuid: 'tall',
+        climbName: 'Tall Order',
+        boardType: 'kilter',
+        layoutId: 8,
+        angle: 40,
+        isMirror: true,
+        sessionId: 'session',
+      },
+    ]);
+    const archive = owner();
+    const copies = [clips[0], { ...clips[0], id: 'edit' }];
+    const { result, rerender } = renderHook((batch: ReviewClip[]) => useReviewMatches(archive, batch), {
+      initialProps: copies,
+      wrapper: wrapper(),
+    });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.outcomes.size).toBe(0);
+    sources.filedOutcomes.mockRejectedValueOnce(new Error('Archive unavailable'));
+    sources.revision += 1;
+    rerender(copies.slice(1));
+    expect(result.current.outcomes.size).toBe(0);
+    expect(result.current.loading).toBe(true);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.matches.get('edit')?.suggested?.project.tickUuid).toBe('tick');
+    expect(result.current.outcomes.size).toBe(0);
+    sources.filedOutcomes.mockResolvedValue(new Map([['tick', { attempts: new Set([now]) }]]));
+    sources.revision += 1;
+    rerender(copies.slice(1));
+    expect(result.current.loading).toBe(true);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.outcomes.size).toBe(0);
   });
 
   it('ignores an old wall request after the archive is retired', async () => {
