@@ -14,9 +14,11 @@ import { Text } from '../Text';
 import { PostPage } from '../video-post/PostPage';
 import type { ReelShare } from '../video-post/use-reel-share';
 import type { VideoPostTarget } from '../video-post/video-post-target';
+import type { InstagramSequence } from './instagram-source';
 
 type InstagramAfterProps = {
   target: VideoPostTarget;
+  sequence?: InstagramSequence;
   /** On Boardsesh too. Nothing is counted about a video that isn't. */
   isPosted: boolean;
   reel: Pick<ReelShare, 'share' | 'isSharing' | 'making'>;
@@ -26,7 +28,7 @@ type InstagramAfterProps = {
 };
 
 /** Back from Instagram: the caption, which only fits in there once the video is open. */
-export function InstagramAfter({ target, isPosted, reel, problem, onClose }: InstagramAfterProps) {
+export function InstagramAfter({ target, isPosted, reel, problem, sequence, onClose }: InstagramAfterProps) {
   const { t } = useTranslation('video');
   const { brandColors } = useTheme();
   const { caption, climb } = target;
@@ -59,7 +61,16 @@ export function InstagramAfter({ target, isPosted, reel, problem, onClose }: Ins
     return () => back.remove();
   }, [isFocused, leave]);
   return (
-    <PostPage bar={{ title: 'Instagram', leading: { kind: 'close', onPress: leave } }}>
+    <PostPage
+      bar={{
+        title: 'Instagram',
+        leading: { kind: 'close', onPress: leave },
+        trailing: sequence?.onNext
+          ? { kind: 'forward', label: t('pager.next'), onPress: sequence.onNext, disabled: isSharing }
+          : undefined,
+      }}
+      about={[sequence?.position]}
+    >
       {problem ? (
         <Text variant="footnote" color={brandColors.error} accessibilityRole="alert">
           {problem}

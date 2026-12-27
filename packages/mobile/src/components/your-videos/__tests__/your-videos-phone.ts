@@ -12,6 +12,7 @@ export const phone = {
   sessionVideos: vi.fn(async () => ({ waiting: 0, saved: 0 })),
   review: vi.fn(),
   post: vi.fn(),
+  instagram: vi.fn(),
   postingSheet: vi.fn(),
   pick: vi.fn(),
   query: vi.fn(),

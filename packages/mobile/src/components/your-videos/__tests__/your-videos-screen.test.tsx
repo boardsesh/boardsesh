@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { archive, choice, has, open, press, putAway, startPhone } from './your-videos-harness';
+import { archive, choice, fakeArchive, has, open, press, putAway, startPhone } from './your-videos-harness';
 
 import type { moveAttempts } from '../../../lib/attempts/move-attempts';
 import type { Attempt } from '../../../lib/attempts/types';
@@ -92,7 +92,7 @@ it('says over the list what there is to say about its videos in iCloud', () => {
 describe('a tap on a row', () => {
   const kept = new Map<string, Attempt>();
   const library = {
-    ...archive,
+    ...fakeArchive,
     run: (work: () => unknown) => work(),
     catalog: { byIds: async (ids: string[]) => ids.flatMap((id) => kept.get(id) ?? []) },
   } as unknown as Archive;
@@ -155,6 +155,15 @@ describe('selecting', () => {
     expect(has('yours.title')).toBe(true);
   });
 
+  it('opens all sends in tap order for Instagram without posting here', async () => {
+    const sends = [send('a'), send('b', { postId: 'posted' })];
+    phone.clips = sends;
+    open('b', 'a');
+    await act(async () => press('yours.shareInstagram'));
+    expect(phone.instagram).toHaveBeenCalledWith(archive, [sends[1], sends[0]]);
+    expect(phone.post).not.toHaveBeenCalled();
+  });
+
   it('has Post with a number only for sends that can be posted', () => {
     phone.clips = [send('a'), send('b', { climbUuid: 'other' }), film('c', 1), send('up', { postId: 'post' })];
     open('c');
@@ -190,7 +199,7 @@ describe('selecting', () => {
     open('late', 'early');
     press('yours.markSend');
     await waitFor(() => expect(has('yours.title')).toBe(true));
-    expect(vi.mocked(archive.edit).mock.calls).toEqual([
+    expect(fakeArchive.edit.mock.calls).toEqual([
       ['late', { outcome: 'send' }],
       ['early', { outcome: 'send' }],
     ]);
@@ -206,7 +215,7 @@ describe('selecting', () => {
   it('ends once they posted what they selected', async () => {
     phone.clips = [send('a')];
     const library = {
-      ...archive,
+      ...fakeArchive,
       run: (work: () => unknown) => work(),
       catalog: { byIds: async () => [send('a', { postId: 'new' })] },
     } as unknown as Archive;

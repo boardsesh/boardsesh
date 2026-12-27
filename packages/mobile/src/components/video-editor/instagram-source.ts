@@ -1,6 +1,9 @@
 import type { VideoEdit, VideoLayout, VideoTrim } from '@boardsesh/video-edit';
 import type { VideoPostTarget } from '../video-post/video-post-target';
 
+/** Only one video is open at a time. The last one just closes. */
+export type InstagramSequence = { position: string; isAdvancing?: boolean; onNext?: () => void };
+
 /** A video on this phone that can go to Instagram, whether it was posted here or not. */
 export type InstagramSource = {
   target: VideoPostTarget;

@@ -9,6 +9,7 @@ import { announceQueued } from '../../lib/announce-queued';
 import { isTooLongForReels } from '../../lib/video-post/reel-plan';
 import { spacing } from '../../theme/tokens';
 import { ChromeIconButton } from '../ChromeIconButton';
+import { PressableSurface } from '../PressableSurface';
 import { ReadableColumn } from '../ReadableColumn';
 import { SheetTopBar } from '../SheetTopBar';
 import { storyColors } from '../story-player/story-palette';
@@ -29,6 +30,7 @@ import { useEditorTools } from './use-editor-tools';
 /** What goes on between Share and Instagram. */
 export type SharingState = {
   isSharing: boolean;
+  waitingForPreview?: boolean;
   /** How far the copy is, once that takes longer than a moment. Cancel stops it. */
   percent: number | null;
   /** Why it can't go from this phone, or not like this. */
@@ -40,6 +42,8 @@ const NOT_SHARING: SharingState = { isSharing: false, percent: null, problem: nu
 
 export type InstagramEditorViewProps = {
   target: VideoPostTarget;
+  position?: string;
+  onSkip?: () => void;
   /** Width over height of the clip. */
   aspect: number;
   /** It starts with the trim and the crop from Post, and with the sticker that was used last. */
@@ -66,6 +70,8 @@ export type InstagramEditorViewProps = {
 /** The copy for Instagram. It opens ready to share, and everything on it is changed on the video itself. */
 export function InstagramEditorView({
   target,
+  position,
+  onSkip,
   aspect,
   editor,
   playback,
@@ -145,11 +151,31 @@ export function InstagramEditorView({
             label: t('yours.share'),
             prominent: true,
             loading: isSharing,
-            disabled: problem !== null,
+            disabled: problem !== null || sharing.waitingForPreview,
             onPress: onShare,
           }}
         />
         <ReadableColumn style={styles.column} pointerEvents={isSharing ? 'none' : 'auto'}>
+          {position ? (
+            <View style={styles.progress}>
+              <CompareText variant="footnote" color={storyColors.secondaryLabel} accessibilityLiveRegion="polite">
+                {position}
+              </CompareText>
+              {onSkip ? (
+                <PressableSurface
+                  accessibilityRole="button"
+                  accessibilityLabel={t('bulk.skip')}
+                  feedback="opacity"
+                  style={styles.skip}
+                  onPress={onSkip}
+                >
+                  <CompareText variant="subheadline" color={storyColors.label}>
+                    {t('bulk.skip')}
+                  </CompareText>
+                </PressableSurface>
+              ) : null}
+            </View>
+          ) : null}
           <View style={styles.stage}>
             <EditorStage
               edit={edit}
@@ -239,6 +265,14 @@ function MakingRow({ percent }: { percent: number }) {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: storyColors.ground },
   column: { flex: 1, gap: spacing[1], paddingHorizontal: spacing[2] },
+  progress: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing[2],
+    minHeight: 44,
+  },
+  skip: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   stage: { flex: 1, marginTop: spacing[1] },
   making: { height: STRIP_HEIGHT, justifyContent: 'center' },
   said: { textAlign: 'center' },

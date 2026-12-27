@@ -29,7 +29,7 @@ function PageToCome({ title, onClose }: { title: string; onClose: () => void }) 
 
 /**
  * Post, for one video or for several. It closes with the tap on Post, and leads back to where they came from: the
- * videos go on without it. Or Instagram, for a private one.
+ * videos go on without it. Or Instagram, for private videos.
  * Without a video it opens the phone's picker first. A draft lives only as long as the app does, so an old link
  * closes again.
  */

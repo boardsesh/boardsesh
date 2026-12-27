@@ -50,7 +50,7 @@ vi.mock('react-i18next', () => {
 });
 vi.mock('../../../../modules/video-cut/src', () => ({ isVideoCutAvailable: () => true }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
-vi.mock('../../../lib/video-edit/exporter', () => ({ canDrawOnVideo: () => false }));
+vi.mock('../../../lib/video-edit/exporter', () => ({ canDrawOnVideo: () => true }));
 vi.mock('../../../lib/video-post/send-batch', () => ({
   eligibleSend: ({ outcome, postId }: Attempt) => outcome === 'send' && !postId,
 }));
@@ -106,7 +106,10 @@ vi.mock('../../attempts/open-review', () => ({
   openReview: phone.review,
   useReviewSummary: (archive: unknown) => ({ count: archive ? phone.toSort : 0 }),
 }));
-vi.mock('../../video-post/open-post-video', () => ({ openPostSends: phone.post }));
+vi.mock('../../video-post/open-post-video', () => ({
+  openPostSends: phone.post,
+  openSendsForInstagram: phone.instagram,
+}));
 vi.mock('../../video-post/use-share-clip', () => ({ shareClip: vi.fn() }));
 vi.mock('../../video-post/use-climb-video-access', () => ({
   useClimbVideoAccess: () => ({ canWatch: true, canPost: phone.canPost }),
@@ -140,13 +143,14 @@ vi.mock('../use-library', () => ({
   },
 }));
 
-export const archive = {
+export const fakeArchive = {
   owner: 'me',
   current: () => true,
   change: async (ids: string[], work: (id: string) => Promise<void>) => void (await Promise.all(ids.map(work))),
   edit: vi.fn(async () => {}),
   sessionVideos: phone.sessionVideos,
-} as unknown as Archive;
+};
+export const archive = fakeArchive as unknown as Archive;
 export const choice = () => chooser.mock.lastCall?.[0] as Choice;
 export const press = (name: string) => fireEvent.click(screen.getByText(name));
 export const has = (name: string) => screen.queryByText(name) !== null;
