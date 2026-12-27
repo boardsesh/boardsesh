@@ -80,7 +80,8 @@ it('plays one climb from its drawer, and leads from there without the drawer in 
   const { result } = renderHook(() => usePlayClimbLogs({ climb, logs, source, leaveClimb }));
   result.current('old', there(ownVideosNow(['old'], { rows: [], isAnswered: true, audience: null })));
   await soon();
-  expect(app.opened).toHaveBeenCalledWith({ own: expect.anything(), leaveClimb });
+  // So a tap on the climb there only closes the player, as from the drawer's Beta.
+  expect(app.opened).toHaveBeenCalledWith({ own: expect.anything(), leaveClimb, isFromClimb: true });
   expect([keys(opened()), opened().start]).toEqual([['attempt-new-try', 'attempt-old-try', 'attempt-loose'], 1]);
   expect(list).toHaveBeenCalledWith(expect.objectContaining({ boardName: 'kilter', climbUuid: 'climb-1' }));
   const { pages } = opened().now();
@@ -109,6 +110,8 @@ it('passes on the answer about posted videos to the player that is open, and nev
   await soon();
   // The drawer asks for the climb it shows, so nothing more is asked for here.
   expect(phone.asked).toEqual([]);
+  // The thread of a log in the logbook: no drawer is under it.
+  expect(app.opened.mock.lastCall?.[0]).not.toHaveProperty('isFromClimb');
   rerender({ source: answer, uuid: 'climb-2' });
   expect(keys(opened())).toEqual(['attempt-try']);
   rerender({ source: answer, uuid: 'climb-1' });
