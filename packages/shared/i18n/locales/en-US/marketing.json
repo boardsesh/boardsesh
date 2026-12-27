@@ -347,7 +347,6 @@
     "title": "Video rules",
     "version": "Version {{version}}, December 25, 2026",
     "intro": "You can post a video to a climb on Boardsesh, and comment on videos. You agree to these rules once, before your first video or comment. If there is something new to agree to, we ask you again before your next one.",
-    "opening": "We're opening videos to a few climbers at a time, so you may not see them in your app yet.",
     "post": {
       "title": "What to post",
       "climb": "Climbing on the climb you post it to. Tries count too.",

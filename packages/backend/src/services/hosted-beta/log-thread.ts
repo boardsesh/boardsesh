@@ -11,7 +11,7 @@ import type { DbTransaction } from '../../db/after-commit';
 import { db } from '../../db/client';
 import { tickPrivacyCondition } from '../../graphql/resolvers/shared/activity-privacy';
 import { placeKey, type SocialPlace } from '../../graphql/resolvers/shared/social-places';
-import { isWatchingOpenFor } from './switches';
+import { isWatchingOn } from './switches';
 
 // A log and the videos on it have one conversation: the same likes, the same comments
 // (docs/product/video-comments.md, "One conversation with the log"). Every like and comment
@@ -47,11 +47,6 @@ const isVideoId = (id: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.
 type Options = {
   /** The caller read these logs with their own rule already, so they aren't asked about again. */
   logsAreReadable?: boolean;
-  /**
-   * `isWatchingOpenFor` this viewer, for a caller who holds rows. Without it the answer can
-   * come over the network, and everybody else would wait for that.
-   */
-  isWatchingOpen?: boolean;
   database?: Database;
 };
 
@@ -68,13 +63,14 @@ type Options = {
 export async function threadsOf(
   places: readonly ThreadPlace[],
   viewerId: ViewerId,
-  { logsAreReadable = false, isWatchingOpen, database = db }: Options = {},
+  { logsAreReadable = false, database = db }: Options = {},
 ): Promise<Map<string, ThreadPlace[]>> {
   const idsOf = (type: ThreadPlace['entityType']) => [
     ...new Set(places.flatMap(({ entityType, entityId }) => (entityType === type ? [entityId] : []))),
   ];
   const logIds = idsOf('tick');
-  const videoIds = idsOf('climb_video').filter(isVideoId);
+  const isWatching = isWatchingOn();
+  const videoIds = isWatching ? idsOf('climb_video').filter(isVideoId) : [];
 
   const [askedVideos, readableLogs] = await Promise.all([
     videoIds.length === 0
@@ -95,7 +91,7 @@ export async function threadsOf(
 
   const logsWithThread = [...new Set([...readableLogs, ...askedVideos.flatMap(({ logUuid }) => logUuid ?? [])])];
   const videosOnLogs =
-    logsWithThread.length === 0
+    !isWatching || logsWithThread.length === 0
       ? []
       : await database
           .select({ id: videos.id, logUuid: logs.uuid })
@@ -104,14 +100,7 @@ export async function threadsOf(
           .where(and(inArray(videos.tickUuid, logsWithThread), isOpenVideo(viewerId)))
           .orderBy(videos.id);
 
-  // Asked last, and only if there is a video at all: most logs have none, and the answer
-  // can come over the network.
-  const hasVideos = askedVideos.length > 0 || videosOnLogs.length > 0;
-  const canWatch = hasVideos && (isWatchingOpen ?? (await isWatchingOpenFor(viewerId)));
   const threads = new Map(readableLogs.map((logUuid) => [placeKey(onLog(logUuid)), [onLog(logUuid)]]));
-  if (!canWatch) {
-    return threads;
-  }
   const videosByLog = new Map<string, ThreadPlace[]>();
   for (const { id, logUuid } of videosOnLogs) {
     videosByLog.set(logUuid, [...(videosByLog.get(logUuid) ?? []), onVideo(id)]);
@@ -185,9 +174,12 @@ export async function holdLog(tx: DbTransaction, logUuid: string) {
 /**
  * Whether what this climber writes on a log is also read under a video. `canWatchOne` is
  * false when they reported or can't see every one of them: others still read it there.
- * Null for a log they can't read, one without a live video, and whoever has no videos at all.
+ * Null for a log they can't read, one without a live video, and while videos are off.
  */
 export async function videosUnderLog(logUuid: string, writerId: string): Promise<{ canWatchOne: boolean } | null> {
+  if (!isWatchingOn()) {
+    return null;
+  }
   const live = await db
     .select({ isOpen: isOpenVideo(writerId).mapWith(Boolean) })
     .from(videos)
@@ -201,7 +193,7 @@ export async function videosUnderLog(logUuid: string, writerId: string): Promise
         isReadableLog(writerId),
       ),
     );
-  if (live.length === 0 || !(await isWatchingOpenFor(writerId))) {
+  if (live.length === 0) {
     return null;
   }
   return { canWatchOne: live.some(({ isOpen }) => isOpen) };

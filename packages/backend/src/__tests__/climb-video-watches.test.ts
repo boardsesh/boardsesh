@@ -164,7 +164,7 @@ describe('what a phone may send', () => {
     await expect(climbVideoMutations.saveClimbVideoWatches(null, { watches, sentAt }, signedOut())).rejects.toThrow(
       'Authentication',
     );
-    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-posting');
+    vi.stubEnv('HOSTED_BETA_ENABLED', 'false');
     await expect(send(watches)).resolves.toBe(true);
     expect(await kept()).toEqual([]);
   });

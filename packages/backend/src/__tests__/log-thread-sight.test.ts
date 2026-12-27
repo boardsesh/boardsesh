@@ -170,7 +170,7 @@ describe('a video that somebody can’t watch', () => {
   });
 
   it('is gone for everybody while watching is off, and the log goes on as before', async () => {
-    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-posting,climb-video-watching=false');
+    vi.stubEnv('HOSTED_BETA_ENABLED', 'false');
     for (const name of ['stranger', 'signedOut', 'owner'] as const) {
       await onLogOnly(name);
     }

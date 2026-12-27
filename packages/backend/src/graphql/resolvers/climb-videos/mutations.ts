@@ -8,9 +8,10 @@ import { admitUpload, readableClimbQuery } from '../../../services/hosted-beta/a
 import { ONE_DAY, isOverdue, removeOwnVideo, settlePostedVideo } from '../../../services/hosted-beta/lifecycle';
 import { closeVideo, logForNewVideo, moveToLog } from '../../../services/hosted-beta/logs';
 import { acceptRules, acceptedRulesVersion, countsAsAccepted } from '../../../services/hosted-beta/rules';
+import { isPostingOn, isWatchingOn } from '../../../services/hosted-beta/switches';
 import { PART_BYTES, beginEditedUpload, getStatus, partCount, removeVideo } from '../../../services/hosted-beta/worker';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
-import { canWatch, isPostingOpen, isPostingStopped, refusal } from './access';
+import { isPostingStopped, refusal } from './access';
 import { findFittingBoard, holdBoard } from './boards';
 import {
   ClimbVideoBoardSchema,
@@ -181,8 +182,8 @@ async function requireOwnVideo(id: string, ctx: ConnectionContext, action: strin
   return { userId, isOwn, video };
 }
 
-async function describeOwnVideo(userId: string, isOwn: SQL | undefined, ctx: ConnectionContext) {
-  const [video] = await listVideos(userId, isOwn, { limit: 1, hasPosters: await canWatch(ctx) });
+async function describeOwnVideo(userId: string, isOwn: SQL | undefined) {
+  const [video] = await listVideos(userId, isOwn, { limit: 1, hasPosters: isWatchingOn() });
   if (!video) {
     throw refusal('CLIMB_VIDEO_UNAVAILABLE');
   }
@@ -194,7 +195,7 @@ export const climbVideoMutations = {
   // lost reply, two calls at once or a call that died halfway change nothing.
   postClimbVideo: async (_: unknown, { input }: { input: unknown }, ctx: ConnectionContext) => {
     requireAuthenticated(ctx);
-    if (!ctx.userId || !(await isPostingOpen(ctx))) {
+    if (!ctx.userId || !isPostingOn()) {
       throw refusal('CLIMB_VIDEO_UNAVAILABLE');
     }
     await applyRateLimit(ctx, 60, 'climb-video-post');
@@ -236,7 +237,7 @@ export const climbVideoMutations = {
       const boardId = await holdBoard(tx, fittingBoard);
       await tx.update(videos).set({ boardId }).where(isOwn);
     });
-    return describeOwnVideo(userId, isOwn, ctx);
+    return describeOwnVideo(userId, isOwn);
   },
 
   // It can open a video to more people, those who may read that log, and that is for its
@@ -248,7 +249,7 @@ export const climbVideoMutations = {
     if (!tickUuid || !(await moveToLog(video, userId, tickUuid))) {
       throw refusal('CLIMB_VIDEO_LOG');
     }
-    return describeOwnVideo(userId, isOwn, ctx);
+    return describeOwnVideo(userId, isOwn);
   },
 
   // Deleting never depends on who may post. The phone asks until it hears true.

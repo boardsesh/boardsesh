@@ -12,7 +12,7 @@ import { lockAccounts } from '../lock-accounts';
 import { lockCommentPushes, queueVideoCommentPush } from './comment-push';
 import { enrichVideoSocialNotices, likeableVideoQuery } from './likes';
 import { readVideoNotificationSettings } from './notification-settings';
-import { isWatchingOpenFor } from './switches';
+import { isWatchingOn } from './switches';
 
 // Notices about a comment on a video (docs/product/video-comments.md, "Notices"). Both
 // writers in events/ come here for them, so they have one set of rules.
@@ -134,13 +134,12 @@ async function writeNotice(
 
 /**
  * Tells one climber about a comment on a video: in the inbox, in the open app, and with
- * a push if they may get one now. Nothing for whoever wrote it, or while comments are
- * switched off for the receiver.
+ * a push if they may get one now. Nothing for whoever wrote it, or while videos are
+ * switched off.
  */
 export async function tellAboutVideoComment(recipient: RecipientInfo, event: SocialEvent): Promise<void> {
   const { recipientId } = recipient;
-  // The switch is asked over the network, so before anything is held.
-  if (recipientId === event.actorId || !event.metadata.commentUuid || !(await isWatchingOpenFor(recipientId))) {
+  if (recipientId === event.actorId || !event.metadata.commentUuid || !isWatchingOn()) {
     return;
   }
   const notification = await db.transaction((tx) => writeNotice(tx, recipient, event));

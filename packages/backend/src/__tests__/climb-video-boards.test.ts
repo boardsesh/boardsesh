@@ -184,8 +184,7 @@ describe('changing the board of a video', () => {
     const id = await world.addVideo();
     const { uuid } = await world.addBoard();
     await expect(set(id, uuid)).resolves.toMatchObject({ posterUrl: expect.any(String) });
-    vi.stubEnv('FEATURE_FLAG_OVERRIDES', '');
-    vi.stubEnv('HOSTED_BETA_PLAYBACK_KEY', '');
+    vi.stubEnv('HOSTED_BETA_ENABLED', 'false');
     await expect(set(id, uuid)).resolves.toMatchObject({ board: { uuid }, posterUrl: null });
   });
 });

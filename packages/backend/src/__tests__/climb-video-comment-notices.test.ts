@@ -167,11 +167,6 @@ describe('who gets none', () => {
     (id) =>
       db.update(videos).set(values).where(eq(videos.id, id));
   const commentsWhere = (id: string) => and(eq(comments.entityId, id), eq(comments.userId, world.people.stranger));
-  const flagsOnly =
-    (flags: string): Case =>
-    async () =>
-      vi.stubEnv('FEATURE_FLAG_OVERRIDES', flags);
-
   const gone: [string, Case][] = [
     ['they block its writer', blocks('owner', 'stranger')],
     ['its writer blocks them', blocks('stranger', 'owner')],
@@ -237,13 +232,10 @@ describe('who gets none', () => {
     await expect(inbox()).resolves.toEqual(nothing);
   });
 
-  it.each([
-    ['watching has no answer', 'climb-video-posting'],
-    ['watching is switched off', 'climb-video-posting,climb-video-watching=false'],
-  ])('says nothing while %s, and keeps the words of what they heard before', async (_when, flags) => {
+  it('says nothing while videos are switched off, and keeps the words of what they heard before', async () => {
     const id = await world.addVideo();
     const first = await world.say(id, world.people.stranger, 'Secret beta');
-    await flagsOnly(flags)(id);
+    vi.stubEnv('HOSTED_BETA_ENABLED', 'false');
     await world.say(id, world.people.follower, 'More');
     await world.say(id, world.people.follower, 'Reply', first);
     await expect(world.rowsFor(world.people.owner)).resolves.toHaveLength(1);

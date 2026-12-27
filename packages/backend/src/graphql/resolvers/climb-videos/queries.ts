@@ -12,8 +12,9 @@ import type {
 import { db } from '../../../db/client';
 import { signPlayback } from '../../../services/hosted-beta/playback-links';
 import { acceptedRulesVersion, countsAsAccepted } from '../../../services/hosted-beta/rules';
+import { isPostingOn, isWatchingOn } from '../../../services/hosted-beta/switches';
 import { applyRateLimit, validateInput } from '../shared/helpers';
-import { canWatch, isPostingOpen, isPostingStopped, refusal, viewerOf } from './access';
+import { isPostingStopped, refusal, viewerOf } from './access';
 import { listFittingBoards, NO_BOARDS } from './boards';
 import { climbVideoFeed } from './feed';
 import { ClimbTargetSchema, ClimbVideoIdSchema, FittingBoardsSchema, PlaybackIdsSchema } from './input';
@@ -49,17 +50,16 @@ export const climbVideoQueries = {
 
   climbVideoAccess: async (_: unknown, _args: unknown, ctx: ConnectionContext): Promise<ClimbVideoAccess> => {
     const viewerId = viewerOf(ctx);
-    const [isOpen, isWatchable, postingStopped, acceptedVersion] = await Promise.all([
-      isPostingOpen(ctx),
-      canWatch(ctx),
+    const [postingStopped, acceptedVersion] = await Promise.all([
       viewerId !== null && isPostingStopped(viewerId),
       viewerId === null ? null : acceptedRulesVersion(viewerId),
     ]);
+    const canWatch = isWatchingOn();
     return {
-      canPost: isOpen && !postingStopped,
-      canWatch: isWatchable,
+      canPost: viewerId !== null && isPostingOn() && !postingStopped,
+      canWatch,
       // The apps ask for it. Comments go with watching.
-      commentsOpen: isWatchable,
+      commentsOpen: canWatch,
       postingStopped,
       rulesAccepted: countsAsAccepted(acceptedVersion),
       rulesVersion: CLIMB_VIDEO_RULES_VERSION,
@@ -67,7 +67,7 @@ export const climbVideoQueries = {
   },
 
   climbVideos: async (_: unknown, args: unknown, ctx: ConnectionContext): Promise<ClimbVideo[]> => {
-    if (!(await canWatch(ctx))) {
+    if (!isWatchingOn()) {
       return [];
     }
     await applyRateLimit(ctx, LISTS_A_MINUTE, 'climb-video-list');
@@ -81,7 +81,7 @@ export const climbVideoQueries = {
     { userId, limit, offset }: { userId: string; limit?: number | null; offset?: number | null },
     ctx: ConnectionContext,
   ): Promise<ClimbVideo[]> => {
-    if (!(await canWatch(ctx))) {
+    if (!isWatchingOn()) {
       return [];
     }
     await applyRateLimit(ctx, LISTS_A_MINUTE, 'climb-video-list');
@@ -94,7 +94,7 @@ export const climbVideoQueries = {
 
   // Null for an id that is no video id too: a link can hold anything, and the answer is the same.
   climbVideo: async (_: unknown, { id }: { id: string }, ctx: ConnectionContext): Promise<ClimbVideo | null> => {
-    if (!(await canWatch(ctx))) {
+    if (!isWatchingOn()) {
       return null;
     }
     await applyRateLimit(ctx, LISTS_A_MINUTE, 'climb-video-list');
@@ -120,7 +120,7 @@ export const climbVideoQueries = {
     { id }: { id: string },
     ctx: ConnectionContext,
   ): Promise<ClimbVideoPlayback> => {
-    if (!(await canWatch(ctx))) {
+    if (!isWatchingOn()) {
       throw refusal('CLIMB_VIDEO_UNAVAILABLE');
     }
     await applyRateLimit(ctx, PLAYBACKS_A_MINUTE, 'climb-video-playback');
@@ -138,7 +138,7 @@ export const climbVideoQueries = {
     { ids }: { ids: string[] },
     ctx: ConnectionContext,
   ): Promise<ClimbVideoPlaybackItem[]> => {
-    if (!(await canWatch(ctx))) {
+    if (!isWatchingOn()) {
       return [];
     }
     await applyRateLimit(ctx, PLAYBACKS_A_MINUTE, 'climb-video-playback');

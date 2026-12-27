@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
+import { isWatchingOn } from '../../../services/hosted-beta/switches';
 import {
   clearWatches,
   keepsWatchDetail,
@@ -8,7 +9,6 @@ import {
   setWatchHistory,
 } from '../../../services/hosted-beta/watches';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
-import { canWatch } from './access';
 import { ClimbVideoWatchesSchema, SentAtSchema } from './input';
 
 const SAVES_A_MINUTE = 30;
@@ -38,7 +38,7 @@ export const climbVideoWatchMutations = {
     await applyRateLimit(ctx, SAVES_A_MINUTE, 'climb-video-watches');
     const watches = validateInput(ClimbVideoWatchesSchema, args.watches, 'watches');
     const sentAt = validateInput(SentAtSchema, args.sentAt, 'sentAt');
-    if (await canWatch(ctx)) {
+    if (isWatchingOn()) {
       await saveWatches(ctx.userId!, watches, sentAt);
     }
     return true;

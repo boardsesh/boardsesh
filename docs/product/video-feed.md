@@ -22,7 +22,7 @@ A type of board has a feed once there are **30 videos** on it, from **8 climbers
 
 There is one gate, `onlyWatchable` in `packages/backend/src/graphql/resolvers/climb-videos/feed.ts`. On every page the whole list goes through it, whether a ranker made it or a phone sent it back. What it stops isn't in the next cursor either.
 
-With `climb-video-watching` off for somebody there is no feed for them.
+While videos are [off](../operations/hosted-beta.md#switches) there is no feed.
 
 ## The order
 

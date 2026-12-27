@@ -6,11 +6,12 @@ import type { ClimbVideo, LogExtras } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
 import { audiencesOfOwnLogs } from '../../../services/content-audience';
 import { isReadableLog, onLog, threadsOf } from '../../../services/hosted-beta/log-thread';
+import { isWatchingOn } from '../../../services/hosted-beta/switches';
 import { NO_TOTALS, totalsOf } from '../../../services/hosted-beta/thread-totals';
 import { applyRateLimit, validateInput } from '../shared/helpers';
 import { placeKey } from '../shared/social-places';
 import { findTickMutationTwins } from '../ticks/tick-mutation-group';
-import { canWatch, viewerOf } from './access';
+import { viewerOf } from './access';
 import { LogUuidsSchema } from './input';
 import { listVideos } from './list';
 
@@ -95,7 +96,7 @@ export const logExtrasQueries = {
       threadsOf(open, viewerId, { logsAreReadable: true }),
       countOwnVideos(own, viewerId),
       audiencesOfOwnLogs(own, viewerId),
-      canWatch(ctx).then((isWatching) => (isWatching ? findNewest(uuids, viewerId) : [])),
+      isWatchingOn() ? findNewest(uuids, viewerId) : [],
     ]);
     const totals = await totalsOf(threads, viewerId);
     // A video says what its log says. One whose thread is closed is in none of these threads.

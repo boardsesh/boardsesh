@@ -231,7 +231,7 @@ describe('setClimbVideoLog', () => {
     for (const change of [{ status: 'PROCESSING' as const, generation: null }, { hiddenAt: new Date() }]) {
       await expect(world.setLog(await world.addVideo(change), tickUuid)).resolves.toMatchObject({ logUuid: tickUuid });
     }
-    vi.stubEnv('FEATURE_FLAG_OVERRIDES', '');
+    vi.stubEnv('HOSTED_BETA_ENABLED', 'false');
     await expect(world.setLog(id, tickUuid)).resolves.toMatchObject({ logUuid: tickUuid, posterUrl: null });
   });
 

@@ -13,7 +13,7 @@ import { lockActiveBoardForWrite } from '../../../services/board-reference-lock'
 import { isThreadPlace, threadsOf, type ThreadPlace } from '../../../services/hosted-beta/log-thread';
 import { toggleThreadLike } from '../../../services/hosted-beta/thread-likes';
 import { NO_TOTALS, totalsOf } from '../../../services/hosted-beta/thread-totals';
-import { canWatch } from '../climb-videos/access';
+import { isWatchingOn } from '../../../services/hosted-beta/switches';
 import { readableSocialEntityIds } from './entity-read-access';
 import { publishSocialEvent } from '../../../events/index';
 import { logger } from '../../../utils/logger';
@@ -208,7 +208,7 @@ export const socialVoteMutations = {
     const place = { entityType, entityId };
 
     // Liking a video goes with watching it, and follows the same switch.
-    if (entityType === 'climb_video' && !(await canWatch(ctx))) {
+    if (entityType === 'climb_video' && !isWatchingOn()) {
       throw new Error('Content not available');
     }
     await validateEntityExists(entityType as SocialEntityType, entityId, userId);

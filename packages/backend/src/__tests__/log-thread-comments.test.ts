@@ -144,10 +144,10 @@ describe('writing on a log', () => {
     const plain = { ...world.log, entityId: await world.addLog(world.on) };
     await expect(world.comment(plain, 'stranger', 'Hi')).resolves.toMatchObject(plain);
 
-    // Whoever doesn't have videos at all sees no video there, and never hears of rules.
-    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-posting=false,climb-video-watching=false');
+    // With videos off there is no video to read it under, and nobody hears of rules.
+    vi.stubEnv('HOSTED_BETA_ENABLED', 'false');
     await expect(world.comment(world.log, 'stranger', 'Hi')).resolves.toMatchObject(world.log);
-    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-posting,climb-video-watching');
+    vi.stubEnv('HOSTED_BETA_ENABLED', 'true');
     await hideVideo();
     await expect(world.comment(world.log, 'follower', 'Hi')).resolves.toMatchObject(world.log);
     await db.update(videos).set({ hiddenAt: null, hiddenReason: null }).where(eq(videos.id, world.videoId));
@@ -229,7 +229,7 @@ describe('taking a comment off', () => {
     ];
     const onMine = await world.comment(mine, 'stranger', 'Hi');
     const onTheirs = await world.comment(theirs, 'stranger', 'Hi');
-    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-posting=false,climb-video-watching=false');
+    vi.stubEnv('HOSTED_BETA_ENABLED', 'false');
     await expect(remove(onMine.uuid, 'owner')).resolves.toBe(true);
     await expect(remove(onTheirs.uuid, 'owner')).rejects.toMatchObject(refusedWith('NOT_FOUND'));
   });

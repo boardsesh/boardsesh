@@ -12,7 +12,7 @@ import { en } from '../services/comment-filter/lists/en';
 import { acceptRules } from '../services/hosted-beta/rules';
 import { signedOut, viewer } from './helpers/climb-video-world';
 import { climbVideoReviewWorld, refusedWith, type ClimbVideoReviewWorld } from './helpers/climb-video-review-world';
-import { agreeToRules, comment, commentCounts, switchVideosOn, thread, writeComment } from './helpers/video-comments';
+import { agreeToRules, comment, commentCounts, thread, writeComment } from './helpers/video-comments';
 
 const { comments, hostedBetaVideos: videos, userBlocks } = schema;
 const notAvailable = 'Content not available';
@@ -27,7 +27,6 @@ const written = async (videoId: string) =>
 
 beforeEach(async () => {
   world = await climbVideoReviewWorld();
-  switchVideosOn();
   await agreeToRules(Object.values(world.people));
 });
 afterEach(() => {
@@ -65,8 +64,11 @@ describe('comments on a video', () => {
     const access = () => climbVideoQueries.climbVideoAccess(null, {}, as('stranger'));
     await expect(access()).resolves.toMatchObject({ commentsOpen: true });
 
-    for (const flags of ['climb-video-posting', 'climb-video-posting,climb-video-watching=false']) {
-      vi.stubEnv('FEATURE_FLAG_OVERRIDES', flags);
+    for (const [name, value] of [
+      ['HOSTED_BETA_PLAYBACK_KEY', ''],
+      ['HOSTED_BETA_ENABLED', 'false'],
+    ]) {
+      vi.stubEnv(name, value);
       await expect(access()).resolves.toMatchObject({ commentsOpen: false });
       for (const reader of [as('stranger'), as('owner'), signedOut()]) {
         await expect(thread(id, reader)).resolves.toEqual([]);

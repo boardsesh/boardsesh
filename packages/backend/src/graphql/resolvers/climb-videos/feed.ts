@@ -8,9 +8,10 @@ import { db } from '../../../db/client';
 import { isFeedOpen } from '../../../services/climb-video-feed/bar';
 import { isByOthers, isPostedOn, type FeedScope, type RankedVideo } from '../../../services/climb-video-feed/ranker';
 import { pickRanker } from '../../../services/climb-video-feed/rankers';
+import { isWatchingOn } from '../../../services/hosted-beta/switches';
 import { decodeFeedCursor, encodeFeedCursor } from '../../../utils/climb-video-feed-cursor';
 import { applyRateLimit, validateInput } from '../shared/helpers';
-import { canWatch, viewerOf } from './access';
+import { viewerOf } from './access';
 import { ClimbVideoFeedSchema } from './input';
 import { listVideos } from './list';
 
@@ -45,7 +46,7 @@ async function onlyWatchable(ranked: RankedVideo[], { boardName, viewerId }: Fee
 
 /** Videos on many climbs of one type of board (docs/product/video-feed.md). */
 export async function climbVideoFeed(_: unknown, args: unknown, ctx: ConnectionContext): Promise<ClimbVideoFeed> {
-  if (!(await canWatch(ctx))) {
+  if (!isWatchingOn()) {
     return CLOSED;
   }
   await applyRateLimit(ctx, PAGES_A_MINUTE, 'climb-video-feed');

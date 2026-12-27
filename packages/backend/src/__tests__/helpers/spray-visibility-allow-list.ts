@@ -18,7 +18,7 @@ export const NOT_APPLICABLE: Record<string, string> = {
   'Query.hostedBetaVideos':
     'owner-only clip metadata contains no wall or climb fields. hosted-beta.test.ts exercises the owner and revoked wall access with the pilot enabled',
   'Query.climbVideos':
-    'answers testers only, and the sweep has neither a tester nor a video. climb-video-viewers.test.ts runs every viewer of a private wall through it',
+    'the sweep has no video. climb-video-viewers.test.ts runs every viewer of a private wall through it',
   'Query.userVideos':
     'the same as climbVideos. The climb name is the only thing it says about a wall, and climb-video-reads.test.ts checks that it goes with the access to the wall',
   'Query.climbVideoFeed':

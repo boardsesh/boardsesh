@@ -1,12 +1,11 @@
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
-import { hostedBetaVideos as videos, votes } from '@boardsesh/db/schema';
+import { votes } from '@boardsesh/db/schema';
 import type { DbTransaction } from '../../db/after-commit';
 import { db } from '../../db/client';
 import { isAtPlace, placeKey, type SocialPlace } from '../../graphql/resolvers/shared/social-places';
 import { lockAccounts } from '../lock-accounts';
 import { lockLikeableVideo } from './likes';
 import { holdLog, threadOf, type ThreadPlace } from './log-thread';
-import { isWatchingOpenFor } from './switches';
 
 // One climber likes a log and its videos once, wherever they tap (docs/product/video-comments.md).
 
@@ -30,31 +29,10 @@ const ownLikes = (tx: DbTransaction, thread: ThreadPlace[], userId: string) =>
     .where(and(eq(votes.userId, userId), eq(votes.value, 1), isAtPlace(votes, thread)));
 
 /**
- * Whether it matters for a like that they can watch videos. On a log it does only when they
- * liked a video there: then a tap can take that like back.
- */
-async function dependsOnWatching({ entityType, entityId }: ThreadPlace, userId: string) {
-  if (entityType === 'climb_video') {
-    return true;
-  }
-  const [liked] = await db
-    .select({ id: votes.id })
-    .from(videos)
-    .innerJoin(votes, and(eq(votes.entityType, 'climb_video'), eq(votes.entityId, sql`${videos.id}::text`)))
-    .where(and(eq(videos.tickUuid, entityId), eq(votes.userId, userId), eq(votes.value, 1)))
-    .limit(1);
-  return liked !== undefined;
-}
-
-/**
  * Takes this climber's like back, wherever in the conversation it is, or writes one where
  * they tapped. True when it is a new one, which its climber may hear about.
  */
 export async function toggleThreadLike(place: ThreadPlace, userId: string): Promise<boolean> {
-  // This can go over the network, so it is asked before anything is held, and only when it
-  // matters. If it didn't, a like of theirs on a video that turns up below was written just
-  // now, and only somebody who can watch writes one.
-  const isWatchingOpen = !(await dependsOnWatching(place, userId)) || (await isWatchingOpenFor(userId));
   return db.transaction(async (tx) => {
     if (place.entityType === 'climb_video') {
       await lockLikeableVideo(tx, place.entityId, userId);
@@ -63,7 +41,7 @@ export async function toggleThreadLike(place: ThreadPlace, userId: string): Prom
       await holdLog(tx, place.entityId);
     }
     // Now that the place can't go. The log can have been closed to them since.
-    const thread = await threadOf(place, userId, { database: tx, isWatchingOpen });
+    const thread = await threadOf(place, userId, { database: tx });
     if (thread.length === 0) {
       throw new Error('Content not available');
     }

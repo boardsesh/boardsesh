@@ -38,7 +38,6 @@ export default async function VideoRulesPage() {
     <PageShell title={t('videoRules.title')} lead={t('videoRules.version', { version: CLIMB_VIDEO_RULES_VERSION })}>
       <PageSection>
         <Prose>{t('videoRules.intro')}</Prose>
-        <Prose>{t('videoRules.opening')}</Prose>
       </PageSection>
       {SECTIONS.map(({ section, items }) => (
         <PageSection key={section} title={t(`videoRules.${section}.title`)}>
