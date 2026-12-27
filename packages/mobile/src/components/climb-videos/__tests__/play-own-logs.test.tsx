@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { keys, phone, serverSays, soon, startOver } from './own-library';
+import { COMING, keys, phone, serverSays, soon, startOver } from './own-library';
 
 const { app } = vi.hoisted(() => ({
   app: {
@@ -107,8 +107,37 @@ it('passes on the answer about posted videos to the player that is open, and nev
   );
   result.current('log', there(ownVideosNow(['log'], { rows: [], isAnswered: false, audience: null })));
   await soon();
+  // The drawer asks for the climb it shows, so nothing more is asked for here.
+  expect(phone.asked).toEqual([]);
   rerender({ source: answer, uuid: 'climb-2' });
   expect(keys(opened())).toEqual(['attempt-try']);
   rerender({ source: answer, uuid: 'climb-1' });
   expect(keys(opened())).toEqual(['attempt-try', 'post']);
+});
+
+it('still passes it on when the thread it was opened from let go of the climb before the player opened', async () => {
+  phone.clips.set('log', [saved('try')]);
+  const post = myRow({ id: 'post', logUuid: 'log' });
+  const answer = { byLog: new Map([['log', [post]]]), own: [post], isAnswered: true, isComing: false };
+  const slowBurn = { boardName: 'kilter', layoutId: 1, uuid: 'climb-1', name: 'Slow Burn' };
+  // The thread once it is down: it asks for no climb.
+  const closed = { boardName: '', layoutId: null, uuid: '', name: '' };
+  const logs = [{ uuid: 'log', angle: 40, is_mirror: false }];
+  const { result, rerender } = renderHook(
+    ({ climb }: { climb: typeof slowBurn | typeof closed }) => usePlayClimbLogs({ climb, logs, source: COMING }),
+    { initialProps: { climb: slowBurn as typeof slowBurn | typeof closed } },
+  );
+  // The tap opens the player once the thread is down.
+  const tap = result.current;
+  rerender({ climb: closed });
+  tap('log', there(ownVideosNow(['log'], { rows: [], isAnswered: false, audience: null })));
+  await soon();
+  expect(keys(opened())).toEqual(['attempt-try']);
+  phone.climbs.set('climb-1', answer);
+  rerender({ climb: closed });
+  expect([keys(opened()), phone.asked.at(-1)]).toEqual([['attempt-try', 'post'], 'climb-1']);
+  // It has its answer, so nothing more is asked for.
+  phone.asked = [];
+  rerender({ climb: closed });
+  expect(phone.asked).toEqual([]);
 });

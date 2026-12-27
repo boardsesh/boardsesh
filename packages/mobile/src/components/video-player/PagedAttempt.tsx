@@ -135,6 +135,14 @@ export const PagedAttempt = memo(function PagedAttempt({
   useTellRefusal(instagram.refusal, tell);
   const mark = useMarkAttempt(archive, attempt, setNow, tell);
 
+  // Back on Android can take the player away while the library is still at it.
+  const isHere = useRef(true);
+  useEffect(() => {
+    isHere.current = true;
+    return () => {
+      isHere.current = false;
+    };
+  }, []);
   const [isEditing, setEditing] = useState(false);
   // From their yes on there is no file to go back to, also while this page is still closing.
   const [isRemoved, setRemoved] = useState(false);
@@ -197,7 +205,9 @@ export const PagedAttempt = memo(function PagedAttempt({
         selected: [attempt],
         done: () => {
           setRemoved(true);
-          onClose();
+          if (isHere.current) {
+            onClose();
+          }
         },
       }),
     [askRemoval, attempt, onClose],

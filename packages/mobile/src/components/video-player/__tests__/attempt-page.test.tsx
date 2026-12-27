@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   archive,
@@ -24,6 +24,7 @@ import { row } from '../../../lib/climb-videos/__tests__/fixture';
 import { shownRow } from '../../../lib/climb-videos/shown-video';
 import { becomes, newest, reports } from '../../video-compare/__tests__/fake-video';
 import { appGoes, native } from '../../video-post/__tests__/fake-native';
+import { videoToWatch } from '../open-video';
 
 // A private attempt in the player: it plays from this phone, and every file is let go of once.
 
@@ -193,6 +194,95 @@ describe('the page of an attempt', () => {
     await view.again();
     expect(closed).toHaveBeenCalled();
     expect(releases('one')).toEqual([1]);
+  });
+
+  it('closes once when the sign-out takes the library and the account away together', async () => {
+    const view = await openPlayer([has('one')]);
+    library.archive = Object.assign({}, archive(), { owner: 'kim' });
+    app.account = 2;
+    await view.again();
+    expect(closed).toHaveBeenCalledOnce();
+  });
+
+  it('closes once when the sign-out takes the library first and the account after it', async () => {
+    const view = await openPlayer([has('one')]);
+    library.archive = Object.assign({}, archive(), { owner: 'kim' });
+    await view.again();
+    app.account = 2;
+    await view.again();
+    expect(closed).toHaveBeenCalledOnce();
+  });
+});
+
+/** They said yes, and the library is still at it. */
+async function deleting() {
+  const view = await openPlayer([has('one')]);
+  await starts('one');
+  library.plan.mockResolvedValue([{ id: 'one', bytes: 1, isElsewhere: false, isLastCopy: true }]);
+  app.answers = [true];
+  let finish = () => {};
+  library.remove.mockImplementation(() => new Promise<void>((resolve) => void (finish = resolve)));
+  press('Delete from library');
+  await settled();
+  expect(library.remove).toHaveBeenCalledOnce();
+  return { view, finish: () => act(async () => finish()) };
+}
+
+describe('leaving while it is deleted', () => {
+  it('closes once after ✕, and never the screen under the player', async () => {
+    const { view, finish } = await deleting();
+    press('Close');
+    expect(closed).toHaveBeenCalledOnce();
+    view.unmount();
+    await finish();
+    expect(closed).toHaveBeenCalledOnce();
+  });
+
+  it('closes nothing more after Back on Android', async () => {
+    const { view, finish } = await deleting();
+    view.unmount();
+    await finish();
+    expect(closed).not.toHaveBeenCalled();
+  });
+});
+
+// Closing goes back from whatever is in front. Under another screen, that is the other screen, and the player stays.
+describe('a close while another screen is over the player', () => {
+  it('still lets ✕ close the player once it is in front again', async () => {
+    const { view, finish } = await deleting();
+    app.focused = false;
+    await view.again();
+    await finish();
+    expect(closed).toHaveBeenCalledOnce();
+    app.focused = true;
+    await view.again();
+    press('Close');
+    expect(closed).toHaveBeenCalledTimes(2);
+  });
+
+  it('closes after a sign-out once it is in front again, where it has nothing left to show', async () => {
+    const view = await openPlayer([has('one')]);
+    app.focused = false;
+    library.archive = Object.assign({}, archive(), { owner: 'kim' });
+    app.account = 2;
+    await view.again();
+    expect([closed.mock.calls.length, screen.queryByRole('button', { name: 'Close' })]).toEqual([1, null]);
+    app.focused = true;
+    await view.again();
+    expect(closed).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps what it plays until the screen goes, also when it is in front again', async () => {
+    const { finish, view } = await deleting();
+    const { id } = (app.pushed.at(-1) as { params: { id: string } }).params;
+    app.focused = false;
+    await view.again();
+    await finish();
+    app.focused = true;
+    await view.again();
+    expect(videoToWatch(id)).not.toBeNull();
+    view.unmount();
+    expect(videoToWatch(id)).toBeNull();
   });
 });
 
