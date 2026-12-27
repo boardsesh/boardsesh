@@ -250,7 +250,7 @@ export function useEndingScan(
           hint = previous;
         }
         if (!reading?.verified) {
-          // A failed check must never restore a logged answer after a bystander warning.
+          // A failed check must never restore a logged attempt after a bystander warning.
           // Keep the warning alone. The current video may have different timings.
           hint = previous || hint ? { priority: 'check', needsConfirmation: true } : null;
         } else if (raw?.unavailable === 1 && hint?.priority !== 'check') {

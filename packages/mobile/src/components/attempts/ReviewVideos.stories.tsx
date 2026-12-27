@@ -1,9 +1,11 @@
 // The review of imported videos without an archive: a still is the empty tile, and a climb comes from the
 // story fixtures. For large text set the simulator's content size and shoot `list` again.
 import { useMemo, useState } from 'react';
+import { I18nextProvider } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { STORY_BOARD, STORY_CLIMBS } from '../../dev/fixtures/climbs';
+import { NarrowPhone } from '../../dev/stories/NarrowPhone';
 import { StoryClimbThumbnail } from '../../dev/stories/StoryClimbRow';
 import type { StoryModule } from '../../dev/stories/types';
 import type { ReviewClip } from '../../lib/attempts/review';
@@ -13,6 +15,7 @@ import type { OutcomeSuggestion } from '../../lib/attempts/suggest-outcome';
 import type { Attempt, AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import type { Ending, EndingScan } from '../../lib/attempts/use-ending-scan';
+import { i18n } from '../../lib/i18n';
 import { AlwaysDark } from '../../providers/theme-provider';
 import { storyColors } from '../story-player/story-palette';
 import { ClimbHeadingView, type ClimbHeadingProps } from './ClimbHeading';
@@ -148,6 +151,24 @@ const scanOf = (hints: ReadonlyMap<string, Ending>, total: number, checked: numb
   skipped: 0,
 });
 
+/** The longest words, with trims behind them, on the narrowest phone. */
+function NarrowHints({ lng }: { lng: 'fr' | 'de' }) {
+  const instance = useMemo(() => i18n.cloneInstance({ lng }), [lng]);
+  const trim = { startMs: 2000, endMs: 20_000 };
+  const offered = new Map(hinted.map(({ id }) => [id, trim]));
+  const trims = { offered, selected: new Map([['logged-send', trim]]), remaining: 4 };
+  const scan = { ...scanOf(endings, 5, 5), trims: { ...trims, choose: noop, apply: noop, clear: noop } };
+  return (
+    <I18nextProvider i18n={instance}>
+      <NarrowPhone>
+        <Stage>
+          <List start={hinted} outcomes={logged} scan={scan} />
+        </Stage>
+      </NarrowPhone>
+    </I18nextProvider>
+  );
+}
+
 type ListProps = {
   loading?: boolean;
   start?: readonly ReviewClip[];
@@ -225,7 +246,10 @@ function Gate({ screen, access }: { screen: 'intro' | 'limited'; access: 'unaske
   );
 }
 
-const styles = StyleSheet.create({ stage: { flex: 1, backgroundColor: storyColors.ground } });
+const styles = StyleSheet.create({
+  stage: { flex: 1, backgroundColor: storyColors.ground },
+  narrow: { flex: 1, width: 375 },
+});
 
 const stories: StoryModule = {
   title: 'Your videos / Review videos',
@@ -254,6 +278,25 @@ const stories: StoryModule = {
       render: () => (
         <Stage>
           <List start={hinted} outcomes={logged} scan={scanOf(endings, 5, 5)} />
+        </Stage>
+      ),
+    },
+    'hints-fr': {
+      name: 'Hints and trims in French, 375 wide',
+      layout: 'fullscreen',
+      render: () => <NarrowHints lng="fr" />,
+    },
+    'hints-de': {
+      name: 'Hints and trims in German, 375 wide',
+      layout: 'fullscreen',
+      render: () => <NarrowHints lng="de" />,
+    },
+    'suggest-trims': {
+      name: 'Every video labelled, and Suggest trims',
+      layout: 'fullscreen',
+      render: () => (
+        <Stage>
+          <List start={hinted.slice(0, 2)} outcomes={logged} scan={scanOf(new Map(), 2, 0)} />
         </Stage>
       ),
     },

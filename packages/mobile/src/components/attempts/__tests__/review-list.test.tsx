@@ -468,7 +468,7 @@ it('opens possible sends without flipping or saving a result', () => {
   expect(open).toHaveBeenLastCalledWith(tried.id);
 });
 
-it('leaves out the check once every video has a label, and names what a tap does', () => {
+it('offers only trims once every video has a label, and names what a tap does', () => {
   const scan = {
     enabled: true,
     running: false,
@@ -484,8 +484,8 @@ it('leaves out the check once every video has a label, and names what a tap does
   const { rerender } = render(
     <ReviewList {...props} groups={read([tried, sent])} endings={scan} onWatchEnding={vi.fn()} />,
   );
-  expect(screen.queryByTestId('review-endings')).toBeNull();
-  expect(screen.queryByText('bulk.scanNote')).toBeNull();
+  expect(screen.getByText('bulk.suggestTrims')).toBeTruthy();
+  expect(screen.queryByText('bulk.scan')).toBeNull();
   // The logged send keeps its label beside the hint.
   expect(names('review-outcome').map((name) => name?.split(',')[0])).toEqual(['bulk.attempt', 'bulk.ascent']);
   expect(names('review-row')[1]).toContain('bulk.checkFinish');

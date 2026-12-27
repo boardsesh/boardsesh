@@ -49,12 +49,12 @@ export const ReviewRow = memo(function ReviewRow({
   const time = timeOf(clip);
   const labels = { send: t('bulk.possibleSend'), check: t('bulk.checkFinish') };
   const hintText = hint && labels[hint];
-  const fullLength = formatClock(durationMs / 1000);
-  let length = fullLength;
+  const clock = formatClock((trim ? trim.endMs - trim.startMs : durationMs) / 1000);
+  let length = clock;
   if (trim) {
-    length = t('bulk.trimmedLength', { time: formatClock((trim.endMs - trim.startMs) / 1000) });
+    length = t('bulk.trimmedLength', { time: clock });
   } else if (trimAvailable) {
-    length = t('bulk.trimAvailable', { time: length });
+    length = t('bulk.trimAvailable', { time: clock });
   }
   const still = useMemo(() => {
     const source = reviewStill({ id, durationMs, missing, link, version });
@@ -83,12 +83,14 @@ export const ReviewRow = memo(function ReviewRow({
             variant="footnote"
             numeric
             color={colors.secondaryLabel}
-            numberOfLines={isStacked ? undefined : 1}
-            adjustsFontSizeToFit={!isStacked}
-            minimumFontScale={0.8}
+            numberOfLines={1}
+            // When shrinking is not enough, the clock goes before the hint does.
+            ellipsizeMode={hintText ? 'head' : 'tail'}
+            adjustsFontSizeToFit
+            minimumFontScale={isStacked ? 0.5 : 0.8}
           >
-            {/* "Trim available" has no room beside a hint. The player and the header still offer it. */}
-            {hintText && !trim ? fullLength : length}
+            {/* Words about the trim have no room beside a hint. The player and the header still have them. */}
+            {hintText ? clock : length}
             {hintText ? ' · ' : null}
             {hintText ? (
               <Text variant="footnote" emphasized color={hint === 'send' ? colors.accent : colors.secondaryLabel}>

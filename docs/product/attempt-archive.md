@@ -115,7 +115,7 @@ Choose up to 50 recordings at once. The picker of `modules/video-intake` answers
 
 ### Reviewing likely sends on iPhone
 
-On a build with on-device ending detection, tap **Find the sends** after importing a batch. It shows while at least one video has no label. For a single recording without a label, tap **Scan video** in the player or the list. The list shows progress and lets you stop or retry. The phone checks unanswered local videos one at a time. Leaving the list, stopping or backgrounding the app cancels the current check. Start again to continue during this review. Results live in memory for this archive only.
+On a build with on-device ending detection, tap **Find the sends** after importing a batch. When every video has a label, the same button reads **Suggest trims**. The check is the same, and logged sends keep their label. For a single recording, tap **Scan video** in the player. The list shows progress and lets you stop or retry. The phone checks unanswered local videos one at a time. Leaving the list, stopping or backgrounding the app cancels the current check. Start again to continue during this review. Results live in memory for this archive only.
 
 Videos linked from Photos can use the same check and trim suggestions on iPhone. The scan only opens selected videos available on this phone. It never requests an iCloud download. If a video is in iCloud, open it in Photos to download it first. If the two players would use different timing, such as some slow-motion footage, review that video yourself.
 
@@ -130,7 +130,7 @@ Four things can say what a video shows. The first one that applies wins:
 3. **A guess from a model** (a slot for later). The row stays **Not labelled** and can say **Looks like a send**. Beside a logged label it only adds **Check the finish**.
 4. **The finish check.** The row stays **Not labelled** with **Looks like a send** or **Check the finish**.
 
-A guess or a check never answers for you. Save waits for a tap. The hint sits on the line with the length, so rows keep their height. While it shows, that line leaves out **Trim available**.
+A guess or a check never answers for you. Save waits for a tap. The hint sits on the line with the length, so rows keep their height. While it shows, that line leaves out **Trimmed** and **Trim available**.
 
 The first tap on **Not labelled** gives **Send** when the hint says so, or on the last video of a climb without a send yet. Otherwise it gives **Attempt**. Another tap switches it.
 
@@ -176,7 +176,7 @@ The phone looks for climbing on either side of a quiet gap with no detected pers
 
 ### Trimming a batch on iPhone
 
-After checking, tap **Use suggested trims** to apply the remaining suggestions together. Each trimmed row shows its new length. Open a video marked **Trim available** and tap **Use trim** to try just that cut. The player loops the selected interval. Tap **Undo trim** in the player to watch the full recording from the beginning. A single recording also has both actions on the list.
+After checking, tap **Use suggested trims** to apply the remaining suggestions together. Each trimmed row shows its new length. To try just one cut, open a video and tap **Use trim** in the top bar. The button is there when the video has a suggestion. Rows without a hint also say **Trim available**. The player loops the selected interval. Tap **Undo trim** in the player to watch the full recording from the beginning. A single recording also has both actions on the list.
 
 An individual **Undo trim** keeps that video in full when you apply other suggestions, even after another import. You can still restore the cut with **Use trim**. **Undo trims** on a batch clears the selected cuts together. Suggestions from a later import or retry wait for another tap. Answering Send or Attempt keeps the chosen trim.
 

@@ -240,6 +240,7 @@ describe('what one save takes', () => {
 
 describe('who labels a video', () => {
   const possible: Ending = { priority: 'possible', loop: [1, 6] };
+  const promoted: Ending = { ...possible, needsConfirmation: true };
   const unsure: Ending = { priority: 'check', needsConfirmation: true, loop: [1, 6] };
   const guess = (outcome: 'try' | 'send'): OutcomeSuggestion => ({ outcome, source: 'model', confidence: 0.95 });
   const disputed = (outcome: 'try' | 'send'): OutcomeSuggestion => ({ ...says(outcome), isDisputed: true });
@@ -261,6 +262,7 @@ describe('who labels a video', () => {
     ['a tap beats the logbook and the scan', says('send'), unsure, { outcome: 'try' }, { ...attempt, hint: null }],
     ['a logged send', says('send'), undefined, {}, { ...send, hint: null }],
     ['a logged send the scan agrees with', says('send'), possible, {}, { ...send, hint: null }],
+    ['a logged send a second view agrees with', says('send'), promoted, {}, { ...send, hint: null }],
     ['a logged send with an unsure scan', says('send'), unsure, {}, { ...send, hint: 'check' }],
     ['a logged send without a finish in sight', says('send'), 'nothing', {}, { ...send, hint: 'check' }],
     ['a logged send the model doubts', disputed('send'), undefined, {}, { ...send, hint: 'check' }],

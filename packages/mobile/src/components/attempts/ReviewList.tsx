@@ -146,7 +146,7 @@ export function ReviewList({
           <Intro matched={matched} total={total} loading={loading} />
           {isLost ? <FindVideos archive={archive} /> : null}
           {endings && onWatchEnding ? (
-            <ReviewEndings scan={endings} open={onWatchEnding} single={total === 1} isNeeded={isOpen} />
+            <ReviewEndings scan={endings} open={onWatchEnding} single={total === 1} hasOpen={isOpen} />
           ) : null}
         </>
       }

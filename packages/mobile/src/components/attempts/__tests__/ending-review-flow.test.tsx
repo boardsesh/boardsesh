@@ -119,6 +119,32 @@ it('asks about the original immediately after a split and keeps the copies in re
   expect(result.current.count).toBe(0);
 });
 
+it('still checks a single video the logbook labelled, and Save keeps its send', async () => {
+  const clip = { id: 'sent', filmedMs: 1, durationMs: 20_000, project: { tickUuid: 'tick' }, outcome: null };
+  matches.mockReturnValue({
+    matches: new Map(),
+    outcomes: new Map([[clip.id, { outcome: 'send', source: 'log' }]]),
+    logs: new Map(),
+    sends: [],
+    recent: [],
+    loading: false,
+    since: 1,
+  });
+  const archive = {
+    key: 'owner',
+    current: () => true,
+    uri: () => 'file:///movie.mp4',
+    reviewClips: async () => [clip],
+  };
+  reviewEnding.mockResolvedValueOnce({ anchorMs: 8000, rank: 0.65, trimStartMs: 2000, trimEndMs: 12_000 });
+  const intent = { archive: archive as unknown as Archive, mode: 'resume' } as const;
+  const { result } = renderHook(() => useVideoReview(intent, true, vi.fn()));
+  await waitFor(() => expect(result.current.isAlone).toBe(true));
+  await act(async () => result.current.checkSingle?.());
+  expect(result.current.endings?.trims?.remaining).toBe(1);
+  expect(result.current.ordered[0]).toMatchObject({ outcome: 'send', hint: 'check', isReady: true });
+});
+
 it('checks an auto-opened recording only on request and keeps the original after undo', async () => {
   const project = { tickUuid: 'tick', climbUuid: 'climb', climbName: 'Slab' };
   const clip = { id: 'long', filmedMs: 1, durationMs: 420_000, project, outcome: null };

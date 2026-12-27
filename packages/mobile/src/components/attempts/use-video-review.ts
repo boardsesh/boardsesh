@@ -165,9 +165,8 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   const showList = useCallback(() => go(list), [go]);
   // A fresh single import opens directly in the player. Hand the scan to
   // the list so stop, retry and preview work exactly as in a batch.
-  const isOpen = isAlone && reading?.outcome === null;
   const checkSingle =
-    isOpen && endings?.enabled && endings.checked < endings.total
+    isAlone && endings?.enabled && endings.checked < endings.total
       ? () => {
           if (!active() || isLocked()) {
             return;
