@@ -44,7 +44,7 @@ const cases = Object.entries(SCREENS).flatMap(([screen, [size, insets]]) =>
 
 describe('one page', () => {
   it.each(cases)('$screen shows all of a video that is $shape, and keeps the controls on the screen', (each) => {
-    const { room, video, controls, rail, names, line, scrubberTop } = pageLayout(each.size, each.insets, each.video);
+    const { room, video, controls, rail, names, scrubberTop } = pageLayout(each.size, each.insets, each.video);
     // Never cropped, and never another shape.
     expect(video.width).toBeLessThanOrEqual(room.width + 0.001);
     expect(video.height).toBeLessThanOrEqual(room.height + 0.001);
