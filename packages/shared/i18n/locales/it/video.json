@@ -382,6 +382,7 @@
     "save": "Salva il video",
     "shareLink": "Condividi link",
     "openOn": "Apri su {{site}}",
+    "reportLink": "Segnala il link di {{site}}",
     "profile": "Profilo di {{name}}",
     "deleteTitle": "Eliminare questo video?",
     "deleteBody": "Sparisce da {{climb}} per tutti. Il tuo reel e il tuo originale restano.",

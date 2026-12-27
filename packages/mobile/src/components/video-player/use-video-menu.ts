@@ -54,9 +54,10 @@ export function useVideoMenu({
   return useMemo(() => {
     const row = (label: string, systemIcon: string, onSelect: (() => void) | null): CompareMenuAction[] =>
       onSelect ? [{ label, systemIcon, onSelect }] : [];
-    const elsewhere = linksElsewhere.flatMap(({ site, open }) =>
-      row(t('player.openOn', { site }), iconMap['open.external'].ios, open),
-    );
+    const elsewhere = linksElsewhere.flatMap(({ site, open, report: reportLink }) => [
+      ...row(t('player.openOn', { site }), iconMap['open.external'].ios, open),
+      ...row(t('player.reportLink', { site }), 'flag', reportLink),
+    ]);
     if (isMine) {
       return [
         // What they can still change about it is on top.

@@ -367,10 +367,18 @@ With the watching switch off, the lists and the feed are empty, `climbVideo` is 
 `betaLinks` and the pilot screens are not affected.
 
 **A link and a video of the same send** (#9364). `ClimbVideo.linksElsewhere` has the Instagram and TikTok links a video
-stands in for (`links.ts`). They are by the same climber, on the same climb and of the climber themselves: on their
-log, or not known to be from another Instagram account than the one on their profile. Anybody can add somebody
-else's reel, and that one keeps its card. The list is empty when this viewer can't see the link, or when the video
-is not live or is taken down, also for its climber. `betaLinks` still gives every link: www, a phone that has no
+stands in for (`links.ts`). A link folds when it is by the climber of the video, on the same board type and climb,
+this viewer gets it from `betaLinks` too, and one of these is true:
+
+1. It is on a log of that climber. This is the only way for a TikTok link.
+2. It is an Instagram link, their profile has an Instagram account, and the post is from that account. Capitals don't
+   matter.
+
+Any other link keeps its card: anybody can add somebody else's reel, and two cards for one send are better than
+hiding that. So a reel without a log, by a climber with no Instagram account on their profile, has its own card.
+A post that `betaLinks` leaves out because it is gone is left out here too (`link-meta.ts`). The list is empty when
+the video is not live or is taken down, also for its climber. Only the lists, the feed and `climbVideo` look the
+links up: a mutation and `logExtras` give an empty list. `betaLinks` still gives every link: www, a phone that has no
 video player and an older version of the app have no video to show instead. Nothing is stored or deleted, so the
 link has its card back when the video goes.
 
@@ -1023,7 +1031,8 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
 - **⋯** has **Change log**, **Change board**, Share to Instagram, Save video, Share link and Delete on the climber's own. **Change
   board** is there once the video is live, however old it is. On someone else's it has
   their profile and Share link. **Open on Instagram** or **Open on TikTok** is on both when the video stands in for a
-  link (`use-links-elsewhere.ts`). After a line come **Report video**, **Report Sam**, **Block Sam** and, for the
+  link (`use-links-elsewhere.ts`), with **Report Instagram link** or **Report TikTok link** next to it for whoever is
+  signed in. After a line come **Report video**, **Report Sam**, **Block Sam** and, for the
   owner of the Spraywall, **Take off my wall** ([Reports](#reports-blocks-and-the-rules)). Whoever is signed out
   can watch, but has no Report and no Block: the server takes neither without an account. **Save video**
   goes through the phone's share sheet. **Share link** gives the climb's public page, because www has no page

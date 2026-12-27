@@ -8,6 +8,7 @@ import './player-harness';
 
 import { HOME_WALL, NAMED_BOARD } from '../../../dev/fixtures/videos';
 import { row } from '../../../lib/climb-videos/__tests__/fixture';
+import { goneVideos, linkId } from '../../../lib/climb-videos/gone-videos';
 import { shownRow } from '../../../lib/climb-videos/shown-video';
 import type { ClimbVideo } from '../../../lib/video-post/climb-video-requests';
 import { becomes, newest, players, reports } from '../../video-compare/__tests__/fake-video';
@@ -47,6 +48,7 @@ async function plays() {
 beforeEach(() => {
   vi.useFakeTimers();
   resetApp();
+  goneVideos.clear();
   resetNative();
   players.length = 0;
   closed.mockClear();
@@ -361,6 +363,39 @@ describe('the menu', () => {
     press('Open on Instagram');
     await settled();
     expect(app.told).toHaveLength(1);
+  });
+
+  it('does not have one they reported, on whichever screen that was', async () => {
+    goneVideos.hide([linkId({ climb_uuid: 'climb-1', link: REEL })]);
+    await watch({ linksElsewhere: [REEL, TIKTOK] });
+    expect(buttons().filter((label) => label.startsWith('Open on'))).toEqual(['Open on TikTok']);
+  });
+
+  it('does not have one that was deleted after this video came in', async () => {
+    app.knownLinks = [linkOn(TIKTOK, null)];
+    await watch({ linksElsewhere: [REEL, TIKTOK] });
+    expect(buttons().filter((label) => label.startsWith('Open on'))).toEqual(['Open on TikTok']);
+  });
+
+  it('can report each of them, and stops the video under the sheet', async () => {
+    const { again } = await watch({ linksElsewhere: [REEL, TIKTOK] });
+    press('Report TikTok link');
+    expect(app.reportedLinks).toMatchObject([
+      { link: { link: TIKTOK, climb_uuid: 'climb-1' }, boardName: 'kilter', climbName: 'Floats Your Boat' },
+    ]);
+    expect(newest(STREAM)).toBeDefined();
+    const before = players.length;
+    app.isReportingLink = true;
+    again();
+    await settled();
+    expect([players.length, screen.queryByTestId('frames')]).toEqual([before, null]);
+  });
+
+  it('has no report of a link for somebody who is signed out', async () => {
+    app.isSignedIn = false;
+    await watch({ linksElsewhere: [REEL] });
+    expect(buttons()).toContain('Open on Instagram');
+    expect(buttons()).not.toContain('Report Instagram link');
   });
 
   it('has a link on the same log once, and none that has its own card', async () => {

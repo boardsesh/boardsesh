@@ -2614,7 +2614,8 @@ export type ClimbVideo = {
    * Instagram and TikTok posts that this climber added to the same climb, and that betaLinks
    * gives this viewer too. Show the video and leave those cards out: it is the same send. Empty
    * for one that is not ready or is taken down, also for its climber: the links are back then.
-   * betaLinks keeps giving them, for apps and pages that have no player for this video.
+   * betaLinks keeps giving them, for apps and pages that have no player for this video. Only
+   * climbVideos, userVideos, climbVideo and climbVideoFeed look them up; elsewhere it is empty.
    */
   linksElsewhere: Array<Scalars['String']['output']>;
   /**

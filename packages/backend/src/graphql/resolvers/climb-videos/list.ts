@@ -20,6 +20,8 @@ type Page = {
   hasPosters?: boolean;
   /** For a caller who counted the conversations already, as `videoTotals` gives them. */
   totals?: ReadonlyMap<string, ThreadTotals>;
+  /** For an answer whose callers ask for `linksElsewhere`. It is empty in the others. */
+  withLinks?: boolean;
 };
 
 /** What `describeClimber` wants of an account. Join `users` and, if they have one, `userProfiles`. */
@@ -130,7 +132,7 @@ export async function videoTotals(videoIds: string[], viewerId: string | null) {
 export async function listVideos(
   viewerId: string | null,
   scope: SQL | undefined,
-  { limit, offset = 0, hasPosters = true, totals: counted }: Page,
+  { limit, offset = 0, hasPosters = true, totals: counted, withLinks = false }: Page,
 ): Promise<ClimbVideo[]> {
   const isWatchable = hasPosters ? climbVideoWatchableCondition(viewerId) : sql<boolean>`false`;
   const rows = await selectVideos(isWatchable, viewerId, openableClimbCondition(viewerId))
@@ -147,7 +149,7 @@ export async function listVideos(
     boardsOnVideos(rows, viewerId),
     counted ?? videoTotals(watchable, viewerId),
     logsOfVideos(rows, viewerId),
-    linksOfVideos(onClimb, viewerId),
+    linksOfVideos(withLinks ? onClimb : [], viewerId),
   ]);
   return rows.map((row) => {
     const { id } = row.video;

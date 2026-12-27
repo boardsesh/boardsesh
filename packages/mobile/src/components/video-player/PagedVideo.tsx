@@ -26,6 +26,7 @@ import type { VideoNews } from './turns';
 import { useChangeBoard } from './use-change-board';
 import { useChangeLog } from './use-change-log';
 import { useClimbLaterOnVideo } from './use-climb-later-on-video';
+import { useIsReportingLink } from '../link-reports/link-report-context';
 import { useCompareVideo } from './use-compare-video';
 import { useDeleteVideo } from './use-delete-video';
 import { useLeaveVideo } from './use-leave-video';
@@ -243,6 +244,7 @@ export const PagedVideo = memo(function PagedVideo({
   const startAt = isFirst ? opened.commentsAt : null;
   const comments = useVideoComments({ video, canComment: isSocial && !isHidden, isActive, startAt, leave });
   const linksElsewhere = useLinksElsewhere(video);
+  const isReportingLink = useIsReportingLink();
   const menu = useVideoMenu({
     isMine,
     climberName: name,
@@ -263,7 +265,14 @@ export const PagedVideo = memo(function PagedVideo({
 
   const sound = hasSound(video) ? sharedSound : null;
   const isWorking = isGetting || compare.isGetting || remove.isDeleting || trust.working !== null;
-  const isCovered = !isFocused || isWorking || isSharing || trust.isCovered || boardChange.isOpen || logChange.isOpen;
+  const isCovered =
+    !isFocused ||
+    isWorking ||
+    isSharing ||
+    trust.isCovered ||
+    isReportingLink ||
+    boardChange.isOpen ||
+    logChange.isOpen;
   const isBusy = isActive && (isWorking || isSharing || comments.open !== null);
   useEffect(() => {
     if (isBusy) {

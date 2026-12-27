@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { betaLinkIdentity } from '@boardsesh/shared-schema';
 import { isLinkHidden } from '../../lib/climb-videos/gone-videos';
 import { mergeVideos, type VideoCardItem } from '../../lib/climb-videos/merge-videos';
@@ -23,7 +23,27 @@ export function useUserVideos(userId: string | null | undefined, pageSize?: numb
   );
 
   // One page for each time the end comes in sight, and the links only after the last hosted one.
-  const loadMore = hasMore ? hosted.loadMore : loadMoreLinks;
+  const loadNext = hasMore ? hosted.loadMore : loadMoreLinks;
+  const isLoadingMore = linked.isLoadingMore || hosted.isLoadingMore;
+  const shownBefore = useRef<number | null>(null);
+  const loadMore = useCallback(() => {
+    shownBefore.current = items.length;
+    loadNext();
+  }, [items.length, loadNext]);
+  // A list that got no longer doesn't say again that its end is in sight, so a page of links that all fold
+  // into videos would be the last. One more page then, and only one for each time the end was reached.
+  useEffect(() => {
+    if (isLoadingMore || shownBefore.current === null) {
+      return;
+    }
+    const before = shownBefore.current;
+    shownBefore.current = null;
+    if (items.length === before) {
+      loadNext();
+    }
+    // Only when a page has come in: what else changes the list says nothing about that page.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoadingMore]);
   const { refetch: refetchHosted } = hosted;
   const refetch = useCallback(() => {
     refetchLinks();
@@ -35,7 +55,7 @@ export function useUserVideos(userId: string | null | undefined, pageSize?: numb
     items,
     canWatch,
     isLoading: linked.isLoading || isWaiting,
-    isLoadingMore: linked.isLoadingMore || hosted.isLoadingMore,
+    isLoadingMore,
     hasError: linked.hasError || hosted.isError,
     loadMore,
     refetch,

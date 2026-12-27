@@ -12,6 +12,7 @@ const { phone } = vi.hoisted(() => ({
     posts: [] as unknown[],
     links: { data: [] as { climb_uuid: string; link: string }[] | undefined, isLoading: false, isError: false },
     loadedLinks: 0,
+    isLoadingMore: false,
     refetchedLinks: 0,
   },
 }));
@@ -29,7 +30,7 @@ vi.mock('../../../lib/graphql/hooks', () => ({
   useUserBetaLinks: () => ({
     videos: phone.links.data ?? [],
     isLoading: phone.links.isLoading,
-    isLoadingMore: false,
+    isLoadingMore: phone.isLoadingMore,
     hasError: phone.links.isError,
     loadMore,
     refetch: refetchLinks,
@@ -73,6 +74,7 @@ beforeEach(() => {
     posts: [],
     links: { data: [reel('aaa')], isLoading: false, isError: false },
     loadedLinks: 0,
+    isLoadingMore: false,
     refetchedLinks: 0,
   });
 });
@@ -254,6 +256,30 @@ describe('the videos of a climber', () => {
     expect(
       result.current.items.map((item) => (item.kind === 'link' ? item.link.betaLink.climb_uuid : item.key)),
     ).toEqual(['kims', 'climb-2']);
+  });
+
+  it('go one page further, and no more, when a page of links all fold into videos', async () => {
+    const folded = ['aaa', 'bbb', 'ccc'];
+    server.userVideos.mockResolvedValue([row({ id: 'kims', linksElsewhere: folded.map((name) => reel(name).link) })]);
+    const { result, rerender } = renderHook(() => useUserVideos('kim', 2), { wrapper });
+    await settled();
+    const pageComesIn = (...names: string[]) => {
+      phone.isLoadingMore = true;
+      rerender();
+      phone.isLoadingMore = false;
+      phone.links.data = [...(phone.links.data ?? []), ...names.map((name) => linkOf(name))];
+      rerender();
+    };
+    act(() => result.current.loadMore());
+    expect(phone.loadedLinks).toBe(1);
+    pageComesIn('bbb');
+    expect(phone.loadedLinks).toBe(2);
+    pageComesIn('ccc');
+    expect([phone.loadedLinks, keys(result.current.items)]).toEqual([2, ['kims']]);
+    // The next time the end is reached it is one page again, and that one has a card.
+    act(() => result.current.loadMore());
+    pageComesIn('ddd');
+    expect([phone.loadedLinks, result.current.items.length]).toEqual([3, 2]);
   });
 
   it("have this phone's own on top on their own page, and never on someone else's", async () => {

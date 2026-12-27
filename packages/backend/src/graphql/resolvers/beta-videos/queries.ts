@@ -7,18 +7,12 @@ import * as dbSchema from '@boardsesh/db/schema';
 import { sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
 import { eq, and, desc, isNotNull, like, or, sql } from 'drizzle-orm';
 import { rowsFromResult } from '@boardsesh/db/client';
-import {
-  fetchInstagramMeta,
-  getInstagramMediaId,
-  isInstagramUrl,
-  normalizeBetaVideoUrl,
-} from '../../../lib/instagram-meta';
-import { fetchTikTokMeta, getTikTokCacheId, isTikTokUrl } from '../../../lib/tiktok-meta';
+import { fetchInstagramMeta, isInstagramUrl, normalizeBetaVideoUrl } from '../../../lib/instagram-meta';
+import { fetchTikTokMeta, isTikTokUrl } from '../../../lib/tiktok-meta';
 import { resolveInstagramShareUrl } from './instagram-share-link';
+import { enrichConfigOf, fetchMissingMeta, type EnrichConfig } from './link-meta';
 import { persistEnrichedBetaLink } from './persist-enriched';
 import {
-  cacheInstagramThumbnail,
-  cacheTikTokThumbnail,
   getDevProxyThumbnailUrl,
   isOurS3Url,
   isS3Configured,
@@ -100,29 +94,6 @@ function isKayaClimbUrl(url: string): boolean {
 
 type Row = typeof dbSchema.boardBetaLinks.$inferSelect;
 
-type MetaResult =
-  | { status: 'ok'; thumbnail: string; username: string | null }
-  | { status: 'gone' }
-  | { status: 'transient_error' };
-
-type EnrichConfig = {
-  fetchMeta: (url: string) => Promise<MetaResult>;
-  cacheThumbnail: (cacheId: string, sourceUrl: string) => Promise<string | null>;
-  getCacheId: (url: string) => string | null;
-};
-
-const INSTAGRAM_ENRICH: EnrichConfig = {
-  fetchMeta: fetchInstagramMeta,
-  cacheThumbnail: cacheInstagramThumbnail,
-  getCacheId: getInstagramMediaId,
-};
-
-const TIKTOK_ENRICH: EnrichConfig = {
-  fetchMeta: fetchTikTokMeta,
-  cacheThumbnail: cacheTikTokThumbnail,
-  getCacheId: getTikTokCacheId,
-};
-
 const ENRICH_CONCURRENCY = 5;
 
 function passthroughResult(row: Row): BetaLinkResult {
@@ -155,20 +126,10 @@ function storedBetaLinkResult(row: Row, haveCachedThumbnail: boolean): BetaLinkR
  * serves a login wall.
  */
 async function enrichRow(row: Row, cfg: EnrichConfig): Promise<BetaLinkResult | null> {
-  const haveCachedThumbnail = isOurS3Url(row.thumbnail);
-
-  // Short-circuit: once we've cached the thumbnail we have everything we
-  // need to render the slider — the live fetch would only refresh the
-  // username, which is presentational. Skipping the fetch avoids an
-  // open-ended refetch loop for rows that get stuck on `gone` (false
-  // positives during IG login-wall responses) and rows whose meta lookup
-  // never returns a username, since `gone` and `transient_error` carry no
-  // username and `persistEnrichedBetaLink` would have nothing to write either.
-  if (haveCachedThumbnail) {
-    return storedBetaLinkResult(row, haveCachedThumbnail);
+  const meta = await fetchMissingMeta(row, cfg);
+  if (meta === null) {
+    return storedBetaLinkResult(row, true);
   }
-
-  const meta = await cfg.fetchMeta(row.link);
 
   if (meta.status === 'gone') {
     // No cached thumbnail to fall back on — drop the row.
@@ -181,8 +142,8 @@ async function enrichRow(row: Row, cfg: EnrichConfig): Promise<BetaLinkResult | 
     return passthroughResult(row);
   }
 
-  // haveCachedThumbnail is necessarily false past the short-circuit above —
-  // we only reach this branch on a fresh row whose meta lookup returned ok.
+  // There is no cached thumbnail past the short-circuit above — we only reach
+  // this branch on a fresh row whose meta lookup returned ok.
   const cacheId = cfg.getCacheId(row.link);
   let thumbnail: string | null = null;
   let persistedThumbnail: string | null = null;
@@ -273,11 +234,9 @@ async function enrichRowSafe(row: Row): Promise<BetaLinkResult | null> {
   if (isKayaClimbUrl(row.link)) {
     return null;
   }
-  if (isInstagramUrl(row.link)) {
-    return enrichRow(row, INSTAGRAM_ENRICH);
-  }
-  if (isTikTokUrl(row.link)) {
-    return enrichRow(row, TIKTOK_ENRICH);
+  const cfg = enrichConfigOf(row.link);
+  if (cfg) {
+    return enrichRow(row, cfg);
   }
   // Unknown platform: serve only an already-cached thumbnail (don't hot-link
   // an arbitrary URL).

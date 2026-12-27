@@ -30,6 +30,7 @@ vi.mock('expo-router', () => ({
   }),
 }));
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
+vi.mock('../../link-reports/LinkReportHost', async () => (await import('./fake-app')).modules.linkReports);
 vi.mock('../../play-drawer/open-beta-link', async () => (await import('./fake-app')).modules.openLink);
 vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => app.account }));
 vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ formatGrade: () => 'V3' }) }));

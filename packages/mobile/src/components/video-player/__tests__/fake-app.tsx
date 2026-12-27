@@ -1,5 +1,6 @@
 import { useContext, type ComponentProps, type ReactNode } from 'react';
 import type { BetaLink } from '@boardsesh/shared-schema';
+import { LinkReportContext, LinkReportOpenContext, type LinkToReport } from '../../link-reports/link-report-context';
 import { isVideoGone } from '../../../lib/climb-videos/is-video-gone';
 import type { VideoCardItem } from '../../../lib/climb-videos/merge-videos';
 import type { ShownVideo } from '../../../lib/climb-videos/shown-video';
@@ -54,6 +55,9 @@ const untouched = () => ({
   /** The climb's own list, and how it stands. */
   /** The links the climb asked for before. Undefined from a profile. */
   knownLinks: undefined as BetaLink[] | undefined,
+  /** What the sheet to report a link was opened for, and whether it is open. */
+  reportedLinks: [] as LinkToReport[],
+  isReportingLink: false,
   climbList: { items: [] as VideoCardItem<BetaLink>[], isKnown: true, isError: false, isRefetching: false },
   /** A climber's, a page at a time. */
   climberList: { rows: [] as ClimbVideo[], isKnown: true, hasMore: false, isLoadingMore: false, isError: false },
@@ -181,6 +185,8 @@ const Page = ({ names, menu, onClose, words, plays }: PageParts & { words?: stri
 );
 
 /** Stand-ins for the modules around the player, by what they are. */
+const reportLink = (link: LinkToReport) => void app.reportedLinks.push(link);
+
 export const modules = {
   me: { usePartyProfile: () => app.me },
   authStore: {
@@ -263,6 +269,13 @@ export const modules = {
   postHost: {
     VideoPostHost: ({ children }: { children: ReactNode }) => (
       <VideoPostingContext value={app.posting}>{children}</VideoPostingContext>
+    ),
+  },
+  linkReports: {
+    LinkReportHost: ({ children }: { children: ReactNode }) => (
+      <LinkReportContext value={app.isSignedIn ? reportLink : null}>
+        <LinkReportOpenContext value={app.isReportingLink}>{children}</LinkReportOpenContext>
+      </LinkReportContext>
     ),
   },
   openLink: {

@@ -63,7 +63,10 @@ export async function climbVideoFeed(_: unknown, args: unknown, ctx: ConnectionC
   const next = left.slice(first);
   const ids = page.map(({ id }) => id);
   const shown = new Map(
-    (await listVideos(viewerId, inArray(videos.id, ids), { limit: first })).map((video) => [video.id, video]),
+    (await listVideos(viewerId, inArray(videos.id, ids), { limit: first, withLinks: true })).map((video) => [
+      video.id,
+      video,
+    ]),
   );
   return {
     items: page.flatMap(({ id, reason }) => {

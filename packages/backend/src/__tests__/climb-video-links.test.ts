@@ -5,6 +5,7 @@ import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import { betaLinkQueries } from '../graphql/resolvers/beta-videos/queries';
 import { climbVideoQueries } from '../graphql/resolvers/climb-videos';
+import { listVideos } from '../graphql/resolvers/climb-videos/list';
 import { climbVideoLogs } from './helpers/climb-video-logs';
 import { climbVideoWorld, signedOut, switchVideosOn, viewer, type ClimbVideoWorld } from './helpers/climb-video-world';
 
@@ -15,12 +16,21 @@ let world: ClimbVideoWorld;
 let on: On;
 
 const reel = (code: string) => `https://www.instagram.com/reel/${code}/`;
+const { fetchMeta } = vi.hoisted(() => ({ fetchMeta: vi.fn<(url: string) => Promise<{ status: string }>>() }));
+vi.mock('../lib/instagram-meta', async (original) => ({
+  ...(await original<typeof import('../lib/instagram-meta')>()),
+  fetchInstagramMeta: fetchMeta,
+}));
+
 const TIKTOK = 'https://www.tiktok.com/@ada/video/7312345678901234567';
 const stranger = () => viewer(world.people.stranger);
 const climber = () => viewer(world.people.owner);
 
-/** As `attachBetaLink` leaves it, with a picture, or reading it would ask the internet for one. */
+/** As `attachBetaLink` leaves it, on a log of whoever added it, and with a picture so that nothing asks Instagram. */
 async function addLink(link: string, change: Partial<typeof links.$inferInsert> = {}, climb = on) {
+  const userId = change.createdByUserId === undefined ? world.people.owner : change.createdByUserId;
+  const wantsLog = userId !== null && change.tickUuid === undefined;
+  const tickUuid = wantsLog ? await climbVideoLogs(world).addLog(climb, { userId }) : null;
   await db.insert(links).values({
     boardType: climb.boardName,
     climbUuid: climb.climbUuid,
@@ -28,7 +38,8 @@ async function addLink(link: string, change: Partial<typeof links.$inferInsert> 
     thumbnail: '/static/beta-link-thumbnails/instagram/x.jpg',
     isListed: true,
     createdAt: new Date().toISOString(),
-    createdByUserId: world.people.owner,
+    createdByUserId: userId,
+    tickUuid,
     ...change,
   });
 }
@@ -54,11 +65,10 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe('the links a climb video stands in for', () => {
-  it('are those its climber added to the same climb, on a log or not, before or after the video', async () => {
+  it('are those its climber added to the same climb, before or after the video', async () => {
     const id = await world.addVideo(on);
-    const log = await climbVideoLogs(world).addLog(on);
     await addLink(reel('Older'), { createdAt: '2025-01-01T00:00:00.000Z' });
-    await addLink(TIKTOK, { createdAt: '2099-01-01T00:00:00.000Z', tickUuid: log });
+    await addLink(TIKTOK, { createdAt: '2099-01-01T00:00:00.000Z' });
     const both = [reel('Older'), TIKTOK];
     await expect(named()).resolves.toEqual({ [id]: both });
     await expect(named(signedOut())).resolves.toEqual({ [id]: both });
@@ -81,27 +91,52 @@ describe('the links a climb video stands in for', () => {
     await expect(named()).resolves.toEqual({ [id]: [], [theirs]: [reel('Setters')] });
   });
 
-  it('leave out a post from an account that is not the one on their profile, unless it is on their log', async () => {
+  it.each<[string, string | null, string, string | null, boolean]>([
+    ['the account on their profile', 'https://www.instagram.com/ada.climbs/', reel('A'), 'ada.climbs', true],
+    ['that account in capitals', 'https://www.instagram.com/ada.climbs/', reel('A'), 'Ada.Climbs', true],
+    ['an account typed without https', 'Instagram.com/Ada.Climbs?hl=en', reel('A'), 'ada.climbs', true],
+    ['another account', 'https://www.instagram.com/ada.climbs/', reel('A'), 'a.pro', false],
+    ['an account we do not know', 'https://www.instagram.com/ada.climbs/', reel('A'), null, false],
+    ['somebody, with no account on the profile', null, reel('A'), 'ada.climbs', false],
+    ['nobody we know, with no account on the profile', null, reel('A'), null, false],
+    ['a TikTok account', 'https://www.instagram.com/ada/', TIKTOK, 'ada', false],
+  ])('without a log are the reels from their own account: %s', async (_whose, instagramUrl, link, from, isIn) => {
     const id = await world.addVideo(on);
-    await addLink(reel('Pros'), { foreignUsername: 'a.pro' });
-    await addLink(reel('Unknown'), { foreignUsername: null });
-    // Without an account on their profile there is nothing to compare it with.
-    expect((await named())[id]).toHaveLength(2);
+    await db.insert(schema.userProfiles).values({ userId: world.people.owner, instagramUrl });
+    await addLink(link, { foreignUsername: from, tickUuid: null });
+    await expect(named()).resolves.toEqual({ [id]: isIn ? [link] : [] });
+  });
+
+  it.each([reel('Gym'), TIKTOK])('on a log are theirs, whichever account it is from: %s', async (link) => {
+    const id = await world.addVideo(on);
     await db
       .insert(schema.userProfiles)
       .values({ userId: world.people.owner, instagramUrl: 'https://www.instagram.com/ada.climbs/' });
-    await expect(named()).resolves.toEqual({ [id]: [reel('Unknown')] });
-    await db
-      .update(links)
-      .set({ foreignUsername: 'Ada.Climbs' })
-      .where(eq(links.link, reel('Pros')));
-    expect((await named())[id]).toHaveLength(2);
-    const log = await climbVideoLogs(world).addLog(on);
-    await db
-      .update(links)
-      .set({ foreignUsername: 'the.gym', tickUuid: log })
-      .where(eq(links.link, reel('Pros')));
-    expect((await named())[id]).toHaveLength(2);
+    await addLink(link, { foreignUsername: 'the.gym' });
+    await expect(named()).resolves.toEqual({ [id]: [link] });
+  });
+
+  it('leave out a post that is gone, as betaLinks does, and keep one that the site is slow about', async () => {
+    const id = await world.addVideo(on);
+    await addLink(reel('Gone'), { thumbnail: null });
+    await addLink(reel('Slow'), { thumbnail: null });
+    // We have its picture, so its card stays whatever Instagram says.
+    await addLink(reel('Kept'));
+    fetchMeta.mockImplementation(async (url) => ({ status: url.includes('Slow') ? 'transient_error' : 'gone' }));
+    const cards = [reel('Kept'), reel('Slow')];
+    expect((await listed()).sort()).toEqual(cards);
+    expect([...((await named())[id] ?? [])].sort()).toEqual(cards);
+  });
+
+  it('are not looked up for answers that never have them', async () => {
+    const id = await world.addVideo(on);
+    await addLink(reel('Mine'));
+    const select = vi.spyOn(db, 'select');
+    const [{ linksElsewhere }] = await listVideos(null, eq(videos.id, id), { limit: 1 });
+    const without = select.mock.calls.length;
+    await listVideos(null, eq(videos.id, id), { limit: 1, withLinks: true });
+    expect([linksElsewhere, select.mock.calls.length - without]).toEqual([[], without + 1]);
+    select.mockRestore();
   });
 
   it('are not named to somebody who may not have the link', async () => {
