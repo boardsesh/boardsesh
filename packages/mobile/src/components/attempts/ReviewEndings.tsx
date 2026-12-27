@@ -38,6 +38,8 @@ function NoteRoom() {
     t('bulk.suggestTrimsNote'),
     t('bulk.scanInterrupted', some),
     t('bulk.photosSkipped', { number: 10 }),
+    t('bulk.scanCloud', { number: 10 }),
+    t('bulk.scanTiming', { number: 10 }),
     t('cloud.full'),
     t('cloud.offline'),
     t('cloud.onData'),
@@ -182,6 +184,13 @@ export function ReviewEndings({
       return hasOpen ? t('bulk.scanNote') : t('bulk.suggestTrimsNote');
     }
     if (skipped > 0) {
+      const reasons = new Set(scan.skipReasons.values());
+      if (reasons.size === 1 && reasons.has('cloud')) {
+        return t('bulk.scanCloud', { number: skipped });
+      }
+      if (reasons.size === 1 && reasons.has('duration')) {
+        return t('bulk.scanTiming', { number: skipped });
+      }
       return t('bulk.photosSkipped', { number: skipped });
     }
     if (trims && !canApply && trims.selected.size > 0) {
@@ -226,6 +235,7 @@ export const untouchedScan: EndingScan = {
   checked: 0,
   total: 1,
   skipped: 0,
+  skipReasons: new Map(),
 };
 
 /** The room of the check while there is nothing to check yet: the panel itself, unseen, so the two can't differ. */

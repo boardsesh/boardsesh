@@ -190,10 +190,22 @@ it('counts both a withheld crowded ending and a safe replay separately from send
 it('skips cloud and incompatible movies without ever passing them to Vision', async () => {
   photos.open
     .mockImplementationOnce(() => ({ opened: Promise.reject(new Error('cloud')), release }))
-    .mockImplementationOnce(() => ({ opened: Promise.resolve({ ...movie, durationMs: 44990 }), release }));
+    .mockImplementationOnce(() => ({ opened: Promise.resolve({ ...movie, durationMs: 44949 }), release }));
   expect(await run()).toMatchObject({ skipped: 3, status: 'complete', samples: [] });
   expect(scanner.reviewOpenEnding).not.toHaveBeenCalled();
   expect(release).toHaveBeenCalledTimes(2);
+});
+
+it('measures the same bounded replay as review when Photos and the movie disagree slightly', async () => {
+  photos.open.mockImplementationOnce(() => ({ opened: Promise.resolve({ ...movie, durationMs: 44990 }), release }));
+  scanner.reviewOpenEnding.mockResolvedValueOnce({ anchorMs: 44_000, rank: 0.92 });
+  const result = await run();
+  expect(result.skipped).toBe(1);
+  expect(result.samples[0]).toMatchObject({
+    durationMs: version.durationMs,
+    priority: 'possible',
+    loop: { startMs: 39_990, endMs: 44_990 },
+  });
 });
 
 it('skips a decoder failure but counts a completed scan without a release', async () => {

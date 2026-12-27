@@ -1,4 +1,6 @@
 import { attemptStorage, type EndingReading } from '../../../modules/attempt-storage/src';
+import { VideoLibraryError } from '../../../modules/video-intake/src/library-contract';
+import { withinFrame } from './match-links';
 import { matchesTrimSource } from './review-sources';
 import type { ReviewClip } from './review';
 import type { Archive } from './use-archive';
@@ -20,11 +22,21 @@ async function scan<T>(signal: AbortSignal, read: (token: string) => Promise<T>)
 // Tester measurements share the review player's reservation and cancellation behaviour.
 export { scan as withEndingReservation };
 
+/** Photos and the movie can disagree by a frame. Replays and cuts must fit both.
+ * The asset and edit are verified separately, never inferred from the length. */
+export function finishDurationMs(listed: number, opened: number) {
+  if (!Number.isSafeInteger(listed) || !Number.isSafeInteger(opened) || listed <= 0 || opened <= 0) {
+    return undefined;
+  }
+  return withinFrame(listed, opened) ? Math.min(listed, opened) : undefined;
+}
+
 /** While opening, Stop cancels Photos. During Vision, retain the asset until the reader has stopped. */
 async function readPhotos<T>(
   archive: Archive,
   clip: ReviewClip,
   signal: AbortSignal,
+  purpose: 'ending' | 'turns',
   read: (token: string, uri: string) => Promise<T>,
 ) {
   const { id, sourceRevision } = clip;
@@ -43,8 +55,13 @@ async function readPhotos<T>(
   try {
     const video = await opening.opened;
     signal.removeEventListener('abort', close);
-    if (signal.aborted || !archive.current() || Math.abs(video.durationMs - clip.durationMs) > 1) {
+    if (signal.aborted || !archive.current()) {
       return undefined;
+    }
+    const durationMs = finishDurationMs(clip.durationMs, video.durationMs);
+    // Splitting copies exact intervals from the original, including the last frame.
+    if (durationMs === undefined || (purpose === 'turns' && Math.abs(video.durationMs - clip.durationMs) > 1)) {
+      return 'duration' as const;
     }
     const raw = await scan(signal, (token) => read(token, video.uri));
     if (!raw || signal.aborted || !archive.current()) {
@@ -52,7 +69,7 @@ async function readPhotos<T>(
     }
     close();
     const verified = await verify(archive, id, sourceRevision).catch(() => false);
-    return signal.aborted || !archive.current() ? undefined : { raw, verified };
+    return signal.aborted || !archive.current() ? undefined : { raw, verified, durationMs };
   } finally {
     signal.removeEventListener('abort', close);
     close();
@@ -64,14 +81,16 @@ async function verify(archive: Archive, id: string, revision: number) {
   return seen.has(id) && archive.run(() => matchesTrimSource(archive.catalog.db, id, revision));
 }
 
-type FileReading = { raw: EndingReading; verified: boolean };
+export type ScanIssue = 'cloud' | 'access' | 'open' | 'duration' | 'verification' | 'unreadable' | 'unknown';
+type FileReading = { raw: EndingReading; verified: boolean; durationMs: number; issue?: 'verification' };
+type Skipped = { verified: false; issue: ScanIssue; raw?: undefined; durationMs?: undefined };
 
-/** Cooling means we never opened the file. Undefined means this video could not be checked locally. */
+/** Keep only a reason that can be shown beside this clip. Never expose provider errors or paths. */
 export async function readEnding(
   archive: Archive,
   clip: ReviewClip,
   signal: AbortSignal,
-): Promise<FileReading | 'cooling' | undefined> {
+): Promise<FileReading | Skipped | 'cooling' | undefined> {
   try {
     if (attemptStorage?.endingNeedsCooling?.()) {
       return 'cooling';
@@ -81,15 +100,32 @@ export async function readEnding(
       if (!attemptStorage?.reviewOpenEnding) {
         return undefined;
       }
-      reading = await readPhotos(archive, clip, signal, (token, uri) => attemptStorage!.reviewOpenEnding!(token, uri));
+      const result = await readPhotos(archive, clip, signal, 'ending', (token, uri) =>
+        attemptStorage!.reviewOpenEnding!(token, uri),
+      );
+      if (result === 'duration') {
+        return { verified: false, issue: result };
+      }
+      reading = result;
     } else if (archive.uri(clip.id) && attemptStorage?.reviewEnding) {
       const raw = await scan(signal, (token) => attemptStorage!.reviewEnding!(token, archive.key, clip.id));
-      reading = raw && { raw, verified: true };
+      reading = raw && { raw, verified: true, durationMs: clip.durationMs };
     }
-    // A decoder failure is a skipped file, just like a movie we couldn't open.
-    return reading?.raw.unreadable ? undefined : reading;
-  } catch {
-    // Don't expose provider errors or stop a batch at an unavailable video.
+    if (reading?.raw.unreadable) {
+      return { verified: false, issue: 'unreadable' };
+    }
+    // Keep unverified observations only for the existing bystander safeguard.
+    return reading && !reading.verified ? { ...reading, issue: 'verification' } : reading;
+  } catch (error) {
+    if (error instanceof VideoLibraryError) {
+      if (error.code === 'cloud') {
+        return { verified: false, issue: error.code };
+      }
+      if (error.code === 'access' || error.code === 'gone') {
+        return { verified: false, issue: 'access' };
+      }
+      return { verified: false, issue: 'open' };
+    }
   }
   return undefined;
 }
@@ -105,8 +141,8 @@ export async function readTurns(archive: Archive, clip: ReviewClip, signal: Abor
   }
   const read = (token: string, uri: string | null) => attemptStorage!.reviewTurns!(token, archive.key, clip.id, uri);
   if (clip.link) {
-    const result = await readPhotos(archive, clip, signal, read);
-    return result?.verified ? result.raw : undefined;
+    const result = await readPhotos(archive, clip, signal, 'turns', read);
+    return result !== 'duration' && result?.verified ? result.raw : undefined;
   }
   const source = archive.uri(clip.id);
   if (!source) {

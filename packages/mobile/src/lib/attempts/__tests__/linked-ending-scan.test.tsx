@@ -4,12 +4,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { EndingReading } from '../../../../modules/attempt-storage/src';
 import type { ReviewClip } from '../review';
 import { acceptedReadings, readClips } from '../review-groups';
-import type { Archive } from '../use-archive';
 import { useEndingScan } from '../use-ending-scan';
 import { readTurns } from '../read-ending';
-
-import type { CatalogDb } from '../catalog';
-import { reviewSources } from '../review-sources';
+import { clip, opened, phone } from './ending-phone';
 import { versionText } from './linked-phone';
 
 const native = vi.hoisted(() => ({
@@ -29,62 +26,9 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-const clip: ReviewClip = {
-  id: 'long',
-  filmedMs: null,
-  durationMs: 420_000,
-  addedAt: 1,
-  width: 540,
-  height: 960,
-  bytes: 1000,
-  project: {
-    boardName: 'kilter',
-    layoutId: 8,
-    climbUuid: 'a',
-    climbName: 'Slab',
-    angle: 40,
-    isMirror: false,
-    tickUuid: null,
-    sessionId: null,
-  },
-  outcome: null,
-};
 const earlier = { trimStartMs: 191_000, trimReleaseMs: 212_125, trimEndMs: 214_625 };
 const trim = { startMs: earlier.trimStartMs, endMs: earlier.trimEndMs };
 const manual = { priority: 'check', needsConfirmation: true };
-
-const version = versionText({ durationMs: clip.durationMs });
-const opened = { uri: 'local-asset', durationMs: clip.durationMs, isCopy: false };
-
-function phone() {
-  const row = { id: clip.id, version, link: 'here', libraryLink: 'first', copy: null };
-  const db = { getFirstAsync: async () => row } as unknown as CatalogDb;
-  const read = (): ReviewClip => ({
-    ...clip,
-    link: 'here',
-    version: row.version,
-    sourceRevision: reviewSources(db, [row])(clip.id),
-  });
-  const release = vi.fn();
-  const openVideo = vi.fn(() => ({ opened: Promise.resolve(opened), release }));
-  const look = vi.fn(async () => new Set([clip.id]));
-  const current = vi.fn(() => true);
-  const uri = vi.fn(() => 'local-file');
-  const archive = {
-    current,
-    uri,
-    key: 'account',
-    openVideo,
-    links: { look },
-    catalog: { db },
-    run: (task: () => unknown) => task(),
-  } as unknown as Archive;
-  function mount(clips: ReviewClip[] = [read()], outcome: 'try' | 'send' = 'send') {
-    const logs = new Map([[clip.id, { source: 'log', outcome } as const]]);
-    return renderHook((items: ReviewClip[]) => useEndingScan(archive, items, true, logs), { initialProps: clips });
-  }
-  return { mount, read, row, release, openVideo, current, look, uri, archive };
-}
 
 it('drops a completed turn scan stopped during the final Photos version check', async () => {
   const { archive, read, openVideo, release, look } = phone();
