@@ -1334,6 +1334,33 @@ in the app-guide README and the existing automation, even though the owner
 requested closing the rollout issue. No ranking, citation or install gain is
 claimed from the early observations.
 
+#### Perplexity directory crawl scope (December 27, 2026)
+
+PerplexityBot moved after its climb/list/setter restriction shipped. Between
+19:30 and 20:20 AEDT it sent 7,069 origin GETs: 4,087 repeated `/gyms`, while
+roughly 2,980 distinct URLs were short board pages under `/b/{slug}`. The burst
+produced seven consecutive five-minute buckets above 1,000 www requests and
+eight above 60 CPU seconds, peaking at 1,218 requests and 109.5 CPU seconds.
+Memory stayed below 574 MiB and the window had no 429 or 5xx responses. The
+latest complete buckets recovered without intervention, but this was a
+recurrent named crawler shifting to an adjacent public surface.
+
+Extend only PerplexityBot's existing cost scope: refuse GET `/gyms` exactly and
+the `/b/` tree, including supported locale prefixes. Keep `/gyms/{board}` open,
+along with guides, `/boards`, discovery documents, APIs and other hosts and
+methods. Claude-SearchBot retains its earlier climb/list/setter-only scope;
+Perplexity-User and every other search crawler or preview agent are unchanged.
+The same predicates run at Cloudflare and in the origin fallback, and the
+Perplexity robots group advertises them separately from Claude's group. This
+adds no WAF rule and stays within the Free-plan expression and rule quotas.
+
+After deployment, probe PerplexityBot on `/gyms`, `/b/{slug}` and a localized
+board page for 403. Require 200 on `/gyms/kilter`, `/boards`, `/apps/kilter`,
+`/api/health`, and the same restricted paths with Perplexity-User, Googlebot
+and Claude-SearchBot. Then compare www requests, CPU, errors and board traffic
+for complete five-minute buckets. Revert the token-specific path extension if
+legitimate access regresses.
+
 **What this does not catch.** UA blocking only stops crawlers that identify
 themselves honestly. A UA-rotating farm walked ~2,500 climb-view URLs on
 2026-08-22 behind ordinary Chrome/Firefox UAs (PostHog: 2,031 distinct persons,

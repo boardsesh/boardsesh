@@ -28,6 +28,9 @@ import {
   BLOCKED_CRAWLER_TOKENS,
   CRAWLER_ALLOW_TOKENS,
   RESTRICTED_SEARCH_CRAWLER_TOKENS,
+  PERPLEXITY_SEARCH_CRAWLER_TOKEN,
+  PERPLEXITY_SEARCH_RESTRICTED_PATHS,
+  PERPLEXITY_SEARCH_RESTRICTED_PATH_PREFIXES,
   CLAUDE_SEARCH_BOARD_PATH_PREFIXES,
   CLAUDE_SEARCH_SETTER_PATHS,
   CLAUDE_SEARCH_SETTER_PATH_PREFIXES,
@@ -813,6 +816,7 @@ function buildExactPathPrefixesExpression(prefixes: readonly string[]): string {
 }
 
 const restrictedSearchTokenExpression = `(${buildUserAgentExpression(RESTRICTED_SEARCH_CRAWLER_TOKENS)})`;
+const perplexitySearchTokenExpression = `(${buildUserAgentExpression([PERPLEXITY_SEARCH_CRAWLER_TOKEN])})`;
 export const CLAUDE_SEARCH_RESTRICTED_PATH_EXPRESSION =
   `((http.request.uri.path in {${CLAUDE_SEARCH_SETTER_PATHS.map((path) => `"${path}"`).join(' ')}})` +
   ` or (${buildExactPathPrefixesExpression(CLAUDE_SEARCH_SETTER_PATH_PREFIXES)})` +
@@ -825,6 +829,12 @@ export const CLAUDE_SEARCH_RESTRICTED_PATH_EXPRESSION =
 export const CLAUDE_SEARCH_RESTRICTED_EXPRESSION =
   `(http.host eq "${WWW_HOSTNAME}" and http.request.method eq "GET" and ${restrictedSearchTokenExpression}` +
   ` and ${CLAUDE_SEARCH_RESTRICTED_PATH_EXPRESSION})`;
+export const PERPLEXITY_SEARCH_RESTRICTED_PATH_EXPRESSION =
+  `((http.request.uri.path in {${PERPLEXITY_SEARCH_RESTRICTED_PATHS.map((path) => `"${path}"`).join(' ')}})` +
+  ` or (${buildExactPathPrefixesExpression(PERPLEXITY_SEARCH_RESTRICTED_PATH_PREFIXES)}))`;
+export const PERPLEXITY_SEARCH_RESTRICTED_EXPRESSION =
+  `(http.host eq "${WWW_HOSTNAME}" and http.request.method eq "GET" and ${perplexitySearchTokenExpression}` +
+  ` and ${PERPLEXITY_SEARCH_RESTRICTED_PATH_EXPRESSION})`;
 
 /**
  * Scoped to GET on purpose.
@@ -851,7 +861,9 @@ export const CLAUDE_SEARCH_RESTRICTED_EXPRESSION =
 export const CRAWLER_ALLOW_EXPRESSION = `(http.request.method eq "GET" and (${buildUserAgentExpression(
   CRAWLER_ALLOW_TOKENS,
 )}) and not (${restrictedSearchTokenExpression}))`;
-export const CRAWLER_BLOCK_EXPRESSION = `(${buildUserAgentExpression(CRAWLER_BLOCK_TOKENS)}) or ${CLAUDE_SEARCH_RESTRICTED_EXPRESSION}`;
+export const CRAWLER_BLOCK_EXPRESSION =
+  `(${buildUserAgentExpression(CRAWLER_BLOCK_TOKENS)}) or ${CLAUDE_SEARCH_RESTRICTED_EXPRESSION}` +
+  ` or ${PERPLEXITY_SEARCH_RESTRICTED_EXPRESSION}`;
 
 /**
  * Bot Preference Sync's training rule catches PerplexityBot even while Search

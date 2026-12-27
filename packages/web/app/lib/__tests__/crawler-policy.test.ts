@@ -111,6 +111,21 @@ describe('AI search crawl cost scope (#8122, #9293)', () => {
       }
     }
   });
+  it.each(['', ...LOCALE_PATH_SEGMENTS.map((locale) => `/${locale}`)])(
+    'adds only the Perplexity directory scope under %s',
+    (locale) => {
+      const perplexity = 'Mozilla/5.0 (compatible; PerplexityBot/1.0)';
+      const claude = 'Mozilla/5.0 (compatible; Claude-SearchBot/1.0)';
+      for (const path of ['/gyms', '/b/gym-board', '/b/gym-board/40/play/climb', '/b/gym-board/40/listing']) {
+        expect(isBlockedCrawler(perplexity, { method: 'GET', pathname: `${locale}${path}` })).toBe(true);
+        expect(isBlockedCrawler(claude, { method: 'GET', pathname: `${locale}${path}` })).toBe(false);
+        for (const agent of ['Perplexity-User', 'Googlebot', 'Amzn-SearchBot', 'Slackbot']) {
+          expect(isBlockedCrawler(agent, { method: 'GET', pathname: `${locale}${path}` })).toBe(false);
+        }
+      }
+      expect(isBlockedCrawler(perplexity, { method: 'GET', pathname: `${locale}/gyms/tension` })).toBe(false);
+    },
+  );
   it.each([
     '/',
     '/apps',
@@ -123,6 +138,7 @@ describe('AI search crawl cost scope (#8122, #9293)', () => {
     '/sitemap.xml',
     '/sitemaps/app-guides.xml',
     '/robots.txt',
+    '/gyms/tension',
     '/api/v1/b/board/view/climb',
     '/api/og/setter/jimmy',
     '/developers/kilter/list',
@@ -130,7 +146,6 @@ describe('AI search crawl cost scope (#8122, #9293)', () => {
     '/playlists/abc/list',
     '/setterish/jimmy',
     '/boulder/40/view/climb',
-    '/b/board/40/listing',
     '/es/api/v1/kilter/list',
   ])('keeps %s accessible', (pathname) => {
     for (const agent of restrictedAgents) {
@@ -139,7 +154,9 @@ describe('AI search crawl cost scope (#8122, #9293)', () => {
   });
   it.each(['HEAD', 'POST', 'PUT', 'OPTIONS'])('does not broaden restrictions to %s', (method) => {
     for (const agent of restrictedAgents) {
-      expect(isBlockedCrawler(agent, { method, pathname: '/b/board/40/view/climb' })).toBe(false);
+      for (const pathname of ['/b/board/40/view/climb', '/b/board', '/gyms']) {
+        expect(isBlockedCrawler(agent, { method, pathname })).toBe(false);
+      }
     }
   });
   it('keeps other crawlers and human-triggered fetchers allowed on restricted paths', () => {

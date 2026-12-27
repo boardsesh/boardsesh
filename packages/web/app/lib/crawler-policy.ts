@@ -297,6 +297,10 @@ export const CLAUDE_SEARCH_SETTER_PATH_PREFIXES = withLocaleForms(['/setter/']);
 export const CLAUDE_SEARCH_RESTRICTED_PATH_SEGMENTS = ['/view/', '/list/'] as const;
 export const CLAUDE_SEARCH_RESTRICTED_PATH_SUFFIXES = ['/list'] as const;
 
+/** Perplexity's later directory crawl needs a narrower token-specific extension. */
+export const PERPLEXITY_SEARCH_RESTRICTED_PATHS = withLocaleForms(['/gyms']);
+export const PERPLEXITY_SEARCH_RESTRICTED_PATH_PREFIXES = withLocaleForms(['/b/']);
+
 /** RFC 9309 wildcards share the same route roots and segment boundaries as enforcement. */
 export const CLAUDE_SEARCH_RESTRICTED_ROBOTS_PATHS = [
   ...CLAUDE_SEARCH_SETTER_PATHS.map((path) => `${path}$`),
@@ -306,6 +310,10 @@ export const CLAUDE_SEARCH_RESTRICTED_ROBOTS_PATHS = [
     ...CLAUDE_SEARCH_RESTRICTED_PATH_SUFFIXES.map((suffix) => `${prefix}*${suffix}$`),
   ]),
 ];
+export const PERPLEXITY_SEARCH_RESTRICTED_ROBOTS_PATHS = [
+  ...PERPLEXITY_SEARCH_RESTRICTED_PATHS.map((path) => `${path}$`),
+  ...PERPLEXITY_SEARCH_RESTRICTED_PATH_PREFIXES,
+];
 
 export function isClaudeSearchRestrictedPath(pathname: string): boolean {
   return (
@@ -314,6 +322,13 @@ export function isClaudeSearchRestrictedPath(pathname: string): boolean {
     (CLAUDE_SEARCH_BOARD_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix)) &&
       (CLAUDE_SEARCH_RESTRICTED_PATH_SEGMENTS.some((segment) => pathname.includes(segment)) ||
         CLAUDE_SEARCH_RESTRICTED_PATH_SUFFIXES.some((suffix) => pathname.endsWith(suffix))))
+  );
+}
+
+export function isPerplexitySearchRestrictedPath(pathname: string): boolean {
+  return (
+    PERPLEXITY_SEARCH_RESTRICTED_PATHS.includes(pathname) ||
+    PERPLEXITY_SEARCH_RESTRICTED_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix))
   );
 }
 
@@ -335,6 +350,8 @@ function isDefaultDenyExemptPath(pathname: string): boolean {
  *
  * 1. A named crawler (BLOCKED_CRAWLER_TOKENS) is blocked on every method.
  * 2. Claude-SearchBot and PerplexityBot are refused on GET of climb/list/setter paths.
+ *    PerplexityBot is also refused on the repeatedly crawled gyms directory and
+ *    short board tree.
  * 3. Any other self-identified automation is blocked on GET, off the exempt
  *    paths, unless CRAWLER_ALLOW_TOKENS names it. GET-only matches the edge
  *    rule, whose allow-rule `skip` is GET-only too.
@@ -353,8 +370,10 @@ export function isBlockedCrawler(
   }
   if (
     request.method === 'GET' &&
-    includesAny(normalizedUserAgent, RESTRICTED_SEARCH_CRAWLER_TOKENS) &&
-    isClaudeSearchRestrictedPath(request.pathname)
+    ((includesAny(normalizedUserAgent, RESTRICTED_SEARCH_CRAWLER_TOKENS) &&
+      isClaudeSearchRestrictedPath(request.pathname)) ||
+      (normalizedUserAgent.includes(PERPLEXITY_SEARCH_CRAWLER_TOKEN) &&
+        isPerplexitySearchRestrictedPath(request.pathname)))
   ) {
     return true;
   }
