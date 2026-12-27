@@ -166,7 +166,7 @@ nonisolated enum AttemptEnding {
     // Neither the earlier search nor the close read borrows mirrored poses.
     let orientation = try displayOrientation(transform)
     var opening = OpeningMotion()
-    return try AttemptTrim.suggest(result, ending: ending, duration: stop, detail: { lower, upper in
+    let proposal = try AttemptTrim.suggest(result, ending: ending, duration: stop, detail: { lower, upper in
       guard let frames = try sample(asset, track: track, start: lower, stop: upper, fps: 8,
                                     orientation: orientation, optionalScan: true) else { return nil }
       let check = try sendPreview(
@@ -182,6 +182,7 @@ nonisolated enum AttemptEnding {
         opening.observe(image, frame: frame)
       })
     }
+    return AttemptTrim.checkReplay(proposal, ending: ending)
   }
 
   // A single ambiguous frame outside the replay can be checked in a reflected

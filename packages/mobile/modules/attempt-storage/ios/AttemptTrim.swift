@@ -178,9 +178,74 @@ nonisolated enum AttemptTrim {
     return point[1]
   }
 
+  private static func leftHand(_ frame: PoseFrame) -> Double? {
+    height(frame.left) ?? height(frame.leftWrist)
+  }
+
+  private static func rightHand(_ frame: PoseFrame) -> Double? {
+    height(frame.right) ?? height(frame.rightWrist)
+  }
+
   private static func handHeights(_ frame: PoseFrame) -> [Double] {
-    [height(frame.left) ?? height(frame.leftWrist),
-     height(frame.right) ?? height(frame.rightWrist)].compactMap { $0 }
+    [leftHand(frame), rightHand(frame)].compactMap { $0 }
+  }
+
+  // Bending over the phone or walking back into view can look like a much
+  // larger drop than a fall low on the wall. Revisit only a bare, unscored
+  // replay, after all ranking and cut decisions have finished.
+  static func checkReplay(_ proposal: [String: Double], ending: [PoseFrame]) -> [String: Double] {
+    guard proposal.count == 1, let anchor = proposal["anchorMs"], anchor.isFinite,
+      ending.allSatisfy({ $0.people <= 1 }) else { return proposal }
+    let release = anchor / 1000
+    let reaches = ending.compactMap(Reach.init)
+    guard let last = reaches.last, release - last.time > 1.6,
+      let highest = reaches.map(\.hip).min() else { return proposal }
+
+    // Require a sustained pull-on and rise, then a fast drop of both the
+    // hips and a hand from near the high point. A resting climber can
+    // still reach up to feel the holds with both feet on the mat.
+    var firstDrop: Double?
+    var drop: Double?
+    for index in ending.indices.dropFirst() {
+      let frame = ending[index]
+      let previous = ending[index - 1]
+      guard let reach = Reach(frame), reach.paired,
+        frame.t - previous.t <= 0.2,
+        let prior = Reach(previous), prior.paired, abs(prior.hip - reach.hip) <= 0.04,
+        dropsFromWall(ending[index...], hip: reach.hip)
+      else { continue }
+      // Check for a second fall even if it came from lower on the wall.
+      if let firstDrop, frame.t - firstDrop > 1 { return proposal }
+      if firstDrop == nil { firstDrop = frame.t }
+      if drop == nil, reach.hip <= highest + 0.04 { drop = frame.t }
+    }
+    guard let drop, let start = pullOn(reaches.filter { $0.time <= drop }, release: drop),
+      visibleThroughout(ending, from: start.time, until: drop) else { return proposal }
+    return ["anchorMs": (drop * 1000).rounded()]
+  }
+
+  private static func dropsFromWall(_ frames: ArraySlice<PoseFrame>, hip: Double) -> Bool {
+    guard let start = frames.first else { return false }
+    func dropped(_ hand: (PoseFrame) -> Double?) -> Bool {
+      guard let raised = hand(start) else { return false }
+      var previous = start.t
+      var lowered = false
+      for frame in frames.dropFirst() {
+        let elapsed = frame.t - start.t
+        guard elapsed <= 0.8, frame.t - previous <= 0.2, frame.people == 1 else { break }
+        previous = frame.t
+        guard elapsed >= 0.30, let low = height(frame.torso), low >= hip + 0.055,
+          let palm = hand(frame), palm >= raised + 0.12, palm >= low - 0.08 else {
+          lowered = false
+          continue
+        }
+        // Confirm the same hand and the hips in two consecutive observations.
+        if lowered { return true }
+        lowered = true
+      }
+      return false
+    }
+    return dropped(leftHand) || dropped(rightHand)
   }
 
   // If a climber is already on the wall when the camera starts, the first
@@ -268,12 +333,8 @@ nonisolated enum AttemptTrim {
 
     // Do not link an exit and re-entry even if both people have similar poses.
     let frames = lead + ending
-    guard !separateVisit(frames, before: start.time) else { return nil }
-    var visible = start.time
-    for frame in frames where frame.t >= start.time && frame.t <= landing && frame.people == 1 {
-      guard frame.t - visible <= 1.05 else { return nil }
-      visible = frame.t
-    }
+    guard !separateVisit(frames, before: start.time),
+      visibleThroughout(frames, from: start.time, until: landing) else { return nil }
 
     // Leave room for a crouch before the first reach and a step away after landing.
     var lower = leadIn(frames, before: start, climb: climb)
@@ -288,6 +349,15 @@ nonisolated enum AttemptTrim {
     // against the original while keeping both bounds inside observed footage.
     guard upper - lower >= 3, duration - (upper - lower) >= 1 else { return nil }
     return lower...upper
+  }
+
+  private static func visibleThroughout(_ frames: [PoseFrame], from start: Double, until end: Double) -> Bool {
+    var visible = start
+    for frame in frames where frame.t >= start && frame.t <= end && frame.people == 1 {
+      guard frame.t - visible <= 1.05 else { return false }
+      visible = frame.t
+    }
+    return true
   }
 
   // A short or low first try can fail the reach and descent tests. If someone

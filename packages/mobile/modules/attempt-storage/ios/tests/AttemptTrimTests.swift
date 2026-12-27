@@ -195,7 +195,70 @@ enum AttemptTrimTests {
         precondition(proposed["trimStartMs"] == 4000)
     }
 
+    private static func walkBack() throws {
+        // A sit start, a low fall while one hand stays up, then feeling the holds
+        // from the mat. Walking back into view creates a much larger hip drop.
+        let frames = stride(from: 0.0, to: 19, by: 0.125).map { time -> PoseFrame in
+            if time < 7 { return frame(time, start: 1, drop: 7) }
+            if time < 11 {
+                let left = time < 8 ? 0.47 : 0.3
+                return PoseFrame(t: time, people: 1, left: [0.4, left, 1],
+                                 right: [0.6, 0.28, 1], torso: [0.5, 0.48, 1])
+            }
+            if time < 15 { return PoseFrame(t: time, people: 0, left: nil, right: nil, torso: nil) }
+            return PoseFrame(t: time, people: 1, left: nil, right: nil,
+                             torso: [0.5, time < 15.25 ? 0.32 : 0.65, 1])
+        }
+        let original = try AttemptEnding.reviewPasses { _ in
+            try sendPreview(frames: frames, width: 360, height: 640, start: 0, duration: 19,
+                            fps: 8, revision: 1, model: AttemptEnding.model)
+        }
+        precondition(original.count == 1 && (original["anchorMs"] ?? 0) >= 15_000)
+        let replay = AttemptTrim.checkReplay(original, ending: frames)
+        precondition(replay.count == 1 && (6400...7000).contains(replay["anchorMs"] ?? 0))
+        let wrists = frames.map {
+            PoseFrame(t: $0.t, people: $0.people, left: nil, right: nil, torso: $0.torso,
+                      leftWrist: $0.right, rightWrist: $0.left)
+        }
+        precondition(AttemptTrim.checkReplay(original, ending: wrists) == replay)
+        for existing in [hint(15), ["anchorMs": 15000, "rank": 0.1], ["anchorMs": 7000],
+                         ["anchorMs": 15000, "setupStartMs": 1000, "setupDurationMs": 19000],
+                         ["reviewOnlyCrowded": 1], ["trimReleaseMs": 7000], [:]] {
+            precondition(AttemptTrim.checkReplay(existing, ending: frames) == existing)
+        }
+        for change in ["no hip drop", "hands high", "alternating", "bystander", "gap",
+                       "second drop", "lower second drop", "separate visits"] {
+            let altered = frames.map { sample -> PoseFrame in
+                let t = sample.t
+                if change == "bystander" && t == 4 {
+                    return PoseFrame(t: t, people: 2, left: nil, right: nil, torso: nil)
+                }
+                if change == "second drop" && (8.0..<10).contains(t) {
+                    return frame(t, start: 8, drop: 9.25)
+                }
+                if change == "lower second drop" && (8.0..<10).contains(t) {
+                    let hip = t > 9.25 ? 0.72 : 0.78 - 0.26 * (t - 8) / 1.25
+                    let hand = t > 9.25 ? 0.75 : hip - 0.15
+                    return PoseFrame(t: t, people: 1, left: [0.4, hand, 1],
+                                     right: [0.6, hand, 1], torso: [0.5, hip, 1])
+                }
+                if change == "separate visits" && (4.0..<5.75).contains(t) {
+                    return PoseFrame(t: t, people: 0, left: nil, right: nil, torso: nil)
+                }
+                guard (7.0..<8).contains(t) else { return sample }
+                if change == "gap" { return PoseFrame(t: t, people: 0, left: nil, right: nil, torso: nil) }
+                let swap = change == "alternating" && Int(t * 8).isMultiple(of: 2)
+                return PoseFrame(t: t, people: 1,
+                                 left: change == "hands high" || swap ? sample.right : sample.left,
+                                 right: swap ? sample.left : sample.right,
+                                 torso: change == "no hip drop" ? [0.5, 0.4, 1] : sample.torso)
+            }
+            precondition(AttemptTrim.checkReplay(original, ending: altered) == original, change)
+        }
+    }
+
     static func run() throws {
+        try walkBack()
         try pairedAtSplit()
         try fullClimb()
         try sitStart()
