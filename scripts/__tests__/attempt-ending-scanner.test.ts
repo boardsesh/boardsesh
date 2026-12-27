@@ -19,6 +19,7 @@ it.skipIf(process.platform !== 'darwin')(
       const executable = join(scratch, 'scanner-tests');
       const sources = [
         'AttemptFiles',
+        'AttemptLanding',
         'AttemptEnding',
         'AttemptTrim',
         'AttemptTurns',
