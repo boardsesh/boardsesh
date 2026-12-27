@@ -238,8 +238,7 @@ export function useEndingScan(
           raw?.reviewOnlyCrowded === 1 ||
           raw?.reviewOnlyInterrupted === 1 ||
           raw?.reviewOnlyStartMs !== undefined;
-        const verified = reading?.verified && !raw?.unreadable;
-        let state: Reading['state'] = verified ? 'checked' : 'skipped';
+        let state: Reading['state'] = reading?.verified ? 'checked' : 'skipped';
         if (raw?.unavailable === 1) {
           state = raw.cooling === 1 ? 'cooling' : 'interrupted';
         }
@@ -247,7 +246,7 @@ export function useEndingScan(
         if (checked.bystanders.has(clip.id) && raw?.reviewOnlyStartMs === undefined) {
           hint = previous;
         }
-        if (!verified) {
+        if (!reading?.verified) {
           // A failed check must never restore a logged answer after a bystander warning.
           // Keep the warning alone. The current video may have different timings.
           hint = previous || hint ? { priority: 'check', needsConfirmation: true } : null;
@@ -258,7 +257,7 @@ export function useEndingScan(
         readings.set(clip.id, {
           sourceRevision: clip.sourceRevision,
           state,
-          awaitingRead: !verified || (state !== 'checked' && checked.awaitingRead.has(clip.id)),
+          awaitingRead: !reading?.verified || (state !== 'checked' && checked.awaitingRead.has(clip.id)),
           bystander,
           hint: hint ?? undefined,
           opening,

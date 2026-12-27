@@ -64,26 +64,30 @@ async function verify(archive: Archive, id: string, revision: number) {
   return seen.has(id) && archive.run(() => matchesTrimSource(archive.catalog.db, id, revision));
 }
 
+type FileReading = { raw: EndingReading; verified: boolean };
+
 /** Cooling means we never opened the file. Undefined means this video could not be checked locally. */
 export async function readEnding(
   archive: Archive,
   clip: ReviewClip,
   signal: AbortSignal,
-): Promise<{ raw: EndingReading; verified: boolean } | 'cooling' | undefined> {
+): Promise<FileReading | 'cooling' | undefined> {
   try {
     if (attemptStorage?.endingNeedsCooling?.()) {
       return 'cooling';
     }
+    let reading: FileReading | undefined;
     if (clip.link) {
       if (!attemptStorage?.reviewOpenEnding) {
         return undefined;
       }
-      return await readPhotos(archive, clip, signal, (token, uri) => attemptStorage!.reviewOpenEnding!(token, uri));
-    }
-    if (archive.uri(clip.id) && attemptStorage?.reviewEnding) {
+      reading = await readPhotos(archive, clip, signal, (token, uri) => attemptStorage!.reviewOpenEnding!(token, uri));
+    } else if (archive.uri(clip.id) && attemptStorage?.reviewEnding) {
       const raw = await scan(signal, (token) => attemptStorage!.reviewEnding!(token, archive.key, clip.id));
-      return raw && { raw, verified: true };
+      reading = raw && { raw, verified: true };
     }
+    // A decoder failure is a skipped file, just like a movie we couldn't open.
+    return reading?.raw.unreadable ? undefined : reading;
   } catch {
     // Don't expose provider errors or stop a batch at an unavailable video.
   }
