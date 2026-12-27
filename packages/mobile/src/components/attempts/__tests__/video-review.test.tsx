@@ -377,7 +377,14 @@ describe('private video review', () => {
     await waitFor(() => expect(result.current.clips).toHaveLength(3));
     expect(at(result)).toEqual({ screen: 'play', id: 'b' });
     expect(result.current.canAdd).toBe(false);
+    // The pages keep their order while one is open, also behind the climbs. The list has it as it was filmed.
+    const order = () => result.current.ordered.map(({ clip }) => clip.id);
+    expect(order()).toEqual(['a', 'b', 'c']);
+    act(() => result.current.chooseFor(['b']));
+    expect(order()).toEqual(['a', 'b', 'c']);
     act(() => result.current.back());
+    act(() => result.current.back());
+    expect(order()).toEqual(['c', 'a', 'b']);
     pick.mockResolvedValue('dismissed');
     show.job = null;
     rerender(true);

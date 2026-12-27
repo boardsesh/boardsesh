@@ -26,7 +26,7 @@ function Reasons({ reasons, notice = null }: { reasons: readonly Trouble[]; noti
         contentContainerStyle={{ paddingTop: top, paddingBottom: bottom, gap: spacing[4] }}
       >
         {reasons.map((trouble) => (
-          <CantPlayView key={trouble} trouble={trouble} busy={false} notice={notice} act={noop} onRemove={noop} />
+          <CantPlayView key={trouble} trouble={trouble} busy={false} notice={notice} act={noop} />
         ))}
       </ScrollView>
     </AlwaysDark>

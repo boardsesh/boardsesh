@@ -7,6 +7,8 @@ export type VideoClimb = {
   boardName: string;
   difficulty: string | null;
   angle: number | null;
+  /** The way the climb lists show it, where that is known. */
+  grade?: string | null;
 };
 
 /** One video in the list, in words. */
@@ -25,6 +27,3 @@ export type SortedVideo = {
 };
 
 export type VideoDay = { key: string; title: string; videos: readonly SortedVideo[] };
-
-// Only the stories of the player say this until sorting happens in it.
-// i18n-keep video.yours.change

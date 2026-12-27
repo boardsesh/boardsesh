@@ -129,36 +129,4 @@ describe('the bar above the review', () => {
     rerender(<ReviewTopBar review={say({ ...saved, clips: [gone] })} />);
     button('actions.done');
   });
-
-  it('leaves a single video with a close, and one of many with a way back to the list', () => {
-    const reading = { clip: tried };
-    const { rerender } = render(
-      <ReviewTopBar
-        review={say({ place: { screen: 'play' }, isAlone: true, reading, index: 0, ordered: [reading] })}
-      />,
-    );
-    expect(button('close')).toBeTruthy();
-    rerender(<ReviewTopBar review={say({ place: { screen: 'play' }, reading, index: 0 })} />);
-    expect(button('back')).toBeTruthy();
-    expect(screen.getByRole('heading').textContent).toContain('bulk.position 1 2');
-  });
-
-  it('offers a single scan, then switches between applying and undoing only that cut', () => {
-    const reading = { clip: tried };
-    const player = { place: { screen: 'play' }, reading, index: 0, ordered: [reading] };
-    const checkSingle = vi.fn();
-    const changeTrim = vi.fn();
-    const { rerender } = render(<ReviewTopBar review={say({ ...player, isAlone: true, checkSingle })} />);
-    fireEvent.click(button('bulk.scanOne'));
-    expect(checkSingle).toHaveBeenCalledOnce();
-    rerender(<ReviewTopBar review={say({ ...player, changeTrim })} />);
-    fireEvent.click(button('bulk.useTrim'));
-    rerender(<ReviewTopBar review={say({ ...player, changeTrim, trimmed: true, busy: true })} />);
-    expect(button('bulk.undoTrim').disabled).toBe(true);
-    rerender(<ReviewTopBar review={say({ ...player, changeTrim, trimmed: true })} />);
-    fireEvent.click(button('bulk.undoTrim'));
-    expect(changeTrim).toHaveBeenCalledTimes(2);
-    rerender(<ReviewTopBar review={say(player)} />);
-    expect(screen.getAllByRole('button')).toHaveLength(1);
-  });
 });

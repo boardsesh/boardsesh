@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -69,10 +70,20 @@ export function PagerList<Page>({
   const latest = useRef({ active, onActive, count: pages.length });
   latest.current = { active, onActive, count: pages.length };
 
+  /** The page that `onActive` was last told about. */
+  const told = useRef(active);
+
   const send = useCallback((to: number) => {
     sentTo.current = to;
     list.current?.scrollToOffset({ offset: to, animated: false });
   }, []);
+  // Whoever has the pages can go to another one too, as after an answer, or put pages before this one.
+  useLayoutEffect(() => {
+    if (told.current !== active) {
+      told.current = active;
+      send(active * height);
+    }
+  }, [active, height, send]);
   // Another height, as after turning the phone or opening it, puts every page somewhere else. And a list that
   // is locked while it slides would stay between two pages.
   const before = useRef({ height, isLocked });
@@ -88,6 +99,7 @@ export function PagerList<Page>({
     () => ({
       goTo: (index) => {
         send(index * height);
+        told.current = index;
         latest.current.onActive(index);
       },
     }),
@@ -107,6 +119,7 @@ export function PagerList<Page>({
       const { count, active: was, onActive: turn } = latest.current;
       const index = Math.min(count - 1, Math.max(0, Math.round(y / height)));
       if (index !== was) {
+        told.current = index;
         turn(index);
       }
     },

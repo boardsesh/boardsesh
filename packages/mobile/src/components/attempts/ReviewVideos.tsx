@@ -14,6 +14,8 @@ import { Icon } from '../Icon';
 import { ReadableColumn } from '../ReadableColumn';
 import { Text } from '../Text';
 import { storyColors as colors } from '../story-player/story-palette';
+import { SortingPlayer } from '../your-videos/SortingPlayer';
+import { useSortingHabits } from '../your-videos/use-sorting-habits';
 import { ClimbOfRecordings } from './ClimbOfRecordings';
 import { ImportGate } from './ImportGate';
 import { ImportStatus } from './ImportStatus';
@@ -23,8 +25,8 @@ import { ReviewBackdrop } from './ReviewBackdrop';
 import { ReviewList } from './ReviewList';
 import { ReviewSaved, type SavedReview } from './ReviewSaved';
 import { ReviewTopBar } from './ReviewTopBar';
-import { ReviewWatch } from './ReviewWatch';
 import { useReviewText } from './review-text';
+import { useSpokenImport } from './use-import-text';
 import { useVideoReview } from './use-video-review';
 
 /** The list takes the place of what stood in for it once, and the page after a save comes in the same way. */
@@ -52,6 +54,7 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
   const { whenOf } = useReviewText();
   const { top, bottom } = useSafeAreaInsets();
   const review = useVideoReview(intent, focused, onClose);
+  const habits = useSortingHabits();
   const { clips, reading, chosen, place, busy, job, error, back, arrival } = review;
   // A locked phone interrupts copying and ending checks.
   useKeepAwakeWhile(focused && (isImporting(job) || !!review.endings?.running), 'video-import');
@@ -78,8 +81,10 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
   };
   const spoken = [titles[place.screen], place.screen === 'play' && reading?.project?.climbName];
   // The screen before the picker says its own title. Null, so that this one is said again after it.
-  const announced = review.splitting ? t('turns.title') : spoken.filter(Boolean).join(', ');
+  const announced = review.splitting ? t('turns.find') : spoken.filter(Boolean).join(', ');
   useSpokenPlace(review.gate.step ? null : announced, focused);
+  // After the place, which is what they came for.
+  useSpokenImport(job, focused);
 
   useEffect(() => {
     if (!focused || hasOwnBack) {
@@ -141,9 +146,6 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
         />
       );
     }
-    if (reading) {
-      return <ReviewWatch archive={archive} review={review} reading={reading} focused={focused} />;
-    }
     return isEmpty ? (
       <View style={styles.empty}>
         <Button title={t('attempts.import')} onPress={review.add} disabled={!review.canAdd} />
@@ -161,7 +163,12 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
         {isStarting ? null : (
           <ReviewBackdrop archive={archive} clip={place.screen === 'saved' ? place.saved.covers[0] : reading?.clip} />
         )}
-        <ReadableColumn style={[styles.column, { paddingTop: top, paddingBottom: isList ? 0 : bottom }]}>
+        <ReadableColumn
+          style={[styles.column, { paddingTop: top, paddingBottom: isList ? 0 : bottom }]}
+          // Under the player nobody sees it.
+          accessibilityElementsHidden={!!reading}
+          importantForAccessibility={reading ? 'no-hide-descendants' : 'auto'}
+        >
           {hasOwnBar || review.splitting ? null : <ReviewTopBar review={review} />}
           {place.screen !== 'choose' ? notice : null}
           <View style={styles.column}>
@@ -197,6 +204,9 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
             {content()}
           </View>
         </ReadableColumn>
+        {reading ? (
+          <SortingPlayer archive={archive} review={review} reading={reading} focused={focused} habits={habits} />
+        ) : null}
       </PostHogMaskView>
     </AlwaysDark>
   );

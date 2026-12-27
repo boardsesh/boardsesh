@@ -18,6 +18,7 @@ import type { ReviewIntent } from './open-review';
 import type { SavedReview } from './ReviewSaved';
 import { useArrival } from './use-arrival';
 import { useReviewClips } from './use-review-clips';
+import { useSteadyOrder } from './use-steady-order';
 
 type Watching = {
   screen: 'play';
@@ -103,8 +104,9 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     () => groupReadings(readings, matches, (tickUuid) => logs.get(tickUuid)?.at, session),
     [readings, matches, logs, session],
   );
-  /** As the list shows them, so the player and its strip go the same way. */
-  const ordered = useMemo(() => groups.flatMap((group) => group.clips), [groups]);
+  const inList = useMemo(() => groups.flatMap((group) => group.clips), [groups]);
+  /** As the list shows them, so the pages of the player go the same way. Also behind a climb choice it stays open. */
+  const ordered = useSteadyOrder(inList, (place.screen === 'choose' ? place.from : place).screen === 'play');
   const index = place.screen === 'play' ? ordered.findIndex(({ clip }) => clip.id === place.id) : -1;
   const reading: ReadClip | undefined = ordered[index];
   const remembered = reading && times.current.get(reading.clip.id);
@@ -405,9 +407,10 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     ),
     endingLoop,
     initialTime: sameVideo && !restartLoop ? remembered.seconds : 0,
-    remember: (seconds: number) => {
-      if (reading) {
-        const { id, sourceRevision, version } = reading.clip;
+    /** A page that goes says where they were in its video, and by then the next one can be in front. */
+    remember: (seconds: number, left: ReviewClip | undefined = reading?.clip) => {
+      if (left) {
+        const { id, sourceRevision, version } = left;
         times.current.set(id, { seconds, sourceRevision, version });
       }
     },

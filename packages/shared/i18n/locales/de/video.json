@@ -227,7 +227,6 @@
     "sentIn_one": "Getoppt in {{count}} Versuch",
     "sentIn_other": "Getoppt in {{count}} Versuchen",
     "askTries": "Getoppt in…",
-    "more": "Mehr",
     "back": "Zurück zu den Stickern",
     "fewerTries": "Ein Versuch weniger",
     "moreTries": "Ein Versuch mehr",
@@ -807,7 +806,6 @@
   },
   "turns": {
     "find": "Versuche finden",
-    "title": "Video aufteilen",
     "finding": "Pausen zwischen den Versuchen werden gesucht…",
     "none": "Keine klare Pause gefunden. Halte das Video dort an, wo du es trennen möchtest.",
     "found": "Prüfe, wo jeder Versuch beginnt und endet. Nur ausgewählte Clips werden kopiert.",

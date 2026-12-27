@@ -227,7 +227,6 @@
     "sentIn_one": "Sent in {{count}}",
     "sentIn_other": "Sent in {{count}}",
     "askTries": "Sent in…",
-    "more": "More",
     "back": "Back to the stickers",
     "fewerTries": "One try fewer",
     "moreTries": "One try more",
@@ -807,7 +806,6 @@
   },
   "turns": {
     "find": "Find tries",
-    "title": "Split video",
     "finding": "Looking for breaks between tries…",
     "none": "No clear break found. Pause the video where you want to split it.",
     "found": "Check where each try starts and ends. Only the clips you select will be copied.",

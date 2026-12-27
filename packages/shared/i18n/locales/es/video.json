@@ -227,7 +227,6 @@
     "sentIn_one": "Encadenado en {{count}} intento",
     "sentIn_other": "Encadenado en {{count}} intentos",
     "askTries": "Encadenado en…",
-    "more": "Más",
     "back": "Volver a los stickers",
     "fewerTries": "Un intento menos",
     "moreTries": "Un intento más",
@@ -807,7 +806,6 @@
   },
   "turns": {
     "find": "Buscar intentos",
-    "title": "Dividir vídeo",
     "finding": "Buscando pausas entre intentos…",
     "none": "No se ha detectado una pausa clara. Pausa el vídeo donde quieras dividirlo.",
     "found": "Revisa dónde empieza y termina cada intento. Solo se copiarán los clips que selecciones.",
