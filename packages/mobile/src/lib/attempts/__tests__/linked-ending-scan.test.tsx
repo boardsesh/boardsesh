@@ -113,26 +113,29 @@ it('keeps turn timings local to the exact archive movie or current library edit'
   expect(release).toHaveBeenCalledTimes(1);
 });
 
-it.each(['try', 'send'] as const)('requires a choice on a crowded finish despite a logged %s', async (outcome) => {
-  const { mount, read, release } = phone();
-  const linked = read();
-  const next = { ...clip, id: 'next' };
-  native.reviewOpenEnding.mockResolvedValueOnce({ reviewOnlyCrowded: 1 });
-  native.reviewEnding.mockResolvedValueOnce(earlier);
-  const { result, rerender } = mount([linked, next], outcome);
-  expect(result.current?.defaults.get(clip.id)?.outcome).toBe(outcome);
-  await act(async () => result.current?.start());
-  expect(release).toHaveBeenCalledOnce();
-  expect(result.current).toMatchObject({ checked: 2, interrupted: false, likely: [], skipped: 0 });
-  expect(result.current?.hints.get(clip.id)).toEqual(manual);
-  expect(result.current?.trims?.offered).toEqual(new Map([[next.id, trim]]));
-  const ready = (items: ReviewClip[]) =>
-    acceptedReadings(readClips(items, new Map(), result.current!.defaults), result.current?.trims?.selected);
-  expect(ready([linked]).size).toBe(0);
-  const answered = { ...linked, outcome: outcome === 'try' ? ('send' as const) : ('try' as const) };
-  rerender([answered, next]);
-  expect(ready([answered]).get(clip.id)).toEqual({ project: linked.project, outcome: answered.outcome });
-});
+it.each(['try', 'send'] as const)(
+  'flags a crowded finish, keeping a logged send and asking about an attempt, with a logged %s',
+  async (outcome) => {
+    const { mount, read, release } = phone();
+    const linked = read();
+    const next = { ...clip, id: 'next' };
+    native.reviewOpenEnding.mockResolvedValueOnce({ reviewOnlyCrowded: 1 });
+    native.reviewEnding.mockResolvedValueOnce(earlier);
+    const { result, rerender } = mount([linked, next], outcome);
+    expect(result.current?.defaults.get(clip.id)?.outcome).toBe(outcome);
+    await act(async () => result.current?.start());
+    expect(release).toHaveBeenCalledOnce();
+    expect(result.current).toMatchObject({ checked: 2, interrupted: false, likely: [], skipped: 0 });
+    expect(result.current?.hints.get(clip.id)).toEqual(manual);
+    expect(result.current?.trims?.offered).toEqual(new Map([[next.id, trim]]));
+    const ready = (items: ReviewClip[]) =>
+      acceptedReadings(readClips(items, new Map(), result.current!.defaults), result.current?.trims?.selected);
+    expect(ready([linked]).get(clip.id)?.outcome).toBe(outcome === 'send' ? 'send' : undefined);
+    const answered = { ...linked, outcome: outcome === 'try' ? ('send' as const) : ('try' as const) };
+    rerender([answered, next]);
+    expect(ready([answered]).get(clip.id)).toEqual({ project: linked.project, outcome: answered.outcome });
+  },
+);
 
 it('keeps a crowded warning through a failed Photos verification and a retry on the same edit', async () => {
   const { mount, read, look } = phone();
@@ -178,11 +181,12 @@ it('releases Photos during a thermal pause and keeps the bystander warning on re
   const { result } = mount();
   await act(async () => result.current?.start());
   expect(result.current).toMatchObject({ checked: 0, interrupted: true, cooling: true });
-  expect(result.current?.defaults.size).toBe(0);
+  expect(result.current?.defaults.size).toBe(1);
   expect(release).toHaveBeenCalledOnce();
   await act(async () => result.current?.start());
   expect(result.current).toMatchObject({ checked: 1, cooling: false, likely: [] });
-  expect(result.current?.defaults.size).toBe(0);
+  expect(result.current?.hints.get(clip.id)).toEqual(manual);
+  expect(result.current?.defaults.size).toBe(1);
   expect(release).toHaveBeenCalledTimes(2);
 });
 
@@ -192,13 +196,13 @@ it.each(['try', 'send'] as const)('keeps a verified replay on a hot retry with a
   const { result } = mount([read()], outcome);
   await act(async () => result.current?.start());
   expect(result.current?.hints.get(clip.id)?.loop).toEqual([5.5, 10.5]);
-  expect(result.current?.defaults.size).toBe(0);
+  expect(result.current?.defaults.has(clip.id)).toBe(outcome === 'send');
   native.endingNeedsCooling.mockReturnValueOnce(true);
   await act(async () => result.current?.start());
   expect(openVideo).toHaveBeenCalledOnce();
   expect(result.current).toMatchObject({ checked: 0, interrupted: true, cooling: true });
   expect(result.current?.hints.get(clip.id)?.loop).toEqual([5.5, 10.5]);
-  expect(result.current?.defaults.size).toBe(0);
+  expect(result.current?.defaults.has(clip.id)).toBe(outcome === 'send');
 });
 
 it.each([
@@ -214,7 +218,7 @@ it.each([
   await act(async () => result.current?.start());
   await act(async () => result.current?.start());
   expect(result.current).toMatchObject({ checked: 1, interrupted: false });
-  expect(result.current?.defaults.size).toBe(0);
+  expect(result.current?.defaults.has(clip.id)).toBe(outcome === 'send');
   expect(result.current?.hints.get(clip.id)).toMatchObject({ priority, needsConfirmation: true, loop: [3.5, 8.5] });
 });
 
@@ -235,8 +239,8 @@ it('drops an earlier possible send when the linked video changes', async () => {
   native.reviewOpenEnding.mockResolvedValueOnce({ ...earlier, earlierSupport: 1 });
   const { result, rerender } = mount();
   await act(async () => result.current?.start());
-  expect(result.current?.likely.map(({ id }) => id)).toEqual([clip.id]);
-  expect(result.current?.defaults.size).toBe(0);
+  expect(result.current?.hints.get(clip.id)?.priority).toBe('possible');
+  expect(result.current?.defaults.size).toBe(1);
   act(() => result.current?.trims?.apply());
   row.libraryLink = 'replacement';
   rerender([read()]);
@@ -405,11 +409,11 @@ it('keeps a second-person warning through failed Photos verification and a retry
   await act(async () => result.current?.start());
   expect(result.current?.interrupted).toBe(true);
   expect(result.current?.hints.get(clip.id)).toEqual(manual);
-  expect(result.current?.defaults.size).toBe(0);
+  expect(result.current?.defaults.size).toBe(1);
   await act(async () => result.current?.start());
   expect(result.current?.hints.get(clip.id)).toEqual(manual);
   expect(result.current?.trims).toBeUndefined();
-  expect(result.current?.defaults.size).toBe(0);
+  expect(result.current?.defaults.size).toBe(1);
 });
 
 it('drops a provisional loop if the retry cannot open its source', async () => {
@@ -438,7 +442,7 @@ it('replaces a temporary manual check with a verified replay and trim', async ()
   const { result } = mount();
   await act(async () => result.current?.start());
   expect(result.current).toMatchObject({ skipped: 1, trims: undefined });
-  expect(result.current?.defaults.size).toBe(0);
+  expect(result.current?.defaults.size).toBe(1);
   await act(async () => result.current?.start());
   expect(result.current?.hints.get(clip.id)).toMatchObject({
     priority: 'possible',

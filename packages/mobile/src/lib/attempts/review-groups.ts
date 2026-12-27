@@ -6,11 +6,14 @@ import { belongsTo, type ReviewSession } from './review-session';
 import type { OutcomeSuggestion } from './suggest-outcome';
 import type { Attempt, AttemptProject } from './types';
 
+/** What the finish check or the model adds beside a label. It is never the answer. */
+export type OutcomeHint = 'send' | 'check';
 /** One video as the list shows it: what the climber chose, else what the logbook suggests. */
 export type ReadClip = {
   clip: ReviewClip;
   project: AttemptProject | null;
   outcome: Attempt['outcome'] | null;
+  hint: OutcomeHint | null;
   /** Why this climb. `lit`: it was only on the wall, which never says who climbed it. */
   evidence: 'chosen' | 'log' | 'lit' | null;
   /** One Save takes it. */
@@ -33,16 +36,39 @@ const sameMoment = 5 * 60_000;
 export const projectKey = ({ boardName, layoutId, climbUuid, angle, isMirror, tickUuid }: AttemptProject) =>
   JSON.stringify([boardName, layoutId, climbUuid, angle, isMirror, tickUuid]);
 
+/** Nothing once the climber answered, and beside a logged label only a disagreement. */
+function hintFor(
+  { missing, outcome }: ReviewClip,
+  suggestion: OutcomeSuggestion | undefined,
+  scanned: EndingPriority | undefined,
+): OutcomeHint | null {
+  if (missing || outcome) {
+    return null;
+  }
+  if (suggestion?.source === 'log') {
+    return suggestion.isDisputed || scanned === 'check' ? 'check' : null;
+  }
+  if (suggestion) {
+    return suggestion.outcome === 'send' ? 'send' : null;
+  }
+  if (scanned === 'possible') {
+    return 'send';
+  }
+  return scanned === 'check' ? 'check' : null;
+}
+
 export function readClips(
   clips: readonly ReviewClip[],
   matches: ReadonlyMap<string, ReviewMatch>,
   outcomes: ReadonlyMap<string, OutcomeSuggestion>,
+  endings?: ReadonlyMap<string, { priority: EndingPriority }>,
 ): ReadClip[] {
   return clips.map((clip) => {
     const suggested = matches.get(clip.id)?.suggested;
     const project = clip.project ?? suggested?.project ?? null;
     // One logbook tick cannot answer for everyone in a shared recording.
-    const outcome = clip.outcome ?? (clip.needsConfirmation ? null : (outcomes.get(clip.id)?.outcome ?? null));
+    const suggestion = clip.needsConfirmation ? undefined : outcomes.get(clip.id);
+    const outcome = clip.outcome ?? (suggestion?.source === 'log' ? suggestion.outcome : null);
     let evidence: ReadClip['evidence'] = null;
     if (clip.project) {
       evidence = 'chosen';
@@ -53,6 +79,7 @@ export function readClips(
       clip,
       project,
       outcome,
+      hint: hintFor(clip, suggestion, endings?.get(clip.id)?.priority),
       evidence,
       isReady: !clip.missing && !!project && !!outcome && evidence !== 'lit',
     };
@@ -333,7 +360,7 @@ export function reviewEnding(reading: EndingReading, durationMs: number): Ending
   return { loop, trim, priority: score >= 0.8 ? 'possible' : 'replay' };
 }
 
-/** A scan can withhold a suggestion for review. It can never supply a result. */
+/** A scan can point at a finish. It can never supply a result or take a logged send back. */
 export function reconcileEndings(
   pending: readonly Pick<ReviewClip, 'id'>[],
   outcomes: ReadonlyMap<string, OutcomeSuggestion> | undefined,
@@ -344,25 +371,25 @@ export function reconcileEndings(
   if (checked) {
     for (const { id } of pending) {
       const hint = checked.hints.get(id);
-      // An uncertain first view can block either default during an interruption.
+      // An uncertain first view already counts during an interruption.
       if (!checked.visited.has(id) && !hint) {
         continue;
       }
       const proposal = outcomes?.get(id);
+      const logged = proposal?.source === 'log' ? proposal.outcome : null;
       const likelySend = hint?.priority === 'possible';
-      // Keep uncertain finishes, second views and earlier cuts out of the saved batch.
-      if (hint?.needsConfirmation) {
+      if (logged === 'try' && (likelySend || hint?.needsConfirmation)) {
+        // Save must not file what may be a send as an attempt, so the climber decides (#9360).
+        // Without this line a logged attempt keeps its label too, beside the same hint.
         defaults.delete(id);
-        // Preserve the replay and any suggested trim while the result is open.
-        if (likelySend && proposal?.source === 'log' && proposal.outcome === 'try') {
-          hints.set(id, { ...hint, priority: 'check' });
-        } else {
-          hints.set(id, hint);
-        }
-        continue;
       }
-      if (proposal?.source === 'log' && (proposal.outcome === 'send') !== likelySend) {
-        defaults.delete(id);
+      if (hint?.priority === 'check') {
+        // Preserve the replay and any suggested trim while the result is open.
+        hints.set(id, hint);
+      } else if (logged === 'try' && hint?.needsConfirmation) {
+        // Keep the replay and the cut when the log disagrees.
+        hints.set(id, { ...hint, priority: 'check' });
+      } else if (logged && (logged === 'send') !== likelySend) {
         // Without a reliable release time the player opens the original.
         hints.set(id, { priority: 'check', loop: hint?.loop });
       } else if (hint) {
@@ -371,6 +398,17 @@ export function reconcileEndings(
     }
   }
   return { hints, defaults };
+}
+
+/** What one tap on the label gives. Usually an attempt, and a send where that is more likely. */
+export function tappedOutcome({ clip, outcome, hint }: ReadClip, { project, clips }: ReviewGroup): Attempt['outcome'] {
+  if (outcome) {
+    return outcome === 'try' ? 'send' : 'try';
+  }
+  // The last video of a climb is where a send would be, unless the pile has one.
+  const isLast = clips.at(-1)?.clip.id === clip.id;
+  const mayBeSend = !!project && isLast && !clips.some((other) => other.outcome === 'send');
+  return hint === 'send' || mayBeSend ? 'send' : 'try';
 }
 
 /** Try likely sends first, wrapping around once without bringing back skipped videos. */
@@ -385,7 +423,7 @@ export function nextReviewClip(
     ({ clip }) => !clip.missing && !skipped.has(clip.id),
   );
   return (
-    rest.find(({ clip }) => !clip.outcome && hints?.get(clip.id)?.priority === 'possible') ??
+    rest.find(({ clip, outcome }) => !outcome && hints?.get(clip.id)?.priority === 'possible') ??
     rest.find(({ clip }) => !clip.outcome && hints?.get(clip.id)?.priority === 'check') ??
     rest.find(({ isReady }) => !isReady)
   );

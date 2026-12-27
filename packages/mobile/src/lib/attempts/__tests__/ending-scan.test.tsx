@@ -81,7 +81,7 @@ describe('private ending scans', () => {
     expect(reviewEnding({ reviewOnlyStartMs: 0 }, Number.NaN)?.loop).toBeUndefined();
   });
 
-  it('keeps recovered replays out of sends, trims and both kinds of log defaults', async () => {
+  it('keeps recovered replays out of sends and trims, and clears only a logged attempt', async () => {
     const clips = [clip('send'), clip('try'), clip('unlinked')];
     native.reviewEnding.mockResolvedValue({ reviewOnlyStartMs: 7_250 });
     const logs = new Map([
@@ -96,9 +96,9 @@ describe('private ending scans', () => {
     await act(async () => result.current?.start());
     for (const linked of [true, false, true]) {
       rerender(linked);
-      expect(result.current?.defaults.size).toBe(0);
+      expect([...result.current!.defaults.keys()]).toEqual(linked ? ['send'] : []);
       expect(result.current?.likely).toEqual([]);
-      expect(result.current?.uncertain).toEqual(clips[0]);
+      expect(result.current?.uncertain).toEqual(clips[linked ? 1 : 0]);
       expect(result.current?.trims).toBeUndefined();
       for (const { id } of clips) {
         expect(result.current?.hints.get(id)).toEqual({
@@ -111,7 +111,7 @@ describe('private ending scans', () => {
   });
 
   it.each(['send', 'try'] as const)(
-    'withholds a logged %s during interrupted review and after retry',
+    'keeps a logged send and withholds an attempt, with a logged %s, during interrupted review and after retry',
     async (outcome) => {
       const clips = [clip('a')];
       const logs = new Map([['a', { source: 'log', outcome } as const]]);
@@ -122,11 +122,11 @@ describe('private ending scans', () => {
       expect(result.current?.defaults).toEqual(logs);
       await act(async () => result.current?.start());
       expect(result.current).toMatchObject({ checked: 0, interrupted: true, likely: [], trims: undefined });
-      expect(result.current?.defaults.size).toBe(0);
+      expect(result.current?.defaults.has('a')).toBe(outcome === 'send');
       expect(result.current?.hints.get('a')).toEqual({ priority: 'check', needsConfirmation: true });
       await act(async () => result.current?.start());
       expect(result.current).toMatchObject({ checked: 1, interrupted: false, likely: [], trims: undefined });
-      expect(result.current?.defaults.size).toBe(0);
+      expect(result.current?.defaults.has('a')).toBe(outcome === 'send');
       expect(result.current?.hints.get('a')).toEqual({
         priority: 'check',
         needsConfirmation: true,
@@ -275,8 +275,8 @@ describe('private ending scans', () => {
     });
     expect(result.current?.likely).toEqual(list.slice(0, 3));
     rerender(true);
-    expect(result.current?.defaults.size).toBe(0);
-    expect(result.current?.likely).toEqual(list.slice(0, 2));
+    expect([...result.current!.defaults.keys()]).toEqual(['send']);
+    expect(result.current?.likely).toEqual(list.slice(0, 1));
     expect(result.current?.uncertain).toEqual(list[2]);
     expect(result.current?.hints.get('try')).toEqual({ ...manual, loop: [3.5, 8.5] });
     expect(native.reviewEnding).toHaveBeenCalledTimes(3);
@@ -361,7 +361,7 @@ describe('private ending scans', () => {
     expect(result.current?.hints.get('a')).toEqual({ loop: [3.5, 8.5], priority: 'check' });
   });
 
-  it('only asks to confirm checked sends and never invents a preview', async () => {
+  it('points at a checked send without clearing it or inventing a preview', async () => {
     native.reviewEnding.mockResolvedValueOnce({}).mockResolvedValueOnce({ unavailable: 1 });
     const clips = [clip('a'), clip('b')];
     const logs = new Map(clips.map(({ id }) => [id, { source: 'log', outcome: 'send' } as const]));
@@ -372,10 +372,10 @@ describe('private ending scans', () => {
     });
     expect(result.current?.uncertain).toEqual(clips[0]);
     expect(result.current?.hints.get('a')?.loop).toBeUndefined();
-    expect([...result.current!.defaults.keys()]).toEqual(['b']);
+    expect(result.current?.defaults).toEqual(logs);
   });
 
-  it.each(['send', 'try'] as const)('withholds a logged %s after an empty retry', async (outcome) => {
+  it.each(['send', 'try'] as const)('settles a logged %s after an empty retry', async (outcome) => {
     const candidate = outcome === 'try' ? { rank: 0.28, matchReview: 0 as const } : { rank: 0.65 };
     native.reviewEnding
       .mockResolvedValueOnce({ anchorMs: 7000, ...candidate, unavailable: 1 })
@@ -383,17 +383,18 @@ describe('private ending scans', () => {
       .mockResolvedValueOnce({});
     const clips = [clip('a')];
     const logs = new Map([['a', { source: 'log', outcome } as const]]);
+    const kept = outcome === 'send' ? logs : new Map();
     const { result } = renderHook(() => useEndingScan(archive, clips, true, logs));
     for (let attempt = 0; attempt < 2; attempt++) {
       await act(async () => result.current?.start());
       expect(result.current).toMatchObject({ checked: 0, interrupted: true });
-      expect(result.current?.defaults.size).toBe(0);
+      expect(result.current?.defaults).toEqual(kept);
       expect(result.current?.hints.get('a')).toEqual({ ...manual, loop: [3.5, 8.5] });
     }
     await act(async () => result.current?.start());
     expect(result.current).toMatchObject({ checked: 1, interrupted: false });
     expect(result.current?.hints.get('a')).toEqual(manual);
-    expect(result.current?.defaults.size).toBe(0);
+    expect(result.current?.defaults).toEqual(kept);
   });
 
   it('skips clips answered during scanning and cancels when nothing is left', async () => {

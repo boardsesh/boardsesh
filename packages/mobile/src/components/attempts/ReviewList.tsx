@@ -2,7 +2,8 @@ import { useCallback, useMemo, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, StyleSheet, View, type ListRenderItemInfo } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { ReadClip, ReviewGroup } from '../../lib/attempts/review-groups';
+import { tappedOutcome, type ReadClip, type ReviewGroup } from '../../lib/attempts/review-groups';
+import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import type { EndingScan } from '../../lib/attempts/use-ending-scan';
 import { spacing } from '../../theme/tokens';
@@ -25,14 +26,14 @@ type Props = {
   onOpen: (id: string) => void;
   endings?: EndingScan;
   onWatchEnding?: (id: string) => void;
-  onFlip: (reading: ReadClip) => void;
+  onFlip: (reading: ReadClip, outcome: Attempt['outcome']) => void;
   onChange: (ids: readonly string[]) => void;
   Heading?: ComponentType<ClimbHeadingProps>;
 };
 type Item =
   | { type: 'day'; key: string; day: string }
   | { type: 'group'; key: string; group: ReviewGroup }
-  | { type: 'video'; key: string; reading: ReadClip; isLast: boolean };
+  | { type: 'video'; key: string; reading: ReadClip; next: Attempt['outcome']; isLast: boolean };
 const keyOf = ({ key }: Item) => key;
 
 function Intro({ matched, total, loading }: { matched: number; total: number; loading: boolean }) {
@@ -70,7 +71,7 @@ export function ReviewList({
   const { day, isToday } = useReviewText();
   const { bottom } = useSafeAreaInsets();
   const inset = useMemo(() => ({ paddingHorizontal: spacing[4], paddingBottom: bottom + spacing[4] }), [bottom]);
-  const { items, total, matched, isLost } = useMemo(() => {
+  const { items, total, matched, isLost, isOpen } = useMemo(() => {
     const rows: Item[] = [];
     const times = groups.map(({ clips }) => clips[0].clip.filmedMs);
     // Today's session needs no date. Anything older does, or a climb is hard to remember.
@@ -83,7 +84,13 @@ export function ReviewList({
       }
       rows.push({ type: 'group', key: 'group ' + group.key, group });
       group.clips.forEach((reading, index) =>
-        rows.push({ type: 'video', key: reading.clip.id, reading, isLast: index === group.clips.length - 1 }),
+        rows.push({
+          type: 'video',
+          key: reading.clip.id,
+          reading,
+          next: tappedOutcome(reading, group),
+          isLast: index === group.clips.length - 1,
+        }),
       );
     }
     const readings = groups.flatMap(({ clips }) => clips);
@@ -91,6 +98,7 @@ export function ReviewList({
       items: rows,
       total: readings.length,
       matched: readings.filter(({ project }) => project?.tickUuid).length,
+      isOpen: readings.some(({ clip, outcome }) => !clip.missing && outcome === null),
       isLost: readings.some(({ clip }) => clip.link === 'unmatched'),
     };
   }, [day, groups, isToday]);
@@ -112,7 +120,7 @@ export function ReviewList({
         <ReviewRow
           archive={archive}
           reading={item.reading}
-          ending={ending}
+          next={item.next}
           trim={trim}
           trimAvailable={endings?.trims?.offered.has(item.key)}
           isLast={item.isLast}
@@ -137,7 +145,9 @@ export function ReviewList({
         <>
           <Intro matched={matched} total={total} loading={loading} />
           {isLost ? <FindVideos archive={archive} /> : null}
-          {endings && onWatchEnding ? <ReviewEndings scan={endings} open={onWatchEnding} single={total === 1} /> : null}
+          {endings && onWatchEnding ? (
+            <ReviewEndings scan={endings} open={onWatchEnding} single={total === 1} hasOpen={isOpen} />
+          ) : null}
         </>
       }
       testID="review-list"

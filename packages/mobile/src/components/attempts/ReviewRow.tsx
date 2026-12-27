@@ -3,8 +3,8 @@ import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { ReadClip } from '../../lib/attempts/review-groups';
+import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
-import type { Ending } from '../../lib/attempts/use-ending-scan';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
@@ -13,26 +13,28 @@ import { storyColors as colors } from '../story-player/story-palette';
 import { formatClock } from '../video-compare/format-clock';
 import { AttemptStill } from './AttemptStill';
 import { OutcomeToggle } from './OutcomeToggle';
+import { isLargeText, noteHeight } from './review-metrics';
 import { useReviewText } from './review-text';
 import { reviewStill } from './review-still';
 
 type Props = {
   archive: Archive;
   reading: ReadClip;
-  ending?: Ending;
+  /** What a tap on the label gives. */
+  next: Attempt['outcome'];
   trim?: VideoTrim;
   trimAvailable?: boolean;
   isLast: boolean;
   disabled: boolean;
   onOpen: (id: string) => void;
-  onFlip: (reading: ReadClip) => void;
+  onFlip: (reading: ReadClip, outcome: Attempt['outcome']) => void;
 };
 
 /** One video: open it, or change what it shows without opening it. */
 export const ReviewRow = memo(function ReviewRow({
   archive,
   reading,
-  ending,
+  next,
   trim,
   trimAvailable,
   isLast,
@@ -43,29 +45,45 @@ export const ReviewRow = memo(function ReviewRow({
   const { t } = useTranslation('video');
   const { timeOf } = useReviewText();
   const { width, fontScale } = useWindowDimensions();
-  const { clip, outcome } = reading;
+  const { clip, outcome, hint } = reading;
   const { id, durationMs, missing, link, version } = clip;
   const time = timeOf(clip);
-  const labels = { possible: t('bulk.possibleSend'), check: t('bulk.checkFinish'), replay: t('bulk.watchEnding') };
-  const hint = !missing && !clip.outcome && ending ? labels[ending.priority] : null;
-  let length = formatClock(durationMs / 1000);
+  const labels = { send: t('bulk.possibleSend'), check: t('bulk.checkFinish') };
+  const hintText = hint && labels[hint];
+  const clock = formatClock((trim ? trim.endMs - trim.startMs : durationMs) / 1000);
+  let length = clock;
   if (trim) {
-    length = t('bulk.trimmedLength', { time: formatClock((trim.endMs - trim.startMs) / 1000) });
+    length = t('bulk.trimmedLength', { time: clock });
   } else if (trimAvailable) {
-    length = t('bulk.trimAvailable', { time: length });
+    length = t('bulk.trimAvailable', { time: clock });
   }
   const still = useMemo(() => {
     const source = reviewStill({ id, durationMs, missing, link, version });
     return trim ? { ...source, coverMs: coverTime({ trim, coverAtMs: null }) } : source;
   }, [id, durationMs, missing, link, version, trim]);
-  const isStacked = fontScale > 1.3 || width < 350;
+  const isLarge = isLargeText(fontScale);
+  // Less room than this and the words lose to the label, so it goes underneath.
+  const isStacked = isLarge || width / fontScale < 345;
+  // Beside a label from the logbook the check only asks for a look.
+  const isQuiet = hint === 'check' && outcome !== null;
+  const hintLine = hintText ? (
+    <Text
+      variant="footnote"
+      emphasized={!isQuiet}
+      color={hint === 'send' ? colors.accent : colors.secondaryLabel}
+      numberOfLines={isLarge ? undefined : 1}
+      style={styles.hint}
+    >
+      {hintText}
+    </Text>
+  ) : null;
   return (
     <View style={[styles.row, isLast && styles.last, isStacked && styles.stacked]}>
       <PressableSurface
-        style={styles.open}
+        style={[styles.open, isStacked ? styles.openStacked : styles.openBeside]}
         feedback="opacity"
         accessibilityRole="button"
-        accessibilityLabel={[time, length, hint, missing && t('attempts.missing')].filter(Boolean).join(', ')}
+        accessibilityLabel={[time, length, hintText, missing && t('attempts.missing')].filter(Boolean).join(', ')}
         accessibilityHint={t('bulk.open')}
         disabled={disabled}
         onPress={() => onOpen(id)}
@@ -73,21 +91,27 @@ export const ReviewRow = memo(function ReviewRow({
       >
         <AttemptStill archive={archive} attempt={still} style={styles.still} />
         <View style={styles.words}>
-          <Text variant="headline" numeric color={colors.label}>
+          {/* Fits at every size on a 375 point phone. On a smaller one it shrinks before it breaks. */}
+          <Text variant="headline" numeric color={colors.label} numberOfLines={1} adjustsFontSizeToFit={isLarge}>
             {time}
           </Text>
-          <Text variant="footnote" numeric color={colors.secondaryLabel}>
-            {length}
-          </Text>
-          {hint ? (
-            <Text
-              variant="footnote"
-              emphasized
-              color={ending?.priority === 'possible' ? colors.accent : colors.secondaryLabel}
-            >
-              {hint}
-            </Text>
-          ) : null}
+          {isLarge ? (
+            <>
+              <Text variant="footnote" numeric color={colors.secondaryLabel}>
+                {length}
+              </Text>
+              {hintLine}
+            </>
+          ) : (
+            // One line whatever it says, so a finished check never moves the list.
+            <View style={[styles.line, { height: noteHeight(fontScale) }]}>
+              {/* Words about the trim have no room beside a hint. The player and the header still have them. */}
+              <Text variant="footnote" numeric color={colors.secondaryLabel} numberOfLines={1}>
+                {hintText ? `${clock} ·` : length}
+              </Text>
+              {hintLine}
+            </View>
+          )}
         </View>
       </PressableSurface>
       {missing ? (
@@ -101,8 +125,9 @@ export const ReviewRow = memo(function ReviewRow({
         <OutcomeToggle
           outcome={outcome}
           context={time}
+          next={next}
           disabled={disabled}
-          onPress={() => onFlip(reading)}
+          onPress={() => onFlip(reading, next)}
           testID="review-outcome"
         />
       )}
@@ -119,15 +144,27 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[1],
     backgroundColor: colors.card,
   },
-  stacked: { flexWrap: 'wrap', paddingBottom: spacing[3] },
+  // A column, because Yoga never wraps a row with one child that can both grow and shrink.
+  stacked: { flexDirection: 'column', alignItems: 'flex-end', paddingBottom: spacing[3] },
   last: {
     paddingBottom: spacing[3],
     borderBottomLeftRadius: borderRadius.xl,
     borderBottomRightRadius: borderRadius.xl,
     borderCurve: 'continuous',
   },
-  open: { flexGrow: 1, flexShrink: 1, flexBasis: 150, flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  open: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  openBeside: { flex: 1 },
+  openStacked: { alignSelf: 'stretch' },
   still: { width: 44, height: 56, borderRadius: borderRadius.md },
   words: { flex: 1, gap: spacing[1] / 2 },
+  // Without room for both, the hint wraps and pushes the clock out of the one line there is.
+  line: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignContent: 'flex-end',
+    columnGap: spacing[1],
+    overflow: 'hidden',
+  },
+  hint: { flexShrink: 1 },
   missing: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], minHeight: 44 },
 });
