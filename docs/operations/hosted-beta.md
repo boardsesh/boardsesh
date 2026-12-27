@@ -832,17 +832,23 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
   minute before the old ones run out, or when the player stops after it has played. It goes on from the same
   second, and stays paused if it was.
 - **The page** (#9143). The video has the full width of the phone and is never cropped. On a screen too short
-  for that it goes up behind the clock first, and only then gets smaller. Under it is one bar. The names are
-  bottom left over a dark fade, with Follow for someone they don't follow yet. On the right are the heart,
-  Compare and the climb's picture. With enough black beside the video, as on an iPad or an open iPhone Duo, the
-  picture and then the names move into it. It starts over at the end.
-- **Speed** is always in the bar: 2×, 1×, ¾, ½ and ¼, one tap each, and never moves. Next to it are the sound and the time. Paused
-  or slower than 1×, play, one frame back, one frame forward and the loop take their place. Compare keeps
-  its own bar, with one button that goes through 2×, 1×, ½ and ¼.
+  for that it goes up behind the clock first, and only then gets smaller. What it leaves free on a phone shows its own
+  still, blurred and at 45% of its light. That is drawn once and in the same mask for session replay. On an iPad and an
+  open iPhone Duo, and while the comments are open, it is black. The controls float over that: the line near the bottom
+  edge, and nothing to press below it. The names are bottom left over a dark fade, with Follow for someone they don't
+  follow yet. On the right are the heart, Compare and the climb's picture. With enough black beside the video, as on an
+  iPad or an open iPhone Duo, the picture and then the names move into it, and the controls get a strip under the
+  video. The sound is at the top, next to ⋯. It starts over at the end.
+- **Speed** is one button at the bottom right while the video plays, with the speed on it. At 2× it is white. A tap
+  opens the study row and the video plays on: one frame back, one frame forward, the loop, and 2×, 1×, ¾, ½ and ¼. It
+  closes 3 seconds after the last touch. Paused or slower than 1× the row is there by itself, after a pause only once
+  350 ms went by, so half a double tap brings nothing. **Always show every speed** in Settings › Videos has the five
+  speeds there at 1× too. With a screen reader the row is always open and starts with play. Compare keeps its own bar,
+  with one button that goes through 2×, 1×, ½ and ¼.
 - **Nothing in front of a move.** Slower than 1×, the names, the fade and the buttons on the right go away.
   They also do after a frame step or a drag, until the video plays on. With Reduce Motion on they go at
   once. While a screen reader is on they stay, because it can only find what is on the screen.
-- **Fingers.** A tap pauses as soon as the finger is up. Holding plays at the slow speed they used last, ½
+- **Fingers.** A tap pauses as soon as the finger is up. Holding plays at the slow speed they used last on any video, ½
   at first, and letting go brings back the old speed, or the pause. Dragging sideways scrubs. Two quick taps
   like the video, and the first of them still pauses at once: see [Likes](../product/video-swiping.md#likes).
 - **A paused video stays paused** when they pick a speed. On iPhone a player that gets a speed starts, so the

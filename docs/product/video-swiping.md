@@ -44,6 +44,7 @@ The list they came from, in the order of its cards. Only Fresh beta on Home goes
 - The cover shows until the first frame.
 - **A new video starts at 1×.** Back on one they have seen, it goes on from the same second, at the same speed, and
   stays paused if it was. The places are kept until the player closes.
+- **The slow speed** they picked last is kept for the whole player. A hold plays at it, on every video.
 - **The sound** starts off and stays as they set it. Only the video in front is heard.
 
 ## The next video loads before the swipe
@@ -112,7 +113,7 @@ a second. In a development build the same line is in the log of Metro.
 
 | Finger | Does |
 | --- | --- |
-| Up or down | The next or the previous video. Also from the line in the bar |
+| Up or down | The next or the previous video. Also from the line at the bottom |
 | Down on the first video | Closes, past 120 points or with a flick |
 | Tap, hold, sideways | As on one video |
 | Two quick taps | [Likes it](#likes) |
@@ -122,9 +123,16 @@ a second. In a development build the same line is in the log of Metro.
   direction without turning the page. Sideways first is a drag, until the finger is up.
 - **How.** `PagerList.tsx` has a pan of its own next to the list's scroll. It moves nothing and only takes the touch
   away from the page. Without it a slow swipe on Android could become a hold halfway and stop between two pages.
-- The line in the bar has the same rule: 10 points sideways to drag it, 10 up or down and it is a swipe. The one in
+- **A finger that holds or drags leaves only the footage and the line.** ✕, the sound, ⋯, the speeds, the names and the
+  rail fade, and come back when it is up. A hold says how slow the video is, at the top. A drag makes the line thicker
+  and has the time above the thumb, on the footage and on the line alike. With a screen reader nothing fades.
+- The first pause ever says that a drag sideways moves through the video. It goes at the first drag, or when that pause
+  is over, and doesn't come back (`videoDragHintSeen`).
+- The speeds and the study row stand next to the footage and not in it (`StudyControls.tsx`), so a tap on them never
+  pauses. They are inside the pages, so a finger that goes up or down from them turns the page.
+- The line at the bottom has the same rule: 10 points sideways to drag it, 10 up or down and it is a swipe. The one in
   Compare still takes 4.
-- On the half of a page that is on its way out or in, the bar and the line do nothing, and neither do the names
+- On the half of a page that is on its way out or in, the speeds and the line do nothing, and neither do the names
   (the climb, the gym, Follow) and the rail.
 - Pulling down only closes when the first page was at rest and is again, and the finger ended up lower. Up and flung
   back down is a changed mind. ✕ and Android's Back always close.
@@ -252,6 +260,11 @@ In `packages/mobile/src/components/video-player/`:
 | How long the first swipe took | `use-swipe-wait.ts` |
 | The list itself, and who gets the finger | `PagerList.tsx` |
 | One video and all that can be done with it | `PagedVideo.tsx` |
+| Where everything on a page goes | `page-layout.ts` |
+| The line, and the time over and under it | `PageScrubber.tsx` |
+| The speeds and the study row, and when they are there | `StudyControls.tsx`, `SpeedBar.tsx`, `use-study-row.ts` |
+| A hold, a drag, a frame, a speed | `use-page-gestures.ts`, `use-study.ts` |
+| Always show every speed | `components/settings/videos/use-speed-settings.ts` |
 | The last page | `EndPage.tsx`, `EndPageView.tsx` |
 | Which buttons are beside it, what goes in ⋯ | `rail-parts.tsx`, `VideoRail.tsx`, `lib/video-rail.ts` |
 | Their switches and arrows | `components/settings/videos/use-rail-settings.ts`, `components/section-layout/use-arranged-rows.ts` |
@@ -265,5 +278,6 @@ In `packages/mobile/src/components/video-player/`:
 `lib/`, `components/settings/` and `components/section-layout/` are in `packages/mobile/src/`.
 
 Stories: `video-pager--*`, `videos-settings--*`, `rail-settings--*`, and `video-screen--liked`, `--not-liked-with-count`,
-`--big-count`, `--like-burst`, `--rail-reordered`, `--rail-one-hidden` and `--rail-all-hidden`, in the
-story index of a development build.
+`--big-count`, `--like-burst`, `--rail-reordered`, `--rail-one-hidden` and `--rail-all-hidden`. For the controls `video-screen--playing`, `--paused`,
+`--slow`, `--fast`, `--dragging`, `--holding`, `--all-speeds`, `--first-pause`, `--playing-on-white` and
+`--paused-on-white`. All of them are in the story index of a development build.

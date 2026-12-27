@@ -428,5 +428,11 @@ describe('one page with a player of its own', () => {
     // What was open closes, and a half of it never comes in with the next swipe.
     expect(has('Forward one frame')).toBe(false);
     expect([speed().disabled, touch(), line()]).toEqual([true, 'none', 'true']);
+    // Also for a video that they left slow.
+    await rerender(one(true));
+    pickSpeed('Half speed');
+    expect(has('Forward one frame')).toBe(true);
+    await rerender(one(false));
+    expect(has('Forward one frame')).toBe(false);
   });
 });

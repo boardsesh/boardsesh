@@ -26,11 +26,15 @@ import { useTapFlash } from './use-tap-flash';
 import { VideoPill } from './VideoPill';
 import { WatchStage, type PageTurns, type StageNotice, type WatchStill } from './WatchStage';
 
-/** How far above the last line the dark behind the names starts, at the usual text size. */
-const FADE_ABOVE = 216;
+/**
+ * How far above the last line the dark starts, at the usual text size, and from where it gets darker quickly: behind
+ * the names. What is over them is for the upper buttons of the rail, which are white on what can be a white wall.
+ */
+const FADE_ABOVE = 340;
+const NAMES_FADE_ABOVE = 190;
 /** In the middle of the row of ✕, which is higher. */
 const HOLD_BELOW = 6;
-const FADE = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.65)', 'rgba(0,0,0,0.65)'] as const;
+const FADE = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.25)', 'rgba(0,0,0,0.65)', 'rgba(0,0,0,0.65)'] as const;
 
 /** What is on a page whether or not its video is there. */
 export type PageParts = {
@@ -222,8 +226,11 @@ export function FeedPage({
   };
   const lastLine = height - layout.names.bottom - UNDER_NAMES;
   const videoBottom = room.top + video.top + video.height;
-  const fadeAbove = FADE_ABOVE * Math.min(Math.max(fontScale, 1), COMPARE_TEXT_SCALE);
-  const fadeHeight = Math.min(videoBottom - lastLine + fadeAbove, (room.height * 2) / 3);
+  const textScale = Math.min(Math.max(fontScale, 1), COMPARE_TEXT_SCALE);
+  const fadeHeight = Math.min(videoBottom - lastLine + FADE_ABOVE * textScale, (room.height * 2) / 3);
+  /** So far above the last line, as a share of the fade from its top. */
+  const inFade = (above: number) =>
+    Math.min(1, Math.max(0, (fadeHeight - (videoBottom - lastLine) - above * textScale) / fadeHeight));
   return (
     <View style={styles.page}>
       {panel ? null : (
@@ -256,7 +263,7 @@ export function FeedPage({
           <LinearGradient
             colors={FADE}
             // As dark as it gets from the last line down, wherever the video ends.
-            locations={[0, Math.max(0, Math.min(1, fadeAbove / fadeHeight)), 1]}
+            locations={[0, inFade(NAMES_FADE_ABOVE), inFade(0), 1]}
             style={[
               styles.fade,
               {
