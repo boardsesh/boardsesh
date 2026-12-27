@@ -67,6 +67,8 @@ describe('private ending scans', () => {
       { reviewOnlyStartMs: Number.NaN },
       { reviewOnlyStartMs: 15_002 },
       { reviewOnlyStartMs: 8_000, ...ranked },
+      { reviewOnlyCrowded: 1 as const, ...ranked },
+      { reviewOnlyCrowded: 1 as const, reviewOnlyStartMs: 8_000 },
       { reviewOnlyStartMs: 8_000, mirrorSupport: 1 as const },
       { reviewOnlyStartMs: 8_000, unavailable: 1 as const },
       { reviewOnlyStartMs: 8_000, unexpected: 1 },

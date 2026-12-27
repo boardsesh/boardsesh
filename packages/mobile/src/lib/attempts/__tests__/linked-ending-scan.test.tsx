@@ -84,6 +84,41 @@ function phone() {
   return { mount, read, row, release, openVideo, current, look, uri };
 }
 
+it.each(['try', 'send'] as const)('requires a choice on a crowded finish despite a logged %s', async (outcome) => {
+  const { mount, read, release } = phone();
+  const linked = read();
+  const next = { ...clip, id: 'next' };
+  native.reviewOpenEnding.mockResolvedValueOnce({ reviewOnlyCrowded: 1 });
+  native.reviewEnding.mockResolvedValueOnce(earlier);
+  const { result, rerender } = mount([linked, next], outcome);
+  expect(result.current?.defaults.get(clip.id)?.outcome).toBe(outcome);
+  await act(async () => result.current?.start());
+  expect(release).toHaveBeenCalledOnce();
+  expect(result.current).toMatchObject({ checked: 2, interrupted: false, likely: [], skipped: 0 });
+  expect(result.current?.hints.get(clip.id)).toEqual(manual);
+  expect(result.current?.trims?.offered).toEqual(new Map([[next.id, trim]]));
+  const ready = (items: ReviewClip[]) =>
+    acceptedReadings(readClips(items, new Map(), result.current!.defaults), result.current?.trims?.selected);
+  expect(ready([linked]).size).toBe(0);
+  const answered = { ...linked, outcome: outcome === 'try' ? ('send' as const) : ('try' as const) };
+  rerender([answered, next]);
+  expect(ready([answered]).get(clip.id)).toEqual({ project: linked.project, outcome: answered.outcome });
+});
+
+it('keeps a crowded warning through a failed Photos verification and a retry on the same edit', async () => {
+  const { mount, read, look } = phone();
+  native.reviewOpenEnding.mockResolvedValueOnce({ reviewOnlyCrowded: 1 }).mockResolvedValueOnce(earlier);
+  look.mockResolvedValueOnce(new Set());
+  const { result } = mount([read()], 'try');
+  await act(async () => result.current?.start());
+  expect(result.current?.skipped).toBe(1);
+  expect(result.current?.defaults.size).toBe(0);
+  await act(async () => result.current?.start());
+  expect(result.current?.hints.get(clip.id)).toEqual(manual);
+  expect(result.current?.trims).toBeUndefined();
+  expect(result.current?.defaults.size).toBe(0);
+});
+
 it('pauses before opening Photos, then resumes at that video without losing a completed cut', async () => {
   const { mount, read, openVideo, release } = phone();
   const first = { ...clip, id: 'before' };

@@ -214,7 +214,10 @@ export function useEndingScan(
         }
         const raw = reading?.raw;
         const bystander =
-          checked.bystanders.has(clip.id) || raw?.reviewOnlyInterrupted === 1 || raw?.reviewOnlyStartMs !== undefined;
+          checked.bystanders.has(clip.id) ||
+          raw?.reviewOnlyCrowded === 1 ||
+          raw?.reviewOnlyInterrupted === 1 ||
+          raw?.reviewOnlyStartMs !== undefined;
         let state: Reading['state'] = reading?.verified ? 'checked' : 'skipped';
         if (raw?.unavailable === 1) {
           state = raw.cooling === 1 ? 'cooling' : 'interrupted';

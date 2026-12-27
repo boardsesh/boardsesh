@@ -220,7 +220,10 @@ function validEarlierFinish(trim: VideoTrim, releaseMs: number, durationMs: numb
 
 export function reviewEnding(reading: EndingReading, durationMs: number): Ending | null {
   const manual = { priority: 'check', needsConfirmation: true } as const;
-  if ('reviewOnlyStartMs' in reading || 'reviewOnlyInterrupted' in reading) {
+  if ('reviewOnlyCrowded' in reading || 'reviewOnlyInterrupted' in reading) {
+    return manual;
+  }
+  if ('reviewOnlyStartMs' in reading) {
     // Native checked exactly this interval. Moving the start could bring the
     // ambiguous frame back into view. An interruption still needs a tap.
     const startMs = reading.reviewOnlyStartMs;

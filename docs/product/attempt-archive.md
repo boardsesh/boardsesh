@@ -114,7 +114,7 @@ When you match quickly before dropping, the phone can also use the final 1.75 se
 
 If exactly one frame in the original scan shows two people, the phone can still offer a five-second **Check finish** replay. It needs one person immediately before and after that frame, a complete loop more than 250 milliseconds away from it, and a second view with no extra people. The second view must see one person at the disputed time and agree on the release within 250 milliseconds. [The private replay study](https://github.com/boardsesh/boardsesh-science/blob/86a221cf3bf3fb2a4d8ec9980c6e9513ce129644/evidence/beta-video-finish-detection/isolated-replay.md) describes coverage and limitations.
 
-A recovered loop always opens at the checked start, even when advancing from another recording. The climber chooses the result. If Vision becomes unavailable after detecting a possible second person in the original ending scan, both logbook outcomes stay unselected through retries in this review. Only a verified replay can supply a loop after that interruption. Other videos showing multiple people in the ending passes get no movement replay and keep the usual logbook conflict rules.
+A recovered loop always opens at the checked start, even when advancing from another recording. The climber chooses the result. If either ending pass detects more than one person and cannot verify a replay, **Check finish** opens the full recording. Neither a logged send nor a logged attempt supplies the answer, even on a retry for the same video. A manual choice still wins. A second person seen only in the optional search for an earlier start blocks the trim and leaves the ending result alone.
 
 Save pauses while checking. A clip promoted by the second pass always needs a tap, even if the logbook suggests a send. A proposed logbook send can stay selected only if the first pass suggests a send. A proposed attempt needs confirmation if the video suggests a send. Videos still waiting for their first scan keep the usual logbook defaults. Closing this review clears the scan. The model cannot supply an answer or change a saved result, logbook entry or posting selection. Check the climb and result before saving.
 
@@ -179,6 +179,14 @@ Undated videos sort last and have no automatic climb suggestion. They use the im
 3. With VoiceOver and TalkBack, confirm the selected recording, choose a mirrored climb, undo a label and save a subset. Check large text and small screens.
 4. Confirm in a test environment that requests for wall history and logbook pages contain no clip metadata. Inspect replay masking and confirm no hosted media transfer on Ascent.
 5. On an iPhone, scan a quick match and a one-handed miss after a two-hand rest. Watch both finishes. Check that any newly prioritised clip still needs an answer and that answering Attempt keeps your chosen trim. Review priority alone must never add a tick or start a post.
+
+### Checking a crowded finish on iPhone
+
+1. Import a video with a spotter visible throughout the last move. Choose one where a nearby log suggests **Attempt**. Include a second video with a clear solo finish.
+2. Tap **Check endings on this phone**. When the scan detects both people, the climb stays matched but **Attempt** clears. The second video still gets checked.
+3. Open the crowded row labelled **Check finish**. If there is no verified five-second replay, watch the original and check that no trim is selected.
+4. Go back without labelling it. Give the solo video a climb and result, then tap **Save 1**.
+5. Tap **Review 1** on the saved screen. Open the waiting video, choose **Send** and tap **Save 1**. Check that **My attempts** shows your choice.
 
 ## Platform and failure boundaries
 

@@ -3,6 +3,8 @@ import { requireOptionalNativeModule } from 'expo-modules-core';
 export type EndingReading = {
   /** The sole field of a five-second replay that requires a manual answer. */
   reviewOnlyStartMs?: number;
+  /** Another body was detected and no isolated replay could be verified. */
+  reviewOnlyCrowded?: 1;
   /** Accompanies unavailable when another person may have been in frame. */
   reviewOnlyInterrupted?: 1;
   anchorMs?: number;

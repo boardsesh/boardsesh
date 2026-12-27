@@ -41,7 +41,8 @@ enum IsolatedReplayTests {
                                                              start: 0, stop: 19) {
                 fatalError("Ambiguous or incomplete replay should skip reflection")
             }
-            precondition(withheld.isEmpty)
+            let crowded = excluded.contains { $0.people > 1 }
+            precondition(withheld == (crowded ? ["reviewOnlyCrowded": 1] : [:]))
         }
 
         let shifted = later.map { PoseFrame(t: $0.t + 0.001, people: 1, left: $0.left,
@@ -49,7 +50,19 @@ enum IsolatedReplayTests {
         for second in [nil, shifted, Array(later.dropLast()), movie(ambiguous: [2: 0]),
                        movie(ambiguous: [10: 2]), movie(drop: 12.5), movie(drop: 25)] {
             let withheld = try review(original, second)
-            precondition(withheld.isEmpty)
+            precondition(withheld == ["reviewOnlyCrowded": 1])
+        }
+
+        let permanent: [Error] = [
+            PoseError.unreadableVideo,
+            NSError(domain: VNErrorDomain, code: VNErrorCode.invalidImage.rawValue),
+            NSError(domain: VNErrorDomain, code: VNErrorCode.invalidFormat.rawValue)
+        ]
+        for failure in permanent {
+            let withheld = try AttemptEnding.isolatedReplay(original, width: 720, height: 1280, start: 0, stop: 19) {
+                throw failure
+            }
+            precondition(withheld == ["reviewOnlyCrowded": 1])
         }
 
         do {

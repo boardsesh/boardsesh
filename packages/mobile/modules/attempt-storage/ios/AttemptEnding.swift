@@ -87,6 +87,10 @@ private nonisolated func observe(
 }
 
 nonisolated enum AttemptEnding {
+  // Unlike an ordinary missing release, an extra body also rules out a
+  // suggested attempt. Only pass a flag when there is no verified loop.
+  private static let crowded = ["reviewOnlyCrowded": 1.0]
+
   static let model = SendRanker(
     version: 3,
     names: [
@@ -135,13 +139,12 @@ nonisolated enum AttemptEnding {
                  orientation: displayOrientation(transform, reflected: reflected),
                  allowIsolatedPair: !reflected)
     }
-    guard let ending = try readEnding(reflected: false) else { return [:] }
+    guard let ending = try readEnding(reflected: false) else { return crowded }
     if ending.contains(where: { $0.people > 1 }) {
       return try isolatedReplay(ending, width: width, height: height, start: start, stop: stop) {
         try readEnding(reflected: true)
       }
     }
-    var ambiguous = false
     var reflection: [PoseFrame]?
     let result = try reviewPasses(pairedSupport: { first, second in
       guard let reflection else { return false }
@@ -150,16 +153,13 @@ nonisolated enum AttemptEnding {
         || LateReach.supports(ending, reflection, width: width, height: height,
                               start: start, duration: stop - start, first: first, second: second)
     }) { reflected in
-      guard let frames = reflected ? try readEnding(reflected: true) : ending else {
-        ambiguous = true
-        return nil
-      }
+      guard let frames = reflected ? try readEnding(reflected: true) : ending else { return nil }
       if reflected { reflection = frames }
       return try sendPreview(
         frames: frames, width: width, height: height,
         start: start, duration: stop - start, fps: 8, revision: VNDetectHumanBodyPoseRequestRevision1, model: model)
     }
-    guard !ambiguous else { return result }
+    guard result["reviewOnlyCrowded"] == nil else { return result }
     // Neither the earlier search nor the close read borrows mirrored poses.
     let orientation = try displayOrientation(transform)
     return try AttemptTrim.suggest(result, ending: ending, duration: stop, detail: { lower, upper in
@@ -184,38 +184,39 @@ nonisolated enum AttemptEnding {
     _ original: [PoseFrame], width: Int, height: Int, start: Double, stop: Double,
     reflected: () throws -> [PoseFrame]?
   ) throws -> [String: Double] {
+    guard let index = original.firstIndex(where: { $0.people > 1 }) else { return [:] }
     guard stop - start >= 5,
-      let index = original.firstIndex(where: { $0.people > 1 }),
       original[index].people == 2, index > 0, index + 1 < original.count,
       original[index - 1].people == 1, original[index + 1].people == 1,
       zip(original, original.dropFirst()).allSatisfy({ $1.t - $0.t <= 0.25 })
-    else { return [:] }
+    else { return crowded }
 
     // Use the ranker's release finder and evidence requirements without the
     // model. It rejects any further ambiguous frame on either pass.
-    func release(_ frames: [PoseFrame]) throws -> Double? {
-      let preview = try sendPreview(
+    func release(_ frames: [PoseFrame]) -> Double? {
+      guard let preview = try? sendPreview(
         frames: frames, width: width, height: height, start: start, duration: stop - start,
         fps: 8, revision: VNDetectHumanBodyPoseRequestRevision1)
+      else { return nil }
       return preview.features == nil ? nil : preview.anchor
     }
 
     let suspect = original[index].t
     var masked = original
     masked[index] = PoseFrame(t: suspect, people: 0, left: nil, right: nil, torso: nil)
-    guard let anchor = try release(masked) else { return [:] }
+    guard let anchor = release(masked) else { return crowded }
     // Keep the same five-second window as reviewEnding(), including a late
     // release. Require two sample periods between the suspect frame and loop.
     let loop = max(0, min((anchor * 1000).rounded() - 3500, (stop * 1000).rounded(.down) - 5000))
     guard loop >= start * 1000, suspect * 1000 < loop - 250 || suspect * 1000 > loop + 5250
-    else { return [:] }
+    else { return crowded }
 
     try Task.checkCancellation()
     guard let other = try trackInterruption(sawPair: true, reflected), other.count == original.count, other[index].people == 1,
       zip(original, other).allSatisfy({ $0.t == $1.t }),
-      let second = try release(other), abs(second - anchor) <= 0.25,
+      let second = release(other), abs(second - anchor) <= 0.25,
       loop <= second * 1000, second * 1000 < loop + 5000
-    else { return [:] }
+    else { return crowded }
     return ["reviewOnlyStartMs": loop]
   }
 
@@ -225,14 +226,17 @@ nonisolated enum AttemptEnding {
     pairedSupport: (SendPreview, SendPreview) -> Bool = { _, _ in false },
     _ scan: (Bool) throws -> SendPreview?
   ) throws -> [String: Double] {
-    guard let first = try scan(false), let anchor = first.anchor else { return [:] }
+    // A nil required scan stopped on another body. A completed scan
+    // without a release has no such evidence.
+    guard let first = try scan(false) else { return crowded }
+    guard let anchor = first.anchor else { return [:] }
     var result = ["anchorMs": (anchor * 1000).rounded()]
     guard let score = first.score else { return result }
     result["rank"] = score
     guard (0.5..<0.8).contains(score) else { return result }
     try Task.checkCancellation()
     do {
-      guard let second = try scan(true) else { return [:] }
+      guard let second = try scan(true) else { return crowded }
       if let other = second.anchor, abs(other - anchor) <= 0.25,
         let support = second.score, (0.8...1).contains(support) || pairedSupport(first, second)
       {
@@ -248,15 +252,19 @@ nonisolated enum AttemptEnding {
     return result
   }
 
-  // An interruption after seeing two people must not restore a logbook
-  // default while a retry is pending. Cancellation still belongs to the caller.
-  private static func trackInterruption<T>(sawPair: Bool, _ read: () throws -> T) throws -> T {
+  // Once two people appear, preserve that warning through retryable failures.
+  // A permanent error ends this clip as crowded (nil) and lets the batch continue.
+  private static func trackInterruption<T>(sawPair: Bool, _ read: () throws -> T?) throws -> T? {
     do {
       return try read()
+    } catch is CancellationError {
+      throw CancellationError()
     } catch PoseError.cooling where sawPair {
       throw PoseError.cooling(sawPair: true)
     } catch where sawPair && visionInterrupted(error) {
       throw PoseError.interruptedAfterPair
+    } catch where sawPair {
+      return nil
     }
   }
 
@@ -279,7 +287,8 @@ nonisolated enum AttemptEnding {
     }
   }
 
-  // nil means a second person appeared. Never combine observations across views.
+  // A required pass returns nil only for a second person. An optional
+  // trim pass can also stop for heat and never changes the ending result.
   private static func sample(
     _ asset: AVAsset, track: AVAssetTrack, start: Double, stop: Double, fps: Double,
     orientation: CGImagePropertyOrientation, allowIsolatedPair: Bool = false, optionalScan: Bool = false
@@ -315,12 +324,13 @@ nonisolated enum AttemptEnding {
         guard try canSample(ProcessInfo.processInfo.thermalState, optionalScan: optionalScan, sawPair: sawPair)
         else { return nil }
       }
-      guard let image = sample.imageBuffer else { throw PoseError.unreadableVideo }
-      let frame = try trackInterruption(sawPair: sawPair) {
-        try autoreleasepool {
+      let observed: PoseFrame? = try trackInterruption(sawPair: sawPair) {
+        guard let image = sample.imageBuffer else { throw PoseError.unreadableVideo }
+        return try autoreleasepool {
           try observe(image, at: time, orientation: orientation, request: request)
         }
       }
+      guard let frame = observed else { return nil }
       // Only the first ending pass may look beyond a single two-body frame.
       // Reflections and the earlier trim scan still stop on any extra person.
       if frame.people > 1 {
@@ -332,7 +342,10 @@ nonisolated enum AttemptEnding {
       frames.append(frame)
       lastSlot = slot
     }
-    guard reader.status == .completed else { throw PoseError.unreadableVideo }
+    guard reader.status == .completed else {
+      if sawPair { return nil }
+      throw PoseError.unreadableVideo
+    }
     return frames
   }
 }
