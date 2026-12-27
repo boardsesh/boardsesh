@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-27T19:55:00.152Z",
+  "generatedAt": "2026-12-27T20:30:17.851Z",
   "entries": [
+    {
+      "prNumber": 9439,
+      "category": "fixed",
+      "title": "Your videos stay readable at the largest text sizes, with climb names in full view.",
+      "mergedAt": "2026-12-27T20:27:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9439"
+    },
     {
       "prNumber": 9433,
       "category": "improved",

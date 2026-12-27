@@ -70,6 +70,7 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Your videos stay readable at the largest text sizes, with climb names in full view. ([#9439](https://github.com/boardsesh/boardsesh/pull/9439))
 - Videos without a recording time stay with the session you import them for ([#9434](https://github.com/boardsesh/boardsesh/pull/9434))
   Posting a video without a recording time asks which log it belongs to
 - One card for your send, even when it's also on Instagram or TikTok ([#9396](https://github.com/boardsesh/boardsesh/pull/9396))
