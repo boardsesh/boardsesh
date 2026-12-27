@@ -132,8 +132,22 @@ it('times local Photos and the actual scanner separately and ignores group label
     elapsedMs: 70,
     batteryDrop: 3,
     samples: [
-      { priority: 'possible', loop: true, trim: false, crowded: false, durationMs: 45000, openMs: 10, scanMs: 50 },
-      { priority: 'manual', loop: false, trim: true, crowded: false, durationMs: 45000, openMs: 10, scanMs: 0 },
+      {
+        priority: 'possible',
+        loop: { startMs: 37500, endMs: 42500 },
+        crowded: false,
+        durationMs: 45000,
+        openMs: 10,
+        scanMs: 50,
+      },
+      {
+        priority: 'manual',
+        trim: { startMs: 3000, endMs: 45000 },
+        crowded: false,
+        durationMs: 45000,
+        openMs: 10,
+        scanMs: 0,
+      },
     ],
   });
 });
@@ -168,8 +182,8 @@ it('counts both a withheld crowded ending and a safe replay separately from send
     .mockResolvedValueOnce({ reviewOnlyStartMs: 37000 });
   const { samples } = await run();
   expect(samples).toMatchObject([
-    { priority: 'check', loop: false, crowded: true },
-    { priority: 'check', loop: true, crowded: true },
+    { priority: 'check', loop: undefined, crowded: true },
+    { priority: 'check', loop: { startMs: 37000, endMs: 42000 }, crowded: true },
   ]);
 });
 

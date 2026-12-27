@@ -1,5 +1,7 @@
+import type { EndingReading } from '../../../modules/attempt-storage/src';
 import { isSameVersion } from '../../../modules/video-intake/src/library-contract';
-import type { FinishMeasurement } from './finish-summary';
+import { openingTrim, reviewEnding } from '../attempts/review-groups';
+import type { FinishMeasurement, FinishSample } from './finish-summary';
 import type { FinishBatch } from './measure-finishes';
 
 function fullyLinked({ requested, videos }: FinishBatch) {
@@ -26,39 +28,99 @@ function rate(hits: number, total: number) {
   return total ? `${hits}/${total} (${((100 * hits) / total).toFixed(1)}%)` : 'unavailable';
 }
 
-type Comparison = { text: string; top?: readonly boolean[] };
+/** Compare what the player can show, including an opening cut without a release. */
+export function finishDecision(raw: EndingReading, durationMs: number) {
+  const hint = reviewEnding(raw, durationMs);
+  const loop = hint?.loop;
+  return {
+    priority: hint?.priority ?? ('manual' as const),
+    loop: loop ? { startMs: Math.round(loop[0] * 1000), endMs: Math.round(loop[1] * 1000) } : undefined,
+    trim: hint?.trim ?? openingTrim(raw, durationMs),
+    crowded: raw.reviewOnlyCrowded === 1 || raw.reviewOnlyStartMs !== undefined || raw.reviewOnlyInterrupted === 1,
+  };
+}
+
+type Comparison = { text: string; baseline?: FinishMeasurement };
+
+function intervals(
+  label: string,
+  key: 'loop' | 'trim',
+  first: readonly FinishSample[],
+  repeat: readonly FinishSample[],
+) {
+  let both = 0;
+  let moved = 0;
+  let lost = 0;
+  let gained = 0;
+  for (const [index, sample] of first.entries()) {
+    const before = sample[key];
+    const after = repeat[index][key];
+    if (before && after) {
+      both++;
+      if (Math.abs(before.startMs - after.startMs) > 250 || Math.abs(before.endMs - after.endMs) > 250) {
+        moved++;
+      }
+    } else if (before) {
+      lost++;
+    } else if (after) {
+      gained++;
+    }
+  }
+  return `${label} · ${both} on both runs · ${moved} moved over 250 ms · ${lost} lost · ${gained} gained`;
+}
+
+function complete({ requested, samples, status, skipped }: FinishMeasurement) {
+  return status === 'complete' && skipped === 0 && requested > 0 && samples.length === requested;
+}
 
 /**
  * Calls are in scan order. A single skipped video loses the alignment with the tester's answers.
  * A second pass measures repeatability on the same clips and never adds to the sample size.
  */
 export function compareFinishes(
-  answers: readonly boolean[],
-  { group, requested, samples, skipped, status }: FinishMeasurement,
-  previous?: readonly boolean[],
+  answers: readonly boolean[] | undefined,
+  measurement: FinishMeasurement,
+  previous?: FinishMeasurement,
 ): Comparison {
-  const sends = answers.filter(Boolean).length;
+  const { group, requested, samples } = measurement;
+  const sends = answers?.filter(Boolean).length ?? 0;
   if (
-    group !== 'mixed' ||
-    status !== 'complete' ||
-    skipped !== 0 ||
-    requested !== answers.length ||
-    samples.length !== requested ||
-    !sends ||
-    sends === requested ||
-    (previous && previous.length !== requested)
+    !complete(measurement) ||
+    (answers && (group !== 'mixed' || requested !== answers.length || !sends || sends === requested))
   ) {
     return { text: 'No comparison. Every selected video must finish the check.' };
   }
-  const top = samples.map(({ priority }) => priority === 'possible');
   if (previous) {
-    const same = top.filter((decision, index) => decision === previous[requested - 1 - index]).length;
-    return { text: `Repeat only · same top priority decision for ${same} of ${requested} videos` };
+    const first = previous.samples;
+    // Version checks already matched the selected assets. Restore picker order before comparing.
+    const repeat = [...samples].reverse();
+    if (
+      !complete(previous) ||
+      group !== previous.group ||
+      requested !== previous.requested ||
+      repeat.some((sample, index) => sample.durationMs !== first[index].durationMs)
+    ) {
+      return { text: 'No comparison. Check the same videos in both runs.' };
+    }
+    const same = repeat.filter(
+      ({ priority }, index) => (priority === 'possible') === (first[index].priority === 'possible'),
+    ).length;
+    return {
+      text: [
+        `Repeat only · same top priority decision for ${same} of ${requested} videos`,
+        intervals('Replays', 'loop', first, repeat),
+        intervals('Trims', 'trim', first, repeat),
+      ].join('\n'),
+    };
   }
+  if (!answers) {
+    return { text: '', baseline: measurement };
+  }
+  const top = samples.map(({ priority }) => priority === 'possible');
   const hits = top.filter((decision, index) => decision && answers[index]).length;
   const flagged = top.filter(Boolean).length;
   return {
-    top,
+    baseline: measurement,
     text: [
       `Tester marks · Sends ${sends} · Attempts ${requested - sends}`,
       `Top priority · Hits ${hits} · False alarms ${flagged - hits} · Missed sends ${sends - hits}`,

@@ -46,8 +46,7 @@ function run(...priorities: FinishSample['priority'][]): FinishMeasurement {
       scanMs: 500,
       openMs: 50,
       crowded: priority === 'check',
-      loop: priority !== 'manual',
-      trim: false,
+      loop: priority === 'manual' ? undefined : { startMs: 2000, endMs: 7000 },
       uri: 'ph://private',
     })),
   };
@@ -72,11 +71,53 @@ it('distinguishes no top results from top results that were all false alarms', (
 it('compares the same clips on a repeat even when the top count stays constant', () => {
   const marks = [true, false, false];
   const forward = run('possible', 'check', 'replay');
-  const { top } = compareFinishes(marks, forward);
-  expect(compareFinishes(marks, run('manual', 'check', 'possible'), top)).toEqual({
-    text: 'Repeat only · same top priority decision for 3 of 3 videos',
+  const { baseline } = compareFinishes(marks, forward);
+  expect(compareFinishes(marks, run('manual', 'check', 'possible'), baseline).text).toContain(
+    'Repeat only · same top priority decision for 3 of 3 videos',
+  );
+  expect(compareFinishes(marks, forward, baseline).text).toContain('1 of 3 videos');
+});
+
+it('reports lost and gained suggestions separately when totals and durations stay the same', () => {
+  const baseline = run('possible', 'manual');
+  const repeat = compareFinishes(undefined, baseline, baseline);
+  expect(repeat.text.split('\n')).toEqual([
+    'Repeat only · same top priority decision for 0 of 2 videos',
+    'Replays · 0 on both runs · 0 moved over 250 ms · 1 lost · 1 gained',
+    'Trims · 0 on both runs · 0 moved over 250 ms · 0 lost · 0 gained',
+  ]);
+});
+
+it('checks both ends of an interval and counts a shift just once past the 250 ms tolerance', () => {
+  const measurement = run('possible', 'possible', 'possible', 'possible');
+  const sample = measurement.samples[0];
+  const shifted = (start: number, end: number) => ({
+    ...sample,
+    loop: { startMs: 2000 + start, endMs: 7000 + start },
+    trim: { startMs: 1000 + start, endMs: 15000 + end },
   });
-  expect(compareFinishes(marks, forward, top).text).toContain('1 of 3 videos');
+  const baseline = { ...measurement, samples: Array.from({ length: 4 }, () => shifted(0, 0)) };
+  const reverse = {
+    ...measurement,
+    samples: [shifted(250, -250), shifted(-251, 0), shifted(0, 251), shifted(251, -251)],
+  };
+  const { text } = compareFinishes(undefined, reverse, baseline);
+  expect(text).toContain('Replays · 4 on both runs · 2 moved over 250 ms');
+  expect(text).toContain('Trims · 4 on both runs · 3 moved over 250 ms');
+  expect(text).not.toMatch(/IMG|ph:|private|15000|2251|Precision|Recall/);
+});
+
+it('rejects an incomplete or incompatible baseline even without outcome marks', () => {
+  const complete = run('possible', 'check');
+  const changed = { ...complete.samples[0], durationMs: 15000 };
+  for (const first of [
+    run('possible'),
+    { ...complete, status: 'interrupted' },
+    { ...complete, group: 'sends' },
+    { ...complete, samples: [changed, complete.samples[1]] },
+  ] satisfies FinishMeasurement[]) {
+    expect(compareFinishes(undefined, complete, first).text).toContain('No comparison');
+  }
 });
 
 it('withholds both scores and repeat agreement when calls cannot be paired', () => {
@@ -92,7 +133,7 @@ it('withholds both scores and repeat agreement when calls cannot be paired', () 
     { requested: 3 },
     { group: 'sends' },
   ] satisfies Partial<FinishMeasurement>[]) {
-    for (const previous of [undefined, [false, true]]) {
+    for (const previous of [undefined, complete]) {
       const comparison = compareFinishes(marks, { ...complete, ...change }, previous);
       expect(comparison).toEqual({ text: 'No comparison. Every selected video must finish the check.' });
     }
