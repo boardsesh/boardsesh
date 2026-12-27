@@ -40,8 +40,7 @@ back out. Keep it that way.
   [Report this link](beta-link-reports.md#sending-one), which TikTok cards have too.
 - **Compare in the player** of a video that was posted here, on its right.
 - **Settings › Videos** lists every saved pair. A climber who can post videos but has no Compare tries
-  gets the page too, with the switch for the Logbook row (`useVideosPage()`). Whoever can post videos also has
-  the [editor's](../operations/hosted-beta.md#the-editor) First sticker and its tabs there.
+  gets the page too, with the switch for the Logbook row (`useVideosPage()`).
 - **The route** `/compare?id=…`, a full-screen cover. `lineUp=1` opens on the Line up step when the
   pair has no lined-up move yet.
 
