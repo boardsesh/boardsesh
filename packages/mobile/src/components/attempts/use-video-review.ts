@@ -47,7 +47,6 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   const { clips, setClips, loaded, before: known, job, run: write, active, isLocked, clearError, recover } = inbox;
   const { matches, outcomes, logs, sends, since, loading, recent } = useReviewMatches(archive, clips, session);
   const [asked, setPlace] = useState<Place>(list);
-  const [manual, setManual] = useState<AttemptProject>();
   const [last, setLast] = useState<Undo>();
   const times = useRef(new Map<string, { seconds: number; sourceRevision?: number; version?: string }>());
   const skipped = useRef(new Set<string>());
@@ -137,7 +136,6 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
       }
       settled.current = true;
       clearError();
-      setManual(undefined);
       setPlace(to);
     },
     [clearError, isLocked],
@@ -234,7 +232,6 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
       if (!(await edit(ids, { project }))) {
         return;
       }
-      setManual(undefined);
       setLast(undone);
       const isAnswered = chosen.every(({ clip }) => clip.outcome !== null);
       setPlace(from.screen === 'play' && isAnswered ? following(from.id) : from);
@@ -337,8 +334,6 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     gate: inbox.gate,
     add: inbox.add,
     stop: () => inbox.stop(place.screen !== 'saved'),
-    manual,
-    setManual,
     canUndo: !!last,
     undo,
     watch,
@@ -379,9 +374,7 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
       if (isLocked()) {
         return;
       }
-      if (manual) {
-        setManual(undefined);
-      } else if (place.screen === 'choose') {
+      if (place.screen === 'choose') {
         go(place.from);
       } else if (place.screen === 'play' && !isAlone) {
         go(list);

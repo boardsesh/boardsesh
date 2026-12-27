@@ -6,8 +6,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getDatabaseHandle } from '../../db';
-import { attachmentSession } from '../../lib/attempts/attachment-session';
 import { moveAttempts } from '../../lib/attempts/move-attempts';
 import { projectKey } from '../../lib/attempts/review-groups';
 import type { Attempt, AttemptProject } from '../../lib/attempts/types';
@@ -23,7 +21,6 @@ import { Text } from '../Text';
 import { AttemptPublish } from '../video-post/AttemptPublish';
 import { AttemptCompare } from '../video-compare/AttemptCompare';
 import { RecordAttempts } from './RecordAttempts';
-import { AttachAttempts } from './AttachAttempts';
 import { MoveAttempts } from './MoveAttempts';
 import { Filters } from './AttemptFilters';
 import { AttemptRow } from './AttemptRow';
@@ -36,6 +33,7 @@ import { FilmGate } from './FilmGate';
 import { ImportGate } from './ImportGate';
 import { OutOfReach } from './OutOfReach';
 import { useAttemptImport } from './use-attempt-import';
+import { useAttemptLog } from './use-attempt-log';
 import { useFilmSave } from './use-film-save';
 import { useOneAtATime } from './use-one-at-a-time';
 import { useRemoval } from './use-removal';
@@ -61,7 +59,6 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
   const { clips, angles, loading, failed, reload, next } = useAttempts(archive, project, filters);
   const [ticked, setSelected] = useState<Attempt[]>([]);
   const selected = useMemo(() => withNewLinks(ticked, clips), [ticked, clips]);
-  const [attaching, setAttaching] = useState(false);
   const [moving, setMoving] = useState<Attempt[]>();
   const [cloud, setCloud] = useState<CloudProgress | null>(null);
   const { watching, stuck, watch: open, close: stopWatching } = useWatching(archive, setCloud);
@@ -97,21 +94,8 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
     }
   }, [watch]);
 
-  const attach = useCallback(
-    (tickUuid: string | null) => {
-      void run(async () => {
-        const sessionId = await attachmentSession(getDatabaseHandle(), archive.owner, project, selected, tickUuid);
-        await archive.attach(
-          selected.map((clip) => clip.id),
-          tickUuid,
-          sessionId,
-        );
-        setSelected([]);
-        setAttaching(false);
-      }, t('attempts.changeFailed'));
-    },
-    [archive, run, selected, project, t],
-  );
+  const clearSelection = useCallback(() => setSelected([]), []);
+  const log = useAttemptLog({ archive, project, selected, run, busy, problem, onDone: clearSelection });
 
   const stopMoving = useCallback(() => setMoving(undefined), []);
   const move = (to: AttemptProject) => {
@@ -153,11 +137,10 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
       return;
     }
     setProblem(undefined);
-    setAttaching(false);
     stopWatching();
   }, [cloud, stopWatching]);
   useEffect(() => {
-    if (!focused || !(attaching || busy || stuck)) {
+    if (!focused || !(busy || stuck)) {
       return;
     }
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -165,7 +148,7 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
       return true;
     });
     return () => back.remove();
-  }, [focused, attaching, busy, stuck, cancel]);
+  }, [focused, busy, stuck, cancel]);
 
   const toggle = useCallback((attempt: Attempt) => {
     if (!working.current) {
@@ -231,9 +214,6 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
         />
       );
     }
-    if (attaching) {
-      return <AttachAttempts project={project} clips={selected} onLink={attach} onCancel={cancel} busy={busy} />;
-    }
     return (
       <>
         <SheetTopBar
@@ -241,7 +221,7 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
           leading={{ kind: 'close', onPress: onClose, disabled: busy }}
           trailing={
             selected.length > 0
-              ? { label: common('actions.clear'), onPress: () => setSelected([]), disabled: busy }
+              ? { label: common('actions.clear'), onPress: clearSelection, disabled: busy }
               : undefined
           }
         />
@@ -314,7 +294,7 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
               <Text variant="headline" accessibilityLiveRegion="polite">
                 {t('attempts.selected', { number: selected.length })}
               </Text>
-              <Button title={t('attempts.attach')} variant="tonal" onPress={() => setAttaching(true)} disabled={busy} />
+              <Button title={t('log.change')} variant="tonal" onPress={log.open} disabled={busy} testID="change-log" />
               {isPosted ? null : (
                 <Button
                   title={t('attempts.move')}
@@ -346,7 +326,7 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
                 run={run}
                 tell={setCloud}
                 begin={begin}
-                clear={() => setSelected([])}
+                clear={clearSelection}
               />
             ) : null}
             {selected.length <= 2 && !busy ? <AttemptCompare selected={selected} /> : null}
@@ -383,6 +363,7 @@ export function MyAttempts({ archive, project, play, onClose }: MyAttemptsProps)
         ) : null}
         {content()}
       </ReadableColumn>
+      {log.sheet}
     </PostHogMaskView>
   );
 }

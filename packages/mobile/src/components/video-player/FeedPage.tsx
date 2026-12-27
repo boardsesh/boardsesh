@@ -14,7 +14,7 @@ import type { Playback } from '../video-compare/use-deck';
 import { useCommentsStage, type OpenComments } from '../video-comments/use-comments-stage';
 import { pageLayout, UNDER_NAMES } from './page-layout';
 import { PageScrubber, type LineLook } from './PageScrubber';
-import { PageTop } from './PageTop';
+import { PageTop, type PageTopExtras } from './PageTop';
 import { FIRST_SLOW } from './slow-speed';
 import { speedWithSign } from './SpeedBar';
 import { StudyControls } from './StudyControls';
@@ -51,6 +51,10 @@ export type PageParts = {
   isRailHidden?: boolean;
   menu: CompareMenuAction[];
   onClose: () => void;
+  /** What else is in the bar, for a climber's own private video. */
+  top?: PageTopExtras;
+  /** Under everything else, such as the two answers while sorting. The rest of the page goes up by its height. */
+  under?: { height: number; node: ReactNode } | null;
   /** Null for a video with nothing to hear. */
   sound: TransportSound | null;
   /** For a double tap. False when it was not liked. Null when it can't be, and then two taps are two taps. */
@@ -97,6 +101,8 @@ export function FeedPage({
   isRailHidden = false,
   menu,
   onClose,
+  top: topExtras,
+  under = null,
   sound,
   like,
   comments = null,
@@ -116,9 +122,10 @@ export function FeedPage({
   const { t } = useTranslation('video');
   const { width, height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const underHeight = under?.height ?? 0;
   const layout = useMemo(
-    () => pageLayout({ width, height }, insets, size, !isRailHidden),
-    [width, height, insets, size, isRailHidden],
+    () => pageLayout({ width, height }, insets, size, !isRailHidden, underHeight),
+    [width, height, insets, underHeight, size, isRailHidden],
   );
   const { room, video } = layout;
 
@@ -234,7 +241,14 @@ export function FeedPage({
   return (
     <View style={styles.page}>
       {panel ? null : (
-        <PageTop top={layout.top} menu={menu} sound={hasControls ? sound : null} isAway={isBare} onClose={onClose} />
+        <PageTop
+          top={layout.top}
+          menu={menu}
+          sound={hasControls ? sound : null}
+          isAway={isBare}
+          onClose={onClose}
+          {...topExtras}
+        />
       )}
       <WatchStage
         label={label}
@@ -323,6 +337,11 @@ export function FeedPage({
             </View>
           ) : null}
         </>
+      ) : null}
+      {under && !panel ? (
+        <View style={[styles.placed, layout.under]} testID="page-under">
+          {under.node}
+        </View>
       ) : null}
       {panel}
     </View>

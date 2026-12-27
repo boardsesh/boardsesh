@@ -805,7 +805,7 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
 | One video on a whole screen, and where everything on it goes | `components/video-player/FeedPage.tsx`, `page-layout.ts` |
 | The video in it, and the player behind that | `components/video-player/VideoPage.tsx`, `WatchPlayer.tsx` |
 | Fingers on the footage, and looking closely | `components/video-player/use-page-gestures.ts`, `use-study.ts` |
-| The climb on it, and its sheet | `components/video-player/use-video-climb.ts`, `use-climb-sheet.tsx` |
+| The climb on it, and opening it | `components/video-player/use-video-climb.ts`, `use-open-climb.ts` |
 | Links, and new ones before they run out | `components/video-player/use-video-links.ts` |
 | Downloading a file: Compare, Save video, Instagram | `lib/climb-videos/video-file.ts`, `components/climb-videos/use-get-video.ts` |
 
@@ -857,9 +857,9 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
   only swaps `WatchPlayer`. `VideoPage` keeps the page around it, so an open menu, the place of a screen
   reader and a "Requested" on Follow survive. The next player goes on from the same second. It never takes over
   the speed or the pause of a hold or a drag that was still going on.
-- **The climb.** Its line and its picture open a sheet with **Put on board**, **Add to queue** and **Open
-  climb**. Put on board is only there when their board can show the climb. It closes the video, opens the
-  climb in the player drawer and presses the button there. A mirrored video gives a mirrored climb to the
+- **The climb.** A tap on its line or its picture closes the video and opens the climb in the play drawer, to look
+  at. Put on board and the queue are in there. When that climb's drawer is already under the video, closing is enough
+  ([Fingers](../product/video-swiping.md#fingers)). A mirrored video gives a mirrored climb to the
   board, the queue and the player: `useVideoClimb` sets the climb's own `mirrored`, the only thing the wall
   reads. From a profile the app has only the climb's name, id and layout. It looks the
   climb up in the boards downloaded to this phone, which also know its sizes. When it is in none of them it is
@@ -868,7 +868,7 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
 - **Compare** picks a try and downloads the video at the same time ([Compare tries](../product/compare-tries.md)).
 - **Climb later**, the filled button above the climb's picture, saves the climb of somebody else's video
   ([Climb later](../product/climb-later.md#on-a-video)).
-- **Where it was filmed** is the line under the climb, and in the climb's sheet: "Kilter Fullride · Blochaus", or
+- **Where it was filmed** is the line under the climb: "Kilter Fullride · Blochaus", or
   only "Kilter Board" when the board can't be named (`videoPlace()`). A tap on it closes the video and opens the
   gym's page. From a climb it closes the climb's player as well (`leaveClimb`, which their profile goes through
   too), or the page would be a modal on top of it

@@ -143,8 +143,7 @@ vi.mock('react-native', () => ({
   Platform: { OS: 'ios', select: (specifics: Record<string, unknown>) => specifics.ios ?? specifics.default },
 }));
 
-// Render every list row through renderItem so the mocked LogbookRow mounts and
-// captures its onDeleteRequest.
+// Render every row through renderItem, so the mocked LogbookRow mounts and captures its onDeleteRequest.
 vi.mock('@shopify/flash-list', () => ({
   FlashList: ({
     data,
@@ -214,6 +213,7 @@ vi.mock('../../../providers/theme-provider', () => ({
   useOptionalTheme: () => null,
   useTheme: () => ({ systemColors: {}, brandColors: {} }),
 }));
+vi.mock('../../../hooks/use-end-reached-while-focused');
 vi.mock('expo-router', () => ({ useRouter: () => ({ push: vi.fn() }), useFocusEffect: () => {} }));
 vi.mock('../../../lib/tick-to-climb', () => ({ tickToClimb: vi.fn() }));
 vi.mock('../../../lib/playlists/board-details-for-playlist', () => ({ getBoardConfigForPlaylist: vi.fn() }));

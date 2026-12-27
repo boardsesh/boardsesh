@@ -17,6 +17,9 @@ async function scan(signal: AbortSignal, read: (token: string) => Promise<Ending
   }
 }
 
+// Tester measurements share the review player's reservation and cancellation behaviour.
+export { scan as withEndingReservation };
+
 /** While opening, Stop cancels Photos. During Vision, retain the asset until the reader has stopped. */
 async function readPhotos(archive: Archive, clip: ReviewClip, signal: AbortSignal) {
   const { id, sourceRevision } = clip;

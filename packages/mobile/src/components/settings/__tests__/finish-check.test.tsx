@@ -1,0 +1,227 @@
+// @vitest-environment jsdom
+import type { ReactNode, Ref } from 'react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import VideoLinksScreen from '../VideoLinksScreen';
+
+const phone = vi.hoisted(() => ({
+  platform: { OS: 'ios' },
+  focused: true,
+  tester: true,
+  id: 'account-one',
+  available: true,
+  changes: new Set<(state: string) => void>(),
+  pick: vi.fn(),
+  measure: vi.fn(),
+  copy: vi.fn(),
+  stop: vi.fn(),
+  awake: vi.fn(),
+}));
+type Content = { children?: ReactNode };
+vi.mock('react-native', async () => {
+  const { useImperativeHandle } = await import('react');
+  return {
+    Platform: phone.platform,
+    AppState: {
+      currentState: 'active',
+      addEventListener: (_event: string, handler: (state: string) => void) => {
+        phone.changes.add(handler);
+        return { remove: () => phone.changes.delete(handler) };
+      },
+    },
+    StyleSheet: { create: (styles: unknown) => styles },
+    ScrollView: function ScrollView({ children, ref }: Content & { ref: Ref<unknown> }) {
+      useImperativeHandle(ref, () => ({ scrollTo: vi.fn() }));
+      return <div>{children}</div>;
+    },
+    View: 'div',
+  };
+});
+vi.mock('expo-application', () => ({ nativeApplicationVersion: '3.0', nativeBuildVersion: '55' }));
+vi.mock('expo-clipboard', () => ({ setStringAsync: phone.copy }));
+vi.mock('expo-device', () => ({ modelName: 'iPhone 13', osVersion: '18' }));
+vi.mock('expo-router', () => ({ useIsFocused: () => phone.focused, Redirect: () => <p>Redirected</p> }));
+vi.mock('expo-video', () => ({}));
+vi.mock('posthog-react-native', () => ({
+  PostHogMaskView: ({ children }: Content) => <div data-testid="masked">{children}</div>,
+}));
+vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: phone.awake }));
+vi.mock('../../../lib/graphql/hooks', () => ({
+  useProfile: () => ({ data: { isTester: phone.tester, id: phone.id } }),
+}));
+vi.mock('../../../lib/video-links/use-link-timings', () => ({
+  useLinkTimings: () => ({
+    lines: ['IMG_1234.mov'],
+    videos: [{ link: 'ph://previous' }],
+    opened: [],
+    stop: phone.stop,
+    isAvailable: true,
+    isBusy: false,
+  }),
+}));
+vi.mock('../../../lib/video-links/measure-finishes', () => ({
+  pickFinishBatch: phone.pick,
+  measureFinishes: phone.measure,
+  canMeasureFinishes: () => phone.available,
+}));
+vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {}, spacing: [] }) }));
+vi.mock('../../Button', () => ({
+  Button: ({ title, onPress, disabled }: { title: string; onPress: () => void; disabled: boolean }) => (
+    <button disabled={disabled} onClick={onPress}>
+      {title}
+    </button>
+  ),
+}));
+vi.mock('../../SectionHeader', () => ({ SectionHeader: ({ title }: { title: string }) => <h2>{title}</h2> }));
+vi.mock('../../Text', () => ({ Text: ({ children }: Content) => <p>{children}</p> }));
+
+const first = { link: 'ph://first' };
+const second = { link: 'ph://second' };
+const batch = { requested: 2, videos: [first, second] };
+const sample = {
+  durationMs: 26000,
+  scanMs: 300,
+  openMs: 34,
+  priority: 'possible',
+  loop: true,
+  trim: true,
+  crowded: false,
+};
+const result = {
+  group: 'sends',
+  requested: 2,
+  samples: [sample, sample],
+  elapsedMs: 1050,
+  skipped: 0,
+  status: 'complete',
+};
+const tap = (label: string) => fireEvent.click(screen.getByText(label));
+const start = async () => {
+  const page = render(<VideoLinksScreen />);
+  tap('Time finish checks');
+  expect(screen.queryByText('Mixed or unknown')).toBeNull();
+  tap('Pick videos for this test');
+  await screen.findByText('2 of 2 linked');
+  return page;
+};
+
+beforeEach(() => {
+  vi.stubGlobal('__DEV__', false);
+  phone.platform.OS = 'ios';
+  phone.focused = true;
+  phone.id = 'account-one';
+  phone.available = true;
+  phone.tester = true;
+  phone.pick.mockResolvedValue(batch);
+  phone.measure.mockResolvedValue(result);
+  phone.copy.mockResolvedValue(true);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.resetAllMocks();
+  expect(phone.changes.size).toBe(0);
+});
+
+it('keeps the entry off non-tester deep links, Android and incompatible binaries', () => {
+  phone.tester = false;
+  const { rerender } = render(<VideoLinksScreen />);
+  expect(screen.getByText('Redirected')).toBeTruthy();
+  phone.tester = true;
+  phone.platform.OS = 'android';
+  rerender(<VideoLinksScreen />);
+  expect(screen.queryByText('Time finish checks')).toBeNull();
+  phone.platform.OS = 'ios';
+  phone.available = false;
+  rerender(<VideoLinksScreen />);
+  expect(screen.queryByText('Time finish checks')).toBeNull();
+  expect(phone.pick).not.toHaveBeenCalled();
+});
+
+it('runs only the new picks, reverses that selection and copies masked totals solely on request', async () => {
+  await start();
+  expect(phone.stop).toHaveBeenCalledOnce();
+  expect(phone.measure).not.toHaveBeenCalled();
+  tap('All sends');
+  await screen.findByText('Run in reverse order');
+  tap('Run in reverse order');
+  await screen.findByText(/Reverse order/);
+  expect(phone.measure.mock.calls.map(([selection, group]) => [selection, group])).toEqual([
+    [batch, 'sends'],
+    [{ requested: 2, videos: [second, first] }, 'sends'],
+  ]);
+  expect(phone.copy).not.toHaveBeenCalled();
+  tap('Copy test totals');
+  await screen.findByText(/Copied totals/);
+  const [[copied]] = phone.copy.mock.calls;
+  expect(copied).toContain('Boardsesh 3.0 (55) · iPhone 13 · iOS 18');
+  expect(copied).toContain('Picker order');
+  expect(copied).toContain('Reverse order');
+  expect(copied).not.toMatch(/ph:|IMG|account-one/);
+  expect(screen.getByTestId('masked').textContent).toContain(copied);
+  tap('Back to video links');
+  tap('Time finish checks');
+  expect(screen.queryByText('Copy test totals')).toBeNull();
+  expect(screen.queryByText('All sends')).toBeNull();
+});
+
+it('keeps results after picker cancellation or failure, but clears them on a new selection', async () => {
+  await start();
+  tap('Mixed or unknown');
+  await screen.findByText('Copy test totals');
+  phone.pick
+    .mockResolvedValueOnce(null)
+    .mockRejectedValueOnce(new Error('IMG_private.mov'))
+    .mockResolvedValueOnce({ requested: 3, videos: [second] });
+  tap('Pick different videos');
+  await screen.findByText('Previous selection kept.');
+  expect(screen.getByText('Run in reverse order')).toBeTruthy();
+  tap('Pick different videos');
+  await screen.findByText(/Could not open this selection/);
+  expect(screen.queryByText(/IMG_private/)).toBeNull();
+  expect(screen.getByText('Copy test totals')).toBeTruthy();
+  tap('Pick different videos');
+  await screen.findByText('1 of 3 linked');
+  expect(screen.queryByText('Copy test totals')).toBeNull();
+});
+
+it.each(['Stop', 'background'])('aborts on %s and does not offer a comparison on unfinished runs', async (reason) => {
+  const pending = Promise.withResolvers<unknown>();
+  phone.measure.mockImplementationOnce((_selection, _group, _signal, update: (count: number) => void) => {
+    update(1);
+    return pending.promise;
+  });
+  await start();
+  tap('All attempts');
+  expect(screen.getByText(/1 of 2 processed/)).toBeTruthy();
+  expect(phone.awake).toHaveBeenLastCalledWith(true, 'time-finish-checks');
+  if (reason === 'Stop') {
+    tap('Stop');
+  } else {
+    act(() => phone.changes.forEach((change) => change('background')));
+  }
+  expect(phone.measure.mock.calls[0][2].aborted).toBe(true);
+  await act(async () => pending.resolve({ ...result, group: 'attempts', status: 'stopped', samples: [sample] }));
+  expect(screen.getByText(/1 unfinished/)).toBeTruthy();
+  expect(screen.queryByText('Run in reverse order')).toBeNull();
+  expect(phone.awake).toHaveBeenLastCalledWith(false, 'time-finish-checks');
+});
+
+it.each(['blur', 'account'])('drops late results and previous picks on %s', async (reason) => {
+  const pending = Promise.withResolvers<unknown>();
+  phone.measure.mockReturnValueOnce(pending.promise);
+  const { rerender } = await start();
+  tap('All sends');
+  if (reason === 'blur') {
+    phone.focused = false;
+  } else {
+    phone.id = 'new-account';
+  }
+  rerender(<VideoLinksScreen />);
+  expect(phone.measure.mock.calls[0][2].aborted).toBe(true);
+  await act(async () => pending.resolve(result));
+  phone.focused = true;
+  rerender(<VideoLinksScreen />);
+  expect(screen.queryByText('Copy test totals')).toBeNull();
+  expect(screen.queryByText('All sends')).toBeNull();
+});

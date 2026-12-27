@@ -2,8 +2,7 @@ import { useDrawerBoardSwitch } from './use-drawer-board-switch';
 import { sharedBoardConfig } from '../lib/boards/shared-climb';
 import { useIsBoardConfigVisible } from '../hooks/use-board-visibility';
 import { isClimbBoardAvailable } from '../lib/boards/climb-render-board';
-import { boardHidesWithdrawnClimbs } from '@boardsesh/offline-sync/withdrawn-climb';
-import { isClimbWithdrawn } from '../db/queries/withdrawn-climb';
+import { drawerOpensClimb } from '../lib/drawer-opens-climb';
 import { useCurrentClimbSurface } from '../hooks/use-current-climb-surface';
 import type { TickClimbIdentity } from '@boardsesh/board-config';
 /**
@@ -739,20 +738,18 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
       if (!canOpen()) {
         return;
       }
-      if (!boardHidesWithdrawnClimbs(targetClimb.boardType) && !boardHidesWithdrawnClimbs(board?.boardName)) {
-        commitOpenPlayDrawer(climb, options);
+      const opens = drawerOpensClimb(targetClimb, board, boardVisibilityRef.current);
+      if (typeof opens === 'boolean') {
+        if (opens) {
+          commitOpenPlayDrawer(climb, options);
+        }
         return;
       }
-      void isClimbWithdrawn(targetClimb.uuid)
-        .then((withdrawn) => {
-          if (withdrawn || !hostMountedRef.current || attempt !== playOpenAttemptRef.current || !canOpen()) {
-            return;
-          }
+      void opens.then((stillOpens) => {
+        if (stillOpens && hostMountedRef.current && attempt === playOpenAttemptRef.current && canOpen()) {
           commitOpenPlayDrawer(climb, options);
-        })
-        .catch(() => {
-          // A failed local read must not surface a potentially withdrawn cached route.
-        });
+        }
+      });
     },
     [commitOpenPlayDrawer, composerCredentialScope],
   );

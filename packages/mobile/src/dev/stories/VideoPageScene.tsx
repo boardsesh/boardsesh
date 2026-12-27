@@ -18,7 +18,6 @@ import { commentsButton } from '../../components/video-comments/comments-button'
 import type { OpenComments } from '../../components/video-comments/use-comments-stage';
 import { climbLine } from '../../components/video-compare/climb-line';
 import { CompareGetting } from '../../components/video-compare/ComparePage';
-import ClimbSheet from '../../components/video-player/ClimbSheet';
 import { FeedPage } from '../../components/video-player/FeedPage';
 import { likeButton } from '../../components/video-player/like-button';
 import { LikeBurst } from '../../components/video-player/LikeBurst';
@@ -27,8 +26,6 @@ import { RailClimb } from '../../components/video-player/RailClimb';
 import {
   climbLaterButton,
   climbLaterLine,
-  problemOf,
-  problemWords,
   type ClimbLaterNews,
 } from '../../components/video-player/climb-later-button';
 import type { UnderFinger } from '../../components/video-player/use-study';
@@ -59,11 +56,8 @@ export type VideoMoment =
   | 'error'
   | 'gone'
   | 'getting';
-/**
- * The sheet over the page. The climb: with everything, on another kind of board, or just after adding.
- * `board-failed`: Change board, when the new one did not save.
- */
-type Sheet = 'fits' | 'other-board' | 'added' | 'board-failed';
+/** The sheet over the page. `board-failed`: Change board, when the new one did not save. */
+type Sheet = 'board-failed';
 
 /** Climb later on a video of somebody else. `news` is the line of the last tap, for as long as it is there. */
 export type SceneLater = { isSaved?: boolean; news?: ClimbLaterNews };
@@ -136,11 +130,7 @@ export function VideoPageScene({
   onError,
 }: VideoPageSceneProps) {
   const hasPicture = isKnown && moment !== 'getting' && railLayout.visible.climb;
-  const isOnClimb = sheet !== undefined && sheet !== 'board-failed';
-  const isThere = useAllThere(
-    ['still', ...(hasPicture ? ['picture'] : []), ...(sheet ? ['sheet'] : []), ...(isOnClimb ? ['sheet picture'] : [])],
-    onReady,
-  );
+  const isThere = useAllThere(['still', ...(hasPicture ? ['picture'] : []), ...(sheet ? ['sheet'] : [])], onReady);
   useEffect(() => Image.getSize(FLAT_STILL, () => isThere('still'), onError), [isThere, onError]);
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
@@ -201,7 +191,6 @@ export function VideoPageScene({
   const isSaidOnStage = moment === 'gone' && own !== null;
   const isSaved = later?.isSaved === true;
   const news = later?.news;
-  const problem = problemOf(news);
   const note = own ? own.note : (where?.note ?? why);
   // A story opens on its words, so none of them are news.
   const notices = {
@@ -293,25 +282,6 @@ export function VideoPageScene({
           onClose={noop}
           onFullyDismissed={noop}
           onPresented={() => isThere('sheet')}
-        />
-      ) : null}
-      {isOnClimb ? (
-        <ClimbSheet
-          climb={CLIMB}
-          board={board}
-          name={climb.name ?? ''}
-          line={line}
-          place={where?.place ?? null}
-          visible
-          isAdded={sheet === 'added'}
-          later={later && { isSaved, problem: problem && problemWords(common, problem), onPress: noop }}
-          onPutOnBoard={sheet === 'other-board' ? null : noop}
-          onAddToQueue={noop}
-          onOpenClimb={noop}
-          onClose={noop}
-          onFullyDismissed={noop}
-          onPresented={() => isThere('sheet')}
-          onArtDisplayed={() => isThere('sheet picture')}
         />
       ) : null}
     </>

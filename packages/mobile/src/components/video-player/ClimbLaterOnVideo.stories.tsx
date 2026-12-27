@@ -27,7 +27,7 @@ function InFeed(props: Omit<VideoPageSceneProps, 'video' | 'moment' | 'why'>) {
   return <VideoPageScene {...props} video={LIKED} moment="playing" why={whyInFeed('TRIED', LIKED, t)} />;
 }
 
-type Shown = SceneLater & Pick<VideoPageSceneProps, 'railLayout' | 'footage' | 'sheet'>;
+type Shown = SceneLater & Pick<VideoPageSceneProps, 'railLayout' | 'footage'>;
 const later = (name: string, { isSaved, news, footage = WHITE_WALL, ...more }: Shown): ComponentStory => ({
   name,
   layout: 'fullscreen',
@@ -76,9 +76,6 @@ const stories: StoryModule = {
     inFeed: inFeed('In Fresh beta', {}),
     inFeedSaved: inFeed('In Fresh beta, just saved', { isSaved: true, news: 'saved' }),
     inFeedRemoved: inFeed('In Fresh beta, taken off from ⋯', { railLayout: IN_MENU, news: 'removed' }),
-    sheet: later('The sheet of the climb, not saved', { sheet: 'fits' }),
-    sheetSaved: later('The sheet of the climb, saved', { sheet: 'fits', isSaved: true }),
-    sheetFailed: later('The sheet of the climb, did not save', { sheet: 'fits', news: 'notSaved' }),
   },
 };
 export default stories;

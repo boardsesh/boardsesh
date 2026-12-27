@@ -25,6 +25,10 @@ const ABOVE_INSET = 4;
 const INTO_CONTROLS = 10;
 /** Under the line there has to be room for the time, also on a phone without that strip. */
 const ROOM_FOR_TIME = 28;
+/** What a page has under everything else brings some air of its own, and the time goes into that. */
+const ABOVE_UNDER = 16;
+/** On a phone the controls leave the finger this much over the line, so that it can still get hold of it. */
+const LINE_TO_CONTROLS = 8;
 /** How far the last line and the climb's picture stand above the scrubber's line, where the controls are under it. */
 const ABOVE_LINE = 53;
 /** And above the controls, where those stand between them and the line. */
@@ -55,6 +59,8 @@ export type PageLayout = {
   scrubberTop: number;
   /** For the speed and the study row, which stand at the end of it. */
   controls: Rect;
+  /** What the page has below all of it. It is as wide as a phone, and on anything bigger as the controls. */
+  under: Placed & { height: number };
 };
 
 /**
@@ -62,14 +68,19 @@ export type PageLayout = {
  * the screen is too short for it. On a phone the line and the controls float at the bottom of the screen, under the
  * names and the rail. Where the video leaves black beside it, the rail, and after it the names, move into that, and
  * the controls get a strip under the video. Without a rail the names go on to the other edge, and nothing else moves.
+ *
+ * `under` is the height of what a page has below all that, such as the two answers while sorting. Everything goes up
+ * by it, and a phone stays a phone.
  */
-export function pageLayout(screen: Size, insets: EdgeInsets, size: Size | null, hasRail = true): PageLayout {
+export function pageLayout(screen: Size, insets: EdgeInsets, size: Size | null, hasRail = true, under = 0): PageLayout {
   const { left } = insets;
   const width = screen.width - left - insets.right;
   // By the shape of the screen and not of this video, so the controls stand still from one video to the next.
   const uprightWidth = Math.min(width, (screen.height - insets.bottom - UNDER_VIDEO) * UPRIGHT);
   const isPhone = (width - uprightWidth) / 2 < RAIL_FITS;
-  const floor = screen.height - insets.bottom - (isPhone ? 0 : UNDER_VIDEO);
+  /** Where the page ends for everything but `under`. */
+  const end = screen.height - insets.bottom - under;
+  const floor = end - (isPhone ? 0 : UNDER_VIDEO);
   const aspect = size && size.width > 0 && size.height > 0 ? size.width / size.height : UPRIGHT;
   const place = (top: number) => {
     const room = { left, top, width, height: Math.min(floor - top, width / UPRIGHT) };
@@ -83,13 +94,15 @@ export function pageLayout(screen: Size, insets: EdgeInsets, size: Size | null, 
   const namesFit = margin >= NAMES_FIT;
 
   const roomBottom = room.top + room.height;
-  const line = isPhone ? screen.height - Math.max(insets.bottom + ABOVE_INSET, ROOM_FOR_TIME) : roomBottom;
+  const floating = () =>
+    under > 0 ? end - ABOVE_UNDER : screen.height - Math.max(insets.bottom + ABOVE_INSET, ROOM_FOR_TIME);
+  const line = isPhone ? floating() : roomBottom;
   const controls = () => {
     if (isPhone) {
       const height = width < ONE_ROW_FITS ? 2 * CONTROLS + CONTROLS_GAP : CONTROLS;
-      return { left: left + EDGE, width: width - 2 * EDGE, top: line - CONTROLS_GAP - height, height };
+      return { left: left + EDGE, width: width - 2 * EDGE, top: line - LINE_TO_CONTROLS - height, height };
     }
-    const free = screen.height - insets.bottom - roomBottom;
+    const free = end - roomBottom;
     const wide = Math.min(width, WIDEST_CONTROLS);
     const top = roomBottom + Math.min(EDGE, (free - CONTROLS) / 2);
     return { left: left + (width - wide) / 2, width: wide, top, height: CONTROLS };
@@ -122,5 +135,11 @@ export function pageLayout(screen: Size, insets: EdgeInsets, size: Size | null, 
     line,
     scrubberTop: line + (isPhone ? ABOVE_INSET : INTO_CONTROLS) - SCRUBBER,
     controls: placed,
+    under: {
+      left: isPhone ? left : placed.left,
+      width: isPhone ? width : placed.width,
+      bottom: insets.bottom,
+      height: under,
+    },
   };
 }

@@ -173,6 +173,36 @@ describe('one page', () => {
     expect([IPHONE, DUO_OPEN, IPAD_UPRIGHT, IPAD_WIDE].map(gained)).toEqual([68, 0, 0, 0]);
   });
 
+  it.each(cases)('$screen goes up for the answers under a video that is $shape', (each) => {
+    const UNDER = 76;
+    const { width, height } = each.size;
+    const before = pageLayout(each.size, each.insets, each.video);
+    const { room, video, line, controls, rail, names, scrubberTop, under, hasBackdrop } = pageLayout(
+      each.size,
+      each.insets,
+      each.video,
+      false,
+      UNDER,
+    );
+    // Still the same kind of screen.
+    expect(hasBackdrop).toBe(before.hasBackdrop);
+    expect([under.height, under.bottom]).toEqual([UNDER, each.insets.bottom]);
+    const answers = height - under.bottom - under.height + 0.001;
+    // The video, the controls and all that takes a finger for the line end over the answers.
+    for (const bottom of [
+      room.top + video.top + video.height,
+      controls.top + controls.height,
+      scrubberTop + SCRUBBER,
+    ]) {
+      expect(bottom).toBeLessThanOrEqual(answers);
+    }
+    // The answers are 12 down in it, and the time has 28 under the line on a phone.
+    expect(answers + 12 - line).toBeGreaterThanOrEqual(28);
+    expect(height - names.bottom).toBeLessThanOrEqual(scrubberTop + 0.001);
+    expect(height - rail.bottom).toBeLessThanOrEqual(controls.top + 0.001);
+    expect([under.left, under.width]).toEqual(hasBackdrop ? [0, width] : [controls.left, controls.width]);
+  });
+
   it('is laid out for an upright video until the server has said how big it is', () => {
     expect(pageLayout(...IPHONE, null)).toEqual(pageLayout(...IPHONE, UPRIGHT));
     expect(pageLayout(...IPHONE, { width: 0, height: 0 })).toEqual(pageLayout(...IPHONE, UPRIGHT));

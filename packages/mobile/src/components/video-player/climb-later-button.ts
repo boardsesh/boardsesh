@@ -14,10 +14,6 @@ export function problemWords(t: TFunction<'common'>, problem: ClimbLaterProblem)
   return problem === 'notRemoved' ? t('climbLater.errors.notRemoved') : t('climbLater.errors.failed');
 }
 
-/** What went wrong, for the sheet of the climb. Its own row says the rest. */
-export const problemOf = (news: ClimbLaterNews | null | undefined): ClimbLaterProblem | null =>
-  !news || news === 'saved' || news === 'removed' ? null : news;
-
 /** The bookmark on the rail. `t` is of `common`. */
 export const climbLaterButton = (t: TFunction<'common'>, isSaved: boolean, onPress: () => void): RailButton => ({
   key: 'climbLater',

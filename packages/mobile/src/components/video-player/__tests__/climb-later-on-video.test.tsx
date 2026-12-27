@@ -242,34 +242,33 @@ describe('the line after a tap', () => {
 });
 
 describe('where there is nothing to save', () => {
-  /** On the rail, and in the sheet of the climb. */
-  const ways = (video: ShownVideo, more: { isWanted?: boolean; isGone?: boolean } = {}) => {
+  const hasButton = (video: ShownVideo, more: { isWanted?: boolean; isGone?: boolean } = {}) => {
     const { result, unmount } = renderHook(() => useClimbLaterOnVideo(video, { ...page, ...more }));
-    const { button: inRail, inSheet } = result.current;
+    const { button: inRail } = result.current;
     unmount();
-    return [inRail !== null, inSheet !== null];
+    return inRail !== null;
   };
   const { climb } = theirVideo();
 
-  it('has both ways on the video of somebody else, and only the sheet on their own', () => {
-    expect(ways(theirVideo())).toEqual([true, true]);
-    expect(ways(ownVideo({ kind: 'live' }))).toEqual([false, true]);
+  it('has a button on the video of somebody else, and none on their own', () => {
+    expect(hasButton(theirVideo())).toBe(true);
+    expect(hasButton(ownVideo({ kind: 'live' }))).toBe(false);
   });
 
   it('has no button on a video that is gone or taken down', () => {
-    expect(ways(theirVideo(), { isGone: true })).toEqual([false, true]);
-    expect(ways(theirVideo({ stage: takenDown('CHECKING') }))).toEqual([false, true]);
+    expect(hasButton(theirVideo(), { isGone: true })).toBe(false);
+    expect(hasButton(theirVideo({ stage: takenDown('CHECKING') }))).toBe(false);
   });
 
   it.each([
     ['for an admin who looks at a report', theirVideo(), { isWanted: false }],
     ['for a climb without an id', theirVideo({ climb: { ...climb, uuid: '' } }), {}],
     ['on a wall they can not see', theirVideo({ climb: { ...climb, name: null } }), {}],
-  ])('has neither %s', (_where, video, more) => expect(ways(video, more)).toEqual([false, false]));
+  ])('has none %s', (_where, video, more) => expect(hasButton(video, more)).toBe(false));
 
-  it('has neither when signed out, or on a server from before Climb later', async () => {
+  it('has none when signed out, or on a server from before Climb later', async () => {
     saves.isReady = false;
-    expect(ways(theirVideo())).toEqual([false, false]);
+    expect(hasButton(theirVideo())).toBe(false);
     await watch();
     expect(has(LATER)).toBe(false);
   });
@@ -294,13 +293,4 @@ describe('where there is nothing to save', () => {
     expect(text()).toContain('This video isn’t available any more.');
     expect(has(LATER)).toBe(false);
   });
-});
-
-it('says why in the sheet, where the line under it can not be seen', () => {
-  const { result } = renderHook(() => useClimbLaterOnVideo(ownVideo({ kind: 'live' }), page));
-  act(() => result.current.inSheet?.onPress());
-  expect(result.current.inSheet).toMatchObject({ isSaved: true, problem: null });
-  lose();
-  expect(result.current.inSheet).toMatchObject({ isSaved: false, problem: FAILED });
-  expect(native.said.at(-1)).toBe(FAILED);
 });

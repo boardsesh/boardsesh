@@ -11,6 +11,8 @@ export type VideoSettings = {
   videoAllSpeeds: boolean;
   /** They were told once that a drag sideways moves through a video, or found it themselves. */
   videoDragHintSeen: boolean;
+  /** The Logbook card's "Compare tries" row. Only offered in an app with the video player. */
+  logbookCompareOfferShown: boolean;
   /** What is on a video before anything is added. Read through `sanitiseFirstSticker`. */
   videoFirstSticker: FirstSticker;
 };

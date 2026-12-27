@@ -22,7 +22,7 @@ vi.mock('react-native', async () => {
       accessibilityLabel,
       style,
     }: {
-      source: { uri: string };
+      source: { uri: string; cache?: string };
       fadeDuration?: number;
       onLoad?: () => void;
       onError?: () => void;
@@ -31,6 +31,7 @@ vi.mock('react-native', async () => {
     }) =>
       createElement('img', {
         src: source.uri,
+        'data-cache': source.cache,
         'data-fade-duration': fadeDuration,
         onLoad,
         onError,
@@ -122,6 +123,32 @@ describe('Avatar image-error fallback', () => {
   it('shows a question mark when there is no name either', () => {
     const { container } = render(<Avatar uri={null} name={null} />);
     expect(container.querySelector('[data-initials]')?.textContent).toBe('?');
+  });
+});
+
+describe('Avatar immediate', () => {
+  const imageOf = (uri: string, immediate?: boolean) =>
+    render(<Avatar uri={uri} name="Alex Honnold" immediate={immediate} />).container.querySelector('img');
+
+  it('skips the fade and uses the saved copy of a versioned photo', () => {
+    const image = imageOf(AVATAR_URI, true);
+    expect(image?.getAttribute('data-fade-duration')).toBe('0');
+    expect(image?.getAttribute('data-cache')).toBe('force-cache');
+  });
+
+  it('keeps the normal cache rules for a photo whose url does not change with its content', () => {
+    for (const uri of [
+      'https://ws.example.com/static/avatars/user-1.jpg',
+      'https://lh3.googleusercontent.com/a/avatar?v=1',
+    ]) {
+      expect(imageOf(uri, true)?.getAttribute('data-cache')).toBeNull();
+    }
+  });
+
+  it('leaves every other avatar as it was', () => {
+    const image = imageOf(AVATAR_URI);
+    expect(image?.getAttribute('data-fade-duration')).toBeNull();
+    expect(image?.getAttribute('data-cache')).toBeNull();
   });
 });
 

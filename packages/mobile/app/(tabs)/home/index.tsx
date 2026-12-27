@@ -39,12 +39,13 @@ import {
   SESSION_SUMMARY_QUERY_KEY,
 } from '../../../src/lib/graphql/query-keys';
 import { hapticLight } from '../../../src/lib/haptics';
-import { useGymFinderV2, useOpenGymFinder } from '../../../src/lib/gym-map/use-gym-finder-v2';
+import { useFullScreenGymMap, useOpenGymFinder } from '../../../src/lib/gym-map/use-full-screen-gym-map';
 import { useHomeSectionLayout, visibleTopHomeSections } from '../../../src/lib/home-sections';
 import { useTickListActivation } from '../../../src/lib/playlists/use-tick-list-activation';
 import { useScopedRouter as useRouter } from '../../../src/lib/routing/scoped-navigation';
 import { navigateToSessionFeedItem } from '../../../src/lib/session-feed-navigation';
 import { useAuth } from '../../../src/providers/auth-provider';
+import { useEndReachedWhileFocused } from '../../../src/hooks/use-end-reached-while-focused';
 import { useHasBeenFocused } from '../../../src/hooks/use-has-been-focused';
 import { HomeStartupCommit } from '../../../src/lib/profiling/HomeStartupCommit';
 import { homeEmptyStartupOutcome } from '../../../src/lib/profiling/startup-collector';
@@ -272,11 +273,7 @@ export default function HomeTab() {
       pageGateRef.current.release(pageSource);
     });
   }, [feedVisible, feed.hasNextPage, feed.isFetchingNextPage, feed.fetchNextPage, pageSource]);
-  const handleEndReached = useCallback(() => {
-    if (!requiresManualPage) {
-      loadNextPage();
-    }
-  }, [requiresManualPage, loadNextPage]);
+  const handleEndReached = useEndReachedWhileFocused(() => (requiresManualPage ? undefined : loadNextPage()));
 
   const sessionCardVisible = sectionLayout.visible.session;
   const playlistsVisible = sectionLayout.visible.playlists;
@@ -413,7 +410,7 @@ export default function HomeTab() {
   );
 
   // The scope menu (home-scope-menu.ts). The full-screen map puts "Find a gym near you" first.
-  const findGymFirst = useGymFinderV2();
+  const findGymFirst = useFullScreenGymMap();
   const scopeMenu = useMemo(
     () =>
       buildHomeScopeMenu({

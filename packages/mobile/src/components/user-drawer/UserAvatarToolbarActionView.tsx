@@ -39,7 +39,7 @@ export function UserAvatarToolbarActionView({
   return selectByVariant(uiVariantByAppearance[variant], {
     material: (
       <Appbar.Action
-        icon={() => <Avatar uri={avatarUrl} name={avatarName} size={MATERIAL_AVATAR_SIZE} />}
+        icon={() => <Avatar uri={avatarUrl} name={avatarName} size={MATERIAL_AVATAR_SIZE} immediate />}
         size={MATERIAL_AVATAR_SIZE}
         color={systemColors.label as string}
         onPress={onPress}
@@ -63,6 +63,7 @@ export function UserAvatarToolbarActionView({
             uri={avatarUrl}
             name={avatarName}
             size={Math.min(GLASS_AVATAR_SIZE, actionSize - GLASS_AVATAR_INSET)}
+            immediate
           />
         </View>
       </GlassToolbarAction>

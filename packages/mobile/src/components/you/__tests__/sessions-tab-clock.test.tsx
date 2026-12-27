@@ -99,6 +99,7 @@ vi.mock('../../../lib/feed-time-buckets', () => ({
   dedupeSessionsById: (sessions: unknown[]) => sessions,
 }));
 
+vi.mock('../../../hooks/use-end-reached-while-focused');
 // Run the focus effect once on mount (mirrors first focus, runs after render —
 // not during it — so a setNow inside the effect can't loop). The test asserts
 // on the refresh-driven change.
