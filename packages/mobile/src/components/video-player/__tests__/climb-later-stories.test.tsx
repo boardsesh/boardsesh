@@ -37,6 +37,7 @@ vi.mock('../../../lib/announce-queued', () => ({
 }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {} }));
 vi.mock('../../../lib/video-post/use-video-posts', () => ({ videoPostActions: {} }));
+vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => async () => false }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: { error: 'red' } }),
   AlwaysDark: ({ children }: { children: ReactNode }) => children,

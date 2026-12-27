@@ -1,6 +1,6 @@
 import { toBoardName } from '@boardsesh/board-config';
 import { useLogbook } from '@boardsesh/board-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { goesBefore } from '../../lib/attempts/saved-piles';
 import type { AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
@@ -14,6 +14,8 @@ type Props = {
   at: number;
   /** The session the videos came from, so the log lands there too. */
   sessionId: string | null;
+  /** It is up. Until then there is nothing to see of it. */
+  onShown?: () => void;
   onSaving: (isSaving: boolean) => void;
   onLogged: (tickUuid: string | null) => void;
   onClosed: () => void;
@@ -48,7 +50,7 @@ function useIsInLogbook({ boardName, climbUuid }: AttemptProject) {
 }
 
 /** The normal log sheet, open on the day and the try that were filmed. Only the climber's Save creates the log. */
-export function LogSend({ archive, project, at, sessionId, onSaving, onLogged, onClosed }: Props) {
+export function LogSend({ archive, project, at, sessionId, onShown, onSaving, onLogged, onClosed }: Props) {
   const [climbedOn] = useState(() => new Date(at));
   const [isClosed, setIsClosed] = useState(false);
   const [isLate, setIsLate] = useState(false);
@@ -59,13 +61,20 @@ export function LogSend({ archive, project, at, sessionId, onSaving, onLogged, o
     const timer = setTimeout(() => setIsLate(true), patienceMs);
     return () => clearTimeout(timer);
   }, []);
+  const isShown = !isClosed && !!goes && (!isLoading || isLate);
+  const tellShown = useEffectEvent(() => onShown?.());
+  useEffect(() => {
+    if (isShown) {
+      tellShown();
+    }
+  }, [isShown]);
   return (
     <LogAscentSheet
       climbedOn={climbedOn}
       tries={goes?.tries}
       isTried={isInLogbook || !goes || goes.isTried}
       climb={climb ?? undefined}
-      visible={!isClosed && !!goes && (!isLoading || isLate)}
+      visible={isShown}
       onSaving={onSaving}
       onLogged={onLogged}
       onClose={() => setIsClosed(true)}

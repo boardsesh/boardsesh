@@ -63,6 +63,11 @@ type AppMenuSharedProps = {
   /** Caps the anchor's width (iOS: SwiftUI `frame`; Android: best-effort RN clip). */
   maxWidth?: number;
   accessibilityHint?: string;
+  /**
+   * iOS only: `actions` read from top to bottom also when the menu opens upwards. The system turns them around there,
+   * which reads wrong for rows with an order of their own, such as start and end.
+   */
+  keepsOrder?: boolean;
   /** Positions the menu's `Host` in its parent; not the menu popup. */
   style?: StyleProp<ViewStyle>;
 };
@@ -77,8 +82,11 @@ type AppMenuTextAnchorProps = AppMenuSharedProps & {
   accessibilityLabel?: string;
   /** Trailing down-caret on the anchor. Default `true`. */
   showCaret?: boolean;
-  /** `plain`: quiet subheadline text with no capsule around it, in the same touch target. */
-  textAppearance?: 'capsule' | 'plain';
+  /**
+   * `plain`: quiet subheadline text with no capsule around it, in the same touch target. `plainHeadline`: the same in
+   * the size and weight of the capsule's, next to other text buttons.
+   */
+  textAppearance?: 'capsule' | 'plain' | 'plainHeadline';
   /** The label's colour, such as the accent while a filter is on. */
   labelColor?: ColorValue;
   /**

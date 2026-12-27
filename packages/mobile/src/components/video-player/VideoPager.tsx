@@ -223,9 +223,10 @@ export function VideoPager({ opened, generation, list, own, renderEnd, onClose }
       hasPrevious: index > 0,
       onTurn,
       onBusy: setBusy,
+      isAlone: second === null,
     } as const;
     if (page.kind === 'attempt') {
-      return own?.render(page, placeOf(page.attempt), { ...shared, sound, isAlone: second === null });
+      return own?.render(page, placeOf(page.attempt), { ...shared, sound });
     }
     const { video, seeAttempts } = page;
     return opened ? (

@@ -79,11 +79,16 @@ function OptionsMenu({ edit, chosen, tools, canOpen }: OptionsMenuProps) {
   return (
     <AppMenu
       label={t('compare.options')}
+      textAppearance="plainHeadline"
+      labelColor={storyColors.label}
       showCaret={false}
+      // The menu opens upwards from here, and what is in it goes from before the video to its end.
+      keepsOrder
       accessibilityLabel={t('yours.options', { name: nameOf(chosen) })}
       actions={menu}
       menuKey={chosen.id}
       onSelectIndex={(index) => menu[index]?.onSelect()}
+      style={styles.menu}
     />
   );
 }
@@ -112,5 +117,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing[6],
   },
+  // The room that the words beside it have.
+  menu: { marginHorizontal: spacing[2] },
   words: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: spacing[2] },
 });

@@ -18,7 +18,10 @@ type SheetProps = {
   onDisplaced?: () => void;
 };
 
-/** A sheet that is up at once, and gone at once. Another one can push it away. */
+/** For a sheet that takes its time to go. Null again before every test of private attempts. */
+export const sheetExit = { waits: null as Promise<void> | null };
+
+/** A sheet that is up at once, and gone at once unless `sheetExit` holds it. Another one can push it away. */
 function ModalSheet({ visible, header, children, onPresented, onFullyDismissed, onDisplaced }: SheetProps) {
   const callbacks = useRef({ onPresented, onFullyDismissed });
   callbacks.current = { onPresented, onFullyDismissed };
@@ -28,7 +31,12 @@ function ModalSheet({ visible, header, children, onPresented, onFullyDismissed, 
       wasUp.current = true;
       callbacks.current.onPresented?.();
     } else if (wasUp.current) {
-      callbacks.current.onFullyDismissed?.();
+      const isGone = () => callbacks.current.onFullyDismissed?.();
+      if (sheetExit.waits) {
+        void sheetExit.waits.then(isGone);
+      } else {
+        isGone();
+      }
     }
   }, [visible]);
   return visible ? (
@@ -160,8 +168,8 @@ export const sheets = {
     },
   },
   AppMenu: {
-    AppMenu: ({ label, actions, onSelectIndex }: MenuProps) => (
-      <div role="group" aria-label={label}>
+    AppMenu: ({ label, textAppearance, keepsOrder, actions, onSelectIndex }: MenuProps) => (
+      <div role="group" aria-label={label} data-text={textAppearance} data-order={keepsOrder && 'kept'}>
         {actions.map(({ label: action, disabled }, index) => (
           <button key={action} disabled={disabled} onClick={() => onSelectIndex(index)}>
             {action}
@@ -181,6 +189,8 @@ export const sheets = {
 
 type MenuProps = {
   label?: string;
+  textAppearance?: string;
+  keepsOrder?: boolean;
   actions: { label: string; disabled?: boolean }[];
   onSelectIndex: (index: number) => void;
 };

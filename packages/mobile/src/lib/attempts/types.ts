@@ -71,6 +71,13 @@ export type ProjectKey = Pick<AttemptProject, 'boardName' | 'climbUuid'>;
 /** Nothing of it is with a provider, so taking it out of the library is all there is to do. */
 export const deviceOnly = (clip: Attempt) => (clip.local || !!clip.link) && !clip.cloud && !clip.transferPending;
 
+/**
+ * It can still be had: on this phone, in their photos, or in their personal storage while that is connected. What
+ * starts with the video itself, such as sharing it, has nowhere to go without this.
+ */
+export const isWithinReach = ({ local, link, cloud }: Attempt, isSyncing: boolean) =>
+  local || link === 'here' || (cloud && isSyncing);
+
 /** Without a climb it is about every video there is. */
 export type LibraryScope = ProjectKey | { boardName?: undefined; climbUuid?: undefined };
 

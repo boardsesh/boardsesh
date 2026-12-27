@@ -18,23 +18,25 @@ import {
 } from './selection-actions';
 import { selectionMenu } from './selection-menu';
 
-type Options = {
+type Work = {
   archive: Archive;
   selected: readonly Attempt[];
-  facts: SelectionFacts;
   run: Run;
   begin: () => AbortController;
   tell: (progress: CloudProgress | null) => void;
   /** Whatever was asked for has happened. */
   done: () => void;
+  /** After Remove it is this instead. */
+  onRemoved?: () => void;
   compare: { tries: (first: Attempt, second: Attempt) => void; beta: (attempt: Attempt) => void };
   onChangeLog: () => void;
   onChangeClimb: () => void;
 };
 
-/** The ⋯ of what is selected: every action on saved videos but Post, which has the bar to itself. */
-export function useSelectionMenu(options: Options): CompareMenuAction[] {
-  const { archive, selected, facts, run, begin, tell, done, compare, onChangeLog, onChangeClimb } = options;
+/** What each action does with these videos. Also behind the ⋯ of one video in the player. */
+export function useSelectionWork(options: Work): Record<SelectionAction, () => void> {
+  const { archive, selected, run, begin, tell, done, compare, onChangeLog, onChangeClimb } = options;
+  const { onRemoved = done } = options;
   const { t } = useTranslation('video');
   const { keep, update, drop } = useCopies({ archive, run, tell, begin, done });
   const { evict, removeRemote, exportOriginal } = usePersonalCopies({ archive, run, done });
@@ -56,7 +58,7 @@ export function useSelectionMenu(options: Options): CompareMenuAction[] {
       await shareClip(archive, first, () => !signal.aborted);
     }, t('archivePublish.failed'));
 
-  const actions: Record<SelectionAction, () => void> = {
+  return {
     compareTries: () => compare.tries(first, second),
     compareBeta: () => compare.beta(first),
     shareInstagram: share,
@@ -70,7 +72,13 @@ export function useSelectionMenu(options: Options): CompareMenuAction[] {
     exportOriginal: () => exportOriginal(first),
     evict: () => evict(first),
     removeRemote: () => removeRemote(first),
-    remove: () => remove({ selected, done }),
+    remove: () => remove({ selected, done: onRemoved }),
   };
-  return selectionMenu(t, selectionActions(selected, facts), (action) => actions[action]());
+}
+
+/** The ⋯ of what is selected: every action on saved videos but Post, which has the bar to itself. */
+export function useSelectionMenu({ facts, ...work }: Work & { facts: SelectionFacts }): CompareMenuAction[] {
+  const { t } = useTranslation('video');
+  const actions = useSelectionWork(work);
+  return selectionMenu(t, selectionActions(work.selected, facts), (action) => actions[action]());
 }

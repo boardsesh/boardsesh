@@ -37,6 +37,7 @@ import {
   font,
   foregroundStyle,
   lineLimit,
+  menuOrder,
   shapes,
   truncationMode,
   accessibilityLabel as a11yLabel,
@@ -68,7 +69,7 @@ const ICON_ANCHOR_GLYPH_SIZE = topBarByVariant.liquidGlass.glyphSize;
 type IconRowName = Extract<AppMenuAction['palette'], object>;
 
 export function AppMenu(props: AppMenuProps) {
-  const { actions, onSelectIndex, maxWidth, accessibilityLabel, accessibilityHint, style } = props;
+  const { actions, onSelectIndex, maxWidth, accessibilityLabel, accessibilityHint, keepsOrder, style } = props;
   const { systemColors, colorScheme } = useTheme();
   const fillColor = systemColors.fill;
   const resolved = useMemo(() => resolveMenuActions(actions), [actions]);
@@ -76,7 +77,8 @@ export function AppMenu(props: AppMenuProps) {
   const iconName = props.iconName;
   const headline = props.iconName == null ? props.headline : undefined;
   const resolvedLabel = accessibilityLabel ?? (headline ? `${headline}, ${props.label}` : undefined);
-  const isPlainText = props.textAppearance === 'plain';
+  const textAppearance = props.textAppearance ?? 'capsule';
+  const isPlainText = textAppearance !== 'capsule';
   const plainIcon = props.iconName != null && props.iconAppearance === 'plain';
   // A glyph anchor in a narrower toolbar slot (UIKit's native bar) takes that
   // slot's frame; everywhere else it keeps the 44pt top-bar target.
@@ -103,7 +105,7 @@ export function AppMenu(props: AppMenuProps) {
 
   // Memoised so a re-render with stable inputs doesn't hand the native Menu a fresh
   // modifier array (avoids redundant SwiftUI diffs).
-  const menuModifiers = useMemo(() => {
+  const anchorModifiers = useMemo(() => {
     if (iconName != null) {
       return [
         // A glyph anchor deliberately skips `buttonStyle('glass')`: the glass
@@ -165,6 +167,10 @@ export function AppMenu(props: AppMenuProps) {
       }
     }
   }, [iconName, headline, isPlainText, anchorSize, plainIcon, fillColor, maxWidth, resolvedLabel, accessibilityHint]);
+  const menuModifiers = useMemo(
+    () => (keepsOrder ? [...anchorModifiers, menuOrder('fixed')] : anchorModifiers),
+    [anchorModifiers, keepsOrder],
+  );
 
   // A long-press anchor stays mounted while its target changes, and an open
   // SwiftUI context menu keeps the items it was drawn with. Keying the items on
@@ -349,7 +355,7 @@ export function AppMenu(props: AppMenuProps) {
         <Text
           modifiers={[
             font({
-              textStyle: isPlainText ? 'subheadline' : 'headline',
+              textStyle: textAppearance === 'plain' ? 'subheadline' : 'headline',
             }),
             lineLimit(1),
             truncationMode('tail'),

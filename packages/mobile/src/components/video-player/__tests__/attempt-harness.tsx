@@ -2,7 +2,9 @@ import { act, render } from '@testing-library/react';
 import { vi } from 'vitest';
 import type { VideoLibraryError } from '../../../../modules/video-intake/src/library-contract';
 import { library } from './fake-library';
+import { sheetExit } from './fake-sheets';
 import { settled, startOver } from './watching';
+import './attempt-actions-harness';
 import { fakeOpenings } from '../../../lib/attempts/__tests__/fake-opening';
 import { saved } from '../../../lib/climb-videos/__tests__/saved';
 import type { Attempt } from '../../../lib/attempts/types';
@@ -42,11 +44,23 @@ vi.mock('@react-native-community/netinfo', () => ({
 vi.mock('../../attempts/use-photo-access', () => ({ usePhotoAccess: () => library.access }));
 vi.mock('../../attempts/find-videos', () => ({ askForPhotos: async () => 'all', findVideo: async () => 'done' }));
 vi.mock('../../climb-videos/use-post-fates', () => ({
+  isPostGone: () => false,
   useIsPosted: (ids: readonly (string | null)[]) => ids.some((id) => id !== null),
 }));
-vi.mock('../../video-post/use-video-rules', () => ({
-  useVideoRules: () => ({ rulesAccepted: library.rulesAccepted, ask: () => {}, sheet: null, isOpen: false }),
-}));
+vi.mock('../../video-post/use-video-rules', async () => {
+  const { useState } = await import('react');
+  return {
+    useVideoRules: () => {
+      const [isOpen, setOpen] = useState(false);
+      return {
+        rulesAccepted: library.rulesAccepted,
+        ask: () => setOpen(true),
+        sheet: isOpen ? <button onClick={() => setOpen(false)}>Not now</button> : null,
+        isOpen,
+      };
+    },
+  };
+});
 vi.mock('../../video-post/open-post-video', () => ({
   openPostVideo: (draft: unknown) => library.reviewed.push(draft),
   openClipForInstagram: (_archive: unknown, { id }: Attempt) => library.shared.push(id),
@@ -84,11 +98,23 @@ export let openings: ReturnType<typeof fakeOpenings>;
 export const known = new Map<string, Attempt>();
 export const closed = vi.fn();
 
+/** What the library has about these is something else from now on. The player hears of it with `again()`. */
+export function changes(ids: readonly string[], change: Partial<Attempt>) {
+  library.revision += 1;
+  for (const id of ids) {
+    const attempt = known.get(id);
+    if (attempt) {
+      known.set(id, { ...attempt, ...change });
+    }
+  }
+}
+
 /** Before every test. */
 export function startLibrary() {
   startOver();
   known.clear();
   closed.mockClear();
+  sheetExit.waits = null;
   openings = fakeOpenings();
   library.plan.mockReset();
   library.remove.mockReset();
@@ -105,9 +131,20 @@ export function startLibrary() {
     shared: [],
     download: null,
     canCrop: true,
+    canCompare: true,
+    logs: [],
+    climb: null,
+    moved: [],
+    move: null,
+    attached: [],
+    pairs: [],
+    pair: null,
+    copy: null,
   });
   library.archive = {
     owner: 'alex',
+    // As on every phone that can. It is there before anybody connects their storage, and after they disconnect it.
+    sync: { enabled: false },
     current: () => true,
     uri: () => null,
     openVideo: openings.openVideo,
@@ -119,7 +156,14 @@ export function startLibrary() {
     },
     catalog: { byIds: async (ids: string[]) => ids.flatMap((id) => known.get(id) ?? []) },
     run: (work: () => unknown) => work(),
-    films: { holdBriefly: () => {} },
+    films: { holdBriefly: () => {}, lend: () => {} },
+    list: async ({ boardName, climbUuid, offset }: { boardName: string; climbUuid: string; offset: number }) =>
+      [...known.values()].filter((each) => each.boardName === boardName && each.climbUuid === climbUuid).slice(offset),
+    extent: async () => ({ count: known.size, angles: [40] }),
+    attach: async (ids: string[], log: string | null) => {
+      library.attached.push({ ids, log });
+      changes(ids, { tickUuid: log });
+    },
     download: async (id: string) => library.download?.() ?? `file:///${id}.mp4`,
     update: async (id: string, patch: Partial<Attempt>) => {
       await library.update?.();

@@ -837,7 +837,9 @@ Cancel, Share, the video as it will be, and one row with **Add** and **Trim and 
 - **Trim and crop** is a page with the crop, [one row](#the-row-under-the-video) for the trim and the sound, and **Show
   the whole clip**, which puts bars around a video of another shape. Done is one step to undo. A private video keeps its trim and its crop from here
   (`onTrimCrop`), once Instagram has opened, and not the sound or the bars. Nothing is kept about a video that they
-  edited in Photos meanwhile.
+  edited in Photos meanwhile. A private video whose own trim is longer than a minute opens at its last minute, because
+  Instagram takes no more. Its trim is then only for the copy: the longer one in the library stays, and only the crop
+  is kept.
 - **Undo** is in the top bar once there is something to undo. Quick taps on one button, or holding it, are one step.
   Cancel and Android's Back ask "Discard your edits?" when something changed. Trim and crop asks for its own changes.
 - **The trim** stops at 3 seconds, the least Reels takes. A shorter video can still be posted to Boardsesh. The screen

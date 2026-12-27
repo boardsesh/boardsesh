@@ -70,6 +70,8 @@ const untouched = () => ({
   /** Where the app went from here. */
   pushed: [] as unknown[],
   isGetting: false,
+  /** One that is asked for is still on its way when the test looks. */
+  isSlow: false,
   compare: null as (() => void) | null,
   replaced: [] as unknown[],
   /** The video that went to the Instagram screen, and the files on this phone with their size. */
@@ -111,6 +113,7 @@ const untouched = () => ({
   server: {} as Partial<Record<TrustRequest, () => Promise<unknown>>>,
   /** Whether this climber can post a video. */
   canPost: true,
+  canWatch: true,
   /** Whether this climber can read and write comments at all. */
   commentsOpen: false,
   /** They reported the video, so it is out of their sight. */
@@ -279,7 +282,10 @@ export const modules = {
     useGetVideo: () => ({
       isGetting: app.isGetting,
       cancel: () => app.done.push('stop the download'),
-      get: async (id: string, use: Get['use']) => void app.gets.push({ id, use }),
+      get: async (id: string, use: Get['use']) => {
+        app.isGetting ||= app.isSlow;
+        app.gets.push({ id, use });
+      },
     }),
   },
   dialogs: {

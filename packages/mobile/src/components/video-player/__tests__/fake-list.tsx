@@ -22,8 +22,8 @@ const slides: boolean[] = [];
 /** How the phone is about being sent somewhere. */
 const phone = { isSlow: false };
 
-/** Stands in for the `FlatList` of `react-native`: pages as tall as the window, and only the ones nearby. */
-export function PageList(props: ListProps) {
+/** Pages as tall as the window, and only the ones nearby. */
+function PageList(props: ListProps) {
   const { ref, data, keyExtractor, renderItem, initialScrollIndex, windowSize, onContentSizeChange } = props;
   const { height } = native.window;
   const [offset, setOffset] = useState(initialScrollIndex * height);
@@ -61,6 +61,29 @@ export function PageList(props: ListProps) {
           </section>
         ) : null,
       )}
+    </div>
+  );
+}
+
+type RowProps = Pick<ListProps, 'data' | 'keyExtractor' | 'renderItem'> & {
+  horizontal: true;
+  ListEmptyComponent?: ReactNode;
+  ListFooterComponent?: ReactNode;
+};
+
+/** `FlatList`: the pages of the player, or a row of cards in a sheet over it. */
+export function List(props: ListProps | RowProps) {
+  if (!('horizontal' in props)) {
+    return <PageList {...props} />;
+  }
+  const { data, keyExtractor, renderItem, ListEmptyComponent, ListFooterComponent } = props;
+  return (
+    <div>
+      {data.length === 0 ? ListEmptyComponent : null}
+      {data.map((item, index) => (
+        <div key={keyExtractor(item)}>{renderItem({ item, index })}</div>
+      ))}
+      {ListFooterComponent}
     </div>
   );
 }

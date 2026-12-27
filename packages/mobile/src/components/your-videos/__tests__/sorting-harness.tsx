@@ -30,7 +30,7 @@ vi.mock('react-native', async () => {
   type Choice = { style?: string; onPress?: () => void };
   return {
     ...reactNative,
-    FlatList: (await import('../../video-player/__tests__/fake-list')).PageList,
+    FlatList: (await import('../../video-player/__tests__/fake-list')).List,
     Alert: {
       alert: (title: string, body: string, choices: Choice[]) =>
         hoisted.alerts.push({ title, body, yes: () => choices.find(({ style }) => style !== 'cancel')?.onPress?.() }),

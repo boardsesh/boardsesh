@@ -11,7 +11,7 @@ import type { Archive } from '../../../lib/attempts/use-archive';
 import type { Run } from '../use-one-at-a-time';
 
 const phone = vi.hoisted(() => ({
-  confirm: vi.fn<(question: { title: string; message: string }) => Promise<boolean>>(),
+  confirm: vi.fn<(question: { title: string; message: string; cancelLabel: string }) => Promise<boolean>>(),
   keep: vi.fn(),
   drop: vi.fn(),
   sizes: vi.fn(),
@@ -264,6 +264,8 @@ describe('managing linked videos', () => {
     expect(phone.confirm.mock.calls[0][0].message).toBe(
       'storage.removeBody 1 300B storage.removeLast 1 900B storage.removeLinked 1',
     );
+    const { title, cancelLabel } = phone.confirm.mock.calls[0][0];
+    expect([title, cancelLabel]).toEqual(['storage.removeTitle 3', 'actions.cancel']);
     expect(phone.remove).toHaveBeenCalledOnce();
   });
 });

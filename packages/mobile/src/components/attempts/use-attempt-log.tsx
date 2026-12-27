@@ -44,9 +44,15 @@ type NewLog = { project: AttemptProject; at: number; clips: readonly Attempt[] }
 const shared = <Value,>(values: readonly Value[]): Value | undefined =>
   values.every((value) => value === values[0]) ? values[0] : undefined;
 
-/** "Which log?" for videos in Your videos: one of the climb's logs, a new one, or none. */
+/** "Which log?" for videos that only they have: one of the climb's logs, a new one, or none. */
 export function useAttemptLog({ archive, project: selectedOn, selected, run, busy, problem, onDone }: Asked): {
   open: () => void;
+  /** Which log, or a new one. */
+  isOpen: boolean;
+  /** The sheet for a new log is on its way, and nothing shows that yet. */
+  isWaiting: boolean;
+  /** It says itself what went wrong. */
+  hasProblem: boolean;
   sheet: ReactNode;
 } {
   const { t } = useTranslation('video');
@@ -95,6 +101,7 @@ export function useAttemptLog({ archive, project: selectedOn, selected, run, bus
   // Two sheets at once would tear each other down, so the second one waits until the first is gone.
   const wanted = useRef<NewLog>(undefined);
   const [logging, setLogging] = useState<NewLog>();
+  const [isLogShown, setLogShown] = useState(false);
   const resolveNote = () => {
     if (isMixed) {
       return t('log.mixed');
@@ -121,6 +128,7 @@ export function useAttemptLog({ archive, project: selectedOn, selected, run, bus
   const onFullyDismissed = () => {
     clearIfClosed();
     if (wanted.current) {
+      setLogShown(false);
       setLogging(wanted.current);
       wanted.current = undefined;
     }
@@ -133,6 +141,9 @@ export function useAttemptLog({ archive, project: selectedOn, selected, run, bus
         open({ project: selectedOn, clips: selected });
       }
     }, [open, selected, selectedOn]),
+    isOpen: isAsking || logging !== undefined,
+    isWaiting: logging !== undefined && !isLogShown,
+    hasProblem: isAsking && problem !== undefined,
     sheet: (
       <>
         {isAsking ? (
@@ -164,6 +175,7 @@ export function useAttemptLog({ archive, project: selectedOn, selected, run, bus
             project={logging.project}
             at={logging.at}
             sessionId={null}
+            onShown={() => setLogShown(true)}
             onSaving={() => {}}
             onLogged={(tickUuid) => {
               // Without its real name the videos can't point at it yet. It is in the list the next time.

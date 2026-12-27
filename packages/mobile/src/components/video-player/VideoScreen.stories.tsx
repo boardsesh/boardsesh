@@ -138,11 +138,18 @@ const stories: StoryModule = {
       at,
       attempt: { isSend: true },
     }),
+    attemptLinked: player('A private attempt that stays in their photos', ownVideo({ kind: 'live' }), 'playing', {
+      at,
+      attempt: { isLinked: true },
+    }),
+    attemptAway: player('A private send in storage that is not connected', ownVideo({ kind: 'live' }), 'error', {
+      attempt: { isSend: true, isAway: true },
+    }),
     attemptInCloud: player('A private attempt that is in iCloud', ownVideo({ kind: 'live' }), 'error', {
-      attempt: { trouble: 'cloud' },
+      attempt: { trouble: 'cloud', isLinked: true },
     }),
     attemptGone: player('A private send that was deleted from their photos', ownVideo({ kind: 'live' }), 'error', {
-      attempt: { isSend: true, trouble: 'gone' },
+      attempt: { isSend: true, trouble: 'gone', isLinked: true },
     }),
     likeBurst: player('Just after a double tap: the heart, held still', liked, 'playing', { at, hasBurst: true }),
   },
