@@ -960,7 +960,6 @@
       "pick": "Pick the climb for each one",
       "offline": "Videos that aren’t on this phone need a connection",
       "waiting": "Label them as attempts or sends",
-      "more": "Import more videos",
       "saved_one": "{{count}} video saved from this session",
       "saved_other": "{{count}} videos saved from this session"
     },
@@ -1197,6 +1196,7 @@
     "newest": "One per climb: the newest goes up",
     "private": "Only you see these.",
     "emptyLog": "No videos on this log yet",
+    "emptySession": "No videos from this session yet",
     "wholeClimb": "Show all videos of this climb",
     "canFind": "File missing, tap to find it",
     "empty": "No videos yet",

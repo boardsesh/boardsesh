@@ -1,189 +1,20 @@
 // @vitest-environment jsdom
-//
-// The screen with its bar and menus, over a library that is only a list. What a row draws is in the stories.
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { archive, choice, has, open, press, putAway, startPhone } from './your-videos-harness';
+
 import type { moveAttempts } from '../../../lib/attempts/move-attempts';
-import type { Attempt, AttemptProject } from '../../../lib/attempts/types';
+import type { Attempt } from '../../../lib/attempts/types';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import { myRow } from '../../../lib/climb-videos/__tests__/fixture';
 import { postFates } from '../../../lib/climb-videos/post-fates';
 import { keyOfOwn, type OwnVideoList } from '../../video-player/own-videos';
 import { YourVideos } from '../YourVideos';
 import { film, other, project } from './clips';
+import { back, move, phone } from './your-videos-phone';
 
-type Container = { children?: ReactNode };
-type Choice = {
-  chosen: { clip: { id: string }; project: AttemptProject }[];
-  isBusy: boolean;
-  onChoose: (project: AttemptProject) => void;
-  onLeave: () => void;
-};
-const { phone, move, chooser, back } = vi.hoisted(() => ({
-  phone: {
-    clips: [] as unknown[],
-    extent: null as null | { count: number; angles: number[] },
-    focused: true,
-    toSort: 0,
-    canPost: true,
-    player: vi.fn(),
-    review: vi.fn(),
-    post: vi.fn(),
-    postingSheet: vi.fn(),
-    pick: vi.fn(),
-    query: vi.fn(),
-    /** Pages that are still to come, when the library has more than `clips`. */
-    pages: [] as unknown[][],
-    next: vi.fn(async () => {}),
-  },
-  move: vi.fn(async () => {}),
-  chooser: vi.fn(),
-  back: new Set<() => boolean>(),
-}));
-vi.mock('../../../lib/climb-videos/ask-own-post', () => ({ askOwnPost: vi.fn() }));
-vi.mock('../../../lib/video-post/video-posts', () => ({
-  videoPosts: { subscribe: () => () => {} },
-  postViews: { byId: () => null },
-}));
-vi.mock('../../video-player/open-video', () => ({ openOwnVideos: phone.player, openVideo: vi.fn() }));
-vi.mock('react-native', () => ({
-  View: ({ children }: Container) => <div>{children}</div>,
-  StyleSheet: { create: (styles: unknown) => styles },
-  Platform: { OS: 'android', select: (options: { default?: unknown }) => options.default },
-  BackHandler: {
-    addEventListener: (_: string, listener: () => boolean) => {
-      back.add(listener);
-      return { remove: () => back.delete(listener) };
-    },
-  },
-}));
-vi.mock('@shopify/flash-list', () => import('./stand-ins'));
-vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
-vi.mock('posthog-react-native', () => ({ PostHogMaskView: ({ children }: Container) => <div>{children}</div> }));
-vi.mock('expo-router', () => ({ useIsFocused: () => phone.focused }));
-vi.mock('react-i18next', () => {
-  const words = {
-    t: (key: string, args?: object) => [key, ...Object.values(args ?? {})].join(' '),
-    i18n: { language: 'en-US' },
-  };
-  return { useTranslation: () => words };
-});
-vi.mock('../../../../modules/video-cut/src', () => ({ isVideoCutAvailable: () => true }));
-vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
-vi.mock('../../../lib/video-edit/exporter', () => ({ canDrawOnVideo: () => false }));
-vi.mock('../../../lib/video-post/send-batch', () => ({
-  eligibleSend: ({ outcome, postId }: Attempt) => outcome === 'send' && !postId,
-}));
-vi.mock('../../../lib/board-code-scanner/camera-module', () => ({ isBoardCodeScannerAvailable: () => true }));
-vi.mock('../../../lib/attempts/move-attempts', () => ({ moveAttempts: move }));
-vi.mock('../../../lib/attempts/use-review-matches', () => ({
-  useReviewMatches: () => ({ matches: new Map(), logs: new Map(), recent: [], loading: false }),
-}));
-vi.mock('../../../providers/theme-provider', () => ({
-  useTheme: () => ({ brandColors: {}, systemColors: {}, surfaces: { grouped: {} } }),
-  AlwaysDark: ({ children }: Container) => <>{children}</>,
-}));
-vi.mock('../../ReadableColumn', () => import('./stand-ins'));
-vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => null }));
-vi.mock('../../InsetGroupedCell', () => import('./stand-ins'));
-// How it looks and what it says is in posting-row.test.tsx.
-vi.mock('../PostingRow', () => import('./stand-ins'));
-vi.mock('../../video-post/use-posting-sheet', () => ({ usePostingSheet: () => ({ open: phone.postingSheet }) }));
-vi.mock('../../SectionHeader', () => ({ SectionHeader: ({ title }: { title: string }) => <h2>{title}</h2> }));
-vi.mock('../../EmptyState', () => import('./stand-ins'));
-vi.mock('../../Text', () => ({ Text: ({ children }: Container) => <p>{children}</p> }));
-vi.mock('../../ChromeIconButton', () => import('./stand-ins'));
-vi.mock('../../TextAction', () => import('./stand-ins'));
-vi.mock('../../Button', () => import('./stand-ins'));
-vi.mock('../../AppMenu', () => import('./stand-ins'));
-vi.mock('../../SheetTopBar', () => import('./stand-ins'));
-// How it asks, and the angle after that, is in which-climb-screen.test.tsx.
-vi.mock('../../attempts/ClimbOfRecordings', () => ({
-  ClimbOfRecordings: (props: Choice) => {
-    chooser(props);
-    return <p>chooser</p>;
-  },
-}));
-vi.mock('../../attempts/AttemptStill', () => ({ AttemptStill: () => null }));
-vi.mock('../../attempts/RecordAttempts', () => ({ RecordAttempts: () => <p>camera</p> }));
-vi.mock('../../attempts/use-attempt-import', () => ({
-  useAttemptImport: () => ({ gate: { step: null }, pick: phone.pick }),
-}));
-vi.mock('../../attempts/use-film-save', () => ({
-  useFilmSave: () => ({ isAsking: false, answer: async () => {} }),
-}));
-vi.mock('../../attempts/FilmGate', () => ({ FilmGate: () => null }));
-vi.mock('../../attempts/ImportGate', () => ({ ImportGate: () => null }));
-vi.mock('../../attempts/use-attempt-log', () => ({ useAttemptLog: () => ({ open: () => {}, sheet: null }) }));
-vi.mock('../../attempts/use-copies', () => ({ useCopies: () => ({}) }));
-vi.mock('../../attempts/use-personal-copies', () => ({ usePersonalCopies: () => ({}) }));
-vi.mock('../../attempts/use-removal', () => ({ useRemoval: () => () => {} }));
-vi.mock('../../attempts/FromCloud', () => ({ useFetchingWords: () => '' }));
-vi.mock('../../attempts/use-find-videos', () => ({
-  useFindVideos: () => ({ count: 0, action: null, notice: null, busy: false }),
-}));
-vi.mock('../../attempts/open-review', () => ({
-  openReview: phone.review,
-  useReviewSummary: (archive: unknown) => ({ count: archive ? phone.toSort : 0 }),
-}));
-vi.mock('../../video-post/open-post-video', () => ({ openPostSends: phone.post }));
-vi.mock('../../video-post/use-share-clip', () => ({ shareClip: vi.fn() }));
-vi.mock('../../video-post/use-climb-video-access', () => ({
-  useClimbVideoAccess: () => ({ canWatch: true, canPost: phone.canPost }),
-}));
-vi.mock('../../video-compare/use-compare-tries-on', () => ({ useCompareTriesOn: () => false }));
-vi.mock('../use-compare-selected', () => ({
-  useCompareSelected: () => ({ tries: vi.fn(), beta: vi.fn(), getting: null, sheet: null }),
-}));
-vi.mock('../use-posted-elsewhere', () => {
-  const nothing = { shown: [], isAny: false };
-  return { usePostedElsewhere: () => nothing };
-});
-vi.mock('../PostedElsewhereRow', () => ({ PostedElsewhereRow: () => null }));
-vi.mock('../AttemptGrade', () => ({ AttemptGrade: () => null }));
-vi.mock('../ToSortRow', () => import('./stand-ins'));
-vi.mock('../../attempts/CloudLine', () => import('./stand-ins'));
-vi.mock('../CloudVideoRow', () => import('./stand-ins'));
-vi.mock('../use-library', () => ({
-  useLibrary: (_archive: unknown, project: unknown, filter: unknown) => {
-    phone.query(project, filter);
-    return {
-      clips: phone.clips,
-      query: { climbUuid: 'climb' },
-      hasMore: phone.pages.length > 0,
-      isLoading: phone.pages.length > 0,
-      hasFailed: false,
-      extent: phone.extent ?? { count: phone.clips.length, angles: [40, 45] },
-      reload: vi.fn(),
-      next: phone.next,
-    };
-  },
-}));
-
-const archive = {
-  owner: 'me',
-  current: () => true,
-  change: async (ids: string[], work: (id: string) => Promise<void>) => void (await Promise.all(ids.map(work))),
-  edit: vi.fn(async () => {}),
-} as unknown as Archive;
-const choice = () => chooser.mock.lastCall?.[0] as Choice;
-const press = (name: string) => fireEvent.click(screen.getByText(name));
-const has = (name: string) => screen.queryByText(name) !== null;
-function open(...ids: string[]) {
-  render(<YourVideos archive={archive} project={project} onClose={vi.fn()} />);
-  ids.forEach(press);
-}
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  Object.assign(phone, { focused: true, toSort: 0, canPost: true, extent: null, pages: [] });
-  phone.clips = [film('late', 9), film('early', 2), film('posted', 5, 'post')];
-});
-afterEach(() => {
-  cleanup();
-  postFates.clear();
-});
+beforeEach(startPhone);
+afterEach(putAway);
 
 it('moves the chosen videos in the order they were filmed and says where they went', async () => {
   open('late', 'early');

@@ -6,6 +6,7 @@ import type { Attempt, AttemptProject } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { isPostGone } from '../climb-videos/use-post-fates';
 import { MoveAttempts } from './MoveAttempts';
+import { useClimbName } from './use-climb-name';
 import type { Run } from './use-one-at-a-time';
 
 type Moving = {
@@ -24,7 +25,7 @@ export function useMoveAttempts({ archive, run, busy, onMoved }: Moving): {
   page: ReactNode;
 } {
   const { t } = useTranslation('video');
-  const { t: session } = useTranslation('session');
+  const nameOf = useClimbName();
   const [moving, setMoving] = useState<readonly Attempt[]>();
   const start = useCallback(
     (clips: readonly Attempt[]) => setMoving([...clips].sort((left, right) => left.recordedAt - right.recordedAt)),
@@ -39,8 +40,7 @@ export function useMoveAttempts({ archive, run, busy, onMoved }: Moving): {
     void run(async () => {
       try {
         await moveAttempts(archive, ids, to, isPostGone);
-        const name = to.climbName || session('detail.unknownClimb');
-        onMoved(t('attempts.moved', { count: ids.length, name }));
+        onMoved(t('attempts.moved', { count: ids.length, name: nameOf(to.climbName) }));
       } finally {
         stop();
       }

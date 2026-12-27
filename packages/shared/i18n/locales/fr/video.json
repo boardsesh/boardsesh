@@ -960,7 +960,6 @@
       "pick": "Choisis le bloc de chaque vidéo",
       "offline": "Les vidéos absentes de ce téléphone ont besoin d’une connexion",
       "waiting": "Indique essai ou enchaîné pour chacune",
-      "more": "Importer d’autres vidéos",
       "saved_one": "{{count}} vidéo de cette session enregistrée",
       "saved_other": "{{count}} vidéos de cette session enregistrées"
     },
@@ -1197,6 +1196,7 @@
     "newest": "Une par bloc : la plus récente est publiée",
     "private": "Toi seul·e vois ces vidéos.",
     "emptyLog": "Pas encore de vidéos dans cette entrée",
+    "emptySession": "Pas encore de vidéos de cette session",
     "wholeClimb": "Afficher toutes les vidéos de ce bloc",
     "canFind": "Fichier introuvable, touche pour le retrouver",
     "empty": "Pas encore de vidéos",

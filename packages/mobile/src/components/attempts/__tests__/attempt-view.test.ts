@@ -10,7 +10,7 @@ vi.mock('../../../lib/auth-store', () => ({
   captureAuthCredentialGeneration: () => routing.generation,
   isAuthCredentialGenerationCurrent: (generation: number) => generation === routing.generation,
 }));
-import { forgetVisit, openAllVideos, openAttempts, readVisit } from '../open-attempts';
+import { forgetVisit, openAllVideos, openAttempts, openSessionVideos, readVisit } from '../open-attempts';
 
 const project: AttemptProject = {
   boardName: 'tension',
@@ -52,6 +52,15 @@ describe('Private attempt visits', () => {
     expect(readVisit('single-use')).toMatchObject({ project: null, owner: 'climber' });
     routing.generation++;
     expect(readVisit('single-use')).toBeNull();
+  });
+
+  it('opens the videos of a session, and keeps which one and its name out of the URL', () => {
+    const visit = { session: { id: 's1', startedAt: 1, endedAt: 2 }, title: 'Tuesday crew' };
+    openSessionVideos(visit, 'climber');
+    expect(routing.push).toHaveBeenLastCalledWith({ pathname: '/my-attempts', params: { id: 'single-use' } });
+    expect(readVisit('single-use')).toMatchObject({ project: null, session: visit, owner: 'climber' });
+    openAllVideos('climber');
+    expect(readVisit('single-use')).toMatchObject({ project: null, session: null });
   });
 
   it('follows a filmed video that became a link while it was ticked', () => {

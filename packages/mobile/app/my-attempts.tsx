@@ -13,7 +13,7 @@ const YourVideos = lazy(async () => ({
   default: (await import('../src/components/your-videos/YourVideos')).YourVideos,
 }));
 
-/** Your videos. The app says which climb with a key that works once. A link from outside opens all of them. */
+/** Your videos. The app says which climb or session with a key that works once. A link from outside opens all of them. */
 function MyAttemptsRoute() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const [visit] = useState(() => readVisit(id));
@@ -51,7 +51,7 @@ function MyAttemptsRoute() {
   }
   return (
     <Suspense fallback={frame}>
-      <YourVideos archive={open} project={visit?.project ?? null} onClose={close} />
+      <YourVideos archive={open} project={visit?.project ?? null} session={visit?.session ?? null} onClose={close} />
     </Suspense>
   );
 }

@@ -96,10 +96,11 @@ export const LibraryCloudLine = ({ query, loaded }: { query: object; loaded: rea
   <p>{`cloud line ${JSON.stringify(query)} ${loaded.map(({ id }) => id).join(' ')}`}</p>
 );
 
-export const CloudVideoRow = ({ video: { id }, isSelected, onOpen, onSelect }: RowOfVideo) => (
+export const CloudVideoRow = ({ video: { id }, hasClimb, isSelected, onOpen, onSelect }: RowOfVideo) => (
   <>
     <button onClick={() => onSelect(id)}>{id}</button>
     <button onClick={() => onOpen(id)}>{`watch ${id}`}</button>
+    {hasClimb ? <p>{`names the climb of ${id}`}</p> : null}
     {isSelected ? <p>{`ticked ${id}`}</p> : null}
   </>
 );

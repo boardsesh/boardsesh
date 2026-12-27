@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import type { ReviewSession } from '../../lib/attempts/review-session';
 import type { Attempt, AttemptProject, AttemptQuery, LibraryExtent, LibraryScope } from '../../lib/attempts/types';
 
 export type VideoFilter = 'all' | 'sends' | 'attempts' | 'posted';
@@ -18,7 +19,7 @@ export const startingFilter = (project: AttemptProject | null): LibraryFilter =>
 /** From here on a list is too long to find a video in by looking. */
 export const FILTER_FROM = 8;
 
-/** Whether it leaves out videos of what they opened: the climb, all climbs, or the log they came from. */
+/** Whether it leaves out videos of what they opened: the climb, the session, all climbs, or the log they came from. */
 export const isFiltered = ({ show, angle }: LibraryFilter) => show !== 'all' || angle !== null;
 
 /**
@@ -35,12 +36,23 @@ export const isFilterShown = (
 export const fitsFilter = ({ show }: LibraryFilter, { outcome }: Pick<Attempt, 'outcome'>) =>
   show === 'sends' ? outcome === 'send' : show !== 'attempts' || outcome === 'try';
 
-export function filterQuery(project: AttemptProject | null, filter: LibraryFilter): AttemptQuery {
+/** What the page is about, whatever the filter is: a climb, a session, or every video. */
+export function scopeOf(project: AttemptProject | null, session?: ReviewSession): LibraryScope {
+  if (project) {
+    return { boardName: project.boardName, climbUuid: project.climbUuid };
+  }
+  return session ? { session } : {};
+}
+
+export function filterQuery(
+  project: AttemptProject | null,
+  filter: LibraryFilter,
+  session?: ReviewSession,
+): AttemptQuery {
   const { show, angle, isThisLog } = filter;
   const outcomes: Partial<Record<VideoFilter, Attempt['outcome']>> = { sends: 'send', attempts: 'try' };
-  const scope: LibraryScope = project ? { boardName: project.boardName, climbUuid: project.climbUuid } : {};
   return {
-    ...scope,
+    ...scopeOf(project, session),
     tickUuid: isThisLog ? (project?.tickUuid ?? undefined) : undefined,
     angle: angle ?? undefined,
     outcome: outcomes[show],

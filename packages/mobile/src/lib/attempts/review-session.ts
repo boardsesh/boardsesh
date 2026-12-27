@@ -22,6 +22,22 @@ export function filmedDuring({ startedAt, endedAt }: ReviewSession, filmedMs: nu
   );
 }
 
+/** What a question in SQL needs to know of it. Between unknown times nothing was filmed there either. */
+export const windowOf = ({ id, startedAt, endedAt }: ReviewSession): (string | number | null)[] => [
+  id,
+  startedAt === null ? null : startedAt - sessionMargin,
+  endedAt === null ? null : endedAt + sessionMargin,
+];
+
+/**
+ * The same about a saved video, in SQL: filed under one of its logs, or filmed while it was on. An explicit session
+ * takes precedence even when two recording windows overlap. Every count and every list of a session goes by this.
+ */
+export const savedInSession = (session: ReviewSession) => ({
+  where: "COALESCE(json_extract(payload,'$.sessionId')=?, filmed BETWEEN ? AND ?)",
+  params: windowOf(session),
+});
+
 /** A video without a recording time counts for the session it was imported from. */
 export function belongsTo(session: ReviewSession, { id, filmedMs }: { id: string; filmedMs: number | null }) {
   return filmedMs === null ? !!broughtIn.get(session.id)?.has(id) : filmedDuring(session, filmedMs);

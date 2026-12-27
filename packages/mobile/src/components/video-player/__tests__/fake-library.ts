@@ -2,6 +2,7 @@ import type { VideoLayout } from '@boardsesh/video-edit';
 import { vi } from 'vitest';
 import type { LogbookEntry } from '@boardsesh/board-react';
 import type { AttemptProject } from '../../../lib/attempts/types';
+import type { ComparedWith } from '../../../lib/video-compare/comparison';
 
 type Copying = { signal: AbortSignal; onProgress: (fraction: number) => void };
 
@@ -39,7 +40,7 @@ export const library = {
   /** Each change of log. */
   attached: [] as { ids: readonly string[]; log: string | null }[],
   /** The pairs that were kept to compare, and what stops the next one. */
-  pairs: [] as { climb: string; videos: (string | undefined)[] }[],
+  pairs: [] as { climb: string; videos: (string | undefined)[]; other: ComparedWith }[],
   pair: null as (() => Promise<void>) | null,
   /** A copy of a video in their photos, for as long as the test takes. */
   copy: null as ((id: string, waiting: Copying) => Promise<void>) | null,

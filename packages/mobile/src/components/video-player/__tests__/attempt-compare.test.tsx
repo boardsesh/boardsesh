@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { has, hasRead, openPlayer, starts, startLibrary } from './attempt-harness';
 import { app } from './fake-app';
@@ -10,6 +10,7 @@ import { again, enabled, files, on, taps } from './tapping';
 import { mostWhile, press, settled } from './watching';
 
 import { row } from '../../../lib/climb-videos/__tests__/fixture';
+import { isOwnPair } from '../../../lib/video-compare/comparison';
 
 // Another video next to the one on the page: one of theirs, or beta that somebody posted.
 
@@ -24,9 +25,13 @@ describe('Compare', () => {
     await starts('one');
     await hasRead('one');
     await starts('two');
-    const most = await mostWhile(() => taps('Compare'));
-    // One for the picture of the only other video that fits.
-    expect([most, files()]).toEqual([1, ['still-other']]);
+    // One for the picture of the only other video that fits. How long the sheet takes to load is up to the machine.
+    const isUp = () => waitFor(() => expect(files()).toEqual(['still-other']));
+    const most = await mostWhile(async () => {
+      press('Compare');
+      await isUp();
+    });
+    expect(most).toBe(1);
     fireEvent.click(screen.getByTestId('sheet-top-bar-leading'));
     await settled();
     await again();
@@ -34,13 +39,12 @@ describe('Compare', () => {
     // keeps it from being up with them.
     press('Compare');
     expect([screen.queryByRole('dialog'), files()]).toEqual([null, ['one.mp4', 'two.mp4']]);
-    await settled();
-    await settled();
-    expect(files()).toEqual(['still-other']);
+    await isUp();
     fireEvent.click(screen.getByRole('button', { name: /^Attempt, 40°/ }));
-    await settled();
-    expect(library.pairs).toEqual([{ climb: 'climb-1', videos: ['one', 'other'] }]);
-    expect(app.pushed.at(-1)).toMatchObject({ pathname: '/compare', params: { id: 'pair-1' } });
+    await waitFor(() => expect(app.pushed.at(-1)).toMatchObject({ pathname: '/compare', params: { id: 'pair-1' } }));
+    expect(library.pairs).toEqual([{ climb: 'climb-1', videos: ['one', 'other'], other: { kind: 'try' } }]);
+    // Both are theirs, so this pair is theirs to share.
+    expect(library.pairs.map(isOwnPair)).toEqual([true]);
   });
 
   it('puts beta next to it, and only asks for that after the tap', async () => {
@@ -53,7 +57,10 @@ describe('Compare', () => {
     expect(app.gets.map(({ id }) => id)).toEqual(['video-7']);
     const theirs = { uri: 'file:///video-7.mp4', bytes: 1, release: () => {} };
     await act(async () => await app.gets[0].use(theirs));
-    expect(library.pairs).toEqual([{ climb: 'climb-1', videos: ['one', 'file:///video-7.mp4'] }]);
+    expect(library.pairs).toMatchObject([{ climb: 'climb-1', videos: ['one', 'file:///video-7.mp4'] }]);
+    // Kept as somebody else's, which is what keeps the pair on this phone.
+    expect(library.pairs[0].other).toMatchObject({ kind: 'climber', reel: null, video: 'video-7' });
+    expect(library.pairs.map(isOwnPair)).toEqual([false]);
   });
 
   it('can be stopped while it gets the other video', async () => {

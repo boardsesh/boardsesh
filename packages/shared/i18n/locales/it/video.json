@@ -960,7 +960,6 @@
       "pick": "Scegli il blocco di ogni video",
       "offline": "I video che non sono su questo telefono richiedono una connessione",
       "waiting": "Segnali come tentativo o chiuso",
-      "more": "Importa altri video",
       "saved_one": "{{count}} video salvato di questa session",
       "saved_other": "{{count}} video salvati di questa session"
     },
@@ -1197,6 +1196,7 @@
     "newest": "Uno per blocco: va online il più recente",
     "private": "Li vedi solo tu.",
     "emptyLog": "Ancora nessun video in questa registrazione",
+    "emptySession": "Ancora nessun video di questa session",
     "wholeClimb": "Mostra tutti i video di questo blocco",
     "canFind": "File mancante, tocca per trovarlo",
     "empty": "Ancora nessun video",

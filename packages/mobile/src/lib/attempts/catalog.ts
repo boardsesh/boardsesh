@@ -1,6 +1,7 @@
 import { NO_NAME } from '../climb-name';
 import { isSameVideo, LibraryItem } from './link-version';
 import { matchesPost, postLinks } from './post-links';
+import { savedInSession } from './review-session';
 import {
   linkedBytes,
   readClip,
@@ -110,10 +111,16 @@ const visible = "state IN ('ready','remote','missing')";
 /** One page of a list is never longer than this. */
 export const LIST_AT_MOST = 250;
 
-function inScope({ boardName, climbUuid }: LibraryScope): { where: string[]; params: Bind[] } {
-  return boardName === undefined
-    ? { where: [visible], params: [] }
-    : { where: [visible, 'board=?', 'climb=?'], params: [boardName, climbUuid] };
+/** The videos of a list before any filter. A number that stands for that list has to come from here too. */
+export function inScope({ boardName, climbUuid, session }: LibraryScope): { where: string[]; params: Bind[] } {
+  if (boardName !== undefined) {
+    return { where: [visible, 'board=?', 'climb=?'], params: [boardName, climbUuid] };
+  }
+  if (session) {
+    const { where, params } = savedInSession(session);
+    return { where: [visible, where], params };
+  }
+  return { where: [visible], params: [] };
 }
 
 function matching(query: AttemptQuery) {

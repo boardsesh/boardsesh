@@ -960,7 +960,6 @@
       "pick": "Elige el bloque de cada uno",
       "offline": "Los vídeos que no están en este teléfono necesitan conexión",
       "waiting": "Márcalos como intento o encadenado",
-      "more": "Importar más vídeos",
       "saved_one": "{{count}} vídeo guardado de esta sesión",
       "saved_other": "{{count}} vídeos guardados de esta sesión"
     },
@@ -1197,6 +1196,7 @@
     "newest": "Uno por bloque: se publica el más reciente",
     "private": "Solo tú ves estos vídeos.",
     "emptyLog": "Aún no hay vídeos en este registro",
+    "emptySession": "Aún no hay vídeos de esta sesión",
     "wholeClimb": "Mostrar todos los vídeos de este bloque",
     "canFind": "Falta el archivo, toca para buscarlo",
     "empty": "Aún no hay vídeos",
