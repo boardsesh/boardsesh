@@ -7,7 +7,6 @@ import type { AttemptQuery } from '../../lib/attempts/types';
 import { useArchiveRevision, type Archive } from '../../lib/attempts/use-archive';
 import { useTheme } from '../../providers/theme-provider';
 import { cardCorners, spacing } from '../../theme/tokens';
-import { CardActionRow, type CardAction } from '../CardActionRow';
 import { Text } from '../Text';
 import { TextAction } from '../TextAction';
 import { isLargeText } from './review-metrics';
@@ -82,13 +81,6 @@ export function CloudLineView({ stage, onGet, onCancel }: ViewProps) {
   const { words, get, canCancel } = useLineWords(stage);
   // Beside large words an action leaves them a column a few letters wide, so it goes under them.
   const isLarge = isLargeText(useWindowDimensions().fontScale);
-  const fetching: CardAction | null = get
-    ? { title: get, onPress: onGet, variant: 'text', testID: 'cloud-line-get' }
-    : null;
-  const stopping: CardAction | null = canCancel
-    ? { title: common('actions.cancel'), onPress: onCancel, variant: 'text', testID: 'cloud-line-cancel' }
-    : null;
-  const first = fetching ?? stopping;
   return (
     <View style={styles.gutter}>
       <View
@@ -98,16 +90,17 @@ export function CloudLineView({ stage, onGet, onCancel }: ViewProps) {
         <Text variant="subheadline" numeric color={systemColors.label} style={isLarge ? undefined : styles.words}>
           {words}
         </Text>
-        {isLarge && first ? (
-          <CardActionRow primary={first} secondary={(fetching && stopping) ?? undefined} />
-        ) : (
-          <View style={styles.actions}>
-            {get ? <TextAction label={get} onPress={onGet} testID="cloud-line-get" /> : null}
-            {canCancel ? (
-              <TextAction label={common('actions.cancel')} onPress={onCancel} testID="cloud-line-cancel" />
-            ) : null}
-          </View>
-        )}
+        <View style={isLarge ? styles.stackedActions : styles.actions}>
+          {get ? <TextAction label={get} onPress={onGet} wraps={isLarge} testID="cloud-line-get" /> : null}
+          {canCancel ? (
+            <TextAction
+              label={common('actions.cancel')}
+              onPress={onCancel}
+              wraps={isLarge}
+              testID="cloud-line-cancel"
+            />
+          ) : null}
+        </View>
       </View>
     </View>
   );
@@ -123,7 +116,6 @@ const styles = StyleSheet.create({
     gap: spacing[3],
     padding: spacing[4],
   },
-  // The actions keep their side: `marginStart: 'auto'` puts them on the trailing one.
   stacked: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch' },
   words: { flexGrow: 1, flexShrink: 1, flexBasis: 160 },
   /** On the trailing side, also under the words. The gaps keep the tap targets apart. */
@@ -136,4 +128,5 @@ const styles = StyleSheet.create({
     columnGap: spacing[5],
     rowGap: spacing[6],
   },
+  stackedActions: { alignItems: 'center', gap: spacing[6] },
 });

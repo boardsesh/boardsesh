@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { textFontScale } from '../../theme/dynamic-type';
 import { spacing } from '../../theme/tokens';
 import { textStyles } from '../../theme/typography';
@@ -29,4 +29,6 @@ export const statusSlotHeight = (fontScale: number) =>
           spacing[1] / 2 +
           textStyles.subheadline.lineHeight * textFontScale('subheadline', fontScale, Platform.OS) +
           2 * noteHeight(fontScale),
-      );
+      ) +
+      // iOS draws each of the row's two texts a pixel over its line height, and the line has to match the row.
+      (Platform.OS === 'ios' ? 2 * StyleSheet.hairlineWidth : 0);
