@@ -1233,6 +1233,9 @@
     "gettingOne": "Preparando tu vídeo",
     "keepOpen_one": "Deja Boardsesh abierto hasta que se esté subiendo.",
     "keepOpen_other": "Deja Boardsesh abierto hasta que se estén subiendo.",
+    "keepOpenShort": "Deja Boardsesh abierto.",
+    "percent": "{{percent}} %",
+    "seeWhy": "Toca para ver por qué.",
     "again": "No se ha publicado. Publícalo de nuevo.",
     "onlyYou_one": "Solo tú puedes ver tu vídeo. Su registro aún no se ha guardado.",
     "onlyYou_other": "Solo tú puedes ver {{count}} vídeos. Sus registros aún no se han guardado."

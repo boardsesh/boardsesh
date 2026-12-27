@@ -22,6 +22,8 @@ export type TextActionProps = {
   reach?: TextActionReach;
   /** Defaults to 0, no limit. Set it only where the label shares a screen with something that can't scroll. */
   maxFontSizeMultiplier?: number;
+  /** The label goes on under itself instead of being cut. For a label of a few words, where the row can grow. */
+  wraps?: boolean;
   testID?: string;
 };
 
@@ -143,6 +145,7 @@ export function TextAction({
   chevron = false,
   reach = 'even',
   maxFontSizeMultiplier = 0,
+  wraps = false,
   testID,
 }: TextActionProps) {
   const { systemColors, variant } = useTheme();
@@ -150,7 +153,7 @@ export function TextAction({
   // The slot is the label's own size, with no margins, so whatever row holds
   // it lines the label up; only the pressable inside leans (`hitAreaFor`).
   return (
-    <View style={styles.slot}>
+    <View style={wraps ? styles.wrappingSlot : styles.slot}>
       <PressableSurface
         onPress={onPress}
         feedback="opacity"
@@ -163,8 +166,9 @@ export function TextAction({
           variant={look.textVariant}
           emphasized={look.emphasized}
           color={systemColors.accent}
-          numberOfLines={1}
+          numberOfLines={wraps ? undefined : 1}
           maxFontSizeMultiplier={maxFontSizeMultiplier}
+          style={wraps ? styles.wrappingLabel : undefined}
         >
           {label}
         </Text>
@@ -178,6 +182,8 @@ const styles = StyleSheet.create({
   slot: {
     flexShrink: 0,
   },
+  wrappingSlot: { flexShrink: 1, maxWidth: '100%' },
+  wrappingLabel: { flexShrink: 1 },
   action: {
     flexDirection: 'row',
     alignItems: 'center',

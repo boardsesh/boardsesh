@@ -8,14 +8,20 @@ import { videoPostActions } from '../../lib/video-post/use-video-posts';
 import { useVideoWords } from '../climb-videos/use-video-words';
 import { useSentWords } from '../video-post/use-sent-words';
 
+type OwnButton = { title: string; onPress: () => void };
+
 export type OwnWords = {
   line: string | null;
   note: string | null;
   isWrong: boolean;
-  action: { title: string; onPress: () => void } | null;
+  action: OwnButton | null;
   /** The other answer, when `action` is one of two. */
-  other?: { title: string; onPress: () => void } | null;
+  other?: OwnButton | null;
 };
+
+/** On the video one button goes beside their name. The two answers to a question go under it, together. */
+export const ownButtons = (own: OwnWords | null): { action?: OwnButton | null; answers?: OwnButton[] } =>
+  own?.other && own.action ? { answers: [own.other, own.action] } : { action: own?.action };
 
 type OwnActions = {
   /** The page in front. Another one waits with its news until it is, and then it is read with the rest. */

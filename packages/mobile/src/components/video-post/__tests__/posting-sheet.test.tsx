@@ -132,7 +132,10 @@ describe('the sheet of what they are posting', () => {
     phone.posts = [has('a', { kind: 'mobile-data-question' }), has('b', { kind: 'waiting-for-wifi' })];
     render(sheet());
     expect(rows()[0].textContent).toContain('Use 31 MB of mobile data?');
-    await press('Wait for Wi-Fi');
+    // Under the whole card: the way out leads, and the two answers stay together.
+    const [stop, answers] = screen.getByTestId('answers-for-a').children;
+    expect([stop.textContent, answers.textContent]).toEqual(['Stop posting', 'Wait for Wi‑FiPost now']);
+    await press('Wait for Wi‑Fi');
     await press('Post now');
     await press('Post now', 1);
     expect(phone.done).toEqual(['Wi-Fi for a', 'mobile data for a', 'mobile data for b']);

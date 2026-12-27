@@ -4,9 +4,11 @@ import type { PostingNow } from '../../lib/video-post/posting-now';
 
 export type PostingWords = {
   title: string;
-  /** Under it: how many wait, and how many need a look. */
-  detail: string | null;
-  /** Without the percents. */
+  /** One short line under it, in every state: a line that comes and goes moves the whole list. */
+  detail: string;
+  /** The line is about what went wrong. */
+  isDetailWrong: boolean;
+  /** Everything there is to say, but no percents. */
   spoken: string;
 };
 
@@ -14,28 +16,36 @@ export type PostingWords = {
 export function usePostingWords(): (posting: PostingNow) => PostingWords {
   const { t } = useTranslation('video');
   return useCallback(
-    ({ line, number, total, onTheirWay, failed, preparing }) => {
+    ({ line, number, total, onTheirWay, failed, preparing, percent }) => {
       const wrong = failed > 0 ? t('postingNow.failed', { count: failed }) : null;
-      const say = (title: string, about: string | null): PostingWords => {
-        const detail = [about, wrong].filter(Boolean).join(' · ') || null;
-        return { title, detail, spoken: [title, about, wrong].filter(Boolean).join(', ') };
-      };
+      const waiting = t('postingNow.waiting', { count: onTheirWay });
+      /** What needs a look comes before how many wait. The sheet has both. */
+      const say = (title: string, about = waiting, detail = wrong ?? about): PostingWords => ({
+        title,
+        detail,
+        isDetailWrong: detail === wrong,
+        spoken: [title, about, wrong].filter(Boolean).join(', '),
+      });
       switch (line) {
         case 'getting':
           return say(
             total > 1 ? t('postingNow.getting', { number, total }) : t('postingNow.gettingOne'),
             t('postingNow.keepOpen', { count: preparing }),
+            // That one of them failed can wait. This can't, and the row has the warning sign either way.
+            t('postingNow.keepOpenShort'),
           );
-        case 'posting':
-          return say(total > 1 ? t('postingNow.position', { number, total }) : t('postingNow.one'), null);
+        case 'posting': {
+          const title = total > 1 ? t('postingNow.position', { number, total }) : t('postingNow.one');
+          return say(title, '', wrong ?? t('postingNow.percent', { percent: percent ?? 0 }));
+        }
         case 'asks':
-          return say(t('sent.askTitle'), t('postingNow.waiting', { count: onTheirWay }));
+          return say(t('sent.askTitle'));
         case 'wifi':
-          return say(t('postingNow.wifi'), t('postingNow.waiting', { count: onTheirWay }));
+          return say(t('postingNow.wifi'));
         case 'signal':
-          return say(t('postingNow.signal'), t('postingNow.waiting', { count: onTheirWay }));
+          return say(t('postingNow.signal'));
         case 'failed':
-          return { title: wrong ?? '', detail: null, spoken: wrong ?? '' };
+          return { title: wrong ?? '', detail: t('postingNow.seeWhy'), isDetailWrong: false, spoken: wrong ?? '' };
       }
     },
     [t],

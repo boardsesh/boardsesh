@@ -33,7 +33,7 @@ import {
 } from '../../components/video-player/climb-later-button';
 import type { UnderFinger } from '../../components/video-player/use-study';
 import { useIdlePlayback } from '../../components/video-player/use-idle-playback';
-import { useOwnWords } from '../../components/video-player/use-own-words';
+import { ownButtons, useOwnWords } from '../../components/video-player/use-own-words';
 import { useVideoMenu } from '../../components/video-player/use-video-menu';
 import { useVideoPlace } from '../../components/video-player/use-video-place';
 import { VideoNames } from '../../components/video-player/VideoNames';
@@ -292,8 +292,7 @@ export function VideoPageScene({
             line={isSaidOnStage ? null : own?.line}
             note={isSaidOnStage ? null : note}
             isWrong={own?.isWrong}
-            action={own?.action}
-            more={own?.other ? [own.other] : []}
+            {...ownButtons(own)}
             saved={news ? climbLaterLine(common, news, noop) : null}
             follow={
               isMine ? null : (

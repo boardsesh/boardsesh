@@ -27,8 +27,10 @@ type PostingCellProps = {
   line: string | null;
   isWrong?: boolean;
   note?: string | null;
-  /** The one that gets it posted comes last, where the thumb is. */
-  actions?: readonly Action[];
+  /** The way out, on the leading side. */
+  remove?: Action | null;
+  /** They stay together, also where they go under each other. The one that gets it posted comes last, where the thumb is. */
+  answers?: readonly Action[];
   /** Only for a story. The app reads its own out of the file. */
   still?: ReactNode;
 };
@@ -39,7 +41,8 @@ export function PostingCell({
   line,
   isWrong = false,
   note = null,
-  actions = [],
+  remove = null,
+  answers = [],
   still,
 }: PostingCellProps) {
   const { t } = useTranslation(['video', 'session']);
@@ -52,34 +55,40 @@ export function PostingCell({
   ]
     .filter(Boolean)
     .join(' · ');
+  const button = ({ title, onPress }: Action) => (
+    <TextAction key={title} label={title} onPress={onPress} accessibilityLabel={`${title}, ${name}`} wraps />
+  );
   return (
     <InsetGroupedCell position={position}>
-      <View style={styles.row} testID={`posting-${id}`}>
-        <View style={[styles.still, { backgroundColor: systemColors.fill }]}>
-          {still ?? <PosterCard video={video} />}
-        </View>
-        <View style={styles.words}>
-          <Text variant="headline">{name}</Text>
-          <Text variant="subheadline" color={systemColors.secondaryLabel}>
-            {about}
-          </Text>
-          <Text variant="subheadline" numeric color={isWrong ? brandColors.error : systemColors.secondaryLabel}>
-            {line}
-          </Text>
-          {note ? (
-            <Text variant="footnote" color={systemColors.secondaryLabel}>
-              {note}
+      <View style={styles.card} testID={`posting-${id}`}>
+        <View style={styles.row}>
+          <View style={[styles.still, { backgroundColor: systemColors.fill }]}>
+            {still ?? <PosterCard video={video} />}
+          </View>
+          <View style={styles.words}>
+            <Text variant="headline">{name}</Text>
+            <Text variant="subheadline" color={systemColors.secondaryLabel}>
+              {about}
             </Text>
-          ) : null}
-          {stage.kind === 'uploading' ? <OfflineDownloadProgressBar fraction={(post?.percent ?? 0) / 100} /> : null}
-          {actions.length > 0 ? (
-            <View style={styles.actions}>
-              {actions.map(({ title, onPress }) => (
-                <TextAction key={title} label={title} onPress={onPress} accessibilityLabel={`${title}, ${name}`} />
-              ))}
-            </View>
-          ) : null}
+            <Text variant="subheadline" numeric color={isWrong ? brandColors.error : systemColors.secondaryLabel}>
+              {line}
+            </Text>
+            {note ? (
+              <Text variant="footnote" color={systemColors.secondaryLabel}>
+                {note}
+              </Text>
+            ) : null}
+            {stage.kind === 'uploading' ? (
+              <OfflineDownloadProgressBar fraction={(post?.percent ?? 0) / 100} isTrackClear />
+            ) : null}
+          </View>
         </View>
+        {remove || answers.length > 0 ? (
+          <View style={styles.actions} testID={`answers-for-${id}`}>
+            {remove ? button(remove) : null}
+            {answers.length > 0 ? <View style={styles.answers}>{answers.map(button)}</View> : null}
+          </View>
+        ) : null}
       </View>
     </InsetGroupedCell>
   );
@@ -106,11 +115,6 @@ export const PostingVideo = memo(function PostingVideo({ nested, onNest, ...row 
 function VideoOnItsWay({ video, isActive, onSeeRules, ...cell }: Omit<PostingVideoProps, 'nested' | 'onNest'>) {
   const own = useOwnWords(video, { isActive, follow: noop, seeRules: () => onSeeRules(video.id), seeWhy: noop });
   const remove = useDeleteVideo(video, useAuthGeneration(), noop);
-  const actions = own && [
-    { title: remove.label, onPress: remove.run },
-    ...(own.other ? [own.other] : []),
-    ...(own.action ? [own.action] : []),
-  ];
   return (
     <PostingCell
       {...cell}
@@ -118,7 +122,8 @@ function VideoOnItsWay({ video, isActive, onSeeRules, ...cell }: Omit<PostingVid
       line={own?.line ?? null}
       isWrong={own?.isWrong}
       note={own?.note}
-      actions={actions ?? undefined}
+      remove={own && { title: remove.label, onPress: remove.run }}
+      answers={own ? [own.other, own.action].filter((answer) => answer != null) : undefined}
     />
   );
 }
@@ -142,7 +147,7 @@ function PostedVideo({ video, isActive, nested, onNest, ...cell }: Omit<PostingV
         video={video}
         line={noLog ? whoWatches : t('sent.live')}
         isWrong={noLog === 'refused'}
-        actions={noLog && open ? [{ title: t('log.change'), onPress: change }] : undefined}
+        answers={noLog && open ? [{ title: t('log.change'), onPress: change }] : undefined}
       />
       {sheet}
     </>
@@ -150,7 +155,8 @@ function PostedVideo({ video, isActive, nested, onNest, ...cell }: Omit<PostingV
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: spacing[3], padding: spacing[4] },
+  card: { padding: spacing[4], gap: spacing[4] },
+  row: { flexDirection: 'row', gap: spacing[3] },
   still: {
     width: 48,
     height: 68,
@@ -158,12 +164,15 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   words: { flex: 1, minWidth: 0, gap: 2 },
-  actions: {
+  // The gaps keep the tap targets apart, which are taller and wider than the words.
+  actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing[5], rowGap: spacing[6] },
+  answers: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'flex-end',
+    maxWidth: '100%',
+    marginStart: 'auto',
     columnGap: spacing[5],
-    rowGap: spacing[3],
-    paddingTop: spacing[3],
+    rowGap: spacing[6],
   },
 });

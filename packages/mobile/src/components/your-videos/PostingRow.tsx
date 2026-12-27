@@ -20,8 +20,11 @@ type PostingRowViewProps = {
 /** How everything they are posting is doing, in one row. What can be done about it is on the sheet it opens. */
 export const PostingRowView = memo(function PostingRowView({ posting, onOpen }: PostingRowViewProps) {
   const { systemColors, brandColors } = useTheme();
-  const { title, detail, spoken } = usePostingWords()(posting);
+  const { title, detail, isDetailWrong, spoken } = usePostingWords()(posting);
   const isWrong = posting.failed > 0;
+  const done = posting.percent === null ? null : posting.percent / 100;
+  // One line and a track in every state, so what is under the row stays where it is. Undefined only keeps the room.
+  const fraction = posting.onTheirWay > 0 ? done : undefined;
   return (
     <InsetGroupedCell position="only">
       <ArtRow
@@ -36,14 +39,10 @@ export const PostingRowView = memo(function PostingRowView({ posting, onOpen }: 
         title={title}
         subtitle={
           <View style={styles.under}>
-            {detail ? (
-              <Text variant="subheadline" numeric color={isWrong ? brandColors.error : systemColors.secondaryLabel}>
-                {detail}
-              </Text>
-            ) : null}
-            {posting.onTheirWay > 0 ? (
-              <OfflineDownloadProgressBar fraction={posting.percent === null ? null : posting.percent / 100} />
-            ) : null}
+            <Text variant="subheadline" numeric color={isDetailWrong ? brandColors.error : systemColors.secondaryLabel}>
+              {detail}
+            </Text>
+            <OfflineDownloadProgressBar fraction={fraction} isTrackClear />
           </View>
         }
         accessory="chevron"

@@ -682,6 +682,8 @@ the server about climb videos is in `lib/video-post/climb-video-requests.ts`, an
     as it was approved and a fingerprint of the video in their photos. No address of a file or a photo. It is written with
     Post and again when a log was saved or something failed. It goes when the queue has the video, when they remove it
     and at sign-out. A session that ran out keeps it for the same account.
+  - **The session ran out during a cut.** An archive send waits then, and goes on once they are signed in again. If the app
+    was closed while the queue made its own copy, the half copy goes and the send starts over.
   - **The next start** (`ResumePosts.tsx`) goes on with archive sends, under the same id and with the same checks: the
     video is still that one, the log is still there and open to nobody new, and the climb has no video of theirs. If the
     archive doesn't open within a minute they fail with **Try again**. A picked video is gone with the app: it says
@@ -695,8 +697,9 @@ the server about climb videos is in `lib/video-post/climb-video-requests.ts`, an
     [Your videos](../product/attempt-archive.md#your-videos), the ring on the card, and a dot on
     Profile in the tab bar: violet while something is on its way, red when something failed. The native bar has one
     colour for all its dots, so there it has Record's while Record has one too. While something is still being made ready
-    the row says "Getting 2 of 5 ready" and the sheet "Keep Boardsesh open until they’re uploading." The phone is kept
-    awake only while a cut runs (`cutting.ts`).
+    the row says "Getting 2 of 5 ready" and "Keep Boardsesh open.", and the sheet "Keep Boardsesh open until they’re
+    uploading." The row has a title, one line and the track in every state, so the list under it doesn't move. The phone
+    is kept awake only while a cut runs (`cutting.ts`).
   - **The sheet** (`PostingSheet.tsx`) has every one of them: the climb, how it is doing, how far, and **Try again**,
     **Post now**, **Wait for Wi-Fi**, **Stop posting** or **Remove this video**. The row, a card that isn't live yet and
     the line above the cards open it. The words are those of the player (`use-own-words.ts`). State changes are read

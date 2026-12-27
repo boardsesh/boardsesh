@@ -1233,6 +1233,9 @@
     "gettingOne": "Dein Video wird vorbereitet",
     "keepOpen_one": "Lass Boardsesh offen, bis es hochgeladen wird.",
     "keepOpen_other": "Lass Boardsesh offen, bis sie hochgeladen werden.",
+    "keepOpenShort": "Lass Boardsesh offen.",
+    "percent": "{{percent}} %",
+    "seeWhy": "Tipp drauf, um zu sehen, warum.",
     "again": "Nicht gepostet. Poste es noch mal.",
     "onlyYou_one": "Nur du kannst dein Video sehen. Sein Eintrag ist noch nicht gespeichert.",
     "onlyYou_other": "Nur du kannst {{count}} Videos sehen. Ihre Einträge sind noch nicht gespeichert."

@@ -77,7 +77,7 @@ function Sheet({ sent, onReady, onError }: { sent: readonly Sent[] } & StoryRend
                 {...cell}
                 line={t('player.logRefused')}
                 isWrong
-                actions={[{ title: t('log.change'), onPress: noop }]}
+                answers={[{ title: t('log.change'), onPress: noop }]}
               />
             ) : (
               <PostingCell key={video.id} {...cell} line={t('sent.live')} />

@@ -160,6 +160,8 @@ describe('their own video, before it is live', () => {
 
   it('can go over mobile data from here', async () => {
     await openPost({ kind: 'mobile-data-question' }, { bytes: 184_000_000 });
+    // Both answers right under the question, in the order they have on the sheet.
+    expect(text()).toContain('mobile data?Wait for Wi‑FiPost now');
     expect(text()).toContain('Use 184 MB of mobile data?');
     await press('Post now');
     expect(app.done).toEqual(['mobile data for video-1']);

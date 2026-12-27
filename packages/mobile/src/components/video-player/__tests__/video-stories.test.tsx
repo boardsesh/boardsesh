@@ -184,7 +184,7 @@ describe('the stories of the player', () => {
     ['getting', 'Getting the video'],
     ['yours', 'Delete'],
     ['posting', '43%'],
-    ['asks', 'Wait for Wi-Fi'],
+    ['asks', 'Wait for Wi‑Fi'],
     ['failed', 'Try again'],
     ['hidden', 'This video is hidden while we check a report.'],
     ['taken-down', 'This video was taken down.'],

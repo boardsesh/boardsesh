@@ -98,7 +98,7 @@ describe('the line above the cards', () => {
     [mine(UPLOADING), 'Posting yours, 43%', null],
     [mine({ kind: 'queued' }), 'Yours is next up.', null],
     [mine({ kind: 'waiting-for-signal' }), 'Waiting for signal.', null],
-    [mine({ kind: 'waiting-for-wifi' }), 'Waiting for Wi-Fi.', 'Post now'],
+    [mine({ kind: 'waiting-for-wifi' }), 'Waiting for Wi‑Fi.', 'Post now'],
     [mine({ kind: 'mobile-data-question' }, { bytes: 184_000_000 }), 'Use 184 MB of mobile data?', 'Post now'],
     [mine({ kind: 'almost-live' }), 'Almost live. You can close Boardsesh.', null],
     [mine({ kind: 'failed', reason: 'expired', canTryAgain: true }), 'Yours didn’t post.', 'Try again'],

@@ -32,7 +32,7 @@ import { useLeaveVideo } from './use-leave-video';
 import { useLikeVideo } from './use-like-video';
 import { useOpenClimb } from './use-open-climb';
 import { useOpenClimbLaterList } from './use-open-climb-later-list';
-import { useOwnWords } from './use-own-words';
+import { ownButtons, useOwnWords } from './use-own-words';
 import { saveVideo, useShareVideoLink } from './use-share-video';
 import { useVideoClimb } from './use-video-climb';
 import { useVideoMenu } from './use-video-menu';
@@ -383,8 +383,7 @@ export const PagedVideo = memo(function PagedVideo({
           line={isSaidOnStage ? null : own?.line}
           note={isSaidOnStage ? null : note}
           isWrong={own?.isWrong}
-          action={own?.action}
-          more={own?.other ? [own.other] : []}
+          {...ownButtons(own)}
           saved={later.line}
           follow={climber && !isMine && !review ? <FollowOnVideo climber={climber} /> : null}
         />
