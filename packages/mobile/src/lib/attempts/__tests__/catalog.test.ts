@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fixture, project, testCatalog } from './fixtures';
+import { isNameless } from '../catalog';
 import { readClip, type Attempt, type AttemptQuery } from '../types';
 
 describe('Private video index', () => {
@@ -15,6 +16,44 @@ describe('Private video index', () => {
     db.exec('PRAGMA user_version=2');
     await expect(catalog.initialize('owner')).rejects.toThrow();
     expect(await catalog.list(project)).toEqual([{ ...clip, local: true, cloud: false }]);
+    db.close();
+  });
+  it('keeps every video of a library from before the names, and puts a found name beside its video', async () => {
+    const { db, catalog } = await testCatalog();
+    db.exec('DROP INDEX nameless; DROP TABLE climb_names');
+    const save = (over: Partial<Attempt>, state = 'ready') => {
+      const clip = fixture(over);
+      db.prepare('INSERT INTO clips(id,payload,revision,state) VALUES(?,?,1,?)').run(
+        clip.id,
+        JSON.stringify(clip),
+        state,
+      );
+      return clip.id;
+    };
+    const ids = [save({ climbName: 'Unknown Climb' }), save({ climbName: '' }), save({ climbName: 'My own name' })];
+    const kept = db.prepare('SELECT payload,revision FROM clips ORDER BY rowid').all();
+    await catalog.initialize('owner');
+    const namesOf = async () => {
+      const clips = await catalog.byIds(ids);
+      return ids.map((id) => clips.find((clip) => clip.id === id)?.climbName);
+    };
+    expect(await namesOf()).toEqual(['Unknown Climb', '', 'My own name']);
+    db.prepare("INSERT INTO climb_names VALUES('kilter','climb','The ridge')").run();
+    expect(await namesOf()).toEqual(['The ridge', 'The ridge', 'My own name']);
+    expect((await catalog.list(project)).map(({ climbName }) => climbName).sort()).toEqual([
+      'My own name',
+      'The ridge',
+      'The ridge',
+    ]);
+    expect(await catalog.usage()).toMatchObject([{ climbName: 'My own name', count: 3 }]);
+    // The videos themselves are as they were, so nothing goes out to personal storage.
+    expect(db.prepare('SELECT payload,revision FROM clips ORDER BY rowid').all()).toEqual(kept);
+    db.close();
+  });
+  it('finds the few videos without a name by their index', async () => {
+    const { db } = await testCatalog();
+    const plan = db.prepare(`EXPLAIN QUERY PLAN SELECT id FROM clips WHERE ${isNameless('payload')}`).all();
+    expect(JSON.stringify(plan)).toContain('USING INDEX nameless');
     db.close();
   });
   it('keeps ten physical tries per offline tick, across dates and orientations', async () => {

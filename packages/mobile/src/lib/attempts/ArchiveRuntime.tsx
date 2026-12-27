@@ -8,6 +8,7 @@ import {
 } from '../auth-store';
 import { canCompareVideos } from '../video-compare/can-compare';
 import { notifyArchive, subscribeArchive } from './changes';
+import { fillNames } from './fill-names';
 import { followPosts, rememberPosts } from './follow-posts';
 import { publishArchive, useArchive, type Archive } from './use-archive';
 
@@ -58,6 +59,7 @@ export function ArchiveRuntime() {
 
   useEffect(() => rememberPosts(), []);
   useEffect(() => (archive ? followPosts(archive) : undefined), [archive]);
+  useEffect(() => (archive ? fillNames(archive) : undefined), [archive]);
 
   // Between two visits the climber can delete, edit or bring back a video in their photos.
   useEffect(() => {

@@ -9,6 +9,16 @@ import { exported, phone, setup } from './send-batch-harness';
 import { queueSends } from '../send-batch';
 
 describe('posting approved edits', () => {
+  it.each(['', 'Unknown Climb'])('still posts one that was called "%s" and got its name since', async (climbName) => {
+    const { batch, rows } = setup();
+    const [nameless, named] = batch.selected;
+    batch.selected = [{ ...nameless, attempt: { ...nameless.attempt, climbName } }, named];
+    rows.set('b', { ...named.attempt, climbName: 'Another name' });
+    await queueSends(batch);
+    expect(batch.onQueued.mock.calls.map(([{ attempt }]) => attempt.id)).toEqual(['a']);
+    expect(batch.onSkipped.mock.calls).toEqual([['b', 'other']]);
+  });
+
   it('keeps filmed videos from moving to their photos until the last one is cut', async () => {
     const { batch, letGo } = setup();
     phone.make.mockImplementation(async (clip: PickedClip) => {

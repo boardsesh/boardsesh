@@ -1,12 +1,16 @@
 import { tickTimeMs } from '@boardsesh/profile-stats';
 import type { GetSessionLogNamesQueryResponse } from '@boardsesh/graphql/operations/activity-feed';
 import type { VideoTick } from '../../db/queries/video-ticks-local';
+import { realClimbName } from '../climb-name';
 import { maxNearestGap, maxNextGap } from './match-clips';
 import { sessionMargin } from './review-session';
 
 export type NamedLog = NonNullable<GetSessionLogNamesQueryResponse['sessionDetail']>['ticks'][number];
 
-const isNameless = ({ climbName, layoutId }: VideoTick) => !climbName || layoutId === null;
+const isNameless = ({ climbName, layoutId }: VideoTick) => !realClimbName(climbName) || layoutId === null;
+
+/** The server puts logs without a session on a card for their day, which it keeps in UTC. */
+export const dayOfLogs = (owner: string, at: number) => `daily:${owner}:${new Date(at).toISOString().slice(0, 10)}`;
 
 type DatedTick = { tick: VideoTick; at: number };
 
@@ -28,7 +32,7 @@ function closestLogs(logs: readonly DatedTick[], filmedAt: readonly number[]): R
 
 /**
  * The sessions whose logs a match can offer for these recordings and the phone has no name for, the closest
- * to a recording first. A log without a session is on the card of its day, which the server keeps in UTC.
+ * to a recording first.
  */
 export function sessionsToName(ticks: readonly VideoTick[], filmedAt: readonly number[], owner: string): string[] {
   const logs = ticks
@@ -44,7 +48,7 @@ export function sessionsToName(ticks: readonly VideoTick[], filmedAt: readonly n
       (filmedMs) => (at >= filmedMs - sessionMargin && at <= filmedMs + maxNextGap) || nearest.get(filmedMs) === tick,
     );
     if (near.length) {
-      const id = tick.sessionId ?? `daily:${owner}:${new Date(at).toISOString().slice(0, 10)}`;
+      const id = tick.sessionId ?? dayOfLogs(owner, at);
       closest.set(id, Math.min(closest.get(id) ?? Infinity, ...near.map((filmedMs) => Math.abs(at - filmedMs))));
     }
   }
@@ -64,7 +68,7 @@ export function withNames(ticks: readonly VideoTick[], names: readonly NamedLog[
     }
     return {
       ...tick,
-      climbName: tick.climbName || (name.climbName ?? null),
+      climbName: realClimbName(tick.climbName) || realClimbName(name.climbName) || null,
       layoutId: tick.layoutId ?? name.layoutId ?? null,
     };
   });
