@@ -7,6 +7,7 @@ import { archive, batch, clip, onClose, page, phone, tap } from './post-several-
 import { useSavedClips } from '../../attempts/use-saved-clips';
 import { SessionPostOffer } from '../SessionPostOffer';
 import PostSeveral from '../PostSeveral';
+import { native } from './fake-native';
 
 const { launch, candidates } = vi.hoisted(() => ({
   launch: vi.fn(),
@@ -15,7 +16,11 @@ const { launch, candidates } = vi.hoisted(() => ({
 vi.mock('../open-post-video', () => ({ openSessionPosts: launch, dropVideoDraft: vi.fn() }));
 vi.mock('../../../lib/attempts/session-videos', () => ({ sessionSendIds: candidates }));
 vi.mock('../../Button', () => ({
-  Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
+  Button: ({ title, onPress, style }: { title: string; onPress: () => void; style?: object }) => (
+    <button data-fills={Boolean(style)} onClick={onPress}>
+      {title}
+    </button>
+  ),
 }));
 
 const session = { id: 'session', startedAt: 1, endedAt: 2000 };
@@ -59,6 +64,15 @@ it('checks the session again on entry and opens only the remaining send', async 
   expect(candidates).toHaveBeenCalledTimes(2);
   expect(phone.confirm).not.toHaveBeenCalled();
   expect(phone.add).not.toHaveBeenCalled();
+});
+
+it('fills the width in large text, where the label would run off the screen', async () => {
+  const view = render(offer());
+  expect((await screen.findByText(choose)).dataset.fills).toBe('false');
+  view.unmount();
+  native.fontScale = 3.1;
+  render(offer());
+  expect((await screen.findByText(choose)).dataset.fills).toBe('true');
 });
 
 it('keeps session order when the archive returns the clips in a different order', async () => {

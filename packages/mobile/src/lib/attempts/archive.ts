@@ -227,6 +227,7 @@ export class Archive {
         id: randomUUID(),
         attemptNumber: await this.catalog.nextNumber(project),
         recordedAt: Math.round(source.recordedAt ?? Date.now()),
+        ...(source.recordedAt === undefined && { undated: { sessionId: null } }),
         outcome: source.outcome ?? 'try',
         durationMs,
         width: source.width,

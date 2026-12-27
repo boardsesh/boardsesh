@@ -4,6 +4,7 @@ import type { Archive } from './archive';
 import { foundName, linkOf, type CatalogDb } from './catalog';
 import { isLinked, linkedAs } from './link-rows';
 import { VideoChanged } from './link-version';
+import { bringAlong, sessionItCameFrom } from './review-session';
 import { matchesTrimSource, reviewSources } from './review-sources';
 import {
   linkedBytes,
@@ -116,6 +117,7 @@ export async function stageTurn(archive: Archive, clip: ReviewClip, turn: Review
     }
     await stageReview(db, clip);
     await db.runAsync('INSERT OR IGNORE INTO review_turns(id) VALUES (?),(?)', [turn.originalId, clip.id]);
+    bringAlong(turn.originalId, clip.id);
     return true;
   });
   if (!staged) {
@@ -220,6 +222,7 @@ export async function fileReview(archive: Archive, id: string, accepted?: Review
     ...readMedia(clip),
     id,
     recordedAt: clip.filmedMs ?? clip.addedAt,
+    ...(clip.filmedMs === null && { undated: { sessionId: sessionItCameFrom(id) } }),
     outcome,
     attemptNumber: await catalog.nextNumber(project),
     startMs: trim?.startMs ?? 0,

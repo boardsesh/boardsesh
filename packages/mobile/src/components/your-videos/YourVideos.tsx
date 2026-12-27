@@ -59,8 +59,11 @@ export type YourVideosProps = {
   archive: Archive;
   /** One climb, and the log they came from if there was one. */
   project: AttemptProject | null;
-  /** One session, on whichever climbs. Without a climb and a session it is every video there is. */
-  session?: SessionVisit | null;
+  /**
+   * One session, on whichever climbs. Without a climb and a session it is every video there is, so whoever opens the
+   * page has to say which of them it is.
+   */
+  session: SessionVisit | null;
   onClose: () => void;
 };
 
@@ -74,7 +77,7 @@ const gradeOf = (video: SortedVideo) => {
 };
 
 /** The one place for a climber's own private videos: of one climb, of one session, or all of them. */
-export function YourVideos({ archive, project, session: visit = null, onClose }: YourVideosProps) {
+export function YourVideos({ archive, project, session: visit, onClose }: YourVideosProps) {
   const { t, i18n } = useTranslation('video');
   const nameOf = useClimbName();
   const [filter, setFilter] = useState(() => startingFilter(project));
@@ -95,8 +98,8 @@ export function YourVideos({ archive, project, session: visit = null, onClose }:
     const posted = new Set(postedIds);
     // The library still has the post of one that was taken down.
     const shown = show === 'posted' ? library.clips.filter(({ id }) => posted.has(id)) : library.clips;
-    return { clips: shown, days: videoDays(shown, posted, i18n.language) };
-  }, [library.clips, postedIds, show, i18n.language]);
+    return { clips: shown, days: videoDays(shown, posted, i18n.language, t('bulk.unknown')) };
+  }, [library.clips, postedIds, show, i18n.language, t]);
   const { hasMore } = library;
   const { isStuck, onEndReached, showMore } = useEndReached(filter, library, clips.length);
   const elsewhere = usePostedElsewhere(project, filter, library.clips);

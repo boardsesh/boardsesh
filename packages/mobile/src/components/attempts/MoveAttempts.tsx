@@ -30,10 +30,11 @@ export function MoveAttempts({ archive, clips, busy, onMove, onClose }: Props) {
   const chosen = useMemo(
     () =>
       clips.map((attempt): ReadClip => {
-        const { id, recordedAt, durationMs, width, height, bytes, outcome, local, link, version } = attempt;
+        const { id, recordedAt, undated, durationMs, width, height, bytes, outcome, local, link, version } = attempt;
         const project = readProject(attempt);
         const media = { durationMs, width, height, bytes, link, version };
-        const clip = { id, filmedMs: recordedAt, addedAt: recordedAt, ...media, missing: !local, outcome, project };
+        const filmedMs = undated ? null : recordedAt;
+        const clip = { id, filmedMs, addedAt: recordedAt, ...media, missing: !local, outcome, project };
         return { clip, project, outcome, hint: null, evidence: 'chosen', isReady: true };
       }),
     [clips],

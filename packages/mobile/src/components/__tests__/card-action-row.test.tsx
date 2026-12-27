@@ -161,6 +161,23 @@ describe('CardActionRow', () => {
     layout.free();
   });
 
+  it('puts a button under a card at the leading edge, and fills the width when its label is too long', () => {
+    const { getByTestId } = render(<CardActionRow align="start" primary={bring} testID="row" />);
+    const row = getByTestId('row');
+    const boxIn = (direction: 'ltr' | 'rtl') => {
+      const layout = layOut(row, direction);
+      const { left, width } = layout.boxOf(getByTestId('bring').parentElement as Element);
+      layout.free();
+      return { left, width };
+    };
+    expect(boxIn('ltr')).toEqual({ left: 0, width: 196 });
+    expect(boxIn('rtl')).toEqual({ left: CARD_WIDTH - 196, width: 196 });
+    // A narrower screen, at the same text size.
+    measureRow(row, 180);
+    expect(boxIn('ltr')).toEqual({ left: 0, width: CARD_WIDTH });
+    expect(styleOf(getByTestId('bring'))).toEqual({ alignSelf: 'stretch' });
+  });
+
   it('puts the primary last and the quieter action just before it, left to right', () => {
     const { getByTestId } = render(<CardActionRow primary={bring} secondary={notNow} testID="row" />);
     const row = getByTestId('row');

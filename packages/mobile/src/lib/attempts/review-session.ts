@@ -1,12 +1,27 @@
-/** The session a review was opened from. Kept in memory and never sent anywhere. */
+/** The session a review was opened from. Its times stay in memory and are never sent anywhere. */
 export type ReviewSession = { id: string; startedAt: number | null; endedAt: number | null };
 
-/** Imported from a session's page, by session. In memory only, like the session itself. */
-const broughtIn = new Map<string, Set<string>>();
+/**
+ * Videos that were imported from a session's page, and which session that was. In memory until they are sorted. Only
+ * for one without a recording time does saving it write this down.
+ */
+const broughtIn = new Map<string, string>();
 export function bringInto(sessionId: string, clipId: string) {
-  broughtIn.set(sessionId, (broughtIn.get(sessionId) ?? new Set()).add(clipId));
+  broughtIn.set(clipId, sessionId);
 }
-export const broughtInto = (sessionId: string): readonly string[] => [...(broughtIn.get(sessionId) ?? [])];
+export const sessionItCameFrom = (clipId: string): string | null => broughtIn.get(clipId) ?? null;
+export const broughtInto = (sessionId: string): readonly string[] =>
+  [...broughtIn].flatMap(([clipId, session]) => (session === sessionId ? clipId : []));
+/** A part cut from a video belongs where that video does. */
+export function bringAlong(originalId: string, partId: string) {
+  const sessionId = sessionItCameFrom(originalId);
+  if (sessionId !== null) {
+    bringInto(sessionId, partId);
+  }
+}
+
+/** Of a saved video, in SQL. */
+export const isUndated = "json_type(payload,'$.undated') IS NOT NULL";
 
 /** Warming up before the first log, or filming one more after the last. */
 export const sessionMargin = 45 * 60_000;
@@ -30,15 +45,17 @@ export const windowOf = ({ id, startedAt, endedAt }: ReviewSession): (string | n
 ];
 
 /**
- * The same about a saved video, in SQL: filed under one of its logs, or filmed while it was on. An explicit session
- * takes precedence even when two recording windows overlap. Every count and every list of a session goes by this.
+ * The same about a saved video, in SQL: filed under one of its logs, or filmed while it was on. One without a recording
+ * time was imported from it, and when that was says nothing. An explicit session takes precedence even when two
+ * recording windows overlap. Every count and every list of a session goes by this.
  */
 export const savedInSession = (session: ReviewSession) => ({
-  where: "COALESCE(json_extract(payload,'$.sessionId')=?, filmed BETWEEN ? AND ?)",
-  params: windowOf(session),
+  where: `COALESCE(json_extract(payload,'$.sessionId')=?, CASE WHEN ${isUndated}
+    THEN json_extract(payload,'$.undated.sessionId')=? ELSE filmed BETWEEN ? AND ? END)`,
+  params: [session.id, ...windowOf(session)],
 });
 
 /** A video without a recording time counts for the session it was imported from. */
 export function belongsTo(session: ReviewSession, { id, filmedMs }: { id: string; filmedMs: number | null }) {
-  return filmedMs === null ? !!broughtIn.get(session.id)?.has(id) : filmedDuring(session, filmedMs);
+  return filmedMs === null ? sessionItCameFrom(id) === session.id : filmedDuring(session, filmedMs);
 }

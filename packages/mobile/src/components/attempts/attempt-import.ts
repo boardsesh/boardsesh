@@ -25,8 +25,7 @@ export async function saveTake(
   if (!archive.current()) {
     throw new Error('Account changed');
   }
-  const pickedAt = nowMs();
-  const checked = await lookAtVideo(uri, pickedAt);
+  const checked = await lookAtVideo(uri, nowMs());
   if (typeof checked === 'string' || !archive.current()) {
     throw new Error('Video unavailable');
   }
@@ -38,7 +37,7 @@ export async function saveTake(
     onRepeat(known);
     return null;
   }
-  return archive.importVideo(project, { ...source, recordedAt: started ?? filmedMs ?? pickedAt }, { isFilm });
+  return archive.importVideo(project, { ...source, recordedAt: started ?? filmedMs ?? undefined }, { isFilm });
 }
 
 export function discardCachedVideo(uri: string) {

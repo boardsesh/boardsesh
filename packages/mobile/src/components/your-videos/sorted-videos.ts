@@ -26,13 +26,13 @@ function sortedVideo(clip: Attempt, isPosted: boolean, locale: string): SortedVi
   if (before && before.isPosted === isPosted && before.locale === locale) {
     return before.video;
   }
-  const { id, boardName, climbName, angle, isMirror, outcome, startMs, endMs, recordedAt } = clip;
+  const { id, boardName, climbName, angle, isMirror, outcome, startMs, endMs, recordedAt, undated } = clip;
   const video: SortedVideo = {
     id,
     climb: { name: climbName, boardName, angle, difficulty: null },
     isMirror,
     outcome,
-    when: getCachedDateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(recordedAt),
+    when: undated ? '' : getCachedDateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(recordedAt),
     seconds: (endMs - startMs) / 1000,
     state: stateOf(clip, isPosted),
     canFind: clip.link !== undefined,
@@ -52,15 +52,20 @@ function dayTitle(filmed: Date, locale: string) {
   }).format(filmed);
 }
 
-/** The videos in the order they came, under the day they were filmed on. */
-export function videoDays(clips: readonly Attempt[], posted: ReadonlySet<string>, locale: string): VideoDay[] {
+/** The videos in the order they came, under the day they were filmed on, or under `unknown` when nobody knows it. */
+export function videoDays(
+  clips: readonly Attempt[],
+  posted: ReadonlySet<string>,
+  locale: string,
+  unknown: string,
+): VideoDay[] {
   const days: { key: string; title: string; videos: SortedVideo[] }[] = [];
   for (const clip of clips) {
     const filmed = new Date(clip.recordedAt);
-    const key = [filmed.getFullYear(), filmed.getMonth() + 1, filmed.getDate()].join('-');
+    const key = clip.undated ? 'unknown' : [filmed.getFullYear(), filmed.getMonth() + 1, filmed.getDate()].join('-');
     let day = days.at(-1);
     if (day?.key !== key) {
-      day = { key, title: dayTitle(filmed, locale), videos: [] };
+      day = { key, title: clip.undated ? unknown : dayTitle(filmed, locale), videos: [] };
       days.push(day);
     }
     day.videos.push(sortedVideo(clip, posted.has(clip.id), locale));
