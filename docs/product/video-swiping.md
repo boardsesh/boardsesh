@@ -250,13 +250,16 @@ Nothing counts as [watched](#what-they-watched) while it is covered: the look en
   way of the picker, deleting the climb): the drawer and every video directly under it go in one dismiss, and then the
   page opens. Left there, the video would cover that page (`/play`'s `usePlayerDismissAndWait(leaves)`, and the same
   count in `use-drawer-board-switch.ts`).
-- **Climbing** (queueing, Put on board, lighting with swipes, logging, anything sent to a board over Bluetooth),
-  another climb opened in the drawer, a page that lay over it, or minutes in another app: the way back ends, and a close
-  takes the video too, so they land on the app and not back on a video (`closes` in `use-way-back-to-video.ts`).
-- **Only looking**, swiping to other climbs included: closing shows the video.
+- **Climbing** (queueing, Put on board, lighting with swipes, logging, anything sent to a board over Bluetooth): the
+  way back ends, and a close takes the video too, so they land on the app and not back on a video (`closes` in
+  `use-way-back-to-video.ts`). Signing out or another account ends it the same way.
+- **Only looking**, swiping to other climbs included: closing shows the video. So do another climb opened in the
+  drawer, a page that lay over it and came off again, and any time in another app: the video never went, so it is
+  still theirs to see (`forgetVideoToOpen` in `way-back.ts` ends only a video that has to open again).
 - **A video from the drawer** (its Beta section, a log): the same video of the same climb's list is still under the
   drawer, so the drawer closes and they are back in it. Any other video opens once the drawer and the videos under it
-  are gone, with nothing in its way. The stack never grows past video, drawer (`openVideo`, `drawerOverVideo()`).
+  are gone, with nothing in its way. A video that comes without its own way out, such as a notice, uses the drawer's
+  (`leave`). The stack never grows past video, drawer (`openVideo`, `drawerOverVideo()`).
 - **Signing out:** the video closes itself and takes the drawer along (`routesFrom` in `app/video.tsx`). A video that
   was deleted elsewhere meanwhile says so on its page when the drawer closes.
 
@@ -272,7 +275,9 @@ before. Nothing counts as [watched](#what-they-watched) until it plays again.
 [Their own logs](#your-own-logs) come back the same way, posted videos and private attempts alike: with every log that
 had come in, and the swipe goes on into the next ones.
 
-**Only when they just looked.** Swiping to other climbs in the drawer is still looking. These end it for good:
+**Only when they just looked.** Swiping to other climbs in the drawer is still looking. These end a way back that
+opens the video again for good (for a video that stayed under the drawer, only the first and the last line do, see
+[Over the video](#over-the-video)):
 
 - Queueing a climb, putting one on the board, starting to light climbs with swipes, or logging one. Also anything this
   phone sends to a board over Bluetooth meanwhile, such as a climb of the crew.

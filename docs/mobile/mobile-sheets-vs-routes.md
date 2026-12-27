@@ -1000,12 +1000,16 @@ Three things follow, and each is handled in one place:
   (`videosUnderPlayer` in `lib/climb-videos/drawer-over-video.ts`), and one `router.dismiss(n)`
   takes them all before the push. A video left there would cover the page. A new exit must use
   that callback, not its own `router.dismiss()`.
-- **A close takes them along once the climber has moved on.** `usePlaySwipeDismiss` asks
+- **A close takes them along once the climber has used the climb.** `usePlaySwipeDismiss` asks
   `closes` from `useWayBackToVideo` right before it dismisses: one route while the way back
-  holds, all of them once something ended it (queued, lit, logged, another page).
+  holds, all of them once something ended it. For a video under the drawer only a commit ends
+  it (queued, lit, logged, a Bluetooth write: the `forgetWayBack` / `endsWayBack` callers).
+  Blur, time away and another climb call `forgetVideoToOpen`, which spares it.
 - **A video opened from that drawer never stacks on it.** `openVideo` / `openOwnVideos` ask
   `drawerOverVideo()` (registered by `/play`) first: back to the video underneath when it is
-  the same one, or leave the drawer and the videos under it, then push.
+  the same one, or leave the drawer and the videos under it, then push. The caller's
+  `leaveClimb` does the leaving, or the drawer's own `leave` when there is none (a notice).
+  The push after it does not ask again, so a drawer that is somehow still there can't loop.
 
 The video route closes itself with `routesFrom` (it and whatever lies over it), because
 `router.back()` would pop the drawer in front of it instead, as after signing out. Its light
