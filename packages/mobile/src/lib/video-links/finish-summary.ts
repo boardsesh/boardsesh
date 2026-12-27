@@ -1,5 +1,23 @@
 import type { VideoTrim } from '@boardsesh/video-edit';
+import type { ReleaseContextInput } from '@boardsesh/shared-schema';
 import { describeFinishMemory, type FinishMemory } from './finish-memory';
+
+/** A single native build can run different review logic. Only copy the public
+ * runtime and bundle identity, never a branch name, manifest or install ID. */
+export function finishSoftware({ runtimeVersion, isEmbeddedLaunch, updateId }: ReleaseContextInput): string {
+  const unknown = 'Software · unavailable';
+  if (!runtimeVersion || !/^[a-f0-9]{40}$/i.test(runtimeVersion)) {
+    return unknown;
+  }
+  const runtime = runtimeVersion.toLowerCase();
+  if (isEmbeddedLaunch === true) {
+    return `Software · ${runtime} · embedded`;
+  }
+  if (isEmbeddedLaunch !== false || !updateId || !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(updateId)) {
+    return unknown;
+  }
+  return `Software · ${runtime} · update ${updateId.toLowerCase()}`;
+}
 
 export type FinishSample = {
   durationMs: number;

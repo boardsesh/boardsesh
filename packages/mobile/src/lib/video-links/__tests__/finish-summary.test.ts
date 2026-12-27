@@ -1,5 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { summarizeFinishes, type FinishMeasurement, type FinishSample } from '../finish-summary';
+import { finishSoftware, summarizeFinishes, type FinishMeasurement, type FinishSample } from '../finish-summary';
+
+describe('software running the finish check', () => {
+  const runtimeVersion = 'A'.repeat(40);
+  const updateId = 'ABCDEF00-1111-4222-8333-444444444444';
+
+  it('distinguishes the embedded build from an update on that same runtime', () => {
+    const runtime = runtimeVersion.toLowerCase();
+    expect(finishSoftware({ runtimeVersion, updateId, isEmbeddedLaunch: true })).toBe(
+      `Software · ${runtime} · embedded`,
+    );
+    expect(finishSoftware({ runtimeVersion, updateId, isEmbeddedLaunch: false })).toBe(
+      `Software · ${runtime} · update ${updateId.toLowerCase()}`,
+    );
+  });
+
+  it.each([
+    {},
+    { runtimeVersion, updateId },
+    { runtimeVersion, isEmbeddedLaunch: false },
+    { runtimeVersion: 'a'.repeat(12), isEmbeddedLaunch: true },
+    { runtimeVersion: 'file:///private.mov', isEmbeddedLaunch: true },
+    { runtimeVersion, updateId: 'ph://private', isEmbeddedLaunch: false },
+  ])('never guesses an update or copies free text from incomplete release metadata', (release) => {
+    expect(finishSoftware(release)).toBe('Software · unavailable');
+  });
+});
 
 const sample = (overrides: Partial<FinishSample> = {}): FinishSample => ({
   durationMs: 30_000,

@@ -6,8 +6,14 @@ import * as Clipboard from 'expo-clipboard';
 import * as Device from 'expo-device';
 import { PostHogMaskView } from 'posthog-react-native';
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
+import { readMobileReleaseContext } from '../../lib/release-context';
 import { compareFinishes, markSends } from '../../lib/video-links/finish-accuracy';
-import { type FinishGroup, type FinishMeasurement, summarizeFinishes } from '../../lib/video-links/finish-summary';
+import {
+  type FinishGroup,
+  type FinishMeasurement,
+  finishSoftware,
+  summarizeFinishes,
+} from '../../lib/video-links/finish-summary';
 import { type FinishBatch, measureFinishes, pickFinishBatch } from '../../lib/video-links/measure-finishes';
 import { useTheme } from '../../providers/theme-provider';
 import { Button } from '../Button';
@@ -25,15 +31,17 @@ const groups = [
 function version() {
   const build = Application.nativeBuildVersion ?? 'unknown';
   const app = Application.nativeApplicationVersion ?? 'unknown';
-  return [
+  const device = [
     'Boardsesh ' + app + ' (' + build + ')',
     Device.modelName ?? 'iPhone',
     'iOS ' + (Device.osVersion ?? 'unknown'),
   ].join(' · ');
+  return [device, finishSoftware(readMobileReleaseContext())].join('\n');
 }
 
 export function FinishCheck({ back }: { back: () => void }) {
   const { systemColors, spacing } = useTheme();
+  const [header] = useState(version);
   const [batch, setBatch] = useState<FinishBatch>();
   const [answers, setAnswers] = useState<readonly boolean[]>();
   const [started, setStarted] = useState(false);
@@ -157,7 +165,7 @@ export function FinishCheck({ back }: { back: () => void }) {
   const baseline = first?.baseline;
   const sends = answers?.filter(Boolean).length ?? 0;
   const canMark = !started && batch && batch.requested > 1 && batch.requested === batch.videos.length;
-  const totals = [version(), ...reports.map(({ text }) => text)].join('\n\n');
+  const totals = [header, ...reports.map(({ text }) => text)].join('\n\n');
   const copy = async () => {
     const job = Symbol();
     copyJob.current = job;
