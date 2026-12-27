@@ -8,6 +8,7 @@ import {
 } from './r2-lifecycle';
 import { windowsBoardBlock, WINDOWS_BOARD_CHALLENGE_RULE_DESCRIPTION } from './windows-board-challenge';
 import { nextStaticCacheRule } from './next-static-cache';
+import { buildExactPathPrefixesExpression } from './crawler-expression';
 import { videoBuckets } from './video-buckets';
 import {
   MARKETING_CACHE_PATHS,
@@ -28,6 +29,9 @@ import {
   BLOCKED_CRAWLER_TOKENS,
   CRAWLER_ALLOW_TOKENS,
   RESTRICTED_SEARCH_CRAWLER_TOKENS,
+  PERPLEXITY_SEARCH_CRAWLER_TOKEN,
+  PERPLEXITY_SEARCH_RESTRICTED_PATHS,
+  PERPLEXITY_SEARCH_RESTRICTED_PATH_PREFIXES,
   CLAUDE_SEARCH_BOARD_PATH_PREFIXES,
   CLAUDE_SEARCH_SETTER_PATHS,
   CLAUDE_SEARCH_SETTER_PATH_PREFIXES,
@@ -792,27 +796,8 @@ export function buildUserAgentExpression(tokens: readonly string[]): string {
   return tokens.map((token) => `lower(http.user_agent) contains "${token}"`).join(' or ');
 }
 
-/**
- * Group exact prefixes by length to stay under the Free-plan 4096-character
- * expression cap. substring(..., 0, length) is exactly starts_with(prefix),
- * while one set per length avoids repeating a function for every locale/root.
- */
-function buildExactPathPrefixesExpression(prefixes: readonly string[]): string {
-  const prefixesByLength = new Map<number, string[]>();
-  for (const prefix of prefixes) {
-    const sameLength = prefixesByLength.get(prefix.length) ?? [];
-    sameLength.push(prefix);
-    prefixesByLength.set(prefix.length, sameLength);
-  }
-  return [...prefixesByLength]
-    .map(
-      ([length, matchingPrefixes]) =>
-        `substring(http.request.uri.path, 0, ${length}) in {${matchingPrefixes.map((prefix) => `"${prefix}"`).join(' ')}}`,
-    )
-    .join(' or ');
-}
-
 const restrictedSearchTokenExpression = `(${buildUserAgentExpression(RESTRICTED_SEARCH_CRAWLER_TOKENS)})`;
+const perplexitySearchTokenExpression = `(${buildUserAgentExpression([PERPLEXITY_SEARCH_CRAWLER_TOKEN])})`;
 export const CLAUDE_SEARCH_RESTRICTED_PATH_EXPRESSION =
   `((http.request.uri.path in {${CLAUDE_SEARCH_SETTER_PATHS.map((path) => `"${path}"`).join(' ')}})` +
   ` or (${buildExactPathPrefixesExpression(CLAUDE_SEARCH_SETTER_PATH_PREFIXES)})` +
@@ -825,6 +810,12 @@ export const CLAUDE_SEARCH_RESTRICTED_PATH_EXPRESSION =
 export const CLAUDE_SEARCH_RESTRICTED_EXPRESSION =
   `(http.host eq "${WWW_HOSTNAME}" and http.request.method eq "GET" and ${restrictedSearchTokenExpression}` +
   ` and ${CLAUDE_SEARCH_RESTRICTED_PATH_EXPRESSION})`;
+export const PERPLEXITY_SEARCH_RESTRICTED_PATH_EXPRESSION =
+  `((http.request.uri.path in {${PERPLEXITY_SEARCH_RESTRICTED_PATHS.map((path) => `"${path}"`).join(' ')}})` +
+  ` or (${buildExactPathPrefixesExpression(PERPLEXITY_SEARCH_RESTRICTED_PATH_PREFIXES)}))`;
+export const PERPLEXITY_SEARCH_RESTRICTED_EXPRESSION =
+  `(http.host eq "${WWW_HOSTNAME}" and http.request.method eq "GET" and ${perplexitySearchTokenExpression}` +
+  ` and ${PERPLEXITY_SEARCH_RESTRICTED_PATH_EXPRESSION})`;
 
 /**
  * Scoped to GET on purpose.
@@ -851,7 +842,9 @@ export const CLAUDE_SEARCH_RESTRICTED_EXPRESSION =
 export const CRAWLER_ALLOW_EXPRESSION = `(http.request.method eq "GET" and (${buildUserAgentExpression(
   CRAWLER_ALLOW_TOKENS,
 )}) and not (${restrictedSearchTokenExpression}))`;
-export const CRAWLER_BLOCK_EXPRESSION = `(${buildUserAgentExpression(CRAWLER_BLOCK_TOKENS)}) or ${CLAUDE_SEARCH_RESTRICTED_EXPRESSION}`;
+export const CRAWLER_BLOCK_EXPRESSION =
+  `(${buildUserAgentExpression(CRAWLER_BLOCK_TOKENS)}) or ${CLAUDE_SEARCH_RESTRICTED_EXPRESSION}` +
+  ` or ${PERPLEXITY_SEARCH_RESTRICTED_EXPRESSION}`;
 
 /**
  * Bot Preference Sync's training rule catches PerplexityBot even while Search

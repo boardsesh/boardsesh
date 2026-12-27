@@ -79,9 +79,14 @@ describe('robots', () => {
     const rules = baseline.rules;
     const allRules = Array.isArray(rules) ? rules : [rules];
     const claudeRules = allRules.find((rule) => toList(rule.userAgent).includes('claude-searchbot'));
+    const perplexityRules = allRules.find((rule) => toList(rule.userAgent).includes('perplexitybot'));
     expect(claudeRules).toBeDefined();
+    expect(perplexityRules).toBeDefined();
     if (!claudeRules) {
       throw new Error('Missing Claude search robots group');
+    }
+    if (!perplexityRules) {
+      throw new Error('Missing Perplexity search robots group');
     }
 
     for (const path of [
@@ -96,6 +101,7 @@ describe('robots', () => {
       '/settings',
     ]) {
       expect(isPathCrawlable(claudeRules, path), path).toBe(false);
+      expect(isPathCrawlable(perplexityRules, path), path).toBe(false);
     }
     for (const path of [
       '/',
@@ -115,8 +121,17 @@ describe('robots', () => {
       '/gyms/list',
     ]) {
       expect(isPathCrawlable(claudeRules, path), path).toBe(true);
+      expect(isPathCrawlable(perplexityRules, path), path).toBe(true);
     }
-    expect(toList(claudeRules.userAgent)).toContain('perplexitybot');
+    for (const prefix of ['', '/es', '/fr', '/de', '/it', '/zh-CN']) {
+      for (const path of ['/gyms', '/b/a-board', '/b/a-board/40/play/a-climb']) {
+        expect(isPathCrawlable(perplexityRules, prefix + path), prefix + path).toBe(false);
+        expect(isPathCrawlable(claudeRules, prefix + path), prefix + path).toBe(true);
+      }
+      expect(isPathCrawlable(perplexityRules, prefix + '/gyms/tension')).toBe(true);
+    }
+    expect(toList(claudeRules.userAgent)).not.toContain('perplexitybot');
+    expect(toList(perplexityRules.userAgent)).not.toContain('claude-searchbot');
     expect(toList(claudeRules.userAgent)).not.toContain('claude-user');
     expect(toList(claudeRules.userAgent)).not.toContain('oai-searchbot');
   });
