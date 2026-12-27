@@ -103,14 +103,35 @@ describe('a link to one video', () => {
     expect(app.linkedAsked).toEqual([ID]);
   });
 
-  it('drops an answer that comes after the account changed', async () => {
-    let answer: (video: unknown) => void = () => {};
-    app.linked = () => new Promise((resolve) => (answer = resolve));
-    await open(ID);
+  it('asks again for the next account, and never shows the answer for the one before', async () => {
+    const answers: ((video: unknown) => void)[] = [];
+    app.linked = () => new Promise((resolve) => void answers.push(resolve));
+    const { rerender } = await open(ID);
+    // Another account signs in while the first answer is on its way.
     app.account = 2;
-    answer(row({ id: ID }));
+    rerender(<VideoScreen id={ID} onClose={closed} />);
+    await settled();
+    expect(app.linkedAsked).toEqual([ID, ID]);
+    answers[0]?.(row({ id: ID }));
     await settled();
     expect([players.length, unavailable()]).toEqual([0, null]);
+    // The new account's answer plays, and is not closed as somebody else's.
+    answers[1]?.(row({ id: ID }));
+    await settled();
+    expect(players.length).toBeGreaterThan(0);
+    expect(closed).not.toHaveBeenCalled();
+  });
+
+  it('takes a video already on screen away when another account signs in, and asks for that one', async () => {
+    app.linked = async (id) => row({ id });
+    const { rerender } = await open(ID);
+    expect(screen.getByLabelText('Video by Kim')).toBeTruthy();
+    app.linked = () => new Promise(() => {});
+    app.account = 2;
+    rerender(<VideoScreen id={ID} onClose={closed} />);
+    await settled();
+    expect(app.linkedAsked).toEqual([ID, ID]);
+    expect(screen.queryByLabelText('Video by Kim')).toBeNull();
   });
 
   it('closes, as it always did, in a build without the video player', async () => {

@@ -31,6 +31,7 @@ vi.mock('expo-router', () => ({
 }));
 vi.mock('../../../lib/climb-videos/can-watch-in-browser.web', () => ({ canWatchInBrowser: () => web.canWatch }));
 vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => web.auth }));
+vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 1 }));
 vi.mock('../../../lib/auth-store', () => ({
   captureAuthCredentialGeneration: () => 1,
   isAuthCredentialGenerationCurrent: () => true,

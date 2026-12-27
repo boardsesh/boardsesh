@@ -58,7 +58,7 @@ export function VideoScreen({ id, onClose: close }: VideoScreenProps) {
   if (toWatch) {
     return <Opened toWatch={toWatch} generation={generation} onClose={onClose} />;
   }
-  return coldId === undefined ? null : <ColdOpenedVideo id={coldId} generation={generation} onClose={onClose} />;
+  return coldId === undefined ? null : <ColdOpenedVideo id={coldId} onClose={onClose} />;
 }
 
 type OpenedProps = { toWatch: VideoToWatch | OwnToWatch; generation: number; onClose: () => void };
@@ -78,9 +78,9 @@ function Opened({ toWatch, generation, onClose }: OpenedProps) {
 
 /**
  * One video from a link, on its own: no list around it, the way a profile opens one. Nothing shows while the server
- * is asked. Whatever keeps it from this climber says the same thing.
+ * is asked, also again after another account signed in. Whatever keeps it from this climber says the same thing.
  */
-function ColdOpenedVideo({ id, generation, onClose }: { id: string; generation: number; onClose: () => void }) {
+function ColdOpenedVideo({ id, onClose }: { id: string; onClose: () => void }) {
   const { isAuthenticated, isLoading } = useAuth();
   const cold = useColdVideo(id, isAuthenticated && !isLoading);
   const row = cold.kind === 'found' ? cold.row : null;
@@ -88,7 +88,10 @@ function ColdOpenedVideo({ id, generation, onClose }: { id: string; generation: 
   if (cold.kind === 'unavailable') {
     return <VideoUnavailable />;
   }
-  return toWatch ? <Opened toWatch={toWatch} generation={generation} onClose={onClose} /> : null;
+  // Nobody opened it, so it is for the account the server answered: the player closes when that one signs out.
+  return toWatch && cold.kind === 'found' ? (
+    <Opened key={cold.generation} toWatch={toWatch} generation={cold.generation} onClose={onClose} />
+  ) : null;
 }
 
 /**

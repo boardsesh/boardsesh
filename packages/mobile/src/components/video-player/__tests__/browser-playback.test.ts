@@ -6,7 +6,9 @@ import type { ClimbVideoPlayback } from '../../../lib/video-post/climb-video-req
 const server = vi.hoisted(() => ({
   answers: [] as (() => Promise<unknown>)[],
   asked: 0,
+  account: 1,
 }));
+vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => server.account }));
 vi.mock('../../../lib/video-post/climb-video-requests', () => ({
   climbVideoPlayback: () => {
     server.asked += 1;
@@ -14,7 +16,7 @@ vi.mock('../../../lib/video-post/climb-video-requests', () => ({
   },
 }));
 
-import { refreshDelay, useBrowserPlayback } from '../use-browser-playback';
+import { nextRefresh, refreshDelay, useBrowserPlayback } from '../use-browser-playback';
 
 const MINUTE = 60_000;
 const NOW = Date.parse('2026-12-27T18:00:00.000Z');
@@ -35,6 +37,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: NOW });
   server.answers = [];
   server.asked = 0;
+  server.account = 1;
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -58,7 +61,60 @@ describe('refreshDelay', () => {
   });
 });
 
+describe('nextRefresh', () => {
+  const ended = new Date(NOW - 2 * 60 * MINUTE).toISOString();
+
+  it('doubles the wait for each link in a row that looks ended on arrival, up to five minutes', () => {
+    let floorsInARow = 0;
+    const waits: number[] = [];
+    for (let link = 0; link < 9; link += 1) {
+      const next = nextRefresh(ended, NOW, floorsInARow);
+      waits.push(next.delay / 1000);
+      floorsInARow = next.floorsInARow;
+    }
+    expect(waits).toEqual([5, 10, 20, 40, 80, 160, 300, 300, 300]);
+  });
+
+  it('starts over with the first link that has time left on it', () => {
+    expect(nextRefresh(new Date(NOW + 90 * MINUTE).toISOString(), NOW, 6)).toEqual({
+      delay: 89 * MINUTE,
+      floorsInARow: 0,
+    });
+    expect(nextRefresh(ended, NOW, 0)).toEqual({ delay: 5_000, floorsInARow: 1 });
+  });
+});
+
 describe('useBrowserPlayback', () => {
+  it('backs off instead of asking every five seconds on a clock that runs ahead of the server', async () => {
+    const endedLinks = async () => ({ ...links('x.mp4', 0), expiresAt: new Date(NOW - 3 * 60 * MINUTE).toISOString() });
+    server.answers = Array.from({ length: 20 }, () => endedLinks);
+    renderHook(() => useBrowserPlayback('video-1'));
+    await settled();
+    // React runs the next request once each act is over, so time goes by in steps of a second.
+    const wait = async (seconds: number) => {
+      for (let second = 0; second < seconds; second += 1) {
+        await pass(1_000);
+      }
+    };
+    // 5 + 10 + 20 + 40 + 80 + 160 seconds, then every five minutes.
+    await wait(315);
+    expect(server.asked).toBe(7);
+    await wait(10 * 60);
+    expect(server.asked).toBe(9);
+  });
+
+  it('drops the links of one account when another signs in, and asks for that one', async () => {
+    server.answers = [async () => links('first.mp4', 60)];
+    const { result, rerender } = renderHook(() => useBrowserPlayback('video-1'));
+    await settled();
+    server.answers = [() => new Promise(() => {})];
+    server.account = 2;
+    rerender();
+    expect(result.current.playback).toEqual({ kind: 'asking' });
+    await settled();
+    expect(server.asked).toBe(2);
+  });
+
   it('asks again for a fresh link before the one it has ends', async () => {
     server.answers = [async () => links('first.mp4', 60), async () => links('second.mp4', 60)];
     const { result } = renderHook(() => useBrowserPlayback('video-1'));

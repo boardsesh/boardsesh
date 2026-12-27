@@ -1,4 +1,5 @@
-// WEB FORK — can this browser play one climb video?
+// WEB ONLY — can this browser play one climb video? There is no native fork:
+// only `VideoScreen.web.tsx` asks, and it imports this file by its `.web` path.
 //
 // The browser app plays the video's fast-start MP4 in a plain `<video>`
 // (`BrowserVideoPlayer.web.tsx`). Every browser we support can, but a page

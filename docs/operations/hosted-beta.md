@@ -1071,7 +1071,13 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
   signed-out visitor goes to sign in first and comes back to the video
   ([expo-web-deployment.md](./expo-web-deployment.md#signed-out-read-only-routes-the-next-return)); the
   browser plays the MP4 in a plain `<video>`, asks for a new link a minute before the old one ends and once more
-  when the one it has fails.
+  when the one it has fails. When another account signs in, the video and its links go and the server is asked
+  again for that account.
+- **What a video link can't do yet.** Someone signed out who opens a video link in the phone app goes to sign-in
+  and does not come back to the video: the phone keeps only board and climb links through sign-in
+  (`board-deep-link.ts`). On Android the app doesn't claim `/video`, so the link opens in the browser and goes on to
+  the browser app, until a native release adds that app-link claim (`plugins/android-app-links.js`). On iOS the app
+  claims every www path and opens it itself.
 - **Delete** asks first, in the words for where the video is: on the climb, still on its way, or taken down. For one on
   a log it says that the log stays, with its likes and comments. Not on a Spraywall: on somebody else's a climber can
   go unnamed, and then those go with the video. The app can't tell, so it promises nothing there.
