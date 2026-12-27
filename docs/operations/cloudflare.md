@@ -31,6 +31,25 @@ the `boardsesh-docs` Pages project before applying that DNS entry.
 See `docs/operations/user-media-storage.md`, `docs/operations/static-assets.md`, `docs/data/board-snapshots.md`, and
 `docs/operations/mobile-ota-updates.md` for the storage-specific contracts and cutover runbooks.
 
+### Snapshot robots policy
+
+The public board snapshots are intended for bulk downloads so people can use
+climb data without crawling www. Cloudflare [prepends managed directives](https://developers.cloudflare.com/bots/additional-configurations/managed-robots-txt/)
+even to an existing robots file. Keep that zone setting for the other hosts.
+A Single Redirect sends GET and HEAD for just `snapshots.boardsesh.com/robots.txt`
+to `/snapshot-policy.txt` on the same bucket. The file leaves training unspecified.
+It does not change WAF rules.
+
+Production publishes the file before applying the redirect and checks the
+result afterward. The initial upload requires Account Workers R2 Storage Edit
+and the account ID. Run `bash infra/cloudflare/snapshot-robots.sh verify` to
+repeat the public check. If the edge still prepends managed content, inspect
+the redirect response before changing any zone settings. To roll back, disable
+the snapshot redirect in desired state and remove the workflow’s publish and
+verify commands in the same change. Leave the target in place
+for cached redirects. Use a new versioned object key for future edits to avoid
+serving cached copies of the previous policy.
+
 ### Next script and stylesheet compression
 
 `boardsesh:next-static-compression` prefers Brotli for GET/HEAD JavaScript and CSS

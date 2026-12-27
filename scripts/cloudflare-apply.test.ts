@@ -2113,7 +2113,7 @@ describe('apex → www redirect (#4655)', () => {
     const temporary = {
       ...asDeclared,
       action_parameters: {
-        from_value: { ...asDeclared.action_parameters.from_value, status_code: 302 as unknown as 301 },
+        from_value: { ...asDeclared.action_parameters.from_value, status_code: 302 as const },
       },
     };
     expect(cacheRuleMatches(live, temporary)).toBe(false);
@@ -2136,14 +2136,14 @@ describe('apex → www redirect (#4655)', () => {
 
     expect(rules[0]).toBe(foreignRedirect);
     expect(rules).toHaveLength(1 + desired.redirectRules.length);
-    expect(rules.at(-1)?.description).toBe(APEX_REDIRECT_RULE_DESCRIPTION);
+    expect(rules[1]?.description).toBe(APEX_REDIRECT_RULE_DESCRIPTION);
   });
 
   it('plans the redirect rule when the phase is empty', () => {
     const drifted: LiveState = { ...inSyncLiveState(), rules: { ...inSyncRules(), 'redirect-rule': [] } };
     const changes = buildPlan(desired, drifted, { allowZoneSsl: false });
 
-    expect(changes.map((change) => change.resource)).toEqual(['redirect-rule']);
+    expect(changes.map((change) => change.resource)).toEqual(['redirect-rule', 'redirect-rule']);
     expect(changes[0].summary).toContain('Redirect rule');
     expect(changes[0].summary).toContain('missing — will create');
   });

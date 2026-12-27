@@ -145,8 +145,8 @@ export interface RedirectRuleDesired {
   action_parameters: {
     from_value: {
       /** 301 = permanent. Search engines fold the apex into www rather than treating both as live. */
-      status_code: 301;
-      target_url: { expression: string };
+      status_code: 301 | 302;
+      target_url: { expression: string; value?: never } | { value: string; expression?: never };
       preserve_query_string: boolean;
     };
   };
