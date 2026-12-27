@@ -24,7 +24,9 @@ vi.mock('expo-video', async () => ({
     <i data-testid="frames" onScroll={onFirstFrameRender} />
   ),
 }));
-vi.mock('expo-image', () => ({ Image: () => <img alt="" data-testid="still" /> }));
+vi.mock('expo-image', () => ({
+  Image: ({ blurRadius }: { blurRadius?: number }) => <img alt="" data-testid={blurRadius ? 'behind' : 'still'} />,
+}));
 vi.mock('expo-linear-gradient', async () => {
   const { Box } = await import('../../video-post/__tests__/fake-native');
   return { LinearGradient: ({ style }: { style: Record<string, unknown>[] }) => <Box testID="fade" style={style} /> };

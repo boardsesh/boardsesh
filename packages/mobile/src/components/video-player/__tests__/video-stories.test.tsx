@@ -152,7 +152,14 @@ describe('the stories of the video cards', () => {
 
 describe('the stories of the player', () => {
   it.each([
-    ['playing', '0:07 / 0:24'],
+    ['playing', '7 of 24go to 91×'],
+    ['fast', '7 of 24go to 92×'],
+    ['first-pause', 'Drag sideways to move through the videoMorgan'],
+    ['dragging', '9 of 24'],
+    ['holding', '½× · hold'],
+    ['all-speeds', '7 of 24go to 92×1×¾½¼'],
+    ['playing-on-white', '7 of 24go to 91×'],
+    ['paused-on-white', '7 of 24go to 92×1×¾½¼'],
     ['slow', '7 of 24go to 92×1×'],
     ['long-names', 'Maximiliana Featherstonehaugh-Montgomery'],
     ['board-not-known', 'Kilter'],
@@ -186,7 +193,7 @@ describe('the stories of the player', () => {
     ['like-burst', 'Blochaus13CommentsCompare'],
     ['rail-reordered', 'BlochausComments13Compare'],
     ['rail-one-hidden', 'Blochaus13Comments'],
-    ['rail-all-hidden', 'CloseRemove like, 13 likesCommentsCompareSave to Climb laterMaximiliana'],
+    ['rail-all-hidden', 'CloseTurn sound onRemove like, 13 likesCommentsCompareSave to Climb laterMaximiliana'],
   ])('%s shows "%s"', (key, words) => expect(read(`video-screen--${key}`)).toContain(words));
 
   it('offer the one thing to do about their own, and Put on board only where it fits', () => {

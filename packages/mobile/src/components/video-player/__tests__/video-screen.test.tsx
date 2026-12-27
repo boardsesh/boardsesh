@@ -25,6 +25,8 @@ const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeA
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const buttons = () =>
   screen.getAllByRole('button').flatMap((each) => (each.getAttribute('aria-label') ?? each.textContent) || []);
+/** Says the time under the line, as it does while the video is paused. */
+const isStill = () => screen.getByTestId('scrubber').dataset.times === 'true';
 const text = () => document.body.textContent ?? '';
 
 async function watch(changes: Partial<ClimbVideo> = {}, from: Partial<VideoToWatch> = { climb, board }) {
@@ -80,7 +82,7 @@ describe("someone else's video", () => {
     expect(buttons()).toContain('Floats Your Boat, V3 · 25°');
     expect(text()).toContain('Kilter');
     expect(screen.getByLabelText('Video by Kim')).toBeTruthy();
-    expect(buttons().slice(0, 3)).toEqual(['Close', 'Kim’s profile', 'Share link']);
+    expect(buttons().slice(0, 4)).toEqual(['Close', 'Turn sound on', 'Kim’s profile', 'Share link']);
     press('Compare');
     expect(app.compare).toHaveBeenCalledTimes(1);
     for (const own of ['Share to Reels', 'Save video', 'Delete']) {
@@ -102,6 +104,8 @@ describe("someone else's video", () => {
     expect(screen.queryByTestId('still')).toBeNull();
     expect(screen.queryByLabelText('Getting the video ready')).toBeNull();
     expect(screen.getByTestId('masked').contains(screen.getByTestId('frames'))).toBe(true);
+    // Behind the video it stays, and that is the video's own picture too.
+    expect(screen.getByTestId('masked').contains(screen.getByTestId('behind'))).toBe(true);
   });
 
   it('goes on by itself after a wait for the network, however long it was', async () => {
@@ -116,14 +120,15 @@ describe("someone else's video", () => {
       });
     goes('loading', false);
     await pass(3_000);
-    expect(buttons()).not.toContain('Play');
+    expect(isStill()).toBe(false);
     goes('readyToPlay', true);
     await pass(3_000);
-    expect(buttons()).not.toContain('Play');
+    expect(isStill()).toBe(false);
     // One that stands still without loading was stopped, by a call or by headphones that came out.
     goes('readyToPlay', false);
     await pass(3_000);
-    expect(buttons()).toContain('Play');
+    await pass(400);
+    expect(isStill()).toBe(true);
   });
 
   it('only shows a spinner for a pause that lasts', async () => {
@@ -147,6 +152,7 @@ describe('links that run out', () => {
     await watch();
     await plays();
     press('Turn sound on');
+    press('Speed');
     press('Half speed');
     reports(STREAM, 3, 5);
     await pass(89 * MINUTE);
@@ -236,7 +242,7 @@ describe('leaving the player', () => {
     again();
     await plays();
     expect(newest(STREAM)).toMatchObject({ currentTime: 7, playing: false });
-    press('Play');
+    press('double tap: watch-stage');
     expect(newest(STREAM).playing).toBe(true);
   });
 

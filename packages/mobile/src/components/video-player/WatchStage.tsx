@@ -11,6 +11,7 @@ import { Button } from '../Button';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import type { Rect } from '../video-compare/stage-layout';
+import { useFade } from './use-fade';
 import type { usePageGestures } from './use-page-gestures';
 
 /** What there is to say in the middle of the stage, instead of or on top of the video. */
@@ -33,10 +34,29 @@ export type PageTurns = {
   onPrevious: (() => void) | null;
 };
 
+/** Behind the video, so blurred that nobody looks at it. */
+const BLUR = 40;
+
+/** The video's own still behind it, blurred and dark. It is drawn once, and nothing in it moves. */
+function Backdrop({ still, isAway }: { still: WatchStill; isAway: boolean }) {
+  const fadeStyle = useFade(isAway);
+  return (
+    <Animated.View
+      style={[styles.over, styles.untouchable, fadeStyle]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      testID="page-backdrop"
+    >
+      <Image {...still} style={styles.over} contentFit="cover" blurRadius={BLUR} />
+      <View style={[styles.over, styles.darker]} />
+    </Animated.View>
+  );
+}
+
 type WatchStageProps = {
   /** What it is, for a screen reader: whose video. */
   label: string;
-  /** Everything above the bar, and where in it the video is. */
+  /** What the video has of the page, and where in it the video is. */
   room: Rect;
   frame: Rect;
   /** Moves the video out of the way of the comments. */
@@ -45,6 +65,10 @@ type WatchStageProps = {
   children?: ReactNode;
   /** Shows until the video does. */
   still: WatchStill | null;
+  /** For what the video leaves free of the page. Null leaves that black. */
+  backdrop: WatchStill | null;
+  /** Black for now, and the still stays ready behind it. */
+  isBackdropAway: boolean;
   notice: StageNotice | null;
   gesture: ReturnType<typeof usePageGestures>;
   /** The one thing a screen reader can do with the video itself. Null while there is nothing to play. */
@@ -54,7 +78,7 @@ type WatchStageProps = {
   turns?: PageTurns;
 };
 
-/** The room for the video. Session replay never sees what is in here. */
+/** The video, and its still behind it. Session replay never sees what is in here. */
 export function WatchStage({
   label,
   room,
@@ -62,6 +86,8 @@ export function WatchStage({
   frameStyle,
   children,
   still,
+  backdrop,
+  isBackdropAway,
   notice,
   gesture,
   tap,
@@ -85,45 +111,50 @@ export function WatchStage({
   const act = ({ nativeEvent }: AccessibilityActionEvent) =>
     actions.find(({ name }) => name === nativeEvent.actionName)?.run?.();
   return (
-    <PostHogMaskView style={[styles.stage, room]}>
-      <GestureDetector gesture={gesture}>
-        <View
-          style={styles.fill}
-          accessible
-          accessibilityRole={tap ? 'button' : 'image'}
-          accessibilityLabel={label}
-          accessibilityHint={tap?.hint}
-          accessibilityActions={actions}
-          onAccessibilityAction={actions.length > 0 ? act : undefined}
-          testID="watch-stage"
-        >
-          <Animated.View style={[styles.frame, frame, frameStyle]}>
-            {children}
-            {still ? <Image {...still} style={styles.over} contentFit="contain" /> : null}
-          </Animated.View>
-        </View>
-      </GestureDetector>
-      {notice === 'loading' ? (
-        <View style={[styles.over, styles.notice, styles.untouchable]}>
-          <ActivityIndicator color={storyColors.label} accessibilityLabel={t('compare.loadingOne')} />
-        </View>
-      ) : null}
-      {says ? (
-        <View style={[styles.over, styles.notice, still ? styles.dim : null]}>
-          <Text variant="body" color={storyColors.label} style={styles.words} accessibilityRole="alert">
-            {says.words}
-          </Text>
-          {says.tryAgain ? (
-            <Button title={t('sent.tryAgain')} variant="tonal" over="content" onPress={says.tryAgain} />
-          ) : null}
-        </View>
-      ) : null}
+    <PostHogMaskView style={[styles.over, styles.betweenTouchable]}>
+      {backdrop ? <Backdrop still={backdrop} isAway={isBackdropAway} /> : null}
+      <View style={[styles.stage, room]}>
+        <GestureDetector gesture={gesture}>
+          <View
+            style={styles.fill}
+            accessible
+            accessibilityRole={tap ? 'button' : 'image'}
+            accessibilityLabel={label}
+            accessibilityHint={tap?.hint}
+            accessibilityActions={actions}
+            onAccessibilityAction={actions.length > 0 ? act : undefined}
+            testID="watch-stage"
+          >
+            <Animated.View style={[styles.frame, frame, frameStyle]}>
+              {children}
+              {still ? <Image {...still} style={styles.over} contentFit="contain" /> : null}
+            </Animated.View>
+          </View>
+        </GestureDetector>
+        {notice === 'loading' ? (
+          <View style={[styles.over, styles.notice, styles.untouchable]}>
+            <ActivityIndicator color={storyColors.label} accessibilityLabel={t('compare.loadingOne')} />
+          </View>
+        ) : null}
+        {says ? (
+          <View style={[styles.over, styles.notice, still ? styles.dim : null]}>
+            <Text variant="body" color={storyColors.label} style={styles.words} accessibilityRole="alert">
+              {says.words}
+            </Text>
+            {says.tryAgain ? (
+              <Button title={t('sent.tryAgain')} variant="tonal" over="content" onPress={says.tryAgain} />
+            ) : null}
+          </View>
+        ) : null}
+      </View>
     </PostHogMaskView>
   );
 }
 
 const styles = StyleSheet.create({
   stage: { position: 'absolute', overflow: 'hidden' },
+  betweenTouchable: { pointerEvents: 'box-none' },
+  darker: { backgroundColor: 'rgba(0, 0, 0, 0.55)' },
   fill: { flex: 1 },
   frame: { position: 'absolute' },
   over: { ...StyleSheet.absoluteFill },

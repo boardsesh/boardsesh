@@ -5,7 +5,7 @@ import type { Climb } from '@boardsesh/shared-schema';
 import { app } from './fake-app';
 import { finger } from './fake-gestures';
 import { list } from './fake-list';
-import { alive, mostWhile, press, settled, startOver } from './watching';
+import { alive, mostWhile, pickSpeed, settled, startOver } from './watching';
 
 import { post, row } from '../../../lib/climb-videos/__tests__/fixture';
 import { shownPost, shownRow, type ShownVideo } from '../../../lib/climb-videos/shown-video';
@@ -125,11 +125,15 @@ describe('a swipe', () => {
   it('starts every video at 1×, and going back finds the place and the speed', async () => {
     await open();
     await starts(0);
-    press('Half speed');
+    pickSpeed('Three-quarter speed');
     reports(stream(0), 7);
     await list.dragsTo(1);
     await starts(1);
     expect(player(1).playbackRate).toBe(1);
+    // But a hold plays at the slow speed they picked on the video before.
+    finger.holds();
+    expect(player(1).playbackRate).toBe(0.75);
+    finger.letsGo();
     // Two further, so the first one has no player any more.
     await list.dragsTo(2);
     await list.dragsTo(1);
@@ -137,7 +141,7 @@ describe('a swipe', () => {
     const before = players.length;
     await starts(0);
     expect(players.length).toBe(before);
-    expect([player(0).currentTime, player(0).playbackRate, player(0).playing]).toEqual([7, 0.5, true]);
+    expect([player(0).currentTime, player(0).playbackRate, player(0).playing]).toEqual([7, 0.75, true]);
   });
 
   it('leaves a video paused that was paused', async () => {
@@ -149,7 +153,8 @@ describe('a swipe', () => {
     await list.dragsTo(0);
     isThere(0);
     expect(running()).toEqual([]);
-    expect(on(0).queryByRole('button', { name: 'Play' })).not.toBeNull();
+    // With what a pause brings.
+    await on(0).findByRole('button', { name: 'Forward one frame' });
   });
 
   it('keeps the sound as they chose it, and only for the video in front', async () => {
