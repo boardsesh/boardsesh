@@ -122,7 +122,7 @@ vi.mock('../FollowOnVideo', () => ({ FollowOnVideo: () => <button>Follow</button
 vi.mock('../PageScrubber', async () => (await import('./fake-app')).modules.scrubber);
 vi.mock('../RailClimb', async () => (await import('./fake-app')).modules.climb.RailClimb);
 vi.mock('../use-video-climb', async () => (await import('./fake-app')).modules.climb.lookup);
-vi.mock('../use-climb-sheet', async () => (await import('./fake-app')).modules.climb.sheet);
+vi.mock('../use-open-climb', async () => (await import('./fake-app')).modules.climb.open);
 vi.mock('../use-open-climb-later-list', async () => (await import('./fake-climb-later')).list);
 vi.mock('../ShareReelStep', () => ({
   ShareReelStep: (source: Record<string, unknown> & { onBack: () => void; onOpened: () => void }) => {

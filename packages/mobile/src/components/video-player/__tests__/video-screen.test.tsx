@@ -318,11 +318,6 @@ describe('where it was filmed', () => {
     expect(app.pushed).toEqual([GYM]);
   });
 
-  it('is in the sheet of the climb as well', async () => {
-    await watch({ board: NAMED_BOARD });
-    expect(app.climbSheet?.place).toBe('Kilter Fullride · Blochaus');
-  });
-
   it.each([
     ['no board', null],
     ['a board without a gym', HOME_WALL],

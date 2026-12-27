@@ -156,9 +156,6 @@ describe('the stories of the player', () => {
     ['slow', '7 of 24go to 92×1×'],
     ['long-names', 'Maximiliana Featherstonehaugh-Montgomery'],
     ['board-not-known', 'Kilter'],
-    ['climb', 'Put on board'],
-    ['climb-other-board', 'Open climb'],
-    ['climb-added', 'In your queue'],
     ['paused', 'Report videoReport MorganBlock Morgan'],
     ['at-gym', '40°Kilter Fullride · BlochausLikeCommentsCompare'],
     ['at-long-gym', 'Kilter Fullride · Boulderhalle am alten Güterbahnhof Berlin-Friedrichshain'],
@@ -189,7 +186,7 @@ describe('the stories of the player', () => {
     ['rail-all-hidden', 'CloseRemove like, 13 likesCommentsCompareSave to Climb laterMaximiliana'],
   ])('%s shows "%s"', (key, words) => expect(read(`video-screen--${key}`)).toContain(words));
 
-  it('offer the one thing to do about their own, and Put on board only where it fits', () => {
+  it('offer the one thing to do about their own, and Compare only where it can be', () => {
     const has = (key: string, words: string) => {
       const isThere = read(`video-screen--${key}`).includes(words);
       cleanup();
@@ -200,7 +197,6 @@ describe('the stories of the player', () => {
       true,
       true,
     ]);
-    expect(has('climb-other-board', 'Put on board')).toBe(false);
     expect([has('playing', 'Compare'), has('posting', 'Compare'), has('gone', 'Compare')]).toEqual([
       true,
       false,
