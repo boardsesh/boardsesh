@@ -15,6 +15,16 @@ export const SEPARATOR_INSETS = {
 /** Where a virtualized row sits in its card: rounds the card's ends and drops the last hairline. */
 export type InsetGroupedCellPosition = 'first' | 'middle' | 'last' | 'only';
 
+export function insetGroupedPosition(index: number, count: number): InsetGroupedCellPosition {
+  if (count === 1) {
+    return 'only';
+  }
+  if (index === 0) {
+    return 'first';
+  }
+  return index === count - 1 ? 'last' : 'middle';
+}
+
 export type InsetGroupedCellProps = {
   position: InsetGroupedCellPosition;
   /** Where the hairline under the row starts, as on `InsetGroupedList`. */

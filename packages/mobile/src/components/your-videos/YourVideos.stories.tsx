@@ -7,6 +7,7 @@ import { useStoryArtReadiness } from '../../dev/stories/StoryPage';
 import type { ComponentStory, StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useStoryPhotos } from '../../dev/stories/use-story-photos';
 import type { Attempt } from '../../lib/attempts/types';
+import type { PostingNow } from '../../lib/video-post/posting-now';
 import type { CompareMenuAction } from '../video-compare/CompareTopBar';
 import { CloudLineView } from '../attempts/CloudLine';
 import type { CloudLineStage } from '../attempts/use-cloud-line';
@@ -15,6 +16,7 @@ import type { RowOfVideo } from './CloudVideoRow';
 import { EVERYTHING, fitsFilter, isFiltered, type LibraryFilter } from './library-filter';
 import { LibraryMessages } from './LibraryMessages';
 import type { PostedElsewhere } from './PostedElsewhereRow';
+import { PostingRowView } from './PostingRow';
 import { leftOut, selectionActions, selectionNote, sendsToPost, type SelectionFacts } from './selection-actions';
 import { selectionMenu } from './selection-menu';
 import type { SortedVideo } from './your-video';
@@ -29,6 +31,15 @@ const shotOf = (id: string) => Math.max(0, SHOTS.indexOf(id));
 const isPosted = ({ postId }: Attempt) => postId !== null;
 const FACTS: SelectionFacts = { canCompare: true, canWatch: true, canDraw: true, isSyncing: false, isPosted };
 const NO_EXTENT = { count: 0, angles: [] };
+const POSTING: PostingNow = {
+  line: 'posting',
+  number: 2,
+  total: 3,
+  onTheirWay: 2,
+  failed: 0,
+  preparing: 0,
+  percent: 51,
+};
 const NO_POSTS: readonly PostedElsewhere[] = [];
 
 type CloudWord = 'inCloud' | 'next' | 'paused' | 'notHere' | number;
@@ -69,6 +80,8 @@ type PageProps = StoryRenderControls & {
   /** What is selected, or null while nothing is being selected. */
   selecting?: readonly string[] | null;
   toSort?: number;
+  /** How their posts are doing, while there are any. */
+  posting?: PostingNow;
   /** A short list on one angle has no filter. */
   isShort?: boolean;
   filtered?: Partial<LibraryFilter>;
@@ -117,6 +130,7 @@ function Page({
   isOneClimb = false,
   selecting = null,
   toSort = 0,
+  posting,
   isShort = false,
   filtered,
   hasMessages = false,
@@ -214,6 +228,7 @@ function Page({
       }
       toSort={toSort}
       onSort={noop}
+      posting={posting && <PostingRowView posting={posting} onOpen={selected ? null : noop} />}
       cloudLine={cloud ? <CloudLineView stage={cloud.stage} onGet={noop} onCancel={noop} /> : null}
       days={days}
       rowOf={rowOf}
@@ -289,6 +304,8 @@ const stories: StoryModule = {
   stories: {
     all: page('All climbs'),
     toSort: page('All climbs, with videos to sort', { toSort: 5 }),
+    posting: page('All climbs, while three are posting', { toSort: 5, posting: POSTING }),
+    climbPosting: page('One climb, while three are posting', { isOneClimb: true, posting: POSTING }),
     short: page('All climbs, too few for a filter', { isShort: true }),
     filtered: page('All climbs, sends only', { filtered: { show: 'sends' } }),
     filteredEmpty: page('A filter that nothing passes', { filtered: { show: 'posted', angle: 45 } }),

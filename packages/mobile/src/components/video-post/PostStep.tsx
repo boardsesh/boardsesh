@@ -34,11 +34,7 @@ import { PostVideo, VideoNotice } from './PostVideo';
 import { SavedTrimNote } from './SavedTrimNote';
 import type { PlaceToPost } from './use-place-to-post';
 import { usePostPreview, type PostPreview } from './use-post-preview';
-import type { MakingCopy } from './use-smaller-copy';
 import { useVideoEdit } from './use-video-edit';
-
-/** A second tap on Cancel within this was still for the copy. */
-const STILL_FOR_THE_COPY_MS = 600;
 
 type PostStepProps = {
   video: PickedVideo;
@@ -56,10 +52,6 @@ type PostStepProps = {
   /** Why it needs a look before it goes up, for one of several. */
   look?: string | null;
   isPosting: boolean;
-  /** The copy that is cropped or made smaller. */
-  making: MakingCopy | null;
-  /** The bar's way out stops what goes on instead of leaving. */
-  canStop: boolean;
   problem: string | null;
   /** The part that they kept of a private video. */
   savedTrim?: VideoTrim;
@@ -72,33 +64,8 @@ type PostStepProps = {
   onOther?: () => void;
   /** A crop is worth keeping, also when this is not posted. Null for all of the video, as it was filmed. */
   onCropped?: (crop: ClipCrop | null) => void;
-  onStop: () => void;
   onClose: () => void;
 };
-
-/**
- * Cancel, and Android's Back: stops the copy while it is being made, and leaves the page otherwise. Not right
- * after the copy, whether that was stopped or failed by itself. Leaving gives up the video, and a large one
- * takes a minute to get out of Photos again.
- */
-function useWayOut(isMaking: boolean, canStop: boolean, onStop: () => void, onLeave: () => void) {
-  const copyEndedAt = useRef(-Infinity);
-  useEffect(() => {
-    if (!isMaking) {
-      return;
-    }
-    return () => {
-      copyEndedAt.current = Date.now();
-    };
-  }, [isMaking]);
-  return useCallback(() => {
-    if (canStop) {
-      onStop();
-    } else if (Date.now() - copyEndedAt.current > STILL_FOR_THE_COPY_MS) {
-      onLeave();
-    }
-  }, [canStop, onStop, onLeave]);
-}
 
 /** A video that is about to be posted, playing and being trimmed. Its player goes when this does. */
 export function PostStep({
@@ -111,8 +78,6 @@ export function PostStep({
   hasOtherChanges = false,
   look = null,
   isPosting,
-  making,
-  canStop,
   problem,
   savedTrim,
   isLinked = false,
@@ -120,7 +85,6 @@ export function PostStep({
   onPost,
   onOther,
   onCropped,
-  onStop,
   onClose,
 }: PostStepProps) {
   const { t } = useTranslation('video');
@@ -192,12 +156,12 @@ export function PostStep({
     busy: isPosting,
     onClose,
   });
-  const goBack = () => {
+  const goBack = useCallback(() => {
     if (!isPosting) {
       onBack?.(read(), isChanged);
     }
-  };
-  const leave = useWayOut(making !== null, canStop, onStop, onBack ? goBack : requestClose);
+  }, [isPosting, onBack, read, isChanged]);
+  const leave = onBack ? goBack : requestClose;
   const isFocused = useIsFocused();
   useEffect(() => {
     if (!isFocused) {
@@ -269,7 +233,6 @@ export function PostStep({
       place={place.row}
       newLog={place.newLog}
       isPosting={isPosting}
-      making={making}
       problem={place.problem ?? problem}
       look={look}
       notes={
@@ -283,7 +246,7 @@ export function PostStep({
         </>
       }
       onCrop={hasCrop ? openCrop : null}
-      leading={{ kind: onBack ? 'back' : 'cancel', onPress: leave, disabled: isPosting && !canStop }}
+      leading={{ kind: onBack ? 'back' : 'cancel', onPress: leave, disabled: isPosting }}
       onward={{ ...onward, disabled: !place.isReady, onPress: post }}
     />
   );

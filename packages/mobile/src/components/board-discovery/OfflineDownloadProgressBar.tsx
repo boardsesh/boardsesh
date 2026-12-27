@@ -24,17 +24,21 @@ type OfflineDownloadProgressBarProps = {
    * made-up width. `undefined` means no download at all: reserved space only.
    */
   fraction?: number | null;
+  /** For a card where the empty track has to be seen: 3:1 or more against it, with a gap after the filled part. */
+  isTrackClear?: boolean;
 };
 
-function OfflineDownloadProgressBarComponent({ fraction }: OfflineDownloadProgressBarProps) {
+function OfflineDownloadProgressBarComponent({ fraction, isTrackClear = false }: OfflineDownloadProgressBarProps) {
   const { systemColors, brandColors } = useTheme();
   const isIdle = fraction === undefined;
   const filledPercent =
     fraction === null || fraction === undefined ? 0 : Math.round(Math.min(Math.max(fraction, 0), 1) * 100);
 
+  const track = isTrackClear ? systemColors.secondaryLabel : systemColors.tertiaryBackground;
+
   return (
     <View
-      style={[styles.track, { backgroundColor: isIdle ? 'transparent' : systemColors.tertiaryBackground }]}
+      style={[styles.track, { backgroundColor: isIdle ? 'transparent' : track }]}
       // Purely decorative: the caption beside it already carries the megabytes
       // and the percentage for a screen reader.
       accessibilityElementsHidden
@@ -42,6 +46,9 @@ function OfflineDownloadProgressBarComponent({ fraction }: OfflineDownloadProgre
     >
       {filledPercent > 0 ? (
         <View style={[styles.fill, { backgroundColor: brandColors.primary, width: `${filledPercent}%` }]} />
+      ) : null}
+      {isTrackClear && filledPercent > 0 && filledPercent < 100 ? (
+        <View style={[styles.gap, { backgroundColor: systemColors.secondaryGroupedBackground }]} />
       ) : null}
     </View>
   );
@@ -53,7 +60,9 @@ const styles = StyleSheet.create({
     marginTop: spacing[1],
     borderRadius: borderRadius.sm,
     overflow: 'hidden',
+    flexDirection: 'row',
   },
+  gap: { width: 2 },
   fill: {
     height: '100%',
     borderRadius: borderRadius.sm,

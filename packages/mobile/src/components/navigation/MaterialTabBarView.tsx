@@ -9,7 +9,7 @@ import { material } from '../../theme/tokens';
 import { CHROME_LABEL_MAX_FONT_SCALE } from '../../theme/typography';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
-import { isLiveTabBadge } from './tab-badge';
+import { tabBadgeColor } from './tab-badge';
 
 /**
  * Material 3 Expressive short navigation bar — the JS tab bar for the Material UI
@@ -131,14 +131,11 @@ export function MaterialTabBarView({
                     styles.badge,
                     // Badge dot is a FILL (no text on it) → static light brand
                     // colors, not the scheme-lifted theme value. Record's screen
-                    // options carry a state marker (not display text) on
-                    // `tabBarBadge` to tell a live session from a merely-connected
-                    // board; the producer/consumer contract lives in ./tab-badge.
-                    // Any other badge value keeps the standard green.
+                    // and Profile's options carry a state marker (not display text)
+                    // on `tabBarBadge`; the producer/consumer contract lives in
+                    // ./tab-badge.
                     {
-                      backgroundColor: isLiveTabBadge(options.tabBarBadge)
-                        ? staticBrandColors.live
-                        : staticBrandColors.success,
+                      backgroundColor: staticBrandColors[tabBadgeColor(options.tabBarBadge)],
                       borderColor: systemColors.elevatedSurface,
                     },
                   ]}

@@ -3,20 +3,25 @@ import { editOfCut, trimLength } from '@boardsesh/video-edit';
 import type { Attempt } from '../../attempts/types';
 import type { Archive } from '../../attempts/use-archive';
 import type { PickedClip, ClipToSend } from '../smaller-copy';
-import type { ApprovedSend } from '../send-batch';
+import type { SendToPost } from '../send-batch';
 import { choice, video } from './approved-send';
 
 const phone = vi.hoisted(() => ({
   posts: vi.fn(),
   queue: vi.fn(),
   local: vi.fn(),
+  /** The queue and its jobs, for a test that has those. */
+  videoPosts: {},
   byId: vi.fn(),
   make: vi.fn<(clip: PickedClip) => Promise<ClipToSend | null>>(),
   release: vi.fn(),
 }));
 vi.mock('../phone-copy', () => ({ makeSmallerCopyHere: phone.make }));
 vi.mock('../climb-video-requests', () => ({ userVideos: phone.posts }));
-vi.mock('../video-posts', () => ({ postViews: { onClimb: phone.local, byId: phone.byId } }));
+vi.mock('../video-posts', () => ({
+  videoPosts: phone.videoPosts,
+  postViews: { onClimb: phone.local, byId: phone.byId },
+}));
 vi.mock('../kept-videos', () => ({ keptVideos: { sizeOf: () => 48_000_000 } }));
 vi.mock('../../video-edit/exporter', () => ({ cropTools: () => ({ canCrop: false, canZoom: false }) }));
 vi.mock('../use-video-posts', () => ({ videoPostActions: { post: phone.queue } }));
@@ -47,9 +52,8 @@ function setup() {
     generation: 1,
     signal: controller.signal,
     mayFetch: async () => true,
-    isMetered: () => true,
-    isLogGood: vi.fn((_item: ApprovedSend) => true),
-    isLogStillGood: vi.fn(async (_item: ApprovedSend) => true),
+    isMetered: async () => true,
+    isLogStillGood: vi.fn(async (_item: SendToPost) => true),
     onQueued: vi.fn(),
     onLogSaved: vi.fn(),
     onSkipped: vi.fn(),

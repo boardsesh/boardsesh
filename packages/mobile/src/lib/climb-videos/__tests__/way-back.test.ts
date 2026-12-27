@@ -56,7 +56,6 @@ describe('the way back to a video', () => {
   const video = { video: { id: 'video-1' } } as VideoToWatch;
   it.each([
     ['a video they tapped', () => openVideo(video)],
-    ['a video in place of Post', () => openVideo(video, { replaces: true })],
     ['their own videos', () => openOwnVideos({ own: {} } as OwnToWatch)],
   ])('ends with %s', (_what, openAnother) => {
     const token = keep();

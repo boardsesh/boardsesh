@@ -2,7 +2,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { VideoToWatch } from '../../video-player/open-video';
+import type { PostJob } from '../../../lib/video-post/post-jobs';
+import { addJobs, jobProblem, jobsLeft, resetJobs } from './fake-jobs';
 
 const { phone } = vi.hoisted(() => ({
   phone: {
@@ -10,11 +11,7 @@ const { phone } = vi.hoisted(() => ({
     posted: [] as unknown[],
     /** What the queue does with a new video, when it does not just take it. */
     copy: null as (() => Promise<string>) | null,
-    /** The post left the queue in the same moment. */
-    isGone: false,
     pushed: [] as { params: { id: string } }[],
-    /** The page of the video, which takes the place of Post. */
-    receipt: null as { toWatch: VideoToWatch; replaces?: boolean } | null,
     released: [] as unknown[],
     questions: [] as string[],
     discards: false,
@@ -59,14 +56,18 @@ vi.mock('../../../lib/auth-store', () => ({
   captureAuthCredentialGeneration: () => 1,
   isAuthCredentialGenerationCurrent: () => true,
 }));
+vi.mock('../../../lib/connectivity/metered', () => ({ isMeteredNow: async () => true }));
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => {} }));
-vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({ usePrivacySettings: () => ({ data: phone.account }) }));
+vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({
+  usePrivacySettings: () => ({ data: phone.account }),
+}));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {}, hapticSuccess: () => {} }));
 vi.mock('../../../lib/temporary-share-image', () => ({
   releaseClip: (...clip: unknown[]) => phone.released.push(clip),
 }));
 vi.mock('../../../lib/video-post/use-video-posts', () => ({
   videoPostActions: {
+    add: (jobs: PostJob[]) => addJobs(jobs),
     post: (input: unknown) => {
       phone.posted.push(input);
       return phone.copy ? phone.copy() : Promise.resolve('one');
@@ -82,15 +83,6 @@ vi.mock('../../../providers/dialog-provider', () => {
 });
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: { error: 'red' } }),
-}));
-vi.mock('../../../lib/video-post/video-posts', () => ({
-  postViews: { byId: (id: string) => (phone.isGone ? null : { id }) },
-}));
-vi.mock('../../../lib/climb-videos/shown-video', () => ({ shownPost: (post: object) => post }));
-vi.mock('../../video-player/open-video', () => ({
-  openVideo: (toWatch: VideoToWatch, { replaces }: { replaces?: boolean } = {}) => {
-    phone.receipt = { toWatch, replaces };
-  },
 }));
 vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateClimbPresentation: () => 'cover' }));
 vi.mock('../use-board-to-post', async () => (await import('./fake-native')).controls.NoBoard);
@@ -116,6 +108,7 @@ import { becomes, newest, players } from '../../video-compare/__tests__/fake-vid
 import { openPostVideo, type VideoDraft } from '../open-post-video';
 import { PostVideoScreen } from '../PostVideoScreen';
 import { native, pins, pressBack, resetNative } from './fake-native';
+import { video } from '../../../lib/video-post/__tests__/approved-send';
 
 const draft = (changes: Partial<VideoDraft['target']> = {}): VideoDraft => ({
   target: {
@@ -145,6 +138,7 @@ const bar = (part: 'leading' | 'trailing' | 'title') =>
   screen.queryByTestId(`sheet-top-bar-${part}`)?.textContent ?? null;
 beforeEach(() => {
   resetNative();
+  resetJobs();
   players.length = 0;
   onClose.mockClear();
   pins.count = 0;
@@ -152,9 +146,7 @@ beforeEach(() => {
     account: { enabled: true, isPrivate: false },
     posted: [],
     copy: null,
-    isGone: false,
     pushed: [],
-    receipt: null,
     released: [],
     questions: [],
     discards: false,
@@ -187,7 +179,7 @@ describe('Post', () => {
     expect(screen.getByTestId('post-place').textContent).toContain(line);
   });
 
-  it('posts what is on the screen, once, and stops the preview for it', async () => {
+  it('posts what is on the screen, once, and closes without waiting for the queue', async () => {
     open();
     becomes('try.mov', 'readyToPlay', 19);
     await tap('Play');
@@ -201,11 +193,7 @@ describe('Post', () => {
       expect.objectContaining({ uri: 'try.mov', clipMs: 19_000, edit: expect.objectContaining({ muted: false }) }),
     ]);
     expect(newest('try.mov').playing).toBe(false);
-    // Nothing on the page moves while the queue makes its copy, and nobody leaves half way.
-    expect(document.querySelector('[data-touch="none"]')).toBeTruthy();
-    await tap('cancel');
-    pressBack();
-    expect(onClose).not.toHaveBeenCalled();
+    expect([onClose.mock.calls.length, phone.questions]).toEqual([1, []]);
   });
 
   it('closes at once when there is nothing to lose, by Cancel or by Android’s Back', async () => {
@@ -232,26 +220,6 @@ describe('Post', () => {
     phone.focused = false;
     open();
     expect(native.back).toEqual([]);
-  });
-
-  it('keeps the video and the edit when it could not be posted', async () => {
-    phone.copy = () => Promise.reject(new PostNotQueued('phone-full'));
-    open();
-    await tap('double tap: post-end');
-    await tap('End, 0.1 seconds earlier');
-    await tap('Post');
-    expect(screen.getByRole('alert').textContent).toBe('This phone is full. Free up some space and try again.');
-    expect(screen.getByTestId('post-end').getAttribute('aria-label')).toBe('End, 18.9 seconds');
-    phone.copy = null;
-    await tap('Post');
-    expect(phone.receipt).toMatchObject({ toWatch: { video: { id: 'one' } } });
-  });
-
-  it('does not promise a signed-out climber that the video waits here, for signing in closes this', async () => {
-    phone.copy = () => Promise.reject(new PostNotQueued('signed-out'));
-    open();
-    await tap('Post');
-    expect(screen.getByRole('alert').textContent).toBe('Sign in, then pick your video again.');
   });
 
   it('shows frames only where session replay can not see them', async () => {
@@ -291,43 +259,39 @@ describe('Post', () => {
 });
 
 describe('after Post', () => {
-  it('opens the page of the video in place of this one, with the video as it was picked for Instagram', async () => {
+  it('goes on without the screen, and lets go of the picked file once the queue has its copy', async () => {
+    let isCopied = (_id: string) => {};
+    phone.copy = () => new Promise((resolve) => (isCopied = resolve));
     const { unmount } = open();
-    await tap('double tap: post-end');
-    await tap('End, 0.1 seconds earlier');
     await tap('Post');
-    expect(phone.receipt).toMatchObject({ replaces: true, toWatch: { video: { id: 'one' } } });
-    const original = phone.receipt?.toWatch.justPosted?.original;
-    expect(original).toMatchObject({
-      uri: 'try.mov',
-      width: 1080,
-      height: 1920,
-      clipMs: 19_000,
-      edit: { trim: { startMs: 0, endMs: 18_900 } },
-      isPosted: true,
-      isLent: false,
-      target: { climb: { name: 'Floats Your Boat' }, caption: 'Floats Your Boat V3 @ 40°' },
-    });
     unmount();
     await settled();
-    // Instagram can still ask for it, so it is that page that lets it go.
-    expect(phone.released).toEqual([]);
-    original?.onOpened?.();
-    original?.release?.();
-    expect(phone.released).toEqual([['try.mov', 1, true]]);
+    expect([phone.posted.length, jobsLeft().length, phone.released]).toEqual([1, 1, []]);
+    await act(async () => isCopied('one'));
+    expect([jobsLeft(), phone.released]).toEqual([[], [['try.mov', 1, false]]]);
   });
 
-  it('just closes when the post was gone in the same moment', async () => {
-    phone.isGone = true;
-    open();
+  it('keeps one that the queue could not take, with its file, and says why', async () => {
+    phone.copy = () => Promise.reject(new PostNotQueued('phone-full'));
+    const { unmount } = open();
     await tap('Post');
-    expect([onClose.mock.calls.length, phone.receipt]).toEqual([1, null]);
+    unmount();
+    await settled();
+    expect([jobProblem(), phone.released]).toEqual(['This phone is full. Free up some space and try again.', []]);
   });
 });
 
 describe('a saved send', () => {
   async function openSaved(edit: VideoEdit, savedTrim: VideoEdit['trim'], seconds = 120) {
-    const archive = { owner: 'alex', edit, savedTrim, current: () => true, saveCrop: () => {}, onQueued: () => {} };
+    const archive = {
+      owner: 'alex',
+      attempt: video('a'),
+      edit,
+      savedTrim,
+      current: () => true,
+      saveCrop: () => {},
+      onQueued: () => {},
+    };
     openPostVideo({ ...draft(), video: { ...draft().video, seconds }, archive });
     openScreen();
     await act(async () => vi.dynamicImportSettled());

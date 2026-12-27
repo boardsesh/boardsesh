@@ -10,7 +10,6 @@ import type { Archive } from '../../../lib/attempts/use-archive';
 import { myRow } from '../../../lib/climb-videos/__tests__/fixture';
 import { postFates } from '../../../lib/climb-videos/post-fates';
 import { keyOfOwn, type OwnVideoList } from '../../video-player/own-videos';
-import type { RowOfVideo } from '../CloudVideoRow';
 import { YourVideos } from '../YourVideos';
 import { film, other, project } from './clips';
 
@@ -31,6 +30,7 @@ const { phone, move, chooser, back } = vi.hoisted(() => ({
     player: vi.fn(),
     review: vi.fn(),
     post: vi.fn(),
+    postingSheet: vi.fn(),
     pick: vi.fn(),
     query: vi.fn(),
     /** Pages that are still to come, when the library has more than `clips`. */
@@ -84,9 +84,12 @@ vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ brandColors: {}, systemColors: {}, surfaces: { grouped: {} } }),
   AlwaysDark: ({ children }: Container) => <>{children}</>,
 }));
-vi.mock('../../ReadableColumn', () => ({ ReadableColumn: ({ children }: Container) => <div>{children}</div> }));
+vi.mock('../../ReadableColumn', () => import('./stand-ins'));
 vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => null }));
-vi.mock('../../InsetGroupedCell', () => ({ InsetGroupedCell: ({ children }: Container) => <>{children}</> }));
+vi.mock('../../InsetGroupedCell', () => import('./stand-ins'));
+// How it looks and what it says is in posting-row.test.tsx.
+vi.mock('../PostingRow', () => import('./stand-ins'));
+vi.mock('../../video-post/use-posting-sheet', () => ({ usePostingSheet: () => ({ open: phone.postingSheet }) }));
 vi.mock('../../SectionHeader', () => ({ SectionHeader: ({ title }: { title: string }) => <h2>{title}</h2> }));
 vi.mock('../../EmptyState', () => import('./stand-ins'));
 vi.mock('../../Text', () => ({ Text: ({ children }: Container) => <p>{children}</p> }));
@@ -139,21 +142,9 @@ vi.mock('../use-posted-elsewhere', () => {
 });
 vi.mock('../PostedElsewhereRow', () => ({ PostedElsewhereRow: () => null }));
 vi.mock('../AttemptGrade', () => ({ AttemptGrade: () => null }));
-vi.mock('../ToSortRow', () => ({
-  ToSortRow: ({ count, onOpen }: { count: number; onOpen: (() => void) | null }) => (
-    <button disabled={!onOpen} onClick={onOpen ?? undefined}>{`${count} to sort`}</button>
-  ),
-}));
+vi.mock('../ToSortRow', () => import('./stand-ins'));
 vi.mock('../../attempts/CloudLine', () => import('./stand-ins'));
-vi.mock('../CloudVideoRow', () => ({
-  CloudVideoRow: ({ video: { id }, isSelected, onOpen, onSelect }: RowOfVideo) => (
-    <>
-      <button onClick={() => onSelect(id)}>{id}</button>
-      <button onClick={() => onOpen(id)}>{`watch ${id}`}</button>
-      {isSelected ? <p>{`ticked ${id}`}</p> : null}
-    </>
-  ),
-}));
+vi.mock('../CloudVideoRow', () => import('./stand-ins'));
 vi.mock('../use-library', () => ({
   useLibrary: (_archive: unknown, project: unknown, filter: unknown) => {
     phone.query(project, filter);
@@ -213,6 +204,15 @@ it('moves nothing when they go back', () => {
   expect(move).not.toHaveBeenCalled();
   expect(screen.queryByText('chooser')).toBeNull();
   expect(screen.getByText('attempts.move')).toBeTruthy();
+});
+
+it('has how their posts are doing at the top, which opens unless they are selecting', () => {
+  render(<YourVideos archive={archive} project={project} onClose={vi.fn()} />);
+  press('posting');
+  expect(phone.postingSheet).toHaveBeenCalledTimes(1);
+  press('late');
+  press('posting');
+  expect(phone.postingSheet).toHaveBeenCalledTimes(1);
 });
 
 it('writes nothing for the climb it is under already, and keeps the selection', () => {

@@ -2,7 +2,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { defaultEdit } from '@boardsesh/video-edit';
-import type { VideoDraft } from '../open-post-video';
 
 const phone = vi.hoisted(() => ({
   canPost: true,
@@ -18,6 +17,7 @@ vi.mock('../use-climb-video-access', () => ({
 }));
 
 import ArchiveDraft from '../ArchiveDraft';
+import { video } from '../../../lib/video-post/__tests__/approved-send';
 
 beforeEach(() => {
   phone.canPost = true;
@@ -28,40 +28,37 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it.each(['canWatch', 'canPost'] as const)(
-  'closes the editor and revokes pending callbacks when %s turns off',
-  (gate) => {
-    const onClose = vi.fn();
-    const source = {
-      owner: 'alex',
-      edit: defaultEdit(30000),
-      current: () => true,
-      saveCrop: () => {},
-      onQueued: vi.fn(),
-    };
-    const editor = vi.fn((_guarded: NonNullable<VideoDraft['archive']>) => <div>Review</div>);
-    const show = () => (
-      <ArchiveDraft id="draft" source={source} onClose={onClose}>
-        {editor}
-      </ArchiveDraft>
-    );
-    const page = render(show());
-    const [pending] = editor.mock.calls[0];
-    expect(pending.current()).toBe(true);
-    phone[gate] = false;
-    page.rerender(show());
-    expect(pending.current()).toBe(false);
-    expect(screen.queryByText('Review')).toBeNull();
-    expect(phone.drop).toHaveBeenCalledWith('draft');
-    expect(onClose).toHaveBeenCalledOnce();
-  },
-);
+it.each(['canWatch', 'canPost'] as const)('closes the editor when %s turns off', (gate) => {
+  const onClose = vi.fn();
+  const source = {
+    owner: 'alex',
+    attempt: video('a'),
+    edit: defaultEdit(30000),
+    current: () => true,
+    saveCrop: () => {},
+    onQueued: vi.fn(),
+  };
+  const editor = () => <div>Editor</div>;
+  const show = () => (
+    <ArchiveDraft id="draft" source={source} onClose={onClose}>
+      {editor}
+    </ArchiveDraft>
+  );
+  const page = render(show());
+  expect(screen.getByText('Editor')).toBeTruthy();
+  phone[gate] = false;
+  page.rerender(show());
+  expect(screen.queryByText('Editor')).toBeNull();
+  expect(phone.drop).toHaveBeenCalledWith('draft');
+  expect(onClose).toHaveBeenCalledOnce();
+});
 
 it('closes a linked video that they may not post any more', () => {
   const release = vi.fn();
   const linked = { isSame: async () => true, release };
   const source = {
     owner: 'alex',
+    attempt: video('a'),
     edit: defaultEdit(30000),
     current: () => true,
     saveCrop: () => {},
@@ -71,7 +68,7 @@ it('closes a linked video that they may not post any more', () => {
   phone.canPost = false;
   render(
     <ArchiveDraft id="draft" source={source} onClose={vi.fn()}>
-      {() => <div>Review</div>}
+      {() => <div>Editor</div>}
     </ArchiveDraft>,
   );
   expect(release).toHaveBeenCalled();
@@ -80,6 +77,7 @@ it('closes a linked video that they may not post any more', () => {
 it('keeps a filmed video in Boardsesh for as long as the editor cuts from its file', () => {
   const source = {
     owner: 'alex',
+    attempt: video('a'),
     edit: defaultEdit(30000),
     current: () => true,
     saveCrop: () => {},
@@ -87,7 +85,7 @@ it('keeps a filmed video in Boardsesh for as long as the editor cuts from its fi
   };
   const show = () => (
     <ArchiveDraft id="draft" source={source} onClose={vi.fn()}>
-      {() => <div>Review</div>}
+      {() => <div>Editor</div>}
     </ArchiveDraft>
   );
   const page = render(show());

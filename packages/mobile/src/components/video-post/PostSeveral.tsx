@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { withCropFor } from '@boardsesh/video-edit';
 import type { Attempt } from '../../lib/attempts/types';
@@ -9,8 +9,8 @@ import { useSavedClips } from '../attempts/use-saved-clips';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
+import { ApprovedSends } from './ApprovedSends';
 import { dropVideoDraft, type SeveralDraft } from './open-post-video';
-import { PostedSends } from './PostedSends';
 import { PostPage } from './PostPage';
 import { PostSendPage, type UnfinishedSend } from './PostSendPage';
 import { SendCheck, type Checked } from './SendCheck';
@@ -74,12 +74,12 @@ type SendsProps = {
 
 function Sends({ archive, surface, clips, waiting: stillChecking, onClose }: SendsProps) {
   const { t } = useTranslation('video');
-  const sends = useSendsToPost(archive, clips, surface);
-  const { open, stage, rounds, approved, receipts, isReady, problemOf, takeBack, approve, post, failed } = sends;
+  const sends = useSendsToPost(archive, clips, surface, onClose);
+  const { open, isAsking, approved, isReady, problemOf, takeBack, approve, post } = sends;
   const [leftOut, setLeftOut] = useState<ReadonlySet<string>>(new Set());
   const [at, setAt] = useState<string | null>(null);
-  /** What came of it is up, instead of a page. */
-  const [isResult, setResult] = useState(false);
+  /** The list of all of them is up, instead of a page. */
+  const [isList, setList] = useState(false);
   const unfinished = useRef(new Map<string, UnfinishedSend>());
 
   /** The trim, the crop or the log is another one than it opened with, so leaving throws something away. */
@@ -108,20 +108,6 @@ function Sends({ archive, surface, clips, waiting: stillChecking, onClose }: Sen
   const waiting = others.find(({ id }) => !isReady(id));
   const goesOnTo = next ?? waiting;
   const number = others.length + 1;
-
-  const hasReceipts = receipts.length > 0;
-  const isPosting = stage === 'posting';
-  const seenRounds = useRef(rounds);
-  useLayoutEffect(() => {
-    if (seenRounds.current !== rounds) {
-      seenRounds.current = rounds;
-      // Nothing went up, so there is nothing to look back at. The first page says why.
-      setResult(hasReceipts);
-      if (!hasReceipts) {
-        setAt(null);
-      }
-    }
-  }, [rounds, hasReceipts]);
 
   const isChecking = checking.length > 0;
   const isAllFine = !isChecking && slots.length > 0 && steps.length === 0;
@@ -152,7 +138,7 @@ function Sends({ archive, surface, clips, waiting: stillChecking, onClose }: Sen
 
   const goTo = useCallback((id: string) => {
     setAt(id);
-    setResult(false);
+    setList(false);
   }, []);
   const openFromList = useCallback(
     (id: string) => {
@@ -188,8 +174,6 @@ function Sends({ archive, surface, clips, waiting: stillChecking, onClose }: Sen
       const after = rest.filter((other) => steps.includes(sendSlot(other)));
       const index = videos.filter((other) => steps.includes(sendSlot(other))).indexOf(clip);
       setAt((after[index] ?? after.at(-1))?.id ?? null);
-    } else if (hasReceipts) {
-      setResult(true);
     } else {
       onClose();
     }
@@ -207,9 +191,9 @@ function Sends({ archive, surface, clips, waiting: stillChecking, onClose }: Sen
       return stillChecking;
     }
     // Without a page to show it is the list under the question, and the way to change one of them after a no.
-    if (isPosting || isResult || (!page && (hasReceipts || slots.length > 0))) {
+    if (isList || (!page && slots.length > 0)) {
       return (
-        <PostedSends
+        <ApprovedSends
           archive={archive}
           sends={sends}
           clips={clips}
@@ -226,7 +210,7 @@ function Sends({ archive, surface, clips, waiting: stillChecking, onClose }: Sen
       return (
         <PostPage bar={{ title: t('post.post'), leading: { kind: 'close', onPress: onClose } }}>
           <Text color={storyColors.secondaryLabel}>
-            {rounds || approved.length ? t('sendBatch.skipped') : t('sendBatch.empty')}
+            {approved.length ? t('sendBatch.skipped') : t('sendBatch.empty')}
           </Text>
         </PostPage>
       );
@@ -239,7 +223,7 @@ function Sends({ archive, surface, clips, waiting: stillChecking, onClose }: Sen
       if (back) {
         goTo(back.id);
       } else {
-        setResult(true);
+        setList(true);
       }
     };
     const postLabel = number > 1 ? t('yours.post', { number }) : t('post.post');
@@ -252,14 +236,14 @@ function Sends({ archive, surface, clips, waiting: stillChecking, onClose }: Sen
         approved={sends.chosenFor(page.id)}
         isLogGone={sends.isLogGone(page.id)}
         unfinished={unfinished.current.get(page.id) ?? null}
-        isPosting={stage !== 'choosing'}
-        problem={problemOf(page.id) ?? failed}
+        isPosting={isAsking}
+        problem={problemOf(page.id)}
         onward={goesOnTo ? { kind: 'forward', label: t('yours.next') } : { kind: 'send', label: postLabel }}
         look={lookWords(reasonsOf(page.id))}
         hasChanges={hasChanges}
         onApprove={agree}
         onTakeBack={takeBack}
-        onBack={back || hasReceipts || isFromList ? goBack : null}
+        onBack={back || isFromList ? goBack : null}
         onClose={onClose}
       />
     );

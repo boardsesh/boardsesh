@@ -234,15 +234,10 @@
     "tooLargeBody": "Recórtalo antes en tus fotos o elige uno más corto.",
     "pickFailed": "Ese vídeo no se ha abierto",
     "signedOut": "Inicia sesión y vuelve a elegir tu vídeo.",
-    "making": "Creando una copia más pequeña para subirla, {{percent}} %. Deja Boardsesh abierto.",
-    "makingSpoken": "Creando una copia más pequeña para subirla. Deja Boardsesh abierto.",
-    "cropping": "Encuadrando tu vídeo, {{percent}} %. Deja Boardsesh abierto.",
-    "croppingSpoken": "Encuadrando tu vídeo. Deja Boardsesh abierto.",
     "notSmaller": "No hemos podido reducir este vídeo lo suficiente para subirlo. Elige un trozo más corto e inténtalo de nuevo.",
     "notCropped": "No hemos podido encuadrar este vídeo, así que no se ha publicado nada. Inténtalo de nuevo.",
     "failed": "No se ha publicado. Inténtalo de nuevo.",
     "copyNote": "Se publica una copia. Los cambios que hagas después en tus fotos no la afectan.",
-    "changed": "Este vídeo ha cambiado en tus fotos. Vuelve atrás, revísalo y publícalo de nuevo.",
     "onlyYou": "Solo lo ves tú"
   },
   "editor": {
@@ -288,12 +283,11 @@
     "seconds_other": "{{seconds}} segundos"
   },
   "sent": {
-    "title": "En camino",
-    "posted": "Publicado",
+    "title": "Publicando",
     "failed": "Sin publicar",
-    "queued": "Es el siguiente. Puedes cerrar esto.",
-    "uploading": "Subiendo, {{percent}} %. Puedes cerrar esto.",
-    "uploadingSpoken": "Subiendo. Puedes cerrar esto.",
+    "queued": "Es el siguiente.",
+    "uploading": "Subiendo, {{percent}} %.",
+    "uploadingSpoken": "Subiendo.",
     "noSignal": "Esperando cobertura. Abre Boardsesh cuando vuelvas a tener conexión.",
     "wifi": "Esperando al wifi. Abre Boardsesh cuando tengas wifi.",
     "askTitle": "¿Usar datos móviles?",
@@ -301,14 +295,9 @@
     "waitForWifi": "Esperar al wifi",
     "postNow": "Publicar ya",
     "paused": "En pausa. Seguirá solo.",
-    "pausedInInstagram": "Se paró mientras estabas en Instagram. Ya sigue.",
     "pausedAway": "Se paró mientras estabas fuera. Ya sigue.",
     "keepsOpen": "Se para mientras estás en otra app.",
     "almostLive": "Preparándolo.",
-    "liveEveryone": "Ya está en el bloque. Lo puede ver todo el mundo.",
-    "liveFollowers": "Ya está en el bloque. Solo lo pueden ver tus seguidores.",
-    "liveWall": "Ya está en el bloque. Lo ve quien pueda ver este Spraywall.",
-    "liveOwner": "Ya está en el bloque. Por ahora solo lo puedes ver tú.",
     "live": "Ya está en el bloque.",
     "reason": {
       "tooLong": "Dura más de 60 segundos. Vuelve a elegirlo y recórtalo.",
@@ -345,11 +334,7 @@
     "captionCopied": "Descripción copiada",
     "captionNote": "Instagram empieza con la descripción vacía. Cuando tu vídeo se haya abierto allí, vuelve, toca «Copiar descripción» y pégala en Instagram.",
     "captionNoteAndroid": "Instagram empieza con la descripción vacía. Copiamos esta al abrirlo para que la pegues allí.",
-    "addLink": "Añadir el enlace del reel",
-    "linkAdded": "Enlace añadido",
-    "liveOnlyYou": "Ya está en el bloque. Solo lo puedes ver tú.",
-    "liveUntilLog": "Ya está en el bloque, pero solo lo puedes ver tú hasta que esté en un registro.",
-    "liveLogRefused": "Ya está en el bloque, pero tu registro no se ha guardado, así que solo lo puedes ver tú. Para ponerlo en otro registro, abre el vídeo y elige {{change}} en ⋯."
+    "preparing": "Creando una copia para publicarla. Deja Boardsesh abierto."
   },
   "link": {
     "title": "Añadir el enlace de un reel",
@@ -363,7 +348,7 @@
     "posting": "Publicando el tuyo, {{percent}} %",
     "postingSpoken": "Publicando el tuyo.",
     "queued": "El tuyo es el siguiente.",
-    "elsewhere": "El tuyo está en camino.",
+    "elsewhere": "El tuyo se está publicando.",
     "noSignal": "Esperando cobertura.",
     "wifi": "Esperando al wifi.",
     "askMobileData": "¿Usar {{size}} de datos móviles?",
@@ -380,7 +365,7 @@
     "hint": "Reproduce el vídeo",
     "short": {
       "posting": "Publicando, {{percent}} %",
-      "onItsWay": "En camino",
+      "onItsWay": "Publicando",
       "paused": "En pausa",
       "waiting": "En espera",
       "almostLive": "Casi listo",
@@ -388,7 +373,8 @@
       "takenDown": "Retirado",
       "hidden": "Oculto"
     },
-    "hidden": "El tuyo está oculto mientras lo revisamos."
+    "hidden": "El tuyo está oculto mientras lo revisamos.",
+    "preparing": "Preparando el tuyo para publicarlo."
   },
   "player": {
     "soundOn": "Activar el sonido",
@@ -814,10 +800,8 @@
   "sendBatch": {
     "choose": "Elige los encadenes que vas a publicar",
     "empty": "Ahora mismo no hay encadenes para publicar desde este móvil.",
-    "noLongerQueued": "Este vídeo ya no está en la cola. Revisa tus vídeos antes de volver a publicarlo.",
     "confirm": "Asegúrate de que a quien se reconozca le parezca bien. Compartir en Instagram es un paso aparte.",
     "skipped": "Este no se ha publicado. Puede que ya esté en el bloque.",
-    "stop": "Parar",
     "whoWall": "Lo ve quien pueda ver este Spraywall",
     "whoLog": "Lo ve quien pueda ver tu registro",
     "whoClimbers": "Se podrá ver en el bloque",
@@ -827,7 +811,6 @@
     "left_one": "Queda {{count}} por publicar",
     "left_other": "Quedan {{count}} por publicar",
     "waiting": "Aún sin publicar",
-    "keepOpen": "Deja Boardsesh abierto hasta que todos estén en camino.",
     "changed": "Este vídeo ha cambiado en tus fotos. Míralo de nuevo.",
     "step": "{{index}} de {{total}} por mirar",
     "stepOne": "1 por mirar",
@@ -837,7 +820,8 @@
       "changed": "Ha cambiado en Fotos. Míralo.",
       "log": "No hay ningún registro que encaje. Mira dónde va.",
       "unsure": "No hemos podido comprobar su registro ni su plafón. Échale un ojo."
-    }
+    },
+    "offline": "No hemos podido comprobar este bloque. Revisa tu conexión e inténtalo de nuevo."
   },
   "archivePublish": {
     "existing": "Ya tienes un vídeo aquí",
@@ -1230,5 +1214,30 @@
     "down": "A un {{percent}} % de la parte de arriba",
     "closer": "Ampliar",
     "wider": "Reducir"
+  },
+  "postingNow": {
+    "one": "Publicando tu vídeo",
+    "position": "Publicando {{number}} de {{total}}",
+    "wifi": "Esperando al wifi",
+    "signal": "Esperando cobertura",
+    "waiting_one": "{{count}} vídeo",
+    "waiting_other": "{{count}} vídeos",
+    "failed_one": "{{count}} no se ha publicado",
+    "failed_other": "{{count}} no se han publicado",
+    "nothing": "Ahora no se está publicando nada.",
+    "hint": "Muestra lo que estás publicando",
+    "toast_one": "Tu vídeo ya está publicado",
+    "toast_other": "{{count}} vídeos ya están publicados",
+    "watch": "Ver",
+    "getting": "Preparando {{number}} de {{total}}",
+    "gettingOne": "Preparando tu vídeo",
+    "keepOpen_one": "Deja Boardsesh abierto hasta que se esté subiendo.",
+    "keepOpen_other": "Deja Boardsesh abierto hasta que se estén subiendo.",
+    "keepOpenShort": "Deja Boardsesh abierto.",
+    "percent": "{{percent}} %",
+    "seeWhy": "Toca para ver por qué.",
+    "again": "No se ha publicado. Publícalo de nuevo.",
+    "onlyYou_one": "Solo tú puedes ver tu vídeo. Su registro aún no se ha guardado.",
+    "onlyYou_other": "Solo tú puedes ver {{count}} vídeos. Sus registros aún no se han guardado."
   }
 }

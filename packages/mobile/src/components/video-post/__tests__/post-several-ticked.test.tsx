@@ -12,7 +12,6 @@ import {
   open,
   page,
   phone,
-  problem,
   question,
   result,
   step,
@@ -80,14 +79,14 @@ describe('ticked sends that need no look', () => {
     expect(onClose).toHaveBeenCalledOnce();
     cleanup();
     await act(async () => {});
-    expect([phone.confirm.mock.calls, phone.queue.mock.calls]).toEqual([[], []]);
+    expect([phone.confirm.mock.calls, phone.add.mock.calls]).toEqual([[], []]);
   });
 
   it('are a list after a no, which asks nothing by itself, names the board and opens their pages', async () => {
     phone.confirm.mockResolvedValue(false);
     phone.board = NAMED_BOARD;
     await open([send('a'), send('b')]);
-    expect([phone.confirm.mock.calls.length, phone.queue.mock.calls]).toEqual([1, []]);
+    expect([phone.confirm.mock.calls.length, phone.add.mock.calls]).toEqual([1, []]);
     expect([barTitle(), page()]).toEqual(['2 left to post', null]);
     expect(result()).toContain('Everyone can watch · Kilter Fullride · Blochaus');
     await tap(/^Mountain b,/);
@@ -114,12 +113,6 @@ describe('ticked sends that need no look', () => {
     await open([send('a'), send('b')]);
     await tap('close');
     expect([phone.confirm.mock.calls.length, onClose.mock.calls.length]).toEqual([1, 1]);
-  });
-
-  it('get a page with the reason when nothing went up', async () => {
-    phone.queue.mockImplementationOnce(async ({ onSkipped }) => onSkipped('a', 'not-cropped'));
-    await open([send('a')]);
-    expect([page(), problem()]).toEqual(['Mountain a', expect.stringContaining('couldn’t crop')]);
   });
 });
 
@@ -160,7 +153,7 @@ describe('ticked sends of which some need a look', () => {
     expect(look()).toBe('We couldn’t check its log and board. Take a look.');
     await tap('Next');
     expect([page(), look()]).toEqual(['Mountain f', 'No matching log. Check where it goes.']);
-    expect(phone.queue).not.toHaveBeenCalled();
+    expect(phone.add).not.toHaveBeenCalled();
   });
 
   it('has a page for one whose log has no name yet', async () => {
@@ -221,7 +214,7 @@ describe('leaving several sends', () => {
     await act(async () => pressBack());
     expect(onClose).not.toHaveBeenCalled();
     await tap('Post 2');
-    expect([page(), phone.queue.mock.calls]).toEqual(['Mountain a', []]);
+    expect([page(), phone.add.mock.calls]).toEqual(['Mountain a', []]);
     await tap('Post 2');
     expect(ids()).toEqual(['a', 'b']);
   });

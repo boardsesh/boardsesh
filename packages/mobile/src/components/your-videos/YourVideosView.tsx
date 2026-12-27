@@ -10,7 +10,7 @@ import { ActivityIndicator } from '../ActivityIndicator';
 import { AppMenu } from '../AppMenu';
 import { Button } from '../Button';
 import { EmptyState } from '../EmptyState';
-import { InsetGroupedCell, type InsetGroupedCellPosition } from '../InsetGroupedCell';
+import { insetGroupedPosition, InsetGroupedCell, type InsetGroupedCellPosition } from '../InsetGroupedCell';
 import { SectionHeader } from '../SectionHeader';
 import { Text } from '../Text';
 import { TextAction } from '../TextAction';
@@ -34,15 +34,6 @@ type Line =
   | { kind: 'video'; key: string; video: SortedVideo; position: InsetGroupedCellPosition }
   | { kind: 'posted'; key: string; posted: PostedElsewhere; position: InsetGroupedCellPosition };
 
-const positionOf = (index: number, count: number): InsetGroupedCellPosition => {
-  if (count === 1) {
-    return 'only';
-  }
-  if (index === 0) {
-    return 'first';
-  }
-  return index === count - 1 ? 'last' : 'middle';
-};
 const keyOf = ({ key }: Line) => key;
 const kindOf = ({ kind }: Line) => kind;
 
@@ -53,6 +44,8 @@ export type YourVideosViewProps = Pick<RowOfVideo, 'stillOf' | 'gradeOf' | 'onOp
     /** Videos without a climb or a result yet. */
     toSort: number;
     onSort: () => void;
+    /** How the ones they are posting are doing. It keeps itself up to date and draws nothing while there are none. */
+    posting?: ReactElement;
     /** What there is to say about all of these videos that are only in iCloud. */
     cloudLine: ReactNode;
     /** Draws the row of a video. It keeps its identity, or every row draws again. */
@@ -96,11 +89,11 @@ export function YourVideosView(props: YourVideosViewProps) {
     const ofDays = days.flatMap(({ key, title, videos }): Line[] => [
       { kind: 'title', key, title },
       ...videos.map((video, index): Line => {
-        return { kind: 'video', key: video.id, video, position: positionOf(index, videos.length) };
+        return { kind: 'video', key: video.id, video, position: insetGroupedPosition(index, videos.length) };
       }),
     ]);
     const elsewhere = postedElsewhere.map((posted, index): Line => {
-      const position = positionOf(index, postedElsewhere.length);
+      const position = insetGroupedPosition(index, postedElsewhere.length);
       return { kind: 'posted', key: `posted-${posted.video.id}`, posted, position };
     });
     const heading: Line[] =
@@ -158,6 +151,7 @@ export function YourVideosView(props: YourVideosViewProps) {
         </View>
       ) : null}
       {toSort > 0 ? <ToSortRow count={toSort} onOpen={selected || props.isBusy ? null : onSort} /> : null}
+      {props.posting}
       {cloudLine}
       {choices.length > 0 ? (
         <View style={styles.filter}>

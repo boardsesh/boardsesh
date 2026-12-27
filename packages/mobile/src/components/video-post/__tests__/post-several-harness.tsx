@@ -3,20 +3,25 @@ import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import type { Attempt } from '../../../lib/attempts/types';
-import type { queueSends } from '../../../lib/video-post/send-batch';
+import type { JobProblem } from '../../../lib/video-post/post-jobs';
+import type { ApprovedSend } from '../../../lib/video-post/send-batch';
 import type { PrivacyAudience, PrivacySettings } from '@boardsesh/graphql/operations/privacy';
 import type { VideoEdit } from '@boardsesh/video-edit';
 import type { ClimbVideoBoard } from '../../../lib/video-post/climb-video-requests';
 import type { ApprovedLog } from '../use-log-to-post';
+import type { sendJobs } from '../send-jobs';
 import type { ApprovedPlace } from '../use-place-to-post';
 import { resetNative } from './fake-native';
 
 // Several sends on their way to Boardsesh. The trim, the log and the board of a page have tests of their own, so a
-// page is a few buttons here, and the queue and what the server says about logs are fakes too. Import this before
+// page is a few buttons here, and what they hand over and what the server says about logs are fakes too. Import this before
 // anything of the app: it is what puts the stand-ins in place.
 
 type Answers = { audience?: PrivacyAudience; isGone: boolean }[];
-type QueuedPost = { id: string; uri: string; line?: string };
+type HandedOver = Pick<Parameters<typeof sendJobs>[0], 'generation' | 'askLogs'> & {
+  send: ApprovedSend;
+  problem?: JobProblem;
+};
 const { phone } = vi.hoisted(() => ({
   phone: {
     focused: true,
@@ -45,13 +50,11 @@ const { phone } = vi.hoisted(() => ({
     /** A log that is still being saved has no name yet. */
     nameless: [] as string[],
     saveCrop: vi.fn(),
-    queue: vi.fn<typeof queueSends>(),
+    /** Everything that a yes handed over, in one call. */
+    add: vi.fn<(jobs: HandedOver[]) => void>(),
     confirm: vi.fn<(question: { title: string; message?: string }) => Promise<boolean>>(),
     ask: vi.fn<(done: () => void) => void>(),
     mayFetch: vi.fn<() => Promise<boolean>>(),
-    posts: [] as QueuedPost[],
-    notify: new Set<() => void>(),
-    opened: [] as unknown[],
     account: undefined as Partial<PrivacySettings> | undefined,
     /** Who can see each log now. One that is not here has no answer yet. */
     audiences: {} as Record<string, PrivacyAudience>,
@@ -90,24 +93,7 @@ vi.mock('../../attempts/use-may-fetch', () => {
   return { useMayFetch: () => mayFetch };
 });
 vi.mock('../../attempts/use-saved-clips', () => ({ useSavedClips: vi.fn(() => phone.clips) }));
-vi.mock('../../climb-videos/use-video-words', () => ({
-  useVideoWords: () => (video: QueuedPost) => ({ line: video.line ?? 'On its way' }),
-}));
-vi.mock('../../../lib/climb-videos/shown-video', () => ({
-  shownPost: (post: QueuedPost) => ({ ...post, stage: { kind: 'queued' } }),
-}));
-vi.mock('../../video-player/open-video', () => ({ openVideo: (toWatch: unknown) => phone.opened.push(toWatch) }));
-vi.mock('../use-followed-post', async () => {
-  const { useSyncExternalStore } = await import('react');
-  const { videoPosts } = await import('../../../lib/video-post/video-posts');
-  return {
-    useFollowedPost: (id: string, _climb: object, uri?: string) => {
-      const posts = useSyncExternalStore(videoPosts.subscribe, () => phone.posts);
-      return { post: posts.find((post) => post.id === id || post.uri === uri) ?? null };
-    },
-  };
-});
-vi.mock('../../../lib/connectivity/metered', () => ({ useIsMetered: () => phone.isMetered }));
+vi.mock('../../../lib/connectivity/metered', () => ({ useIsMetered: () => phone.isMetered, isMeteredNow: vi.fn() }));
 vi.mock('../../../lib/video-post/kept-videos', () => ({ keptVideos: { sizeOf: () => 48_000_000 } }));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 42 }));
@@ -127,19 +113,14 @@ vi.mock('../use-video-rules', () => ({
   useVideoRules: () => ({ rulesAccepted: phone.accepted, ask: phone.ask, sheet: null }),
 }));
 vi.mock('../../../lib/video-post/phone-copy', () => ({}));
-vi.mock('../../../lib/video-post/video-posts', () => ({
-  videoPosts: {
-    subscribe: (callback: () => void) => {
-      phone.notify.add(callback);
-      return () => phone.notify.delete(callback);
-    },
-  },
-  postViews: { all: () => phone.posts },
-}));
+vi.mock('../../../lib/video-post/video-posts', () => ({ videoPosts: {}, postViews: { all: () => [] } }));
 vi.mock('../../../lib/video-post/climb-video-requests', () => ({}));
-vi.mock('../../../lib/video-post/use-video-posts', () => ({}));
+vi.mock('../../../lib/video-post/use-video-posts', () => ({ videoPostActions: { add: phone.add } }));
 vi.mock('../../../lib/attempts/published-attempt', () => ({}));
-vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({ usePrivacySettings: () => ({ data: phone.account }) }));
+vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({
+  usePrivacySettings: () => ({ data: phone.account }),
+  usePrivacySettingsNow: () => () => phone.account,
+}));
 vi.mock('../../../lib/graphql/hooks/use-resource-privacy', () => ({
   // The same answer is the same array, as from the real one.
   useContentAudiences: (_type: string, uuids: string[]) => {
@@ -153,9 +134,9 @@ vi.mock('../../../lib/graphql/hooks/use-resource-privacy', () => ({
     return said ?? uuids.map((uuid) => ({ audience: phone.audiences[uuid], isGone: phone.gone.includes(uuid) }));
   },
 }));
-vi.mock('../../../lib/video-post/send-batch', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../lib/video-post/send-batch')>()),
-  queueSends: phone.queue,
+vi.mock('../send-jobs', () => ({
+  sendJobs: ({ sends, generation, askLogs }: Parameters<typeof sendJobs>[0]): HandedOver[] =>
+    sends.map((send) => ({ send: send as ApprovedSend, generation, askLogs })),
 }));
 vi.mock('../use-place-to-post', () => ({
   usePlaceToPost: ({ target }: VideoDraft, { approved }: { approved: ApprovedPlace | null }) => {
@@ -301,7 +282,7 @@ export const savedTrim = () => screen.getByTestId('saved').textContent;
 /** Why a page is there. */
 export const look = () => screen.queryByTestId('look')?.textContent ?? null;
 export const problem = () => screen.queryByRole('alert')?.textContent ?? null;
-/** The rows after Post, as a screen reader says them. */
+/** The rows of the list, as a screen reader says them. */
 export const result = () => screen.queryByRole('list')?.textContent ?? null;
 export const barTitle = () => screen.queryByTestId('sheet-top-bar-title')?.textContent ?? null;
 /** The way forward of the page that shows. */
@@ -323,7 +304,6 @@ export async function open(clips: Attempt[] = list) {
   return {
     now: async (changed: Attempt[] = phone.clips) => {
       phone.clips = changed;
-      act(() => phone.notify.forEach((listener) => listener()));
       view.rerender(element());
       await settled();
     },
@@ -336,25 +316,26 @@ export const question = async (name: string, answer = false) => {
   await tap(name);
   return phone.confirm.mock.lastCall?.[0].message?.split('\n\n').slice(0, -1);
 };
+/** What a yes handed over. `left` are the ones that show as failed at once. */
 export const batch = (call = 0) => {
-  const started = phone.queue.mock.calls[call]?.[0];
-  if (!started) {
+  const jobs = phone.add.mock.calls[call]?.[0];
+  if (!jobs) {
     throw new Error('Nothing was posted');
   }
-  return started;
+  const [{ generation, askLogs }] = jobs;
+  return {
+    selected: jobs.filter(({ problem }) => !problem).map(({ send }) => send),
+    left: jobs.flatMap(({ send, problem }) => (problem ? { id: send.attempt.id, ...problem } : [])),
+    generation,
+    askLogs,
+  };
 };
-/** The queue doesn't get to the end until the test says so. */
-export function holdQueue() {
-  const adding = Promise.withResolvers<void>();
-  phone.queue.mockReturnValueOnce(adding.promise);
-  return () => act(async () => adding.resolve());
-}
 export const EDITED: VideoEdit['trim'] = { startMs: 2000, endMs: 10_000 };
 
 beforeEach(() => {
   resetNative();
   vi.resetAllMocks();
-  Object.assign(phone, { focused: true, current: true, canPost: true, accepted: true, posts: [], opened: [] });
+  Object.assign(phone, { focused: true, current: true, canPost: true, accepted: true });
   Object.assign(phone, { account: OPEN, audiences: { 'log-a': 'public', 'log-b': 'public' }, gone: [] });
   Object.assign(phone, { logs: {}, movedOn: [], nameless: [], isMetered: true });
   Object.assign(phone, { known: [], relogged: [], board: null });
@@ -363,7 +344,6 @@ beforeEach(() => {
   phone.asksAgain = async () => {};
   phone.confirm.mockResolvedValue(true);
   phone.mayFetch.mockResolvedValue(true);
-  phone.queue.mockResolvedValue(undefined);
 });
 afterEach(cleanup);
 

@@ -18,7 +18,10 @@ vi.mock('../../../connectivity/connectivity-store', () => ({
 vi.mock('../../../privacy/privacy-cache', () => ({ refreshAfterOwnPrivacyChange: () => {} }));
 vi.mock('../index', () => ({ useProfile: () => ({ data: { id: 'alex' } }) }));
 vi.mock('../use-friends-boards', () => ({}));
-vi.mock('../use-privacy', () => ({ usePrivacySettings: () => ({ data: phone.settings }) }));
+vi.mock('../use-privacy', () => ({
+  usePrivacySettings: () => ({ data: phone.settings }),
+  usePrivacySettingsNow: () => () => phone.settings,
+}));
 vi.mock('../../content-audience', () => ({
   contentAudience: async (_type: string, id: string) => {
     phone.asked.push(id);

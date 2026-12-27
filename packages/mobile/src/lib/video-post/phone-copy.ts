@@ -11,6 +11,7 @@ import { track } from '../analytics';
 import { isAuthCredentialGenerationCurrent, subscribeAuthCredentialGenerationChanges } from '../auth-store';
 import { reportHandledError } from '../error-reporting';
 import { releaseClip } from '../temporary-share-image';
+import { whileCutting } from './cutting';
 import { cutAgainWhenBack, type CutterIO } from './cut-again';
 import { keptVideos } from './kept-videos';
 import { PostNotQueued } from './post-engine-io';
@@ -24,8 +25,8 @@ import {
 
 export const isCopiedSmaller = (clip: PickedClip) => needsSmallerCopy(clip, isVideoCutAvailable());
 
-const cutter = (): CutterIO => ({
-  cut: cutVideo,
+const cutter = (cut: CutterIO['cut'] = cutVideo): CutterIO => ({
+  cut,
   app: {
     isActive: () => AppState.currentState === 'active',
     subscribe: (changed) => {
@@ -48,7 +49,7 @@ export async function cutVideoAgainWhenBack(
 }
 
 const onThisPhone = (generation: number): SmallerCopyIO => ({
-  ...cutter(),
+  ...cutter((request, options) => whileCutting(() => cutVideo(request, options))),
   sizeOf: keptVideos.sizeOf,
   discard: (uri) => releaseClip(uri, generation, false),
   now: Date.now,

@@ -4,16 +4,16 @@ import { POST_FAILURES, type PostedClimb, type PostStage, type VideoPost } from 
 
 type Fields = Record<string, unknown>;
 
-const fields = (stored: unknown): Fields | null =>
+export const fields = (stored: unknown): Fields | null =>
   typeof stored === 'object' && stored !== null && !Array.isArray(stored) ? (stored as Fields) : null;
-const finite = (stored: unknown): stored is number => typeof stored === 'number' && Number.isFinite(stored);
-const text = (stored: unknown): stored is string => typeof stored === 'string' && stored !== '';
+export const finite = (stored: unknown): stored is number => typeof stored === 'number' && Number.isFinite(stored);
+export const text = (stored: unknown): stored is string => typeof stored === 'string' && stored !== '';
 
 /** Both end up in a file path, so neither may leave its folder. */
-const isId = (stored: unknown): stored is string => text(stored) && /^[\da-f-]{36}$/.test(stored);
+export const isId = (stored: unknown): stored is string => text(stored) && /^[\da-f-]{36}$/.test(stored);
 const isFileName = (stored: unknown): stored is string => text(stored) && /^[\w-]+\.[a-z\d]+$/i.test(stored);
 
-function parseClimb(stored: unknown): PostedClimb | null {
+export function parseClimb(stored: unknown): PostedClimb | null {
   const { boardName, uuid, name, angle, isMirror } = fields(stored) ?? {};
   if (!text(boardName) || !text(uuid) || typeof name !== 'string' || !finite(angle) || typeof isMirror !== 'boolean') {
     return null;

@@ -1,10 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import type { PostStatus } from '../../lib/video-post/post-queue';
 import type { PostFailure } from '../../lib/video-post/video-post';
-import type { WhoWatches } from './use-who-watches';
 
 export type SentWords = {
-  title: string;
   /** How far it is. It counts up while it uploads. */
   line: string;
   /** What to know before leaving the app. */
@@ -13,16 +11,10 @@ export type SentWords = {
   spoken: string;
 };
 
-type Sent = {
-  status: PostStatus;
-  percent: number;
-  audience: WhoWatches;
-  /** They went to Instagram from here, so that is where they were while it stood still. */
-  wasInInstagram: boolean;
-};
+type Sent = { status: PostStatus; percent: number };
 
-/** Everything On its way says about a video, in one place, so nothing says it is live before it is. */
-export function useSentWords({ status, percent, audience, wasInInstagram }: Sent): SentWords {
+/** Where a video is between Post and the climb. Null once it is there. */
+export function useSentWords({ status, percent }: Sent): SentWords | null {
   const { t } = useTranslation('video');
   const reasons: Record<PostFailure, string> = {
     'too-long': t('sent.reason.tooLong'),
@@ -43,12 +35,13 @@ export function useSentWords({ status, percent, audience, wasInInstagram }: Sent
     'phone-full': t('sent.reason.phoneFull'),
   };
   const onItsWay = (line: string, note: string | null = null): SentWords => ({
-    title: t('sent.title'),
     line,
     note,
     spoken: note === null ? line : `${line} ${note}`,
   });
   switch (status.kind) {
+    case 'preparing':
+      return onItsWay(t('sent.preparing'));
     case 'queued':
       return onItsWay(t('sent.queued'));
     case 'waiting-for-signal':
@@ -58,9 +51,8 @@ export function useSentWords({ status, percent, audience, wasInInstagram }: Sent
     case 'waiting-for-wifi':
       return onItsWay(t('sent.wifi'));
     case 'uploading': {
-      const paused = () => (wasInInstagram ? t('sent.pausedInInstagram') : t('sent.pausedAway'));
       const leaving = () => (status.safeToLeave ? null : t('sent.keepsOpen'));
-      const note = status.pausedWhileAway ? paused() : leaving();
+      const note = status.pausedWhileAway ? t('sent.pausedAway') : leaving();
       return {
         ...onItsWay(t('sent.uploading', { percent }), note),
         spoken: [t('sent.uploadingSpoken'), note].filter(Boolean).join(' '),
@@ -70,26 +62,13 @@ export function useSentWords({ status, percent, audience, wasInInstagram }: Sent
       return onItsWay(t('sent.paused'));
     case 'almost-live':
       return onItsWay(t('sent.almostLive'));
-    case 'live': {
-      const line = {
-        everyone: t('sent.liveEveryone'),
-        followers: t('sent.liveFollowers'),
-        wall: t('sent.liveWall'),
-        owner: t('sent.liveOwner'),
-        'only-you': t('sent.liveOnlyYou'),
-        'no-log': t('sent.liveUntilLog'),
-        refused: t('sent.liveLogRefused', { change: t('log.change') }),
-        'like-log': t('sent.live'),
-        unknown: t('sent.live'),
-      }[audience];
-      return { title: t('sent.posted'), line, note: null, spoken: line };
-    }
+    case 'live':
+      return null;
     case 'failed': {
-      const line = reasons[status.reason];
-      if (status.reason === 'removed') {
-        return { title: t('card.short.deleted'), line, note: null, spoken: line };
-      }
-      return { title: t('sent.failed'), line, note: null, spoken: `${t('sent.failed')}. ${line}` };
+      // Closed before it was ready, the app has nothing left of a video from the picker.
+      const notQueued = status.canTryAgain ? t('post.failed') : t('postingNow.again');
+      const line = status.reason === 'not-queued' ? status.words || notQueued : reasons[status.reason];
+      return { line, note: null, spoken: status.reason === 'removed' ? line : `${t('sent.failed')}. ${line}` };
     }
   }
 }

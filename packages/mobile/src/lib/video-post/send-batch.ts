@@ -15,6 +15,7 @@ import { postedSends, sendSlot } from './posted-sends';
 import { NoSmallerCopy } from './smaller-copy';
 import { videoPostActions } from './use-video-posts';
 import { postViews } from './video-posts';
+import type { ClimbVideoBoard } from './climb-video-requests';
 import { eligibleSend } from './eligible-send';
 
 /**
@@ -22,7 +23,9 @@ import { eligibleSend } from './eligible-send';
  * with the edit.
  */
 export type ApprovedSend = ApprovedPlace & { attempt: Attempt; edit: VideoEdit };
-export type QueuedSend = ApprovedSend & { on: LogOfPost; postId: string; queueUri?: string };
+/** The same, for whoever only posts it: also one from before the app was closed. */
+export type SendToPost = Omit<ApprovedSend, 'board'> & { board: Pick<ClimbVideoBoard, 'uuid'> | null };
+export type QueuedSend = SendToPost & { on: LogOfPost; postId: string };
 
 export { eligibleSend };
 
@@ -50,10 +53,6 @@ export function sameVideo(before: Attempt, after: Attempt) {
   );
 }
 
-/** The post is a file of its own, so it stays theirs to open after they edit the video in their photos. */
-export const isPostOf = (posted: Attempt, clip: Attempt) =>
-  sameVideo(posted, clip) || (!!posted.link && !isSameFile(posted, clip) && sendSlot(posted) === sendSlot(clip));
-
 /** Filed under another log since than the one they approved, other people could watch. That needs fresh consent. */
 export function isStillApproved({ attempt, log }: Pick<ApprovedSend, 'attempt' | 'log'>, now: Attempt) {
   const isOnItsLog = attempt.tickUuid === now.tickUuid || (now.tickUuid !== null && now.tickUuid === log.uuid);
@@ -65,17 +64,21 @@ export type SkipReason = 'changed' | 'not-cropped' | 'phone-full' | 'other' | { 
 
 type Batch = {
   archive: Archive;
-  selected: readonly ApprovedSend[];
+  /** `postId`: what it goes by already, for one that is shown as on its way. */
+  selected: readonly (SendToPost & { postId?: string })[];
   generation: number;
   signal: AbortSignal;
   /** The phone can have moved a video to iCloud since they looked at it. */
   mayFetch: MayFetch;
+  /** Which climbs have a video of theirs already, for whoever asked the server for more than these. */
+  occupied?: () => ReturnType<typeof postedSends>;
   /** The connection now, asked before each cut: it decides how large that one may be. */
-  isMetered: () => boolean;
-  /** The log is still there, and still for the people it was approved for. */
-  isLogGood: (item: ApprovedSend) => boolean;
-  /** The same, asked of the server: getting and cutting a video can take minutes. */
-  isLogStillGood: (item: ApprovedSend) => Promise<boolean>;
+  isMetered: () => Promise<boolean>;
+  /**
+   * The log is still there, and still for the people it was approved for. Asked of the server once the video is cut,
+   * because that can take minutes.
+   */
+  isLogStillGood: (item: SendToPost) => Promise<boolean>;
   onQueued: (item: QueuedSend) => void;
   /** The log was new and is in the logbook now, whatever becomes of the video. */
   onLogSaved: (id: string, on: LogOfPost) => void;
@@ -110,7 +113,7 @@ function reasonOf(error: unknown): SkipReason {
   return 'other';
 }
 
-/** Run only after confirmation. Stop prevents new enqueues. Existing copies belong to the normal queue. */
+/** Run only after confirmation. The copies it makes belong to the normal queue. */
 export async function queueSends(batch: Batch) {
   // What was filmed here is cut from its file, and stays one for as long as that takes.
   const letGo = batch.archive.films.hold();
@@ -122,7 +125,7 @@ export async function queueSends(batch: Batch) {
 }
 
 async function queueEach({ archive, selected, generation, signal, mayFetch, isMetered, ...tell }: Batch) {
-  const { isLogGood, isLogStillGood, onQueued, onLogSaved, onSkipped } = tell;
+  const { isLogStillGood, onQueued, onLogSaved, onSkipped } = tell;
   let answer: Promise<boolean> | undefined;
   // One question about mobile data for all of them.
   const askOnce = () => (answer ??= mayFetch());
@@ -134,9 +137,9 @@ async function queueEach({ archive, selected, generation, signal, mayFetch, isMe
   ) {
     throw new Error('Duplicate selection');
   }
-  const occupied = await postedSends(archive.owner, projects, current);
+  const occupied = await (tell.occupied?.() ?? postedSends(archive.owner, projects, current));
   /** `false` when it needs another look, and `changed` when that is because of an edit in their photos. */
-  async function isApproved(item: ApprovedSend, isCut = false): Promise<boolean | 'changed'> {
+  async function isApproved(item: SendToPost, isCut = false): Promise<boolean | 'changed'> {
     const { attempt } = item;
     if (!current() || occupied.has(sendSlot(attempt)) || !eligibleSend(attempt)) {
       return false;
@@ -154,7 +157,10 @@ async function queueEach({ archive, selected, generation, signal, mayFetch, isMe
     if (!eligibleSend(isCut && row.link ? { ...row, local: true } : row) || !isStillApproved(item, row)) {
       return false;
     }
-    return !postViews.onClimb(row.boardName, row.climbUuid).some(({ status }) => status.kind !== 'failed');
+    return !postViews.onClimb(row.boardName, row.climbUuid).some(
+      // This is one of those that are made ready. They have their turn one after the other.
+      ({ status }) => status.kind !== 'failed' && status.kind !== 'preparing',
+    );
   }
   const skip = (id: string, why?: boolean | SkipReason) => {
     if (current()) {
@@ -171,7 +177,7 @@ async function queueEach({ archive, selected, generation, signal, mayFetch, isMe
     let source: Awaited<ReturnType<typeof openSource>> | null = null;
     try {
       const before = await isApproved(item);
-      if (before !== true || !parseVideoEdit(edit, durationMs) || !isLogGood(item)) {
+      if (before !== true || !parseVideoEdit(edit, durationMs)) {
         skip(id, before);
         continue;
       }
@@ -189,7 +195,7 @@ async function queueEach({ archive, selected, generation, signal, mayFetch, isMe
           clipMs: durationMs,
           requireCut: true,
           frame: postFrame(edit, attempt),
-          isMetered: isMetered(),
+          isMetered: await isMetered(),
         },
         generation,
         { signal, onProgress: () => {} },
@@ -205,7 +211,7 @@ async function queueEach({ archive, selected, generation, signal, mayFetch, isMe
         const isOurFile = !attempt.link || attempt.isKept;
         const sameSource = () => !isOurFile || archive.uri(id) === uri;
         const isCutWell = copy.isCut && copy.uri !== uri && sameSource();
-        if (after !== true || !isCutWell || !isStillGood || !isLogGood(item) || !current()) {
+        if (after !== true || !isCutWell || !isStillGood || !current()) {
           skip(id, after);
           continue;
         }
@@ -227,12 +233,14 @@ async function queueEach({ archive, selected, generation, signal, mayFetch, isMe
           // now belong to that log, but a different edit needs another look.
           const saved = { ...item, log: { ...log, uuid: on.uuid } };
           const approved = await isApproved(saved, true);
-          if (approved !== true || !current() || !sameSource() || !isLogGood(saved)) {
+          // For the settings that it was meant for. They can have changed while it was saved.
+          if (approved !== true || !(await isLogStillGood(item)) || !current() || !sameSource()) {
             skip(id, approved);
             continue;
           }
         }
         const postId = await videoPostActions.post({
+          ...(item.postId !== undefined && { id: item.postId }),
           uri: copy.uri,
           climb: on.target.climb,
           boardUuid,
@@ -243,9 +251,9 @@ async function queueEach({ archive, selected, generation, signal, mayFetch, isMe
           isCut: true,
           expectedOwner: archive.owner,
         });
-        // A confirmed post can finish copying as the review closes. Preserve the receipt.
-        if (archive.current()) {
-          onQueued({ ...item, on, postId, queueUri: postViews.byId(postId)?.uri });
+        // Taken back while the queue copied it, it is not posted.
+        if (current()) {
+          onQueued({ ...item, on, postId });
           const { angle, isMirror } = on.target.climb;
           await markPublished(archive, attempt, postId, { uuid: on.uuid, angle, isMirror }).catch(() => {});
         }

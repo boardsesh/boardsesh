@@ -113,7 +113,7 @@ describe('their own video, before it is live', () => {
 
   it('says how it is doing, and tells a screen reader only what changed', async () => {
     const { again } = await openPost(UPLOADING);
-    expect(text()).toContain('Uploading, 43%. You can close this.');
+    expect(text()).toContain('Uploading, 43%.');
     app.posts = [post({ percent: 60 })];
     again();
     expect(text()).toContain('Uploading, 60%');
@@ -160,6 +160,8 @@ describe('their own video, before it is live', () => {
 
   it('can go over mobile data from here', async () => {
     await openPost({ kind: 'mobile-data-question' }, { bytes: 184_000_000 });
+    // Both answers right under the question, in the order they have on the sheet.
+    expect(text()).toContain('mobile data?Wait for Wi‑FiPost now');
     expect(text()).toContain('Use 184 MB of mobile data?');
     await press('Post now');
     expect(app.done).toEqual(['mobile data for video-1']);
@@ -167,7 +169,7 @@ describe('their own video, before it is live', () => {
 
   it('is only words when another phone has the file, until the climb knows more', async () => {
     const { again } = await open(shownRow(myRow({ state: 'UPLOADING' })));
-    expect(text()).toContain('Yours is on its way.');
+    expect(text()).toContain('Yours is posting.');
     expect(screen.queryByTestId('scrubber')).toBeNull();
     expect(app.askedForRows.at(-1)).toBe(true);
     app.rows = [myRow()];

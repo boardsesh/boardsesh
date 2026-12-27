@@ -6,6 +6,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VideoCutOptions, VideoCutRequest } from '../../../../modules/video-cut/src';
+import type { PostJob } from '../../../lib/video-post/post-jobs';
+import { addJobs, jobProblem, resetJobs, tryJobAgain } from './fake-jobs';
 
 const { phone } = vi.hoisted(() => ({
   phone: {
@@ -59,6 +61,7 @@ vi.mock('../../../lib/auth-store', () => ({
   isAuthCredentialGenerationCurrent: () => true,
   subscribeAuthCredentialGenerationChanges: () => () => {},
 }));
+vi.mock('../../../lib/connectivity/metered', () => ({ isMeteredNow: async () => true }));
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => {} }));
 vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({
   usePrivacySettings: () => ({ data: { enabled: true, isPrivate: false } }),
@@ -68,6 +71,7 @@ vi.mock('../../../lib/temporary-share-image', () => ({ releaseClip: () => {} }))
 vi.mock('../../../lib/video-post/kept-videos', () => ({ keptVideos: { sizeOf: () => 1 } }));
 vi.mock('../../../lib/video-post/use-video-posts', () => ({
   videoPostActions: {
+    add: (jobs: PostJob[]) => addJobs(jobs),
     post: async (input: (typeof phone.posted)[number]) => {
       phone.posted.push(input);
       return 'one';
@@ -85,11 +89,7 @@ vi.mock('../ArchiveDraft', () => ({
   default: ({ source, children }: { source: unknown; children: (source: unknown) => ReactNode }) => children(source),
 }));
 vi.mock('../AudienceChoice', () => ({ AudienceChoice: () => null }));
-vi.mock('../use-who-watches', () => ({ useWhoWatches: () => 'everyone' }));
 vi.mock('../../Stepper', () => ({ Stepper: () => null }));
-vi.mock('../../../lib/video-post/video-posts', () => ({ postViews: { byId: (id: string) => ({ id }) } }));
-vi.mock('../../../lib/climb-videos/shown-video', () => ({ shownPost: (post: object) => post }));
-vi.mock('../../video-player/open-video', () => ({ openVideo: () => {} }));
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
 vi.mock('../../CardActionRow', async () => (await import('./fake-native')).controls.CardActionRow);
 vi.mock('../../Icon', async () => (await import('./fake-native')).controls.Icon);
@@ -109,6 +109,7 @@ import { PostVideoScreen } from '../PostVideoScreen';
 import type { LogToPost } from '../use-log-to-post';
 import { fingers } from './fake-gestures';
 import { pressBack, resetNative } from './fake-native';
+import { video } from '../../../lib/video-post/__tests__/approved-send';
 
 const SIDEWAYS = { width: 1920, height: 1080 };
 const UPRIGHT = { width: 1080, height: 1920 };
@@ -170,6 +171,7 @@ async function open(clip: Clip = SIDEWAYS, archive?: VideoDraft['archive'], byte
 
 beforeEach(() => {
   resetNative();
+  resetJobs();
   players.length = 0;
   Object.assign(phone, { canCrop: true, cuts: [], posted: [] });
 });
@@ -234,24 +236,15 @@ describe('a video that was filmed sideways', () => {
     expect(picture()).toEqual(before);
   });
 
-  it('says that it is being cropped, and how far that is', async () => {
-    await open();
-    await bar('trailing');
-    await bar('trailing');
-    act(() => phone.cuts[0].progress(0.43));
-    expect(screen.getByTestId('post-making').textContent).toBe('Cropping your video, 43%. Keep Boardsesh open.');
-  });
-
   it('never goes up uncropped: when the crop fails nothing is posted, and it says so', async () => {
     await open();
     await bar('trailing');
     await bar('trailing');
     await act(async () => phone.cuts[0].end(null));
     expect(phone.posted).toEqual([]);
-    expect(screen.getByRole('alert').textContent).toBe(
-      'We couldn’t crop this video, so nothing was posted. Try again.',
-    );
-    await bar('trailing');
+    expect(jobProblem()).toBe('We couldn’t crop this video, so nothing was posted. Try again.');
+    tryJobAgain();
+    await settled();
     await act(async () => phone.cuts[1].end(9_000_000));
     expect(phone.posted).toMatchObject([{ uri: 'crop.mp4' }]);
   });
@@ -307,6 +300,7 @@ describe('a private video', () => {
     const saveCrop = vi.fn();
     await open(SIDEWAYS, {
       owner: 'alex',
+      attempt: video('a'),
       edit: defaultEdit(19_000),
       current: () => true,
       saveCrop,
@@ -325,7 +319,14 @@ describe('a private video', () => {
     const saveCrop = vi.fn();
     const layout: VideoLayout = { ...MIDDLE, zoom: 1.02 };
     const edit = { ...defaultEdit(19_000), layout };
-    await open(UPRIGHT, { owner: 'alex', edit, current: () => true, saveCrop, onQueued: () => {} });
+    await open(UPRIGHT, {
+      owner: 'alex',
+      attempt: video('a'),
+      edit,
+      current: () => true,
+      saveCrop,
+      onQueued: () => {},
+    });
     await tap('Crop');
     await tap('Zoom out: crop-picture');
     await bar('trailing');
@@ -338,7 +339,14 @@ describe('a private video', () => {
   it('opens on Post with the crop it has, and that is what goes up', async () => {
     const layout: VideoLayout = { ...MIDDLE, focusX: 0.3 };
     const edit = { ...defaultEdit(19_000), layout };
-    await open(SIDEWAYS, { owner: 'alex', edit, current: () => true, saveCrop: () => {}, onQueued: () => {} });
+    await open(SIDEWAYS, {
+      owner: 'alex',
+      attempt: video('a'),
+      edit,
+      current: () => true,
+      saveCrop: () => {},
+      onQueued: () => {},
+    });
     expect(words()).not.toContain(HINT);
     await bar('trailing');
     expect(phone.cuts[0].request.frame).toMatchObject({ fit: 'fill', focusX: 0.3 });
@@ -376,13 +384,10 @@ describe('one of several sends that has a yes already', () => {
           log: { pin: nothing } as LogToPost,
         }}
         isPosting={false}
-        making={null}
-        canStop={false}
         problem={null}
         onward={{ kind: 'forward', label: 'Next' }}
         onPost={post}
         onOther={other}
-        onStop={nothing}
         onClose={nothing}
       />,
     );

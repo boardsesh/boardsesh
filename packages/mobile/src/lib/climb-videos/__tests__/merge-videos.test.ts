@@ -107,6 +107,19 @@ describe('the one the line is about', () => {
     expect(lineFor({ rows: [myRow({ state: 'REMOVED' })] })).toBe('video-1');
   });
 
+  it('has one that is made ready after a question and before all others, whichever is newer', () => {
+    const preparing = post({ id: 'preparing', status: { kind: 'preparing' } });
+    const question = post({ id: 'question', status: { kind: 'mobile-data-question' } });
+    const moving = post({ id: 'moving' });
+    for (const [first, second] of [
+      [question, preparing],
+      [preparing, moving],
+    ]) {
+      expect(lineFor({ posts: [first, second] })).toBe(first.id);
+      expect(lineFor({ posts: [second, first] })).toBe(first.id);
+    }
+  });
+
   it('is the first card when two are at the same point', () => {
     const waiting: PostStatus = { kind: 'queued' };
     expect(lineFor({ posts: [post({ id: 'one', status: waiting }), post({ id: 'two', status: waiting })] })).toBe(

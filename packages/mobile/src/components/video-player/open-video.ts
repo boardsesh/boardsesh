@@ -8,7 +8,6 @@ import { forgetWayBack, videoUnder } from '../../lib/climb-videos/way-back';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
 import type { OwnVideoList } from './own-videos';
 import type { PagerPlace } from './player-visit';
-import type { InstagramSource } from '../video-editor/instagram-source';
 import type { AskForLinks } from './use-video-links';
 
 /** The page the videos are from, which is also what the list goes on with and how it ends. */
@@ -50,11 +49,6 @@ export type VideoToWatch = {
   isForWork?: boolean;
   /** Back from the climb of a video: where they were. Left out for one they tapped. */
   startsAt?: PagerPlace;
-  /**
-   * Straight from Post, so its page also says when it is up and offers Instagram in so many words. `original` is
-   * the video before it was cut for Boardsesh. The screen gives it back when it goes.
-   */
-  justPosted?: { original: InstagramSource | null };
 };
 
 /** The climber's own videos, posted and private, from their own logs or from Your videos. */
@@ -136,24 +130,19 @@ function isOpenedPastDrawer<ToWatch extends VideoToWatch | OwnToWatch>(
 }
 
 /** Opens the player on one video posted here, with the rest of its list after it. */
-export function openVideo(toWatch: VideoToWatch, { replaces = false }: { replaces?: boolean } = {}): void {
-  if (!replaces && isOpenedPastDrawer(toWatch, pushVideo)) {
+export function openVideo(toWatch: VideoToWatch): void {
+  if (isOpenedPastDrawer(toWatch, pushVideo)) {
     return;
   }
-  pushVideo(toWatch, { replaces });
+  pushVideo(toWatch);
 }
 
 /** Once the drawer is out of the way, straight on: it is not asked again, so a drawer that stayed can't loop. */
-function pushVideo(toWatch: VideoToWatch, { replaces = false }: { replaces?: boolean } = {}): void {
+function pushVideo(toWatch: VideoToWatch): void {
   forgetWayBack();
   const { id } = toWatch.video;
   keep(id, toWatch);
-  const page = { pathname: '/video', params: { id } } as const;
-  if (replaces) {
-    router.replace(page);
-  } else {
-    router.push(page);
-  }
+  router.push({ pathname: '/video', params: { id } });
 }
 
 /** Opens the player on the one they tapped. The id of an attempt stays out of the address. */

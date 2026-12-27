@@ -54,15 +54,13 @@ export type PostEngineIO = {
   report: (error: unknown) => void;
 };
 
-export type NewPost = Pick<
-  VideoPost,
-  'climb' | 'boardUuid' | 'logUuid' | 'isBoundToLog' | 'edit' | 'clipMs' | 'isCut'
-> & {
-  /** Check before taking a copy. Never persisted or sent to the server. */
-  expectedOwner?: string;
-  /** The picked video, wherever the picker put it, or the copy that was made of it. */
-  uri: string;
-};
+export type NewPost = Partial<Pick<VideoPost, 'id'>> &
+  Pick<VideoPost, 'climb' | 'boardUuid' | 'logUuid' | 'isBoundToLog' | 'edit' | 'clipMs' | 'isCut'> & {
+    /** Check before taking a copy. Never persisted or sent to the server. */
+    expectedOwner?: string;
+    /** The picked video, wherever the picker put it, or the copy that was made of it. */
+    uri: string;
+  };
 
 /** Why a video could not even be queued. Nothing was kept, and the picked video is untouched. */
 export class PostNotQueued extends Error {

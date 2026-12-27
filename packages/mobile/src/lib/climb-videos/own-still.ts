@@ -24,6 +24,10 @@ const read = ({ uri, edit }: Pick<PostView, 'uri' | 'edit'>): Promise<VideoThumb
 
 /** The picture climbers will see, read from the file on this phone. Null when it can't be read. */
 export function readOwnStill(post: Pick<PostView, 'uri' | 'edit'>): Promise<VideoThumbnail | null> {
+  if (!post.uri) {
+    // One that can't be posted because its file is gone.
+    return Promise.resolve(null);
+  }
   const known = stills.get(post.uri);
   if (known) {
     return known;

@@ -15,6 +15,13 @@ type PostsAtWork = {
  */
 let atWork: PostsAtWork | null = null;
 
+/** The ones that are still made ready for the queue. */
+type Preparing = { stop: () => void; left: () => number };
+let preparing: Preparing | null = null;
+export function preparesWith(jobs: Preparing): void {
+  preparing = jobs;
+}
+
 export function startWork(posts: PostsAtWork): void {
   if (atWork?.setOwner !== posts.setOwner) {
     atWork?.setOwner(null);
@@ -37,7 +44,10 @@ export function whilePostsRest(change: () => void, keep: string | null = null): 
 }
 
 /** For a sign-out, while the account can still tell the server: after it, nobody can. */
-export const takeBackVideoPosts = (): Promise<void> => atWork?.takeBack() ?? Promise.resolve();
+export function takeBackVideoPosts(): Promise<void> {
+  preparing?.stop();
+  return atWork?.takeBack() ?? Promise.resolve();
+}
 
 /** How many videos a sign-out would stop. */
-export const videosLeftToSend = (): number => atWork?.leftToSend() ?? 0;
+export const videosLeftToSend = (): number => (atWork?.leftToSend() ?? 0) + (preparing?.left() ?? 0);

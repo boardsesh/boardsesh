@@ -1,11 +1,8 @@
-import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { defaultEdit } from '@boardsesh/video-edit';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
-import { shownPost } from '../../lib/climb-videos/shown-video';
-import { postViews } from '../../lib/video-post/video-posts';
-import type { InstagramSource } from '../video-editor/instagram-source';
-import { openVideo } from '../video-player/open-video';
+import { approvedPlace } from './approved-place';
 import { GettingVideo } from './GettingVideo';
 import { videoDraft, type VideoDraft } from './open-post-video';
 import { PostPage } from './PostPage';
@@ -13,8 +10,7 @@ import { PostStep } from './PostStep';
 import { severalBar } from './several-bar';
 import { usePickVideoToPost } from './use-pick-video-to-post';
 import { usePlaceToPost } from './use-place-to-post';
-import { usePosting, type SentVideo } from './use-posting';
-import { useProblemWords } from './use-problem-words';
+import { usePostDraft } from './use-post-draft';
 import type { VideoPostTarget } from './video-post-target';
 
 const ArchiveDraft = lazy(() => import('./ArchiveDraft'));
@@ -32,7 +28,8 @@ function PageToCome({ title, onClose }: { title: string; onClose: () => void }) 
 }
 
 /**
- * Post, for one video or for several, and then the page of the video itself. Or Instagram, for a private one.
+ * Post, for one video or for several. It closes with the tap on Post, and leads back to where they came from: the
+ * videos go on without it. Or Instagram, for a private one.
  * Without a video it opens the phone's picker first. A draft lives only as long as the app does, so an old link
  * closes again.
  */
@@ -105,70 +102,37 @@ function OpenDraft({ id, picked, onClose }: OpenDraftProps) {
   const place = usePlaceToPost(picked);
   const { target, log, board } = place;
   const draft = useMemo(() => ({ ...picked, target }), [picked, target]);
-  const { archive, video, bytes } = draft;
-  const { sent, isPosting, making, problem, post, stop, handOver } = usePosting(
+  const { archive, video } = draft;
+  const latestPlace = useRef(place);
+  latestPlace.current = place;
+  const approve = useCallback(() => approvedPlace(latestPlace.current), []);
+  const { isPosted, post } = usePostDraft(
     id,
     draft,
-    { boardUuid: board?.uuid ?? null, begin: log.begin, letGo: log.letGo },
+    {
+      boardUuid: board?.uuid ?? null,
+      logUuid: log.choices.chosenUuid ?? null,
+      approve,
+      begin: log.begin,
+    },
     generation,
+    onClose,
   );
-  const words = useProblemWords(problem);
   const [opened] = useState(() => archive?.edit ?? defaultEdit(video.seconds * 1000));
   const { t } = useTranslation('video');
-
-  const showSent = useEffectEvent((posted: SentVideo) => {
-    const view = postViews.byId(posted.id);
-    if (!view) {
-      onClose();
-      return;
-    }
-    const release = handOver();
-    let isAtInstagram = false;
-    const original: InstagramSource = {
-      // Whatever the logbook does meanwhile: what was posted is on the log it was posted with.
-      target: {
-        ...posted.log.target,
-        isHidden: target.isHidden,
-        sticker: target.isHidden ? null : posted.log.target.sticker,
-      },
-      uri: video.uri,
-      width: video.width,
-      height: video.height,
-      clipMs: video.seconds * 1000,
-      bytes,
-      edit: posted.edit,
-      isLent: !!archive,
-      isSame: archive?.linked?.isSame,
-      isSend: true,
-      isPosted: true,
-      onOpened: () => {
-        isAtInstagram = true;
-      },
-      release: () => release(isAtInstagram),
-    };
-    openVideo({ video: shownPost(view), justPosted: { original } }, { replaces: true });
-  });
-  useEffect(() => {
-    if (sent) {
-      showSent(sent);
-    }
-  }, [sent]);
   return (
     <>
       <PostStep
         video={video}
         edit={opened}
         place={place}
-        isPosting={isPosting || sent !== null}
-        making={making}
-        canStop={making?.canStop ?? false}
-        problem={words}
+        isPosting={isPosted}
+        problem={null}
         savedTrim={archive?.savedTrim}
         isLinked={archive?.linked !== undefined}
         onward={{ kind: 'send', label: t('post.post') }}
         onPost={post}
         onCropped={archive?.saveCrop}
-        onStop={stop}
         onClose={onClose}
       />
       {place.sheet}

@@ -23,3 +23,6 @@ export function useIsMetered(): boolean {
   useEffect(() => NetInfo.addEventListener((network) => setCostly(isMetered(network))), []);
   return isCostly;
 }
+
+/** The same for work that no screen is waiting for. */
+export const isMeteredNow = async (): Promise<boolean> => isMetered(await NetInfo.fetch());

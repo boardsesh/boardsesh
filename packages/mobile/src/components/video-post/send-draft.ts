@@ -46,11 +46,13 @@ export function sendDraft(
   };
   const lent: NonNullable<VideoDraft['archive']> = {
     owner: archive.owner,
+    attempt,
     savedTrim: { startMs: attempt.startMs, endMs: attempt.endMs },
     edit: sendEdit(attempt),
     current: () => archive.current(),
     hold: () => archive.films.hold(),
     saveCrop: (kept) => void saveCrop(kept).catch(() => {}),
+    ...(!attempt.link && { isHere: () => archive.uri(attempt.id) === uri }),
     ...(attempt.isKept && {
       linked: { isSame: () => archive.links.isSame(attempt), release: () => {} },
     }),
