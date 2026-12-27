@@ -10,9 +10,15 @@ export const SHEET_TOP_BAR_TARGET = 44;
 /** The bar's own height, so a sheet can budget for it. */
 export const SHEET_TOP_BAR_HEIGHT = 56;
 
+/**
+ * Yoga shrinks by factor x basis, all in one pass. The factor is this large so that the title loses less than a
+ * pixel while a spacer still has room to give: a title one pixel short is already cut with dots.
+ */
+const GIVES_WAY_FIRST = 10_000;
+
 /** Width of a measured view, rounded up so sub-pixel noise doesn't re-render. */
-function useMeasuredWidth(): [number, (event: LayoutChangeEvent) => void] {
-  const [width, setWidth] = useState(0);
+function useMeasuredWidth(initial: number): [number, (event: LayoutChangeEvent) => void] {
+  const [width, setWidth] = useState(initial);
   const onLayout = useCallback((event: LayoutChangeEvent) => {
     const measured = Math.ceil(event.nativeEvent.layout.width);
     setWidth((previous) => (previous === measured ? previous : measured));
@@ -37,9 +43,13 @@ export const SheetTopBarLayout = React.memo(function SheetTopBarLayout({
   const { systemColors, spacing, borderRadius } = useTheme();
   const hasAccent = accentColor !== undefined;
   const isAtStart = hasAccent || titleAlign === 'start';
-  const [leadingWidth, onLeadingLayout] = useMeasuredWidth();
-  const [trailingWidth, onTrailingLayout] = useMeasuredWidth();
-  const [barWidth, onBarLayout] = useMeasuredWidth();
+  const [measuredLeading, onLeadingLayout] = useMeasuredWidth(SHEET_TOP_BAR_TARGET);
+  const [measuredTrailing, onTrailingLayout] = useMeasuredWidth(SHEET_TOP_BAR_TARGET);
+  const [barWidth, onBarLayout] = useMeasuredWidth(0);
+  // A side with no action counts at its full width whatever a long title has taken of it, so that the spacers
+  // don't answer to a width that they change themselves.
+  const leadingWidth = leading ? measuredLeading : SHEET_TOP_BAR_TARGET;
+  const trailingWidth = trailing ? measuredTrailing : SHEET_TOP_BAR_TARGET;
   // A spacer asks for no more than there is between the actions. Yoga shrinks the spacer and the title in one pass.
   // Where both would end at nothing it grows the title instead, and that pushed the trailing actions off the screen.
   const room = barWidth > 0 ? barWidth - spacing[4] * 2 - spacing[2] * 2 - leadingWidth - trailingWidth : Infinity;
@@ -51,7 +61,11 @@ export const SheetTopBarLayout = React.memo(function SheetTopBarLayout({
       style={[styles.bar, { paddingHorizontal: spacing[4], borderBottomColor: systemColors.separator }]}
       onLayout={onBarLayout}
     >
-      <View testID="sheet-top-bar-leading-flank" style={styles.flank} onLayout={onLeadingLayout}>
+      <View
+        testID="sheet-top-bar-leading-flank"
+        style={leading ? styles.flank : styles.emptyFlank}
+        onLayout={onLeadingLayout}
+      >
         {leading}
       </View>
       {hasAccent ? (
@@ -83,7 +97,7 @@ export const SheetTopBarLayout = React.memo(function SheetTopBarLayout({
       )}
       <View
         testID="sheet-top-bar-trailing-flank"
-        style={[styles.flank, styles.trailingRow, { gap: spacing[2] }]}
+        style={[trailing ? styles.flank : styles.emptyFlank, styles.trailingRow, { gap: spacing[2] }]}
         onLayout={onTrailingLayout}
       >
         {trailing}
@@ -109,10 +123,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
   },
-  // Centring spacer. Its huge shrink factor makes it give way before the title
-  // does (Yoga shrinks by factor x basis).
+  // A side with no action keeps the title centred while there is room, and gives way before the title is cut.
+  emptyFlank: {
+    width: SHEET_TOP_BAR_TARGET,
+    flexShrink: GIVES_WAY_FIRST,
+  },
+  // Centring spacer.
   balance: {
-    flexShrink: 1000,
+    flexShrink: GIVES_WAY_FIRST,
   },
   titles: {
     flexGrow: 1,

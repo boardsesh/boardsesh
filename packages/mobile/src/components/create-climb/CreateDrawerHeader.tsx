@@ -110,7 +110,7 @@ export const CreateDrawerHeader = memo(function CreateDrawerHeader({
         />
       }
       center={
-        <LargeContentViewer title={statusText ? `${title}\n${statusText}` : title}>
+        <LargeContentViewer title={statusText ? `${title}\n${statusText}` : title} style={styles.words}>
           <Text
             variant="headline"
             {...titleText}
@@ -168,6 +168,10 @@ const styles = StyleSheet.create({
   overflow: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  // In a browser this view would grow to the length of its text and run over the actions.
+  words: {
+    maxWidth: '100%',
   },
   centred: {
     textAlign: 'center',

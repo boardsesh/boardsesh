@@ -24,7 +24,7 @@ export function SheetTopBarTitle({ title, subtitle, wrapSubtitle, isAtStart }: S
   const subtitleText = useCappedTextProps('footnote', CHROME_LABEL_MAX_FONT_SCALE);
   const alignment = isAtStart ? styles.atStart : styles.centred;
   return (
-    <LargeContentViewer title={subtitle ? `${title}\n${subtitle}` : title}>
+    <LargeContentViewer title={subtitle ? `${title}\n${subtitle}` : title} style={styles.words}>
       <Text
         variant="headline"
         {...titleText}
@@ -50,6 +50,8 @@ export function SheetTopBarTitle({ title, subtitle, wrapSubtitle, isAtStart }: S
 }
 
 const styles = StyleSheet.create({
+  // In a browser this view would grow to the length of its text and run over the actions.
+  words: { maxWidth: '100%' },
   centred: { textAlign: 'center' },
   atStart: { textAlign: 'left' },
 });

@@ -30,8 +30,9 @@ afterEach(cleanup);
 
 const lay = (part: 'row' | 'leading-flank' | 'trailing-flank', width: number) =>
   layoutHandlers.get(`sheet-top-bar-${part}`)?.({ nativeEvent: { layout: { width } } });
-const widthOf = (part: 'leading-balance' | 'trailing-balance') =>
-  JSON.parse(screen.getByTestId(`sheet-top-bar-${part}`).getAttribute('data-style') ?? '{}').width;
+const styleOf = (part: string) =>
+  JSON.parse(screen.getByTestId(`sheet-top-bar-${part}`).getAttribute('data-style') ?? '{}');
+const widthOf = (part: 'leading-balance' | 'trailing-balance') => styleOf(part).width;
 
 it('has no balancing spacers at the start, so an action that comes or goes never moves the title', () => {
   const { rerender } = render(<SheetTopBarLayout center="4 selected" />);
@@ -47,7 +48,7 @@ it.each([
   { case: 'balances with only what is left beside wide actions', trailing: 200, spacer: 83 },
   { case: 'leaves no spacer where the actions fill the bar', trailing: 300, spacer: 0 },
 ])('$case', ({ trailing, spacer }) => {
-  render(<SheetTopBarLayout center="Invite to this session" />);
+  render(<SheetTopBarLayout leading="X" center="Invite to this session" trailing="Invite" />);
   act(() => {
     lay('row', 375);
     lay('leading-flank', 44);
@@ -55,4 +56,26 @@ it.each([
   });
   expect(widthOf('leading-balance')).toBe(spacer);
   expect(widthOf('trailing-balance')).toBe(0);
+});
+
+it('gives a long title the room of a side with no action before cutting it', () => {
+  render(<SheetTopBarLayout leading="X" center="Invite to this session" trailing={null} />);
+  expect(styleOf('leading-flank')).toMatchObject({ minWidth: 44, flexShrink: 0 });
+  const empty = styleOf('trailing-flank');
+  expect(empty.width).toBe(44);
+  expect(empty.minWidth).toBeUndefined();
+  expect(empty.flexShrink).toBeGreaterThan(1000 * styleOf('title').flexShrink);
+});
+
+it('keeps the spacers as they are when a long title takes the empty side', () => {
+  render(<SheetTopBarLayout leading="Cancel" center="Invite to this session" trailing={null} />);
+  act(() => {
+    lay('row', 375);
+    lay('leading-flank', 60);
+    lay('trailing-flank', 44);
+  });
+  expect(widthOf('trailing-balance')).toBe(16);
+  act(() => lay('trailing-flank', 5));
+  expect(widthOf('trailing-balance')).toBe(16);
+  expect(widthOf('leading-balance')).toBe(0);
 });

@@ -26,8 +26,8 @@ vi.mock('react-native', () => ({
   useWindowDimensions: () => ({ fontScale: 1 }),
 }));
 vi.mock('../../LargeContentViewer', () => ({
-  LargeContentViewer: ({ title, children }: { title: string; children: ReactNode }) =>
-    createElement('div', { 'data-viewer-title': title }, children),
+  LargeContentViewer: ({ title, style, children }: { title: string; style?: unknown; children: ReactNode }) =>
+    createElement('div', { 'data-viewer-title': title, 'data-style': JSON.stringify(style) }, children),
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -317,6 +317,8 @@ describe('CreateDrawerHeader contents', () => {
     );
     const viewer = container.querySelector('[data-node="name"] [data-viewer-title]');
     expect(viewer?.getAttribute('data-viewer-title')).toBe('Test climb\nmobile.create.autosave.onDevice');
+    // Without it a long name runs over ⋯ and Next in a browser.
+    expect(JSON.parse(viewer?.getAttribute('data-style') ?? '{}').maxWidth).toBe('100%');
     const lines = [...(viewer?.querySelectorAll('span') ?? [])];
     expect(lines.map((line) => line.getAttribute('data-max-scale'))).toEqual(['1.2', '1.2']);
   });

@@ -19,10 +19,12 @@ type TextProps = {
   numberOfLines?: number;
   allowFontScaling?: boolean;
   maxFontSizeMultiplier?: number;
+  accessibilityRole?: string;
 };
 vi.mock('../Text', () => ({
-  Text: ({ children, style, numberOfLines, allowFontScaling, maxFontSizeMultiplier }: TextProps) => (
+  Text: ({ children, style, numberOfLines, allowFontScaling, maxFontSizeMultiplier, accessibilityRole }: TextProps) => (
     <span
+      data-role={accessibilityRole}
       data-lines={numberOfLines}
       data-scaling={String(allowFontScaling)}
       data-max-scale={maxFontSizeMultiplier}
@@ -33,8 +35,8 @@ vi.mock('../Text', () => ({
   ),
 }));
 vi.mock('../LargeContentViewer', () => ({
-  LargeContentViewer: ({ title, children }: { title: string; children: ReactNode }) => (
-    <div data-testid="viewer" data-title={title}>
+  LargeContentViewer: ({ title, style, children }: { title: string; style?: unknown; children: ReactNode }) => (
+    <div data-testid="viewer" data-title={title} data-style={JSON.stringify(style)}>
       {children}
     </div>
   ),
@@ -77,4 +79,15 @@ it('caps the line height with the text on Android', () => {
 it('gives a second line that must not be cut the lines it needs', () => {
   bar({ subtitle: '2 attempts stay private', wrapSubtitle: true });
   expect(screen.getByText('2 attempts stay private').getAttribute('data-lines')).toBeNull();
+});
+
+it('keeps the words within the title column, where a browser would let them run over the actions', () => {
+  bar({ title: 'Left Hand First The Very Long Climb Name' });
+  expect(JSON.parse(screen.getByTestId('viewer').getAttribute('data-style') ?? '{}').maxWidth).toBe('100%');
+});
+
+it('is a heading to a screen reader, and the second line is not', () => {
+  bar({ subtitle: '2 attempts stay private' });
+  expect(screen.getByText('3 selected').getAttribute('data-role')).toBe('header');
+  expect(screen.getByText('2 attempts stay private').getAttribute('data-role')).toBeNull();
 });

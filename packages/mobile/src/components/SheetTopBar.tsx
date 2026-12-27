@@ -9,10 +9,10 @@ import { LargeContentViewer } from './LargeContentViewer';
 // The title yields, the actions never do (HIG). Both flanks keep their natural width
 // (`flexShrink: 0`) and the title takes what is left, truncating when it runs out. To centre the
 // title while there is room, a spacer on the narrower flank's side makes up the difference between
-// the two measured flank widths. The spacer gives way first when room runs short, so a long title
-// goes off-centre before it truncates. Only the title can move when the flanks measure; the
-// actions sit at the edges from the first frame. Its text is capped at large text sizes, see
-// `SheetTopBarTitle`.
+// the two measured flank widths. When room runs short, that spacer and the room kept on a side with no
+// action give way first, so a long title goes off-centre before it truncates. Only the title can move
+// when the flanks measure; the actions sit at the edges from the first frame. Its text is capped at
+// large text sizes, see `SheetTopBarTitle`.
 import React, { useCallback, useEffect, type ReactNode } from 'react';
 import { useSheetPresentation } from './sheet-presentation-context';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -368,10 +368,12 @@ export const SheetTopBar = React.memo(function SheetTopBar({
           <SheetTopBarTitle title={title} subtitle={subtitle} wrapSubtitle={wrapSubtitle} isAtStart={isAtStart} />
         }
         trailing={
-          <>
-            {trailingAccessory}
-            {trailing ? <SheetTopBarTrailingButton {...trailing} /> : null}
-          </>
+          trailingAccessory || trailing ? (
+            <>
+              {trailingAccessory}
+              {trailing ? <SheetTopBarTrailingButton {...trailing} /> : null}
+            </>
+          ) : null
         }
       />
       {showErrorSlot ? (

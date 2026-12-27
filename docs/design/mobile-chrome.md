@@ -428,7 +428,8 @@ Source: `src/theme/top-bar.ts` (`topBarFor(variant)`), the `label` text variant,
 - **Dynamic Type:** bar labels hold at 1.0 on iOS (UIKit bar items don't scale) and 1.2 on Android.
   A sheet bar's title and second line stop at 1.2 (`SheetTopBarTitle`), so one line of each fits the 56pt
   bar at every text size. A bar with its own words in `SheetTopBarLayout` (the create drawer) caps
-  them the same way. The actions never leave the bar: a title that doesn't fit is cut.
+  them the same way. The actions never leave the bar. A long title first takes the room of a side
+  with no action, and is cut only where that is not enough.
 - **Large Content Viewer:** glyph buttons, text actions and a sheet bar's title wrap in `LargeContentViewer`; the
   title's viewer shows its second line too. The known exception is the
   `AppMenu` ⋯ anchor (the player's and the queue sheet's): on iOS it is a SwiftUI menu with no
