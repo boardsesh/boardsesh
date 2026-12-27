@@ -184,7 +184,8 @@ async function queueEach({ archive, selected, generation, signal, mayFetch, ...t
         // Finding a video in their photos can take a moment too, so what is known by then counts as well.
         const after = await isApproved(item, true);
         const isOurFile = !attempt.link || attempt.isKept;
-        const isCutWell = copy.isCut && copy.uri !== uri && !(isOurFile && archive.uri(id) !== uri);
+        const sameSource = () => !isOurFile || archive.uri(id) === uri;
+        const isCutWell = copy.isCut && copy.uri !== uri && sameSource();
         if (after !== true || !isCutWell || !isStillGood || !isLogGood(item) || !current()) {
           skip(id, after);
           continue;
@@ -201,6 +202,16 @@ async function queueEach({ archive, selected, generation, signal, mayFetch, ...t
         if (on.uuid === null || isBeingSaved(on.uuid)) {
           skip(id);
           continue;
+        }
+        if (log.uuid === null) {
+          // Saving a new log can take a network round trip. The video may
+          // now belong to that log, but a different edit needs another look.
+          const saved = { ...item, log: { ...log, uuid: on.uuid } };
+          const approved = await isApproved(saved, true);
+          if (approved !== true || !current() || !sameSource() || !isLogGood(saved)) {
+            skip(id, approved);
+            continue;
+          }
         }
         const postId = await videoPostActions.post({
           uri: copy.uri,

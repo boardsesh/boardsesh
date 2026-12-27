@@ -1,69 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { editOfCut, trimLength } from '@boardsesh/video-edit';
+import { describe, expect, it, vi } from 'vitest';
 import { VideoLibraryError } from '../../../../modules/video-intake/src/library-contract';
 import type { Attempt } from '../../attempts/types';
 import { LibraryItem } from '../../attempts/link-version';
-import type { Archive } from '../../attempts/use-archive';
-import type { PickedClip, ClipToSend } from '../smaller-copy';
+import type { PickedClip } from '../smaller-copy';
 import { LogNotSaved } from '../log-not-saved';
-import { queueSends, type ApprovedSend } from '../send-batch';
 import { choice, video } from './approved-send';
-
-const phone = vi.hoisted(() => ({
-  posts: vi.fn(),
-  queue: vi.fn(),
-  local: vi.fn(),
-  make: vi.fn<(clip: PickedClip) => Promise<ClipToSend | null>>(),
-  release: vi.fn(),
-}));
-vi.mock('../phone-copy', () => ({ makeSmallerCopyHere: phone.make }));
-vi.mock('../climb-video-requests', () => ({ userVideos: phone.posts }));
-vi.mock('../video-posts', () => ({ postViews: { onClimb: phone.local, byId: () => ({ uri: 'queue-copy' }) } }));
-vi.mock('../kept-videos', () => ({ keptVideos: { sizeOf: () => 48_000_000 } }));
-vi.mock('../../video-edit/exporter', () => ({ cropTools: () => ({ canCrop: false, canZoom: false }) }));
-vi.mock('../use-video-posts', () => ({ videoPostActions: { post: phone.queue } }));
-
-const exported = async (clip: PickedClip) => {
-  const clipMs = trimLength(clip.edit);
-  return { uri: 'cut-' + clip.uri, edit: editOfCut(clip.edit, clipMs), clipMs, isCut: true, release: phone.release };
-};
-function setup() {
-  const controller = new AbortController();
-  const current = vi.fn(() => true);
-  const rows = new Map(['a', 'b'].map((id) => [id, video(id)]));
-  const update = vi.fn(async () => {});
-  const letGo = vi.fn();
-  const archive = {
-    owner: 'alice',
-    current,
-    edit: update,
-    change: async (ids: string[], apply: (id: string) => Promise<void>) => void (await Promise.all(ids.map(apply))),
-    run: async (fn: () => Promise<Attempt[]>) => fn(),
-    catalog: { byIds: async ([id]: string[]) => [rows.get(id)] },
-    uri: (id: string) => 'source-' + id,
-    films: { hold: () => letGo },
-  } as unknown as Archive;
-  const batch = {
-    archive,
-    selected: [choice('a'), choice('b')],
-    generation: 1,
-    signal: controller.signal,
-    mayFetch: async () => true,
-    isLogGood: vi.fn((_item: ApprovedSend) => true),
-    isLogStillGood: vi.fn(async (_item: ApprovedSend) => true),
-    onQueued: vi.fn(),
-    onLogSaved: vi.fn(),
-    onSkipped: vi.fn(),
-  };
-  return { batch, controller, current, rows, update, letGo };
-}
-beforeEach(() => {
-  vi.resetAllMocks();
-  phone.posts.mockResolvedValue([]);
-  phone.local.mockReturnValue([]);
-  phone.make.mockImplementation(exported);
-  phone.queue.mockResolvedValueOnce('first').mockResolvedValueOnce('second');
-});
+import { exported, phone, setup } from './send-batch-harness';
+import { queueSends } from '../send-batch';
 
 describe('posting approved edits', () => {
   it('keeps filmed videos from moving to their photos until the last one is cut', async () => {
@@ -348,6 +291,39 @@ describe('posting sends that stay in their own photos', () => {
     expect(release).toHaveBeenCalled();
   });
 
+  it('keeps the saved log and releases the cut if Photos changed while saving', async () => {
+    const { batch, rows, release } = setupLinked();
+    const { log } = choice('a', { uuid: null });
+    const save = log.settle;
+    log.settle = async (boardUuid) => {
+      rows.set('a', linked({ libraryItem: new LibraryItem('replacement') }));
+      return save(boardUuid);
+    };
+    await queueSends({ ...batch, selected: [{ ...batch.selected[0], log }] });
+    expect(batch.onLogSaved).toHaveBeenCalledExactlyOnceWith('a', expect.objectContaining({ uuid: 'log-a' }));
+    expect(batch.onSkipped.mock.calls).toEqual([['a', 'changed']]);
+    expect(phone.queue).not.toHaveBeenCalled();
+    expect(release).toHaveBeenCalledOnce();
+    expect(phone.release).toHaveBeenCalledOnce();
+  });
+
+  it('honours Stop while checking Photos again after saving the log', async () => {
+    const { batch, controller, certain, release } = setupLinked();
+    batch.onLogSaved.mockImplementation(() => {
+      certain.mockImplementationOnce(async () => {
+        controller.abort();
+        return linked();
+      });
+    });
+    const { log } = choice('a', { uuid: null });
+    await queueSends({ ...batch, selected: [{ ...batch.selected[0], log }] });
+    expect(controller.signal.aborted).toBe(true);
+    expect(phone.queue).not.toHaveBeenCalled();
+    expect(batch.onSkipped).not.toHaveBeenCalled();
+    expect(release).toHaveBeenCalledOnce();
+    expect(phone.release).toHaveBeenCalledOnce();
+  });
+
   it('skips one that does not open, and lets go of it when they stop', async () => {
     const { batch, openVideo, controller, release } = setupLinked();
     openVideo.mockReturnValueOnce({ opened: Promise.reject(new Error('offline')), onProgress: () => {}, release });
@@ -363,111 +339,6 @@ describe('posting sends that stay in their own photos', () => {
     opened.reject(new Error('cancelled'));
     await flight;
     expect(phone.make).not.toHaveBeenCalled();
-  });
-});
-
-describe('the log of each video', () => {
-  const posted = () => phone.queue.mock.calls.map(([{ logUuid, isBoundToLog }]) => [logUuid, isBoundToLog]);
-
-  it('is its own, for its own people, and gives the climb the way it was up for that log', async () => {
-    const { batch, update } = setup();
-    const { target } = choice('b').log;
-    const steep = { ...target, climb: { ...target.climb, angle: 55, isMirror: false } };
-    const settle = async () => ({ uuid: 'other', audience: 'only_me' as const, target: steep });
-    await queueSends({
-      ...batch,
-      selected: [choice('a'), choice('b', { uuid: 'other', audience: 'only_me', settle })],
-    });
-    expect(posted()).toEqual([
-      ['log-a', false],
-      ['other', true],
-    ]);
-    expect(phone.queue.mock.calls[1][0].climb).toMatchObject({ uuid: 'climb-b', angle: 55, isMirror: false });
-    expect(update).toHaveBeenLastCalledWith('b', expect.objectContaining({ tickUuid: 'other', angle: 55 }));
-  });
-
-  it('only goes to a server that knows logs when nobody knows who can see it', async () => {
-    const { batch } = setup();
-    await queueSends({ ...batch, selected: [choice('a', { audience: 'unknown' })] });
-    expect(posted()).toEqual([['log-a', true]]);
-  });
-
-  it.each([null, 'temp-1'])('is never left open: %s posts nothing, and the next one goes on', async (uuid) => {
-    const { batch } = setup();
-    const { target } = choice('a').log;
-    const settle = async () => ({ uuid, audience: 'public' as const, target });
-    await queueSends({ ...batch, selected: [choice('a', { uuid, settle }), choice('b')] });
-    expect([posted(), batch.onSkipped.mock.calls]).toEqual([[['log-b', false]], [['a', 'other']]]);
-  });
-
-  it('keeps only its own video back when it is refused, and says why', async () => {
-    const { batch } = setup();
-    const settle = () => Promise.reject(new LogNotSaved('Your log didn’t save.'));
-    await queueSends({ ...batch, selected: [choice('a', { uuid: null, settle }), choice('b')] });
-    expect(posted()).toEqual([['log-b', false]]);
-    expect(batch.onSkipped.mock.calls).toEqual([['a', { words: 'Your log didn’t save.' }]]);
-    expect(batch.onLogSaved).not.toHaveBeenCalled();
-  });
-
-  it('stays when they stop while it is being saved, and then no video goes up', async () => {
-    const { batch, controller } = setup();
-    const { target } = choice('a').log;
-    const settle = async () => {
-      controller.abort();
-      return { uuid: 'log-a', audience: 'public' as const, target };
-    };
-    await queueSends({ ...batch, selected: [choice('a', { uuid: null, settle }), choice('b')] });
-    expect(phone.queue).not.toHaveBeenCalled();
-    expect(batch.onLogSaved).toHaveBeenCalledOnce();
-  });
-
-  it('is told about when it was saved and the video failed, so a second try makes no other', async () => {
-    const { batch } = setup();
-    phone.queue.mockReset().mockRejectedValue(new Error('disk'));
-    await queueSends({ ...batch, selected: [choice('a', { uuid: null }), choice('b')] });
-    expect(batch.onLogSaved.mock.calls).toEqual([['a', expect.objectContaining({ uuid: 'log-a' })]]);
-    expect(batch.onSkipped.mock.calls).toEqual([
-      ['a', 'other'],
-      ['b', 'other'],
-    ]);
-  });
-
-  it.each(['before', 'while', 'after'])('has to be good still: gone %s its video is made', async (when) => {
-    const { batch } = setup();
-    const first = choice('a');
-    if (when === 'while') {
-      batch.isLogStillGood.mockImplementation(async ({ attempt }) => {
-        expect(phone.make.mock.lastCall?.[0].uri).toBe('source-' + attempt.id);
-        return attempt.id === 'b';
-      });
-    } else {
-      const isGoodUntilAsked = () => when === 'after' && !batch.isLogStillGood.mock.calls.length;
-      batch.isLogGood.mockImplementation(({ attempt }) => attempt.id === 'b' || isGoodUntilAsked());
-    }
-    await queueSends({ ...batch, selected: [first, choice('b')] });
-    expect([posted(), batch.onSkipped.mock.calls]).toEqual([[['log-b', false]], [['a', 'other']]]);
-    expect(first.log.settle).not.toHaveBeenCalled();
-    expect(phone.make).toHaveBeenCalledTimes(when === 'before' ? 1 : 2);
-  });
-
-  it('is looked up before the video is, which can be filed under another one while the server answers', async () => {
-    const { batch, rows } = setup();
-    batch.isLogStillGood.mockImplementation(async ({ attempt: { id } }) => {
-      rows.set(id, { ...video(id), tickUuid: 'elsewhere' });
-      return true;
-    });
-    await queueSends({ ...batch, selected: [choice('a')] });
-    expect(phone.queue).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ['another log', 'elsewhere', 0],
-    ['the log they approved', 'log-a', 1],
-  ])('was approved, so a video that is filed under %s meanwhile is posted %#', async (_what, tickUuid, times) => {
-    const { batch, rows } = setup();
-    rows.set('a', { ...video('a'), tickUuid });
-    await queueSends({ ...batch, selected: [choice('a')] });
-    expect(phone.queue).toHaveBeenCalledTimes(times);
   });
 });
 
