@@ -101,7 +101,7 @@ describe('sorting: the menu of a page that slides away', () => {
     await show([read('one'), read('two')], does);
     await list.dragsTo(1);
     const names = menuOf(0);
-    expect(names).toEqual(['Use trim', 'Find tries', 'Change climb or log', 'Skip', 'Add videos', 'Remove']);
+    expect(names).toEqual(['Use trim', 'Find tries', 'Change climb or log', 'Skip', 'Import more videos', 'Remove']);
     const select = (page: number) =>
       act(async () =>
         screen

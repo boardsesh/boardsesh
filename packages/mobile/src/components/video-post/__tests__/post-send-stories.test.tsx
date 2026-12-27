@@ -68,7 +68,7 @@ describe('the stories of Post', () => {
     ['post-send--one', 'Sent in 4 · 40° · Everyone can watch'],
     ['post-send--one', 'Kilter Fullride · Blochaus'],
     ['post-send--new-log', 'New log · 40° · Everyone can watch'],
-    ['post-send--new-log', 'FlashSentAttempt'],
+    ['post-send--new-log', 'FlashSendAttempt'],
     ['post-send--no-board', ' · Which board?'],
     ['post-send--home-wall', 'Garage 40 · Climbers only see Kilter Board'],
     ['post-send--loading', 'Whoever can see your log'],
@@ -93,7 +93,7 @@ describe('the stories of Post', () => {
     ['approved-sends--log-changed', 'Check this video again.'],
     ['post-send--last', 'Post 3'],
     ['post-send--long', '1:00'],
-    ['post-send--long-send', 'This post skips 14 seconds at the start of your saved clip.'],
+    ['post-send--long-send', 'This post skips 14 seconds at the start of your saved trim.'],
     ['post-send--not-cropped', 'crop'],
     ['post-send--narrow-several', 'Next'],
   ])('%s shows "%s"', (id, words) => {
@@ -122,12 +122,12 @@ describe('the stories of Post', () => {
     tap('double tap: post-end');
     tap('End, 0.1 seconds earlier');
     expect(
-      screen.getByText('This post skips 14 seconds at the start and 0.1 seconds at the end of your saved clip.'),
+      screen.getByText('This post skips 14 seconds at the start and 0.1 seconds at the end of your saved trim.'),
     ).toBeTruthy();
     tap('End, 0.1 seconds later');
-    expect(screen.getByText('This post skips 14 seconds at the start of your saved clip.')).toBeTruthy();
+    expect(screen.getByText('This post skips 14 seconds at the start of your saved trim.')).toBeTruthy();
     tap('End, 0.1 seconds later');
-    expect(screen.getByText('This post includes footage outside your saved clip.')).toBeTruthy();
+    expect(screen.getByText('This post includes parts outside your saved trim.')).toBeTruthy();
     expect(screen.queryByText(/This post skips/)).toBeNull();
   });
 

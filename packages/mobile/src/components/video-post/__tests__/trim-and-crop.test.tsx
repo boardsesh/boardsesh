@@ -35,7 +35,7 @@ type SwitchProps = { label: string; value: boolean; onValueChange: (next: boolea
 
 const CLIP_MS = 84_000;
 const done = vi.fn<(layout: VideoLayout) => void>();
-const whole = () => screen.getByRole('switch', { name: 'Show the whole clip' });
+const whole = () => screen.getByRole('switch', { name: 'Show the whole video' });
 const fill = () => fireEvent.click(screen.getByRole('button', { name: 'Zoom in: crop-picture' }));
 const steps = () => screen.queryAllByRole('button', { name: /0\.1 seconds/ }).length;
 

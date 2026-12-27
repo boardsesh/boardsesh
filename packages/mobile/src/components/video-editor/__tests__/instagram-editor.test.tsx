@@ -153,7 +153,7 @@ describe('its stories', () => {
     ['add', 'Sent in 6'],
     ['chosen', 'Remove'],
     ['narrow', 'Trim and crop'],
-    ['trim-crop', 'Show the whole clip'],
+    ['trim-crop', 'Show the whole video'],
   ])('%s shows "%s"', (key, words) => {
     const onReady = vi.fn();
     const onError = vi.fn();

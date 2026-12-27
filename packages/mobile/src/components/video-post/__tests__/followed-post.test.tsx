@@ -78,7 +78,7 @@ describe('useSentWords', () => {
 
   it('says in a few words where it is', () => {
     expect(say({ kind: 'preparing' }).line).toBe('Making a copy to post. Keep Boardsesh open.');
-    expect(say(UPLOADING)).toMatchObject({ line: 'Uploading, 62%.', note: null });
+    expect(say(UPLOADING)).toMatchObject({ line: 'Posting, 62%.', note: null });
     expect(say({ kind: 'almost-live' }).line).toBe('Getting it ready.');
     expect(say({ kind: 'mobile-data-question' }).line).toBe('Use mobile data?');
     expect(say({ kind: 'waiting-for-signal' }).line).toBe(

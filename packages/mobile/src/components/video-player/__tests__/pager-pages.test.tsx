@@ -219,7 +219,7 @@ describe('one of their own that goes up again under another id', () => {
     app.posts = [again];
     await draw();
     await awayAndBack();
-    expect(textOf(1)).toContain('Uploading, 40%');
+    expect(textOf(1)).toContain('Posting, 40%');
     expect(await removes()).toEqual(['discard new']);
   });
 
@@ -234,7 +234,7 @@ describe('one of their own that goes up again under another id', () => {
     for (const index of [3, 2, 1]) {
       await list.dragsTo(index);
     }
-    expect(textOf(1)).toContain('Uploading, 40%');
+    expect(textOf(1)).toContain('Posting, 40%');
     expect(await removes()).toEqual(['discard new']);
   });
 
@@ -248,7 +248,7 @@ describe('one of their own that goes up again under another id', () => {
     app.posts = [];
     app.rows = [row({ id: 'new', isMine: true })];
     await list.dragsTo(1);
-    expect(textOf(1)).not.toContain('Uploading');
+    expect(textOf(1)).not.toContain('Posting, ');
     expect(newest('/new.m3u8').released).toBe(false);
   });
 });
