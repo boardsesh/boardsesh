@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { isReadOnlyAnonymousPath, isSafeReturnPath, MAX_RETURN_HREF_LENGTH } from '../read-only-routes';
-import { CLIMB_SEGMENT, CLIMB_UUID, GATED_PATHS, READ_ONLY_PATHS, TUPLE } from './read-only-route-corpus';
+import { CLIMB_SEGMENT, CLIMB_UUID, GATED_PATHS, READ_ONLY_PATHS, TUPLE, VIDEO_ID } from './read-only-route-corpus';
 
 describe('isReadOnlyAnonymousPath', () => {
   it.each(READ_ONLY_PATHS)('relaxes %s', (path) => {
@@ -38,6 +38,21 @@ describe('isReadOnlyAnonymousPath', () => {
     expect(isReadOnlyAnonymousPath('/play')).toBe(false);
     expect(isReadOnlyAnonymousPath(`/climbs/${CLIMB_UUID}`)).toBe(false);
     expect(isReadOnlyAnonymousPath('/(tabs)/climbs')).toBe(false);
+  });
+
+  // The one shape judged with its query, so the query can't be junk: a board URL
+  // ignores what follows `?`, a video address is nothing but that.
+  it.each([
+    `/video?id=${VIDEO_ID}#t=3`,
+    `/video?id=${VIDEO_ID}&next=%2F%2Fevil.example`,
+    `/video?next=/b/the-gym&id=${VIDEO_ID}`,
+    `/video?id=${VIDEO_ID.replace('-', '%252D')}`,
+    '/video?id=../../auth/login',
+    `/video/?id=${VIDEO_ID}`,
+    `/fr/video?id=${VIDEO_ID}`,
+    `/video/${VIDEO_ID}`,
+  ])('keeps the video address %s gated', (path) => {
+    expect(isReadOnlyAnonymousPath(path)).toBe(false);
   });
 
   // The locale has to be a whole segment — `stripLocalePrefix`'s rule. Chopping
@@ -104,6 +119,21 @@ describe('isSafeReturnPath', () => {
       expect(isSafeReturnPath(value)).toBe(true);
     },
   );
+
+  // The video address passes this gate as written; the shape gate pins it.
+  it('accepts a video address', () => {
+    expect(isSafeReturnPath(`/video?id=${VIDEO_ID}`)).toBe(true);
+  });
+
+  it.each([
+    ['a protocol-relative prefix', `//evil.example/video?id=${VIDEO_ID}`],
+    ['a backslash prefix', `/\\evil.example/video?id=${VIDEO_ID}`],
+    ['a backslash in its query', `/video?id=${VIDEO_ID}\\`],
+    ['a space in its query', `/video?id= ${VIDEO_ID}`],
+    ['a hidden slash under a locale', `/es/%252Fevil.example/video?id=${VIDEO_ID}`],
+  ])('rejects a video address with %s', (_label, value) => {
+    expect(isSafeReturnPath(value)).toBe(false);
+  });
 
   // Tighter than the router's check on purpose, and only here: a return path is a
   // board URL we minted.

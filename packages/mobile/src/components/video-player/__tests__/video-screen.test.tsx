@@ -280,15 +280,17 @@ describe('leaving the player', () => {
     expect(closed).toHaveBeenCalled();
   });
 
-  it('forgets what was open, so an old address closes again', async () => {
+  it('forgets what was open, so an old address is only a link', async () => {
     const { unmount } = await watch();
     expect(videoToWatch('video-1')).not.toBeNull();
     unmount();
     expect(videoToWatch('video-1')).toBeNull();
+    // Not a video id, so nothing is asked: the same words as for a video that is gone.
     render(<VideoScreen id="video-1" onClose={closed} />);
-    expect(closed).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('region', { name: 'This video isn’t available' })).toBeTruthy();
+    expect([closed.mock.calls.length, app.linkedAsked]).toEqual([0, []]);
     render(<VideoScreen id={undefined} onClose={closed} />);
-    expect(closed).toHaveBeenCalledTimes(2);
+    expect(closed).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -431,10 +433,12 @@ describe('the menu', () => {
     expect(app.pushed).toEqual([{ pathname: '/users/[userId]', params: { userId: 'kim' } }]);
   });
 
-  it("shares the climb's page at the angle of the video, and only one that others can open", async () => {
+  it('shares the video itself, unshortened, and only where the climb has a page that others can open', async () => {
     await watch({ angle: 25 });
     press('Share link');
-    expect(app.shared).toEqual([{ url: 'https://www/climb-1/25', message: 'Floats Your Boat' }]);
+    expect(app.shared).toEqual([
+      { url: 'https://www.boardsesh.com/video?id=video-1', message: 'Floats Your Boat', isShortened: false },
+    ]);
     cleanup();
     await watch({}, { climb: { ...climb, is_draft: true }, board });
     expect(buttons()).not.toContain('Share link');

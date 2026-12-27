@@ -73,6 +73,9 @@ vi.mock('../../../lib/user-reports/climber-report-requests', () => ({
 vi.mock('../../../lib/video-post/use-video-posts', async () => (await import('./fake-app')).modules.posts);
 vi.mock('../../../lib/video-watches/video-watches', async () => (await import('./fake-app')).modules.watches);
 vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: viewer.isSignedIn }) }));
+// Every video here is opened from a card. A link with nothing in memory has a test of its own (cold-open).
+vi.mock('../../../lib/video-compare/can-compare', () => ({ canCompareVideos: true }));
+vi.mock('../VideoUnavailable', () => ({ VideoUnavailable: () => null }));
 vi.mock('../../../providers/dialog-provider', async () => (await import('./fake-app')).modules.dialogs);
 vi.mock('../../../providers/party-profile-provider', async () => (await import('./fake-app')).modules.me);
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {}, brandColors: {} }) }));

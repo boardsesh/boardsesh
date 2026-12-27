@@ -2,6 +2,9 @@ import { useIsFocused } from 'expo-router';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
+import { shownRow } from '../../lib/climb-videos/shown-video';
+import { canCompareVideos } from '../../lib/video-compare/can-compare';
+import { useAuth } from '../../providers/auth-provider';
 import { VideoPostHost } from '../video-post/VideoPostHost';
 import { ClimbEnd, ClimberEnd } from './EndPage';
 import { FeedVideos } from './FeedVideos';
@@ -9,13 +12,16 @@ import {
   dropVideoToWatch,
   openedFor,
   videoToWatch,
+  type OwnToWatch,
   type VideoList,
   type VideosFrom,
   type VideoToWatch,
 } from './open-video';
 import { PlayerVisitContext, type PlayerVisit } from './player-visit';
+import { useColdVideo } from './use-cold-video';
 import { useClimberVideoList, useClimbVideoList, type LiveList } from './use-video-list';
 import { VideoPager } from './VideoPager';
+import { VideoUnavailable } from './VideoUnavailable';
 import { LinkReportHost } from '../link-reports/LinkReportHost';
 
 // Only their own logs and Your videos have these.
@@ -23,13 +29,18 @@ const OwnVideosPager = lazy(() => import('./OwnVideosPager'));
 
 export type VideoScreenProps = { id: string | undefined; onClose: () => void };
 
-/** The videos posted here, from the one they tapped. What they are lives only as long as the app does, so an old link closes again. */
+/**
+ * The videos posted here, from the one they tapped. What they are lives only as long as the app does. An address
+ * with nothing in memory behind it is a link to one video: the server is asked for that one
+ * ({@link ColdOpenedVideo}). Without the video player in this build, or without an id, it closes again.
+ */
 export function VideoScreen({ id, onClose: close }: VideoScreenProps) {
   const onClose = useCloseOnce(close);
   const [toWatch] = useState(() => videoToWatch(id));
   // The account that opened it, which may have signed out before this screen was there.
   const [generation] = useState(() => openedFor(id) ?? captureAuthCredentialGeneration());
-  const isGone = toWatch === null;
+  const coldId = toWatch === null && canCompareVideos ? id : undefined;
+  const isGone = toWatch === null && coldId === undefined;
   useEffect(() => {
     if (isGone) {
       onClose();
@@ -44,16 +55,40 @@ export function VideoScreen({ id, onClose: close }: VideoScreenProps) {
     },
     [id],
   );
+  if (toWatch) {
+    return <Opened toWatch={toWatch} generation={generation} onClose={onClose} />;
+  }
+  return coldId === undefined ? null : <ColdOpenedVideo id={coldId} generation={generation} onClose={onClose} />;
+}
+
+type OpenedProps = { toWatch: VideoToWatch | OwnToWatch; generation: number; onClose: () => void };
+
+function Opened({ toWatch, generation, onClose }: OpenedProps) {
   const pager = useRef<PlayerVisit['pager']['current']>(null);
   const visit = useMemo<PlayerVisit>(() => ({ toWatch, pager }), [toWatch]);
-  return toWatch ? (
+  return (
     <PlayerVisitContext value={visit}>
       {/* The one around the play drawer is under this screen. */}
       <LinkReportHost isPane>
         <OpenVideos toWatch={toWatch} generation={generation} onClose={onClose} />
       </LinkReportHost>
     </PlayerVisitContext>
-  ) : null;
+  );
+}
+
+/**
+ * One video from a link, on its own: no list around it, the way a profile opens one. Nothing shows while the server
+ * is asked. Whatever keeps it from this climber says the same thing.
+ */
+function ColdOpenedVideo({ id, generation, onClose }: { id: string; generation: number; onClose: () => void }) {
+  const { isAuthenticated, isLoading } = useAuth();
+  const cold = useColdVideo(id, isAuthenticated && !isLoading);
+  const row = cold.kind === 'found' ? cold.row : null;
+  const toWatch = useMemo<VideoToWatch | null>(() => (row ? { video: shownRow(row) } : null), [row]);
+  if (cold.kind === 'unavailable') {
+    return <VideoUnavailable />;
+  }
+  return toWatch ? <Opened toWatch={toWatch} generation={generation} onClose={onClose} /> : null;
 }
 
 /**
@@ -88,7 +123,7 @@ function OpenVideos({
   generation,
   onClose,
 }: {
-  toWatch: NonNullable<ReturnType<typeof videoToWatch>>;
+  toWatch: VideoToWatch | OwnToWatch;
   generation: number;
   onClose: () => void;
 }) {

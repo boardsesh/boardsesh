@@ -1252,5 +1252,10 @@
     "again": "Elle n’a pas été publiée. Publie-la à nouveau.",
     "onlyYou_one": "Il n’y a que toi qui peux voir ta vidéo. Son entrée n’est pas encore enregistrée.",
     "onlyYou_other": "Il n’y a que toi qui peux voir {{count}} vidéos. Leurs entrées ne sont pas encore enregistrées."
+  },
+  "fromLink": {
+    "unavailable": "Cette vidéo n’est pas disponible",
+    "findClimb": "Trouver un bloc",
+    "openClimb": "Ouvrir le bloc"
   }
 }

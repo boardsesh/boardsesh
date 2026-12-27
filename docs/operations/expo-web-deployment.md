@@ -347,6 +347,20 @@ reaches that route's own not-found rather than a login wall:
 - every one of the above under an `/es`, `/fr` or `/de` prefix — web keeps the
   locale in the path, those URLs match no Expo route, so the matcher runs
   `stripLocalePrefix` first
+- `/video?id={uuid}`, one climb video. The only shape judged with its query,
+  because the id is all that names the video, so it is matched on the whole
+  string in exactly one form (`video-link-path.ts`): one `id` parameter holding
+  a lower-case UUID, nothing else, no fragment, no locale prefix (`+not-found`
+  drops the query when it strips a locale, so `/es/video?id=…` would lose the
+  video anyway). `buildLoginHrefWithReturn` keeps `window.location.search` for
+  this shape only; any other query, OAuth residue included, still gets the bare
+  login. The server refuses every video request from a signed-out caller, so
+  `VideoScreen.web.tsx` asks nothing until the visitor signs in, and they land
+  on the video after. The browser player is a plain `<video controls>` on the
+  video's MP4 with the climb, the climber and **Open climb**; the pager,
+  comments, likes, Compare tries and posting stay on the phone. A video they
+  may not watch, a malformed id and one that never existed all read "This
+  video isn't available".
 
 **Native is untouched.** The relaxation lives in `anonymous-auth-gate.web.ts`;
 the native fork `anonymous-auth-gate.ts` is a constant module (`false`,

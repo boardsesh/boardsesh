@@ -1060,8 +1060,18 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
   signed in. After a line come **Report video**, **Report Sam**, **Block Sam** and, for the
   owner of the Spraywall, **Take off my wall** ([Reports](#reports-blocks-and-the-rules)). Whoever is signed out
   can watch, but has no Report and no Block: the server takes neither without an account. **Save video**
-  goes through the phone's share sheet. **Share link** gives the climb's public page, because www has no page
-  for a video. It is not there on a profile, which doesn't know which board the climb is on.
+  goes through the phone's share sheet. **Share link** gives the video itself, `www.boardsesh.com/video?id={id}`,
+  where the climb has a public page to share; it is never shortened, because the short-link service only takes
+  climb and board pages. It is not there on a profile, which doesn't know which board the climb is on.
+- **A link to one video** opens that video. The player keeps nothing about a video in memory past the app's life,
+  so a link that finds nothing there asks `climbVideo(id)` for it and shows it on its own, with no list around it
+  (`use-cold-video.ts`). Only a lower-case UUID is ever sent. A video this climber may not watch, a malformed id,
+  no answer and one that never existed all show the same "This video isn't available", with **Find a climb**. A
+  build without the video player closes again, as before. In the browser app (`VideoScreen.web.tsx`) a
+  signed-out visitor goes to sign in first and comes back to the video
+  ([expo-web-deployment.md](./expo-web-deployment.md#signed-out-read-only-routes-the-next-return)); the
+  browser plays the MP4 in a plain `<video>`, asks for a new link a minute before the old one ends and once more
+  when the one it has fails.
 - **Delete** asks first, in the words for where the video is: on the climb, still on its way, or taken down. For one on
   a log it says that the log stays, with its likes and comments. Not on a Spraywall: on somebody else's a climber can
   go unnamed, and then those go with the video. The app can't tell, so it promises nothing there.

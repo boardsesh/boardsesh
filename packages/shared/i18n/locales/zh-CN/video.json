@@ -1252,5 +1252,10 @@
     "again": "没有发布成功。请重新发布。",
     "onlyYou_one": "只有你能看到你的视频。它的记录还没有保存。",
     "onlyYou_other": "只有你能看到 {{count}} 个视频。它们的记录还没有保存。"
+  },
+  "fromLink": {
+    "unavailable": "这段视频不可用",
+    "findClimb": "找一条线路",
+    "openClimb": "打开线路"
   }
 }

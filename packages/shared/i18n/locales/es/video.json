@@ -1252,5 +1252,10 @@
     "again": "No se ha publicado. Publícalo de nuevo.",
     "onlyYou_one": "Solo tú puedes ver tu vídeo. Su registro aún no se ha guardado.",
     "onlyYou_other": "Solo tú puedes ver {{count}} vídeos. Sus registros aún no se han guardado."
+  },
+  "fromLink": {
+    "unavailable": "Este vídeo no está disponible",
+    "findClimb": "Buscar un bloque",
+    "openClimb": "Abrir el bloque"
   }
 }

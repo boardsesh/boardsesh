@@ -36,6 +36,7 @@ vi.mock('expo-router', () => ({
   router: {
     push: (to: unknown) => void app.pushed.push(to),
     replace: (to: unknown) => void app.replaced.push(to),
+    dismissTo: (to: unknown) => void app.dismissedTo.push(to),
   },
   useIsFocused: () => app.focused,
 }));
@@ -64,7 +65,13 @@ vi.mock('../../../hooks/use-grade-format', () => ({
   useGradeFormat: () => ({ formatGrade: (difficulty: string | null) => difficulty && 'V3' }),
 }));
 vi.mock('../../../hooks/use-short-share-link', () => ({
-  useShortShareLink: () => async (link: unknown) => void app.shared.push(link),
+  useShortShareLink: () => async (link: object, shorten?: boolean) =>
+    void app.shared.push(shorten === false ? { ...link, isShortened: false } : link),
+}));
+vi.mock('../../../lib/video-compare/can-compare', () => ({
+  get canCompareVideos() {
+    return app.hasVideoPlayer;
+  },
 }));
 vi.mock('../../../hooks/use-climb-later', async () => (await import('./fake-climb-later')).climbLater);
 vi.mock('../../../hooks/use-climb-later-saves', async () => (await import('./fake-climb-later')).status);
@@ -122,6 +129,11 @@ vi.mock('../../Avatar', () => ({
   ),
 }));
 vi.mock('../../Button', async () => (await import('./fake-app')).modules.button);
+vi.mock('../../EmptyState', () => ({
+  EmptyState: ({ title, actions }: { title: string; actions?: ReactNode }) => (
+    <section aria-label={title}>{actions}</section>
+  ),
+}));
 vi.mock('../../TextAction', async () => (await import('./fake-app')).modules.textAction);
 vi.mock('../../Icon', async () => (await import('../../video-post/__tests__/fake-native')).controls.Icon);
 vi.mock('../../LargeContentViewer', () => ({

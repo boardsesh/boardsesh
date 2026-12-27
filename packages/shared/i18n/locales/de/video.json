@@ -1252,5 +1252,10 @@
     "again": "Nicht gepostet. Poste es noch mal.",
     "onlyYou_one": "Nur du kannst dein Video sehen. Sein Eintrag ist noch nicht gespeichert.",
     "onlyYou_other": "Nur du kannst {{count}} Videos sehen. Ihre Einträge sind noch nicht gespeichert."
+  },
+  "fromLink": {
+    "unavailable": "Dieses Video ist nicht verfügbar",
+    "findClimb": "Boulder finden",
+    "openClimb": "Boulder öffnen"
   }
 }

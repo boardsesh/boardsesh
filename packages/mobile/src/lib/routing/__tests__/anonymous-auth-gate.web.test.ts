@@ -11,7 +11,7 @@ import {
   readPostLoginReturnHref,
   RELAXES_ANONYMOUS_ROUTES,
 } from '../anonymous-auth-gate.web';
-import { CLIMB_SEGMENT, GATED_PATHS, READ_ONLY_PATHS } from './read-only-route-corpus';
+import { CLIMB_SEGMENT, GATED_PATHS, READ_ONLY_PATHS, VIDEO_ID } from './read-only-route-corpus';
 
 /** Move the jsdom address bar, which is what the fork reads. */
 function goTo(url: string) {
@@ -132,5 +132,58 @@ describe('EXPO_BASE_URL base stripping', () => {
     goTo('/app');
     expect(isAnonymousReadOnlyLocation()).toBe(false);
     expect(buildLoginHrefWithReturn()).toBe('/auth/login');
+  });
+});
+
+// The one address whose destination is its query. Only the exact form rides
+// along; anything else on it gets the bare login, the same as a gated path.
+describe('a climb video address', () => {
+  const video = `/video?id=${VIDEO_ID}`;
+
+  it('carries the video into the login href and reads it back', () => {
+    goTo(video);
+    const login = buildLoginHrefWithReturn();
+    expect(login).toBe(`/auth/login?next=${encodeURIComponent(video)}`);
+    goTo(login);
+    expect(readPostLoginReturnHref()).toBe(video);
+  });
+
+  it('drops a fragment, which is not part of the query', () => {
+    goTo(`${video}#t=3`);
+    expect(buildLoginHrefWithReturn()).toBe(`/auth/login?next=${encodeURIComponent(video)}`);
+  });
+
+  it('carries it base-relative from the www-mounted export', () => {
+    vi.stubEnv('EXPO_BASE_URL', '/app');
+    goTo(`/app${video}`);
+    expect(isAnonymousReadOnlyLocation()).toBe(true);
+    expect(buildLoginHrefWithReturn()).toBe(`/auth/login?next=${encodeURIComponent(video)}`);
+  });
+
+  it.each([
+    ['OAuth residue', `${video}&boardseshOAuthProvider=google`],
+    ['a second id', `${video}&id=${VIDEO_ID}`],
+    ['an upper-case id', `/video?id=${VIDEO_ID.toUpperCase()}`],
+    ['a garbage id', '/video?id=%2F%2Fevil.example'],
+    ['a locale prefix', `/es${video}`],
+  ])('gives the bare login for an address with %s', (_label, url) => {
+    goTo(url);
+    expect(isAnonymousReadOnlyLocation()).toBe(false);
+    expect(buildLoginHrefWithReturn()).toBe('/auth/login');
+  });
+
+  it.each([
+    // `URLSearchParams.get` decodes once: this arrives with a real second parameter.
+    ['an encoded second parameter', encodeURIComponent(`${video}&next=//evil.example`)],
+    ['a protocol-relative host in front', encodeURIComponent(`//evil.example${video}`)],
+    ['a double-encoded slash in front', `%252F%252Fevil.example${encodeURIComponent(video)}`],
+    ['a backslash in front', encodeURIComponent(`/\\evil.example${video}`)],
+    ['a double-encoded address', encodeURIComponent(encodeURIComponent(video))],
+    ['an upper-case id', encodeURIComponent(`/video?id=${VIDEO_ID.toUpperCase()}`)],
+    ['a locale prefix', encodeURIComponent(`/de${video}`)],
+    ['a fragment', encodeURIComponent(`${video}#x`)],
+  ])('drops a next with %s', (_label, next) => {
+    goTo(`/auth/login?next=${next}`);
+    expect(readPostLoginReturnHref()).toBeNull();
   });
 });
