@@ -78,13 +78,15 @@ for a failed one. Clips encoded before this existed have neither `media` nor MP4
 
 ### Full-screen portrait only
 
-A video on a climb is 9:16, give or take 2% (#9141), so that it fills a phone held upright. 3:4, square, landscape
-and 9:19.5 are refused. There is no crop tool. Pilot clips and Compare tries take any shape.
+A video on a climb is 9:16, give or take 2% (#9141), so that it fills a phone held upright. A phone whose build can
+crop takes 3:4, square, landscape and 9:19.5 too, and [cuts them to 9:16](#cropping-a-video) before they go up. An
+older build refuses them. The server crops nothing and refuses any other shape. Pilot clips and Compare tries take any.
 
 | Where | What happens |
 |---|---|
-| Right after picking, `use-pick-video-to-post.ts` | What a climber meets: why, and **Pick another**. `shapeProblem()` in `lib/video-post/video-shape.ts` decides |
-| When a video is shared from Photos, `share-video-step.ts` | The same words before **Which climb?**, with Compare tries and a reel link in place of the picker |
+| Every way to post in the app | `shapeProblem()` in `lib/video-post/video-shape.ts` decides, by what `cropTools()` says this build can do. It is the only place |
+| Right after picking, `use-pick-video-to-post.ts` | On an older build: why, and **Pick another** |
+| When a video is shared from Photos, `share-video-step.ts` | On an older build, the same words before **Which climb?**, with Compare tries and a reel link in place of the picker |
 | The encoder, `require_portrait()` in `source.py` | The rule. It measures the real file |
 
 - Both go by the size after rotation. The phone's picker reads it from its own copy of the video, on both systems, and
@@ -594,10 +596,10 @@ posted video for its current status.
     screen that is gone already still opens.
   - Android can restart the app's screen behind its picker. That pick never gets an answer, and expo-image-picker
     turns the next one down at once. `pickVideos` asks once more then.
-  - A video that isn't [full-screen portrait](#full-screen-portrait-only), can't be read or is too large is turned
-    down here, with **Pick another**.
+  - A video that can't be read or is too large is turned down here, with **Pick another**. So is one that isn't
+    [full-screen portrait](#full-screen-portrait-only), on a build that can't crop.
 - **Post.** The trim, the sound and the cover are data (`@boardsesh/video-edit`). The file goes up as
-  it was picked, unless it is [large](#a-large-video). Trim and sound are on this screen, and
+  it was picked, unless it is [large](#a-large-video) or [cropped](#cropping-a-video). Trim and sound are on this screen, and
   **Edit** opens [the editor](#the-editor) for the rest. The line under Post is about Reels, and says what On its
   way will say: both go by `reelObstacle()`. It is the last moment to hear that a video is too long,
   because after Post it can't be trimmed any more. Without Instagram, or before we know, there is no
@@ -690,12 +692,37 @@ posted video for its current status.
   again** and **Share without them**: a video never goes to Instagram silently missing its stickers. Going without
   them only sticks once Instagram has opened. After Cancel, or when that fails too, both are on offer again.
 
+### Cropping a video
+
+**Crop** on Post (`CropView.tsx`) picks the part of a video that Boardsesh shows. It always fills 9:16, so there are
+never bars, and the screen shows only that part. Done keeps it. Cancel and Android's Back leave it as it was.
+
+- **Who sees it.** A video filmed sideways opens in Crop first, unless they come back to a send they approved. Any other
+  shape that isn't 9:16 starts on its middle. An upright one has Crop only when it can be zoomed.
+- **Fingers.** One finger moves the video and two zoom it, with buttons for both. They are those of Compare tries
+  (`use-crop-gesture.ts`). `crop-layout.ts` turns what they did into the edit's own numbers.
+- **What is kept.** The crop is `layout` in the edit: `focusX`, `focusY` and, since the zoom, an optional `zoom`. Older
+  apps read an edit with a zoom and leave the zoom out. `postFrame()` in `@boardsesh/video-edit` gives the cutter
+  the same numbers, so the preview and the file show the same part.
+- **How far in.** `mostZoomOf()`: twice at most, and never so far that fewer than 540 of the video's own pixels stay
+  across the frame. A 1080p video filmed sideways stops at 1.125, and one in 720p only moves.
+- **Older builds.** Zooming needs `isVideoZoomAvailable()`. Without it Crop only moves the video, an upright one has
+  no Crop, and a zoom in an edit is dropped when it opens. Without the exporter there is no Crop at all.
+- **Posting.** The phone makes the cropped file with `makeSmallerCopy()`, whatever the size of the video. The picked
+  file shows more than the climber chose, so it **never** goes up in its place: when the crop fails nothing is posted,
+  and Post says so. The cropped file goes up also when it is the larger of the two. The server gets a 9:16 file and
+  hears nothing of a crop.
+- **Instagram** gets the same crop. Without stickers that is a copy of the file that went up. Fit on the Layout tab
+  shows all of the video there, and changes nothing on Boardsesh.
+- **Several sends at once.** Each is cut to the crop that was approved for it. Reopening one and changing the video in
+  any way takes it out of the selection until **Add to selection** is tapped again (`isSamePost()`).
+
 ### A large video
 
 A camera can fill 500 MB with 45 seconds of 3K. What goes up is at most 250 MiB, so the phone makes a smaller
 copy first (#9134). `lib/video-post/smaller-copy.ts` decides, `use-smaller-copy.ts` is what the screen sees of it.
 
-- **When.** Over 100 MiB, in a build with the `VideoCut` module. Such a build takes a video of any size from the
+- **When.** Over 100 MiB, or cropped, in a build with the `VideoCut` module. Such a build takes a video of any size from the
   picker. A build without it still refuses one over 250 MiB, and says to trim it in Photos. Below 100 MiB sending
   the video is quicker than waiting for a copy.
 - **How large.** About 45 MB (`COPY_MAX_BYTES`), so also under the 50 MiB from which the climber is asked about
@@ -708,7 +735,7 @@ copy first (#9134). `lib/video-post/smaller-copy.ts` decides, `use-smaller-copy.
 - **What.** Only the part that is kept, with or without its sound, at the size and bit rate that the module also
   makes for Instagram. The queue gets that file with the edit that fits it, `editOfCut()`: all of the copy, and
   the cover on the same picture. The server never sees the rest of the clip. When Instagram needs a cut too, it
-  gets this one. Stickers and a layout are drawn on the picked video, with the edit the climber made.
+  gets this one. Stickers and a Fit are drawn on the picked video, with the edit the climber made.
 - **On the screen.** A line under the bar says how far it is and to keep Boardsesh open. The phone doesn't lock
   meanwhile. **Cancel**, and Android's Back, stop the copy and leave the page as it was. For 0.6 seconds after
   that they do nothing, so a double tap doesn't give up the video. Once the copy is made they do nothing either,
@@ -719,8 +746,8 @@ copy first (#9134). `lib/video-post/smaller-copy.ts` decides, `use-smaller-copy.
   climber can stop the copy and go on. It holds about 40 MiB of the video (`lib/video-read-ahead.ts`). The cutter
   has a player of its own inside, from media3, which holds about 31 MiB of a file on the phone. expo-video has an
   older copy of that class, without the lower limit for files, so its players need ours (#9171).
-- **When there is no copy**, or it is no smaller, the picked video goes up if it is at most 250 MiB. If not, the
-  screen says to pick a shorter part, or that the phone is full.
+- **When there is no copy**, or it is no smaller, the picked video goes up if it is at most 250 MiB, and never when
+  it was [cropped](#cropping-a-video). If not, the screen says to pick a shorter part, or that the phone is full.
 - **Clean-up.** The copy goes once the queue has its own, and also after a failure, Cancel, closing the screen and
   signing out. Signing out during the copy posts nothing.
 
@@ -739,10 +766,10 @@ video above them. It is a step of `/post-video`, not a screen of its own, and pl
 | Making the copy, and which builds can | `packages/mobile/src/lib/video-edit/draw-clip.ts`, `exporter.ts` |
 | Order of the tabs, First sticker | `lib/video-edit/editor-tabs.ts`, `first-sticker.ts`, `components/settings/videos/use-editor-settings.ts` |
 
-- **Two copies.** Trim, sound and cover count for both. Stickers, text and layout are only for the copy
-  that goes to Instagram. The queue gets `cleanEdit()`, which has none of those, so no sticker can reach
-  the server. The three tabs, Post and On its way each say that Boardsesh shows the plain video.
-- **Which copy a tab shows.** Trim and Cover show the plain video, all of it and with nothing on top, because
+- **Two copies.** Trim, sound, cover and [the crop](#cropping-a-video) count for both. Stickers, text and a Fit are
+  only for the copy that goes to Instagram. The queue gets `cleanEdit()`, which has none of those, so no sticker can
+  reach the server. The crop is in the file by then. The three tabs, Post and On its way each say that Boardsesh shows the plain video.
+- **Which copy a tab shows.** Trim and Cover show the video as it is cropped and with nothing on top, because
   that is what Boardsesh gets. Stickers, Text and Layout show the copy for Instagram.
 - **The trim** stops at 3 seconds, the least Reels takes. A video that is shorter by itself is kept whole and
   can still be posted. Post and the three tabs then say that Reels need more. `parseVideoEdit()` still reads a
@@ -771,10 +798,10 @@ video above them. It is a step of `/post-video`, not a screen of its own, and pl
 - **An untouched first sticker** is not drawn into the video. It goes to Instagram as a sticker that can still
   be moved there, as before. `onTopOf()` decides that. A Spraywall, a draft and a hidden climb have no sticker
   on Instagram, so there even an untouched name and grade is drawn in.
-- **The layout** starts on Fill only for a video in the shape of the frame, give or take 2%. Any other starts on
-  Fit, because an untouched video goes to Instagram as it was picked, and the editor must not show it cut off
-  when it isn't. Picking Fill for a 3:4 video is a change, and is drawn. The picker lets only the first kind
-  through now (#9141), so for a new video this tab moves 2% at most.
+- **The layout** starts on Fill: a video in any other shape is cropped to the frame as soon as it opens
+  (`withCropFor()`). Moving it on this tab moves the crop on Boardsesh too, and the tab says so. Fit is only for
+  Instagram, and counts as something to draw. An edit without a layout for a video of another shape, from a build that
+  can't crop, still reads as Fit.
 - **Fingers** move stickers on the UI thread. React hears of a drag when it starts and when it ends. Every drag,
   pinch and turn has buttons too, and a screen reader gets them as named actions on the sticker.
 - **Undo** goes back to how the editor was opened, and opens the tab of what it took back. Quick taps on one
@@ -1354,8 +1381,8 @@ The owner decides about the filter, the one that is missing, before step 6 of
 
 1. With an account that may not watch or post, check a climb's Beta Videos and its **+**, the profile shelf and
    See all. They show links and add links, as before.
-2. Enable one tester. Pick a video that was filmed sideways: the app says so and offers the picker again. Then
-   post a portrait video larger than 8 MiB. Leave the app and come back, and follow its card until it is live.
+2. Enable one tester. Pick a video that was filmed sideways: it opens in Crop. Move it, zoom in, tap Done and post it.
+   What plays on the climb is the part that Crop showed. Do the same with one in HDR. Then post a portrait video larger than 8 MiB. Leave the app and come back, and follow its card until it is live.
 3. Post a video over 250 MB, trimmed and with a cover from the middle. The line under the bar counts up. Cancel once,
    go to another app once, then let it finish. The cover on the climb is the picture that was picked. Share it to
    Instagram as well.

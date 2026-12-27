@@ -10,7 +10,7 @@ import {
   stickerAfter,
   type LaidSticker,
 } from '../sticker-geometry';
-import { focusAfter, hiddenWay, stepFocus } from '../video-focus';
+import { focusAfter, hiddenWays, stepFocus } from '../video-focus';
 
 // Half as wide as the design frame, so a sticker of 100 by 60 takes 50 by 30 points.
 const FRAME = { width: 270, height: 480 };
@@ -100,8 +100,9 @@ describe('which part of the video shows', () => {
   it('has nothing to drag when all of it shows', () => {
     const all = { ...FILLED, fit: 'fit' } as const;
     expect(focusAfter(FRAME, PHOTO, all, { x: 45, y: 45 })).toEqual(all);
-    expect([hiddenWay(PHOTO, all), hiddenWay(9 / 16, FILLED)]).toEqual([null, null]);
-    expect([hiddenWay(PHOTO, FILLED), hiddenWay(1 / 2, FILLED)]).toEqual(['across', 'down']);
+    expect([hiddenWays(PHOTO, all), hiddenWays(9 / 16, FILLED)]).toEqual([[], []]);
+    expect([hiddenWays(PHOTO, FILLED), hiddenWays(1 / 2, FILLED)]).toEqual([['across'], ['down']]);
+    expect(hiddenWays(9 / 16, { ...FILLED, zoom: 1.5 })).toEqual(['across', 'down']);
   });
 
   it('gets to the very edge in steps', () => {

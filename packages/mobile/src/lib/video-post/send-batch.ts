@@ -1,4 +1,4 @@
-import { cleanEdit, parseVideoEdit, type VideoEdit } from '@boardsesh/video-edit';
+import { cleanEdit, parseVideoEdit, postFrame, type VideoEdit } from '@boardsesh/video-edit';
 import type { ApprovedLog, LogOfPost } from '../../components/video-post/use-log-to-post';
 import { sameLinkedSource, VideoChanged } from '../attempts/link-version';
 import { markPublished } from '../attempts/published-attempt';
@@ -10,6 +10,7 @@ import { isBeingSaved } from './log-to-post';
 import { openLinkedSend } from './open-linked-send';
 import { makeSmallerCopyHere } from './phone-copy';
 import { postedSends, sendSlot } from './posted-sends';
+import { NoSmallerCopy } from './smaller-copy';
 import { videoPostActions } from './use-video-posts';
 import { postViews } from './video-posts';
 import { shapeProblem } from './video-shape';
@@ -55,7 +56,7 @@ export function isStillApproved({ attempt, log }: Pick<ApprovedSend, 'attempt' |
 }
 
 /** `changed`: they edited the video in their photos after they approved it. Words are about its log. */
-export type SkipReason = 'changed' | 'other' | { words: string };
+export type SkipReason = 'changed' | 'not-cropped' | 'other' | { words: string };
 
 type Batch = {
   archive: Archive;
@@ -140,9 +141,9 @@ async function queueEach({ archive, selected, generation, signal, mayFetch, ...t
     }
     return !postViews.onClimb(row.boardName, row.climbUuid).some(({ status }) => status.kind !== 'failed');
   }
-  const skip = (id: string, why?: boolean | 'changed' | { words: string }) => {
+  const skip = (id: string, why?: boolean | SkipReason) => {
     if (current()) {
-      onSkipped(id, typeof why === 'object' || why === 'changed' ? why : 'other');
+      onSkipped(id, why === undefined || typeof why === 'boolean' ? 'other' : why);
     }
   };
   for (const item of selected) {
@@ -165,7 +166,7 @@ async function queueEach({ archive, selected, generation, signal, mayFetch, ...t
         continue;
       }
       const copy = await makeSmallerCopyHere(
-        { uri, bytes, edit: cleanEdit(edit), clipMs: durationMs, requireCut: true },
+        { uri, bytes, edit: cleanEdit(edit), clipMs: durationMs, requireCut: true, frame: postFrame(edit, attempt) },
         generation,
         { signal, onProgress: () => {} },
       );
@@ -227,8 +228,13 @@ async function queueEach({ archive, selected, generation, signal, mayFetch, ...t
         skip(id, { words: error.words });
         continue;
       }
-      const isEdited = attempt.link && current() && (await isApproved(item).catch(() => false));
-      skip(id, isEdited);
+      const isUncropped = error instanceof NoSmallerCopy && error.reason === 'not-cropped';
+      const isEdited = attempt.link && current() && (await isApproved(item).catch(() => false)) === 'changed';
+      if (isEdited) {
+        skip(id, 'changed');
+      } else {
+        skip(id, isUncropped ? 'not-cropped' : 'other');
+      }
     } finally {
       source?.release();
     }

@@ -34,6 +34,8 @@ export type VideoDraft = {
           chosen: ApprovedLog | null;
           revisiting: boolean;
           add: (edit: VideoEdit, log: ApprovedLog) => void;
+          /** What they picked last time no longer counts: they changed the video since. */
+          takeBack: () => void;
         }
       | { kind: 'queued'; id: string; log: LogOfPost };
   };

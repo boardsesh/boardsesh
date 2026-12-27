@@ -18,7 +18,7 @@ const review = (logUuids?: string[], chosen: ApprovedLog | null = null) =>
       edit: defaultEdit(19_000),
       current: () => true,
       onQueued: () => {},
-      batch: { kind: 'select', chosen, revisiting: chosen !== null, add },
+      batch: { kind: 'select', chosen, revisiting: chosen !== null, add, takeBack: () => {} },
     },
   );
 const approve = async () => {

@@ -32,12 +32,14 @@ type EditPanelProps = {
   editor: VideoEditor;
   playback: EditPlayback;
   stills: (width: number) => ReactNode;
+  /** To which part of the picture goes up. Null when there is nothing to choose. */
+  onCrop: (() => void) | null;
   /** To stickers, text, layout and cover. Null when there is nothing more to change. */
   onEdit: (() => void) | null;
 };
 
-/** Trim and sound, under the video. The editor has the rest. */
-export const EditPanel = memo(function EditPanel({ clipMs, editor, playback, stills, onEdit }: EditPanelProps) {
+/** Trim, sound and crop, under the video. The editor has the rest. */
+export const EditPanel = memo(function EditPanel({ clipMs, editor, playback, stills, onCrop, onEdit }: EditPanelProps) {
   const { t } = useTranslation('video');
   const names = useControlNames();
   const { edit, toggleSound } = editor;
@@ -95,6 +97,7 @@ export const EditPanel = memo(function EditPanel({ clipMs, editor, playback, sti
             accessibilityLabel={t('post.sound')}
             accessibilityState={{ checked: !edit.muted }}
           />
+          {onCrop ? <EditPill icon="crop" words={t('crop.title')} onPress={onCrop} /> : null}
           {onEdit ? <EditPill icon="view.options" words={t('editor.title')} onPress={onEdit} /> : null}
         </View>
       </View>

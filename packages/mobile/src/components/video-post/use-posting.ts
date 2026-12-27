@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { VideoPlayer, VideoThumbnail } from 'expo-video';
-import { cleanEdit, coverTime, type VideoEdit } from '@boardsesh/video-edit';
+import { cleanEdit, coverTime, postFrame, type VideoEdit } from '@boardsesh/video-edit';
 import { VideoChanged } from '../../lib/attempts/link-version';
 import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { reportHandledError } from '../../lib/error-reporting';
@@ -92,8 +92,16 @@ export function usePosting(
       setProblem(null);
       setPosting(true);
       const settle = begin();
+      const frame = postFrame(edit, video);
       // Boardsesh never gets the stickers, not even as numbers.
-      const picked: PickedClip = { uri, bytes, edit: cleanEdit(edit), clipMs: seconds * 1000, requireCut: !!archive };
+      const picked: PickedClip = {
+        uri,
+        bytes,
+        edit: cleanEdit(edit),
+        clipMs: seconds * 1000,
+        requireCut: !!archive,
+        frame,
+      };
       const send = async ({ uri: sentUri, edit: sentEdit, clipMs, isCut }: Omit<ClipToSend, 'release'>) => {
         const checkOwner = () => {
           const isTheirs = !archive || (archive.current() && isCut && sentUri !== uri);
@@ -140,7 +148,7 @@ export function usePosting(
         }
       };
       flight.current = Promise.all([
-        archive || isCopiedSmaller(bytes) ? sendSmaller() : send({ ...picked, isCut: false }),
+        archive || frame || isCopiedSmaller(bytes) ? sendSmaller() : send({ ...picked, isCut: false }),
         readStill(player, edit),
       ]).then(
         ([posted, still]) => {
@@ -173,7 +181,7 @@ export function usePosting(
         },
       );
     },
-    [uri, bytes, seconds, boardUuid, begin, make, letGo, lender, archive, generation],
+    [uri, bytes, seconds, video, boardUuid, begin, make, letGo, lender, archive, generation],
   );
   /** Back to the page as it was. Nothing happens once the video is on its way to the queue. */
   const stop = useCallback(() => {

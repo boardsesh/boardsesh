@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import type { VideoEdit } from '@boardsesh/video-edit';
-import { VideoCutError } from '../../../modules/video-cut/src';
+import { VideoCutError, type VideoFrame } from '../../../modules/video-cut/src';
 import { track } from '../../lib/analytics';
 import { reportHandledError } from '../../lib/error-reporting';
 import { openReelVideo, shareInstagramArtwork } from '../../lib/instagram-share';
@@ -43,6 +43,8 @@ export type ReelSource = {
   isSame?: () => Promise<boolean>;
   /** The cut that went up, when this phone made one. Any other is for when the phone has cleared the cache. */
   kept: KeptClip | null;
+  /** The part that was posted. Null for a video that was posted in its own shape. */
+  frame?: VideoFrame | null;
   /** For the picked file. */
   edit: VideoEdit;
   clipMs: number;
@@ -95,6 +97,7 @@ export function useReelShare(source: ReelSource): ReelShare {
     pickedUri,
     isSame: source.isSame,
     kept,
+    frame: source.frame,
     edit,
     generation,
     draw,

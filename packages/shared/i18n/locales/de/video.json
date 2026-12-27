@@ -220,7 +220,10 @@
     "signedOut": "Melde dich an und wähl dein Video dann noch mal aus.",
     "making": "Eine kleinere Kopie zum Hochladen wird erstellt, {{percent}} %. Lass Boardsesh offen.",
     "makingSpoken": "Eine kleinere Kopie zum Hochladen wird erstellt. Lass Boardsesh offen.",
+    "cropping": "Dein Video wird zugeschnitten, {{percent}} %. Lass Boardsesh offen.",
+    "croppingSpoken": "Dein Video wird zugeschnitten. Lass Boardsesh offen.",
     "notSmaller": "Wir konnten dieses Video nicht klein genug zum Hochladen machen. Wähl einen kürzeren Teil aus und versuch es noch mal.",
+    "notCropped": "Wir konnten dieses Video nicht zuschneiden, darum wurde nichts gepostet. Versuch es noch mal.",
     "failed": "Das Posten hat nicht geklappt. Versuch es noch mal.",
     "copyNote": "Gepostet wird eine Kopie. Was du später in deinen Fotos änderst, ändert sie nicht.",
     "changed": "Dieses Video hat sich in deinen Fotos geändert. Geh zurück, sieh es dir an und poste es noch mal.",
@@ -240,6 +243,7 @@
     "undo": "Rückgängig",
     "redo": "Wiederholen",
     "onlyInstagram": "Nur auf deiner Kopie für Instagram. Boardsesh zeigt das Video ohne alles.",
+    "layoutNote": "„Ganz“ gibt es nur auf Instagram. In Boardsesh füllt das Video immer den Bildschirm.",
     "tooShort": "Sticker, Text und Ausschnitt sieht man nur auf Instagram, und Reels brauchen mindestens 3 Sekunden.",
     "pick": "Tipp auf einen, um ihn auf dein Video zu setzen.",
     "tapToChange": "Tipp auf einen Sticker im Video, um ihn zu ändern.",
@@ -835,7 +839,7 @@
   "sendBatch": {
     "noLongerQueued": "Dieses Video ist nicht mehr in der Warteschlange. Prüfe deine Videos vor dem erneuten Posten.",
     "choose": "Durchstiege zum Posten auswählen",
-    "note": "Prüfe pro Boulder ein Hochformatvideo auf deinem Handy. Kontrolliere Schnitt und Ton. Danach kannst du jedes Video einzeln auf Instagram teilen.",
+    "note": "Prüfe pro Boulder ein Video auf deinem Handy. Kontrolliere Schnitt und Ton. Danach kannst du jedes Video einzeln auf Instagram teilen.",
     "add": "Zur Auswahl hinzufügen",
     "private": "Dein Schnitt bleibt privat, bis du den Post bestätigst. Sticker erscheinen nur auf Instagram.",
     "post": "Auswahl posten ({{number}})",
@@ -1152,6 +1156,7 @@
   "crop": {
     "title": "Zuschneiden",
     "hint": "Ziehen zum Verschieben, zwei Finger zum Zoomen",
+    "hintMove": "Ziehen zum Verschieben",
     "closer": "Vergrößern",
     "wider": "Verkleinern"
   }
