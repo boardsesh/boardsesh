@@ -5,7 +5,7 @@ import { logExtrasRefusal } from '../../lib/climb-videos/server-refuses';
 import { onceEach, ownVideoStore, type OwnPage, type OwnVideoList } from '../video-player/own-videos';
 import type { LogbookGroupUnit } from '../you/logbook-list-rows';
 import { ownRowVideosNow } from './log-videos-now';
-import { ownPages } from './own-pages';
+import { ownPages, pagesAfter } from './own-pages';
 import type { LogPictures } from './use-log-videos';
 import { logsOf } from './use-row-logs';
 
@@ -31,7 +31,9 @@ type LogbookVideos<Entry extends LogbookGroupUnit> = {
 
 /**
  * The climber's own videos in the order of their logbook, from the row they tapped. A row without a video is not in
- * it. Only rows after the last known one are added, so nothing moves under the finger.
+ * it. Only rows after the last known one are added, so nothing moves under the finger. A row that the server has not
+ * answered on holds back itself and the rows after it, unless the phone has private attempts on it: those play at once,
+ * and a posted video that turns up on it later goes at the end.
  */
 export function logbookVideos<Entry extends LogbookGroupUnit>({
   owner,
@@ -57,34 +59,64 @@ export function logbookVideos<Entry extends LogbookGroupUnit>({
   const opened = onceEach([...first, ...pagesOf(tapped)]);
   const before = above.filter((page) => onceEach([page], opened).length > 0);
 
+  /** Rows that are in the list while the server may still name a posted video on them. */
+  let late: readonly Entry[] = isSettled(tapped) ? [] : [tapped];
+  /** Those it had its time for. The last page doesn't wait for them, and one that comes after all is still added. */
+  const givenUp = new Set<string>();
   let pages: readonly OwnPage[] = [...before, ...opened];
   let waiting: readonly Entry[] = at === -1 ? [] : rows.slice(at + 1);
   let hasMore = at !== -1 && hadMore;
   let isLoading = false;
   const taken = new Set(rows.slice(0, at + 1).flatMap(logsOf));
 
-  /** Takes the rows that the server had its say on, up to the first that it didn't. */
+  const hasOnlyPrivate = (entry: Entry) => {
+    const found = pagesOf(entry);
+    return found.length > 0 && found.every((page) => page.kind === 'attempt' && page.attempt.postId === null);
+  };
+  /** Takes the rows up to the first that has to wait for the server. */
   const take = (isEnough = false) => {
-    const until = isEnough ? -1 : waiting.findIndex((entry) => !isSettled(entry));
+    const until = isEnough ? -1 : waiting.findIndex((entry) => !isSettled(entry) && !hasOnlyPrivate(entry));
     const ready = until === -1 ? waiting : waiting.slice(0, until);
     waiting = waiting.slice(ready.length);
     for (const entry of ready) {
       logsOf(entry).forEach((uuid) => taken.add(uuid));
     }
+    late = [...late, ...ready.filter((entry) => !isSettled(entry))];
     pages = [...pages, ...onceEach(ready.flatMap(pagesOf), pages)];
   };
-  take();
-  const { now, subscribe, become } = ownVideoStore({ pages, rest: 'all', canLoad: false });
-  const isLeft = () => hasMore || waiting.length > 0;
+  /** All that the answers so far allow. */
+  const grow = () => {
+    const answered = late.filter(isSettled);
+    if (answered.length > 0) {
+      late = late.filter((entry) => !answered.includes(entry));
+      const posted = answered.flatMap(pagesOf).filter(({ kind }) => kind === 'posted');
+      pages = [...pages, ...pagesAfter(pages, posted)];
+    }
+    take();
+  };
+  grow();
+  const { now, subscribe: listen, become } = ownVideoStore({ pages, rest: 'all', canLoad: false });
+  const isUnsure = () => late.some(({ uuid }) => !givenUp.has(uuid));
+  const isLeft = () => hasMore || waiting.length > 0 || isUnsure();
   const tell = (rest: ReturnType<typeof now>['rest']) =>
     become({ pages, rest, canLoad: rest === 'coming' && !isLoading });
 
   const takeAll = async () => {
-    take();
-    if (waiting.length > 0) {
-      await answersFor(() => waiting.every(isSettled));
-      take(true);
+    // With more logs to come, a late video of these is no reason to wait.
+    const isDone = () => waiting.length === 0 && (hasMore || !isUnsure());
+    grow();
+    if (isDone()) {
+      return;
     }
+    // What is there already doesn't wait for the rest.
+    tell('coming');
+    await answersFor(() => {
+      grow();
+      tell('coming');
+      return isDone();
+    });
+    take(true);
+    late.forEach(({ uuid }) => givenUp.add(uuid));
   };
   const load = async () => {
     if (isLoading || !isLeft()) {
@@ -114,6 +146,35 @@ export function logbookVideos<Entry extends LogbookGroupUnit>({
   };
 
   tell(isLeft() ? 'coming' : 'all');
+  /** Between two pages of logs, and after the last one. */
+  const hear = () => {
+    const [hadPages, hadLeft] = [pages.length, isLeft()];
+    grow();
+    if (isLoading || (pages.length === hadPages && isLeft() === hadLeft)) {
+      return;
+    }
+    const { rest } = now();
+    const isStopped = rest === 'failed' || (rest === 'paused' && pages.length === hadPages);
+    const onward = isStopped ? rest : 'coming';
+    tell(isLeft() ? onward : 'all');
+  };
+  let listeners = 0;
+  let stopHearing = () => {};
+  const subscribe = (listener: () => void) => {
+    const stop = listen(listener);
+    listeners += 1;
+    if (listeners === 1) {
+      stopHearing = logExtras.onAnswer(hear);
+      hear();
+    }
+    return () => {
+      stop();
+      listeners -= 1;
+      if (listeners === 0) {
+        stopHearing();
+      }
+    };
+  };
   return { owner, start: before.length, now, subscribe, loadMore: () => void load() };
 }
 

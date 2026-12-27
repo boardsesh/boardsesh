@@ -81,6 +81,8 @@ export type VideosByLog = {
   /** The climber's own, also those that are on no log. */
   own: readonly ClimbVideo[];
   isAnswered: boolean;
+  /** There is no answer yet, and one may come. */
+  isComing?: boolean;
 };
 
 /**
@@ -88,7 +90,7 @@ export type VideosByLog = {
  * the climb asks for more: who can watch it, for all of their logs here at once.
  */
 export function useVideosByLog(boardName: string, climbUuid: string, enabled: boolean): VideosByLog {
-  const { rows, canWatch, isKnown } = useHostedOnClimb(boardName, climbUuid, enabled);
+  const { rows, canWatch, isKnown, isError } = useHostedOnClimb(boardName, climbUuid, enabled);
   const gone = useSyncExternalStore(goneVideos.subscribe, goneVideos.get, goneVideos.get);
   const ownLogs = useMemo(
     () => [...new Set(rows.flatMap(({ isMine, logUuid }) => (isMine && logUuid ? [logUuid] : [])))],
@@ -106,8 +108,8 @@ export function useVideosByLog(boardName: string, climbUuid: string, enabled: bo
     // nothing about which video is on which log.
     const isNamed = !logUuidRefusal.wasRefused() && rows.every(({ logUuid }) => logUuid !== undefined);
     const own = rows.filter((row) => row.isMine && !isHidden(gone, shownRow(row)));
-    return { byLog, own, isAnswered: canWatch && isKnown && isNamed };
-  }, [rows, canWatch, isKnown, gone]);
+    return { byLog, own, isAnswered: canWatch && isKnown && isNamed, isComing: !isKnown && !isError };
+  }, [rows, canWatch, isKnown, isError, gone]);
 }
 
 /** The videos of one log in the climb's own player. */

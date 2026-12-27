@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keys, phone, soon, startOver } from './own-library';
 
 import type { Archive } from '../../../lib/attempts/archive';
@@ -132,5 +132,71 @@ describe('the videos of the climb in the drawer', () => {
   it('has the posted ones alone while the saved attempts are not open', () => {
     const list = tap('log', ['log'], [myRow({ id: 'post', logUuid: 'log' })], null);
     expect([list.owner, keys(list), list.now().rest]).toEqual([null, ['post'], 'all']);
+  });
+});
+
+describe('a tap before the server has said what is posted on the climb', () => {
+  afterEach(() => vi.useRealTimers());
+  const said = (...own: ClimbVideo[]) => {
+    const byLog = new Map<string, ClimbVideo[]>();
+    own.forEach((row) => row.logUuid && byLog.set(row.logUuid, [...(byLog.get(row.logUuid) ?? []), row]));
+    return { byLog, own, isAnswered: true, isComing: false };
+  };
+  const early = () => {
+    const videos = ownVideosNow(['log'], { rows: [], isAnswered: false, audience: null });
+    if (!videos) {
+      throw new Error('No picture to tap');
+    }
+    const source = { byLog: new Map(), own: [], isAnswered: false, isComing: true };
+    const logs = ['new', 'log', 'old'];
+    return climbVideos({ archive: archive(), climb, logs, source, tapped: 'log', videos, seeAttempts: () => () => {} });
+  };
+
+  it('puts what is posted at the end, whatever log it is on, with a spinner until then', async () => {
+    file('log', 'try');
+    file(null, 'loose');
+    file('old', 'filed', { postId: 'old-post' });
+    const list = early();
+    await soon();
+    const before = keys(list);
+    expect([before[list.start], list.now().rest]).toEqual(['attempt-try', 'coming']);
+    const isStillComing = { byLog: new Map(), own: [], isAnswered: false, isComing: true };
+    list.hear(isStillComing);
+    expect(keys(list)).toEqual(before);
+    const answer = said(
+      myRow({ id: 'new-post', logUuid: 'new' }),
+      myRow({ id: 'old-post', logUuid: 'old' }),
+      myRow({ id: 'no-log', logUuid: null }),
+    );
+    list.hear(answer);
+    // Nothing they have seen moves. The post of an attempt that is there already is the same video.
+    expect(keys(list)).toEqual([...before, 'new-post', 'no-log']);
+    expect(list.now().rest).toBe('all');
+    // Only the first answer. A later one is for the next visit.
+    list.hear(said(myRow({ id: 'later', logUuid: 'new' })));
+    expect(keys(list)).toHaveLength(before.length + 2);
+  });
+
+  it('has the post and not the attempt behind it, for one that is on no page yet', async () => {
+    file('log', 'try');
+    file(null, 'loose', { postId: 'loose-post' });
+    const list = early();
+    await soon();
+    expect(keys(list)).toEqual(['attempt-try']);
+    list.hear(said(myRow({ id: 'loose-post', logUuid: null })));
+    expect(keys(list)).toEqual(['attempt-try', 'loose-post']);
+  });
+
+  it('stops its spinner after ten seconds, and still adds what comes later', async () => {
+    vi.useFakeTimers();
+    file('log', 'try');
+    file(null, 'loose', { postId: 'somewhere' });
+    const list = early();
+    await vi.advanceTimersByTimeAsync(9_900);
+    expect([keys(list), list.now().rest]).toEqual([['attempt-try'], 'coming']);
+    await vi.advanceTimersByTimeAsync(200);
+    expect([keys(list), list.now().rest]).toEqual([['attempt-try', 'attempt-loose'], 'all']);
+    list.hear(said(myRow({ id: 'new-post', logUuid: 'new' })));
+    expect(keys(list)).toEqual(['attempt-try', 'attempt-loose', 'new-post']);
   });
 });
