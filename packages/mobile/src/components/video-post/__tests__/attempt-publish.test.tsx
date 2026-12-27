@@ -12,6 +12,7 @@ const phone = vi.hoisted(() => ({
   current: true,
   download: vi.fn(),
   holdBriefly: vi.fn(),
+  letGo: vi.fn(),
   update: vi.fn(),
   userVideos: vi.fn(),
   review: vi.fn<(draft: VideoDraft) => void>(),
@@ -50,7 +51,7 @@ vi.mock('../../../lib/attempts/use-archive', () => ({
     owner: 'alex',
     current: () => phone.current,
     download: phone.download,
-    films: { holdBriefly: phone.holdBriefly },
+    films: { holdBriefly: phone.holdBriefly, hold: () => phone.letGo },
     edit: phone.update,
     openVideo: phone.openVideo,
     links: { latest: phone.latest, isSame: phone.isSame },
@@ -136,7 +137,7 @@ describe('sharing a library send', () => {
     const [draft] = phone.review.mock.calls[0];
     expect(draft.archive).toMatchObject({
       owner: 'alex',
-      edit: { trim: { startMs: 3000, endMs: 24000 }, muted: true, coverAtMs: 8000 },
+      edit: { trim: { startMs: 3000, endMs: 24000 }, muted: true, coverAtMs: null },
     });
     expect(draft.target.climb).toEqual({
       boardName: 'kilter',
@@ -145,6 +146,8 @@ describe('sharing a library send', () => {
       angle: 40,
       isMirror: false,
     });
+    // Something filmed here stays a file until this is called.
+    expect(draft.archive?.hold?.()).toBe(phone.letGo);
     expect(phone.update).not.toHaveBeenCalled();
     draft.archive?.onQueued('post', null);
     expect(phone.update).toHaveBeenCalledWith(attempt.id, { postId: 'post' });
@@ -248,7 +251,7 @@ describe('a send that stays in their own photos', () => {
     await press();
     act(() => openings.asked[0].progress(0.4));
     await press();
-    expect(screen.getByText('archivePublish.review')).toBeTruthy();
+    expect(screen.getByText('post.post')).toBeTruthy();
     expect(screen.queryByText('archivePublish.failed')).toBeNull();
     expect(phone.review).not.toHaveBeenCalled();
   });

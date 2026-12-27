@@ -9,6 +9,7 @@ import type { Attempt } from '../../../lib/attempts/types';
 import type { ShownVideo } from '../../../lib/climb-videos/shown-video';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import { becomes, newest, reports } from '../../video-compare/__tests__/fake-video';
+import type { TrimAndCropProps } from '../../video-post/TrimAndCrop';
 import { openOwnVideos } from '../open-video';
 import { attemptPages, fixedVideos, type OwnPage, type OwnVideoList } from '../own-videos';
 import { VideoScreen } from '../VideoScreen';
@@ -30,7 +31,11 @@ vi.mock('../../../lib/climb-videos/video-still', () => ({
     throw new Error('A page with a player never gets a decoder for its picture');
   },
 }));
-vi.mock('../../../../modules/video-cut/src', () => ({ isVideoCutAvailable: () => true }));
+vi.mock('../../../../modules/video-cut/src', () => ({
+  isVideoCutAvailable: () => true,
+  isVideoEditAvailable: () => library.canCrop,
+  isVideoZoomAvailable: () => library.canCrop,
+}));
 vi.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => null }));
 vi.mock('@react-native-community/netinfo', () => ({
   default: { fetch: async () => library.fetchNetwork?.() ?? library.network },
@@ -45,28 +50,35 @@ vi.mock('../../video-post/use-video-rules', () => ({
 }));
 vi.mock('../../video-post/open-post-video', () => ({
   openPostVideo: (draft: unknown) => library.reviewed.push(draft),
+  openClipForInstagram: (_archive: unknown, { id }: Attempt) => library.shared.push(id),
 }));
 vi.mock('../../../lib/video-post/posted-sends', () => ({ postedSends: async () => new Map(), sendSlot: () => '' }));
 vi.mock('../../video-post/send-draft', () => ({
   sendDraft: (_archive: unknown, { id }: Attempt, uri: string) => ({ id, uri }),
   linkedDraft: () => ({}),
 }));
-// The real editor has a player of its own too.
-vi.mock('../../attempts/WatchAttempt', async () => {
-  const { useVideoPlayer } = await import('expo-video');
-  type Editor = { attempt: Attempt; uri: string; onClose: () => void; onSaved: (attempt: Attempt) => void };
-  return {
-    WatchAttempt: ({ attempt, uri, onClose, onSaved }: Editor) => {
-      useVideoPlayer(uri, () => {});
-      return (
-        <div data-testid="editor">
-          <button onClick={onClose}>Back to the player</button>
-          <button onClick={() => onSaved({ ...attempt, ...library.edit })}>Save</button>
-        </div>
-      );
-    },
-  };
-});
+// The real editor, all but the page that is drawn from it.
+vi.mock('../../video-post/TrimAndCrop', () => ({
+  TrimAndCrop: ({ editor, first, hasBars, problem, onCancel, onDone }: TrimAndCropProps) => (
+    <div data-testid="editor" data-fit={first.fit} data-bars={hasBars}>
+      {`${editor.edit.trim.startMs} to ${editor.edit.trim.endMs}`}
+      {problem ? <p role="alert">{problem}</p> : null}
+      <button onClick={onCancel}>Back to the player</button>
+      <button
+        onClick={() => {
+          const { trim } = library;
+          if (trim) {
+            editor.move('start', trim.startMs, true);
+            editor.move('end', trim.endMs, true);
+          }
+          onDone(library.layout ?? first);
+        }}
+      >
+        Save
+      </button>
+    </div>
+  ),
+}));
 
 export let openings: ReturnType<typeof fakeOpenings>;
 /** The attempts as the library has them by now. */
@@ -87,7 +99,13 @@ export function startLibrary() {
     fetchNetwork: null,
     rulesAccepted: true,
     reviewed: [],
-    edit: {},
+    trim: null,
+    layout: null,
+    updated: [],
+    update: null,
+    shared: [],
+    download: null,
+    canCrop: true,
   });
   library.archive = {
     owner: 'alex',
@@ -97,12 +115,18 @@ export function startLibrary() {
     links: {
       latest: async (id: string) => known.get(id),
       known: async (id: string) => known.get(id),
+      isSame: async (before: Attempt) => !before.link || before.version === known.get(before.id)?.version,
       stills: { get: async () => null },
     },
     catalog: { byIds: async (ids: string[]) => ids.flatMap((id) => known.get(id) ?? []) },
     run: (work: () => unknown) => work(),
     films: { holdBriefly: () => {} },
-    download: async (id: string) => `file:///${id}.mp4`,
+    download: async (id: string) => library.download?.() ?? `file:///${id}.mp4`,
+    update: async (id: string, patch: Partial<Attempt>) => {
+      await library.update?.();
+      library.updated.push([id, patch]);
+      known.set(id, { ...(known.get(id) as Attempt), ...patch });
+    },
   } as unknown as Archive;
 }
 

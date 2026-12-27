@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { coverTime, defaultEdit, moveCover, moveTrim, nudge, reach, toPostInput, type VideoEdit } from '..';
+import { coverTime, defaultEdit, moveTrim, nudge, reach, toPostInput, type VideoEdit } from '..';
 
 const edit = (startMs: number, endMs: number, coverAtMs: number | null = null): VideoEdit => ({
   version: 1,
   trim: { startMs, endMs },
-  muted: false,
+  muted: true,
   coverAtMs,
   layers: [],
 });
 
 describe('defaultEdit', () => {
+  it('starts without sound', () => {
+    expect(defaultEdit(22_400).muted).toBe(true);
+  });
+
   it('keeps all of a clip up to 60 seconds', () => {
     expect(defaultEdit(22_400)).toEqual(edit(0, 22_400));
     expect(defaultEdit(60_000)).toEqual(edit(0, 60_000));
@@ -66,26 +70,16 @@ describe('moveTrim', () => {
   });
 });
 
-describe('the cover', () => {
-  it('is the middle of what is kept until one is picked', () => {
-    expect(coverTime(edit(10_000, 21_001))).toBe(15_501);
-    expect(coverTime(edit(10_000, 21_001, 11_000))).toBe(11_000);
-  });
-
-  it('stays inside what is kept', () => {
-    expect(moveCover(edit(10_000, 20_000), 3_000).coverAtMs).toBe(10_000);
-    expect(moveCover(edit(10_000, 20_000), 33_000).coverAtMs).toBe(20_000);
-    const picked = edit(10_000, 20_000, 20_000);
-    expect(moveCover(picked, 33_000)).toBe(picked);
-  });
+it('has the middle of what is kept as its cover, unless an older app picked one', () => {
+  expect(coverTime(edit(10_000, 21_001))).toBe(15_501);
+  expect(coverTime(edit(10_000, 21_001, 11_000))).toBe(11_000);
 });
 
 describe('nudge', () => {
-  it('steps each control from where it is', () => {
+  it('steps each end from where it is', () => {
     const before = edit(10_000, 20_000);
     expect(nudge(before, 30_000, 'start', 500).trim.startMs).toBe(10_500);
     expect(nudge(before, 30_000, 'end', -500).trim.endMs).toBe(19_500);
-    expect(nudge(before, 30_000, 'cover', -100).coverAtMs).toBe(14_900);
   });
 
   it('obeys the same limits as dragging', () => {
@@ -96,11 +90,10 @@ describe('nudge', () => {
 });
 
 describe('reach', () => {
-  it('says how far each control can go', () => {
+  it('says how far each end can go', () => {
     const at = edit(10_000, 20_000);
     expect(reach(at, 30_000, 'start')).toEqual([0, 17_000]);
     expect(reach(at, 30_000, 'end')).toEqual([13_000, 30_000]);
-    expect(reach(at, 30_000, 'cover')).toEqual([10_000, 20_000]);
   });
 });
 
@@ -109,14 +102,14 @@ describe('toPostInput', () => {
     expect(toPostInput(defaultEdit(22_400.9), 22_400.9)).toEqual({
       trimStartMs: null,
       trimEndMs: null,
-      muted: false,
+      muted: true,
       coverAtMs: null,
     });
   });
 
   it('sends both ends when either is trimmed', () => {
-    const trimmed = { ...edit(0, 20_000, 4_000), muted: true };
-    expect(toPostInput(trimmed, 30_000)).toEqual({ trimStartMs: 0, trimEndMs: 20_000, muted: true, coverAtMs: 4_000 });
+    const trimmed = { ...edit(0, 20_000, 4_000), muted: false };
+    expect(toPostInput(trimmed, 30_000)).toEqual({ trimStartMs: 0, trimEndMs: 20_000, muted: false, coverAtMs: 4_000 });
     expect(toPostInput(edit(500, 30_000), 30_000)).toMatchObject({ trimStartMs: 500, trimEndMs: 30_000 });
   });
 });

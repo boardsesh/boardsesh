@@ -53,6 +53,20 @@ describe('Private video index', () => {
     }
     expect(readClip({ ...clip, path: 'private' })).toEqual(clip);
   });
+  it('keeps a crop, and the video of one that it cannot read', async () => {
+    const { db, catalog } = await testCatalog();
+    const clip = fixture();
+    await catalog.stage(clip);
+    await catalog.setState(clip.id, 'ready');
+    const crop = { focusX: 0.25, focusY: 0.5, zoom: 1.5 };
+    await catalog.change(clip.id, readClip({ ...clip, crop }), 2);
+    expect(await catalog.list(project)).toMatchObject([{ crop }]);
+    // An app from before it knows none of this, and writes back what it does know.
+    expect(readClip(clip)).toEqual(clip);
+    expect('crop' in readClip(clip)).toBe(false);
+    expect(readClip({ ...clip, crop: { focusX: 7 } as never })).toEqual(clip);
+    db.close();
+  });
   it.each([100, 1000, 5000])('pages through a synthetic library of %i videos using an index', async (count) => {
     const { db, catalog } = await testCatalog();
     const insert = db.prepare("INSERT INTO clips(id,payload,revision,state) VALUES(?,?,1,'ready')");

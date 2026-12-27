@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, type ReactNode, type RefObject
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
+import { placeVideo, type VideoLayout } from '@boardsesh/video-edit';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useScreenReaderEnabled } from '../../hooks/use-screen-reader-enabled';
@@ -36,12 +37,17 @@ const NAMES_FADE_ABOVE = 190;
 const HOLD_BELOW = CONTROLS + CONTROLS_GAP;
 const FADE = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.25)', 'rgba(0,0,0,0.65)', 'rgba(0,0,0,0.65)'] as const;
 
+/** `aspect`: width over height of all of it. */
+export type FootageCrop = { aspect: number; layout: VideoLayout };
+
 /** What is on a page whether or not its video is there. */
 export type PageParts = {
   /** Whose video it is, for a screen reader. */
   label: string;
   /** As it was filmed. Null until the server has said. */
   size: Size | null;
+  /** The part of the footage that shows, in a frame of `size`. Only a private video still has the rest. */
+  crop?: FootageCrop | null;
   still: WatchStill | null;
   /** `VideoNames`, bottom left. */
   names: ReactNode;
@@ -95,6 +101,7 @@ type FeedPageProps = PageParts & {
 export function FeedPage({
   label,
   size,
+  crop = null,
   still,
   names,
   rail,
@@ -128,6 +135,7 @@ export function FeedPage({
     [width, height, insets, underHeight, size, isRailHidden],
   );
   const { room, video } = layout;
+  const footage = useMemo(() => crop && placeVideo(video, crop.aspect, crop.layout), [crop, video]);
 
   const { deck, timeline, view, ready, playhead } = playback;
   const ownSlow = useRef(FIRST_SLOW);
@@ -257,6 +265,7 @@ export function FeedPage({
         frame={video}
         frameStyle={frameStyle}
         still={still}
+        footage={footage}
         backdrop={layout.hasBackdrop ? backdrop : null}
         isBackdropAway={panel !== null}
         notice={notice}

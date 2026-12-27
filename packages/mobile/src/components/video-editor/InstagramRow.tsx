@@ -33,7 +33,7 @@ export function InstagramRow({ edit, tools, canOpen, onAdd, onTrimCrop }: Instag
       </View>
     );
   }
-  if (tools.row === 'adjust') {
+  if (tools.isAdjusting) {
     return <AdjustRow sticker={chosen} tools={tools} />;
   }
   return (
@@ -52,7 +52,7 @@ function OptionsMenu({ edit, chosen, tools, canOpen }: OptionsMenuProps) {
   const { shows, nameOf, secondsOf } = useStickerNames();
   const menu: CompareMenuAction[] = [
     ...(chosen.kind === 'text' ? [{ label: t('editor.changeText'), onSelect: tools.write }] : []),
-    ...(tools.isCard ? [] : [{ label: t('editor.adjust'), onSelect: () => tools.openRow('adjust') }]),
+    ...(tools.isCard ? [] : [{ label: t('editor.adjust'), onSelect: () => tools.adjust(true) }]),
     ...(chosen.kind === 'attempts'
       ? [
           { label: t('editor.moreTries'), onSelect: () => tools.changeTries(1) },

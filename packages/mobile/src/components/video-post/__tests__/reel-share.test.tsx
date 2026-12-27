@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { editOfCut, type VideoEdit } from '@boardsesh/video-edit';
+import type { VideoEdit } from '@boardsesh/video-edit';
 import type { VideoCutRequest } from '../../../../modules/video-cut/src';
 
 const { phone } = vi.hoisted(() => ({
@@ -10,32 +10,24 @@ const { phone } = vi.hoisted(() => ({
     hasModule: true,
     hasInstagram: true,
     opensAlone: true,
-    opensWithCaption: true,
     canCut: true,
+    canDraw: true,
     // What happens on the way.
-    drawn: [] as { style: string; signal: AbortSignal }[],
-    drawing: null as (() => Promise<string>) | null,
     cuts: [] as unknown[],
     cutting: null as (() => Promise<{ uri: string }>) | null,
-    copies: [] as string[],
     sizes: {} as Record<string, number>,
     opened: [] as unknown[],
     outcome: 'opened' as 'opened' | 'unavailable' | Error,
     released: [] as unknown[],
     tracked: [] as unknown[],
+    reported: 0,
   },
 }));
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
-vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'v' }) }));
 vi.mock('../../../lib/analytics', () => ({ track: (...event: unknown[]) => phone.tracked.push(event) }));
 vi.mock('../../../lib/auth-store', () => ({}));
-vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => {} }));
-vi.mock('../../highlight-share/render-artwork', () => ({
-  renderInstagramArtwork: ({ style }: { style: string }, _generation: number, signal: AbortSignal) => {
-    phone.drawn.push({ style, signal });
-    return phone.drawing ? phone.drawing() : Promise.resolve(`${style}.png`);
-  },
-}));
+vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => void (phone.reported += 1) }));
+vi.mock('../../../lib/video-edit/exporter', () => ({ canDrawOnVideo: () => phone.canDraw }));
 vi.mock('../../../lib/video-post/kept-videos', () => ({
   keptVideos: { sizeOf: (uri: string) => phone.sizes[uri] ?? null },
 }));
@@ -45,31 +37,18 @@ const made = (uri: string) => {
   return uri;
 };
 vi.mock('../../../lib/temporary-share-image', () => ({
-  withTemporaryShareImage: async (image: string, _generation: number, send: (uri: string) => Promise<void>) =>
-    send(`cache/${image}`),
-  copyClipForSharing: async (uri: string) => {
-    phone.copies.push(uri);
-    return { uri: made('cache/copy.mov'), release: (handedOver: boolean) => phone.released.push(['copy', handedOver]) };
-  },
   releaseClip: (uri: string, _generation: number, handedOver: boolean) => phone.released.push([uri, handedOver]),
 }));
 vi.mock('../../../lib/instagram-share', () => ({
   hasInstagramShareModule: () => phone.hasModule,
   isInstagramAvailable: async () => phone.hasInstagram,
   isReelVideoAvailable: async () => phone.opensAlone && phone.hasInstagram,
-  isBetaReelAvailable: async () => phone.opensWithCaption && phone.hasInstagram,
   openReelVideo: async (sent: unknown) => {
     if (phone.outcome instanceof Error) {
       throw phone.outcome;
     }
     phone.opened.push(sent);
     return phone.outcome;
-  },
-  shareInstagramArtwork: async (sent: unknown) => {
-    if (phone.outcome instanceof Error) {
-      throw phone.outcome;
-    }
-    phone.opened.push(sent);
   },
 }));
 vi.mock('../../../../modules/video-cut/src', () => ({
@@ -101,44 +80,27 @@ const WHOLE: VideoEdit = {
 const TRIMMED: VideoEdit = { ...WHOLE, trim: { startMs: 2_000, endMs: 18_000 } };
 const target = {
   climb: { boardName: 'kilter', uuid: 'abc' },
-  sticker: { climbUuid: 'abc' },
+  sticker: null,
   caption: 'Floats Your Boat V3',
 } as unknown as VideoPostTarget;
 
 const opens = vi.fn();
-type Source = {
-  privateSource?: boolean;
-  cutQueued?: boolean;
-  edit?: VideoEdit;
-  keptEdit?: VideoEdit;
-  from?: VideoPostTarget;
-};
-async function open({
-  privateSource = false,
-  cutQueued = false,
-  edit = WHOLE,
-  keptEdit = edit,
-  from = target,
-}: Source = {}) {
-  const kept = {
-    uri: 'kept/one.mov',
-    edit: keptEdit,
-    isCut: cutQueued,
-    clipMs: cutQueued ? keptEdit.trim.endMs : 19_000,
+type Source = Partial<Parameters<typeof useReelShare>[0]>;
+async function open(changes: Source = {}) {
+  const source: Parameters<typeof useReelShare>[0] = {
+    target,
+    uri: 'picked.mov',
+    edit: WHOLE,
+    clipMs: 19_000,
+    bytes: 100,
+    isLent: false,
+    isPosted: true,
+    generation: 1,
+    draw: () => Promise.reject(new Error('Nothing has to be drawn')),
+    onOpened: opens,
+    ...changes,
   };
-  const view = renderHook(() =>
-    useReelShare({
-      target: from,
-      privateSource,
-      pickedUri: 'picked.mov',
-      kept,
-      edit,
-      clipMs: 19_000,
-      bytes: 100,
-      generation: 1,
-      onOpened: opens,
-    }),
-  );
+  const view = renderHook(() => useReelShare(source));
   await act(async () => {});
   const share = () => act(async () => view.result.current.share());
   return { ...view, share };
@@ -151,43 +113,33 @@ beforeEach(() => {
     hasModule: true,
     hasInstagram: true,
     opensAlone: true,
-    opensWithCaption: true,
     canCut: true,
-    drawn: [],
-    drawing: null,
+    canDraw: true,
     cuts: [],
     cutting: null,
-    copies: [],
-    sizes: { 'picked.mov': 100, 'kept/one.mov': 100 },
+    sizes: { 'picked.mov': 100 },
     opened: [],
     outcome: 'opened',
     released: [],
     tracked: [],
+    reported: 0,
   });
 });
 afterEach(cleanup);
 
 describe('what can go to Instagram', () => {
   it.each([
-    ['a binary from before sharing', { hasModule: false }, 'old-app', []],
-    ['no Instagram', { hasInstagram: false }, 'no-instagram', []],
-    ['a binary that needs a sticker', { opensAlone: false }, 'ready', ['beta', 'text']],
-    ['one that can do neither', { opensAlone: false, opensWithCaption: false }, 'old-app', []],
-    ['the newest one', {}, 'ready', ['beta', 'text', 'none']],
-  ])('goes by the phone: %s', async (_what, changes, state, choices) => {
+    ['a binary from before sharing', { hasModule: false }, 'old-app'],
+    ['a binary that can not draw', { canDraw: false }, 'old-app'],
+    ['no Instagram', { hasInstagram: false }, 'no-instagram'],
+    ['a binary that needs a sticker of Instagram’s own', { opensAlone: false }, 'old-app'],
+    ['the newest one', {}, null],
+  ])('goes by the phone: %s', async (_what, changes, obstacle) => {
     Object.assign(phone, changes);
-    const { result } = await open();
-    expect(result.current).toMatchObject({ state, choices });
-  });
-
-  it('has only the video on a spray wall, and nothing on a binary that needs a sticker', async () => {
-    const spray = { ...target, sticker: null };
-    const { result } = await open({ from: spray });
-    expect(result.current).toMatchObject({ state: 'ready', choices: ['none'], choice: 'none' });
-    expect(phone.drawn).toEqual([]);
-    cleanup();
-    phone.opensAlone = false;
-    expect((await open({ from: spray })).result.current).toMatchObject({ state: 'old-app', choices: [] });
+    const { result, share } = await open();
+    expect(result.current.obstacle).toBe(obstacle);
+    await share();
+    expect(phone.opened).toHaveLength(obstacle === null ? 1 : 0);
   });
 
   it('looks again when they come back, for Instagram can have been installed meanwhile', async () => {
@@ -195,115 +147,67 @@ describe('what can go to Instagram', () => {
     const { result } = await open();
     phone.hasInstagram = true;
     await act(async () => appGoes('active'));
-    expect(result.current.state).toBe('ready');
+    expect(result.current.obstacle).toBeNull();
   });
 });
 
-describe('Share to Reels', () => {
-  it('waits for Share and hands over a separate copy of the approved archive export', async () => {
-    const edit = { ...TRIMMED, muted: true };
-    const { share } = await open({
-      privateSource: true,
-      cutQueued: true,
-      edit,
-      keptEdit: editOfCut(edit, 16000),
-      from: { ...target, sticker: null },
-    });
-    expect(phone.opened).toEqual([]);
-    expect(phone.copies).toEqual([]);
+describe('a video from the climber’s own library', () => {
+  const lent = { isLent: true, isPosted: false };
+
+  it('waits for Share, and never lends the original, even if all of it goes', async () => {
+    const { share } = await open(lent);
+    expect([phone.opened, phone.cuts]).toEqual([[], []]);
     await share();
-    expect(phone.copies).toEqual(['kept/one.mov']);
-    expect(phone.opened).toMatchObject([{ videoUri: 'cache/copy.mov' }]);
-    expect(phone.cuts).toEqual([]);
-  });
-  it('never lends the private original even if the whole video was selected', async () => {
-    const { share } = await open({ privateSource: true, from: { ...target, sticker: null } });
-    await share();
-    expect(phone.cuts).toMatchObject([
-      [{ sourceUri: 'picked.mov', startSeconds: 0, endSeconds: 19 }, expect.anything()],
-    ]);
+    expect(phone.cuts).toMatchObject([[{ sourceUri: 'picked.mov', startSeconds: 0, endSeconds: 19 }, {}]]);
     expect(phone.opened).toMatchObject([{ videoUri: 'cache/cut.mp4' }]);
   });
 
-  it('waits for a separate tap and hands off only the early cut from a seven-minute send', async () => {
-    const pickedUri = 'archive/long.mp4';
-    phone.sizes[pickedUri] = 2_200_000_000;
+  it('hands off only the early cut from a seven-minute send', async () => {
+    const uri = 'archive/long.mp4';
+    phone.sizes[uri] = 2_200_000_000;
     const edit = { ...WHOLE, trim: { startMs: 207000, endMs: 228000 }, coverAtMs: 217500, muted: true };
-    const { result, unmount } = renderHook(() =>
-      useReelShare({
-        target,
-        pickedUri,
-        privateSource: true,
-        kept: null,
-        edit,
-        clipMs: 420000,
-        bytes: phone.sizes[pickedUri],
-        generation: 1,
-        startsWith: 'none',
-        onOpened: opens,
-      }),
-    );
-    await act(async () => {});
-    expect(result.current.plan).toEqual({ cut: true, extra: 'none', fit: 'ok' });
-    expect(phone.cuts).toEqual([]);
-    expect(phone.opened).toEqual([]);
-    await act(async () => result.current.share());
+    const { share, unmount } = await open({ ...lent, uri, edit, clipMs: 420000, bytes: phone.sizes[uri] });
+    await share();
     expect(phone.cuts).toEqual([
-      [
-        { sourceUri: pickedUri, startSeconds: 207, endSeconds: 228, muted: true, maxBytes: 45000000 },
-        expect.anything(),
-      ],
+      [{ sourceUri: uri, startSeconds: 207, endSeconds: 228, muted: true, maxBytes: 45000000 }, expect.anything()],
     ]);
-    expect(phone.opened).toEqual([{ videoUri: 'cache/cut.mp4', stickerUri: undefined, caption: target.caption }]);
+    expect(phone.opened).toEqual([{ videoUri: 'cache/cut.mp4', caption: target.caption }]);
     unmount();
     expect(phone.released).toEqual([['cache/cut.mp4', true]]);
   });
 
-  it.each(['picked.mov', 'kept/one.mov'])('rejects an exporter returning the original %s', async (uri) => {
-    phone.cutting = async () => ({ uri });
-    const { share } = await open({ privateSource: true, from: { ...target, sticker: null } });
+  it('never goes when the exporter answers with the original itself', async () => {
+    phone.cutting = async () => ({ uri: 'picked.mov' });
+    const { result, share } = await open(lent);
     await share();
-    expect(phone.opened).toEqual([]);
-    expect(phone.released).toEqual([]);
+    expect([result.current.failure, phone.opened, phone.released]).toEqual(['clip', [], []]);
   });
 
-  it('opens Instagram with the picked file, the sticker and the caption', async () => {
-    const { result, share } = await open();
-    expect(result.current.stickerImage).toBe('beta.png');
+  it('is neither counted nor reported, whatever happens to it', async () => {
+    const { share } = await open(lent);
     await share();
-    expect(phone.opened).toEqual([
-      { videoUri: 'picked.mov', stickerUri: 'cache/beta.png', caption: 'Floats Your Boat V3' },
-    ]);
-    // The sticker that was on the screen, not another one.
-    expect(phone.drawn).toHaveLength(1);
+    expect([phone.opened.length, opens.mock.calls.length, phone.tracked]).toEqual([1, 1, []]);
+    cleanup();
+    phone.cutting = () => Promise.reject(new Error('codec'));
+    await (await open(lent)).share();
+    cleanup();
+    phone.cutting = null;
+    phone.outcome = new Error('gone');
+    await (await open(lent)).share();
+    expect([phone.tracked, phone.reported]).toEqual([[], 0]);
+  });
+});
+
+describe('Share', () => {
+  it('opens Instagram with the picked file and the caption', async () => {
+    const { result, share } = await open();
+    await share();
+    expect(phone.opened).toEqual([{ videoUri: 'picked.mov', caption: 'Floats Your Boat V3' }]);
     expect(result.current).toMatchObject({ hasOpened: true, failure: null, isSharing: false });
     expect(opens).toHaveBeenCalledOnce();
     expect(phone.tracked).toEqual([
       ['Beta Instagram Opened', { boardType: 'kilter', climbUuid: 'abc', opened: true, usedFallback: false }],
     ]);
-  });
-
-  it('goes the old way, with a sticker, on a binary that has only that', async () => {
-    phone.opensAlone = false;
-    const { result, share } = await open();
-    act(() => result.current.choose('text'));
-    await share();
-    expect(phone.opened).toEqual([
-      {
-        action: 'reel',
-        imageUri: 'cache/text.png',
-        sticker: true,
-        videoUri: 'picked.mov',
-        caption: 'Floats Your Boat V3',
-      },
-    ]);
-  });
-
-  it('sends the video alone for None', async () => {
-    const { result, share } = await open();
-    act(() => result.current.choose('none'));
-    await share();
-    expect(phone.opened).toEqual([{ videoUri: 'picked.mov', stickerUri: undefined, caption: 'Floats Your Boat V3' }]);
   });
 
   it('cuts out the kept part once, also for Open Instagram again', async () => {
@@ -323,41 +227,12 @@ describe('Share to Reels', () => {
     expect(phone.released).toEqual([['cache/cut.mp4', true]]);
   });
 
-  it('sends the whole video, and says so, when this binary can not cut', async () => {
-    phone.canCut = false;
-    const { result, share } = await open({ edit: TRIMMED });
-    expect(result.current.plan.extra).toBe('whole');
-    await share();
-    expect([phone.cuts, phone.opened]).toMatchObject([[], [{ videoUri: 'picked.mov' }]]);
-  });
-
-  it('takes the queue’s copy when the phone has cleared the picked one', async () => {
-    phone.sizes = { 'kept/one.mov': 100 };
-    const { share } = await open();
-    await share();
-    expect(phone.copies).toEqual(['kept/one.mov']);
-    expect(phone.opened).toMatchObject([{ videoUri: 'cache/copy.mov' }]);
-  });
-
   it('makes the kept part again when the phone cleared it while they were in Instagram', async () => {
     const { result, share } = await open({ edit: TRIMMED });
     await share();
-    phone.sizes = { 'kept/one.mov': 100 };
+    phone.sizes = { 'picked.mov': 100 };
     await share();
-    expect(phone.cuts).toMatchObject([
-      [{ sourceUri: 'picked.mov' }, {}],
-      [{ sourceUri: 'kept/one.mov', startSeconds: 2, endSeconds: 18 }, {}],
-    ]);
-    expect([phone.opened.length, result.current.failure]).toEqual([2, null]);
-  });
-
-  it('cuts the queue’s copy of a large video by its own trim, because that one starts where the trim did', async () => {
-    phone.sizes = { 'kept/one.mov': 100 };
-    const { share } = await open({ edit: { ...TRIMMED, muted: true }, keptEdit: editOfCut(TRIMMED, 16_000) });
-    await share();
-    expect(phone.cuts).toMatchObject([
-      [{ sourceUri: 'kept/one.mov', startSeconds: 0, endSeconds: 16, muted: true }, {}],
-    ]);
+    expect([phone.cuts.length, phone.opened.length, result.current.failure]).toEqual([2, 2, null]);
   });
 
   it('starts once for two fast taps', async () => {
@@ -369,33 +244,21 @@ describe('Share to Reels', () => {
     expect(phone.opened).toHaveLength(1);
   });
 
-  it('keeps the sticker that is on its way chosen', async () => {
-    phone.cutting = () => new Promise(() => {});
-    const { result, share } = await open({ edit: TRIMMED });
-    await share();
-    act(() => result.current.choose('none'));
-    expect(result.current).toMatchObject({ choice: 'beta', isSharing: true });
-  });
-
   it('does not start for a video that Reels does not take', async () => {
     const { result, share } = await open({ edit: { ...WHOLE, trim: { startMs: 0, endMs: 2_000 } } });
     await share();
-    expect([result.current.plan.fit, phone.opened, phone.cuts]).toEqual(['too-short', [], []]);
+    expect([result.current.obstacle, phone.opened, phone.cuts]).toEqual(['too-short', [], []]);
+  });
+
+  it('is the same on Android', async () => {
+    native.os = 'android';
+    const { share } = await open();
+    await share();
+    expect(phone.opened).toHaveLength(1);
   });
 });
 
 describe('when it does not work', () => {
-  it('says the sticker is missing, and asks for it again at the next try', async () => {
-    phone.drawing = () => Promise.reject(new Error('offline'));
-    const { result, share } = await open();
-    expect(result.current.stickerImage).toBeNull();
-    await share();
-    expect([result.current.failure, phone.opened]).toEqual(['sticker', []]);
-    phone.drawing = null;
-    await share();
-    expect([result.current.failure, phone.opened.length]).toEqual([null, 1]);
-  });
-
   it.each([
     ['clip', () => new Error('codec')],
     ['phone-full', () => new VideoCutError('ERR_NO_SPACE', 'full')],
@@ -406,12 +269,44 @@ describe('when it does not work', () => {
     expect(result.current).toMatchObject({ failure, hasOpened: false });
   });
 
+  it('is about the file, when the phone has cleared that', async () => {
+    phone.sizes = {};
+    const { result, share } = await open();
+    await share();
+    expect([result.current.failure, phone.opened]).toEqual(['clip', []]);
+  });
+
   it.each([['unavailable' as const], [new Error('gone')]])('says it when Instagram does not open', async (outcome) => {
     phone.outcome = outcome;
     const { result, share } = await open();
     await share();
     expect(result.current).toMatchObject({ failure: 'instagram', hasOpened: false, isSharing: false });
     expect([opens.mock.calls, phone.tracked]).toEqual([[], []]);
+  });
+
+  it('says it no more once they change something about the video', async () => {
+    phone.cutting = () => Promise.reject(new Error('codec'));
+    const { result, rerender } = renderHook(
+      ({ edit }) =>
+        useReelShare({
+          target,
+          uri: 'picked.mov',
+          edit,
+          clipMs: 19_000,
+          bytes: 100,
+          isLent: false,
+          isPosted: true,
+          generation: 1,
+          draw: () => Promise.reject(new Error('Nothing has to be drawn')),
+          onOpened: opens,
+        }),
+      { initialProps: { edit: TRIMMED } },
+    );
+    await act(async () => {});
+    await act(async () => result.current.share());
+    expect(result.current.failure).toBe('clip');
+    rerender({ edit: { ...TRIMMED, muted: true } });
+    expect(result.current.failure).toBeNull();
   });
 
   it('stops a cut when the screen goes, and opens nothing after that', async () => {
@@ -428,36 +323,5 @@ describe('when it does not work', () => {
     // The cut was done just before that: its file still goes.
     await act(async () => finish({ uri: 'cache/late.mp4' }));
     expect([phone.opened, phone.released]).toEqual([[], [['cache/late.mp4', false]]]);
-  });
-
-  it('opens nothing when the screen went while the sticker was still on its way', async () => {
-    let finish = (_image: string) => {};
-    phone.drawing = () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      });
-    const { share, unmount } = await open();
-    await share();
-    unmount();
-    await act(async () => finish('beta.png'));
-    expect(phone.opened).toEqual([]);
-  });
-
-  it('stops drawing a sticker nobody waits for', async () => {
-    phone.drawing = () => new Promise(() => {});
-    const { result } = await open();
-    act(() => result.current.choose('text'));
-    expect(phone.drawn.map(({ style, signal }) => [style, signal.aborted])).toEqual([
-      ['beta', true],
-      ['text', false],
-    ]);
-    expect(result.current.stickerImage).toBeUndefined();
-  });
-
-  it('is the same on Android', async () => {
-    native.os = 'android';
-    const { share } = await open();
-    await share();
-    expect(phone.opened).toHaveLength(1);
   });
 });

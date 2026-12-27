@@ -111,7 +111,7 @@ describe('whether two edits post the same video', () => {
     ['another part', cropped({ ...CLOSER, focusX: 0.4 })],
     ['another zoom', cropped({ ...CLOSER, zoom: 1.5 })],
     ['another trim', { ...cropped(CLOSER), trim: { startMs: 1_000, endMs: 19_000 } }],
-    ['no sound', { ...cropped(CLOSER), muted: true }],
+    ['no sound', { ...cropped(CLOSER), muted: false }],
     ['another cover', { ...cropped(CLOSER), coverAtMs: 4_000 }],
   ])('counts %s', (_what, other) => expect(same(other)).toBe(false));
 });

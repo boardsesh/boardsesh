@@ -5,6 +5,7 @@ import { SystemBars } from 'react-native-edge-to-edge';
 import { holdUntilLaunchReady } from '../src/components/launch-update/hold-until-launch-ready';
 import { storyColors } from '../src/components/story-player/story-palette';
 import { VideoScreen } from '../src/components/video-player/VideoScreen';
+import { WholeScreenContext } from '../src/components/video-post/use-page-top';
 import { AlwaysDark } from '../src/providers/theme-provider';
 
 /**
@@ -25,7 +26,9 @@ function VideoRoute() {
     <View style={styles.backing}>
       <SystemBars style="light" />
       <AlwaysDark>
-        <VideoScreen id={typeof id === 'string' ? id : undefined} onClose={close} />
+        <WholeScreenContext value>
+          <VideoScreen id={typeof id === 'string' ? id : undefined} onClose={close} />
+        </WholeScreenContext>
       </AlwaysDark>
     </View>
   );

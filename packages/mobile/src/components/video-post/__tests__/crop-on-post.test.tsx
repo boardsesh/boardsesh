@@ -81,35 +81,22 @@ vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: { error: 'red' } }),
 }));
 vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateClimbPresentation: () => 'cover' }));
-vi.mock('../use-board-to-post', () => ({
-  useBoardToPost: () => ({
-    boardUuid: 'board-1',
-    row: { board: null, boardName: 'kilter', onPress: () => {} },
-    sheet: <p>the boards</p>,
-  }),
-}));
-vi.mock('../use-log-to-post', async () => {
-  const { useLogToPost } = (await import('./fake-native')).controls.NoLog;
-  return {
-    useLogToPost: (target: VideoDraft['target']) => ({ ...useLogToPost(target), approve: () => ({ uuid: 'log' }) }),
-  };
-});
+vi.mock('../use-board-to-post', async () => (await import('./fake-native')).controls.NoBoard);
+vi.mock('../use-log-to-post', async () => (await import('./fake-native')).controls.NoLog);
 vi.mock('../ArchiveDraft', () => ({
   default: ({ source, children }: { source: unknown; children: (source: unknown) => ReactNode }) => children(source),
 }));
 vi.mock('../AudienceChoice', () => ({ AudienceChoice: () => null }));
 vi.mock('../use-who-watches', () => ({ useWhoWatches: () => 'everyone' }));
 vi.mock('../../Stepper', () => ({ Stepper: () => null }));
-vi.mock('../use-reel-handoff', () => ({
-  useReelHandoff: () => ({ state: 'ready', choices: ['none'], alone: true }),
-  useReelPlan: () => ({ cut: false, extra: 'none', fit: 'ok' }),
-}));
-vi.mock('../SentStep', () => ({ SentStep: () => <p>on its way</p> }));
-vi.mock('../../video-editor/VideoEditor', () => ({ VideoEditor: () => null }));
+vi.mock('../../../lib/video-post/video-posts', () => ({ postViews: { byId: (id: string) => ({ id }) } }));
+vi.mock('../../../lib/climb-videos/shown-video', () => ({ shownPost: (post: object) => post }));
+vi.mock('../../video-player/open-video', () => ({ openVideo: () => {} }));
 vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
 vi.mock('../../CardActionRow', async () => (await import('./fake-native')).controls.CardActionRow);
 vi.mock('../../Icon', async () => (await import('./fake-native')).controls.Icon);
 vi.mock('../../InlineSheetError', async () => (await import('./fake-native')).controls.InlineSheetError);
+vi.mock('../../InsetGroupedActionRow', async () => (await import('./fake-native')).controls.InsetGroupedActionRow);
 vi.mock('../../InsetGroupedList', async () => (await import('./fake-native')).controls.InsetGroupedList);
 vi.mock('../../PressableSurface', async () => (await import('./fake-native')).controls.PressableSurface);
 vi.mock('../../ReadableColumn', async () => (await import('./fake-native')).controls.ReadableColumn);
@@ -119,7 +106,9 @@ vi.mock('../../Text', async () => (await import('./fake-native')).controls.Text)
 import { defaultEdit, DRAWN_FRAME, type VideoEdit, type VideoLayout } from '@boardsesh/video-edit';
 import { becomes, players } from '../../video-compare/__tests__/fake-video';
 import { openPostVideo, type VideoDraft } from '../open-post-video';
+import { PostStep } from '../PostStep';
 import { PostVideoScreen } from '../PostVideoScreen';
+import type { LogToPost } from '../use-log-to-post';
 import { fingers } from './fake-gestures';
 import { pressBack, resetNative } from './fake-native';
 
@@ -320,58 +309,136 @@ describe('a video that was filmed upright', () => {
   });
 });
 
-describe('a send that was approved already', () => {
-  const add = vi.fn<(edit: VideoEdit, log: unknown) => void>();
-  const takeBack = vi.fn();
-  const APPROVED: VideoEdit = { ...defaultEdit(19_000), layout: { ...MIDDLE, focusX: 0.3 } };
-  const revisit = (revisiting = true, edit = APPROVED) =>
-    open(SIDEWAYS, {
+describe('a private video', () => {
+  it('keeps a new crop as soon as Crop is done, also when it is never posted', async () => {
+    const saveCrop = vi.fn();
+    await open(SIDEWAYS, {
       owner: 'alex',
-      edit,
+      edit: defaultEdit(19_000),
       current: () => true,
+      saveCrop,
       onQueued: () => {},
-      batch: { kind: 'select', chosen: null, revisiting, add, takeBack },
     });
+    await bar('leading');
+    expect(saveCrop).not.toHaveBeenCalled();
+    await tap('Crop');
+    await cropCloser();
+    await bar('trailing');
+    expect(saveCrop.mock.calls).toEqual([[{ focusX: expect.any(Number), focusY: 0.5, zoom: expect.closeTo(1.1) }]]);
+    expect(phone.posted).toEqual([]);
+  });
+
+  it('has no crop any more once all of it shows again', async () => {
+    const saveCrop = vi.fn();
+    const layout: VideoLayout = { ...MIDDLE, zoom: 1.02 };
+    const edit = { ...defaultEdit(19_000), layout };
+    await open(UPRIGHT, { owner: 'alex', edit, current: () => true, saveCrop, onQueued: () => {} });
+    await tap('Crop');
+    await tap('Zoom out');
+    await bar('trailing');
+    expect(saveCrop.mock.calls).toEqual([[null]]);
+    await bar('trailing');
+    // A private video always leaves as a copy, but this one in its own shape.
+    expect(phone.cuts[0].request.frame ?? null).toBeNull();
+  });
+
+  it('opens on Post with the crop it has, and that is what goes up', async () => {
+    const layout: VideoLayout = { ...MIDDLE, focusX: 0.3 };
+    const edit = { ...defaultEdit(19_000), layout };
+    await open(SIDEWAYS, { owner: 'alex', edit, current: () => true, saveCrop: () => {}, onQueued: () => {} });
+    expect(words()).not.toContain(HINT);
+    await bar('trailing');
+    expect(phone.cuts[0].request.frame).toMatchObject({ fit: 'fill', focusX: 0.3 });
+  });
+});
+
+describe('one of several sends that has a yes already', () => {
+  const post = vi.fn<(edit: VideoEdit) => void>();
+  const other = vi.fn();
+  const APPROVED: VideoEdit = { ...defaultEdit(19_000), layout: { ...MIDDLE, focusX: 0.3 } };
+  async function revisit(approvedEdit: VideoEdit | null = APPROVED, edit = approvedEdit ?? defaultEdit(19_000)) {
+    const target = {
+      climb: { boardName: 'kilter', uuid: 'abc', name: 'Floats Your Boat', angle: 40, isMirror: false },
+      difficulty: '6a/V3',
+      isHidden: false,
+      sticker: null,
+      caption: '',
+    };
+    const nothing = () => {};
+    render(
+      <PostStep
+        video={{ uri: 'try.mov', seconds: 19, bytes: 1, ...SIDEWAYS }}
+        edit={edit}
+        approvedEdit={approvedEdit}
+        place={{
+          target,
+          row: { on: { kind: 'unseen' }, audience: '', board: null, onPress: null },
+          newLog: null,
+          isReady: true,
+          problem: null,
+          log: { pin: nothing } as LogToPost,
+        }}
+        isPosting={false}
+        making={null}
+        canStop={false}
+        problem={null}
+        onward={{ kind: 'forward', label: 'Next' }}
+        onPost={post}
+        onOther={other}
+        onStop={nothing}
+        onClose={nothing}
+      />,
+    );
+    becomes('try.mov', 'readyToPlay', 19);
+    await settled();
+  }
   beforeEach(() => {
-    add.mockClear();
-    takeBack.mockClear();
+    post.mockClear();
+    other.mockClear();
   });
 
   it.each([
-    ['in Crop the first time', false],
-    ['on Post after that', true],
-  ])('opens %s', async (_where, revisiting) => {
-    await revisit(revisiting);
-    expect(words().includes(HINT)).toBe(!revisiting);
+    ['in Crop the first time', null],
+    ['on its page after that', APPROVED],
+  ])('opens %s', async (_where, approved) => {
+    await revisit(approved);
+    expect(words().includes(HINT)).toBe(approved === null);
   });
 
-  it('has to be approved again once the crop is another one', async () => {
+  it('needs another yes once the crop is another one', async () => {
     await revisit();
     await tap('Crop');
     await cropCloser();
-    expect(takeBack).not.toHaveBeenCalled();
+    expect(other).not.toHaveBeenCalled();
     await bar('trailing');
-    expect(takeBack).toHaveBeenCalledOnce();
+    expect(other).toHaveBeenCalledOnce();
     await bar('trailing');
-    expect(add.mock.lastCall?.[0].layout?.zoom).toBeCloseTo(1.1);
+    expect(post.mock.lastCall?.[0].layout?.zoom).toBeCloseTo(1.1);
   });
 
-  it('stays approved after Cancel, and after Done with nothing changed', async () => {
+  it.each([
+    ['trim', () => tap('End, 0.1 seconds earlier')],
+    [
+      'sound',
+      async () => {
+        fireEvent.click(screen.getByRole('switch', { name: 'Sound' }));
+        await settled();
+      },
+    ],
+  ])('needs another yes once the %s is another one', async (_what, change) => {
+    await revisit();
+    expect(other).not.toHaveBeenCalled();
+    await change();
+    expect(other).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the yes after Cancel, and after Done with nothing changed', async () => {
     await revisit();
     await tap('Crop');
     await cropCloser();
     await bar('leading');
     await tap('Crop');
     await bar('trailing');
-    expect(takeBack).not.toHaveBeenCalled();
-  });
-
-  it('keeps the Fit they picked for Instagram when they crop it another way for Boardsesh', async () => {
-    await revisit(true, { ...APPROVED, layout: { ...MIDDLE, fit: 'fit' } });
-    await tap('Crop');
-    await cropCloser();
-    await bar('trailing');
-    await bar('trailing');
-    expect(add.mock.lastCall?.[0].layout).toMatchObject({ fit: 'fit', zoom: expect.closeTo(1.1) });
+    expect(other).not.toHaveBeenCalled();
   });
 });

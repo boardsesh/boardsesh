@@ -73,11 +73,10 @@ On Android or when you choose **None**, Boardsesh copies the caption when you op
 
 ### From a video on its way to Boardsesh
 
-Climbers who can post a video to a climb get **Share to Reels** right after they tap Post, with the same
-video, the Board or Text sticker, and the caption to copy. On an iPhone the caption is copied after
-Instagram has opened, for the reason above. A large video that was made smaller to post is not cut a second time for
-Instagram. Any other copy that takes longer than a second shows how far it is. See
-[Posting a video from a climb](../operations/hosted-beta.md#posting-a-video-from-a-climb).
+Climbers who can post a video to a climb get **Share to Instagram** on the page of that video, right after they tap Post.
+It opens a screen with the video, the sticker they used last, and Share. So does a private video in My attempts, which then
+goes to Instagram and nowhere else. On an iPhone the caption is copied after Instagram has opened, for the reason above. See
+[The copy for Instagram](../operations/hosted-beta.md#the-copy-for-instagram).
 
 A video that starts in the phone’s photos can come in from there. See
 [Sharing a video to Boardsesh](#sharing-a-video-to-boardsesh).

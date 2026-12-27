@@ -89,6 +89,7 @@ vi.mock('../ClimbOfRecordings', () => ({
     return <p>chooser</p>;
   },
 }));
+vi.mock('../../video-post/AttemptToInstagram', () => ({ AttemptToInstagram: () => null }));
 vi.mock('../../video-post/AttemptPublish', () => ({ AttemptPublish: () => null }));
 vi.mock('../../video-compare/AttemptCompare', () => ({ AttemptCompare: () => null }));
 vi.mock('../RecordAttempts', () => ({ RecordAttempts: () => null }));

@@ -10,7 +10,6 @@ import {
   stickerAfter,
   type LaidSticker,
 } from '../sticker-geometry';
-import { focusAfter, hiddenWays, stepFocus } from '../video-focus';
 
 // Half as wide as the design frame, so a sticker of 100 by 60 takes 50 by 30 points.
 const FRAME = { width: 270, height: 480 };
@@ -83,34 +82,5 @@ describe('moving a sticker', () => {
     const steps = (nudge: Parameters<typeof nudgeSticker>[1]) =>
       Array.from({ length: 80 }).reduce<StickerPlace>((place) => nudgeSticker(place, nudge), MIDDLE);
     expect([steps('right').x, steps('up').y, steps('bigger').scale, steps('smaller').scale]).toEqual([1, 0, 3, 0.4]);
-  });
-});
-
-describe('which part of the video shows', () => {
-  const PHOTO = 3 / 4;
-  const FILLED = { fit: 'fill', focusX: 0.5, focusY: 0.5 } as const;
-
-  it('follows the finger up to the edge of the video', () => {
-    // 480 high makes it 360 wide, so 90 of it is out of sight.
-    expect(focusAfter(FRAME, PHOTO, FILLED, { x: 45, y: 100 })).toEqual({ ...FILLED, focusX: 0 });
-    expect(focusAfter(FRAME, PHOTO, FILLED, { x: -9, y: 0 }).focusX).toBeCloseTo(0.6);
-    expect(focusAfter(FRAME, PHOTO, FILLED, { x: -900, y: 0 }).focusX).toBe(1);
-  });
-
-  it('has nothing to drag when all of it shows', () => {
-    const all = { ...FILLED, fit: 'fit' } as const;
-    expect(focusAfter(FRAME, PHOTO, all, { x: 45, y: 45 })).toEqual(all);
-    expect([hiddenWays(PHOTO, all), hiddenWays(9 / 16, FILLED)]).toEqual([[], []]);
-    expect([hiddenWays(PHOTO, FILLED), hiddenWays(1 / 2, FILLED)]).toEqual([['across'], ['down']]);
-    expect(hiddenWays(9 / 16, { ...FILLED, zoom: 1.5 })).toEqual(['across', 'down']);
-  });
-
-  it('gets to the very edge in steps', () => {
-    const steps = Array.from({ length: 7 }).reduce<Parameters<typeof stepFocus>[0]>(
-      (layout) => stepFocus(layout, 'across', 1),
-      FILLED,
-    );
-    expect(steps).toEqual({ ...FILLED, focusX: 1 });
-    expect(stepFocus(FILLED, 'down', -1).focusY).toBe(0.4);
   });
 });

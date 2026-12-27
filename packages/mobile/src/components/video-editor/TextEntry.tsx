@@ -12,8 +12,8 @@ import { storyColors } from '../story-player/story-palette';
 import { COMPARE_TEXT_SCALE } from '../video-compare/compare-styles';
 import { usePageTop } from '../video-post/use-page-top';
 import { EditorRow } from './EditorRow';
+import { LookChips } from './LookChips';
 import { TEXT_LOOK } from './StickerArt';
-import { LookChips } from './TextPanel';
 
 type TextEntryProps = {
   words: { text: string; look: TextLook };

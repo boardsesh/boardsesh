@@ -337,9 +337,10 @@ with `CLIMB_VIDEO_SLOT_TAKEN`. Nothing replaces a video by itself.
 - Videos from before this rule stay, also several on one climb. A new one is taken once they are all gone.
 - Pilot clips don't count, and the pilot doesn't ask.
 - The place goes by the uuid of the climb. When two climbs were merged, both uuids still have a place.
-- The app says "One send per climb" and offers **Try again**. An app from before 26 December 2026 doesn't know
-  the code. It takes the refusal for a lost connection, tries again for about two minutes and then says that the
-  connection kept dropping. Only testers could post back then.
+- The app says "You already have a video here", because a video from Photos or Beta Videos need not be a send. A post
+  on the same climb waits until the phone has let go of the one that was just stopped. An app from before 26 December
+  2026 doesn't know the code. It takes the refusal for a lost connection, tries again for about two minutes and then
+  says that the connection kept dropping. Only testers could post back then.
 
 ### Watching videos on a climb
 
@@ -550,19 +551,20 @@ screen below adds to it.
 
 ## Posting a video from a climb
 
-The [private video library](../product/attempt-archive.md) is available on capable native builds.
-Posting from it requires posting access and a build with on-device export. Only a selected send offers review.
-Opening review checks for an existing post online. Replacement requires separately stopping or deleting that
-hosted copy in the player. The private recording stays. Only **Post** in the existing audience and edit
-screen starts an export, initially muted and trimmed to the selected interval (last 60 seconds at most).
-The phone queues only the approved cut, even for small clips. Failed exports never fall back to the original.
-The queue gets its own file and upload id. No private recording id, source path, tick, session, attempt number
-or original timing goes to the server. The library’s local post reference means a post was queued. Check the
-posted video for its current status.
+The [private video library](../product/attempt-archive.md) is available on capable native builds. Posting from it
+requires posting access and a build with on-device export. Only a send offers **Post**. Opening it checks for an
+existing post online. Replacement requires separately stopping or deleting that hosted copy in the player. The private
+recording stays. Only **Post** starts an export, initially muted and trimmed to the selected interval (last 60 seconds
+at most), in the crop that was picked for that video the last time. The phone queues only the approved cut, even for
+small clips. Failed exports never fall back to the original. The queue gets its own file and upload id. No private
+recording id, source path, tick, session, attempt number or original timing goes to the server. The library’s local
+post reference means a post was queued. Check the posted video for its current status.
 
-`/post-video` is one screen with two states, **Post** and then **On its way** (#9073). It is in
-`packages/mobile/src/components/video-post/`. Everything that asks the server about climb videos is in
-`lib/video-post/climb-video-requests.ts`, and about reports in `climb-video-report-requests.ts` next to it.
+`/post-video` is one page, `PostSendView`, for one video and for
+[several](../product/attempt-archive.md#posting-saved-sends-together). After Post the [page of the video
+itself](#watching-a-video) takes its place. It is in `packages/mobile/src/components/video-post/`. Everything that asks
+the server about climb videos is in `lib/video-post/climb-video-requests.ts`, and about reports in
+`climb-video-report-requests.ts` next to it.
 
 - **Who sees it.** `useClimbVideoAccess()` needs a signed-in account, a build with the video player, and
   `canPost` from the server. The app has no flag of its own for it. Without all three the player, the Logbook row
@@ -598,13 +600,16 @@ posted video for its current status.
     turns the next one down at once. `pickVideos` asks once more then.
   - A video that can't be read or is too large is turned down here, with **Pick another**. So is one that isn't
     [full-screen portrait](#full-screen-portrait-only), on a build that can't crop.
-- **Post.** The trim, the sound and the cover are data (`@boardsesh/video-edit`). The file goes up as
-  it was picked, unless it is [large](#a-large-video) or [cropped](#cropping-a-video). Trim and sound are on this screen, and
-  **Edit** opens [the editor](#the-editor) for the rest. The line under Post is about Reels, and says what On its
-  way will say: both go by `reelObstacle()`. It is the last moment to hear that a video is too long,
-  because after Post it can't be trimmed any more. Without Instagram, or before we know, there is no
-  line. A session that ends takes this screen with it, and the picked video too.
-- **The log** is the first row under the edit controls (`use-log-to-post.tsx`, #9295). A video is on one log of its
+- **Post** has the trim, the sound, Crop, and one row for the log and the board. There are no stickers, no cover to
+  choose and no tabs. The picture of a video is the middle of the trim. Trim and sound are data
+  (`@boardsesh/video-edit`), and the sound starts off. One pair of small steps is about the end of the trim that was
+  touched last. The file goes up as it was picked, unless it is [large](#a-large-video) or
+  [cropped](#cropping-a-video). A session that ends takes this screen with it, and the picked video too.
+- **The row** (`LogAndBoardRow`) says the log, who can watch, when it was and the board. While the logbook loads, when
+  it didn't load, for a log that the logbook doesn't have yet, for one that is still being saved, and when none of
+  their boards have the climb it says that instead. A tap opens one sheet for all of it (`PlaceSheet`): the log, who
+  can watch, and the board. The sheet stays open after a choice. Where nothing can be changed the row is only words.
+- **The log** (`use-log-to-post.ts`, #9295). A video is on one log of its
   climber, and `logToPost()` in `lib/video-post/log-to-post.ts` picks it. The first of these that there is:
   1. the log they came from. Every way in that starts at a log hands over its uuid (`logUuids`);
   2. the log closest to when the video was filmed, within a day, a send before a try. `climbedAt` has no time zone,
@@ -613,84 +618,66 @@ posted video for its current status.
   4. the newest log at this angle and this way round, then of any, a send before a try, as the server does;
   5. **New log**.
 
-  A tap opens **Which log?** with the climber's logs here. The climb then goes up at the angle and the way round of that
-  log, not of the board now. While the logbook hasn't loaded the row says "We’ll put it on the log that fits. Without
-  one, your privacy settings decide who can watch.", the video goes up without a log, and the server finds it. A log they came from that the server says is gone doesn't count. The
-  phone asks, because its own logbook can be older than the list they came from. A log that is still being saved has a name (`temp-…`) that only the
-  phone knows, so Post waits for that.
-- **A new log** has **Flash · Sent · Attempt** and the number of tries, and starts at Sent in 1. Post saves it, offline too,
-  right before the video goes into the queue: at the time the video was filmed or else now, on the board of the board row,
-  and in the live session only when it was filmed during it on that board. One uuid per screen
+  The sheet has the climber's logs here. The climb then goes up at the angle and the way round of that log, not of the
+  board now. While the logbook hasn't loaded the row says "We’ll put it on the log that fits. Without one, your privacy
+  settings decide who can watch.", the video goes up without a log, and the server finds it. A log they came from that
+  the server says is gone doesn't count. The phone asks, because its own logbook can be older than the list they came
+  from. A log that is still being saved has a name (`temp-…`) that only the phone knows, so Post waits for that.
+- **A new log** has **Flash · Sent · Attempt** and the number of tries, and starts at Sent in 1. Post saves it, offline
+  too, right before the video goes into the queue: at the time the video was filmed or else now, on the board of that
+  row, and in the live session only when it was filmed during it on that board. One uuid per screen
   (`SaveTickInput.uuid`), so two taps or another try never make a second log. After a crash between the two, rule 2
-  finds the log that was saved. The server keeps the first log it got under a uuid, so when they changed something since a
-  try whose answer got lost, the phone updates the log first, and posts nothing when that fails.
-  When the upload fails later the log stays: they did climb it.
+  finds the log that was saved. The server keeps the first log it got under a uuid, so when they changed something
+  since a try whose answer got lost, the phone updates the log first, and posts nothing when that fails. When the
+  upload fails later the log stays: they did climb it.
 - **When a new log can't be saved.** On a phone, saved means that the log is in the phone's own queue
-  ([offline-sync.md](../data/offline-sync.md)), so the video can be up before its log is, and the server can still refuse
-  the log. What it would refuse is checked before Post: the first send of a Spraywall climb without a grade, and an
-  audience that was chosen before the privacy settings changed. When the phone can't keep the log, nothing is posted. When
-  the server refuses it later, only the climber can watch the video. **On its way** and the player get who can watch from the
-  server (`useVideoAudience()`), say "Only you" until it's on a log, and look again every 10 seconds.
-  When this phone knows that the log was refused, or ran out of tries (`useIsLogRefused()`), they say that the log didn't
-  save and point at **Change log**. The server keeps the name of a log that isn't there to itself, so after a restart
-  nobody can say which one it was, and they only say "Only you until it's on a log".
-  The player asks for the page on screen only. The log itself stays under Sync issues in Settings. The phone never throws away a log it
-  hasn't sent, except when the account signs out. Then the video still says "Only you", and **Change log** is there too.
+  ([offline-sync.md](../data/offline-sync.md)), so the video can be up before its log is, and the server can still
+  refuse the log. What it would refuse is checked before Post: the first send of a Spraywall climb without a grade, and
+  an audience that was chosen before the privacy settings changed. When the phone can't keep the log, nothing is
+  posted. When the server refuses it later, only the climber can watch the video. The player gets who can watch from
+  the server (`useVideoAudience()`), says "Only you" until it's on a log, and looks again every 10 seconds. When this
+  phone knows that the log was refused, or ran out of tries (`useIsLogRefused()`), they say that the log didn't save
+  and point at **Change log**. The server keeps the name of a log that isn't there to itself, so after a restart nobody
+  can say which one it was, and they only say "Only you until it's on a log". The player asks for the page on screen
+  only. The log itself stays under Sync issues in Settings. The phone never throws away a log it hasn't sent, except
+  when the account signs out. Then the video still says "Only you", and **Change log** is there too.
 - **What is on the page is what is posted.** Once they chose anything there, or tapped Post, a logbook that comes in no
-  longer changes the log or who can watch (`pin` and `begin` in `use-log-to-post.tsx`). When the privacy settings change
-  after that they have to choose who can see a new log again, also when they come back to a video of a selection. **Post
-  selected** asks the server who can see each log right before its question, and once more when that video is cut. A log
+  longer changes the log or who can watch (`pin` and `begin` in `use-log-to-post.ts`). When the privacy settings change
+  after that they have to choose who can see a new log again, also when they come back to one of several. **Post 3**
+  asks the server who can see each log right before its question, and once more when that video is cut. A log
   that opens up after the yes keeps its video back until they say yes again, and the others go on.
-- **Who can watch** is who can see the log: the two share one setting. The header says it in short and
-  the card in full (`audienceOf()`), and a tap opens the app's own picker. For a log that is there it changes that log. For a new one it
-  goes along with the save itself, so the log never is open for a moment. A climb that isn't public and a
-  spray wall make it fewer people still. A private account doesn't: a new log starts at followers there, and a log that
-  is open to everyone is open to everyone. While nobody has told this phone who can see the log the screen
-  says "Whoever can see your log can watch", and never "everyone".
+- **Who can watch** is who can see the log: the two share one setting. The row says it, and its sheet has the app's own
+  picker. For a log that is there it changes that log. For a new one it goes along with the save itself, so the log
+  never is open for a moment. A climb that isn't public and a spray wall make it fewer people still. A private account
+  doesn't: a new log starts at followers there, and a log that is open to everyone is open to everyone. While nobody
+  has told this phone who can see the log the screen says "Whoever can see your log can watch", and never "everyone".
 - **An older server** doesn't know `tickUuid` or `ClimbVideo.logUuid`. The phone asks again without them, except for a
   video on a log that is not for everyone (`isBoundToLog`): that one isn't posted there, because that server would show
   it to all. When the page doesn't know the log either, it sends `tickUuid: null`, so that such a server refuses.
-- **The board** is under the log (`use-board-to-post.tsx`). It starts with the board of
-  the log, when they came from **Add video** in the Logbook. Until the server names it, or when the log has
-  none, the row asks **Which board?** and guesses nothing. Without a log it is the board of the live session, then
-  the active one, and each only when its type and layout are the climb's. Location is never used. The second line
-  says "Shows on your video" for a public board, or else what climbers see instead. That comes from the server, so without a signal
-  the row says what it depends on. A tap opens the climber's boards that fit, and **Don't show a board**. The
-  row isn't there for a climber without a board that fits. The queue saves the uuids of the board and the log with the
-  video. A record from before has none, and is still sent. The version of a record stays 1, so an older app reads it too.
-- **On its way.** The queue owns the upload, so closing the screen stops nothing. A video that failed
-  stays here with **Try again** and **Remove**. State changes are read out, percentages are not. After
-  **Wait for Wi-Fi** the upload goes on only while Boardsesh is open on Wi-Fi, so the screen says to
-  open it then, and **Post now** stays.
-- **Share to Reels** is in the bar from the first moment and does not wait for the upload. It opens
-  Instagram's own editor with the video and the chosen sticker. Boardsesh only knows that Instagram
-  opened, so it never says that something was posted there. On an iPhone the video travels on the
-  clipboard and takes the caption's place there. The caption is therefore copied after Instagram has
-  opened, and **Copy caption** is back once it has.
-- **A cut for Instagram** is only made when it has to be: for the part that is kept, a video without its sound,
-  or on an iPhone one of 50 MiB or more. A cut that already went up as [the smaller copy](#a-large-video) of a
-  large video is not made twice. The queue remembers that it got one (`isCut`), and Instagram gets a copy of that
-  file, here and in the player. The queue deletes its own in its own time. When it has, the picked video is cut.
-- **Making your video.** A cut that takes longer than a second gets a row with how far it is and **Cancel**, and
-  the phone doesn't lock meanwhile. The row goes when the file is ready: Cancel would stop nothing while Instagram
-  is being opened. iOS stops the work when the climber answers a message. It starts over when they are back, at
-  most twice.
-- **What a build can hand over.** Sending a video without a sticker needs `openReelVideo`, and sending
-  only the kept part needs the `VideoCut` module. Both are checked when the screen opens. Without the
-  first there is no **None**, and no sharing from a spray wall or a draft, because those have no
-  sticker. Without the second the screen says that Instagram gets the whole video.
-- **Files.** The picked file is in the cache and belongs to the screen, which deletes it when it
-  closes, but never while the queue is copying it. One lent by Which climb? stays until it is posted.
+- **The board** (`use-board-to-post.ts`). It starts with the board of the log, when they came from **Add video** in the
+  Logbook. Until the server names it, or when the log has none, the row asks **Which board?** and guesses nothing.
+  Without a log it is the board of the live session, then the active one, and each only when its type and layout are
+  the climb's. Location is never used. For a board that not everyone may see, the row also says what climbers see
+  instead. That comes from the server, so without a signal the row says what it depends on. The sheet has the climber's
+  boards that fit, and **Don't show a board**. A climber without a board that fits hears nothing about boards. The
+  queue saves the uuids of the board and the log with the video. A record from before has none, and is still sent. The
+  version of a record stays 1, so an older app reads it too.
+- **After Post** the page of the video takes the place of this one (`openVideo(…, { replaces: true })`, with
+  `justPosted`), so Close leaves both. The queue owns the upload, so closing stops nothing. That page is the receipt
+  (`use-own-words.ts`): how far it is, the size and **Wait for Wi-Fi** or **Post now**, what went wrong with **Try
+  again**, and once it is up that it is on the climb and who can watch. State changes are read out, percentages are
+  not. After **Wait for Wi-Fi** the upload goes on only while Boardsesh is open on Wi-Fi, so it says to open it then.
+- **Share to Instagram** is a button with words there until Instagram has opened, and an icon after that. It does not
+  wait for the upload. The [Instagram screen](#the-copy-for-instagram) opens with the file that was picked, so the reel
+  is not a copy of a copy. The page gives that file back when it closes.
+- **Files.** The picked file is in the cache and belongs to the screen, and then to the page of the video. It goes when
+  that closes, but never while the queue is copying it. One lent by Which climb? stays until it is posted.
   The part cut for Instagram goes the same way.
   Android's Instagram can still be reading either of them, so there they stay a little longer. A phone
   that clears its cache takes both. Sharing again then uses the queue's own copy, with the queue's own edit:
   of a large video that copy is only the part that was kept. An app that is killed leaves the picked file and the
   one for Instagram behind. A start at least an hour later deletes them. A picked video, and a copy in
   `boardsesh-reel-clips`, then stay if another video has been picked by then (`sweep-clip-leftovers.ts`).
-- **A copy with stickers in it** is made on this phone when they tap Share to Reels, not before. It has the
-  same row, from the start. When it fails, also because the climber went to another app, the screen offers **Try
-  again** and **Share without them**: a video never goes to Instagram silently missing its stickers. Going without
-  them only sticks once Instagram has opened. After Cancel, or when that fails too, both are on offer again.
 
 ### Cropping a video
 
@@ -712,19 +699,21 @@ never bars, and the screen shows only that part. Done keeps it. Cancel and Andro
   file shows more than the climber chose, so it **never** goes up in its place: when the crop fails nothing is posted,
   and Post says so. The cropped file goes up also when it is the larger of the two. The server gets a 9:16 file and
   hears nothing of a crop.
-- **Instagram** gets the same crop. Without stickers that is a copy of the file that went up. Fit on the Layout tab
-  shows all of the video there, and changes nothing on Boardsesh.
-- **Several sends at once.** Each is cut to the crop that was approved for it. Reopening one and changing the video in
-  any way takes it out of the selection until **Add to selection** is tapped again (`isSamePost()`).
+- **The next time.** Done also keeps the crop on a private video (`Attempt.crop`, optional, so an older app still reads
+  the record). The trim of Post is not kept there: the private clip can be longer than a post.
+- **Instagram** starts with the same crop. **Show the whole clip** in its Trim and crop puts bars around all of it, and
+  changes nothing on Boardsesh.
+- **Several sends at once.** Each is cut to the crop that was approved for it. Changing the video, its log or its board
+  in any way after Next takes the approval back, until Next is tapped on that page again (`isSamePost()`).
 
 ### A large video
 
 A camera can fill 500 MB with 45 seconds of 3K. What goes up is at most 250 MiB, so the phone makes a smaller
 copy first (#9134). `lib/video-post/smaller-copy.ts` decides, `use-smaller-copy.ts` is what the screen sees of it.
 
-- **When.** Over 100 MiB, or cropped, in a build with the `VideoCut` module. Such a build takes a video of any size from the
-  picker. A build without it still refuses one over 250 MiB, and says to trim it in Photos. Below 100 MiB sending
-  the video is quicker than waiting for a copy.
+- **When.** Over 100 MiB, or cropped, in a build with the `VideoCut` module. Such a build takes a video of any size
+  from the picker. A build without it still refuses one over 250 MiB, and says to trim it in Photos. Below 100 MiB
+  sending the video is quicker than waiting for a copy.
 - **How large.** About 45 MB (`COPY_MAX_BYTES`), so also under the 50 MiB from which the climber is asked about
   mobile data. Every copy the phone makes has this one limit, because the file that goes up is also the one for
   Instagram, and Meta asks for less than 50 MB on an iPhone. The phone gives up detail for it, never length. It costs
@@ -734,8 +723,8 @@ copy first (#9134). `lib/video-post/smaller-copy.ts` decides, `use-smaller-copy.
   176 MB for a minute at 60 frames a second, and about half that at 30.
 - **What.** Only the part that is kept, with or without its sound, at the size and bit rate that the module also
   makes for Instagram. The queue gets that file with the edit that fits it, `editOfCut()`: all of the copy, and
-  the cover on the same picture. The server never sees the rest of the clip. When Instagram needs a cut too, it
-  gets this one. Stickers and a Fit are drawn on the picked video, with the edit the climber made.
+  the cover on the same picture. The server never sees the rest of the clip. The copy for Instagram is made from the
+  picked video, for as long as that is there.
 - **On the screen.** A line under the bar says how far it is and to keep Boardsesh open. The phone doesn't lock
   meanwhile. **Cancel**, and Android's Back, stop the copy and leave the page as it was. For 0.6 seconds after
   that they do nothing, so a double tap doesn't give up the video. Once the copy is made they do nothing either,
@@ -751,72 +740,88 @@ copy first (#9134). `lib/video-post/smaller-copy.ts` decides, `use-smaller-copy.
 - **Clean-up.** The copy goes once the queue has its own, and also after a failure, Cancel, closing the screen and
   signing out. Signing out during the copy posts nothing.
 
-`vp run mobile:ios-shots -- --story post-video-screen--post` draws the screen without an account or a
-video. The other states are in `PostVideoScreen.stories.tsx`.
+`vp run mobile:ios-shots -- --story post-send--one` draws the page without an account or a video. Its other states are in
+`PostSend.stories.tsx`, Crop's in `Crop.stories.tsx`, and the wait for the video and the sheets in
+`PostVideoScreen.stories.tsx`.
 
-## The editor
+## The copy for Instagram
 
-**Edit** on Post opens it (#9080): Trim, Stickers, Text, Layout and Cover as tabs along the bottom, with the
-video above them. It is a step of `/post-video`, not a screen of its own, and plays on with the same player.
+**Share to Instagram** opens `InstagramScreen` (#9080): from the page of a posted video, and from a private video, a
+send or an attempt, which then goes to Instagram and nowhere else. One tap is one clip. It opens ready to share:
+Cancel, Share, the video as it will be, and one row with **Add** and **Trim and crop**. There are no tabs.
 
 | Piece | Where |
 | --- | --- |
-| The edit: stickers, layout, undo, what is posted, what the exporter gets. Pure | `packages/shared/video-edit/src/` |
-| The tabs, the stage and the fingers on it | `packages/mobile/src/components/video-editor/` |
+| The edit: stickers, layout, undo, what the exporter gets. Pure | `packages/shared/video-edit/src/` |
+| The screen, the stage and the fingers on it | `packages/mobile/src/components/video-editor/` |
+| Where the video comes from: a posted one, a private one | `video-player/use-video-on-instagram.tsx`, `video-post/InstagramClip.tsx` |
+| The file for Instagram, and handing it over | `video-post/use-reel-clip.ts`, `use-reel-share.ts` |
 | Making the copy, and which builds can | `packages/mobile/src/lib/video-edit/draw-clip.ts`, `exporter.ts` |
-| Order of the tabs, First sticker | `lib/video-edit/editor-tabs.ts`, `first-sticker.ts`, `components/settings/videos/use-editor-settings.ts` |
+| The sticker it opens with | `lib/video-edit/last-sticker.ts` |
 
-- **Two copies.** Trim, sound, cover and [the crop](#cropping-a-video) count for both. Stickers, text and a Fit are
-  only for the copy that goes to Instagram. The queue gets `cleanEdit()`, which has none of those, so no sticker can
-  reach the server. The crop is in the file by then. The three tabs, Post and On its way each say that Boardsesh shows the plain video.
-- **Which copy a tab shows.** Trim and Cover show the video as it is cropped and with nothing on top, because
-  that is what Boardsesh gets. Stickers, Text and Layout show the copy for Instagram.
-- **The trim** stops at 3 seconds, the least Reels takes. A video that is shorter by itself is kept whole and
-  can still be posted. Post and the three tabs then say that Reels need more. `parseVideoEdit()` still reads a
+- **Two copies.** Boardsesh never gets a sticker: Post has none, and the queue gets `cleanEdit()`. Everything on this
+  screen is only for the copy that goes to Instagram.
+- **It opens with the sticker they shared with last** (`videoLastSticker`), which replaces the First sticker setting.
+  With several on that video it is the board, or else how it went. "Flash", "Send" and "Sent in 4" come back only when
+  the logbook says so for this climb and the video is a send. Otherwise, and where there is no board to draw, it is
+  name and grade. Words and emoji are not remembered. A private video only knows the name of its climb, so the rest is
+  looked up, and the board comes a moment later when nothing was changed yet.
+- **Add** opens one sheet: Text, Board, Name and grade, Sent in N, Flash, Send and the emoji. One tap puts it on and
+  closes the sheet. There is no Board on a Spraywall, because that art is someone's own wall.
+- **A tapped sticker** changes the row to **Options** and **Remove**. Options has when it shows, the tries, the words
+  and their colour, and moving, sizing and turning with buttons. A tap on the video plays it, or lets go of the sticker
+  first. A thin line at the bottom edge shows how far it is. A screen reader gets a play button on the video.
+- **Trim and crop** is a page with the trim, the sound, the crop and **Show the whole clip**, which puts bars around a
+  video of another shape. Done is one step to undo. A private video keeps its trim and its crop from here
+  (`onTrimCrop`), once Instagram has opened, and not the sound or the bars. Nothing is kept about a video that they
+  edited in Photos meanwhile.
+- **Undo** is in the top bar once there is something to undo. Quick taps on one button, or holding it, are one step.
+  Cancel and Android's Back ask "Discard your edits?" when something changed. Trim and crop asks for its own changes.
+- **The trim** stops at 3 seconds, the least Reels takes. A shorter video can still be posted to Boardsesh. The screen
+  says that a video is too short or too long only when it is, and Share is off then. `parseVideoEdit()` still reads a
   trim from 1 second up, from before that.
-- **Builds.** Stickers, text and layout need the exporter in `modules/video-cut`, and that needs a store build.
-  `canDrawOnVideo()` asks for it once. Without it the editor has Trim and Cover, and sharing goes on with
-  Instagram's own sticker. On the web none of this is there: `PostVideoScreen.web.tsx` draws nothing.
+- **Builds.** All of this needs the exporter in `modules/video-cut`, and that needs a store build. `canDrawOnVideo()`
+  asks for it once. Without it a private video has no Share to Instagram, and a posted one says to update Boardsesh. On
+  the web none of this is there: `PostVideoScreen.web.tsx` draws nothing.
 - **Places** are shares of a 9:16 frame, and sizes are in points of a frame 540 wide. The preview and the copy
   of 1080 x 1920 both scale from that, so they can't differ. `drawingOf()` is the only place that turns an edit
   into the exporter's numbers. It throws when a sticker has no picture.
-- **A sticker** is an ordinary view, `StickerArt`. The editor shows it and the exporter takes a picture of
+- **A sticker** is an ordinary view, `StickerArt`. The screen shows it and the exporter takes a picture of
   that same component, laid out beside the screen by `useStickerSheet()`. The phone's text size does not
   change it. The board lets go of its pictures when the app goes to the background, so the sheet then starts
-  over with new stickers. A copy that was taking its pictures at that moment fails, and offers Try again.
-- **The board** is always on top, so nothing covers the climb. A video has at most one. There is none on a
-  Spraywall, because that art is someone's own wall. Grade and angle have a line of their own, and get
-  smaller before they would be cut.
+  over with new stickers. A copy that was taking its pictures at that moment fails, and Share tries again.
+- **The board** is always on top, so nothing covers the climb. A video has at most one. Grade and angle have a line of
+  their own, and get smaller before they would be cut.
 - **The board before the video** (#9186). "Before" is a time only the board has. It then fills the screen for 1, 2,
   3 or 5 seconds, drawn as in the player by `BoardCard`, and the video and its sound start after it. The
   sticker keeps its place for when it goes back on the video. Only `canOpenVideo()` offers it: a store build
   that has the exporter but not `openWith` shows the other three times.
-  - The preview plays it on Stickers, Text and Layout. No player has footage for it, so `useCardClock` keeps the
-    time there. The playhead is in front of the trim meanwhile, from the start minus the card.
+  - No player has footage for it, so `useCardClock` keeps the time there. The playhead is in front of the trim meanwhile,
+    from the start minus the card.
   - It makes the copy longer: `drawnLength()`. A video of 59 to 60 seconds then no longer fits in Reels. Nothing
-    is cut off for that. The editor and Post say to trim it, and On its way offers the video without it.
-- **An untouched first sticker** is not drawn into the video. It goes to Instagram as a sticker that can still
-  be moved there, as before. `onTopOf()` decides that. A Spraywall, a draft and a hidden climb have no sticker
-  on Instagram, so there even an untouched name and grade is drawn in.
-- **The layout** starts on Fill: a video in any other shape is cropped to the frame as soon as it opens
-  (`withCropFor()`). Moving it on this tab moves the crop on Boardsesh too, and the tab says so. Fit is only for
-  Instagram, and counts as something to draw. An edit without a layout for a video of another shape, from a build that
-  can't crop, still reads as Fit.
+    is cut off for that. The screen says to trim it.
 - **Fingers** move stickers on the UI thread. React hears of a drag when it starts and when it ends. Every drag,
   pinch and turn has buttons too, and a screen reader gets them as named actions on the sticker.
-- **Undo** goes back to how the editor was opened, and opens the tab of what it took back. Quick taps on one
-  button, or holding it, are one step. Cancel puts everything back, after "Discard your edits?" when
-  something changed. Android's Back is Cancel.
-- **Temporary files.** The pictures of the stickers go as soon as the copy is there, or isn't. The copy goes with
-  the screen. Cancel, closing the screen and another account all stop the work and take its files.
-- **Reading an old edit.** An edit from before the editor has no layers and no layout, and reads as it did.
+- **Making it.** The copy is made when they tap Share. How far it is stands in place of the row, and Cancel stops it.
+  The phone doesn't lock meanwhile. iOS stops the work when the climber answers a message, and it starts over when they
+  are back, at most twice. When it fails nothing goes to Instagram: a video never goes there silently missing its
+  stickers.
+- **The first time** the screen also asks to check that anyone they can recognise is fine with it.
+- **Back from Instagram** there is a page with the caption, **Open Instagram again**, and for a posted video **Add the
+  reel link** (`InstagramAfter.tsx`). Boardsesh only knows that Instagram opened, so it never says that something was
+  posted there. On an iPhone the video travels on the clipboard and takes the caption's place there. The caption is
+  therefore copied after Instagram has opened.
+- **Files.** Instagram gets the file as it is only when that belongs to nobody else, with nothing on it and nothing cut
+  off. A file of the queue or of the library always goes as a copy, and never larger than 50 MB. The pictures of the
+  stickers go as soon as the copy is there, or isn't. The copy goes with the screen. Cancel, closing the screen and
+  another account all stop the work and take its files.
+- **Nothing is counted** about a video that isn't on Boardsesh: no analytics and no error reports (`isPosted`).
+- **Reading an old edit.** An edit from before the stickers has no layers and no layout, and reads as it did.
   `parseVideoEdit()` refuses one with a sticker or a layout it can't make sense of. A layer that a newer
   version wrote is kept as it is, and drawing it fails rather than leaving it out. No sticker is ever stored
-  today: the queue has the clean edit, and the editor's own is only in memory. A bundle from before "Before"
-  would refuse such an edit, not draw it without the board.
+  today: the queue has the clean edit, and the one of this screen is only in memory.
 
-Every tab is a story in `VideoEditor.stories.tsx`, with flat colours for the footage:
-`vp run mobile:ios-shots -- --story video-editor--several`.
+The states are in `InstagramEditor.stories.tsx`: `vp run mobile:ios-shots -- --story instagram-editor--opening`.
 
 ## Watching a video
 
@@ -902,7 +907,7 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
   too), or the page would be a modal on top of it
   ([Same-navigator modal inheritance](../mobile/mobile-sheets-vs-routes.md)). Without a gym, and for an admin who looks at a report, it is only words. On their own video a second
   line says when others see less than they do. While a video of theirs is not live, how it is doing stands there.
-- **⋯** has **Change log**, **Change board**, Share to Reels, Save video, Share link and Delete on the climber's own. **Change
+- **⋯** has **Change log**, **Change board**, Share to Instagram, Save video, Share link and Delete on the climber's own. **Change
   board** is there once the video is live, however old it is. On someone else's it has
   their profile and Share link, and after a line **Report video**, **Report Sam**, **Block Sam** and, for the
   owner of the Spraywall, **Take off my wall** ([Reports](#reports-blocks-and-the-rules)). Whoever is signed out
@@ -1392,15 +1397,15 @@ The owner decides about the filter, the one that is missing, before step 6 of
    See all. They show links and add links, as before.
 2. Enable one tester. Pick a video that was filmed sideways: it opens in Crop. Move it, zoom in, tap Done and post it.
    What plays on the climb is the part that Crop showed. Do the same with one in HDR. Then post a portrait video larger than 8 MiB. Leave the app and come back, and follow its card until it is live.
-3. Post a video over 250 MB, trimmed and with a cover from the middle. The line under the bar counts up. Cancel once,
-   go to another app once, then let it finish. The cover on the climb is the picture that was picked. Share it to
-   Instagram as well.
+3. Post a video over 250 MB, trimmed. The line above the page counts up. Cancel once,
+   go to another app once, then let it finish. The cover on the climb is the middle of the trim. Share it to
+   Instagram from its page as well.
 4. Watch it on iOS and Android: rotation, sound with music playing, seeking, going to another app and back.
    Leave it paused for more than two hours, then press play.
 5. As another climber, compare it with a try. Cancel once during the download.
 6. Switch accounts while it plays, and check that the player closes. Check a wall whose access was taken
    back too.
-7. Post from a log on a gym board, and check the board row before posting and the line under the name after. As
+7. Post from a log on a gym board, and check the row for the log and the board before posting and the line under the name after. As
    another climber, check that a home wall shows only its type. Change the board from ⋯, then leave it out.
 8. Post from a log that only you can see: the page says "Only you can watch" before and after. Post a video of today
    without a log: one new log is in the logbook, also after a double tap on Post. Put it on another log from ⋯, and

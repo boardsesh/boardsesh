@@ -28,7 +28,8 @@ const { openAttempts, sheet, shown, session, heading } = vi.hoisted(() => ({
   shown: { revision: 0 },
   session: vi.fn(async () => 'its session'),
 }));
-vi.mock('../../video-post/use-saved-posts', () => ({ useSavedPosts: () => ({}) }));
+vi.mock('../../video-post/PostSaved', () => ({ PostSaved: () => null }));
+vi.mock('expo-router', () => ({ useIsFocused: () => true }));
 vi.mock('react-native', () => ({
   View: ({ children }: Container) => <div>{children}</div>,
   StyleSheet: { create: (styles: unknown) => styles },

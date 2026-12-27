@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { LogbookEntry } from '@boardsesh/board-react';
@@ -13,7 +13,8 @@ import { InsetGroupedList } from '../InsetGroupedList';
 import { ModalSheet } from '../ModalSheet';
 import { RadioGroup } from '../RadioGroup';
 import type { RadioOption } from '../RadioGroup.types';
-import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
+import { LARGE_SNAP_POINTS, MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
+import { SectionHeader } from '../SectionHeader';
 import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
 import { logWords } from './log-words';
@@ -41,6 +42,10 @@ export type VideoLogSheetProps = Pick<ClimbLogs, 'list'> & {
   noLog?: { isChosen: boolean; onPick: () => void };
   /** What to know about this list, such as why some logs aren't in it. */
   note?: string;
+  /** For a sheet that asks for more than the log. */
+  title?: string;
+  /** What else it asks, under the logs. */
+  children?: ReactNode;
   isSaving?: boolean;
   problem?: string | null;
   visible: boolean;
@@ -67,6 +72,8 @@ export default function VideoLogSheet({
   cameFrom = null,
   noLog,
   note,
+  title,
+  children,
   isSaving = false,
   problem = null,
   visible,
@@ -127,7 +134,8 @@ export default function VideoLogSheet({
   return (
     <ModalSheet
       visible={visible}
-      snapPoints={MEDIUM_LARGE_SNAP_POINTS}
+      // The board is under the logs, and has to be in sight for whoever came to change that.
+      snapPoints={children ? LARGE_SNAP_POINTS : MEDIUM_LARGE_SNAP_POINTS}
       androidContentSized
       onDisplaced={onClose}
       onClose={onClose}
@@ -136,10 +144,16 @@ export default function VideoLogSheet({
       onFullyDismissed={onFullyDismissed}
       onPresented={onPresented}
       scrollable
-      header={<SheetTopBar title={t('log.which')} leading={{ kind: 'close', onPress: onClose, disabled: isSaving }} />}
+      header={
+        <SheetTopBar
+          title={title ?? t('log.which')}
+          leading={{ kind: 'close', onPress: onClose, disabled: isSaving }}
+        />
+      }
     >
       <View style={styles.body}>
         <InlineSheetError message={problem} visible={visible} scope="video-log" />
+        {title === undefined ? null : <SectionHeader title={t('log.which')} />}
         {options.length > 0 ? <RadioGroup options={options} value={resolveValue()} onChange={pick} /> : null}
         {note !== undefined ? (
           <Text variant="footnote" color={systemColors.secondaryLabel}>
@@ -169,6 +183,7 @@ export default function VideoLogSheet({
             {t('log.none')}
           </Text>
         ) : null}
+        {children}
       </View>
     </ModalSheet>
   );

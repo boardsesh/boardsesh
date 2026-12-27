@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { VideoPlayer, VideoThumbnail } from 'expo-video';
-import { cleanEdit, coverTime, postFrame, type VideoEdit } from '@boardsesh/video-edit';
+import { cleanEdit, postFrame, type VideoEdit } from '@boardsesh/video-edit';
 import { VideoChanged } from '../../lib/attempts/link-version';
 import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { reportHandledError } from '../../lib/error-reporting';
@@ -14,27 +13,10 @@ import { dropVideoDraft, type VideoDraft } from './open-post-video';
 import type { LogOfPost, LogToPost } from './use-log-to-post';
 import { useSmallerCopy } from './use-smaller-copy';
 
-/** The still is only for this screen, so posting never waits long for it. */
-const COVER_WITHIN_MS = 1_500;
-const STILL_PIXELS = 800;
-
 /** Words are for a log that was not saved: why depends on the climb, the account and the signal. */
 export type PostProblem = PostNotQueued['reason'] | NoSmallerCopy['reason'] | 'changed' | 'unknown' | { words: string };
-/** `edit` is everything the climber did, also what is only for Instagram. */
-export type SentVideo = { id: string; edit: VideoEdit; still: VideoThumbnail | null; log: LogOfPost };
-
-async function readStill(player: VideoPlayer, edit: VideoEdit): Promise<VideoThumbnail | null> {
-  const reading = player
-    .generateThumbnailsAsync([coverTime(edit) / 1000], { maxWidth: STILL_PIXELS, maxHeight: STILL_PIXELS })
-    .then(
-      ([still]) => still ?? null,
-      () => null,
-    );
-  const enough = new Promise<null>((resolve) => {
-    setTimeout(resolve, COVER_WITHIN_MS, null);
-  });
-  return Promise.race([reading, enough]);
-}
+/** `edit` is for the picked file, with its crop. */
+export type SentVideo = { id: string; edit: VideoEdit; log: LogOfPost };
 
 /**
  * Hands the picked video to the queue, once, or a smaller copy of it when it is large. The picker's file is
@@ -58,8 +40,6 @@ export function usePosting(
   const { making, make, clear, stop: stopCopy } = useSmallerCopy(generation);
   const isBusy = useRef(false);
   const flight = useRef<Promise<unknown> | null>(null);
-  /** Android's Instagram can still be reading the picked file. */
-  const handedOver = useRef(false);
   const isOurs = useRef(!lender && !archive);
   const linked = useRef(archive?.linked);
 
@@ -68,7 +48,7 @@ export function usePosting(
       dropVideoDraft(draftId);
       void Promise.resolve(flight.current).then(() => {
         if (isOurs.current) {
-          releaseClip(uri, generation, handedOver.current);
+          releaseClip(uri, generation, false);
         }
         linked.current?.release();
       });
@@ -84,7 +64,7 @@ export function usePosting(
   }, [clear, letLogGo]);
 
   const post = useCallback(
-    (edit: VideoEdit, player: VideoPlayer) => {
+    (edit: VideoEdit) => {
       if (isBusy.current || (archive && !archive.current())) {
         return;
       }
@@ -147,11 +127,9 @@ export function usePosting(
           copy?.release();
         }
       };
-      flight.current = Promise.all([
-        archive || frame || isCopiedSmaller(bytes) ? sendSmaller() : send({ ...picked, isCut: false }),
-        readStill(player, edit),
-      ]).then(
-        ([posted, still]) => {
+      const sending = archive || frame || isCopiedSmaller(bytes) ? sendSmaller() : send({ ...picked, isCut: false });
+      flight.current = sending.then(
+        (posted) => {
           // Null for a copy that was stopped. The page may be posting again by now.
           if (posted !== null) {
             const { id, log } = posted;
@@ -161,7 +139,7 @@ export function usePosting(
               archive.onQueued(id, log.uuid === null ? null : { uuid: log.uuid, angle, isMirror });
             }
             lender?.onPosted();
-            setSent({ id, edit, still, log });
+            setSent({ id, edit, log });
           }
         },
         (error: unknown) => {
@@ -189,8 +167,21 @@ export function usePosting(
       letGo();
     }
   }, [stopCopy, letGo]);
-  const markHandedOver = useCallback(() => {
-    handedOver.current = true;
-  }, []);
-  return { sent, isPosting, making, problem, post, stop, markHandedOver };
+  /** The page of the video goes on with the file, and gives back when it is done with it. */
+  const handOver = useCallback(() => {
+    const wasOurs = isOurs.current;
+    const lent = linked.current;
+    // This screen stops holding it when it goes.
+    const letGoOfFilm = archive?.hold?.();
+    isOurs.current = false;
+    linked.current = undefined;
+    return (isAtInstagram: boolean) => {
+      if (wasOurs) {
+        releaseClip(uri, generation, isAtInstagram);
+      }
+      lent?.release();
+      letGoOfFilm?.();
+    };
+  }, [uri, generation, archive]);
+  return { sent, isPosting, making, problem, post, stop, handOver };
 }

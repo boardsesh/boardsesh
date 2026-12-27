@@ -11,8 +11,8 @@ type Told =
   | { kind: 'closed' }
   /** `fraction` is null until the phone says how far it is. `stop` is null while nothing is being fetched. */
   | { kind: 'opening'; fraction: number | null; stop: (() => void) | null }
-  /** `serial`: no two openings have the same, so another one is another player. */
-  | { kind: 'open'; uri: string; serial: number }
+  /** `serial`: no two openings have the same, so another one is another player. `of`: the video as it was then. */
+  | { kind: 'open'; uri: string; serial: number; of: Attempt }
   | { kind: 'stuck'; code: LibraryErrorCode };
 
 export type AttemptSource = {
@@ -142,7 +142,7 @@ export function useAttemptSource(
           return;
         }
         openings += 1;
-        tell({ kind: 'open', uri, serial: openings });
+        tell({ kind: 'open', uri, serial: openings, of: now });
       } catch (failure) {
         const code = failure instanceof VideoLibraryError ? failure.code : 'unreadable';
         // What the phone just said about it decides what the climber can do.
