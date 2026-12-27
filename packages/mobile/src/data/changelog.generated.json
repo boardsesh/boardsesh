@@ -1,6 +1,21 @@
 {
-  "generatedAt": "2026-12-27T18:24:45.551Z",
+  "generatedAt": "2026-12-27T19:55:00.152Z",
   "entries": [
+    {
+      "prNumber": 9433,
+      "category": "improved",
+      "title": "Video screens now say Sort, Post and Your videos everywhere.",
+      "mergedAt": "2026-12-27T19:30:43Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9433"
+    },
+    {
+      "prNumber": 9434,
+      "category": "fixed",
+      "title": "Videos without a recording time stay with the session you import them for",
+      "mergedAt": "2026-12-27T19:21:39Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9434",
+      "body": "Posting a video without a recording time asks which log it belongs to"
+    },
     {
       "prNumber": 9396,
       "category": "fixed",
@@ -12959,9 +12974,11 @@
       "date": "2026-12-27T15:51:29Z",
       "sha": "536df7d64c07ab0f86e526a9aefceb3b728d61ec",
       "platforms": [
+        "android",
         "ios"
       ],
       "fingerprints": {
+        "android": "cb7eee0b8054b5d2107bc2099e706014c18b755d",
         "ios": "7805455a6bafd6d185b5895922fb74b5b7b4943d"
       }
     },

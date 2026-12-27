@@ -65,10 +65,13 @@ A new version shipped to the App Store and Play Store.
 
 ### Improved
 
+- Video screens now say Sort, Post and Your videos everywhere. ([#9433](https://github.com/boardsesh/boardsesh/pull/9433))
 - Your profile photo is there as soon as the app opens ([#9116](https://github.com/boardsesh/boardsesh/pull/9116))
 
 ### Fixed
 
+- Videos without a recording time stay with the session you import them for ([#9434](https://github.com/boardsesh/boardsesh/pull/9434))
+  Posting a video without a recording time asks which log it belongs to
 - One card for your send, even when it's also on Instagram or TikTok ([#9396](https://github.com/boardsesh/boardsesh/pull/9396))
   Open the reel from the ⋯ menu of the video
 - Comparing two tries now calls the one you filmed first "Try 1", and the video screens look more alike. ([#9425](https://github.com/boardsesh/boardsesh/pull/9425))
