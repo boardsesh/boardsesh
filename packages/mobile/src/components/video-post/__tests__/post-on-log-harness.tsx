@@ -313,7 +313,7 @@ export const change = async () => {
   await settled();
 };
 export const closeSheet = () => tap('close');
-export const bar = () => screen.queryByTestId('sheet-top-bar-subtitle')?.textContent;
+export const bar = () => screen.queryByTestId('post-about')?.textContent;
 export const tap = async (name: string | RegExp, role = 'button') => {
   fireEvent.click(screen.getByRole(role, { name }));
   await settled();

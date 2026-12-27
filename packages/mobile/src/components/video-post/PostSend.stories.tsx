@@ -104,6 +104,12 @@ const stories: StoryModule = {
       climbName: STORY_CLIMBS[0].name,
     }),
     sessionComing: coming('A session: its sends are still loading', { session: 'session' }),
+    longName: post('To check: a long climb name', {
+      name: 'Right Hand First, Then Everything Else You Have Left',
+      index: 1,
+      total: 2,
+      look: ['crop', 'unsure'],
+    }),
     long: post('A video of 1:30', { clipMs: 90_000 }),
     longSend: post('A saved send of 74 seconds', { clipMs: 120_000, saved: { startMs: 24_000, endMs: 98_000 } }),
     cropping: post('Cropping the video', { making: { percent: 43, isCropping: true } }),

@@ -37,6 +37,7 @@ const UPRIGHT = { width: 1080, height: 1920 };
 export const NEW_LOG_PLACE = { on: { kind: 'new', angle: 40, climbedAt: LOG.climbed_at } } as const;
 
 export type PostSceneProps = {
+  name?: string;
   clip?: { width: number; height: number };
   clipMs?: number;
   /** The part they kept of a private video, when it is longer than a post. */
@@ -61,6 +62,7 @@ export type PostSceneProps = {
 
 /** Post with a made-up video. Trim, sound, crop and the new log work here the way they do on the real screen. */
 export function PostScene({
+  name = LEFT_HAND_FIRST.name,
   clip = UPRIGHT,
   clipMs = 20_000,
   saved,
@@ -139,7 +141,7 @@ export function PostScene({
   };
   return (
     <PostSendView
-      climbName={LEFT_HAND_FIRST.name}
+      climbName={name}
       climbLine={climbLine(LEFT_HAND_FIRST, formatGrade, t)}
       step={index === undefined ? null : { index, total, onLeaveOut: noop }}
       clipMs={clipMs}

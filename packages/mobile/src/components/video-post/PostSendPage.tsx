@@ -57,11 +57,11 @@ export function PostSendPage({ archive, clip, ...page }: PostSendPageProps) {
     <OpeningClip
       bar={{
         title: clip.climbName,
-        subtitle: stepWords,
         leading: onBack
           ? { kind: 'back', onPress: () => onBack(null, false) }
           : { kind: 'cancel', onPress: requestClose },
       }}
+      about={[stepWords]}
       opening={opening}
     >
       {step ? <InsetGroupedActionRow label={t('yours.leaveOut')} onPress={step.onLeaveOut} /> : null}

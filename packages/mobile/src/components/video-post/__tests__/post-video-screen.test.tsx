@@ -141,7 +141,7 @@ const tap = async (name: string) => {
   fireEvent.click(screen.getByRole('button', { name }));
   await settled();
 };
-const bar = (part: 'leading' | 'trailing' | 'title' | 'subtitle') =>
+const bar = (part: 'leading' | 'trailing' | 'title') =>
   screen.queryByTestId(`sheet-top-bar-${part}`)?.textContent ?? null;
 beforeEach(() => {
   resetNative();
@@ -164,9 +164,9 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Post', () => {
-  it('names the climb and its grade in the bar, and who can watch next to the log', () => {
+  it('names the climb in the bar and its grade under it, and who can watch next to the log', () => {
     open();
-    expect([bar('title'), bar('subtitle')]).toEqual(['Floats Your Boat', 'V3 · 40°']);
+    expect([bar('title'), screen.getByTestId('post-about').textContent]).toEqual(['Floats Your Boat', 'V3 · 40°']);
     expect(screen.getByTestId('post-place').textContent).toMatch(/^Your logbook · Everyone can watch/);
   });
 

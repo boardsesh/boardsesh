@@ -8,8 +8,6 @@ import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
 import { InsetGroupedList } from '../InsetGroupedList';
 import { ReadableColumn } from '../ReadableColumn';
 import type { SheetTopBarLeading, SheetTopBarTrailing } from '../SheetTopBar';
-import { storyColors } from '../story-player/story-palette';
-import { Text } from '../Text';
 import type { EditPlayback } from './edit-playback';
 import { EditPill } from './EditPill';
 import { LogAndBoardRow, type LogAndBoardRowProps } from './LogAndBoardRow';
@@ -24,7 +22,7 @@ import type { VideoEditor } from './use-video-edit';
 
 export type PostSendViewProps = {
   climbName: string;
-  /** Grade and angle. Behind the step, so it is the name that gets cut. */
+  /** Grade and angle. */
   climbLine: string | null;
   /** Which one of several sends, or null for one. */
   step: PostStepOf | null;
@@ -85,10 +83,10 @@ export function PostSendView({
     <PostPage
       bar={{
         title: climbName,
-        subtitle: [stepWords, climbLine].filter(Boolean).join(' · ') || undefined,
         leading,
         trailing: { prominent: true, loading: isPosting, ...onward },
       }}
+      about={[climbLine, [stepWords, making || problem ? null : look].filter(Boolean).join(' · ')]}
       status={
         making ? (
           <MakingSmaller {...making} />
@@ -96,18 +94,15 @@ export function PostSendView({
           <ReadableColumn>
             <View style={styles.problem}>
               <InlineSheetError message={problem} visible scope="post" />
-              {look && !problem ? (
-                <Text variant="footnote" color={storyColors.secondaryLabel}>
-                  {look}
-                </Text>
-              ) : null}
             </View>
           </ReadableColumn>
         )
       }
       isHeld={isPosting}
     >
-      <View style={styles.video}>{video}</View>
+      <View style={styles.video} testID="post-video">
+        {video}
+      </View>
       <TrimTools
         clipMs={clipMs}
         editor={editor}

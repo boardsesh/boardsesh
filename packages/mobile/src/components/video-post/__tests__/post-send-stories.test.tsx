@@ -60,6 +60,7 @@ const registry = buildStoryRegistry([
   { path: 'video-post/PostedSends.stories.tsx', module: posted },
 ]);
 
+const nobody = { onReady: () => {}, onError: () => {} };
 afterEach(cleanup);
 
 describe('the stories of Post', () => {
@@ -134,7 +135,21 @@ describe('the stories of Post', () => {
     expect(screen.queryByText(/This post skips/)).toBeNull();
   });
 
-  it('covers every story in the files', () => expect(registry).toHaveLength(36));
+  it('covers every story in the files', () => expect(registry).toHaveLength(37));
+
+  it.each([
+    ['first-to-check', ['V6 · 40°', '1 of 2 to check · We couldn’t check its log and board. Take a look.']],
+    ['long-name', ['V6 · 40°', expect.stringMatching(/^1 of 2 to check · Needs a crop\. We couldn’t/)]],
+    ['several', ['V6 · 40°', '1 of 3 to check']],
+    ['one', ['V6 · 40°']],
+  ])('%s has only the name in its bar, and the rest whole under it', (id, about) => {
+    render(<>{registry.find((story) => story.id === `post-send--${id}`)?.story.render(nobody)}</>);
+    const lines = screen.getAllByTestId('post-about');
+    expect(lines.map((line) => line.textContent)).toEqual(about);
+    expect(lines.every((line) => line.dataset.lines === undefined && !line.closest('[data-sheet-top-bar]'))).toBe(true);
+    expect(screen.queryByTestId('sheet-top-bar-subtitle')).toBeNull();
+    expect(JSON.parse(screen.getByTestId('post-video').dataset.style ?? '{}').minHeight).toBe(240);
+  });
 });
 
 describe('the log and the board in one row', () => {
