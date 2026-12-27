@@ -1435,17 +1435,8 @@ Homebrew's has. The code is `infra/video/encoder/bench.py`.
 
 The target is a mean of 93 or more on the 1080 size.
 
-Measured on 27 December 2026 on a Mac, with six clips of 1080p at 30 fps (3.2 minutes). These were copies of
-4.5 to 10 Mbit/s and not camera originals, so the scores flatter the encoder. No clip at 60 fps was measured.
-
-| Size | fps | VMAF mean | Worst clip | Lowest 1% | kbit/s |
-|---|---|---|---|---|---|
-| 360 | 30 | 63.5 | 60.5 | 48.5 | 855 |
-| 720 | 30 | 88.4 | 88.2 | 79.9 | 2,476 |
-| 1080 | 30 | 95.6 | 95.4 | 89.8 | 4,880 |
-
-A minute of video is 109 MiB in storage, which is $1.72 a month for 1,000 minutes. The 720 size is the one
-that playback starts on and the only one on mobile data, and it is under the target.
+The measured totals are kept with the research evidence: [hosted video quality and cost, 27 December 2026](https://github.com/boardsesh/boardsesh-science/blob/e8f1469ee6493a9a9c0a0c94d29d7ec2ba016c4c/evidence/hosted-video-quality-2026-12-27/README.md).
+Put new measurements there, not in this file.
 
 ## Recovery and rollback
 

@@ -101,6 +101,8 @@ def bench(source: Path, scratch: Path) -> Result | None:
     Also None when FFmpeg fails on it. Its error would print the path of the clip.
     """
     deadline = time.monotonic() + 3600
+    # FFprobe runs in the clip's own folder, where a relative path would point somewhere else.
+    source = source.resolve()
     try:
         clip = probe(source, deadline)
         # What a phone would post of a long clip: its first minute.
@@ -120,7 +122,7 @@ def bench(source: Path, scratch: Path) -> Result | None:
             variants = ladder(clip)
             largest = variants[-1]
             scores = [
-                measure(directory, source.resolve(), clip, part.start, part.seconds, variant.side, variant.fps,
+                measure(directory, source, clip, part.start, part.seconds, variant.side, variant.fps,
                         (largest.width, largest.height))
                 for variant in variants
             ]

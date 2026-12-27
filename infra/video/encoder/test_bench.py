@@ -1,5 +1,6 @@
 """The sums of the bench, and one small clip through all of it."""
 
+import contextlib
 from pathlib import Path
 import subprocess
 import tempfile
@@ -83,6 +84,12 @@ class WholeRun(unittest.TestCase):
             self.assertTrue(all(0 < score.low <= score.mean <= 100 and score.kbps > 0 for score in result.scores))
             self.assertAlmostEqual(result.seconds, 1, places=1)
             self.assertEqual(list(scratch.iterdir()), [])
+
+    def test_a_folder_named_from_where_the_run_started_is_read(self):
+        with tempfile.TemporaryDirectory() as holder, contextlib.chdir(holder):
+            Path("clips").mkdir()
+            self.clip(Path("clips"), "1080x1920")
+            self.assertIsNotNone(bench(Path("clips/clip.mp4"), Path(holder)))
 
     def test_says_nothing_about_a_clip_under_1080(self):
         with tempfile.TemporaryDirectory() as holder:
