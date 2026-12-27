@@ -1,6 +1,63 @@
 {
-  "generatedAt": "2026-12-27T09:41:56.250Z",
+  "generatedAt": "2026-12-27T10:28:04.474Z",
   "entries": [
+    {
+      "prNumber": 9375,
+      "category": "new",
+      "title": "On iPhone, a steady match on a short climb can now bring your video up for review. You still choose Send or Attempt.",
+      "mergedAt": "2026-12-27T10:10:02Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9375"
+    },
+    {
+      "prNumber": 9392,
+      "category": "fixed",
+      "title": "If your iPhone can’t scan a video, you can retry it while keeping the other results.",
+      "mergedAt": "2026-12-27T10:09:51Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9392"
+    },
+    {
+      "prNumber": 9389,
+      "category": "fixed",
+      "title": "Sharing part of a long video to Instagram no longer shortens your saved video.",
+      "mergedAt": "2026-12-27T10:09:31Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9389"
+    },
+    {
+      "prNumber": 9381,
+      "category": "fixed",
+      "title": "When you post several sends, a video you change while saving a new log now waits for review. Your other sends can still go up.",
+      "mergedAt": "2026-12-27T10:09:13Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9381"
+    },
+    {
+      "prNumber": 9380,
+      "category": "fixed",
+      "title": "Select Board shows it's scanning right away on Android",
+      "mergedAt": "2026-12-27T10:09:00Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9380",
+      "body": "Scan again and Browse for now are in view without dragging the sheet up"
+    },
+    {
+      "prNumber": 9378,
+      "category": "fixed",
+      "title": "On Android, a climb's ⋮ menu opens right next to the button",
+      "mergedAt": "2026-12-27T10:08:52Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9378"
+    },
+    {
+      "prNumber": 9371,
+      "category": "new",
+      "title": "Come back to a session to choose saved sends for Boardsesh. Review the clips together and share individual sends to Instagram if you like.",
+      "mergedAt": "2026-12-27T10:08:21Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9371"
+    },
+    {
+      "prNumber": 9388,
+      "category": "fixed",
+      "title": "Settings icons on Android are full size and easy to read again",
+      "mergedAt": "2026-12-27T10:06:42Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9388"
+    },
     {
       "prNumber": 9356,
       "category": "new",
