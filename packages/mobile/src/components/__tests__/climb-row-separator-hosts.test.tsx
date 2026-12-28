@@ -19,6 +19,7 @@ import type { Climb } from '@boardsesh/shared-schema';
 // The second half does the same with the climber's thumbnail switch off, where
 // every host's line has to move back under its text.
 
+const device = vi.hoisted(() => ({ fontScale: 1 }));
 vi.mock('react-native', async () => {
   const { flattenStyle } = await import('../../../test/flatten-style');
   const styled =
@@ -26,7 +27,7 @@ vi.mock('react-native', async () => {
     ({ children, style }: { children?: ReactNode; style?: unknown }) =>
       createElement(tag, { 'data-style': JSON.stringify(flattenStyle(style)) }, children);
   return {
-    useWindowDimensions: () => ({ fontScale: 1 }),
+    useWindowDimensions: () => ({ fontScale: device.fontScale, width: 390 }),
     Platform: { OS: 'ios', select: () => undefined },
     PlatformColor: (name: string) => name,
     DynamicColorIOS: (appearances: { light: string }) => appearances.light,
@@ -207,6 +208,17 @@ const climb = {
   ascensionist_count: 12,
   setter_username: 'setterx',
 };
+const playlistDrag = {
+  shared: {
+    activeUuid: { value: null },
+    dragTranslateY: { value: 0 },
+    activeRowIndex: { value: -1 },
+    targetRowIndex: { value: -1 },
+    rowHeight: { value: 0 },
+  },
+  onRowHeight: vi.fn(),
+  makeHandleGesture: () => ({}),
+} as unknown as PlaylistDragControls;
 const queueItem = { uuid: 'q1', climb, addedBy: null, source: null } as unknown as ClimbQueueItem;
 
 type DrawnStyle = {
@@ -257,6 +269,7 @@ function drawnRow(container: HTMLElement): { leadingPadding: number; columnGap: 
 const listRowProps = { ...board, climb: climb as unknown as Climb };
 
 beforeEach(() => {
+  device.fontScale = 1;
   resetClimbRowDisplayForTests();
 });
 
@@ -389,24 +402,12 @@ describe('where each climb row host starts its separator', () => {
   });
 
   it('the playlist edit row: 148, past its padding, the remove control and the thumbnail', () => {
-    const drag = {
-      shared: {
-        activeUuid: { value: null },
-        dragTranslateY: { value: 0 },
-        activeRowIndex: { value: -1 },
-        targetRowIndex: { value: -1 },
-        rowHeight: { value: 0 },
-      },
-      onRowHeight: vi.fn(),
-      makeHandleGesture: () => ({}),
-    } as unknown as PlaylistDragControls;
-
     const { container } = render(
       <PlaylistEditClimbRow
         climb={climb as unknown as Parameters<typeof PlaylistEditClimbRow>[0]['climb']}
         board={board}
         rowIndex={0}
-        drag={drag}
+        drag={playlistDrag}
         onRemove={vi.fn()}
         onReorder={vi.fn()}
       />,
@@ -443,18 +444,6 @@ describe('where each climb row host starts its separator', () => {
 // where the thumbnail did, so each host's line starts there too: at the host's
 // own leading inset, with nothing added for a thumbnail that is not drawn.
 describe('where each climb row host starts its separator with thumbnails switched off', () => {
-  const playlistDrag = {
-    shared: {
-      activeUuid: { value: null },
-      dragTranslateY: { value: 0 },
-      activeRowIndex: { value: -1 },
-      targetRowIndex: { value: -1 },
-      rowHeight: { value: 0 },
-    },
-    onRowHeight: vi.fn(),
-    makeHandleGesture: () => ({}),
-  } as unknown as PlaylistDragControls;
-
   const hosts = [
     {
       host: 'the Climbs list row',
@@ -584,6 +573,12 @@ describe('where each climb row host starts its separator with thumbnails switche
     },
   );
 
+  it.each(hosts)('$host follows the smaller thumbnail at large text', ({ draw, withThumbnail }) => {
+    device.fontScale = 2;
+    // 60pt wide there, not 76.
+    expect(separatorInsets(draw().container)).toEqual([withThumbnail - 16]);
+  });
+
   it.each(hosts)('$host ignores every other switch', ({ draw, withThumbnail }) => {
     const { container } = draw();
 
@@ -631,19 +626,7 @@ describe('a host’s 44pt controls in a row without a thumbnail', () => {
         climb={climb as unknown as Parameters<typeof PlaylistEditClimbRow>[0]['climb']}
         board={board}
         rowIndex={0}
-        drag={
-          {
-            shared: {
-              activeUuid: { value: null },
-              dragTranslateY: { value: 0 },
-              activeRowIndex: { value: -1 },
-              targetRowIndex: { value: -1 },
-              rowHeight: { value: 0 },
-            },
-            onRowHeight: vi.fn(),
-            makeHandleGesture: () => ({}),
-          } as unknown as PlaylistDragControls
-        }
+        drag={playlistDrag}
         onRemove={vi.fn()}
         onReorder={vi.fn()}
       />,

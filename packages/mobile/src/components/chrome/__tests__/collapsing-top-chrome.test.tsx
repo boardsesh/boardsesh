@@ -177,13 +177,12 @@ vi.mock('react-native', () => ({
       children,
     ),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles, absoluteFill: {}, hairlineWidth: 1 },
-  useWindowDimensions: () => ({ width: ctrl.windowWidth, height: 874 }),
+  useWindowDimensions: () => ({ width: ctrl.windowWidth, height: 874, fontScale: 1 }),
 }));
 vi.mock('expo-router/react-navigation', () => ({
   useFrameSize: (selector: (frame: { width: number; height: number }) => number) =>
     selector({ width: ctrl.frameWidth, height: 874 }),
 }));
-
 vi.mock('expo-linear-gradient', () => ({
   LinearGradient: ({ children }: { children?: ReactNode }) =>
     createElement('div', { 'data-gradient': 'true' }, children),
@@ -221,6 +220,7 @@ vi.mock('react-native-paper', () => ({
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({
     variant: ctrl.variant,
+    textStyles: { title3: { fontSize: 20, lineHeight: 25 } },
     systemColors: {
       label: '#000',
       secondaryLabel: '#888',

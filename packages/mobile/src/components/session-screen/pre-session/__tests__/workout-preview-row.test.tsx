@@ -18,6 +18,7 @@ const surfaces = vi.hoisted(() => ({
 }));
 
 vi.mock('react-native', () => ({
+  useWindowDimensions: () => ({ fontScale: 1, width: 390 }),
   View: ({
     children,
     accessible,

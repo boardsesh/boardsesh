@@ -10,6 +10,7 @@ const seen = vi.hoisted(() => ({
   imageProps: [] as Array<Record<string, unknown>>,
 }));
 vi.mock('react-native', () => ({
+  useWindowDimensions: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }),
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   StyleSheet: { create: (styles: unknown) => styles },
   PixelRatio: { get: () => 3 },

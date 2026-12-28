@@ -10,6 +10,7 @@ const itemContent = vi.hoisted(() => ({ props: null as Record<string, unknown> |
 const MOCK_SYSTEM_COLORS = vi.hoisted(() => ({ separator: '#38383A', background: '#000000' }));
 
 vi.mock('react-native', () => ({
+  useWindowDimensions: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }),
   View: ({ children, style }: { children?: ReactNode; style?: unknown }) => {
     const flat = Object.assign({}, ...(Array.isArray(style) ? style : [style]).filter(Boolean)) as {
       backgroundColor?: string;

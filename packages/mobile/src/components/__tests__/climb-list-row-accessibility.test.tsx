@@ -68,6 +68,7 @@ vi.mock('react-native', () => {
   });
   return {
     Platform: platform,
+    useWindowDimensions: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }),
     DynamicColorIOS: (appearances: { light: string }) => appearances.light,
     PlatformColor: (name: string) => name,
     View: ({ children, testID, ...rest }: { children?: ReactNode; testID?: string } & AccessibilityCapture) => {
@@ -117,7 +118,6 @@ const rowGestures = vi.hoisted(() => ({
   compositions: new Map<unknown, { kind: 'exclusive' | 'simultaneous'; gestures: unknown[] }>(),
   mounted: [] as unknown[],
 }));
-
 vi.mock('react-native-gesture-handler', () => {
   // Capture the rendered native configuration, without simulating recognition.
   const makeBuilder = (kind: GestureCapture['kind']) => {

@@ -102,7 +102,6 @@ function styleDataValue(styleValue: unknown): string {
 // useAccessoryClimbTap builds a preview queue item via climbToQueueItem, which
 // pulls expo-crypto's randomUUID — stub it so the native module isn't loaded.
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'preview-uuid' }));
-
 vi.mock('../AccessoryPlayLink', () => ({
   AccessoryPlayLink: ({
     children,
@@ -226,7 +225,6 @@ vi.mock('react-native', () => ({
 vi.mock('react-native-reanimated', () => ({
   runOnJS: (fn: (...args: unknown[]) => unknown) => fn,
 }));
-
 vi.mock('react-native-gesture-handler', () => {
   const chainable: Record<string, () => unknown> = {};
   const builder = new Proxy(chainable, { get: () => () => builder });
@@ -339,15 +337,18 @@ vi.mock('../../MarqueeText', () => ({
       props.children,
     ),
 }));
-
 vi.mock('../../../providers/theme-provider', () => ({
   useOptionalTheme: () => null,
   useTheme: () => ({
     systemColors: { label: '#111111', secondaryLabel: '#777777' },
+    textStyles: {
+      body: { fontSize: 17, lineHeight: 22 },
+      subheadline: { fontSize: 15, lineHeight: 20 },
+      footnote: { fontSize: 13, lineHeight: 18 },
+    },
     brandColors: { warning: '#FBBF24', primary: '#6D28D9' },
   }),
 }));
-
 vi.mock('../../../providers/queue-provider', () => ({
   useQueue: () => ({
     state: queue.state,
@@ -422,7 +423,6 @@ vi.mock('../MiniPlayerActionsMenu', () => ({
   MiniPlayerActionsMenu: ({ shownButtons }: { shownButtons: readonly string[] }) =>
     createElement('span', { 'data-more-menu': shownButtons.join(',') }),
 }));
-
 vi.mock('../../../providers/drawer-host-provider', () => ({
   useDrawerHost: () => ({
     boardConfig: drawer.boardConfig,

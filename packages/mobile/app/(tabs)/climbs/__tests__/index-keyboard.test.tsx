@@ -2443,11 +2443,11 @@ describe('ClimbList with the climber’s row switches', () => {
   it('counts for the climber’s text size: taller lines, fewer rows, never fewer than with a thumbnail', () => {
     setClimbRowField('thumbnail', false);
     loadingFirstPage();
+    mocks.fontScale = 1.2;
+    // Name plus detail: (22 + 18) × 1.2 + 2 + 16 = 66pt rows.
+    expect(skeletonRows(render(<ClimbList />).container)).toHaveLength(17);
+    // Two name lines, the grade under them and the detail line: 151pt.
     mocks.fontScale = 1.5;
-    // Two name lines plus detail: (44 + 18) × 1.5 + 2 + 16 = 111pt rows.
-    expect(skeletonRows(render(<ClimbList />).container)).toHaveLength(11);
-
-    mocks.fontScale = 3;
     expect(skeletonRows(render(<ClimbList />).container)).toHaveLength(10);
   });
 

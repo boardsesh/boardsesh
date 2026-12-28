@@ -146,6 +146,7 @@ type ViewMockProps = {
   accessibilityLabel?: string;
 };
 vi.mock('react-native', () => ({
+  useWindowDimensions: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }),
   AppState: { currentState: 'active', addEventListener: () => ({ remove: vi.fn() }) },
   Platform: { OS: 'ios' },
   Keyboard: { dismiss: vi.fn() },
@@ -169,7 +170,6 @@ vi.mock('react-native', () => ({
     ),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles, absoluteFill: {}, hairlineWidth: 1 },
 }));
-
 vi.mock('react-native-reanimated', () => ({
   default: {
     View: ({ children, pointerEvents }: { children?: ReactNode; pointerEvents?: string }) =>
@@ -200,7 +200,6 @@ vi.mock('expo-linear-gradient', () => ({
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 47, bottom: 0, left: 0, right: 0 }),
 }));
-
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (
@@ -323,6 +322,7 @@ vi.mock('@boardsesh/board-constants/grade-colors', () => ({
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({
     variant: ctrl.variant,
+    textStyles: { title3: { fontSize: 20, lineHeight: 25 } },
     systemColors: {
       background: '#010203',
       label: '#000',

@@ -20,6 +20,7 @@ import { PressableSurface } from '../PressableSurface';
 import { SectionHeader } from '../SectionHeader';
 import { Text } from '../Text';
 import { ActivityHeatmap } from './ActivityHeatmap';
+import { ProgressHeader } from './ProgressHeader';
 import { PeriodComparisonCard } from './PeriodComparisonCard';
 import { GradeDistributionSection } from './GradeDistributionSection';
 import { ProfileBoardOverview, ProfileBoardRow } from './ProfileBoardOverview';
@@ -292,34 +293,12 @@ export const ProgressView = memo(function ProgressView({
           );
         case 'progress':
           return (
-            <View style={styles.progressHeader} testID="profile-progress-section">
-              <View style={styles.progressTitle}>
-                <Text variant="title3">
-                  {isOwnProfile ? t('stats.progress.title') : t('stats.progress.publicTitle')}
-                </Text>
-                {onOpenFilters ? (
-                  <PressableSurface
-                    testID="profile-progress-filter"
-                    onPress={onOpenFilters}
-                    feedback="opacity"
-                    accessibilityLabel={t('stats.progress.filters')}
-                    style={styles.filterAction}
-                  >
-                    <Icon
-                      name="filter"
-                      size={20}
-                      color={data.hasActiveFilters ? brandColors.primary : systemColors.label}
-                    />
-                    <Text variant="footnote" color={systemColors.accent}>
-                      {tYou('mobile.filter.title')}
-                    </Text>
-                  </PressableSurface>
-                ) : null}
-              </View>
-              <Text variant="footnote" color={systemColors.secondaryLabel}>
-                {scopeLabel}
-              </Text>
-            </View>
+            <ProgressHeader
+              title={isOwnProfile ? t('stats.progress.title') : t('stats.progress.publicTitle')}
+              scopeLabel={scopeLabel}
+              hasActiveFilters={data.hasActiveFilters}
+              onOpenFilters={onOpenFilters}
+            />
           );
         case 'records':
           return (
@@ -421,7 +400,6 @@ export const ProgressView = memo(function ProgressView({
       boardsExpanded,
       toggleBoards,
       brandColors.primary,
-      systemColors.label,
       systemColors.secondaryLabel,
       t,
       tCommon,
@@ -501,13 +479,4 @@ const styles = StyleSheet.create({
     gap: spacing[2],
   },
   empty: { paddingHorizontal: spacing[4], paddingVertical: spacing[4] },
-  progressHeader: { paddingHorizontal: spacing[4], paddingTop: spacing[5], paddingBottom: spacing[3], gap: spacing[1] },
-  progressTitle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing[2] },
-  filterAction: {
-    minHeight: 48,
-    paddingHorizontal: spacing[2],
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[1],
-  },
 });

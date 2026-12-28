@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { ClimbQueueItem } from '@boardsesh/queue';
 import { ClimbListItemContent } from '../../ClimbListItemContent';
 import { climbRowSeparatorInset } from '../../climb-row-layout';
+import { useClimbListThumbnailSize } from '../../climb-list-thumbnail-metrics';
 import { Icon } from '../../Icon';
 import { PressableSurface } from '../../PressableSurface';
 import { Text } from '../../Text';
@@ -85,6 +86,9 @@ export const WorkoutPreviewRowView = memo(function WorkoutPreviewRowView({
   renderContent: (props: ComponentProps<typeof ClimbListItemContent>) => ReactNode;
 }) {
   const { systemColors, selection, opacity } = useTheme();
+  // Where the text column starts, from the row's first column; the separator adds the row's padding.
+  const textInset = climbRowSeparatorInset(rowDisplay.thumbnail, 0, useClimbListThumbnailSize().width);
+  const separatorInset = ROW_LEADING_INSET + textInset;
   const { t: sessionT } = useTranslation('session');
   const { t: climbsT } = useTranslation('climbs');
   const { gradeFormat, formatGrade } = useGradeFormat();
@@ -165,7 +169,7 @@ export const WorkoutPreviewRowView = memo(function WorkoutPreviewRowView({
               variant="caption1"
               color={systemColors.secondaryLabel}
               numberOfLines={1}
-              style={rowDisplay.thumbnail ? captionStyles.pastThumbnail : null}
+              style={{ marginStart: textInset }}
             >
               {borrowedCaption}
             </Text>
@@ -231,15 +235,7 @@ export const WorkoutPreviewRowView = memo(function WorkoutPreviewRowView({
       {/* Inset to start under the climb name (after the thumbnail, when there is
           one), matching the queue list's row separators. The row pads 12pt, not
           the 16pt gutter. */}
-      <View
-        style={[
-          styles.separator,
-          {
-            marginStart: climbRowSeparatorInset(rowDisplay.thumbnail, ROW_LEADING_INSET),
-            backgroundColor: systemColors.separator,
-          },
-        ]}
-      />
+      <View style={[styles.separator, { marginStart: separatorInset, backgroundColor: systemColors.separator }]} />
     </View>
   );
 });
@@ -272,12 +268,6 @@ export const WorkoutPreviewRow = memo(WorkoutPreviewRowComponent, (prev, next) =
 
 // Where the row's first column starts: the row button's own leading padding.
 const ROW_LEADING_INSET = spacing[3];
-
-// A borrowed row's caption starts under the climb name: past the thumbnail
-// when the row shows one, at the row's first column when it does not.
-const captionStyles = StyleSheet.create({
-  pastThumbnail: { marginStart: climbRowSeparatorInset(true, 0) },
-});
 
 const styles = StyleSheet.create({
   row: {

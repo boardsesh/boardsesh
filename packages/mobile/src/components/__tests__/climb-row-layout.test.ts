@@ -23,6 +23,7 @@ beforeEach(() => {
 
 import {
   CLIMB_ROW_GUTTER,
+  CLIMB_ROW_LINE_GAP,
   CLIMB_ROW_MIN_HEIGHT,
   CLIMB_ROW_MIN_TEXT_COLUMN_HEIGHT,
   CLIMB_ROW_VERTICAL_PADDING,
@@ -30,7 +31,6 @@ import {
   climbRowLayout,
   climbRowReorderHeight,
   climbRowSeparatorInset,
-  climbRowSkeletonCount,
   climbRowThumbnailRowHeight,
   type ClimbRowLayoutInput,
   type ClimbRowSurface,
@@ -116,6 +116,8 @@ describe('climbRowLayout: the row’s structure', () => {
       reservesLateLines: false,
       minHeight: 44,
       separatorInset: 104,
+      stacksGrade: false,
+      stackedTextMinHeight: null,
       estimatedHeight: 112,
     });
   });
@@ -140,7 +142,20 @@ describe('climbRowLayout: the row’s structure', () => {
       reservesLateLines: true,
       minHeight: 44,
       separatorInset: 16,
+      stacksGrade: false,
+      stackedTextMinHeight: null,
       estimatedHeight: 58,
+    });
+  });
+
+  it('puts the grade under the name on a phone at 200% text, and holds one height for one- and two-line names', () => {
+    const stacked = layoutOf({ fontScale: 2, rowWidth: 411 });
+    expect(stacked.stacksGrade).toBe(true);
+    // Two name lines, the grade and the detail line, with a gap between each.
+    expect(stacked.stackedTextMinHeight).toBe((44 + 25 + 18) * 2 + 2 * CLIMB_ROW_LINE_GAP);
+    expect(layoutOf({ fontScale: 2, rowWidth: 411, allowNameWrapping: false })).toMatchObject({
+      stacksGrade: false,
+      stackedTextMinHeight: null,
     });
   });
 
@@ -382,39 +397,6 @@ describe('climbRowLayout: the estimated height', () => {
     });
 
     expect(scaledStructure).toEqual(structure);
-  });
-});
-
-describe('climbRowSkeletonCount', () => {
-  it('keeps the count for a row of the default height', () => {
-    expect(climbRowSkeletonCount(10, 112)).toBe(10);
-    expect(climbRowSkeletonCount(6, 112)).toBe(6);
-  });
-
-  it('draws as many shorter rows as cover the same height, rounded up', () => {
-    // 10 × 112 = 1120pt.
-    expect(climbRowSkeletonCount(10, 58)).toBe(20);
-    expect(climbRowSkeletonCount(10, 44)).toBe(26);
-    expect(climbRowSkeletonCount(10, 84)).toBe(14);
-    expect(climbRowSkeletonCount(6, 44)).toBe(16);
-  });
-
-  it('never draws fewer than the default count for a taller row', () => {
-    expect(climbRowSkeletonCount(10, 138)).toBe(10);
-  });
-
-  it('measures against the two-column row (128pt) when the list draws that cell', () => {
-    expect(climbRowThumbnailRowHeight()).toBe(112);
-    expect(climbRowThumbnailRowHeight(TWO_COLUMNS)).toBe(128);
-    expect(climbRowSkeletonCount(10, 128, TWO_COLUMNS)).toBe(10);
-    // 10 × 128 = 1280pt of text-only rows.
-    expect(climbRowSkeletonCount(10, 58, TWO_COLUMNS)).toBe(23);
-  });
-
-  it('keeps the default count for a height that makes no sense', () => {
-    expect(climbRowSkeletonCount(10, 0)).toBe(10);
-    expect(climbRowSkeletonCount(10, -5)).toBe(10);
-    expect(climbRowSkeletonCount(10, Number.NaN)).toBe(10);
   });
 });
 

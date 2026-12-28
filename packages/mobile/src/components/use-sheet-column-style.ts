@@ -8,6 +8,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 // column bound.
 export const SHEET_TOP_CHROME_PT = 20;
 
+/**
+ * The drag handle Material draws above an Android sheet's content: a 4dp bar
+ * with 22dp above and below. The content-fitting ceiling has to leave room for
+ * all of it, or a form tall enough to reach the ceiling pushes its pinned footer
+ * down into the navigation bar.
+ */
+export const ANDROID_SHEET_HANDLE_HEIGHT = 48;
+
 // The gap an iOS 26 large-sheet card leaves BELOW the top safe area. SwiftUI's
 // `.fraction(f)` detent measures against the sheet's own maximum (`.large`)
 // height, which on iOS 26 starts a card-inset (Liquid-Glass/grabber chrome)
@@ -63,7 +71,7 @@ type SheetColumnStyleOptions = {
  * EXCEPT on the content-fitting path (`contentSizedOnAndroid`), where the native
  * `RNHostView` forces the Compose node to the RN child's measured height: a
  * `flex: 1` child there resolves to zero, so the column instead takes a
- * `maxHeight` of `window − topInset − chrome` and lets its body shrink-and-scroll
+ * `maxHeight` of `window − topInset − drag handle` and lets its body shrink-and-scroll
  * into that ceiling.
  */
 export function useSheetColumnStyle(
@@ -80,7 +88,7 @@ export function useSheetColumnStyle(
   return useMemo<ViewStyle>(() => {
     if (Platform.OS === 'android') {
       return contentSizedOnAndroid
-        ? { maxHeight: Math.round(windowHeight - insets.top - SHEET_TOP_CHROME_PT) }
+        ? { maxHeight: Math.round(windowHeight - insets.top - ANDROID_SHEET_HANDLE_HEIGHT) }
         : fillStyle;
     }
     if (Platform.OS !== 'ios' || enableDynamicSizing || fillsDetent || !snapPoints || snapPoints.length === 0) {

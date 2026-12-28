@@ -16,11 +16,12 @@ function flatten(style: unknown): Record<string, unknown> {
   return style && typeof style === 'object' ? (style as Record<string, unknown>) : {};
 }
 
+const device = vi.hoisted(() => ({ fontScale: 1, snackbarBottom: 0 }));
 vi.mock('react-native', () => ({
   View: ({ children, style, testID }: Styled) =>
     createElement('div', { 'data-testid': testID, 'data-style': JSON.stringify(flatten(style)) }, children),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
-  useWindowDimensions: () => ({ fontScale: 1 }),
+  useWindowDimensions: () => ({ fontScale: device.fontScale }),
 }));
 vi.mock('@shopify/flash-list', () => ({
   FlashList: ({
@@ -47,8 +48,15 @@ vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemC
 vi.mock('../../../theme/tokens', () => ({ spacing: { 1: 4, 2: 8, 4: 16 } }));
 vi.mock('../../Text', () => ({ Text: ({ children }: Children) => createElement('span', null, children) }));
 vi.mock('../../BottomActionBar', () => ({ BottomActionBar: () => null }));
-vi.mock('../../bottom-action-metrics', () => ({ bottomActionHeight: () => 50 }));
-vi.mock('../../UndoSnackbar', () => ({ UndoSnackbar: () => null }));
+vi.mock('../../bottom-action-metrics', () => ({
+  bottomActionRowHeight: (fontScale: number, actionCount: number) => (fontScale >= 1.3 ? 50 * actionCount : 50),
+}));
+vi.mock('../../UndoSnackbar', () => ({
+  UndoSnackbar: ({ bottom }: { bottom: number }) => {
+    device.snackbarBottom = bottom;
+    return null;
+  },
+}));
 vi.mock('../../ShelfHeader', () => ({
   SHELF_HEADER_CONTENT_GAP: 8,
   SHELF_SECTION_GAP: 28,
@@ -96,7 +104,10 @@ vi.mock('../CompNotices', () => ({
 
 import { JudgePadView, type JudgePadViewProps } from '../JudgePadView';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  device.fontScale = 1;
+});
 
 function renderPad(model: JudgePadModel, overrides: Partial<JudgePadViewProps> = {}) {
   const noop = vi.fn();
@@ -133,6 +144,14 @@ describe('JudgePadView', () => {
     const { container } = renderPad(STORY_PAD_CLIMBER_UP);
     const insets = [...container.querySelectorAll('li')].map((cell) => cell.dataset.separatorInset);
     expect(insets).toEqual(['gutter', 'gutter', 'gutter']);
+  });
+
+  it('keeps Undo clear of Fell and Sent, side by side and stacked at large text', () => {
+    renderPad(STORY_PAD_CLIMBER_UP);
+    expect(device.snackbarBottom).toBe(66);
+    device.fontScale = 2;
+    renderPad(STORY_PAD_CLIMBER_UP);
+    expect(device.snackbarBottom).toBe(116);
   });
 
   it('puts the refused taps at the top of the pad', () => {

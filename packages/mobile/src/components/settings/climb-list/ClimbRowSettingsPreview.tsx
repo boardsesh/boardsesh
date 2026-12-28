@@ -9,6 +9,7 @@ import { spacing } from '../../../theme/tokens';
 import { ClimbListItemContent, type ClimbListItemClimb } from '../../ClimbListItemContent';
 import { Icon } from '../../Icon';
 import { climbRowLayout } from '../../climb-row-layout';
+import { useClimbListThumbnailSize, useClimbRowWidth } from '../../climb-list-thumbnail-metrics';
 import { ClimbRowPresetChips } from './ClimbRowPresetChips';
 import { CLIMB_ROW_PREVIEW_LEAVES, CLIMB_ROW_PLAIN_PREVIEW_LEAVES } from './climb-row-preview-leaves';
 
@@ -28,6 +29,8 @@ export function ClimbRowSettingsPreview({
   const { t } = useTranslation('common');
   const { systemColors, textStyles } = useTheme();
   const { fontScale } = useWindowDimensions();
+  const rowWidth = useClimbRowWidth();
+  const thumbnailSize = useClimbListThumbnailSize();
   const { preview, climb } = useBoardPreviewClimb();
   const example = useMemo<ClimbListItemClimb>(
     () =>
@@ -46,6 +49,8 @@ export function ClimbRowSettingsPreview({
   const geometry = climbRowLayout({
     display: rowDisplay,
     fontScale,
+    rowWidth,
+    thumbnailSize,
     typeScale: textStyles,
     supportsMirroring: boardSupportsMirroring(preview?.boardName ?? 'kilter', preview?.layoutId ?? 0),
     surface: { showAscentStatus: true, showPlaylistChips: true, showProgress: true, detailLine: 'computed' },

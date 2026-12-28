@@ -63,6 +63,8 @@ type MarqueeTextProps = {
   /** Text style (e.g. `fontWeight`). */
   textStyle?: StyleProp<TextStyle>;
   maxFontSizeMultiplier?: number;
+  /** False when `textStyle` already carries the scaled size (`useCappedTextProps` on Android). */
+  allowFontScaling?: boolean;
   /**
    * Lines for a label that will not scroll (not active, or Reduce Motion).
    * Defaults to 1 (tail-ellipsis) for the fixed-height bars. A roomy surface like
@@ -89,6 +91,7 @@ export const MarqueeText = memo(function MarqueeText({
   style,
   textStyle,
   maxFontSizeMultiplier,
+  allowFontScaling = true,
   fallbackLines = 1,
   shrinkToFitScale,
 }: MarqueeTextProps) {
@@ -130,6 +133,7 @@ export const MarqueeText = memo(function MarqueeText({
             numberOfLines={1}
             ellipsizeMode="clip"
             maxFontSizeMultiplier={maxFontSizeMultiplier}
+            allowFontScaling={allowFontScaling}
             style={[
               textStyle,
               {
@@ -151,6 +155,7 @@ export const MarqueeText = memo(function MarqueeText({
           adjustsFontSizeToFit
           minimumFontScale={shrinkToFitScale}
           maxFontSizeMultiplier={maxFontSizeMultiplier}
+          allowFontScaling={allowFontScaling}
           style={textStyle}
         >
           {children}
@@ -164,6 +169,7 @@ export const MarqueeText = memo(function MarqueeText({
         numberOfLines={fallbackNumberOfLines}
         ellipsizeMode="tail"
         maxFontSizeMultiplier={maxFontSizeMultiplier}
+        allowFontScaling={allowFontScaling}
         style={textStyle}
       >
         {children}
@@ -186,6 +192,7 @@ export const MarqueeText = memo(function MarqueeText({
           color={color}
           numberOfLines={1}
           maxFontSizeMultiplier={maxFontSizeMultiplier}
+          allowFontScaling={allowFontScaling}
           style={textStyle}
           onLayout={onContentLayout}
         >

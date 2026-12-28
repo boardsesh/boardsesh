@@ -33,7 +33,9 @@ import {
   BOTTOM_ACTION_HEIGHT,
   BOTTOM_ACTION_MAX_FONT_SCALE,
   BOTTOM_ACTION_SCREEN_MAX_WIDTH,
+  BOTTOM_ACTION_STACK_GAP,
   bottomActionHeight,
+  bottomActionsStack,
 } from './bottom-action-metrics';
 
 const ERROR_ICON_SIZE = 13;
@@ -61,7 +63,11 @@ export type BottomActionBarProps = {
    * logbook / Not now).
    */
   emphasis?: 'equal' | 'first' | 'last';
-  /** `stack` (the default): one full-width button per line. `row`: side by side. */
+  /**
+   * `stack` (the default): one full-width button per line. `row`: side by side,
+   * until large text leaves the labels too little width (`bottomActionsStack`).
+   * Then the row stacks too, with the emphasised action on top.
+   */
   layout?: 'stack' | 'row';
   /**
    * `screen`: the bar pins itself to the bottom of a full-screen route. It adds
@@ -89,7 +95,7 @@ export type BottomActionBarProps = {
 export const BottomActionBar = React.memo(function BottomActionBar({
   actions,
   emphasis = 'equal',
-  layout = 'stack',
+  layout: requestedLayout = 'stack',
   placement,
   keyboardAware = false,
   error = null,
@@ -103,6 +109,9 @@ export const BottomActionBar = React.memo(function BottomActionBar({
   // a fresh prop on every button.
   const buttonStyles = useMemo(() => actionButtonStyles(bottomActionHeight(fontScale)), [fontScale]);
 
+  const rowStacks = requestedLayout === 'row' && bottomActionsStack(fontScale);
+  const layout = rowStacks ? 'stack' : requestedLayout;
+
   const showErrorSlot = reserveErrorSlot || Boolean(error);
   // The emphasised action's index, or null when every action has equal standing.
   const primaryIndex = primaryActionIndex(emphasis, actions.length);
@@ -115,6 +124,11 @@ export const BottomActionBar = React.memo(function BottomActionBar({
     }
     return buttonStyles.equal;
   };
+
+  const inOrder = actions.map((action, index) => ({ action, index }));
+  // A stacked row puts its primary on top, as a card's stacked buttons do. The
+  // children are reordered, not the flex direction, so a screen reader agrees.
+  const drawnActions = rowStacks && emphasis === 'last' ? inOrder.reverse() : inOrder;
 
   // In a sheet, RN owns each button's touch on iOS (BottomActionButton), so a
   // focused field in the same sheet, like the tick note, never takes the tap.
@@ -148,11 +162,11 @@ export const BottomActionBar = React.memo(function BottomActionBar({
       <View
         style={[
           layout === 'row' ? styles.row : styles.stack,
-          { gap: layout === 'row' ? spacing[3] : spacing[2], marginTop: showErrorSlot ? spacing[2] : 0 },
+          { gap: layout === 'row' ? spacing[3] : BOTTOM_ACTION_STACK_GAP, marginTop: showErrorSlot ? spacing[2] : 0 },
         ]}
         testID="bottom-action-buttons"
       >
-        {actions.map((action, index) => (
+        {drawnActions.map(({ action, index }) => (
           <ActionButton
             // By position, not label: Save's label follows the ascent type
             // (Send, Flash), and a new key would remount the native button.

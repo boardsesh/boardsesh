@@ -26,6 +26,7 @@ type BoardProps = { boardName?: string; layoutId?: number; sizeId?: number; setI
 const recorded = vi.hoisted(() => ({ rows: [] as BoardProps[], menuTarget: null as unknown }));
 
 vi.mock('react-native', () => ({
+  useWindowDimensions: () => ({ fontScale: 1, width: 390 }),
   Platform: { OS: 'ios' },
   DynamicColorIOS: (appearances: { light: string }) => appearances.light,
   PlatformColor: (name: string) => name,
