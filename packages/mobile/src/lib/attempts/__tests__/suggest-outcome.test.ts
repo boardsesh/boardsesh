@@ -74,6 +74,22 @@ describe('attempt or send from the logbook', () => {
     expect(read([take('a', 10), take('b', 50)], 'flash')).toEqual({ b: 'send' });
   });
 
+  it('checks saved attempts for this tick only, between the candidate start and the log', () => {
+    const clips = [take('clip', 50)];
+    const proposals = (times: number[], status: TickStatus = 'send', send?: number) => {
+      const filed = new Map([
+        ['unrelated', { attempts: new Set([75]) }],
+        ['tick', { attempts: new Set(times), send }],
+      ]);
+      return suggestOutcomes(clips, new Map(), new Map([['tick', { status, at: 100 }]]), filed).get('clip')?.outcome;
+    };
+    expect(proposals([101, 49])).toBe('send');
+    expect(proposals([101, 49, 60])).toBeUndefined();
+    expect(proposals([101, 49, 60], 'flash')).toBeUndefined();
+    expect(proposals([60], 'attempt')).toBe('try');
+    expect(proposals([60], 'send', 90)).toBe('try');
+  });
+
   it('leaves every video tied for the latest start open, in either pick order', () => {
     const clips = [take('earlier', 10), take('a', 100), take('b', 100), take('c', 100), take('later', 110)];
     for (const order of [clips, clips.toReversed()]) {
