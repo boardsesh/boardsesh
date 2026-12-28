@@ -44,7 +44,7 @@ vi.mock('../../video-player/open-video', () => ({ openVideo: phone.opened }));
 
 import { post, UPLOADING } from '../../../lib/climb-videos/__tests__/fixture';
 import type { PostStatus } from '../../../lib/video-post/post-queue';
-import { markNoticed } from '../../../lib/video-post/noticed-posts';
+import { markNoticed, takeNoticed } from '../../../lib/video-post/noticed-posts';
 import { PostedToast } from '../PostedToast';
 import { appGoes, resetNative } from './fake-native';
 
@@ -155,4 +155,33 @@ it('leaves it to the message on the phone that told them while they were away', 
   await queueHas({ a: LIVE, b: LIVE, c: UPLOADING });
   await queueHas({ a: LIVE, b: LIVE, c: LIVE });
   expect(said()).toEqual([['Your video is up', 'success']]);
+});
+
+it('still says once that only they can watch one the message on the phone called up', async () => {
+  phone.noLog = ['a'];
+  await appIs('background');
+  await queueHas({ a: UPLOADING, b: UPLOADING });
+  await queueHas({ a: LIVE, b: LIVE });
+  markNoticed(['a', 'b']);
+  await appIs('active');
+  expect(said()).toEqual([['Only you can watch your video. Its log isn’t saved yet.', 'warning']]);
+  await appIs('background');
+  await appIs('active');
+  expect(phone.toasts).toHaveLength(1);
+});
+
+it.each([
+  [['a'], [['Only you can watch your video. Its log isn’t saved yet.', 'warning']]],
+  [[], []],
+])('after the message, still warns on a return minutes later when only they can watch: %j', async (noLog, toasts) => {
+  phone.noLog = noLog;
+  await appIs('background');
+  await queueHas({ a: UPLOADING });
+  await queueHas({ a: LIVE });
+  markNoticed(['a']);
+  phone.now += 120_000;
+  await appIs('active');
+  expect(said()).toEqual(toasts);
+  // The message counted once: the same id is not taken as told about again.
+  expect(takeNoticed(['a'])).toBe(false);
 });

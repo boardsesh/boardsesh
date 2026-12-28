@@ -9,6 +9,19 @@ import type { PostingNow } from './posting-now';
 
 export type WorkWords = { title: string; subtitle: string };
 
+/** The longest the app is kept running for the message at the end of a run, should the phone never take it. */
+const SAY_WITHIN_MS = 4_000;
+
+/** Settles once the promise has, or after `ms` at the latest. */
+const within = (promise: Promise<unknown>, ms: number) =>
+  new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    void promise.finally(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+
 export type KeepRunningIO = {
   work: {
     isAvailable: () => boolean;
@@ -33,14 +46,24 @@ export type KeepRunningIO = {
     subscribe: (listener: () => void) => () => void;
   };
   words: (posting: PostingNow) => WorkWords;
-  /** Only while the app is not in front, and only on a phone that can keep it running. */
-  notify: (notice: PostedNotice) => void;
+  /**
+   * Only while the app is not in front, and only on a phone that can keep it running. Settles once the phone has the
+   * message: the app is kept running until then, for a few seconds at most.
+   */
+  notify: (notice: PostedNotice) => Promise<void> | void;
 };
 
 /** Starts following the posts. Returns the way to stop, which also lets the app go. */
 export function keepPostsRunning(io: KeepRunningIO): () => void {
   const { work, posting, app } = io;
-  let phase: 'idle' | 'starting' | 'running' = 'idle';
+  /** `ending`: the run is over, and the app is kept running until the phone has the message about it. */
+  let phase: 'idle' | 'starting' | 'running' | 'ending' = 'idle';
+  /** The message about the run, while the phone takes it. */
+  let saying: Promise<unknown> | null = null;
+  /** How the run ended, for the system once the message is out. */
+  let endsWith = false;
+  /** Counts the runs that ended, so a wait for an older message ends no later task. */
+  let ended = 0;
   let isStopped = false;
   /** After the system stopped it or said no: not again until the climber is back in the app. */
   let isHeldBack = false;
@@ -49,7 +72,11 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
    * posts that go on by themselves: the system wants a request in answer to the climber.
    */
   let isAsked = false;
-  let wasFront = app.isFront();
+  /**
+   * In another app or locked since the app was last in front. Kept while it is inactive on its way back: only then is
+   * a return to the app the climber's doing, and not the close of Control Center or a sheet of the phone's own.
+   */
+  let wasAway = app.isAway();
   /** What the card says now, so it hears only what changed: whole percents and other words. */
   let shown: string | null = null;
   let failedAtBegin = 0;
@@ -73,14 +100,44 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
     }
   };
 
-  const finish = (now: PostingNow | null) => {
+  const say = (notice: PostedNotice) => {
+    saying = Promise.resolve(io.notify(notice)).catch(() => undefined);
+  };
+
+  const letGo = (run: number) => {
+    // Stopped meanwhile, by the climber, the system or the app, or another run has ended since.
+    if (phase !== 'ending' || run !== ended) {
+      return;
+    }
+    saying = null;
+    const now = posting.now();
+    if (now !== null && !isStill(now)) {
+      // More to post came in meanwhile. The same task carries on: from the background no new one could begin.
+      phase = 'running';
+      show(now);
+      return;
+    }
     phase = 'idle';
+    work.end(endsWith);
+    look();
+  };
+
+  const finish = (now: PostingNow | null) => {
+    phase = 'ending';
+    ended += 1;
+    const run = ended;
     // Nothing left: done, unless more failed meanwhile. Something left that waits for the climber: not done.
-    work.end(now === null || (now.onTheirWay === 0 && now.failed <= failedAtBegin));
+    endsWith = now === null || (now.onTheirWay === 0 && now.failed <= failedAtBegin);
+    // The message about the run comes from the same change, right after this (`onDone`). iOS can suspend the app as
+    // soon as the task ends, so it ends once the phone has the message, or a few seconds later without it.
+    void Promise.resolve()
+      .then(() => (saying ? within(saying, SAY_WITHIN_MS) : undefined))
+      .then(() => letGo(run));
   };
 
   const start = (now: PostingNow) => {
     phase = 'starting';
+    saying = null;
     const { card, key } = cardOf(now);
     // The request has these words. How far it is follows once the system has it.
     shown = card.fraction > 0 ? null : key;
@@ -106,7 +163,7 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
     } else if (!isOnTheirWay && wasOnTheirWay) {
       endedWithFailure = (now?.failed ?? 0) > failedBeforeRun;
       if (endedWithFailure && isAway()) {
-        io.notify({ kind: 'failed' });
+        say({ kind: 'failed' });
       }
     }
     wasOnTheirWay = isOnTheirWay;
@@ -118,13 +175,14 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
     }
     const now = posting.now();
     const front = app.isFront();
-    if (front && !wasFront) {
+    wasAway ||= app.isAway();
+    if (front && wasAway) {
+      wasAway = false;
       isHeldBack = false;
       isAsked = true;
     }
-    wasFront = front;
     followRun(now);
-    if (phase === 'starting') {
+    if (phase === 'starting' || phase === 'ending') {
       return;
     }
     if (phase === 'running') {
@@ -146,7 +204,7 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
     // After the line about the run: it says first whether something failed.
     posting.onDone((up) => {
       if (!endedWithFailure && up.length > 0 && isAway()) {
-        io.notify(liveNotice(up));
+        say(liveNotice(up));
       }
     }),
     io.cut.subscribe(() => phase === 'running' && look()),
@@ -164,8 +222,8 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
   return () => {
     isStopped = true;
     stops.forEach((stop) => stop());
-    if (phase === 'running') {
-      work.end(false);
+    if (phase === 'running' || phase === 'ending') {
+      work.end(phase === 'ending' && endsWith);
     }
     phase = 'idle';
   };

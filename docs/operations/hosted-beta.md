@@ -568,7 +568,8 @@ screen below adds to it.
 - **iPhone on iOS 26 and later:** while something is made ready or uploading, the app asks iOS to keep it running
   (`BGContinuedProcessingTask`, `modules/background-work`, `lib/video-post/background-work.ts`). It asks only with
   the app in front and in answer to the climber: a tap on Post, Try again or Post now, or coming back to the app with
-  something left (`climber-asked.ts`). A cold start with posts that go on by themselves doesn't ask. The app counts as
+  something left (`climber-asked.ts`). Coming back means from another app or the lock screen: closing Control Center
+  or a sheet of the phone's own is not. A cold start with posts that go on by themselves doesn't ask. The app counts as
   kept running only once iOS has handed the task over, within two seconds; a later handover is ended at once. iOS shows a card under the clock and in the Dynamic Island: "Posting to
   Boardsesh", what the row in Your videos says, and how far the whole run is. Being made ready and going up count half
   each, and the card never goes back. The card ends when nothing is left, and also when everything left waits for the
@@ -576,15 +577,20 @@ screen below adds to it.
   `PhoneState`): it sends what it would send with the app open, retries a dropped connection the way it does on
   screen, and sees a video go live. The question about mobile data still waits for the screen, because nobody can
   answer it in the card. Until it is answered no new part is written or handed to iOS (`post-upload.ts`); parts that
-  iOS has already go on.
+  iOS has already go on. The same holds without a network, as on the way from Wi-Fi to mobile data: a video that would
+  wait there gets no new part until the phone says which network it is on (`holdForNextPart()`). Wi-Fi on which the
+  app can't reach the server counts as no network too, so such a video gets no new part until the server answers again.
   - **Cancel in the card,** or iOS ending it, only stops keeping the app running. Nothing is taken back. The app
     doesn't ask again until the climber has been back in it.
   - **Swiping Boardsesh away** ends the card without telling the app, the same as before.
   - **When the last one is up**, or one didn't go up, and the climber is in another app or has the phone locked, a
     notification says so: "Your video is on Floats Your Boat", or "A video didn’t go up". Not under Control Center or
     a sheet of the phone's own: the toast says it there. Only with notifications already on: this never asks for them.
-    A tap opens Your videos (`posted-video-notice.ts`). The toast leaves out what the notification said
-    (`noticed-posts.ts`).
+    A tap opens Your videos (`posted-video-notice.ts`). The card ends only once the phone has the notification, or
+    after 4 seconds without it, because iOS can suspend the app as soon as the card ends. Should more come to post
+    meanwhile, the same card carries on: from the background no new one could begin. Back in the app the toast
+    doesn't say again that they are up (`noticed-posts.ts`), but it still says when only the climber can watch one
+    because its log isn't saved yet.
   - **The GPU.** `plugins/with-background-work.js` takes `gpu`, which is true in `app.config.ts`. That adds the
     Background GPU Access entitlement and sets `BoardseshBackgroundGpu` in the Info.plist, so the app asks iOS for the
     GPU on phones that offer it, and a cut carries on in the background there. On a phone that doesn't offer it the cut

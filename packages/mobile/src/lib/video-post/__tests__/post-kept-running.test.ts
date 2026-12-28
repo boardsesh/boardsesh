@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultEdit } from '@boardsesh/video-edit';
-import { holdOn, mustStop, nextUp, statusOf, type PostSituation } from '../post-queue';
+import { holdForNextPart, holdOn, mustStop, nextUp, statusOf, type PostSituation } from '../post-queue';
 import type { PhoneState, VideoPost } from '../video-post';
 import { CLIMB, connectionLost, MB, PART_MS, settle, signedIn, wait } from './fake-phone';
 
@@ -57,6 +57,17 @@ describe('the rules with the app kept running', () => {
     expect(nextUp([large, post({ id: 'b', bytes: 8 * MB, landed: 0 })], { ...KEPT, metered: true }, true)?.id).toBe(
       'b',
     );
+  });
+
+  it('holds the next part back with no network when mobile data would hold it', () => {
+    const offline = { ...KEPT, online: false };
+    expect(holdOn(post({ landed: 0 }), offline, true)).toBe('signal');
+    expect(holdForNextPart(post({ landed: 0 }), offline, true)).toBe('mobile-data-question');
+    expect(holdForNextPart(post({ mobileData: 'wait' }), offline, true)).toBe('wifi');
+    // Small enough, or already agreed to: iOS may have it, and sends it once the signal is back.
+    expect(holdForNextPart(post(), offline, true)).toBe('signal');
+    expect(holdForNextPart(post({ landed: 0, mobileData: 'allowed' }), offline, true)).toBe('signal');
+    expect(holdForNextPart(post({ landed: 0 }), KEPT, true)).toBeNull();
   });
 
   it('says that leaving the app is safe while it is kept running', () => {
@@ -141,6 +152,47 @@ describe('the queue with the app kept running', () => {
     await settle();
     expect(app.status(id)).toBe('mobile-data-question');
     app.engine.chooseData(id, 'allowed');
+    await wait(PART_MS * 5);
+    expect(app.status(id)).toBe('almost-live');
+  });
+
+  // Between Wi-Fi and mobile data the phone can be offline for a moment, or online over a network it hasn't named.
+  // Either way it says `metered` for "none" and "unknown" (`isMetered`), and maybe not at all while only the
+  // connection check has noticed.
+  it.each([
+    { gap: 'no network', offline: { online: false, metered: true } },
+    { gap: 'a lost connection on Wi-Fi', offline: { online: false, metered: false } },
+  ])('hands iOS no new part during $gap on the way to mobile data', async ({ offline }) => {
+    const app = signedIn({ phone: { keptRunning: true } });
+    app.cut = () => new Promise((resolve) => setTimeout(resolve, 100));
+    const id = await app.engine.post(app.pick(160 * MB));
+    await wait(250);
+    app.setPhone({ front: false });
+    app.setPhone(offline);
+    const handedOver = app.sending.size;
+    expect(handedOver).toBeGreaterThan(0);
+    await wait(500);
+    expect(app.sending.size).toBe(handedOver);
+    app.setPhone({ online: true, metered: true });
+    await wait(60_000);
+    expect(app.server.rows.get(id)?.parts.size).toBe(handedOver);
+    expect(app.mostAtOnce).toBe(handedOver);
+    app.setPhone({ front: true });
+    await settle();
+    expect(app.status(id)).toBe('mobile-data-question');
+  });
+
+  it('keeps handing iOS parts during a lost signal when mobile data is fine for the video', async () => {
+    const app = signedIn({ phone: { keptRunning: true } });
+    app.cut = () => new Promise((resolve) => setTimeout(resolve, 100));
+    const id = await app.engine.post(app.pick(40 * MB));
+    await wait(150);
+    app.setPhone({ front: false });
+    app.setPhone({ online: false, metered: true });
+    const before = app.sending.size;
+    await wait(300);
+    expect(app.sending.size).toBeGreaterThan(before);
+    app.setPhone({ online: true });
     await wait(PART_MS * 5);
     expect(app.status(id)).toBe('almost-live');
   });
