@@ -15,7 +15,6 @@ const EXPECTED_PATHS = {
   '/help/climb-actions': '/help/finding-climbs#climb-menu',
   '/help/playlists': '/help/finding-climbs#playlists',
   '/help/beta-videos': '/help/logbook#beta-videos',
-  '/help/share-your-gym': '/help/share-your-gym',
   '/help/:path*': '/help',
   '/developers': '/developers',
   '/developers/auth': '/developers/auth',
@@ -34,7 +33,7 @@ const EXPECTED_PATHS = {
 } as const;
 
 /** Moved after the help cut-over; temporary until their 14-day soak ends. */
-const SOAKING_PATHS = new Set<string>(['/spraywalls', '/help/share-your-gym']);
+const SOAKING_PATHS = new Set<string>(['/spraywalls']);
 
 const LOCALE_CASES = [
   ['', 'en-US', 'en'],

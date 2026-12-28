@@ -24,8 +24,6 @@ export const LEGACY_DOCS_REDIRECTS = [
   { source: '/help/climb-actions', destination: '/help/finding-climbs#climb-menu' },
   { source: '/help/playlists', destination: '/help/finding-climbs#playlists' },
   { source: '/help/beta-videos', destination: '/help/logbook#beta-videos' },
-  // A new page, so `soak` keeps it 307 for its first 14 days (docs-site.md).
-  { source: '/help/share-your-gym', destination: '/help/share-your-gym', soak: true },
   { source: '/help/:path*', destination: '/help' },
   { source: '/developers', destination: '/developers' },
   { source: '/developers/auth', destination: '/developers/auth' },
