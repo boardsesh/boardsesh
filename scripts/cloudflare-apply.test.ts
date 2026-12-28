@@ -325,9 +325,9 @@ function matchingLiveRules(
     expression: string;
     action: string;
     action_parameters?: unknown;
-    // Carried through so a rate-limit rule can be "in sync" in a fixture at all:
-    // its threshold lives here, and cacheRuleMatches compares it.
+    // Both compared by cacheRuleMatches, so a fixture must carry them to be in sync.
     ratelimit?: unknown;
+    enabled: boolean;
   }[],
 ): RulesetRule[] {
   return desiredRules.map((rule, index) => ({
@@ -340,7 +340,7 @@ function matchingLiveRules(
     action: rule.action,
     action_parameters: rule.action_parameters,
     ratelimit: rule.ratelimit,
-    enabled: true,
+    enabled: rule.enabled,
   }));
 }
 
