@@ -48,6 +48,9 @@ needs no workspace install. A pending review defers the build until recovery.
 See [compiler reuse](mobile-store-release.md#tester-build-time-and-compiler-reuse)
 for the cache key, measurements and rollback switch.
 
+The build job has a 70-minute limit. That preserves 60 minutes for the APK,
+bundle and Play upload even if both cache transfers use their four-minute limits.
+
 1. Install dependencies, set the production environment and run `expo prebuild`.
 2. Resolve the version and `versionCode`, then decode the keystore.
 3. Build and verify the signed APK and Play AAB.

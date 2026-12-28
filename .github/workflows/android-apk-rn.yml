@@ -246,10 +246,9 @@ jobs:
     permissions:
       contents: read
       actions: read # Only successful Android release runs can supply compiler entries.
-    # 60, not 45: R8 now runs inside both assembleRelease and bundleRelease.
-    # A timeout that cancels mid-bundleRelease wastes the whole run after the APK
-    # was already built and verified; the headroom costs nothing when unused.
-    timeout-minutes: 60
+    # Keep 60 minutes for both R8 builds and the Play upload. A failed cache
+    # restore and a cold save can each use four minutes before the upload.
+    timeout-minutes: 70
     environment: Production
     outputs:
       candidate_ready: ${{ steps.candidate_metadata.outputs.ready }}

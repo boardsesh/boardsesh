@@ -161,6 +161,7 @@ describe('native build queue and compiler wiring', () => {
       if?: string;
       with?: Record<string, unknown>;
       'continue-on-error'?: boolean;
+      'timeout-minutes'?: number;
       env?: Record<string, string>;
     };
     const gate: Step[] = jobs.gate.steps;
@@ -179,6 +180,7 @@ describe('native build queue and compiler wiring', () => {
     expect(actions).toHaveLength(2);
     for (const step of actions) {
       expect(step['continue-on-error']).toBe(true);
+      expect(step['timeout-minutes']).toBeGreaterThan(0);
       expect(step.with).toMatchObject({ platform, secret: '${{ secrets.NATIVE_COMPILER_CACHE_KEY }}' });
     }
     const compile = build.find((step) => step.name === firstBuild)!;
@@ -194,6 +196,9 @@ describe('native build queue and compiler wiring', () => {
         build.find((step) => step.run?.includes('build-native-renderer.sh ios'))?.env?.BOARDSESH_IOS_DEVICE_ONLY,
       ).toBe('1');
     } else {
+      // A failed restore and a cold save can both run before the Play upload.
+      const transferMinutes = actions.reduce((total, step) => total + Number(step['timeout-minutes']), 0);
+      expect(jobs[buildId]['timeout-minutes']).toBeGreaterThanOrEqual(60 + transferMinutes);
       expect(compile.run).toContain('-PreactNativeArchitectures=arm64-v8a');
       expect(build.find((step) => step.id === 'build_aab')?.run).not.toContain('reactNativeArchitectures');
     }
