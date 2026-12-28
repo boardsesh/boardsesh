@@ -27,6 +27,7 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Picked several sends of one climb? Leave out the newest to review the next take. ([#9482](https://github.com/boardsesh/boardsesh/pull/9482))
 - Scan a slow-motion climb at normal speed on iPhone. Your Photos trims and muted audio stay in place when you share it. ([#9478](https://github.com/boardsesh/boardsesh/pull/9478))
 - If your iPhone pauses a scan, check the interrupted send before sharing. ([#9470](https://github.com/boardsesh/boardsesh/pull/9470))
 - When two takes match one log, spot an earlier likely send and label it in one tap. ([#9471](https://github.com/boardsesh/boardsesh/pull/9471))

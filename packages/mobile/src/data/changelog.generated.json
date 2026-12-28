@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-28T06:25:26.233Z",
+  "generatedAt": "2026-12-28T06:50:32.670Z",
   "entries": [
+    {
+      "prNumber": 9482,
+      "category": "fixed",
+      "title": "Picked several sends of one climb? Leave out the newest to review the next take.",
+      "mergedAt": "2026-12-28T06:47:34Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9482"
+    },
     {
       "prNumber": 9463,
       "category": "new",
