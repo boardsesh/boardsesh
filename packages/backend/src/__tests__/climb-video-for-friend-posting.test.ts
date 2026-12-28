@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import * as schema from '@boardsesh/db/schema';
 import { db } from '../db/client';
 import { climbVideoQueries } from '../graphql/resolvers/climb-videos';
+import { privacyMutations } from '../graphql/resolvers/privacy';
 import { postingSwitch } from '../services/hosted-beta/switches';
 import { blockUser } from '../services/user-blocks';
 import { climbVideoFriendWorld, type ClimbVideoFriendWorld } from './helpers/climb-video-friend-world';
@@ -89,6 +90,26 @@ describe('a video for a friend', () => {
     await expect(world.send({ ...input, forUserId: undefined })).rejects.toMatchObject(
       refusedWith('CLIMB_VIDEO_ID_REUSED'),
     );
+  });
+
+  it('never turns into the climber’s own when the friend’s account is gone', async () => {
+    const input = world.input({ forUserId: world.friend });
+    await world.send(input);
+    await db.delete(users).where(eq(users.id, world.friend));
+    await expect(world.send({ ...input, forUserId: undefined })).rejects.toMatchObject(
+      refusedWith('CLIMB_VIDEO_ID_REUSED'),
+    );
+    expect(await world.row(input.id)).toMatchObject({ forUserId: null, awaitingSince: expect.any(Date) });
+  });
+
+  it('has no audience for whoever filmed it to choose', async () => {
+    vi.stubEnv('BOARDSESH_PRIVACY_ENABLED', '1');
+    const entityId = await world.filmed();
+    const input = { entityType: 'beta', entityId, audience: 'public', privacyRevision: 0 };
+    await expect(privacyMutations.setContentAudience(null, { input }, world.climber)).rejects.toMatchObject(
+      refusedWith('NOT_FOUND'),
+    );
+    await expect(world.ownAudience(entityId)).resolves.toBe('only_me');
   });
 
   it.each(['', 'a\0b'])('is refused for an id that is nobody’s, and not read as their own: %j', async (forUserId) => {
