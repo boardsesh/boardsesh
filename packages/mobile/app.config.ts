@@ -786,7 +786,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       // entitlement-merge ordering concern like the share-intent dedup above —
       // it sets its own distinct keys. So does background work; `gpu` waits for the App ID's Background GPU Access.
       './plugins/with-healthkit',
-      ['./plugins/with-background-work', { gpu: false }],
+      ['./plugins/with-background-work', { gpu: true }],
       // #5293 (BOARDSESH-8S): RN 0.88 removed the Scheduler invalidation flag.
       // Compile the source patch that preserves its enabled lifetime guard.
       './plugins/with-react-native-source-builds',

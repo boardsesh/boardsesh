@@ -15,12 +15,12 @@ type BackgroundWorkPlugin = {
 const plugin = createRequire(import.meta.url)('../../../plugins/with-background-work.js') as BackgroundWorkPlugin;
 
 describe('background work native config', () => {
-  it('registers the plugin with the GPU off until the App ID has Background GPU Access', () => {
+  it('registers the plugin with the GPU on', () => {
     const previousTailscaleHosts = process.env.TAILSCALE_HOSTS;
     process.env.TAILSCALE_HOSTS = '';
     try {
       const config = createExpoConfig({ config: { name: 'Boardsesh', slug: 'boardsesh' } } as ConfigContext);
-      expect(config.plugins).toContainEqual(['./plugins/with-background-work', { gpu: false }]);
+      expect(config.plugins).toContainEqual(['./plugins/with-background-work', { gpu: true }]);
     } finally {
       if (previousTailscaleHosts === undefined) {
         delete process.env.TAILSCALE_HOSTS;

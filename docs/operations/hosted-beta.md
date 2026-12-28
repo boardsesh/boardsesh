@@ -585,11 +585,12 @@ screen below adds to it.
     a sheet of the phone's own: the toast says it there. Only with notifications already on: this never asks for them.
     A tap opens Your videos (`posted-video-notice.ts`). The toast leaves out what the notification said
     (`noticed-posts.ts`).
-  - **The GPU is off for now.** `plugins/with-background-work.js` takes `gpu`, which is false in `app.config.ts`. With
-    it false there is no Background GPU Access entitlement, `BoardseshBackgroundGpu` is false in the Info.plist, and
-    the app never asks iOS for the GPU. So uploads carry on in the background, and a cut still waits for the app.
-    Turning it on: enable Background GPU Access on the `com.boardsesh.app` App ID, make the app's provisioning profile
-    again and update its secret, then set `gpu: true`. Signing fails if the profile doesn't have it.
+  - **The GPU.** `plugins/with-background-work.js` takes `gpu`, which is true in `app.config.ts`. That adds the
+    Background GPU Access entitlement and sets `BoardseshBackgroundGpu` in the Info.plist, so the app asks iOS for the
+    GPU on phones that offer it, and a cut carries on in the background there. On a phone that doesn't offer it the cut
+    waits for the app, and uploads still carry on. The `com.boardsesh.app` App ID has the capability and the app's
+    provisioning profile (`IOS_APP_PROVISIONING_PROFILE_BASE64`) was made again with it on 2026-12-28. A profile
+    without it fails signing: to go back, set `gpu: false`.
   - Below iOS 26, and on Android and in a browser, the module says no to everything and nothing above changes.
 - **Mobile data:** with over 50 MiB left to send, the climber is asked first. After "Wait for Wi-Fi"
   an iPhone gets no parts to send alone, because it would finish them over mobile data. Only what
