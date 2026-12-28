@@ -223,7 +223,84 @@ enum AttemptTurnsTests {
     }
   }
 
+  // Each try holds the start for three seconds, then reaches sideways.
+  // Both hands come down for a second before the same move starts again.
+  private static func quickRetries() throws {
+    enum Change {
+      case none, point, staticPose, otherHold, otherTarget, swapped, oneHand, highHand
+      case missed, bystander, missingHip, shortSetup, briefReach, noDrop
+      case gap, intermittent, hidden, fleeting, hiddenFirstTwo
+    }
+
+    func scan(
+      _ change: Change = .none, holdLeft: Bool = true, gap: Int = 4, count: Int = 2,
+      setup: Int = 12, reach: Int = 2
+    ) throws -> [String: Double] {
+      var turns = AttemptTurns()
+      let period = setup + reach + gap
+      let total = count * period - gap
+      for slot in 0..<total {
+        let tick = slot % period
+        let later = slot >= period
+        let paused = tick >= setup + reach
+        let reached = tick >= setup && !paused
+        let held = [later && change == .otherHold ? 0.52 : 0.3, 0.40, 0.95]
+        let target = [later && change == .otherTarget ? 0.85 : 0.7, 0.35, 0.95]
+        let down = [0.4, change == .noDrop ? 0.48 : 0.7, 0.95]
+        let hip = [reached && change != .point ? 0.58 : 0.45, paused && change == .noDrop ? 0.5 : 0.65, 0.9]
+        let hand = paused && change != .highHand ? down : held
+        var other: [Double]? = reached || (!paused && change == .staticPose) ? target : down
+        if tick < setup && (change == .hidden || change == .fleeting) { other = nil }
+        if tick < setup && change == .hiddenFirstTwo && slot < 2 * period { other = nil }
+        if tick == setup + 1 && change == .fleeting { other = [0.35, 0.35, 0.9] }
+        let lost = tick >= 4 && tick < setup
+          && (change == .gap || (change == .intermittent && tick != 12))
+        if lost { other = nil }
+        let missing = (change == .missed && slot == 16) || (change == .briefReach && slot == 13)
+        let left = holdLeft != (later && change == .swapped)
+        let pose = PoseFrame(
+          t: Double(slot) / 4, people: change == .bystander && slot == 19 ? 2 : 1,
+          left: nil, right: change == .oneHand && paused ? nil : (left ? other : hand),
+          torso: change == .missingHip && slot == 19 ? nil : hip,
+          leftWrist: missing || lost || (change == .shortSetup && slot < 10) ? nil : (left ? hand : other))
+        try turns.add(pose, moving: true)
+      }
+      return try turns.finish(duration: Double(total) / 4)
+    }
+
+    let expected = [
+      "count": 1.0, "durationMs": 8000, "before0": 500, "split0": 3875, "after0": 7500,
+    ]
+    let normal = try scan()
+    let mirrored = try scan(holdLeft: false)
+    precondition(normal == expected && mirrored == expected)
+    for change: Change in [
+      .point, .staticPose, .otherHold, .otherTarget, .swapped, .oneHand, .highHand,
+      .missed, .bystander, .missingHip, .shortSetup, .briefReach, .noDrop, .hidden, .fleeting,
+    ] {
+      let rejected = try scan(change)
+      precondition(rejected["count"] == 0, "Unexpected retry for \(change)")
+    }
+    let tooShort = try scan(gap: 3)
+    let tooLate = try scan(gap: 60)
+    precondition(tooShort["count"] == 0 && tooLate["count"] == 0)
+    let repeated = try scan(count: 4)
+    precondition(repeated["count"] == 2 && repeated["split0"] == 3875 && repeated["split1"] == 12875)
+    let sustained = try scan(.hidden, reach: 4)
+    precondition(sustained["count"] == 1)
+    let missing = try scan(.gap, setup: 24)
+    let isolated = try scan(.intermittent, setup: 24)
+    precondition(missing["count"] == 0 && isolated["count"] == 0)
+    let three = try scan(count: 3, setup: 20)
+    precondition(three["count"] == 2 && three["split0"] == 5875 && three["split1"] == 12375)
+    precondition(three["after0"] == 9000 && three["before1"] == three["after0"])
+    let changingView = try scan(.hiddenFirstTwo, count: 3, setup: 20, reach: 4)
+    precondition(changingView["count"] == 2 && changingView["after0"] == 10000)
+    precondition(changingView["before1"] == changingView["after0"])
+  }
+
   static func run() throws {
+    try quickRetries()
     try interruptedWall()
     try mixedBreaks()
     try separateGestures()

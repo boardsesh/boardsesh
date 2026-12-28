@@ -236,7 +236,9 @@ The phone also looks for a walk-off. This can catch a short first try when the l
 
 If the image changes halfway through a pause, the phone can also use a still stretch earlier or later in it. It needs at least five seconds with nobody detected, seven consecutive still samples on each of two interleaved checks and sustained reaching with vertical movement on both sides. It suggests the middle of the longest still stretch only if that point is at least 2.5 seconds from either person detection.
 
-When several checks find the same pause, the quiet midpoint takes priority, followed by the visible rest, the walk-off and finally the still stretch. To suggest another kind of break, both sets of samples must show sustained reaching for at least two seconds between breaks. You can still join clips or add a split yourself.
+For a quick retry, the phone looks for the same move twice. One hand stays near the same hold for at least 2.5 seconds while the hips move. Both hands reach up, drop near the hips for four consecutive samples, then return to similar positions on the next try. A missing hand cannot count as a drop. If the other hand was hidden during both setups, the phone needs a longer look at both hands up on each try.
+
+When several checks find the same pause, the quiet midpoint takes priority, followed by the visible rest, the walk-off, the still stretch and finally the repeated move. The preview cues stay at least 2.5 seconds from the break, even when the pause is shorter. You can still join clips or add a split yourself.
 
 The phone can miss quick swaps or split a rest. It cannot identify climbers or assign clips to other accounts. There is no automatic recording, posting or training upload. [Development checks and limitations](https://github.com/boardsesh/boardsesh-science/blob/267aa745103564f85fe93c5a62984e46cfc0ef60/evidence/beta-video-finish-detection/capture.md) explain the choice to preserve the entire original.
 
