@@ -127,7 +127,15 @@ export function LightGrid({ target, scan, children }: Props) {
               {frame && (
                 <Image
                   source={frame.still}
-                  style={StyleSheet.absoluteFill}
+                  // A native thumbnail may fill its container before applying contentFit. Size the
+                  // container to the grid itself, including the letterbox offsets, so it cannot crop.
+                  style={{
+                    position: 'absolute',
+                    top: fit.top,
+                    left: fit.left,
+                    width: fit.scale,
+                    height: fit.scale * frameHeight,
+                  }}
                   contentFit="contain"
                   cachePolicy="none"
                   accessible={false}

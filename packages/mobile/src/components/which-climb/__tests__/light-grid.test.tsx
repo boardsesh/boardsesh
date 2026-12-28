@@ -11,9 +11,14 @@ import type { VideoGridFrame } from '../../../lib/which-climb/video-grid-frame';
 import type { BoardOverVideoProps } from '../holds/BoardOverVideo';
 import { LightGrid } from '../LightGrid';
 
-const app = vi.hoisted(() => ({ grid: null as BoardOverVideoProps | null }));
+const app = vi.hoisted(() => ({ grid: null as BoardOverVideoProps | null, imageStyle: undefined as unknown }));
 vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
-vi.mock('expo-image', () => ({ Image: () => <i data-testid="decoded-frame" /> }));
+vi.mock('expo-image', () => ({
+  Image: ({ style }: { style: unknown }) => {
+    app.imageStyle = style;
+    return <i data-testid="decoded-frame" />;
+  },
+}));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ bottom: 34 }) }));
 vi.mock('posthog-react-native', () => ({
   PostHogMaskView: ({ children }: { children: ReactNode }) => <div data-testid="mask">{children}</div>,
@@ -101,6 +106,15 @@ const tap = (id: number) => act(() => app.grid!.onHold(id));
 it('scores the drawn projection on a portrait frame and lets the climber override and undo', () => {
   const lineUp = scan([1, 13, 25, 122], [1, 25, 122]);
   expect(app.grid!.lineUp).toBe(lineUp);
+  const { fit, frameHeight } = app.grid!;
+  expect(fit.left).toBeGreaterThan(0);
+  expect(app.imageStyle).toEqual({
+    position: 'absolute',
+    left: fit.left,
+    top: fit.top,
+    width: fit.scale,
+    height: fit.scale * frameHeight,
+  });
   expect(screen.getByTestId('mask').contains(screen.getByTestId('decoded-frame'))).toBe(true);
   expect(screen.getByText('1,25,122')).toBeTruthy();
   expect(app.grid!.layers[0].spots).toHaveLength(9);
