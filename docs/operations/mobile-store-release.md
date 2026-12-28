@@ -325,12 +325,24 @@ coordinator dispatches empty adoption stamps directly. Ordinary changes to
 native code therefore reach the fingerprint checks without waiting for two
 signing jobs that would skip the unversioned commit.
 
-The TestFlight build and upload job has a 150-minute limit. If it times out
-before the Apple upload starts, Main Native Release retries the latest eligible
-stamp on its next check. The one-hour cooldown starts when the run is created,
-so it has already elapsed by then. A queued or running build of the same runtime
-blocks a duplicate. If the upload started without a final tag, check App Store
-Connect before rebuilding.
+TestFlight checks the Mac before setting up Apple credentials. If CocoaPods
+takes at least 210 seconds **and** fastlane gems take at least 75 seconds, it
+requests one fresh run on `main` for the same validated source. The replacement
+uses `force_native=false`, so it rechecks eligibility and skips superseded or
+uploaded builds. Queue time and cache transfers don't count toward either limit.
+
+Once GitHub accepts the request, the original job stops with a failure at
+**Replace an exceptionally slow Mac before signing**. This releases the build
+lock without posting a deployment failure to Discord. If dispatch fails, the
+original Mac keeps building. The replacement (`slow_runner_retry=true`),
+manual reruns and forced hotfixes skip the speed check.
+
+The build and upload job still has a 150-minute limit. If it times out before
+the Apple upload starts, Main Native Release retries the latest eligible stamp
+on its next check. Its one-hour cooldown starts when the run is created, so it
+has already elapsed by then. A queued or running build of the same runtime blocks
+a duplicate. If the upload started without a final tag, check App Store Connect
+before rebuilding.
 
 To check for recovery now, run **Main Native Release** on `main` with
 `action=coordinate`. It dispatches any needed retry with the latest validated

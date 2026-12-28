@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { NATIVE_WORKFLOWS, nativeRecoveryDecision } from '../lib/native-release';
@@ -19,17 +21,103 @@ type Workflow = {
   on: Record<string, unknown>;
   permissions: Record<string, string>;
   concurrency: Record<string, unknown>;
-  jobs: Record<string, { if?: string; 'runs-on': string; 'timeout-minutes': number; steps: WorkflowStep[] }>;
+  jobs: Record<
+    string,
+    { if?: string; env?: Record<string, string>; 'runs-on': string; 'timeout-minutes': number; steps: WorkflowStep[] }
+  >;
 };
 function workflow(name: string): Workflow {
   return parse(readFileSync(`.github/workflows/${name}`, 'utf8')) as Workflow;
 }
 
-describe('external TestFlight distribution workflow', () => {
-  const native = workflow('ios-testflight-rn.yml');
-  const followup = workflow('ios-testflight-distribute.yml');
-  const nativeSteps = native.jobs['build-and-upload'].steps;
-  const steps = followup.jobs.distribute.steps;
+const native = workflow('ios-testflight-rn.yml');
+const nativeSteps = native.jobs['build-and-upload'].steps;
+
+describe('TestFlight runner recovery', () => {
+  const retry = nativeSteps.find((step) => step.id === 'slow_runner')!;
+  const sourceSha = 'a'.repeat(40);
+
+  function simulate(podSeconds: number, gemSeconds: number, dispatchStatus = 0) {
+    const directory = mkdtempSync(join(tmpdir(), 'testflight-retry-'));
+    const output = join(directory, 'output');
+    try {
+      writeFileSync(output, '');
+      const script = `
+        gh() { printf '%s\\n' "$*" >&2; return "$DISPATCH_STATUS"; }
+        ${retry.run}
+      `;
+      const result = spawnSync('/bin/bash', ['-e', '-c', script], {
+        encoding: 'utf8',
+        env: {
+          PATH: '/nonexistent',
+          POD_SECONDS: String(podSeconds),
+          GEM_SECONDS: String(gemSeconds),
+          DISPATCH_STATUS: String(dispatchStatus),
+          GITHUB_OUTPUT: output,
+          GITHUB_REPOSITORY: 'owner/repo',
+          NATIVE_SOURCE_SHA: sourceSha,
+          BUILD_NUMBER_OFFSET: '120000',
+        },
+      });
+      return { status: result.status, command: result.stderr.trim(), output: readFileSync(output, 'utf8').trim() };
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }
+
+  it('checks both installs before credentials and never requeues forced builds, reruns or a replacement', () => {
+    expect(native.on).toMatchObject({
+      workflow_dispatch: { inputs: { slow_runner_retry: { type: 'boolean', default: false } } },
+    });
+    for (const id of ['pods', 'gems']) {
+      const install = nativeSteps.find((step) => step.id === id)!;
+      expect(nativeSteps.indexOf(install)).toBeLessThan(nativeSteps.indexOf(retry));
+      expect(install.run).toContain('echo "seconds=$SECONDS" >> "$GITHUB_OUTPUT"');
+    }
+    expect(nativeSteps.indexOf(retry)).toBeLessThan(
+      nativeSteps.findIndex((step) => step.name === 'Setup App Store Connect API key'),
+    );
+    expect(retry.if).toBe("${{ !inputs.force_native && !inputs.slow_runner_retry && github.run_attempt == '1' }}");
+    expect(retry.env).toMatchObject({
+      GH_TOKEN: '${{ github.token }}',
+      POD_SECONDS: '${{ steps.pods.outputs.seconds }}',
+      GEM_SECONDS: '${{ steps.gems.outputs.seconds }}',
+    });
+    expect(native.jobs['build-and-upload'].env?.BUILD_NUMBER_OFFSET).toBe(
+      "${{ inputs.build_number_offset || '100000' }}",
+    );
+    expect(retry['continue-on-error']).toBeUndefined();
+    expect(nativeSteps.find((step) => step.name === 'Notify deployments channel of failure')?.if).toBe(
+      "failure() && steps.slow_runner.outputs.queued != 'true'",
+    );
+  });
+
+  it.each([
+    [199, 53],
+    [209, 115],
+    [235, 74],
+  ])('keeps the Mac for installs of %is and %is', (pods, gems) => {
+    expect(simulate(pods, gems)).toEqual({ status: 0, command: '', output: '' });
+  });
+
+  it.each([
+    [210, 75],
+    [235, 115],
+  ])('stops before signing after queuing one gated retry for %is and %is', (pods, gems) => {
+    expect(simulate(pods, gems)).toEqual({
+      status: 1,
+      command: `workflow run ios-testflight-rn.yml --repo owner/repo --ref main -f source_sha=${sourceSha} -f force_native=false -f slow_runner_retry=true -f build_number_offset=120000`,
+      output: 'queued=true',
+    });
+  });
+
+  it('keeps building on the current Mac if GitHub rejects the dispatch', () => {
+    expect(simulate(235, 115, 1)).toMatchObject({
+      status: 0,
+      command: expect.stringContaining('workflow run'),
+      output: '',
+    });
+  });
 
   it('can retry a timed-out archive at the next check without duplicating an upload or queued build', () => {
     const timeoutMinutes = native.jobs['build-and-upload']['timeout-minutes'];
@@ -63,6 +151,11 @@ describe('external TestFlight distribution workflow', () => {
     const retry = { ...timedOut, id: 2, status: 'queued', conclusion: null };
     expect(nativeRecoveryDecision({ ...input, runs: [timedOut, retry] }).action).toBe('wait');
   });
+});
+
+describe('external TestFlight distribution workflow', () => {
+  const followup = workflow('ios-testflight-distribute.yml');
+  const steps = followup.jobs.distribute.steps;
 
   it('is handed each upload by dispatch, without holding the build lock', () => {
     // GitHub sends no workflow_run for a run GITHUB_TOKEN started, and Main Native
