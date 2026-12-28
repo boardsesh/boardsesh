@@ -59,7 +59,7 @@ describe('/gym/{slug}', () => {
 
   it("hands a poster scan's pair to the gym page, which counts it", () => {
     route.params = { gym: 'toolbox', src: 'qr', medium: 'poster' };
-    expect(redirectTarget()).toBe('/gyms/[gym]?gym=toolbox&src=qr&medium=poster');
+    expect(redirectTarget()).toBe('/gyms/[gym]?gym=toolbox&scannedFrom=poster');
   });
 
   it('goes Home when the segment names no gym', () => {

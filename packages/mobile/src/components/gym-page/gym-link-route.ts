@@ -18,7 +18,8 @@
 // the system browser with the URL this builds.
 //
 // A signed-out climber is sent to sign in first, so the provider keeps the link
-// through sign-in (`parseGymLinkPath`), the same way it keeps a board link.
+// through sign-in (`parseGymLinkPath`), the same way it keeps a board link. It
+// keeps www's "Open in Boardsesh" link (`com.boardsesh.app://gyms/{uuid}`) too.
 // Pure so every rule is a unit test.
 
 import {
@@ -32,7 +33,7 @@ import { WEB_BASE_URL } from '../../lib/env';
 import { parseDeepLinkQueryEntries } from '../../lib/deep-link-query';
 import { qrLandingParams, splitBoardseshLink } from '../../lib/routing/board-deep-link';
 import { isSafeReturnPath } from '../../lib/routing/read-only-routes';
-import { gymPageHref, type GymPageHref } from './gym-page-route';
+import { gymPageHref, isGymUuid, type GymPageHref } from './gym-page-route';
 
 /** What Expo Router hands the gym routes: `gym`, the deeper segments as `rest`, every query param by name. */
 export type GymLinkRouteParams = Record<string, string | string[] | undefined>;
@@ -135,28 +136,45 @@ function decodedSegment(segment: string): string | null {
 }
 
 /**
- * The in-app path a gym page link points at, to keep through sign-in, or null
- * for anything else: another host, a deeper gym page (`/poster`, `/manage`), a
- * slug that is a static screen, a malformed segment. The locale prefix is
- * dropped; of the query only a printed code's pair survives, rewritten to the
- * canonical spelling the strict shared parser accepts.
+ * The gym path a link names, without its query: `/gym/{slug}` (www's URL) or
+ * `/gyms/{uuid}` (the custom-scheme link www's "Open in Boardsesh" builds), or
+ * null. `/gyms/` also holds the app's own screens (`mine`, `edit`, …), so only a
+ * uuid counts there.
  */
-export function parseGymLinkPath(url: string | null | undefined): string | null {
-  const parts = splitBoardseshLink(url);
-  if (!parts) {
-    return null;
-  }
-  const segments = parts.path.split('/').slice(1);
-  if (segments.length !== 2 || segments[0] !== 'gym') {
+function gymLinkBasePath(path: string): string | null {
+  const segments = path.split('/').slice(1);
+  if (segments.length !== 2) {
     return null;
   }
   const gym = gymSegment(decodedSegment(segments[1]) ?? undefined);
-  if (gym === null || GYM_PAGE_SHADOWED_SEGMENTS.has(gym)) {
+  if (gym === null) {
+    return null;
+  }
+  if (segments[0] === 'gyms') {
+    return isGymUuid(gym) ? `/gyms/${gym.toLowerCase()}` : null;
+  }
+  if (segments[0] !== 'gym' || GYM_PAGE_SHADOWED_SEGMENTS.has(gym)) {
+    return null;
+  }
+  return `/gym/${encodeURIComponent(gym)}`;
+}
+
+/**
+ * The in-app path a gym page link points at, to keep through sign-in, or null
+ * for anything else: another host, a deeper gym page (`/poster`, `/manage`), a
+ * slug that is a static screen, a `/gyms/` segment that is not a uuid, a
+ * malformed segment. The locale prefix is dropped; of the query only a printed
+ * code's pair survives, rewritten to the canonical spelling the strict shared
+ * parser accepts.
+ */
+export function parseGymLinkPath(url: string | null | undefined): string | null {
+  const parts = splitBoardseshLink(url);
+  const path = parts ? gymLinkBasePath(parts.path) : null;
+  if (!parts || path === null) {
     return null;
   }
   const entries = parts.queryIndex === -1 ? [] : parseDeepLinkQueryEntries(parts.afterHost);
   const qrLanding = parseGymQrLanding(qrLandingParams(entries));
-  const path = `/gym/${encodeURIComponent(gym)}`;
   const href = qrLanding
     ? `${path}?${GYM_QR_SRC_PARAM}=${GYM_QR_SRC_VALUE}&${GYM_QR_MEDIUM_PARAM}=${qrLanding.medium}`
     : path;

@@ -464,8 +464,8 @@ prints still opens the app.
 
 The app now has a `/gym/{slug}` route (`packages/mobile/app/gym/[gym]/index.tsx`).
 It opens the app's gym page (`/gyms/[gym]`, which takes a slug or a uuid) and
-carries `src` and `medium` only in the canonical form `parseGymQrLanding`
-accepts. Once the gym has loaded, the page sends `Gym QR Scanned` through
+hands it the scan as `scannedFrom`, only when `src` and `medium` are in the form
+`parseGymQrLanding` accepts. Once the gym has loaded, the page sends `Gym QR Scanned` through
 `trackGymQrScan` (`packages/mobile/src/lib/gym-qr-scan.ts`), with the same
 builder (`gymQrScanned`) and the same two properties as www:
 
@@ -482,6 +482,15 @@ builder (`gymQrScanned`) and the same two properties as www:
   is ready (up to two minutes) when consent is already given, and dropped
   without consent. A later Allow never replays it.
 - The browser app sends nothing: a printed code never points at it.
+- **www's "Open in Boardsesh" counts once, on www.** That button (#9488) opens
+  `com.boardsesh.app://gyms/{uuid}`, adding `?src=qr&medium=…` when the www
+  visit came off a printed code. www already sent `Gym QR Scanned` for that
+  scan when its page loaded, so the app sends no second one: the gym page reads
+  its scan only from `scannedFrom`, which only the `/gym/{slug}` route sets, and
+  never from `src` or `medium` on its own URL (`use-gym-qr-scan.ts`). The
+  hand-off itself is www's `Gym Open In App Clicked`. A signed-out climber's
+  tap is kept through sign-in like the `/gym/{slug}` link, but only for a uuid,
+  since `/gyms/` also holds the app's own screens.
 - `/gym/{slug}/poster` and `/gym/{slug}/manage` never open the app's gym page.
   If one reaches the app (Safari's "Open" banner on those pages, or a tap
   before the phone refetches the association file),

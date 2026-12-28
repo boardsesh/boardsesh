@@ -84,24 +84,18 @@ export default function GymPageScreen() {
   const { t } = useTranslation('boards');
   const { systemColors } = useTheme();
   const screenOptions = useStackScreenOptions();
-  const {
-    gym: gymParam,
-    returnTo,
-    claim: claimParam,
-    src,
-    medium,
-  } = useLocalSearchParams<{
+  const routeParams = useLocalSearchParams<{
     gym?: string;
     returnTo?: string;
     claim?: string;
-    src?: string | string[];
-    medium?: string | string[];
+    scannedFrom?: string | string[];
   }>();
+  const { gym: gymParam, returnTo, claim: claimParam } = routeParams;
   const param = typeof gymParam === 'string' && gymParam.length > 0 ? gymParam : null;
 
   const gymQuery = useGymPageGym(param);
   const gym = gymQuery.data ?? null;
-  useGymQrScanCount(gym, { src, medium });
+  useGymQrScanCount(gym, routeParams);
   // A slug link reads `['gymBySlug', slug]`, which the writes don't invalidate.
   // Once it resolves, switch the page to the uuid read so every write that
   // refreshes `['gym', uuid]` refreshes this page too.

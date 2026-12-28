@@ -21,10 +21,11 @@ describe('gymLinkTarget', () => {
     expect(gymLinkTarget({ gym: GYM_UUID })).toMatchObject({ kind: 'page', href: { params: { gym: GYM_UUID } } });
   });
 
-  it("carries a poster scan's pair, in its canonical spelling", () => {
+  // The page counts `scannedFrom` only; `src`/`medium` there are www's own hand-off.
+  it('hands a poster scan to the page as scannedFrom', () => {
     expect(gymLinkTarget({ gym: 'toolbox', src: 'qr', medium: 'poster' })).toEqual({
       kind: 'page',
-      href: { pathname: '/gyms/[gym]', params: { gym: 'toolbox', src: 'qr', medium: 'poster' } },
+      href: { pathname: '/gyms/[gym]', params: { gym: 'toolbox', scannedFrom: 'poster' } },
     });
   });
 
@@ -114,6 +115,9 @@ describe('parseGymLinkPath (kept through sign-in)', () => {
     ['https://www.boardsesh.com/es/gym/toolbox', '/gym/toolbox'],
     ['com.boardsesh.app://gym/toolbox', '/gym/toolbox'],
     [`https://www.boardsesh.com/gym/${GYM_UUID}`, `/gym/${GYM_UUID}`],
+    [`com.boardsesh.app://gyms/${GYM_UUID}`, `/gyms/${GYM_UUID}`],
+    [`com.boardsesh.app://gyms/${GYM_UUID.toUpperCase()}`, `/gyms/${GYM_UUID}`],
+    [`https://www.boardsesh.com/gyms/${GYM_UUID}`, `/gyms/${GYM_UUID}`],
   ])('keeps %s as %s', (url, path) => {
     expect(parseGymLinkPath(url)).toBe(path);
   });
@@ -128,12 +132,29 @@ describe('parseGymLinkPath (kept through sign-in)', () => {
     expect(parseGymLinkPath('https://www.boardsesh.com/gym/toolbox?next=https://evil.example')).toBe('/gym/toolbox');
   });
 
+  // www's "Open in Boardsesh" (#9488) builds this; the pair stays for the page to ignore.
+  it("keeps the app link's scan pair in its canonical spelling", () => {
+    expect(parseGymLinkPath(`com.boardsesh.app://gyms/${GYM_UUID}?medium=kiosk&src=qr`)).toBe(
+      `/gyms/${GYM_UUID}?src=qr&medium=kiosk`,
+    );
+    expect(parseGymLinkPath(`com.boardsesh.app://gyms/${GYM_UUID}?src=qr&medium=desktop`)).toBe(`/gyms/${GYM_UUID}`);
+  });
+
   it.each([
     ['a deeper page', 'https://www.boardsesh.com/gym/toolbox/poster'],
     ['the staff console', 'https://www.boardsesh.com/gym/toolbox/manage?tab=boards'],
     ['a static screen', 'https://www.boardsesh.com/gym/mine'],
     ['the bare prefix', 'https://www.boardsesh.com/gym'],
-    ['the directory', 'https://www.boardsesh.com/gyms/toolbox'],
+    ['a slug under /gyms', 'https://www.boardsesh.com/gyms/toolbox'],
+    ['the app link with a slug', 'com.boardsesh.app://gyms/toolbox'],
+    ['my gyms', 'com.boardsesh.app://gyms/mine'],
+    ['the new-gym form', 'com.boardsesh.app://gyms/edit'],
+    ['gym picks', 'com.boardsesh.app://gyms/picks'],
+    ['gym analytics', 'com.boardsesh.app://gyms/analytics'],
+    ['a comp', 'com.boardsesh.app://gyms/comps/abc'],
+    ['a page under a gym', `com.boardsesh.app://gyms/${GYM_UUID}/edit`],
+    ['the gym directory', 'com.boardsesh.app://gyms'],
+    ['a near-uuid', `com.boardsesh.app://gyms/${GYM_UUID}0`],
     ['another host', 'https://evil.example/gym/toolbox'],
     ['a malformed escape', 'https://www.boardsesh.com/gym/%E0%A4%A'],
     ['an encoded slash', 'https://www.boardsesh.com/gym/a%2Fb'],
@@ -147,6 +168,10 @@ describe('parseGymLinkPath (kept through sign-in)', () => {
     expect(isGymLinkPath('/gym/toolbox?src=qr&medium=poster')).toBe(true);
     expect(isGymLinkPath('/gym/toolbox?medium=poster&src=qr')).toBe(false);
     expect(isGymLinkPath('/gym/toolbox/manage')).toBe(false);
+    expect(isGymLinkPath(`/gyms/${GYM_UUID}`)).toBe(true);
+    expect(isGymLinkPath(`/gyms/${GYM_UUID}?src=qr&medium=poster`)).toBe(true);
+    expect(isGymLinkPath(`/gyms/${GYM_UUID.toUpperCase()}`)).toBe(false);
+    expect(isGymLinkPath('/gyms/mine')).toBe(false);
     expect(isGymLinkPath('//evil.example/gym/x')).toBe(false);
     expect(isGymLinkPath(null)).toBe(false);
   });

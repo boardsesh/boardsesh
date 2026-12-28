@@ -12,10 +12,13 @@ const { useGymQrScanCount } = await import('../use-gym-qr-scan');
 const { GYM_QR_SCAN_DEDUPE_MS, resetGymQrScansForTests } = await import('../../../lib/gym-qr-scan');
 
 type Gym = { uuid: string; slug?: string | null } | null;
-type Props = { gym: Gym; params: { src?: string | string[]; medium?: string | string[] } };
+type Props = {
+  gym: Gym;
+  params: { scannedFrom?: string | string[]; src?: string | string[]; medium?: string | string[] };
+};
 
 const TOOLBOX = { uuid: '0f8fad5b-d9cb-469f-a165-70867728950e', slug: 'toolbox' };
-const POSTER = { src: 'qr', medium: 'poster' };
+const POSTER = { scannedFrom: 'poster' };
 
 function renderCount(initial: Props) {
   return renderHook((props: Props) => useGymQrScanCount(props.gym, props.params), { initialProps: initial });
@@ -70,8 +73,21 @@ describe('useGymQrScanCount', () => {
 
   it('counts nothing on an ordinary open', () => {
     renderCount({ gym: TOOLBOX, params: {} });
-    renderCount({ gym: TOOLBOX, params: { src: 'qr', medium: ['poster', 'kiosk'] } });
+    renderCount({ gym: TOOLBOX, params: { scannedFrom: ['poster', 'kiosk'] } });
+    renderCount({ gym: TOOLBOX, params: { scannedFrom: 'flyer' } });
     expect(analytics.track).not.toHaveBeenCalled();
+  });
+
+  // www's "Open in Boardsesh" hands over `?src=qr&medium=…` after www counted the scan.
+  it("counts nothing for www's Open in Boardsesh hand-off", () => {
+    renderCount({ gym: TOOLBOX, params: { src: 'qr', medium: 'poster' } });
+    expect(analytics.track).not.toHaveBeenCalled();
+  });
+
+  it('counts a scan once when the hand-off pair rides along', () => {
+    renderCount({ gym: TOOLBOX, params: { scannedFrom: 'kiosk', src: 'qr', medium: 'poster' } });
+    expect(analytics.track).toHaveBeenCalledTimes(1);
+    expect(analytics.track).toHaveBeenCalledWith(GYM_FUNNEL_EVENTS.QrScanned, { medium: 'kiosk', gymSlug: 'toolbox' });
   });
 
   it('counts nothing without analytics consent', () => {
@@ -82,7 +98,7 @@ describe('useGymQrScanCount', () => {
 
   // The event's `gymSlug` is required; no printed code names a slugless gym.
   it('sends nothing for a gym with no slug', () => {
-    renderCount({ gym: { uuid: TOOLBOX.uuid, slug: null }, params: { src: 'qr', medium: 'kiosk' } });
+    renderCount({ gym: { uuid: TOOLBOX.uuid, slug: null }, params: { scannedFrom: 'kiosk' } });
     expect(analytics.track).not.toHaveBeenCalled();
   });
 
