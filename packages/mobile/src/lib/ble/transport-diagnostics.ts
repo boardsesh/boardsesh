@@ -32,11 +32,11 @@ export function bleConnectReportLevel(category: BleFailureCategory): 'warning' |
   return 'error';
 }
 
-// The Android GATT retry (#4143) on the connect outcome events, beside
+// The Android GATT (#4143) and native iOS retries on the connect outcome events, beside
 // connectAttempts and retrySucceeded. `retried`: attempt two ran.
 // `firstAttemptCode`: the GATT status that set it off (133 or 147), null when
-// Android left the status out. Both keys are dropped where the adapter doesn't
-// retry (native iOS, web), and firstAttemptCode also when no retry ran.
+// Android left the status out. Only Android reports firstAttemptCode, and
+// only when a retry ran. Web reports neither property.
 export function connectRetryProperties(adapter: BluetoothAdapter | null): {
   retried?: boolean;
   firstAttemptCode?: number | null;
