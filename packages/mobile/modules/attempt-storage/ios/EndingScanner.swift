@@ -52,6 +52,8 @@ final class EndingScanner: @unchecked Sendable {
         defer { lock.unlock() }
         task?.cancel()
         task = nil
+        // The next token starts with nothing known about its read: what the last one saw of the app is not its own.
+        read = ScanRead()
         let token = UUID().uuidString
         current = token
         return token
