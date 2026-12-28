@@ -154,7 +154,9 @@ Four things can say what a video shows. The first one that applies wins:
 
 A guess or a check never answers for you. Save waits for a tap. The hint sits on the line with the length, so rows keep their height. Without room for both, the length goes. From extra-extra-large text the hint gets its own line, the label moves under it, and **Change** moves under the climb. While it shows, that line leaves out **Trimmed** and **Trim available**. The player says the same hint in the line under the climb.
 
-The first tap on **Not labelled** gives **Send** when the hint says so, or on the last video of a climb without a send yet. Otherwise it gives **Attempt**. Another tap switches it.
+The first tap on **Not labelled** gives **Send** when the hint says so, or on the last video of a climb without a send yet. A send you already saved for that log counts too. Otherwise the first tap gives **Attempt**. Another tap switches it.
+
+If several takes match one logged send, the latest take before the log usually gets **Send**. Once the phone has checked both takes, an earlier one can show **Looks like a send** if the later one didn’t reach that score. Watch the earlier finish and tap **Send** if it’s yours. That choice clears the suggested label on the later take. Your log stays the same.
 
 **Looks like a send** means the hand movement before a drop resembles a send. **Check the finish** flags uncertain finishes and logbook results that need a closer look. Tapping a row with a visible release replays it. Review starts with possible sends, then uncertain finishes, then the remaining unanswered videos. When a release is visible, the player loops up to five seconds with 3.5 seconds before it where available. Otherwise it opens the full recording. Drag through the video to see the original, and tap **Loop this part** to go back to the finish.
 
