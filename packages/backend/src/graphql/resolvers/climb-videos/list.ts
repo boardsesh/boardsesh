@@ -92,30 +92,30 @@ type OtherClimber = Pick<ClimbVideo, 'waitingFor' | 'filmedBy'>;
  * The other one on a video that somebody filmed of a friend, by the id of the video: whose
  * yes it waits for, or who filmed it. The second only for a viewer who may know who that is,
  * as anywhere their name is on something they did. The climber in it always may, unless one
- * of the two blocks the other. One query for all of them, or none.
+ * of the two blocks the other. An admin with a report to answer always may. One query for
+ * all of them, or none.
  */
-async function othersOnVideos(rows: { video: VideoRow['video'] }[], viewerId: string | null) {
+export async function othersOnVideos(rows: { video: VideoRow['video'] }[], viewer: { id: string | null } | 'admin') {
   const videoIds = rows.filter(({ video }) => video.forUserId ?? video.filmedById).map(({ video }) => video.id);
   if (videoIds.length === 0) {
     return new Map<string, OtherClimber>();
   }
   const isWaiting = isNotNull(videos.awaitingSince);
+  const mayKnow = (viewerId: string | null) =>
+    and(
+      notBlockedCondition(users.id, viewerId),
+      or(
+        isWaiting,
+        viewerId === null ? undefined : eq(videos.userId, viewerId),
+        userActivityVisibilityCondition(users.id, viewerId),
+      ),
+    );
   const found = await db
     .select({ videoId: videos.id, isWaiting: sql<boolean>`${isWaiting}`, climber: accountFields })
     .from(videos)
     .innerJoin(users, sql`${users.id} = CASE WHEN ${isWaiting} THEN ${videos.forUserId} ELSE ${videos.filmedById} END`)
     .leftJoin(userProfiles, eq(userProfiles.userId, users.id))
-    .where(
-      and(
-        inArray(videos.id, videoIds),
-        notBlockedCondition(users.id, viewerId),
-        or(
-          isWaiting,
-          viewerId === null ? undefined : eq(videos.userId, viewerId),
-          userActivityVisibilityCondition(users.id, viewerId),
-        ),
-      ),
-    );
+    .where(and(inArray(videos.id, videoIds), viewer === 'admin' ? undefined : mayKnow(viewer.id)));
   return new Map(
     found.map(({ videoId, isWaiting: waits, climber }): [string, OtherClimber] => {
       const other = describeClimber(climber);
@@ -205,7 +205,7 @@ export async function listVideos(
     counted ?? videoTotals(watchable, viewerId),
     logsOfVideos(rows, viewerId),
     linksOfVideos(withLinks ? onClimb : [], viewerId),
-    othersOnVideos(rows, viewerId),
+    othersOnVideos(rows, { id: viewerId }),
   ]);
   return rows.map((row) => {
     const { id } = row.video;

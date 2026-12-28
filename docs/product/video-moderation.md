@@ -26,8 +26,8 @@ A note has at most 500 characters. The rules for it are those of the board and g
 - **Reporting is once per climber and video, ever.** The video leaves the reporter's sight for good, also
   when an admin leaves it up. A second report answers true, changes nothing and does not say what became of
   the first.
-- A friend can report a video [that waits for their yes](../operations/hosted-beta.md#a-video-for-a-friend). They can't
-  say yes to it any more after that.
+- A friend can report a video [that waits for their yes](#a-video-that-waits-for-a-friend). They can't say yes to it any
+  more after that.
 - Your own video is `CLIMB_VIDEO_OWN`. A video that you can't see gets the same `CLIMB_VIDEO_UNAVAILABLE` as
   one that never was, so a report never tells whether a video exists.
 - Five reports a minute and 30 a day.
@@ -151,6 +151,22 @@ decided. What a notice says is in `climb_video_notices`, next to the notificatio
 **Deleting an account.** The reports somebody made stay without their name, because they are about the video. Their
 notices go. The videos somebody posted go with their files and the reports about them, and whoever still waited for
 an answer hears `GONE`. A stop on posting goes with the account.
+
+### A video that waits for a friend
+
+Nobody but that friend sees [a video that waits for their yes](../operations/hosted-beta.md#a-video-for-a-friend), so
+nobody else can have reported it. Whatever says that there is a report would say who made it.
+
+- Whoever filmed it hears nothing of the report. In their own lists the video still waits, also when the report hid it.
+- An admin sees it in the queue as hidden, with who filmed it (`climber`) and who it is for (`waitingFor`).
+- It stays there until an admin decides, also when the friend says no, blocks whoever filmed it or deletes their
+  account. Only whoever filmed it can still delete it, like any other video.
+- Both decisions delete it, because there is no yes to come. Whoever filmed it gets `climb_video_not_approved`, the same
+  as after a no, and nothing when one of the two blocks the other. There is no take-down to appeal. The friend hears
+  `TAKEN_DOWN`, or `GONE` after `LEAVE_UP`.
+
+Once the friend has said yes, a report is about their own video. `filmedBy` then tells an admin who filmed it, also when
+that account is private.
 
 ## For admins
 

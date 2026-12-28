@@ -90,7 +90,7 @@ export type BackendAnalyticsEvent =
   // climber deletes it first. `Climb Video Reported` {reason, hidVideo}; `Climb
   // Video Taken Down` {reason: what its climber is told, or WALL_OWNER}. One for a
   // friend is posted with {forFriend: true}, and is live from their yes on. Without
-  // one it ends as `Climb Video Not Approved` {reason: DECLINED or EXPIRED}, or as
+  // one it ends as `Climb Video Not Approved` {reason: DECLINED, EXPIRED or REPORTED}, or as
   // nothing when whoever filmed it cancels or one of the two blocks the other.
   | 'Climb Video Posted'
   | 'Climb Video Live'

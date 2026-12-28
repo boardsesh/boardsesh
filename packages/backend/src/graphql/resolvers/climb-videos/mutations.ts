@@ -37,10 +37,13 @@ async function findVideo(database: Pick<typeof db, 'select'>, id: string): Promi
   return video;
 }
 
-/** The other one of the two is somebody who can get a video from this climber. One answer, whatever is in the way. */
+/**
+ * The other one of the two is somebody who can get a video from this climber. One answer, whatever is in the way.
+ * Except that an admin stopped them posting: this refusal would tell. They hear it themself when they say yes.
+ */
 async function requireFriend(friendId: string, userId: string) {
   // First, so that no id from a phone gets to PostHog unless it is one of somebody they follow.
-  if (friendId === userId || !(await followEachOther(db, friendId, userId)) || (await isPostingStopped(friendId))) {
+  if (friendId === userId || !(await followEachOther(db, friendId, userId))) {
     throw refusal('CLIMB_VIDEO_FRIEND');
   }
   const isOpen = await Promise.all([postingSwitch.isOnFor(friendId), isWatchingOpenFor(friendId)]);

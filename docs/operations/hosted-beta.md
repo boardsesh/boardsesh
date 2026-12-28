@@ -260,9 +260,10 @@ every time somebody asks for the video, so a log that goes to "Only me" takes it
 Somebody films a friend, uploads the video with `forUserId`, and the friend decides whether it goes up. No app does
 that yet. It goes by the switches for posting and watching, and has none of its own.
 
-1. **Post.** The two have to follow each other, neither blocks the other, and the friend can open the climb, post and
-   watch. Anything else is `CLIMB_VIDEO_FRIEND`. `climbVideoFriends` lists whom somebody can pick, and doesn't know yet
-   whether a friend can post.
+1. **Post.** The two have to follow each other, neither blocks the other, the friend can open the climb, and both
+   switches are on for them. Anything else is `CLIMB_VIDEO_FRIEND`. `climbVideoFriends` lists whom somebody can pick, and
+   doesn't know yet whether it will work. A friend whom an admin stopped posting is no reason to refuse, because then
+   the refusal would tell. They hear it themself when they say yes.
 2. **Ask.** Once the video is ready, the friend gets `climb_video_for_you`, in the same transaction that makes it
    ready. `climbVideosForMe` has everything that waits for them.
 3. **Yes**, `approveClimbVideo`. The friend needs what a post of their own needs: posting open, the
@@ -270,8 +271,9 @@ that yet. It goes by the switches for posting and watching, and has none of its 
    new `posted_at`. From then on only they can delete it. They don't have to follow each other any more.
 4. **No**, `declineClimbVideo`, with every switch off too. The video is deleted.
 
-No answer in 30 days is a no as well, unless an admin still has to look at a report on it. Either way whoever filmed it
-gets `climb_video_not_approved`. Until the yes they cancel with `deleteClimbVideo`, which is
+No answer in 30 days is a no as well. Either way whoever filmed it gets `climb_video_not_approved`. A video that the
+friend reported stays, hidden, until an admin has decided about it, see
+[video-moderation.md](../product/video-moderation.md#a-video-that-waits-for-a-friend). Until the yes they cancel with `deleteClimbVideo`, which is
 `CLIMB_VIDEO_UNAVAILABLE` after it. When one of the two blocks the other, or the friend deletes their account, what
 waits is deleted, and a block tells nobody.
 
@@ -303,7 +305,7 @@ Everything that takes two locks starts with the pair (`lockReachableAccount`), a
 the one whose video it becomes, the accounts, the climb, the log, the video and the notices.
 
 `climb-video-for-friend-viewers.test.ts` holds who sees what, `-posting` who can post for whom, `-answers` every way it
-ends, and `-pushes` the pushes.
+ends, `-reports` a report while it waits, and `-pushes` the pushes.
 
 ### Switches
 

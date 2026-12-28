@@ -189,7 +189,7 @@ describe('no', () => {
   it('is only for the friend, and too late after a yes', async () => {
     const id = await world.filmed();
     await world.decline(id, viewer(world.people.stranger));
-    await world.decline(id, world.climber);
+    await expect(world.decline(id, world.climber)).rejects.toMatchObject(unavailable);
     expect(await world.row(id)).toMatchObject({ userId: filmer });
     await world.approve(id);
     await expect(world.decline(id)).rejects.toMatchObject(unavailable);

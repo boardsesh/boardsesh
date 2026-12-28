@@ -13,7 +13,10 @@ const TELL_AT_ONCE = 4;
 const HIDDEN_LOCK = 0x48494445;
 
 type Removal = Pick<ClimbVideo, 'removedReason' | 'removedUntil' | 'appeal'>;
-type RemovalRow = Pick<HostedBetaRow, 'hiddenAt' | 'hiddenReason' | 'takenDownAt' | 'appealedAt' | 'appealClosedAt'>;
+type RemovalRow = Pick<
+  HostedBetaRow,
+  'hiddenAt' | 'hiddenReason' | 'takenDownAt' | 'appealedAt' | 'appealClosedAt' | 'awaitingSince'
+>;
 
 function appealState({ hiddenReason, appealedAt, appealClosedAt }: RemovalRow): Removal['appeal'] {
   if (hiddenReason === 'WALL_OWNER') {
@@ -28,8 +31,9 @@ function appealState({ hiddenReason, appealedAt, appealClosedAt }: RemovalRow): 
 
 /** Why nobody else sees this video. For its climber and for admins, never for anybody else. */
 export function describeRemoval(video: RemovalRow): Removal {
-  const { hiddenAt, hiddenReason, takenDownAt } = video;
-  if (!hiddenAt) {
+  const { hiddenAt, hiddenReason, takenDownAt, awaitingSince } = video;
+  // One that waits for a friend's yes is on nobody else's screen, so only that friend can have reported it.
+  if (!hiddenAt || awaitingSince) {
     return { removedReason: null, removedUntil: null, appeal: null };
   }
   if (!takenDownAt) {

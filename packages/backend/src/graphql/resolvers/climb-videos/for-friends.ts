@@ -170,8 +170,11 @@ export const climbVideoFriendMutations = {
       return true;
     }
     // They said yes a moment ago, maybe on another phone. Then it is up, and theirs to delete.
-    const [approved] = await db.select({ id: videos.id }).from(videos).where(isApprovedBy(id, friendId));
-    if (approved) {
+    const [theirs] = await db
+      .select({ id: videos.id })
+      .from(videos)
+      .where(and(eq(videos.id, id), eq(videos.userId, friendId)));
+    if (theirs) {
       throw refusal('CLIMB_VIDEO_UNAVAILABLE');
     }
     return true;

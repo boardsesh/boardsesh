@@ -137,7 +137,8 @@ export const climbVideoReportMutations = {
           ...(hidVideo && { ...hide(video, now), hiddenReason: reason }),
         })
         .where(eq(videos.id, id));
-      if (hidVideo) {
+      // Not about one that waits for this friend's yes: it would say who reported it.
+      if (hidVideo && !video.awaitingSince) {
         await sendVideoNotices(tx, video, [
           { recipientId: video.userId, type: 'climb_video_hidden', removedReason: 'CHECKING' },
         ]);

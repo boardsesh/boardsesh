@@ -163,8 +163,9 @@ describe('who it can be for', () => {
     const switches = vi.spyOn(postingSwitch, 'isOnFor').mockImplementation(async (userId) => userId !== friend);
     await refused(friend);
     switches.mockRestore();
+    // This one never shows. They hear it themself, when they say yes.
     await db.insert(schema.climbVideoPostingStops).values({ userId: friend });
-    await refused(friend);
+    await expect(world.send(world.input({ forUserId: friend }))).resolves.toBeTruthy();
   });
 
   it('a block and a post at once leave nothing that waits', async () => {

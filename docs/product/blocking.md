@@ -12,7 +12,7 @@ A block is not a report. It is between two people and no admin hears of it, whil
 
 1. **Hides each from the other.** Logs, beta links, comments and replies, playlists, sessions, search results, follower and following rows, notifications and the profile itself.
 2. **Stops them reaching each other.** Neither can follow, comment on, reply to, vote on or notify the other.
-3. **Takes back what they held of each other, both ways, in the same transaction:** follows, waiting follow requests, follows of each other's setter names, membership of and waiting asks for each other's boards, videos that wait for the other's yes (they are deleted), and the notifications about those. Blocking somebody again does this once more.
+3. **Takes back what they held of each other, both ways, in the same transaction:** follows, waiting follow requests, follows of each other's setter names, membership of and waiting asks for each other's boards, videos that wait for the other's yes (they are deleted, or kept hidden until an admin has decided when [the friend reported one](video-moderation.md#a-video-that-waits-for-a-friend)), and the notifications about those. Blocking somebody again does this once more.
 
 Lifting a block brings back what was only hidden: a comment, a log, an old notification. It restores nothing the block took back. The two start over as strangers.
 
@@ -100,7 +100,7 @@ Comment counts ask per comment, because a reply also depends on what is above it
 | Everyone's logs on a climb, climbers like you, reply counts on a log | Yes: the ranking of climbers like you is cached for 12 hours, and each read asks the rule again | Shared rule (`climb-log-query.ts`, `climb-logs.ts`) |
 | Beta links on a climb, on a profile, recent, on a session page, featured on a session card | Yes. On a card another clip stands in | Shared rule (`betaPrivacyCondition`) |
 | Videos on a climb, on a profile, by their link | Yes. A link that is already open plays until it runs out, at most two hours | Shared rule (`climbVideoWatchableCondition` in `packages/db/src/queries/climb-videos.ts`) |
-| A video of a friend that waits for their yes, and the notices about it | Yes, for both: the block deletes the video, see [What a block does](#what-a-block-does). The two conditions cover the moment before that | `climbVideoOfferedCondition` in `packages/db/src/queries/climb-videos.ts`, `requestNoticeCondition` in `shared/notification-feed-types.ts` |
+| A video of a friend that waits for their yes, and the notices about it | Yes, for both: the block deletes the video unless it is reported, see [What a block does](#what-a-block-does). The two conditions cover the moment before that | `climbVideoOfferedCondition` in `packages/db/src/queries/climb-videos.ts`, `requestNoticeCondition` in `shared/notification-feed-types.ts` |
 | The feed of videos across climbs | Yes, also for the pages that are still to come | Shared rule (`climbVideoWatchableCondition`) in `climb-videos/feed.ts` |
 | Liking a video | Yes: refused as on a private item | Shared rule (`climbVideoWatchableCondition`) in `services/hosted-beta/likes.ts` |
 | Comments, replies, reply counts, the global comment feed, live comments | Yes, with everything under a hidden comment | `shared/comment-privacy.ts`: the exemptions for your own item and your own thread also ask |
