@@ -22,13 +22,7 @@
 // keeps www's "Open in Boardsesh" link (`com.boardsesh.app://gyms/{uuid}`) too.
 // Pure so every rule is a unit test.
 
-import {
-  GYM_QR_MEDIUM_PARAM,
-  GYM_QR_SRC_PARAM,
-  GYM_QR_SRC_VALUE,
-  parseGymQrLanding,
-  type GymPageQrMedium,
-} from '@boardsesh/analytics';
+import { buildGymQrHref, parseGymQrLanding, type GymPageQrMedium } from '@boardsesh/analytics';
 import { WEB_BASE_URL } from '../../lib/env';
 import { parseDeepLinkQueryEntries } from '../../lib/deep-link-query';
 import { qrLandingParams, splitBoardseshLink } from '../../lib/routing/board-deep-link';
@@ -85,17 +79,19 @@ export type GymLinkTarget = { kind: 'page'; href: GymPageHref } | { kind: 'web';
  * The app's gym page for `/gym/{slug}`, on the root stack, carrying a printed
  * code's `src=qr&medium=…` only in the canonical form the strict shared parser
  * accepts. A slug the router would read as a static screen goes to the www gym
- * page; a segment that names no gym goes Home.
+ * page, with the same pair so www counts the scan the app never sees; a segment
+ * that names no gym goes Home.
  */
 export function gymLinkTarget(params: GymLinkRouteParams): GymLinkTarget {
   const gym = gymSegment(params.gym);
   if (gym === null) {
     return { kind: 'home' };
   }
-  if (GYM_PAGE_SHADOWED_SEGMENTS.has(gym)) {
-    return { kind: 'web', url: `${WEB_BASE_URL}/gym/${encodeURIComponent(gym)}` };
-  }
   const qrMedium = qrMediumOf(params.src, params.medium);
+  if (GYM_PAGE_SHADOWED_SEGMENTS.has(gym)) {
+    const path = `/gym/${encodeURIComponent(gym)}`;
+    return { kind: 'web', url: `${WEB_BASE_URL}${qrMedium ? buildGymQrHref(path, qrMedium) : path}` };
+  }
   return { kind: 'page', href: gymPageHref(gym, 'root', undefined, { qrMedium }) };
 }
 
@@ -175,9 +171,7 @@ export function parseGymLinkPath(url: string | null | undefined): string | null 
   }
   const entries = parts.queryIndex === -1 ? [] : parseDeepLinkQueryEntries(parts.afterHost);
   const qrLanding = parseGymQrLanding(qrLandingParams(entries));
-  const href = qrLanding
-    ? `${path}?${GYM_QR_SRC_PARAM}=${GYM_QR_SRC_VALUE}&${GYM_QR_MEDIUM_PARAM}=${qrLanding.medium}`
-    : path;
+  const href = qrLanding ? buildGymQrHref(path, qrLanding.medium) : path;
   return isSafeReturnPath(href) ? href : null;
 }
 

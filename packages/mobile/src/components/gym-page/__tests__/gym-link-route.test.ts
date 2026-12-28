@@ -58,9 +58,30 @@ describe('gymLinkTarget', () => {
 
   // The router re-matches `/gyms/{slug}` as a string, so `/gyms/mine` is the static screen.
   it.each([...GYM_PAGE_SHADOWED_SEGMENTS])('opens the www gym page for a slug spelled %s', (gym) => {
-    expect(gymLinkTarget({ gym, src: 'qr', medium: 'poster' })).toEqual({
+    expect(gymLinkTarget({ gym, claim: 'denied' })).toEqual({
       kind: 'web',
       url: `https://www.boardsesh.com/gym/${gym}`,
+    });
+  });
+
+  // The app never loads that gym, so www has to count the scan.
+  it("keeps a scan's pair on the www page for a shadowed slug", () => {
+    expect(gymLinkTarget({ gym: 'mine', medium: 'kiosk', src: 'qr', returnTo: '/x' })).toEqual({
+      kind: 'web',
+      url: 'https://www.boardsesh.com/gym/mine?src=qr&medium=kiosk',
+    });
+  });
+
+  it.each([
+    ['src alone', { src: 'qr' }],
+    ['an unknown medium', { src: 'qr', medium: 'flyer' }],
+    ['the desktop medium', { src: 'qr', medium: 'desktop' }],
+    ['a repeated medium', { src: 'qr', medium: ['poster', 'kiosk'] }],
+    ['a repeated src', { src: ['qr', 'qr'], medium: 'poster' }],
+  ])('keeps nothing on the www page for a shadowed slug with %s', (_label, query) => {
+    expect(gymLinkTarget({ gym: 'edit', ...query })).toEqual({
+      kind: 'web',
+      url: 'https://www.boardsesh.com/gym/edit',
     });
   });
 

@@ -84,6 +84,17 @@ describe('/gym/{slug}', () => {
     expect(browser.system).not.toHaveBeenCalled();
     expect(router.replace).toHaveBeenCalledWith('/(tabs)/home');
   });
+
+  // The app never loads that gym, so the scan's pair goes to www, which counts it.
+  it("hands a poster scan's pair to the www page for that slug", () => {
+    route.params = { gym: 'mine', src: 'qr', medium: 'poster' };
+    render(createElement(GymLinkRoute));
+
+    expect(browser.inApp).toHaveBeenCalledWith(
+      'https://www.boardsesh.com/gym/mine?src=qr&medium=poster',
+      'gym-link-fallback',
+    );
+  });
 });
 
 describe('/gym/{slug}/… (print sheet, staff console)', () => {
