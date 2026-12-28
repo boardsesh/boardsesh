@@ -1,3 +1,11 @@
+# OTA maintenance takes precedence over the main-only instructions below
+
+Target the requested release/ios/X.Y.Z or release/android/X.Y.Z branch. Rebase the topic only on that base.
+Release-only JS fixes may start here. Backport shared fixes from main on request.
+A merge publishes the OTA. Leave backports open. Merge only on explicit ship authorization after review,
+green ci-status and release-ota-check on the latest head. Verify live publication and shared coverage.
+Follow the [maintenance runbook](https://github.com/boardsesh/boardsesh/blob/main/docs/operations/mobile-ota-maintenance.md).
+
 # AGENTS.md
 
 This file adds repo-specific guidance for agents creating or updating public pages in Boardsesh.
