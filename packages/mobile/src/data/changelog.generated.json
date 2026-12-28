@@ -1,6 +1,29 @@
 {
-  "generatedAt": "2026-12-28T07:15:28.976Z",
+  "generatedAt": "2026-12-28T11:41:35.960Z",
   "entries": [
+    {
+      "prNumber": 9491,
+      "category": "new",
+      "title": "On iPhone, tap Open on a gym's page in Safari and the gym opens in the app.",
+      "mergedAt": "2026-12-28T11:38:49Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9491"
+    },
+    {
+      "prNumber": 9492,
+      "category": "new",
+      "title": "Find your gym's page from more places: Your gyms, Home, Climbs and the wall panel",
+      "mergedAt": "2026-12-28T11:17:46Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9492",
+      "body": "Your gyms now lists the gyms you follow under the ones you run"
+    },
+    {
+      "prNumber": 9487,
+      "category": "new",
+      "title": "Run a gym? Share it, print its QR poster and learn how to get climbers there from your gym's page",
+      "mergedAt": "2026-12-28T11:17:09Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9487",
+      "body": "Your first gym pick now offers to share the gym or print its poster\nApproved gym claims, the claim email and the website's owner checklist point you to your QR poster"
+    },
     {
       "prNumber": 9484,
       "category": "fixed",
@@ -13189,6 +13212,17 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-28T06:14:20Z",
+      "sha": "d1b7838b596a836d391374c60cb8571edd3c7f5a",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "ab6b6e0d8f96765b8a4909e81ce6176854641d14"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-28T05:05:34Z",

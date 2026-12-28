@@ -12,6 +12,12 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- On iPhone, tap Open on a gym's page in Safari and the gym opens in the app. ([#9491](https://github.com/boardsesh/boardsesh/pull/9491))
+- Find your gym's page from more places: Your gyms, Home, Climbs and the wall panel ([#9492](https://github.com/boardsesh/boardsesh/pull/9492))
+  Your gyms now lists the gyms you follow under the ones you run
+- Run a gym? Share it, print its QR poster and learn how to get climbers there from your gym's page ([#9487](https://github.com/boardsesh/boardsesh/pull/9487))
+  Your first gym pick now offers to share the gym or print its poster
+  Approved gym claims, the claim email and the website's owner checklist point you to your QR poster
 - Start Find the sends and lock your iPhone: on iOS 26 it keeps checking your videos ([#9463](https://github.com/boardsesh/boardsesh/pull/9463))
   Get a notification when your videos are checked
 - Find more two-hand finishes when you film from further back on iPhone. You still choose which tries were sends. ([#9480](https://github.com/boardsesh/boardsesh/pull/9480))
