@@ -1,3 +1,4 @@
+import type { Gym } from '@boardsesh/shared-schema';
 import { WEB_BASE_URL } from './env';
 
 // Kiosk/TV management (and general gym setup) is web-only by design; mobile
@@ -12,4 +13,27 @@ import { WEB_BASE_URL } from './env';
 export function buildGymManageUrl(slugOrUuid: string, tab?: 'boards' | 'kiosks' | 'insights'): string {
   const base = `${WEB_BASE_URL}/gym/${encodeURIComponent(slugOrUuid)}/manage`;
   return tab ? `${base}?tab=${tab}` : base;
+}
+
+type ShareableGym = Pick<Gym, 'slug' | 'isPublic'>;
+
+/**
+ * The gym's public web page, the link a climber gets when staff share the gym.
+ * Null for a private gym (nobody else can open it) or one with no slug yet.
+ */
+export function buildGymPublicUrl(gym: ShareableGym): string | null {
+  if (!gym.isPublic || !gym.slug) {
+    return null;
+  }
+  return `${WEB_BASE_URL}/gym/${encodeURIComponent(gym.slug)}`;
+}
+
+/**
+ * The gym's print-ready QR poster on the website. The poster route is addressed
+ * by slug only, and its code points at the public page, so it follows the same
+ * rule as `buildGymPublicUrl`.
+ */
+export function buildGymPosterUrl(gym: ShareableGym): string | null {
+  const publicUrl = buildGymPublicUrl(gym);
+  return publicUrl === null ? null : `${publicUrl}/poster`;
 }

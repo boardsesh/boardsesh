@@ -268,6 +268,13 @@
         "notPublic": "Quella playlist non è più pubblica, quindi i climber non possono aprirla.",
         "doesNotFit": "Nessun blocco di quella playlist si illumina su questo pannello.",
         "generic": "Impossibile salvare le tue scelte. Riprova."
+      },
+      "live": {
+        "title": "Le tue liste sono online",
+        "body": "Chi è nuovo da {{gym}} le vede nella pagina della palestra. Condividi la pagina o stampa il poster con il QR perché la trovi.",
+        "share": "Condividi",
+        "poster": "Stampa il poster",
+        "close": "Chiudi"
       }
     },
     "manage": {
@@ -733,9 +740,13 @@
       "startHours": "Aggiungi gli orari",
       "startTv": "Porta la parete su una TV",
       "staffTitle": "Gestisci la tua palestra",
+      "shareGym": "Condividi la tua palestra",
+      "printPoster": "Stampa il tuo poster",
+      "gymPicks": "Liste per chi è nuovo",
       "editDetails": "Modifica i dettagli della palestra",
       "nearbyBoards": "Pannelli vicino alla tua palestra",
       "kiosks": "Kiosk e TV",
+      "ownerGuide": "Guida per i gestori",
       "opensWebsite": "Si apre sul sito",
       "openError": "Impossibile aprirlo. Prova da un browser.",
       "claimTitle": "Gestisci questa palestra?",
@@ -835,7 +846,8 @@
       },
       "approved": {
         "sent": "Ora puoi gestire {{gym}}.",
-        "manageCta": "Controlla i tuoi pannelli"
+        "manageCta": "Controlla i tuoi pannelli",
+        "shareCta": "Condividi la tua palestra"
       },
       "protections": {
         "syncFreeze": "Quando è tua, le tue modifiche restano: la sincronizzazione delle sedi non sovrascrive mai ciò che imposta un proprietario.",

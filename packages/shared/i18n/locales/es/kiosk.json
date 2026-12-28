@@ -84,6 +84,7 @@
     "breadcrumbHome": "Boardsesh",
     "breadcrumbGyms": "Rocódromos",
     "manageGym": "Gestionar rocódromo",
+    "printPoster": "Imprime tu póster",
     "seeOnTheWall": "Mira qué hay en el muro",
     "boardsHeading": "Plafones",
     "boardCount_one": "{{count}} plafón",
@@ -128,6 +129,10 @@
       "addBranding": {
         "title": "Añade tu marca",
         "body": "Añade tu logo y tus colores para que la página sea tuya."
+      },
+      "shareGym": {
+        "title": "Comparte tu rocódromo",
+        "body": "Imprime un póster con QR para que la gente encuentre esta página."
       }
     },
     "photoAlt": "El muro de escalada de {{gymName}}",
@@ -212,6 +217,10 @@
         "members": {
           "title": "Invita a tu equipo",
           "body": "Añade al personal y a los aperturistas que ayudan"
+        },
+        "share": {
+          "title": "Comparte tu rocódromo",
+          "body": "Imprime el póster con QR para tus muros"
         }
       }
     },

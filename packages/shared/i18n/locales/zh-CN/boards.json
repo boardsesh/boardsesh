@@ -419,6 +419,13 @@
         "notPublic": "该线路清单已不再公开，攀岩者无法打开。",
         "doesNotFit": "该线路清单中没有可在这块训练板上点亮的线路。",
         "generic": "无法保存你的精选，请重试。"
+      },
+      "live": {
+        "title": "你挑选的清单已上线",
+        "body": "第一次来 {{gym}} 的攀岩者会在岩馆页面看到它们。分享这个页面或打印二维码海报，让他们找到它。",
+        "share": "分享",
+        "poster": "打印海报",
+        "close": "关闭"
       }
     },
     "manage": {
@@ -884,9 +891,13 @@
       "startHours": "添加营业时间",
       "startTv": "把岩壁投到电视上",
       "staffTitle": "运营你的岩馆",
+      "shareGym": "分享你的岩馆",
+      "printPoster": "打印海报",
+      "gymPicks": "给新来攀岩者的清单",
       "editDetails": "编辑岩馆信息",
       "nearbyBoards": "岩馆附近的训练板",
       "kiosks": "展示屏和电视",
+      "ownerGuide": "岩馆运营指南",
       "opensWebsite": "在网站中打开",
       "openError": "无法打开，请在浏览器中尝试。",
       "claimTitle": "你运营这家岩馆？",
@@ -986,7 +997,8 @@
       },
       "approved": {
         "sent": "你现在可以管理 {{gym}}。",
-        "manageCta": "查看你的训练板"
+        "manageCta": "查看你的训练板",
+        "shareCta": "分享你的岩馆"
       },
       "protections": {
         "syncFreeze": "认领后，你的修改会被保留。位置同步绝不会覆盖所有者设置的内容。",

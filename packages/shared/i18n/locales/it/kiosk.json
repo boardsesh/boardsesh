@@ -84,6 +84,7 @@
     "breadcrumbHome": "Boardsesh",
     "breadcrumbGyms": "Palestre",
     "manageGym": "Gestisci palestra",
+    "printPoster": "Stampa il tuo poster",
     "seeOnTheWall": "Guarda cosa c'è in parete",
     "boardsHeading": "Pannelli",
     "boardCount_one": "{{count}} pannello",
@@ -128,6 +129,10 @@
       "addBranding": {
         "title": "Aggiungi il tuo brand",
         "body": "Aggiungi logo e colori così la tua pagina ti somiglia."
+      },
+      "shareGym": {
+        "title": "Condividi la tua palestra",
+        "body": "Stampa un poster con il QR perché chi arrampica trovi questa pagina."
       }
     },
     "photoAlt": "La parete di arrampicata di {{gymName}}",
@@ -212,6 +217,10 @@
         "members": {
           "title": "Invita la tua crew",
           "body": "Aggiungi staff e tracciatori che aiutano a gestirla"
+        },
+        "share": {
+          "title": "Condividi la tua palestra",
+          "body": "Stampa il poster con il QR per le tue pareti"
         }
       }
     },

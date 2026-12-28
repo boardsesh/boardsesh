@@ -84,6 +84,7 @@
     "breadcrumbHome": "Boardsesh",
     "breadcrumbGyms": "岩馆",
     "manageGym": "管理岩馆",
+    "printPoster": "打印海报",
     "seeOnTheWall": "看看墙上正在攀什么",
     "boardsHeading": "训练板",
     "boardCount_one": "{{count}} 块训练板",
@@ -128,6 +129,10 @@
       "addBranding": {
         "title": "添加品牌形象",
         "body": "添加标志和配色，让页面展现你的岩馆风格。"
+      },
+      "shareGym": {
+        "title": "分享你的岩馆",
+        "body": "打印二维码海报，让攀岩者找到这个页面。"
       }
     },
     "photoAlt": "{{gymName}} 的攀岩墙",
@@ -212,6 +217,10 @@
         "members": {
           "title": "邀请员工",
           "body": "添加协助管理的员工和定线员"
+        },
+        "share": {
+          "title": "分享你的岩馆",
+          "body": "为你的岩墙打印二维码海报"
         }
       }
     },

@@ -268,6 +268,13 @@
         "notPublic": "That list isn't public any more, so climbers can't open it.",
         "doesNotFit": "None of that list's climbs light on this board.",
         "generic": "Couldn't save your picks. Try again."
+      },
+      "live": {
+        "title": "Your picks are live",
+        "body": "Climbers new to {{gym}} see them on the gym page. Share the page or print the QR poster so they find it.",
+        "share": "Share",
+        "poster": "Print poster",
+        "close": "Close"
       }
     },
     "manage": {
@@ -733,9 +740,13 @@
       "startHours": "Add opening hours",
       "startTv": "Put the wall on a TV",
       "staffTitle": "Run your gym",
+      "shareGym": "Share your gym",
+      "printPoster": "Print your poster",
+      "gymPicks": "Picks for new climbers",
       "editDetails": "Edit gym details",
       "nearbyBoards": "Boards near your gym",
       "kiosks": "Kiosks and TVs",
+      "ownerGuide": "Owner guide",
       "opensWebsite": "Opens the website",
       "openError": "Couldn't open that. Try it in a browser.",
       "claimTitle": "Run this gym?",
@@ -835,7 +846,8 @@
       },
       "approved": {
         "sent": "{{gym}} is yours to manage.",
-        "manageCta": "Check your boards"
+        "manageCta": "Check your boards",
+        "shareCta": "Share your gym"
       },
       "protections": {
         "syncFreeze": "Once it's yours, your edits stay put — location sync never overwrites what an owner sets.",

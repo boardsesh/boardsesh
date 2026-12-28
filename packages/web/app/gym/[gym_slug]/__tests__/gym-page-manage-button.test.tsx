@@ -17,4 +17,10 @@ describe('GymPageManageButton', () => {
 
     expect(screen.getByRole('link', { name: /manage gym/i }).getAttribute('href')).toBe('/gym/test-gym/manage');
   });
+
+  it('puts Print your poster beside it', () => {
+    render(<GymPageManageButton gymSlug="test-gym" />);
+
+    expect(screen.getByRole('link', { name: /print your poster/i }).getAttribute('href')).toBe('/gym/test-gym/poster');
+  });
 });

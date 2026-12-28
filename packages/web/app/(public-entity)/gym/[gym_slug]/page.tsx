@@ -1021,9 +1021,9 @@ export default async function GymPage(props: GymRouteProps) {
                 </Box>
               )}
 
-              {/* Self-gating: GymOwnerPrompts renders nothing for a non-editor (or a
-            fully set-up gym), so the canEdit prop stays honest instead of being
-            shadowed by an always-true outer guard. */}
+              {/* Self-gating: GymOwnerPrompts renders nothing for a non-editor (a set-up
+            gym keeps only the poster prompt), so the canEdit prop stays honest
+            instead of being shadowed by an always-true outer guard. */}
               <GymOwnerPrompts
                 gymSlug={gym_slug}
                 canEdit={gym.canEdit}

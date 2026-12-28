@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vite-plus/test';
-import { ownerPromptsToShow, OWNER_PROMPT_TAB } from '../gym-owner-prompts-logic';
+import { ownerPromptHref, ownerPromptsToShow, OWNER_PROMPT_TAB } from '../gym-owner-prompts-logic';
 
 const FULLY_SET_UP = {
   canEdit: true,
@@ -29,13 +29,17 @@ describe('ownerPromptsToShow', () => {
     expect(ownerPromptsToShow(NOTHING_SET_UP)).toEqual(['boards', 'hours', 'description', 'kiosk', 'branding']);
   });
 
-  it('shows nothing to an editor whose gym is fully set up', () => {
-    expect(ownerPromptsToShow(FULLY_SET_UP)).toEqual([]);
+  it('leaves an editor whose gym is fully set up only the share prompt, which has no done state', () => {
+    expect(ownerPromptsToShow(FULLY_SET_UP)).toEqual(['share']);
   });
 
-  it('shows only the prompts for the missing pieces', () => {
-    expect(ownerPromptsToShow({ ...FULLY_SET_UP, hasKiosk: false })).toEqual(['kiosk']);
-    expect(ownerPromptsToShow({ ...FULLY_SET_UP, hasHours: false })).toEqual(['hours']);
+  it('holds the share prompt back until there are boards to find', () => {
+    expect(ownerPromptsToShow({ ...FULLY_SET_UP, hasBoards: false })).toEqual(['boards']);
+  });
+
+  it('shows the prompts for the missing pieces, then share', () => {
+    expect(ownerPromptsToShow({ ...FULLY_SET_UP, hasKiosk: false })).toEqual(['kiosk', 'share']);
+    expect(ownerPromptsToShow({ ...FULLY_SET_UP, hasHours: false })).toEqual(['hours', 'share']);
     expect(ownerPromptsToShow({ ...FULLY_SET_UP, hasBoards: false, hasBranding: false })).toEqual([
       'boards',
       'branding',
@@ -43,7 +47,15 @@ describe('ownerPromptsToShow', () => {
     expect(ownerPromptsToShow({ ...FULLY_SET_UP, hasHours: false, hasDescription: false })).toEqual([
       'hours',
       'description',
+      'share',
     ]);
+  });
+});
+
+describe('ownerPromptHref', () => {
+  it('sends the share prompt to the QR poster and the rest into Manage gym', () => {
+    expect(ownerPromptHref('crux', 'share')).toBe('/gym/crux/poster');
+    expect(ownerPromptHref('crux', 'hours')).toBe('/gym/crux/manage?tab=profile');
   });
 });
 

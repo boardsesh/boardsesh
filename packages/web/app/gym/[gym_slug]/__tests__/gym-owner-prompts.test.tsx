@@ -42,6 +42,8 @@ describe('GymOwnerPrompts', () => {
     expect(screen.getByRole('link', { name: /say what climbing here is like/i }).getAttribute('href')).toBe(
       '/gym/test-gym/manage?tab=profile',
     );
+    // Nothing to share before a board is linked.
+    expect(screen.queryByRole('link', { name: /share your gym/i })).toBeNull();
   });
 
   it('renders only the prompt for the missing piece', () => {
@@ -66,11 +68,10 @@ describe('GymOwnerPrompts', () => {
     expect(screen.queryByRole('link', { name: /say what climbing here is like/i })).toBeNull();
   });
 
-  it('renders nothing when the gym is fully set up', () => {
-    const { container } = render(
-      <GymOwnerPrompts gymSlug="test-gym" canEdit hasBoards hasHours hasDescription hasKiosk hasBranding />,
-    );
-    expect(container.firstChild).toBeNull();
+  it('leaves only the poster prompt once the gym is fully set up', () => {
+    render(<GymOwnerPrompts gymSlug="test-gym" canEdit hasBoards hasHours hasDescription hasKiosk hasBranding />);
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: /share your gym/i }).getAttribute('href')).toBe('/gym/test-gym/poster');
   });
 
   it('self-gates a non-editor to nothing (the public page renders it unconditionally)', () => {

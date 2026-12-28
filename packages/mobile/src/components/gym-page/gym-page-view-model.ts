@@ -77,8 +77,20 @@ export type GymClaimCard = 'claim' | 'signIn' | 'pending' | 'denied' | 'deniedCl
 /** "Start here" for staff who have just started running the gym. At most three rows. */
 export type GymStartRow = 'boards' | 'hours' | 'tv';
 
-/** The staff tools: details and analytics in the app, board and TV management on the website. */
-export type GymStaffTool = 'editDetails' | 'nearbyBoards' | 'kiosks' | 'insights';
+/**
+ * The staff tools. Getting climbers to the page comes first (share it, print its
+ * QR poster, the "New here?" picks), then details and analytics in the app,
+ * board and TV management on the website, and the owner guide in the docs.
+ */
+export type GymStaffTool =
+  | 'share'
+  | 'poster'
+  | 'picks'
+  | 'editDetails'
+  | 'nearbyBoards'
+  | 'kiosks'
+  | 'insights'
+  | 'guide';
 
 /** Info rows, each only when the gym has set it. */
 export type GymInfoRow = 'hours' | 'website' | 'phone' | 'email';
@@ -109,6 +121,7 @@ export type GymPageGym = Pick<
   | 'canEdit'
   | 'canClaim'
   | 'isPublic'
+  | 'slug'
   | 'listingState'
   | 'hours'
   | 'website'
@@ -219,11 +232,24 @@ function startHereFor(gym: GymPageGym, staffRole: GymStaffRole | null): readonly
 
 /**
  * Staff tools for anyone who can edit the gym: its staff, and a community leader
- * or our team. Details and analytics open in the app; board and TV management
- * open the website console.
+ * or our team. Share and the poster need a page others can open (public, with a
+ * slug); the picks row follows the picks editor's own two flags. Details and
+ * analytics open in the app; board and TV management open the website console.
  */
-function staffToolsFor(gym: GymPageGym): readonly GymStaffTool[] {
-  return gym.canEdit ? ['editDetails', 'nearbyBoards', 'kiosks', 'insights'] : [];
+function staffToolsFor(gym: GymPageGym, canEditPicks: boolean): readonly GymStaffTool[] {
+  if (!gym.canEdit) {
+    return [];
+  }
+  const shareable = gym.isPublic && present(gym.slug);
+  return [
+    ...(shareable ? (['share', 'poster'] as const) : []),
+    ...(canEditPicks ? (['picks'] as const) : []),
+    'editDetails',
+    'nearbyBoards',
+    'kiosks',
+    'insights',
+    'guide',
+  ];
 }
 
 function infoFor(gym: GymPageGym): readonly GymInfoRow[] {
@@ -246,6 +272,8 @@ function infoFor(gym: GymPageGym): readonly GymInfoRow[] {
 export type GymPageViewOptions = {
   /** The page was opened from a `gym_claim_denied` notice (`?claim=denied`). */
   claimDenied?: boolean;
+  /** The picks editor is open on this phone (`gym-picks-kill` off and `gym-picks` on). */
+  canEditPicks?: boolean;
 };
 
 export function deriveGymPageViewModel(
@@ -271,7 +299,7 @@ export function deriveGymPageViewModel(
     inlineClaim: claimCard === 'claim' || claimCard === 'signIn',
     claimCard,
     startHere: startHereFor(gym, staffRole),
-    staffTools: staffToolsFor(gym),
+    staffTools: staffToolsFor(gym, options.canEditPicks === true),
     info: infoFor(gym),
     canFollow: viewer.isAuthenticated,
   };

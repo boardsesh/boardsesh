@@ -25,6 +25,7 @@ import CheckCircle from '@mui/icons-material/CheckCircle';
 import RadioButtonUnchecked from '@mui/icons-material/RadioButtonUnchecked';
 import ArrowForwardOutlined from '@mui/icons-material/ArrowForwardOutlined';
 import CelebrationOutlined from '@mui/icons-material/CelebrationOutlined';
+import PrintOutlined from '@mui/icons-material/PrintOutlined';
 import type { Gym } from '@boardsesh/shared-schema';
 import {
   GET_GYM_KIOSKS,
@@ -42,7 +43,9 @@ import { dismissGymWelcome, isGymWelcomeDismissed } from '@/app/lib/gym-welcome-
 import {
   deriveGymChecklistSteps,
   completedChecklistCount,
+  trackedChecklistCount,
   CHECKLIST_STEP_TAB,
+  type GymChecklistStep,
   type GymChecklistStepKey,
 } from './gym-welcome-steps';
 
@@ -57,6 +60,8 @@ function stepTitle(t: TFunction, key: GymChecklistStepKey): string {
       return t('manage.welcome.steps.boards.title');
     case 'members':
       return t('manage.welcome.steps.members.title');
+    case 'share':
+      return t('manage.welcome.steps.share.title');
   }
 }
 
@@ -70,7 +75,21 @@ function stepBody(t: TFunction, key: GymChecklistStepKey): string {
       return t('manage.welcome.steps.boards.body');
     case 'members':
       return t('manage.welcome.steps.members.body');
+    case 'share':
+      return t('manage.welcome.steps.share.body');
   }
+}
+
+/** The leading glyph: done or not for a setup step, a printer for the poster, which has no done state. */
+function StepIcon({ step }: { step: GymChecklistStep }) {
+  if (step.done === null) {
+    return <PrintOutlined sx={{ color: 'var(--neutral-500)' }} />;
+  }
+  return step.done ? (
+    <CheckCircle sx={{ color: 'success.main' }} />
+  ) : (
+    <RadioButtonUnchecked sx={{ color: 'var(--neutral-400)' }} />
+  );
 }
 
 export default function GymWelcomeCard({ gym }: { gym: Gym }) {
@@ -133,14 +152,20 @@ export default function GymWelcomeCard({ gym }: { gym: Gym }) {
     hasBranding,
     boardCount: gym.boardCount,
     nonOwnerMemberCount,
+    hasPoster: Boolean(gym.slug),
   });
   const doneCount = completedChecklistCount(steps);
-  const allDone = doneCount === steps.length;
+  const trackedCount = trackedChecklistCount(steps);
+  const allDone = doneCount === trackedCount;
 
   // Deep-link base: prefer the slug, fall back to the UUID (the manage route resolves both).
   const gymRef = gym.slug || gym.uuid;
-  const tabHref = (key: GymChecklistStepKey): string => {
-    // Overview is the default tab now, so every checklist step links explicitly
+  const stepHref = (key: GymChecklistStepKey): string => {
+    // The poster is addressed by slug only; the step is there only when the gym has one.
+    if (key === 'share') {
+      return `/gym/${gym.slug}/poster`;
+    }
+    // Overview is the default tab now, so every setup step links explicitly
     // to its own tab (none of the steps target Overview).
     const tab = CHECKLIST_STEP_TAB[key];
     return `/gym/${gymRef}/manage?tab=${tab}`;
@@ -172,7 +197,7 @@ export default function GymWelcomeCard({ gym }: { gym: Gym }) {
               <Typography variant="body2" color="text.secondary">
                 {allDone
                   ? t('manage.welcome.allDoneBody')
-                  : t('manage.welcome.progress', { done: doneCount, total: steps.length })}
+                  : t('manage.welcome.progress', { done: doneCount, total: trackedCount })}
               </Typography>
             </Box>
           </Box>
@@ -186,7 +211,7 @@ export default function GymWelcomeCard({ gym }: { gym: Gym }) {
             <MuiLink
               key={step.key}
               component={LocaleLink}
-              href={tabHref(step.key)}
+              href={stepHref(step.key)}
               underline="none"
               sx={{
                 display: 'flex',
@@ -199,11 +224,7 @@ export default function GymWelcomeCard({ gym }: { gym: Gym }) {
                 '&:hover': { backgroundColor: 'var(--neutral-200)' },
               }}
             >
-              {step.done ? (
-                <CheckCircle sx={{ color: 'success.main' }} />
-              ) : (
-                <RadioButtonUnchecked sx={{ color: 'var(--neutral-400)' }} />
-              )}
+              <StepIcon step={step} />
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography
                   variant="body2"
@@ -219,7 +240,7 @@ export default function GymWelcomeCard({ gym }: { gym: Gym }) {
                   {stepBody(t, step.key)}
                 </Typography>
               </Box>
-              {!step.done && <ArrowForwardOutlined fontSize="small" sx={{ color: 'var(--neutral-500)' }} />}
+              {step.done !== true && <ArrowForwardOutlined fontSize="small" sx={{ color: 'var(--neutral-500)' }} />}
             </MuiLink>
           ))}
         </Stack>

@@ -84,6 +84,7 @@
     "breadcrumbHome": "Boardsesh",
     "breadcrumbGyms": "Hallen",
     "manageGym": "Halle verwalten",
+    "printPoster": "Poster drucken",
     "seeOnTheWall": "Sieh, was an der Wand hängt",
     "boardsHeading": "Boards",
     "boardCount_one": "{{count}} Board",
@@ -128,6 +129,10 @@
       "addBranding": {
         "title": "Bring dein Branding rein",
         "body": "Füg Logo und Farben hinzu, damit die Seite nach dir aussieht."
+      },
+      "shareGym": {
+        "title": "Teil deine Halle",
+        "body": "Druck ein QR-Poster, damit Kletterer*innen diese Seite finden."
       }
     },
     "photoAlt": "Die Kletterwand von {{gymName}}",
@@ -212,6 +217,10 @@
         "members": {
           "title": "Hol deine Crew dazu",
           "body": "Füg das Team und die Routenbauer*innen hinzu, die mitziehen"
+        },
+        "share": {
+          "title": "Teil deine Halle",
+          "body": "Druck das QR-Poster für deine Wände"
         }
       }
     },

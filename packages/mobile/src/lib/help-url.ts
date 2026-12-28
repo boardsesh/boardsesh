@@ -1,7 +1,7 @@
 import { buildDocsUrl } from '@boardsesh/docs-links';
 
 /** The docs help topics the app links to. */
-export type HelpTopic = 'spray-walls' | 'board-and-bluetooth';
+export type HelpTopic = 'spray-walls' | 'board-and-bluetooth' | 'share-your-gym';
 
 /** Stable heading ids shared by every translation of a topic page. */
 export type HelpSection = 'driving';

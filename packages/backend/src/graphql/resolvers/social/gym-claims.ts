@@ -385,7 +385,7 @@ async function notifyClaimApplied(result: ClaimApplied): Promise<void> {
     await createGymManageAccessNotification(result.claimantUserId, result.gymUuid, result.gymName);
     const claimantEmail = result.claimEmail ?? (await loadUserEmail(result.claimantUserId));
     if (claimantEmail) {
-      void sendGymClaimApprovedEmail(claimantEmail, result.gymName);
+      void sendGymClaimApprovedEmail(claimantEmail, result.gymName, result.gymSlug);
     }
     if (result.priorOwnerId) {
       const priorOwnerEmail = await loadUserEmail(result.priorOwnerId);

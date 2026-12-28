@@ -84,6 +84,7 @@
     "breadcrumbHome": "Boardsesh",
     "breadcrumbGyms": "Salles",
     "manageGym": "Gérer la salle",
+    "printPoster": "Imprime ton affiche",
     "seeOnTheWall": "Voir ce qui est sur le mur",
     "boardsHeading": "Boards",
     "boardCount_one": "{{count}} board",
@@ -128,6 +129,10 @@
       "addBranding": {
         "title": "Ajoute ton identité",
         "body": "Ajoute ton logo et tes couleurs pour que la page te ressemble."
+      },
+      "shareGym": {
+        "title": "Partage ta salle",
+        "body": "Imprime une affiche QR pour que les grimpeurs trouvent cette page."
       }
     },
     "photoAlt": "Le mur d'escalade de {{gymName}}",
@@ -212,6 +217,10 @@
         "members": {
           "title": "Invite ton crew",
           "body": "Ajoute le staff et les ouvreurs qui t'aident"
+        },
+        "share": {
+          "title": "Partage ta salle",
+          "body": "Imprime l'affiche QR pour tes murs"
         }
       }
     },

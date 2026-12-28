@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import {
   deriveGymChecklistSteps,
   completedChecklistCount,
+  trackedChecklistCount,
   GYM_CHECKLIST_STEP_ORDER,
   CHECKLIST_STEP_TAB,
 } from '../gym-welcome-steps';
@@ -52,6 +53,32 @@ describe('deriveGymChecklistSteps', () => {
       nonOwnerMemberCount: 0,
     });
     expect(steps.find((step) => step.key === 'members')?.done).toBe(false);
+  });
+
+  it('ends with Share your gym when the gym has a poster, which never counts towards progress', () => {
+    const steps = deriveGymChecklistSteps({
+      kioskCount: 1,
+      hasBranding: true,
+      boardCount: 2,
+      nonOwnerMemberCount: 1,
+      hasPoster: true,
+    });
+    expect(steps.map((step) => step.key)).toEqual([...GYM_CHECKLIST_STEP_ORDER, 'share']);
+    expect(steps.at(-1)).toEqual({ key: 'share', done: null });
+    // Every setup step done is "all done": the share step has nothing to finish.
+    expect(completedChecklistCount(steps)).toBe(4);
+    expect(trackedChecklistCount(steps)).toBe(4);
+  });
+
+  it('leaves Share your gym off a gym with no poster (no slug yet)', () => {
+    const steps = deriveGymChecklistSteps({
+      kioskCount: 0,
+      hasBranding: false,
+      boardCount: 0,
+      nonOwnerMemberCount: 0,
+      hasPoster: false,
+    });
+    expect(steps.some((step) => step.key === 'share')).toBe(false);
   });
 
   it('maps each step to its manage-console tab', () => {

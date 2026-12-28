@@ -268,6 +268,13 @@
         "notPublic": "Cette playlist n'est plus publique, les grimpeurs ne peuvent donc pas l'ouvrir.",
         "doesNotFit": "Aucun bloc de cette playlist ne s'allume sur cette board.",
         "generic": "Impossible d'enregistrer tes sélections. Réessaie."
+      },
+      "live": {
+        "title": "Tes listes sont en ligne",
+        "body": "Les grimpeurs qui découvrent {{gym}} les voient sur la page de la salle. Partage la page ou imprime l'affiche QR pour qu'ils la trouvent.",
+        "share": "Partager",
+        "poster": "Imprimer l'affiche",
+        "close": "Fermer"
       }
     },
     "manage": {
@@ -733,9 +740,13 @@
       "startHours": "Ajoute les horaires",
       "startTv": "Affiche le mur sur une TV",
       "staffTitle": "Gère ta salle",
+      "shareGym": "Partage ta salle",
+      "printPoster": "Imprime ton affiche",
+      "gymPicks": "Listes pour les nouveaux",
       "editDetails": "Modifier les infos de la salle",
       "nearbyBoards": "Boards près de ta salle",
       "kiosks": "Bornes et TV",
+      "ownerGuide": "Guide des gérants",
       "opensWebsite": "S'ouvre sur le site web",
       "openError": "Impossible de l'ouvrir. Essaie dans un navigateur.",
       "claimTitle": "Tu gères cette salle ?",
@@ -835,7 +846,8 @@
       },
       "approved": {
         "sent": "{{gym}} est à toi.",
-        "manageCta": "Vérifie tes boards"
+        "manageCta": "Vérifie tes boards",
+        "shareCta": "Partage ta salle"
       },
       "protections": {
         "syncFreeze": "Une fois la salle à toi, tes modifications restent : la synchronisation des lieux n'écrase jamais ce que le gestionnaire a saisi.",
