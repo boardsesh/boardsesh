@@ -234,7 +234,9 @@ The same recording can include a quiet gap with nobody in view and a rest with s
 
 The phone also looks for a walk-off. This can catch a short first try when the light or camera shifts. It needs six consecutive samples with both hands down, then at least five seconds with nobody detected. A new reach must follow within five seconds of someone returning. Both tries need paired reaches and vertical movement. The suggested split sits halfway through the gap.
 
-When two checks find the same pause, the quiet gap takes priority, followed by the visible rest, then the walk-off. To suggest another kind of break, both sets of samples must show sustained reaching for at least two seconds between breaks. You can still join clips or add a split yourself.
+If the image changes halfway through a pause, the phone can also use a still stretch earlier or later in it. It needs at least five seconds with nobody detected, seven consecutive still samples on each of two interleaved checks and sustained reaching with vertical movement on both sides. It suggests the middle of the longest still stretch only if that point is at least 2.5 seconds from either person detection.
+
+When several checks find the same pause, the quiet midpoint takes priority, followed by the visible rest, the walk-off and finally the still stretch. To suggest another kind of break, both sets of samples must show sustained reaching for at least two seconds between breaks. You can still join clips or add a split yourself.
 
 The phone can miss quick swaps or split a rest. It cannot identify climbers or assign clips to other accounts. There is no automatic recording, posting or training upload. [Development checks and limitations](https://github.com/boardsesh/boardsesh-science/blob/267aa745103564f85fe93c5a62984e46cfc0ef60/evidence/beta-video-finish-detection/capture.md) explain the choice to preserve the entire original.
 

@@ -115,6 +115,48 @@ enum AttemptTurnsTests {
     precondition(confirmed["count"] == 2 && confirmed["split0"] == 5875)
   }
 
+  private static func interruptedWall() throws {
+    func scan(
+      still: Range<Int>, flat: Range<Int> = 0..<0, person: Int? = nil,
+      crowded: Int? = nil, interrupted: Bool = false, gesture: Int? = nil, oneHand: Bool = false
+    ) throws -> [String: Double] {
+      var turns = AttemptTurns()
+      let slots = interrupted ? 84 : 64
+      for slot in 0..<slots {
+        let empty = (12..<52).contains(slot) && slot != person
+        let reach = (slot < 12 || slot >= 52) && !(interrupted && (58..<78).contains(slot))
+        let hip = flat.contains(slot) || slot % 4 < 2 ? 0.7 : 0.6
+        let hand = [0.5, reach || slot == gesture ? hip - 0.2 : hip, 0.9]
+        let pose = PoseFrame(
+          t: Double(slot) / 4, people: crowded == slot ? 2 : empty ? 0 : 1,
+          left: hand, right: !reach || oneHand ? nil : hand, torso: [0.5, hip, 0.9])
+        try turns.add(pose, moving: !still.contains(slot))
+      }
+      return try turns.finish(duration: Double(slots) / 4)
+    }
+
+    let early = try scan(still: 16..<30)
+    let late = try scan(still: 34..<48)
+    precondition(early == [
+      "durationMs": 16000, "count": 1, "before0": 2750, "split0": 5625, "after0": 13000,
+    ])
+    precondition(late["count"] == 1 && late["split0"] == 10125)
+    // A quiet middle already qualified. Keep it even with a longer run off-centre.
+    let middle = try scan(still: 14..<37)
+    precondition(middle["count"] == 1 && middle["split0"] == 7875)
+    for rejected in [
+      try scan(still: 16..<29), try scan(still: 14..<28), try scan(still: 36..<50),
+      try scan(still: 16..<30, flat: 0..<12), try scan(still: 16..<30, flat: 52..<64),
+      try scan(still: 16..<30, person: 25), try scan(still: 16..<30, crowded: 25),
+      try scan(still: 16..<30, crowded: 52), try scan(still: 16..<30, interrupted: true),
+      try scan(still: 16..<30, interrupted: true, gesture: 68),
+      try scan(still: 16..<30, interrupted: true, gesture: 69),
+      try scan(still: 16..<30, oneHand: true),
+    ] {
+      precondition(rejected["count"] == 0)
+    }
+  }
+
   // Two short gestures separated by time away from the wall are not one climb.
   private static func separateGestures() throws {
     for people in [0, 1] {
@@ -182,6 +224,7 @@ enum AttemptTurnsTests {
   }
 
   static func run() throws {
+    try interruptedWall()
     try mixedBreaks()
     try separateGestures()
     try visibleRest()
