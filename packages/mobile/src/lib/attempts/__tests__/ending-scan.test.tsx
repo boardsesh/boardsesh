@@ -361,17 +361,17 @@ describe('private ending scans', () => {
     expect(result.current?.hints.get('a')).toEqual({ loop: [3.5, 8.5], priority: 'check' });
   });
 
-  it('points at a checked send without clearing it or inventing a preview', async () => {
+  it('flags the inconclusive and interrupted sends without flagging the next one', async () => {
     native.reviewEnding.mockResolvedValueOnce({}).mockResolvedValueOnce({ unavailable: 1 });
-    const clips = [clip('a'), clip('b')];
+    const clips = [clip('a'), clip('b'), clip('c')];
     const logs = new Map(clips.map(({ id }) => [id, { source: 'log', outcome: 'send' } as const]));
     const { result } = renderHook(() => useEndingScan(archive, clips, true, logs));
     expect(result.current?.defaults).toEqual(logs);
-    await act(async () => {
-      await result.current?.start();
-    });
+    await act(async () => result.current?.start());
     expect(result.current?.uncertain).toEqual(clips[0]);
     expect(result.current?.hints.get('a')?.loop).toBeUndefined();
+    expect(result.current?.hints.get('b')).toEqual({ priority: 'check' });
+    expect(result.current?.hints.has('c')).toBe(false);
     expect(result.current?.defaults).toEqual(logs);
   });
 

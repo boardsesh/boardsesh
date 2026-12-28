@@ -196,6 +196,14 @@ export function useEndingScan(
         hintsForSave.set(id, { priority: 'check', needsConfirmation: true });
       }
     }
+    // A pause before the first score leaves the logged send unverified.
+    // Keep any earlier replay and let a completed retry replace this reminder.
+    for (const id of checked.interrupted.keys()) {
+      const proposal = outcomes?.get(id);
+      if (!hintsForSave.has(id) && proposal?.source === 'log' && proposal.outcome === 'send') {
+        hintsForSave.set(id, { priority: 'check' });
+      }
+    }
     const reconciled = reconcileEndings(unanswered, outcomes, { hints: hintsForSave, visited: checked.visited });
     // Keep the manual confirmation requirement without offering to replay a skipped video.
     for (const id of checked.skipped.keys()) {

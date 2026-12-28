@@ -267,6 +267,42 @@ it.each(['Photos', 'archive'])(
   },
 );
 
+it.each(['Vision', 'cooling during the scan', 'cooling before opening Photos'])(
+  'asks to check a logged send when %s stops the first pass before a score',
+  async (pause) => {
+    const { mount, read } = phone();
+    const linked = read();
+    if (pause === 'cooling before opening Photos') {
+      native.endingNeedsCooling.mockReturnValueOnce(true);
+    } else {
+      native.reviewOpenEnding.mockResolvedValueOnce(
+        pause === 'Vision' ? { unavailable: 1 } : { unavailable: 1, cooling: 1 },
+      );
+    }
+    native.reviewOpenEnding.mockResolvedValueOnce({ anchorMs: 8000, rank: 0.92 });
+    const { result, rerender } = mount([linked]);
+    const saved = (item: ReviewClip) => {
+      const { defaults, hints } = result.current!;
+      return acceptedReadings(readClips([item], new Map(), defaults, hints)).get(item.id);
+    };
+    const send = { project: linked.project, outcome: 'send' };
+    expect(saved(linked)).toEqual(send);
+    await act(async () => result.current?.start());
+    expect(result.current).toMatchObject({ checked: 0, interrupted: true, skipped: 0, cooling: pause !== 'Vision' });
+    expect(saved(linked)).toEqual({ ...send, checkFinishBeforePost: true });
+    expect(result.current?.hints.get(linked.id)).toEqual({ priority: 'check' });
+    expect(result.current?.trims).toBeUndefined();
+
+    const answered = { ...linked, outcome: 'send' as const };
+    rerender([answered]);
+    expect(saved(answered)).toEqual(send);
+    rerender([linked]);
+    await act(async () => result.current?.start());
+    expect(result.current).toMatchObject({ checked: 1, interrupted: false });
+    expect(saved(linked)).toEqual(send);
+  },
+);
+
 it.each([true, false])('checks the Photos version even when Vision pauses (same edit: %s)', async (sameEdit) => {
   const { mount, read, look } = phone();
   if (!sameEdit) {
