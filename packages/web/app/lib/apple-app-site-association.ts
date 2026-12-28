@@ -30,9 +30,11 @@ export { APPLE_APP_ID };
  * no gym and no scan counted (`+not-found`). So: ship the route by OTA first,
  * wait until the fleet runs it (see "Invariant: the association file can't
  * claim a path the installed app has no route for" in
- * docs/operations/mobile-ota-updates.md), then set this to `true`. Phones pick
- * up the change over about a week (see the route), and going back is the same
- * one-line change with the same lag.
+ * docs/operations/mobile-ota-updates.md), then set this to `true`. The flip
+ * changes two things: this constant, and the guard in
+ * `__tests__/apple-app-site-association.test.ts` that asserts it ships `false`.
+ * Phones pick up the change over about a week (see the route), and going back
+ * is the same two edits with the same lag.
  *
  * Either way, every page below a gym (`/gym/{slug}/poster`, `/gym/{slug}/manage`
  * and any added later) stays in the browser.

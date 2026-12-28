@@ -5,6 +5,12 @@ import { updateConsentState } from '../consent-state';
 
 const analytics = vi.hoisted(() => ({ track: vi.fn() }));
 vi.mock('../analytics', () => ({ track: analytics.track }));
+const gate = vi.hoisted(() => ({ relaxesAnonymousRoutes: false }));
+vi.mock('../routing/anonymous-auth-gate', () => ({
+  get RELAXES_ANONYMOUS_ROUTES() {
+    return gate.relaxesAnonymousRoutes;
+  },
+}));
 
 const { GYM_QR_SCAN_DEDUPE_MS, gymQrScanMedium, resetGymQrScansForTests, trackGymQrScan } =
   await import('../gym-qr-scan');
@@ -36,6 +42,7 @@ describe('gymQrScanMedium', () => {
 describe('trackGymQrScan', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    gate.relaxesAnonymousRoutes = false;
     analytics.track.mockClear();
     resetGymQrScansForTests();
     grantAnalyticsForTest();
@@ -96,6 +103,15 @@ describe('trackGymQrScan', () => {
 
   it('sends nothing while consent is denied, even with the SDK ready', () => {
     updateConsentState({ record: { ...grantedConsent, analytics: 'denied' } });
+
+    trackGymQrScan('poster', 'toolbox', GYM_UUID);
+
+    expect(analytics.track).not.toHaveBeenCalled();
+  });
+
+  // A printed code never points at the browser app, and its events would read as www's.
+  it('sends nothing from the browser app', () => {
+    gate.relaxesAnonymousRoutes = true;
 
     trackGymQrScan('poster', 'toolbox', GYM_UUID);
 

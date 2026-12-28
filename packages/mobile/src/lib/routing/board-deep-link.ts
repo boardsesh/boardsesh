@@ -50,7 +50,7 @@ const boardNames: ReadonlySet<string> = new Set<string>(SUPPORTED_BOARDS);
  * decoded pairs. A name that appears twice becomes an array, which the parser
  * refuses: a duplicated param is a hand-edited URL, not a scan.
  */
-function qrLandingParams(entries: ReadonlyArray<readonly [string, string]>): GymQrSearchParams {
+export function qrLandingParams(entries: ReadonlyArray<readonly [string, string]>): GymQrSearchParams {
   const params: GymQrSearchParams = {};
   for (const [name, value] of entries) {
     if (name !== GYM_QR_SRC_PARAM && name !== GYM_QR_MEDIUM_PARAM) {
@@ -63,7 +63,7 @@ function qrLandingParams(entries: ReadonlyArray<readonly [string, string]>): Gym
 }
 
 /** A Boardsesh link split at its path, or null when `url` is not one of ours. */
-type BoardseshLinkParts = {
+export type BoardseshLinkParts = {
   /** The path with one leading slash, no trailing slash and no locale prefix. */
   path: string;
   /** Everything after the host up to the fragment, query included. */
@@ -72,7 +72,7 @@ type BoardseshLinkParts = {
   queryIndex: number;
 };
 
-function splitBoardseshLink(url: string | null | undefined): BoardseshLinkParts | null {
+export function splitBoardseshLink(url: string | null | undefined): BoardseshLinkParts | null {
   if (!url) {
     return null;
   }

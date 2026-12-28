@@ -472,18 +472,30 @@ builder (`gymQrScanned`) and the same two properties as www:
 - `gymSlug` is the gym's own slug, so a poster for a merged listing names the
   survivor, as www's 308 does. A slug that loads no gym sends nothing, as www's
   404 mounts no tracker.
-- One landing counts once: the same gym and medium within 60 seconds send one
-  event, so a re-render, the page swapping its slug read for its uuid read, and
-  the consent prompt mounting the page a second time all count once.
+- One landing counts once. The page counts a gym and medium once however long
+  its reads take (it swaps its slug read for a uuid read after the first load),
+  and the same gym and medium within 60 seconds count once across two mounts
+  (the consent prompt's deferred destination). A gym with no slug sends nothing:
+  `gymSlug` is required, and no printed code names a gym without one.
 - Consent works as for `Board QR Scanned` in the app (`qr-scan-capture.ts`):
   sent at once when consent is given and the SDK is ready, held until the SDK
   is ready (up to two minutes) when consent is already given, and dropped
   without consent. A later Allow never replays it.
 - The browser app sends nothing: a printed code never points at it.
 - `/gym/{slug}/poster` and `/gym/{slug}/manage` never open the app's gym page.
-  If one reaches the app before the phone refetches the association file,
-  `app/gym/[gym]/[...rest].tsx` opens the same www page in the in-app browser
-  and puts Home underneath, as `app/poster/[...rest].tsx` does.
+  If one reaches the app (Safari's "Open" banner on those pages, or a tap
+  before the phone refetches the association file),
+  `app/gym/[gym]/[...rest].tsx` sends the same www page back to the system
+  browser, where staff are signed in, and puts Home underneath.
+- A slug spelled like a static screen beside the app's gym page (`mine`,
+  `edit`, `picks`, `analytics`, `comps`, `index`) opens the www gym page in the
+  in-app browser: Expo Router would otherwise open that screen. It counts on
+  www, not in the app.
+- A signed-out climber is sent to sign in first. The app keeps the gym link,
+  with its canonical `src` and `medium`, through sign-in the way it keeps a
+  board link (`parseGymLinkPath`, `src/providers/deep-link-provider.tsx`), for
+  up to a day. After sign-in it opens the gym page, which counts the scan if
+  they allowed analytics. The first-board picker stays off it.
 - A locale form (`/es/gym/{slug}`) reaches the route through `+not-found`, which
   strips the prefix and drops the query. Posters print `gymQrUrl`, which never
   has a locale, so no scan is lost that way.
@@ -499,6 +511,7 @@ The event has no property for where it fired. Tell the two apart by `$lib`
 | --- | --- | --- |
 | iPhone, app installed, bundle with the route | www (`$lib = js`) | App (`$lib = posthog-react-native`) |
 | iPhone, app installed, older bundle or binary | www | Nobody: Home, as before the exclusion |
+| iPhone, app installed, signed out | www | App, after the climber signs in (login wall first) |
 | iPhone without the app | www | www |
 | Android, any | www | www |
 
@@ -522,18 +535,18 @@ Four things to know before reading an iOS scan count:
   file can't claim a path the installed app has no route for" in
   `docs/operations/mobile-ota-updates.md`.
 - **With the setting `false`, climbers who already have the app are in the www
-  count, and the page cannot hand them back to it.** Their scan loads the gym
-  page and fires `Gym QR Scanned`, but they cannot install. The board links on
-  the page are same-site navigations, which iOS never treats as universal
-  links, and the only app-bound controls are the two store buttons. So
-  scan-to-install read straight off the funnel is diluted by existing users.
-  Once the setting is `true` those iPhone scans move to the app's `$lib`, which
-  is the split to use.
-- **A signed-out climber with the app installed** is sent to sign in by the
-  native auth gate, and the gym link is not kept through sign-in (only board,
-  climb and `bse.sh` links are, see `src/providers/deep-link-provider.tsx`).
-  Their scan is not counted and they do not see the gym. With the setting
-  `false` they got the www page instead.
+  count.** Their scan loads the gym page and fires `Gym QR Scanned`, but they
+  cannot install. The board links on the page are same-site navigations, which
+  iOS never treats as universal links. Safari's Smart App Banner is the one
+  way back: its "Open" hands the app the page's path (`app-argument`, no query,
+  `app/lib/smart-app-banner.ts`), which now opens the app's gym page. With no
+  query the app counts no second scan. So scan-to-install read straight off the
+  funnel is diluted by existing users. Once the setting is `true` those iPhone
+  scans move to the app's `$lib`, which is the split to use.
+- **A signed-out climber with the app installed sees the login wall first**,
+  then the gym. That is the same trade a `/b/{slug}` board poster makes today,
+  and the release owner should accept it before the flip: with the setting
+  `false` they read the www gym page without signing in.
 
 ### Carrying the params through a redirect
 

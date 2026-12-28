@@ -9,7 +9,7 @@ const analytics = vi.hoisted(() => ({ track: vi.fn() }));
 vi.mock('../../../lib/analytics', () => ({ track: analytics.track }));
 
 const { useGymQrScanCount } = await import('../use-gym-qr-scan');
-const { resetGymQrScansForTests } = await import('../../../lib/gym-qr-scan');
+const { GYM_QR_SCAN_DEDUPE_MS, resetGymQrScansForTests } = await import('../../../lib/gym-qr-scan');
 
 type Gym = { uuid: string; slug?: string | null } | null;
 type Props = { gym: Gym; params: { src?: string | string[]; medium?: string | string[] } };
@@ -80,11 +80,24 @@ describe('useGymQrScanCount', () => {
     expect(analytics.track).not.toHaveBeenCalled();
   });
 
-  it('falls back to the uuid for a gym with no slug', () => {
+  // The event's `gymSlug` is required; no printed code names a slugless gym.
+  it('sends nothing for a gym with no slug', () => {
     renderCount({ gym: { uuid: TOOLBOX.uuid, slug: null }, params: { src: 'qr', medium: 'kiosk' } });
-    expect(analytics.track).toHaveBeenCalledWith(GYM_FUNNEL_EVENTS.QrScanned, {
-      medium: 'kiosk',
-      gymSlug: TOOLBOX.uuid,
-    });
+    expect(analytics.track).not.toHaveBeenCalled();
+  });
+
+  // The uuid read can take longer than the 60 s window that covers a second mount.
+  it('counts once when the uuid read outlasts the dedupe window', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(1_000_000);
+      const { rerender } = renderCount({ gym: TOOLBOX, params: POSTER });
+      rerender({ gym: null, params: POSTER });
+      vi.setSystemTime(1_000_000 + GYM_QR_SCAN_DEDUPE_MS + 5_000);
+      rerender({ gym: TOOLBOX, params: POSTER });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(analytics.track).toHaveBeenCalledTimes(1);
   });
 });

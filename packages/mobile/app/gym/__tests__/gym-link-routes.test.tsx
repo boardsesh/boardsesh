@@ -10,12 +10,16 @@ const route = vi.hoisted(() => ({
   launchReady: true,
 }));
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
-const browser = vi.hoisted(() => ({ open: vi.fn(async () => {}) }));
+const browser = vi.hoisted(() => ({
+  inApp: vi.fn(async () => {}),
+  system: vi.fn(async (url: string, isValid: (url: string) => boolean) => isValid(url)),
+}));
 
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   StyleSheet: { create: (styles: unknown) => styles },
 }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('expo-router', () => ({
   Redirect: ({ href }: { href: Href }) =>
     createElement('a', {
@@ -26,12 +30,13 @@ vi.mock('expo-router', () => ({
   useRouter: () => router,
 }));
 vi.mock('../../../src/components/ActivityIndicator', () => ({
-  ActivityIndicator: () => createElement('div', { 'data-testid': 'spinner' }),
+  ActivityIndicator: ({ accessibilityLabel }: { accessibilityLabel?: string }) =>
+    createElement('div', { 'data-testid': 'spinner', 'aria-label': accessibilityLabel }),
 }));
 vi.mock('../../../src/lib/launch-hold', () => ({ useLaunchHoldReleased: () => route.launchReady }));
-vi.mock('../../../src/lib/open-url', () => ({ openExternalUrl: browser.open }));
+vi.mock('../../../src/lib/open-url', () => ({ openExternalUrl: browser.inApp }));
+vi.mock('../../../src/lib/open-external-link', () => ({ openValidatedUrl: browser.system }));
 vi.mock('../../../src/lib/env', () => ({ WEB_BASE_URL: 'https://www.boardsesh.com' }));
-vi.mock('../../../src/lib/analytics', () => ({ track: vi.fn() }));
 
 const { default: GymLinkRoute } = await import('../[gym]/index');
 const { default: GymSubpageLinkRoute } = await import('../[gym]/[...rest]');
@@ -62,36 +67,56 @@ describe('/gym/{slug}', () => {
     expect(redirectTarget()).toBe('/(tabs)/home');
   });
 
-  it('never opens the browser', () => {
+  it('never opens a browser for a gym page', () => {
     route.params = { gym: 'toolbox' };
     redirectTarget();
-    expect(browser.open).not.toHaveBeenCalled();
+    expect(browser.inApp).not.toHaveBeenCalled();
+    expect(browser.system).not.toHaveBeenCalled();
+  });
+
+  // `/gyms/mine` would open Gyms you run, not a gym whose slug is `mine`.
+  it('opens the www gym page in the in-app browser for a slug spelled like a static screen', () => {
+    route.params = { gym: 'mine' };
+    const { container } = render(createElement(GymLinkRoute));
+
+    expect(container.querySelector('a')).toBeNull();
+    expect(browser.inApp).toHaveBeenCalledWith('https://www.boardsesh.com/gym/mine', 'gym-link-fallback');
+    expect(browser.system).not.toHaveBeenCalled();
+    expect(router.replace).toHaveBeenCalledWith('/(tabs)/home');
   });
 });
 
 describe('/gym/{slug}/… (print sheet, staff console)', () => {
-  it('reopens the print sheet in the in-app browser and puts Home underneath', () => {
+  it('sends the print sheet to the system browser and puts Home underneath', () => {
     route.params = { gym: 'toolbox', rest: ['poster'] };
     render(createElement(GymSubpageLinkRoute));
 
-    expect(browser.open).toHaveBeenCalledWith(
-      'https://www.boardsesh.com/gym/toolbox/poster',
-      'gym-subpage-link-fallback',
-    );
+    expect(browser.system).toHaveBeenCalledWith('https://www.boardsesh.com/gym/toolbox/poster', expect.any(Function));
+    expect(browser.inApp).not.toHaveBeenCalled();
     expect(router.replace).toHaveBeenCalledWith('/(tabs)/home');
     // Android presents the browser unreliably once a replace has started.
-    expect(browser.open.mock.invocationCallOrder[0]).toBeLessThan(router.replace.mock.invocationCallOrder[0]);
+    expect(browser.system.mock.invocationCallOrder[0]).toBeLessThan(router.replace.mock.invocationCallOrder[0]);
   });
 
-  it('reopens the staff console on its tab, never the gym page', () => {
+  it('sends the staff console, with its tab, where staff are signed in', () => {
     route.params = { gym: 'toolbox', rest: ['manage'], tab: 'boards' };
     render(createElement(GymSubpageLinkRoute));
 
-    expect(browser.open).toHaveBeenCalledWith(
+    expect(browser.system).toHaveBeenCalledWith(
       'https://www.boardsesh.com/gym/toolbox/manage?tab=boards',
-      'gym-subpage-link-fallback',
+      expect.any(Function),
     );
     expect(router.replace).not.toHaveBeenCalledWith(expect.objectContaining({ pathname: '/gyms/[gym]' }));
+  });
+
+  it('falls back to the in-app browser when the system browser will not open', async () => {
+    browser.system.mockResolvedValueOnce(false);
+    route.params = { gym: 'toolbox', rest: ['manage'] };
+    render(createElement(GymSubpageLinkRoute));
+
+    await vi.waitFor(() =>
+      expect(browser.inApp).toHaveBeenCalledWith('https://www.boardsesh.com/gym/toolbox/manage', 'gym-link-fallback'),
+    );
   });
 
   it('opens once across re-renders', () => {
@@ -99,20 +124,20 @@ describe('/gym/{slug}/… (print sheet, staff console)', () => {
     const { rerender } = render(createElement(GymSubpageLinkRoute));
     rerender(createElement(GymSubpageLinkRoute));
 
-    expect(browser.open).toHaveBeenCalledTimes(1);
+    expect(browser.system).toHaveBeenCalledTimes(1);
   });
 
   // A cold-start update could reload the app under the browser (#6006).
-  it('waits for the launch hold before it opens anything', () => {
+  it('waits for the launch hold, with a spinner a screen reader can name', () => {
     route.params = { gym: 'toolbox', rest: ['poster'] };
     route.launchReady = false;
     const { rerender, getByTestId } = render(createElement(GymSubpageLinkRoute));
 
-    expect(getByTestId('spinner')).toBeTruthy();
-    expect(browser.open).not.toHaveBeenCalled();
+    expect(getByTestId('spinner').getAttribute('aria-label')).toBe('actions.loading');
+    expect(browser.system).not.toHaveBeenCalled();
 
     route.launchReady = true;
     rerender(createElement(GymSubpageLinkRoute));
-    expect(browser.open).toHaveBeenCalledTimes(1);
+    expect(browser.system).toHaveBeenCalledTimes(1);
   });
 });

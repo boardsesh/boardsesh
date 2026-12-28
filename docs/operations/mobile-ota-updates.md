@@ -561,13 +561,18 @@ phones first:
 4. To undo it, remove the claim. Undoing it takes the same week to spread.
 
 Excluding a path (adding a `NOT` entry) is safe in any order: the page loads in the browser,
-which every phone has. Web-only pages that can still reach the app during that week get a small
-route that reopens the www page in the in-app browser (`app/poster/[...rest].tsx`,
-`app/gym/[gym]/[...rest].tsx`).
+which every phone has. A web-only page can still reach the app two ways: a tapped link during the
+week before the phone refetches the file, and Safari's Smart App Banner, whose "Open" hands the
+page's URL (`app-argument`, `packages/web/app/lib/smart-app-banner.ts`) to the app whatever the
+association file says. Such pages get a small route that sends the www page back to a browser:
+the in-app browser for `/poster` (`app/poster/[...rest].tsx`), the system browser for the gym print
+sheet and staff console (`app/gym/[gym]/[...rest].tsx`), where staff are signed in.
 
 The gym page is the live example. `app/gym/[gym]/index.tsx` opens `/gym/{slug}` in the app, and
 `GYM_PAGES_OPEN_IN_APP` in the association file claims it. The switch ships `false`. Set it to
-`true` in its own web PR only after step 2 holds for the bundle carrying that route. What the
+`true` in its own web PR only after step 2 holds for the bundle carrying that route. That PR
+changes the constant and the assertion in `apple-app-site-association.test.ts` that it ships
+`false`; the assertion is there so the flip is always a reviewed decision. What the
 switch changes for gym QR scan counts is in `docs/analytics/gym-funnel-analytics.md`, "A scan only
 counts if the page loads".
 

@@ -1,25 +1,30 @@
+import { readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../../lib/env', () => ({ WEB_BASE_URL: 'https://www.boardsesh.com' }));
-vi.mock('../../../lib/analytics', () => ({ track: vi.fn() }));
 
-const { gymLinkPageHref, gymSubpageWebUrl } = await import('../gym-link-route');
+const { GYM_PAGE_SHADOWED_SEGMENTS, gymLinkTarget, gymSubpageWebUrl, isGymLinkPath, parseGymLinkPath } =
+  await import('../gym-link-route');
 
 const GYM_UUID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 
-describe('gymLinkPageHref', () => {
+describe('gymLinkTarget', () => {
   it("opens the app's gym page on the root stack for a slug", () => {
-    expect(gymLinkPageHref({ gym: 'toolbox' })).toEqual({ pathname: '/gyms/[gym]', params: { gym: 'toolbox' } });
+    expect(gymLinkTarget({ gym: 'toolbox' })).toEqual({
+      kind: 'page',
+      href: { pathname: '/gyms/[gym]', params: { gym: 'toolbox' } },
+    });
   });
 
   it('takes a uuid as well, which the gym page also reads', () => {
-    expect(gymLinkPageHref({ gym: GYM_UUID })?.params.gym).toBe(GYM_UUID);
+    expect(gymLinkTarget({ gym: GYM_UUID })).toMatchObject({ kind: 'page', href: { params: { gym: GYM_UUID } } });
   });
 
   it("carries a poster scan's pair, in its canonical spelling", () => {
-    expect(gymLinkPageHref({ gym: 'toolbox', src: 'qr', medium: 'poster' })).toEqual({
-      pathname: '/gyms/[gym]',
-      params: { gym: 'toolbox', src: 'qr', medium: 'poster' },
+    expect(gymLinkTarget({ gym: 'toolbox', src: 'qr', medium: 'poster' })).toEqual({
+      kind: 'page',
+      href: { pathname: '/gyms/[gym]', params: { gym: 'toolbox', src: 'qr', medium: 'poster' } },
     });
   });
 
@@ -28,12 +33,13 @@ describe('gymLinkPageHref', () => {
     ['another src', { src: 'email', medium: 'poster' }],
     ['the desktop medium', { src: 'qr', medium: 'desktop' }],
   ])('drops a pair that is not a scan: %s', (_label, query) => {
-    expect(gymLinkPageHref({ gym: 'toolbox', ...query })?.params).toEqual({ gym: 'toolbox' });
+    const target = gymLinkTarget({ gym: 'toolbox', ...query });
+    expect(target.kind === 'page' ? target.href.params : null).toEqual({ gym: 'toolbox' });
   });
 
   it('passes no other param through', () => {
-    const params = { gym: 'toolbox', claim: 'denied', returnTo: '/(tabs)/you', next: 'https://evil.example' };
-    expect(gymLinkPageHref(params)?.params).toEqual({ gym: 'toolbox' });
+    const target = gymLinkTarget({ gym: 'toolbox', claim: 'denied', returnTo: '/(tabs)/you', next: 'https://x.y' });
+    expect(target.kind === 'page' ? target.href.params : null).toEqual({ gym: 'toolbox' });
   });
 
   it.each([
@@ -45,8 +51,27 @@ describe('gymLinkPageHref', () => {
     ['routing syntax', '(tabs)'],
     ['whitespace', 'tool box'],
     ['an absurd length', 'a'.repeat(201)],
-  ])('names no gym with %s', (_label, gym) => {
-    expect(gymLinkPageHref({ gym })).toBeNull();
+  ])('goes Home with %s', (_label, gym) => {
+    expect(gymLinkTarget({ gym })).toEqual({ kind: 'home' });
+  });
+
+  // The router re-matches `/gyms/{slug}` as a string, so `/gyms/mine` is the static screen.
+  it.each([...GYM_PAGE_SHADOWED_SEGMENTS])('opens the www gym page for a slug spelled %s', (gym) => {
+    expect(gymLinkTarget({ gym, src: 'qr', medium: 'poster' })).toEqual({
+      kind: 'web',
+      url: `https://www.boardsesh.com/gym/${gym}`,
+    });
+  });
+
+  it('knows every static screen beside the gym page', () => {
+    const gymsDirectory = fileURLToPath(new URL('../../../../app/gyms/', import.meta.url));
+    const statics = readdirSync(gymsDirectory, { withFileTypes: true })
+      .map((entry) => (entry.isDirectory() ? entry.name : entry.name.replace(/\.tsx?$/, '')))
+      .filter((name) => name !== '__tests__' && !name.startsWith('[') && !name.startsWith('_'));
+    expect(statics.length).toBeGreaterThan(0);
+    for (const name of statics) {
+      expect(GYM_PAGE_SHADOWED_SEGMENTS.has(name), `app/gyms/${name} shadows a gym slug`).toBe(true);
+    }
   });
 });
 
@@ -79,5 +104,50 @@ describe('gymSubpageWebUrl', () => {
 
   it('falls back to the gym directory when the gym segment names nothing', () => {
     expect(gymSubpageWebUrl({ gym: '..', rest: ['manage'] })).toBe('https://www.boardsesh.com/gyms');
+  });
+});
+
+describe('parseGymLinkPath (kept through sign-in)', () => {
+  it.each([
+    ['https://www.boardsesh.com/gym/toolbox', '/gym/toolbox'],
+    ['https://boardsesh.com/gym/toolbox/', '/gym/toolbox'],
+    ['https://www.boardsesh.com/es/gym/toolbox', '/gym/toolbox'],
+    ['com.boardsesh.app://gym/toolbox', '/gym/toolbox'],
+    [`https://www.boardsesh.com/gym/${GYM_UUID}`, `/gym/${GYM_UUID}`],
+  ])('keeps %s as %s', (url, path) => {
+    expect(parseGymLinkPath(url)).toBe(path);
+  });
+
+  it("keeps a poster scan's pair in its canonical spelling, and nothing else", () => {
+    expect(parseGymLinkPath('https://www.boardsesh.com/gym/toolbox?medium=poster&utm_source=x&src=qr')).toBe(
+      '/gym/toolbox?src=qr&medium=poster',
+    );
+    expect(parseGymLinkPath('https://www.boardsesh.com/gym/toolbox?src=qr&medium=poster&medium=kiosk')).toBe(
+      '/gym/toolbox',
+    );
+    expect(parseGymLinkPath('https://www.boardsesh.com/gym/toolbox?next=https://evil.example')).toBe('/gym/toolbox');
+  });
+
+  it.each([
+    ['a deeper page', 'https://www.boardsesh.com/gym/toolbox/poster'],
+    ['the staff console', 'https://www.boardsesh.com/gym/toolbox/manage?tab=boards'],
+    ['a static screen', 'https://www.boardsesh.com/gym/mine'],
+    ['the bare prefix', 'https://www.boardsesh.com/gym'],
+    ['the directory', 'https://www.boardsesh.com/gyms/toolbox'],
+    ['another host', 'https://evil.example/gym/toolbox'],
+    ['a malformed escape', 'https://www.boardsesh.com/gym/%E0%A4%A'],
+    ['an encoded slash', 'https://www.boardsesh.com/gym/a%2Fb'],
+    ['nothing', null],
+  ])('keeps nothing for %s', (_label, url) => {
+    expect(parseGymLinkPath(url)).toBeNull();
+  });
+
+  it('accepts what it wrote, and only that', () => {
+    expect(isGymLinkPath('/gym/toolbox')).toBe(true);
+    expect(isGymLinkPath('/gym/toolbox?src=qr&medium=poster')).toBe(true);
+    expect(isGymLinkPath('/gym/toolbox?medium=poster&src=qr')).toBe(false);
+    expect(isGymLinkPath('/gym/toolbox/manage')).toBe(false);
+    expect(isGymLinkPath('//evil.example/gym/x')).toBe(false);
+    expect(isGymLinkPath(null)).toBe(false);
   });
 });

@@ -336,6 +336,20 @@ describe('apple-app-site-association paths with gym pages opening in the app', (
     expect(opensInApp(paths, '/gym/toolbox/manage/members/invite')).toBe(false);
   });
 
+  it('keeps a trailing-slash gym page in the browser, where www redirects it', () => {
+    // `*` may match nothing, so `/gym/toolbox/` is a page below a gym to Apple.
+    expect(opensInApp(paths, '/gym/toolbox/')).toBe(false);
+  });
+
+  it('leaves the bare prefix as before, and claims `/gym/` (www has no page at either)', () => {
+    expect(opensInApp(paths, '/gym')).toBe(opensInApp(pathsBefore, '/gym'));
+    expect(opensInApp(paths, '/gym')).toBe(true);
+    // Before, `NOT /gym/*` matched it with an empty `*`; now nothing excludes it.
+    // The app has no route for it either, so it lands on Home, like `/gym`.
+    expect(opensInApp(pathsBefore, '/gym/')).toBe(false);
+    expect(opensInApp(paths, '/gym/')).toBe(true);
+  });
+
   it('leaves the gym directory, gym claim pages and everything else as they were', () => {
     for (const url of [
       '/gyms',

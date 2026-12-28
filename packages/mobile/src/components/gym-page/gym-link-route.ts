@@ -1,21 +1,37 @@
 // Where a www gym link that reached the app goes.
 //
-// A gym's poster and its share link point at `www.boardsesh.com/gym/{slug}`.
-// When the iOS association file claims that path, iOS hands the URL straight to
-// the app, whose gym page lives at `/gyms/[gym]` (it takes a slug or a uuid).
+// A gym's poster, its share link and Safari's "Open" banner on its page point at
+// `www.boardsesh.com/gym/{slug}`. iOS hands that URL to the app (the banner
+// always; a tapped link once the association file claims the path), and the
+// app's gym page lives at `/gyms/[gym]` (it takes a slug or a uuid).
 // `app/gym/[gym]/index.tsx` sends the link there with this href. A locale form
 // (`/es/gym/{slug}`) gets here through `+not-found`, which strips the prefix.
 //
+// Expo Router turns that href back into the string `/gyms/{slug}` and matches it
+// again, so a slug spelled like a static screen beside `[gym]` (`mine`, `edit`,
+// …) would open that screen. The backend reserves no slugs, so those open the
+// www gym page instead.
+//
 // Everything deeper, `/gym/{slug}/poster` and `/gym/{slug}/manage` today, is a
 // web page by design (the print sheet, the staff console; see
-// src/lib/gym-manage-url.ts). The association file keeps those in the browser, but a
-// link can still reach the app before a phone refetches it, so
-// `app/gym/[gym]/[...rest].tsx` hands the same page to the in-app browser with
-// the URL this builds, the way `app/poster/[...rest].tsx` does for `/poster`.
+// src/lib/gym-manage-url.ts). `app/gym/[gym]/[...rest].tsx` hands those back to
+// the system browser with the URL this builds.
+//
+// A signed-out climber is sent to sign in first, so the provider keeps the link
+// through sign-in (`parseGymLinkPath`), the same way it keeps a board link.
 // Pure so every rule is a unit test.
 
+import {
+  GYM_QR_MEDIUM_PARAM,
+  GYM_QR_SRC_PARAM,
+  GYM_QR_SRC_VALUE,
+  parseGymQrLanding,
+  type GymPageQrMedium,
+} from '@boardsesh/analytics';
 import { WEB_BASE_URL } from '../../lib/env';
-import { gymQrScanMedium } from '../../lib/gym-qr-scan';
+import { parseDeepLinkQueryEntries } from '../../lib/deep-link-query';
+import { qrLandingParams, splitBoardseshLink } from '../../lib/routing/board-deep-link';
+import { isSafeReturnPath } from '../../lib/routing/read-only-routes';
 import { gymPageHref, type GymPageHref } from './gym-page-route';
 
 /** What Expo Router hands the gym routes: `gym`, the deeper segments as `rest`, every query param by name. */
@@ -26,6 +42,20 @@ const MAX_GYM_SEGMENT_LENGTH = 200;
 
 /** The staff console's `?tab=` (`VALID_TABS` on www): a short lower-case word. */
 const MANAGE_TAB = /^[a-z]{1,32}$/;
+
+/**
+ * The static screens beside `app/gyms/[gym].tsx`. A gym slug spelled like one
+ * would open that screen, not the gym. A test reads the directory, so a new
+ * screen there cannot shadow a slug without being added here.
+ */
+export const GYM_PAGE_SHADOWED_SEGMENTS: ReadonlySet<string> = new Set([
+  'analytics',
+  'comps',
+  'edit',
+  'index',
+  'mine',
+  'picks',
+]);
 
 /**
  * The gym segment, or null when it cannot name a gym: missing, repeated, a dot
@@ -43,19 +73,29 @@ function gymSegment(value: string | string[] | undefined): string | null {
   return /[\s/\\()]/.test(value) ? null : value;
 }
 
+function qrMediumOf(src: string | string[] | undefined, medium: string | string[] | undefined): GymPageQrMedium | null {
+  return parseGymQrLanding({ src, medium })?.medium ?? null;
+}
+
+/** Where `/gym/{segment}` goes: the app's gym page, the www page, or Home. */
+export type GymLinkTarget = { kind: 'page'; href: GymPageHref } | { kind: 'web'; url: string } | { kind: 'home' };
+
 /**
  * The app's gym page for `/gym/{slug}`, on the root stack, carrying a printed
  * code's `src=qr&medium=…` only in the canonical form the strict shared parser
- * accepts. Null when the segment names no gym, so the route can send the
- * climber Home instead.
+ * accepts. A slug the router would read as a static screen goes to the www gym
+ * page; a segment that names no gym goes Home.
  */
-export function gymLinkPageHref(params: GymLinkRouteParams): GymPageHref | null {
+export function gymLinkTarget(params: GymLinkRouteParams): GymLinkTarget {
   const gym = gymSegment(params.gym);
   if (gym === null) {
-    return null;
+    return { kind: 'home' };
   }
-  const qrMedium = gymQrScanMedium({ src: params.src, medium: params.medium });
-  return gymPageHref(gym, 'root', undefined, { qrMedium });
+  if (GYM_PAGE_SHADOWED_SEGMENTS.has(gym)) {
+    return { kind: 'web', url: `${WEB_BASE_URL}/gym/${encodeURIComponent(gym)}` };
+  }
+  const qrMedium = qrMediumOf(params.src, params.medium);
+  return { kind: 'page', href: gymPageHref(gym, 'root', undefined, { qrMedium }) };
 }
 
 function asList(value: string | string[] | undefined): string[] {
@@ -84,4 +124,52 @@ export function gymSubpageWebUrl(params: GymLinkRouteParams): string {
   const tab = params.tab;
   const query = segments[0] === 'manage' && typeof tab === 'string' && MANAGE_TAB.test(tab) ? `?tab=${tab}` : '';
   return `${WEB_BASE_URL}${path}${query}`;
+}
+
+function decodedSegment(segment: string): string | null {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The in-app path a gym page link points at, to keep through sign-in, or null
+ * for anything else: another host, a deeper gym page (`/poster`, `/manage`), a
+ * slug that is a static screen, a malformed segment. The locale prefix is
+ * dropped; of the query only a printed code's pair survives, rewritten to the
+ * canonical spelling the strict shared parser accepts.
+ */
+export function parseGymLinkPath(url: string | null | undefined): string | null {
+  const parts = splitBoardseshLink(url);
+  if (!parts) {
+    return null;
+  }
+  const segments = parts.path.split('/').slice(1);
+  if (segments.length !== 2 || segments[0] !== 'gym') {
+    return null;
+  }
+  const gym = gymSegment(decodedSegment(segments[1]) ?? undefined);
+  if (gym === null || GYM_PAGE_SHADOWED_SEGMENTS.has(gym)) {
+    return null;
+  }
+  const entries = parts.queryIndex === -1 ? [] : parseDeepLinkQueryEntries(parts.afterHost);
+  const qrLanding = parseGymQrLanding(qrLandingParams(entries));
+  const path = `/gym/${encodeURIComponent(gym)}`;
+  const href = qrLanding
+    ? `${path}?${GYM_QR_SRC_PARAM}=${GYM_QR_SRC_VALUE}&${GYM_QR_MEDIUM_PARAM}=${qrLanding.medium}`
+    : path;
+  return isSafeReturnPath(href) ? href : null;
+}
+
+/**
+ * Is `href` a path `parseGymLinkPath` could have produced? The check a stored
+ * value gets before it is handed to the router.
+ */
+export function isGymLinkPath(href: string | null | undefined): href is string {
+  if (!href || !href.startsWith('/')) {
+    return false;
+  }
+  return parseGymLinkPath(`https://www.boardsesh.com${href}`) === href;
 }
