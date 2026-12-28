@@ -5,7 +5,7 @@ import { useGradeFormat } from '../../hooks/use-grade-format';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
 import { reportError } from '../../lib/error-reporting';
 import type { Comparison, ComparisonChange } from '../../lib/video-compare/comparison';
-import { deleteComparison, updateComparison, videoUri } from '../../lib/video-compare/comparison-store';
+import { deleteComparison, updateComparison } from '../../lib/video-compare/comparison-store';
 import { useConfirm } from '../../providers/dialog-provider';
 import { Button } from '../Button';
 import { climbLine } from './climb-line';
@@ -29,6 +29,8 @@ type SavedCompareProps = OpenedComparison & {
   onPicked: (id: string, lineUp: boolean) => void;
   /** What to do about a video in the climber's photos that didn't open. */
   stuck?: ReactNode;
+  /** Their own video is still here, and the other one is gone. */
+  lacksOther?: boolean;
 };
 
 /** A comparison from this phone: keeps what the climber changes, swaps its videos or deletes it. */
@@ -39,6 +41,7 @@ export function SavedCompare({
   onClose,
   onPicked,
   stuck,
+  lacksOther = false,
 }: SavedCompareProps) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
@@ -133,8 +136,8 @@ export function SavedCompare({
     ) : null;
   // Both videos stop under the sheet, and are back where they were if it is closed again.
   const underSheet = reelOpen ? <ComparePage {...bar} menu={[]} /> : null;
-  // The phone cleared the other climber's video and not their own, so picking that one is all it takes.
-  const lacksTheirs = pickTheirs !== null && videoUri(theirs) === null;
+  // Picking the other climber's video is all it takes then.
+  const lacksTheirs = pickTheirs !== null && lacksOther;
   const canPickAgain = !borrowed || lacksTheirs;
   const missing = (
     <>

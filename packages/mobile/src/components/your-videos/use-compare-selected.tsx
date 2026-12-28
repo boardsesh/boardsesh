@@ -128,8 +128,8 @@ export function useCompareSelected({ archive, run, begin, done, canWatch }: Opti
   };
   return {
     tries,
-    beta: (attempt) => ask({ attempt, hasTries: false, hasBeta: canWatch }),
-    other: (attempt) => ask({ attempt, hasTries: true, hasBeta: canWatch }),
+    beta: (attempt) => ask({ attempt, hasTries: false }),
+    other: (attempt) => ask({ attempt, hasTries: true }),
     getting: isGetting ? { stop: cancel } : null,
     isPicking,
     isAsking: asked !== null,
@@ -137,6 +137,7 @@ export function useCompareSelected({ archive, run, begin, done, canWatch }: Opti
       <CompareWithSheet
         archive={archive}
         asked={asked}
+        hasBeta={canWatch}
         visible={visible}
         onChoose={(choice) => {
           // Whatever comes next opens a dialog or a screen, which has to wait until this sheet is gone.

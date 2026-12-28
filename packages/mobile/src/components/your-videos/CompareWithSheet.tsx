@@ -28,7 +28,7 @@ import { useLibrary } from './use-library';
  * What a private video can be compared with: other ones of theirs, beta that somebody posted, or both. A video from
  * the phone's own photos always can.
  */
-export type CompareWith = { attempt: Attempt; hasTries: boolean; hasBeta: boolean };
+export type CompareWith = { attempt: Attempt; hasTries: boolean };
 export type CompareChoice = { attempt: Attempt } | { video: ShownVideo } | 'pick';
 
 /** One that can go next to `other`. */
@@ -38,6 +38,8 @@ const canBeCompared = ({ sync }: Archive, clip: Attempt, other: Attempt) =>
 type CompareWithSheetProps = {
   archive: Archive;
   asked: CompareWith;
+  /** They can watch what others posted. The server's answer can come while this is up. */
+  hasBeta: boolean;
   visible: boolean;
   onChoose: (choice: CompareChoice) => void;
   onClose: () => void;
@@ -47,7 +49,8 @@ type CompareWithSheetProps = {
 /** Which video goes beside theirs. */
 export function CompareWithSheet({
   archive,
-  asked: { attempt, hasTries, hasBeta },
+  asked: { attempt, hasTries },
+  hasBeta,
   visible,
   onChoose,
   onClose,

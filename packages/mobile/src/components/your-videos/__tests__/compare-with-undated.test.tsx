@@ -53,7 +53,8 @@ it('says of another try when it was filmed, or that nobody knows', () => {
   render(
     <CompareWithSheet
       archive={{} as Archive}
-      asked={{ attempt: asked, hasTries: true, hasBeta: false }}
+      asked={{ attempt: asked, hasTries: true }}
+      hasBeta={false}
       visible
       onChoose={() => {}}
       onClose={() => {}}
