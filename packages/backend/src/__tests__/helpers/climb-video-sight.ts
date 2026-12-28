@@ -1,9 +1,17 @@
+import { and, eq } from 'drizzle-orm';
 import { expect } from 'vite-plus/test';
+import { climbVideoWatchableCondition } from '@boardsesh/db/queries';
+import { hostedBetaVideos as videos } from '@boardsesh/db/schema';
 import type { ClimbVideo } from '@boardsesh/shared-schema/generated';
+import { db } from '../../db/client';
 import { climbVideoQueries } from '../../graphql/resolvers/climb-videos';
 import { signedOut, viewer, type ClimbVideoWorld } from './climb-video-world';
 
 type Target = { boardName: string; climbUuid: string };
+/**
+ * `signedOut` stands for a brand-new account too. Signed out nobody watches anything, but what
+ * the rule would let a new account watch is what www counts for them (`countVideosForNewAccounts`).
+ */
 export type Person = keyof ClimbVideoWorld['people'] | 'signedOut';
 /** `listed` is only for the climber's own: it is there to delete, with nothing to watch. */
 export type Sight = 'watch' | 'listed' | 'nothing';
@@ -59,11 +67,26 @@ export function climbVideoSight(world: Pick<ClimbVideoWorld, 'people'>) {
     };
   }
 
+  /** For `signedOut`: what a new account could watch, and that signed out there is nothing at all. */
+  async function lookSignedOut(id: string, on: Target) {
+    const [row] = await db
+      .select({ id: videos.id })
+      .from(videos)
+      .where(and(eq(videos.id, id), climbVideoWatchableCondition(null)));
+    return { api: await look('signedOut', id, on), newAccount: row ? 'watch' : 'nothing' };
+  }
+
   async function expectSight(id: string, on: Target, expected: Partial<Record<Person, Sight>>) {
     const seen: Partial<Record<Person, unknown>> = {};
     const wanted: Partial<Record<Person, unknown>> = {};
+    const nothing = { climb: 'nothing', profile: 'nothing', single: 'nothing', link: 'nothing', batch: 'nothing' };
     for (const person of everybody) {
       const sight = expected[person] ?? 'nothing';
+      if (person === 'signedOut') {
+        seen[person] = await lookSignedOut(id, on);
+        wanted[person] = { api: nothing, newAccount: sight };
+        continue;
+      }
       seen[person] = await look(person, id, on);
       const link = sight === 'watch' ? 'watch' : 'nothing';
       wanted[person] = { climb: sight, profile: sight, single: sight, link, batch: link };

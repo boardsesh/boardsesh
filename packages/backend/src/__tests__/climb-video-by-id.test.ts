@@ -42,13 +42,18 @@ describe('one video by its id', () => {
     const id = await world.addVideo(on);
     await world.addVideo(on);
     const failed = await world.addVideo(on, { status: 'FAILED', failureReason: 'TOO_LONG' });
-    for (const ctx of [watcher(), climber(), signedOut()]) {
+    for (const ctx of [watcher(), climber()]) {
       const list = await climbVideoQueries.climbVideos(null, on, ctx);
       const select = vi.spyOn(db, 'select');
       await expect(single(id, ctx)).resolves.toEqual(list.find((video) => video.id === id));
-      expect(select).toHaveBeenCalledTimes(ctx.isAuthenticated ? 7 : 6);
+      expect(select).toHaveBeenCalledTimes(7);
       select.mockRestore();
     }
+    // Signed out there is no video, and no query is made to say so.
+    const select = vi.spyOn(db, 'select');
+    await expect(single(id, signedOut())).resolves.toBeNull();
+    expect(select).not.toHaveBeenCalled();
+    select.mockRestore();
     await expect(single(failed, climber())).resolves.toMatchObject({ id: failed, state: 'FAILED', posterUrl: null });
     await expect(single(failed)).resolves.toBeNull();
     expect(workerCalls).not.toHaveBeenCalled();
@@ -71,10 +76,9 @@ describe('one video by its id', () => {
 
   it('counts with the lists, 300 a minute', async () => {
     const id = await world.addVideo(on);
-    const gym = { ...signedOut(), clientIp: '203.0.113.92' };
-    await Promise.all(Array.from({ length: 299 }, () => single(id, gym)));
-    await expect(climbVideoQueries.climbVideos(null, on, gym)).resolves.toHaveLength(1);
-    await expect(single(id, gym)).rejects.toMatchObject(tooMany);
+    await Promise.all(Array.from({ length: 299 }, () => single(id, watcher())));
+    await expect(climbVideoQueries.climbVideos(null, on, watcher())).resolves.toHaveLength(1);
+    await expect(single(id, watcher())).rejects.toMatchObject(tooMany);
   });
 });
 
@@ -134,7 +138,11 @@ describe('links to several videos', () => {
       expect(links.every((link) => link.playback.hlsUrl.includes(link.id))).toBe(true);
       return names.filter((name) => idsOf(links).includes(ids[name]));
     };
-    await expect(watchedBy(signedOut())).resolves.toEqual(['open', 'ofPending']);
+    await expect(watchedBy(signedOut())).resolves.toEqual([]);
+    await expect(playback(ids.open, signedOut())).rejects.toMatchObject({
+      message: 'Video unavailable',
+      extensions: { code: 'CLIMB_VIDEO_UNAVAILABLE' },
+    });
     const expected: Record<Person, (keyof typeof ids)[]> = {
       // Blocked by `pending`, and `follower` blocked them.
       stranger: ['open'],
@@ -159,12 +167,11 @@ describe('links to several videos', () => {
 
   it('count with the links to one video, 120 a minute, as one however many it asks for', async () => {
     const ids = [await world.addVideo(on), await world.addVideo(on)];
-    const gym = { ...signedOut(), clientIp: '203.0.113.93' };
-    await Promise.all(Array.from({ length: 119 }, () => batch(ids, gym)));
-    await expect(playback(ids[0], gym)).resolves.toBeDefined();
+    await Promise.all(Array.from({ length: 119 }, () => batch(ids, watcher())));
+    await expect(playback(ids[0], watcher())).resolves.toBeDefined();
     const select = vi.spyOn(db, 'select');
-    await expect(batch(ids, gym)).rejects.toMatchObject(tooMany);
-    await expect(playback(ids[0], gym)).rejects.toMatchObject(tooMany);
+    await expect(batch(ids, watcher())).rejects.toMatchObject(tooMany);
+    await expect(playback(ids[0], watcher())).rejects.toMatchObject(tooMany);
     expect(select).not.toHaveBeenCalled();
   });
 });

@@ -169,11 +169,12 @@ describe('likes in a list', () => {
       [second]: [1, false],
       [none]: [0, false],
     });
-    await expect(likesInList(signedOut())).resolves.toEqual({
+    await expect(likesInList(as('setter'))).resolves.toEqual({
       [first]: [2, false],
       [second]: [1, false],
       [none]: [0, false],
     });
+    await expect(likesInList(signedOut())).resolves.toEqual({});
 
     const selects = vi.spyOn(db, 'select');
     await climbVideoQueries.climbVideos(null, world.on, as('stranger'));
@@ -261,7 +262,7 @@ describe('when a video goes', () => {
     const { id, ids } = await addTalkedAbout();
     await like(id, as('follower'));
     await db.delete(schema.users).where(eq(schema.users.id, world.people.follower));
-    await expect(likesInList(signedOut())).resolves.toEqual({ [id]: [1, false] });
+    await expect(likesInList(as('setter'))).resolves.toEqual({ [id]: [1, false] });
 
     await db.delete(schema.users).where(eq(schema.users.id, world.people.owner));
     await vi.waitFor(async () => {

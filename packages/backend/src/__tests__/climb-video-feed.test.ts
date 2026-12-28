@@ -158,7 +158,7 @@ describe('the order', () => {
     await expect(feedNames()).resolves.toEqual(['older', 'newer']);
   });
 
-  it('knows only the layout and the board type of somebody who is signed out', async () => {
+  it('is shut to somebody who is signed out, also with an account id they claim', async () => {
     const { post, log, grade, follow, feed, people } = world;
     await follow(people.setter);
     const tried = await post('tried', { postedAt: minutesAgo(3) });
@@ -166,14 +166,10 @@ describe('the order', () => {
     await grade(tried, 22);
     await post('other layout', { userId: people.setter, postedAt: minutesAgo(1) }, { layoutId: 8 });
     await post('layout', { postedAt: minutesAgo(2) });
-    const expected = [
-      ['layout', 'YOUR_LAYOUT'],
-      ['tried', 'YOUR_LAYOUT'],
-      ['other layout', 'YOUR_BOARD_TYPE'],
-    ];
-    await expect(feed(signedOut())).resolves.toEqual(expected);
+    await expect(feed()).resolves.not.toEqual([]);
+    await expect(feed(signedOut())).resolves.toEqual([]);
     // A claimed id counts for nothing without a session.
-    await expect(feed({ ...world.me, isAuthenticated: false })).resolves.toEqual(expected);
+    await expect(feed({ ...world.me, isAuthenticated: false })).resolves.toEqual([]);
   });
 });
 
@@ -183,7 +179,7 @@ describe('who gets to see what', () => {
     await post('mine', { userId: people.stranger });
     await post('theirs');
     await expect(feedNames()).resolves.toEqual(['theirs']);
-    await expect(feedNames(signedOut())).resolves.toEqual(['theirs', 'mine']);
+    await expect(feedNames(viewer(people.member))).resolves.toEqual(['theirs', 'mine']);
   });
 
   it('leaves out everything this climber may not watch, whatever brought it up', async () => {
@@ -218,9 +214,7 @@ describe('who gets to see what', () => {
       await log(video, 'attempt');
     }
     await expect(feedNames()).resolves.toEqual(['open']);
-    await expect(feedNames(signedOut()).then((names) => names.sort())).resolves.toEqual(
-      ['blocked by me', 'blocks me', 'open', 'reported by me'].sort(),
-    );
+    await expect(feedNames(signedOut())).resolves.toEqual([]);
     // Following the private account opens it, and nothing else.
     await follow(setter);
     await expect(feedNames()).resolves.toEqual(['private account', 'open']);
@@ -264,9 +258,7 @@ describe('who gets to see what', () => {
       video: { id: hidden },
       reason: 'YOUR_LAYOUT',
     });
-    for (const ctx of [viewer(people.stranger), signedOut()]) {
-      expect((await firstOf(ctx)).video.id).not.toBe(hidden);
-    }
+    expect((await firstOf(viewer(people.stranger))).video.id).not.toBe(hidden);
   });
 
   it('gives each video as the lists give it', async () => {
@@ -291,7 +283,7 @@ describe('who gets to see what', () => {
   });
 
   it('answers 120 pages a minute', async () => {
-    const gym = { ...signedOut(), clientIp: '203.0.113.93' };
+    const gym = viewer(world.people.member);
     vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-watching');
     await db.delete(hostedBetaVideos);
     for (let nth = 0; nth < 120; nth++) {

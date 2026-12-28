@@ -43,11 +43,15 @@ describe('comments on a video', () => {
     const reply = await comment(id, as('owner'), 'Sharp', first.uuid);
     await comment(id, as('follower'), 'Strong');
 
-    for (const reader of [as('setter'), as('owner'), signedOut()]) {
+    for (const reader of [as('setter'), as('owner')]) {
       await expect(thread(id, reader)).resolves.toEqual(['How was the crimp?', 'Strong']);
       await expect(thread(id, reader, first.uuid)).resolves.toEqual(['Sharp']);
       await expect(counts(reader)).resolves.toEqual({ [id]: 3 });
     }
+    // Comments go with watching, and signed out nobody watches.
+    await expect(thread(id, signedOut())).resolves.toEqual([]);
+    await expect(thread(id, signedOut(), first.uuid)).resolves.toEqual([]);
+    await expect(counts(signedOut())).resolves.toEqual({});
     await expect(comment(id, as('stranger'), 'Ouch', reply.uuid)).rejects.toMatchObject(refusedWith('BAD_USER_INPUT'));
     await expect(comment(id, signedOut())).rejects.toThrow('Authentication required');
     // Deeper is still fine under everything else.
@@ -243,7 +247,7 @@ describe('the number of comments on a video', () => {
     // What it answered went with somebody's account, so no thread has a place for it.
     await writeComment(busy, follower, 'Under nothing', 999_999_999);
 
-    await expect(counts(signedOut())).resolves.toEqual({ [busy]: 4, [quiet]: 0 });
+    await expect(counts(as('insider'))).resolves.toEqual({ [busy]: 4, [quiet]: 0 });
     // A block takes the comment and what is under it, both ways round.
     await db.insert(userBlocks).values({ blockerId: setter, blockedId: stranger });
     await expect(counts(as('setter'))).resolves.toEqual({ [busy]: 2, [quiet]: 0 });
@@ -270,7 +274,7 @@ describe('the number of comments on a video', () => {
       [as('owner'), 1],
       [as('setter'), 1],
       [as('follower'), 0],
-      [signedOut(), 0],
+      [as('member'), 0],
     ] as const) {
       await expect(counts(reader)).resolves.toEqual({ [id]: total });
       await expect(thread(id, reader)).resolves.toHaveLength(total);

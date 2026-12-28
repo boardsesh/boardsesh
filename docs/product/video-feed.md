@@ -10,7 +10,7 @@ The app shows it in two places: [Fresh beta on Home, and the player](#in-the-app
 
 A type of board has a feed once there are **30 videos** on it, from **8 climbers**, **5 of them posted in the last 14 days**. Until then `openForHome` is false and there are no items. Nothing says why, and no numbers are sent.
 
-- Only videos that anybody may watch count, signed out too. So the answer is the same for everyone, and a private account or a private wall never shows in it.
+- Only videos that any account may watch count, a brand-new one too. So the answer is the same for everyone, and a private account or a private wall never shows in it.
 - The answer is kept in Redis for five minutes, one yes or no per type of board. Without Redis it is worked out every time.
 - It looks at the newest 500 videos at most.
 - It is asked on every page. When a board falls under the bar, a feed somebody is in the middle of ends too.
@@ -37,7 +37,7 @@ First everything they haven't watched, then the rest. Both halves have the same 
 | `YOUR_BOARD_TYPE` | All others |
 
 - **What they watched** comes from [`climb_video_watches`](../operations/hosted-beta.md#what-a-climber-watched), only that they did and never how. With their history switched off nothing counts as watched.
-- **Signed out** there are two groups: the layout, then the board type.
+- **Signed out** there is no feed: `climbVideoFeed` answers as if there were none, because watching needs an account.
 - **Somebody without a graded send** has no level, so that group is empty for them.
 - It takes the newest 1,000 videos on the type of board and puts at most 200 in the feed. After those the feed ends.
 
@@ -82,7 +82,7 @@ A ranker is one file in `packages/backend/src/services/climb-video-feed/` that e
 2. Read each table of the viewer once, not per video, and stop somewhere on a busy board. Run it in `withSerialPlan`.
 3. A new reason goes at the end of `REASONS` in the cursor and into the schema. Installed apps don't know it and show no reason for it.
 4. Add it to the list in `rankers.ts`. Its flag is `climb-video-ranker-<name>`, a boolean one per account in PostHog, or that name in `FEATURE_FLAG_OVERRIDES`.
-5. Turn the flag on for testers. Everybody else, everybody who is signed out, and everybody while PostHog doesn't answer gets the five groups. The first one in the list whose flag is on wins.
+5. Turn the flag on for testers. Everybody else, and everybody while PostHog doesn't answer gets the five groups. The first one in the list whose flag is on wins.
 
 Turning a flag on or off is safe at any time: whoever is scrolling keeps the order they started with.
 

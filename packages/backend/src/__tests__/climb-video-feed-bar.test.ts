@@ -28,9 +28,9 @@ it('needs 30 videos, and says no more than that there is no feed', async () => {
     await expect(world.page({}, ctx)).resolves.toEqual(closed);
   }
   await world.post('the last one');
-  for (const ctx of [world.me, signedOut()]) {
-    await expect(world.page({}, ctx)).resolves.toMatchObject({ hasMore: true, openForHome: true });
-  }
+  await expect(world.page({}, world.me)).resolves.toMatchObject({ hasMore: true, openForHome: true });
+  // Signed out the feed stays shut, whatever the bar says.
+  await expect(world.page({}, signedOut())).resolves.toEqual(closed);
   await db.delete(videos).where(eq(videos.id, first));
   await expect(world.page()).resolves.toEqual(closed);
 });

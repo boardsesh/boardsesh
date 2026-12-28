@@ -70,11 +70,11 @@ describe('when the climber deletes the video', () => {
   it('its likes and comments go to the log, one like for each climber', async () => {
     const { parent } = await talk();
     const { follower, stranger, member } = world.people;
-    await expect(world.numbers('signedOut')).resolves.toEqual(world.same(3, false, 3));
+    await expect(world.numbers('setter')).resolves.toEqual(world.same(3, false, 3));
     await expect(remove()).resolves.toBe(true);
 
     await expect(world.row(world.videoId)).resolves.toBeUndefined();
-    await expect(world.numbers('signedOut')).resolves.toMatchObject({ logSummary: [3, false], extras: [3, false, 3] });
+    await expect(world.numbers('setter')).resolves.toMatchObject({ logSummary: [3, false], extras: [3, false, 3] });
     await expect(world.likesAt(world.log)).resolves.toEqual([follower, stranger, member].sort());
     await expect(countAt(world.tickUuid)).resolves.toEqual([3]);
     // The first page has the two comments, and the reply is still under its own.

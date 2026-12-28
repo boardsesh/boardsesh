@@ -17,6 +17,8 @@ export async function climbVideoBoardWorld() {
     .insert(schema.gyms)
     .values({ uuid: randomUUID(), slug: randomUUID(), name: 'Blochaus', ownerId: world.people.setter })
     .returning();
+  const newcomer = randomUUID();
+  await db.insert(schema.users).values({ id: newcomer, name: 'newcomer', email: newcomer + '@example.test' });
 
   /** A public board in that gym, of whoever set the climb. */
   async function addBoard(change: NewBoard = {}) {
@@ -48,7 +50,10 @@ export async function climbVideoBoardWorld() {
     ...world,
     gym,
     stranger: viewer(world.people.stranger),
+    /** Signed out: sees no video at all. */
     nobody: signedOut() as ConnectionContext,
+    /** An account that follows nobody and is on no board: what the public sees once signed in. */
+    newcomer: viewer(newcomer),
     addBoard,
     letOnBoard,
     boardSeenBy,

@@ -193,7 +193,7 @@ describe('an answer', () => {
     await expect(world.resolve({ commentUuid: rude.uuid, decision: 'REMOVE', upTo })).resolves.toBe(true);
     vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-watching');
 
-    for (const reader of [viewer(author), viewer(world.people.owner), signedOut()]) {
+    for (const reader of [viewer(author), viewer(world.people.owner), viewer(world.people.member)]) {
       await expect(world.read(reader, on, answered.uuid)).resolves.toEqual([]);
       await expect(commentCounts(world.on, reader)).resolves.toEqual({ [entityId]: 1 });
     }

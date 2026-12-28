@@ -82,9 +82,9 @@ describe('taking a comment off your own video', () => {
     await writeComment(id, world.people.follower, 'Still here', first.id);
     await expect(remove(first.uuid, as('owner'))).resolves.toBe(true);
     await expect(remove(first.uuid, as('owner'))).resolves.toBe(true);
-    await expect(thread(id, signedOut())).resolves.toEqual([null]);
-    await expect(thread(id, signedOut(), first.uuid)).resolves.toEqual(['Still here']);
-    await expect(commentCounts(world.on, signedOut())).resolves.toEqual({ [id]: 1 });
+    await expect(thread(id, as('member'))).resolves.toEqual([null]);
+    await expect(thread(id, as('member'), first.uuid)).resolves.toEqual(['Still here']);
+    await expect(commentCounts(world.on, as('member'))).resolves.toEqual({ [id]: 1 });
     await expect(comment(id, as('setter'), 'Me too', first.uuid)).rejects.toThrow('Cannot reply to a deleted comment');
   });
 

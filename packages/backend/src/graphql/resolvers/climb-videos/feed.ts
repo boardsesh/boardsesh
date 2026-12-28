@@ -14,7 +14,7 @@ import { canWatch, viewerOf } from './access';
 import { ClimbVideoFeedSchema } from './input';
 import { listVideos } from './list';
 
-/** Whoever is signed out is counted by IP address, and at a gym many phones can share one. */
+/** Per account. Whoever is signed out gets `CLOSED` before this is counted. */
 const PAGES_A_MINUTE = 120;
 const CLOSED: ClimbVideoFeed = { items: [], endCursor: null, hasMore: false, openForHome: false };
 

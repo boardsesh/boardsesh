@@ -62,10 +62,12 @@ const hidden: Record<string, () => Promise<unknown>> = {
 
 describe('the board on a video', () => {
   it('has its name and its gym, for whoever watches', async () => {
-    for (const ctx of [world.stranger, world.nobody, viewer(world.people.setter)]) {
+    for (const ctx of [world.stranger, world.newcomer, viewer(world.people.setter)]) {
       await expect(world.boardSeenBy(id, ctx)).resolves.toEqual(named);
     }
     await expect(world.boardSeenBy(id, climber)).resolves.toEqual(own);
+    // Signed out there is no video, so no board either.
+    await expect(world.boardSeenBy(id, world.nobody)).resolves.toBeUndefined();
     const [onProfile] = await climbVideoQueries.userVideos(null, { userId: world.people.owner }, world.stranger);
     expect(onProfile.board).toEqual(named);
   });
@@ -78,7 +80,7 @@ describe('the board on a video', () => {
 
   it.each(Object.keys(hidden))('says nothing to others when it %s', async (kind) => {
     await hidden[kind]();
-    for (const ctx of [world.stranger, world.nobody, viewer(world.people.follower)]) {
+    for (const ctx of [world.stranger, world.newcomer, viewer(world.people.follower)]) {
       await expect(world.boardSeenBy(id, ctx)).resolves.toBeNull();
     }
   });
@@ -156,7 +158,7 @@ describe('the board on a video', () => {
     const setterFollower = viewer(world.people.stranger);
     await setPolicy('followers');
     await expect(world.boardSeenBy(id, setterFollower)).resolves.toBeNull();
-    await expect(world.boardSeenBy(id, world.nobody)).resolves.toBeNull();
+    await expect(world.boardSeenBy(id, world.newcomer)).resolves.toBeNull();
     await db.insert(schema.userFollows).values({ followerId: world.people.stranger, followingId: world.people.setter });
     await expect(world.boardSeenBy(id, setterFollower)).resolves.toEqual(named);
     await expect(world.boardSeenBy(id, viewer(world.people.follower))).resolves.toBeNull();
@@ -188,7 +190,7 @@ describe('the board on a video', () => {
       .where(eq(resourcePrivacy.resourceId, wall.uuid));
     await expect(world.boardSeenBy(onWall, member)).resolves.toMatchObject({ name: 'Garage wall' });
     await expect(world.boardSeenBy(onWall, world.stranger)).resolves.toBeUndefined();
-    for (const ctx of [world.stranger, world.nobody, viewer(world.people.follower)]) {
+    for (const ctx of [world.stranger, world.newcomer, viewer(world.people.follower)]) {
       await expect(world.boardSeenBy(astray, ctx)).resolves.toBeNull();
     }
   });
@@ -199,7 +201,7 @@ describe('the board on a video', () => {
     });
 
     it('is nobody else’s business', async () => {
-      for (const ctx of [world.stranger, world.nobody, viewer(world.people.setter)]) {
+      for (const ctx of [world.stranger, world.newcomer, viewer(world.people.setter)]) {
         await expect(world.boardSeenBy(id, ctx)).resolves.toBeNull();
       }
       await expect(world.boardSeenBy(id, climber)).resolves.toMatchObject({ gymName: null, seenBy: 'NOBODY' });

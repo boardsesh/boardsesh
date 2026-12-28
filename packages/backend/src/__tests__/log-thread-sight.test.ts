@@ -58,10 +58,24 @@ async function expectNothing(name: Name) {
   }
 }
 
-it('is the same conversation at both ends, for everybody', async () => {
-  for (const name of ['stranger', 'signedOut', 'owner'] as const) {
+/** The log and what was said on it, without the video and what was said there. */
+async function onLogOnly(name: Name) {
+  await expect(world.read(world.log, name)).resolves.toEqual(['on the log']);
+  await expect(world.read(world.video, name)).resolves.toEqual([]);
+  const { logSummary, videoSummary, extras } = await world.numbers(name);
+  expect({ logSummary, videoSummary, extras }).toEqual({
+    logSummary: [1, false],
+    videoSummary: [0, false],
+    extras: [1, false, 1],
+  });
+}
+
+it('is the same conversation at both ends, for everybody who is signed in', async () => {
+  for (const name of ['stranger', 'owner'] as const) {
     await expectBothEnds(name, [2, false, 2], both);
   }
+  // Signed out nobody watches, so the video and what was said on it stay out of the log.
+  await onLogOnly('signedOut');
   await expectBothEnds('member', [2, true, 2], both);
   await expectBothEnds('setter', [2, true, 2], both);
 });
@@ -138,17 +152,6 @@ it('keeps the two apart for others where the climber goes unnamed', async () => 
 });
 
 describe('a video that somebody can’t watch', () => {
-  const onLogOnly = async (name: Name) => {
-    await expect(world.read(world.log, name)).resolves.toEqual(['on the log']);
-    await expect(world.read(world.video, name)).resolves.toEqual([]);
-    const { logSummary, videoSummary, extras } = await world.numbers(name);
-    expect({ logSummary, videoSummary, extras }).toEqual({
-      logSummary: [1, false],
-      videoSummary: [0, false],
-      extras: [1, false, 1],
-    });
-  };
-
   it('takes its part along while it is hidden, for its climber too, and brings it back', async () => {
     await db.update(videos).set({ hiddenAt: new Date(), hiddenReason: 'ABUSE' }).where(eq(videos.id, world.videoId));
     for (const name of ['stranger', 'signedOut', 'owner'] as const) {
@@ -236,10 +239,9 @@ it('keeps a log to itself that this viewer can’t read, whatever they can watch
   await world.giveLike(log, 'member');
   await world.giveComment(log, 'member', 'on the wall');
   await expect(world.canWatch(world.videoId, viewer(world.people.stranger))).resolves.toBe(true);
-  for (const name of ['stranger', 'signedOut'] as const) {
-    await expect(world.read(world.video, name)).resolves.toEqual(['on the video']);
-    await expect(world.numbers(name)).resolves.toMatchObject({ videoSummary: [1, false], video: [1, false, 1] });
-  }
+  await expect(world.read(world.video, 'stranger')).resolves.toEqual(['on the video']);
+  await expect(world.numbers('stranger')).resolves.toMatchObject({ videoSummary: [1, false], video: [1, false, 1] });
+  await expect(world.read(world.video, 'signedOut')).resolves.toEqual([]);
   await expect(world.read(world.video, 'insider')).resolves.toEqual(['on the video', 'on the wall']);
 });
 

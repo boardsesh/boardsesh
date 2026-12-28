@@ -200,10 +200,10 @@ describe('one like for the log and its videos', () => {
   it('counts everybody who taps at the same moment', async () => {
     const people = ['stranger', 'follower', 'member', 'insider', 'setter', 'pending'] as const;
     await Promise.all(people.map((name, index) => world.like(index % 2 ? world.log : world.video, name)));
-    await expect(world.numbers('signedOut')).resolves.toEqual(world.same(6, false, 0));
+    await expect(world.numbers('owner')).resolves.toEqual(world.same(6, false, 0));
     await expectCountsRight();
     await Promise.all(people.slice(0, 4).map((name, index) => world.like(index % 2 ? world.video : world.log, name)));
-    await expect(world.numbers('signedOut')).resolves.toEqual(world.same(2, false, 0));
+    await expect(world.numbers('owner')).resolves.toEqual(world.same(2, false, 0));
     await expectCountsRight();
   });
 });

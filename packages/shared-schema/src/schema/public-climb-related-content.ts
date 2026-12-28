@@ -18,5 +18,9 @@ export const publicClimbRelatedContentTypeDefs = /* GraphQL */ `
     betaStatus: String!
     betaHasMore: Boolean!
     betaLinks: [BetaLink!]!
+    "Whether hostedVideoCount could be read."
+    hostedVideoStatus: String!
+    "Videos on this climb, at every angle, that a new account could watch. 0 while new accounts can't watch. Never a link: watching needs an account."
+    hostedVideoCount: Int!
   }
 `;

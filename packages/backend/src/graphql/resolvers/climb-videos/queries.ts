@@ -22,8 +22,8 @@ import { listVideos } from './list';
 const PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 100;
 /**
- * Both lists and a single video, together. Whoever is signed out is counted by IP address, and at a gym
- * many phones can share one. It keeps the database free. It does not stop anybody
+ * Both lists and a single video, together, per account. Whoever is signed out gets nothing before
+ * this is counted (`canWatch`). It keeps the database free. It does not stop anybody
  * from collecting public videos.
  */
 const LISTS_A_MINUTE = 300;

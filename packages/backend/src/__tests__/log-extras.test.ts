@@ -50,10 +50,12 @@ it('gives each log its own videos, the newest first and at most ten', async () =
     const rows = await world.logExtras(asked, name);
     // In the order they were asked for, each once.
     expect(rows.map(({ tickUuid }) => tickUuid)).toEqual([plain, busy, world.tickUuid]);
+    // Signed out the logs are there, without a video: watching needs an account.
+    const watches = name !== 'signedOut';
     await expect(videosOn(asked, name)).resolves.toEqual({
       [plain]: [0, []],
-      [busy]: [12, onBusy.slice(0, 10)],
-      [world.tickUuid]: [1, [world.videoId]],
+      [busy]: watches ? [12, onBusy.slice(0, 10)] : [0, []],
+      [world.tickUuid]: watches ? [1, [world.videoId]] : [0, []],
     });
   }
   const [{ videos: shown }] = await world.logExtras([world.tickUuid], 'stranger');
@@ -74,9 +76,8 @@ it('tells the climber about every video there, and others only about the ones th
   // A clip from the pilot was never posted.
   await world.addVideo({ tickUuid, postedAt: null });
   await expect(videosOn([tickUuid], 'owner')).resolves.toEqual({ [tickUuid]: [5, theirs] });
-  for (const name of ['stranger', 'signedOut'] as const) {
-    await expect(videosOn([tickUuid], name)).resolves.toEqual({ [tickUuid]: [1, [world.videoId]] });
-  }
+  await expect(videosOn([tickUuid], 'stranger')).resolves.toEqual({ [tickUuid]: [1, [world.videoId]] });
+  await expect(videosOn([tickUuid], 'signedOut')).resolves.toEqual({ [tickUuid]: [0, []] });
 
   // Deleting the log can take these down, so its climber hears of them without watching too.
   vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-posting=false,climb-video-watching=false');

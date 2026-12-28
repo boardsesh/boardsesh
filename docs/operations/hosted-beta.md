@@ -1,6 +1,7 @@
 # Beta videos posted to Boardsesh
 
-Climbers post a video of a climb, and whoever may see that climb watches it in the app. It all starts
+Climbers post a video of a climb, and whoever may see that climb watches it in the app, signed in with a free
+account. It all starts
 **off**. The app has the screens for it: [the upload queue](#how-the-phone-keeps-an-upload-going) (#9072),
 [posting](#posting-a-video-from-a-climb) (#9073), [watching](#watching-a-video) (#9074) and
 [reports, blocks and the rules](#reports-blocks-and-the-rules) (#9077). Who gets them is up to the
@@ -270,16 +271,22 @@ The backend asks two questions (`packages/backend/src/services/hosted-beta/switc
    rollout reaches, past 99.999%, so 50% or 99% is never "everyone".
 2. If not, **is it on for this account?** That is how testers get in, by their `users.id`.
 
-- **Signed out, only the first question counts.** Somebody without an account can watch when the watching
-  flag is at 100% without conditions, and never before. Private accounts and private spray walls stay closed to
-  them then too, see the table below. Nobody posts without an account.
+- **Signed out, nobody watches and nobody posts.** Watching needs a free account, also at 100%. Every link we sign
+  opens all the files of one video, the cover too, so somebody who is signed out gets no link of any kind: no list,
+  no feed, no `climbVideo`, no playback link and no comments on a video. `climbVideoPlayback` refuses them with the
+  same `CLIMB_VIDEO_UNAVAILABLE` as any other video they may not watch.
+- **www only says how many.** `publicClimbRelatedContent` gives `hostedVideoCount`: the videos on the climb, at every
+  angle, that a brand-new account could watch (`climbVideoWatchableCondition(null)`, so private accounts, logs for
+  followers, hidden climbs and taken-down videos are not counted). It is 0 until the watching flag is on for
+  everyone, so www never promises videos that somebody who signs up can't see, and 0 on a spray wall. A video link
+  opens in the browser app at app.boardsesh.com, which asks them to sign in.
 - An answer is kept for up to a minute, per question and per backend process. So **a flag that is turned off is
   off everywhere within a minute**.
 - When PostHog doesn't answer, "on for everyone" holds for one more minute and is off after that. Testers are
   off within the minute. Videos come back by themselves with PostHog.
 - `FEATURE_FLAG_OVERRIDES` on the backend goes before PostHog. `climb-video-posting=false` stops posting and
-  `climb-video-watching=false` stops watching, for everybody, comments included. Without `=false` the name opens it for everybody,
-  signed out too. A change needs a restart of the backend, not new code.
+  `climb-video-watching=false` stops watching, for everybody, comments included. Without `=false` the name opens it for every
+  account, never for somebody who is signed out. A change needs a restart of the backend, not new code.
 - At 100% a condition that leaves somebody out does nothing, because the first question is yes for everybody. Stop
   one climber posting with [`setClimbVideoPosting`](../product/video-moderation.md#for-admins).
 
@@ -363,8 +370,8 @@ with `CLIMB_VIDEO_SLOT_TAKEN`. Nothing replaces a video by itself.
 | `climbVideoPlaybacks(ids)` | The links to at most 10, for a [player that swipes](../product/video-swiping.md#the-next-video-loads-before-the-swipe) |
 | `climbVideoFeed` | Videos on many climbs of one type of board, in [an order for this viewer](../product/video-feed.md). Fresh beta on Home and its player use it |
 
-With the watching switch off, the lists and the feed are empty, `climbVideo` is null and there are no links. Beta links,
-`betaLinks` and the pilot screens are not affected.
+With the watching switch off, and always for somebody who is signed out, the lists and the feed are empty,
+`climbVideo` is null and there are no links. Beta links, `betaLinks` and the pilot screens are not affected.
 
 **A link and a video of the same send** (#9364). `ClimbVideo.linksElsewhere` has the Instagram and TikTok links a video
 stands in for (`links.ts`). A link folds when it is by the climber of the video, on the same board type and climb,
@@ -397,7 +404,7 @@ in `packages/db/src/queries/climb-videos.ts`. Every new way to a video has to as
 
 | Video | Who may watch |
 |---|---|
-| Of a normal account | Everyone who can open the climb |
+| Of a normal account | Every signed-in climber who can open the climb |
 | Of a private account | Approved followers |
 | On a log for followers or for "Only me" | [Whoever may read the log](#one-audience-for-both). Its climber always |
 | On a private spray wall | People who can see the wall. That goes for the climber too: after losing the wall they still find the video in their list, without the name, the layout and the grade of the climb, to delete it |
@@ -420,8 +427,8 @@ in `packages/db/src/queries/climb-videos.ts`. Every new way to a video has to as
 - A list is one database query, likes included, one more for the boards when a video in it has one, one for the logs when a video in it names one, one for the links they stand in for, and one for the comments when those are on. The backend signs the
   links itself, so no list and no link waits for the Worker. Links to ten videos are one query too.
 - The two lists and `climbVideo` together answer 300 times a minute. `climbVideoPlayback` and
-  `climbVideoPlaybacks` together answer 120 times, and ten videos in one request count once. That is per account, or per
-  IP address for somebody who is signed out, so all signed-out phones at one gym can share it. It keeps
+  `climbVideoPlaybacks` together answer 120 times, and ten videos in one request count once. That is per account.
+  Somebody who is signed out gets an empty answer before anything is counted or looked up. It keeps
   the database free. It doesn't stop somebody from collecting videos that are public anyway: the signature is for all
   files of one video, so the link to a cover opens the video too.
 
@@ -1059,7 +1066,7 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
   link (`use-links-elsewhere.ts`), with **Report Instagram link** or **Report TikTok link** next to it for whoever is
   signed in. After a line come **Report video**, **Report Sam**, **Block Sam** and, for the
   owner of the Spraywall, **Take off my wall** ([Reports](#reports-blocks-and-the-rules)). Whoever is signed out
-  can watch, but has no Report and no Block: the server takes neither without an account. **Save video**
+  watches nothing: the server gives them no video and no link. **Save video**
   goes through the phone's share sheet. **Share link** gives the climb's public page, because www has no page
   for a video. It is not there on a profile, which doesn't know which board the climb is on.
 - **Delete** asks first, in the words for where the video is: on the climb, still on its way, or taken down. For one on
@@ -1408,7 +1415,8 @@ Every step can wait as long as you like, and each can be taken back alone. Do th
    video and **play it first**: that is the only check that Railway and the Worker have the same playback key. When a
    video that is live has no cover and doesn't play, the two differ. Then have them report, ask for another look and
    delete. Answer the reports in the queue.
-5. **Watching, for everybody.** 100%, no conditions. From here people without an account can watch as well. Comments
+5. **Watching, for everybody.** 100%, no conditions. From here every account can watch, and www starts to say how many
+   videos a climb has. People without an account still can't: they sign in first. Comments
    open with it, so the app in the stores has to show, report and remove them first. Do this
    before posting, so that whoever posts can also see it.
 6. **Posting, for everybody.** 10%, then 50%, then 100%, with a day or more in between. Go on when
@@ -1417,7 +1425,7 @@ Every step can wait as long as you like, and each can be taken back alone. Do th
    in `packages/web/app/(site)/video-rules/page.tsx` and in all six `marketing.json` files. The version of the rules
    stays the same.
 
-Anything between 0 and 100% lets in a part of the accounts and nobody who is signed out.
+Anything between 0 and 100% lets in a part of the accounts. Nobody who is signed out gets in at any step.
 
 ### What to watch
 

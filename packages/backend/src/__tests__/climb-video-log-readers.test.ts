@@ -53,7 +53,8 @@ describe('the feed', () => {
     const isIn = async (ctx: ConnectionContext) =>
       (await world.page({ first: 20 }, ctx)).items.some(({ video }) => video.id === id);
     const [stranger, follower] = [viewer(world.people.stranger), viewer(world.people.follower)];
-    await expect(Promise.all([stranger, follower, signedOut()].map(isIn))).resolves.toEqual([true, true, true]);
+    // Signed out there is no feed at all.
+    await expect(Promise.all([stranger, follower, signedOut()].map(isIn))).resolves.toEqual([true, true, false]);
     await close(world, tickUuid, how);
     await expect(Promise.all([stranger, follower, signedOut()].map(isIn))).resolves.toEqual([
       false,

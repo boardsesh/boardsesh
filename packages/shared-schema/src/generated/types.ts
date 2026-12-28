@@ -12350,6 +12350,10 @@ export type PublicClimbRelatedContent = {
   betaHasMore: Scalars['Boolean']['output'];
   betaLinks: Array<BetaLink>;
   betaStatus: Scalars['String']['output'];
+  /** Videos on this climb, at every angle, that a new account could watch. 0 while new accounts can't watch. Never a link: watching needs an account. */
+  hostedVideoCount: Scalars['Int']['output'];
+  /** Whether hostedVideoCount could be read. */
+  hostedVideoStatus: Scalars['String']['output'];
   nearbyClimbs: Array<SimilarClimb>;
   nearbyGrade?: Maybe<Scalars['String']['output']>;
   nearbyStatus?: Maybe<Scalars['String']['output']>;
@@ -28562,6 +28566,8 @@ export type PublicClimbRelatedContentResolvers<
   betaHasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   betaLinks?: Resolver<Array<ResolversTypes['BetaLink']>, ParentType, ContextType>;
   betaStatus?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  hostedVideoCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  hostedVideoStatus?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   nearbyClimbs?: Resolver<Array<ResolversTypes['SimilarClimb']>, ParentType, ContextType>;
   nearbyGrade?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   nearbyStatus?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;

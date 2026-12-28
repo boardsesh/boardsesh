@@ -5,7 +5,7 @@ import { CLIMB_VIDEO_RULES_VERSION, type ConnectionContext } from '@boardsesh/sh
 import { climbVideoMutations, climbVideoQueries } from '../graphql/resolvers/climb-videos';
 import { runHostedBetaCleanup } from '../services/hosted-beta/lifecycle';
 import { acceptRules } from '../services/hosted-beta/rules';
-import { postingSwitch, watchingSwitch } from '../services/hosted-beta/switches';
+import { isWatchingOpenForNewAccounts, postingSwitch, watchingSwitch } from '../services/hosted-beta/switches';
 import { climbVideoReviewWorld, refusedWith, type ClimbVideoReviewWorld } from './helpers/climb-video-review-world';
 import { signedOut, viewer } from './helpers/climb-video-world';
 import { fakeFlagRollout, placeInRollout, posthogOrigin } from './helpers/fake-flag-rollout';
@@ -106,9 +106,11 @@ describe('who a switch lets in', () => {
     await expect(access({ ...tester(), isAuthenticated: false })).resolves.toEqual(nothing);
   });
 
-  it('is only on for everyone at 100%, and then signed-out people can watch', async () => {
+  it('is only on for everyone at 100%, and even then signed-out people watch nothing', async () => {
     Object.assign(posthog.flags, { [POSTING]: { percentage: 99.99 }, [WATCHING]: { percentage: 99.99 } });
     await expect(access(signedOut())).resolves.toEqual(nothing);
+    // Not every new account would get in, so www says nothing about videos yet.
+    await expect(isWatchingOpenForNewAccounts()).resolves.toBe(false);
     const { member } = world.people;
     await expect(access(tester())).resolves.toEqual({
       canPost: placeInRollout(POSTING, member) <= 99.99,
@@ -117,7 +119,8 @@ describe('who a switch lets in', () => {
     Object.assign(posthog.flags, { [POSTING]: { percentage: 100 }, [WATCHING]: { percentage: 100 } });
     postingSwitch.resetForTests();
     watchingSwitch.resetForTests();
-    await expect(access(signedOut())).resolves.toEqual({ canPost: false, canWatch: true });
+    await expect(access(signedOut())).resolves.toEqual(nothing);
+    await expect(isWatchingOpenForNewAccounts()).resolves.toBe(true);
     await expect(access(climber())).resolves.toEqual(everything);
     await expect(access(tester())).resolves.toEqual(everything);
     // One answer for all of them, not a question for each.
@@ -174,7 +177,7 @@ describe('what each switch turns off', () => {
     await climbVideoMutations.postClimbVideo(null, { input }, climber());
     vi.stubEnv('FEATURE_FLAG_OVERRIDES', `${POSTING}=false,${WATCHING}`);
     await expect(tryAll(climber(), id)).resolves.toEqual({ ...seen, post: unavailable });
-    await expect(tryAll(signedOut(), id)).resolves.toEqual({ ...seen, post: signIn });
+    await expect(tryAll(signedOut(), id)).resolves.toEqual({ ...unseen, post: signIn });
     const again = climbVideoMutations.postClimbVideo(null, { input }, climber());
     await expect(again).rejects.toMatchObject(refusedWith(unavailable));
   });
@@ -224,12 +227,14 @@ describe('turning a switch off', () => {
 
   it('ends by itself when PostHog stays away for two minutes', async () => {
     posthog.flags[WATCHING] = { percentage: 100 };
-    await expect(access(signedOut())).resolves.toMatchObject({ canWatch: true });
+    await expect(access(climber())).resolves.toMatchObject({ canWatch: true });
     posthog.fetch.mockImplementation(async () => new Response(null, { status: 503 }));
     wait(MINUTE);
-    await expect(access(signedOut())).resolves.toMatchObject({ canWatch: true });
+    await expect(access(climber())).resolves.toMatchObject({ canWatch: true });
+    await expect(isWatchingOpenForNewAccounts()).resolves.toBe(true);
     wait(MINUTE);
-    await expect(access(signedOut())).resolves.toMatchObject({ canWatch: false });
+    await expect(access(climber())).resolves.toMatchObject({ canWatch: false });
+    await expect(isWatchingOpenForNewAccounts()).resolves.toBe(false);
   });
 });
 

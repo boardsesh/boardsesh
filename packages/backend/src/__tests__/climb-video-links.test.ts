@@ -80,8 +80,10 @@ describe('the links a climb video stands in for', () => {
     await addLink(TIKTOK, { createdAt: '2099-01-01T00:00:00.000Z' });
     const both = [reel('Older'), TIKTOK];
     await expect(named()).resolves.toEqual({ [id]: both });
-    await expect(named(signedOut())).resolves.toEqual({ [id]: both });
+    await expect(named(viewer(world.people.member))).resolves.toEqual({ [id]: both });
     await expect(named(climber())).resolves.toEqual({ [id]: both });
+    // Signed out there is no video, and so nothing for it to stand in for.
+    await expect(named(signedOut())).resolves.toEqual({});
     await expect(climbVideoQueries.userVideos(null, { userId: world.people.owner }, stranger())).resolves.toMatchObject(
       [{ id, linksElsewhere: both }],
     );
@@ -195,7 +197,7 @@ describe('a video that others can not watch', () => {
     await db.insert(schema.climbVideoReports).values({ videoId: id, reporterId, reason: 'NOT_THE_CLIMB' });
     await expect(named()).resolves.toEqual({});
     await expect(listed()).resolves.toEqual([reel('Mine')]);
-    await expect(named(signedOut())).resolves.toEqual({ [id]: [reel('Mine')] });
+    await expect(named(viewer(world.people.member))).resolves.toEqual({ [id]: [reel('Mine')] });
   });
 
   it.each(['the climber', 'the viewer'])('says nothing about either after %s blocked the other', async (who) => {

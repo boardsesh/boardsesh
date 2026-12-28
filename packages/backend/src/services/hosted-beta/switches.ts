@@ -9,8 +9,9 @@ import { isVideoHostingOn } from './worker';
  * | Question | Who is let in |
  * |---|---|
  * | `HOSTED_BETA_ENABLED` is not `true`, or there is no Worker | nobody, whatever the flags say |
- * | `FEATURE_FLAG_OVERRIDES` names the flag | everybody, or nobody with `=false` |
- * | PostHog has the flag on for everyone | everybody, also signed out |
+ * | Signed out | nobody: videos need an account, and so does every link to one |
+ * | `FEATURE_FLAG_OVERRIDES` names the flag | every account, or nobody with `=false` |
+ * | PostHog has the flag on for everyone | every account |
  * | PostHog has the flag on for this account | this account |
  * | anything else, no answer from PostHog too | nobody |
  *
@@ -24,20 +25,23 @@ function createVideoSwitch(flagKey: string, lastInLine: `system:${string}`) {
     outageConsequence: 'videos on climbs stay off until PostHog answers.',
   });
   const account = createPersonServerFlag(flagKey);
+  const isOnForEveryone = async () => isVideoHostingOn() && (await everyone.resolve()).enabled;
   return {
-    /** Null asks for somebody who is signed out. */
+    /** Null asks for somebody who is signed out, and the answer is always no. */
     isOnFor: async (userId: string | null): Promise<boolean> => {
-      if (!isVideoHostingOn()) {
+      if (userId === null || !isVideoHostingOn()) {
         return false;
       }
       const { enabled, source } = await everyone.resolve();
       // One answer serves everybody once the flag is on for all. Only a flag that
       // PostHog knows and has off for the rest can have testers in it.
-      if (enabled || source !== 'posthog' || userId === null) {
+      if (enabled || source !== 'posthog') {
         return enabled;
       }
       return account.isEnabledFor(userId);
     },
+    /** On for every account, also one made a minute from now. Never asks about anybody. */
+    isOnForEveryone,
     resetForTests: () => {
       everyone.resetForTests();
       account.resetForTests();
@@ -53,7 +57,14 @@ export const watchingSwitch = createVideoSwitch('climb-video-watching', 'system:
 
 /**
  * Watching, and reading and writing comments: those have no switch of their own.
- * Without a key for the links there is nothing to watch, so say so. Null when signed out.
+ * Without a key for the links there is nothing to watch, so say so. Null when signed out,
+ * and then it is false: every signed link opens the whole folder of a video, poster too.
  */
 export const isWatchingOpenFor = async (userId: string | null) =>
-  canSignPlayback() && (await watchingSwitch.isOnFor(userId));
+  userId !== null && canSignPlayback() && (await watchingSwitch.isOnFor(userId));
+
+/**
+ * Whoever signs up now can watch. What www may say about videos on a climb to somebody
+ * who is signed out, without letting them watch.
+ */
+export const isWatchingOpenForNewAccounts = async () => canSignPlayback() && (await watchingSwitch.isOnForEveryone());

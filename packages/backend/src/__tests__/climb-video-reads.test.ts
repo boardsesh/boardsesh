@@ -170,19 +170,29 @@ describe('a list of climb videos', () => {
     expect(workerCalls).not.toHaveBeenCalled();
   });
 
-  it('answers one address 300 times a minute, both lists together', async () => {
-    const from = (clientIp: string) => ({ ...signedOut(), clientIp });
-    const gym = () => from('203.0.113.90');
+  it('answers one climber 300 times a minute, both lists together', async () => {
     await world.addVideo(on);
-    const lists = await Promise.all(Array.from({ length: 150 }, () => [onClimb(gym()), onProfile({}, gym())]).flat());
+    const lists = await Promise.all(
+      Array.from({ length: 150 }, () => [onClimb(watcher()), onProfile({}, watcher())]).flat(),
+    );
     expect(lists.every((list) => list.length === 1)).toBe(true);
     const select = vi.spyOn(db, 'select');
     const tooMany = { extensions: { code: 'RATE_LIMITED' } };
-    await expect(onClimb(gym())).rejects.toMatchObject(tooMany);
-    await expect(onProfile({}, gym())).rejects.toMatchObject(tooMany);
+    await expect(onClimb(watcher())).rejects.toMatchObject(tooMany);
+    await expect(onProfile({}, watcher())).rejects.toMatchObject(tooMany);
     expect(select).not.toHaveBeenCalled();
-    await expect(onClimb(from('203.0.113.91'))).resolves.toHaveLength(1);
-    await expect(onClimb(watcher())).resolves.toHaveLength(1);
+    await expect(onClimb(viewer(world.people.member))).resolves.toHaveLength(1);
+  });
+
+  it('gives somebody who is signed out nothing, before it counts them', async () => {
+    await world.addVideo(on);
+    const gym = { ...signedOut(), clientIp: '203.0.113.90' };
+    const select = vi.spyOn(db, 'select');
+    for (let asked = 0; asked < 301; asked++) {
+      await expect(onClimb(gym)).resolves.toEqual([]);
+    }
+    await expect(onProfile({}, gym)).resolves.toEqual([]);
+    expect(select).not.toHaveBeenCalled();
   });
 });
 

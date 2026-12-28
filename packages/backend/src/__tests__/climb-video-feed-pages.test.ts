@@ -203,9 +203,14 @@ describe('the gate', () => {
     const { page, people } = world;
     const { endCursor: after } = await page();
     await expect(page({ after })).resolves.toMatchObject({ openForHome: true });
-    for (const ctx of [viewer(people.insider), signedOut()]) {
-      await expect(page({ after }, ctx)).rejects.toMatchObject(invalid);
-    }
+    await expect(page({ after }, viewer(people.insider))).rejects.toMatchObject(invalid);
+    // Signed out there is no feed, so there is nothing for a cursor to be refused by.
+    await expect(page({ after }, signedOut())).resolves.toEqual({
+      items: [],
+      endCursor: null,
+      hasMore: false,
+      openForHome: false,
+    });
     for (const change of [{ boardName: 'tension' }, { layoutId: 8 }, { angle: 45 }]) {
       await expect(page({ after, ...change })).rejects.toMatchObject(invalid);
     }
@@ -280,5 +285,6 @@ describe('a ranker on trial', () => {
 
 it('gives the newest of the board type first when nothing else is known', async () => {
   const newest = await db.select({ id: videos.id }).from(videos).orderBy(desc(videos.postedAt));
-  expect(idsOf(await world.readOn(null, signedOut(), { layoutId: 99 }))).toEqual(newest.map(({ id }) => id));
+  const [newcomer] = await world.addPeople(1);
+  expect(idsOf(await world.readOn(null, viewer(newcomer), { layoutId: 99 }))).toEqual(newest.map(({ id }) => id));
 });

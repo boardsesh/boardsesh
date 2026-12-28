@@ -51,12 +51,15 @@ describe('reportComment', () => {
 
       await expect(world.read(reporter, on)).resolves.toEqual(['Nice']);
       await expect(world.read(reporter, on, rude.uuid)).resolves.toEqual([]);
-      const others = [viewer(author), viewer(world.people.setter), viewer(world.people.owner), signedOut()];
+      // Signed out nobody reads comments on a video: they go with watching.
+      const anybody = entityType === 'climb_video' ? viewer(world.people.member) : signedOut();
+      const others = [viewer(author), viewer(world.people.setter), viewer(world.people.owner), anybody];
       for (const other of others) {
         await expect(world.read(other, on)).resolves.toEqual(['Rude', 'Nice']);
         await expect(world.read(other, on, rude.uuid)).resolves.toEqual(['Stop that', 'Me too']);
       }
       if (entityType === 'climb_video') {
+        await expect(world.read(signedOut(), on)).resolves.toEqual([]);
         await expect(commentCounts(world.on, reporter)).resolves.toEqual({ [entityId]: 1 });
         await expect(commentCounts(world.on, others[0])).resolves.toEqual({ [entityId]: 4 });
       }
