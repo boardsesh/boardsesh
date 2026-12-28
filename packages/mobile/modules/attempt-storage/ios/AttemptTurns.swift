@@ -95,11 +95,11 @@ nonisolated struct AttemptTurns {
 
     var last: Double? { sides.compactMap(\.last).max() }
 
-    // Match the trim detector's reach gap on each clock. An isolated
-    // gesture on one must not keep the other clock's evidence alive.
-    func interrupted(at time: Double) -> Bool {
-      guard let start = sides.compactMap(\.first).min() else { return false }
-      return sides.contains { time - ($0.last ?? start) > 2.1 }
+    // An isolated gesture on one clock must not keep the other clock's
+    // evidence alive. Measure from the first reach until both have started.
+    func longestGap(at time: Double) -> Double {
+      guard let start = sides.compactMap(\.first).min() else { return 0 }
+      return time - min(sides[0].last ?? start, sides[1].last ?? start)
     }
 
     private func supported(minimumSpan: Double = 2) -> Bool {
@@ -161,9 +161,39 @@ nonisolated struct AttemptTurns {
     }
   }
 
+  // Camera motion can hide a long still stretch away from the midpoint.
+  // Keep the existing midpoint check and only add evidence from seven
+  // consecutive still samples on each clock with no person detected.
+  private struct StillWall {
+    private var start = 0.0
+    private var length = 0
+    private var longest = 0
+    private var middle: Double?
+
+    mutating func observe(at time: Double, moving: Bool) {
+      if moving {
+        length = 0
+        return
+      }
+      if length == 0 { start = time }
+      length += 1
+      if length >= 14 && length > longest {
+        longest = length
+        middle = (start + time) / 2
+      }
+    }
+
+    func split(between left: Double, and right: Double) -> Double? {
+      guard let middle, middle - left >= 2.5, right - middle >= 2.5 else { return nil }
+      return middle
+    }
+  }
+
   private var empty = Breaks(requireMovement: false)
   private var visible = Breaks(requireMovement: true)
   private var departure = Breaks(requireMovement: true)
+  private var still = Breaks(requireMovement: true)
+  private var wall = StillWall()
   private var returned: Double?
   private var rest = Rest()
   private var previousBody: Double?
@@ -187,12 +217,17 @@ nonisolated struct AttemptTurns {
     let posture = Posture(frame)
     rest.observe(posture, at: frame.t)
     guard frame.people != 0 else {
-      if previousBody != nil { quiet.append(!moving) }
+      if previousBody != nil {
+        quiet.append(!moving)
+        wall.observe(at: frame.t, moving: moving)
+      }
       return
     }
     if let previousBody, frame.t - previousBody >= 5 {
       let midpoint = (previousBody + frame.t) / 2
-      if quietMiddle { empty.separate(at: midpoint) }
+      let quietCenter = quietMiddle
+      if quietCenter { empty.separate(at: midpoint) }
+      still.separate(at: quietCenter ? nil : wall.split(between: previousBody, and: frame.t))
       // Light or camera movement can disturb an empty wall. For a short
       // opening try, also accept a visible walk-off before the gap. Both
       // clocks still need four reaches, paired hands and vertical movement.
@@ -204,6 +239,7 @@ nonisolated struct AttemptTurns {
     if frame.people > 1 {
       // Never connect a reach before a bystander with one after them.
       visible.separate(at: nil)
+      still.separate(at: nil)
       departure.separate(at: nil)
       returned = nil
       rest = Rest()
@@ -215,14 +251,19 @@ nonisolated struct AttemptTurns {
       }
       // Keep the first returning reach close to the arrival. Do not pool
       // short gestures across a second rest, even with a person in view.
-      if departure.interrupted(at: frame.t) || returned.map({ frame.t - $0 >= 5 }) == true {
+      if departure.longestGap(at: frame.t) > 2.1 || returned.map({ frame.t - $0 >= 5 }) == true {
         departure.separate(at: nil)
       }
       returned = nil
       rest = Rest()
       visible.reach(phase: phase, time: frame.t, hip: hip, paired: paired)
+      // Use the visible-rest threshold on each clock. A pause of five
+      // seconds on either separates the gestures into different efforts.
+      if still.longestGap(at: frame.t) >= 5 { still.separate(at: nil) }
+      still.reach(phase: phase, time: frame.t, hip: hip, paired: paired)
       departure.reach(phase: phase, time: frame.t, hip: hip, paired: paired)
     }
+    wall = StillWall()
     previousBody = frame.t
     quiet.removeAll(keepingCapacity: true)
   }
@@ -231,7 +272,8 @@ nonisolated struct AttemptTurns {
     guard nextSlot > 0, duration.isFinite, duration > Double(nextSlot - 1) / 4,
       duration < Double(nextSlot + 1) / 4 else { throw PoseError.unreadableVideo }
     let rests = Proposal.adding(visible.proposals, to: empty.proposals)
-    let proposals = Proposal.adding(departure.proposals, to: rests)
+    let walks = Proposal.adding(departure.proposals, to: rests)
+    let proposals = Proposal.adding(still.proposals, to: walks)
     var reading: [String: Double] = [:]
     for (index, proposal) in proposals.enumerated() {
       reading["before\(index)"] = proposal.before
