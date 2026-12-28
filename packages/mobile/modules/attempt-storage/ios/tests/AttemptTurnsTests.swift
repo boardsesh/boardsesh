@@ -10,7 +10,76 @@ enum AttemptTurnsTests {
       leftWrist: hand)
   }
 
+  // The climber stays in view between two efforts. The camera can still be moving.
+  private static func visibleRest() throws {
+    func scan(
+      gap: Int = 24, low: Range<Int> = 8..<16, crowded: Int? = nil, missing: Int? = nil,
+      still: Range<Int> = 0..<0, emptyLast: Bool = false, repeatRest: Bool = false,
+      previousTime: Double = 2.75
+    ) throws -> [String: Double] {
+      var turns = AttemptTurns()
+      let period = 12 + gap
+      let slots = (emptyLast || repeatRest ? 2 : 1) * period + 12
+      for slot in 0..<slots {
+        let tick = slot % period
+        let reach = tick < 12
+        let empty = emptyLast && slot >= period && !reach
+        let hip = still.contains(slot) ? 0.65 : 0.72 - Double(tick % 6) * 0.025
+        let hand = [0.5, reach ? hip - 0.2 : hip, 0.95]
+        let paired = reach || low.contains(tick - 12)
+        let pose = PoseFrame(
+          t: slot == 11 ? previousTime : Double(slot) / 4, people: empty ? 0 : crowded == slot ? 2 : 1,
+          left: nil, right: paired && slot != missing ? hand : nil, torso: [0.5, hip, 0.9],
+          leftWrist: hand)
+        try turns.add(pose, moving: !empty)
+      }
+      return try turns.finish(duration: Double(slots) / 4)
+    }
+
+    let normal = try scan()
+    precondition(normal == [
+      "durationMs": 12000, "count": 1, "before0": 2750, "split0": 5875, "after0": 9000,
+    ])
+    let repeated = try scan(repeatRest: true)
+    precondition(repeated["count"] == 2 && repeated["split1"] == 14875)
+    let existing = try scan(emptyLast: true)
+    precondition(existing["count"] == 1 && existing["split0"] == 14875)
+    // Keep at least 2.5 seconds from either reach, with the split still inside the low hands.
+    let shifted = try scan(low: 4..<12)
+    precondition(shifted["split0"] == 5250)
+    let rounded = try scan(low: 4..<12, previousTime: 2.7525)
+    precondition(rounded["before0"] == 2753 && rounded["split0"] == 5253)
+    for rejected in [
+      try scan(gap: 18), try scan(low: 8..<15), try scan(low: 0..<8),
+      try scan(missing: 22), try scan(crowded: 16), try scan(crowded: 30),
+      try scan(still: 0..<12), try scan(still: 36..<48),
+    ] {
+      precondition(rejected["count"] == 0)
+    }
+  }
+
+  // Two short gestures separated by time away from the wall are not one climb.
+  private static func separateGestures() throws {
+    for people in [0, 1] {
+      var turns = AttemptTurns()
+      for slot in 0..<68 {
+        let away = (4..<28).contains(slot)
+        let low = (32..<56).contains(slot)
+        let hip = slot % 4 < 2 ? 0.6 : 0.7
+        let hand = away ? nil : [0.5, low ? hip : hip - 0.2, 1.0]
+        let pose = PoseFrame(
+          t: Double(slot) / 4, people: away ? people : 1,
+          left: hand, right: hand, torso: [0.5, hip, 1.0])
+        try turns.add(pose, moving: !away)
+      }
+      let readings = try turns.finish(duration: 17)
+      precondition(readings["count"] == 0)
+    }
+  }
+
   static func run() throws {
+    try separateGestures()
+    try visibleRest()
     func scan(
       moving: Int? = nil, crowded: Int? = nil, oneHand: Bool = false,
       omitPhase: Bool = false
