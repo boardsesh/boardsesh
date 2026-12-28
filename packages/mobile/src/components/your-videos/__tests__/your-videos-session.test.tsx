@@ -77,6 +77,7 @@ it('posts what they select from there as from the library', () => {
     archive,
     [expect.objectContaining({ id: 'late' }), expect.objectContaining({ id: 'early' })],
     'library',
+    [],
   );
 });
 

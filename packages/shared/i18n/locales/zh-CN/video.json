@@ -1212,7 +1212,7 @@
     "step": "第 {{index}}/{{total}} 个",
     "next": "下一个",
     "leaveOut": "不发布这个",
-    "newest": "每条线路一个：发布最新的",
+    "newest": "每条线路一个，最新的优先",
     "private": "只有你能看到这些视频。",
     "emptyLog": "这条记录还没有视频",
     "emptySession": "本次攀爬活动还没有视频",

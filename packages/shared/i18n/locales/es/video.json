@@ -1212,7 +1212,7 @@
     "step": "{{index}} de {{total}}",
     "next": "Siguiente",
     "leaveOut": "Dejar este fuera",
-    "newest": "Uno por bloque: se publica el más reciente",
+    "newest": "Uno por bloque, el más reciente primero",
     "private": "Solo tú ves estos vídeos.",
     "emptyLog": "Aún no hay vídeos en este registro",
     "emptySession": "Aún no hay vídeos de esta sesión",

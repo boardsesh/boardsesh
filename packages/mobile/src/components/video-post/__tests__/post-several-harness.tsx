@@ -296,12 +296,18 @@ export const onward = () =>
   ['Next', 'Post', 'Post 2', 'Post 3'].find((name) => screen.queryByRole('button', { name })) ?? null;
 
 /** The Post screen for these. `now` is what the archive says later. */
-export async function open(clips: Attempt[] = list) {
+export async function open(clips: Attempt[] = list, alternateIds?: readonly string[]) {
   phone.clips = clips;
   const element = () => (
     <PostSeveral
       id="draft"
-      several={{ archive, surface: 'saved', ids: IDS, climbName: 'Night Shift' }}
+      several={{
+        archive,
+        surface: alternateIds ? 'library' : 'saved',
+        ids: alternateIds ? clips.map(({ id }) => id) : IDS,
+        alternateIds: alternateIds && new Set(alternateIds),
+        climbName: 'Night Shift',
+      }}
       onClose={onClose}
     />
   );
