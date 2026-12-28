@@ -4,6 +4,8 @@ import { AppState } from 'react-native';
 import { attemptStorage } from '../../../modules/attempt-storage/src';
 import { readEnding, type ScanIssue } from './read-ending';
 import type { ReviewClip } from './review';
+import { mayScan, readOnOneDevice, stopWhenAway } from './scan-away';
+import { scanRun } from './scan-run';
 import {
   needsAttemptConfirmation,
   openingTrim,
@@ -158,6 +160,8 @@ export function useEndingScan(
   const [running, setRunning] = useState(false);
   const [trimRequests, setTrimRequests] = useState<TrimRequests>();
   const request = useRef<AbortController | null>(null);
+  /** The run as the rest of the app knows it (`scan-run.ts`), and whether it went through every video. */
+  const run = useRef<{ token: symbol; wentThrough: boolean } | null>(null);
   const stop = useCallback(() => {
     request.current?.abort();
     request.current = null;
@@ -170,13 +174,10 @@ export function useEndingScan(
     if (!enabled || !available) {
       return;
     }
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') {
-        stop();
-      }
-    });
+    // Leaving the app stops the check, unless the system keeps the app running for it (`keep-scan-running.ts`).
+    const stopHearing = stopWhenAway(stop);
     return () => {
-      subscription.remove();
+      stopHearing();
       request.current?.abort();
       request.current = null;
     };
@@ -235,6 +236,30 @@ export function useEndingScan(
   const likely = unanswered.filter((clip) => isOpen(clip) && hints.get(clip.id)?.priority === 'possible');
   const unsure = unanswered.filter(({ id }) => hints.get(id)?.priority === 'check');
   const uncertain = unsure.find(isOpen) ?? unsure.at(0);
+  // Numbers only, for the system's card and the message at the end (`keep-scan-running.ts`).
+  const done = targets.length - remaining.length;
+  useEffect(() => {
+    const now = run.current;
+    if (!now) {
+      return;
+    }
+    if (running) {
+      scanRun.progress(now.token, { checked: done, total: targets.length });
+      return;
+    }
+    run.current = null;
+    const finished = now.wentThrough || remaining.length === 0;
+    scanRun.end(now.token, { finished, checked: done, likely: likely.length });
+  }, [running, done, targets.length, remaining.length, likely.length]);
+  useEffect(
+    () => () => {
+      if (run.current) {
+        scanRun.end(run.current.token, { finished: false, checked: 0, likely: 0 });
+        run.current = null;
+      }
+    },
+    [],
+  );
   const start = async () => {
     if (
       !enabled ||
@@ -249,13 +274,16 @@ export function useEndingScan(
     }
     const controller = new AbortController();
     request.current = controller;
-    const current = () => !controller.signal.aborted && archive.current() && AppState.currentState === 'active';
+    const current = () => !controller.signal.aborted && archive.current() && mayScan();
+    run.current = { token: scanRun.begin({ checked: done, total: targets.length }), wentThrough: false };
     setTrimRequests({
       owner: archive,
       sources: new Map(targets.filter(({ outcome }) => outcome).map(({ id, sourceRevision }) => [id, sourceRevision])),
     });
     setRunning(true);
     const readings = new Map(owned?.readings);
+    /** Heat or a Vision interruption paused it before the last video. */
+    let pausedEarly = false;
     try {
       for (const clip of remaining) {
         if (!current()) {
@@ -267,7 +295,7 @@ export function useEndingScan(
         // A second person seen before an interruption still rules out automatic
         // answers and trims. Only an explicitly checked interval can add a loop.
         const previous = checked.hints.get(clip.id);
-        const reading = await readEnding(archive, clip, controller.signal);
+        const reading = await readOnOneDevice((signal) => readEnding(archive, clip, signal), controller.signal);
         if (!current()) {
           break;
         }
@@ -283,6 +311,7 @@ export function useEndingScan(
             hint: previous,
           });
           setResults({ owner: archive, readings: new Map(readings) });
+          pausedEarly = true;
           break;
         }
         const raw = reading?.raw;
@@ -327,8 +356,12 @@ export function useEndingScan(
         });
         setResults({ owner: archive, readings: new Map(readings) });
         if (raw?.unavailable === 1) {
+          pausedEarly = true;
           break;
         }
+      }
+      if (run.current && current() && !pausedEarly) {
+        run.current.wentThrough = true;
       }
     } finally {
       if (request.current === controller) {
@@ -361,7 +394,7 @@ export function useEndingScan(
     defaults,
     likely,
     uncertain,
-    checked: targets.length - remaining.length,
+    checked: done,
     total: targets.length,
     skipped: skipReasons.size,
     skipReasons,

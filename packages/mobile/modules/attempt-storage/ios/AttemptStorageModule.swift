@@ -1,10 +1,16 @@
 import AVFoundation
 import ExpoModulesCore
 import Foundation
+import UIKit
 import VideoIntakeModulePod
 
 public final class AttemptStorageModule: Module {
-    private let scanner = EndingScanner()
+    // In the background a continued processing task keeps the app running (modules/background-work), and Vision then
+    // reads on a processor the app may use there. In front it decides by itself, as it always did.
+    private let scanner = EndingScanner(compute: {
+        let isBackground = await MainActor.run { UIApplication.shared.applicationState == .background }
+        return PoseCompute.choose(isBackground: isBackground)
+    })
     private let transfers = DispatchQueue(label: "com.boardsesh.attempt-storage", qos: .utility)
 
     public func definition() -> ModuleDefinition {

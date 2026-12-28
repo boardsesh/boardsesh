@@ -981,7 +981,11 @@
     "unlogged_one": "{{count}} Begehung fehlt in deinem Routenbuch",
     "unlogged_other": "{{count}} Begehungen fehlen in deinem Routenbuch",
     "logSend": "Eintragen",
-    "openSaved": "Öffnet die Videos zu diesem Boulder"
+    "openSaved": "Öffnet die Videos zu diesem Boulder",
+    "cardTitle": "Deine Videos werden geprüft",
+    "cardLine": "{{checked}} von {{total}} geprüft",
+    "noticeChecked_one": "{{count}} Video ist geprüft",
+    "noticeChecked_other": "{{count}} Videos sind geprüft"
   },
   "log": {
     "which": "Welcher Eintrag?",

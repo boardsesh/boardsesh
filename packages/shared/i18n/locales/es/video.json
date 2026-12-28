@@ -981,7 +981,11 @@
     "unlogged_one": "{{count}} encadene no está en tu logbook",
     "unlogged_other": "{{count}} encadenes no están en tu logbook",
     "logSend": "Registrar",
-    "openSaved": "Abre los vídeos de este bloque"
+    "openSaved": "Abre los vídeos de este bloque",
+    "cardTitle": "Revisando tus vídeos",
+    "cardLine": "{{checked}} de {{total}} revisados",
+    "noticeChecked_one": "{{count}} vídeo revisado",
+    "noticeChecked_other": "{{count}} vídeos revisados"
   },
   "log": {
     "which": "¿Qué registro?",
