@@ -1212,7 +1212,7 @@
     "step": "{{index}} von {{total}}",
     "next": "Weiter",
     "leaveOut": "Dieses auslassen",
-    "newest": "Eins pro Boulder: das neueste geht hoch",
+    "newest": "Ein Video pro Boulder, das neueste zuerst",
     "private": "Nur du siehst diese Videos.",
     "emptyLog": "Noch keine Videos zu diesem Eintrag",
     "emptySession": "Noch keine Videos aus dieser Session",

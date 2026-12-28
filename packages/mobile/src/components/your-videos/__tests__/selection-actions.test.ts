@@ -155,7 +155,11 @@ describe('Post', () => {
       [older, newer],
       [newer, older],
     ]) {
-      const { sends, isNewestOnly } = sendsToPost([...pair, elsewhere, attempt('d')], isPostable);
+      const { sends, alternateIds, isNewestOnly } = sendsToPost(
+        [...pair, elsewhere, attempt('d'), send('posted', { postId: 'post' })],
+        isPostable,
+      );
+      expect(alternateIds).toEqual(['older']);
       expect([sends.map(({ id }) => id), isNewestOnly]).toEqual([['newer', 'c'], true]);
     }
   });

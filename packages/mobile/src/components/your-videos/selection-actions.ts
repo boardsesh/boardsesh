@@ -75,7 +75,7 @@ export const hasCopy = ({ isKept }: Attempt) => !!isKept;
 export const startsGroup = (action: SelectionAction, before: SelectionAction | undefined) =>
   before !== undefined && GROUPS[action] !== GROUPS[before];
 
-/** One climb has one video, so of two videos of the same climb the one filmed last goes up. */
+/** Count one post per climb. Keep older selected takes available for manual review. */
 export function sendsToPost(clips: readonly Attempt[], isPostable: (clip: Attempt) => boolean) {
   const postable = clips.filter(isPostable);
   const newest = new Map<string, Attempt>();
@@ -86,7 +86,8 @@ export function sendsToPost(clips: readonly Attempt[], isPostable: (clip: Attemp
     }
   }
   const sends = [...newest.values()];
-  return { sends, isNewestOnly: sends.length < postable.length };
+  const alternateIds = postable.filter((clip) => newest.get(climbKey(clip)) !== clip).map(({ id }) => id);
+  return { sends, alternateIds, isNewestOnly: alternateIds.length > 0 };
 }
 
 /** Why Post doesn't count all of them. Nothing to explain while there is no send among them. */

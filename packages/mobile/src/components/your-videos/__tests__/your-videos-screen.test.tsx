@@ -177,15 +177,20 @@ describe('selecting', () => {
       archive,
       [expect.objectContaining({ id: 'a' }), expect.objectContaining({ id: 'b' })],
       'library',
+      [],
     );
   });
 
-  it('posts the newest of two videos of one send, and says so', () => {
-    phone.clips = [send('new', { recordedAt: 9 }), send('old', { recordedAt: 3 })];
+  it('offers the newest first and only passes the other selected send as a replacement', () => {
+    phone.clips = [
+      send('new', { recordedAt: 9 }),
+      send('old', { recordedAt: 3 }),
+      send('unselected', { recordedAt: 6 }),
+    ];
     open('old', 'new');
     expect(has('yours.newest')).toBe(true);
     press('yours.post 1');
-    expect(phone.post).toHaveBeenCalledWith(archive, [expect.objectContaining({ id: 'new' })], 'library');
+    expect(phone.post).toHaveBeenCalledWith(archive, [expect.objectContaining({ id: 'new' })], 'library', ['old']);
   });
 
   it('never has Post for somebody who may not post', () => {

@@ -75,7 +75,7 @@ Rows have no buttons. A tap plays the video, a long press selects it. A row says
 - **What they are posting** is one row under that, while something is on its way or has failed: “Getting 2 of 5 ready” until a video is in the upload queue, then “Posting 2 of 3” with a bar, or what it waits for (`PostingRow.tsx`). It reads its own state, so a percent never draws the list again. A tap opens [the sheet with all of them](../operations/hosted-beta.md#posting-a-video-from-a-climb). The row has no buttons.
 - **+** has Record (only on a climb), Import videos, and Find videos while some are missing. With only one of them it does that at once, without a menu. An import with all climbs or a session open goes to the review. On a climb it goes straight on that climb.
 - **The filter** is one menu, and it is there from 8 videos or 2 angles on, while something is filtered, or after a log. It is plain text, in the accent colour while it leaves something out. The rules are in `library-filter.ts`.
-- **Selecting** puts everything in the top bar. **Post N** counts climbs: of two videos of one climb the one filmed last goes up, and the bar says so. It is not there when nothing can be posted. It opens the Post screen (`postSelectedSends`), and nothing uploads before Post there. The ⋯ has only what can be done with this selection (`selection-actions.ts`). Attempt and Send only change what the video is called here, never the logbook. An action that went through ends selecting.
+- **Selecting** puts everything in the top bar. **Post N** counts climbs. When you select several sends of one climb, Boardsesh offers the newest first. It is not there when nothing can be posted. It opens the Post screen (`postSelectedSends`), and nothing uploads before Post there. The ⋯ has only what can be done with this selection (`selection-actions.ts`). Attempt and Send only change what the video is called here, never the logbook. An action that went through ends selecting.
 - **Messages** are on the page under the bar. The screen is a cover on iOS, and a toast would be behind it.
 
 Posted videos that this phone has no copy of are only on the page of a climb: the server lists them by climb.
@@ -272,7 +272,7 @@ Open **Choose sends to post** from the session summary or the session in your lo
 
 Boardsesh checks the session again when you open the Post screen. Coming back later starts a fresh review. Opening this screen never starts a Photos import.
 
-Session videos appear in recording order. If the session has several takes of one climb, the newest goes up. On its page, tap **Leave this one out** to see another take. You can post one video per climb.
+Session videos appear in recording order. You can post one video per climb. On a send’s review page, tap **Leave this one out** to see the next newest take of that climb. From **Your videos**, only other eligible sends you selected are available. A replacement always needs your approval, even if the newest file disappeared before review. Your Instagram selection stays separate.
 
 When hosted videos and posting from the archive are enabled, **Post** on the saved screen posts the sends among the videos that were just saved, one for each climb. With several climbs it says how many, **Post 3**. Only local sends without a linked post are eligible, and only [full-screen portrait](../operations/hosted-beta.md#full-screen-portrait-only) ones on a build that can't crop.
 

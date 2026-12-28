@@ -50,6 +50,22 @@ beforeEach(async () => {
   byIds.mockImplementation(async (ids) => ids.map((id) => clip(id)));
 });
 
+it('keeps the first pick when the archive returns tied library takes in reverse order', async () => {
+  phone.known = ['a'];
+  const first = clip('a', { tickUuid: 'log-a' });
+  byIds.mockResolvedValueOnce([{ ...first, id: 'other' }, first]);
+  const several = {
+    archive: owner,
+    surface: 'library' as const,
+    ids: ['a', 'other'],
+    alternateIds: new Set(['other']),
+    climbName: first.climbName,
+  };
+  render(<PostSeveral id="draft" several={several} onClose={onClose} />);
+  await waitFor(() => expect(phone.add).toHaveBeenCalledOnce());
+  expect(batch().selected.map(({ attempt }) => attempt.id)).toEqual(['a']);
+});
+
 it('checks the session again on entry and opens only the remaining send', async () => {
   const onOpen = vi.fn(() => expect(launch).not.toHaveBeenCalled());
   const view = render(offer(onOpen));

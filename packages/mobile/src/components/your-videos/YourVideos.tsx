@@ -202,7 +202,7 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
     onChangeClimb: () => move.start(chosen),
   });
   const mayPost = canWatch && canPost && isVideoCutAvailable();
-  const { sends, isNewestOnly } = sendsToPost(chosen, (clip) => mayPost && eligibleSend(clip));
+  const { sends, alternateIds, isNewestOnly } = sendsToPost(chosen, (clip) => mayPost && eligibleSend(clip));
   const note = selectionNote(t, leftOut(chosen, isOnBoardsesh), isNewestOnly);
 
   const postingSheet = usePostingSheet();
@@ -290,7 +290,7 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
         onFilter={onFilter}
         selected={selection.ids}
         selection={selected && { number: selected.length, posts: sends.length, note, menu }}
-        onPost={() => postSelectedSends(archive, sends)}
+        onPost={() => postSelectedSends(archive, sends, alternateIds)}
         add={add}
         isBusy={busy}
         rest={resolveRest()}

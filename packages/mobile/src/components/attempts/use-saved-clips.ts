@@ -27,10 +27,10 @@ export function useSavedClips(archive: Archive, source: Source, mode: 'live' | '
           ids = await sessionSendIds(archive.catalog.db, source);
         }
         const found = ids.length ? await playableAttempts(archive, ids) : [];
-        if (!('id' in source)) {
+        if (!('id' in source) && mode !== 'batch') {
           return found;
         }
-        // The catalog's IN query does not preserve the session's filming order.
+        // Restore session or selection order after the IN query. The first pick wins tied timestamps.
         const byId = new Map(found.map((clip) => [clip.id, clip]));
         return ids.flatMap((id) => byId.get(id) ?? []);
       })
