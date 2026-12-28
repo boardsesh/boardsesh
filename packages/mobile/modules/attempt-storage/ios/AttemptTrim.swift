@@ -289,12 +289,6 @@ nonisolated enum AttemptTrim {
     return candidate.release
   }
 
-  private static func dropsFromWall(_ frames: ArraySlice<PoseFrame>, hip: Double) -> Bool {
-    guard let start = frames.first else { return false }
-    return dropped(leftHand, from: start, hip: hip, in: frames)
-      || dropped(rightHand, from: start, hip: hip, in: frames)
-  }
-
   // If a climber is already on the wall when the camera starts, the first
   // reliable hand estimate may be mid-climb. Only cut across observed setup.
   private static func leadIn(_ frames: [PoseFrame], before pull: Reach, climb: [Reach]) -> Double {

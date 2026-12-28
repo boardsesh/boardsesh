@@ -3,7 +3,7 @@ import Foundation
 extension AttemptTrim {
   // Check the same hand in consecutive observations, even if Vision
   // loses the other one during the fall.
-  static func dropped(
+  private static func dropped(
     _ hand: (PoseFrame) -> Double?, from start: PoseFrame, hip: Double, in frames: ArraySlice<PoseFrame>
   ) -> Bool {
     guard let raised = hand(start) else { return false }
@@ -24,6 +24,12 @@ extension AttemptTrim {
       lowered = true
     }
     return false
+  }
+
+  static func dropsFromWall(_ frames: ArraySlice<PoseFrame>, hip: Double) -> Bool {
+    guard let start = frames.first else { return false }
+    return dropped(leftHand, from: start, hip: hip, in: frames)
+      || dropped(rightHand, from: start, hip: hip, in: frames)
   }
 
   // A climber can drop out of view with the hands still above the waist.
