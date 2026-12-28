@@ -149,6 +149,23 @@ describe('ShelfHeader', () => {
     expect(caption.getAttribute('data-tone')).toBe('secondary');
   });
 
+  it('makes a linked caption an accent text action that opens on tap and keeps the caption line', () => {
+    const onPress = vi.fn();
+    render(<ShelfHeader title="New here?" caption="Chosen by the Toolbox team." captionAction={{ onPress }} />);
+    const link = screen.getByRole('button', { name: 'Chosen by the Toolbox team.' });
+    expect(screen.getByText('Chosen by the Toolbox team.').getAttribute('data-color')).toBe('#ACCENT');
+    // The 44pt target leans up into the title row, so the caption takes no more room.
+    const target = styleOf(link);
+    const lineHeight = textStylesByVariant.liquidGlass.subheadline.lineHeight;
+    expect(Number(target.paddingTop) + Number(target.paddingBottom) + lineHeight).toBe(
+      TEXT_ACTION_MIN_TARGET.liquidGlass,
+    );
+    expect(target.paddingBottom).toBe(TEXT_ACTION_NEIGHBOUR_REACH);
+    expect(target.marginTop).toBe(-Number(target.paddingTop));
+    fireEvent.click(link);
+    expect(onPress).toHaveBeenCalledOnce();
+  });
+
   it('draws See all in the accent with a chevron, and runs it on tap', () => {
     const onPress = vi.fn();
     render(

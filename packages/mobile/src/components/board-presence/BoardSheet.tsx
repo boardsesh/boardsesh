@@ -28,6 +28,7 @@ import { BoardSheetView } from './BoardSheetView';
 // so the inline iPad column never double-fires it.
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { router } from 'expo-router';
 
 import { BottomSheetModal } from '../sheet-presentation';
 import { useManagedSheet, type DismissAndWaitResult } from '../../providers/sheet-presentation-provider';
@@ -41,6 +42,8 @@ import type { UserBoard } from '@boardsesh/shared-schema';
 import { NowOnTheWallPanel } from './NowOnTheWallPanel';
 import type { BoardSheetClimbAction, NowOnTheWallPanelHandle } from './NowOnTheWallPanel';
 import type { SprayDetailRowKey } from '../board-discovery/spray-detail-rows';
+import { gymPageHref } from '../gym-page/gym-page-route';
+import { BoardSheetGymLinkContext } from './board-sheet-gym-link';
 
 export type { BoardSheetClimbAction } from './NowOnTheWallPanel';
 
@@ -187,6 +190,20 @@ export const BoardSheet = forwardRef<BoardSheetHandle, BoardSheetProps>(function
   const managed = useManagedSheet({ sheetRef, onFullyDismissed: handleFullyDismissed });
   const dismissAndWait = managed.handle.dismissAndWait;
 
+  // The gym link under the other boards at this gym: push the root gym page only
+  // once the sheet has settled closed, the way the spray wall rows leave it.
+  const openGymPage = useCallback(
+    (gymUuid: string) => {
+      invalidatePanelActions();
+      void dismissAndWait().then((result) => {
+        if (result.status === 'dismissed') {
+          router.push(gymPageHref(gymUuid, 'root'));
+        }
+      });
+    },
+    [dismissAndWait, invalidatePanelActions],
+  );
+
   useImperativeHandle(
     ref,
     () => ({
@@ -228,25 +245,27 @@ export const BoardSheet = forwardRef<BoardSheetHandle, BoardSheetProps>(function
   return (
     <BoardSheetView ref={sheetRef} onChange={handleSheetChange} onFullyDismissed={managed.onFullyDismissed}>
       {isPresented ? (
-        <NowOnTheWallPanel
-          ref={panelRef}
-          variant="sheet"
-          boardLabel={boardLabel}
-          boardConfig={boardConfig}
-          onClose={onClose}
-          dismissAndWait={dismissAndWait}
-          onSwitchBoard={onSwitchBoard}
-          activeBoard={activeBoard}
-          onOpenSprayMaintenance={onOpenSprayMaintenance}
-          onShareSprayWall={onShareSprayWall}
-          viewerUserId={viewerUserId}
-          onSelectGymWall={onSelectGymWall}
-          onClimbPress={onClimbPress}
-          getClimbMirror={getClimbMirror}
-          onPlayNext={onPlayNext}
-          onOpenPlaylist={onOpenPlaylist}
-          onOpenActions={onOpenActions}
-        />
+        <BoardSheetGymLinkContext.Provider value={openGymPage}>
+          <NowOnTheWallPanel
+            ref={panelRef}
+            variant="sheet"
+            boardLabel={boardLabel}
+            boardConfig={boardConfig}
+            onClose={onClose}
+            dismissAndWait={dismissAndWait}
+            onSwitchBoard={onSwitchBoard}
+            activeBoard={activeBoard}
+            onOpenSprayMaintenance={onOpenSprayMaintenance}
+            onShareSprayWall={onShareSprayWall}
+            viewerUserId={viewerUserId}
+            onSelectGymWall={onSelectGymWall}
+            onClimbPress={onClimbPress}
+            getClimbMirror={getClimbMirror}
+            onPlayNext={onPlayNext}
+            onOpenPlaylist={onOpenPlaylist}
+            onOpenActions={onOpenActions}
+          />
+        </BoardSheetGymLinkContext.Provider>
       ) : null}
     </BoardSheetView>
   );

@@ -761,12 +761,14 @@
       "switchedTo": "Ora sei su {{board}}"
     },
     "myGyms": {
-      "moreRowTitle": "Palestre che gestisci",
-      "screenTitle": "Palestre che gestisci",
+      "moreRowTitle": "Le tue palestre",
+      "screenTitle": "Le tue palestre",
+      "runSection": "Palestre che gestisci",
+      "followedSection": "Palestre che segui",
       "loadError": "Impossibile caricare le tue palestre. Riprova.",
       "retry": "Riprova",
       "emptyTitle": "Ancora nessuna palestra",
-      "emptyBody": "Rivendica la tua palestra per tenere aggiornati pannelli e dettagli.",
+      "emptyBody": "Segui le palestre dove arrampichi o rivendica quella che gestisci.",
       "findGym": "Trova la tua palestra",
       "kioskHint": "La configurazione dei kiosk si fa sul grande schermo: aprila in un browser per configurare le tue TV.",
       "kioskHintDismiss": "Ok",

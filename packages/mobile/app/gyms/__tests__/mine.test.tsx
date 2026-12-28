@@ -14,6 +14,8 @@ const openUrl = vi.hoisted(() => ({ openValidatedUrl: vi.fn().mockResolvedValue(
 const setKioskHintSeen = vi.hoisted(() => vi.fn());
 const refetch = vi.hoisted(() => vi.fn());
 const fetchNextPage = vi.hoisted(() => vi.fn());
+const refetchFollowed = vi.hoisted(() => vi.fn());
+const fetchNextFollowedPage = vi.hoisted(() => vi.fn());
 const platform = vi.hoisted(() => ({ OS: 'android' }));
 
 // Mutable per-test state driving the mocked hooks.
@@ -25,6 +27,11 @@ const state = vi.hoisted(() => ({
     data: undefined as { gyms: Gym[] } | undefined,
     isLoading: false,
     isError: false,
+  },
+  followedHasNextPage: false,
+  followedGyms: {
+    data: undefined as { gyms: Gym[] } | undefined,
+    isLoading: false,
   },
 }));
 
@@ -40,19 +47,16 @@ vi.mock('@shopify/flash-list', () => ({
     data,
     renderItem,
     ListHeaderComponent,
-    ListFooterComponent,
   }: {
-    data: Gym[];
-    renderItem: (item: { item: Gym }) => ReactNode;
+    data: { key: string }[];
+    renderItem: (item: { item: { key: string } }) => ReactNode;
     ListHeaderComponent?: ReactNode;
-    ListFooterComponent?: ReactNode;
   }) =>
     createElement(
       'div',
       null,
       ListHeaderComponent,
-      data.map((item) => createElement('div', { key: item.uuid }, renderItem({ item }))),
-      ListFooterComponent,
+      data.map((item) => createElement('div', { key: item.key }, renderItem({ item }))),
     ),
 }));
 
@@ -62,7 +66,9 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, opts?: { gym?: string }) => {
       const map: Record<string, string> = {
-        'mobile.myGyms.screenTitle': 'My gyms',
+        'mobile.myGyms.screenTitle': 'Your gyms',
+        'mobile.myGyms.runSection': 'Gyms you run',
+        'mobile.myGyms.followedSection': 'Gyms you follow',
         'mobile.myGyms.loadError': 'We could not load your gyms',
         'mobile.myGyms.retry': 'Try again',
         'mobile.myGyms.emptyTitle': 'No gyms yet',
@@ -105,7 +111,18 @@ vi.mock('../../../src/lib/graphql/hooks', () => ({
     fetchNextPage,
     hasNextPage: state.hasNextPage,
   }),
+  useFollowedMyGyms: () => ({
+    ...state.followedGyms,
+    data: state.followedGyms.data ? { pages: [state.followedGyms.data] } : undefined,
+    refetch: refetchFollowed,
+    fetchNextPage: fetchNextFollowedPage,
+    hasNextPage: state.followedHasNextPage,
+  }),
 }));
+vi.mock('../../../src/components/SectionHeader', () => ({
+  SectionHeader: ({ title }: { title: string }) => createElement('h2', null, title),
+}));
+vi.mock('../../../src/components/NavigationChevron', () => ({ NavigationChevron: () => null }));
 
 vi.mock('../../../src/providers/theme-provider', () => ({
   useTheme: () => ({
@@ -180,7 +197,11 @@ beforeEach(() => {
   setKioskHintSeen.mockClear();
   refetch.mockClear();
   fetchNextPage.mockClear();
+  refetchFollowed.mockClear();
+  fetchNextFollowedPage.mockClear();
   state.hasNextPage = false;
+  state.followedHasNextPage = false;
+  state.followedGyms = { data: undefined, isLoading: false };
   state.profileId = 'owner-1';
   state.kioskHintSeen = false;
   state.myGyms = { data: undefined, isLoading: false, isError: false };
@@ -193,12 +214,21 @@ describe('MyGymsScreen', () => {
     expect(getByTestId('spinner')).toBeTruthy();
   });
 
-  it('shows the error state and retries on tap', () => {
+  it('waits for the followed gyms before deciding the list is empty', () => {
+    state.myGyms = { data: { gyms: [] }, isLoading: false, isError: false };
+    state.followedGyms = { data: undefined, isLoading: true };
+    const { getByTestId, queryByText } = render(<MyGymsScreen />);
+    expect(getByTestId('spinner')).toBeTruthy();
+    expect(queryByText('No gyms yet')).toBeNull();
+  });
+
+  it('shows the error state and retries both reads on tap', () => {
     state.myGyms = { data: undefined, isLoading: false, isError: true };
     const { getByText } = render(<MyGymsScreen />);
     expect(getByText('We could not load your gyms')).toBeTruthy();
     fireEvent.click(getByText('Try again'));
     expect(refetch).toHaveBeenCalledTimes(1);
+    expect(refetchFollowed).toHaveBeenCalledTimes(1);
   });
 
   it('shows the empty state and routes to the wall finder on Android', () => {
@@ -223,6 +253,63 @@ describe('MyGymsScreen', () => {
     const { getByRole } = render(<MyGymsScreen />);
     fireEvent.click(getByRole('button', { name: 'Movement' }));
     expect(routerMock.push).toHaveBeenCalledWith({ pathname: '/gyms/[gym]', params: { gym: 'g1' } });
+  });
+
+  it('lists the gyms you run, then the gyms you follow, each gym once', () => {
+    const runAndFollow = makeGym({ isFollowedByMe: true });
+    const followedGym = makeGym({
+      uuid: 'g2',
+      name: 'Crag Hall',
+      ownerId: 'other',
+      canEdit: false,
+      isFollowedByMe: true,
+    });
+    state.myGyms = { data: { gyms: [runAndFollow] }, isLoading: false, isError: false };
+    state.followedGyms = { data: { gyms: [runAndFollow, followedGym] }, isLoading: false };
+    const { getAllByText, getByRole, container } = render(<MyGymsScreen />);
+    expect(getAllByText('Movement')).toHaveLength(1);
+    const text = container.textContent ?? '';
+    expect(text.indexOf('Gyms you run')).toBeLessThan(text.indexOf('Movement'));
+    expect(text.indexOf('Movement')).toBeLessThan(text.indexOf('Gyms you follow'));
+    expect(text.indexOf('Gyms you follow')).toBeLessThan(text.indexOf('Crag Hall'));
+    // A followed gym opens its page, though you can't edit it.
+    fireEvent.click(getByRole('button', { name: 'Crag Hall' }));
+    expect(routerMock.push).toHaveBeenCalledWith({ pathname: '/gyms/[gym]', params: { gym: 'g2' } });
+  });
+
+  it('shows the followed gyms alone when you run none', () => {
+    const followedGym = makeGym({
+      uuid: 'g2',
+      name: 'Crag Hall',
+      ownerId: 'other',
+      canEdit: false,
+      isFollowedByMe: true,
+    });
+    state.myGyms = { data: { gyms: [] }, isLoading: false, isError: false };
+    state.followedGyms = { data: { gyms: [followedGym] }, isLoading: false };
+    const { getByText, queryByText } = render(<MyGymsScreen />);
+    expect(getByText('Gyms you follow')).toBeTruthy();
+    expect(queryByText('Gyms you run')).toBeNull();
+    expect(queryByText('No gyms yet')).toBeNull();
+  });
+
+  it('pages each section on its own', () => {
+    const followedGym = makeGym({
+      uuid: 'g2',
+      name: 'Crag Hall',
+      ownerId: 'other',
+      canEdit: false,
+      isFollowedByMe: true,
+    });
+    state.myGyms = { data: { gyms: [makeGym({})] }, isLoading: false, isError: false };
+    state.followedGyms = { data: { gyms: [followedGym] }, isLoading: false };
+    state.followedHasNextPage = true;
+    const { getAllByRole } = render(<MyGymsScreen />);
+    const moreButtons = getAllByRole('button', { name: 'gymReporting.moreGyms' });
+    expect(moreButtons).toHaveLength(1);
+    fireEvent.click(moreButtons[0]);
+    expect(fetchNextFollowedPage).toHaveBeenCalledTimes(1);
+    expect(fetchNextPage).not.toHaveBeenCalled();
   });
 
   it('opens the pushed analytics route and loads another page on request', () => {

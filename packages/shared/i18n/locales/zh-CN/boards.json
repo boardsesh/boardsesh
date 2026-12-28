@@ -912,12 +912,14 @@
       "switchedTo": "已切换到 {{board}}"
     },
     "myGyms": {
-      "moreRowTitle": "你运营的岩馆",
-      "screenTitle": "你运营的岩馆",
+      "moreRowTitle": "你的岩馆",
+      "screenTitle": "你的岩馆",
+      "runSection": "你运营的岩馆",
+      "followedSection": "你关注的岩馆",
       "loadError": "无法加载你的岩馆，请重试。",
       "retry": "重试",
       "emptyTitle": "还没有岩馆",
-      "emptyBody": "认领你的岩馆，维护训练板和岩馆详情。",
+      "emptyBody": "关注你常去的岩馆，或认领你运营的岩馆。",
       "findGym": "寻找你的岩馆",
       "kioskHint": "展示屏设置需要在大屏幕上操作，请用浏览器打开并设置电视。",
       "kioskHintDismiss": "知道了",

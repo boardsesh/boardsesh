@@ -4,7 +4,7 @@ The component catalogue in full: props, spacing numbers and accessibility rules.
 
 ## `ShelfHeader`
 
-**`ShelfHeader`** `{ title, caption?, action?: { label, onPress, accessibilityLabel? }, trailing?, testID? }`:
+**`ShelfHeader`** `{ title, caption?, captionAction?: { onPress, accessibilityLabel? }, action?: { label, onPress, accessibilityLabel? }, trailing?, testID? }`:
 the heading of a shelf of content (Home's sections, Discover's shelves, the picker's groups). Title 2
 emphasized: 22/700 on Liquid Glass and 22/500 on Material (M3 title large in medium; M3 keeps heavy
 weights for display roles). That outranks a card's 15pt title and sits under a hero's 28pt title 1, so
@@ -12,7 +12,9 @@ the ladder reads 34 > 28 > 22 > 15. A VoiceOver heading, at the 16pt gutter with
 all" is accent text (with a chevron on Liquid Glass) that reaches its tap target through its own padded box. The title
 wraps rather than truncates, and keeps at least 70% of the row: at large text sizes the action wraps
 under it instead. **`ShelfSection`** takes the same props plus `children` and owns the spacing: 8pt
-from the header to the content, 28pt to the next shelf.
+from the header to the content, 28pt to the next shelf. `captionAction` makes the caption a link to the page it names (Climbs' "Chosen by the {gym} team."): a
+wrapping `TextAction` with the `link` role whose target leans `up` into the title row, so the caption keeps its line
+and never reaches the shelf's cards. Keep it off a header that also has an `action`; the two targets would overlap.
 
 ## `TextAction`
 

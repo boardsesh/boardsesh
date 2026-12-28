@@ -761,12 +761,14 @@
       "switchedTo": "Switched to {{board}}"
     },
     "myGyms": {
-      "moreRowTitle": "Gyms you run",
-      "screenTitle": "Gyms you run",
+      "moreRowTitle": "Your gyms",
+      "screenTitle": "Your gyms",
+      "runSection": "Gyms you run",
+      "followedSection": "Gyms you follow",
       "loadError": "We couldn't load your gyms. Try again.",
       "retry": "Try again",
       "emptyTitle": "No gyms yet",
-      "emptyBody": "Claim your gym to keep its boards and details dialed in.",
+      "emptyBody": "Follow the gyms you climb at, or claim the one you run.",
       "findGym": "Find your gym",
       "kioskHint": "Kiosk setup lives on the big screen — open it in a browser to set up your TVs.",
       "kioskHintDismiss": "Got it",

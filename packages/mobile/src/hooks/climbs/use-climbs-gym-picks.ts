@@ -2,6 +2,7 @@
 // the dismissal shared with the gym page, and every tap.
 
 import { useCallback, useMemo } from 'react';
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { GymPickRow } from '@boardsesh/graphql/operations';
@@ -17,6 +18,8 @@ import { useOpenGymPick } from '../../lib/gym-picks/use-open-gym-pick';
 import { hapticSelection } from '../../lib/haptics';
 import { useAuth } from '../../providers/auth-provider';
 import { isGymViewerResolved } from '../../components/gym-page/gym-page-view-model';
+import { boardGymLink } from '../../components/gym-page/board-gym-link';
+import { gymPageHref } from '../../components/gym-page/gym-page-route';
 import { useToast } from '../../providers/toast-provider';
 import { useIsOffline } from '../use-is-offline';
 import { useViewerUserId } from '../use-viewer-user-id';
@@ -29,12 +32,15 @@ export type ClimbsGymPicks = {
   /** This board's picks first, then the gym's other boards'. */
   picks: readonly GymPickRow[];
   gymName: string | null;
+  /** The caption's link to the gym page, or null when the board's gym can't be opened (`boardGymLink`). */
+  onOpenGym: (() => void) | null;
   onOpenPick: (pick: GymPickRow, position: number) => void;
   onDismiss: () => void;
 };
 
 export function useClimbsGymPicks(board: UserBoard | null | undefined): ClimbsGymPicks {
   const { t } = useTranslation('boards');
+  const router = useRouter();
   const { showToast } = useToast();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const viewerUserId = useViewerUserId();
@@ -82,8 +88,17 @@ export function useClimbsGymPicks(board: UserBoard | null | undefined): ClimbsGy
   }, [dismiss, showToast, t]);
 
   const gymName = board?.gymName?.trim() || null;
+  // Climbs is a tab on the root stack; a board picked on the gym page comes back here.
+  const linkedGymUuid = boardGymLink(board)?.gymUuid ?? null;
+  const openGym = useCallback(() => {
+    if (linkedGymUuid) {
+      hapticSelection();
+      router.push(gymPageHref(linkedGymUuid, 'root', '/(tabs)/climbs'));
+    }
+  }, [linkedGymUuid, router]);
+  const onOpenGym = linkedGymUuid ? openGym : null;
   return useMemo(
-    () => ({ visible, pending, picks, gymName, onOpenPick, onDismiss }),
-    [visible, pending, picks, gymName, onOpenPick, onDismiss],
+    () => ({ visible, pending, picks, gymName, onOpenGym, onOpenPick, onDismiss }),
+    [visible, pending, picks, gymName, onOpenGym, onOpenPick, onDismiss],
   );
 }

@@ -761,12 +761,14 @@
       "switchedTo": "Zu {{board}} gewechselt"
     },
     "myGyms": {
-      "moreRowTitle": "Hallen, die du betreust",
-      "screenTitle": "Hallen, die du betreust",
+      "moreRowTitle": "Deine Hallen",
+      "screenTitle": "Deine Hallen",
+      "runSection": "Hallen, die du betreust",
+      "followedSection": "Hallen, denen du folgst",
       "loadError": "Deine Hallen ließen sich nicht laden. Versuch es nochmal.",
       "retry": "Nochmal versuchen",
       "emptyTitle": "Noch keine Hallen",
-      "emptyBody": "Beanspruche deine Halle, damit ihre Boards und Details stimmen.",
+      "emptyBody": "Folge den Hallen, in denen du kletterst, oder beanspruche die Halle, die du betreust.",
       "findGym": "Deine Halle finden",
       "kioskHint": "Die Kiosk-Einrichtung läuft auf dem großen Bildschirm — öffne sie im Browser, um deine TVs einzurichten.",
       "kioskHintDismiss": "Alles klar",

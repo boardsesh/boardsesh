@@ -4,7 +4,7 @@ Gym Insights shows recorded Boardsesh board activity to staff. Access starts wit
 
 ## Open the dashboard
 
-In the app (iOS, Android and Expo web), open **More → Gyms you run → Gym analytics**.
+In the app (iOS, Android and Expo web), open **More → Your gyms → Gym analytics**.
 The gym page also offers **Staff tools → Gym analytics**, opening the same in-app
 dashboard for that gym. Both entry points require gym edit access. On www, open
 the gym's **Manage → Insights** tab (`/gym/[gym_slug]/manage?tab=insights`).

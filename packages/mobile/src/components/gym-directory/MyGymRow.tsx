@@ -27,8 +27,10 @@ type MyGymRowProps = {
   noAddressLabel: string;
   analyticsLabel: string;
   analyticsAccessibilityLabel: string;
-  /** Open the gym's page (only wired when `gym.canEdit`). */
+  /** Open the gym's page (wired when `gym.canEdit`, or for every row when `opensPage`). */
   onOpenGym: (gym: Gym) => void;
+  /** A gym you follow: the whole row opens its page, with a chevron, whatever your role. */
+  opensPage?: boolean;
   /** Hand off to the web kiosk/TV manage console (only wired when `gym.canEdit`). */
   onManageKiosks: (gym: Gym) => void;
   onOpenAnalytics: (gym: Gym) => void;
@@ -66,6 +68,7 @@ function MyGymRowComponent({
   onOpenGym,
   onManageKiosks,
   onOpenAnalytics,
+  opensPage = false,
 }: MyGymRowProps) {
   const { systemColors } = useTheme();
 
@@ -89,12 +92,13 @@ function MyGymRowComponent({
         </Text>
       </View>
       {roleLabel ? <StatusPill label={roleLabel} icon={isOwner ? 'crown.fill' : undefined} /> : null}
+      {opensPage && !gym.canEdit ? <NavigationChevron /> : null}
     </View>
   );
 
   return (
     <View style={[styles.card, { backgroundColor: systemColors.secondaryBackground }]}>
-      {gym.canEdit ? (
+      {gym.canEdit || opensPage ? (
         <PressableSurface
           onPress={handleOpen}
           feedback="opacity"

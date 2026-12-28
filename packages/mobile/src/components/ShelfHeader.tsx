@@ -18,10 +18,18 @@ export type ShelfHeaderAction = {
   accessibilityLabel?: string;
 };
 
+/** Makes the caption a link to the page it names ("Chosen by the {gym} team." opens the gym). */
+export type ShelfCaptionAction = {
+  onPress: () => void;
+  /** Defaults to the caption. */
+  accessibilityLabel?: string;
+};
+
 export type ShelfHeaderProps = {
   title: string;
-  /** One line under the title, in secondary label. */
+  /** One line under the title, in secondary label; accent text when `captionAction` makes it a link. */
   caption?: string;
+  captionAction?: ShelfCaptionAction;
   /** "See all": accent text and a chevron at the trailing gutter. */
   action?: ShelfHeaderAction;
   /** Anything else at the trailing edge (a menu button), after the action. */
@@ -42,7 +50,7 @@ export type ShelfHeaderProps = {
  * drops under the title at large text sizes. Use `ShelfSection` for the spacing
  * between shelves.
  */
-export function ShelfHeader({ title, caption, action, trailing, testID }: ShelfHeaderProps) {
+export function ShelfHeader({ title, caption, captionAction, action, trailing, testID }: ShelfHeaderProps) {
   return (
     <View style={styles.header} testID={testID}>
       <View style={styles.titleRow}>
@@ -61,7 +69,21 @@ export function ShelfHeader({ title, caption, action, trailing, testID }: ShelfH
         ) : null}
         {trailing}
       </View>
-      {caption ? (
+      {caption && captionAction ? (
+        // A link keeps the caption's line: the target's extra height leans up
+        // into the title row (`reach="up"`), not down onto the shelf's cards.
+        <View style={styles.captionLink}>
+          <TextAction
+            label={caption}
+            onPress={captionAction.onPress}
+            accessibilityLabel={captionAction.accessibilityLabel}
+            accessibilityRole="link"
+            reach="up"
+            wraps
+          />
+        </View>
+      ) : null}
+      {caption && !captionAction ? (
         <Text variant="subheadline" tone="secondary" style={styles.caption}>
           {caption}
         </Text>
@@ -114,6 +136,10 @@ const styles = StyleSheet.create({
   },
   caption: {
     marginTop: 2,
+  },
+  captionLink: {
+    marginTop: 2,
+    alignItems: 'flex-start',
   },
   section: {
     paddingBottom: SHELF_SECTION_GAP,

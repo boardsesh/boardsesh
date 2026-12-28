@@ -1,10 +1,10 @@
-import { useCallback, useMemo } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import type { Gym } from '@boardsesh/shared-schema';
-import { useManagedMyGyms } from '../../src/lib/graphql/hooks';
+import { useFollowedMyGyms, useManagedMyGyms } from '../../src/lib/graphql/hooks';
 import { useAuth } from '../../src/providers/auth-provider';
 import { useStoredUserId } from '../../src/hooks/use-current-user-id';
 import { useTheme } from '../../src/providers/theme-provider';
@@ -16,6 +16,7 @@ import { openValidatedUrl } from '../../src/lib/open-external-link';
 import { WEB_BASE_URL } from '../../src/lib/env';
 import { buildGymManageUrl } from '../../src/lib/gym-manage-url';
 import { Text } from '../../src/components/Text';
+import { SectionHeader } from '../../src/components/SectionHeader';
 import { Icon } from '../../src/components/Icon';
 import { Button } from '../../src/components/Button';
 import { PressableSurface } from '../../src/components/PressableSurface';
@@ -23,21 +24,29 @@ import { ActivityIndicator } from '../../src/components/ActivityIndicator';
 import { OfflineState } from '../../src/components/OfflineState';
 import { useOfflineQueryState } from '../../src/hooks/use-offline-query-state';
 import { MyGymRow } from '../../src/components/gym-directory/MyGymRow';
+import {
+  buildYourGymsItems,
+  yourGymsItemKey,
+  yourGymsItemType,
+  type YourGymsItem,
+  type YourGymsSection,
+} from '../../src/components/gym-directory/your-gyms-list';
 import { gymPageHref } from '../../src/components/gym-page/gym-page-route';
 import { useOpenGymFinder } from '../../src/lib/gym-map/use-full-screen-gym-map';
 import { spacing, borderRadius } from '../../src/theme/tokens';
 
 /**
- * "My gyms" — the owner's home for the gyms they run, reached from the More tab.
- * Lists the gyms from the `myGyms` query. The row opens the gym's page,
- * and staff have separate actions for analytics and the web kiosk/TV console.
- * The empty state
- * routes to the wall finder, where claiming a gym lives.
+ * "Your gyms", reached from the account drawer: the gyms you run, then the gyms
+ * you follow, each gym once (`buildYourGymsItems`). Two `myGyms` reads, each with
+ * its own "Show more gyms". A run row opens the gym's page, and staff have
+ * separate actions for analytics and the web kiosk/TV console; a followed row
+ * opens the gym's page. Following or unfollowing on the gym page invalidates
+ * `['myGyms']`, so this list catches up. The empty state routes to the wall
+ * finder, where following and claiming a gym live.
  *
  * A plain pushed route (not a modal): it's a destination with its own header, and
  * a modal over the iOS 26 native tab bar is the wrong surface here.
  */
-const gymKey = (gym: Gym) => gym.uuid;
 
 export default function MyGymsScreen() {
   const router = useRouter();
@@ -51,26 +60,31 @@ export default function MyGymsScreen() {
   const { userId, isLoading: isLoadingViewer } = useStoredUserId(auth.isAuthenticated);
   const currentUserId = auth.isAuthenticated && !auth.isLoading ? userId : undefined;
   const myGymsQuery = useManagedMyGyms(currentUserId);
-  const {
-    data: connection,
-    isLoading,
-    isError,
-    refetch,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-    isFetchNextPageError,
-  } = myGymsQuery;
-  // Offline the fetch pauses rather than failing, so `isLoading` stays true and
-  // neither the error nor the empty branch below is ever reached.
+  const followedQuery = useFollowedMyGyms(currentUserId);
+  const { data: connection, isError, refetch } = myGymsQuery;
+  const { data: followedConnection, refetch: refetchFollowed } = followedQuery;
+  // A paused read (offline) is not loading, so the run list shows from its cache
+  // while the followed one waits for a signal.
+  const isLoading = myGymsQuery.isLoading || followedQuery.isLoading;
+  // Offline the run read pauses rather than failing: with nothing cached, the
+  // placard shows instead of an empty or error state.
   const offline = useOfflineQueryState(myGymsQuery);
 
-  const gyms = useMemo(() => {
-    if (!currentUserId || !connection) {
-      return [];
-    }
-    return [...new Map(connection.pages.flatMap((page) => page.gyms.map((gym) => [gym.uuid, gym] as const))).values()];
-  }, [connection, currentUserId]);
+  const items = useMemo(
+    () =>
+      currentUserId
+        ? buildYourGymsItems(
+            { pages: connection?.pages, hasMore: myGymsQuery.hasNextPage },
+            { pages: followedConnection?.pages, hasMore: followedQuery.hasNextPage },
+            currentUserId,
+          )
+        : [],
+    [connection, followedConnection, myGymsQuery.hasNextPage, followedQuery.hasNextPage, currentUserId],
+  );
+  const retryAll = useCallback(() => {
+    void refetch();
+    void refetchFollowed();
+  }, [refetch, refetchFollowed]);
 
   // Memoized (stable identity) so it doesn't defeat MyGymRow's memo on every
   // parent render; `t` only changes on a locale switch.
@@ -146,30 +160,82 @@ export default function MyGymsScreen() {
     openGymFinder();
   }, [openGymFinder]);
 
-  const renderGym = useCallback<ListRenderItem<Gym>>(
-    ({ item: gym }) => (
-      <MyGymRow
-        gym={gym}
-        currentUserId={currentUserId}
-        roleLabels={roleLabels}
-        manageLabel={t('mobile.myGyms.manageKiosks')}
-        manageAccessibilityLabel={t('mobile.myGyms.manageKiosksFor', { gym: gym.name })}
-        analyticsLabel={t('gymReporting.title')}
-        analyticsAccessibilityLabel={t('gymReporting.openForGym', { gym: gym.name })}
-        noAddressLabel={t('mobile.myGyms.noAddress')}
-        onOpenGym={openGym}
-        onOpenAnalytics={openAnalytics}
-        onManageKiosks={handleManageKiosks}
-      />
-    ),
-    [currentUserId, roleLabels, t, openGym, openAnalytics, handleManageKiosks],
+  // Each section pages on its own; the "more" row reads its section's state.
+  const { fetchNextPage: fetchMoreRun, isFetchingNextPage: isFetchingRun } = myGymsQuery;
+  const { fetchNextPage: fetchMoreFollowed, isFetchingNextPage: isFetchingFollowed } = followedQuery;
+  const runPageFailed = myGymsQuery.isFetchNextPageError;
+  const followedPageFailed = followedQuery.isFetchNextPageError;
+  const pagingState = useMemo(
+    () => ({ isFetchingRun, isFetchingFollowed, runPageFailed, followedPageFailed }),
+    [isFetchingRun, isFetchingFollowed, runPageFailed, followedPageFailed],
+  );
+  const loadMore = useCallback(
+    (section: YourGymsSection) => {
+      void (section === 'run' ? fetchMoreRun() : fetchMoreFollowed());
+    },
+    [fetchMoreRun, fetchMoreFollowed],
+  );
+
+  const renderItem = useCallback<ListRenderItem<YourGymsItem>>(
+    ({ item }) => {
+      if (item.kind === 'header') {
+        return (
+          <SectionHeader
+            title={t(item.section === 'run' ? 'mobile.myGyms.runSection' : 'mobile.myGyms.followedSection')}
+          />
+        );
+      }
+      if (item.kind === 'more') {
+        const isRun = item.section === 'run';
+        return (
+          <YourGymsMoreButton
+            section={item.section}
+            label={t((isRun ? runPageFailed : followedPageFailed) ? 'mobile.myGyms.retry' : 'gymReporting.moreGyms')}
+            disabled={isRun ? isFetchingRun : isFetchingFollowed}
+            onLoadMore={loadMore}
+          />
+        );
+      }
+      const { gym } = item;
+      return (
+        <View style={styles.rowSlot}>
+          <MyGymRow
+            gym={gym}
+            currentUserId={currentUserId}
+            roleLabels={roleLabels}
+            manageLabel={t('mobile.myGyms.manageKiosks')}
+            manageAccessibilityLabel={t('mobile.myGyms.manageKiosksFor', { gym: gym.name })}
+            analyticsLabel={t('gymReporting.title')}
+            analyticsAccessibilityLabel={t('gymReporting.openForGym', { gym: gym.name })}
+            noAddressLabel={t('mobile.myGyms.noAddress')}
+            onOpenGym={openGym}
+            onOpenAnalytics={openAnalytics}
+            onManageKiosks={handleManageKiosks}
+            opensPage={item.section === 'followed'}
+          />
+        </View>
+      );
+    },
+    [
+      currentUserId,
+      roleLabels,
+      t,
+      openGym,
+      openAnalytics,
+      handleManageKiosks,
+      loadMore,
+      isFetchingRun,
+      isFetchingFollowed,
+      runPageFailed,
+      followedPageFailed,
+    ],
   );
 
   if (offline.isBlocked && offline.reason) {
     return (
       <View style={[styles.centered, { backgroundColor: systemColors.background }]}>
         {header}
-        <OfflineState reason={offline.reason} onRetry={() => void refetch()} />
+        <OfflineState reason={offline.reason} onRetry={retryAll} />
       </View>
     );
   }
@@ -183,7 +249,7 @@ export default function MyGymsScreen() {
     );
   }
 
-  if (isError && gyms.length === 0) {
+  if (isError && items.length === 0) {
     return (
       <View style={[styles.centered, { backgroundColor: systemColors.background }]}>
         {header}
@@ -191,17 +257,12 @@ export default function MyGymsScreen() {
         <Text variant="headline" style={styles.stateTitle}>
           {t('mobile.myGyms.loadError')}
         </Text>
-        <Button
-          title={t('mobile.myGyms.retry')}
-          variant="outlined"
-          onPress={() => void refetch()}
-          style={styles.stateButton}
-        />
+        <Button title={t('mobile.myGyms.retry')} variant="outlined" onPress={retryAll} style={styles.stateButton} />
       </View>
     );
   }
 
-  if (gyms.length === 0) {
+  if (items.length === 0) {
     return (
       <View style={[styles.centered, { backgroundColor: systemColors.background }]}>
         {header}
@@ -217,16 +278,18 @@ export default function MyGymsScreen() {
     );
   }
 
-  const showKioskHint = !kioskHintSeen && gyms.some((gym) => gym.canEdit);
+  const showKioskHint =
+    !kioskHintSeen && items.some((item) => item.kind === 'gym' && item.section === 'run' && item.gym.canEdit);
 
   return (
     <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
       {header}
       <FlashList
-        data={gyms}
-        renderItem={renderGym}
-        keyExtractor={gymKey}
-        ItemSeparatorComponent={GymRowSeparator}
+        data={items}
+        renderItem={renderItem}
+        keyExtractor={yourGymsItemKey}
+        getItemType={yourGymsItemType}
+        extraData={pagingState}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
@@ -248,26 +311,30 @@ export default function MyGymsScreen() {
             </View>
           ) : null
         }
-        ListFooterComponent={
-          hasNextPage ? (
-            <View style={styles.footer}>
-              <Button
-                variant="outlined"
-                title={t(isFetchNextPageError ? 'mobile.myGyms.retry' : 'gymReporting.moreGyms')}
-                disabled={isFetchingNextPage}
-                onPress={() => void fetchNextPage()}
-              />
-            </View>
-          ) : null
-        }
       />
     </View>
   );
 }
 
-function GymRowSeparator() {
-  return <View style={styles.rowGap} />;
-}
+/** A section's "Show more gyms": one page per tap, and Try again after a failed page. */
+const YourGymsMoreButton = memo(function YourGymsMoreButton({
+  section,
+  label,
+  disabled,
+  onLoadMore,
+}: {
+  section: YourGymsSection;
+  label: string;
+  disabled: boolean;
+  onLoadMore: (section: YourGymsSection) => void;
+}) {
+  const handlePress = useCallback(() => onLoadMore(section), [onLoadMore, section]);
+  return (
+    <View style={styles.footer}>
+      <Button variant="outlined" title={label} disabled={disabled} onPress={handlePress} />
+    </View>
+  );
+});
 
 const styles = StyleSheet.create({
   flex: {
@@ -291,8 +358,8 @@ const styles = StyleSheet.create({
     marginTop: spacing[4],
   },
   listContent: { padding: spacing[4] },
-  rowGap: { height: spacing[3] },
-  footer: { paddingTop: spacing[3] },
+  rowSlot: { paddingBottom: spacing[3] },
+  footer: { paddingBottom: spacing[3] },
   hint: {
     flexDirection: 'row',
     alignItems: 'center',

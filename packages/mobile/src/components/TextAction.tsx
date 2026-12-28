@@ -24,6 +24,8 @@ export type TextActionProps = {
   maxFontSizeMultiplier?: number;
   /** The label goes on under itself instead of being cut. For a label of a few words, where the row can grow. */
   wraps?: boolean;
+  /** `link` for an action that opens another page (a shelf caption naming a gym). Defaults to `button`. */
+  accessibilityRole?: 'button' | 'link';
   testID?: string;
 };
 
@@ -146,6 +148,7 @@ export function TextAction({
   reach = 'even',
   maxFontSizeMultiplier = 0,
   wraps = false,
+  accessibilityRole = 'button',
   testID,
 }: TextActionProps) {
   const { systemColors, variant } = useTheme();
@@ -157,7 +160,7 @@ export function TextAction({
       <PressableSurface
         onPress={onPress}
         feedback="opacity"
-        accessibilityRole="button"
+        accessibilityRole={accessibilityRole}
         accessibilityLabel={accessibilityLabel ?? label}
         style={[styles.action, look.hitAreas[reach]]}
         testID={testID}
