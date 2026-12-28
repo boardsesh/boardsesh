@@ -87,8 +87,8 @@ enum ClimbActivityTests {
     case otherHolds, shiftedGrip, hiddenHip, missing, crowd
   }
 
-  private static func dropSequence(_ stages: [(Stage, Int)]) -> [AttemptTurns.Proposal] {
-    var detector = ClimbActivity()
+  private static func frames(_ stages: [(Stage, Int)]) -> [PoseFrame] {
+    var samples: [PoseFrame] = []
     var index = 0
     let point = { (x: Double, y: Double) in [x, y, 0.95] }
     for (stage, length) in stages {
@@ -96,7 +96,7 @@ enum ClimbActivityTests {
         let time = Double(index) / 4
         index += 1
         if stage == .missing || stage == .crowd {
-          detector.observe(PoseFrame(
+          samples.append(PoseFrame(
             t: time, people: stage == .crowd ? 2 : 0, left: nil, right: nil, torso: nil))
           continue
         }
@@ -108,7 +108,7 @@ enum ClimbActivityTests {
         let right = point(0.59, wrist)
         let knee = low ? 0.84 : hip + 0.05
         let ankle = low ? 0.94 : hip + 0.11
-        detector.observe(PoseFrame(
+        samples.append(PoseFrame(
           t: time, people: 1, left: nil, right: nil,
           torso: stage == .hiddenHip ? nil : point(0.5, hip),
           leftWrist: stage == .reversed ? right : left,
@@ -117,7 +117,14 @@ enum ClimbActivityTests {
           ankles: stage == .hiddenLegs ? (nil, nil) : (point(0.39, ankle), point(0.61, ankle))))
       }
     }
-    return detector.returnsAfterDrop(duration: Double(index) / 4)
+    return samples
+  }
+
+  private static func dropSequence(_ stages: [(Stage, Int)]) -> [AttemptTurns.Proposal] {
+    let samples = frames(stages)
+    var detector = ClimbActivity()
+    for frame in samples { detector.observe(frame) }
+    return detector.returnsAfterDrop(duration: Double(samples.count) / 4)
   }
 
   private static func retriesAfterLanding() {
@@ -155,9 +162,26 @@ enum ClimbActivityTests {
     precondition(multiple.count == 2 && multiple[0].after <= multiple[1].before)
   }
 
+  // The three-sample landing is too brief for the sustained-rest detector.
+  // Check the actual dictionary that crosses the bridge to the player.
+  private static func previewAfterDrop() throws {
+    let climb: [(Stage, Int)] = [(.setup, 12), (.high, 8)]
+    for pause in [3, 12] {
+      let samples = frames(climb + [(.down, pause)] + climb)
+      var turns = AttemptTurns()
+      for frame in samples { try turns.add(frame, moving: true) }
+      let result = try turns.finish(duration: Double(samples.count) / 4)
+      let expected: [String: Double] = pause == 3
+        ? ["count": 1, "durationMs": 10750, "before0": 3000, "split0": 5500, "after0": 8500]
+        : ["count": 1, "durationMs": 13000, "before0": 4250, "split0": 6750, "after0": 10250]
+      precondition(result == expected)
+    }
+  }
+
   static func run() throws {
     scores()
     retriesAfterLanding()
+    try previewAfterDrop()
     try interruptions()
     let effort = (Kind.climbing, 12)
     let pause = (Kind.resting, 6)
