@@ -14,12 +14,10 @@ import type { HoldSteps } from '../use-hold-search';
 
 const { app } = vi.hoisted(() => ({
   app: {
+    hasMoonBoard: false,
     isOffline: true,
     logbook: null as AscentFeedItem[] | null,
     results: [] as BoardResults[],
-    walls: [] as UserBoard[],
-    canPlay: true,
-    counted: vi.fn(),
   },
 }));
 vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
@@ -51,10 +49,27 @@ vi.mock('../../../lib/graphql/hooks/use-you-data', () => ({
     refetch: () => {},
   }),
 }));
+vi.mock('../LightPicker', () => ({
+  default: ({ source, renderClimb }: { source: { id: string }; renderClimb: (item: unknown) => ReactNode }) => (
+    <div>
+      <p>{source.id}</p>
+      {renderClimb({
+        kind: 'climb',
+        key: 'lit',
+        climb: { uuid: 'lit', name: 'Moonrise', frames: 'p42r42p78r43p188r44' },
+        board: {
+          key: 'moonboard:4:1',
+          name: '2017',
+          config: { boardName: 'moonboard', layoutId: 4, sizeId: 1, setIds: '1', angle: 40 },
+        },
+      })}
+    </div>
+  ),
+}));
 vi.mock('../use-searched-boards', () => ({
   useSearchedBoards: () => ({
+    hasMoonBoard: app.hasMoonBoard,
     boards: [],
-    walls: app.walls,
     hasNone: false,
     isLoading: false,
     hasFailed: false,
@@ -226,7 +241,7 @@ const search = (value: string) => fireEvent.change(screen.getByRole('textbox'), 
 beforeEach(() => {
   vi.clearAllMocks();
   resetNative();
-  Object.assign(app, { isOffline: true, logbook: null, results: [], walls: [], canPlay: true });
+  Object.assign(app, { hasMoonBoard: false, isOffline: true, logbook: null, results: [] });
 });
 afterEach(cleanup);
 
@@ -336,109 +351,28 @@ describe('the angle and the direction', () => {
   });
 });
 
-describe('by the holds in the video', () => {
-  const magnifier = () => screen.queryByText('Find it by its holds');
-  const press = (words: string) => fireEvent.click(screen.getByText(words));
-  /** The holds, once that part of the app has loaded. */
-  const marking = async () => (await screen.findByTestId('holds')).querySelector('p')?.textContent;
-  const slab = { uuid: 'slab', name: 'Slab' } as BoardResults['climbs'][number];
-  /** With two holds marked, back at the list with one climb. */
-  const findSlab = async () => {
-    press('Find it by its holds');
-    await marking();
-    press('tap a hold');
-    press('tap a hold');
-    act(() => {
-      const { boardType: boardName, layoutId, sizeId, setIds, angle } = CAVE;
-      const config = { boardName: 'tension' as const, layoutId, sizeId, setIds, angle };
-      app.results = [
-        { board: { key: boardName, name: 'Cave', config }, climbs: [slab], hasMore: false, isLoadingMore: false },
-      ];
-    });
-    press('show 3 climbs');
-  };
-  beforeEach(() => {
-    app.isOffline = false;
-    app.logbook = [];
-    app.walls = [GARAGE, CAVE];
-  });
-
-  it('starts on the board that the video is most likely of, and lists the climbs with them', async () => {
+describe('searching an imported video by light', () => {
+  it('shows a suggestion for the selected clip and goes through the angle step', async () => {
+    app.hasMoonBoard = true;
     open();
-    press('Find it by its holds');
-    // The evidence is a climb of the Tension board, which isn't the first of theirs.
-    expect(await marking()).toBe('recording on Cave of 2: nothing');
-    press('back to the list');
-    await findSlab();
-    expect(screen.getByText('2 holds marked')).toBeTruthy();
-    expect(rows().map(({ textContent }) => textContent)).toEqual([expect.stringContaining('Slab')]);
-    fireEvent.click(row('Slab'));
-    // A climb of the board can have been up at any angle.
+    fireEvent.click(screen.getByText('Find by MoonBoard lights'));
+    await screen.findByText('recording');
+    expect(onChoose).not.toHaveBeenCalled();
+    const candidate = row('Moonrise');
+    fireEvent.click(candidate);
+    expect(onChoose).not.toHaveBeenCalled();
+    pressBack();
+    expect(row('Moonrise')).toBe(candidate);
+    fireEvent.click(candidate);
     fireEvent.click(done());
-    expect(onChoose).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ climbUuid: 'slab', tickUuid: null }));
-    expect(app.counted).toHaveBeenCalledExactlyOnceWith({
-      name: 'Video Hold Search Used',
-      properties: { hold_bucket: expect.any(String), result_bucket: expect.any(String), climb_picked: true },
-    });
+    expect(onChoose).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ boardName: 'moonboard', climbUuid: 'lit', angle: 40 }),
+    );
   });
 
-  it('keeps the marks to change them, and has the old list again without them', async () => {
-    open();
-    await findSlab();
-    press('Edit');
-    expect(await marking()).toBe('recording on Cave of 2: 1100 1101');
-    press('back to the list');
-    expect(screen.getByText('2 holds marked')).toBeTruthy();
-    app.results = [];
-    press('Clear');
-    expect(screen.queryByText('2 holds marked')).toBeNull();
-    expect(row('Night Shift')).toBeTruthy();
-    expect(app.counted.mock.calls).toEqual([[expect.objectContaining({ name: 'Video Hold Search Used' })]]);
-    press('Find it by its holds');
-    expect(await marking()).toBe('recording on Cave of 2: nothing');
-  });
-
-  it('forgets a name that found nothing, and counts each search', async () => {
-    open();
-    search('half a name');
-    await findSlab();
-    expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('');
-    press('Edit');
-    await marking();
-    press('show 3 climbs');
-    press('Clear');
-    expect(app.counted).toHaveBeenCalledTimes(2);
-  });
-
-  it('goes back to the list first with Android’s Back', async () => {
-    native.os = 'android';
-    open();
-    press('Find it by its holds');
-    await marking();
-    press('tap a hold');
-    pressBack();
-    expect([screen.queryByTestId('holds'), onLeave.mock.calls.length]).toEqual([null, 0]);
-    press('Find it by its holds');
-    expect(await marking()).toBe('recording on Cave of 2: 1100');
-    pressBack();
-    pressBack();
-    expect(onLeave).toHaveBeenCalledOnce();
-    // Nothing was looked up.
-    expect(app.counted).not.toHaveBeenCalled();
-  });
-
-  it('isn’t there without a board, or when the video is gone or can’t be played', () => {
-    app.walls = [];
-    open();
-    expect(magnifier()).toBeNull();
-    cleanup();
-    app.walls = [GARAGE];
-    app.canPlay = false;
-    open();
-    expect(magnifier()).toBeNull();
-    cleanup();
-    app.canPlay = true;
-    open({ chosen: read([{ ...clip, missing: true }]) });
-    expect(magnifier()).toBeNull();
+  it('does not use one clip to label a batch', () => {
+    app.hasMoonBoard = true;
+    open({ chosen: read([clip, { ...clip, id: 'other' }]) });
+    expect(screen.queryByText('Find by MoonBoard lights')).toBeNull();
   });
 });

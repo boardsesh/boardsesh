@@ -170,6 +170,7 @@ function ChooseClimb({ id, looked, bytes, purpose, onLeave }: ChooseClimbProps) 
   const isFocused = useIsFocused();
   const { video, filmedMs } = looked;
   const { logs, ...known } = useSharedMatch(id, looked, bytes);
+  const lightSource = useMemo(() => ({ key: id, uri: video.uri }), [id, video.uri]);
   const toPlace = useMemo(() => ({ id, video, bytes, filmedMs }), [id, video, bytes, filmedMs]);
   const { choose, isBusy, sheet } = useChosenClimb(toPlace, purpose);
   const onChoose = useCallback((pick: ClimbPick) => choose(targetOf(pick)), [choose]);
@@ -189,6 +190,7 @@ function ChooseClimb({ id, looked, bytes, purpose, onLeave }: ChooseClimbProps) 
         onLeave={onLeave}
         isFocused={isFocused}
         isShared
+        lightSource={lightSource}
         video={<VideoCard looked={looked} />}
         picture={<Still of={looked} />}
         when={timeOf(looked)}

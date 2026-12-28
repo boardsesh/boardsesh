@@ -5,6 +5,8 @@ import { useMyBoards } from '../../lib/graphql/hooks';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
 import { searchedBoards } from '../../lib/which-climb/searched-boards';
 import { useAuth } from '../../providers/auth-provider';
+import { parseOfflineBoardKey } from '@boardsesh/offline-sync';
+import { useSetting } from '../../settings/hooks';
 import { useOfflineBoards } from '../../settings/offline-boards';
 import { isStuck } from './use-board-searches';
 
@@ -25,6 +27,7 @@ export function useSearchedBoards(isOffline: boolean) {
   const { data: firstBoards } = useMyBoards(undefined, { enabled: false });
   const { data: active } = useActiveBoard();
   const downloaded = useOfflineBoards();
+  const [enabled] = useSetting('syncEnabledBoards');
   const own = (roster.data ?? (isStuck(roster) ? firstBoards : undefined))?.boards ?? NO_BOARDS;
   const walls = useMemo(() => {
     // The list of their boards isn't kept on the phone. After a start without a signal, what it knows of
@@ -43,8 +46,10 @@ export function useSearchedBoards(isOffline: boolean) {
   const hasFailed = !isOffline && isStuck(roster);
   return {
     boards,
-    /** Every one of their boards by itself that can be searched now, the one they are on first. */
-    walls: reachable,
+    hasMoonBoard:
+      enabled.some((key) => parseOfflineBoardKey(key)?.boardType === 'moonboard') ||
+      boards.some(({ config }) => config.boardName === 'moonboard') ||
+      downloaded.some(({ boardType }) => boardType === 'moonboard'),
     isLoading: !isOffline && roster.isLoading,
     hasFailed,
     /** They have no board at all, so there is nothing to search. */

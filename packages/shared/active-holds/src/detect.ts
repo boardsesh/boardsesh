@@ -1,0 +1,40 @@
+import { features, type PixelImage } from './features';
+import { projectGrid, type Point } from './grid';
+import { model } from './model';
+import { predict } from './score';
+
+export type { Point } from './grid';
+export type Scan = { holdId: number; name: string; x: number; y: number; score: number };
+// One extra required hold excludes the correct climb. A missed hold can
+// still produce a useful candidate for the climber to check.
+export const DEFAULT_THRESHOLD = 0.7;
+
+export function detect(image: PixelImage, anchors: Point[], rows: 12 | 18, top: number, bottom: number): Scan[] {
+  const { width, height } = image;
+  if (
+    !Number.isSafeInteger(width) ||
+    !Number.isSafeInteger(height) ||
+    width <= 0 ||
+    height <= 0 ||
+    image.data.length !== width * height * 4
+  ) {
+    throw new Error('Expected a decoded RGBA photo.');
+  }
+  return projectGrid(width, height, anchors, rows, top, bottom).map((cell) => {
+    const vector = features(image, cell);
+    const score = predict(model, vector);
+    const { holdId, name, x, y } = cell;
+    return { holdId, name, x, y, score };
+  });
+}
+
+// Isolated reflections can score highly even on a board with no LEDs.
+// Abstain unless there's enough evidence to start a search. Manual picks
+// don't go through this gate.
+export function automaticHolds(
+  cells: readonly Pick<Scan, 'holdId' | 'score'>[],
+  threshold = DEFAULT_THRESHOLD,
+): Set<number> {
+  const selected = new Set(cells.filter((cell) => cell.score >= threshold).map((cell) => cell.holdId));
+  return selected.size >= 3 ? selected : new Set();
+}

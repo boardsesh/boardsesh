@@ -12,6 +12,7 @@ vi.mock('../../../lib/graphql/offline-request', async () => (await import('./fak
 vi.mock('../../../hooks/use-viewer-user-id', async () => (await import('./fake-server')).modules.viewer);
 vi.mock('../../../providers/auth-provider', async () => (await import('./fake-server')).modules.auth);
 vi.mock('../../../lib/graphql/hooks', async () => (await import('./fake-server')).modules.hooks());
+vi.mock('../../../settings/hooks', () => ({ useSetting: () => [[], () => {}] }));
 vi.mock('../../../settings/offline-boards', async () => (await import('./fake-server')).modules.offlineBoards);
 vi.mock('../../../lib/graphql/use-active-board', async () => (await import('./fake-server')).modules.activeBoard);
 

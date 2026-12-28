@@ -32,6 +32,7 @@ export type KnownClimbs = {
 type Matched = Pick<KnownClimbs, 'match' | 'previous' | 'recent'>;
 
 export type WhichClimbList = {
+  hasMoonBoard?: boolean;
   items: readonly WhichClimbItem[];
   /**
    * `failed` only when there is nothing at all to choose from because of it, and `no-boards` only when there
@@ -200,6 +201,7 @@ export function useWhichClimb(
   };
   return {
     items,
+    hasMoonBoard: roster.hasMoonBoard,
     state: resolveState(),
     hasFailed: hasFailed && !isEmpty && !isLoading && (isSearching || !isOffline),
     // While they search, more of a board and more of their logs each have a row of their own.

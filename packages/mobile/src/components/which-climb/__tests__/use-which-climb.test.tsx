@@ -12,6 +12,8 @@ vi.mock('../../../lib/graphql/offline-request', async () => (await import('./fak
 vi.mock('../../../hooks/use-viewer-user-id', async () => (await import('./fake-server')).modules.viewer);
 vi.mock('../../../providers/auth-provider', async () => (await import('./fake-server')).modules.auth);
 vi.mock('../../../lib/graphql/hooks', async () => (await import('./fake-server')).modules.hooks());
+const enabled = vi.hoisted(() => [] as string[]);
+vi.mock('../../../settings/hooks', () => ({ useSetting: () => [enabled, () => {}] }));
 vi.mock('../../../settings/offline-boards', async () => (await import('./fake-server')).modules.offlineBoards);
 vi.mock('../../../lib/graphql/use-active-board', async () => (await import('./fake-server')).modules.activeBoard);
 
@@ -21,6 +23,7 @@ import { sent, tried } from './logs-and-boards';
 
 beforeEach(resetServer);
 afterEach(() => {
+  enabled.length = 0;
   cleanup();
   onlineManager.setOnline(true);
 });
@@ -219,4 +222,10 @@ describe('useWhichClimb', () => {
     await waitFor(() => expect(result.current.items).toHaveLength(4));
     expect(result.current.state).toBe('ready');
   });
+});
+
+it('keeps light search available after a downloaded MoonBoard card ages out', async () => {
+  enabled.push('moonboard:4:1');
+  const { result } = ask({ isOffline: true });
+  await waitFor(() => expect(result.current.hasMoonBoard).toBe(true));
 });

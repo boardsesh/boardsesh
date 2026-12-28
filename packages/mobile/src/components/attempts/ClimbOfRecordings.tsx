@@ -29,6 +29,18 @@ export function ClimbOfRecordings({ archive, chosen, match, previous, recent, is
   const { t } = useTranslation('video');
   const { join, span, dateOf, timeOf } = useReviewText();
   const [{ clip, project, evidence }] = chosen;
+  // Never use one clip's lights to label an entire selection.
+  const lightSource = useMemo(
+    () =>
+      chosen.length === 1 && !clip.missing
+        ? {
+            archive,
+            id: clip.id,
+            key: JSON.stringify([clip.id, clip.version, clip.sourceRevision]),
+          }
+        : undefined,
+    [archive, chosen.length, clip.id, clip.missing, clip.sourceRevision, clip.version],
+  );
   const current = evidence === 'chosen' ? project : null;
   const known = useMemo(
     () => ({ current, match, previous, recent, isMatching }),
@@ -50,6 +62,7 @@ export function ClimbOfRecordings({ archive, chosen, match, previous, recent, is
     <WhichClimb
       {...rest}
       leading="back"
+      lightSource={lightSource}
       video={
         <VideoCard
           still={still}

@@ -133,6 +133,16 @@ From **Continue** to the list there is one screen with one line on top, which is
 
 **Change climb.** Select videos in Your videos to file them under another climb, or use **Change climb** in the ⋯ of the video in the player. It is the same chooser as in the review. `move-attempts.ts` moves all of them or none, gives them the next numbers on the new climb in the order they were filmed, and keeps the files, trims and results. Picking a log also links them to it. A video with a public copy stays where it is, because the copy is on that climb, so **Change climb** isn't in either menu for one. Personal storage takes the new climb over on the other phones, once they run an app that knows this change. Until then they show a sync problem for that video and keep the old climb: the file's digest says it is the same recording.
 
+### Finding a climb by its lights
+
+On the single-video **Which climb?** screen, climbers with a MoonBoard in their boards or downloads can tap **Find by MoonBoard lights**. This also works for a video shared into the app. Batch choices keep the existing picker. The feature searches downloaded MoonBoard layouts only.
+
+Pick the start, middle or end of a locally available video. Choose two visible rows and tap the four outer LED holes clockwise from the top left. The [detector](../../ml/active-holds/README.md) scores the grid on the device. Correct the rings before choosing a result. On boards without LEDs, use manual mode and tap the centres of the corner holds instead. Changing the frame, layout or alignment mode resets the grid.
+
+Three selected positions start a local search. The first five candidates show the same positions first, followed by climbs with extra holds. Start and finish roles are ignored. Tap a climb to check the angle and confirm. The existing name search remains available through Back. The scan never files a video, changes the connected board or logs a tick by itself.
+
+The phone opens a linked recording with network access disabled. The decoded frame stays under the replay mask. A temporary local PNG is removed after reading, and the thumbnail is released when the frame closes. No frame or hold selections are sent to the server for inference.
+
 ### Reviewing likely sends on iPhone
 
 On a build with on-device ending detection, tap **Find the sends** after importing a batch. When every video has a label, the same button reads **Suggest trims**. The check is the same, and logged sends keep their label. For a single recording, tap **Scan video** in the player’s ⋯. The list shows progress and lets you stop or retry. The phone checks unanswered local videos one at a time. Leaving the list or stopping cancels the current check, and so does leaving the app, unless iOS keeps it running ([with the phone locked](#with-the-phone-locked)). Start again to continue during this review. The scan and replay times stay in memory. Saving a logged send marked **Check the finish** also keeps a local reminder to look at the video before posting.

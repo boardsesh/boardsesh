@@ -16,6 +16,7 @@ const SELF_CONTAINED_SHARED_PACKAGES = [
   'email',
   'video-compare',
   'video-edit',
+  'active-holds',
 ] as const;
 
 type SelfContainedTypecheckTask = `typecheck:${(typeof SELF_CONTAINED_SHARED_PACKAGES)[number]}`;
