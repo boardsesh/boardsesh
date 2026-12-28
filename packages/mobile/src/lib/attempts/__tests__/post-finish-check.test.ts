@@ -24,31 +24,36 @@ async function picked() {
 }
 
 describe('a logged send whose finish needs a look before posting', () => {
-  it('keeps the private label and trim, and asks on this phone after reopening', async () => {
-    const { archive, clip, matches, catalog, reopen } = await picked();
-    const { id } = clip;
-    const hint = reviewEnding({ anchorMs: 6000, rank: 0.62 }, clip.durationMs)!;
-    const scan = reconcileEndings([clip], new Map([[id, logged]]), {
-      visited: new Set([id]),
-      hints: new Map([[id, hint]]),
-    });
-    const rows = readClips([clip], matches, scan.defaults, scan.hints);
-    const trim = { startMs: 1000, endMs: 9000 };
-    const saves = acceptedReadings(rows, new Map([[id, trim]]));
-    await archive.finishReview([id], saves);
-    expect(await archive.reviewClips()).toEqual([]);
-    await catalog.initialize('owner');
-    const again = reopen();
-    const [saved] = await playableAttempts(again, [id]);
-    expect(saved).toMatchObject({ outcome: 'send', tickUuid: 'logged', ...trim });
-    expect(needsALook(saved, facts)).toEqual(['finish']);
-    // The payload is also used by personal storage and the linked-video list.
-    expect((await catalog.find(id))?.payload).not.toMatch(/checkFinishBeforePost|rank|anchorMs/);
-    await again.update(id, { coverMs: 3000 });
-    expect((await again.list(tick))[0].checkFinishBeforePost).toBe(true);
-    await again.update(id, { outcome: 'send' });
-    expect(needsALook((await playableAttempts(again, [id]))[0], facts)).toEqual([]);
-  });
+  it.each([{}, { framedSupport: 1 as const }])(
+    'keeps the private label, trim and reminder after reopening %j',
+    async (support) => {
+      const { archive, clip, matches, catalog, reopen } = await picked();
+      const { id } = clip;
+      const hint = reviewEnding({ anchorMs: 6000, rank: 0.62, ...support }, clip.durationMs)!;
+      expect(hint.priority).toBe('framedSupport' in support ? 'possible' : 'check');
+      const scan = reconcileEndings([clip], new Map([[id, logged]]), {
+        visited: new Set([id]),
+        hints: new Map([[id, hint]]),
+      });
+      const rows = readClips([clip], matches, scan.defaults, scan.hints);
+      expect(rows[0].hint).toBe('check');
+      const trim = { startMs: 1000, endMs: 9000 };
+      const saves = acceptedReadings(rows, new Map([[id, trim]]));
+      await archive.finishReview([id], saves);
+      expect(await archive.reviewClips()).toEqual([]);
+      await catalog.initialize('owner');
+      const again = reopen();
+      const [saved] = await playableAttempts(again, [id]);
+      expect(saved).toMatchObject({ outcome: 'send', tickUuid: 'logged', ...trim });
+      expect(needsALook(saved, facts)).toEqual(['finish']);
+      // The payload is also used by personal storage and the linked-video list.
+      expect((await catalog.find(id))?.payload).not.toMatch(/checkFinishBeforePost|rank|anchorMs|framedSupport/);
+      await again.update(id, { coverMs: 3000 });
+      expect((await again.list(tick))[0].checkFinishBeforePost).toBe(true);
+      await again.update(id, { outcome: 'send' });
+      expect(needsALook((await playableAttempts(again, [id]))[0], facts)).toEqual([]);
+    },
+  );
 
   it('rolls back a failed save and forgets the reminder with the clip', async () => {
     const { archive, db, clip, matches } = await picked();

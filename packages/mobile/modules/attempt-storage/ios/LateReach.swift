@@ -40,9 +40,17 @@ nonisolated enum LateReach {
     guard let high = highHand(original, at: a),
       let mirrored = highHand(reflected, at: b) else { return false }
 
+    return highPair(original, reflected, aspect: Double(width) / Double(height),
+                    a: a, b: b, high: high, mirrored: mirrored)
+  }
+
+  static func highPair(
+    _ original: [PoseFrame], _ reflected: [PoseFrame], aspect: Double,
+    a: Double, b: Double, high: Double, mirrored: Double
+  ) -> Bool {
     // Both hands must be high in the same two adjacent frames in both
     // views. A pause on a lower hold before one last reach is insufficient.
-    let aspect = Double(width) / Double(height)
+    guard abs(a - b) <= 0.25 else { return false }
     let lower = max(a, b) - 0.5
     let upper = min(a, b) + 0.125
     var previous: Double?

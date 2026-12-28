@@ -134,6 +134,57 @@ describe('what one save takes', () => {
     }
   });
 
+  it('only moves a framing hint up when there is no logged result', () => {
+    const clips = ['open', 'attempt', 'send'].map((id) => film(id, 0, { project }));
+    const reading = { anchorMs: 9000, rank: 0.64, framedSupport: 1 as const };
+    const hint = reviewEnding({ ...reading, trimStartMs: 2000, trimEndMs: 12000 }, 20000)!;
+    const logs = new Map([
+      ['attempt', says('try')],
+      ['send', says('send')],
+    ]);
+    const { hints, defaults } = reconcileEndings(clips, logs, {
+      visited: new Set(clips.map(({ id }) => id)),
+      hints: new Map(clips.map(({ id }) => [id, hint])),
+    });
+    const rows = readClips(clips, new Map(), defaults, hints);
+    expect(rows.map(({ hint, outcome }) => [hint, outcome])).toEqual([
+      ['send', null],
+      ['check', null],
+      ['check', 'send'],
+    ]);
+    for (const { id } of clips) {
+      expect(hints.get(id)).toMatchObject({ loop: [5.5, 10.5], trim: { startMs: 2000, endMs: 12000 } });
+    }
+    expect([...acceptedReadings(rows).keys()]).toEqual(['send']);
+    for (const invalid of [
+      { ...reading, rank: 0.8 },
+      { ...reading, rank: 0.49 },
+      { ...reading, rank: NaN },
+      { ...reading, anchorMs: 20000 },
+      { ...reading, anchorMs: undefined },
+      { ...reading, trimStartMs: 0 },
+      { ...reading, mirrorSupport: 1 as const },
+      { ...reading, unavailable: 1 as const },
+    ]) {
+      expect(reviewEnding(invalid, 20000)).toEqual({ priority: 'check', needsConfirmation: true });
+    }
+  });
+
+  it('keeps a framing replay if the cut extends beyond the Photos listing', () => {
+    const hint = reviewEnding(
+      { anchorMs: 18_500, rank: 0.64, framedSupport: 1, trimStartMs: 2000, trimEndMs: 20_030 },
+      20_000,
+      20_030,
+    );
+    expect(hint).toMatchObject({
+      priority: 'possible',
+      loop: [15, 20],
+      needsConfirmation: true,
+      checkLoggedSend: true,
+    });
+    expect(hint?.trim).toBeUndefined();
+  });
+
   it('keeps an uncertain finish out of Save even when the log suggests an attempt', () => {
     const clips = ['low', 'borderline', 'uncertain', 'high', 'waiting'].map((id) => film(id, 0));
     const matches = new Map(clips.map(({ id }) => [id, match(noon)]));

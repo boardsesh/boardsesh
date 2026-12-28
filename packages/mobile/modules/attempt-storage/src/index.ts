@@ -12,6 +12,8 @@ export type EndingReading = {
   anchorMs?: number;
   rank?: number;
   mirrorSupport?: 1;
+  /** Only moves unanswered clips up for review. Keeps the check on a logged send. */
+  framedSupport?: 1;
   /** A pause can require a tap even without a score. Only a scored match in two views can return 1. */
   matchReview?: 0 | 1;
   unavailable?: 1;
