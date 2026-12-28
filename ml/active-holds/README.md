@@ -76,6 +76,8 @@ Use a separate geometry and catalogue for each layout, even where the dimensions
 
 ## How the bundled models were trained
 
+The mobile importer also [checks small patches around likely lights](patches/README.md) on the layouts with trained profiles. On Kilter Homewall it looks for yellow feet independently of the first pass. The manual lab and CLI below use the first pass alone.
+
 The training run joined authorised preview images to climb placements by board, layout and climb ID. A link alone does not establish which lights are visible. After aligning a board, the trainer checks for agreement across several positions and masks uncertain positives. The reviewed unlit MoonBoard Mini was held out for a separate check. Training photos without a reliable alignment still contribute through a penalty for different scores under changes in exposure. Each training photo contributes to just one lighting type.
 
 The point and rim models each add 20 rectified units to a linear score. Their training also includes simulated LED measurements to represent small, bright sources. The face model uses regularised logistic regression with a separate brightness check. Only the coefficients and feature code are needed at inference. See the [private training report](https://github.com/boardsesh/boardsesh-science/tree/f1dda93c285656e8ec6160291f51e1cd0b030b2c/evidence/board-lights-2026-12-28) for the split, calibration procedure and per-layout results.
