@@ -242,7 +242,9 @@ For a quick retry, the phone looks for the same move twice. One hand stays near 
 
 For a quick changeover, the phone can suggest a break when someone walks out of the picture with both hands down and someone comes in from an edge. It needs four or more consecutive samples with nobody detected and less than five seconds between the two sightings. Both sides need sustained reaches and hip movement. The cut stays halfway between the sightings. The same climber can come straight back. Check the whole clip for other people before sharing.
 
-When several checks find the same pause, the quiet midpoint takes priority, followed by the visible rest, the walk-off, the still stretch, the repeated move and finally the quick changeover. The preview cues stay at least 2.5 seconds from the break, even when the pause is shorter. You can still join clips or add a split yourself.
+If you put your feet down while keeping a hand on the start, the phone can use your leg position to spot the pause. **Find tries** reads knees and ankles alongside wrists and hips from the same four pose samples per second. A small model looks for six consecutive resting samples between two stretches of climbing movement. It suggests the middle of the longest such pause. Missing wrists or hips can interrupt the check. Seeing more than one person resets it.
+
+When several checks find the same pause, the phone keeps the first suggestion and both previews. It checks the quiet midpoint first, then the visible rest, walk-off, still stretch, repeated move, quick changeover and leg movement. The preview cues stay at least 2.5 seconds from the break, even when the pause is shorter. You can still join clips or add a split yourself.
 
 The phone can miss quick swaps or split a rest. It cannot identify climbers or assign clips to other accounts. There is no automatic recording, posting or training upload. [Development checks and limitations](https://github.com/boardsesh/boardsesh-science/blob/267aa745103564f85fe93c5a62984e46cfc0ef60/evidence/beta-video-finish-detection/capture.md) explain the choice to preserve the entire original.
 
@@ -447,6 +449,13 @@ Compare the numbers of paired, lost, gained and missing scores before interpreti
 5. Try a rest at the edge with one hand still high. Check that the phone keeps the climb together. Use **Join with next** to correct an extra break.
 
 The [private changeover comparison](https://github.com/boardsesh/boardsesh-science/blob/8f3113aa7078608a4be398e3ee1f6d75aeac2bfb/evidence/beta-video-finish-detection/changeovers.md) covers the two sampling times and the edits that open in the posting screen.
+
+### Checking retries with a hand on the start
+
+1. Record two tries from the same position. Keep your feet visible. Stand on the mat between tries with one hand still on a start hold.
+2. Open **Find tries**. If a split appears, check both previews. The first should show the earlier try and the second should show the next one.
+3. Play each clip. Check that the landing and next setup stay on opposite sides of the cut. Tap **Join with next** if the phone split one try.
+4. Repeat with a shake-out while staying on the wall. Check for an unwanted split. Keep the original for comparison.
 
 ### Checking an opening trim on iPhone
 

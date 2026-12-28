@@ -19,6 +19,9 @@ nonisolated struct PoseFrame {
   let torso: [Double]?
   var leftWrist: [Double]?
   var rightWrist: [Double]?
+  // Only Find tries asks for these four points, on the same Vision observation.
+  var knees: (left: [Double]?, right: [Double]?)?
+  var ankles: (left: [Double]?, right: [Double]?)?
   // Visibility evidence only. Keep the scheduled sample, even when empty.
   var confirmedReachTime: Double?
 }
@@ -70,7 +73,7 @@ private nonisolated func palm(_ wrist: [Double]?, _ elbow: [Double]?) -> [Double
 
 private nonisolated func observe(
   _ image: CVPixelBuffer, at time: Double,
-  orientation: CGImagePropertyOrientation, request: VNDetectHumanBodyPoseRequest
+  orientation: CGImagePropertyOrientation, request: VNDetectHumanBodyPoseRequest, includeLegs: Bool
 ) throws -> PoseFrame {
   let handler = VNImageRequestHandler(cvPixelBuffer: image, orientation: orientation, options: [:])
   try handler.perform([request])
@@ -87,7 +90,9 @@ private nonisolated func observe(
     right: palm(rightWrist, point(person, .rightElbow)),
     torso: point(person, .root),
     leftWrist: leftWrist,
-    rightWrist: rightWrist
+    rightWrist: rightWrist,
+    knees: includeLegs ? (point(person, .leftKnee), point(person, .rightKnee)) : nil,
+    ankles: includeLegs ? (point(person, .leftAnkle), point(person, .rightAnkle)) : nil
   )
 }
 
@@ -386,7 +391,8 @@ nonisolated enum AttemptEnding {
       let observed: PoseFrame? = try trackInterruption(sawPair: sawPair) {
         guard let image = sample.imageBuffer else { throw PoseError.unreadableVideo }
         return try autoreleasepool {
-          let pose = try observe(image, at: time, orientation: orientation, request: request)
+          let pose = try observe(
+            image, at: time, orientation: orientation, request: request, includeLegs: visitTurn != nil)
           if !extra { inspectFrame?(image, pose) }
           try visitTurn?(image, pose)
           return pose

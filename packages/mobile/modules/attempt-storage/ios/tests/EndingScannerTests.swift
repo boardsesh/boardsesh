@@ -132,6 +132,7 @@ import Vision
         try AttemptTrimTests.run()
         HandReleaseTests.run()
         try AttemptTurnsTests.run()
+        try ClimbActivityTests.run()
         try LongRecordingTests.run()
         try OpeningTrimTests.run()
         try IsolatedReplayTests.run()

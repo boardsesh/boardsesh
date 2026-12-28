@@ -211,6 +211,8 @@ nonisolated struct AttemptTurns {
     let split: Double
     let after: Double
     let confirmedAt: Double
+    // Present only for a complete, independent activity run before this break.
+    var precedingEffortStart: Double?
 
     // Keep an existing break and both of its cues whenever two checks
     // see the same rest. Both clocks must have confirmed the returning
@@ -229,7 +231,13 @@ nonisolated struct AttemptTurns {
         }
         // The extras already checked their own sequence. Cross-check only
         // with other detectors so adjacent retries can share a setup.
-        if let preceding, preceding.confirmedAt > extra.before { continue }
+        if let preceding, preceding.confirmedAt > extra.before {
+          // The older detector can pool gestures across a long rest. Keep
+          // its preview, but require an independent effort entirely after
+          // that cue before accepting another break in the same interval.
+          guard let start = extra.precedingEffortStart,
+            start >= preceding.after, start <= extra.before else { continue }
+        }
         if let later = remaining.first, extra.confirmedAt > later.before { continue }
         merged.append(extra)
       }
@@ -352,6 +360,7 @@ nonisolated struct AttemptTurns {
   private var still = Breaks(requireMovement: true)
   private var retries = Retries()
   private var changeover = Changeover()
+  private var activity = ClimbActivity()
   private var wall = StillWall()
   private var returned: Double?
   private var rest = Rest()
@@ -377,6 +386,7 @@ nonisolated struct AttemptTurns {
     retries.observe(position)
     let posture = Posture(position)
     changeover.observe(frame, pose: position, posture: posture, phase: phase)
+    activity.observe(frame)
     rest.observe(posture, at: frame.t)
     guard frame.people != 0 else {
       if previousBody != nil {
@@ -440,7 +450,8 @@ nonisolated struct AttemptTurns {
     // The confirming reach can be the very last frame. Keep its cue
     // strictly inside the movie even with the 1 ms Photos tolerance.
     let changes = changeover.proposals.filter { $0.after < (duration * 1000).rounded() - 1 }
-    let proposals = Proposal.adding(changes, to: repeats)
+    let handovers = Proposal.adding(changes, to: repeats)
+    let proposals = Proposal.adding(activity.proposals(duration: duration), to: handovers)
     var reading: [String: Double] = [:]
     for (index, proposal) in proposals.enumerated() {
       reading["before\(index)"] = proposal.before
