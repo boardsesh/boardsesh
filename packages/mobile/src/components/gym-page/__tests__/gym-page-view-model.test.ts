@@ -178,25 +178,19 @@ describe('deriveGymPageViewModel: claiming', () => {
 });
 
 describe('deriveGymPageViewModel: staff', () => {
-  it('gives new staff Start here until the hours are in, and the staff tools', () => {
+  it('gives new staff Start here until the hours are in, and both tool groups', () => {
     const model = deriveGymPageViewModel(gym({ myRole: 'admin', canEdit: true }), CLIMBER);
     expect(model.startHere).toEqual(['boards', 'hours', 'tv']);
-    expect(model.staffTools).toEqual(['editDetails', 'nearbyBoards', 'kiosks', 'insights', 'guide']);
+    expect(model.shareTools).toEqual(['guide']);
+    expect(model.staffTools).toEqual(['editDetails', 'nearbyBoards', 'kiosks', 'insights']);
   });
 
-  it('puts Share and the poster first for a public gym with a slug, and picks when the editor is open', () => {
+  it('groups Share, the poster, picks and the guide under "Get climbers here" for a public gym', () => {
     const staff = gym({ myRole: 'admin', canEdit: true, slug: 'crux' });
-    expect(deriveGymPageViewModel(staff, CLIMBER, null, { canEditPicks: true }).staffTools).toEqual([
-      'share',
-      'poster',
-      'picks',
-      'editDetails',
-      'nearbyBoards',
-      'kiosks',
-      'insights',
-      'guide',
-    ]);
-    expect(deriveGymPageViewModel(staff, CLIMBER).staffTools.slice(0, 3)).toEqual(['share', 'poster', 'editDetails']);
+    const model = deriveGymPageViewModel(staff, CLIMBER, null, { canEditPicks: true });
+    expect(model.shareTools).toEqual(['share', 'poster', 'picks', 'guide']);
+    expect(model.staffTools).toEqual(['editDetails', 'nearbyBoards', 'kiosks', 'insights']);
+    expect(deriveGymPageViewModel(staff, CLIMBER).shareTools).toEqual(['share', 'poster', 'guide']);
   });
 
   it.each<[string, Partial<GymPageGym>]>([
@@ -205,7 +199,7 @@ describe('deriveGymPageViewModel: staff', () => {
     ['a gym with a blank slug', { slug: '  ' }],
   ])('leaves Share and the poster off %s: nobody else could open the link', (_label, overrides) => {
     const model = deriveGymPageViewModel(gym({ canEdit: true, ...overrides }), CLIMBER, null, { canEditPicks: true });
-    expect(model.staffTools.slice(0, 2)).toEqual(['picks', 'editDetails']);
+    expect(model.shareTools).toEqual(['picks', 'guide']);
   });
 
   it('drops Start here once the gym has opening hours', () => {
@@ -213,15 +207,17 @@ describe('deriveGymPageViewModel: staff', () => {
     expect(model.startHere).toEqual([]);
   });
 
-  it('gives a community leader the staff tools but no Start here', () => {
-    const model = deriveGymPageViewModel(gym({ canEdit: true }), CLIMBER);
+  it('gives a community leader both tool groups but no Start here', () => {
+    const model = deriveGymPageViewModel(gym({ canEdit: true, slug: 'crux' }), CLIMBER);
     expect(model.startHere).toEqual([]);
-    expect(model.staffTools).toHaveLength(5);
+    expect(model.shareTools).toEqual(['share', 'poster', 'guide']);
+    expect(model.staffTools).toHaveLength(4);
   });
 
   it('gives a climber neither', () => {
     const model = deriveGymPageViewModel(gym({ slug: 'crux' }), CLIMBER, null, { canEditPicks: true });
     expect(model.startHere).toEqual([]);
+    expect(model.shareTools).toEqual([]);
     expect(model.staffTools).toEqual([]);
   });
 

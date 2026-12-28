@@ -39,9 +39,8 @@ import {
 import { logger } from '../../../utils/logger';
 import { resourceAccessCondition } from '../../../services/privacy';
 
-const CLAIM_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
-
 const DAY_MS = 24 * 60 * 60 * 1000;
+const CLAIM_TOKEN_TTL_MS = DAY_MS;
 
 /**
  * An admin-review claim nobody decided within this many days expires: the
@@ -107,6 +106,7 @@ type ClaimApplied = {
   gymUuid: string;
   /** Slug for a friendly manage URL; null for slug-less (legacy) gyms — fall back to the UUID. */
   gymSlug: string | null;
+  gymIsPublic: boolean;
   claimantUserId: string;
   claimEmail: string | null;
   priorOwnerId: string | null;
@@ -346,6 +346,7 @@ export async function applyGymClaim(
         gymName: gym.name,
         gymUuid: gym.uuid,
         gymSlug: gym.slug,
+        gymIsPublic: gym.isPublic,
         claimantUserId: claimantId,
         claimEmail: claim.claimEmail,
         priorOwnerId: notifyPriorOwnerId,
@@ -385,7 +386,7 @@ async function notifyClaimApplied(result: ClaimApplied): Promise<void> {
     await createGymManageAccessNotification(result.claimantUserId, result.gymUuid, result.gymName);
     const claimantEmail = result.claimEmail ?? (await loadUserEmail(result.claimantUserId));
     if (claimantEmail) {
-      void sendGymClaimApprovedEmail(claimantEmail, result.gymName, result.gymSlug);
+      void sendGymClaimApprovedEmail(claimantEmail, result.gymName, result.gymIsPublic ? result.gymSlug : null);
     }
     if (result.priorOwnerId) {
       const priorOwnerEmail = await loadUserEmail(result.priorOwnerId);
@@ -514,7 +515,6 @@ export async function verifyGymClaimByToken(token: string): Promise<
     return { ok: false, reason: 'invalid' };
   }
   const tokenHash = hashClaimToken(token);
-
   const [claim] = await db
     .select()
     .from(dbSchema.gymClaims)

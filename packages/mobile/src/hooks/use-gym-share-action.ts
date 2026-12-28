@@ -1,6 +1,7 @@
 import type { Gym } from '@boardsesh/shared-schema';
 import { useTranslation } from 'react-i18next';
 import { buildGymPublicUrl } from '../lib/gym-manage-url';
+import { isShareableGym } from '../lib/gym-shareable';
 import { buildPlaceOgImageUrl } from '../lib/share-prewarm';
 import { useShareLinkAction } from './use-share-link-action';
 
@@ -17,7 +18,7 @@ export function useGymShareAction(gym: Pick<Gym, 'name' | 'slug' | 'isPublic'>):
     message: t('mobile.gyms.shareText', { name: gym.name }),
     copiedMessage: t('mobile.gyms.linkCopied'),
     errorMessage: t('mobile.gyms.shareFailed'),
-    prewarmOgImageUrl: url !== null && gym.slug ? buildPlaceOgImageUrl('gym', gym.slug) : null,
+    prewarmOgImageUrl: isShareableGym(gym) ? buildPlaceOgImageUrl('gym', gym.slug) : null,
   });
   return url === null ? null : share;
 }

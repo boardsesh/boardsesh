@@ -1,5 +1,6 @@
-// The gym page's link rows, and the two groups made only of them: "Start here"
-// for staff who have just started running the gym, and "Run your gym".
+// The gym page's link rows, and the groups made only of them: "Start here" for
+// staff who have just started running the gym, then "Get climbers here" and
+// "Run your gym".
 
 import { memo, useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -13,7 +14,7 @@ import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
 import { PressableSurface } from '../PressableSurface';
 import { ShelfSection } from '../ShelfHeader';
 import { Text } from '../Text';
-import type { GymStaffTool, GymStartRow } from './gym-page-view-model';
+import type { GymRunTool, GymShareTool, GymStaffTool, GymStartRow } from './gym-page-view-model';
 import type { GymPageActions } from './GymPageSections';
 
 /**
@@ -105,7 +106,7 @@ function useToolLabel(tool: GymStaffTool): string {
     case 'poster':
       return t('mobile.gymPage.printPoster');
     case 'picks':
-      return t('mobile.gymPage.gymPicks');
+      return t('mobile.gymPage.newHereLists');
     case 'editDetails':
       return t('mobile.gymPage.editDetails');
     case 'nearbyBoards':
@@ -115,7 +116,7 @@ function useToolLabel(tool: GymStaffTool): string {
     case 'insights':
       return t('gymReporting.title');
     case 'guide':
-      return t('mobile.gymPage.ownerGuide');
+      return t('mobile.gymPage.climbersGuide');
   }
 }
 
@@ -175,25 +176,64 @@ export const GymStartHereSection = memo(function GymStartHereSection({
   );
 });
 
-/** "Run your gym": sharing it first, then details and analytics in the app, the website's jobs, the owner guide. */
-export const GymStaffToolsSection = memo(function GymStaffToolsSection({
+function ToolGroup({
+  title,
+  testID,
   tools,
-  actions,
+  onPress,
 }: {
+  title: string;
+  testID: string;
   tools: readonly GymStaffTool[];
-  actions: GymPageActions;
+  onPress: (tool: GymStaffTool) => void;
 }) {
-  const { t } = useTranslation('boards');
   return (
-    <ShelfSection title={t('mobile.gymPage.staffTitle')} testID="gym-page-staff">
+    <ShelfSection title={title} testID={testID}>
       <View style={styles.gutter}>
         <InsetGroupedList>
           {tools.map((tool) => (
-            <ToolRow key={tool} tool={tool} onPress={actions.onStaffTool} />
+            <ToolRow key={tool} tool={tool} onPress={onPress} />
           ))}
         </InsetGroupedList>
       </View>
     </ShelfSection>
+  );
+}
+
+/**
+ * The staff's two groups, in one list cell: "Get climbers here" (share the
+ * page, its QR poster, the "New here?" lists, the docs guide), then "Run your
+ * gym" (details and analytics in the app, boards and TVs on the website).
+ */
+export const GymStaffToolsSection = memo(function GymStaffToolsSection({
+  shareTools,
+  tools,
+  actions,
+}: {
+  shareTools: readonly GymShareTool[];
+  tools: readonly GymRunTool[];
+  actions: GymPageActions;
+}) {
+  const { t } = useTranslation('boards');
+  return (
+    <>
+      {shareTools.length > 0 ? (
+        <ToolGroup
+          title={t('mobile.gymPage.shareTitle')}
+          testID="gym-page-share"
+          tools={shareTools}
+          onPress={actions.onStaffTool}
+        />
+      ) : null}
+      {tools.length > 0 ? (
+        <ToolGroup
+          title={t('mobile.gymPage.staffTitle')}
+          testID="gym-page-staff"
+          tools={tools}
+          onPress={actions.onStaffTool}
+        />
+      ) : null}
+    </>
   );
 });
 

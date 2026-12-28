@@ -742,11 +742,9 @@
       "staffTitle": "Run your gym",
       "shareGym": "Share your gym",
       "printPoster": "Print your poster",
-      "gymPicks": "Picks for new climbers",
       "editDetails": "Edit gym details",
       "nearbyBoards": "Boards near your gym",
       "kiosks": "Kiosks and TVs",
-      "ownerGuide": "Owner guide",
       "opensWebsite": "Opens the website",
       "openError": "Couldn't open that. Try it in a browser.",
       "claimTitle": "Run this gym?",
@@ -758,7 +756,10 @@
       "claimDeniedClosed": "Your claim for {{gym}} didn't go through. Reply to our email if we got it wrong.",
       "claimRetry": "Try again",
       "notFound": "We couldn't find that gym",
-      "report": "Report a problem"
+      "report": "Report a problem",
+      "shareTitle": "Get climbers here",
+      "climbersGuide": "How to get climbers here",
+      "newHereLists": "\"New here?\" lists"
     },
     "gymPicks": {
       "title": "New here?",

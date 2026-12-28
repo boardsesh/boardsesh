@@ -129,10 +129,6 @@
       "addBranding": {
         "title": "Aggiungi il tuo brand",
         "body": "Aggiungi logo e colori così la tua pagina ti somiglia."
-      },
-      "shareGym": {
-        "title": "Condividi la tua palestra",
-        "body": "Stampa un poster con il QR perché chi arrampica trovi questa pagina."
       }
     },
     "photoAlt": "La parete di arrampicata di {{gymName}}",

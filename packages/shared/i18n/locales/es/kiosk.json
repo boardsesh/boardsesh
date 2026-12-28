@@ -129,10 +129,6 @@
       "addBranding": {
         "title": "Añade tu marca",
         "body": "Añade tu logo y tus colores para que la página sea tuya."
-      },
-      "shareGym": {
-        "title": "Comparte tu rocódromo",
-        "body": "Imprime un póster con QR para que la gente encuentre esta página."
       }
     },
     "photoAlt": "El muro de escalada de {{gymName}}",

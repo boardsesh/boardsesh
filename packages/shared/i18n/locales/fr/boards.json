@@ -740,13 +740,11 @@
       "startHours": "Ajoute les horaires",
       "startTv": "Affiche le mur sur une TV",
       "staffTitle": "Gère ta salle",
-      "shareGym": "Partage ta salle",
-      "printPoster": "Imprime ton affiche",
-      "gymPicks": "Listes pour les nouveaux",
+      "shareGym": "Partager ta salle",
+      "printPoster": "Imprimer ton affiche",
       "editDetails": "Modifier les infos de la salle",
       "nearbyBoards": "Boards près de ta salle",
       "kiosks": "Bornes et TV",
-      "ownerGuide": "Guide des gérants",
       "opensWebsite": "S'ouvre sur le site web",
       "openError": "Impossible de l'ouvrir. Essaie dans un navigateur.",
       "claimTitle": "Tu gères cette salle ?",
@@ -758,7 +756,10 @@
       "claimDeniedClosed": "Ta demande pour {{gym}} n'a pas abouti. Réponds à notre e-mail si nous nous sommes trompés.",
       "claimRetry": "Réessayer",
       "notFound": "Salle introuvable",
-      "report": "Signaler un problème"
+      "report": "Signaler un problème",
+      "shareTitle": "Fais venir des grimpeurs",
+      "climbersGuide": "Comment faire venir des grimpeurs",
+      "newHereLists": "Listes « Première fois ici ? »"
     },
     "gymPicks": {
       "title": "Première fois ici ?",

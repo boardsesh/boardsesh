@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { logger } from '../utils/logger';
 import { backendPublicUrl, webPublicUrl } from '../utils/public-urls';
 import { button, emailColors as colors, escapeHtml, headerSafe, shell } from './email-layout';
+import { gymClaimApprovedLinks } from './gym-claim-approved-links';
 
 // Validate recipient format before it ever goes into a URL or header.
 const emailSchema = z
@@ -364,41 +365,18 @@ export async function sendGymDuplicateReportAdminNotification(details: {
 }
 
 /**
- * The owner guide in the docs (`help/share-your-gym`), in English like every
- * email here. Spelled out rather than built with `@boardsesh/docs-links`, which
- * the backend doesn't depend on.
- */
-const SHARE_YOUR_GYM_GUIDE_URL = 'https://docs.boardsesh.com/en/help/share-your-gym';
-
-/**
  * Let the claimant know their claim went through (domain-verified or approved),
  * and how climbers will find the gym: its page, the QR poster for the wall, and
- * the owner guide. A slug-less gym has neither page nor poster, so it gets the
- * guide alone. Best-effort — failures are logged, never thrown, so they don't
- * undo an already-applied ownership transfer.
+ * the guide (`gymClaimApprovedLinks`). Pass a slug only for a public gym;
+ * without one the email links the guide alone.
+ * Best-effort — failures are logged, never thrown, so they don't undo an
+ * already-applied ownership transfer.
  */
 export async function sendGymClaimApprovedEmail(email: string, gymName: string, gymSlug: string | null): Promise<void> {
   try {
     const validatedEmail = emailSchema.parse(email);
     const safeGym = escapeHtml(gymName);
-    const gymUrl = gymSlug ? `${webPublicUrl()}/gym/${encodeURIComponent(gymSlug)}` : null;
-    const links = [
-      ...(gymUrl
-        ? [
-            { label: 'Your gym page', url: gymUrl, line: 'This is the page climbers see. Send them the link.' },
-            {
-              label: 'Your QR poster',
-              url: `${gymUrl}/poster`,
-              line: 'Print it and put it up by the boards, so climbers can scan it at the wall.',
-            },
-          ]
-        : []),
-      {
-        label: 'The owner guide',
-        url: SHARE_YOUR_GYM_GUIDE_URL,
-        line: 'More ways to get your climbers onto the page, step by step.',
-      },
-    ];
+    const links = gymClaimApprovedLinks(webPublicUrl(), gymSlug);
     const htmlLinks = links
       .map(
         (link) =>

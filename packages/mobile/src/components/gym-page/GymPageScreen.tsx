@@ -20,7 +20,7 @@ import { useGymBoards } from '../../lib/graphql/hooks/use-gym-boards';
 import { GYM_BOARDS_QUERY_KEY } from '../../lib/graphql/query-keys';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
 import { buildGymManageUrl, buildGymPosterUrl } from '../../lib/gym-manage-url';
-import { useGymPicksEditingEnabled, useGymPicksEnabled } from '../../lib/gym-picks/gym-picks-flags';
+import { useGymPicksEditorOpen } from '../../lib/gym-picks/gym-picks-flags';
 import { buildHelpUrl } from '../../lib/help-url';
 import { useGymShareAction } from '../../hooks/use-gym-share-action';
 import { hapticSelection } from '../../lib/haptics';
@@ -204,9 +204,7 @@ function GymPageContent({
   const pendingClaimQuery = useGymPendingClaim(gym.slug ?? null, shouldLoadPendingClaim(gym, viewer));
   const pendingClaim = pendingClaimQuery.data ?? null;
   // "New here?" picks: the row opens the editor only where the editor itself opens.
-  const picksEnabled = useGymPicksEnabled();
-  const picksEditingEnabled = useGymPicksEditingEnabled();
-  const canEditPicks = picksEnabled && picksEditingEnabled;
+  const canEditPicks = useGymPicksEditorOpen();
   const model = useMemo(
     () => deriveGymPageViewModel(gym, viewer, pendingClaim, { claimDenied, canEditPicks }),
     [gym, viewer, pendingClaim, claimDenied, canEditPicks],
@@ -323,10 +321,8 @@ function GymPageContent({
     (tab: 'boards' | 'kiosks') => void openExternal(buildGymManageUrl(gym.slug ?? gym.uuid, tab), isWebUrl),
     [openExternal, gym.slug, gym.uuid, isWebUrl],
   );
-  const openPoster = useCallback(
-    () => void openExternal(buildGymPosterUrl(gym), isWebUrl),
-    [openExternal, gym, isWebUrl],
-  );
+  const posterUrl = buildGymPosterUrl(gym);
+  const openPoster = useCallback(() => void openExternal(posterUrl, isWebUrl), [openExternal, posterUrl, isWebUrl]);
   const language = i18n.resolvedLanguage ?? i18n.language;
   const openGuide = useCallback(
     () => void openExternal(buildHelpUrl('share-your-gym', language), isGymPageExternalUrl),

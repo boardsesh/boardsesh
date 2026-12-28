@@ -12,6 +12,7 @@ import type { Gym, UserBoard } from '@boardsesh/shared-schema';
 type Children = { children?: ReactNode };
 type ButtonProps = { title: string; onPress: () => void };
 type ListItem = { kind: string; key: string };
+type StaffToolsProps = { shareTools: string[]; tools: string[]; actions: Actions };
 type Actions = {
   onClaim: () => void;
   onSignIn: () => void;
@@ -75,7 +76,7 @@ vi.mock('expo-router', () => ({
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en-US' } }) }));
 vi.mock('../../../hooks/use-gym-share-action', () => ({ useGymShareAction: () => shareGymMock }));
-const picksFlagsOn = vi.hoisted(() => ({ useGymPicksEnabled: () => true, useGymPicksEditingEnabled: () => true }));
+const picksFlagsOn = vi.hoisted(() => ({ useGymPicksEditorOpen: () => true }));
 vi.mock('../../../lib/gym-picks/gym-picks-flags', () => picksFlagsOn);
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 
@@ -169,11 +170,11 @@ vi.mock('../GymPageSections', () => {
           createElement('button', { key: row, onClick: () => actions.onStartRow(row), type: 'button' }, `start-${row}`),
         ),
       ),
-    GymStaffToolsSection: ({ tools, actions }: { tools: string[]; actions: Actions }) =>
+    GymStaffToolsSection: ({ shareTools, tools, actions }: StaffToolsProps) =>
       createElement(
         'div',
         { 'data-testid': 'block-staff' },
-        tools.map((tool) =>
+        [...shareTools, ...tools].map((tool) =>
           createElement(
             'button',
             { key: tool, onClick: () => actions.onStaffTool(tool), type: 'button' },

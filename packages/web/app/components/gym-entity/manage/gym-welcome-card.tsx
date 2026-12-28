@@ -152,7 +152,8 @@ export default function GymWelcomeCard({ gym }: { gym: Gym }) {
     hasBranding,
     boardCount: gym.boardCount,
     nonOwnerMemberCount,
-    hasPoster: Boolean(gym.slug),
+    slug: gym.slug,
+    isPublic: gym.isPublic,
   });
   const doneCount = completedChecklistCount(steps);
   const trackedCount = trackedChecklistCount(steps);
@@ -160,15 +161,14 @@ export default function GymWelcomeCard({ gym }: { gym: Gym }) {
 
   // Deep-link base: prefer the slug, fall back to the UUID (the manage route resolves both).
   const gymRef = gym.slug || gym.uuid;
-  const stepHref = (key: GymChecklistStepKey): string => {
-    // The poster is addressed by slug only; the step is there only when the gym has one.
-    if (key === 'share') {
-      return `/gym/${gym.slug}/poster`;
+  const stepHref = (step: GymChecklistStep): string => {
+    // The share step carries its own poster link.
+    if (step.key === 'share') {
+      return step.href;
     }
     // Overview is the default tab now, so every setup step links explicitly
     // to its own tab (none of the steps target Overview).
-    const tab = CHECKLIST_STEP_TAB[key];
-    return `/gym/${gymRef}/manage?tab=${tab}`;
+    return `/gym/${gymRef}/manage?tab=${CHECKLIST_STEP_TAB[step.key]}`;
   };
 
   const handleDismiss = () => {
@@ -211,7 +211,7 @@ export default function GymWelcomeCard({ gym }: { gym: Gym }) {
             <MuiLink
               key={step.key}
               component={LocaleLink}
-              href={stepHref(step.key)}
+              href={stepHref(step)}
               underline="none"
               sx={{
                 display: 'flex',

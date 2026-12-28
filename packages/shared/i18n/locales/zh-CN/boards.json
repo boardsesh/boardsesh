@@ -893,11 +893,9 @@
       "staffTitle": "运营你的岩馆",
       "shareGym": "分享你的岩馆",
       "printPoster": "打印海报",
-      "gymPicks": "给新来攀岩者的清单",
       "editDetails": "编辑岩馆信息",
       "nearbyBoards": "岩馆附近的训练板",
       "kiosks": "展示屏和电视",
-      "ownerGuide": "岩馆运营指南",
       "opensWebsite": "在网站中打开",
       "openError": "无法打开，请在浏览器中尝试。",
       "claimTitle": "你运营这家岩馆？",
@@ -909,7 +907,10 @@
       "claimDeniedClosed": "你对 {{gym}} 的认领没有通过。如果我们弄错了，请回复我们的邮件。",
       "claimRetry": "再试一次",
       "notFound": "找不到这家岩馆",
-      "report": "报告问题"
+      "report": "报告问题",
+      "shareTitle": "吸引攀岩者",
+      "climbersGuide": "如何吸引攀岩者",
+      "newHereLists": "“初来乍到？”清单"
     },
     "gymPicks": {
       "title": "第一次来？",

@@ -3,8 +3,7 @@
 // Client island: low-key owner CTAs on the public gym page. The server renders
 // this only for editors and passes the content-absence booleans it already
 // computed from the enriched gym, so the gating is decided server-side; the
-// island renders one small outlined card per missing piece, and one for the QR
-// poster once the gym has boards.
+// island renders one small outlined card per missing piece.
 
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,11 +17,10 @@ import TvOutlined from '@mui/icons-material/TvOutlined';
 import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
 import ScheduleOutlined from '@mui/icons-material/ScheduleOutlined';
 import NotesOutlined from '@mui/icons-material/NotesOutlined';
-import PrintOutlined from '@mui/icons-material/PrintOutlined';
 import ArrowForwardOutlined from '@mui/icons-material/ArrowForwardOutlined';
 import LocaleLink from '@/app/components/i18n/locale-link';
 import { themeTokens } from '@/app/theme/theme-config';
-import { ownerPromptHref, ownerPromptsToShow, type OwnerPromptKey } from './gym-owner-prompts-logic';
+import { ownerPromptsToShow, OWNER_PROMPT_TAB, type OwnerPromptKey } from './gym-owner-prompts-logic';
 
 type GymOwnerPromptsProps = {
   gymSlug: string;
@@ -49,8 +47,6 @@ function promptTitle(t: TFunction, key: OwnerPromptKey): string {
       return t('gymPage.owner.putOnTv.title');
     case 'branding':
       return t('gymPage.owner.addBranding.title');
-    case 'share':
-      return t('gymPage.owner.shareGym.title');
   }
 }
 
@@ -66,8 +62,6 @@ function promptBody(t: TFunction, key: OwnerPromptKey): string {
       return t('gymPage.owner.putOnTv.body');
     case 'branding':
       return t('gymPage.owner.addBranding.body');
-    case 'share':
-      return t('gymPage.owner.shareGym.body');
   }
 }
 
@@ -83,8 +77,6 @@ function promptIcon(key: OwnerPromptKey): React.ReactNode {
       return <TvOutlined sx={{ fontSize: 18 }} />;
     case 'branding':
       return <PaletteOutlined sx={{ fontSize: 18 }} />;
-    case 'share':
-      return <PrintOutlined sx={{ fontSize: 18 }} />;
   }
 }
 
@@ -110,7 +102,7 @@ export default function GymOwnerPrompts({
         <Card key={key} variant="outlined" sx={{ borderRadius: themeTokens.borderRadius.md, borderColor: 'divider' }}>
           <MuiLink
             component={LocaleLink}
-            href={ownerPromptHref(gymSlug, key)}
+            href={`/gym/${gymSlug}/manage?tab=${OWNER_PROMPT_TAB[key]}`}
             underline="none"
             sx={{
               display: 'flex',

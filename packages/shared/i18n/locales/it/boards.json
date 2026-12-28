@@ -742,11 +742,9 @@
       "staffTitle": "Gestisci la tua palestra",
       "shareGym": "Condividi la tua palestra",
       "printPoster": "Stampa il tuo poster",
-      "gymPicks": "Liste per chi è nuovo",
       "editDetails": "Modifica i dettagli della palestra",
       "nearbyBoards": "Pannelli vicino alla tua palestra",
       "kiosks": "Kiosk e TV",
-      "ownerGuide": "Guida per i gestori",
       "opensWebsite": "Si apre sul sito",
       "openError": "Impossibile aprirlo. Prova da un browser.",
       "claimTitle": "Gestisci questa palestra?",
@@ -758,7 +756,10 @@
       "claimDeniedClosed": "La tua richiesta per {{gym}} non è andata a buon fine. Rispondi alla nostra email se ci siamo sbagliati.",
       "claimRetry": "Riprova",
       "notFound": "Non abbiamo trovato questa palestra",
-      "report": "Segnala un problema"
+      "report": "Segnala un problema",
+      "shareTitle": "Porta qui chi arrampica",
+      "climbersGuide": "Come portare qui chi arrampica",
+      "newHereLists": "Liste «Prima volta qui?»"
     },
     "gymPicks": {
       "title": "Prima volta qui?",

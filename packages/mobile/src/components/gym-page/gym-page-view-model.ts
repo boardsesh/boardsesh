@@ -7,6 +7,7 @@
 
 import type { Gym, GymListingState, MyGymClaim } from '@boardsesh/shared-schema';
 import type { GymPicksSection } from './gym-picks-section';
+import { isShareableGym } from '../../lib/gym-shareable';
 import { present } from './gym-page-links';
 
 export {
@@ -78,19 +79,16 @@ export type GymClaimCard = 'claim' | 'signIn' | 'pending' | 'denied' | 'deniedCl
 export type GymStartRow = 'boards' | 'hours' | 'tv';
 
 /**
- * The staff tools. Getting climbers to the page comes first (share it, print its
- * QR poster, the "New here?" picks), then details and analytics in the app,
- * board and TV management on the website, and the owner guide in the docs.
+ * "Get climbers here": share the page, print its QR poster, the "New here?"
+ * lists, and the docs guide on getting climbers to the page.
  */
-export type GymStaffTool =
-  | 'share'
-  | 'poster'
-  | 'picks'
-  | 'editDetails'
-  | 'nearbyBoards'
-  | 'kiosks'
-  | 'insights'
-  | 'guide';
+export type GymShareTool = 'share' | 'poster' | 'picks' | 'guide';
+
+/** "Run your gym": details and analytics in the app, board and TV management on the website. */
+export type GymRunTool = 'editDetails' | 'nearbyBoards' | 'kiosks' | 'insights';
+
+/** Every row of the two staff groups; one handler takes them all. */
+export type GymStaffTool = GymShareTool | GymRunTool;
 
 /** Info rows, each only when the gym has set it. */
 export type GymInfoRow = 'hours' | 'website' | 'phone' | 'email';
@@ -106,7 +104,10 @@ export type GymPageViewModel = {
   inlineClaim: boolean;
   claimCard: GymClaimCard;
   startHere: readonly GymStartRow[];
-  staffTools: readonly GymStaffTool[];
+  /** "Get climbers here", for anyone who can edit the gym. */
+  shareTools: readonly GymShareTool[];
+  /** "Run your gym", for the same viewers. */
+  staffTools: readonly GymRunTool[];
   info: readonly GymInfoRow[];
   /** Follow and Unfollow need an account. */
   canFollow: boolean;
@@ -231,25 +232,24 @@ function startHereFor(gym: GymPageGym, staffRole: GymStaffRole | null): readonly
 }
 
 /**
- * Staff tools for anyone who can edit the gym: its staff, and a community leader
- * or our team. Share and the poster need a page others can open (public, with a
- * slug); the picks row follows the picks editor's own two flags. Details and
- * analytics open in the app; board and TV management open the website console.
+ * "Get climbers here" for anyone who can edit the gym: its staff, and a
+ * community leader or our team. Share and the poster need a page others can
+ * open (`isShareableGym`); the "New here?" row follows the picks editor's gate.
  */
-function staffToolsFor(gym: GymPageGym, canEditPicks: boolean): readonly GymStaffTool[] {
+function shareToolsFor(gym: GymPageGym, canEditPicks: boolean): readonly GymShareTool[] {
   if (!gym.canEdit) {
     return [];
   }
-  const shareable = gym.isPublic && present(gym.slug);
   return [
-    ...(shareable ? (['share', 'poster'] as const) : []),
+    ...(isShareableGym(gym) ? (['share', 'poster'] as const) : []),
     ...(canEditPicks ? (['picks'] as const) : []),
-    'editDetails',
-    'nearbyBoards',
-    'kiosks',
-    'insights',
     'guide',
   ];
+}
+
+/** "Run your gym" for the same viewers: details and analytics in the app, boards and TVs on the website. */
+function staffToolsFor(gym: GymPageGym): readonly GymRunTool[] {
+  return gym.canEdit ? ['editDetails', 'nearbyBoards', 'kiosks', 'insights'] : [];
 }
 
 function infoFor(gym: GymPageGym): readonly GymInfoRow[] {
@@ -299,7 +299,8 @@ export function deriveGymPageViewModel(
     inlineClaim: claimCard === 'claim' || claimCard === 'signIn',
     claimCard,
     startHere: startHereFor(gym, staffRole),
-    staffTools: staffToolsFor(gym, options.canEditPicks === true),
+    shareTools: shareToolsFor(gym, options.canEditPicks === true),
+    staffTools: staffToolsFor(gym),
     info: infoFor(gym),
     canFollow: viewer.isAuthenticated,
   };
@@ -349,7 +350,7 @@ export type GymPageItem<Board> =
   | { kind: 'boardsLoading'; key: 'boardsLoading' }
   | { kind: 'boardsError'; key: 'boardsError' }
   | { kind: 'boardsEmpty'; key: 'boardsEmpty' }
-  | { kind: 'staff'; key: 'staff'; tools: readonly GymStaffTool[] }
+  | { kind: 'staff'; key: 'staff'; shareTools: readonly GymShareTool[]; tools: readonly GymRunTool[] }
   | { kind: 'info'; key: 'info'; rows: readonly GymInfoRow[] }
   | { kind: 'claim'; key: 'claim'; card: Exclude<GymClaimCard, 'hidden'> }
   | { kind: 'report'; key: 'report' };
@@ -427,8 +428,9 @@ export function buildGymPageItems<Board extends { key: string }>({
     items.push({ kind: 'boardsEmpty', key: 'boardsEmpty' });
   }
 
-  if (model.staffTools.length > 0) {
-    items.push({ kind: 'staff', key: 'staff', tools: model.staffTools });
+  // One cell for both staff groups: "Get climbers here", then "Run your gym".
+  if (model.shareTools.length > 0 || model.staffTools.length > 0) {
+    items.push({ kind: 'staff', key: 'staff', shareTools: model.shareTools, tools: model.staffTools });
   }
   if (model.info.length > 0) {
     items.push({ kind: 'info', key: 'info', rows: model.info });

@@ -740,13 +740,11 @@
       "startHours": "Añade el horario",
       "startTv": "Pon la pared en una TV",
       "staffTitle": "Gestiona tu rocódromo",
-      "shareGym": "Comparte tu rocódromo",
-      "printPoster": "Imprime tu póster",
-      "gymPicks": "Listas para recién llegados",
+      "shareGym": "Compartir tu rocódromo",
+      "printPoster": "Imprimir tu póster",
       "editDetails": "Editar datos del rocódromo",
       "nearbyBoards": "Plafones cerca de tu rocódromo",
       "kiosks": "Kioscos y TVs",
-      "ownerGuide": "Guía para dueños",
       "opensWebsite": "Se abre en la web",
       "openError": "No se pudo abrir. Pruébalo en un navegador.",
       "claimTitle": "¿Gestionas este rocódromo?",
@@ -758,7 +756,10 @@
       "claimDeniedClosed": "Tu solicitud para {{gym}} no salió adelante. Responde a nuestro correo si nos equivocamos.",
       "claimRetry": "Volver a intentarlo",
       "notFound": "No encontramos ese rocódromo",
-      "report": "Informar de un problema"
+      "report": "Informar de un problema",
+      "shareTitle": "Atrae escaladores",
+      "climbersGuide": "Cómo atraer escaladores",
+      "newHereLists": "Listas «¿Primera vez aquí?»"
     },
     "gymPicks": {
       "title": "¿Primera vez aquí?",

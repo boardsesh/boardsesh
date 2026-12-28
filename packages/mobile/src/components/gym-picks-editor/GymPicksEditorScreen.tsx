@@ -10,7 +10,7 @@ import { useStackScreenOptions } from '../../hooks/use-stack-screen-options';
 import { usePlaylistGradeBand } from '../../hooks/use-playlist-grade-band';
 import { useGymBoards } from '../../lib/graphql/hooks/use-gym-boards';
 import { buildGymPosterUrl } from '../../lib/gym-manage-url';
-import { claimGymPicksLivePrompt } from '../../lib/gym-picks/gym-picks-live-prompt';
+import { isShareableGym } from '../../lib/gym-shareable';
 import { hapticSelection } from '../../lib/haptics';
 import { openValidatedUrl } from '../../lib/open-external-link';
 import { useSprayLabelOptions } from '../../lib/spray/use-spray-label-options';
@@ -29,6 +29,7 @@ import { GymPickAddSheet, type GymPickBoardChoice } from './GymPickAddSheet';
 import { GymPickEditorRow, type GymPickRowAction } from './GymPickEditorRow';
 import { GymPicksEditorFooter } from './GymPicksEditorFooter';
 import { GymPicksLivePrompt } from './GymPicksLivePrompt';
+import { useFirstPickLivePrompt } from './use-first-pick-live-prompt';
 import {
   GYM_PICKS_MAX,
   appendPick,
@@ -145,7 +146,13 @@ function GymPicksEditorBody({ gym, openAddOnArrival }: { gym: Gym; openAddOnArri
   const { showToast } = useToast();
   const gradeBand = usePlaylistGradeBand();
   const picksQuery = useGymPicksForEditor(gym.uuid, true);
-  const savePicks = useSaveGymPicks(gym.uuid);
+  // "Your picks are live": once per gym, after the save that gives it its first pick.
+  const livePrompt = useFirstPickLivePrompt({
+    gymUuid: gym.uuid,
+    shareable: isShareableGym(gym),
+    rowCount: picksQuery.data?.length ?? 0,
+  });
+  const savePicks = useSaveGymPicks(gym.uuid, { onSaved: livePrompt.onSaved });
   const [sheetVisible, setSheetVisible] = useState(openAddOnArrival);
 
   // --- the gym's boards: step 1 of the add sheet and each row's board name ---
@@ -191,11 +198,9 @@ function GymPicksEditorBody({ gym, openAddOnArrival }: { gym: Gym; openAddOnArri
     [picks, boardTitles, gradeBand],
   );
 
-  // --- "Your picks are live": once per gym, after its first pick saves ---
+  // --- the live card's two actions ---
   const shareGym = useGymShareAction(gym);
   const posterUrl = buildGymPosterUrl(gym);
-  const [livePromptOpen, setLivePromptOpen] = useState(false);
-  const closeLivePrompt = useCallback(() => setLivePromptOpen(false), []);
   const openErrorMessage = t('mobile.gymPage.openError');
   const printPoster = useCallback(() => {
     if (posterUrl === null) {
@@ -208,14 +213,8 @@ function GymPicksEditorBody({ gym, openAddOnArrival }: { gym: Gym; openAddOnArri
       }
     });
   }, [posterUrl, showToast, openErrorMessage]);
-  // Only a gym others can open gets the card: Share and the poster need its public page.
-  const firstPickSaved = useCallback(() => {
-    if (shareGym !== null && claimGymPicksLivePrompt(gym.uuid)) {
-      setLivePromptOpen(true);
-    }
-  }, [shareGym, gym.uuid]);
-
   const { mutate } = savePicks;
+  const { noteAdd } = livePrompt;
   const handleAction = useCallback(
     (index: number, action: GymPickRowAction) => {
       const current = picksRef.current;
@@ -253,10 +252,11 @@ function GymPicksEditorBody({ gym, openAddOnArrival }: { gym: Gym; openAddOnArri
         return;
       }
       hapticSelection();
-      // Picks save as they change; the first one is when they go live.
-      mutate(next, current.length === 0 ? { onSuccess: firstPickSaved } : undefined);
+      // Picks save as they change; a first pick on an empty list arms the live card.
+      noteAdd(current.length);
+      mutate(next);
     },
-    [mutate, showToast, limitMessage, firstPickSaved],
+    [mutate, showToast, limitMessage, noteAdd],
   );
 
   const renderRow = useCallback<ListRenderItem<EditorRow>>(
@@ -306,9 +306,14 @@ function GymPicksEditorBody({ gym, openAddOnArrival }: { gym: Gym; openAddOnArri
         {t('mobile.gymPicksEditor.emptyBody')}
       </Text>
     );
-  } else if (livePromptOpen && shareGym) {
+  } else if (livePrompt.visible && shareGym) {
     listHeader = (
-      <GymPicksLivePrompt gymName={gym.name} onShare={shareGym} onPrintPoster={printPoster} onClose={closeLivePrompt} />
+      <GymPicksLivePrompt
+        gymName={gym.name}
+        onShare={shareGym}
+        onPrintPoster={printPoster}
+        onClose={livePrompt.close}
+      />
     );
   }
 

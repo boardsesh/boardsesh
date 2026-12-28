@@ -29,14 +29,19 @@ export type GymChecklistInput = {
   boardCount: number;
   /** Members other than the owner (an owner-only gym has no crew yet). */
   nonOwnerMemberCount: number;
-  /** The gym has a slug, so `/gym/<slug>/poster` exists. Absent counts as no. */
-  hasPoster?: boolean;
+  /**
+   * The gym's slug and whether it is public. "Share your gym" is offered only
+   * for a public gym with a slug: the poster's code points at the public page,
+   * and the poster route is addressed by slug (a gym reached by uuid has none).
+   */
+  slug?: string | null;
+  isPublic?: boolean;
 };
 
 export type GymChecklistStep =
   | { key: GymChecklistSetupStepKey; done: boolean }
-  /** No done state: the page can't see a poster on a wall. */
-  | { key: 'share'; done: null };
+  /** No done state: the page can't see a poster on a wall. `href` is the gym's poster. */
+  | { key: 'share'; done: null; href: string };
 
 /** Derive the done/undone state of each checklist step from manage-page data. */
 export function deriveGymChecklistSteps(input: GymChecklistInput): GymChecklistStep[] {
@@ -47,8 +52,9 @@ export function deriveGymChecklistSteps(input: GymChecklistInput): GymChecklistS
     members: input.nonOwnerMemberCount > 0,
   };
   const steps: GymChecklistStep[] = GYM_CHECKLIST_STEP_ORDER.map((key) => ({ key, done: done[key] }));
-  if (input.hasPoster) {
-    steps.push({ key: 'share', done: null });
+  const slug = input.slug?.trim();
+  if (input.isPublic && slug) {
+    steps.push({ key: 'share', done: null, href: `/gym/${encodeURIComponent(slug)}/poster` });
   }
   return steps;
 }

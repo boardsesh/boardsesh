@@ -10,10 +10,13 @@ import LocaleLink from '@/app/components/i18n/locale-link';
 /**
  * Client island: the "Manage gym" entry on the public gym page, and beside it
  * "Print your poster", the QR code that brings climbers at the wall to this
- * page. The server only renders this for viewers who can edit the gym, and the
- * poster route lets an editor print a gym that isn't public yet.
+ * page. The server only renders this for viewers who can edit the gym.
+ *
+ * `posterSlug` is the gym's own slug when climbers can open its page (public,
+ * with a slug), else null: a private gym's poster would point climbers at a
+ * page they can't see, and a gym reached by uuid has no poster URL.
  */
-export default function GymPageManageButton({ gymSlug }: { gymSlug: string }) {
+export default function GymPageManageButton({ gymSlug, posterSlug }: { gymSlug: string; posterSlug?: string | null }) {
   const { t } = useTranslation('kiosk');
   return (
     <>
@@ -26,15 +29,17 @@ export default function GymPageManageButton({ gymSlug }: { gymSlug: string }) {
       >
         {t('gymPage.manageGym')}
       </Button>
-      <Button
-        component={LocaleLink}
-        href={`/gym/${gymSlug}/poster`}
-        variant="outlined"
-        startIcon={<PrintOutlined />}
-        sx={{ textTransform: 'none' }}
-      >
-        {t('gymPage.printPoster')}
-      </Button>
+      {posterSlug ? (
+        <Button
+          component={LocaleLink}
+          href={`/gym/${posterSlug}/poster`}
+          variant="outlined"
+          startIcon={<PrintOutlined />}
+          sx={{ textTransform: 'none' }}
+        >
+          {t('gymPage.printPoster')}
+        </Button>
+      ) : null}
     </>
   );
 }

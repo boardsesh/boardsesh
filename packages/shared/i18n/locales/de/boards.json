@@ -742,11 +742,9 @@
       "staffTitle": "Deine Halle betreuen",
       "shareGym": "Deine Halle teilen",
       "printPoster": "Poster drucken",
-      "gymPicks": "Listen für Neue",
       "editDetails": "Hallendetails bearbeiten",
       "nearbyBoards": "Boards in der Nähe deiner Halle",
       "kiosks": "Kioske und TVs",
-      "ownerGuide": "Leitfaden für Hallen",
       "opensWebsite": "Öffnet die Website",
       "openError": "Das ließ sich nicht öffnen. Probier es im Browser.",
       "claimTitle": "Du betreust diese Halle?",
@@ -758,7 +756,10 @@
       "claimDeniedClosed": "Dein Anspruch auf {{gym}} ist nicht durchgegangen. Antworte auf unsere E-Mail, falls wir uns geirrt haben.",
       "claimRetry": "Noch einmal versuchen",
       "notFound": "Diese Halle haben wir nicht gefunden",
-      "report": "Problem melden"
+      "report": "Problem melden",
+      "shareTitle": "Kletterer*innen hierher holen",
+      "climbersGuide": "So holst du Kletterer*innen her",
+      "newHereLists": "Listen „Neu hier?“"
     },
     "gymPicks": {
       "title": "Neu hier?",

@@ -129,10 +129,6 @@
       "addBranding": {
         "title": "Add your branding",
         "body": "Add your logo and colors so your page looks like you."
-      },
-      "shareGym": {
-        "title": "Share your gym",
-        "body": "Print a QR poster so climbers find this page."
       }
     },
     "photoAlt": "The climbing wall at {{gymName}}",

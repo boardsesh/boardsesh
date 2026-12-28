@@ -17,3 +17,15 @@ export function useGymPicksEnabled(): boolean {
 export function useGymPicksEditingEnabled(): boolean {
   return useFeatureFlag('gym-picks') === true;
 }
+
+/**
+ * Whether the picks editor opens on this phone: the shelf isn't killed and
+ * staff authoring is on. The gym page's "New here?" lists row reads both
+ * flags, the same pair the editor route checks, so the row never leads to a
+ * screen that won't open.
+ */
+export function useGymPicksEditorOpen(): boolean {
+  const enabled = useGymPicksEnabled();
+  const editingEnabled = useGymPicksEditingEnabled();
+  return enabled && editingEnabled;
+}
