@@ -5,12 +5,12 @@
 // hands a claimed URL to the app without loading the page, the Expo router
 // matches nothing, and `+not-found` drops the climber on Home with no error.
 //
-// Gym pages are the case that matters. The app has `/gyms` (the directory) but
-// no `/gym/{slug}` screen, so before this exclusion an iPhone with Boardsesh
-// installed that scanned a gym poster opened the app on Home. The www page
-// never loaded, so `Gym QR Scanned` never fired and the scan was not counted.
-// The same happened to `/gym/{slug}/poster` and `/gym/{slug}/manage`, which are
-// web-only by design (see packages/mobile/src/lib/gym-manage-url.ts).
+// Gym pages are the case that matters. Until the app had a `/gym/{slug}`
+// screen, an iPhone with Boardsesh installed that scanned a gym poster opened
+// the app on Home. The www page never loaded, so `Gym QR Scanned` never fired
+// and the scan was not counted. `/gym/{slug}/poster` and `/gym/{slug}/manage`
+// are web-only by design (see packages/mobile/src/lib/gym-manage-url.ts) and
+// stay in the browser whichever way `GYM_PAGES_OPEN_IN_APP` is set.
 //
 // Lives outside the route file because a Next route module may only export its
 // HTTP handlers, and the path list needs a test of its own.
@@ -21,13 +21,39 @@ import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from '@/app/lib/i18n/config';
 export { APPLE_APP_ID };
 
 /**
+ * Whether iOS opens a gym's page (`/gym/{slug}`, and `/es/gym/{slug}` and the
+ * other locale forms) in the app. Off until the app's `/gym/{slug}` route has
+ * reached the phones that will read this file.
+ *
+ * The order is the whole point. iOS hands a claimed URL to whatever bundle the
+ * phone is running, and a bundle without the route sends the climber Home with
+ * no gym and no scan counted (`+not-found`). So: ship the route by OTA first,
+ * wait until the fleet runs it (see "Invariant: the association file can't
+ * claim a path the installed app has no route for" in
+ * docs/operations/mobile-ota-updates.md), then set this to `true`. The flip
+ * changes two things: this constant, and the guard in
+ * `__tests__/apple-app-site-association.test.ts` that asserts it ships `false`.
+ * Phones pick up the change over about a week (see the route), and going back
+ * is the same two edits with the same lag.
+ *
+ * Either way, every page below a gym (`/gym/{slug}/poster`, `/gym/{slug}/manage`
+ * and any added later) stays in the browser.
+ */
+export const GYM_PAGES_OPEN_IN_APP = false;
+
+/**
  * Path prefixes that are web-only: the app has no screen for them, so iOS must
  * leave them in the browser. Each is excluded at the root and under every
- * locale prefix. Written without a trailing slash or wildcard; the builder
- * adds `/*`.
+ * locale prefix. Written without a trailing slash; the builder adds `/*`.
  *
- * `/gym` here does NOT cover `/gyms`: the pattern is `/gym/*`, and the slash is
- * literal. The gym directory keeps opening in the app, which has that screen.
+ * The builder puts the gym entry in front of these: `/gym` while gym pages stay
+ * on the web, and `/gym/*` once they open in the app (`GYM_PAGES_OPEN_IN_APP`). Apple's `*` crosses slashes,
+ * so `/gym` becomes `NOT /gym/*`, the page and everything below it. `/gym/*`
+ * puts a literal slash and a second wildcard after the slug, so its exclusion
+ * matches only what is below a gym: the poster, the console, and any page added
+ * there later, without having to list them. Neither covers `/gyms`: the slash
+ * after `gym` is literal, so the gym directory keeps opening in the app, which
+ * has that screen.
  *
  * `/poster` is the printable board QR page (`/poster/b/{slug}`). The code it
  * prints points at `/b/{slug}`, which still opens the app; the print page
@@ -47,14 +73,7 @@ export { APPLE_APP_ID };
  * entry stands for the id, and the exclusion it becomes leaves `/profile/{id}`
  * claimed. Drop it in the release after the app gains the recap route.
  */
-export const WEB_ONLY_PATH_PREFIXES = [
-  '/gym',
-  '/poster',
-  '/oauth',
-  '/developers',
-  '/apps',
-  '/profile/*/recap',
-] as const;
+export const WEB_ONLY_PATH_PREFIXES = ['/poster', '/oauth', '/developers', '/apps', '/profile/*/recap'] as const;
 
 /**
  * Exact paths that are web-only, excluded at the root and under every locale
@@ -97,6 +116,11 @@ function exclusionsForEveryLocale(pathPattern: string): string[] {
   return [`NOT ${pathPattern}`, ...localePathSegments().map((localeSegment) => `NOT /${localeSegment}${pathPattern}`)];
 }
 
+/** The gym entry for `WEB_ONLY_PATH_PREFIXES`: the whole gym tree, or only what is below a gym. */
+function gymPathPrefix(gymPagesOpenInApp: boolean): string {
+  return gymPagesOpenInApp ? '/gym/*' : '/gym';
+}
+
 /**
  * The `paths` array for the association file.
  *
@@ -104,14 +128,18 @@ function exclusionsForEveryLocale(pathPattern: string): string[] {
  * first pattern that matches, so every `NOT` entry has to sit above the
  * catch-all `/*`. A `NOT` placed after it is never reached.
  *
- * The locale variants are spelled out because `*` only ever extends a pattern
- * to the right. `NOT /gym/*` anchors at the start of the path and does not
- * match `/es/gym/{slug}`, which the app cannot open either: `+not-found`
- * strips the locale, finds no `/gym/{slug}` screen, and falls back to Home.
+ * The locale variants are spelled out because a pattern is matched against the
+ * whole path from its start. `NOT /gym/*` does not match `/es/gym/{slug}`; the
+ * app opens that form through `+not-found`, which strips the locale and retries.
+ *
+ * `options` exists for the tests; the route always serves the constant.
  */
-export function buildAppleAppSiteAssociationPaths(): string[] {
+export function buildAppleAppSiteAssociationPaths(
+  options: { gymPagesOpenInApp: boolean } = { gymPagesOpenInApp: GYM_PAGES_OPEN_IN_APP },
+): string[] {
+  const pathPrefixes = [gymPathPrefix(options.gymPagesOpenInApp), ...WEB_ONLY_PATH_PREFIXES];
   const webOnlyExclusions = [
-    ...WEB_ONLY_PATH_PREFIXES.flatMap((pathPrefix) => exclusionsForEveryLocale(`${pathPrefix}/*`)),
+    ...pathPrefixes.flatMap((pathPrefix) => exclusionsForEveryLocale(`${pathPrefix}/*`)),
     ...WEB_ONLY_EXACT_PATHS.flatMap((exactPath) => exclusionsForEveryLocale(exactPath)),
   ];
   return [...INFRASTRUCTURE_EXCLUSIONS, ...webOnlyExclusions, '/*'];

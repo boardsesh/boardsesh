@@ -542,6 +542,40 @@ rebuild from a release anchor older than the flag would read as newer, which is 
 backports to an older fingerprint ship as OTAs only. `src/lib/spray/camera-capability.ts` does the
 same for the camera permission strings with a marketing-version floor.
 
+### Invariant: the association file can't claim a path the installed app has no route for
+
+The iOS association file (`packages/web/app/lib/apple-app-site-association.ts`, served at
+`/.well-known/apple-app-site-association`) decides which www paths iOS hands to the app. It is
+one file for every installed copy: no per-version or per-bundle claim exists. iOS hands a claimed
+URL to whatever bundle the phone runs, and a bundle without a matching route sends it to
+`+not-found`, which lands on Home with no error. So a newly claimed path needs its route on the
+phones first:
+
+1. Ship the route. A JS-only route rides the next production OTA to every binary on the current
+   fingerprint. Binaries on an older fingerprint never get it, and only a store update reaches them.
+2. Wait until most active iPhones run a bundle with the route. Read it in PostHog from native
+   production events (`$lib = posthog-react-native`, `environment = production`, `$os = iOS`)
+   broken down by app version and OTA update id.
+3. Claim the path in the association file. Apple's CDN serves the new copy, and phones refetch it
+   on install, on app update and about once a week, so the claim spreads over about a week.
+4. To undo it, remove the claim. Undoing it takes the same week to spread.
+
+Excluding a path (adding a `NOT` entry) is safe in any order: the page loads in the browser,
+which every phone has. A web-only page can still reach the app two ways: a tapped link during the
+week before the phone refetches the file, and Safari's Smart App Banner, whose "Open" hands the
+page's URL (`app-argument`, `packages/web/app/lib/smart-app-banner.ts`) to the app whatever the
+association file says. Such pages get a small route that sends the www page back to a browser:
+the in-app browser for `/poster` (`app/poster/[...rest].tsx`), the system browser for the gym print
+sheet and staff console (`app/gym/[gym]/[...rest].tsx`), where staff are signed in.
+
+The gym page is the live example. `app/gym/[gym]/index.tsx` opens `/gym/{slug}` in the app, and
+`GYM_PAGES_OPEN_IN_APP` in the association file claims it. The switch ships `false`. Set it to
+`true` in its own web PR only after step 2 holds for the bundle carrying that route. That PR
+changes the constant and the assertion in `apple-app-site-association.test.ts` that it ships
+`false`; the assertion is there so the flip is always a reviewed decision. What the
+switch changes for gym QR scan counts is in `docs/analytics/gym-funnel-analytics.md`, "A scan only
+counts if the page loads".
+
 ## Publishing a production update
 
 **Automatic.** A mobile-affecting push to `main` is detected by
