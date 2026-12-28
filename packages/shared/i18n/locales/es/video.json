@@ -738,6 +738,7 @@
   },
   "archiveCompare": {
     "beta": "Comparar con otra beta",
+    "pick": "Elegir su vídeo de tus fotos",
     "empty": "Aún no hay vídeos de beta de otras personas para este bloque.",
     "deleteBody": "Se borrarán los movimientos alineados y la beta descargada. Tus vídeos privados siguen en «Tus vídeos».",
     "missing": "Vuelve a elegir los vídeos en «Tus vídeos». Comprueba la conexión si están en la nube."

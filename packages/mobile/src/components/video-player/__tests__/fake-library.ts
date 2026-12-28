@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 import type { LogbookEntry } from '@boardsesh/board-react';
 import type { AttemptProject } from '../../../lib/attempts/types';
 import type { ComparedWith } from '../../../lib/video-compare/comparison';
+import type { PickedVideo } from '../../../lib/video-compare/new-comparison';
 
 type Copying = { signal: AbortSignal; onProgress: (fraction: number) => void };
 
@@ -42,6 +43,9 @@ export const library = {
   /** The pairs that were kept to compare, and what stops the next one. */
   pairs: [] as { climb: string; videos: (string | undefined)[]; other: ComparedWith }[],
   pair: null as (() => Promise<void>) | null,
+  /** What the phone's picker comes back with, one at a time, and the copies that nobody needed. */
+  picks: [] as (PickedVideo | Promise<PickedVideo>)[],
+  discarded: [] as string[],
   /** A copy of a video in their photos, for as long as the test takes. */
   copy: null as ((id: string, waiting: Copying) => Promise<void>) | null,
 };

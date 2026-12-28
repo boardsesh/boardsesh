@@ -738,6 +738,7 @@
   },
   "archiveCompare": {
     "beta": "Confronta con una beta",
+    "pick": "Scegli l’altro video dalle tue foto",
     "empty": "Nessun altro ha ancora pubblicato una beta per questo blocco.",
     "deleteBody": "I movimenti allineati e la beta scaricata verranno eliminati. I tuoi video privati restano in «I tuoi video».",
     "missing": "Seleziona di nuovo i video in «I tuoi video». Se sono nel cloud, controlla la connessione."

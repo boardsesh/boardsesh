@@ -23,8 +23,6 @@ export type SelectionAction = keyof typeof GROUPS;
 export type SelectionFacts = {
   /** Compare tries is on for this climber. */
   canCompare: boolean;
-  /** They can watch what others posted. */
-  canWatch: boolean;
   /** This build can put a sticker on a video. */
   canDraw: boolean;
   /** Personal storage is on. */
@@ -41,7 +39,7 @@ export function selectionActions(clips: readonly Attempt[], facts: SelectionFact
   if (clips.length === 0) {
     return [];
   }
-  const { canCompare, canWatch, canDraw, isSyncing, isPosted } = facts;
+  const { canCompare, canDraw, isSyncing, isPosted } = facts;
   const one = clips.length === 1 ? clips[0] : null;
   const isOneClimb = isOneOf(clips.map(climbKey));
   const isOneOutcome = isOneOf(clips.map(({ outcome }) => outcome));
@@ -50,7 +48,7 @@ export function selectionActions(clips: readonly Attempt[], facts: SelectionFact
   const hasBoth = isSyncing && !!one?.local && (one.cloud || !!one.transferPending);
   const offered: Record<SelectionAction, boolean> = {
     compareTries: canCompare && canOpen && clips.length === 2 && isOneClimb,
-    compareBeta: canCompare && canWatch && canOpen && one !== null,
+    compareBeta: canCompare && canOpen && one !== null,
     shareInstagram: canDraw && canOpen && (one !== null || (isOneOutcome && isSend)),
     changeLog: isOneClimb,
     // Its public copy is on this climb.

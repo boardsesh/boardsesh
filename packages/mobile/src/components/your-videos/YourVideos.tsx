@@ -181,15 +181,14 @@ export function YourVideos({ archive, project, session: visit, onClose }: YourVi
     return { ...readProject(chosen[0]), tickUuid: null, sessionId: null };
   }, [project, chosen]);
   const log = useAttemptLog({ archive, project: selectedOn, selected: chosen, run, busy, problem, onDone: stop });
-  const compare = useCompareSelected({ archive, run, begin, done: stop });
-  const canCompare = useCompareTriesOn();
   const { canWatch, canPost } = useClimbVideoAccess();
+  const compare = useCompareSelected({ archive, run, begin, done: stop, canWatch });
+  const canCompare = useCompareTriesOn();
   const menu = useSelectionMenu({
     archive,
     selected: chosen,
     facts: {
       canCompare: !!canCompare,
-      canWatch,
       canDraw: canDrawOnVideo(),
       isSyncing: !!archive.sync?.enabled,
       isPosted: isOnBoardsesh,

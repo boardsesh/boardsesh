@@ -8,7 +8,7 @@ import { usableVideo, type PickedVideo } from '../../lib/video-compare/new-compa
 import { useConfirm } from '../../providers/dialog-provider';
 import { pickVideos } from './pick-videos';
 
-/** Asks for one try from the climber's own photos, to put beside a video that is there already. */
+/** Asks for one video from the climber's own photos, to put beside one that is there already. */
 export function usePickTry() {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
@@ -20,7 +20,7 @@ export function usePickTry() {
       here.current = false;
     };
   }, []);
-  /** Their own try, or null when they went back from the picker. */
+  /** What they picked, or null when they went back from the picker. */
   return useCallback(async (): Promise<PickedVideo | null> => {
     let failure: ComparePickFailure | null = null;
     do {

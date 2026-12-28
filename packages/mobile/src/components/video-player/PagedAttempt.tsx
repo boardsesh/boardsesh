@@ -145,7 +145,6 @@ export const PagedAttempt = memo(function PagedAttempt({
   }, [onClose]);
   const { share } = instagram;
   const actions = useAttemptActions(archive, attempt, {
-    isActive,
     isAlone,
     isPosted,
     share,

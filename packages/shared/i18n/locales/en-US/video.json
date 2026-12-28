@@ -738,6 +738,7 @@
   },
   "archiveCompare": {
     "beta": "Compare with beta",
+    "pick": "Pick their video from your photos",
     "empty": "No other climber has posted beta for this climb yet.",
     "deleteBody": "The moves you lined up and any downloaded beta will go. Your private videos stay in Your videos.",
     "missing": "Try selecting these videos again in Your videos. Check your connection for videos in your cloud."
