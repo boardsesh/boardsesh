@@ -86,7 +86,11 @@ export interface SelectOptions {
 
 export type Verdict = { ok: true } | { ok: false; reason: string };
 
-export function judgeRun(run: RunRecord, currentRunId?: number): Verdict {
+export function judgeRun(
+  run: RunRecord,
+  currentRunId?: number,
+  sources: readonly TrustedSource[] = TRUSTED_SOURCES,
+): Verdict {
   if (run.id === currentRunId) {
     return { ok: false, reason: 'this run' };
   }
@@ -100,7 +104,7 @@ export function judgeRun(run: RunRecord, currentRunId?: number): Verdict {
   if (typeof repositoryId !== 'number' || run.head_repository?.id !== repositoryId) {
     return { ok: false, reason: 'from another repository' };
   }
-  const trusted = TRUSTED_SOURCES.some((source) => source.path === run.path && source.branch === run.head_branch);
+  const trusted = sources.some((source) => source.path === run.path && source.branch === run.head_branch);
   if (!trusted) {
     return { ok: false, reason: `${run.path} on ${run.head_branch}` };
   }
@@ -136,11 +140,12 @@ export async function selectStore(
   listArtifacts: (runId: number) => Promise<ArtifactRecord[]>,
   options: SelectOptions,
   log: (line: string) => void = () => {},
+  sources: readonly TrustedSource[] = TRUSTED_SOURCES,
 ): Promise<{ artifact: ArtifactRecord; run: RunRecord } | null> {
   const runsById = new Map<number, RunRecord>();
-  for (const source of TRUSTED_SOURCES) {
+  for (const source of sources) {
     for (const run of await listRuns(source)) {
-      const verdict = judgeRun(run, options.currentRunId);
+      const verdict = judgeRun(run, options.currentRunId, sources);
       if (verdict.ok) {
         runsById.set(run.id, run);
       } else {
@@ -180,19 +185,22 @@ async function getJson(url: string, token: string): Promise<unknown> {
   return response.json();
 }
 
-export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> {
-  const repository = env.GITHUB_REPOSITORY;
-  const token = env.GH_TOKEN;
-  const expectedName = env.METRO_STORE_ARTIFACT;
-  const apiUrl = env.GITHUB_API_URL ?? 'https://api.github.com';
-  const maxBytes = Number(env.METRO_CACHE_MAX_BYTES ?? DEFAULT_MAX_BYTES);
-  const currentRunId = env.GITHUB_RUN_ID ? Number(env.GITHUB_RUN_ID) : undefined;
-  if (!repository || !token || !expectedName?.startsWith('metro-ota-store-') || !(maxBytes > 0)) {
-    console.log('Metro store lookup is not configured; building cold.');
-    return;
+// The caller supplies the exact publishing workflows. Metro and the two
+// native compilers never accept each other's artifacts.
+export async function findStore(
+  env: NodeJS.ProcessEnv,
+  expectedName: string,
+  maxBytes: number,
+  sources: readonly TrustedSource[],
+) {
+  const { GITHUB_REPOSITORY: repository, GH_TOKEN: token } = env;
+  if (!repository || !token) {
+    return null;
   }
+  const apiUrl = env.GITHUB_API_URL ?? 'https://api.github.com';
+  const currentRunId = env.GITHUB_RUN_ID ? Number(env.GITHUB_RUN_ID) : undefined;
   const base = `${apiUrl}/repos/${repository}/actions`;
-  const chosen = await selectStore(
+  return selectStore(
     async (source) => {
       const query = `branch=${encodeURIComponent(source.branch)}&status=success&exclude_pull_requests=true&per_page=${MAX_RUN_LOOKUPS}`;
       const listing = (await getJson(`${base}/workflows/${source.workflowFile}/runs?${query}`, token)) as {
@@ -209,7 +217,18 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> 
     },
     { expectedName, maxBytes, currentRunId },
     (line) => console.log(line),
+    sources,
   );
+}
+
+export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> {
+  const expectedName = env.METRO_STORE_ARTIFACT;
+  const maxBytes = Number(env.METRO_CACHE_MAX_BYTES ?? DEFAULT_MAX_BYTES);
+  if (!env.GITHUB_REPOSITORY || !env.GH_TOKEN || !expectedName?.startsWith('metro-ota-store-') || !(maxBytes > 0)) {
+    console.log('Metro store lookup is not configured; building cold.');
+    return;
+  }
+  const chosen = await findStore(env, expectedName, maxBytes, TRUSTED_SOURCES);
   if (!chosen) {
     console.log(`No trusted ${expectedName} artifact; building cold.`);
     return;

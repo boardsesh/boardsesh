@@ -954,7 +954,7 @@ describe('Play review pre-check before the Android build', () => {
     // Only Play review holds the build; an errored check leaves its output empty.
     expect(job?.outputs?.['pending']).toBe('${{ steps.review.outputs.pending }}');
     const check = job?.steps?.find((step) => step.id === 'review');
-    expect(check?.run).toBe('vp exec node --import tsx scripts/mobile-store-android-review-pending.ts');
+    expect(check?.run).toBe('node --experimental-strip-types scripts/mobile-store-android-review-pending.ts');
     expect(check?.env).toEqual({
       GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: '${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}',
       REPLACE_BETA_REVIEW_VERSION_CODE: '${{ inputs.replace_beta_review_version_code }}',
@@ -966,7 +966,7 @@ describe('Play review pre-check before the Android build', () => {
 
   // Fails open: only an explicit pending=true holds the build, so a review check
   // that errored (or never ran) still builds, and the upload's own guard decides.
-  // A pre-check that fails (checkout or install, never the script) must neither
+  // A pre-check that fails (checkout or Node setup, never the script) must neither
   // red the run, which would stop the draft and screenshot workflows that follow
   // only a green run, nor strand an upload that went through: every job after
   // the build decides on the build's own result, never on the implicit

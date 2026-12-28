@@ -1,0 +1,100 @@
+name: Native compiler cache
+description: Reuse compiler entries from the same successful main workflow.
+inputs:
+  platform:
+    description: ios or android
+    required: true
+  secret:
+    description: Production cache secret
+    required: true
+  save-name:
+    description: Set only to save the first snapshot after a miss
+    default: ''
+outputs:
+  name:
+    description: Toolchain-specific artifact name for this build
+    value: ${{ steps.lookup.outputs.name }}
+  restored:
+    description: True only after successful authentication and extraction
+    value: ${{ steps.restore.outputs.restored }}
+runs:
+  using: composite
+  steps:
+    - name: Enable CMake compiler launchers for the APK and all Play ABIs
+      if: inputs.platform == 'android' && inputs.save-name == '' && inputs.secret != ''
+      shell: bash
+      run: |
+        # Keep it off PATH. React Native adds a second launcher when it finds ccache.
+        archive=ccache-4.14.4-linux-x86_64-musl-static
+        cd "$RUNNER_TEMP"
+        curl -fsSL --retry 2 --max-time 30 -o ccache.tar.xz "https://github.com/ccache/ccache/releases/download/v4.14.4/$archive.tar.xz"
+        echo 'fd8e69ccb112308b60e4d2af96dab4f862f92118d115a10510bd6bfd8f52285b  ccache.tar.xz' | sha256sum -c -
+        tar -xJf ccache.tar.xz "$archive/ccache"
+        "$RUNNER_TEMP/$archive/ccache" --version
+        {
+          echo "CMAKE_C_COMPILER_LAUNCHER=$RUNNER_TEMP/$archive/ccache"
+          echo "CMAKE_CXX_COMPILER_LAUNCHER=$RUNNER_TEMP/$archive/ccache"
+          echo "CCACHE_DIR=$RUNNER_TEMP/native-compiler"
+          echo "CCACHE_MAXSIZE=2G"
+          echo "CCACHE_COMPILERCHECK=content"
+        } >> "$GITHUB_ENV"
+
+    - name: Look up the toolchain in successful main runs
+      if: inputs.save-name == '' && inputs.secret != ''
+      id: lookup
+      shell: bash
+      env:
+        PLATFORM: ${{ inputs.platform }}
+        GH_TOKEN: ${{ github.token }}
+      run: node --experimental-strip-types "$GITHUB_ACTION_PATH/../../../scripts/ci/native-compiler-cache.ts" lookup "$PLATFORM"
+
+    - name: Download only the selected artifact
+      if: steps.lookup.outputs.artifact_id != ''
+      uses: actions/download-artifact@v4
+      with:
+        artifact-ids: ${{ steps.lookup.outputs.artifact_id }}
+        run-id: ${{ steps.lookup.outputs.run_id }}
+        github-token: ${{ github.token }}
+        merge-multiple: true
+        path: ${{ runner.temp }}/compiler-download
+
+    - name: Authenticate the snapshot before extracting any compiler entries
+      if: steps.lookup.outputs.artifact_id != ''
+      id: restore
+      shell: bash
+      env:
+        PLATFORM: ${{ inputs.platform }}
+        COMPILER_CACHE_SECRET: ${{ inputs.secret }}
+        COMPILER_CACHE_NAME: ${{ steps.lookup.outputs.name }}
+        COMPILER_CACHE_RUN: ${{ steps.lookup.outputs.run_id }}
+      run: node --experimental-strip-types "$GITHUB_ACTION_PATH/../../../scripts/ci/native-compiler-cache.ts" restore "$PLATFORM"
+
+    - name: Reset the previous build's counters
+      if: steps.restore.outputs.restored == 'true' && inputs.platform == 'android'
+      shell: bash
+      run: '"$CMAKE_CXX_COMPILER_LAUNCHER" --zero-stats'
+
+    - name: Seal the compiler snapshot
+      id: seal
+      if: inputs.save-name != ''
+      shell: bash
+      env:
+        PLATFORM: ${{ inputs.platform }}
+        COMPILER_CACHE_SECRET: ${{ inputs.secret }}
+        COMPILER_CACHE_NAME: ${{ inputs.save-name }}
+      run: node --experimental-strip-types "$GITHUB_ACTION_PATH/../../../scripts/ci/native-compiler-cache.ts" save "$PLATFORM"
+
+    - name: Retain the encrypted snapshot
+      if: steps.seal.outputs.sealed == 'true'
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.save-name }}
+        path: ${{ runner.temp }}/cache.bin
+        compression-level: 0
+        retention-days: 3
+        if-no-files-found: error
+
+    - name: Release disk space after transfer
+      if: always()
+      shell: bash
+      run: rm -f "$RUNNER_TEMP/compiler-download/cache.bin" "$RUNNER_TEMP/cache.bin"

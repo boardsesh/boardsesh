@@ -1090,7 +1090,7 @@ describe('native release workflow boundaries', () => {
   it('allows only main, pins native sources, and keeps public submission outside the coordinator', () => {
     expect(coordinator.on.push.branches).toEqual(['main']);
     expect(coordinator.on.workflow_run.branches).toEqual(['main']);
-    expect(coordinator.concurrency).toEqual({
+    expect(coordinator.jobs.coordinate.concurrency).toEqual({
       group: 'mobile-native-release',
       'cancel-in-progress': false,
       queue: 'max',

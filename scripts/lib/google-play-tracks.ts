@@ -4,8 +4,8 @@
 // (open testing and production). Each script owns its own track rules; this file
 // owns the parsing and request shape they have in common.
 
-import { parseGoogleProductionReleasesResponse } from '../mobile-auto-version-bump';
-import { parseExpectedVersionCode } from '../mobile-store-android-audit';
+import { parseGoogleProductionReleasesResponse } from '../mobile-auto-version-bump.ts';
+import { parseExpectedVersionCode } from '../mobile-store-android-audit.ts';
 
 const APPLICATION_URL = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.boardsesh.app';
 export const PUBLISHED = 'RELEASE_LIFECYCLE_STATE_PUBLISHED';

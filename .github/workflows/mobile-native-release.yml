@@ -38,9 +38,10 @@ on:
         required: false
 
 concurrency:
-  group: mobile-native-release
+  # Every automatic event reconciles the latest main. Keep only one waiting
+  # wake-up, while giving each operator request its own place in the job queue.
+  group: native-release-trigger-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'automatic' }}
   cancel-in-progress: false
-  queue: max # preserve manual baseline/recovery requests between automatic events
 
 permissions:
   contents: read
@@ -64,6 +65,10 @@ env:
 jobs:
   coordinate:
     if: github.ref == 'refs/heads/main'
+    concurrency:
+      group: mobile-native-release
+      cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: Production
@@ -79,6 +84,7 @@ jobs:
         with:
           node-version: '22.x'
           cache: false
+          run-install: false
       - name: Install trusted tooling
         run: vp install --frozen-lockfile
       - name: Test native release guards

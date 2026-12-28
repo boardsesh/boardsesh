@@ -4,18 +4,11 @@ run-name: ${{ format('ios:{0}', inputs.source_sha || github.sha) }}
 
 on:
   push:
-    # Raw main changes wait for the coordinator's validated version-bump stamp.
+    # The coordinator checks every main push. Bumps and restorations edit
+    # this file. The coordinator dispatches empty adoption stamps explicitly.
     branches: [main]
     paths:
-      - 'packages/mobile/**'
-      - 'packages/shared/**'
-      - 'packages/board-constants/**'
-      - 'packages/shared-schema/**'
-      - 'package.json' # root patchedDependencies and linker inputs affect the mobile native graph
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'patches/**' # pnpm patches to mobile deps live in root patches/, not under packages/mobile/**
-      - '.github/workflows/ios-testflight-rn.yml'
+      - 'packages/mobile/app.config.ts'
   workflow_dispatch:
     inputs:
       source_sha:
@@ -42,22 +35,11 @@ concurrency:
   # scheduled release build and an emergency manual dispatch.
   group: ios-testflight-rn
   cancel-in-progress: false
-  # QUEUE, never supersede. cancel-in-progress governs only the RUNNING run; by
-  # default GitHub still replaces a *pending* run when a newer one queues. With
-  # frequent native snapshots that would drop a pending hotfix or recovery.
-  # Only a newer validated stamp supersedes an older automatic build.
+  # Preserve pending manual hotfixes and recovery runs as well as the active upload.
   queue: max
 
-# ─── SHARED BUILD ENV (workflow-level) ───────────────────────────────────────
-# Declared at the workflow level so the cheap `gate` job (fingerprint resolve)
-# and the `build-and-upload` job (expo prebuild) resolve a byte-identical config
-# and can't drift. MUST stay identical to android-apk-rn.yml /
-# mobile-ota-production.yml — scripts/mobile-ci-env-parity.test.ts fails the
-# build if they do. Config-affecting vars (EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
-# EXPO_UPDATES_URL) move the fingerprint runtimeVersion
-# directly; the rest reach it via the hashed .env file the jobs write. Don't add
-# other fingerprint-affecting vars here (EAS_BUILD, EAS_BUILD_PROFILE,
-# BOARDSESH_APP_VARIANT, …) — they're unset in the native build too.
+# The gate and build must resolve the same Expo config as OTA production.
+# scripts/mobile-ci-env-parity.test.ts checks these inputs and Android-only Maps.
 env:
   EXPO_PUBLIC_BACKEND_URL: https://ws.boardsesh.com
   EXPO_PUBLIC_WS_URL: wss://ws.boardsesh.com/graphql
@@ -71,11 +53,7 @@ env:
   # the EAS URL and OTA stays inert (harmless). The production + xprem headers
   # are literals in app.config.ts. See docs/operations/mobile-ota-updates.md.
   EXPO_UPDATES_URL: ${{ vars.EXPO_UPDATES_URL }}
-  # Read at runtime by src/lib/sentry.ts (Sentry.init) — Sentry is the mobile
-  # error + native-crash sink (PostHog is product analytics only). Same DSN/
-  # project as web + backend; not secret — already hardcoded in packages/web and
-  # packages/backend source. The source-map + dSYM upload (gated on
-  # SENTRY_AUTH_TOKEN below) symbolicates the stack traces.
+  # Metro inlines the public Sentry DSN for release diagnostics.
   EXPO_PUBLIC_SENTRY_DSN: https://f55e6626faf787ae5291ad75b010ea14@o4510644927660032.ingest.us.sentry.io/4510644930150400
   # PostHog product analytics. Intentionally the SAME project token as web
   # (vars.NEXT_PUBLIC_POSTHOG_KEY) so a signed-in user's web + mobile activity
@@ -95,15 +73,9 @@ env:
   EXPO_PUBLIC_USE_RN_FETCH: '1'
 
 jobs:
-  # Fingerprint gate: resolve the iOS runtimeVersion fingerprint on a cheap Linux
-  # runner and skip the ~60-min macOS build when a binary with that fingerprint
-  # already uploaded in the current uninterrupted iOS runtime history. Android-only
-  # stamps can reuse that upload across shared marketing versions. The OTA publish
-  # (mobile-ota-production.yml) still delivers the JS to matching binaries. This
-  # gate is the ONE canonical resolution: the build job embeds this exact value in
-  # the binary via EXPO_UPDATES_FINGERPRINT_OVERRIDE (no macOS re-resolve) and tags
-  # it, so binary-rv == tag == the OTA-published rv by construction — no cross-OS
-  # divergence to over-build around or strand OTAs over. See docs/operations/mobile-ota-updates.md.
+  # Linux resolves the fingerprint once. The signed build embeds and tags it
+  # verbatim so OTA can target this exact runtime. An uninterrupted runtime
+  # with an existing upload needs no new binary, even across sibling stamps.
   gate:
     # Only main may use Production signing credentials.
     if: github.ref == 'refs/heads/main'
@@ -127,7 +99,8 @@ jobs:
       - uses: voidzero-dev/setup-vp@v1
         with:
           node-version: '22.x'
-          cache: true
+          cache: false
+          run-install: false
 
       - name: Resolve the exact main native release source
         id: source
@@ -144,7 +117,7 @@ jobs:
           cp scripts/lib/native-release.ts scripts/lib/mobile-release-version.ts scripts/lib/mobile-release-policy.ts scripts/lib/release-tags.ts "$RUNNER_TEMP/native-release-tools/scripts/lib/"
 
       - name: Checkout exact native source
-        if: steps.source.outputs.eligible == 'true'
+        if: steps.source.outputs.eligible == 'true' && steps.source.outputs.source_sha != github.workflow_sha
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.source.outputs.source_sha }}
@@ -217,14 +190,7 @@ jobs:
       EXPORT_OPTIONS_PLIST: packages/mobile/ExportOptions.plist
       KEYCHAIN_NAME: build.keychain
       KEYCHAIN_PASSWORD: ${{ github.run_id }}
-      # Shared EXPO_PUBLIC_* / EXPO_UPDATES_* env lives at the workflow level
-      # (above) so the gate and build jobs resolve a byte-identical fingerprint.
-      #
-      # Pin the binary's runtimeVersion to the gate's canonical (Linux) fingerprint.
-      # app.config.ts reads this and emits it as a LITERAL runtimeVersion, so
-      # `expo prebuild` bakes this exact value into Expo.plist and the macOS runner
-      # never resolves its own (divergent) fingerprint. Job-level so it's live at
-      # prebuild AND the xcodebuild archive phase. See docs/operations/mobile-ota-updates.md.
+      # Pin the gate's literal runtimeVersion through prebuild and packaging.
       EXPO_UPDATES_FINGERPRINT_OVERRIDE: ${{ needs.gate.outputs.fingerprint }}
 
     steps:
@@ -234,12 +200,31 @@ jobs:
           ref: ${{ needs.gate.outputs.source_sha }}
           fetch-depth: 0 # freeze the previous uploaded native build before this upload
 
-      # Needed by the post-archive `vp run mobile:upload-dsyms` step at the end
-      # of this job; the rest of the build shells out to vp exec/xcodebuild directly.
       - uses: voidzero-dev/setup-vp@v1
         with:
           node-version: '22.x'
           cache: false
+          run-install: false
+
+      - name: Stage compiler cache tooling from the workflow commit
+        id: compiler_tools
+        if: vars.NATIVE_COMPILER_CACHE_DISABLED != 'true'
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p .boardsesh/cache-tooling
+          git archive "${{ github.workflow_sha }}" .github/actions/native-compiler-cache \
+            scripts/ci/{native-compiler-cache,metro-cache-select}.ts | tar -x -C .boardsesh/cache-tooling
+
+      - name: Restore verified compiler entries
+        id: compiler
+        if: steps.compiler_tools.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 4
+        uses: ./.boardsesh/cache-tooling/.github/actions/native-compiler-cache
+        with:
+          platform: ios
+          secret: ${{ secrets.NATIVE_COMPILER_CACHE_KEY }}
 
       - name: Install Node.js dependencies (workspace root)
         run: vp install --frozen-lockfile
@@ -260,12 +245,6 @@ jobs:
           EXPO_PUBLIC_USE_RN_FETCH=$EXPO_PUBLIC_USE_RN_FETCH
           EOF
 
-      # The binary embeds the gate's canonical fingerprint via
-      # EXPO_UPDATES_FINGERPRINT_OVERRIDE (job env above), so the macOS runner no
-      # longer re-resolves its own value — that cross-OS divergence is what
-      # stranded iOS OTAs (binary on the macOS hash, publish on the Linux hash).
-      # Record the gate value here so the tag step (final) tags exactly what the
-      # binary embeds: tag == binary-rv == published-rv by construction.
       - name: Record fingerprint for tagging
         run: |
           set -uo pipefail
@@ -581,6 +560,8 @@ jobs:
         uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
 
       - name: Rebuild renderer with DWARF before archive
+        env:
+          BOARDSESH_IOS_DEVICE_ONLY: '1'
         run: bash scripts/build-native-renderer.sh ios
 
       - name: Archive
@@ -599,6 +580,9 @@ jobs:
             -configuration Release \
             -archivePath "$ARCHIVE_PATH" \
             -destination "generic/platform=iOS" \
+            COMPILATION_CACHE_ENABLE_CACHING=${{ steps.compiler.outputs.name && 'YES' || 'NO' }} \
+            COMPILATION_CACHE_CAS_PATH="$RUNNER_TEMP/native-compiler" \
+            COMPILER_INDEX_STORE_ENABLE=NO \
             CURRENT_PROJECT_VERSION=${{ steps.build_number.outputs.value }} \
             DEVELOPMENT_TEAM=9L3HKPZBH3 2>&1 | tee archive.log
 
@@ -928,6 +912,17 @@ jobs:
             -f platform=ios \
             -f expect_fingerprint="$FINGERPRINT_IOS"
           echo "::notice::Dispatched a production OTA republish for iOS fingerprint $FINGERPRINT_IOS."
+
+      # Start TestFlight processing and tester distribution before packing the cache.
+      - name: Save compiler entries after a cold build
+        if: steps.compiler.outputs.name != '' && steps.compiler.outputs.restored != 'true'
+        continue-on-error: true
+        timeout-minutes: 4
+        uses: ./.boardsesh/cache-tooling/.github/actions/native-compiler-cache
+        with:
+          platform: ios
+          secret: ${{ secrets.NATIVE_COMPILER_CACHE_KEY }}
+          save-name: ${{ steps.compiler.outputs.name }}
 
       - name: Clean up keychain and credentials
         if: always()

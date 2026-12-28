@@ -41,8 +41,9 @@ jobs:
   distribute:
     if: (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # Preparation has 65 minutes, leaving Pilot 45 minutes plus setup and cleanup.
-    timeout-minutes: 120
+    # Allow 30 minutes for the source run, 65 for GitHub reads, 45 for Pilot
+    # and 10 for setup, recording the result and cleanup.
+    timeout-minutes: 150
     environment: Production
     env:
       GH_TOKEN: ${{ github.token }}
@@ -62,10 +63,16 @@ jobs:
             echo '::error::source_run_id must be a positive integer.'
             exit 1
           fi
-          for _ in $(seq 1 60); do
+          # The upload usually finishes within seconds of dispatch. Check every
+          # five seconds for the first 30s, then every 30s for the remaining 29m30s.
+          for poll in {1..66}; do
             status="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID" --jq .status)"
             if [ "$status" = completed ]; then exit 0; fi
-            sleep 30
+            if (( poll <= 6 )); then
+              sleep 5
+            elif (( poll <= 65 )); then
+              sleep 30
+            fi
           done
           echo "::error::Native build run $SOURCE_RUN_ID did not finish within 30 minutes; the hourly check will pick its upload up."
           exit 1
@@ -82,8 +89,9 @@ jobs:
         with:
           node-version: '22.x'
           cache: false
-      - name: Install workspace dependencies
-        run: vp install --frozen-lockfile
+          run-install: false
+      - name: Install only the release scripts and their workspace dependencies
+        run: vp install --filter boardsesh-monorepo... --frozen-lockfile
       - name: Select the newest uploaded binary if it was never delivered or was deferred
         if: github.event_name == 'schedule'
         id: selection

@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -72,6 +73,36 @@ describe('external TestFlight distribution workflow', () => {
     );
   });
 
+  it('checks quickly after upload and retains the full 30-minute wait for a slow build', () => {
+    const wait = steps.find((step) => step.name === 'Wait for the native build run to finish')!;
+    const script = `
+      gh() { if (( elapsed >= finished )); then echo completed; else echo in_progress; fi; }
+      sleep() { elapsed=$((elapsed + $1)); }
+      elapsed=0
+      trap 'echo "$elapsed"' EXIT
+      ${wait.run}
+    `;
+    const simulate = (finished: number) => {
+      const result = spawnSync('bash', ['-c', script], {
+        env: { SOURCE_RUN_ID: '123', GITHUB_REPOSITORY: 'boardsesh/boardsesh', finished: String(finished) },
+        encoding: 'utf8',
+      });
+      return { status: result.status, elapsed: Number(result.stdout.trim().split('\n').at(-1)) };
+    };
+    expect(simulate(0)).toEqual({ status: 0, elapsed: 0 });
+    expect(simulate(6)).toEqual({ status: 0, elapsed: 10 });
+    expect(simulate(1799)).toEqual({ status: 0, elapsed: 1800 });
+    expect(simulate(1801)).toEqual({ status: 1, elapsed: 1800 });
+  });
+
+  it('installs just the root tooling once for TestFlight distribution', () => {
+    const setup = steps.find((step) => step.uses?.startsWith('voidzero-dev/setup-vp@'));
+    expect(setup?.with?.['run-install']).toBe(false);
+    expect(steps.filter((step) => step.run?.startsWith('vp install')).map((step) => step.run)).toEqual([
+      'vp install --filter boardsesh-monorepo... --frozen-lockfile',
+    ]);
+  });
+
   it('reconciles never-attempted or deferred uploaded binaries and retains terminal outcomes', () => {
     expect(followup.on.schedule).toEqual([{ cron: '23 * * * *' }]);
     const selection = steps.find((step) => step.id === 'selection');
@@ -115,7 +146,7 @@ describe('external TestFlight distribution workflow', () => {
     expect(steps[deadline].run).toContain('TESTFLIGHT_PREPARATION_DEADLINE_MS=');
     expect(steps[deadline].run).toContain('65 * 60 * 1000');
     expect(steps[deadline].run).toContain('"$GITHUB_ENV"');
-    expect(followup.jobs.distribute['timeout-minutes']).toBe(120);
+    expect(followup.jobs.distribute['timeout-minutes']).toBe(30 + 65 + 45 + 10);
   });
 
   it('freezes the prior native build before upload and publishes the receipt only after upload', () => {

@@ -7,6 +7,8 @@ set -euo pipefail
 #   - Android: .so files at packages/mobile/modules/board-renderer/android/src/main/jniLibs/{abi}/
 #
 # Usage: scripts/build-native-renderer.sh [ios|android|all]
+# For a TestFlight archive, BOARDSESH_IOS_DEVICE_ONLY=1 with `ios` refreshes
+# only the device slice of the checked-in xcframework after pod install.
 #
 # The optional first argument picks which platform to build; `all` (the default)
 # keeps the original behaviour of building both in one run. The iOS half needs
@@ -39,11 +41,13 @@ if [ "$PLATFORM" = "ios" ] || [ "$PLATFORM" = "all" ]; then BUILD_IOS=true; fi
 if [ "$PLATFORM" = "android" ] || [ "$PLATFORM" = "all" ]; then BUILD_ANDROID=true; fi
 
 # -- iOS targets --
-IOS_TARGETS=(
-  "aarch64-apple-ios"         # device
-  "aarch64-apple-ios-sim"     # Apple Silicon simulator
-  "x86_64-apple-ios"          # Intel simulator
-)
+IOS_DEVICE_ONLY=false
+IOS_TARGETS=("aarch64-apple-ios")
+if [ "$PLATFORM" = "ios" ] && [ "${BOARDSESH_IOS_DEVICE_ONLY:-}" = "1" ]; then
+  IOS_DEVICE_ONLY=true
+else
+  IOS_TARGETS+=("aarch64-apple-ios-sim" "x86_64-apple-ios")
+fi
 
 # The stock macOS Bash 3.2 lacks associative arrays. Only Android needs
 # the Rust target to ABI mapping, so an iOS-only build can skip it.
@@ -80,6 +84,23 @@ for target in "${IOS_TARGETS[@]}"; do
   CARGO_PROFILE_RELEASE_DEBUG=2 CARGO_PROFILE_RELEASE_STRIP=none cargo build --manifest-path "$FFI_DIR/Cargo.toml" --release --target "$target"
 done
 
+HEADERS_DIR="$MODULE_DIR/ios/include"
+if [ ! -f "$HEADERS_DIR/board_renderer.h" ]; then
+  echo "ERROR: $HEADERS_DIR/board_renderer.h not found" >&2
+  exit 1
+fi
+
+DEVICE_LIBRARY="$RELEASE_DIR/aarch64-apple-ios/release/libboard_renderer_ffi.a"
+if [ "$IOS_DEVICE_ONLY" = true ]; then
+  # CocoaPods already recorded paths for both slices. Keep that layout and
+  # the simulator files intact while replacing the library linked into the IPA.
+  DEVICE_SLICE="$XCFW_DIR/ios-arm64"
+  cp "$DEVICE_LIBRARY" "$DEVICE_SLICE/"
+  cp -R "$HEADERS_DIR/." "$DEVICE_SLICE/Headers/"
+  echo "  Updated iOS device slice at $DEVICE_SLICE"
+  exit 0
+fi
+
 # -- Create xcframework --
 echo "==> Creating xcframework..."
 rm -rf "$XCFW_DIR"
@@ -93,15 +114,8 @@ lipo -create \
   "$RELEASE_DIR/x86_64-apple-ios/release/libboard_renderer_ffi.a" \
   -output "$SIM_FAT_DIR/libboard_renderer_ffi.a"
 
-# xcodebuild -create-xcframework expects a headers directory
-HEADERS_DIR="$MODULE_DIR/ios/include"
-if [ ! -f "$HEADERS_DIR/board_renderer.h" ]; then
-  echo "ERROR: $HEADERS_DIR/board_renderer.h not found" >&2
-  exit 1
-fi
-
 xcodebuild -create-xcframework \
-  -library "$RELEASE_DIR/aarch64-apple-ios/release/libboard_renderer_ffi.a" \
+  -library "$DEVICE_LIBRARY" \
   -headers "$HEADERS_DIR" \
   -library "$SIM_FAT_DIR/libboard_renderer_ffi.a" \
   -headers "$HEADERS_DIR" \

@@ -14,8 +14,8 @@
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-import { type PlayTrack, createPlayRequest, trackSummaries } from './lib/google-play-tracks';
-import { createAuditAccessToken, parseExpectedVersionCode } from './mobile-store-android-audit';
+import { type PlayTrack, createPlayRequest, trackSummaries } from './lib/google-play-tracks.ts';
+import { createAuditAccessToken, parseExpectedVersionCode } from './mobile-store-android-audit.ts';
 
 const IN_REVIEW = 'RELEASE_LIFECYCLE_STATE_IN_REVIEW';
 

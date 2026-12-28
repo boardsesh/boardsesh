@@ -64,7 +64,7 @@ describe('superseded push runs', () => {
 
   it.each(['ios-testflight-rn.yml', 'android-apk-rn.yml'])('understands the push paths of %s', (name) => {
     const pathspecs = triggerPathspecs(readFileSync(`.github/workflows/${name}`, 'utf8'));
-    expect(pathspecs).toContain(':(glob)packages/mobile/**');
-    expect(pathspecs).toContain(`:(glob).github/workflows/${name}`);
+    // Only the coordinator's version-changing stamps need a push trigger.
+    expect(pathspecs).toEqual([':(glob)packages/mobile/app.config.ts']);
   });
 });

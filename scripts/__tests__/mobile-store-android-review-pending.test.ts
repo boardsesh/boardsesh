@@ -1,4 +1,9 @@
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { parse } from 'yaml';
 
 import {
   authorizeBetaReviewReplacement,
@@ -83,6 +88,41 @@ describe('explicit beta review replacement', () => {
 });
 
 describe('Play review pre-check', () => {
+  it('runs from the sparse checkout without installing dependencies or contacting Play', () => {
+    const workflow = parse(readFileSync('.github/workflows/android-apk-rn.yml', 'utf8'));
+    const steps = workflow.jobs['play-review'].steps as Array<{
+      id?: string;
+      run?: string;
+      uses?: string;
+      with?: Record<string, string | boolean>;
+    }>;
+    const checkout = steps.find((step) => step.uses?.startsWith('actions/checkout@'))?.with;
+    expect(checkout?.['sparse-checkout-cone-mode']).toBe(false);
+    expect(JSON.stringify(steps)).not.toMatch(/setup-vp|vp install/);
+    const files = String(checkout?.['sparse-checkout']).trim().split('\n');
+    const command = steps.find((step) => step.id === 'review')?.run ?? '';
+    const directory = mkdtempSync(join(tmpdir(), 'play-review-'));
+    const output = join(directory, 'output');
+    try {
+      for (const path of files) {
+        expect(path).toMatch(/^\/scripts\/(?:lib\/)?[a-z-]+\.ts$/);
+        const destination = join(directory, path);
+        mkdirSync(dirname(destination), { recursive: true });
+        copyFileSync(path.slice(1), destination);
+      }
+      const result = spawnSync(process.execPath, command.split(' ').slice(1), {
+        cwd: directory,
+        env: { GITHUB_OUTPUT: output },
+        encoding: 'utf8',
+      });
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toContain('GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not set');
+      expect(readFileSync(output, 'utf8')).toBe('pending=false\n');
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   it.each(['production', 'beta'] as const)('holds the build while a %s release is in review', (track) => {
     const decision = reviewPendingDecision([
       { track: 'production', releases: [release(2001108, 'PUBLISHED')] },

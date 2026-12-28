@@ -347,16 +347,16 @@ describe('mobile CI env parity (OTA fingerprint invariant)', () => {
   });
 
   it('runs every automatic fingerprint surface when root linker or patch inputs change', () => {
-    const automaticFingerprintWorkflows = [NATIVE_IOS, NATIVE_ANDROID, OTA, OTA_CHECK, OTA_PREVIEW, ANDROID_PR, IOS_PR];
+    // Main Native Release checks both platforms before dispatching signed builds.
+    expect(parse(readWorkflow('mobile-native-release.yml')).on.push).toEqual({ branches: ['main'] });
+    const automaticFingerprintWorkflows = [OTA, OTA_CHECK, OTA_PREVIEW, ANDROID_PR, IOS_PR];
     for (const name of automaticFingerprintWorkflows) {
       const source = readWorkflow(name);
       if (name === OTA) {
         // Main production-deploy calls staging; direct push publication stays retired.
         expect(parse(source).on.push).toBeUndefined();
       } else if (name === OTA_PREVIEW) {
-        // Preview runs on every PR synchronization so it can delete a stale
-        // branch when the last mobile diff disappears. Its in-job classifier,
-        // rather than a trigger paths filter, must retain the fingerprint inputs.
+        // Preview checks inputs in-job so it can delete branches after the last mobile diff disappears.
         expect(source, `${name} must react to root patchedDependencies edits`).toContain("path === 'package.json'");
         expect(source, `${name} must react to isolated-linker lock changes`).toContain("path === 'pnpm-lock.yaml'");
         expect(source, `${name} must react to workspace policy changes`).toContain("path === 'pnpm-workspace.yaml'");

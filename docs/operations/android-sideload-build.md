@@ -1,8 +1,8 @@
-# Android release artifacts and Play internal build
+# Android release artifacts and Play tester builds
 
 `.github/workflows/android-apk-rn.yml` builds a signed, sideloadable arm64
 Android APK and a signed AAB for the Expo React Native app in `packages/mobile/`.
-The AAB is uploaded to Google Play's internal track. The signed APK is also
+The AAB goes to Google Play's internal and open testing tracks. The signed APK is also
 published as the newest **Boardsesh Android Beta** prerelease on the
 repository Releases page. This is the Android counterpart to
 `ios-testflight-rn.yml`.
@@ -34,22 +34,28 @@ schema; older `sdkmanager` versions cannot find the package.
 
 ## How it runs
 
-- **Trigger:** push to `release/next` touching `packages/mobile/**` (+ its shared
-  packages and root dependency inputs), or a trusted manual dispatch from
-  `main` or `release/next`. Automatic builds require a new native fingerprint;
-  manual dispatches default to `force_native=true`.
-- **Output:** 30-day APK/AAB Actions artifacts, an upload to the Play internal
-  track, and a public prerelease containing the exact signed arm64 APK.
+- The main release coordinator checks every push. Version stamps that change
+  `packages/mobile/app.config.ts` trigger the gate directly. Empty adoption
+  stamps and retries use a dispatch. Manual hotfixes from `main` default to
+  `force_native=true`.
+- The workflow retains APK/AAB Actions artifacts for 30 days, uploads to
+  Play internal and open testing, and publishes the exact signed arm64 APK.
 - The job runs in the `Production` GitHub Environment so it can read the
   signing and deployment-notification secrets.
 
-Steps: `vp install` → write `.env` (prod URLs + Sentry DSN) → disable Sentry
-Gradle source-map upload (`SENTRY_DISABLE_AUTO_UPLOAD`) → `expo prebuild` → set
-`versionCode` → derive the app version from `app.config.ts` → decode keystore →
-`gradlew assembleRelease` → verify the APK signature (`apksigner verify
---print-certs`) → build/verify the Play AAB → upload to Play internal → publish
-the APK prerelease and protected build/fingerprint tags → notify the deploy
-channel.
+The Play review check uses four scripts from the trusted workflow commit and
+needs no workspace install. A pending review defers the build until recovery.
+See [compiler reuse](mobile-store-release.md#tester-build-time-and-compiler-reuse)
+for the cache key, measurements and rollback switch.
+
+The build job has a 70-minute limit. That preserves 60 minutes for the APK,
+bundle and Play upload even if both cache transfers use their four-minute limits.
+
+1. Install dependencies, set the production environment and run `expo prebuild`.
+2. Resolve the version and `versionCode`, then decode the keystore.
+3. Build and verify the signed APK and Play AAB.
+4. Upload the AAB to both tester tracks and notify the deploy channel.
+5. Record the protected build and fingerprint tags, then publish the APK prerelease.
 
 The diagnostic APK is intentionally `arm64-v8a` only. It covers modern physical
 Android devices while keeping the Linux build reliable. Play receives the AAB
@@ -79,8 +85,7 @@ Android rejects cross-channel upgrades with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`
 The production workflow serializes the whole run with
 `cancel-in-progress=false`, preserving Play versionCode allocation, upload, and
 candidate publication order. A run waiting for the `Production` environment can
-therefore block newer requests. A deleted `release/next` branch also stops
-automatic builds; a trusted manual dispatch from `main` remains available.
+therefore block newer requests. Manual dispatches from `main` share that queue.
 
 1. List recent runs and identify the waiting run and its pending replacement:
 
@@ -279,13 +284,12 @@ order are: raise `org.gradle.jvmargs` in `with-android-gradle-memory.js` (safe �
 compile, so peak RSS is `max(native, R8)`, not their sum), then
 `android.enableR8.fullMode=false`, which still renames.
 
-## Play Store (AAB → internal testing track)
+## Play Store (AAB → internal and open testing)
 
 The workflow builds a signed **AAB** (`./gradlew bundleRelease`, same
 prebuild / `release` signingConfig / `versionCode` as the APK, so the two
-channels never diverge) and uploads it to the Google Play **internal testing**
-track via [`r0adkll/upload-google-play`](https://github.com/r0adkll/upload-google-play)
-(pinned to a commit SHA). The APK/AAB remain available to maintainers as Actions
+channels never diverge). Fastlane's `android upload_beta` lane assigns the AAB to
+both tester tracks in one Play edit. The APK/AAB remain available as Actions
 artifacts, and the exact signed APK is also attached to its public GitHub
 prerelease.
 
@@ -321,8 +325,8 @@ the Developer API cannot create the app or perform the initial upload:
    `FOREGROUND_SERVICE_CONNECTED_DEVICE` (justification: keep a BLE-connected
    climbing board controllable in the background) — it can block the release.
 6. Add the service-account JSON as `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` in the
-   `Production` environment. Subsequent native changes on `release/next`
-   auto-upload; builds from `main` require a manual dispatch.
+   `Production` environment. The main coordinator now starts tester builds
+   automatically when Android needs a new binary.
 
 ### Upload key vs app signing key
 

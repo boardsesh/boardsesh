@@ -7,7 +7,7 @@ import {
   createGoogleAccessToken,
   parseGoogleProductionReleasesResponse,
   parseGoogleServiceAccount,
-} from './mobile-auto-version-bump';
+} from './mobile-auto-version-bump.ts';
 
 const PACKAGE_NAME = 'com.boardsesh.app';
 export type AndroidTrack = 'internal' | 'beta' | 'production';
