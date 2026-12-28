@@ -1069,8 +1069,11 @@ can confirm publication.
 - **The first time** the screen also asks to check that anyone they can recognise is fine with it.
 - **Back from Instagram** there is a page with the caption and **Open Instagram again**
   (`InstagramAfter.tsx`). Boardsesh only knows that Instagram opened, so it never says that something was
-  posted there. On an iPhone the video travels on the clipboard and takes the caption's place there. The caption is
-  therefore copied after Instagram has opened.
+  posted there. On an iPhone the video travels on the clipboard. **Copy caption** puts the text there on its own.
+- **Save to Photos** lets the climber pick the Reel manually if Instagram opens without it. The button appears
+  on builds with the native video saver. Only a tap requests access to add the video. Boardsesh rechecks the
+  archive and the size of the file it handed off, then saves that file. If the phone cleared the copy,
+  **Open Instagram again** makes a fresh one. Saving never advances the selection or posts a video.
 - **Files.** Instagram gets the file as it is only when that belongs to nobody else, with nothing on it and nothing cut
   off. A file of the queue or of the library always goes as a copy, and never larger than 50 MB. The pictures of the
   stickers go as soon as the copy is there, or isn't. The copy goes with the screen. Cancel, closing the screen and

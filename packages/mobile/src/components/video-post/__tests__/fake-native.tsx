@@ -248,8 +248,8 @@ export const controls = {
     ),
   },
   InsetGroupedActionRow: {
-    InsetGroupedActionRow: ({ label, onPress, loading }: InsetGroupedActionRowProps) => (
-      <button onClick={onPress} disabled={loading}>
+    InsetGroupedActionRow: ({ label, onPress, loading, disabled }: InsetGroupedActionRowProps) => (
+      <button onClick={onPress} disabled={loading || disabled}>
         {label}
       </button>
     ),

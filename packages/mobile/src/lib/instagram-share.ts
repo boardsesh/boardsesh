@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import { requireOptionalNativeModule } from 'expo-modules-core';
-import { AppState, PermissionsAndroid, Platform } from 'react-native';
+import { PermissionsAndroid, Platform } from 'react-native';
+import { withVerifiedReel } from './video-post/verified-reel';
 
 type InstagramEditor = 'story' | 'reel';
 type InstagramArtwork = {
@@ -112,31 +113,13 @@ export async function openReelVideo(
   signal?: AbortSignal,
   verifySource?: () => Promise<void>,
 ): Promise<'opened' | 'unavailable'> {
-  if (!native?.openReel || !instagramAppId || !(await isInstagramAvailable('reel'))) {
+  const open = native?.openReel?.bind(native);
+  if (!open || !instagramAppId || !(await isInstagramAvailable('reel'))) {
     return 'unavailable';
   }
-  // Either check can outlast the editor or another screen lock.
-  const active = () => !signal?.aborted && AppState.currentState === 'active';
-  if (!active()) {
-    return 'unavailable';
-  }
-  if (verifySource) {
-    // A trip to Photos can begin and end while the archive is checking the old metadata.
-    let interrupted = false;
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') {
-        interrupted = true;
-      }
-    });
-    try {
-      await verifySource();
-    } finally {
-      subscription.remove();
-    }
-    if (interrupted || !active()) {
-      return 'unavailable';
-    }
-  }
-  await native.openReel(instagramAppId, videoUri, stickerUri ?? null, caption || null);
-  return 'opened';
+  const opened = await withVerifiedReel(signal, verifySource, async () => {
+    await open(instagramAppId, videoUri, stickerUri ?? null, caption || null);
+    return true;
+  });
+  return opened ? 'opened' : 'unavailable';
 }

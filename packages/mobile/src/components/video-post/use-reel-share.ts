@@ -4,11 +4,14 @@ import { useIsFocused } from 'expo-router';
 import { SHARED_EVENTS, videoSharedOut } from '@boardsesh/analytics';
 import type { VideoEdit } from '@boardsesh/video-edit';
 import { isVideoCutAvailable, VideoCutError } from '../../../modules/video-cut/src';
+import { canSaveVideo } from '../../../modules/video-cut/src/pair';
 import { track } from '../../lib/analytics';
 import { isAuthCredentialGenerationCurrent, subscribeAuthCredentialGenerationChanges } from '../../lib/auth-store';
 import { reportHandledError } from '../../lib/error-reporting';
 import { openReelVideo } from '../../lib/instagram-share';
 import { trackVideoImport } from '../../lib/track-video-import';
+import { keptVideos } from '../../lib/video-post/kept-videos';
+import { reelFileStatus, saveOpenedReel, type OpenedReel, type ReelPhotos } from '../../lib/video-post/reel-photos';
 import { reelObstacle, reelPlan, type ReelObstacle } from '../../lib/video-post/reel-plan';
 import type { InstagramSource } from '../video-editor/instagram-source';
 import { ReelSourceChanged, useReelClip, type DrawClip, type ReelClipKind } from './use-reel-clip';
@@ -22,8 +25,9 @@ export type ReelShare = {
   obstacle: ReelObstacle | null;
   isSharing: boolean;
   failure: ReelFailure | null;
-  /** Instagram opened with the video. Only Instagram knows whether it was posted. */
+  /** Instagram opened. Only Instagram knows whether it was posted. */
   hasOpened: boolean;
+  photos?: ReelPhotos;
   share: () => void;
   /** The copy for Instagram, while it is being made. Null too for one that is ready in a moment. */
   making: { percent: number; stop: () => void } | null;
@@ -72,7 +76,13 @@ export function useReelShare(source: ReelShareSource): ReelShare {
 
   const [isSharing, setSharing] = useState(false);
   const [failed, setFailed] = useState<{ edit: VideoEdit; failure: ReelFailure } | null>(null);
-  const [hasOpened, setOpened] = useState(false);
+  const [lastOpened, setOpened] = useState<OpenedReel | null>(null);
+  const opened =
+    lastOpened?.generation === generation && lastOpened.sourceUri === uri && lastOpened.edit === edit
+      ? lastOpened
+      : null;
+  const [photoState, setPhotoState] = useState<ReelPhotos['state']>('ready');
+
   const { clipFor, percent, clearPercent, markHandedOver, release, verifySource } = useReelClip({
     uri,
     isLent,
@@ -80,34 +90,46 @@ export function useReelShare(source: ReelShareSource): ReelShare {
     generation,
     draw,
   });
-  const flight = useRef<AbortController | null>(null);
+  const flight = useRef<{ controller: AbortController; phase: 'sharing' | 'checking' | 'writing' } | null>(null);
   const isFocused = useIsFocused();
   const end = useCallback(() => {
-    flight.current?.abort();
+    flight.current?.controller.abort();
     flight.current = null;
     release();
   }, [release]);
   const stop = useCallback(() => {
     end();
     clearPercent();
+    setPhotoState((current) => (current === 'saving' ? 'ready' : current));
     setSharing(false);
   }, [end, clearPercent]);
   useLayoutEffect(() => {
-    const forget = subscribeAuthCredentialGenerationChanges(stop);
+    const forget = subscribeAuthCredentialGenerationChanges(() => {
+      stop();
+      setOpened(null);
+    });
     return () => {
       forget();
       end();
     };
-  }, [generation, end, stop]);
+  }, [generation, uri, end, stop]);
   // A notification can open another page over the editor while the app is away.
   useLayoutEffect(() => {
-    if (!isFocused && flight.current) {
+    // A native Photos write can't be cancelled. Keep the file and lock until it resolves.
+    if (isFocused || !flight.current || flight.current.phase === 'writing') {
+      return;
+    }
+    if (flight.current.phase === 'checking') {
+      flight.current.controller.abort();
+      flight.current = null;
+      setPhotoState('ready');
+    } else {
       stop();
     }
   }, [isFocused, stop]);
 
   const run = useCallback(
-    async (signal: AbortSignal): Promise<ReelFailure | null> => {
+    async (signal: AbortSignal): Promise<ReelFailure | OpenedReel | null> => {
       // Nobody hears about a video that is only on this phone.
       const report = (error: unknown, op: string) => {
         if (isPosted && !signal.aborted && !wasCancelled(error)) {
@@ -116,14 +138,27 @@ export function useReelShare(source: ReelShareSource): ReelShare {
       };
       let opening = false;
       try {
+        if (opened) {
+          const status = reelFileStatus(opened);
+          if (status === 'changed') {
+            throw new ReelSourceChanged();
+          }
+          if (status === 'missing') {
+            release();
+          }
+        }
         const videoUri = await clipFor(clip, edit, signal);
         opening = true;
         await waitForReelHandoff(signal);
         if (signal.aborted) {
           return null;
         }
+        const bytes = keptVideos.sizeOf(videoUri);
+        const sourceBytes = videoUri === uri ? bytes : keptVideos.sizeOf(uri);
         const outcome = await openReelVideo({ videoUri, caption }, signal, verifySource);
-        return outcome === 'opened' ? null : 'instagram';
+        return outcome === 'opened'
+          ? { uri: videoUri, bytes, generation, sourceUri: uri, sourceBytes, edit }
+          : 'instagram';
       } catch (error) {
         if (error instanceof ReelSourceChanged) {
           if (!signal.aborted) {
@@ -135,28 +170,38 @@ export function useReelShare(source: ReelShareSource): ReelShare {
         return opening ? 'instagram' : failureOf(error, clip);
       }
     },
-    [clipFor, clip, edit, caption, isPosted, release, verifySource],
+    [clipFor, clip, edit, caption, isPosted, release, verifySource, generation, uri, opened],
   );
   const share = useCallback(() => {
-    if (!isFocused || flight.current || obstacle !== null || !isAuthCredentialGenerationCurrent(generation)) {
+    if (
+      !isFocused ||
+      flight.current ||
+      (opened && photoState === 'changed') ||
+      obstacle !== null ||
+      !isAuthCredentialGenerationCurrent(generation)
+    ) {
       return;
     }
     const controller = new AbortController();
-    flight.current = controller;
+    flight.current = { controller, phase: 'sharing' };
     setFailed(null);
     setSharing(true);
-    void run(controller.signal).then((failure) => {
+    void run(controller.signal).then((result) => {
       if (controller.signal.aborted) {
         return;
       }
       flight.current = null;
       setSharing(false);
-      if (failure !== null) {
-        setFailed({ edit, failure });
+      if (!result || typeof result === 'string') {
+        setFailed({ edit, failure: result ?? 'instagram' });
+        if (opened && result === 'changed') {
+          setPhotoState((previous) => (previous === 'saved' ? previous : 'changed'));
+        }
         return;
       }
       markHandedOver();
-      setOpened(true);
+      setOpened(result);
+      setPhotoState((previous) => (opened && previous === 'saved' ? 'saved' : 'ready'));
       trackVideoImport(videoSharedOut('reels'));
       if (isPosted) {
         track(SHARED_EVENTS.BetaInstagramOpened, {
@@ -168,13 +213,56 @@ export function useReelShare(source: ReelShareSource): ReelShare {
       }
       onOpened();
     });
-  }, [isFocused, obstacle, run, edit, isPosted, boardName, climbUuid, generation, markHandedOver, onOpened]);
+  }, [
+    isFocused,
+    obstacle,
+    run,
+    edit,
+    isPosted,
+    boardName,
+    climbUuid,
+    generation,
+    markHandedOver,
+    onOpened,
+    opened,
+    photoState,
+  ]);
+  const save = useCallback(() => {
+    if (
+      !opened ||
+      !isFocused ||
+      flight.current ||
+      photoState === 'saved' ||
+      photoState === 'missing' ||
+      photoState === 'changed' ||
+      !isAuthCredentialGenerationCurrent(generation)
+    ) {
+      return;
+    }
+    const controller = new AbortController();
+    flight.current = { controller, phase: 'checking' };
+    setFailed(null);
+    setPhotoState('saving');
+    void saveOpenedReel(opened, controller.signal, verifySource, () => {
+      flight.current = { controller, phase: 'writing' };
+    }).then((outcome) => {
+      if (controller.signal.aborted) {
+        return;
+      }
+      flight.current = null;
+      if (outcome === 'missing' || outcome === 'changed') {
+        release();
+      }
+      setPhotoState(outcome);
+    });
+  }, [opened, isFocused, generation, verifySource, photoState, release]);
   return {
     obstacle,
     isSharing,
     // It was about the video the way it was then.
     failure: failed?.edit === edit ? failed.failure : null,
-    hasOpened,
+    hasOpened: opened !== null,
+    photos: opened && canSaveVideo() ? { state: photoState, save } : undefined,
     share,
     making: percent === null ? null : { percent, stop },
   };
