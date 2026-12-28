@@ -2,6 +2,7 @@
 
 import { PostNotQueued, type PostEngine } from './post-engine-io';
 import { createPostViews } from './post-views';
+import type { Leftover } from './post-jobs';
 import type { VideoPosts } from './posts-with-jobs';
 
 const state: ReturnType<PostEngine['getState']> = {
@@ -13,9 +14,12 @@ const state: ReturnType<PostEngine['getState']> = {
   pausedWhileAway: new Set(),
 };
 
+// One list for good: `ResumePosts` reads it as a store snapshot, and a new one on each read draws again without end.
+const NOTHING_LEFT: readonly Leftover[] = [];
+
 export const videoPosts: VideoPosts = {
   add() {},
-  leftovers: () => [],
+  leftovers: () => NOTHING_LEFT,
   resume() {},
   giveUp() {},
   setOwner() {},
