@@ -8,7 +8,7 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
-import { ShelfSection } from '../ShelfHeader';
+import { ShelfSection, type ShelfCaptionAction } from '../ShelfHeader';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
@@ -28,6 +28,8 @@ export type PlaylistShelfProps<PlaylistItem> = {
   title: string;
   /** One line under the title, in secondary label. */
   caption?: string;
+  /** Makes the caption a link (`ShelfHeader`). Keep it stable. */
+  captionAction?: ShelfCaptionAction;
   /** Anything else at the header's trailing edge (an Edit action, a ✕), after the action. */
   trailing?: ReactNode;
   testID?: string;
@@ -64,6 +66,7 @@ function CardSeparator() {
 export function PlaylistShelf<PlaylistItem>({
   title,
   caption,
+  captionAction,
   trailing,
   testID,
   items,
@@ -155,7 +158,14 @@ export function PlaylistShelf<PlaylistItem>({
     [requestPage],
   );
   return (
-    <ShelfSection title={title} caption={caption} action={action} trailing={trailing} testID={testID}>
+    <ShelfSection
+      title={title}
+      caption={caption}
+      captionAction={captionAction}
+      action={action}
+      trailing={trailing}
+      testID={testID}
+    >
       {loading ? (
         <View style={[styles.loading, listStyle]}>
           <ActivityIndicator size="small" />

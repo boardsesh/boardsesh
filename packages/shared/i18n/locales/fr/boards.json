@@ -773,12 +773,14 @@
       "switchedTo": "Tu es maintenant sur {{board}}"
     },
     "myGyms": {
-      "moreRowTitle": "Salles que tu gères",
-      "screenTitle": "Salles que tu gères",
+      "moreRowTitle": "Tes salles",
+      "screenTitle": "Tes salles",
+      "runSection": "Salles que tu gères",
+      "followedSection": "Salles que tu suis",
       "loadError": "Impossible de charger tes salles. Réessaie.",
       "retry": "Réessayer",
       "emptyTitle": "Pas encore de salle",
-      "emptyBody": "Revendique ta salle pour garder ses boards et ses infos à jour.",
+      "emptyBody": "Suis les salles où tu grimpes, ou revendique celle que tu gères.",
       "findGym": "Trouver ta salle",
       "kioskHint": "La config des bornes se fait sur grand écran — ouvre-la dans un navigateur pour préparer tes TV.",
       "kioskHintDismiss": "Compris",

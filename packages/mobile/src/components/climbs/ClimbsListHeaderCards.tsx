@@ -55,6 +55,7 @@ export const ClimbsListHeaderCards = memo(function ClimbsListHeaderCards({
       <ClimbsGymPicksShelf
         picks={gymPicks.picks}
         gymName={gymPicks.gymName}
+        onOpenGym={gymPicks.onOpenGym}
         onOpenPick={gymPicks.onOpenPick}
         onDismiss={gymPicks.onDismiss}
       />

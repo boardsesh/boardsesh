@@ -1099,7 +1099,6 @@ export const socialGymQueries = {
       .from(dbSchema.gymMembers)
       .where(eq(dbSchema.gymMembers.userId, userId));
 
-    // Get IDs of gyms the user follows (if requested)
     let followedGymIds: number[] = [];
     if (includeFollowed) {
       const followedGyms = await db
@@ -1109,14 +1108,15 @@ export const socialGymQueries = {
       followedGymIds = followedGyms.map((f) => f.gymId);
     }
 
-    // Build WHERE: owned OR a member OR followed, and not deleted. All are OR'd
-    // against the single `gyms` table, so a gym matching more than one (an owner
-    // who somehow also has a member row) still resolves to one row — dedupe is
-    // inherent, no DISTINCT needed. The member subquery is always included; when
-    // the viewer holds no member rows it simply matches nothing.
+    // Build WHERE: owned OR a member OR followed (public), and not deleted. All are
+    // OR'd against the single `gyms` table, so a gym matching more than one still
+    // resolves to one row — no DISTINCT needed. The member subquery is always
+    // included; with no member rows it matches nothing.
     const ownerCondition = eq(dbSchema.gyms.ownerId, userId);
     const memberCondition = inArray(dbSchema.gyms.id, memberGymIdsSubquery);
-    const followedCondition = followedGymIds.length > 0 ? inArray(dbSchema.gyms.id, followedGymIds) : undefined;
+    // A follow outlives the gym going private: the follow arm lists public gyms only.
+    const followedGymCondition = and(inArray(dbSchema.gyms.id, followedGymIds), eq(dbSchema.gyms.isPublic, true));
+    const followedCondition = followedGymIds.length > 0 ? followedGymCondition : undefined;
     const matchConditions: SQL[] = [ownerCondition, memberCondition];
     if (followedCondition) {
       matchConditions.push(followedCondition);

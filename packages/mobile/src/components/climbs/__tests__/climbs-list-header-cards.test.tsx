@@ -59,6 +59,7 @@ function onboarding(
       pending,
       picks: shelf ? ([{}, {}] as never) : [],
       gymName: 'Toolbox',
+      onOpenGym: null,
       onOpenPick: vi.fn(),
       onDismiss: vi.fn(),
     },
