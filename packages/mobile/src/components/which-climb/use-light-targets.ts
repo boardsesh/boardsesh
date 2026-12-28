@@ -1,6 +1,7 @@
 import { offlineBoardKey } from '@boardsesh/offline-sync';
 import { useEffect, useMemo, useState } from 'react';
 import { useIsBoardConfigVisible } from '../../hooks/use-board-visibility';
+import { useDownloadedScopeKeys } from '../../offline/use-downloaded-scope-keys';
 import { subscribeAuthCredentialGenerationChanges } from '../../lib/auth-store';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
 import {
@@ -18,9 +19,13 @@ export function useLightTargets(enabled: boolean) {
   const { data: active } = useActiveBoard();
   const isVisible = useIsBoardConfigVisible();
   const [downloads] = useSetting('syncEnabledBoards');
+  const { data: downloadedScopeKeys } = useDownloadedScopeKeys();
   const [targets, setTargets] = useState(NONE);
   // An unrelated settings write can yield an equivalent array with a new identity.
   const keys = enabled ? downloads.join('|') : '';
+  // A download can complete without changing the enabled-scope setting. Include
+  // the derived disk state so the target list retries when that completion lands.
+  const downloadedKeys = downloadedScopeKeys?.join('|') ?? '';
   const eligible = useMemo(() => {
     const scopes = new Set(keys.split('|'));
     return ({ board: { config } }: LitHoldTarget) =>
@@ -80,6 +85,6 @@ export function useLightTargets(enabled: boolean) {
       forgetWall();
       forgetAccount();
     };
-  }, [keys, active, isVisible]);
+  }, [keys, downloadedKeys, active, isVisible]);
   return useMemo(() => (keys ? targets.filter(eligible) : NONE), [keys, targets, eligible]);
 }
