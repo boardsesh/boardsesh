@@ -67,6 +67,17 @@ it('uses the verified normal-speed timeline for replay, trim and splitting tries
   expect(release).toHaveBeenCalledTimes(2);
 });
 
+it('keeps scanner interruptions but no timings when the Photos version check fails', async () => {
+  const { archive, read, look } = phone();
+  look.mockResolvedValue(new Set());
+  native.reviewTurns
+    .mockResolvedValueOnce({ unavailable: 1, movedAway: 1, durationMs: clip.durationMs })
+    .mockResolvedValueOnce({ unavailable: 1, cooling: 1, durationMs: clip.durationMs });
+  const { signal } = new AbortController();
+  expect(await readTurns(archive, read(), signal)).toEqual({ breaks: 'failed', issue: 'interrupted' });
+  expect(await readTurns(archive, read(), signal)).toEqual({ breaks: 'cooling' });
+});
+
 it('keeps only the verified playback length on a decoder failure', async () => {
   const { mount, openVideo, release } = phone();
   const normal = { ...opened, durationMs: 60_000, slowMotionDurationMs: clip.durationMs };
@@ -251,7 +262,10 @@ it.each([-51, 51])('rejects a %i ms difference without proof of slow motion', as
     opened: Promise.resolve({ ...opened, durationMs: clip.durationMs + delta }),
     release,
   });
-  expect(await readTurns(archive, read(), new AbortController().signal)).toBeUndefined();
+  expect(await readTurns(archive, read(), new AbortController().signal)).toEqual({
+    breaks: 'failed',
+    issue: 'duration',
+  });
   expect(native.reviewTurns).not.toHaveBeenCalled();
   expect(release).toHaveBeenCalledOnce();
 });

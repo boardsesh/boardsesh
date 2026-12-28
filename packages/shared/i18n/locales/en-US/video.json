@@ -893,8 +893,14 @@
     "failed": "Couldn’t open this video. Check your connection and try again."
   },
   "turns": {
+    "batch": "Find tries ({{number}})",
+    "longVideos": "Find tries checks full videos over a minute.",
+    "checkBreaks": "Review splits ({{number}})",
+    "skipped": "Couldn’t check {{number}}. Tap Find tries to retry.",
+    "reopen": "To check again, open a video and tap ⋯ → Find tries.",
+    "noBreaks": "No clear breaks found in the long videos.",
     "find": "Find tries",
-    "finding": "Looking for breaks between tries…",
+    "finding": "Looking for breaks between tries… Keep Boardsesh open.",
     "none": "No clear break found. Pause the video where you want to split it.",
     "found": "Check where each try starts and ends. Only the clips you select will be copied.",
     "original": "Your original stays in your videos to sort. Nothing is posted.",

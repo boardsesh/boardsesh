@@ -2,6 +2,8 @@ import type { VideoTrim } from '@boardsesh/video-edit';
 
 /** All times belong to the original movie. A cue is never a saved trim. */
 export type TurnBreak = { at: number; before?: number; after?: number };
+/** A cached batch result travels with the exact timeline that supplied the cues. */
+export type TurnSuggestions = { breaks: readonly TurnBreak[]; openedMs?: number };
 export type TurnReading = Record<string, number> | 'cooling' | undefined;
 export type TurnResult = readonly TurnBreak[] | 'cooling' | 'failed';
 

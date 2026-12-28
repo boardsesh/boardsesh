@@ -11,6 +11,7 @@ import type { Archive } from '../../../lib/attempts/use-archive';
 import type { ImportJob } from '../../../lib/attempts/import-job-state';
 import type { Ending, EndingScan } from '../../../lib/attempts/use-ending-scan';
 import { ReviewList } from '../ReviewList';
+import { untouchedScan } from '../ReviewEndings';
 
 type Container = { children: ReactNode };
 type List = {
@@ -225,6 +226,46 @@ describe('the list of imported videos', () => {
     expect(screen.queryByTestId('review-status')).toBeNull();
     expect(screen.getAllByTestId('skeleton-row')).toHaveLength(2);
   });
+});
+
+it('keeps the results of both checks visible and only the active Stop button live', () => {
+  const batch = {
+    pending: 2,
+    found: 0,
+    reviewed: 0,
+    failed: 0,
+    mismatched: 0,
+    cooling: false,
+    disabled: false,
+    progress: undefined,
+    start: vi.fn(),
+    stop: vi.fn(),
+    review: vi.fn(),
+  };
+  const list = { ...props, groups: group(unknown), endings: untouchedScan, onWatchEnding: vi.fn() };
+  const { rerender } = render(<ReviewList {...list} batchTurns={batch} />);
+  const panel = () => screen.getByTestId('review-check').textContent;
+  fireEvent.click(screen.getByTestId('find-tries'));
+  expect(batch.start).toHaveBeenCalledOnce();
+  rerender(<ReviewList {...list} batchTurns={{ ...batch, progress: { checked: 1, total: 2 } }} />);
+  expect(screen.queryByTestId('review-endings')).toBeNull();
+  fireEvent.click(screen.getByTestId('stop-tries'));
+  expect(batch.stop).toHaveBeenCalledOnce();
+  const interrupted = { ...untouchedScan, interrupted: true };
+  rerender(<ReviewList {...list} endings={interrupted} batchTurns={{ ...batch, cooling: true }} />);
+  expect(panel()).toContain('bulk.scanInterrupted');
+  expect(panel()).toContain('turns.cooling');
+  const done = { ...untouchedScan, checked: 1 };
+  rerender(<ReviewList {...list} endings={done} batchTurns={{ ...batch, pending: 0 }} />);
+  expect(panel()).toContain('bulk.noEndings');
+  expect(panel()).toContain('turns.noBreaks');
+  rerender(<ReviewList {...list} endings={done} batchTurns={{ ...batch, pending: 1, failed: 1, found: 1 }} />);
+  expect(panel()).toContain('turns.skipped 1');
+  fireEvent.click(screen.getByTestId('review-tries'));
+  expect(batch.review).toHaveBeenCalledOnce();
+  rerender(<ReviewList {...list} endings={done} batchTurns={{ ...batch, pending: 0, mismatched: 1 }} />);
+  expect(panel()).toContain('bulk.scanTiming 1');
+  expect(screen.queryByTestId('find-tries')).toBeNull();
 });
 
 it('opens possible sends without flipping or saving a result', () => {

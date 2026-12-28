@@ -5,13 +5,14 @@ import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import { copyTurns } from '../../lib/attempts/copy-turns';
 import { readTurns, type TurnScan } from '../../lib/attempts/read-ending';
 import type { ReviewClip } from '../../lib/attempts/review';
-import { turnKey } from '../../lib/attempts/turns';
+import { turnKey, type TurnSuggestions } from '../../lib/attempts/turns';
 import type { Archive } from '../../lib/attempts/use-archive';
 
 export type TurnProps = {
   archive: Archive;
   clip: ReviewClip;
   focused: boolean;
+  suggestions?: TurnSuggestions;
   back: () => void;
   onAdded: (copy: ReviewClip) => void;
   onReview: () => void;
@@ -19,8 +20,8 @@ export type TurnProps = {
 
 type Progress = { index: number; total: number };
 
-export function useTurnReview({ archive, clip, focused, onAdded, onReview }: TurnProps) {
-  const [result, setResult] = useState<TurnScan>();
+export function useTurnReview({ archive, clip, focused, onAdded, onReview, suggestions }: TurnProps) {
+  const [result, setResult] = useState<TurnScan | undefined>(suggestions);
   const { breaks, openedMs } = result ?? {};
   const [progress, setProgress] = useState<Progress>();
   const [added, setAdded] = useState<ReadonlySet<string>>(() => new Set());

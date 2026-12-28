@@ -893,8 +893,14 @@
     "failed": "Impossible d’ouvrir cette vidéo. Vérifie ta connexion et réessaie."
   },
   "turns": {
+    "batch": "Repérer les essais ({{number}})",
+    "longVideos": "Repérer les essais analyse les vidéos de plus d’une minute en entier.",
+    "checkBreaks": "Vérifier les coupes ({{number}})",
+    "skipped": "Vérification impossible pour {{number}}. Touche « Repérer les essais » pour réessayer.",
+    "reopen": "Pour revoir les coupes, ouvre une vidéo et touche ⋯ → Repérer les essais.",
+    "noBreaks": "Aucune pause nette dans les vidéos longues.",
     "find": "Repérer les essais",
-    "finding": "Recherche des pauses entre les essais…",
+    "finding": "Recherche des pauses entre les essais… Garde Boardsesh ouvert.",
     "none": "Aucune pause nette détectée. Mets la vidéo en pause là où tu veux la diviser.",
     "found": "Vérifie le début et la fin de chaque essai. Seuls les extraits que tu sélectionnes seront copiés.",
     "original": "L’original reste dans tes vidéos à trier. Rien n’est publié.",

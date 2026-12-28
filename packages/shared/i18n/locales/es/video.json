@@ -893,8 +893,14 @@
     "failed": "No se ha podido abrir este vídeo. Comprueba tu conexión y vuelve a intentarlo."
   },
   "turns": {
+    "batch": "Buscar intentos ({{number}})",
+    "longVideos": "Buscar intentos revisa los vídeos completos de más de un minuto.",
+    "checkBreaks": "Revisar cortes ({{number}})",
+    "skipped": "Vídeos sin revisar: {{number}}. Toca Buscar intentos para volver a intentarlo.",
+    "reopen": "Para revisarlo de nuevo, abre un vídeo y toca ⋯ → Buscar intentos.",
+    "noBreaks": "No se encontraron pausas claras en los vídeos largos.",
     "find": "Buscar intentos",
-    "finding": "Buscando pausas entre intentos…",
+    "finding": "Buscando pausas entre intentos… Deja Boardsesh abierto.",
     "none": "No se ha detectado una pausa clara. Pausa el vídeo donde quieras dividirlo.",
     "found": "Revisa dónde empieza y termina cada intento. Solo se copiarán los clips que selecciones.",
     "original": "El original sigue en tus vídeos por ordenar. No se publica nada.",

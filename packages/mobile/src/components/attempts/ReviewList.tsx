@@ -13,6 +13,7 @@ import type { ClimbHeadingProps } from './ClimbHeading';
 import { DayHeading } from './DayHeading';
 import { FindVideos } from './FindVideos';
 import { ReviewCheck } from './ReviewCheck';
+import type { BatchTurns } from './use-batch-turns';
 import { ReviewGroupHeader } from './ReviewGroupHeader';
 import { ReviewRow } from './ReviewRow';
 import { SkeletonPiles, WaitingHeader, WaitingRow } from './ReviewSkeleton';
@@ -29,6 +30,7 @@ type Props = {
   busy: boolean;
   onOpen: (id: string) => void;
   endings?: EndingScan;
+  batchTurns?: BatchTurns;
   onWatchEnding?: (id: string) => void;
   onFlip: (reading: ReadClip, outcome: Attempt['outcome']) => void;
   onChange: (ids: readonly string[]) => void;
@@ -91,6 +93,7 @@ export function ReviewList({
   onChange,
   Heading,
   endings,
+  batchTurns,
   onWatchEnding,
   isCloudPutAway,
 }: Props) {
@@ -198,6 +201,7 @@ export function ReviewList({
             archive={archive}
             videos={videos}
             endings={endings}
+            batchTurns={batchTurns}
             onWatchEnding={onWatchEnding}
             isReading={isReading}
             hasOpen={isOpen}

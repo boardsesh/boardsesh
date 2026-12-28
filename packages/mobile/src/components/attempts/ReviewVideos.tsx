@@ -55,8 +55,10 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
   const review = useVideoReview(intent, focused, onClose);
   const habits = useSortingHabits();
   const { clips, reading, chosen, place, busy, job, error, back, arrival } = review;
-  // A locked phone interrupts copying and ending checks.
-  useKeepAwakeWhile(focused && (isImporting(job) || !!review.endings?.running), 'video-import');
+  useKeepAwakeWhile(
+    focused && (isImporting(job) || !!review.endings?.running || !!review.batchTurns?.progress),
+    'video-import',
+  );
   const isListShown = place.screen === 'list';
   const hasStatus = !!job && needsImportRow(job);
   // Neither videos nor any on their way: an import that brought none, or one that failed.
@@ -184,6 +186,7 @@ export function ReviewVideos({ focused, onClose, ...intent }: ReviewVideosProps)
                     archive={archive}
                     groups={review.groups}
                     endings={review.endings}
+                    batchTurns={review.batchTurns}
                     onWatchEnding={review.watchEnding}
                     isReading={review.isReading}
                     job={job}

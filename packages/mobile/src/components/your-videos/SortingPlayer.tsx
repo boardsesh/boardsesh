@@ -110,6 +110,7 @@ export function SortingPlayer(props: SortingPlayerProps) {
           <ReviewTurns
             archive={archive}
             clip={reading.clip}
+            suggestions={review.turnSuggestions}
             focused={focused}
             back={review.back}
             onAdded={review.partAdded}

@@ -135,6 +135,18 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('check and split a shared recording', () => {
+  it('opens a batch suggestion for editing without reading the movie again', async () => {
+    render(<ReviewTurns {...props} suggestions={{ breaks: [{ at: 20000, before: 12000, after: 28000 }] }} />);
+    await screen.findByTestId('playing');
+    expect(scan).not.toHaveBeenCalled();
+    expect(preview().seconds).toBe(20);
+    tap('join');
+    expect(preview().seconds).toBe(90);
+    tap('reset');
+    expect(preview().seconds).toBe(20);
+    expect(copy).not.toHaveBeenCalled();
+  });
+
   it('is called what the menu calls it, and goes on to the edge of the screen under its buttons', async () => {
     const { container } = await open();
     expect(container.textContent).toContain('turns.find');
@@ -200,21 +212,28 @@ describe('check and split a shared recording', () => {
     expect(copy).not.toHaveBeenCalled();
   });
 
-  it('previews and copies the last suggested clip to the movie end while retaining the listing', async () => {
-    scan.mockResolvedValueOnce({ breaks, openedMs: 60_000 });
-    const linked = { ...clip, link: 'here' as const, sourceRevision: 2 };
-    render(<ReviewTurns {...props} clip={linked} />);
-    await screen.findByTestId('playing');
-    await waitFor(() => expect(button('split').disabled).toBe(false));
-    tap('next');
-    tap('next');
-    expect(preview()).toMatchObject({ kept: { start: 50, end: 60 }, seconds: 10 });
-    tap('select');
-    tap('copy 1');
-    await waitFor(() => expect(props.onReview).toHaveBeenCalledOnce());
-    expect(copy.mock.calls[0][1]).toEqual({ ...linked, openedMs: 60_000 });
-    expect(copy.mock.calls[0][2]).toEqual([{ startMs: 50_000, endMs: 60_000 }]);
-  });
+  it.each(['individual', 'batch'])(
+    'previews and copies the last %s suggestion to the verified movie end',
+    async (mode) => {
+      const reading = { breaks, openedMs: 60_000 };
+      if (mode === 'individual') {
+        scan.mockResolvedValueOnce(reading);
+      }
+      const linked = { ...clip, link: 'here' as const, sourceRevision: 2 };
+      render(<ReviewTurns {...props} clip={linked} suggestions={mode === 'batch' ? reading : undefined} />);
+      await screen.findByTestId('playing');
+      await waitFor(() => expect(button('split').disabled).toBe(false));
+      tap('next');
+      tap('next');
+      expect(preview()).toMatchObject({ kept: { start: 50, end: 60 }, seconds: 10 });
+      tap('select');
+      tap('copy 1');
+      await waitFor(() => expect(props.onReview).toHaveBeenCalledOnce());
+      expect(scan).toHaveBeenCalledTimes(mode === 'batch' ? 0 : 1);
+      expect(copy.mock.calls[0][1]).toEqual({ ...linked, openedMs: 60_000 });
+      expect(copy.mock.calls[0][2]).toEqual([{ startMs: 50_000, endMs: 60_000 }]);
+    },
+  );
 
   it('uses the opened duration for manual splits too', async () => {
     scan.mockResolvedValueOnce({ breaks: [], openedMs: 90_050 });

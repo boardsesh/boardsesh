@@ -4,12 +4,15 @@ import { canBeInCloud, type CloudVideo } from '../../lib/attempts/cloud-video';
 import type { Archive } from '../../lib/attempts/use-archive';
 import type { EndingScan } from '../../lib/attempts/use-ending-scan';
 import { CheckPanel, EndingsRoom, ReviewEndings, type CheckWords } from './ReviewEndings';
+import { useBatchTurnWords } from './use-batch-turn-words';
+import type { BatchTurns } from './use-batch-turns';
 import { useCloudLine, useLineWords, useSameIds, type CloudLineState } from './use-cloud-line';
 
 type Props = {
   archive: Archive;
   videos: readonly CloudVideo[];
   endings?: EndingScan;
+  batchTurns?: BatchTurns;
   onWatchEnding?: (id: string) => void;
   isReading: boolean;
   /** A video still has no label. */
@@ -49,6 +52,7 @@ export function ReviewCheck({
   archive,
   videos,
   endings,
+  batchTurns,
   onWatchEnding,
   isReading,
   hasOpen,
@@ -56,16 +60,21 @@ export function ReviewCheck({
 }: Props) {
   const ids = useSameIds(videos.filter(canBeInCloud).map(({ id }) => id));
   const cloud = useCloudWords(useCloudLine(archive, 'review', ids, ids), isCloudPutAway);
+  const turns = useBatchTurnWords(batchTurns);
+  if (batchTurns?.progress && turns) {
+    return <CheckPanel {...turns} keepsRoom />;
+  }
   const keepsRoom = ids.length > 0;
   const canCheck = !!endings && !!onWatchEnding;
-  if (!canCheck && !keepsRoom) {
+  if (!canCheck && !keepsRoom && !turns) {
     return null;
   }
   if (isReading) {
     return <EndingsRoom />;
   }
   if (!canCheck) {
-    return <CheckPanel actions={cloud?.actions ?? []} note={cloud?.note ?? null} keepsRoom />;
+    const check = cloud ?? turns;
+    return <CheckPanel actions={check?.actions ?? []} note={check?.note ?? null} keepsRoom />;
   }
   return (
     <ReviewEndings
@@ -74,6 +83,7 @@ export function ReviewCheck({
       single={videos.length === 1}
       hasOpen={hasOpen}
       cloud={cloud}
+      turns={turns}
       // Always: a finished check has no button left, and the first pile must not move up for that.
       keepsRoom
     />
