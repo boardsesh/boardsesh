@@ -1655,7 +1655,6 @@ describe('applyGymClaim / verifyGymClaimByToken — ownership transfer', () => {
 
     const [claimRow] = await db.select().from(dbSchema.gymClaims).where(eq(dbSchema.gymClaims.gymId, claimGym.id));
     expect(claimRow).toBeDefined();
-
     const applied = await applyGymClaim(claimRow);
     expect(applied).toEqual({
       outcome: 'applied',
@@ -1664,6 +1663,7 @@ describe('applyGymClaim / verifyGymClaimByToken — ownership transfer', () => {
         gymName: 'Real Gym',
         gymUuid: claimGym.uuid,
         gymSlug: claimGym.uuid, // insertGym seeds slug = uuid
+        gymIsPublic: true,
         claimantUserId: CLAIMANT,
         claimEmail: 'boss@realgym.com',
         priorOwnerId: PRIOR_OWNER,
