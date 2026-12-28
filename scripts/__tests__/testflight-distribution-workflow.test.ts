@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { NATIVE_WORKFLOWS, nativeRecoveryDecision } from '../lib/native-release';
 
 type WorkflowStep = {
   name?: string;
@@ -29,6 +30,39 @@ describe('external TestFlight distribution workflow', () => {
   const followup = workflow('ios-testflight-distribute.yml');
   const nativeSteps = native.jobs['build-and-upload'].steps;
   const steps = followup.jobs.distribute.steps;
+
+  it('can retry a timed-out archive at the next check without duplicating an upload or queued build', () => {
+    const timeoutMinutes = native.jobs['build-and-upload']['timeout-minutes'];
+    expect(timeoutMinutes).toBe(150);
+    const upload = nativeSteps.find((step) => step.id === 'testflight_upload');
+    expect(upload?.name).toBe(NATIVE_WORKFLOWS.find((job) => job.platform === 'ios')!.uploadStep);
+
+    const stamp = {
+      sha: 'a'.repeat(40),
+      sourceSha: 'b'.repeat(40),
+      ios: 'c'.repeat(40),
+      android: 'd'.repeat(40),
+      version: '3.0.0',
+    };
+    const timedOut = {
+      id: 1,
+      title: `ios:${stamp.sha}`,
+      status: 'completed',
+      conclusion: 'cancelled',
+      createdAt: '2026-12-28T03:08:45Z',
+    };
+    const input = {
+      platform: 'ios' as const,
+      stamp,
+      taggedBuilds: [],
+      runs: [timedOut],
+      now: Date.parse(timedOut.createdAt) + timeoutMinutes * 60_000,
+    };
+    expect(nativeRecoveryDecision(input).action).toBe('dispatch');
+    expect(nativeRecoveryDecision({ ...input, uploadAttempted: true }).action).toBe('inspect');
+    const retry = { ...timedOut, id: 2, status: 'queued', conclusion: null };
+    expect(nativeRecoveryDecision({ ...input, runs: [timedOut, retry] }).action).toBe('wait');
+  });
 
   it('is handed each upload by dispatch, without holding the build lock', () => {
     // GitHub sends no workflow_run for a run GITHUB_TOKEN started, and Main Native

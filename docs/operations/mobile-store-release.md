@@ -325,6 +325,18 @@ coordinator dispatches empty adoption stamps directly. Ordinary changes to
 native code therefore reach the fingerprint checks without waiting for two
 signing jobs that would skip the unversioned commit.
 
+The TestFlight build and upload job has a 150-minute limit. If it times out
+before the Apple upload starts, Main Native Release retries the latest eligible
+stamp on its next check. The one-hour cooldown starts when the run is created,
+so it has already elapsed by then. A queued or running build of the same runtime
+blocks a duplicate. If the upload started without a final tag, check App Store
+Connect before rebuilding.
+
+To check for recovery now, run **Main Native Release** on `main` with
+`action=coordinate`. It dispatches any needed retry with the latest validated
+`source_sha`, `force_native=false` and the current timeout. Rerunning the old
+job keeps its original limit.
+
 TestFlight builds the Rust renderer for the device only, including debug symbols.
 Xcode can reuse unchanged compilations, including the patched React Native sources.
 Android uses ccache for CMake builds of the arm64 APK and all four Play ABIs.
