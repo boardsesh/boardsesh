@@ -13,23 +13,11 @@ import {
   type Transfer,
   type Upload,
 } from './background-card';
+import { NOTICE_MS, settleWithin } from '../background-work/settle-within';
 import type { PostView } from './post-views';
 import type { PostingNow } from './posting-now';
 
 export type WorkWords = { title: string; subtitle: string };
-
-/** The longest the app is kept running for the message at the end of a run, should the phone never take it. */
-const SAY_WITHIN_MS = 4_000;
-
-/** Settles once the promise has, or after `ms` at the latest. */
-const within = (promise: Promise<unknown>, ms: number) =>
-  new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    void promise.finally(() => {
-      clearTimeout(timer);
-      resolve();
-    });
-  });
 
 export type KeepRunningIO = {
   work: {
@@ -79,7 +67,7 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
   /** `ending`: the run is over, and the app is kept running until the phone has the message about it. */
   let phase: 'idle' | 'starting' | 'running' | 'ending' = 'idle';
   /** The message about the run, while the phone takes it. */
-  let saying: Promise<unknown> | null = null;
+  let saying: Promise<void> | null = null;
   /** How the run ended, for the system once the message is out. */
   let endsWith = false;
   /** Counts the runs that ended, so a wait for an older message ends no later task. */
@@ -126,7 +114,7 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
   };
 
   const say = (notice: PostedNotice) => {
-    saying = Promise.resolve(io.notify(notice)).catch(() => undefined);
+    saying = settleWithin(io.notify(notice), NOTICE_MS);
   };
 
   const letGo = (run: number) => {
@@ -154,9 +142,9 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
     // Nothing left: done, unless more failed meanwhile. Something left that waits for the climber: not done.
     endsWith = now === null || (now.onTheirWay === 0 && now.failed <= failedAtBegin);
     // The message about the run comes from the same change, right after this (`onDone`). iOS can suspend the app as
-    // soon as the task ends, so it ends once the phone has the message, or a few seconds later without it.
+    // soon as the task ends, so it ends once the phone has the message, or `NOTICE_MS` later without it.
     void Promise.resolve()
-      .then(() => (saying ? within(saying, SAY_WITHIN_MS) : undefined))
+      .then(() => saying ?? undefined)
       .then(() => letGo(run));
   };
 

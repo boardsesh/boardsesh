@@ -981,7 +981,11 @@
     "unlogged_one": "{{count}} croix n’est pas dans ton carnet",
     "unlogged_other": "{{count}} croix ne sont pas dans ton carnet",
     "logSend": "Enregistrer",
-    "openSaved": "Ouvre les vidéos de ce bloc"
+    "openSaved": "Ouvre les vidéos de ce bloc",
+    "cardTitle": "Vérification de tes vidéos",
+    "cardLine": "{{checked}} sur {{total}} vérifiées",
+    "noticeChecked_one": "{{count}} vidéo vérifiée",
+    "noticeChecked_other": "{{count}} vidéos vérifiées"
   },
   "log": {
     "which": "Quelle entrée ?",

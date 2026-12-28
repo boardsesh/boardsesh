@@ -155,7 +155,13 @@ export async function begin({ title, subtitle, channel, transfer }: WorkRequest)
     const task = await (Platform.OS === 'android'
       ? native.begin(title, subtitle, channel ?? title, totalOf(transfer))
       : native.begin(title, subtitle));
-    const isBegun = typeof task === 'number' && task > 0 && !stoppedTasks.has(task);
+    // iOS may stop the task before its handover reaches JS. The remembered stops catch one that was heard first, and
+    // asking the native side catches one that was not.
+    const isBegun =
+      typeof task === 'number' &&
+      task > 0 &&
+      !stoppedTasks.has(task) &&
+      (Platform.OS !== 'ios' || ask((module) => module.isRunning(), false));
     stoppedTasks.forEach((stopped) => stopped < task && stoppedTasks.delete(stopped));
     beginning -= 1;
     setRunning(isBegun ? task : null);

@@ -784,9 +784,9 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       // module (writes finished sessions as HKWorkouts, reads body mass for the
       // calorie estimate). iOS-only mod; the module is skipped on Android. No
       // entitlement-merge ordering concern like the share-intent dedup above —
-      // it sets its own distinct keys. So does background work; `gpu` waits for the App ID's Background GPU Access.
+      // it sets its own distinct keys. Background cuts and pose reads each need their own iOS entitlement.
       './plugins/with-healthkit',
-      ['./plugins/with-background-work', { gpu: true }],
+      ['./plugins/with-background-work', { gpu: true, inference: true }],
       // #5293 (BOARDSESH-8S): RN 0.88 removed the Scheduler invalidation flag.
       // Compile the source patch that preserves its enabled lifetime guard.
       './plugins/with-react-native-source-builds',

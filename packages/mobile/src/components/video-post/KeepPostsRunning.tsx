@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import * as backgroundWork from '../../../modules/background-work/src/index';
+import { postingWork } from '../../lib/background-work/shared-work';
 import type { PostedNotice } from '../../lib/video-post/background-card';
 import { keepPostsRunning } from '../../lib/video-post/background-work';
 import { onClimberAsked } from '../../lib/video-post/climber-asked';
@@ -55,7 +55,8 @@ export function KeepPostsRunning() {
   useEffect(
     () =>
       keepPostsRunning({
-        work: backgroundWork,
+        // The card is shared with the check of how videos end: one task covers both.
+        work: postingWork,
         posting: { ...postingRun, uploads: () => videoPosts.getState().posts },
         cut: {
           done: cutDone,

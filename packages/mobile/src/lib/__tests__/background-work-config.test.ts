@@ -9,7 +9,10 @@ type BackgroundWorkPlugin = {
   GPU_INFO_KEY: string;
   POSTING_IDENTIFIERS: string;
   setGpuEntitlement: (entitlements: Record<string, unknown>, gpu: boolean) => Record<string, unknown>;
-  setInfoPlist: (infoPlist: Record<string, unknown>, gpu: boolean) => Record<string, unknown>;
+  setInfoPlist: (infoPlist: Record<string, unknown>, gpu: boolean, inference?: boolean) => Record<string, unknown>;
+  INFERENCE_ENTITLEMENT: string;
+  INFERENCE_INFO_KEY: string;
+  setInferenceEntitlement: (entitlements: Record<string, unknown>, inference: boolean) => Record<string, unknown>;
   JOB_SERVICE: string;
   JOB_PERMISSION: string;
   addPostingJob: (manifest: Manifest) => Manifest;
@@ -23,12 +26,12 @@ type Manifest = {
 const plugin = createRequire(import.meta.url)('../../../plugins/with-background-work.js') as BackgroundWorkPlugin;
 
 describe('background work native config', () => {
-  it('registers the plugin with the GPU on', () => {
+  it('enables background GPU access for cuts and inference for scans together', () => {
     const previousTailscaleHosts = process.env.TAILSCALE_HOSTS;
     process.env.TAILSCALE_HOSTS = '';
     try {
       const config = createExpoConfig({ config: { name: 'Boardsesh', slug: 'boardsesh' } } as ConfigContext);
-      expect(config.plugins).toContainEqual(['./plugins/with-background-work', { gpu: true }]);
+      expect(config.plugins).toContainEqual(['./plugins/with-background-work', { gpu: true, inference: true }]);
     } finally {
       if (previousTailscaleHosts === undefined) {
         delete process.env.TAILSCALE_HOSTS;
@@ -56,6 +59,43 @@ describe('background work native config', () => {
     expect(plugin.GPU_INFO_KEY).toBe('BoardseshBackgroundGpu');
     expect(plugin.setInfoPlist({}, false).BoardseshBackgroundGpu).toBe(false);
     expect(plugin.setInfoPlist({}, true).BoardseshBackgroundGpu).toBe(true);
+  });
+
+  it('asks for Background Inference only with its switch on, and tells the scan', () => {
+    expect(plugin.INFERENCE_ENTITLEMENT).toBe('com.apple.developer.background-tasks.continued-processing.inference');
+    expect(plugin.setInferenceEntitlement({ 'aps-environment': 'production' }, true)).toEqual({
+      'aps-environment': 'production',
+      'com.apple.developer.background-tasks.continued-processing.inference': true,
+    });
+    expect(
+      plugin.setInferenceEntitlement(
+        { 'com.apple.developer.background-tasks.continued-processing.inference': true },
+        false,
+      ),
+    ).toEqual({});
+    expect(plugin.INFERENCE_INFO_KEY).toBe('BoardseshBackgroundInference');
+    expect(plugin.setInfoPlist({}, false).BoardseshBackgroundInference).toBe(false);
+    expect(plugin.setInfoPlist({}, false, true).BoardseshBackgroundInference).toBe(true);
+    expect(plugin.setInfoPlist({}, true, false).BoardseshBackgroundGpu).toBe(true);
+  });
+
+  it('keeps both capabilities independent when switching back to CPU scans', () => {
+    const entitlements = plugin.setGpuEntitlement({ 'aps-environment': 'production' }, true);
+    const plist = plugin.setInfoPlist({}, true, true);
+    expect(plugin.setInferenceEntitlement(entitlements, true)).toEqual({
+      'aps-environment': 'production',
+      [plugin.GPU_ENTITLEMENT]: true,
+      [plugin.INFERENCE_ENTITLEMENT]: true,
+    });
+    expect(plist).toMatchObject({ BoardseshBackgroundGpu: true, BoardseshBackgroundInference: true });
+    expect(plugin.setInferenceEntitlement(entitlements, false)).toEqual({
+      'aps-environment': 'production',
+      [plugin.GPU_ENTITLEMENT]: true,
+    });
+    expect(plugin.setInfoPlist(plist, true, false)).toMatchObject({
+      BoardseshBackgroundGpu: true,
+      BoardseshBackgroundInference: false,
+    });
   });
 
   it('permits the wildcard identifiers once, beside any already there, with or without the GPU', () => {

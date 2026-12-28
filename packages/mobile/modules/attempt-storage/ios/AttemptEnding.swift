@@ -6,6 +6,9 @@ import Vision
 nonisolated enum PoseError: Error {
   case invalidInput, unsupportedTransform, unreadableVideo, interruptedAfterPair
   case cooling(sawPair: Bool)
+  /// The app is in the background and Vision has no processor it may use there (`PoseCompute`). Retried like any
+  /// Vision interruption: the batch pauses and waits for the climber.
+  case needsApp
 }
 
 nonisolated struct PoseFrame {
@@ -328,6 +331,7 @@ nonisolated enum AttemptEnding {
   }
 
   static func visionInterrupted(_ error: Error) -> Bool {
+    if case PoseError.needsApp = error { return true }
     let failure = error as NSError
     guard failure.domain == VNErrorDomain else { return false }
     switch VNErrorCode(rawValue: failure.code) {
@@ -362,6 +366,8 @@ nonisolated enum AttemptEnding {
     defer { if reader.status == .reading { reader.cancelReading() } }
     let request = VNDetectHumanBodyPoseRequest()
     request.revision = VNDetectHumanBodyPoseRequestRevision1
+    // One processor for the whole video, chosen when its read started (`EndingScanner`).
+    try PoseCompute.current.apply(to: request)
     var frames: [PoseFrame] = []
     var sawPair = false
     var lastSlot = -1.0

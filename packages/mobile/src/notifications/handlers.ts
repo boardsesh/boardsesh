@@ -120,6 +120,11 @@ export function resolveNotificationRoute(
     // (`posted-video-notice.ts`). Your videos has the row with all of them on top.
     case 'video_post_done':
       return { path: '/my-attempts' };
+    // This phone's own message that it has checked the videos in a review (`scan-done-notice.ts`). The check only
+    // runs while that review's list is open, and its results live there, so the tap opens the app where it was.
+    // Going anywhere would cover the review.
+    case 'video_scan_done':
+      return null;
     case 'session_invite':
       return typeof payload.sessionId === 'string'
         ? { path: '/(tabs)/queue', params: { sessionId: payload.sessionId } }

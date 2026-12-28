@@ -10,13 +10,17 @@ const {
 // iOS 26 a BGContinuedProcessingTask, on Android 14 a user-initiated data transfer job. Idempotent: re-running prebuild
 // sets the same keys to the same values.
 
-// Background GPU Access, so a post's on-phone cut carries on with the phone locked on devices whose
-// BGTaskScheduler.supportedResources has the GPU. Off until the capability is enabled on the com.boardsesh.app App ID
-// and the provisioning profile is made again with it: signing fails without both. Turning it on is the `gpu` option
-// in app.config.ts. Until then uploads carry on in the background and the cut waits for the app.
+// The app's provisioning profile must include each capability enabled in app.config.ts.
+// Background GPU Access lets a cut continue when BGTaskScheduler offers the GPU and accepts the request.
 const GPU_ENTITLEMENT = 'com.apple.developer.background-tasks.continued-processing.gpu';
 // Read by BackgroundWorkModule.swift: it asks for the GPU only when this is true.
 const GPU_INFO_KEY = 'BoardseshBackgroundGpu';
+
+// Background Inference lets Vision use the Neural Engine on iOS 27 while the phone is locked.
+// iOS 26 and Vision stages without a Neural Engine still use the CPU in the background.
+const INFERENCE_ENTITLEMENT = 'com.apple.developer.background-tasks.continued-processing.inference';
+// Read by modules/attempt-storage/ios/PoseCompute.swift: it picks the Neural Engine behind only when this is true.
+const INFERENCE_INFO_KEY = 'BoardseshBackgroundInference';
 
 // The module registers one identifier per task under this wildcard, right before it submits the request. Apple's
 // wildcard form is the bundle id, a name, then `.*`. No UIBackgroundModes entry goes with it.
@@ -36,10 +40,24 @@ function setGpuEntitlement(entitlements, gpu) {
 }
 
 /**
+ * @param {Record<string, unknown>} entitlements
+ * @param {boolean} inference
+ */
+function setInferenceEntitlement(entitlements, inference) {
+  if (inference) {
+    entitlements[INFERENCE_ENTITLEMENT] = true;
+  } else {
+    delete entitlements[INFERENCE_ENTITLEMENT];
+  }
+  return entitlements;
+}
+
+/**
  * @param {Record<string, unknown>} infoPlist
  * @param {boolean} gpu
+ * @param {boolean} [inference]
  */
-function setInfoPlist(infoPlist, gpu) {
+function setInfoPlist(infoPlist, gpu, inference = false) {
   const existing = Array.isArray(infoPlist.BGTaskSchedulerPermittedIdentifiers)
     ? infoPlist.BGTaskSchedulerPermittedIdentifiers
     : [];
@@ -47,6 +65,7 @@ function setInfoPlist(infoPlist, gpu) {
     ? existing
     : [...existing, POSTING_IDENTIFIERS];
   infoPlist[GPU_INFO_KEY] = gpu;
+  infoPlist[INFERENCE_INFO_KEY] = inference;
   return infoPlist;
 }
 
@@ -78,16 +97,18 @@ function addPostingJob(androidManifest) {
 
 /**
  * @param {import('expo/config').ExpoConfig} config
- * @param {{ gpu?: boolean } | undefined} options
+ * @param {{ gpu?: boolean; inference?: boolean } | undefined} options
  */
 function withBackgroundWork(config, options) {
   const gpu = options?.gpu === true;
+  const inference = options?.inference === true;
   const withEntitlement = withEntitlementsPlist(config, (modConfig) => {
     setGpuEntitlement(modConfig.modResults, gpu);
+    setInferenceEntitlement(modConfig.modResults, inference);
     return modConfig;
   });
   const withIos = withInfoPlist(withEntitlement, (modConfig) => {
-    setInfoPlist(modConfig.modResults, gpu);
+    setInfoPlist(modConfig.modResults, gpu, inference);
     return modConfig;
   });
   return withAndroidManifest(withIos, (modConfig) => {
@@ -101,6 +122,9 @@ module.exports.GPU_ENTITLEMENT = GPU_ENTITLEMENT;
 module.exports.GPU_INFO_KEY = GPU_INFO_KEY;
 module.exports.POSTING_IDENTIFIERS = POSTING_IDENTIFIERS;
 module.exports.setGpuEntitlement = setGpuEntitlement;
+module.exports.INFERENCE_ENTITLEMENT = INFERENCE_ENTITLEMENT;
+module.exports.INFERENCE_INFO_KEY = INFERENCE_INFO_KEY;
+module.exports.setInferenceEntitlement = setInferenceEntitlement;
 module.exports.setInfoPlist = setInfoPlist;
 module.exports.JOB_SERVICE = JOB_SERVICE;
 module.exports.JOB_PERMISSION = JOB_PERMISSION;

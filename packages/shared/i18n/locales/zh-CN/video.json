@@ -981,7 +981,11 @@
     "unlogged_one": "{{count}} 次完攀尚未记入攀爬记录",
     "unlogged_other": "{{count}} 次完攀尚未记入攀爬记录",
     "logSend": "记录",
-    "openSaved": "打开这条线路的视频"
+    "openSaved": "打开这条线路的视频",
+    "cardTitle": "正在检查你的视频",
+    "cardLine": "已检查 {{checked}}/{{total}}",
+    "noticeChecked_one": "已检查 {{count}} 段视频",
+    "noticeChecked_other": "已检查 {{count}} 段视频"
   },
   "log": {
     "which": "哪条记录？",

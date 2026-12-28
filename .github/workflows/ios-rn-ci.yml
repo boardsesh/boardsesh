@@ -14,6 +14,7 @@ on:
       - 'scripts/prepare-rn-ios-tests.mjs'
       - 'scripts/check-swiftui-size-native.ts'
       - 'scripts/__tests__/swiftui-size-native.test.ts'
+      - 'scripts/__tests__/attempt-ending-scanner.test.ts'
       - 'scripts/__tests__/fixtures/swiftui-size-reentrancy.swift'
       - 'scripts/mobile-framework-abi-check.ts'
       - 'scripts/__tests__/mobile-framework-abi-check.test.ts'
@@ -114,6 +115,10 @@ jobs:
             packages/mobile/modules/wifi-join/ios/tests/HotspotHttpTests.swift \
             -lz -o "$RUNNER_TEMP/wifi-join-http-tests"
           vp exec "$RUNNER_TEMP/wifi-join-http-tests"
+
+      - name: Test the check of how videos end
+        # Compiles the scanner, the pose reading and their Swift checks (including PoseComputeTests) and runs them.
+        run: vp test run --project scripts scripts/__tests__/attempt-ending-scanner.test.ts --reporter=agent
 
       - name: Test private attempt storage
         run: |

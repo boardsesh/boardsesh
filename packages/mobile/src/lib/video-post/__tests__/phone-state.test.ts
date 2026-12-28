@@ -12,11 +12,14 @@ const phone = vi.hoisted(() => ({
   keptRunning: false,
   keptRunningListener: null as (() => void) | null,
 }));
-vi.mock('../../../../modules/background-work/src/index', () => ({
-  isRunning: () => phone.keptRunning,
-  onRunningChange: (listener: () => void) => {
-    phone.keptRunningListener = listener;
-    return () => (phone.keptRunningListener = null);
+// Posting is on the shared card, or not (`share-work.ts`): a task held only by the check of how videos end is not.
+vi.mock('../../background-work/shared-work', () => ({
+  postingWork: {
+    isOnCard: () => phone.keptRunning,
+    onCardChange: (listener: () => void) => {
+      phone.keptRunningListener = listener;
+      return () => (phone.keptRunningListener = null);
+    },
   },
 }));
 vi.mock('@react-native-community/netinfo', () => ({
