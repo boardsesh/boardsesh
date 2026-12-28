@@ -262,6 +262,7 @@ export {
   gymPageCtaClicked,
   gymManageTabViewed,
   gymDirectorySearched,
+  gymOpenInAppClicked,
   parseGymQrLanding,
   parseQrLanding,
   GYM_PAGE_QR_MEDIUMS,
@@ -286,6 +287,7 @@ export {
   type GymPageCtaClickedInput,
   type GymManageTabViewedInput,
   type GymDirectorySearchedInput,
+  type GymOpenInAppClickedInput,
   type GymQrSearchParams,
   type GymQrLanding,
 } from './gym-funnel';

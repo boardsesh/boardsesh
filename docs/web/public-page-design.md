@@ -130,6 +130,10 @@ publishes `es-mx` and Google `es-419`.
 - **The gym page** shows both badges, always: black, 44px, App Store first,
   neither styled as the primary, so the look does not tilt the per-platform
   split of `App Install Click`.
+  Under them, touch screens get "Open in Boardsesh", an outlined button on the
+  app's own scheme for climbers who already have it. CSS shows it, so the
+  HTML stays the same for everyone ("Open in Boardsesh" in
+  docs/analytics/gym-funnel-analytics.md).
 - **Sizes.** Both heights clear the 44px target and Apple's 40px minimum. At
   the same height Google Play is wider than the App Store badge, which is what
   Google asks for. 12px between badges is more than the quarter-height clear

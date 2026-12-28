@@ -93,7 +93,9 @@
     "visitWebsite": "Visitar el sitio web",
     "install": {
       "heading": "Consigue la app para este muro",
-      "body": "Enciende los plafones de {{gymName}} desde el móvil y registra cada encadene."
+      "body": "Enciende los plafones de {{gymName}} desde el móvil y registra cada encadene.",
+      "openInAppLead": "¿Ya tienes la app?",
+      "openInApp": "Abrir en Boardsesh"
     },
     "noBoardsYet": "Aún no hay plafones aquí.",
     "explorePlaylists": "Mira las playlists que monta la gente",
@@ -157,7 +159,14 @@
     "boardAngle": "{{configuration}} · {{angle}}°",
     "seeClimbs": "Ver los bloques",
     "popularClimbHeading": "El bloque más registrado en este plafón",
-    "popularClimbBody": "Según los encadenes y flashes públicos registrados aquí. Las repeticiones cuentan."
+    "popularClimbBody": "Según los encadenes y flashes públicos registrados aquí. Las repeticiones cuentan.",
+    "picks": {
+      "heading": "¿Primera vez aquí?",
+      "caption": "Elegidas por el equipo de {{gymName}}.",
+      "climbCount_one": "{{count}} bloque",
+      "climbCount_other": "{{count}} bloques",
+      "gradeBand": "de {{low}} a {{high}}"
+    }
   },
   "boardPoster": {
     "metaTitle": "Póster QR de {{boardName}}",

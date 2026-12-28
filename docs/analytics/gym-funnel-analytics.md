@@ -3,8 +3,9 @@
 The canonical event contract for the gym journey on www: find a gym, scan the QR
 on the wall, land on the gym page, claim it, then manage it.
 
-Source of truth: `packages/shared/analytics/src/gym-funnel.ts`, re-exported from
-`@boardsesh/analytics`. Tests: `packages/shared/analytics/src/__tests__/gym-funnel.test.ts`
+Source of truth: `packages/shared/analytics/src/gym-funnel.ts` (the events) and
+`packages/shared/analytics/src/qr-landing.ts` (the QR landing param contract,
+re-exported by `gym-funnel.ts`), both re-exported from `@boardsesh/analytics`. Tests: `packages/shared/analytics/src/__tests__/gym-funnel.test.ts`
 (`vp test run --project analytics --reporter=agent`).
 
 ## How to fire an event
@@ -54,7 +55,7 @@ web and mobile — that scoping is the whole reason it prevents drift. Every eve
 here is www-only: the gym directory, the claim flow, and the manage console have
 no mobile counterpart. They live in their own module.
 
-## The seven events
+## The eight events
 
 | Event                    | Properties                                            | Fired by                                                                                                                                                                                                                                                                     |
 | ------------------------ | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -65,6 +66,7 @@ no mobile counterpart. They live in their own module.
 | `Gym Page CTA Clicked`   | `cta`, `gymUuid`                                      | The secondary CTAs on `app/gym/[gym_slug]/page.tsx`                                                                                                                                                                                                                          |
 | `Gym Directory Searched` | `queryLength`, `boardTypes`, `hasGeo`, `resultsCount` | The gym directory search surface                                                                                                                                                                                                                                             |
 | `Gym Manage Tab Viewed`  | `tab`                                                 | `app/gym/[gym_slug]/manage/manage-gym-content.tsx` on tab change                                                                                                                                                                                                             |
+| `Gym Open In App Clicked` | `gymSlug`, `qrMedium`, `boardTypes`                  | "Open in Boardsesh" under the gym page's store badges (`app/gym/[gym_slug]/gym-open-in-app.tsx`), see "Open in Boardsesh" below                                                                                                                                               |
 
 ### Property values
 
@@ -75,10 +77,11 @@ no mobile counterpart. They live in their own module.
 | `method`       | `domain`, `admin` — mirrors the `GymClaimMethod` GraphQL enum                            |
 | `status`       | `email_sent`, `approved`, `admin_review`, `error`                                        |
 | `medium`       | `poster`, `kiosk`, `board` — only `poster` can fire today, see below                     |
-| `gymSlug`      | The slug of the gym page the scan landed on                                              |
+| `gymSlug`      | The slug of the gym page the scan landed on; on `Gym Open In App Clicked`, the gym's canonical slug |
+| `qrMedium`     | `poster`, `kiosk`, `board`, or `null` on a visit that did not come off a printed code     |
 | `cta`          | `follow`, `kiosk`, `website`, `report-duplicate`, `report-problem` (see below)           |
 | `tab`          | `overview`, `kiosks`, `insights`, `branding`, `profile`, `boards`, `members`, `comments` |
-| `boardTypes`   | A **sorted, comma-joined string**, e.g. `kilter,tension`. Empty selection is `''`        |
+| `boardTypes`   | A **sorted, comma-joined string**, e.g. `kilter,tension`. Empty selection is `''`. On `Gym Open In App Clicked` it is the board types the gym page lists, de-duplicated |
 | `queryLength`  | A number. The search text itself never leaves the browser                                |
 | `hasGeo`       | A boolean, and only ever a boolean                                                       |
 | `resultsCount` | A number                                                                                 |
@@ -461,14 +464,14 @@ Four things to know before reading an iOS scan count:
   their `/es`, `/fr`, `/de` forms) and `/auth/reset-password` in the app. It
   does not claim `/gym` or `/poster`, so a gym poster scan has always reached
   the web page there.
-- **Climbers who already have the app are in the count, and the page cannot
-  hand them back to it.** Their scan now loads the gym page and fires
-  `Gym QR Scanned`, but they cannot install. The board links on the page are
-  same-site navigations, which iOS never treats as universal links, and the
-  only app-bound controls are the two store buttons. So scan-to-install read
-  straight off the funnel is diluted by existing users. Until the page has an
-  "Open in Boardsesh" control (not built yet), split scans by whether an
-  install was possible before quoting a pilot rate.
+- **Climbers who already have the app are in the count.** Their scan loads the
+  gym page and fires `Gym QR Scanned`, but they cannot install. The board links
+  on the page are same-site navigations, which iOS never treats as universal
+  links. Since "Open in Boardsesh" landed, the page hands them to the app
+  through its own scheme and counts the tap as `Gym Open In App Clicked` (see
+  "Open in Boardsesh" below). Read scan-to-install against scans minus those
+  taps, and remember the tap counts phones without the app too: the scheme
+  opens nothing there and the page cannot tell.
 - **If the app ever gets a `/gym/{slug}` screen**, removing the exclusion sends
   scans back into the app, and the scan event then has to fire from the app
   too. `/poster` and `/manage` would still need to stay on the web.
@@ -643,7 +646,7 @@ The builder lives in **`packages/web/app/lib/app-install-event.ts`**, added by
 the wiring PR. It is deliberately not in `@boardsesh/analytics`: `App Install
 Click` is web-only with no mobile counterpart, and a shared package should not
 own an event neither platform shares — that is the same rule that keeps the
-seven gym events out of `SHARED_EVENTS`.
+eight gym events out of `SHARED_EVENTS`.
 
 The CTA itself is **`app/gym/[gym_slug]/gym-install-cta.tsx`** (#4379). It
 renders both stores as real anchors — no platform sniffing, because an effect
@@ -714,6 +717,36 @@ or PostHog. The link carries a campaign token instead (`ct`, with `pt` and
 per kind of link, because App Analytics hides a campaign with fewer than 5
 first-time downloads. `pt` needs `NEXT_PUBLIC_APP_STORE_PROVIDER_ID`, which is
 not set yet; see "Store links" in `docs/analytics/growth-metrics.md`.
+
+## Open in Boardsesh
+
+Under the gym page's store badges, "Already have the app? Open in Boardsesh"
+(`app/gym/[gym_slug]/gym-open-in-app.tsx`) opens the gym's page in the app. It
+is for the climber with the app who scanned the poster, which the iOS exclusion
+above keeps in the browser.
+
+- **The link is the app's own scheme**: `com.boardsesh.app://gyms/{uuid}`
+  (`buildNativeGymUrl`, `app/lib/native-app-link.ts`), plus `?src=qr&medium=…`
+  after a scan, the same pair the app's board links carry. The uuid, not the
+  slug, because `/gyms/` in the app also holds `mine`, `edit`, `picks`,
+  `analytics` and `comps`.
+- **Not a `bse.sh/g/{code}` short link.** The app claims those on both
+  platforms, but a code exists only once something calls `POST /share-links`,
+  a write limited to 60 a minute per IP. Every gym page render asking from the
+  web server's address would share that one budget, and minting on tap would
+  follow the link after a network round trip, which a browser need not treat as
+  the tap that may open an app.
+- **Touch-first screens only.** A CSS media query (`hover: none` and
+  `pointer: coarse`, `.openInApp` in `gym-page.module.css`) shows it on phones
+  and tablets; a desktop browser cannot open the scheme. The server HTML is the
+  same for every visitor.
+- **The event is `Gym Open In App Clicked`** `{ gymSlug, qrMedium, boardTypes }`,
+  sent through `trackGymFunnelEventBeforeNavigation` so the capture starts
+  before the phone switches apps. `gymSlug` and `qrMedium` match
+  `App Install Click` from the same page, so the two taps read in one
+  breakdown. `qrMedium` is `null`, not absent, on a plain visit, the same rule
+  as `gymUuid` on `Gym Claim CTA Clicked`. Without the app the tap opens
+  nothing, so the event counts taps, not opens.
 
 ## Properties deliberately not carried
 

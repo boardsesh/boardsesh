@@ -1,4 +1,4 @@
-import React, { cache } from 'react';
+import React from 'react';
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { localeHref } from '@/app/lib/i18n/locale-href';
@@ -12,19 +12,8 @@ import PersonOutlined from '@mui/icons-material/PersonOutlined';
 import PeopleOutlined from '@mui/icons-material/PeopleOutlined';
 import ChatBubbleOutlined from '@mui/icons-material/ChatBubbleOutlineOutlined';
 import ScheduleOutlined from '@mui/icons-material/ScheduleOutlined';
-import type { Gym, MyGymClaim, UserBoard } from '@boardsesh/shared-schema';
-import {
-  GET_GYM_PENDING_CLAIM,
-  GET_GYM_BOARDS_FOR_LISTING,
-  GET_GYM_KIOSK,
-  GET_GYM_SPRAY_WALLS,
-  type GetGymPendingClaimQueryResponse,
-  type GetGymBoardsQueryResponse,
-  type GetGymSprayWallsQueryResponse,
-  type GymSprayWallListing,
-  type GetGymKioskQueryResponse,
-  type GymKioskOperationResult,
-} from '@boardsesh/graphql/operations';
+import type { Gym, UserBoard } from '@boardsesh/shared-schema';
+import type { GymSprayWallListing } from '@boardsesh/graphql/operations';
 import {
   disambiguateBoardSubtitles,
   stripGymNamePrefix,
@@ -38,13 +27,10 @@ import GymPopularClimbPreview, {
 import { gymMapsUrl } from '@/app/lib/gym-maps-url';
 import { constructBoardSlugListUrl } from '@/app/lib/url-utils';
 import { buildAppHandoffUrl } from '@/app/lib/app-handoff';
-import { isBoardConfigVisible } from '@boardsesh/board-config/visibility';
-import { getBoardVisibilityFlags } from '@/app/lib/boards/board-visibility.server';
 import { boardTypeLabel, CATALOGUE_BOARD_TYPES } from '@boardsesh/board-constants';
 import { parseGymQrLanding } from '@boardsesh/analytics';
 import { gymRedirectAttributionQuery } from '@/app/lib/gym-attribution';
 import { getServerAuthToken } from '@/app/lib/auth/server-auth';
-import { executeAuthenticatedGraphQL } from '@/app/lib/graphql/server-graphql';
 import { getLocale } from '@/app/lib/i18n/get-locale';
 import { getServerTranslation } from '@/app/lib/i18n/server';
 import { getStoreButtonLabels } from '@/app/lib/store-button-labels.server';
@@ -89,9 +75,19 @@ import { isDirectorySetupSuggestionsEnabled } from '@/app/lib/directory-reports/
 import { formatHoursConfirmedDate } from '@/app/gym/[gym_slug]/gym-hours-display';
 import GymPageCtaLink from '@/app/gym/[gym_slug]/gym-page-cta-link';
 import GymInstallCta from '@/app/gym/[gym_slug]/gym-install-cta';
+import GymOpenInApp from '@/app/gym/[gym_slug]/gym-open-in-app';
+import GymPagePicks from '@/app/gym/[gym_slug]/gym-page-picks';
 import GymQrLandingTracker from '@/app/gym/[gym_slug]/gym-qr-landing-tracker';
 import styles from '@/app/gym/[gym_slug]/gym-page.module.css';
 import { fetchGymBySlug, isGymViewable } from '@/app/gym/[gym_slug]/fetch-gym-by-slug';
+import {
+  fetchDefaultKiosk,
+  fetchGymBoards,
+  fetchGymPicks,
+  fetchGymSprayWalls,
+  fetchMyPendingClaim,
+  visibleGymBoards,
+} from '@/app/gym/[gym_slug]/gym-page-data';
 import { getPublicBackendHttpUrl } from '@/app/lib/backend-url';
 import { resolveGymLogoDisplayUrl, resolveGymPhotoDisplayUrl } from '@boardsesh/gym-finder/gym-images';
 
@@ -102,100 +98,6 @@ type GymRouteProps = {
   // epic read their own params from it.
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 };
-
-/**
- * The viewer's own claim in flight, fetched on its own so a failure degrades to
- * "no notice" instead of "no gym". `fetchGymBySlug` returning null means
- * `notFound()`, so folding this selection into that document would 404 the whole
- * page — for every gym at once — if web ever deploys ahead of the backend that
- * answers `myPendingClaim`. Only ever called for a signed-in viewer who could
- * actually hold a claim, so anonymous readers (the page's whole audience) pay
- * nothing.
- */
-async function fetchMyPendingClaim(slug: string, token: string): Promise<MyGymClaim | null> {
-  try {
-    const response = await executeAuthenticatedGraphQL<GetGymPendingClaimQueryResponse>(
-      GET_GYM_PENDING_CLAIM,
-      { slug },
-      token,
-    );
-    return response.gymBySlug?.myPendingClaim ?? null;
-  } catch (error) {
-    console.error('fetchMyPendingClaim failed:', error);
-    return null;
-  }
-}
-
-async function fetchDefaultKiosk(gymSlug: string, token: string | undefined): Promise<GymKioskOperationResult | null> {
-  try {
-    const response = await executeAuthenticatedGraphQL<GetGymKioskQueryResponse>(
-      GET_GYM_KIOSK,
-      { gymSlug, kioskSlug: null },
-      token,
-    );
-    return response.gymKiosk ?? null;
-  } catch (error) {
-    console.error('fetchDefaultKiosk failed:', error);
-    return null;
-  }
-}
-
-/**
- * Request-deduped like `fetchGymBySlug`: `generateMetadata` reads the boards a
- * stranger sees (no token) for the share copy, and for an anonymous reader, which
- * is every crawler, that is the page body's own read.
- */
-const fetchGymBoards = cache(async (gymUuid: string, token: string | undefined): Promise<UserBoard[]> => {
-  try {
-    const response = await executeAuthenticatedGraphQL<GetGymBoardsQueryResponse>(
-      GET_GYM_BOARDS_FOR_LISTING,
-      { gymUuid },
-      token,
-    );
-    return response.gymBoards ?? [];
-  } catch (error) {
-    console.error('fetchGymBoards failed:', error);
-    return [];
-  }
-});
-
-async function visibleGymBoards(boards: UserBoard[]): Promise<UserBoard[]> {
-  if (boards.every((board) => isBoardConfigVisible(board))) {
-    return boards;
-  }
-  const flags = await getBoardVisibilityFlags();
-  return boards.filter((board) => isBoardConfigVisible(board, flags));
-}
-
-/**
- * The gym's spray walls, as its members and the open web respectively may see them.
- *
- * Its own query and its own catch, like every other section on this page: a
- * backend that has not deployed `gymSprayWalls` yet must cost this page its wall
- * list and nothing else. Folding the selection into `fetchGymBySlug` would 404
- * the whole gym.
- *
- * `null` — not `[]` — when the ask itself failed, and the difference matters for
- * exactly one window: web deploys ahead of backend, `gymSprayWalls` is not a
- * field yet, and the caller is about to strip every spray wall out of the boards
- * section on the promise that the section below shows them instead. An empty
- * list makes that promise and breaks it, so a gym's walls disappear from the page
- * altogether until the backend catches up. `null` says "could not ask", and the
- * caller leaves the walls where they already were.
- */
-async function fetchGymSprayWalls(gymUuid: string, token: string | undefined): Promise<GymSprayWallListing[] | null> {
-  try {
-    const response = await executeAuthenticatedGraphQL<GetGymSprayWallsQueryResponse>(
-      GET_GYM_SPRAY_WALLS,
-      { gymUuid },
-      token,
-    );
-    return response.gymSprayWalls ?? [];
-  } catch (error) {
-    console.error('fetchGymSprayWalls failed:', error);
-    return null;
-  }
-}
 
 /**
  * Where a gym's spray-wall row links.
@@ -445,6 +347,8 @@ export default async function GymPage(props: GymRouteProps) {
   const { t } = await getServerTranslation('kiosk');
   const { t: tBoards } = await getServerTranslation('boards');
   const storeLabels = await getStoreButtonLabels();
+  // Started with the reads below, awaited after them; it never rejects.
+  const gymPicksRead = fetchGymPicks(gym.uuid, token);
   const [kiosk, roster, gymSprayWalls, discoveryBoards, reportsEnabled, setupSuggestionsEnabled] = await Promise.all([
     fetchDefaultKiosk(gym_slug, token),
     fetchGymBoards(gym.uuid, token),
@@ -454,6 +358,7 @@ export default async function GymPage(props: GymRouteProps) {
     isDirectorySetupSuggestionsEnabled(),
   ]);
   const allBoards = await visibleGymBoards(roster);
+  const gymPicks = await gymPicksRead;
   const visibleBoardCount = Math.max(0, gym.boardCount - (roster.length - allBoards.length));
   const sprayWalls = gymSprayWalls ?? [];
   const previewBoard = (discoveryBoards as GymPopularPreviewBoard[]).find(
@@ -763,6 +668,13 @@ export default async function GymPage(props: GymRouteProps) {
               {/* The call-out's phone copy: above the boards below 960px, where the
                 details column would put it under the boards and the install
                 block. Its button asks the details copy to start the claim. */}
+              <GymPagePicks
+                rows={gymPicks}
+                visibleBoardUuids={allBoards.map((board) => board.uuid)}
+                gymName={gym.name}
+                t={t}
+              />
+
               {claimSurface.kind === 'cta' && (
                 <GymClaimCalloutMirror
                   gymUuid={gym.uuid}
@@ -889,6 +801,14 @@ export default async function GymPage(props: GymRouteProps) {
                   gymSlug={gym.slug || gym_slug}
                   qrMedium={qrLanding?.medium ?? null}
                   labels={storeLabels}
+                />
+                <GymOpenInApp
+                  gymUuid={gym.uuid}
+                  gymSlug={gym.slug || gym_slug}
+                  qrMedium={qrLanding?.medium ?? null}
+                  boardTypes={allBoards.map((board) => board.boardType)}
+                  lead={t('gymPage.install.openInAppLead')}
+                  label={t('gymPage.install.openInApp')}
                 />
               </Box>
             </Box>

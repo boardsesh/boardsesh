@@ -93,7 +93,9 @@
     "visitWebsite": "Website besuchen",
     "install": {
       "heading": "Hol dir die App für diese Wand",
-      "body": "Beleuchte die Boards in {{gymName}} vom Handy aus und logg jede Begehung."
+      "body": "Beleuchte die Boards in {{gymName}} vom Handy aus und logg jede Begehung.",
+      "openInAppLead": "Du hast die App schon?",
+      "openInApp": "In Boardsesh öffnen"
     },
     "noBoardsYet": "Hier sind noch keine Boards gelistet.",
     "explorePlaylists": "Sieh, was Kletterer*innen zusammenstellen",
@@ -157,7 +159,14 @@
     "boardAngle": "{{configuration}} · {{angle}}°",
     "seeClimbs": "Boulder ansehen",
     "popularClimbHeading": "Der am häufigsten geloggte Boulder an diesem Board",
-    "popularClimbBody": "Aus öffentlichen Begehungen und Flashs, die hier geloggt wurden. Wiederholungen zählen mit."
+    "popularClimbBody": "Aus öffentlichen Begehungen und Flashs, die hier geloggt wurden. Wiederholungen zählen mit.",
+    "picks": {
+      "heading": "Neu hier?",
+      "caption": "Ausgewählt vom Team von {{gymName}}.",
+      "climbCount_one": "{{count}} Boulder",
+      "climbCount_other": "{{count}} Boulder",
+      "gradeBand": "{{low}} bis {{high}}"
+    }
   },
   "boardPoster": {
     "metaTitle": "QR-Poster für {{boardName}}",

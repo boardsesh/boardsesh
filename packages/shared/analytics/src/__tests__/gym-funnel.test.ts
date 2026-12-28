@@ -12,6 +12,7 @@ import {
   gymClaimSubmitted,
   gymDirectorySearched,
   gymManageTabViewed,
+  gymOpenInAppClicked,
   gymPageCtaClicked,
   gymQrScanned,
   parseGymQrLanding,
@@ -20,7 +21,7 @@ import {
 } from '../gym-funnel';
 
 // Every payload this module can produce, built once so the cross-cutting
-// assertions (no location precision, values stay primitive) cover all seven
+// assertions (no location precision, values stay primitive) cover all eight
 // events instead of whichever one a future edit remembers to add.
 const EVERY_PAYLOAD = [
   gymClaimCtaClicked({ placement: 'gym-page', viewerState: 'signed-out', gymUuid: 'gym-1' }),
@@ -30,6 +31,7 @@ const EVERY_PAYLOAD = [
   gymPageCtaClicked({ cta: 'follow', gymUuid: 'gym-1' }),
   gymManageTabViewed({ tab: 'kiosks' }),
   gymDirectorySearched({ queryLength: 7, boardTypes: ['tension'], hasGeo: true, resultsCount: 3 }),
+  gymOpenInAppClicked({ gymSlug: 'boulderwelt', qrMedium: 'poster', boardTypes: ['kilter'] }),
 ];
 
 describe('GYM_FUNNEL_EVENTS', () => {
@@ -44,19 +46,20 @@ describe('GYM_FUNNEL_EVENTS', () => {
       PageCtaClicked: 'Gym Page CTA Clicked',
       DirectorySearched: 'Gym Directory Searched',
       ManageTabViewed: 'Gym Manage Tab Viewed',
+      OpenInAppClicked: 'Gym Open In App Clicked',
     });
   });
 
-  it('has seven distinct names', () => {
+  it('has eight distinct names', () => {
     const names = Object.values(GYM_FUNNEL_EVENTS);
-    expect(names).toHaveLength(7);
-    expect(new Set(names).size).toBe(7);
+    expect(names).toHaveLength(8);
+    expect(new Set(names).size).toBe(8);
   });
 });
 
 describe('payload builders', () => {
   // EVERY_PAYLOAD is hand-maintained and the key-set assertion below is built
-  // FROM it, so an eighth builder added later would silently escape every
+  // FROM it, so a builder added later would silently escape every
   // cross-cutting check in this file — including the no-coordinates one. Pin the
   // list to the event catalog so forgetting to extend it fails here instead.
   it('covers every event in the catalog', () => {
@@ -108,6 +111,7 @@ describe('payload builders', () => {
       'Gym Page CTA Clicked': ['cta', 'gymUuid'],
       'Gym Manage Tab Viewed': ['tab'],
       'Gym Directory Searched': ['boardTypes', 'hasGeo', 'queryLength', 'resultsCount'],
+      'Gym Open In App Clicked': ['boardTypes', 'gymSlug', 'qrMedium'],
     });
   });
 
@@ -206,6 +210,23 @@ describe('gymDirectorySearched', () => {
     expect(
       gymDirectorySearched({ queryLength: 3, boardTypes: [], hasGeo: true, resultsCount: 1 }).properties.hasGeo,
     ).toBe(true);
+  });
+});
+
+describe('gymOpenInAppClicked', () => {
+  it('sorts, de-duplicates and comma-joins the gym page board types', () => {
+    expect(
+      gymOpenInAppClicked({ gymSlug: 'boulderwelt', qrMedium: 'poster', boardTypes: ['tension', 'kilter', 'kilter'] }),
+    ).toEqual({
+      name: 'Gym Open In App Clicked',
+      properties: { gymSlug: 'boulderwelt', qrMedium: 'poster', boardTypes: 'kilter,tension' },
+    });
+  });
+
+  it('keeps qrMedium as null on a plain visit and boardTypes as an empty string for a gym with no boards', () => {
+    const { properties } = gymOpenInAppClicked({ gymSlug: 'boulderwelt', qrMedium: null, boardTypes: [] });
+    expect(properties).toEqual({ gymSlug: 'boulderwelt', qrMedium: null, boardTypes: '' });
+    expect(Object.keys(properties)).toContain('qrMedium');
   });
 });
 

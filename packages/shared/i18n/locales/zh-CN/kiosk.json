@@ -93,7 +93,9 @@
     "visitWebsite": "访问网站",
     "install": {
       "heading": "下载应用，攀这面墙",
-      "body": "用手机点亮 {{gymName}} 的训练板，记录每次完攀。"
+      "body": "用手机点亮 {{gymName}} 的训练板，记录每次完攀。",
+      "openInAppLead": "已经装了应用？",
+      "openInApp": "在 Boardsesh 中打开"
     },
     "noBoardsYet": "这里尚未收录训练板。",
     "explorePlaylists": "看看大家在建什么线路清单",
@@ -157,7 +159,14 @@
     "boardAngle": "{{configuration}} · {{angle}}°",
     "seeClimbs": "查看线路",
     "popularClimbHeading": "这面墙记录最多的线路",
-    "popularClimbBody": "根据这里公开记录的完攀和 Flash 统计，包括复攀。"
+    "popularClimbBody": "根据这里公开记录的完攀和 Flash 统计，包括复攀。",
+    "picks": {
+      "heading": "第一次来？",
+      "caption": "由 {{gymName}} 团队挑选。",
+      "climbCount_one": "{{count}} 条线路",
+      "climbCount_other": "{{count}} 条线路",
+      "gradeBand": "{{low}} 至 {{high}}"
+    }
   },
   "boardPoster": {
     "metaTitle": "{{boardName}} 二维码海报",
