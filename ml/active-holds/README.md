@@ -10,7 +10,7 @@ The [catalogue query](../../packages/mobile/src/db/queries/lit-hold-candidates.t
 
 ## Automatic alignment
 
-The phone ranks up to four small previews by detail. It checks the sharpest moments first, using the regular scan resolution. A confident match opens the scanner. Otherwise the editor shows the strongest plausible grid or offers manual alignment. Scrubbing asks about just that moment.
+The phone ranks up to four small previews by detail. It checks the sharpest moments first at the regular scan resolution. It prefers a moment with enough lights to search, then a confident grid. A fourth strong light gives the search room for a reflection. With four lights and a confident grid it can stop early. If the lights are off, it keeps the strongest grid for manual picks. A grid that needs review still opens in the editor. Scrubbing asks about just that moment.
 
 The [registration model](registration/README.md) predicts coordinates for patches of the selected layout. A single perspective transform must explain the patches across the board. Local contrast refines that transform, using only regions with installed holds. A competing row, column or staggered half step can veto automatic acceptance. The scanner and the editor then share the exact same still.
 

@@ -375,7 +375,7 @@ The list starts with what the phone worked out, each climb and each log once, in
 
 **Find it by its holds.** The magnifier at the top right is for a climb whose name they forgot (`components/which-climb/holds/`). It shows a still moment of the video with the holds of one of their boards drawn over it, and a scrubber to find a moment when nobody is in the way.
 
-For a single imported or shared video, choose a downloaded board with the right layout, size and hold sets. The phone compares up to four moments and looks for the holds, even when the lights are off. With a clear match, **Match the lights** opens on the aligned grid. With less evidence, **Line up** shows a suggestion. Drag any corner that looks off. Scrubbing pins the chosen moment and keeps the editor open. **Line up by hand** stops the search.
+For a single imported or shared video, choose a downloaded board with the right layout, size and hold sets. The phone compares up to four moments and prefers one where it can see enough lights to search. It keeps the grid and lights from the same moment. If the lights are off, it can still line up the holds. With a clear match, **Match the lights** opens on the aligned grid. With less evidence, **Line up** shows a suggestion. Drag any corner that looks off. Scrubbing pins the chosen moment and keeps the editor open. **Line up by hand** stops the search.
 
 On Kilter Homewall, pale plywood can make the gaps stand out more than the holds. If the first grid looks uncertain, the phone checks the same frame again for darker holds on a light panel. It checks the bolt centres before accepting that second grid automatically. If neither grid lines up clearly, the climber can place the corners.
 

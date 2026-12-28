@@ -1,6 +1,8 @@
+import { lightSearch } from '@boardsesh/active-holds';
 import { autoLineUp } from './auto-line-up';
 import { isLinedUp, isSoundLineUp } from './board-line-up';
 import type { LitHoldTarget } from './lit-targets';
+import { scanLineUp } from './scan-line-up';
 import { readGridVideo, type ReadFrame, type VideoGridFrame } from './video-grid-frame';
 
 export type BoardFrame = NonNullable<Awaited<ReturnType<typeof autoLineUp>>> & {
@@ -61,8 +63,33 @@ async function sharpestFirst(times: number[], read: ReadFrame, signal: AbortSign
   return ranked.sort((a, b) => b.detail - a.detail).map(({ time }) => time);
 }
 
-/** Try sharp moments first. Retain only the best full-size image and the
- * current candidate. Never combine lights across moments. */
+// Three lights can start a search. A fourth gives the scanner room for
+// a reflection. Beyond that, extra picks can also be noise.
+function visibleLights(frame: VideoGridFrame, target: LitHoldTarget, grid: BoardFrame['lineUp']) {
+  try {
+    return Math.min(4, lightSearch(scanLineUp(frame, target, grid), false).selected.size);
+  } catch {
+    // A scan failure shouldn't cost the climber an editable grid.
+    return 0;
+  }
+}
+
+type Alignment = Pick<BoardFrame, 'score' | 'confident'>;
+
+function preferMoment(guess: Alignment, lights: number, best: Alignment, bestLights: number) {
+  // A clear grid can be unlit. Prefer a searchable moment first,
+  // then a confident grid. Never promote a weak grid to automatic.
+  if (Boolean(lights) !== Boolean(bestLights)) {
+    return lights > 0;
+  }
+  if (guess.confident !== best.confident) {
+    return guess.confident;
+  }
+  return lights === bestLights ? guess.score > best.score : lights > bestLights;
+}
+
+/** Try sharp moments first. Keep the best full-size image and the current
+ * candidate. Compare their lights separately, even if the climb changes. */
 export async function findBoardFrame(
   uri: string,
   target: LitHoldTarget,
@@ -73,6 +100,7 @@ export async function findBoardFrame(
     return null;
   }
   let best: BoardFrame | null = null;
+  let bestLights = 0;
   const releaseBest = () => best?.frame.still.release();
   try {
     return await readGridVideo(uri, async (end, read) => {
@@ -88,16 +116,33 @@ export async function findBoardFrame(
             break;
           }
           const guess = await autoLineUp(frame, target, signal);
+          if (signal.aborted) {
+            break;
+          }
           if (!guess || !Number.isFinite(guess.score) || !isLinedUp(guess.lineUp) || !isSoundLineUp(guess.lineUp)) {
             continue;
           }
-          if (!best || (guess.confident !== best.confident ? guess.confident : guess.score > best.score)) {
+          // Skip a full scan if even four clear lights couldn't win.
+          if (best && !preferMoment(guess, 4, best, bestLights)) {
+            continue;
+          }
+          let lights = 0;
+          if (ordered.length > 1) {
+            lights = visibleLights(frame, target, guess.lineUp);
+            // Let a scrub or Back queued during scoring cancel navigation.
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+            if (signal.aborted) {
+              break;
+            }
+          }
+          if (!best || preferMoment(guess, lights, best, bestLights)) {
             // iOS can land on an adjacent frame. Update automatic choices only, never a scrubbed time.
             const actual = frame.still.actualTime;
             const chosen = pinned === undefined && Number.isFinite(actual) && actual >= 0 && actual <= end;
             releaseBest();
             best = { ...guess, frame, atSeconds: chosen ? actual : atSeconds };
-            if (best.confident) {
+            bestLights = lights;
+            if (best.confident && lights === 4) {
               break;
             }
           }
