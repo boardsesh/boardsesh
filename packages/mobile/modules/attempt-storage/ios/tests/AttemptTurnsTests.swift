@@ -229,7 +229,7 @@ enum AttemptTurnsTests {
     enum Change {
       case none, point, staticPose, otherHold, otherTarget, swapped, oneHand, highHand
       case missed, bystander, missingHip, shortSetup, briefReach, noDrop
-      case gap, intermittent, hidden, fleeting, hiddenFirstTwo
+      case gap, intermittent, hidden, fleeting, hiddenFirstTwo, visibleRest
     }
 
     func scan(
@@ -247,9 +247,11 @@ enum AttemptTurnsTests {
         let held = [later && change == .otherHold ? 0.52 : 0.3, 0.40, 0.95]
         let target = [later && change == .otherTarget ? 0.85 : 0.7, 0.35, 0.95]
         let down = [0.4, change == .noDrop ? 0.48 : 0.7, 0.95]
-        let hip = [reached && change != .point ? 0.58 : 0.45, paused && change == .noDrop ? 0.5 : 0.65, 0.9]
+        let setupHeight = change == .visibleRest && tick < setup ? 0.74 : 0.65
+        let hip = [reached && change != .point ? 0.58 : 0.45, paused && change == .noDrop ? 0.5 : setupHeight, 0.9]
         let hand = paused && change != .highHand ? down : held
         var other: [Double]? = reached || (!paused && change == .staticPose) ? target : down
+        if tick < setup && change == .visibleRest { other = [0.42, 0.51, 0.9] }
         if tick < setup && (change == .hidden || change == .fleeting) { other = nil }
         if tick < setup && change == .hiddenFirstTwo && slot < 2 * period { other = nil }
         if tick == setup + 1 && change == .fleeting { other = [0.35, 0.35, 0.9] }
@@ -297,6 +299,12 @@ enum AttemptTurnsTests {
     let changingView = try scan(.hiddenFirstTwo, count: 3, setup: 20, reach: 4)
     precondition(changingView["count"] == 2 && changingView["after0"] == 10000)
     precondition(changingView["before1"] == changingView["after0"])
+    // Both checks see the same pause. Keep the original visible-rest midpoint
+    // and its two preview cues, even though the retry sees the drop earlier.
+    let sameBreak = try scan(.visibleRest, gap: 24)
+    precondition(sameBreak == [
+      "count": 1, "durationMs": 13000, "before0": 3250, "split0": 6375, "after0": 9500,
+    ])
   }
 
   static func run() throws {
