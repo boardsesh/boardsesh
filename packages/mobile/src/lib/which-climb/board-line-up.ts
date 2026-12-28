@@ -47,7 +47,7 @@ export function zoomedFit({ width, height, left, top, scale }: Fit, zoom: number
 
 /** A quad that turns less than this somewhere is as good as a line. Of the width squared. */
 const LEAST_TURN = 0.0004;
-/** Two corners closer together than this are one spot that was tapped twice. Of the width. */
+/** The top right is at least this far to the right of the top left. Otherwise it is the same spot, or the wrong side. */
 const LEAST_APART = 0.04;
 /** The part of a wall that comes past the camera is not in the picture. It would be drawn huge, or upside down. */
 const NEAREST = 0.05;
@@ -57,7 +57,7 @@ export const spotsOf = (holds: readonly BoardHoldTarget[]): Spots => holds.flatM
 export function isSound(corners: Quad, width: number): boolean {
   'worklet';
   if (corners.length === 2) {
-    return Math.hypot(corners[1][0] - corners[0][0], corners[1][1] - corners[0][1]) >= LEAST_APART * width;
+    return corners[1][0] - corners[0][0] >= LEAST_APART * width;
   }
   const turns = corners.length === 4 ? 4 : corners.length - 2;
   for (let corner = 0; corner < turns; corner++) {

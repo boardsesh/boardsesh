@@ -3,7 +3,7 @@ import type { CreateBoardHolds } from '../../../lib/create-board-holds';
 import { hapticSelection } from '../../../lib/haptics';
 import { isLinedUp, isSound, NOT_LINED_UP, type LineUp } from '../../../lib/which-climb/board-line-up';
 import { cornerHolds, cornerToTap } from '../../../lib/which-climb/corner-holds';
-import { lineUpKey, rememberedLineUp, rememberLineUp } from '../../../lib/which-climb/line-up-memory';
+import { forgetLineUp, lineUpKey, rememberedLineUp, rememberLineUp } from '../../../lib/which-climb/line-up-memory';
 import type { SearchedBoard } from '../../../lib/which-climb/searched-boards';
 
 type Taps = {
@@ -31,12 +31,14 @@ export function useLineUp({ config }: SearchedBoard, drawn: CreateBoardHolds | n
 
   const onLineUp = useCallback(
     (next: LineUp) => {
-      setTaps({ key, lineUp: next, passed: 0, isOff: false });
+      // Moving a corner that is there already doesn't change which one is asked for.
+      const isNew = next.board.length !== lineUp.board.length;
+      setTaps({ key, lineUp: next, passed: isNew ? 0 : passed, isOff: false });
       if (isLinedUp(next)) {
         rememberLineUp(config, frameHeight, next);
       }
     },
-    [key, config, frameHeight],
+    [key, config, frameHeight, lineUp, passed],
   );
   const onSpot = useCallback(
     (x: number, y: number) => {
@@ -54,7 +56,10 @@ export function useLineUp({ config }: SearchedBoard, drawn: CreateBoardHolds | n
     [target, lineUp, passed, key, onLineUp],
   );
   const onPass = useCallback(() => setTaps({ key, lineUp, passed: passed + 1, isOff: false }), [key, lineUp, passed]);
-  const onStartOver = useCallback(() => onLineUp(NOT_LINED_UP), [onLineUp]);
+  const onStartOver = useCallback(() => {
+    forgetLineUp(config, frameHeight);
+    onLineUp(NOT_LINED_UP);
+  }, [config, frameHeight, onLineUp]);
   return {
     lineUp,
     target,

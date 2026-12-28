@@ -190,6 +190,15 @@ describe('finding a climb by the holds in the video', () => {
     expect(words()).toContain('top right');
   });
 
+  it('keeps asking for that hold when they put an earlier corner right', () => {
+    render(<Screen />);
+    spot(CORNERS[0]);
+    press('I can’t see it');
+    const asked = placeOf(toTap());
+    act(() => over().onLineUp({ ...over().lineUp, frame: [[0.12, 0.31]] }));
+    expect(placeOf(toTap())).toEqual(asked);
+  });
+
   it('doesn’t take a corner that can’t be right, and starts over when they want', () => {
     render(<Screen />);
     expect(screen.queryByText('Start over')).toBeNull();
@@ -277,6 +286,9 @@ describe('finding a climb by the holds in the video', () => {
     press('Line up');
     press('Start over');
     expect([over().step, next().disabled]).toEqual(['lineUp', true]);
+    cleanup();
+    render(<Screen video={{ uri: 'file:///next.mov' }} />);
+    expect(over().lineUp.frame).toEqual([]);
     goMark();
     expect(over().step).toBe('mark');
   });

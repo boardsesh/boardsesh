@@ -16,6 +16,8 @@ import { Rings } from './Rings';
 const REACH = 22;
 /** A tap that moves further is a drag. */
 const TAP_SLOP = 12;
+/** Somebody who aims at a small hold keeps the finger down for a while. */
+const LONGEST_TAP_MS = 5000;
 /** Rings of the full size touch each other, and cover the wall they have to be compared with. */
 const SMALLER = 0.45;
 const SHADE = 'rgba(0, 0, 0, 0.6)';
@@ -72,7 +74,7 @@ export function BoardOverVideo({
   const bottomLeft = useRef<GestureType | undefined>(undefined);
   const handles = useMemo(() => [topLeft, topRight, bottomRight, bottomLeft], []);
   const viewport = useSprayPhotoViewport(fit.width, fit.height, undefined, true, handles);
-  const { zoom, panX, panY, viewportGesture, imageTransform, isPinching, resetViewport } = viewport;
+  const { zoom, panX, panY, viewportGesture, imageTransform, isPinching, pinchRef, resetViewport } = viewport;
   const isThere = isLinedUp(lineUp);
   const wasThere = useRef(isThere);
   useEffect(() => {
@@ -111,6 +113,7 @@ export function BoardOverVideo({
         viewportGesture,
         Gesture.Tap()
           .maxDistance(TAP_SLOP)
+          .maxDuration(LONGEST_TAP_MS)
           .onBegin(() => {
             isTap.value = true;
           })
@@ -189,6 +192,8 @@ export function BoardOverVideo({
                 panX={panX}
                 panY={panY}
                 gestureRef={gestureRef}
+                pinchRef={pinchRef}
+                isPinching={isPinching}
                 settle={settle}
               />
             ))

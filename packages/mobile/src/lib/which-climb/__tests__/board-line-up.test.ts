@@ -82,7 +82,8 @@ describe('the corners they tap', () => {
 
   it('can’t be the same spot twice, the wrong way round, crossed over or on one line', () => {
     expect(isSound([topLeft, [topLeft[0] + 0.01, topLeft[1]]], 1)).toBe(false);
-    expect(isSound([topRight, topLeft, bottomLeft], 1)).toBe(false);
+    expect(isSound([topRight, topLeft], 1)).toBe(false);
+    expect(isSound([topLeft, topRight, [0.5, 0.1]], 1)).toBe(false);
     expect(isSound([topLeft, topRight, bottomLeft, bottomRight], 1)).toBe(false);
     expect(isSound([topLeft, topRight, bottomRight, [0.31, 0.41]], 1)).toBe(false);
     expect(isSound([[0, 0], [0.5, 0], [1, 0], bottomLeft], 1)).toBe(false);

@@ -206,6 +206,22 @@ describe('lining the board up', () => {
     expect(moved.board).toBe(lineUp.board);
     expect(moved.frame[3]).toEqual([expect.closeTo(0.1 + 30 / fit.scale / 2), expect.closeTo(1.1)]);
   });
+
+  it('zooms with two fingers, also when one of them is on a corner', () => {
+    render(draw());
+    const { onBegin, onUpdate, onFinalize } = gesture('pan').handlers;
+    act(() => {
+      onBegin({});
+      onUpdate({ translationX: 10, translationY: 0 });
+      touch.isPinching.value = true;
+      onUpdate({ translationX: 30, translationY: 0 });
+      // An iPhone ends the pinch with the first finger, and this one is still down.
+      touch.isPinching.value = false;
+      onUpdate({ translationX: 60, translationY: 0 });
+      onFinalize({});
+    });
+    expect(onLineUp).not.toHaveBeenCalled();
+  });
 });
 
 describe('marking holds', () => {

@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const { login } = vi.hoisted(() => ({ login: { generation: 1 } }));
+const { login, wall } = vi.hoisted(() => ({ login: { generation: 1 }, wall: { version: 'photo' } }));
 vi.mock('../../auth-store', () => ({ captureAuthCredentialGeneration: () => login.generation }));
+vi.mock('../../board-geometry-adapters', () => ({ getBoardGeometryVersion: () => wall.version }));
 
 import type { LineUp } from '../board-line-up';
-import { rememberedLineUp, rememberLineUp } from '../line-up-memory';
+import { forgetLineUp, rememberedLineUp, rememberLineUp } from '../line-up-memory';
 
 const garage = { boardName: 'kilter', layoutId: 1, sizeId: 7, setIds: '1,20', angle: 40 } as const;
 const corners: LineUp['board'] = [
@@ -26,6 +27,16 @@ describe('where the board was in the last video', () => {
     expect(rememberedLineUp({ ...garage, angle: 25 }, UPRIGHT)).toBe(lineUp);
     expect(rememberedLineUp(garage, 9 / 16)).toBeUndefined();
     expect(rememberedLineUp({ ...garage, sizeId: 10 }, UPRIGHT)).toBeUndefined();
+  });
+
+  it('is gone when they start over, or when the wall gets another picture', () => {
+    rememberLineUp(garage, UPRIGHT, lineUp);
+    wall.version = 'art';
+    expect(rememberedLineUp(garage, UPRIGHT)).toBeUndefined();
+    wall.version = 'photo';
+    expect(rememberedLineUp(garage, UPRIGHT)).toBe(lineUp);
+    forgetLineUp(garage, UPRIGHT);
+    expect(rememberedLineUp(garage, UPRIGHT)).toBeUndefined();
   });
 
   it('is gone for the next account', () => {

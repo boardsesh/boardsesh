@@ -18,6 +18,9 @@ type LineUpHandleProps = Zoomed & {
   /** They tapped this corner. Before that it isn't anywhere. */
   isThere: boolean;
   gestureRef: RefObject<GestureType | undefined>;
+  /** Two fingers zoom, also when one of them is on a corner. */
+  pinchRef: RefObject<GestureType | undefined>;
+  isPinching: SharedValue<boolean>;
   settle: () => void;
 };
 
@@ -36,37 +39,70 @@ export function LineUpHandle({
   panX,
   panY,
   gestureRef,
+  pinchRef,
+  isPinching,
   settle,
 }: LineUpHandleProps) {
   const { scale } = fit;
   const start = useSharedValue({ x: 0, y: 0 });
   const hasMoved = useSharedValue(false);
-  const gesture = useMemo(
-    () =>
-      Gesture.Pan()
-        .withRef(gestureRef)
-        .maxPointers(1)
-        .minDistance(0)
-        .enabled(isThere)
-        .onBegin(() => {
-          const [x, y] = lineUp.value.frame[index];
-          start.value = { x, y };
-          hasMoved.value = false;
-        })
-        .onUpdate(({ translationX, translationY }) => {
-          const { x, y } = start.value;
-          const points = scale * zoom.value;
-          const [toX, toY] = [x + translationX / points, y + translationY / points];
-          lineUp.value = moveHandle(lineUp.value, index, toX, toY, frameHeight);
-          hasMoved.value = true;
-        })
-        .onFinalize(() => {
-          if (hasMoved.value) {
-            settle();
-          }
-        }),
-    [gestureRef, isThere, lineUp, index, scale, zoom, frameHeight, settle, start, hasMoved],
-  );
+  const isPartOfPinch = useSharedValue(false);
+  const gesture = useMemo(() => {
+    /** The corner goes back to where it was, and stays there until the fingers are up. */
+    const leaveToPinch = () => {
+      'worklet';
+      isPartOfPinch.value = true;
+      if (hasMoved.value) {
+        hasMoved.value = false;
+        lineUp.value = moveHandle(lineUp.value, index, start.value.x, start.value.y, frameHeight);
+      }
+    };
+    return Gesture.Pan()
+      .withRef(gestureRef)
+      .maxPointers(1)
+      .minDistance(0)
+      .simultaneousWithExternalGesture(pinchRef)
+      .enabled(isThere)
+      .onBegin(() => {
+        const [x, y] = lineUp.value.frame[index];
+        start.value = { x, y };
+        hasMoved.value = false;
+        isPartOfPinch.value = false;
+      })
+      .onUpdate(({ translationX, translationY }) => {
+        if (isPinching.value || isPartOfPinch.value) {
+          leaveToPinch();
+          return;
+        }
+        const { x, y } = start.value;
+        const points = scale * zoom.value;
+        const [toX, toY] = [x + translationX / points, y + translationY / points];
+        lineUp.value = moveHandle(lineUp.value, index, toX, toY, frameHeight);
+        hasMoved.value = true;
+      })
+      .onFinalize(() => {
+        if (isPinching.value) {
+          leaveToPinch();
+        }
+        if (hasMoved.value) {
+          settle();
+        }
+      });
+  }, [
+    gestureRef,
+    pinchRef,
+    isPinching,
+    isThere,
+    lineUp,
+    index,
+    scale,
+    zoom,
+    frameHeight,
+    settle,
+    start,
+    hasMoved,
+    isPartOfPinch,
+  ]);
   const place = useAnimatedStyle(() => {
     const own = lineUp.value.frame.at(index);
     if (!own) {
