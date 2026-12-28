@@ -1,6 +1,63 @@
 {
-  "generatedAt": "2026-12-28T06:10:12.596Z",
+  "generatedAt": "2026-12-28T06:25:26.233Z",
   "entries": [
+    {
+      "prNumber": 9463,
+      "category": "new",
+      "title": "Start Find the sends and lock your iPhone: on iOS 26 it keeps checking your videos",
+      "mergedAt": "2026-12-28T06:14:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9463",
+      "body": "Get a notification when your videos are checked"
+    },
+    {
+      "prNumber": 9480,
+      "category": "new",
+      "title": "Find more two-hand finishes when you film from further back on iPhone. You still choose which tries were sends.",
+      "mergedAt": "2026-12-28T06:11:48Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9480"
+    },
+    {
+      "prNumber": 9478,
+      "category": "fixed",
+      "title": "Scan a slow-motion climb at normal speed on iPhone. Your Photos trims and muted audio stay in place when you share it.",
+      "mergedAt": "2026-12-28T06:11:32Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9478"
+    },
+    {
+      "prNumber": 9476,
+      "category": "new",
+      "title": "Find tries can spot breaks between climbs even when you rest in front of the board.",
+      "mergedAt": "2026-12-28T06:11:18Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9476"
+    },
+    {
+      "prNumber": 9470,
+      "category": "fixed",
+      "title": "If your iPhone pauses a scan, check the interrupted send before sharing.",
+      "mergedAt": "2026-12-28T06:09:40Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9470"
+    },
+    {
+      "prNumber": 9471,
+      "category": "fixed",
+      "title": "When two takes match one log, spot an earlier likely send and label it in one tap.",
+      "mergedAt": "2026-12-28T06:09:33Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9471"
+    },
+    {
+      "prNumber": 9473,
+      "category": "fixed",
+      "title": "When you label or skip a video, jump straight to the next detected finish, even if you watched it earlier.",
+      "mergedAt": "2026-12-28T06:09:22Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9473"
+    },
+    {
+      "prNumber": 9477,
+      "category": "fixed",
+      "title": "If your Reel finishes while you’re away, Instagram waits until you return to Boardsesh.",
+      "mergedAt": "2026-12-28T06:09:11Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9477"
+    },
     {
       "prNumber": 9455,
       "category": "new",

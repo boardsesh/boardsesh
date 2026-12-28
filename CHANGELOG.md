@@ -12,6 +12,10 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Start Find the sends and lock your iPhone: on iOS 26 it keeps checking your videos ([#9463](https://github.com/boardsesh/boardsesh/pull/9463))
+  Get a notification when your videos are checked
+- Find more two-hand finishes when you film from further back on iPhone. You still choose which tries were sends. ([#9480](https://github.com/boardsesh/boardsesh/pull/9480))
+- Find tries can spot breaks between climbs even when you rest in front of the board. ([#9476](https://github.com/boardsesh/boardsesh/pull/9476))
 - Post a beta video on Android 14 or later and leave the app: it keeps uploading, with progress in your notifications ([#9455](https://github.com/boardsesh/boardsesh/pull/9455))
 - Compare your try with any climber's video from your photos ([#9457](https://github.com/boardsesh/boardsesh/pull/9457))
 - Post a beta video and lock your phone: on iOS 26 it keeps going, with progress on your Lock Screen ([#9453](https://github.com/boardsesh/boardsesh/pull/9453))
@@ -23,6 +27,11 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Scan a slow-motion climb at normal speed on iPhone. Your Photos trims and muted audio stay in place when you share it. ([#9478](https://github.com/boardsesh/boardsesh/pull/9478))
+- If your iPhone pauses a scan, check the interrupted send before sharing. ([#9470](https://github.com/boardsesh/boardsesh/pull/9470))
+- When two takes match one log, spot an earlier likely send and label it in one tap. ([#9471](https://github.com/boardsesh/boardsesh/pull/9471))
+- When you label or skip a video, jump straight to the next detected finish, even if you watched it earlier. ([#9473](https://github.com/boardsesh/boardsesh/pull/9473))
+- If your Reel finishes while you’re away, Instagram waits until you return to Boardsesh. ([#9477](https://github.com/boardsesh/boardsesh/pull/9477))
 - The browser app opens again when you're signed in ([#9461](https://github.com/boardsesh/boardsesh/pull/9461))
 - Your iPhone can suggest trimming the walk back after a sit start, even if you took the holds before sitting down. ([#9464](https://github.com/boardsesh/boardsesh/pull/9464))
 - Before sharing a long climb to Instagram, see how much of the start or finish your Reel leaves out. ([#9456](https://github.com/boardsesh/boardsesh/pull/9456))
