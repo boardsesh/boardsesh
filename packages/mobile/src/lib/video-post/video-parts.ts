@@ -7,8 +7,9 @@
 // - iPhone: every remaining part is written and handed over at once. The system goes on sending
 //   those while the climber is in Instagram, and even after it closed Boardsesh to free memory. A
 //   part that waited for its turn would wait until the app is opened again.
-// - Android, and a video that must wait for Wi-Fi: two at a time, 16 MB. Nothing continues in the
-//   background there, so more files would only take up space.
+// - Android, and a video that must wait for Wi-Fi: two at a time, 16 MB. The app sends them itself,
+//   also while Android 14's job keeps it running in the background, so more files would only take up
+//   space. OkHttp sends them on threads of its own, so a stopped activity doesn't stop them.
 //
 // Each file goes as soon as its part has landed, and no file is written that would leave the phone
 // with less than 100 MB. Then the parts go in turns on an iPhone too.

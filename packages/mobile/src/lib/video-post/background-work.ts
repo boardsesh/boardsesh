@@ -1,9 +1,18 @@
 // Keeps the app running in the background while a climber's posts are made ready and go up, with the system's card
-// for it (iOS 26, `modules/background-work`). It follows the one line that Your videos shows (`posting-now.ts`). It
-// never stops or removes a post: Cancel in the card only means that the app is no longer kept running. Without the
-// module, as on Android, below iOS 26 and in a browser, it does nothing at all.
+// or notification for it (iOS 26, Android 14, `modules/background-work`). It follows the one line that Your videos
+// shows (`posting-now.ts`). It never stops or removes a post: Cancel in the card, or the system stopping the job, only
+// means that the app is no longer kept running. Without the module, below iOS 26 or Android 14 and in a browser, it
+// does nothing at all.
 
-import { cardFraction, isStill, liveNotice, type PostedNotice } from './background-card';
+import {
+  cardFraction,
+  isStill,
+  liveNotice,
+  tallyTransfer,
+  type PostedNotice,
+  type Transfer,
+  type Upload,
+} from './background-card';
 import type { PostView } from './post-views';
 import type { PostingNow } from './posting-now';
 
@@ -25,8 +34,9 @@ const within = (promise: Promise<unknown>, ms: number) =>
 export type KeepRunningIO = {
   work: {
     isAvailable: () => boolean;
-    begin: (words: WorkWords) => Promise<boolean>;
-    update: (card: { fraction: number } & WorkWords) => void;
+    /** `channel` names the kind of notification on Android. `transfer` is what is left to send; iOS takes neither. */
+    begin: (request: WorkWords & { channel: string; transfer: Transfer }) => Promise<boolean>;
+    update: (card: { fraction: number; transfer: Transfer } & WorkWords) => void;
     end: (succeeded: boolean) => void;
     onExpired: (listener: () => void) => () => void;
   };
@@ -34,8 +44,16 @@ export type KeepRunningIO = {
     now: () => PostingNow | null;
     subscribe: (listener: () => void) => () => void;
     onDone: (listener: (up: readonly PostView[]) => void) => () => void;
+    /** The upload queue's own posts, for the bytes. */
+    uploads: () => readonly Upload[];
   };
-  cut: { done: () => number; subscribe: (listener: () => void) => () => void };
+  cut: {
+    done: () => number;
+    subscribe: (listener: () => void) => () => void;
+    /** A cut died with the app away and waits for the climber to be back (`cut-again.ts`). */
+    waitsForApp: () => boolean;
+    subscribeWaits: (listener: () => void) => () => void;
+  };
   /** The climber did something with their posts (`climber-asked.ts`). */
   asked: (listener: () => void) => () => void;
   app: {
@@ -46,6 +64,8 @@ export type KeepRunningIO = {
     subscribe: (listener: () => void) => () => void;
   };
   words: (posting: PostingNow) => WorkWords;
+  /** What Android's settings call this kind of notification. */
+  channel: () => string;
   /**
    * Only while the app is not in front, and only on a phone that can keep it running. Settles once the phone has the
    * message: the app is kept running until then, for a few seconds at most.
@@ -84,13 +104,18 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
   let wasOnTheirWay = (posting.now()?.onTheirWay ?? 0) > 0;
   let failedBeforeRun = posting.now()?.failed ?? 0;
   let endedWithFailure = false;
+  const tally = tallyTransfer();
 
   const isAway = () => app.isAway() && work.isAvailable();
+
+  const isStillNow = (now: PostingNow | null) => isStill(now, io.cut.waitsForApp());
 
   const cardOf = (now: PostingNow) => {
     const fraction = cardFraction(now, io.cut.done());
     const words = io.words(now);
-    return { card: { fraction, ...words }, key: `${Math.floor(fraction * 100)}|${words.title}|${words.subtitle}` };
+    const transfer = tally.look(posting.uploads(), now.preparing > 0);
+    const key = `${Math.floor(fraction * 100)}|${words.title}|${words.subtitle}|${transfer.total}|${transfer.sent}`;
+    return { card: { fraction, ...words, transfer }, key };
   };
   const show = (now: PostingNow) => {
     const { card, key } = cardOf(now);
@@ -111,7 +136,7 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
     }
     saying = null;
     const now = posting.now();
-    if (now !== null && !isStill(now)) {
+    if (now !== null && !isStillNow(now)) {
       // More to post came in meanwhile. The same task carries on: from the background no new one could begin.
       phase = 'running';
       show(now);
@@ -138,21 +163,24 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
   const start = (now: PostingNow) => {
     phase = 'starting';
     saying = null;
+    tally.reset();
     const { card, key } = cardOf(now);
     // The request has these words. How far it is follows once the system has it.
     shown = card.fraction > 0 ? null : key;
     failedAtBegin = now.failed;
-    void work.begin({ title: card.title, subtitle: card.subtitle }).then((isBegun) => {
-      if (isStopped) {
-        if (isBegun) {
-          work.end(false);
+    void work
+      .begin({ title: card.title, subtitle: card.subtitle, channel: io.channel(), transfer: card.transfer })
+      .then((isBegun) => {
+        if (isStopped) {
+          if (isBegun) {
+            work.end(false);
+          }
+          return;
         }
-        return;
-      }
-      phase = isBegun ? 'running' : 'idle';
-      isHeldBack = !isBegun;
-      look();
-    });
+        phase = isBegun ? 'running' : 'idle';
+        isHeldBack = !isBegun;
+        look();
+      });
   };
 
   const followRun = (now: PostingNow | null) => {
@@ -186,7 +214,8 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
       return;
     }
     if (phase === 'running') {
-      if (now === null || isStill(now)) {
+      // A cut that waits for the climber lets the app go too: a job with nothing to do only holds the notification.
+      if (now === null || isStillNow(now)) {
         finish(now);
       } else {
         show(now);
@@ -194,7 +223,7 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
       return;
     }
     // Never from the background: the system takes a request only from an app in front, after the climber's tap.
-    if (now !== null && !isStill(now) && front && isAsked && !isHeldBack && work.isAvailable()) {
+    if (now !== null && !isStillNow(now) && front && isAsked && !isHeldBack && work.isAvailable()) {
       start(now);
     }
   }
@@ -208,6 +237,8 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
       }
     }),
     io.cut.subscribe(() => phase === 'running' && look()),
+    // Also while idle: the cut that waited goes again once the climber is back, and so may the job.
+    io.cut.subscribeWaits(look),
     app.subscribe(look),
     io.asked(() => {
       isAsked = true;

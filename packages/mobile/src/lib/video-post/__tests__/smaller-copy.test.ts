@@ -46,6 +46,8 @@ function fakePhone() {
     discarded: [] as string[],
     reported: [] as unknown[],
     counted: [] as Parameters<SmallerCopyIO['count']>[0][],
+    /** What the system's card heard about the wait for the climber (`cutting.ts`). */
+    waits: [] as boolean[],
     /** The app goes to the background, or comes back. */
     turns(isActive: boolean) {
       phone.isActive = isActive;
@@ -77,6 +79,7 @@ function fakePhone() {
         looking.add(changed);
         return () => void looking.delete(changed);
       },
+      waiting: (isWaiting) => void phone.waits.push(isWaiting),
     },
     now: () => phone.now,
     report: (error) => void phone.reported.push(error),
@@ -278,12 +281,14 @@ describe('when the climber is in another app', () => {
     phone.turns(false);
     phone.goes[0].fail(cutError('ERR_CUT'));
     await settled();
-    // It would only be stopped again.
+    // It would only be stopped again. Nothing is made ready meanwhile, so the app may be let go.
     expect(phone.goes).toHaveLength(1);
+    expect(phone.waits).toEqual([true]);
     phone.now = 600_000;
     phone.turns(true);
     await settled();
     expect(phone.goes).toHaveLength(2);
+    expect(phone.waits).toEqual([true, false]);
     expect(onProgress).toHaveBeenLastCalledWith(0);
     phone.now = 620_000;
     phone.goes[1].done();
@@ -318,7 +323,12 @@ describe('when the climber is in another app', () => {
     await settled();
     run.abort();
     expect(await copying).toBeNull();
-    expect([phone.goes.length, outcomes(), phone.looking.size]).toEqual([1, ['stopped'], 0]);
+    expect([phone.goes.length, outcomes(), phone.looking.size, phone.waits]).toEqual([
+      1,
+      ['stopped'],
+      0,
+      [true, false],
+    ]);
   });
 });
 
