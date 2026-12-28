@@ -1,13 +1,16 @@
 import {
   DEFAULT_THRESHOLD,
   detect,
+  detectMapped,
   automaticHolds,
   holdName,
   scanSize,
   type Point,
   type Scan,
 } from '@boardsesh/active-holds';
-import { holdsFilter, parseCatalogue, search, type Climb } from './search';
+import type { Manifest } from './manifest';
+import { buildGuide } from './reference-guide';
+import { holdsFilter, mapScope, parseCatalogue, search, type Climb } from './search';
 
 function byId<ElementType extends HTMLElement = HTMLElement>(id: string): ElementType {
   const element = document.getElementById(id);
@@ -27,11 +30,24 @@ const board = byId<HTMLSelectElement>('rows');
 const upper = byId<HTMLSelectElement>('top');
 const lower = byId<HTMLSelectElement>('bottom');
 const filter = byId<HTMLTextAreaElement>('filter');
-type Example = { image: string; anchors: Point[]; top: number; bottom: number };
-type Demo = { rows: 12 | 18; layout: string; examples: Example[]; catalogue: Climb[] };
+type Example = Manifest['examples'][number];
+type Demo = Omit<Manifest, 'catalogue'> & { catalogue: Climb[] };
 const demo = (globalThis as { activeHoldsDemo?: Demo }).activeHoldsDemo;
 const rows = () => (board.value === '12' ? 12 : 18);
+const map = demo?.map;
+const guide = map && buildGuide(byId('guide'), map);
+const mappedScope = map && mapScope(map);
+const scope = () => mappedScope ?? rows();
+const labelHold = (id: number) => (map ? '#' + id : holdName(id));
 const cutoff = () => threshold.valueAsNumber / 100;
+
+if (map && demo) {
+  byId('intro').textContent = 'Match the lit holds · ' + demo.layout;
+  byId('framing').textContent = 'Keep the four reference holds in view.';
+  byId('row-settings').hidden = true;
+  byId('instructions').textContent =
+    'Use the four marked holds to line up your photo. Tap clockwise from the top left.';
+}
 
 type Edit = { anchors: Point[]; overrides: Map<number, boolean> };
 const emptyEdit = (): Edit => ({ anchors: [], overrides: new Map() });
@@ -107,7 +123,7 @@ function renderMatches(ids: number[]) {
     summary.textContent = prefix + '. Select lit holds to search.';
     return;
   }
-  const matches = search(catalogue, ids);
+  const matches = search(catalogue, ids, scope());
   if (matches.length === 0) {
     summary.textContent = prefix + '. No climb includes every pick. Check the layout or remove a doubtful light.';
     return;
@@ -123,7 +139,7 @@ function renderMatches(ids: number[]) {
       tag.textContent = 'Exact';
       tag.className = 'exact';
     } else if (match.missing.length <= 3) {
-      tag.textContent = '+ ' + match.missing.map(holdName).join(', ');
+      tag.textContent = '+ ' + match.missing.map(labelHold).join(', ');
     } else {
       tag.textContent = '+' + match.missing.length + ' more';
     }
@@ -135,8 +151,14 @@ function renderMatches(ids: number[]) {
 function render() {
   automatic = manual.checked ? new Set() : automaticHolds(cells, cutoff());
   threshold.disabled = manual.checked;
-  const names = ['A' + upper.value, 'K' + upper.value, 'K' + lower.value, 'A' + lower.value];
+  const names = map?.references.map(labelHold) ?? [
+    'A' + upper.value,
+    'K' + upper.value,
+    'K' + lower.value,
+    'A' + lower.value,
+  ];
   const step = edit.anchors.length;
+  guide?.(step, manual.checked);
   const prompt = byId('prompt');
   const hint = byId('hint');
   if (!pixels) {
@@ -144,10 +166,11 @@ function render() {
     hint.textContent = 'Choose a photo from your library or use your phone camera.';
   } else if (step < 4) {
     prompt.textContent = 'Tap ' + names[step] + ' · ' + (step + 1) + ' of 4';
-    hint.textContent =
-      (manual.checked ? 'Tap the centre of ' : 'Tap the LED hole below ') +
-      names[step] +
-      '. Change the row numbers for a cropped photo.';
+    hint.textContent = map
+      ? 'Follow the marked holds clockwise, starting at the top left.'
+      : (manual.checked ? 'Tap the centre of ' : 'Tap the LED hole below ') +
+        names[step] +
+        '. Change the row numbers for a cropped photo.';
   } else if (manual.checked || !automatic.size) {
     prompt.textContent = manual.checked ? 'Pick by hand' : 'No clear LED pattern';
     hint.textContent = 'Tap the grid to pick holds manually. You can also try a clearer frame.';
@@ -188,7 +211,7 @@ function render() {
     }),
   );
   const ids = picks.map((cell) => cell.holdId);
-  filter.value = JSON.stringify(holdsFilter(ids));
+  filter.value = JSON.stringify(holdsFilter(ids, scope()));
   button('copy').disabled = !ids.length;
   renderMatches(ids);
   draw();
@@ -200,7 +223,9 @@ function commit(next: Edit, savePrevious = false) {
     nextCells = [];
   } else if (pixels && next.anchors !== edit.anchors) {
     try {
-      nextCells = detect(pixels, next.anchors, rows(), Number(upper.value), Number(lower.value));
+      nextCells = map
+        ? detectMapped(pixels, next.anchors, map.geometry, map.references, map.lighting)
+        : detect(pixels, next.anchors, rows(), Number(upper.value), Number(lower.value));
       if (!nextCells.length) {
         throw new Error('No grid points in view. Check your corner taps.');
       }
@@ -349,10 +374,16 @@ async function loadPhoto(file?: File, example?: Example) {
     manual.checked = false;
     isDemoPhoto = !file;
     if (example && demo) {
-      board.value = String(demo.rows);
+      if (demo.rows) {
+        board.value = String(demo.rows);
+      }
       catalogue = demo.catalogue;
       catalogueRequest++;
-      align(example.top, example.bottom);
+      if ('top' in example) {
+        align(example.top, example.bottom);
+      } else {
+        align();
+      }
       const anchors = example.anchors.map(toScanPoint);
       commit({ anchors, overrides: new Map() }, true);
     } else {
@@ -388,7 +419,7 @@ chooser('load', 'catalogue', async (file) => {
     if (request !== catalogueRequest) {
       return;
     }
-    catalogue = parseCatalogue(text, rows());
+    catalogue = parseCatalogue(text, scope());
     showError();
     render();
   } catch (reason) {

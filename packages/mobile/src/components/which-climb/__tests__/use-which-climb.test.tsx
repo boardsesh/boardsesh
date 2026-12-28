@@ -224,8 +224,12 @@ describe('useWhichClimb', () => {
   });
 });
 
-it('keeps light search available after a downloaded MoonBoard card ages out', async () => {
-  enabled.push('moonboard:4:1');
-  const { result } = ask({ isOffline: true });
-  await waitFor(() => expect(result.current.hasMoonBoard).toBe(true));
-});
+it.each(['moonboard:4:1', 'kilter:1:7', 'tension:9:1'])(
+  'keeps light search available after the %s board card ages out',
+  async (key) => {
+    Object.assign(server, { boards: [], known: [] });
+    enabled.push(key);
+    const { result } = ask({ isOffline: true });
+    await waitFor(() => expect(result.current.hasLightSearch).toBe(true));
+  },
+);

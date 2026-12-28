@@ -14,7 +14,10 @@ import type { HoldSteps } from '../use-hold-search';
 
 const { app } = vi.hoisted(() => ({
   app: {
-    hasMoonBoard: false,
+    hasLightSearch: false,
+    litBoard: 'moonboard',
+    authChange: () => {},
+    withdraw: (_layoutId: number) => {},
     isOffline: true,
     logbook: null as AscentFeedItem[] | null,
     results: [] as BoardResults[],
@@ -49,6 +52,22 @@ vi.mock('../../../lib/graphql/hooks/use-you-data', () => ({
     refetch: () => {},
   }),
 }));
+vi.mock('../../../lib/auth-store', () => ({
+  subscribeAuthCredentialGenerationChanges: (listener: () => void) => {
+    app.authChange = listener;
+    return () => {
+      app.authChange = () => {};
+    };
+  },
+}));
+vi.mock('../../../lib/spray/spray-wall-registry', () => ({
+  subscribeToSprayWallWithdrawals: (listener: (id: number) => void) => {
+    app.withdraw = listener;
+    return () => {
+      app.withdraw = () => {};
+    };
+  },
+}));
 vi.mock('../LightPicker', () => ({
   default: ({ source, renderClimb }: { source: { id: string }; renderClimb: (item: unknown) => ReactNode }) => (
     <div>
@@ -56,11 +75,18 @@ vi.mock('../LightPicker', () => ({
       {renderClimb({
         kind: 'climb',
         key: 'lit',
+        isMirror: app.litBoard === 'tension',
         climb: { uuid: 'lit', name: 'Moonrise', frames: 'p42r42p78r43p188r44' },
         board: {
           key: 'moonboard:4:1',
           name: '2017',
-          config: { boardName: 'moonboard', layoutId: 4, sizeId: 1, setIds: '1', angle: 40 },
+          config: {
+            boardName: app.litBoard,
+            layoutId: app.litBoard === 'tension' ? 9 : 4,
+            sizeId: 1,
+            setIds: '1',
+            angle: 40,
+          },
         },
       })}
     </div>
@@ -68,7 +94,7 @@ vi.mock('../LightPicker', () => ({
 }));
 vi.mock('../use-searched-boards', () => ({
   useSearchedBoards: () => ({
-    hasMoonBoard: app.hasMoonBoard,
+    hasLightSearch: app.hasLightSearch,
     boards: [],
     hasNone: false,
     isLoading: false,
@@ -241,7 +267,7 @@ const search = (value: string) => fireEvent.change(screen.getByRole('textbox'), 
 beforeEach(() => {
   vi.clearAllMocks();
   resetNative();
-  Object.assign(app, { hasMoonBoard: false, isOffline: true, logbook: null, results: [] });
+  Object.assign(app, { litBoard: 'moonboard', hasLightSearch: false, isOffline: true, logbook: null, results: [] });
 });
 afterEach(cleanup);
 
@@ -353,9 +379,9 @@ describe('the angle and the direction', () => {
 
 describe('searching an imported video by light', () => {
   it('shows a suggestion for the selected clip and goes through the angle step', async () => {
-    app.hasMoonBoard = true;
+    app.hasLightSearch = true;
     open();
-    fireEvent.click(screen.getByText('Find by MoonBoard lights'));
+    fireEvent.click(screen.getByText('Find by board lights'));
     await screen.findByText('recording');
     expect(onChoose).not.toHaveBeenCalled();
     const candidate = row('Moonrise');
@@ -370,9 +396,38 @@ describe('searching an imported video by light', () => {
     );
   });
 
+  it('carries a mirrored Tension result through the angle step', async () => {
+    app.hasLightSearch = true;
+    app.litBoard = 'tension';
+    open();
+    fireEvent.click(screen.getByText('Find by board lights'));
+    await screen.findByText('recording');
+    fireEvent.click(row('Moonrise'));
+    expect(screen.getByRole('button', { name: 'Mirrored' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(done());
+    expect(onChoose).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ boardName: 'tension', layoutId: 9, isMirror: true }),
+    );
+  });
+
+  it.each(['account', 'withdrawal'])('drops a pending private choice after %s', async (change) => {
+    app.hasLightSearch = true;
+    app.litBoard = 'spray';
+    open();
+    fireEvent.click(screen.getByText('Find by board lights'));
+    await screen.findByText('recording');
+    fireEvent.click(row('Moonrise'));
+    act(() => app.withdraw(18));
+    expect(done()).toBeTruthy();
+    act(() => (change === 'account' ? app.authChange() : app.withdraw(4)));
+    expect(screen.queryByTestId('sheet-top-bar-trailing')).toBeNull();
+    expect(screen.queryByText('Moonrise')).toBeNull();
+    expect(onChoose).not.toHaveBeenCalled();
+  });
+
   it('does not use one clip to label a batch', () => {
-    app.hasMoonBoard = true;
+    app.hasLightSearch = true;
     open({ chosen: read([clip, { ...clip, id: 'other' }]) });
-    expect(screen.queryByText('Find by MoonBoard lights')).toBeNull();
+    expect(screen.queryByText('Find by board lights')).toBeNull();
   });
 });

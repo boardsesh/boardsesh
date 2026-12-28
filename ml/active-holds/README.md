@@ -1,6 +1,6 @@
-# Find the lit holds on a MoonBoard
+# Find lit holds in a board video
 
-The [shared detector](../../packages/shared/active-holds/src) scores one LED position at a time. A classifier trained on linked photos looks for a compact peak in any colour channel against its immediate surroundings. The climb catalogue is only used after detection. New climbs become searchable when the local catalogue updates.
+The [shared detector](../../packages/shared/active-holds/src) scores one LED position at a time. One classifier looks for a compact point of light against its surroundings. A second classifier looks for the coloured light around a Kilter hold. Both were trained on linked photos. See the [video importer](../../docs/product/attempt-archive.md#finding-a-climb-by-its-lights) for supported boards and limitations. The climb catalogue is only used after detection. New climbs become searchable when the local catalogue updates.
 
 ## Try a photo offline
 
@@ -11,15 +11,44 @@ mkdir -p .boardsesh/private
 vp exec tsx ml/active-holds/pack.ts > .boardsesh/private/lights.html
 ```
 
-1. Open the HTML file and choose a photo. Select Standard or Mini.
+1. Open the HTML file and choose a photo. The default lab offers Standard and Mini MoonBoard grids. For another board, use the mapped manifest below.
 2. Choose two visible rows far apart. For Mini 2020 start at row 2. Tap the holes below A and K on the upper row, then K and A on the lower row. If the board has no lights, choose manual mode first and tap hold centres.
-3. Review the rings. Tap a position to correct a miss or remove a reflection. The score is a ranking signal, not a probability.
+3. Review the rings. Tap a position to correct a miss or remove a reflection. Scores show relative strength and are uncalibrated.
 4. Load a JSON array of single-frame climbs from one matching layout. Each row needs `uuid`, `name` and `frames`, for example `[{"uuid":"example","name":"Example","frames":"p42r42p78r43p188r44"}]`.
 5. Check the candidates. Exact means the distinct positions agree. Roles and order are ignored. A partial result lists extra positions for you to check. Multiple climbs can use the same positions.
 
 The lab can copy the same ANY include filter the mobile picker uses. The phone queries its downloaded SQLite catalogue. The lab searches the imported JSON in memory. Both run locally.
 
 For a preloaded private demo, pass a trusted local JSON manifest as the argument to `pack.ts`. Use `layout` (display name), `rows` (12 or 18), `catalogue` (relative file path) and `examples` (an array of the image and grid fields below). The output embeds the complete JPEG bytes including metadata, plus the catalogue. **Keep it private.** Never commit images, manifests, exports, packaged demos or individual climb links.
+
+### Pack a specific hold map
+
+For Kilter, Tension or any other mapped setup, pass a manifest with a `map` field and omit `rows`. Use a geometry object from the hold picker for that exact board, size and installed sets. The map uses top-left image coordinates. Each reference ID names a real hold, clockwise from the top left. The role numbers must match the catalogue. The example below uses four illustrative positions. The packer validates the map before embedding it.
+
+```json
+{
+  "layout": "Kilter Original",
+  "catalogue": "climbs.json",
+  "map": {
+    "geometry": {
+      "boardWidth": 500,
+      "boardHeight": 600,
+      "holdTargets": [
+        {"id": 1379, "cx": 25, "cy": 25},
+        {"id": 1395, "cx": 475, "cy": 25},
+        {"id": 1106, "cx": 475, "cy": 575},
+        {"id": 1090, "cx": 25, "cy": 575}
+      ]
+    },
+    "references": [1379, 1395, 1106, 1090],
+    "lighting": "glow",
+    "roles": [12, 13, 14, 15]
+  },
+  "examples": [{"image": "local.jpg", "anchors": [[60,50],[510,55],[460,590],[80,580]]}]
+}
+```
+
+Use `glow` for Kilter and `point` for compact LEDs. The browser shows the reference map after Reset. Tap the four corresponding holds in the photo, then check or correct the results. Only a complete link to an encrypted, stripped demo should be shared on a public development host. Keep the raw exports and private manifests local.
 
 ## Train and check a model
 
@@ -38,6 +67,8 @@ Prepare an array of entries in a private, ignored directory. Pixel coordinates r
 }]
 ```
 
+For mapped samples, replace `rows`, `top` and `bottom` with `geometry`, `references` and `lighting` from the manifest map. Use placement IDs directly, including zero on Woods. Run the trainer separately for point lights and glow. MoonBoard entries default to point lighting.
+
 Use only authorised images. Treat the linked climb as a starting label. Review captions, mirrored footage, mixed routes and blocked positions. A board with no LEDs has `active: []` even if the post names a climb. Use `ignore` for uncertain positions. Keep related views of one video, gym or camera setup in the same split. The trainer rejects duplicate decoded images. Set aside separate `test` photos before adjusting features or the threshold.
 
 ```sh
@@ -45,4 +76,4 @@ vp exec tsx ml/active-holds/train.ts .boardsesh/private/cases.json > .boardsesh/
 vp test run --project active-holds --project active-holds-lab --reporter=agent
 ```
 
-The CLI prints coefficients to stdout and per-photo counts to stderr. Training uses class-weighted logistic regression. The committed model is a small proof of concept. Evaluate new coefficients on unseen clips before replacing `packages/shared/active-holds/src/model.ts`. The browser and trainer cap the longest dimension at 2048 pixels, while mobile requests a frame up to 1280 pixels. Video compression, tiny emitters, reflections, cropping and camera motion can all affect results. Three high-scoring positions are required for automatic suggestions. Several reflections can still pass that gate. A climber always chooses the result.
+The CLI prints coefficients to stdout and per-photo counts to stderr. Training uses class-weighted logistic regression. Both classifiers are prototypes. Evaluate new coefficients on unseen clips before replacing `model.ts` or `glow-model.ts` in `packages/shared/active-holds/src`. Tests with artificial lights verify how positions connect to the catalogue. Measure accuracy separately with real footage for each installation. The browser and trainer cap the longest dimension at 2048 pixels, while mobile requests a frame up to 1280 pixels. Video compression, tiny emitters, reflections, cropping and camera motion can all affect results. Three high-scoring positions are required for automatic suggestions. Several reflections can still pass that gate. A climber always chooses the result.

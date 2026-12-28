@@ -1,24 +1,20 @@
 import {
-  getDefaultRenderBoard,
+  getBoardCapabilities,
   getLayoutById,
   getMoonBoardGeometryByLayoutId,
-  MOONBOARD_GRID,
-  MOONBOARD_LAYOUTS,
   MOONBOARD_SIZE,
   parseClimbFrameHoldIds,
 } from '@boardsesh/board-config';
-import { assertLocalUserDataOwner, offlineBoardKey } from '@boardsesh/offline-sync';
-import { getLayoutDisplayName } from '@boardsesh/profile-stats';
-import type { HoldsFilter, UserBoard } from '@boardsesh/shared-schema';
-import { getDatabaseHandle } from '../../db';
+import { HOLD_STATE_MAP, STATE_TO_PRIMARY_CODE } from '@boardsesh/board-constants/hold-states';
+import type { HoldsFilter } from '@boardsesh/shared-schema';
 import { isBoardDownloadedLocally } from '../../db/queries/board-download-status';
 import { getClimbLocal } from '../../db/queries/get-climb-local';
 import { buildJoinAndWhere } from '../../db/queries/search-climbs-local';
-import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../auth-store';
-import { searchedBoards, type SearchedBoard } from './searched-boards';
+import { isCurrentWall, localCatalogue, type LitHoldTarget } from './lit-targets';
 import type { ClimbItem } from './which-climb-list';
 
-export type LitHoldTarget = { board: SearchedBoard; rows: 12 | 18; label: string };
+export { listLitHoldTargets, mirrorLitHolds, type LitHoldTarget } from './lit-targets';
+
 export type LitHoldMatch = Extract<ClimbItem, { kind: 'climb' }> & {
   exact: boolean;
   /** Placements on this climb that the climber didn't mark in the video. */
@@ -27,134 +23,98 @@ export type LitHoldMatch = Extract<ClimbItem, { kind: 'climb' }> & {
 
 const MAX_MATCHES = 5;
 
-async function localCatalogue() {
-  const generation = captureAuthCredentialGeneration();
-  const db = getDatabaseHandle();
-  if (!db) {
-    return null;
+function positionsFor(target: LitHoldTarget): ReadonlySet<number> {
+  const { boardName, layoutId, sizeId } = target.board.config;
+  if (boardName !== 'moonboard') {
+    return new Set(target.rows === null ? target.geometry.holdTargets.map(({ id }) => id) : []);
   }
-  const isCurrent = () => isAuthCredentialGenerationCurrent(generation) && getDatabaseHandle() === db;
-  const { readLocalUserId } = await import('../local-user-id');
-  const viewerId = await readLocalUserId();
-  // The climb detail includes the climber's ticks. A previous account's
-  // downloads may still be on disk while sign-out is clearing them.
-  if (!viewerId || (await assertLocalUserDataOwner(db, viewerId)) === 'mismatch') {
-    return null;
+  if (
+    !target.rows ||
+    sizeId !== MOONBOARD_SIZE.id ||
+    !getLayoutById(layoutId) ||
+    target.rows !== getMoonBoardGeometryByLayoutId(layoutId).numRows
+  ) {
+    return new Set();
   }
-  return isCurrent() ? { db, viewerId, isCurrent } : null;
+  return target.allowedIds;
 }
 
-/** Offer each downloaded layout once, with the active board first. */
-export async function listLitHoldTargets(active: UserBoard | null = null): Promise<LitHoldTarget[]> {
-  const catalogue = await localCatalogue();
-  if (!catalogue) {
-    return [];
-  }
-  const { getOfflineBoards } = await import('../../settings/offline-boards');
-  const boards = searchedBoards(active, getOfflineBoards(), true);
-  const targets: LitHoldTarget[] = [];
-  for (const { id: layoutId } of Object.values(MOONBOARD_LAYOUTS)) {
-    const scope = { boardType: 'moonboard', layoutId, sizeId: MOONBOARD_SIZE.id };
-    const { numRows: rows } = getMoonBoardGeometryByLayoutId(layoutId);
-    if ((rows !== 12 && rows !== 18) || !(await isBoardDownloadedLocally(catalogue.db, scope))) {
-      continue;
-    }
-    const label = getLayoutDisplayName('moonboard', layoutId);
-    const key = offlineBoardKey(scope);
-    let board = boards.find((candidate) => candidate.key === key);
-    if (!board) {
-      // The phone keeps only 20 named board cards. A complete catalogue
-      // still works without one. The picker asks for the angle separately.
-      const render = getDefaultRenderBoard('moonboard', layoutId);
-      if (!render) {
-        continue;
-      }
-      board = {
-        key,
-        name: label,
-        config: { boardName: 'moonboard', layoutId, sizeId: render.sizeId, setIds: render.setIds.join(','), angle: 40 },
-      };
-    }
-    const target: LitHoldTarget = { board, rows, label };
-    if (active?.boardType === 'moonboard' && active.layoutId === layoutId) {
-      targets.unshift(target);
-    } else {
-      targets.push(target);
-    }
-  }
-  return catalogue.isCurrent() ? targets : [];
-}
+type Candidate = { uuid: string; frames: string; placements: number | null; setAngle: number | null };
 
 /** A local hold search, with the closest five chosen before fetching full climb rows. */
 export async function searchLitHolds(target: LitHoldTarget, holdIds: readonly number[]): Promise<LitHoldMatch[]> {
-  const { board, rows } = target;
+  const { board } = target;
   const { boardName, layoutId, sizeId, angle } = board.config;
-  if (
-    boardName !== 'moonboard' ||
-    sizeId !== MOONBOARD_SIZE.id ||
-    !getLayoutById(layoutId) ||
-    rows !== getMoonBoardGeometryByLayoutId(layoutId).numRows
-  ) {
+  const allowed = positionsFor(target);
+  const selected = new Set(holdIds);
+  if (selected.size < 3 || [...selected].some((id) => !Number.isSafeInteger(id) || !allowed.has(id))) {
     return [];
   }
-  const lastId = rows * MOONBOARD_GRID.numColumns;
-  const selected = new Set<number>();
-  for (const id of holdIds) {
-    if (!Number.isInteger(id) || id < 1 || id > lastId) {
-      return [];
-    }
-    selected.add(id);
-  }
-  if (selected.size < 3) {
-    return [];
-  }
-  const holdsFilter: HoldsFilter = {};
-  for (const id of selected) {
-    holdsFilter[id] = { ANY: 'include' };
-  }
-  const catalogue = await localCatalogue();
+  const catalogue = await localCatalogue(target.generation);
   if (
     !catalogue ||
     !(await isBoardDownloadedLocally(catalogue.db, { boardType: boardName, layoutId, sizeId })) ||
+    !(await isCurrentWall(catalogue, target)) ||
     !catalogue.isCurrent()
   ) {
     return [];
   }
   const { db, viewerId } = catalogue;
+  // Bound the number of LIKE expressions on a dense wall. The aggregate
+  // below still requires every selected position, including picks past eight.
+  const holdsFilter: HoldsFilter = {};
+  for (const id of [...selected].slice(0, 8)) {
+    holdsFilter[id] = { ANY: 'include' };
+  }
+  const angleBound = getBoardCapabilities(boardName).angleBoundClimbs;
   const { joinSql, joinBinds, whereSql, whereBinds } = buildJoinAndWhere(
-    { ...board.config, boulders: true, holdsFilter },
+    { ...board.config, boulders: true, holdsFilter, crossAngleStats: angleBound },
     viewerId,
   );
 
-  // Every selected position is required by the usual ANY filter. Among those
-  // climbs the fewest distinct positions wins, even if a popular superset
-  // would fill the first page. Split p7r42p9r43 into ["7r42","9r43"].
-  // Count one climb at a time so SQLite doesn't have to group the entire
-  // catalogue of holds. Casting each token reads its numeric prefix. The
-  // full token and range checks give damaged frames a NULL count.
-  const candidates = await db.getAllAsync<{ uuid: string; frames: string; placements: number | null }>(
-    `SELECT c.uuid, c.frames, (
+  // MoonBoard also has live-only roles. On other boards keep every product's
+  // valid roles, e.g. both Original and Homewall use the Kilter catalogue.
+  const roles =
+    boardName === 'moonboard' ? Object.values(STATE_TO_PRIMARY_CODE.moonboard) : Object.keys(HOLD_STATE_MAP[boardName]);
+  // Split each candidate into placement/role pairs before the LIMIT. Compare
+  // both halves as complete strings so sparse IDs (including Woods 0), unknown
+  // roles and malformed frames cannot turn into a plausible exact match.
+  const candidates = await db.getAllAsync<Candidate>(
+    `SELECT c.uuid, c.frames, c.angle AS setAngle, (
        SELECT count(DISTINCT CAST(token.value AS INTEGER))
        FROM json_each('[' || replace(json_quote(substr(c.frames, 2)), 'p', '","') || ']') AS token
-       HAVING min(CAST(token.value AS INTEGER)) >= 1 AND max(CAST(token.value AS INTEGER)) <= ?
-          AND min(token.value GLOB (CAST(token.value AS INTEGER) || 'r4[234]'))
+       HAVING min(substr(token.value, 1, instr(token.value, 'r') - 1) IN (SELECT value FROM json_each(?)))
+          AND min(substr(token.value, instr(token.value, 'r')) IN (SELECT value FROM json_each(?)))
+          AND count(DISTINCT CAST(token.value AS INTEGER))
+              FILTER (WHERE CAST(token.value AS INTEGER) IN (SELECT value FROM json_each(?))) = ?
      ) AS placements
      FROM board_climbs c
      ${joinSql}
      WHERE ${whereSql} AND substr(c.frames, 1, 1) = 'p'
      ORDER BY placements ASC NULLS LAST, s.ascensionist_count DESC, c.uuid DESC
      LIMIT ?`,
-    [lastId, ...joinBinds, ...whereBinds, MAX_MATCHES],
+    [
+      JSON.stringify([...allowed].map(String)),
+      JSON.stringify(roles.map((role) => `r${role}`)),
+      JSON.stringify([...selected]),
+      selected.size,
+      ...joinBinds,
+      ...whereBinds,
+      MAX_MATCHES,
+    ],
   );
   const matches: LitHoldMatch[] = [];
-  for (const { uuid, frames, placements } of candidates) {
+  for (const { uuid, frames, placements, setAngle } of candidates) {
     if (!catalogue.isCurrent()) {
       return [];
     }
     if (placements === null) {
       continue;
     }
-    const climb = await getClimbLocal(db, { boardName, layoutId, angle, climbUuid: uuid, viewerId });
+    // A Woods climb can only be climbed at its set angle. A spray wall also
+    // has one fixed angle, even if its board card fell out of the saved list.
+    const matchAngle = angleBound || boardName === 'spray' ? (setAngle ?? angle) : angle;
+    const climb = await getClimbLocal(db, { boardName, layoutId, angle: matchAngle, climbUuid: uuid, viewerId });
     // A sync may change the climb between the ranking and detail reads.
     if (!climb || climb.frames !== frames || climb.is_draft || climb.is_hidden) {
       continue;
@@ -164,11 +124,11 @@ export async function searchLitHolds(target: LitHoldTarget, holdIds: readonly nu
     matches.push({
       kind: 'climb',
       key: `climb:${board.key}:${uuid}`,
-      board,
+      board: matchAngle === angle ? board : { ...board, config: { ...board.config, angle: matchAngle } },
       climb,
       exact: missingIds.length === 0,
       missingIds,
     });
   }
-  return catalogue.isCurrent() ? matches : [];
+  return (await isCurrentWall(catalogue, target)) && catalogue.isCurrent() ? matches : [];
 }

@@ -3,30 +3,14 @@ import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
-import { z } from 'zod';
-import { parseCatalogue } from './search';
+import { manifest } from './manifest';
+import { parseCatalogue, mapScope } from './search';
 
 const root = dirname(fileURLToPath(import.meta.url));
 
-const manifest = z.object({
-  layout: z.string().min(1),
-  rows: z.union([z.literal(12), z.literal(18)]),
-  catalogue: z.string(),
-  examples: z
-    .array(
-      z.object({
-        image: z.string(),
-        anchors: z.array(z.tuple([z.number(), z.number()])).length(4),
-        top: z.number().int(),
-        bottom: z.number().int(),
-      }),
-    )
-    .min(1),
-});
-
 async function embedExamples(path: string) {
-  const { layout, rows, catalogue, examples } = manifest.parse(JSON.parse(await readFile(path, 'utf8')));
-  const climbs = parseCatalogue(await readFile(resolve(dirname(path), catalogue), 'utf8'), rows);
+  const { layout, rows, map, catalogue, examples } = manifest.parse(JSON.parse(await readFile(path, 'utf8')));
+  const climbs = parseCatalogue(await readFile(resolve(dirname(path), catalogue), 'utf8'), map ? mapScope(map) : rows);
   const photos = await Promise.all(
     examples.map(async ({ image, ...grid }) => {
       const bytes = await readFile(resolve(dirname(path), image));
@@ -37,7 +21,7 @@ async function embedExamples(path: string) {
     }),
   );
   // Keep untrusted climb names inside the JSON literal, even in a script tag.
-  const payload = JSON.stringify({ layout, rows, catalogue: climbs, examples: photos }).replaceAll('<', '\\u003c');
+  const payload = JSON.stringify({ layout, rows, map, catalogue: climbs, examples: photos }).replaceAll('<', '\\u003c');
   return 'globalThis.activeHoldsDemo=' + payload + ';';
 }
 

@@ -4,28 +4,62 @@ import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import sharp from 'sharp';
 import { z } from 'zod';
-import { DEFAULT_THRESHOLD, features, predict, projectGrid, scanSize, automaticHolds } from '@boardsesh/active-holds';
+import {
+  DEFAULT_THRESHOLD,
+  features,
+  glowFeatures,
+  projectHolds,
+  predict,
+  projectGrid,
+  scanSize,
+  automaticHolds,
+} from '@boardsesh/active-holds';
 import { fit, type Observation } from './fit';
 
-const sample = z.object({
+const common = z.object({
   image: z.string().min(1),
   anchors: z.array(z.tuple([z.number(), z.number()])).length(4),
-  rows: z.union([z.literal(12), z.literal(18)]),
-  top: z.number().int(),
-  bottom: z.number().int(),
-  active: z.array(z.number().int().positive()),
-  ignore: z.array(z.number().int().positive()).default([]),
+  active: z.array(z.number().int().nonnegative()),
+  ignore: z.array(z.number().int().nonnegative()).default([]),
   split: z.enum(['train', 'test']),
 });
 
+const sample = z.union([
+  common.extend({
+    lighting: z.literal('point').default('point'),
+    geometry: z.never().optional(),
+    rows: z.union([z.literal(12), z.literal(18)]),
+    top: z.number().int(),
+    bottom: z.number().int(),
+  }),
+  common.extend({
+    lighting: z.enum(['point', 'glow']),
+    geometry: z.object({
+      boardWidth: z.number().positive(),
+      boardHeight: z.number().positive(),
+      holdTargets: z.array(z.object({ id: z.number().int().nonnegative(), cx: z.number(), cy: z.number() })).min(4),
+    }),
+    references: z.array(z.number().int().nonnegative()).length(4),
+  }),
+]);
+
 async function run(file: string) {
   const entries = z.array(sample).parse(JSON.parse(await readFile(file, 'utf8')));
+  const glow = entries[0]?.lighting === 'glow';
   const examples: Observation[] = [];
   const validation: (Observation & { ignored: boolean })[][] = [];
   const seen = new Set<string>();
   for (const entry of entries) {
     const path = resolve(dirname(file), entry.image);
-    if ([...entry.active, ...entry.ignore].some((id) => id > entry.rows * 11)) {
+    if (entry.lighting !== entries[0].lighting) {
+      throw new Error('Train the two classifiers separately.');
+    }
+    const positions = entry.geometry ? new Set(entry.geometry.holdTargets.map((hold) => hold.id)) : null;
+    if (
+      [...entry.active, ...entry.ignore].some((id) =>
+        'rows' in entry ? id < 1 || id > entry.rows * 11 : !positions?.has(id),
+      )
+    ) {
       throw new Error('Label outside grid.');
     }
     const photo = sharp(path);
@@ -44,10 +78,14 @@ async function run(file: string) {
       throw new Error('Use each image once, in one split.');
     }
     seen.add(fingerprint);
-    const grid = projectGrid(width, height, entry.anchors.map(toScanPoint), entry.rows, entry.top, entry.bottom);
+    const anchors = entry.anchors.map(toScanPoint);
+    const grid =
+      'rows' in entry
+        ? projectGrid(width, height, anchors, entry.rows, entry.top, entry.bottom)
+        : projectHolds(width, height, anchors, entry.geometry, entry.references);
     const observations = grid.map((cell) => ({
       ignored: entry.ignore.includes(cell.holdId),
-      vector: features(image, cell),
+      vector: glow ? glowFeatures(image, cell) : features(image, cell),
       lit: entry.active.includes(cell.holdId),
     }));
     if (entry.split === 'train') {
@@ -68,7 +106,7 @@ async function run(file: string) {
     return { cells: measured.length, positives, hits, missed: positives - hits, extra: selected.length - hits, raw };
   };
   console.error({ trainingCells: examples.length, test: validation.map(counts) });
-  console.log('export const model = ' + JSON.stringify(model, null, 2) + ';');
+  console.log((glow ? 'export const glowModel = ' : 'export const model = ') + JSON.stringify(model, null, 2) + ';');
 }
 
 run(process.argv[2]).catch((error: unknown) => {

@@ -1,5 +1,8 @@
 import { features, type PixelImage } from './features';
 import { projectGrid, type Point } from './grid';
+import { glowFeatures } from './glow';
+import { projectHolds, type HoldMap } from './hold-map';
+import { glowModel } from './glow-model';
 import { model } from './model';
 import { predict } from './score';
 
@@ -9,7 +12,7 @@ export type Scan = { holdId: number; name: string; x: number; y: number; score: 
 // still produce a useful candidate for the climber to check.
 export const DEFAULT_THRESHOLD = 0.7;
 
-export function detect(image: PixelImage, anchors: Point[], rows: 12 | 18, top: number, bottom: number): Scan[] {
+function validate(image: PixelImage) {
   const { width, height } = image;
   if (
     !Number.isSafeInteger(width) ||
@@ -20,7 +23,11 @@ export function detect(image: PixelImage, anchors: Point[], rows: 12 | 18, top: 
   ) {
     throw new Error('Expected a decoded RGBA photo.');
   }
-  return projectGrid(width, height, anchors, rows, top, bottom).map((cell) => {
+}
+
+export function detect(image: PixelImage, anchors: Point[], rows: 12 | 18, top: number, bottom: number): Scan[] {
+  validate(image);
+  return projectGrid(image.width, image.height, anchors, rows, top, bottom).map((cell) => {
     const vector = features(image, cell);
     const score = predict(model, vector);
     const { holdId, name, x, y } = cell;
@@ -37,4 +44,22 @@ export function automaticHolds(
 ): Set<number> {
   const selected = new Set(cells.filter((cell) => cell.score >= threshold).map((cell) => cell.holdId));
   return selected.size >= 3 ? selected : new Set();
+}
+
+/** Kilter lights wrap around the hold. Other installations generally use
+ * a point light, so calibrate those on the LED holes. */
+export function detectMapped(
+  image: PixelImage,
+  anchors: Point[],
+  map: HoldMap,
+  references: number[],
+  lighting: 'glow' | 'point',
+): Scan[] {
+  validate(image);
+  return projectHolds(image.width, image.height, anchors, map, references).map((cell) => {
+    const { holdId, name, x, y } = cell;
+    const score =
+      lighting === 'glow' ? predict(glowModel, glowFeatures(image, cell)) : predict(model, features(image, cell));
+    return { holdId, name, x, y, score };
+  });
 }

@@ -74,10 +74,15 @@ export function ClimbHeadingView({
   );
 }
 
-type ClimbPictureProps = { climb: Climb; board: Omit<BoardConfig, 'angle'>; isMirror: boolean };
+type ClimbPictureProps = {
+  climb: Climb;
+  board: Omit<BoardConfig, 'angle'>;
+  isMirror: boolean;
+  loadSprayWall?: boolean;
+};
 
 /** The climb on its board, at the size of a heading. */
-export function ClimbPicture({ climb, board, isMirror }: ClimbPictureProps) {
+export function ClimbPicture({ climb, board, isMirror, loadSprayWall }: ClimbPictureProps) {
   const boardName = toBoardName(board.boardName);
   return boardName ? (
     <ClimbListThumbnail
@@ -88,6 +93,7 @@ export function ClimbPicture({ climb, board, isMirror }: ClimbPictureProps) {
       sizeId={board.sizeId}
       setIds={board.setIds}
       mirrored={isMirror}
+      loadSprayWall={loadSprayWall}
       size={picture}
     />
   ) : null;

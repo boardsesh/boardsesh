@@ -5,7 +5,6 @@ import { useMyBoards } from '../../lib/graphql/hooks';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
 import { searchedBoards } from '../../lib/which-climb/searched-boards';
 import { useAuth } from '../../providers/auth-provider';
-import { parseOfflineBoardKey } from '@boardsesh/offline-sync';
 import { useSetting } from '../../settings/hooks';
 import { useOfflineBoards } from '../../settings/offline-boards';
 import { isStuck } from './use-board-searches';
@@ -46,10 +45,7 @@ export function useSearchedBoards(isOffline: boolean) {
   const hasFailed = !isOffline && isStuck(roster);
   return {
     boards,
-    hasMoonBoard:
-      enabled.some((key) => parseOfflineBoardKey(key)?.boardType === 'moonboard') ||
-      boards.some(({ config }) => config.boardName === 'moonboard') ||
-      downloaded.some(({ boardType }) => boardType === 'moonboard'),
+    hasLightSearch: enabled.length > 0 || boards.length > 0 || downloaded.length > 0,
     isLoading: !isOffline && roster.isLoading,
     hasFailed,
     /** They have no board at all, so there is nothing to search. */

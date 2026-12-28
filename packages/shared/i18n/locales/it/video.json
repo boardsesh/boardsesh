@@ -1,10 +1,10 @@
 {
   "lights": {
     "manualAlign": "Tocca il centro della presa in ogni angolo. Parti in alto a sinistra e procedi in senso orario.",
-    "open": "Cerca con i LED della MoonBoard",
+    "open": "Cerca con i LED del pannello",
     "title": "Confronta le luci",
-    "layout": "Scegli il layout della tua MoonBoard",
-    "none": "Scarica un layout della MoonBoard per cercare con i LED.",
+    "layout": "Scegli il tuo pannello",
+    "none": "Scarica un pannello per cercare con i LED.",
     "unavailable": "Il telefono non riesce a leggere questo video. Scegli il blocco per nome.",
     "start": "Inizio",
     "middle": "Metà",
@@ -26,10 +26,22 @@
     "top": "Fila in alto",
     "bottom": "Fila in basso",
     "useFrame": "Fotogramma",
-    "gridLabel": "Griglia della MoonBoard",
+    "gridLabel": "Prese nel video",
     "undo": "Annulla",
     "fewer": "Scegli almeno tre prese per avviare la ricerca.",
-    "hint": "Solo su questo dispositivo. Scegli un fotogramma nitido in cui si vedano entrambi i lati."
+    "hint": "Solo su questo dispositivo. Scegli un fotogramma nitido in cui si vedano entrambi i lati.",
+    "cornerMap": "Nel video, tocca le quattro prese indicate sulla mappa. Parti in alto a sinistra e procedi in senso orario.",
+    "mapTap": "Tocca la presa evidenziata nel video · {{step}} di 4",
+    "mapLabel": "Prese di riferimento per l’allineamento",
+    "mapEdit": "Scegli altri angoli",
+    "mapPick": "Sulla mappa, tocca quattro prese visibili nel video. Parti in alto a sinistra e procedi in senso orario.",
+    "mapPoints": "Tocca il LED accanto a ogni presa indicata. Se si illumina la presa stessa o se scegli le prese a mano, tocca il centro della presa.",
+    "mirror": "Cerca il blocco speculare",
+    "original": "Cerca come nel video",
+    "mirrorHint": "Verifica l’opzione «Speculare» quando scegli l’inclinazione.",
+    "mirrorMissing": "Una delle prese scelte non ha una presa speculare. Toglila o cerca il blocco come nel video.",
+    "dim": "Rileva le luci deboli",
+    "normal": "Usa la sensibilità normale"
   },
   "compare": {
     "title": "Confronta",

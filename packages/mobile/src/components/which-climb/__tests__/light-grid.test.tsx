@@ -6,17 +6,18 @@ import type { VideoGridFrame } from '../../../lib/which-climb/video-grid-frame';
 import { LightGrid } from '../LightGrid';
 
 type TouchProps = {
+  testID: string;
   onPress: (event: { nativeEvent: { locationX: number; locationY: number } }) => void;
   onLayout: (event: { nativeEvent: { layout: { width: number; height: number } } }) => void;
 };
 
 vi.mock('react-native', async () => ({
   ...(await import('../../video-post/__tests__/fake-native')).reactNative,
-  Pressable: function Touch({ onLayout, onPress }: TouchProps) {
+  Pressable: function Touch({ onLayout, onPress, testID }: TouchProps) {
     useEffect(() => onLayout({ nativeEvent: { layout: { width: 440, height: 480 } } }), []);
     return (
       <button
-        data-testid="grid"
+        data-testid={testID}
         onClick={(event) => onPress({ nativeEvent: { locationX: event.clientX, locationY: event.clientY } })}
       />
     );
@@ -33,8 +34,8 @@ vi.mock('../../Button', async () => (await import('../../share-video/__tests__/f
 vi.mock('../../Stepper', () => ({ Stepper: () => null }));
 
 afterEach(cleanup);
-const tap = (x: number, y: number) => fireEvent.click(screen.getByTestId('grid'), { clientX: x, clientY: y });
-function align(firstRow: number) {
+const tap = (x: number, y: number) => fireEvent.click(screen.getByTestId('light-grid'), { clientX: x, clientY: y });
+function align(firstRow: number, allowedIds?: ReadonlySet<number>) {
   const data = new Uint8ClampedArray(440 * 480 * 4);
   for (let index = 0; index < data.length; index += 4) {
     data.set([100, 100, 100, 255], index);
@@ -48,7 +49,7 @@ function align(firstRow: number) {
   }
   const frame = { width: 440, height: 480, data } as VideoGridFrame;
   render(
-    <LightGrid firstRow={firstRow} rows={12} frame={frame}>
+    <LightGrid allowedIds={allowedIds} firstRow={firstRow} rows={12} frame={frame}>
       {(ids) => <p>{ids.join(',')}</p>}
     </LightGrid>,
   );
@@ -78,4 +79,67 @@ it('includes row one on the 2025 Mini and resets alignment for manual mode', () 
   fireEvent.click(screen.getByText('No LEDs? Pick holds by hand'));
   expect(screen.getByText(/Tap A12/)).toBeTruthy();
   expect(screen.queryByText('1,25,122')).toBeNull();
+});
+
+it('drops uninstalled holds before counting lights and during corrections', () => {
+  align(1, new Set([1, 25, 50]));
+  expect(screen.getByText(/No clear lights/)).toBeTruthy();
+  tap(20, 20);
+  expect(screen.queryByText(/Selected holds/)).toBeNull();
+});
+
+const geometry = {
+  boardWidth: 400,
+  boardHeight: 440,
+  holdTargets: [
+    { id: 0, cx: 20, cy: 20 },
+    { id: 1400, cx: 380, cy: 20 },
+    { id: 600, cx: 380, cy: 420 },
+    { id: 13, cx: 20, cy: 420 },
+    { id: 233, cx: 210, cy: 220 },
+  ],
+};
+const frame = { width: 440, height: 480, data: new Uint8ClampedArray(440 * 480 * 4) } as VideoGridFrame;
+const mapTap = (x: number, y: number) =>
+  fireEvent.click(screen.getByTestId('light-reference'), { clientX: x, clientY: y });
+
+it('uses a small unlit spray map directly when there are too few reference holds', () => {
+  render(
+    <LightGrid geometry={{ ...geometry, holdTargets: geometry.holdTargets.slice(0, 3) }} lighting="point" frame={frame}>
+      {(ids) => <p>{ids.join(',')}</p>}
+    </LightGrid>,
+  );
+  expect(screen.getByText('Tap at least three holds to find the climb.')).toBeTruthy();
+  mapTap(40, 40);
+  mapTap(400, 40);
+  mapTap(400, 440);
+  expect(screen.getByText('0,600,1400')).toBeTruthy();
+  fireEvent.click(screen.getByText('Undo'));
+  expect(screen.queryByText('0,600,1400')).toBeNull();
+});
+
+it('allows different corners and keeps explicit edits when changing sensitivity', () => {
+  render(
+    <LightGrid geometry={geometry} lighting="glow" frame={frame}>
+      {(ids) => <p>{ids.join(',')}</p>}
+    </LightGrid>,
+  );
+  fireEvent.click(screen.getByText('Choose different corners'));
+  mapTap(40, 40);
+  mapTap(400, 40);
+  mapTap(400, 440);
+  mapTap(40, 440);
+  tap(40, 40);
+  tap(400, 40);
+  tap(400, 440);
+  tap(40, 440);
+  expect(screen.getByText(/No clear lights/)).toBeTruthy();
+  tap(230, 240);
+  tap(40, 40);
+  tap(40, 440);
+  fireEvent.click(screen.getByText('Look for dim lights'));
+  expect(screen.getByText('0,13,233')).toBeTruthy();
+  fireEvent.click(screen.getByText('No LEDs? Pick holds by hand'));
+  expect(screen.queryByText('0,13,233')).toBeNull();
+  expect(screen.getByTestId('light-reference')).toBeTruthy();
 });

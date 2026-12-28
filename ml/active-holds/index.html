@@ -22,7 +22,7 @@
       <div class="intro">
         <div>
           <h1>Find a climb</h1>
-          <p>Match the lit holds in a MoonBoard photo.</p>
+          <p id="intro">Match the lit holds in a MoonBoard photo.</p>
         </div>
         <div class="actions">
           <button id="demo" hidden>Open demo</button>
@@ -52,6 +52,7 @@
               <button id="reset" disabled>Reset</button>
             </div>
           </div>
+          <div id="guide" hidden></div>
           <div id="stage">
             <div id="empty">
               <svg viewBox="0 0 100 100" aria-hidden="true">
@@ -73,7 +74,7 @@
                 </g>
               </svg>
               <h2>Frame the whole board</h2>
-              <p>Keep the lights in columns A and K in view.</p>
+              <p id="framing">Keep the lights in columns A and K in view.</p>
             </div>
             <canvas id="board" tabindex="0" aria-label="Board photo" aria-describedby="prompt hint" hidden></canvas>
           </div>
@@ -86,7 +87,7 @@
         <aside>
           <section>
             <h2>Align the grid</h2>
-            <div class="rows">
+            <div class="rows" id="row-settings">
               <label
                 >Board
                 <select id="rows">
@@ -97,7 +98,7 @@
               <label>Top row<select id="top"></select></label>
               <label>Bottom row<select id="bottom"></select></label>
             </div>
-            <p>
+            <p id="instructions">
               Choose two visible rows as far apart as possible. Tap the LED holes clockwise, or the hold centres if
               there are no LEDs.
             </p>

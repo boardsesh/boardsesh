@@ -1,10 +1,10 @@
 {
   "lights": {
     "manualAlign": "Tippe jeweils auf die Mitte der vier Eckgriffe. Beginne oben links und gehe im Uhrzeigersinn vor.",
-    "open": "Über MoonBoard-LEDs suchen",
+    "open": "Über die Board-LEDs suchen",
     "title": "LEDs abgleichen",
-    "layout": "Wähle dein MoonBoard-Layout",
-    "none": "Lade ein MoonBoard-Layout herunter, um über die LEDs zu suchen.",
+    "layout": "Wähle dein Board",
+    "none": "Lade ein Board herunter, um über die LEDs zu suchen.",
     "unavailable": "Dein Handy konnte dieses Video nicht lesen. Wähle den Boulder über seinen Namen aus.",
     "start": "Anfang",
     "middle": "Mitte",
@@ -26,10 +26,22 @@
     "top": "Obere Reihe",
     "bottom": "Untere Reihe",
     "useFrame": "Videobild",
-    "gridLabel": "MoonBoard-Raster",
+    "gridLabel": "Griffe im Video",
     "undo": "Rückgängig",
     "fewer": "Wähle mindestens drei Griffe für die Suche.",
-    "hint": "Nur auf diesem Gerät. Wähle ein scharfes Bild, auf dem beide Seiten zu sehen sind."
+    "hint": "Nur auf diesem Gerät. Wähle ein scharfes Bild, auf dem beide Seiten zu sehen sind.",
+    "cornerMap": "Tippe im Video auf die vier Griffe, die in der Skizze markiert sind. Beginne oben links und gehe im Uhrzeigersinn vor.",
+    "mapTap": "Tippe im Video auf den markierten Griff · {{step}} von 4",
+    "mapLabel": "Referenzgriffe zum Ausrichten",
+    "mapEdit": "Andere Ecken wählen",
+    "mapPick": "Tippe in der Skizze auf vier Griffe, die du im Video siehst. Beginne oben links und gehe im Uhrzeigersinn vor.",
+    "mapPoints": "Tippe auf die LED neben jedem markierten Griff. Wenn der Griff selbst leuchtet oder du von Hand auswählst, tippe auf die Griffmitte.",
+    "mirror": "Gespiegelt suchen",
+    "original": "Wie im Video suchen",
+    "mirrorHint": "Prüfe die Einstellung „Gespiegelt“, wenn du den Winkel wählst.",
+    "mirrorMissing": "Einer der gewählten Griffe hat kein spiegelbildliches Gegenstück. Entferne ihn oder suche wie im Video.",
+    "dim": "Schwache LEDs erkennen",
+    "normal": "Normale Empfindlichkeit verwenden"
   },
   "compare": {
     "title": "Vergleichen",

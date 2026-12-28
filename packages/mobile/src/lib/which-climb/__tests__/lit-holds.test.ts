@@ -6,15 +6,27 @@ import {
   stampLocalUserId,
 } from '@boardsesh/offline-sync';
 import { createTestDatabase, type TestSqliteDb } from '@boardsesh/offline-sync/testing';
-import type { UserBoard } from '@boardsesh/shared-schema';
+import { getBoardLayouts, getBoardSizesForLayoutId, QUANTUM_BOARD_FLAG } from '@boardsesh/board-config';
+import { isBoardConfigVisible, type BoardVisibilityConfig } from '@boardsesh/board-config/visibility';
+import {
+  automaticHolds,
+  detect,
+  detectMapped,
+  projectHolds,
+  referenceHolds,
+  type Point,
+} from '@boardsesh/active-holds';
+import { STATE_TO_PRIMARY_CODE } from '@boardsesh/board-constants/hold-states';
+import { SUPPORTED_BOARDS, type UserBoard } from '@boardsesh/shared-schema';
 import * as details from '../../../db/queries/get-climb-local';
+import * as sprayRegistry from '../../spray/spray-wall-registry';
 import {
   insertClimb,
   insertStat,
   LOCAL_OWNER,
   type ClimbFixture,
 } from '../../../db/queries/__tests__/search-climbs-local-fixtures';
-import { listLitHoldTargets, searchLitHolds } from '../lit-holds';
+import { listLitHoldTargets, mirrorLitHolds, searchLitHolds, type LitHoldTarget } from '../lit-holds';
 import { projectOf } from '../which-climb-list';
 
 const phone = vi.hoisted(() => ({
@@ -68,7 +80,7 @@ afterEach(() => {
 describe('downloaded boards for a video', () => {
   it('shows completed local layouts once, active first, and uses each grid height', async () => {
     await save('standard');
-    await save('mini', { layoutId: 6, frames: 'p1r42p23r43p132r44' });
+    await save('mini', { layoutId: 6, frames: 'p12r42p23r43p132r44' });
     await save('pending', { layoutId: 3 });
     phone.enabled.push('moonboard:3:1', 'moonboard:7:1', 'kilter:1:7');
     await markScopeDownloadComplete(db, 'moonboard:7:1'); // No climbs on disk.
@@ -171,14 +183,250 @@ describe('matching lit placements in SQLite', () => {
   });
 
   it('rejects too few distinct picks, invalid placements and the wrong grid before running SQL', async () => {
-    await save('mini', { layoutId: 6, frames: 'p1r42p23r43p132r44' });
+    await save('mini', { layoutId: 6, frames: 'p12r42p23r43p132r44' });
     const [target] = await listLitHoldTargets();
     const queries = vi.spyOn(db, 'getAllAsync');
     for (const ids of [[], [1, 23, 23], [0, 23, 132], [1, 23, 133], [1, 23, 3.5], [1, 23, NaN]]) {
       expect(await searchLitHolds(target, ids)).toEqual([]);
     }
+    if (target.rows === null) {
+      throw new Error('Expected Mini geometry');
+    }
     expect(await searchLitHolds({ ...target, rows: 18 }, marked)).toEqual([]);
+    expect(await searchLitHolds(target, [1, 23, 132])).toEqual([]);
     expect(queries).not.toHaveBeenCalled();
-    expect(await searchLitHolds(target, [1, 23, 132])).toMatchObject([{ exact: true }]);
+    expect(await searchLitHolds(target, [12, 23, 132])).toMatchObject([{ exact: true }]);
+  });
+
+  it('excludes uninstalled MoonBoard holds even when required sets were never recorded', async () => {
+    phone.boards = [wall(4, '11')];
+    await save('wrong-kit');
+    await save('partial', { frames: 'p2r42p8r43p23r44p1r42' });
+    await save('installed', { frames: 'p2r42p8r43p23r44' });
+    const [target] = await listLitHoldTargets();
+    expect(await searchLitHolds(target, marked)).toEqual([]);
+    expect(await searchLitHolds(target, [2, 8, 23])).toMatchObject([{ exact: true, climb: { uuid: 'installed' } }]);
+  });
+});
+
+const withQuantum = (config: BoardVisibilityConfig) => isBoardConfigVisible(config, { [QUANTUM_BOARD_FLAG]: true });
+
+async function download(boardType: string, layoutId: number, sizeId: number) {
+  const key = `${boardType}:${layoutId}:${sizeId}`;
+  phone.enabled.push(key);
+  await markScopeDownloadComplete(db, key);
+  await save('exists-' + key, { boardType, layoutId, compatibleSizeIds: [sizeId], frames: '' });
+  return key;
+}
+
+function idsOn(target: LitHoldTarget, count = 3) {
+  if (target.rows !== null) {
+    return [...target.allowedIds].slice(0, count);
+  }
+  return [...new Set(target.geometry.holdTargets.map(({ id }) => id))].slice(0, count);
+}
+
+// Render three emitters directly at the catalogue coordinates. Feed their
+// measured IDs (never the fixture IDs) into the real SQLite hold search.
+function readTestLights(target: LitHoldTarget, ids: number[]) {
+  const side = 820;
+  const frame = { width: side, height: side, data: new Uint8ClampedArray(side * side * 4) };
+  for (let i = 0; i < frame.data.length; i += 4) {
+    frame.data[i] = frame.data[i + 1] = frame.data[i + 2] = 95;
+    frame.data[i + 3] = 255;
+  }
+  function light([x, y]: Point, glow = false) {
+    const centre = 4 * (side * Math.round(y) + Math.round(x));
+    if (!glow) {
+      frame.data.set([255, 255, 255, 255], centre);
+      return;
+    }
+    for (let dy = -4; dy <= 4; dy++) {
+      for (let dx = -4; dx <= 4; dx++) {
+        if (Math.abs(Math.hypot(dx, dy) - 3) < 1) {
+          frame.data.set([20, 245, 255, 255], centre + 4 * (dy * side + dx));
+        }
+      }
+    }
+  }
+  if (target.rows !== null) {
+    const { rows } = target;
+    for (const id of ids) {
+      light([10 + 80 * ((id - 1) % 11), 10 + 40 * (rows - 1 - Math.floor((id - 1) / 11))]);
+    }
+    const bottom = 10 + (rows - 1) * 40;
+    return automaticHolds(
+      detect(
+        frame,
+        [
+          [10, 10],
+          [810, 10],
+          [810, bottom],
+          [10, bottom],
+        ],
+        rows,
+        rows,
+        1,
+      ),
+    );
+  }
+  const map = target.geometry;
+  function point(id: number): Point {
+    const { cx, cy } = map.holdTargets.find((hold) => hold.id === id)!;
+    return [10 + (800 * cx) / map.boardWidth, 10 + (800 * cy) / map.boardHeight];
+  }
+  const refs = referenceHolds(map);
+  const glow = target.board.config.boardName === 'kilter';
+  for (const id of ids) {
+    light(point(id), glow);
+  }
+  return automaticHolds(detectMapped(frame, refs.map(point), map, refs, glow ? 'glow' : 'point'));
+}
+
+describe('physical layouts for video import', () => {
+  it.each(SUPPORTED_BOARDS.filter((name) => name !== 'spray'))(
+    'matches an exact boulder on every released layout and size of %s',
+    async (boardType) => {
+      phone.boards = [];
+      phone.enabled = [];
+      for (const { id: layoutId } of getBoardLayouts(boardType)) {
+        for (const { id: sizeId } of getBoardSizesForLayoutId(boardType, layoutId)) {
+          await download(boardType, layoutId, sizeId);
+        }
+      }
+      expect(phone.enabled.length).toBeGreaterThan(0);
+      const targets = await listLitHoldTargets(null, withQuantum);
+      expect(targets.map(({ board }) => board.key)).toEqual(phone.enabled);
+      for (const target of targets) {
+        const { key, config } = target.board;
+        if (target.rows === null) {
+          const map = target.geometry;
+          const anchors = referenceHolds(map).map((id) => {
+            const { cx, cy } = map.holdTargets.find((hold) => hold.id === id)!;
+            return [cx, cy] as [number, number];
+          });
+          const visible = projectHolds(map.boardWidth, map.boardHeight, anchors, map);
+          expect(visible.length, key).toBeGreaterThan(2);
+          const locations = new Map(visible.map((cell) => [cell.holdId, cell]));
+          for (const { id, cx, cy } of map.holdTargets) {
+            const cell = locations.get(id);
+            expect(cell, key + ' hold ' + id).toMatchObject({ x: expect.closeTo(cx), y: expect.closeTo(cy) });
+          }
+        }
+        const ids = idsOn(target);
+        expect(ids).toHaveLength(3);
+        const { STARTING, HAND, FINISH } = STATE_TO_PRIMARY_CODE[boardType];
+        const roles = [STARTING, HAND, FINISH];
+        const frames = ids.map((id, index) => `p${id}r${roles[index]}`).join('');
+        await save(key, {
+          boardType,
+          layoutId: config.layoutId,
+          compatibleSizeIds: [config.sizeId],
+          requiredSetIds: config.setIds.split(',').map(Number),
+          frames,
+          angle: 25,
+        });
+        const measured = readTestLights(target, ids);
+        expect(measured, key).toEqual(new Set(ids));
+        const matches = await searchLitHolds(target, [...measured]);
+        expect(matches, key).toMatchObject([{ exact: true, climb: { uuid: key } }]);
+        if (boardType === 'woods') {
+          expect(ids).toContain(0);
+          expect(projectOf(matches[0]).angle).toBe(25);
+        }
+      }
+    },
+  );
+
+  it('honours the Quantum rollout and leaves unreleased or unknown configurations hidden', async () => {
+    await download('quantum', 9101, 9201);
+    await download('quantum', 9105, 9205);
+    await download('unknown', 2, 3);
+    await download('kilter', 1, 9201);
+    expect(await listLitHoldTargets()).toEqual([]);
+    expect((await listLitHoldTargets(null, withQuantum)).map(({ board }) => board.key)).toEqual(['quantum:9101:9201']);
+  });
+
+  it('keeps different installed sets apart and checks picks after the SQL prefilter', async () => {
+    await download('kilter', 1, 7);
+    const gym = { boardType: 'kilter', layoutId: 1, sizeId: 7, setIds: '1,20', angle: 35, name: 'Gym' } as UserBoard;
+    const home = { ...gym, uuid: 'home', setIds: '1', name: 'Home' };
+    phone.boards = [gym, { ...home, setIds: '20' }, { ...gym, setIds: '20,1' }];
+    const targets = await listLitHoldTargets(home);
+    expect(targets.map(({ board }) => board.name)).toEqual(['Home', 'Gym']);
+    const [small, full] = targets;
+    expect(small.label).not.toBe(full.label);
+    const picks = idsOn(small, 11);
+    expect(picks).toHaveLength(11);
+    const frames = picks.map((id) => `p${id}r13`);
+    const setup = { boardType: 'kilter', layoutId: 1, compatibleSizeIds: [7], requiredSetIds: [1] };
+    await save('installed', { ...setup, frames: frames.join('') });
+    await save('short', { ...setup, frames: frames.slice(0, 10).join('') });
+    await save('more-sets', { ...setup, requiredSetIds: [1, 20], frames: frames.join('') });
+    await save('invalid-placement', { ...setup, frames: frames.join('') + 'p9999999r12' });
+    await save('invalid-role', { ...setup, frames: frames.join('') + `p${picks[0]}r99` });
+    await save('other-size', { ...setup, compatibleSizeIds: [10], frames: frames.join('') });
+    expect(await searchLitHolds(small, picks)).toMatchObject([{ exact: true, climb: { uuid: 'installed' } }]);
+    expect(await searchLitHolds(full, picks)).toHaveLength(2);
+    expect(await searchLitHolds(full, [...picks, 9999999])).toEqual([]);
+    expect(mirrorLitHolds(small, picks)).toBeNull();
+    phone.generation++;
+    expect(await searchLitHolds(small, picks)).toEqual([]);
+  });
+
+  it.each([
+    ['woods', 1, 1],
+    ['tension', 9, 1],
+    ['tension', 10, 6],
+    ['decoy', 2, 1],
+  ] as const)('looks up reciprocal mirror partners on %s layout %d', async (boardName, layoutId, sizeId) => {
+    await download(boardName, layoutId, sizeId);
+    const [target] = await listLitHoldTargets();
+    const ids = idsOn(target, 100)
+      .filter((id) => {
+        const partner = mirrorLitHolds(target, [id]);
+        return partner && partner[0] !== id;
+      })
+      .slice(0, 3);
+    expect(ids).toHaveLength(3);
+    const reflected = mirrorLitHolds(target, ids);
+    expect(reflected).not.toEqual(ids);
+    expect(mirrorLitHolds(target, reflected ?? [])).toEqual(ids);
+    expect(mirrorLitHolds(target, [9999999])).toBeNull();
+  });
+
+  it('does not mirror Tension Spray', async () => {
+    await download('tension', 11, 6);
+    const [target] = await listLitHoldTargets();
+    expect(mirrorLitHolds(target, idsOn(target))).toBeNull();
+  });
+
+  it('requires an owner-stamped published spray map and rechecks for resets and withdrawal', async () => {
+    await download('spray', 41, 41);
+    const setup = { boardType: 'spray', layoutId: 41, compatibleSizeIds: [41], requiredSetIds: [1], angle: 15 };
+    await save('wall', { ...setup, frames: 'p400r1p930r2p214r3' });
+    await save('removed', { ...setup, frames: 'p400r1p930r2p214r3p11r4' });
+    expect(await listLitHoldTargets()).toEqual([]);
+    await db.runAsync(
+      `INSERT INTO spray_walls
+       (layout_id, board_uuid, name, reference_width, reference_height, current_version_number, holds, updated_at, sync_seq)
+       VALUES (41, 'the-wall', 'Garage', 800, 600, 1, ?, '2026-06-01T00:00:00Z', 12)`,
+      [JSON.stringify([400, 930, 214].map((id, index) => ({ id, cx: 300, cy: index * 20 + 10, r: 6 })))],
+    );
+    const [target] = await listLitHoldTargets();
+    expect(target).toMatchObject({ label: 'Spray wall · Garage', geometry: { boardWidth: 800, boardHeight: 600 } });
+    const ids = idsOn(target);
+    const matches = await searchLitHolds(target, ids);
+    expect(matches).toMatchObject([{ exact: true, climb: { uuid: 'wall' } }]);
+    expect(projectOf(matches[0]).angle).toBe(15);
+    await db.runAsync('UPDATE spray_walls SET current_version_number = 2 WHERE layout_id = 41');
+    expect(await searchLitHolds(target, ids)).toEqual([]);
+    const [updated] = await listLitHoldTargets();
+    const removed = vi.spyOn(sprayRegistry, 'sprayWallRemovalGeneration').mockReturnValue(1);
+    expect(await searchLitHolds(updated, ids)).toEqual([]);
+    expect(await listLitHoldTargets()).toEqual([]);
+    removed.mockRestore();
+    await db.runAsync('DELETE FROM spray_walls WHERE layout_id = 41');
+    expect(await searchLitHolds(updated, ids)).toEqual([]);
   });
 });

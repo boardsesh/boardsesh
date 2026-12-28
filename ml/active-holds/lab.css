@@ -169,6 +169,23 @@ aside section {
 .link {
   color: var(--action);
 }
+#guide:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 14px;
+}
+#guide svg {
+  flex: none;
+  width: min(36%, 160px);
+  max-height: 19svh;
+  stroke: none;
+  background: var(--base);
+  border-radius: 8px;
+}
+#row-settings[hidden] {
+  display: none;
+}
 #stage {
   display: grid;
   place-items: center;
@@ -239,6 +256,7 @@ select {
   font-variant-numeric: tabular-nums;
   background: var(--raised);
   padding: 6px 0;
+  overflow-wrap: anywhere;
   border-radius: 8px;
 }
 #steps [aria-current] {

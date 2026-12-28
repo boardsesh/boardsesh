@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { BackHandler, View } from 'react-native';
 import { useDebouncedSearchQuery } from '../../hooks/use-debounced-search-query';
 import type { LoggedTick } from '../../lib/attempts/match-clips';
+import { subscribeAuthCredentialGenerationChanges } from '../../lib/auth-store';
+import { subscribeToSprayWallWithdrawals } from '../../lib/spray/spray-wall-registry';
 import { useIsOffline } from '../../hooks/use-is-offline';
 import { canCompareVideos } from '../../lib/video-compare/can-compare';
 import { needsSignal } from '../../lib/which-climb/marked-holds';
@@ -112,6 +114,32 @@ export function WhichClimb({
   const [scanKey, setScanKey] = useState<string>();
   const scanning = lightSource && scanKey === lightSource.key;
 
+  // The angle sheet can outlive the frame picker while the app loses focus.
+  // Invalidate the pending choice as well as the search that produced it.
+  const pendingWall = asking?.project.boardName === 'spray' ? asking.project.layoutId : null;
+  useEffect(() => {
+    if (scanKey === undefined) {
+      return;
+    }
+    const dismiss = () => {
+      setAsking(undefined);
+      setScanKey(undefined);
+    };
+    if (scanKey !== lightSource?.key) {
+      dismiss();
+      return;
+    }
+    const forgetAccount = subscribeAuthCredentialGenerationChanges(dismiss);
+    const forgetWall = subscribeToSprayWallWithdrawals((layoutId) => {
+      if (pendingWall !== null && (layoutId === undefined || layoutId === pendingWall)) {
+        dismiss();
+      }
+    });
+    return () => {
+      forgetAccount();
+      forgetWall();
+    };
+  }, [scanKey, lightSource?.key, pendingWall]);
   const isAsking = asking !== undefined;
   const goBack = useCallback(() => {
     if (isAsking) {
@@ -158,9 +186,9 @@ export function WhichClimb({
     (item: ClimbItem) => {
       const tickUuid = item.kind === 'offer' ? item.choice.project.tickUuid : null;
       const status = tickUuid === null ? undefined : logs.get(tickUuid)?.status;
-      return <ClimbRow item={item} status={status} disabled={isBusy} onChoose={choose} />;
+      return <ClimbRow item={item} status={status} localOnly={scanning} disabled={isBusy} onChoose={choose} />;
     },
-    [logs, isBusy, choose],
+    [logs, isBusy, choose, scanning],
   );
 
   const angle = asking && (
@@ -226,7 +254,7 @@ export function WhichClimb({
       video={
         <>
           {video}
-          {lightSource && list.hasMoonBoard ? (
+          {lightSource && list.hasLightSearch ? (
             <Button
               variant="tonal"
               size="small"

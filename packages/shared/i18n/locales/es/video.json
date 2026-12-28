@@ -1,10 +1,10 @@
 {
   "lights": {
     "manualAlign": "Toca el centro de la presa de cada esquina. Empieza arriba a la izquierda y sigue en el sentido de las agujas del reloj.",
-    "open": "Buscar por las luces de MoonBoard",
+    "open": "Buscar por las luces del plafón",
     "title": "Buscar por luces",
-    "layout": "Elige el layout de tu MoonBoard",
-    "none": "Descarga un layout de MoonBoard para buscar por luces.",
+    "layout": "Elige tu plafón",
+    "none": "Descarga un plafón para buscar por luces.",
     "unavailable": "Tu móvil no ha podido leer este vídeo. Elige el bloque por nombre.",
     "start": "Inicio",
     "middle": "Mitad",
@@ -26,10 +26,22 @@
     "top": "Fila superior",
     "bottom": "Fila inferior",
     "useFrame": "Fotograma",
-    "gridLabel": "Cuadrícula de MoonBoard",
+    "gridLabel": "Presas del vídeo",
     "undo": "Deshacer",
     "fewer": "Elige al menos tres presas para buscar.",
-    "hint": "Solo en este dispositivo. Elige un fotograma nítido donde se vean ambos lados."
+    "hint": "Solo en este dispositivo. Elige un fotograma nítido donde se vean ambos lados.",
+    "cornerMap": "En el vídeo, toca las cuatro presas marcadas en el mapa. Empieza arriba a la izquierda y sigue en el sentido de las agujas del reloj.",
+    "mapTap": "Toca la presa resaltada en el vídeo · {{step}} de 4",
+    "mapLabel": "Presas de referencia para la alineación",
+    "mapEdit": "Elegir otras esquinas",
+    "mapPick": "En el mapa, toca cuatro presas que se vean en el vídeo. Empieza arriba a la izquierda y sigue en el sentido de las agujas del reloj.",
+    "mapPoints": "Toca la luz junto a cada presa marcada. Si se ilumina la propia presa o si seleccionas a mano, toca el centro de la presa.",
+    "mirror": "Buscar en espejo",
+    "original": "Buscar tal como se grabó",
+    "mirrorHint": "Revisa la opción «En espejo» al elegir el ángulo.",
+    "mirrorMissing": "Una de las presas elegidas no tiene equivalente en espejo. Quítala o busca el bloque tal como se grabó.",
+    "dim": "Detectar luces tenues",
+    "normal": "Usar sensibilidad normal"
   },
   "compare": {
     "title": "Comparar",

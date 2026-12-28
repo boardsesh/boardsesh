@@ -135,13 +135,20 @@ From **Continue** to the list there is one screen with one line on top, which is
 
 ### Finding a climb by its lights
 
-On the single-video **Which climb?** screen, climbers with a MoonBoard in their boards or downloads can tap **Find by MoonBoard lights**. This also works for a video shared into the app. Batch choices keep the existing picker. The feature searches downloaded MoonBoard layouts only.
+On the single-video **Which climb?** screen, tap **Find by board lights**. This also works for a video shared into the app. Batch choices keep the existing picker. The scan searches complete downloads on the device. Choose the filmed layout, size and hold sets. If a board has a rollout flag, the same flag still applies here.
 
-Pick the start, middle or end of a locally available video. Choose two visible rows and tap the four outer LED holes clockwise from the top left. The [detector](../../ml/active-holds/README.md) scores the grid on the device. Correct the rings before choosing a result. On boards without LEDs, use manual mode and tap the centres of the corner holds instead. Changing the frame, layout or alignment mode resets the grid.
+Pick the start, middle or end of a local video. Choose a frame where the board fills the picture. The [detector](../../ml/active-holds/README.md) scores individual positions on the phone.
 
-Three selected positions start a local search. The first five candidates show the same positions first, followed by climbs with extra holds. Start and finish roles are ignored. Tap a climb to check the angle and confirm. The existing name search remains available through Back. The scan never files a video, changes the connected board or logs a tick by itself.
+- **MoonBoard and Mini** use two visible rows. Tap the four outer LED holes clockwise from the top left. Use the hold centres in manual mode. The search ignores empty cells and holds from missing sets.
+- **Kilter** uses a classifier for the coloured glow around the holds. Tap the centres of the four holds highlighted on the map.
+- **Tension, Decoy, Touchstone, Grasshopper, So iLL, Woods and Quantum** use the same reference map with the point-light detector. Tap the light for each highlighted hold.
+- **Spray walls** use the current downloaded hold map. Choose the corresponding lights if fitted. On walls without lights, pick holds directly on the map. A reset or withdrawal can invalidate the wall.
 
-The phone opens a linked recording with network access disabled. The decoded frame stays under the replay mask. A temporary local PNG is removed after reading, and the thumbnail is released when the frame closes. No frame or hold selections are sent to the server for inference.
+If an edge is cropped, choose four visible reference holds on the map, then mark them in the video. Keep them far apart on the same plane. A single projection may miss the kicker on a steep wall. A sparse map without four usable corners starts in manual mode. For dim lights, increase sensitivity and check for reflections. Explicit edits take priority over model scores.
+
+Three selected positions start a local search. Up to five candidates show identical position sets first, followed by climbs with extra holds. Start and finish roles are ignored. On boards that can be mirrored, switch to **Search mirrored** to reverse the picks before searching. Check the orientation and angle before confirming. The existing name search is available through Back. Scanning never files a video, changes the connected board or logs a tick by itself.
+
+Linked recordings open with network access disabled. The decoded frame and alignment map stay under the replay mask. The phone removes its temporary PNG after reading and releases the thumbnail when the frame closes. No frame or hold selections are sent to the server for inference.
 
 ### Reviewing likely sends on iPhone
 

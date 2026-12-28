@@ -21,6 +21,7 @@ export {
   isSolvableAnchorQuad,
   isValidAnchorQuad,
   mapPoint,
+  multiply,
   mapRadius,
   mapRing,
   multiply,

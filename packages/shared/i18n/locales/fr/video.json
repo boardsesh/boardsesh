@@ -1,10 +1,10 @@
 {
   "lights": {
     "manualAlign": "Touche le centre de la prise à chaque coin. Pars du coin supérieur gauche et suis le sens des aiguilles d’une montre.",
-    "open": "Chercher avec les LED de la MoonBoard",
+    "open": "Chercher avec les LED de la board",
     "title": "Recherche par LED",
-    "layout": "Choisis le layout de ta MoonBoard",
-    "none": "Télécharge un layout de MoonBoard pour chercher avec les LED.",
+    "layout": "Choisis ta board",
+    "none": "Télécharge une board pour chercher avec les LED.",
     "unavailable": "Ton téléphone n’a pas pu lire cette vidéo. Choisis le bloc par son nom.",
     "start": "Début",
     "middle": "Milieu",
@@ -26,10 +26,22 @@
     "top": "Rangée du haut",
     "bottom": "Rangée du bas",
     "useFrame": "Image de la vidéo",
-    "gridLabel": "Grille de la MoonBoard",
+    "gridLabel": "Prises dans la vidéo",
     "undo": "Annuler",
     "fewer": "Choisis au moins trois prises pour lancer la recherche.",
-    "hint": "Tout se fait sur cet appareil. Choisis une image nette où les deux côtés sont visibles."
+    "hint": "Tout se fait sur cet appareil. Choisis une image nette où les deux côtés sont visibles.",
+    "cornerMap": "Dans la vidéo, touche les quatre prises indiquées sur le plan. Pars du coin supérieur gauche et suis le sens des aiguilles d’une montre.",
+    "mapTap": "Touche la prise en surbrillance dans la vidéo · {{step}} sur 4",
+    "mapLabel": "Prises de référence pour l’alignement",
+    "mapEdit": "Choisir d’autres coins",
+    "mapPick": "Sur le plan, touche quatre prises visibles dans la vidéo. Pars du coin supérieur gauche et suis le sens des aiguilles d’une montre.",
+    "mapPoints": "Touche la LED à côté de chaque prise indiquée. Si la prise elle-même s’allume ou si tu choisis les prises à la main, touche le centre de la prise.",
+    "mirror": "Chercher en miroir",
+    "original": "Chercher comme dans la vidéo",
+    "mirrorHint": "Vérifie l’option « En miroir » quand tu choisis l’angle.",
+    "mirrorMissing": "Une des prises choisies n’a pas d’équivalent en miroir. Retire-la ou cherche le bloc comme dans la vidéo.",
+    "dim": "Détecter les LED peu visibles",
+    "normal": "Utiliser la sensibilité normale"
   },
   "compare": {
     "title": "Comparer",

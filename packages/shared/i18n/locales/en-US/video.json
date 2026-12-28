@@ -1,10 +1,10 @@
 {
   "lights": {
     "manualAlign": "Tap the centre of each corner hold, clockwise from the top left.",
-    "open": "Find by MoonBoard lights",
+    "open": "Find by board lights",
     "title": "Match the lights",
-    "layout": "Choose your MoonBoard layout",
-    "none": "Download a MoonBoard layout to search by lights.",
+    "layout": "Choose your board",
+    "none": "Download a board to search by lights.",
     "unavailable": "Couldn’t read this video on your phone. Choose a climb by name instead.",
     "start": "Start",
     "middle": "Middle",
@@ -26,10 +26,22 @@
     "top": "Top row",
     "bottom": "Bottom row",
     "useFrame": "Video frame",
-    "gridLabel": "MoonBoard grid",
+    "gridLabel": "Holds in the video",
     "undo": "Undo",
     "fewer": "Pick at least three holds to search.",
-    "hint": "On this device only. Choose a clear frame with both sides in view."
+    "hint": "On this device only. Choose a clear frame with both sides in view.",
+    "cornerMap": "In the video, tap the four holds marked on the map. Start at the top left and go clockwise.",
+    "mapTap": "Tap the highlighted hold in the video · {{step}} of 4",
+    "mapLabel": "Reference holds for alignment",
+    "mapEdit": "Choose different corners",
+    "mapPick": "On the map, tap four holds you can see in the video. Start at the top left and go clockwise.",
+    "mapPoints": "Tap the light beside each marked hold. For glowing holds or manual picks, tap the centre of the hold.",
+    "mirror": "Search mirrored",
+    "original": "Search as filmed",
+    "mirrorHint": "Check the “Mirrored” setting when you choose the angle.",
+    "mirrorMissing": "One of your picks has no mirror. Remove it or search as filmed.",
+    "dim": "Look for dim lights",
+    "normal": "Use normal sensitivity"
   },
   "compare": {
     "title": "Compare",
