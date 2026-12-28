@@ -195,7 +195,7 @@ nonisolated enum AttemptTrim {
   // Bending over the phone or walking back into view can look like a much
   // larger drop than a fall low on the wall. Revisit unscored replays
   // after all cut decisions. A request for confirmation stays in place.
-  static func checkReplay(
+  static func landingReplay(
     _ proposal: [String: Double], ending: [PoseFrame], duration: Double, lead: [PoseFrame]? = nil
   ) -> [String: Double] {
     guard duration.isFinite, duration > 0 else { return proposal }

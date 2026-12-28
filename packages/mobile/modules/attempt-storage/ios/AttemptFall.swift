@@ -1,6 +1,75 @@
 import Foundation
 
 extension AttemptTrim {
+  static func checkReplay(
+    _ proposal: [String: Double], ending: [PoseFrame], duration: Double, lead: [PoseFrame]? = nil
+  ) -> [String: Double] {
+    let replay = landingReplay(proposal, ending: ending, duration: duration, lead: lead)
+    // A crouch right as recording starts has too little history to score.
+    // Never override a verified landing, warning, score or edit.
+    guard replay == proposal, replay.count == 1, let anchor = replay["anchorMs"],
+      (0..<1000).contains(anchor), duration > 5, duration <= 19,
+      let first = ending.first, first.t >= 0, first.t < 0.25,
+      let last = ending.last, last.t < duration, duration - last.t < 0.25,
+      ending.allSatisfy({ (0...1).contains($0.people) }),
+      zip(ending, ending.dropFirst()).allSatisfy({ $1.t > $0.t && $1.t - $0.t <= 0.2 }),
+      let later = sustainedReach(ending, after: anchor / 1000, duration: duration) else { return replay }
+    // Photos may list a movie up to 50 ms shorter than the opened file.
+    // Keep a last-frame replay inside both durations after rounding.
+    let latest = (duration * 1000).rounded() - 51
+    return ["anchorMs": min((later * 1000).rounded(), latest)]
+  }
+
+  // Use a later reach only for replay. One hand may disappear behind the
+  // climber, but the other must stay up from setup through the last move.
+  private static func sustainedReach(_ frames: [PoseFrame], after anchor: Double, duration: Double) -> Double? {
+    // Protect reaches leading into the drop. A single paired observation
+    // afterwards can be the first glimpse of the climber pulling on.
+    let opening = frames.prefix(while: { $0.t < 1 }).compactMap(Reach.init)
+    let before = opening.prefix { $0.time <= anchor + 0.001 }
+    guard before.count < 2, !before.contains(where: \.paired),
+      opening.filter(\.paired).count < 2 else { return nil }
+    let effort = frames.drop(while: { $0.t < 1 })
+    let reaches = effort.compactMap(Reach.init)
+    guard let start = reaches.first, start.time <= 1.6 else { return nil }
+    let high = effort.filter { frame in
+      guard frame.people == 1, let hip = height(frame.torso) else { return false }
+      return handHeights(frame).contains { $0 <= hip - 0.15 }
+    }
+    guard let last = high.last, last.t >= 5, duration - last.t <= 3,
+      let prior = high.dropLast().last, last.t - prior.t <= 0.2 else { return nil }
+    let climbing = reaches.prefix { $0.time <= last.t }
+    guard climbing.filter({ last.t - $0.time <= 1.6 && $0.paired }).count >= 2 else { return nil }
+    guard zip(climbing, climbing.dropFirst()).allSatisfy({ $1.time - $0.time <= 0.6 }) else { return nil }
+
+    // Keep tracking the hips even when a landing hides both hands.
+    var highest = start.hip
+    for frame in effort where frame.t >= start.time && frame.t <= last.t && frame.people == 1 {
+      guard let hip = height(frame.torso) else { continue }
+      guard hip <= highest + 0.12 else { return nil }
+      highest = min(highest, hip)
+    }
+
+    // Require both hands down twice soon after the reach, unless the
+    // recording actually ends with a hand still up. A gap is not a release.
+    var lowered = false
+    let firstReach = opening.first?.time ?? start.time
+    for frame in frames where frame.t >= firstReach {
+      let hands = handHeights(frame)
+      let down = frame.people == 1 && hands.count == 2 && height(frame.torso).map { hip in
+        hands.allSatisfy { $0 >= hip - 0.075 }
+      } == true
+      if lowered && down {
+        // A low retry can have both hands raised without either going high.
+        guard frame.t > last.t, frame.t - last.t <= 1,
+          !reaches.contains(where: { $0.time > frame.t && $0.paired }) else { return nil }
+        return last.t
+      }
+      lowered = down
+    }
+    return duration - last.t < 0.25 ? last.t : nil
+  }
+
   // Check the same hand in consecutive observations, even if Vision
   // loses the other one during the fall.
   private static func dropped(
