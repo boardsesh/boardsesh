@@ -240,6 +240,8 @@ When several checks find the same pause, the quiet midpoint takes priority, foll
 
 The phone can miss quick swaps or split a rest. It cannot identify climbers or assign clips to other accounts. There is no automatic recording, posting or training upload. [Development checks and limitations](https://github.com/boardsesh/boardsesh-science/blob/267aa745103564f85fe93c5a62984e46cfc0ef60/evidence/beta-video-finish-detection/capture.md) explain the choice to preserve the entire original.
 
+If you sent a climb and then tried it again, check the earlier clip too. In the [private replay study](https://github.com/boardsesh/boardsesh-science/blob/fd6d539adb6069fadcdca59c26052ec422e93050/evidence/beta-video-finish-detection/edge-sends.md), watching the end of the full recording missed the earlier finish. Reviewing the first clip often brought it back into view. You may still need to trim the clip or label it yourself.
+
 ### Trimming a batch on iPhone
 
 **Find the sends** skips videos you already labelled yourself. When every video has a label, tap **Suggest trims** to include those videos too. Your answers stay in place even when the phone thinks the finish looks different. The phone reuses completed checks in this review. If a logbook match needs another look, you can still retry an interrupted trim.
