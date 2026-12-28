@@ -27,6 +27,7 @@ enum AttemptFallTests {
     }
 
     static func run() {
+        replayAfterSetup()
         let frames = stride(from: 0.0, to: 19, by: 0.125).map(sample)
         let late = ["anchorMs": 16000.0]
         let replay = ["anchorMs": 7750.0]
@@ -105,5 +106,85 @@ enum AttemptFallTests {
         precondition(longer(prefix.map { $0.t == 1 ? absent(1, people: 2) : $0 }) == late)
         let priorTry = prefix.map { $0.t < 1.5 ? body($0.t, hip: 0.45, left: 0.2, right: 0.2) : $0 }
         precondition(longer(priorTry) == late)
+    }
+
+    private static func replayAfterSetup() {
+        let setup: Hint = ["anchorMs": 0]
+        let samples = stride(from: 0.0, to: 14, by: 0.125).map { time in
+            if time < 1 { return body(time, hip: 0.7, left: 0.65, right: 0.67) }
+            if time < 6 { return body(time, hip: 0.8, left: 0.68, right: 0.74) }
+            if time <= 11 { return body(time, hip: 0.68, left: 0.42, right: 0.48) }
+            if time <= 12 {
+                return PoseFrame(t: time, people: 1, left: [0.4, 0.42, 1], right: nil, torso: [0.5, 0.68, 1])
+            }
+            return body(time, hip: 0.66, left: 0.65, right: 0.65)
+        }
+        func replay(_ frames: [PoseFrame], _ hint: Hint = ["anchorMs": 0], duration: Double = 14) -> Hint {
+            AttemptTrim.checkReplay(hint, ending: frames, duration: duration)
+        }
+        precondition(AttemptTrim.landingReplay(setup, ending: samples, duration: 14) == setup)
+        precondition(replay(samples) == ["anchorMs": 12000], "missed a later sustained reach")
+        let short = Array(samples.prefix(72))
+        precondition(replay(short, ["anchorMs": 125], duration: 9) == ["anchorMs": 8875])
+        precondition(replay(short, ["anchorMs": 900], duration: 9) == ["anchorMs": 8875])
+        precondition(replay(short, duration: 8.8751) == ["anchorMs": 8824])
+        let earlyPull = samples.map { frame in
+            frame.t == 0.875 ? body(frame.t, hip: 0.8, left: 0.65, right: 0.68) : frame
+        }
+        precondition(replay(earlyPull) == ["anchorMs": 12000])
+        let wrists = samples.map {
+            PoseFrame(t: $0.t, people: 1, left: nil, right: nil, torso: $0.torso,
+                      leftWrist: $0.left, rightWrist: $0.right)
+        }
+        precondition(replay(wrists) == ["anchorMs": 12000])
+        let firstFall = samples.map { frame in
+            frame.t <= 0.25 ? body(frame.t, hip: 0.58, left: 0.42, right: 0.43) : frame
+        }
+        precondition(replay(firstFall, ["anchorMs": 250]) == ["anchorMs": 250], "opening effort")
+        let hiddenWrist = firstFall.map { frame in
+            frame.t <= 0.25
+                ? PoseFrame(t: frame.t, people: 1, left: frame.left, right: nil, torso: frame.torso)
+                : frame
+        }
+        precondition(replay(hiddenWrist, ["anchorMs": 250]) == ["anchorMs": 250], "one visible hand")
+        let obscuredLanding = hiddenWrist.map { frame in
+            (0.375..<1).contains(frame.t) ? absent(frame.t, people: 1) : frame
+        }
+        precondition(replay(obscuredLanding, ["anchorMs": 250]) == ["anchorMs": 250])
+        for hint: Hint in [
+            ["anchorMs": 0, "rank": 0.1], ["anchorMs": 0, "rank": 0.9],
+            ["anchorMs": 0, "matchReview": 0], ["anchorMs": 0, "unavailable": 1],
+            ["anchorMs": 0, "trimEndMs": 10000, "trimStartMs": 10], ["anchorMs": 1000]
+        ] {
+            precondition(replay(samples, hint) == hint, "protected proposal \(hint)")
+        }
+        precondition(replay(Array(samples.dropFirst(3))) == setup)
+        precondition(replay(Array(samples.dropLast(3))) == setup)
+        precondition(replay(samples.filter { $0.t != 8 }) == setup)
+        func protect(_ reason: String, change: (Double) -> PoseFrame?) {
+            precondition(replay(samples.map { change($0.t) ?? $0 }) == setup, reason)
+        }
+        protect("second person") { $0 == 11 ? absent($0, people: 2) : nil }
+        protect("lost climber") { (7...8).contains($0) ? absent($0) : nil }
+        protect("another effort") {
+            (7...8).contains($0) ? body($0, hip: 0.75, left: 0.72, right: 0.74) : nil
+        }
+        protect("low retry after a drop") { time in
+            if time <= 11 { return nil }
+            if time <= 11.25 { return body(time, hip: 0.66, left: 0.66, right: 0.66) }
+            let hip = 0.66 - (time - 11.25) * 0.07
+            return body(time, hip: hip, left: hip - 0.12, right: hip - 0.11)
+        }
+        protect("landing with a missing wrist") { time in
+            if time < 0.375 { return body(time, hip: 0.5, left: 0.5, right: 0.5) }
+            guard (7...7.25).contains(time) else { return nil }
+            return PoseFrame(t: time, people: 1, left: [0.4, 0.8, 1],
+                             right: time == 7.125 ? nil : [0.6, 0.8, 1], torso: [0.5, 0.82, 1])
+        }
+        protect("unclear ending") { $0 > 12 ? absent($0) : nil }
+        protect("one hand only") {
+            $0 >= 6 && $0 <= 12 ? body($0, hip: 0.68, left: 0.42, right: 0.68) : nil
+        }
+        protect("no high reach") { $0 >= 6 ? body($0, hip: 0.8, left: 0.68, right: 0.74) : nil }
     }
 }
