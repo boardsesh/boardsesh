@@ -57,6 +57,7 @@ import { gymPendingClaimQueryKey, useGymPageGym, useGymPendingClaim } from './us
 import { useGymBoardMenu } from './use-gym-board-menu';
 import { useGymPagePicks } from './GymPagePicks';
 import { useGymReportAction } from './use-gym-report-action';
+import { useGymQrScanCount } from './use-gym-qr-scan';
 
 const keyExtractor = (item: GymPageListItem) => item.key;
 const getItemType = (item: GymPageListItem) => item.kind;
@@ -87,11 +88,20 @@ export default function GymPageScreen() {
     gym: gymParam,
     returnTo,
     claim: claimParam,
-  } = useLocalSearchParams<{ gym?: string; returnTo?: string; claim?: string }>();
+    src,
+    medium,
+  } = useLocalSearchParams<{
+    gym?: string;
+    returnTo?: string;
+    claim?: string;
+    src?: string | string[];
+    medium?: string | string[];
+  }>();
   const param = typeof gymParam === 'string' && gymParam.length > 0 ? gymParam : null;
 
   const gymQuery = useGymPageGym(param);
   const gym = gymQuery.data ?? null;
+  useGymQrScanCount(gym, { src, medium });
   // A slug link reads `['gymBySlug', slug]`, which the writes don't invalidate.
   // Once it resolves, switch the page to the uuid read so every write that
   // refreshes `['gym', uuid]` refreshes this page too.
@@ -143,7 +153,8 @@ export default function GymPageScreen() {
         <Button
           title={t('mobile.gymEdit.back')}
           variant="outlined"
-          onPress={() => router.back()}
+          // A cold-start gym link can have nothing under the page.
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/home'))}
           style={styles.stateButton}
         />
       </View>

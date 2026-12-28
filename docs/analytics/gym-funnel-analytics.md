@@ -50,9 +50,12 @@ out of the data.
 ## Why this is not in `SHARED_EVENTS`
 
 `packages/shared/analytics/src/events.ts` is scoped to events fired by **both**
-web and mobile — that scoping is the whole reason it prevents drift. Every event
-here is www-only: the gym directory, the claim flow, and the manage console have
-no mobile counterpart. They live in their own module.
+web and mobile — that scoping is the whole reason it prevents drift. The events
+here are www's: the gym directory, the claim flow, and the manage console have
+no mobile counterpart. They live in their own module. The one exception is
+`Gym QR Scanned`, which the app also sends when a gym code opens it; it imports
+the same builder and parser from this module, so the two cannot drift either
+(see "A scan only counts if the page loads" below).
 
 ## The seven events
 
@@ -61,7 +64,7 @@ no mobile counterpart. They live in their own module.
 | `Gym Claim CTA Clicked`  | `placement`, `viewerState`, `gymUuid`                 | Every claim entry point: the gym-page call-out (`app/gym/[gym_slug]/gym-claim-cta.tsx`, and its phone copy above the boards), "Run this gym? Claim it" under the gym page's H1 (`gym-run-by-claim-link.tsx`), the gym preview sheet (`app/components/gym-entity/gym-detail.tsx`), the directory's closing claim prompt (`app/gyms/gym-directory-claim-link.tsx`), a result card's Claim this gym in claim mode (`app/gyms/gym-directory-card.tsx`), the manage page's lock state (`manage/manage-no-access-actions.tsx`), the create-gym duplicate list (`app/components/gym-entity/similar-gym-suggestions.tsx`), and in the app the gym map's expanded row (`app/gyms/index.tsx`) and the gym page (`GymPageScreen.tsx`) |
 | `Gym Claim Submitted`    | `method`, `gymUuid`                                   | `ClaimGymDialog` on submit, before the mutation resolves                                                                                                                                                                                                                     |
 | `Gym Claim Result`       | `status`, `gymUuid`                                   | `ClaimGymDialog` once the mutation settles, success or failure                                                                                                                                                                                                               |
-| `Gym QR Scanned`         | `medium`, `gymSlug`                                   | The QR landing tracker on `/gym/[gym_slug]`, once, after `parseGymQrLanding` matches                                                                                                                                                                                         |
+| `Gym QR Scanned`         | `medium`, `gymSlug`                                   | The QR landing tracker on `/gym/[gym_slug]`, once, after `parseGymQrLanding` matches; and the app's gym page when the code opened the app (`$lib = posthog-react-native`, below) |
 | `Gym Page CTA Clicked`   | `cta`, `gymUuid`                                      | The secondary CTAs on `app/gym/[gym_slug]/page.tsx`                                                                                                                                                                                                                          |
 | `Gym Directory Searched` | `queryLength`, `boardTypes`, `hasGeo`, `resultsCount` | The gym directory search surface                                                                                                                                                                                                                                             |
 | `Gym Manage Tab Viewed`  | `tab`                                                 | `app/gym/[gym_slug]/manage/manage-gym-content.tsx` on tab change                                                                                                                                                                                                             |
@@ -222,7 +225,8 @@ on seven kinds of page, so a scan is counted by one of seven events:
 | `desktop` | The same code on a public playlist, shown from md only: `playlistQrUrl(uuid, locale)` | `/playlists/{uuid}` | `Playlist QR Scanned` |
 | `desktop` | The same code in the home hero, shown from 1100px only: `homeQrUrl(locale)` | `/` | `Home QR Scanned` |
 
-`Gym QR Scanned` stays poster-only: its tracker mounts on `/gym/[gym_slug]` and
+`Gym QR Scanned` stays poster-only: it fires from the gym page (www's
+`/gym/[gym_slug]`, or the app's gym page when the code opened the app) and
 nowhere else, and it carries `gymSlug`. A `kiosk` or `board` row on it means
 someone pointed a new code at a gym page.
 
@@ -434,44 +438,102 @@ The phone that scanned lands on the home page, whose badge (`placement =
 
 ### A scan only counts if the page loads: iOS and the association file
 
-`Gym QR Scanned` fires from a tracker on the www gym page, so a scan that never
-loads that page is never counted. On an iPhone with Boardsesh installed that
-used to be every scan. The iOS association file claimed `/*` for the app, the
-app has a `/gyms` directory but no `/gym/{slug}` screen, and an unmatched link
+`Gym QR Scanned` fires from a gym page that rendered, so a scan that never
+reaches one is never counted. On an iPhone with Boardsesh installed that used
+to be every scan. The iOS association file claimed `/*` for the app, the app
+had a `/gyms` directory but no `/gym/{slug}` screen, and an unmatched link
 falls through `+not-found` to Home. The climber saw the app's Home tab and
 PostHog saw nothing.
 
-`app/lib/apple-app-site-association.ts` now lists `/gym` in
-`WEB_ONLY_PATH_PREFIXES`, which emits `NOT /gym/*` plus one entry per locale
-prefix (`NOT /es/gym/*`, `NOT /fr/gym/*`, `NOT /de/gym/*`) above the catch-all.
-That keeps the gym page, `/gym/{slug}/poster` and `/gym/{slug}/manage` in the
-browser. `/gyms` is not matched and still opens the app. `/poster` is listed
-the same way for the board poster print page (`/poster/b/{slug}`); the
-`/b/{slug}` code that page prints still opens the app.
+`app/lib/apple-app-site-association.ts` therefore excludes the gym tree. The
+builder puts a gym entry in front of `WEB_ONLY_PATH_PREFIXES`, and
+`GYM_PAGES_OPEN_IN_APP` decides which one:
+
+| `GYM_PAGES_OPEN_IN_APP` | Entries (root, then one per locale prefix) | `/gym/{slug}` | `/gym/{slug}/poster`, `/gym/{slug}/manage` |
+| --- | --- | --- | --- |
+| `false` (ships this way) | `NOT /gym/*`, `NOT /es/gym/*`, … | Browser | Browser |
+| `true` | `NOT /gym/*/*`, `NOT /es/gym/*/*`, … | App | Browser |
+
+Apple's `*` crosses slashes, so the `true` form keeps every page below a gym
+in the browser, including any added later, without listing them. `/gyms` is
+matched by neither and opens the app. `/poster` is listed the same way for the
+board poster print page (`/poster/b/{slug}`); the `/b/{slug}` code that page
+prints still opens the app.
+
+#### The app's gym page counts the scan
+
+The app now has a `/gym/{slug}` route (`packages/mobile/app/gym/[gym]/index.tsx`).
+It opens the app's gym page (`/gyms/[gym]`, which takes a slug or a uuid) and
+carries `src` and `medium` only in the canonical form `parseGymQrLanding`
+accepts. Once the gym has loaded, the page sends `Gym QR Scanned` through
+`trackGymQrScan` (`packages/mobile/src/lib/gym-qr-scan.ts`), with the same
+builder (`gymQrScanned`) and the same two properties as www:
+
+- `gymSlug` is the gym's own slug, so a poster for a merged listing names the
+  survivor, as www's 308 does. A slug that loads no gym sends nothing, as www's
+  404 mounts no tracker.
+- One landing counts once: the same gym and medium within 60 seconds send one
+  event, so a re-render, the page swapping its slug read for its uuid read, and
+  the consent prompt mounting the page a second time all count once.
+- Consent works as for `Board QR Scanned` in the app (`qr-scan-capture.ts`):
+  sent at once when consent is given and the SDK is ready, held until the SDK
+  is ready (up to two minutes) when consent is already given, and dropped
+  without consent. A later Allow never replays it.
+- The browser app sends nothing: a printed code never points at it.
+- `/gym/{slug}/poster` and `/gym/{slug}/manage` never open the app's gym page.
+  If one reaches the app before the phone refetches the association file,
+  `app/gym/[gym]/[...rest].tsx` opens the same www page in the in-app browser
+  and puts Home underneath, as `app/poster/[...rest].tsx` does.
+- A locale form (`/es/gym/{slug}`) reaches the route through `+not-found`, which
+  strips the prefix and drops the query. Posters print `gymQrUrl`, which never
+  has a locale, so no scan is lost that way.
+
+The event has no property for where it fired. Tell the two apart by `$lib`
+(`docs/analytics/growth-metrics.md`): `js` is www, `posthog-react-native` with
+`environment = production` is the store app. Count scans across both; split by
+`$lib` only to ask how many came from climbers who already had the app.
+
+#### Who sends it, by `GYM_PAGES_OPEN_IN_APP` and platform
+
+| Phone | Setting `false` | Setting `true` |
+| --- | --- | --- |
+| iPhone, app installed, bundle with the route | www (`$lib = js`) | App (`$lib = posthog-react-native`) |
+| iPhone, app installed, older bundle or binary | www | Nobody: Home, as before the exclusion |
+| iPhone without the app | www | www |
+| Android, any | www | www |
+
+Android never claimed `/gym`: the store build opens `/join`, `/preview`, `/b/`,
+the board-route prefixes (`/kilter/`, `/tension/` and the rest, plus their
+locale forms) and `/auth/reset-password` in the app, from an intent filter in
+the native build (`packages/mobile/plugins/android-app-links.js`). Adding
+`/gym/` there is a native change and waits for a store release.
 
 Four things to know before reading an iOS scan count:
 
 - **The change is not instant.** Phones do not fetch the file from www. Apple's
   CDN does, and a phone asks the CDN on install, on app update and about once a
-  week after that. Allow a week before treating "no iOS scans" as a real zero.
+  week after that. Allow a week either side of flipping the setting before
+  reading a change in the www/app split as real.
   `https://app-site-association.cdn-apple.com/a/v1/www.boardsesh.com` shows the
   copy Apple is serving.
-- **Android was never affected.** The store build opens `/join`, `/preview`,
-  `/b/`, the board-route prefixes (`/kilter/`, `/tension/` and the rest, plus
-  their `/es`, `/fr`, `/de` forms) and `/auth/reset-password` in the app. It
-  does not claim `/gym` or `/poster`, so a gym poster scan has always reached
-  the web page there.
-- **Climbers who already have the app are in the count, and the page cannot
-  hand them back to it.** Their scan now loads the gym page and fires
-  `Gym QR Scanned`, but they cannot install. The board links on the page are
-  same-site navigations, which iOS never treats as universal links, and the
-  only app-bound controls are the two store buttons. So scan-to-install read
-  straight off the funnel is diluted by existing users. Until the page has an
-  "Open in Boardsesh" control (not built yet), split scans by whether an
-  install was possible before quoting a pilot rate.
-- **If the app ever gets a `/gym/{slug}` screen**, removing the exclusion sends
-  scans back into the app, and the scan event then has to fire from the app
-  too. `/poster` and `/manage` would still need to stay on the web.
+- **Flip the setting only once the route is on the phones.** The second row of
+  the table above is the cost of flipping early: those scans land on Home and
+  are lost. The order and how to check it are in "Invariant: the association
+  file can't claim a path the installed app has no route for" in
+  `docs/operations/mobile-ota-updates.md`.
+- **With the setting `false`, climbers who already have the app are in the www
+  count, and the page cannot hand them back to it.** Their scan loads the gym
+  page and fires `Gym QR Scanned`, but they cannot install. The board links on
+  the page are same-site navigations, which iOS never treats as universal
+  links, and the only app-bound controls are the two store buttons. So
+  scan-to-install read straight off the funnel is diluted by existing users.
+  Once the setting is `true` those iPhone scans move to the app's `$lib`, which
+  is the split to use.
+- **A signed-out climber with the app installed** is sent to sign in by the
+  native auth gate, and the gym link is not kept through sign-in (only board,
+  climb and `bse.sh` links are, see `src/providers/deep-link-provider.tsx`).
+  Their scan is not counted and they do not see the gym. With the setting
+  `false` they got the www page instead.
 
 ### Carrying the params through a redirect
 

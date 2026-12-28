@@ -5,6 +5,7 @@ import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from '@/app/lib/i18n/config';
 import { boardQrUrl, gymQrUrl } from '@/app/lib/gym-attribution';
 import {
   APPLE_APP_ID,
+  GYM_PAGES_OPEN_IN_APP,
   buildAppleAppSiteAssociation,
   buildAppleAppSiteAssociationPaths,
 } from '../apple-app-site-association';
@@ -38,7 +39,14 @@ function opensInApp(paths: readonly string[], url: string): boolean {
 const nonDefaultLocales = SUPPORTED_LOCALES.filter((locale) => locale !== DEFAULT_LOCALE);
 
 describe('apple-app-site-association paths', () => {
-  const paths = buildAppleAppSiteAssociationPaths();
+  // Pinned to today's setting so the rest of this block keeps testing it after
+  // the switch flips; the block below tests the other setting.
+  const paths = buildAppleAppSiteAssociationPaths({ gymPagesOpenInApp: false });
+
+  it('ships with gym pages still on the web until the app route has reached phones', () => {
+    expect(GYM_PAGES_OPEN_IN_APP).toBe(false);
+    expect(buildAppleAppSiteAssociationPaths()).toEqual(paths);
+  });
 
   it.each(['verify-email', 'confirm-email', 'confirm-first-password'])(
     'keeps new %s links in the browser with pre-verification association rules',
@@ -294,6 +302,69 @@ describe('apple-app-site-association paths', () => {
       'NOT /zh-CN/video-rules',
       '/*',
     ]);
+  });
+});
+
+describe('apple-app-site-association paths with gym pages opening in the app', () => {
+  const paths = buildAppleAppSiteAssociationPaths({ gymPagesOpenInApp: true });
+  const pathsBefore = buildAppleAppSiteAssociationPaths({ gymPagesOpenInApp: false });
+  const prefixes = ['', ...nonDefaultLocales.map((locale) => `/${locale}`)];
+
+  it('opens a gym page in the app, with or without locale', () => {
+    for (const prefix of prefixes) {
+      expect(opensInApp(paths, `${prefix}/gym/toolbox`)).toBe(true);
+    }
+    expect(opensInApp(paths, '/es/gym/toolbox')).toBe(true);
+    expect(opensInApp(paths, '/gym/0b5c2c0e-6d0a-4a55-9a0f-0d9f3f0a7c11')).toBe(true);
+  });
+
+  it('opens a scanned gym poster in the app, query and all, so the app can count it', () => {
+    expect(opensInApp(paths, gymQrUrl('toolbox', 'poster'))).toBe(true);
+  });
+
+  it('keeps the print sheet and the staff console in the browser, with or without locale', () => {
+    for (const prefix of prefixes) {
+      expect(opensInApp(paths, `${prefix}/gym/toolbox/poster`)).toBe(false);
+      expect(opensInApp(paths, `${prefix}/gym/toolbox/manage`)).toBe(false);
+      expect(opensInApp(paths, `${prefix}/gym/toolbox/manage?tab=boards`)).toBe(false);
+    }
+    expect(opensInApp(paths, '/gym/0b5c2c0e-6d0a-4a55-9a0f-0d9f3f0a7c11/manage')).toBe(false);
+  });
+
+  it('keeps any page added below a gym in the browser without listing it', () => {
+    expect(opensInApp(paths, '/gym/toolbox/some-future-page')).toBe(false);
+    expect(opensInApp(paths, '/gym/toolbox/manage/members/invite')).toBe(false);
+  });
+
+  it('leaves the gym directory, gym claim pages and everything else as they were', () => {
+    for (const url of [
+      '/gyms',
+      '/gyms/mine',
+      '/es/gyms',
+      '/gym-claim/success',
+      '/gym-claim/error',
+      '/for-gyms',
+      '/poster/b/home-wall',
+      '/oauth/consent',
+      '/b/home-wall?src=qr&medium=board',
+      '/',
+    ]) {
+      expect(opensInApp(paths, url), url).toBe(opensInApp(pathsBefore, url));
+    }
+    expect(opensInApp(paths, '/gyms')).toBe(true);
+    expect(opensInApp(paths, '/gym-claim/success')).toBe(true);
+  });
+
+  it('changes only the six gym entries', () => {
+    expect(paths.slice(4, 10)).toEqual([
+      'NOT /gym/*/*',
+      'NOT /es/gym/*/*',
+      'NOT /fr/gym/*/*',
+      'NOT /de/gym/*/*',
+      'NOT /it/gym/*/*',
+      'NOT /zh-CN/gym/*/*',
+    ]);
+    expect([...paths.slice(0, 4), ...paths.slice(10)]).toEqual([...pathsBefore.slice(0, 4), ...pathsBefore.slice(10)]);
   });
 });
 

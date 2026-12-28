@@ -20,7 +20,14 @@ type Actions = {
   onSetUpBoard: () => void;
 };
 
-const routerMock = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn(), setParams: vi.fn(), dismissTo: vi.fn() }));
+const routerMock = vi.hoisted(() => ({
+  push: vi.fn(),
+  back: vi.fn(),
+  replace: vi.fn(),
+  canGoBack: vi.fn(() => true),
+  setParams: vi.fn(),
+  dismissTo: vi.fn(),
+}));
 const trackMock = vi.hoisted(() => vi.fn());
 const openUrlMock = vi.hoisted(() => vi.fn().mockResolvedValue(true));
 const scrollToIndex = vi.hoisted(() => vi.fn());
@@ -241,12 +248,15 @@ describe('GymPageScreen', () => {
     expect(screen.queryByTestId('spinner')).toBeNull();
   });
 
-  it('says the gym is gone, with a way back', () => {
+  it('says the gym is gone, with a way back, even from a cold-start link', () => {
     state.gymQuery = { ...state.gymQuery, data: null };
     render(<GymPageScreen />);
     expect(screen.getByText('mobile.gymPage.notFound')).toBeTruthy();
     fireEvent.click(screen.getByText('mobile.gymEdit.back'));
     expect(routerMock.back).toHaveBeenCalled();
+    routerMock.canGoBack.mockReturnValueOnce(false);
+    fireEvent.click(screen.getByText('mobile.gymEdit.back'));
+    expect(routerMock.replace).toHaveBeenCalledWith('/(tabs)/home');
   });
 
   it("draws a climber's page: who runs it, the boards without the gym's name, then the claim card", () => {
