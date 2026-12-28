@@ -1,15 +1,30 @@
 import { and, eq, exists, inArray, isNotNull, isNull, ne, or, sql, type SQLWrapper } from 'drizzle-orm';
 import { alias, QueryBuilder } from 'drizzle-orm/pg-core';
-import { climbVideoEntityId, climbVideoOnLogCondition, notBlockedCondition } from '@boardsesh/db/queries';
+import {
+  climbVideoEntityId,
+  climbVideoOfferedCondition,
+  climbVideoOnLogCondition,
+  notBlockedCondition,
+} from '@boardsesh/db/queries';
 import * as schema from '@boardsesh/db/schema';
 
 // Predicate construction must not depend on a database connection or its mocks.
 const queryBuilder = new QueryBuilder();
 
 /**
+ * About a video that somebody filmed of a friend. They name the other of the two, and their
+ * only entity is the id of the video. See `climbVideoFriendNoticeCondition`.
+ */
+export const CLIMB_VIDEO_FRIEND_NOTICE_TYPES = [
+  'climb_video_for_you',
+  'climb_video_approved',
+  'climb_video_not_approved',
+] as const;
+
+/**
  * Notification types the feed's default visibility rule (the last branch of
- * `notificationPrivacyCondition`) never matches. The first four have their
- * own rule above it. Logbook arrival, yearly recap and referral milestones
+ * `notificationPrivacyCondition`) never matches. The first four and those about
+ * a friend's video have their own rule above it. Logbook arrival, yearly recap and referral milestones
  * have none. Their rows exist only for a push's deliveries.
  * Their missing entity type already fails the default rule; listing them here
  * keeps them out if that rule changes, and out of the unread count.
@@ -22,6 +37,7 @@ export const NOTIFICATION_TYPES_OUTSIDE_DEFAULT_RULE = [
   'logbook_import_arrived',
   'year_recap_ready',
   'referral_milestone',
+  ...CLIMB_VIDEO_FRIEND_NOTICE_TYPES,
 ] as const;
 
 /**
@@ -76,8 +92,36 @@ export const alwaysShownCondition = (sent: { type: SQLWrapper; actorId: SQLWrapp
 
 type SentAboutEntity = { type: SQLWrapper; actorId: SQLWrapper; entityType: SQLWrapper; entityId: SQLWrapper };
 
+/**
+ * The request to the friend shows only while the video waits for their yes and they may watch
+ * it. So it goes once they answered, whoever filmed it cancelled, or one blocks the other.
+ * What came of it shows to whoever filmed it, for as long as neither blocks the other.
+ */
+function climbVideoFriendNoticeCondition(sent: SentAboutEntity, viewerId: string) {
+  const video = schema.hostedBetaVideos;
+  return or(
+    and(
+      eq(sent.type, 'climb_video_for_you'),
+      exists(
+        queryBuilder
+          .select({ id: video.id })
+          .from(video)
+          .where(and(eq(video.id, climbVideoEntityId(sent.entityId)), climbVideoOfferedCondition(viewerId))),
+      ),
+    ),
+    and(
+      inArray(sent.type, ['climb_video_approved', 'climb_video_not_approved']),
+      notBlockedCondition(sent.actorId, viewerId),
+    ),
+  );
+}
+
+/** Notices about something that one climber asks of another. */
+export const requestNoticeCondition = (sent: SentAboutEntity, viewerId: string) =>
+  or(boardAccessNoticeCondition(sent, viewerId), climbVideoFriendNoticeCondition(sent, viewerId));
+
 /** The two notices about asking to climb on an Invite-only board (docs/product/privacy.md). */
-export function boardAccessNoticeCondition(sent: SentAboutEntity, viewerId: string) {
+function boardAccessNoticeCondition(sent: SentAboutEntity, viewerId: string) {
   const accessGrant = alias(schema.resourceGrants, 'privacy_notification_access_grant');
   const accessBoard = alias(schema.userBoards, 'privacy_notification_access_board');
   const liveBoard = (ownerId?: string) =>

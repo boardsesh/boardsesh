@@ -2892,6 +2892,13 @@
       "when": 1798341624580,
       "tag": "0412_climb_later_copy_after_deploy",
       "breakpoints": true
+    },
+    {
+      "idx": 413,
+      "version": "7",
+      "when": 1798421283596,
+      "tag": "0413_climb_video_for_friend",
+      "breakpoints": true
     }
   ]
 }

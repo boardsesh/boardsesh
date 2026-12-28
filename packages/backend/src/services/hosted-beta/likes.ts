@@ -23,7 +23,8 @@ import { isWatchingOpenFor } from './switches';
 
 /**
  * Finds the video only while this climber may like it or comment on it. That is who may
- * watch it, and then also not its own climber once it is hidden or taken down.
+ * watch it, and then also not its own climber once it is hidden or taken down, nor whoever
+ * filmed it while it waits for a friend's yes.
  */
 export function likeableVideoQuery(database: Pick<typeof db, 'select'>, videoId: string, userId: string | null) {
   return database
@@ -33,6 +34,7 @@ export function likeableVideoQuery(database: Pick<typeof db, 'select'>, videoId:
       and(
         eq(videos.id, climbVideoEntityId(sql`${videoId}`)),
         isNull(videos.hiddenAt),
+        isNull(videos.awaitingSince),
         climbVideoWatchableCondition(userId),
       ),
     )

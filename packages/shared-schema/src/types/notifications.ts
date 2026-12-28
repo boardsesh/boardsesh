@@ -53,7 +53,10 @@ export type NotificationType =
   | 'beta_link_report_left_on'
   | 'referral_milestone'
   | 'vote_on_climb_video'
-  | 'comment_on_climb_video';
+  | 'comment_on_climb_video'
+  | 'climb_video_for_you'
+  | 'climb_video_approved'
+  | 'climb_video_not_approved';
 
 export type Notification = {
   uuid: string;

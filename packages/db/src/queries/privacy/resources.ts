@@ -1,5 +1,5 @@
 import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
-import { approvedFollowerCondition } from './account';
+import { approvedFollowerCondition, mutualFollowCondition } from './account';
 import { notBlockedCondition } from './blocks';
 import type { ViewerId } from './viewer';
 
@@ -111,9 +111,7 @@ export function mutualFollowListingCondition(
   if (!viewerId) {
     return sql`false`;
   }
-  const friends = sql`EXISTS (SELECT 1 FROM user_follows owner_follow
-      WHERE owner_follow.follower_id = ${ownerIdColumn} AND owner_follow.following_id = ${viewerId})
-    AND ${approvedFollowerCondition(ownerIdColumn, viewerId)}`;
+  const friends = mutualFollowCondition(ownerIdColumn, viewerId);
   const readable = resourceAccessCondition('board', boardUuidColumn, viewerId, {
     allowUnlistedLink: false,
     unlistedWhen: options.honourListedToFollowers ? sql`privacy_override.listed_to_followers` : undefined,
