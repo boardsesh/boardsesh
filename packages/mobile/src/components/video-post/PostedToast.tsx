@@ -34,7 +34,8 @@ export function PostedToast({ owner }: { owner: string }) {
   const segments: readonly string[] = useSegments();
   const waiting = useRef<Done | null>(null);
 
-  const say = async (up: readonly PostView[]) => {
+  /** `isToldAlready`: a message on the phone said they are up, while they were away. Not who can watch them. */
+  const say = async (up: readonly PostView[], isToldAlready: boolean) => {
     const isTheirs = await Promise.all(up.map(isOnlyTheirs));
     const unseen = up.filter((_post, index) => isTheirs[index]);
     const about = unseen.length > 0 ? unseen : up;
@@ -46,7 +47,7 @@ export function PostedToast({ owner }: { owner: string }) {
     };
     if (unseen.length > 0) {
       showToast(t('postingNow.onlyYou', { count: unseen.length }), 'warning', undefined, watch);
-    } else {
+    } else if (!isToldAlready) {
       showToast(t('postingNow.toast', { count: up.length }), 'success', undefined, watch);
     }
   };
@@ -55,12 +56,11 @@ export function PostedToast({ owner }: { owner: string }) {
     if (!done || AppState.currentState !== 'active') {
       return;
     }
-    // A message on the phone told them already, while they were away.
-    if (nowMs() > done.until || takeNoticed(done.up.map(({ id }) => id))) {
+    if (nowMs() > done.until) {
       waiting.current = null;
     } else if (isToastInSight(segments)) {
       waiting.current = null;
-      void say(done.up);
+      void say(done.up, takeNoticed(done.up.map(({ id }) => id)));
     }
   };
   const latest = useRef(sayIfSeen);

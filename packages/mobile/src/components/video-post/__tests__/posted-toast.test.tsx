@@ -156,3 +156,16 @@ it('leaves it to the message on the phone that told them while they were away', 
   await queueHas({ a: LIVE, b: LIVE, c: LIVE });
   expect(said()).toEqual([['Your video is up', 'success']]);
 });
+
+it('still says once that only they can watch one the message on the phone called up', async () => {
+  phone.noLog = ['a'];
+  await appIs('background');
+  await queueHas({ a: UPLOADING, b: UPLOADING });
+  await queueHas({ a: LIVE, b: LIVE });
+  markNoticed(['a', 'b']);
+  await appIs('active');
+  expect(said()).toEqual([['Only you can watch your video. Its log isn’t saved yet.', 'warning']]);
+  await appIs('background');
+  await appIs('active');
+  expect(phone.toasts).toHaveLength(1);
+});
