@@ -11,7 +11,7 @@ import { track } from '../analytics';
 import { isAuthCredentialGenerationCurrent, subscribeAuthCredentialGenerationChanges } from '../auth-store';
 import { reportHandledError } from '../error-reporting';
 import { releaseClip } from '../temporary-share-image';
-import { whileCutting } from './cutting';
+import { waitsForApp, whileCutting } from './cutting';
 import { cutAgainWhenBack, type CutterIO } from './cut-again';
 import { keptVideos } from './kept-videos';
 import { PostNotQueued } from './post-engine-io';
@@ -25,7 +25,7 @@ import {
 
 export const isCopiedSmaller = (clip: PickedClip) => needsSmallerCopy(clip, isVideoCutAvailable());
 
-const cutter = (cut: CutterIO['cut'] = cutVideo): CutterIO => ({
+const cutter = (cut: CutterIO['cut'] = cutVideo, waiting?: CutterIO['app']['waiting']): CutterIO => ({
   cut,
   app: {
     // The real screen, even while the system keeps the app running (iOS with the GPU, Android's job): a cut that dies
@@ -35,6 +35,7 @@ const cutter = (cut: CutterIO['cut'] = cutVideo): CutterIO => ({
       const subscription = AppState.addEventListener('change', changed);
       return () => subscription.remove();
     },
+    waiting,
   },
 });
 
@@ -51,16 +52,19 @@ export async function cutVideoAgainWhenBack(
 }
 
 const onThisPhone = (generation: number): SmallerCopyIO => ({
-  ...cutter((request, options) =>
-    whileCutting((onProgress) =>
-      cutVideo(request, {
-        ...options,
-        onProgress: (fraction) => {
-          options.onProgress?.(fraction);
-          onProgress(fraction);
-        },
-      }),
-    ),
+  ...cutter(
+    (request, options) =>
+      whileCutting((onProgress) =>
+        cutVideo(request, {
+          ...options,
+          onProgress: (fraction) => {
+            options.onProgress?.(fraction);
+            onProgress(fraction);
+          },
+        }),
+      ),
+    // A post's cut only: while it waits, the system's card lets the app go (`background-card.ts`).
+    waitsForApp,
   ),
   sizeOf: keptVideos.sizeOf,
   discard: (uri) => releaseClip(uri, generation, false),

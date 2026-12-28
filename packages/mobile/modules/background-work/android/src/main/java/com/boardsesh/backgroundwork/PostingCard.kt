@@ -26,7 +26,10 @@ internal object PostingCard {
     private const val YOUR_VIDEOS = "com.boardsesh.app://my-attempts"
     private const val OPEN_REQUEST = 9453
 
-    /** The channel is named with the notification's title, in the climber's language, and renamed when that changes. */
+    /**
+     * The channel is named for the kind of notification ("Video posts"), in the climber's language, and renamed when
+     * that changes. The id stays, so a climber who turned it down in the settings keeps it down.
+     */
     fun ensureChannel(context: Context, name: String) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (manager.getNotificationChannel(CHANNEL_ID)?.name?.toString() == name) return

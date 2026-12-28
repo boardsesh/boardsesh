@@ -57,6 +57,9 @@ internal class WorkLedger<Job : Any>(firstId: Int = 0) {
 
         /** Tell JavaScript that this job no longer keeps the app running. */
         data class TellExpired(val id: Int) : Effect<Nothing>
+
+        /** Tell the system how many bytes the job sends in all (`UNKNOWN_BYTES` when nobody knows yet) and has sent. */
+        data class Transfer<Job>(val job: Job, val total: Long, val sent: Long) : Effect<Job>
     }
 
     sealed interface Begin {
@@ -86,10 +89,19 @@ internal class WorkLedger<Job : Any>(firstId: Int = 0) {
     private var progress = WorkProgress()
     private var title = ""
     private var subtitle = ""
+    private var total = UNKNOWN_BYTES
+    private var sent = 0L
 
     /** Started by the system and not ended yet. */
     val isRunning: Boolean
         get() = phase is Phase.Running
+
+    /** Nothing asked for and nothing running: a job the system still holds is a leftover. */
+    val isIdle: Boolean
+        get() = phase == Phase.Idle
+
+    /** `job` is the one that runs now. One that ended may still have a notification on its way. */
+    fun isCurrent(job: Job): Boolean = (phase as? Phase.Running<Job>)?.job === job
 
     fun begin(title: String, subtitle: String): Pair<Begin, List<Effect<Job>>> =
         when (val now = phase) {
@@ -97,6 +109,8 @@ internal class WorkLedger<Job : Any>(firstId: Int = 0) {
                 lastId += 1
                 phase = Phase.Scheduled(lastId)
                 progress = WorkProgress()
+                total = UNKNOWN_BYTES
+                sent = 0L
                 this.title = title
                 this.subtitle = subtitle
                 Begin.Schedule(lastId) to emptyList()
@@ -141,6 +155,20 @@ internal class WorkLedger<Job : Any>(firstId: Int = 0) {
         return if (isRetitled || isFurther) shown() else emptyList()
     }
 
+    /**
+     * The bytes the job sends in all and has sent, while it runs. Sent never goes down: the system counts it for the
+     * job's whole life. A total below what is sent, or below 0, is not known.
+     */
+    fun transferred(total: Long, sent: Long): List<Effect<Job>> {
+        val now = phase as? Phase.Running<Job> ?: return emptyList()
+        val nowSent = maxOf(this.sent, sent)
+        val nowTotal = if (total >= nowSent) total else UNKNOWN_BYTES
+        if (nowSent == this.sent && nowTotal == this.total) return emptyList()
+        this.sent = nowSent
+        this.total = nowTotal
+        return listOf(Effect.Transfer(now.job, nowTotal, nowSent))
+    }
+
     /** Done. Android has no word for how it went: the notification goes either way. */
     fun end(): List<Effect<Job>> =
         when (val now = phase) {
@@ -177,5 +205,10 @@ internal class WorkLedger<Job : Any>(firstId: Int = 0) {
     private fun shown(): List<Effect<Job>> {
         val now = phase as? Phase.Running<Job> ?: return emptyList()
         return listOf(Effect.Show(now.job, title, subtitle, progress.completed))
+    }
+
+    companion object {
+        /** `JobInfo.NETWORK_BYTES_UNKNOWN`, kept here so the ledger needs no Android. */
+        const val UNKNOWN_BYTES = -1L
     }
 }

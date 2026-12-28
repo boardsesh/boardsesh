@@ -18,6 +18,8 @@ export type CutterIO = {
     isActive: () => boolean;
     /** Tells when that may have changed. Returns the way to stop. */
     subscribe: (changed: () => void) => () => void;
+    /** Hears when a go that died with the app away starts to wait for the climber, and when that wait is over. */
+    waiting?: (isWaiting: boolean) => void;
   };
 };
 
@@ -70,7 +72,12 @@ export async function cutAgainWhenBack(
   let attempt = await cutOnce(request, options, io);
   const wasCutOff = () => !signal.aborted && !attempt.copy && attempt.wasAway && !isPhoneFull(attempt.error);
   for (let goes = 1; goes < MOST_GOES && wasCutOff(); goes += 1) {
-    await comesBack(io.app, signal);
+    io.app.waiting?.(true);
+    try {
+      await comesBack(io.app, signal);
+    } finally {
+      io.app.waiting?.(false);
+    }
     if (signal.aborted) {
       break;
     }

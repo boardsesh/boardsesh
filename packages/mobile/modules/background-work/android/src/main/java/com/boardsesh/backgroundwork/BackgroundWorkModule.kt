@@ -27,7 +27,10 @@ class BackgroundWorkModule : Module() {
 
         Events(EXPIRED_EVENT)
 
-        OnCreate { WorkHub.attach(this@BackgroundWorkModule) }
+        OnCreate {
+            WorkHub.attach(this@BackgroundWorkModule)
+            appContext.reactContext?.applicationContext?.let(WorkHub::cancelLeftovers)
+        }
 
         Function("isAvailable") { WorkHub.isAvailable(context) }
 
@@ -35,13 +38,15 @@ class BackgroundWorkModule : Module() {
 
         Function("isRunning") { WorkHub.isRunning }
 
-        // From the climber's tap, with the app on screen: the system takes a user-initiated job only then.
-        AsyncFunction("begin") { title: String, subtitle: String, promise: Promise ->
-            WorkHub.begin(context, title, subtitle, promise)
+        // From the climber's tap, with the app on screen: the system takes a user-initiated job only then. `channel`
+        // names the kind of notification in the settings; `totalBytes` is below 0 while nobody knows it yet.
+        AsyncFunction("begin") { title: String, subtitle: String, channel: String, totalBytes: Double, promise: Promise ->
+            WorkHub.begin(context, title, subtitle, channel, totalBytes.toLong(), promise)
         }
 
-        Function("update") { fraction: Double, title: String?, subtitle: String? ->
-            WorkHub.update(context, fraction, title, subtitle)
+        // `sentBytes` below 0 says nothing new about the bytes.
+        Function("update") { fraction: Double, title: String?, subtitle: String?, totalBytes: Double, sentBytes: Double ->
+            WorkHub.update(context, fraction, title, subtitle, totalBytes.toLong(), sentBytes.toLong())
         }
 
         // Android has no word for how it went. The argument is there for the API iOS has.

@@ -142,6 +142,44 @@ class WorkLedgerTest {
     }
 
     @Test
+    fun `turns down a job launched with no begin in this process, and shows nothing`() {
+        val ledger = WorkLedger<Job>(firstId = 100)
+        assertTrue(ledger.isIdle)
+        val start = ledger.launched(101, job)
+        assertFalse(start.keep)
+        assertEquals(emptyList<Effect<Job>>(), start.effects)
+        assertFalse(ledger.isRunning)
+        assertTrue(ledger.isIdle)
+    }
+
+    @Test
+    fun `knows which job runs now, so a late notification for an ended one is dropped`() {
+        val ledger = WorkLedger<Job>()
+        started(ledger)
+        assertTrue(ledger.isCurrent(job))
+        assertFalse(ledger.isCurrent(Job("other")))
+        ledger.end()
+        assertFalse(ledger.isCurrent(job))
+    }
+
+    @Test
+    fun `tells the system the bytes only while running, and never less sent`() {
+        val ledger = WorkLedger<Job>()
+        val (step, _) = ledger.begin("Posting to Boardsesh", "Getting ready")
+        assertEquals(emptyList<Effect<Job>>(), ledger.transferred(1_000, 10))
+        ledger.launched((step as Begin.Schedule).id, job)
+        // Nothing known and nothing sent is where every job starts: nothing to tell.
+        assertEquals(emptyList<Effect<Job>>(), ledger.transferred(WorkLedger.UNKNOWN_BYTES, 0))
+        assertEquals(listOf(Effect.Transfer(job, 1_000L, 200L)), ledger.transferred(1_000, 200))
+        assertEquals(emptyList<Effect<Job>>(), ledger.transferred(1_000, 200))
+        // A late count never takes back what was sent.
+        assertEquals(emptyList<Effect<Job>>(), ledger.transferred(1_000, 100))
+        assertEquals(listOf(Effect.Transfer(job, WorkLedger.UNKNOWN_BYTES, 300L)), ledger.transferred(250, 300))
+        ledger.end()
+        assertEquals(emptyList<Effect<Job>>(), ledger.transferred(1_000, 900))
+    }
+
+    @Test
     fun `counts whole units of a thousand`() {
         val progress = WorkProgress()
         assertEquals(1, progress.advance(0.0019))

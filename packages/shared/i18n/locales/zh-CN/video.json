@@ -1255,6 +1255,7 @@
     "onlyYou_one": "只有你能看到你的视频。它的记录还没有保存。",
     "onlyYou_other": "只有你能看到 {{count}} 个视频。它们的记录还没有保存。",
     "cardTitle": "正在发布到 Boardsesh",
+    "channel": "视频发布",
     "cardLine": "{{line}} · {{percent}}%",
     "noticeUp": "你的视频已发布到 {{climbName}}",
     "noticeFailed": "有一个视频未能发布"
