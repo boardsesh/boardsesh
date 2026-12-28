@@ -202,6 +202,7 @@ export type Ending =
       priority: EndingPriority;
       needsConfirmation?: true;
       confirmLoggedAttempt?: true;
+      checkLoggedSend?: true;
       trim?: VideoTrim;
     }
   | { priority: 'check'; loop?: undefined; needsConfirmation?: true; trim?: undefined };
@@ -349,7 +350,7 @@ export function reviewEnding(reading: EndingReading, durationMs: number, openedM
     anchorMs < 0 ||
     anchorMs >= durationMs
   ) {
-    return 'matchReview' in reading ? manual : null;
+    return 'matchReview' in reading || 'framedSupport' in reading ? manual : null;
   }
   const ranked = rank !== undefined && Number.isFinite(rank) && rank >= 0 && rank <= 1;
   const score = ranked ? rank : 0;
@@ -357,6 +358,21 @@ export function reviewEnding(reading: EndingReading, durationMs: number, openedM
   const ordinary = !('setupStartMs' in reading || 'setupDurationMs' in reading);
   const trim =
     ranked && ordinary && reading.unavailable === undefined ? boundedTrim(reading, anchorMs, durationMs) : undefined;
+  if ('framedSupport' in reading) {
+    // The two trim boundaries can be present even if Photos lists a slightly shorter
+    // duration. In that case keep the safe replay and let boundedTrim omit the cut.
+    const hasBounds = 'trimStartMs' in reading && 'trimEndMs' in reading;
+    if (
+      reading.framedSupport !== 1 ||
+      !Number.isSafeInteger(anchorMs) ||
+      score < 0.5 ||
+      score >= 0.8 ||
+      Object.keys(reading).length !== (hasBounds ? 5 : 3)
+    ) {
+      return manual;
+    }
+    return { loop, trim, priority: 'possible', needsConfirmation: true, checkLoggedSend: true };
+  }
   if ('matchReview' in reading) {
     if (
       !validMatchReview(reading) ||
@@ -416,6 +432,9 @@ export function reconcileEndings(
       if (hint?.priority === 'check') {
         // Preserve the replay and any suggested trim while the result is open.
         hints.set(id, hint);
+      } else if (logged === 'send' && hint?.priority === 'possible' && hint.checkLoggedSend) {
+        // Framing can reorder review, but it cannot clear the reminder before sharing.
+        hints.set(id, { ...hint, priority: 'check' });
       } else if (logged === 'try' && hint && confirmAttempt) {
         // Keep the replay and the cut when the log disagrees.
         hints.set(id, { ...hint, priority: 'check', needsConfirmation: true });

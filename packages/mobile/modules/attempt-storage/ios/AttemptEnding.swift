@@ -139,10 +139,13 @@ nonisolated enum AttemptEnding {
     let upright = size.applying(transform)
     let width = Int(abs(upright.width))
     let height = Int(abs(upright.height))
+    var framing = FramedFinish(start: start, duration: stop - start)
     func readEnding(reflected: Bool) throws -> [PoseFrame]? {
-      try sample(asset, track: track, start: start, stop: stop, fps: 8,
-                 orientation: displayOrientation(transform, reflected: reflected),
-                 allowIsolatedPair: !reflected)
+      let display = try displayOrientation(transform, reflected: reflected)
+      return try sample(asset, track: track, start: start, stop: stop, fps: 8,
+                        orientation: display, allowIsolatedPair: !reflected, inspectFrame: { image, frame in
+        if !reflected { framing.observe(image, time: frame.t, orientation: display) }
+      })
     }
     guard let ending = try readEnding(reflected: false) else { return crowded }
     if ending.contains(where: { $0.people > 1 }) {
@@ -163,6 +166,9 @@ nonisolated enum AttemptEnding {
         ending, reflection, aspect: aspect, first: first, second: second)
         || LateReach.supports(ending, reflection, width: width, height: height,
                               start: start, duration: stop - start, first: first, second: second)
+    }, framedSupport: { first, second in
+      guard let reflection else { return false }
+      return framing.supports(ending, reflection, aspect: aspect, first: first, second: second)
     }) { reflected in
       guard let frames = reflected ? try readEnding(reflected: true) : ending else { return nil }
       if reflected { reflection = frames }
@@ -188,7 +194,7 @@ nonisolated enum AttemptEnding {
     }, firstMotion: { opening.firstChange }) {
       lead = try sample(asset, track: track, start: 0, stop: start, fps: 2,
                  orientation: orientation, optionalScan: true, confirmGaps: (result["rank"] ?? 0) >= 0.8,
-                 inspectOpening: { image, frame in
+                 inspectFrame: { image, frame in
         opening.observe(image, frame: frame)
       })
       return lead
@@ -244,6 +250,7 @@ nonisolated enum AttemptEnding {
     matchReview: (SendPreview) -> WideFinish.Review = { _ in .none },
     matched: (SendPreview, SendPreview) -> Bool = { _, _ in false },
     pairedSupport: (SendPreview, SendPreview) -> Bool = { _, _ in false },
+    framedSupport: (SendPreview, SendPreview) -> Bool = { _, _ in false },
     _ scan: (Bool) throws -> SendPreview?
   ) throws -> [String: Double] {
     // A nil required scan stopped on another body. A completed scan
@@ -270,6 +277,9 @@ nonisolated enum AttemptEnding {
           if matched(first, second) { result["matchReview"] = 1 }
         } else if (0.8...1).contains(support) || pairedSupport(first, second) || matched(first, second) {
           result["mirrorSupport"] = 1
+        } else if framedSupport(first, second) {
+          // Prioritise unanswered videos only. Keep the reminder on logged sends.
+          result["framedSupport"] = 1
         }
       }
     } catch is CancellationError {
@@ -331,7 +341,7 @@ nonisolated enum AttemptEnding {
   static func sample(
     _ asset: AVAsset, track: AVAssetTrack, start: Double, stop: Double, fps: Double,
     orientation: CGImagePropertyOrientation, allowIsolatedPair: Bool = false, optionalScan: Bool = false,
-    confirmGaps: Bool = false, inspectOpening: ((CVPixelBuffer, PoseFrame) -> Void)? = nil,
+    confirmGaps: Bool = false, inspectFrame: ((CVPixelBuffer, PoseFrame) -> Void)? = nil,
     visitTurn: ((CVPixelBuffer, PoseFrame) throws -> Void)? = nil
   ) throws -> [PoseFrame]? {
     try Task.checkCancellation()
@@ -371,7 +381,7 @@ nonisolated enum AttemptEnding {
         guard let image = sample.imageBuffer else { throw PoseError.unreadableVideo }
         return try autoreleasepool {
           let pose = try observe(image, at: time, orientation: orientation, request: request)
-          if !extra { inspectOpening?(image, pose) }
+          if !extra { inspectFrame?(image, pose) }
           try visitTurn?(image, pose)
           return pose
         }
