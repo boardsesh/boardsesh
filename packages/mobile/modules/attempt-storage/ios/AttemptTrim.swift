@@ -42,7 +42,8 @@ nonisolated enum AttemptTrim {
       if rankedLanding, let release,
         let cut = bounds(lead: lead, ending: ending, samples: samples, release: release,
                          observedUntil: duration, duration: duration, opening: opening,
-                         allowUpright: (result["rank"] ?? 0) >= 0.8)
+                         allowUpright: (result["rank"] ?? 0) >= 0.8,
+                         allowSeated: effort.earlierDrop == nil && opening == nil)
       {
         return proposal(result, cut: cut)
       }
@@ -364,13 +365,14 @@ nonisolated enum AttemptTrim {
 
   private static func bounds(
     lead: [PoseFrame], ending: [PoseFrame], samples: [PoseFrame],
-    release: Double, observedUntil: Double, duration: Double, opening: Double?, allowUpright: Bool = false
+    release: Double, observedUntil: Double, duration: Double, opening: Double?,
+    allowUpright: Bool = false, allowSeated: Bool = false
   ) -> ClosedRange<Double>? {
     let reaches = samples.compactMap(Reach.init)
     let climb = reaches.filter { $0.time <= release + 0.001 }
-    guard let start = pullOn(climb, release: release),
+    guard let (start, rose) = continuousPull(climb, release: release),
       let landing = landingTime(ending, release: release, initialHip: start.hip)
-        ?? (allowUpright ? uprightLanding(ending, release: release, initialHip: start.hip) : nil),
+        ?? (rose && allowUpright ? uprightLanding(ending, release: release, initialHip: start.hip) : nil),
       firstReach(in: reaches.filter { $0.time > landing + 0.5 }) == nil
     else { return nil }
 
@@ -378,6 +380,16 @@ nonisolated enum AttemptTrim {
     let frames = lead + ending
     guard !separateVisit(frames, before: start.time),
       visibleThroughout(frames, from: start.time, until: landing) else { return nil }
+
+    let upper = min(observedUntil, max(release + 2, landing + 1.25))
+    // Reaching before sitting can hide the rise from the first reach.
+    // Keep the whole approach and never shorten an earlier search window.
+    if !rose {
+      guard allowSeated, upper >= 3, duration - upper >= 1,
+        seatedLanding(ending, climb: climb, start: start, release: release, landing: landing)
+      else { return nil }
+      return 0...upper
+    }
 
     // Leave room for a crouch before the first reach and a step away after landing.
     var lower = leadIn(frames, before: start, climb: climb)
@@ -387,7 +399,6 @@ nonisolated enum AttemptTrim {
       opening <= first.t - 2 {
       lower = opening
     }
-    let upper = min(observedUntil, max(release + 2, landing + 1.25))
     // The close read can end minutes before the movie. Measure time saved
     // against the original while keeping both bounds inside observed footage.
     guard upper - lower >= 3, duration - (upper - lower) >= 1 else { return nil }
@@ -396,9 +407,10 @@ nonisolated enum AttemptTrim {
 
   private static func visibleThroughout(_ frames: [PoseFrame], from start: Double, until end: Double) -> Bool {
     var visible = start
-    for frame in frames where frame.t >= start && frame.t <= end && frame.people == 1 {
-      guard frame.t - visible <= 1.05 else { return false }
-      visible = frame.t
+    for frame in frames where frame.t >= start && frame.t <= end {
+      guard let time = frame.people == 1 ? frame.t : frame.confirmedReachTime, time <= end else { continue }
+      guard time - visible <= 1.05 else { return false }
+      visible = time
     }
     return true
   }
@@ -443,6 +455,13 @@ nonisolated enum AttemptTrim {
   }
 
   private static func pullOn(_ reaches: [Reach], release: Double, replay: Bool = false) -> Reach? {
+    guard let (start, rose) = continuousPull(reaches, release: release, replay: replay), rose else { return nil }
+    return start
+  }
+
+  private static func continuousPull(
+    _ reaches: [Reach], release: Double, replay: Bool = false
+  ) -> (start: Reach, rose: Bool)? {
     guard let last = reaches.last, release - last.time < 1.25,
       let index = firstReach(in: reaches) else { return nil }
     let start = reaches[index]
@@ -470,7 +489,6 @@ nonisolated enum AttemptTrim {
     // A long low traverse can start with a reach before the climber sits.
     // Count the rise from that crouch for replay only. Keep trim limits fixed.
     let lowClimb = replay && release - start.time >= 5 && rise >= 0.055
-    guard lowClimb || start.hip - highest >= 0.10 else { return nil }
-    return start
+    return (start, lowClimb || start.hip - highest >= 0.10)
   }
 }

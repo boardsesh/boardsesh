@@ -1,6 +1,75 @@
 import Foundation
 
+// After losing sight of a reach at 2 Hz, check once at the ending cadence.
+// A different position or an uncertain pair of hands leaves the gap open.
+nonisolated struct ReachGap {
+  private var prior: PoseFrame?
+  private var missed = 0.0
+  private var remaining = 8
+
+  mutating func observe(_ frame: PoseFrame, after previous: PoseFrame?) {
+    prior = nil
+    guard remaining > 0, frame.people == 0, let previous,
+      frame.t - previous.t <= 0.6, AttemptTrim.Reach(previous) != nil else { return }
+    missed = frame.t
+    prior = previous
+  }
+
+  func due(at time: Double) -> Bool {
+    prior != nil && (0.125...0.2).contains(time - missed)
+  }
+
+  mutating func confirm(_ frame: PoseFrame) -> Bool {
+    defer { prior = nil }
+    guard due(at: frame.t), let prior else { return false }
+    remaining -= 1
+    guard AttemptTrim.Reach(frame)?.paired == true,
+      let before = prior.torso, let after = frame.torso else { return false }
+    return hypot(before[0] - after[0], before[1] - after[1]) <= 0.1
+  }
+}
+
 extension AttemptTrim {
+  // Confirm a sit start at two distinct times after the initial reach.
+  // Compare the lower of the two rises to the shallower crouch so one
+  // misplaced hip at either end cannot establish a climb.
+  static func seatedLanding(
+    _ ending: [PoseFrame], climb: [Reach], start: Reach, release: Double, landing: Double
+  ) -> Bool {
+    guard release - start.time >= 5 else { return false }
+    let seated = climb.filter {
+      (0.25...1.6).contains($0.time - start.time) && $0.paired && $0.hip >= start.hip + 0.055
+    }
+    guard let low = zip(seated, seated.dropFirst()).compactMap({ first, second in
+      (0.25...0.75).contains(second.time - first.time) ? min(first.hip, second.hip) : nil
+    }).max() else { return false }
+
+    let raised = ending.filter { $0.t <= release + 0.001 }.suffix(2).compactMap(Reach.init)
+    guard raised.count == 2, let prior = raised.first, let last = raised.last,
+      abs(last.time - release) < 0.002, (0.05...0.2).contains(last.time - prior.time),
+      prior.paired, last.paired, low - max(prior.hip, last.hip) >= 0.10 else { return false }
+
+    // A hand on the mat can be above the hips. Once both hands settle,
+    // protect another paired reach or either hand returning to wall height.
+    var settled = false
+    var observed = last.time
+    for frame in ending where frame.t > last.time {
+      guard frame.t - observed <= 1.05 else { return false }
+      let hands = handHeights(frame)
+      guard let high = hands.min() else { continue }
+      if settled && high <= last.hip { return false }
+      guard let hip = height(frame.torso) else { continue }
+      observed = frame.t
+      if settled, let reach = Reach(frame) {
+        if reach.paired || hands.count < 2 { return false }
+      } else if !settled, hip >= last.hip + 0.12, hands.count == 2, high >= hip - 0.075 {
+        guard frame.t - landing <= 0.75 else { return false }
+        settled = true
+      }
+    }
+    return settled
+  }
+
   static func landingTime(
     _ samples: [PoseFrame], release: Double, initialHip: Double
   ) -> Double? {
