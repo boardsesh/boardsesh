@@ -192,7 +192,8 @@ export type MoreButtonRow = {
   role?: 'destructive';
   /**
    * Visual weight. `'primary'` (default) is the full-strength affordance — a
-   * filled block on Android and web, a body-size row on iOS. `'subtle'` is a
+   * filled block on Android and web (outlined in red when destructive), a
+   * body-size row on iOS. `'subtle'` is a
    * quieter, secondary affordance: a text button on Android and web whatever the
    * `role`, a footnote-size row on iOS. It keeps two destructive actions stacked
    * together (Sign Out + Delete Account) from reading as equal heavy red blocks.

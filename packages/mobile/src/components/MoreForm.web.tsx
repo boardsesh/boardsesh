@@ -21,6 +21,7 @@ import { SegmentedControl } from './SegmentedControl';
 import { MarkerMultiplierSlider } from './settings/MarkerMultiplierSlider';
 import {
   assertNeverRow,
+  buttonRowVariant,
   disabledOptionKeys,
   guardedButtonPress,
   selectedOptionLabel,
@@ -239,7 +240,7 @@ function RenderRow({ row }: { row: MoreRow }): ReactNode {
           <Button
             title={row.label}
             onPress={guardedButtonPress(row)}
-            variant={row.emphasis === 'subtle' ? 'text' : 'filled'}
+            variant={buttonRowVariant(row)}
             role={row.role === 'destructive' ? 'destructive' : 'default'}
             disabled={row.disabled ?? false}
             loading={row.loading ?? false}

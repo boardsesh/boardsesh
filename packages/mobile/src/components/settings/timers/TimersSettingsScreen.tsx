@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { MoreForm } from '../../MoreForm';
@@ -75,6 +75,7 @@ export function TimersSettingsScreen() {
       withSettingTracking(
         buildTimersModel({
           t,
+          isAndroid: Platform.OS === 'android',
           rest: {
             personal: { label, description, enabled: personal, onChange: onToggle(onPersonalChange) },
             targetSeconds,

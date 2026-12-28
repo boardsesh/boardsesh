@@ -19,6 +19,7 @@ const driver = vi.hoisted(() => ({ blockedReason: null as 'crewPassenger' | null
 const sound = vi.hoisted(() => ({ available: false }));
 const lockScreen = vi.hoisted(() => ({ supported: false }));
 const modeChange = vi.hoisted(() => ({ change: vi.fn(() => true) }));
+const platform = vi.hoisted(() => ({ OS: 'ios' }));
 const windowSize = vi.hoisted(() => ({ fontScale: 1 }));
 const pairingSheet = vi.hoisted(() => ({
   props: null as null | { onSelect: (timerName: string) => void; onDismiss: () => void },
@@ -57,6 +58,7 @@ vi.mock('../../../../lib/live-activity/live-activity-plugin', () => ({
 }));
 vi.mock('../../../../lib/rest-timer-mode-change', () => ({ changeRestTimerMode: modeChange.change }));
 vi.mock('react-native', () => ({
+  Platform: platform,
   View: ({ children }: { children?: ReactNode }) => createElement('div', {}, children),
   StyleSheet: { create: <T,>(styles: T) => styles },
   useWindowDimensions: () => ({ width: 393, height: 852, fontScale: windowSize.fontScale, scale: 3 }),
@@ -125,6 +127,7 @@ beforeEach(() => {
   captured.model = null;
   driver.blockedReason = null;
   sound.available = false;
+  platform.OS = 'ios';
   lockScreen.supported = false;
   values.set('restTimerShowOnLockScreen', true);
   analytics.track.mockClear();
@@ -236,6 +239,16 @@ describe('TimersSettingsScreen', () => {
   it('leaves the sound row out when this build cannot play one', () => {
     render(<TimersSettingsScreen />);
     expect(captured.model?.sections.flatMap((section) => section.rows).map((r) => r.key)).not.toContain('sound');
+  });
+
+  it.each([
+    ['ios', 'mobile.settings.timers.soundHint'],
+    ['android', 'mobile.settings.timers.soundHintAndroid'],
+  ])('words the sound hint for %s', (platformName, hint) => {
+    platform.OS = platformName;
+    sound.available = true;
+    render(<TimersSettingsScreen />);
+    expect(row<MoreToggleRow>('sound', 'toggle').subtitle).toBe(hint);
   });
 
   it('shows and writes the sound row when it can', () => {

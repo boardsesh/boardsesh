@@ -163,7 +163,6 @@ vi.mock('react-i18next', () => ({
           'userDrawer.changeBoard': 'Change board',
           'userDrawer.about': 'About',
           'userDrawer.joinDiscord': 'Join Discord',
-          'userDrawer.logout': 'Log out',
           'profile:mobile.signOut': 'Sign out',
           'userDrawer.myPlaylists': 'My playlists',
           'userDrawer.newBadge': 'New',
@@ -265,7 +264,7 @@ vi.mock('../../../providers/auth-provider', () => ({
   useAuth: () => ({ isAuthenticated: drawerState.isAuthenticated, signOut: signOutMock }),
 }));
 // Raising the dialog and running the wipe is the hook's job, covered by its own
-// test. These tests pin whether Log out keeps iOS Account mounted or closes the
+// test. These tests pin whether Sign out keeps iOS Account mounted or closes the
 // drawer first; the hook tests cover cancellation, errors and double-tap protection.
 vi.mock('../../../hooks/use-confirm-sign-out', () => ({
   useConfirmSignOut: () => confirmSignOutMock,
@@ -863,7 +862,6 @@ describe('browser sign-out discoverability', () => {
     const titles = rowTitles(container);
     expect(titles[0]).toBe('Sign out');
     expect(screen.getAllByText('Sign out')).toHaveLength(1);
-    expect(screen.queryByText('Log out')).toBeNull();
     if (loaded) {
       const profileHeader = screen.getByLabelText('profile.editAction');
       expect(profileHeader.nextElementSibling?.contains(screen.getByText('Sign out'))).toBe(true);
@@ -877,16 +875,15 @@ describe('browser sign-out discoverability', () => {
     render(<Harness showScreen />);
 
     expect(screen.queryByText('Sign out')).toBeNull();
-    expect(screen.queryByText('Log out')).toBeNull();
   });
 
-  it.each(['ios', 'android'])('keeps %s Log out as the final menu row', (platformName) => {
+  it.each(['ios', 'android'])('keeps %s Sign out as the final menu row', (platformName) => {
     platform.OS = platformName;
     const { container } = render(<Harness showScreen />);
 
     const titles = rowTitles(container);
-    expect(titles.at(-1)).toBe('Log out');
-    expect(screen.queryByText('Sign out')).toBeNull();
+    expect(titles.at(-1)).toBe('Sign out');
+    expect(screen.getAllByText('Sign out')).toHaveLength(1);
   });
 });
 
@@ -1028,10 +1025,10 @@ describe('user-drawer route defers each action until the route unmounts', () => 
   });
 
   // The animated drawer retains its close-first confirmation flow.
-  it('Log out closes the drawer, then asks to confirm', () => {
+  it('Sign out closes the drawer, then asks to confirm', () => {
     const { rerender } = render(<Harness showScreen />);
 
-    fireEvent.click(screen.getByText('Log out'));
+    fireEvent.click(screen.getByText('Sign out'));
 
     expect(confirmSignOutMock).not.toHaveBeenCalled();
     flushDrawerClose();
@@ -1045,7 +1042,7 @@ describe('user-drawer route defers each action until the route unmounts', () => 
   it('never signs out without going through the confirm', () => {
     const { rerender } = render(<Harness showScreen />);
 
-    fireEvent.click(screen.getByText('Log out'));
+    fireEvent.click(screen.getByText('Sign out'));
     flushDrawerClose();
     rerender(<Harness showScreen={false} />);
 
@@ -1490,7 +1487,7 @@ describe('native Account navigation', () => {
         <AccountMenu presentation="account" />
       </UserDrawerProvider>,
     );
-    fireEvent.click(screen.getByText('Log out'));
+    fireEvent.click(screen.getByText('Sign out'));
     const signal = confirmSignOutMock.mock.calls[0][0];
     expect(signal?.aborted).toBe(false);
     routerMock.back.mockImplementationOnce(() => expect(signal?.aborted).toBe(true));
@@ -1509,7 +1506,7 @@ describe('native Account navigation', () => {
         <AccountMenu presentation="account" />
       </UserDrawerProvider>,
     );
-    fireEvent.click(screen.getByText('Log out'));
+    fireEvent.click(screen.getByText('Sign out'));
     const signal = confirmSignOutMock.mock.calls[0][0];
 
     if (boundary === 'unmount') {
@@ -1539,7 +1536,7 @@ describe('native Account navigation', () => {
         <AccountMenu presentation="account" />
       </UserDrawerProvider>,
     );
-    fireEvent.click(screen.getByText('Log out'));
+    fireEvent.click(screen.getByText('Sign out'));
     const originalSignal = confirmSignOutMock.mock.calls[0][0];
     act(() =>
       navigationMocks.indexListeners
@@ -1554,7 +1551,7 @@ describe('native Account navigation', () => {
         ?.forEach((listener) => listener({ data: { closing: true } })),
     );
     expect(originalSignal?.aborted).toBe(true);
-    fireEvent.click(screen.getByText('Log out'));
+    fireEvent.click(screen.getByText('Sign out'));
     expect(confirmSignOutMock).toHaveBeenCalledTimes(1);
 
     act(() =>
@@ -1562,13 +1559,13 @@ describe('native Account navigation', () => {
         .get('gestureCancel')
         ?.forEach((listener) => listener({ data: { closing: false } })),
     );
-    fireEvent.click(screen.getByText('Log out'));
+    fireEvent.click(screen.getByText('Sign out'));
     const retrySignal = confirmSignOutMock.mock.calls[1][0];
     expect(retrySignal).not.toBe(originalSignal);
     expect(retrySignal?.aborted).toBe(false);
     await act(async () => finishOriginal());
 
-    fireEvent.click(screen.getByText('Log out'));
+    fireEvent.click(screen.getByText('Sign out'));
     expect(confirmSignOutMock).toHaveBeenCalledTimes(2);
     expect(retrySignal?.aborted).toBe(false);
     expect(routerMock.back).not.toHaveBeenCalled();
@@ -1583,7 +1580,7 @@ describe('native Account navigation', () => {
     );
 
     await act(async () => {
-      fireEvent.click(screen.getByText('Log out'));
+      fireEvent.click(screen.getByText('Sign out'));
     });
 
     expect(confirmSignOutMock).toHaveBeenCalledTimes(1);
@@ -1594,7 +1591,7 @@ describe('native Account navigation', () => {
     // The hook resolves without navigation on cancel or a handled sign-out
     // failure. The same mounted row must still work after either outcome.
     await act(async () => {
-      fireEvent.click(screen.getByText('Log out'));
+      fireEvent.click(screen.getByText('Sign out'));
     });
 
     expect(confirmSignOutMock).toHaveBeenCalledTimes(2);
@@ -1608,7 +1605,7 @@ describe('native Account navigation', () => {
     );
     const { rerender } = render(<AccountHarness showScreen />);
 
-    fireEvent.click(screen.getByText(platformName === 'web' ? 'Sign out' : 'Log out'));
+    fireEvent.click(screen.getByText('Sign out'));
 
     expect(routerMock.back).toHaveBeenCalledTimes(1);
     expect(confirmSignOutMock).not.toHaveBeenCalled();
@@ -1622,7 +1619,7 @@ describe('native Account navigation', () => {
     platform.OS = platformName;
     const { rerender } = render(<Harness showScreen />);
 
-    fireEvent.click(screen.getByText(platformName === 'web' ? 'Sign out' : 'Log out'));
+    fireEvent.click(screen.getByText('Sign out'));
 
     expect(routerMock.back).not.toHaveBeenCalled();
     expect(confirmSignOutMock).not.toHaveBeenCalled();

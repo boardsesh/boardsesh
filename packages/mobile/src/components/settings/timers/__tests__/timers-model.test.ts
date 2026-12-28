@@ -26,10 +26,12 @@ function makeInput(
     cues?: Partial<TimersModelInput['cues']>;
     rogue?: TimersModelInput['rogue'];
     fontScale?: number;
+    isAndroid?: boolean;
   } = {},
 ) {
   return {
     t: echo,
+    isAndroid: overrides.isAndroid ?? false,
     rest: {
       personal: { label: 'Only my climbs', description: 'Personal rest', enabled: false, onChange: vi.fn() },
       targetSeconds: 180,
@@ -188,6 +190,14 @@ describe('buildTimersModel', () => {
       expect(row.value).toBe(true);
       row.onValueChange(false);
       expect(onChange).toHaveBeenCalledWith(false);
+    });
+
+    it.each([
+      { isAndroid: false, hint: 'mobile.settings.timers.soundHint' },
+      { isAndroid: true, hint: 'mobile.settings.timers.soundHintAndroid' },
+    ])('words the sound hint for the platform (Android: $isAndroid)', ({ isAndroid, hint }) => {
+      const input = makeInput({ isAndroid, cues: { sound: { enabled: true, onChange: vi.fn() } } });
+      expect(find<MoreToggleRow>(input, 'sound', 'toggle').subtitle).toBe(hint);
     });
 
     it('writes the countdown switch', () => {

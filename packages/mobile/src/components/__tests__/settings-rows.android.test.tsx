@@ -6,6 +6,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 type RecordedModifier = { name: string; args: unknown[] };
 type RecordedIcon = { size?: number; modifiers?: RecordedModifier[] };
 
+type RecordedButton = { component: string; colors?: { containerColor?: string; contentColor?: string } };
+
+const drawnButtons = vi.hoisted(() => ({ current: [] as RecordedButton[] }));
 const drawnIcons = vi.hoisted(() => ({ current: [] as RecordedIcon[] }));
 
 // The rows require() Android vector-drawable .xml assets, which Metro treats as
@@ -21,7 +24,16 @@ vi.hoisted(() => {
 vi.mock('@expo/ui/jetpack-compose', async () => {
   const { createElement } = await import('react');
   const Container = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
+  const recordButton =
+    (component: string) =>
+    ({ colors, children }: { colors?: RecordedButton['colors']; children?: ReactNode }) => {
+      drawnButtons.current.push({ component, colors });
+      return createElement('div', null, children);
+    };
   return {
+    Button: recordButton('Button'),
+    OutlinedButton: recordButton('OutlinedButton'),
+    TextButton: recordButton('TextButton'),
     Column: Container,
     Row: Container,
     Text: Container,
@@ -59,7 +71,14 @@ vi.mock('../../providers/theme-provider', async () => {
   return { useTheme: () => theme };
 });
 
+import { makeThemeMock } from '../../test/theme-mock';
+import type { MoreButtonRow } from '../MoreForm.types';
 import { renderSettingsRow, useSettingsRowColors } from '../settings-rows.android';
+
+function ButtonRowUnderTest(props: Pick<MoreButtonRow, 'role' | 'emphasis'>) {
+  const colors = useSettingsRowColors();
+  return renderSettingsRow({ kind: 'button', key: 'action', label: 'Action', onPress: vi.fn(), ...props }, colors);
+}
 
 function NavRowWithIcon() {
   const colors = useSettingsRowColors();
@@ -71,6 +90,7 @@ function NavRowWithIcon() {
 
 afterEach(() => {
   cleanup();
+  drawnButtons.current = [];
   drawnIcons.current = [];
 });
 
@@ -87,5 +107,29 @@ describe('Android settings nav row', () => {
       { name: 'padding', args: [0, 0, 12, 0] },
       { name: 'size', args: [22, 22] },
     ]);
+  });
+});
+
+describe('Android settings button row', () => {
+  // White on the dark error fill is 2.77:1 (#9022), so red is only ever the label.
+  it('outlines Sign out in red and keeps Delete account a red text button', () => {
+    render(
+      <>
+        <ButtonRowUnderTest role="destructive" emphasis="primary" />
+        <ButtonRowUnderTest role="destructive" emphasis="subtle" />
+      </>,
+    );
+
+    const { error } = makeThemeMock({ variant: 'material' }).brandColors;
+    expect(drawnButtons.current).toEqual([
+      { component: 'OutlinedButton', colors: { contentColor: error } },
+      { component: 'TextButton', colors: { contentColor: error } },
+    ]);
+  });
+
+  it('keeps an ordinary primary action filled', () => {
+    render(<ButtonRowUnderTest />);
+
+    expect(drawnButtons.current).toEqual([{ component: 'Button', colors: undefined }]);
   });
 });

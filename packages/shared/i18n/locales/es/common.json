@@ -75,7 +75,6 @@
     "rateBoardsesh": "Valorar Boardsesh",
     "reportBug": "Reportar un bug",
     "joinDiscord": "Únete a Discord",
-    "logout": "Cerrar sesión",
     "qa": {
       "pick": "Prueba una vista previa de PR",
       "finishTesting": "Terminar de probar #{{prNumber}}",
@@ -1054,6 +1053,7 @@
         "countdownCuesHint": "Una vibración en cada uno de los últimos segundos, para que estés en las presas cuando se encienda el siguiente bloque.",
         "sound": "Sonido",
         "soundHint": "Reproduce un tono con los avisos. Suena aunque el móvil esté en silencio y no corta tu música.",
+        "soundHintAndroid": "Reproduce un tono con los avisos. Suena aunque el móvil esté en silencio y no corta tu música.",
         "lockScreen": "Mostrar en la pantalla de bloqueo",
         "lockScreenHint": "Mira cómo baja tu descanso sin abrir la app.",
         "rogueTitle": "Temporizador del rocódromo",

@@ -153,6 +153,10 @@ describe.each(SCHEMES)('Graphite Material theme (%s)', (scheme) => {
     expectContrastOnEvery(m3.primary, allGrounds(scheme), AA_TEXT);
   });
 
+  it('keeps error text at AA on the screen: Sign out is a red label on no fill', () => {
+    expect(contrast(m3.error, m3.background)).toBeGreaterThanOrEqual(AA_TEXT);
+  });
+
   it('keeps the nav labels at AA on the overlay bar over the worst-case content', () => {
     // Dark bar over a white thumbnail, light bar over a black one.
     const content = scheme === 'dark' ? '#FFFFFF' : '#000000';

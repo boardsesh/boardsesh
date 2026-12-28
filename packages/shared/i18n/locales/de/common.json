@@ -728,6 +728,7 @@
         "countdownCuesHint": "Eine Vibration bei jeder der letzten Sekunden, damit du an den Griffen bist, wenn der nächste Boulder leuchtet.",
         "sound": "Ton",
         "soundHint": "Spielt einen Ton zu den Signalen. Er läuft auch im Stumm-Modus und lässt deine Musik weiterlaufen.",
+        "soundHintAndroid": "Spielt einen Ton zu den Signalen. Er läuft auch im Stumm-Modus und lässt deine Musik weiterlaufen.",
         "lockScreen": "Auf dem Sperrbildschirm zeigen",
         "lockScreenHint": "Sieh deine Pause runterzählen, ohne die App zu öffnen.",
         "rogueTitle": "Hallentimer",
@@ -1174,7 +1175,6 @@
     "rateBoardsesh": "Boardsesh bewerten",
     "reportBug": "Bug melden",
     "joinDiscord": "Discord beitreten",
-    "logout": "Abmelden",
     "qa": {
       "pick": "PR-Vorschau testen",
       "finishTesting": "Test #{{prNumber}} abschließen",

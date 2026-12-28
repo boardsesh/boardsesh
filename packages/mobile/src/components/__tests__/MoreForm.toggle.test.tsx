@@ -322,9 +322,11 @@ describe('button rows', () => {
     expect(button.getAttribute('data-role')).toBe(expectedRole);
   });
 
-  it('keeps a primary button filled', () => {
+  it('fills a plain primary button and outlines a destructive one', () => {
+    renderRows({ kind: 'button', key: 'retry', label: 'Retry', onPress: vi.fn() });
     renderRows({ kind: 'button', key: 'sign-out', label: 'Sign out', role: 'destructive', onPress: vi.fn() });
-    expect(screen.getByRole('button', { name: 'Sign out' }).getAttribute('data-variant')).toBe('filled');
+    expect(screen.getByRole('button', { name: 'Retry' }).getAttribute('data-variant')).toBe('filled');
+    expect(screen.getByRole('button', { name: 'Sign out' }).getAttribute('data-variant')).toBe('outlined');
   });
 });
 
