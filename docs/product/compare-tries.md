@@ -160,7 +160,8 @@ and **More…**, the phone's own share sheet. It is not in the Line up step, nor
 
 - **Whoever is in it, it can be shared**: another climber's reel, a video they posted here, or a file of theirs.
   Until 28 December 2026 only two tries of your own could be. Climbers would screen record the others anyway, which
-  comes to the same and looks worse. We don't ask whether the other climber is fine with it.
+  comes to the same and looks worse. We don't ask whether the other climber is fine with it. Since version 3 the
+  [video rules](https://www.boardsesh.com/video-rules) say so to everyone who posts a video here.
 - **Names.** Split has both names under the videos. With somebody else in it, the climber's own side has their profile
   name, because "You" would be whoever watches it. While the profile loads, or without signal, it is the name that
   the phone kept for the header (`readHeaderProfile`), and "Climber" when there is none. The other side has the

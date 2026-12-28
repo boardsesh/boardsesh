@@ -94,6 +94,7 @@ export default function BeforeYouPostSheet({
         <InlineSheetError message={message} visible={visible} scope="video-rules" />
         <InsetGroupedList>
           {row('visibility', t('rules.public'))}
+          {row('share', t('rules.share'))}
           {isComment ? row('favorite', t('rules.commentKind')) : null}
           {row('people', isComment ? t('rules.commentPeople') : t('rules.people'))}
           {row('flag', t('rules.reports'))}

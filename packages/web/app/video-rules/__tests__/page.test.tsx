@@ -30,6 +30,15 @@ describe('the video rules', () => {
     expect(writeTo(/^No account\? Email us/)).toBe('mailto:legal@boardsesh.com');
   });
 
+  // Compare lets a climber who can watch a video share it, and what they saved is out of our hands.
+  it('says that climbers can share a video next to their own, and that those copies stay', async () => {
+    render(await VideoRulesPage());
+    expect(screen.getByText(/share the two as one video.*private accounts and private spray walls too/)).toBeTruthy();
+    expect(
+      screen.getByText(/share it next to a video of their own.*before you delete yours stays with them/),
+    ).toBeTruthy();
+  });
+
   // With watching switched off the app has no list of a climber's own videos.
   it('has a way to delete a video that the app does not show', async () => {
     render(await VideoRulesPage());
