@@ -314,7 +314,6 @@ function ClimbTopChromeComponent({
       onGradeChange={onGradeChange}
       filterChrome={filterChrome}
       showPersistentChips={showPersistentChips}
-      scrollEdge={scrollEdge}
       glassGradeRail={glassGradeRail}
       materialCreateInMenu={materialCreateInMenu}
       wallCapsule={wallCapsule}
@@ -402,7 +401,6 @@ export function ClimbTopChromeView({
   onGradeChange,
   filterChrome,
   showPersistentChips = false,
-  scrollEdge,
   glassGradeRail,
   materialCreateInMenu,
   wallCapsule,
@@ -446,7 +444,6 @@ export function ClimbTopChromeView({
       <MaterialTopAppBar
         testID="climb-material-chrome"
         onHeightChange={onHeightChange}
-        scrollEdge={scrollEdge}
         below={
           <>
             {/* Inner wrappers stay box-none: once the outer `auto` container claims the

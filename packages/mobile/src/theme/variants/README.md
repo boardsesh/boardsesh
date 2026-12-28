@@ -82,9 +82,9 @@ it as a stack's `screenOptions` in a `_layout`, or into a per-screen `<Stack.Scr
   chrome; everything pushed on top uses the native header via the hook. Don't render a body `Appbar`
   under a shown native header.
 - **Deviation — no on-scroll tint.** A real M3 app bar shifts `surface → surfaceContainer` (level 2)
-  as content scrolls under it. Native-stack can't drive `headerStyle` from a scroll position, so the
-  Material header stays flat at the `surface` tone. Revisit with a scroll-driven `headerStyle` if the
-  flat look reads wrong.
+  as content scrolls under it. Every Material header, the root tabs' `MaterialTopAppBar` and the pushed
+  screens' native header alike, stays flat at the `surface` tone instead. Over our neutral page the
+  shift read as two mismatched greys, and native-stack can't drive `headerStyle` from a scroll position.
 - **Genuinely-per-screen header intents stay local** (not in the hook): the playlist detail's
   `headerBlurEffect:'none'` with `scrollEdgeEffects: { top: 'hidden' }` lets its hero run under the
   bar, and `discover/all`'s `headerTransparent:false` is an intentional opaque list header on both
