@@ -355,8 +355,10 @@ Pending beta review means submitted, not yet installable. This separate workflow
 never holds the native build lock or blocks store drafts and screenshots.
 
 The native build starts it. After the upload and its receipt succeed, the build
-job dispatches the distribution with its own run ID. The distribution waits up
-to 30 minutes for that run to finish, because it only trusts completed runs.
+job dispatches the distribution with its own run ID. Distribution checks for
+completion every five seconds for the first 30 seconds, then every 30 seconds
+for up to 30 minutes total. It only trusts completed runs. It installs the
+root release tools and their workspace dependencies, skipping the app install.
 It does not listen for `workflow_run`. GitHub sends no `workflow_run` event for
 a run that `GITHUB_TOKEN` started, and Main Native Release starts its recovery
 builds that way. Under the old trigger, 2.7.0 builds 11 and 12 never reached
@@ -368,8 +370,8 @@ before trusting it.
 Receipt and native-test-note GitHub reads retry rate limits within one 65-minute
 preparation deadline shared across the workflow. They honor GitHub's retry/reset
 headers; secondary limits without a reset retry after 60, 120, then 240 seconds.
-Permission errors fail immediately. The job allows 120 minutes overall, preserving
-Apple's processing window after preparation.
+Permission errors fail immediately. The 150-minute job limit covers the source
+wait, preparation, Apple's 45-minute processing window and 10 minutes of overhead.
 
 The native build freezes its previous uploaded iOS ancestor before uploading and
 saves that baseline with the exact source commit and build number. The follow-up
