@@ -39,6 +39,11 @@ let currentTask: number | null = null;
 let running = false;
 const runningListeners = new Set<() => void>();
 const expiredListeners = new Set<() => void>();
+/**
+ * The tasks the system said are stopped, by number. It can stop one on a queue of its own right after the handover,
+ * so that this comes before `begin` has the number. Numbers only go up: smaller ones are dropped as larger ones come.
+ */
+const stoppedTasks = new Set<number>();
 
 const setRunning = (task: number | null) => {
   currentTask = task;
@@ -62,6 +67,7 @@ function ask<Answer>(question: (module: BackgroundWorkNative) => Answer, otherwi
 }
 
 native?.addListener('onExpired', ({ id }) => {
+  stoppedTasks.add(id);
   // An old task that ended late says nothing about the one that runs now.
   if (id !== currentTask) {
     return;
@@ -81,8 +87,8 @@ export const isRunning = (): boolean => running;
 
 /**
  * Asks to keep the app running, from the climber's tap, with the app in front. True only once the system has handed
- * the task over; false when it says no, can't, or doesn't within two seconds. While one runs it only takes the new
- * words.
+ * the task over; false when it says no, can't, doesn't within two seconds, or stopped it already. While one runs it
+ * only takes the new words.
  */
 export async function begin({ title, subtitle }: WorkWords): Promise<boolean> {
   if (!native || !isAvailable()) {
@@ -90,7 +96,8 @@ export async function begin({ title, subtitle }: WorkWords): Promise<boolean> {
   }
   try {
     const task = await native.begin(title, subtitle);
-    const isBegun = typeof task === 'number' && task > 0;
+    const isBegun = typeof task === 'number' && task > 0 && !stoppedTasks.has(task);
+    stoppedTasks.forEach((stopped) => stopped < task && stoppedTasks.delete(stopped));
     setRunning(isBegun ? task : null);
     return isBegun;
   } catch {

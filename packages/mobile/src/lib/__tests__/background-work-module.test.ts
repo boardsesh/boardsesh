@@ -118,6 +118,52 @@ describe('keeping the app running', () => {
     expect(native.end).not.toHaveBeenCalled();
   });
 
+  // The system can stop a task on a queue of its own right after handing it over, before JS has heard its number.
+  it('says no for a task that the system stopped before JS heard its number', async () => {
+    const native = nativeOn(true);
+    let handOver: (task: number) => void = () => {};
+    native.begin = () => new Promise<number>((resolve) => (handOver = resolve));
+    phone.native = native;
+    const work = await load();
+    const heard = vi.fn();
+    const expired = vi.fn();
+    work.onRunningChange(heard);
+    work.onExpired(expired);
+    const begun = work.begin({ title: 'a', subtitle: 'b' });
+    phone.expire?.({ id: 1 });
+    handOver(1);
+    await expect(begun).resolves.toBe(false);
+    expect([work.isRunning(), work.canUseGpu()]).toEqual([false, false]);
+    expect(heard).not.toHaveBeenCalled();
+    // Nobody heard it was running, so nobody needs to hear that it stopped.
+    expect(expired).not.toHaveBeenCalled();
+    work.end(true);
+    expect(native.end).not.toHaveBeenCalled();
+
+    // The next task is another number, and runs.
+    const next = work.begin({ title: 'a', subtitle: 'c' });
+    handOver(2);
+    await expect(next).resolves.toBe(true);
+    expect(work.isRunning()).toBe(true);
+  });
+
+  it('says no to a second ask answered by a task that stopped meanwhile', async () => {
+    const native = nativeOn(true);
+    const answers: ((task: number) => void)[] = [];
+    native.begin = () => new Promise<number>((resolve) => answers.push(resolve));
+    phone.native = native;
+    const work = await load();
+    const first = work.begin({ title: 'a', subtitle: 'b' });
+    answers.shift()?.(1);
+    await expect(first).resolves.toBe(true);
+    // While one runs, a new ask is answered with its number at once. The stop can overtake that answer.
+    const again = work.begin({ title: 'a', subtitle: 'c' });
+    phone.expire?.({ id: 1 });
+    answers.shift()?.(1);
+    await expect(again).resolves.toBe(false);
+    expect(work.isRunning()).toBe(false);
+  });
+
   it('says no when the system did not hand a task over', async () => {
     const native = nativeOn(true);
     native.begin = async () => 0;
