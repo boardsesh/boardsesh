@@ -42,7 +42,7 @@ export function buildGuide(container: HTMLElement, { geometry, references, light
     }
     container.setAttribute('aria-label', 'Reference hold #' + references[step]);
     label.textContent =
-      manual || lighting === 'glow'
+      manual || lighting !== 'point'
         ? 'Tap the centre of the highlighted hold in your photo.'
         : 'Tap the LED beside the highlighted hold in your photo.';
   };

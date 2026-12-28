@@ -12,6 +12,7 @@ import {
   holdName,
   referenceHolds,
   type HoldMap,
+  type Lighting,
   type Point,
 } from '@boardsesh/active-holds';
 import type { VideoGridFrame } from '../../lib/which-climb/video-grid-frame';
@@ -24,7 +25,7 @@ import { HoldDots, HoldReferenceMap, nearestHold } from './HoldReferenceMap';
 
 type Props = { frame: VideoGridFrame; children: (ids: number[]) => ReactNode } & (
   | { rows: 12 | 18; firstRow: number; allowedIds?: ReadonlySet<number>; geometry?: never; lighting?: never }
-  | { geometry: HoldMap; lighting: 'point' | 'glow'; rows?: never; firstRow?: never; allowedIds?: never }
+  | { geometry: HoldMap; lighting: Lighting; rows?: never; firstRow?: never; allowedIds?: never }
 );
 type Alignment = { anchors: Point[]; top: number; bottom: number };
 

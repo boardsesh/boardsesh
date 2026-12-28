@@ -1,6 +1,6 @@
 import { features, type PixelImage } from './features';
 import { projectGrid, type Point } from './grid';
-import { glowFeatures } from './glow';
+import { diffuseConfidence, glowFeatures } from './glow';
 import { projectHolds, type HoldMap } from './hold-map';
 import { glowModel } from './glow-model';
 import { model } from './model';
@@ -46,20 +46,30 @@ export function automaticHolds(
   return selected.size >= 3 ? selected : new Set();
 }
 
-/** Kilter lights wrap around the hold. Other installations generally use
- * a point light, so calibrate those on the LED holes. */
+export type Lighting = 'glow' | 'point' | 'diffuse';
+
+export function boardLighting(boardName: string): Lighting {
+  if (boardName === 'soill') {
+    return 'diffuse';
+  }
+  return boardName === 'kilter' ? 'glow' : 'point';
+}
+
+/** Calibrate on the hold centre for lit faces and rims, or on the LED
+ * hole for point lights. */
 export function detectMapped(
   image: PixelImage,
   anchors: Point[],
   map: HoldMap,
   references: number[],
-  lighting: 'glow' | 'point',
+  lighting: Lighting,
 ): Scan[] {
   validate(image);
   return projectHolds(image.width, image.height, anchors, map, references).map((cell) => {
     const { holdId, name, x, y } = cell;
-    const score =
-      lighting === 'glow' ? predict(glowModel, glowFeatures(image, cell)) : predict(model, features(image, cell));
+    const prediction =
+      lighting === 'point' ? predict(model, features(image, cell)) : predict(glowModel, glowFeatures(image, cell));
+    const score = lighting === 'diffuse' ? Math.min(prediction, diffuseConfidence(image, cell)) : prediction;
     return { holdId, name, x, y, score };
   });
 }

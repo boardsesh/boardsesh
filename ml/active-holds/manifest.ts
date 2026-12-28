@@ -15,7 +15,7 @@ const map = z
       holdTargets: z.array(z.object({ id, cx: z.number(), cy: z.number() })).min(4),
     }),
     references: z.array(id).length(4),
-    lighting: z.enum(['glow', 'point']),
+    lighting: z.enum(['glow', 'point', 'diffuse']),
     roles: z.array(id).min(1),
   })
   .refine(({ geometry, references }) => {

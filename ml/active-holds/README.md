@@ -48,7 +48,7 @@ For Kilter, Tension or any other mapped setup, pass a manifest with a `map` fiel
 }
 ```
 
-Use `glow` for Kilter and `point` for compact LEDs. The browser shows the reference map after Reset. Tap the four corresponding holds in the photo, then check or correct the results. Only a complete link to an encrypted, stripped demo should be shared on a public development host. Keep the raw exports and private manifests local.
+Use `glow` for Kilter, `diffuse` for So iLL and `point` for compact LEDs. The browser shows the reference map after Reset. Tap the four corresponding holds in the photo, then check or correct the results. Only a complete link to an encrypted, stripped demo should be shared on a public development host. Keep the raw exports and private manifests local.
 
 ## Train and check a model
 
@@ -67,7 +67,7 @@ Prepare an array of entries in a private, ignored directory. Pixel coordinates r
 }]
 ```
 
-For mapped samples, replace `rows`, `top` and `bottom` with `geometry`, `references` and `lighting` from the manifest map. Use placement IDs directly, including zero on Woods. Run the trainer separately for point lights and glow. MoonBoard entries default to point lighting.
+For mapped samples, replace `rows`, `top` and `bottom` with `geometry`, `references` and `lighting` from the manifest map. Use placement IDs directly, including zero on Woods. Run the trainer separately for point lights and glow. Diffuse lighting uses the glow classifier with an extra brightness and contrast check across the hold face during validation and detection. MoonBoard entries default to point lighting.
 
 Use only authorised images. Treat the linked climb as a starting label. Review captions, mirrored footage, mixed routes and blocked positions. A board with no LEDs has `active: []` even if the post names a climb. Use `ignore` for uncertain positions. Keep related views of one video, gym or camera setup in the same split. The trainer rejects duplicate decoded images. Set aside separate `test` photos before adjusting features or the threshold.
 

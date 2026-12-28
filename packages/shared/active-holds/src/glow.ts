@@ -1,6 +1,36 @@
 import type { PixelImage } from './features';
 import type { Cell } from './grid';
 
+// Translucent holds light up across their face. Compare two rings relative
+// to the nearest neighbour so a neighbouring light or bright clothing
+// at the edge of the window can't trigger a pick by itself.
+export function diffuseConfidence({ width, height, data }: PixelImage, { x, y, spacing }: Cell): number {
+  function brightness(radius: number) {
+    let total = 0;
+    let count = 0;
+    for (let direction = 0; direction < 24; direction++) {
+      const angle = (direction * Math.PI) / 12;
+      const col = Math.round(x + radius * Math.cos(angle));
+      const row = Math.round(y + radius * Math.sin(angle));
+      if (col < 0 || col >= width || row < 0 || row >= height) {
+        continue;
+      }
+      const offset = (row * width + col) * 4;
+      total += (Math.max(data[offset], data[offset + 1], data[offset + 2]) * data[offset + 3]) / 255;
+      count++;
+    }
+    return count ? total / count : undefined;
+  }
+  const centre = brightness(0.22 * spacing);
+  const surround = brightness(0.62 * spacing);
+  if (centre === undefined || surround === undefined) {
+    return 0;
+  }
+  // Soft caps on an 8-bit channel. Dim mode can recover a lower peak
+  // or weaker contrast without accepting an equally lit surround.
+  return Math.max(0, Math.min(1, centre / 224, (centre - surround) / 32));
+}
+
 // A diffuser can show a thin coloured crescent anywhere around the edge of
 // the hold. Measure colour against its local surround (e.g. warm plywood)
 // and distinguish a group of bright pixels from a single compression speck.

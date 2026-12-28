@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { holdName } from '@boardsesh/active-holds';
+import { boardLighting, holdName } from '@boardsesh/active-holds';
 import { useIsBoardConfigVisible } from '../../hooks/use-board-visibility';
 import { subscribeToSprayWallWithdrawals } from '../../lib/spray/spray-wall-registry';
 import { useSetting } from '../../settings/hooks';
@@ -125,7 +125,7 @@ function FrameSearch({ source, targets, renderClimb, disabled }: Props & { targe
   const config = target.board.config;
   const grid =
     target.rows === null
-      ? { geometry: target.geometry, lighting: config.boardName === 'kilter' ? ('glow' as const) : ('point' as const) }
+      ? { geometry: target.geometry, lighting: boardLighting(config.boardName) }
       : {
           rows: target.rows,
           firstRow: config.layoutId === MOONBOARD_LAYOUTS['mini-moonboard-2020'].id ? 2 : 1,

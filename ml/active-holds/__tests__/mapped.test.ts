@@ -32,7 +32,7 @@ const scope = mapScope(map);
 const route = { uuid: 'one', name: 'Traverse', frames: 'p0r1p1042r2p72r3' };
 
 describe('mapped demos', () => {
-  it.each(['glow', 'point'])('embeds the four calibration holds for %s lighting', (lighting) => {
+  it.each(['glow', 'point', 'diffuse'])('embeds the four calibration holds for %s lighting', (lighting) => {
     const manifestData = { ...common, map: { ...map, lighting } };
     expect(manifest.parse(manifestData)).toEqual(manifestData);
   });

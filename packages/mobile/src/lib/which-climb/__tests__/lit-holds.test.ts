@@ -10,6 +10,7 @@ import { getBoardLayouts, getBoardSizesForLayoutId, QUANTUM_BOARD_FLAG } from '@
 import { isBoardConfigVisible, type BoardVisibilityConfig } from '@boardsesh/board-config/visibility';
 import {
   automaticHolds,
+  boardLighting,
   detect,
   detectMapped,
   projectHolds,
@@ -235,15 +236,25 @@ function readTestLights(target: LitHoldTarget, ids: number[]) {
     frame.data[i] = frame.data[i + 1] = frame.data[i + 2] = 95;
     frame.data[i + 3] = 255;
   }
-  function light([x, y]: Point, glow = false) {
+  function light([x, y]: Point, glow = false, faceRadius = 0) {
     const centre = 4 * (side * Math.round(y) + Math.round(x));
     if (!glow) {
       frame.data.set([255, 255, 255, 255], centre);
       return;
     }
-    for (let dy = -4; dy <= 4; dy++) {
-      for (let dx = -4; dx <= 4; dx++) {
-        if (Math.abs(Math.hypot(dx, dy) - 3) < 1) {
+    const radius = Math.max(4, Math.ceil(faceRadius));
+    for (let dy = -radius; dy <= radius; dy++) {
+      for (let dx = -radius; dx <= radius; dx++) {
+        const distance = Math.hypot(dx, dy);
+        if (faceRadius ? distance <= faceRadius : Math.abs(distance - 3) < 1) {
+          if (
+            Math.round(x) + dx < 0 ||
+            Math.round(x) + dx >= side ||
+            Math.round(y) + dy < 0 ||
+            Math.round(y) + dy >= side
+          ) {
+            continue;
+          }
           frame.data.set([20, 245, 255, 255], centre + 4 * (dy * side + dx));
         }
       }
@@ -276,11 +287,13 @@ function readTestLights(target: LitHoldTarget, ids: number[]) {
     return [10 + (800 * cx) / map.boardWidth, 10 + (800 * cy) / map.boardHeight];
   }
   const refs = referenceHolds(map);
-  const glow = target.board.config.boardName === 'kilter';
+  const boardName = target.board.config.boardName;
+  const projection = boardName === 'soill' ? projectHolds(side, side, refs.map(point), map, refs) : null;
   for (const id of ids) {
-    light(point(id), glow);
+    const faceRadius = projection ? projection.find((cell) => cell.holdId === id)!.spacing * 0.35 : 0;
+    light(point(id), boardName === 'kilter' || boardName === 'soill', faceRadius);
   }
-  return automaticHolds(detectMapped(frame, refs.map(point), map, refs, glow ? 'glow' : 'point'));
+  return automaticHolds(detectMapped(frame, refs.map(point), map, refs, boardLighting(boardName)));
 }
 
 describe('physical layouts for video import', () => {

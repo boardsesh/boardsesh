@@ -6,6 +6,7 @@ import sharp from 'sharp';
 import { z } from 'zod';
 import {
   DEFAULT_THRESHOLD,
+  diffuseConfidence,
   features,
   glowFeatures,
   projectHolds,
@@ -33,7 +34,7 @@ const sample = z.union([
     bottom: z.number().int(),
   }),
   common.extend({
-    lighting: z.enum(['point', 'glow']),
+    lighting: z.enum(['point', 'glow', 'diffuse']),
     geometry: z.object({
       boardWidth: z.number().positive(),
       boardHeight: z.number().positive(),
@@ -45,13 +46,13 @@ const sample = z.union([
 
 async function run(file: string) {
   const entries = z.array(sample).parse(JSON.parse(await readFile(file, 'utf8')));
-  const glow = entries[0]?.lighting === 'glow';
+  const glow = entries[0]?.lighting !== 'point';
   const examples: Observation[] = [];
-  const validation: (Observation & { ignored: boolean })[][] = [];
+  const validation: (Observation & { ignored: boolean; cap: number })[][] = [];
   const seen = new Set<string>();
   for (const entry of entries) {
     const path = resolve(dirname(file), entry.image);
-    if (entry.lighting !== entries[0].lighting) {
+    if ((entry.lighting !== 'point') !== glow) {
       throw new Error('Train the two classifiers separately.');
     }
     const positions = entry.geometry ? new Set(entry.geometry.holdTargets.map((hold) => hold.id)) : null;
@@ -85,6 +86,7 @@ async function run(file: string) {
         : projectHolds(width, height, anchors, entry.geometry, entry.references);
     const observations = grid.map((cell) => ({
       ignored: entry.ignore.includes(cell.holdId),
+      cap: entry.lighting === 'diffuse' ? diffuseConfidence(image, cell) : 1,
       vector: glow ? glowFeatures(image, cell) : features(image, cell),
       lit: entry.active.includes(cell.holdId),
     }));
@@ -98,7 +100,10 @@ async function run(file: string) {
   const counts = (samples: (typeof validation)[number]) => {
     const measured = samples.filter((sample) => !sample.ignored);
     const positives = measured.filter((sample) => sample.lit).length;
-    const scanned = samples.map(({ vector }, index) => ({ holdId: index + 1, score: predict(model, vector) }));
+    const scanned = samples.map(({ vector, cap }, index) => ({
+      holdId: index + 1,
+      score: Math.min(cap, predict(model, vector)),
+    }));
     const ids = automaticHolds(scanned);
     const selected = samples.filter((sample, index) => !sample.ignored && ids.has(index + 1));
     const hits = selected.filter((sample) => sample.lit).length;

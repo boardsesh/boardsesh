@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { automaticHolds, detectMapped, projectHolds, referenceHolds, type HoldMap, type Point } from '../index';
+import {
+  automaticHolds,
+  boardLighting,
+  detectMapped,
+  projectHolds,
+  referenceHolds,
+  type HoldMap,
+  type Point,
+} from '../index';
 
 const map: HoldMap = {
   boardWidth: 220,
@@ -112,5 +120,28 @@ describe('mapped video frames', () => {
   });
   it('validates RGBA bounds before scoring', () => {
     expect(() => detectMapped({ ...image(), width: 120 }, corners, map, refs, 'point')).toThrow(/RGBA/);
+  });
+
+  it('distinguishes a lit So iLL face from a bright rim or coloured background', () => {
+    const frame = image();
+    const scan = (board: string) => detectMapped(frame, corners, map, refs, boardLighting(board)).at(-1)!.score;
+    const paint = (inner: number, outer: number) => {
+      for (let y = 0; y < frame.height; y++) {
+        for (let x = 0; x < frame.width; x++) {
+          const distance = Math.hypot(x - 95, y - 101);
+          if (distance >= inner && distance <= outer) {
+            frame.data.set([20, 245, 255, 255], 4 * (y * frame.width + x));
+          }
+        }
+      }
+    };
+    expect(boardLighting('tension')).toBe('point');
+    paint(32, 38);
+    expect(scan('kilter')).toBeGreaterThan(0.7);
+    expect(scan('soill')).toBe(0);
+    paint(0, 32);
+    expect(scan('soill')).toBeGreaterThan(0.7);
+    paint(38, 100);
+    expect(scan('soill')).toBe(0);
   });
 });
