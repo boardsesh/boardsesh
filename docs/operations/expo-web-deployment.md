@@ -37,6 +37,7 @@ Metro cold-bundles on every start here (`--clear`), so first paint takes minutes
 and can outrun the orchestrator's readiness window on a loaded machine. Set
 **`BOARDSESH_EXPO_WEB_READY_TIMEOUT_MS`** to extend it
 (`scripts/lib/expo-web-readiness.ts`) rather than assuming the proxy is broken.
+The default is 120 s; `vp run test:e2e:expo-web` raises it to 300 s for CI.
 The no-Metro-race alternative is `vp run dev:mobile:web-static`, below.
 
 ## Scope: what the browser app is

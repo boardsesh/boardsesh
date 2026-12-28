@@ -28,6 +28,7 @@ const GYM: Gym = {
   createdAt: '2026-01-01T00:00:00.000Z',
   boardCount: 1,
   boardTypes: ['kilter'],
+  boardSummaries: [{ boardType: 'kilter', angle: 40 }],
   memberCount: 0,
   followerCount: 0,
   commentCount: 0,
@@ -99,7 +100,10 @@ async function prepareBrowser(page: Page): Promise<{ gymSearches: Array<Record<s
     let response: Record<string, unknown>;
     if (/\bquery\s+SearchPlaces\b/.test(query)) {
       response = { searchPlaces: variables?.query === 'Atlanta' ? [ATLANTA] : [] };
-    } else if (/\bquery\s+SearchGyms\b/.test(query)) {
+    } else if (/\bsearchGyms\s*\(/.test(query)) {
+      // By field, not operation name: the app has several searchGyms documents
+      // (the finder's is SearchGymsFinder), and a miss here reaches the real
+      // dev server, which has no such gym.
       const input = variables?.input ?? {};
       gymSearches.push(input);
       // A name result without a pin must still reach the list and its roster.
@@ -172,7 +176,9 @@ test('gym-name search shows a pinless gym, activates its board, and explains Blu
   await page.goto('/app/gyms', { timeout: COLD_LOAD_TIMEOUT_MS });
   const search = page.getByRole('combobox', { name: 'Search a city, gym, or board' });
   await search.fill('atlanta bouldering');
-  await search.press('Enter');
+  // The button always filters by name. Enter takes the first suggestion once
+  // the debounced lookup has landed, so its result depends on runner speed.
+  await page.getByRole('button', { name: 'Search gyms', exact: true }).click();
 
   await expect(page.getByText(GYM_NAME, { exact: true })).toBeVisible();
   expect(gymSearches.at(-1)).toMatchObject({ query: 'atlanta bouldering' });
@@ -235,7 +241,9 @@ test('climb grades and overflow buttons stay at the trailing edge at every brows
   await page.goto('/app/gyms', { timeout: COLD_LOAD_TIMEOUT_MS });
   const search = page.getByRole('combobox', { name: 'Search a city, gym, or board' });
   await search.fill('atlanta bouldering');
-  await search.press('Enter');
+  // The button always filters by name. Enter takes the first suggestion once
+  // the debounced lookup has landed, so its result depends on runner speed.
+  await page.getByRole('button', { name: 'Search gyms', exact: true }).click();
   await page.getByText(GYM_NAME, { exact: true }).click();
   await page.getByText(BOARD_NAME, { exact: true }).click();
   const list = page.getByTestId('climb-list');

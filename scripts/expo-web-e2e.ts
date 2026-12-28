@@ -15,7 +15,15 @@ import { extractExpoWebEntryBundleSource } from './lib/expo-web-readiness';
 
 const repoRoot = path.resolve(__dirname, '..');
 const READY_LINE = /\[dev\] Expo web app: (\S+)/;
-const APP_READY_TIMEOUT_MS = 300_000;
+// Metro's cold bundle took 94-114s on CI in late December 2026 and grows with
+// the app, so the orchestrator's 120s default (sized for a dev machine) failed
+// on slow runners. An explicit BOARDSESH_EXPO_WEB_READY_TIMEOUT_MS still wins.
+const EXPO_WEB_BUNDLE_TIMEOUT_MS = 300_000;
+// How long the orchestrator may take to print its URLs.
+const BOOT_TIMEOUT_MS = 300_000;
+// Runs from the URL line, before the backend, bundle and Next start, so it has
+// to outlast the bundle budget above.
+const APP_READY_TIMEOUT_MS = 600_000;
 const APP_POLL_INTERVAL_MS = 2_000;
 
 function hasExited(child: ChildProcess): boolean {
@@ -45,10 +53,13 @@ function terminate(child: ChildProcess): Promise<void> {
   });
 }
 
-async function waitForAppSurface(appUrl: string): Promise<void> {
+async function waitForAppSurface(appUrl: string, orchestrator: ChildProcess): Promise<void> {
   const deadline = Date.now() + APP_READY_TIMEOUT_MS;
   let lastFailure = 'no request made yet';
   while (Date.now() < deadline) {
+    if (hasExited(orchestrator)) {
+      throw new Error('dev orchestrator exited before the Expo web app was ready; its error is in the log above');
+    }
     try {
       const response = await fetch(appUrl, { redirect: 'manual' });
       if (response.ok) {
@@ -82,14 +93,18 @@ async function main(): Promise<number> {
     {
       cwd: repoRoot,
       stdio: ['ignore', 'pipe', 'inherit'],
-      env: process.env,
+      env: {
+        ...process.env,
+        BOARDSESH_EXPO_WEB_READY_TIMEOUT_MS:
+          process.env.BOARDSESH_EXPO_WEB_READY_TIMEOUT_MS ?? String(EXPO_WEB_BUNDLE_TIMEOUT_MS),
+      },
     },
   );
 
   const appUrl = await new Promise<string>((resolve, reject) => {
     const bootTimeout = setNodeTimeout(
       () => reject(new Error('dev orchestrator never printed the Expo web app URL')),
-      APP_READY_TIMEOUT_MS,
+      BOOT_TIMEOUT_MS,
     ) as unknown as NodeJS.Timeout;
     bootTimeout.unref();
     orchestrator.stdout?.on('data', (chunk: Buffer) => {
@@ -111,7 +126,7 @@ async function main(): Promise<number> {
   });
 
   try {
-    await waitForAppSurface(appUrl);
+    await waitForAppSurface(appUrl, orchestrator);
     const nextOrigin = new URL(appUrl).origin;
     const playwright = spawn(
       'vp',
