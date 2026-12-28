@@ -72,6 +72,12 @@ const show = (fontScale: number, patch: Partial<ReadClip> = {}, width = 402, sca
 };
 const line = (words: string) => screen.getByText(words);
 
+it('shows the full normal-speed length when the suggested trim is off', () => {
+  show(1, { playbackMs: 12_000, hint: null });
+  expect(line('0:12')).toBeTruthy();
+  expect(screen.queryByText('0:23')).toBeNull();
+});
+
 it.each([
   [1, 402],
   [1.118, 402],

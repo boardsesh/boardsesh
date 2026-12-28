@@ -102,7 +102,11 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   );
   const defaults = endings?.defaults ?? outcomes;
   const hints = endings?.hints;
-  const readings = useMemo(() => readClips(clips, matches, defaults, hints), [clips, matches, defaults, hints]);
+  const playbackLengths = endings?.playbackLengths;
+  const readings = useMemo(
+    () => readClips(clips, matches, defaults, hints, playbackLengths),
+    [clips, matches, defaults, hints, playbackLengths],
+  );
   const groups = useMemo(
     () => groupReadings(readings, matches, (tickUuid) => logs.get(tickUuid)?.at, session),
     [readings, matches, logs, session],

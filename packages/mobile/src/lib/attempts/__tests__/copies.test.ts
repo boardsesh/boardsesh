@@ -135,6 +135,28 @@ it('keeps a copy that plays from Boardsesh, and gives its space back', async () 
   expect(release).toHaveBeenCalledTimes(2);
 });
 
+it('finds a missing slow-motion original by its listing after keeping a normal-speed copy', async () => {
+  const { archive } = await phone();
+  const slow = linked('slow', { durationMs: 42_000 });
+  library.videos.set(slow.link, slow);
+  const [saved] = await archive.links.add([slow]);
+  const [{ id, sourceRevision }] = await archive.reviewClips();
+  expect(saved?.id).toEqual(id);
+  const accepted = { project, outcome: 'send' as const, playbackMs: 12_000, trimRevision: sourceRevision };
+  await archive.finishReview([id], new Map([[id, accepted]]));
+  await keepCopy(archive, id, waiting());
+  library.videos.delete(slow.link);
+  await archive.links.look([id]);
+  const again = linked('elsewhere', { ...slow.version, durationMs: 42_001 });
+  library.videos.set(again.link, again);
+  expect(await archive.links.add([again])).toMatchObject([{ id, isBack: true }]);
+  expect(await archive.catalog.byIds([id])).toMatchObject([{ isKept: true, durationMs: 12_000 }]);
+  await dropCopy(archive, id);
+  const [restored] = await archive.catalog.byIds([id]);
+  expect(restored).toMatchObject({ durationMs: 12_000, endMs: 12_000 });
+  expect(restored.isResetByEdit).toBeUndefined();
+});
+
 it('invalidates an approval after replacing a kept copy at the same path', async () => {
   const { archive, id, row } = await phone();
   await keepCopy(archive, id, waiting());

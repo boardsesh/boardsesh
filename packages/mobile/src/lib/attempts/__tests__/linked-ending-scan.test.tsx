@@ -134,6 +134,23 @@ it('releases Photos during a thermal pause and keeps the bystander warning on re
   expect(release).toHaveBeenCalledTimes(2);
 });
 
+it('keeps the verified movie length while a logged send waits for a cooler phone', async () => {
+  const { mount, openVideo, read, release, row } = phone();
+  const normal = { ...opened, durationMs: 60_000, slowMotionDurationMs: clip.durationMs };
+  openVideo.mockReturnValue({ opened: Promise.resolve(normal), release });
+  native.reviewOpenEnding.mockResolvedValueOnce({ unavailable: 1, cooling: 1 });
+  const { result, rerender } = mount();
+  await act(async () => result.current?.start());
+  expect(result.current?.playbackLengths?.get(clip.id)).toBe(60_000);
+  native.endingNeedsCooling.mockReturnValueOnce(true);
+  await act(async () => result.current?.start());
+  expect(result.current?.playbackLengths?.get(clip.id)).toBe(60_000);
+  expect(result.current).toMatchObject({ checked: 0, interrupted: true, cooling: true });
+  row.libraryLink = 'replacement';
+  rerender([read()]);
+  expect(result.current?.playbackLengths).toBeUndefined();
+});
+
 it.each(['try', 'send'] as const)('keeps a verified replay on a hot retry with a logged %s', async (outcome) => {
   const { mount, openVideo, read } = phone();
   native.reviewOpenEnding.mockResolvedValueOnce({ rank: 0.65, anchorMs: 9000, unavailable: 1, cooling: 1 });

@@ -44,6 +44,56 @@ it.each([-50, -2, 2, 50])('checks a local movie %i ms off and keeps the replay w
   expect(release).toHaveBeenCalledOnce();
 });
 
+it('uses a verified normal-speed timeline for the replay and trim, never for splitting tries', async () => {
+  const { mount, read, archive, openVideo, release, look } = phone();
+  const normal = { ...opened, durationMs: 60_000, slowMotionDurationMs: clip.durationMs };
+  openVideo.mockReturnValue({ opened: Promise.resolve(normal), release });
+  native.reviewOpenEnding.mockResolvedValueOnce({
+    rank: 0.9,
+    anchorMs: 59_000,
+    trimStartMs: 30_000,
+    trimEndMs: 60_000,
+  });
+  const { result } = mount();
+  await act(async () => result.current?.start());
+  expect(result.current).toMatchObject({ checked: 1, skipped: 0 });
+  expect(result.current?.hints.get(clip.id)?.loop).toEqual([55, 60]);
+  expect(result.current?.playbackLengths?.get(clip.id)).toBe(60_000);
+  expect(result.current?.trims?.offered.get(clip.id)).toEqual({ startMs: 30_000, endMs: 60_000 });
+  expect(look).toHaveBeenCalledOnce();
+  expect(await readTurns(archive, read(), new AbortController().signal)).toBeUndefined();
+  expect(native.reviewTurns).not.toHaveBeenCalled();
+  expect(release).toHaveBeenCalledTimes(2);
+});
+
+it('keeps only the verified playback length on a decoder failure', async () => {
+  const { mount, openVideo, release } = phone();
+  const normal = { ...opened, durationMs: 60_000, slowMotionDurationMs: clip.durationMs };
+  openVideo.mockReturnValue({ opened: Promise.resolve(normal), release });
+  native.reviewOpenEnding.mockResolvedValueOnce({ unreadable: 1 });
+  const { result } = mount();
+  await act(async () => result.current?.start());
+  expect(result.current?.playbackLengths?.get(clip.id)).toBe(60_000);
+  expect(result.current?.skipReasons.get(clip.id)).toBe('unreadable');
+  expect(result.current?.hints.size).toBe(0);
+  expect(result.current?.defaults.get(clip.id)?.isDisputed).toBe(true);
+});
+
+it.each([
+  [60_000, clip.durationMs + 1],
+  [60_000, Number.NaN],
+  [clip.durationMs + 1000, clip.durationMs],
+  [0, clip.durationMs],
+])('rejects an unverified slow-motion timeline (%i, %i)', async (durationMs, slowMotionDurationMs) => {
+  const { mount, openVideo, release } = phone();
+  openVideo.mockReturnValue({ opened: Promise.resolve({ ...opened, durationMs, slowMotionDurationMs }), release });
+  const { result } = mount();
+  await act(async () => result.current?.start());
+  expect(result.current?.skipReasons.get(clip.id)).toBe('duration');
+  expect(native.reviewOpenEnding).not.toHaveBeenCalled();
+  expect(release).toHaveBeenCalledOnce();
+});
+
 it.each([-50, -2, 2, 50])('offers just the setup cut when the opened movie differs by %i ms', async (delta) => {
   const { mount, read, openVideo, release } = phone();
   const durationMs = clip.durationMs + delta;

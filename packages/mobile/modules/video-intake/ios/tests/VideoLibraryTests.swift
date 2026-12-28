@@ -109,8 +109,8 @@ private func silence(_ url: URL) throws {
 }
 
 /// A single movie with either one picture and sound or two different pictures in parallel.
-private func extraTrack(_ clip: URL, sound: Bool, in folder: URL) async throws -> URL {
-    let other = folder.appendingPathComponent("silence.caf")
+private func extraTrack(_ clip: URL, sound: Bool, in folder: URL, pictureSeconds: Int64 = 3) async throws -> URL {
+    let other = folder.appendingPathComponent("\(UUID().uuidString).caf")
     if sound { try silence(other) }
     let primary = AVURLAsset(url: clip)
     let extra = sound ? AVURLAsset(url: other) : primary
@@ -123,7 +123,8 @@ private func extraTrack(_ clip: URL, sound: Bool, in folder: URL) async throws -
     try withExtendedLifetime((primary, extra)) {
         for (index, track) in tracks.enumerated() {
             let start = index == 0 || sound ? CMTime.zero : duration
-            let part = CMTimeRange(start: start, duration: duration)
+            let length = index == 0 ? CMTime(value: pictureSeconds, timescale: 1) : duration
+            let part = CMTimeRange(start: start, duration: length)
             let lane = movie.addMutableTrack(withMediaType: track.mediaType, preferredTrackID: kCMPersistentTrackID_Invalid)!
             try lane.insertTimeRange(part, of: track, at: .zero)
         }
@@ -191,16 +192,39 @@ enum VideoLibraryTests {
 
         let plain = try await RealSpeed.video(of: AVURLAsset(url: clip), makeFile: never)
         check(plain.asset.url == clip && !plain.isCopy)
+        let unedited = try await OpenVideos.details(plain)
+        check(unedited["slowMotionDurationMs"] == nil)
 
         // Stretched to 9 seconds, and we want the 6 that were filmed.
         let slow = try await slowMotion(of: clip, from: 0, to: 6)
         check(abs(slow.duration.seconds - 9) < 0.05, "\(slow.duration.seconds)")
         let real = try await RealSpeed.video(of: slow, makeFile: never)
         check(real.asset.url == clip && !real.isCopy)
+        let borrowed = try await OpenVideos.details(real)
+        check(borrowed["durationMs"] as? Int == 6000 && borrowed["slowMotionDurationMs"] as? Int == 9000)
 
         let trimmed = try await RealSpeed.video(of: slowMotion(of: clip, from: 1, to: 5)) { copy }
         let length = try await trimmed.asset.load(.duration).seconds
         check(trimmed.isCopy && trimmed.asset.url == copy && abs(length - 4) < 0.1, "\(length)")
+        let cut = try await OpenVideos.details(trimmed)
+        check(cut["durationMs"] as? Int == 4000 && cut["slowMotionDurationMs"] as? Int == 7000)
+        // The 9-second edit can only explain a 6-second movie. A shorter file could be incomplete.
+        let wrong = RealSpeed.Video(asset: trimmed.asset, isCopy: true, slowMotion: real.slowMotion)
+        let mismatched = try await OpenVideos.details(wrong)
+        check(mismatched["slowMotionDurationMs"] == nil)
+        // Three seconds of sound can conceal a picture that stopped after two.
+        let short = try await extraTrack(clip, sound: true, in: scratch, pictureSeconds: 2)
+        let three = try await slowMotion(of: clip, from: 0, to: 3)
+        let threeTracks = try await three.loadTracks(withMediaType: .video)
+        let timing = RealSpeed.SlowMotion(threeTracks[0].segments, duration: three.duration)
+        check(timing?.originalDurationMs(openedMs: 3000) == 6000)
+        let longSound = RealSpeed.Video(asset: AVURLAsset(url: short), isCopy: true, slowMotion: timing)
+        let soundDetails = try await OpenVideos.details(longSound)
+        check(soundDetails["durationMs"] as? Int == 3000 && soundDetails["slowMotionDurationMs"] == nil)
+        let gap = slow.mutableCopy() as! AVMutableComposition
+        gap.insertEmptyTimeRange(CMTimeRange(start: .zero, duration: CMTime(value: 1, timescale: 1)))
+        let track = try await gap.loadTracks(withMediaType: .video)[0]
+        check(RealSpeed.SlowMotion(track.segments, duration: gap.duration) == nil)
 
         let two = AVMutableComposition()
         let video = two.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)!
@@ -237,6 +261,9 @@ enum VideoLibraryTests {
             let frames = try await frameNumbers(video.asset)
             let expected = pieces.flatMap { $0 }
             check(frames == expected, "edit \(pieces): \(frames.count) frames instead of \(expected.count)")
+            let details = try await OpenVideos.details(video)
+            let normalMs = Int((Double(expected.count) * 1000 / 30).rounded())
+            check(details["slowMotionDurationMs"] as? Int == normalMs + 2000, "edit \(pieces)")
             check(video.isCopy && video.asset.url == copy)
         }
     }

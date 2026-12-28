@@ -272,6 +272,19 @@ it('measures the same bounded replay as review when Photos and the movie disagre
   });
 });
 
+it('times the normal-speed movie only when Photos agrees with the verified slow edit', async () => {
+  const normal = { ...movie, isCopy: true, durationMs: 26_000, slowMotionDurationMs: version.durationMs };
+  photos.open
+    .mockImplementationOnce(() => ({ opened: Promise.resolve(normal), release }))
+    .mockImplementationOnce(() => ({ opened: Promise.resolve({ ...normal, slowMotionDurationMs: 45_001 }), release }));
+  scanner.reviewOpenEnding.mockResolvedValueOnce({ setupStartMs: 3000, setupDurationMs: 26_000 });
+  const result = await run();
+  expect(result.skipCounts).toEqual({ unlinked: 1, duration: 1 });
+  expect(result.samples).toMatchObject([{ durationMs: 26_000, trim: { startMs: 3000, endMs: 26_000 } }]);
+  expect(scanner.reviewOpenEnding).toHaveBeenCalledOnce();
+  expect(release).toHaveBeenCalledTimes(2);
+});
+
 it('skips a decoder failure but counts a completed scan without a release', async () => {
   scanner.reviewOpenEnding.mockResolvedValueOnce({ unreadable: 1 }).mockResolvedValueOnce({});
   const result = await run();

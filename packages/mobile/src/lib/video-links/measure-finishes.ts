@@ -117,7 +117,7 @@ async function timeVideo(
   video: FinishBatch['videos'][number],
   signal: AbortSignal,
 ): Promise<Reading> {
-  const { link, version } = video;
+  const { link } = video;
   const before = await versionIssue(library, video);
   if (before) {
     return { skipped: before };
@@ -151,10 +151,12 @@ async function timeVideo(
     if (signal.aborted) {
       return 'stopped';
     }
-    const durationMs = finishDurationMs(version.durationMs, movie.durationMs);
+    const durationMs = finishDurationMs(video.version.durationMs, movie);
     if (durationMs === undefined) {
       return { skipped: 'duration' };
     }
+    // Count the seconds of the normal-speed version for a verified slow-motion edit.
+    const version = movie.slowMotionDurationMs === video.version.durationMs ? movie : video.version;
     const scanStart = performance.now();
     const raw = await withEndingReservation(signal, (token) => attemptStorage!.reviewOpenEnding!(token, movie.uri));
     const scanMs = performance.now() - scanStart;

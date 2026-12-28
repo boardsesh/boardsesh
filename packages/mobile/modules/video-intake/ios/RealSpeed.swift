@@ -11,6 +11,36 @@ enum RealSpeed {
         let asset: AVURLAsset
         /// Ours to delete.
         let isCopy: Bool
+        var slowMotion: SlowMotion?
+    }
+
+    /// Only a continuous picture stretched by Photos can explain a longer listing. Check the resulting
+    /// file too, so a truncated export can't pass as an edit just because it plays for fewer seconds.
+    struct SlowMotion {
+        private let listedMs: Int
+        private let filmedMs: Int
+
+        init?(_ parts: [AVCompositionTrackSegment], duration: CMTime) {
+            var end = CMTime.zero
+            var filmed = CMTime.zero
+            for part in parts {
+                let mapping = part.timeMapping
+                guard !part.isEmpty, mapping.target.start == end, mapping.source.duration > .zero,
+                      mapping.target.duration >= mapping.source.duration else { return nil }
+                end = mapping.target.end
+                filmed = filmed + mapping.source.duration
+            }
+            guard end == duration, end > filmed,
+                  let listed = Int(exactly: (end.seconds * 1000).rounded()),
+                  let normal = Int(exactly: (filmed.seconds * 1000).rounded()) else { return nil }
+            listedMs = listed
+            filmedMs = normal
+        }
+
+        func originalDurationMs(openedMs: Int) -> Int? {
+            guard openedMs > 0, openedMs < listedMs, abs(filmedMs - openedMs) <= 1 else { return nil }
+            return listedMs
+        }
     }
 
     private static var originalKey: UInt8 = 0
@@ -25,10 +55,11 @@ enum RealSpeed {
             $0.sourceURL == url && $0.sourceTrackID == first.sourceTrackID
         }) else { throw LibraryFailure.unreadable }
         let source = AVURLAsset(url: url)
+        let slowMotion = (try? await composition.load(.duration)).flatMap { SlowMotion(track.segments, duration: $0) }
         if try await canBorrow(source, for: composition, picture: track) {
             // A cut may still need Photos' permission to read this file after the player has let go.
             objc_setAssociatedObject(source, &originalKey, asset, .OBJC_ASSOCIATION_RETAIN)
-            return Video(asset: source, isCopy: false)
+            return Video(asset: source, isCopy: false, slowMotion: slowMotion)
         }
         // Normalise the edit itself. A range spanning two pieces can include frames removed in Photos.
         guard let edit = composition.mutableCopy() as? AVMutableComposition else { throw LibraryFailure.unreadable }
@@ -51,7 +82,7 @@ enum RealSpeed {
             try? FileManager.default.removeItem(at: file)
             throw error
         }
-        return Video(asset: AVURLAsset(url: file), isCopy: true)
+        return Video(asset: AVURLAsset(url: file), isCopy: true, slowMotion: slowMotion)
     }
 
     /// The player, scanner and exporter read the first picture. Reusing the file must also preserve

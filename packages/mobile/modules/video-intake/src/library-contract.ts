@@ -84,7 +84,13 @@ export class VideoLibraryError extends Error {
  * is a temporary file, which `release` deletes.
  * The `uri` can hold the file name the video has in the climber's library. Keep it out of logs and crash reports.
  */
-export type OpenVideo = { uri: string; durationMs: number; isCopy: boolean };
+export type OpenVideo = {
+  uri: string;
+  durationMs: number;
+  isCopy: boolean;
+  /** iOS only. Length before removing slow motion, verified against the selected frames and the opened file. */
+  slowMotionDurationMs?: number;
+};
 
 export type VideoOpening = {
   opened: Promise<OpenVideo>;

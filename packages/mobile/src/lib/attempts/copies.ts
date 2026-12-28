@@ -5,7 +5,7 @@ import type { Archive } from './archive';
 import { storedClip, type ClipRow } from './catalog';
 import { notifyArchive } from './changes';
 import { isSameVideo, readVersion, VideoChanged } from './link-version';
-import { followEdit, renewStill } from './link-rows';
+import { followEdit, renewStill, sameSlowMotion } from './link-rows';
 import { openSteady } from './open-latest';
 import { originalWhenDamaged } from './playable-attempts';
 import { linkedBytes, readClip, validId, type Attempt } from './types';
@@ -43,9 +43,13 @@ async function setBytes({ catalog }: Archive, id: string, bytes: number) {
 }
 
 /** Inside a transaction. What plays from now on is another version than the one our trim and cover were made on. */
-async function follow({ catalog }: Archive, id: string, before: string | null | undefined, now?: string | null) {
-  const version = readVersion(now);
-  if (version && !isSameVideo(before, now)) {
+async function follow({ catalog }: Archive, id: string, row: ClipRow) {
+  const version = readVersion(row.version);
+  const kept = readVersion(row.copyVersion);
+  if (version && kept && !isSameVideo(row.copyVersion, row.version)) {
+    if (sameSlowMotion(storedClip(row).durationMs, kept, version)) {
+      return;
+    }
     await followEdit(catalog, id, version);
     await renewStill(catalog.db, id);
   }
@@ -70,7 +74,7 @@ async function settle(archive: Archive, id: string) {
   await archive.transaction(async () => {
     const row = await archive.catalog.find(id);
     if (row?.copyVersion) {
-      await follow(archive, id, row.copyVersion, row.version);
+      await follow(archive, id, row);
     }
     await setBytes(archive, id, size);
     // Stamp only on install. Subsequent edits to the trim, outcome or log leave this file intact.
@@ -196,7 +200,9 @@ export async function finishDrop(archive: Archive, id: string) {
   await archive.transaction(async () => {
     const row = await archive.catalog.find(id);
     await setBytes(archive, id, linkedBytes);
-    await follow(archive, id, row?.copyVersion, row?.version);
+    if (row) {
+      await follow(archive, id, row);
+    }
     await archive.catalog.db.runAsync('UPDATE sources SET copy=NULL,copyVersion=NULL WHERE id=?', [id]);
   });
 }

@@ -53,12 +53,7 @@ public final class OpenVideos: @unchecked Sendable {
                 delete(video)
                 throw LibraryFailure.cancelled
             }
-            let seconds = try await video.asset.load(.duration).seconds
-            return [
-                "uri": video.asset.url.absoluteString,
-                "durationMs": Int((seconds * 1000).rounded()),
-                "isCopy": video.isCopy,
-            ]
+            return try await Self.details(video)
         } catch {
             let reason = network
                 ? LibraryFailure.classify(error)
@@ -68,6 +63,27 @@ public final class OpenVideos: @unchecked Sendable {
             // Without the network allowed, one that needs it is not offline. It was never tried.
             throw reason == .offline && !network ? .cloud : reason
         }
+    }
+
+    static func details(_ video: RealSpeed.Video) async throws -> [String: Any] {
+        let seconds = try await video.asset.load(.duration).seconds
+        guard let durationMs = Int(exactly: (seconds * 1000).rounded()), durationMs > 0 else {
+            throw LibraryFailure.unreadable
+        }
+        var details: [String: Any] = [
+            "uri": video.asset.url.absoluteString,
+            "durationMs": durationMs,
+            "isCopy": video.isCopy,
+        ]
+        // A longer soundtrack can hide a picture that ended early. Without proof, allow playback
+        // but keep the scanner's ordinary length check.
+        if let originalMs = video.slowMotion?.originalDurationMs(openedMs: durationMs),
+           let picture = try? await video.asset.loadTracks(withMediaType: .video).first,
+           let range = try? await picture.load(.timeRange),
+           range.start == .zero, abs(range.end.seconds - seconds) <= 0.001 {
+            details["slowMotionDurationMs"] = originalMs
+        }
+        return details
     }
 
     func release(_ handle: String, owner: UUID) {

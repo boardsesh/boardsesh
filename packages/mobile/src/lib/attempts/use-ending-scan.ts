@@ -20,6 +20,7 @@ export { reviewEnding, type Ending } from './review-groups';
 type Reading = {
   sourceRevision?: number;
   listedMs: number;
+  playbackMs?: number;
   state: 'checked' | 'skipped' | 'interrupted' | 'cooling';
   issue?: ScanIssue;
   /** A pause during a retry tells us nothing new about a previously skipped file. */
@@ -42,6 +43,7 @@ function scannable(clip: ReviewClip) {
 function currentReadings(clips: readonly ReviewClip[], results?: Results) {
   const hints = new Map<string, Ending>();
   const openings = new Map<string, VideoTrim>();
+  const playbackLengths = new Map<string, number>();
   const visited = new Set<string>();
   const skipped = new Map<string, ScanIssue>();
   const awaitingRead = new Set<string>();
@@ -74,6 +76,9 @@ function currentReadings(clips: readonly ReviewClip[], results?: Results) {
     if (reading.opening) {
       openings.set(clip.id, reading.opening);
     }
+    if (reading.playbackMs !== undefined) {
+      playbackLengths.set(clip.id, reading.playbackMs);
+    }
     if (reading.state === 'checked') {
       visited.add(clip.id);
     } else if (reading.state === 'skipped') {
@@ -82,7 +87,7 @@ function currentReadings(clips: readonly ReviewClip[], results?: Results) {
       interrupted.set(clip.id, reading.state);
     }
   }
-  return { hints, openings, visited, skipped, interrupted, bystanders, awaitingRead };
+  return { hints, openings, playbackLengths, visited, skipped, interrupted, bystanders, awaitingRead };
 }
 
 /** Accept exactly the completed suggestions on screen. Answering a clip removes its
@@ -280,6 +285,7 @@ export function useEndingScan(
             state: 'cooling',
             awaitingRead: checked.awaitingRead.has(clip.id),
             bystander: checked.bystanders.has(clip.id),
+            playbackMs: checked.playbackLengths.get(clip.id),
             hint: previous,
           });
           setResults({ owner: archive, readings: new Map(readings) });
@@ -318,6 +324,7 @@ export function useEndingScan(
         readings.set(clip.id, {
           sourceRevision: clip.sourceRevision,
           listedMs: clip.durationMs,
+          playbackMs: reading?.playbackMs ?? (reading?.verified ? undefined : checked.playbackLengths.get(clip.id)),
           state,
           issue: reading?.issue,
           awaitingRead: !reading?.verified || (state !== 'checked' && checked.awaitingRead.has(clip.id)),
@@ -337,7 +344,7 @@ export function useEndingScan(
       }
     }
   };
-  if (!available || !archive.current() || (!targets.length && !trims)) {
+  if (!available || !archive.current() || (!targets.length && !trims && !checked.playbackLengths.size)) {
     return undefined;
   }
   const paused = running ? undefined : remaining.find(({ id }) => checked.interrupted.has(id));
@@ -357,6 +364,7 @@ export function useEndingScan(
     interrupted: !!paused,
     cooling: !!paused && checked.interrupted.get(paused.id) === 'cooling',
     trims,
+    ...(checked.playbackLengths.size && { playbackLengths: checked.playbackLengths }),
     hints,
     defaults,
     likely,

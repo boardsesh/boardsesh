@@ -43,6 +43,8 @@ export type ReviewPatch = Partial<Pick<ReviewClip, 'project' | 'outcome'>>;
 /** A trim is only applied when filing the accepted videos, never written to the inbox. */
 export type ReviewSave = ReviewPatch & {
   trim?: VideoTrim;
+  /** Actual normal-speed length even when the climber keeps the entire slow-motion recording. */
+  playbackMs?: number;
   trimRevision?: number;
   checkFinishBeforePost?: true;
 };
@@ -234,19 +236,25 @@ export async function fileReview(archive: Archive, id: string, accepted?: Review
     throw new Error('Recording incomplete');
   }
   const trim = accepted?.trim;
-  if (trim && !(await matchesTrimSource(catalog.db, id, accepted.trimRevision))) {
+  const playbackMs = accepted?.playbackMs;
+  if (playbackMs !== undefined && (!accepted?.trimRevision || playbackMs >= clip.durationMs)) {
     throw new VideoChanged();
   }
+  if ((trim || playbackMs !== undefined) && !(await matchesTrimSource(catalog.db, id, accepted?.trimRevision))) {
+    throw new VideoChanged();
+  }
+  const durationMs = playbackMs ?? clip.durationMs;
   const attempt = readClip({
     ...project,
     ...readMedia(clip),
+    durationMs,
     id,
     recordedAt: clip.filmedMs ?? clip.addedAt,
     ...(clip.filmedMs === null && { undated: { sessionId: sessionItCameFrom(id) } }),
     outcome,
     attemptNumber: await catalog.nextNumber(project),
     startMs: trim?.startMs ?? 0,
-    endMs: trim?.endMs ?? clip.durationMs,
+    endMs: trim?.endMs ?? durationMs,
     coverMs: trim ? coverTime({ trim, coverAtMs: null }) : 0,
     postId: null,
   });
