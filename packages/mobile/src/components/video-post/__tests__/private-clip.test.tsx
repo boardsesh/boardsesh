@@ -181,6 +181,7 @@ describe('a private video on the Instagram screen', () => {
     await open({ ...clip, durationMs: 180_000, startMs: 0, endMs: 180_000 });
     // All that Instagram opens with.
     expect(source().edit.trim).toEqual({ startMs: 120_000, endMs: 180_000 });
+    expect(source().savedTrim).toEqual({ startMs: 0, endMs: 180_000 });
     source().onTrimCrop?.({ trim: { startMs: 121_000, endMs: 180_000 } });
     await settled();
     expect(update).not.toHaveBeenCalled();
@@ -281,6 +282,7 @@ describe('selected sends for Instagram', () => {
     });
     expect(known.mock.calls).toEqual([['2'], ['1']]);
     expect(source().edit).toMatchObject({ muted: true, trim: { startMs: 8000, endMs: 24000 } });
+    expect(source().savedTrim).toEqual({ startMs: 8000, endMs: 24000 });
     expect(phone.page?.sequence?.position).toBe('Video 2 of 3');
     expect(phone.page?.sequence?.isAdvancing).toBe(true);
     expect(phone.page?.sequence?.onNext).toBeUndefined();
@@ -396,6 +398,7 @@ describe('Post after saving videos', () => {
     expect(phone.page?.sequence?.position).toBe('Video 1 of 2');
     expect(source()).toMatchObject({
       checkFinishBeforePost: true,
+      savedTrim: { startMs: 8_000, endMs: 24_000 },
       edit: { muted: true, trim: { startMs: 8_000, endMs: 24_000 } },
     });
     expect(download).not.toHaveBeenCalled();

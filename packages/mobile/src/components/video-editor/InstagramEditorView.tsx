@@ -3,7 +3,7 @@ import { BackHandler, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useIsFocused } from 'expo-router';
-import { cardOf, drawnLength, MOST_STICKERS, SHORTEST_MS, stickersOf } from '@boardsesh/video-edit';
+import { cardOf, drawnLength, MOST_STICKERS, SHORTEST_MS, stickersOf, type VideoTrim } from '@boardsesh/video-edit';
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import { announceQueued } from '../../lib/announce-queued';
 import { isTooLongForReels } from '../../lib/video-post/reel-plan';
@@ -16,6 +16,7 @@ import { storyColors } from '../story-player/story-palette';
 import { CompareText } from '../video-compare/CompareText';
 import { STRIP_HEIGHT } from '../video-compare/StripStills';
 import type { EditPlayback } from '../video-post/edit-playback';
+import { useSavedTrimNote } from '../video-post/SavedTrimNote';
 import { usePageTop } from '../video-post/use-page-top';
 import type { VideoEditor } from '../video-post/use-video-edit';
 import type { VideoPostTarget } from '../video-post/video-post-target';
@@ -43,6 +44,7 @@ const NOT_SHARING: SharingState = { isSharing: false, percent: null, problem: nu
 export type InstagramEditorViewProps = {
   target: VideoPostTarget;
   position?: string;
+  savedTrim?: VideoTrim;
   checkFinishBeforePost?: boolean;
   onSkip?: () => void;
   /** Width over height of the clip. */
@@ -72,6 +74,7 @@ export type InstagramEditorViewProps = {
 export function InstagramEditorView({
   target,
   position,
+  savedTrim,
   checkFinishBeforePost,
   onSkip,
   aspect,
@@ -132,6 +135,7 @@ export function InstagramEditorView({
     return drawnMs < SHORTEST_MS ? t('sent.tooShort') : null;
   };
   const problem = trouble() ?? sharing.problem;
+  const trimNote = useSavedTrimNote(savedTrim, edit.trim);
   const said = problem ?? sharing.note;
   const { isSharing, percent } = sharing;
   return (
@@ -200,6 +204,16 @@ export function InstagramEditorView({
               onStickerFailed={onStickerFailed}
             />
           </View>
+          {trimNote ? (
+            <CompareText
+              variant="footnote"
+              color={storyColors.label}
+              accessibilityLiveRegion="polite"
+              style={styles.said}
+            >
+              {trimNote}
+            </CompareText>
+          ) : null}
           {said ? (
             <CompareText
               variant="footnote"

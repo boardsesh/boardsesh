@@ -14,6 +14,8 @@ export type InstagramSource = {
   bytes: number;
   /** How it opens: the part that is kept, the crop and the sound. The stickers come from what they used last. */
   edit: VideoEdit;
+  /** The private selection before the one-minute limit. Used only to explain the cut. */
+  savedTrim?: VideoTrim;
   /** The file belongs to the queue or the climber's library, so Instagram only ever gets a copy. */
   isLent: boolean;
   /** Whether it is still the video they are looking at. Left out for a file nobody else can change. */
