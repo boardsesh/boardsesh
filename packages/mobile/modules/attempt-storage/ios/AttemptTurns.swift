@@ -451,7 +451,8 @@ nonisolated struct AttemptTurns {
     // strictly inside the movie even with the 1 ms Photos tolerance.
     let changes = changeover.proposals.filter { $0.after < (duration * 1000).rounded() - 1 }
     let handovers = Proposal.adding(changes, to: repeats)
-    let proposals = Proposal.adding(activity.proposals(duration: duration), to: handovers)
+    let steps = Proposal.adding(activity.proposals(duration: duration), to: handovers)
+    let proposals = Proposal.adding(activity.returnsAfterDrop(duration: duration), to: steps)
     var reading: [String: Double] = [:]
     for (index, proposal) in proposals.enumerated() {
       reading["before\(index)"] = proposal.before
