@@ -16,6 +16,7 @@ import type { LightSource } from './use-light-frame';
 import { SheetTopBar } from '../SheetTopBar';
 import { AskAngle, canBeUpInOtherWays } from './AskAngle';
 import { ClimbRow } from './ClimbRow';
+import { EditorLayer } from './holds/EditorLayer';
 import type { ClimbPick, FoundClimb } from './climb-pick';
 import { useHoldSearch, type HoldSteps } from './use-hold-search';
 import { useWhichClimb, type KnownClimbs } from './use-which-climb';
@@ -211,21 +212,10 @@ export function WhichClimb({
   if (holdSteps && renderHolds) {
     const isCovered = !!scan || isAsking;
     return (
-      <>
-        {/* Keep the exact scrubber position, alignment and manual filters when returning from a scan. */}
-        <View
-          style={{ flex: 1, display: isCovered ? 'none' : 'flex' }}
-          accessibilityElementsHidden={isCovered}
-          importantForAccessibility={isCovered ? 'no-hide-descendants' : 'auto'}
-        >
-          {renderHolds(holdSteps)}
-        </View>
+      <View style={{ flex: 1 }}>
+        <EditorLayer covered={isCovered}>{renderHolds(holdSteps)}</EditorLayer>
         {scan && lightSource ? (
-          <View
-            style={{ flex: 1, display: isAsking ? 'none' : 'flex' }}
-            accessibilityElementsHidden={isAsking}
-            importantForAccessibility={isAsking ? 'no-hide-descendants' : 'auto'}
-          >
+          <EditorLayer covered={isAsking}>
             <SheetTopBar title={t('lights.title')} leading={{ kind: 'back', disabled: isBusy, onPress: goBack }} />
             {!isAsking && notice}
             {isFocused && (
@@ -233,10 +223,10 @@ export function WhichClimb({
                 <LightPicker {...scan} source={lightSource} renderClimb={renderClimb} disabled={isBusy || isAsking} />
               </Suspense>
             )}
-          </View>
+          </EditorLayer>
         ) : null}
         {angle}
-      </>
+      </View>
     );
   }
   if (angle) {

@@ -15,6 +15,7 @@ const { app } = vi.hoisted(() => ({
     /** It is the answer to the marks before. */
     isOld: false,
     asked: [] as ClimbSearchInput[],
+    seek: (_to: number) => {},
     over: null as BoardOverVideoProps | null,
   },
 }));
@@ -45,9 +46,10 @@ vi.mock('../../../../lib/graphql/hooks', () => ({
 vi.mock('../../../video-compare/PlainVideo', () => ({ PlainVideo: () => <i data-testid="video" /> }));
 vi.mock('../../../video-compare/use-deck', () => ({ preparePlayer: () => {} }));
 vi.mock('../../../video-compare/CompareScrubber', () => ({
-  CompareScrubber: ({ onSeek, accessibilityLabel }: { onSeek: (to: number) => void; accessibilityLabel: string }) => (
-    <button aria-label={accessibilityLabel} onClick={() => onSeek(4)} />
-  ),
+  CompareScrubber: ({ onSeek, accessibilityLabel }: { onSeek: (to: number) => void; accessibilityLabel: string }) => {
+    app.seek = onSeek;
+    return <button aria-label={accessibilityLabel} onClick={() => onSeek(4)} />;
+  },
 }));
 vi.mock('../BoardOverVideo', () => ({
   BoardOverVideo: (props: BoardOverVideoProps) => {
@@ -100,6 +102,7 @@ import type { HoldSteps } from '../../use-hold-search';
 import { boardsAsBuilt } from '../../../../lib/which-climb/searched-boards';
 import { newest, players } from '../../../video-compare/__tests__/fake-video';
 import { CAVE, GARAGE } from '../../__tests__/logs-and-boards';
+import { EditorLayer } from '../EditorLayer';
 import { FindByHolds, type HoldsVideo } from '../FindByHolds';
 
 const boards = boardsAsBuilt([GARAGE, CAVE]);
@@ -230,6 +233,16 @@ describe('finding a climb by the holds in the video', () => {
     expect(onShow).toHaveBeenCalledExactlyOnceWith({ board: boards[0], holds: { [first]: { ANY: 'include' } } }, 3);
   });
 
+  it('keeps asking for bottom left when it would overlap the top left handle', () => {
+    render(<Screen />);
+    CORNERS.slice(0, 3).forEach(spot);
+    spot([0.07, 0.335]);
+    expect(words()).toMatch(/^That doesn’t fit/);
+    expect(over().lineUp.frame).toEqual(CORNERS.slice(0, 3));
+    spot(CORNERS[3]);
+    expect(over().lineUp.frame).toEqual(CORNERS);
+  });
+
   it('says so when no climb has all of them, and has nothing to show', () => {
     app.count = 0;
     render(<Screen />);
@@ -307,7 +320,10 @@ describe('finding a climb by the holds in the video', () => {
   it('keeps the rings on LEDs below Tension Original holds through the final alignment check', () => {
     const board = boards[1];
     const geometry = getCreateBoardHolds({ ...board.config, setIds: parseSetIdsParam(board.config.setIds) })!;
-    const lights = { target: { board, label: board.name, rows: null, generation: 1, geometry }, onScan: vi.fn() };
+    const lights = {
+      target: { board, label: board.name, rows: null, generation: 1, geometry },
+      onScan: vi.fn(),
+    };
     render(<Screen lights={lights} />);
     expect(words()).toBe('Tap the LED hole below the marked hold.');
     lineItUp();
@@ -323,8 +339,16 @@ describe('finding a climb by the holds in the video', () => {
     const board = boards[0];
     const geometry = getCreateBoardHolds({ ...board.config, setIds: parseSetIdsParam(board.config.setIds) })!;
     const onScan = vi.fn();
-    const lights = { target: { board, label: board.name, rows: null, generation: 1, geometry }, onScan };
-    render(<Screen lights={lights} />);
+    const lights = {
+      target: { board, label: board.name, rows: null, generation: 1, geometry },
+      onScan,
+    };
+    const editor = (covered: boolean) => (
+      <EditorLayer covered={covered}>
+        <Screen lights={lights} />
+      </EditorLayer>
+    );
+    const { rerender } = render(editor(false));
     expect(screen.queryByText('Scan lights')).toBeNull();
     press('Pick on the board map');
     expect(onScan).toHaveBeenCalledWith(null, 0);
@@ -333,6 +357,22 @@ describe('finding a climb by the holds in the video', () => {
     lineItUp();
     const moved = { ...over().lineUp, frame: over().lineUp.frame.map(([x, y]): [number, number] => [x + 0.01, y]) };
     act(() => over().onLineUp(moved));
+    press('Scan lights');
+    expect(onScan).toHaveBeenLastCalledWith(moved, 4);
+    // A queued seek must not move the frame behind the scan or after going back.
+    const player = newest('clip.mov');
+    const surface = screen.getByTestId('video');
+    const pendingSeek = app.seek;
+    rerender(editor(true));
+    act(() => pendingSeek(7));
+    expect(player.currentTime).toBe(4);
+    expect(screen.getByTestId('video')).toBe(surface);
+    rerender(editor(false));
+    act(() => pendingSeek(8));
+    expect(screen.getByTestId('video')).toBe(surface);
+    expect(newest('clip.mov')).toBe(player);
+    expect(player.currentTime).toBe(4);
+    expect(over().lineUp).toEqual(moved);
     press('Scan lights');
     expect(onScan).toHaveBeenLastCalledWith(moved, 4);
     expect(app.asked).toEqual([]);

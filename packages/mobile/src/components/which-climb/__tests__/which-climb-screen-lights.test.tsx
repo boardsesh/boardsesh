@@ -83,7 +83,9 @@ describe('matching lights from the same grid as manual holds', () => {
     await edit();
     fireEvent.click(screen.getByText('tap a hold'));
     await scan();
+    expect(screen.getByTestId('holds').closest('[data-touch="none"]')).toBeTruthy();
     fireEvent.click(leading());
+    expect(screen.getByTestId('holds').closest('[data-touch="none"]')).toBeNull();
     expect(screen.queryByText('Moonrise')).toBeNull();
     expect(await screen.findByText('recording on Cave of 1: 1100')).toBeTruthy();
     await scan();

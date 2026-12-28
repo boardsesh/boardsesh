@@ -364,7 +364,7 @@ The list then has only climbs with those holds: the offers and logs that are alr
 
 Pinch to zoom and tap to correct the rings. **Look for dim lights** can find faint emitters and can also pick up reflections. Corrections take precedence at either sensitivity. On an unlit wall, use **Mark holds** or **Pick on the board map** before lining up. The map works even on a sparse wall with fewer than four holds.
 
-Three selected positions start a local search. The phone shows up to five climbs, identical position sets first, then climbs with extra holds. This search ignores hold roles. Back returns to the same frame, corners and manual filters. A climber chooses a result and checks the angle and orientation. Scanning alone never files a video, changes the connected board or logs a tick.
+Three selected positions start a local search. The phone shows up to five climbs, identical position sets first, then climbs with extra holds. This search ignores hold roles. Only the visible grid handles touches. Back shows the whole video frame at the same scrubber time with the last confirmed corners and manual filters. An interrupted drag or a drop that collapses one side of the grid restores the previous corner. A climber chooses a result and checks the angle and orientation. Scanning alone never files a video, changes the connected board or logs a tick.
 
 The scan opens a recording locally with network access disabled. The preview and grid stay under the replay mask. The phone removes the temporary PNG after reading and releases the thumbnail when the scan closes. Neither the frame nor the scan picks enter the manual search or its server count.
 

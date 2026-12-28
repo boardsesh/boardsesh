@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { CreateBoardHolds } from '../../../lib/create-board-holds';
 import { hapticSelection } from '../../../lib/haptics';
-import { isLinedUp, isSound, NOT_LINED_UP, type LineUp } from '../../../lib/which-climb/board-line-up';
+import { isLinedUp, isSoundLineUp, NOT_LINED_UP, type LineUp } from '../../../lib/which-climb/board-line-up';
 import { cornerHolds, cornerToTap } from '../../../lib/which-climb/corner-holds';
 import { forgetLineUp, lineUpKey, rememberedLineUp, rememberLineUp } from '../../../lib/which-climb/line-up-memory';
 import type { SearchedBoard } from '../../../lib/which-climb/searched-boards';
@@ -52,7 +52,7 @@ export function useLineUp(
       }
       hapticSelection();
       const next: LineUp = { board: [...lineUp.board, target.hold], frame: [...lineUp.frame, [x, y]] };
-      if (isSound(next.frame, 1)) {
+      if (isSoundLineUp(next)) {
         onLineUp(next);
       } else {
         setTaps({ key, lineUp, passed, isOff: true });
