@@ -436,6 +436,16 @@ Compare the numbers of paired, lost, gained and missing scores before interpreti
 4. Reopen review. Play the original and both copies. Check the first move, landing and picture orientation. A nearby logged send should leave unanswered clips waiting for your tap. Turn the sound on in the player and check that each copy has it.
 5. Try a quick handoff with no empty wall. If there is no suggestion, pause between climbs and tap **Split here**. Select one clip and check that only that copy is added.
 
+### Checking a quick changeover on iPhone
+
+1. With both climbers’ permission, film two climbs from a fixed position. Keep the mat and both edges of the board in view.
+2. After landing, walk out of frame with hands down. Leave the wall empty for two seconds before the next climber walks in from an edge.
+3. Open **Find tries**. If a break appears, check both previews and play each whole clip. Each should show the start through the landing of one climb. If the phone missed the change, try **Split here**.
+4. Repeat with the same climber returning. A suggested split should never supply a name, climb or result.
+5. Try a rest at the edge with one hand still high. Check that the phone keeps the climb together. Use **Join with next** to correct an extra break.
+
+The [private changeover comparison](https://github.com/boardsesh/boardsesh-science/blob/8f3113aa7078608a4be398e3ee1f6d75aeac2bfb/evidence/beta-video-finish-detection/changeovers.md) covers the two sampling times and the edits that open in the posting screen.
+
 ### Checking an opening trim on iPhone
 
 1. Import a steady recording longer than 30 seconds. Look for five seconds of an empty board before someone walks in, with no clear landing.
