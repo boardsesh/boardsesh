@@ -158,6 +158,7 @@ export async function threadsForAdmins(videoIds: readonly string[]): Promise<Map
         eq(others.tickUuid, logs.uuid),
         eq(others.userId, logs.userId),
         isNull(others.hiddenAt),
+        isNull(others.awaitingSince),
         ne(others.id, videos.id),
       ),
     )
@@ -202,6 +203,7 @@ export async function videosUnderLog(logUuid: string, writerId: string): Promise
         isNotNull(videos.postedAt),
         eq(videos.status, 'READY'),
         isNull(videos.hiddenAt),
+        isNull(videos.awaitingSince),
         isReadableLog(writerId),
       ),
     );

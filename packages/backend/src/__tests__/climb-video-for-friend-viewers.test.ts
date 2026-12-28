@@ -4,14 +4,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { mutualFollowCondition } from '@boardsesh/db/queries';
 import * as schema from '@boardsesh/db/schema';
 import { db } from '../db/client';
+import { climbVideoQueries } from '../graphql/resolvers/climb-videos';
 import { socialNotificationQueries } from '../graphql/resolvers/social/notifications';
+import { threadsForAdmins, videosUnderLog } from '../services/hosted-beta/log-thread';
 import { refitVideos } from '../services/hosted-beta/logs';
+import { saveWatches } from '../services/hosted-beta/watches';
 import { climbVideoFeedWorld } from './helpers/climb-video-feed-world';
 import { climbVideoLogWorld, type ClimbVideoLogWorld } from './helpers/climb-video-log-world';
 import { refusedWith } from './helpers/climb-video-review-world';
 import { everybody, type Person } from './helpers/climb-video-sight';
-import { viewer } from './helpers/climb-video-world';
-import { agreeToRules, comment, thread } from './helpers/video-comments';
+import { signedOut, viewer } from './helpers/climb-video-world';
+import { agreeToRules, comment, thread, writeComment } from './helpers/video-comments';
 import { like } from './helpers/video-likes';
 
 const { hostedBetaVideos: videos, notifications, climbVideoNotices, climbVideoReports, userBlocks, users } = schema;
@@ -128,6 +131,54 @@ describe('a video that waits for a friend’s yes', () => {
     }
   });
 
+  it('keeps its conversation closed, also when there is something in it', async () => {
+    const id = await filmed();
+    const { owner, follower } = world.people;
+    await writeComment(id, follower);
+    await db.insert(schema.votes).values({ userId: owner, entityType: 'climb_video', entityId: id, value: 1 });
+    for (const name of ['owner', 'follower'] as const) {
+      const ctx = viewer(world.people[name]);
+      await expect(thread(id, ctx)).resolves.toEqual([]);
+      await expect(climbVideoQueries.climbVideo(null, { id }, ctx)).resolves.toMatchObject({
+        commentCount: 0,
+        viewerLiked: false,
+      });
+    }
+  });
+
+  it('is not under a log, even if it named one', async () => {
+    const log = await world.addLog(world.on);
+    const waiting = await filmed('follower', { tickUuid: log });
+    await expect(videosUnderLog(log, world.people.stranger)).resolves.toBeNull();
+    const posted = await world.addVideo({ tickUuid: log });
+    await expect(videosUnderLog(log, world.people.stranger)).resolves.toEqual({ canWatchOne: true });
+    expect([...(await threadsForAdmins([posted])).values()].flat().map(({ entityId }) => entityId)).toEqual([
+      posted,
+      log,
+    ]);
+    await expect(world.look('stranger', waiting, world.on)).resolves.toEqual(nothing);
+  });
+
+  it('is not in what the friend watched', async () => {
+    const id = await filmed();
+    const watcher = world.people.follower;
+    const [videoId, detail, watchedAt] = [await world.addVideo(), null, new Date()];
+    const looks = [id, videoId].map((watched) => ({ videoId: watched, watchedAt, detail }));
+    await saveWatches(watcher, looks, new Date());
+    const { climbVideoWatches: watches } = schema;
+    const saved = await db.select({ id: watches.videoId }).from(watches).where(eq(watches.userId, watcher));
+    expect(saved).toEqual([{ id: videoId }]);
+  });
+
+  it('is not on the wall yet for its owner', async () => {
+    const onWall = await world.addClimb(world.onWall);
+    await world.letOnWall([world.people.owner]);
+    const id = await filmed('member', {}, onWall);
+    await expect(world.takeOffWall(id)).rejects.toMatchObject(refusedWith('CLIMB_VIDEO_UNAVAILABLE'));
+    const [row] = await db.select().from(videos).where(eq(videos.id, id));
+    expect(row).toMatchObject({ hiddenAt: null, takenDownAt: null });
+  });
+
   it('never goes on a log of whoever filmed it', async () => {
     const id = await filmed();
     const own = await world.addVideo();
@@ -140,14 +191,16 @@ describe('a video that waits for a friend’s yes', () => {
   });
 });
 
-it('is in nobody’s feed, not even that of the friend', async () => {
+it('is in nobody’s feed, nor that of the friend', async () => {
   const feedWorld = await climbVideoFeedWorld();
   await feedWorld.fillBar();
   await feedWorld.post('posted');
   await feedWorld.post('waiting', { awaitingSince: new Date(), forUserId: feedWorld.watcher });
-  const names = (await feedWorld.feed()).map(([name]) => name);
-  expect(names).toContain('posted');
-  expect(names).not.toContain('waiting');
+  for (const ctx of [feedWorld.me, viewer(feedWorld.people.setter), signedOut()]) {
+    const names = await feedWorld.feedNames(ctx);
+    expect(names).toContain('posted');
+    expect(names).not.toContain('waiting');
+  }
 });
 
 describe('the notices', () => {

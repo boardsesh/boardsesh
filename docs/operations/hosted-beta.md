@@ -271,6 +271,7 @@ the rules for who sees it are there. Nothing writes them yet.
   block, a report by the friend or a take-down ends it. They don't have to follow each other any more.
 - **It has no likes and no comments yet**, for either of the two, and it goes on no log of whoever filmed it: the
   cleanup job passes it by, and `setClimbVideoLog` is `CLIMB_VIDEO_LOG`.
+- **It isn't on the wall yet**: `removeClimbVideoFromWall` tells the owner of a Spraywall that there is no such video.
 - **Three notices**, `climb_video_for_you`, `climb_video_approved` and `climb_video_not_approved`. They name the other
   of the two as the actor. The first shows only while the video waits and the friend may watch it, the other two until
   one of them blocks the other (`requestNoticeCondition` in `shared/notification-feed-types.ts`).
