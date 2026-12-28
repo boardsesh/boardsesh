@@ -158,6 +158,7 @@ function sourceOf(archive: Archive, { attempt, draft }: OpenedSend): InstagramSo
     clipMs: video.seconds * 1000,
     bytes,
     edit: lent.edit,
+    savedTrim: lent.savedTrim,
     isLent: true,
     isSame,
     isSend: attempt.outcome === 'send',

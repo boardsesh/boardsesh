@@ -151,6 +151,8 @@ describe('its stories', () => {
   it.each([
     ['opening', 'Trim and crop'],
     ['check-finish', 'Video 2 of 3 · Check the finish'],
+    ['check-finish', 'This post skips 12 seconds at the start of your saved trim.'],
+    ['narrow-trim', 'This post skips 1 minute 26.1 seconds at the start and 2 minutes 5.9 seconds at the end'],
     ['add', 'Sent in 6'],
     ['chosen', 'Remove'],
     ['narrow', 'Trim and crop'],

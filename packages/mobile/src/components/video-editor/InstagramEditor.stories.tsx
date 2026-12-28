@@ -28,13 +28,21 @@ const TARGET = videoPostTarget(
 /** The sticker that was used last time. */
 const STICKERS = [newSticker('board', { kind: 'board' })];
 
-type EditorProps = StoryRenderControls & Pick<InstagramEditorViewProps, 'opensOn' | 'checkFinishBeforePost'>;
+type EditorProps = StoryRenderControls &
+  Pick<InstagramEditorViewProps, 'opensOn'> & {
+    savedClip?: { lengthMs: number; startMs?: number };
+  };
 
-function Editor({ opensOn, onReady, onError, checkFinishBeforePost }: EditorProps) {
+function Editor({ opensOn, onReady, onError, savedClip }: EditorProps) {
   const { t } = useTranslation('video');
   const photos = useStoryPhotos(onError);
-  const editor = useVideoEdit(CLIP_MS, noop, STICKERS, SOUND_OFF);
-  const playhead = useSharedValue(4_000);
+  const clipMs = savedClip?.lengthMs ?? CLIP_MS;
+  const edit = defaultEdit(clipMs);
+  if (savedClip?.startMs !== undefined) {
+    edit.trim = { startMs: savedClip.startMs, endMs: savedClip.startMs + 60_000 };
+  }
+  const editor = useVideoEdit(clipMs, noop, STICKERS, edit);
+  const playhead = useSharedValue(edit.trim.startMs + 4_000);
   // The footage, the board, and the sheet where that is open.
   const waiting = useRef(opensOn?.isAdding ? 3 : 2);
   const isThere = useCallback(() => {
@@ -46,9 +54,10 @@ function Editor({ opensOn, onReady, onError, checkFinishBeforePost }: EditorProp
   return photos ? (
     <InstagramEditorView
       target={TARGET}
-      position={checkFinishBeforePost ? t('pager.position', { number: 2, total: 3 }) : undefined}
-      checkFinishBeforePost={checkFinishBeforePost}
-      onSkip={checkFinishBeforePost ? noop : undefined}
+      position={savedClip ? t('pager.position', { number: 2, total: 3 }) : undefined}
+      savedTrim={savedClip ? { startMs: 0, endMs: clipMs } : undefined}
+      checkFinishBeforePost={!!savedClip}
+      onSkip={savedClip ? noop : undefined}
       aspect={PORTRAIT}
       editor={editor}
       playback={{ isPlaying: false, canPlay: true, playhead, toggle: noop, look: noop, showCard: noop }}
@@ -131,7 +140,12 @@ const stories: StoryModule = {
   stories: {
     opening: editor('Ready to share'),
     checkFinish: page('Check a saved send before sharing', (controls) => (
-      <Editor {...controls} checkFinishBeforePost />
+      <Editor {...controls} savedClip={{ lengthMs: 72_000 }} />
+    )),
+    narrowTrim: page('Both ends trimmed at 375 points', (controls) => (
+      <NarrowPhone>
+        <Editor {...controls} savedClip={{ lengthMs: 272_000, startMs: 86_100 }} />
+      </NarrowPhone>
     )),
     add: editor('Add', { isAdding: true }),
     chosen: editor('A sticker is chosen', { chosen: 'board' }),

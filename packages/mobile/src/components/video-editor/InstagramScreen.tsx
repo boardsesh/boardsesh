@@ -168,6 +168,7 @@ export default function InstagramScreen({ source, generation, sequence, onClose 
         <InstagramEditorView
           target={target}
           position={sequence?.position}
+          savedTrim={source.savedTrim}
           checkFinishBeforePost={source.checkFinishBeforePost}
           onSkip={next && !isSharing ? () => void leave(next) : undefined}
           aspect={aspect}
