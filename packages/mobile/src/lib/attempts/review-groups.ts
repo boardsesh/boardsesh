@@ -39,7 +39,7 @@ const sameMoment = 5 * 60_000;
 export const projectKey = ({ boardName, layoutId, climbUuid, angle, isMirror, tickUuid }: AttemptProject) =>
   JSON.stringify([boardName, layoutId, climbUuid, angle, isMirror, tickUuid]);
 
-/** Nothing once the climber answered, and beside a logged label only a disagreement. */
+/** Nothing once the climber answered. A log can identify the climb and still leave the take in doubt. */
 function hintFor(
   { missing, outcome }: ReviewClip,
   suggestion: OutcomeSuggestion | undefined,
@@ -49,7 +49,8 @@ function hintFor(
     return null;
   }
   if (suggestion?.source === 'log') {
-    return suggestion.isDisputed || scanned === 'check' ? 'check' : null;
+    const unverifiedTake = suggestion.hasOtherTake && scanned !== 'possible';
+    return suggestion.isDisputed || scanned === 'check' || unverifiedTake ? 'check' : null;
   }
   if (suggestion) {
     return suggestion.outcome === 'send' ? 'send' : null;

@@ -12,6 +12,8 @@ export type OutcomeSuggestion = {
   isDisputed?: true;
   /** This try was inferred from a later take of the same logged send. */
   laterSendId?: string;
+  /** Another unanswered video started before this same log. Timing alone picked this send. */
+  hasOtherTake?: true;
 };
 /**
  * The slot for judging a recording by its picture, on the phone. Returns null
@@ -94,8 +96,16 @@ export function suggestOutcomes(
     if (log) {
       const proposed = fromLog(takes, log, filed.get(uuid));
       const laterSendId = takes.find((take) => !take.outcome && proposed.get(take.id) === 'send')?.id;
+      // A flash has no suggested tries, but an earlier recording can still be the send.
+      const hasOtherTake =
+        laterSendId && takes.some(({ id, outcome, start }) => id !== laterSendId && !outcome && start <= log.at);
       for (const [id, outcome] of proposed) {
-        logged.set(id, { outcome, source: 'log', ...(outcome === 'try' && laterSendId && { laterSendId }) });
+        logged.set(id, {
+          outcome,
+          source: 'log',
+          ...(outcome === 'try' && laterSendId && { laterSendId }),
+          ...(id === laterSendId && hasOtherTake && { hasOtherTake: true }),
+        });
       }
     }
   }

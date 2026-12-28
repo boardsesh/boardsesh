@@ -152,6 +152,6 @@ describe('attempt or send from the logbook', () => {
     expect(read([take('a', 5), take('b', 6)], 'send', topped)).toEqual({ a: 'try', b: 'send' });
     const disputed = suggestOutcomes([take('a', 5), take('b', 6)], new Map(), logs, undefined, topped);
     expect(disputed.get('a')).toEqual({ outcome: 'try', source: 'log', laterSendId: 'b', isDisputed: true });
-    expect(disputed.get('b')).toEqual({ outcome: 'send', source: 'log' });
+    expect(disputed.get('b')).toEqual({ outcome: 'send', source: 'log', hasOtherTake: true });
   });
 });
