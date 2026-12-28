@@ -12,6 +12,8 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Scan your gym's poster to see the lists its team picked for newcomers ([#9488](https://github.com/boardsesh/boardsesh/pull/9488))
+  Already have the app? Open the gym in it from the gym's web page
 - On iPhone, tap Open on a gym's page in Safari and the gym opens in the app. ([#9491](https://github.com/boardsesh/boardsesh/pull/9491))
 - Find your gym's page from more places: Your gyms, Home, Climbs and the wall panel ([#9492](https://github.com/boardsesh/boardsesh/pull/9492))
   Your gyms now lists the gyms you follow under the ones you run

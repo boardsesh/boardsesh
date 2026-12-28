@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2026-12-28T11:41:35.960Z",
+  "generatedAt": "2026-12-28T12:46:43.042Z",
   "entries": [
+    {
+      "prNumber": 9488,
+      "category": "new",
+      "title": "Scan your gym's poster to see the lists its team picked for newcomers",
+      "mergedAt": "2026-12-28T12:43:33Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9488",
+      "body": "Already have the app? Open the gym in it from the gym's web page"
+    },
     {
       "prNumber": 9491,
       "category": "new",
@@ -13217,9 +13225,11 @@
       "date": "2026-12-28T06:14:20Z",
       "sha": "d1b7838b596a836d391374c60cb8571edd3c7f5a",
       "platforms": [
+        "android",
         "ios"
       ],
       "fingerprints": {
+        "android": "5b93b94914e46332e7f42964fd86924438416585",
         "ios": "ab6b6e0d8f96765b8a4909e81ce6176854641d14"
       }
     },
