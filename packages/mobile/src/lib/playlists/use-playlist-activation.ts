@@ -1041,7 +1041,7 @@ export function usePlaylistActivation({
         //
         // The count is what actually landed, not what was fetched, so a batch
         // clamped at the wire cap confirms the honest number. The kind names
-        // where it landed: "Playing next" or "Playing last".
+        // where it landed: "Playing next" or "Added to the end".
         showQueueAddedSnackbar({ kind: placement === 'next' ? 'playNext' : 'added', count: appendedCount });
       } catch (error) {
         if (

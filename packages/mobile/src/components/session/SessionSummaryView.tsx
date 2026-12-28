@@ -31,6 +31,9 @@ import { workoutFeatured } from './workout/workout-summary-format';
 
 type TFunc = (key: string, opts?: Record<string, unknown>) => string;
 
+/** The modal's native header, which floats over the scroll surface on iOS. */
+const IOS_MODAL_HEADER_HEIGHT = 64;
+
 /** Count-based celebratory headline. Deterministic, no historical lookup. */
 function heroHeadline(isParty: boolean, totalSends: number, t: TFunc): string {
   if (isParty) {
@@ -104,7 +107,15 @@ export function SessionSummaryView({
   const offlineViewport = useNudgeViewport();
   const offer = <NudgeViewport.Provider value={offlineViewport}>{offlineNudge}</NudgeViewport.Provider>;
   const scrollViewRef = useRef<ScrollViewInstance>(null);
+  const recapTopRef = useRef(0);
+  const recapHeadroom = Platform.OS === 'ios' ? insets.top + IOS_MODAL_HEADER_HEIGHT : spacing[4];
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  // The recap itself, not the end of the scroll: an offer can sit below it, and
+  // the end would push the editor off the top.
+  const scrollToRecap = useCallback(() => {
+    scrollViewRef.current?.scrollTo({ y: Math.max(0, recapTopRef.current - recapHeadroom), animated: true });
+  }, [recapHeadroom]);
 
   // This screen is a modal route: on Android the dialog window ignores
   // adjustResize, so the keyboard overlays the recap editor's Save/Cancel row
@@ -119,18 +130,18 @@ export function SessionSummaryView({
     const onShow = Keyboard.addListener('keyboardDidShow', (event) => {
       setKeyboardHeight(event.endCoordinates?.height ?? 0);
       // Scroll after the padding from the state update has been laid out.
-      setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 50);
+      setTimeout(scrollToRecap, 50);
     });
     const onHide = Keyboard.addListener('keyboardDidHide', () => setKeyboardHeight(0));
     return () => {
       onShow.remove();
       onHide.remove();
     };
-  }, []);
+  }, [scrollToRecap]);
 
   const handleRecapEditorFocus = useCallback(() => {
-    setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 300);
-  }, []);
+    setTimeout(scrollToRecap, 300);
+  }, [scrollToRecap]);
 
   const participants = summary.participants;
   const isParty = participants.length > 1;
@@ -294,12 +305,9 @@ export function SessionSummaryView({
           <WorkoutSummarySection workout={workout} initiallyExpandedStageId={initiallyExpandedStageId} />
           {isSaving ? null : tiles}
           {videos}
-          {offer}
         </>
       ) : (
         <>
-          {offer}
-
           {/* Hardest send — a real achievement card with a board thumbnail */}
           {renderSessionAchievement()}
 
@@ -356,7 +364,18 @@ export function SessionSummaryView({
       ) : null}
 
       {/* Recap — the ender is the session creator, so the notes are editable here. */}
-      {renderRecap?.(handleRecapEditorFocus)}
+      {renderRecap ? (
+        <View
+          onLayout={(event) => {
+            recapTopRef.current = event.nativeEvent.layout.y;
+          }}
+        >
+          {renderRecap(handleRecapEditorFocus)}
+        </View>
+      ) : null}
+
+      {/* The one offer (offline download or Strava) waits until the session has had its say. */}
+      {offer}
       <View style={styles.integrationActions}>{integrationActions}</View>
     </ScrollView>
   );
