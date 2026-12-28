@@ -578,7 +578,8 @@ screen below adds to it.
   screen, and sees a video go live. The question about mobile data still waits for the screen, because nobody can
   answer it in the card. Until it is answered no new part is written or handed to iOS (`post-upload.ts`); parts that
   iOS has already go on. The same holds without a network, as on the way from Wi-Fi to mobile data: a video that would
-  wait there gets no new part until the phone says which network it is on (`holdForNextPart()`).
+  wait there gets no new part until the phone says which network it is on (`holdForNextPart()`). Wi-Fi on which the
+  app can't reach the server counts as no network too, so such a video gets no new part until the server answers again.
   - **Cancel in the card,** or iOS ending it, only stops keeping the app running. Nothing is taken back. The app
     doesn't ask again until the climber has been back in it.
   - **Swiping Boardsesh away** ends the card without telling the app, the same as before.
@@ -586,7 +587,8 @@ screen below adds to it.
     notification says so: "Your video is on Floats Your Boat", or "A video didn’t go up". Not under Control Center or
     a sheet of the phone's own: the toast says it there. Only with notifications already on: this never asks for them.
     A tap opens Your videos (`posted-video-notice.ts`). The card ends only once the phone has the notification, or
-    after 4 seconds without it, because iOS can suspend the app as soon as the card ends. Back in the app the toast
+    after 4 seconds without it, because iOS can suspend the app as soon as the card ends. Should more come to post
+    meanwhile, the same card carries on: from the background no new one could begin. Back in the app the toast
     doesn't say again that they are up (`noticed-posts.ts`), but it still says when only the climber can watch one
     because its log isn't saved yet.
   - **The GPU.** `plugins/with-background-work.js` takes `gpu`, which is true in `app.config.ts`. That adds the

@@ -62,6 +62,8 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
   let saying: Promise<unknown> | null = null;
   /** How the run ended, for the system once the message is out. */
   let endsWith = false;
+  /** Counts the runs that ended, so a wait for an older message ends no later task. */
+  let ended = 0;
   let isStopped = false;
   /** After the system stopped it or said no: not again until the climber is back in the app. */
   let isHeldBack = false;
@@ -102,26 +104,35 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
     saying = Promise.resolve(io.notify(notice)).catch(() => undefined);
   };
 
-  const letGo = () => {
-    // Stopped meanwhile, by the climber, the system or the app.
-    if (phase !== 'ending') {
+  const letGo = (run: number) => {
+    // Stopped meanwhile, by the climber, the system or the app, or another run has ended since.
+    if (phase !== 'ending' || run !== ended) {
+      return;
+    }
+    saying = null;
+    const now = posting.now();
+    if (now !== null && !isStill(now)) {
+      // More to post came in meanwhile. The same task carries on: from the background no new one could begin.
+      phase = 'running';
+      show(now);
       return;
     }
     phase = 'idle';
-    saying = null;
     work.end(endsWith);
     look();
   };
 
   const finish = (now: PostingNow | null) => {
     phase = 'ending';
+    ended += 1;
+    const run = ended;
     // Nothing left: done, unless more failed meanwhile. Something left that waits for the climber: not done.
     endsWith = now === null || (now.onTheirWay === 0 && now.failed <= failedAtBegin);
     // The message about the run comes from the same change, right after this (`onDone`). iOS can suspend the app as
     // soon as the task ends, so it ends once the phone has the message, or a few seconds later without it.
     void Promise.resolve()
       .then(() => (saying ? within(saying, SAY_WITHIN_MS) : undefined))
-      .then(letGo);
+      .then(() => letGo(run));
   };
 
   const start = (now: PostingNow) => {

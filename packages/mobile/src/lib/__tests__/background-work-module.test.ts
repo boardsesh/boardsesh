@@ -113,6 +113,10 @@ describe('keeping the app running', () => {
     expect(work.isRunning()).toBe(false);
     expect(expired).toHaveBeenCalledTimes(1);
     expect(heard).toHaveBeenCalledTimes(2);
+    // Said twice, it is still one stop.
+    phone.expire?.({ id: 1 });
+    expect(expired).toHaveBeenCalledTimes(1);
+    expect(heard).toHaveBeenCalledTimes(2);
     // Nothing more goes to a task that is over.
     work.end(true);
     expect(native.end).not.toHaveBeenCalled();
