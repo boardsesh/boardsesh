@@ -54,7 +54,7 @@ export type UploadRun = {
   goesOnAlone: boolean;
   /** An earlier start of the app gave parts to the system, which may be sending them right now. */
   mayStillBeSending: boolean;
-  /** What keeps this post from going up, as far as the phone knows by now: null for nothing, 'gone' once it left. */
+  /** What keeps the next part back, as far as the phone knows by now (`holdForNextPart`): 'gone' once it left. */
   holdNow: () => Hold | 'gone' | null;
   tell: (event: PostEvent) => void;
   onAllHandedOver: () => void;
@@ -112,8 +112,9 @@ export const alreadyThere = (post: VideoPost, ticket: UploadTicket) => ({
 
 /**
  * Waits for the climber: an answer about mobile data, or Wi-Fi. Then no new part is written or handed over, even with
- * the app kept running in the background, while the parts iOS has already go on. A lost signal is no reason: iOS sends
- * what it has once the signal is back, and the app may give it the rest meanwhile.
+ * the app kept running in the background, while the parts iOS has already go on. A lost signal alone is no reason: iOS
+ * sends what it has once the signal is back, and the app may give it the rest meanwhile. Unless the next network could
+ * be mobile data that the video would wait for: then `holdNow` says so already (`holdForNextPart`).
  */
 const waitsForThem = (hold: ReturnType<UploadRun['holdNow']>) =>
   hold === 'gone' || hold === 'wifi' || hold === 'mobile-data-question';

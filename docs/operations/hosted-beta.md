@@ -576,7 +576,8 @@ screen below adds to it.
   `PhoneState`): it sends what it would send with the app open, retries a dropped connection the way it does on
   screen, and sees a video go live. The question about mobile data still waits for the screen, because nobody can
   answer it in the card. Until it is answered no new part is written or handed to iOS (`post-upload.ts`); parts that
-  iOS has already go on.
+  iOS has already go on. The same holds without a network, as on the way from Wi-Fi to mobile data: a video that would
+  wait there gets no new part until the phone says which network it is on (`holdForNextPart()`).
   - **Cancel in the card,** or iOS ending it, only stops keeping the app running. Nothing is taken back. The app
     doesn't ask again until the climber has been back in it.
   - **Swiping Boardsesh away** ends the card without telling the app, the same as before.

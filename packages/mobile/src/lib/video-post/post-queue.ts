@@ -188,6 +188,20 @@ export function holdOn(post: VideoPost, phone: PhoneState, systemCarriesOn: bool
 }
 
 /**
+ * What an upload under way waits for before it writes or hands over another part. The same as `holdOn`, except with no
+ * network: the next one may well be mobile data, and a part iOS has by then goes out over it. So a video that would
+ * wait there for Wi-Fi or for the climber's answer waits now too. The parts iOS has already go on.
+ */
+export function holdForNextPart(post: VideoPost, phone: PhoneState, systemCarriesOn: boolean): Hold | null {
+  const hold = holdOn(post, phone, systemCarriesOn);
+  if (hold !== 'signal') {
+    return hold;
+  }
+  const onMobileData = holdOn(post, { ...phone, online: true, metered: true }, systemCarriesOn);
+  return onMobileData === 'wifi' || onMobileData === 'mobile-data-question' ? onMobileData : hold;
+}
+
+/**
  * Whether an upload that is under way has to stop. Parts that iOS already has are left alone when
  * the signal drops, because it sends them again by itself, and when the question about mobile data
  * comes up with nobody looking at the screen to answer it. An app that is only kept running has

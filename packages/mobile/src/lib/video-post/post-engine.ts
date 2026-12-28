@@ -8,6 +8,7 @@ import { checkPost } from './post-check';
 import { PostNotQueued, type PostEngine, type PostEngineIO, type PostsState, type Trouble } from './post-engine-io';
 import {
   goesOnAlone,
+  holdForNextPart,
   holdOn,
   isRunningNow,
   leftToSend,
@@ -202,7 +203,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
         mayStillBeSending: leftWithSystem.has(id),
         holdNow() {
           const now = find(id);
-          return !now || !phone ? 'gone' : holdOn(now, phone, systemCarriesOn);
+          return !now || !phone ? 'gone' : holdForNextPart(now, phone, systemCarriesOn);
         },
         tell,
         onAllHandedOver: () => show({ sending: { id, allHandedOver: true } }),
