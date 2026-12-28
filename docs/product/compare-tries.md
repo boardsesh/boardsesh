@@ -2,11 +2,11 @@
 
 Two videos of one climb, played side by side (**Split**) or one over the other (**Ghost**), and
 lined up on the same moves (#9043). They are two tries of your own, or your try and somebody else's video: a
-reel, or one they posted here. The faster climber waits at each lined-up move.
+reel, one they posted here, or a file they sent you. The faster climber waits at each lined-up move.
 
 **Nothing leaves the phone unless they tap Share.** The video of a comparison is made on the phone. No request
-to our servers carries a video, a file name or a moment. Only two tries of your own can be shared: somebody
-else's video is theirs to share, and a reel was saved to watch. See [Sharing](#sharing).
+to our servers carries a video, a file name or a moment. Any comparison can be shared, whoever
+is in it. See [Sharing](#sharing).
 
 ## Where the code lives
 
@@ -23,6 +23,7 @@ else's video is theirs to share, and a reel was saved to watch. See [Sharing](#s
 | "Compare with this reel" | `ReelCard.tsx`, `CompareReelHost.tsx`, `CompareReelSheet.tsx`, `use-reel-pair.ts` |
 | Compare in the video player | `use-compare-hosted.ts`, `find-saved.ts`, and `use-compare-video.ts` in `packages/mobile/src/components/video-player/` |
 | Saving a picked pair, for all of those | `keep-pair.ts` in `packages/mobile/src/lib/video-compare/` |
+| Another climber's video from the phone's photos | `pick-beside.ts`, `use-pick-theirs.ts` |
 | Settings › Videos | `packages/mobile/src/components/settings/videos/` |
 | Events | `packages/shared/analytics/src/video-events.ts` |
 
@@ -126,8 +127,14 @@ With [a local archive](attempt-archive.md) available and Compare tries enabled, 
 to compare them, or select one and tap **Compare with beta**. Choose a climber’s posted video from
 the cards. Only their MP4 downloads. The seven-day offer has no bearing on this entry point.
 
+**Pick their video from your photos** is under the cards, and there without any: nobody has posted beta, there is no
+signal, or this climber can't watch posted videos. It opens the phone's picker for one video, and the pair opens in Split
+as **You** and **Other climber**. The file doesn't say who climbs in it, so `other` has no name, reel or video id.
+Picking the same file again finds the lined-up moves. **Pick other videos** on such a pair keeps the climber's own side
+and asks for the other one, and so does the page once the phone has cleared the copy.
+
 **Compare** in the ⋯ of [a private attempt in the player](video-swiping.md#private-attempts) does the same for the
-video in front. `CompareWithSheet.tsx` has their other videos of that climb and the beta cards, and both ways in use
+video in front. `CompareWithSheet.tsx` has their other videos of that climb, the beta cards and the row for the phone's photos, and both ways in use
 `use-compare-selected.tsx`.
 
 A borrowed side stores the account-scoped attempt ID and trim start with the length of that cut.
@@ -145,17 +152,19 @@ comparison goes by the version. A filmed video that went to their photos after i
 
 ## Sharing
 
-**iOS only for now.** The button is there only when the native module has `composePair`
-(`isPairExportAvailable()`), so on iOS builds from 3.0 on. What that has to do is in [Exporting a comparison: the native half](compare-export-native.md).
+**iOS and Android, on builds with the native half.** The button is there only when the native module has
+`composePair` (`isPairExportAvailable()`): iOS builds from 3.0 on, and Android 3.0 builds from 27 December 2026 on. What that has to do is in [Exporting a comparison: the native half](compare-export-native.md).
 
 The share button is in the top bar, left of ⋯: **Save to Photos**, **Share to Reels** (with Instagram on the phone)
 and **More…**, the phone's own share sheet. It is not in the Line up step, nor where one climber plays at a time.
 
-- **Whose video is in it decides** (`isOwnPair`): `other.kind` has to be `try`. With anybody else in it, the button
-  stays and a dialog says whose video it is, because a missing button looks like a bug. A video of your own that
-  you posted here is stored as a try, so it can be shared. A record that says nothing we know counts as somebody
-  else's. **Known limit**: a video that is picked from Photos, or shared into Boardsesh from another app, counts as
-  their own. We can't tell a saved reel from a try.
+- **Whoever is in it, it can be shared**: another climber's reel, a video they posted here, or a file of theirs.
+  Until 28 December 2026 only two tries of your own could be. Climbers would screen record the others anyway, which
+  comes to the same and looks worse. We don't ask whether the other climber is fine with it.
+- **Names.** Split has both names under the videos. With somebody else in it, the climber's own side has their profile
+  name, because "You" would be whoever watches it. While the profile loads, or without signal, it is the name that
+  the phone kept for the header (`readHeaderProfile`), and "Climber" when there is none. The other side has the
+  name or @handle that the comparison kept, or "Other climber". Ghost has no names.
 - **What you see is what you share**: Split or Ghost, crops, flips, the ghost's place and visibility, and the waits
   at the moves. It is the whole shared clock at normal speed, without sound. The loop and the speed stay out of it.
   Longer than 3 minutes is refused, and Reels takes 3 to 60 seconds and 45 MB from here.

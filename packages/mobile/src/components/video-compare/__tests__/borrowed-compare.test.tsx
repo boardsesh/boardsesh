@@ -10,6 +10,9 @@ import type { OpenedComparison } from '../SavedCompare';
 const phone = vi.hoisted(() => ({
   archive: {} as Record<string, unknown>,
   shown: vi.fn<(opened: OpenedComparison) => void>(),
+  /** A picked copy that the phone cleared. */
+  cleared: '',
+  lacksOther: false,
   update: vi.fn<(saved: Comparison) => Promise<void>>(),
   mayFetch: vi.fn<() => Promise<boolean>>(),
 }));
@@ -19,11 +22,13 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../../lib/attempts/use-archive', () => ({ useArchive: () => phone.archive }));
 vi.mock('../../../lib/video-compare/comparison-store', () => ({
   updateComparison: phone.update,
-  videoUri: ({ file }: { file: string }) => file,
+  videoUri: ({ file }: { file: string }) => (file === phone.cleared ? null : file),
 }));
 vi.mock('../use-compare-tries-on', () => ({ useCompareTriesOn: () => true }));
+type ShownProps = OpenedComparison & { stuck?: ReactNode; lacksOther: boolean };
 vi.mock('../SavedCompare', () => ({
-  SavedCompare: ({ comparison: saved, sources, stuck }: OpenedComparison & { stuck?: ReactNode }) => {
+  SavedCompare: ({ comparison: saved, sources, stuck, lacksOther }: ShownProps) => {
+    phone.lacksOther = lacksOther;
     phone.shown({ comparison: saved, sources });
     return stuck ?? <p>{sources ? 'both play' : 'missing'}</p>;
   },
@@ -136,6 +141,21 @@ it('says so when one is out of reach, and lets go of the other', async () => {
   expect(screen.getByText('missing')).toBeTruthy();
   unmount();
   expect(openings.asked[0].release).toHaveBeenCalled();
+});
+
+it('says that only the picked one is gone when their own opens, and never when that is gone too', async () => {
+  phone.cleared = 'theirs.mp4';
+  const { videos, ...rest } = saved();
+  const picked: Comparison = { ...rest, videos: { a: videos.a, b: comparison().videos.b } };
+  open(picked);
+  act(() => openings.asked[0].opens('mine.mov'));
+  await settled();
+  expect([screen.getByText('missing') !== null, phone.lacksOther]).toEqual([true, true]);
+  cleanup();
+  now.delete('mine');
+  open(picked);
+  await act(async () => openings.asked[1].fails('gone'));
+  expect([screen.getByText('missing') !== null, phone.lacksOther]).toEqual([true, false]);
 });
 
 it('shows which one is out of reach, and opens both again once that is solved', async () => {

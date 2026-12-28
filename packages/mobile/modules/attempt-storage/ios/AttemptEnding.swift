@@ -16,6 +16,8 @@ nonisolated struct PoseFrame {
   let torso: [Double]?
   var leftWrist: [Double]?
   var rightWrist: [Double]?
+  // Visibility evidence only. Keep the scheduled sample, even when empty.
+  var confirmedReachTime: Double?
 }
 
 // A pixel buffer is encoded sideways in many portrait movies. Reject arbitrary
@@ -185,7 +187,8 @@ nonisolated enum AttemptEnding {
       return AttemptTrim.Detail(frames: frames, release: release, score: try? model.rank(features))
     }, firstMotion: { opening.firstChange }) {
       lead = try sample(asset, track: track, start: 0, stop: start, fps: 2,
-                 orientation: orientation, optionalScan: true, inspectOpening: { image, frame in
+                 orientation: orientation, optionalScan: true, confirmGaps: (result["rank"] ?? 0) >= 0.8,
+                 inspectOpening: { image, frame in
         opening.observe(image, frame: frame)
       })
       return lead
@@ -328,7 +331,7 @@ nonisolated enum AttemptEnding {
   static func sample(
     _ asset: AVAsset, track: AVAssetTrack, start: Double, stop: Double, fps: Double,
     orientation: CGImagePropertyOrientation, allowIsolatedPair: Bool = false, optionalScan: Bool = false,
-    inspectOpening: ((CVPixelBuffer, PoseFrame) -> Void)? = nil,
+    confirmGaps: Bool = false, inspectOpening: ((CVPixelBuffer, PoseFrame) -> Void)? = nil,
     visitTurn: ((CVPixelBuffer, PoseFrame) throws -> Void)? = nil
   ) throws -> [PoseFrame]? {
     try Task.checkCancellation()
@@ -352,12 +355,14 @@ nonisolated enum AttemptEnding {
     var frames: [PoseFrame] = []
     var sawPair = false
     var lastSlot = -1.0
+    var gap = ReachGap()
     while let sample = output.copyNextSampleBuffer() {
       try Task.checkCancellation()
       let time = sample.presentationTimeStamp.seconds
       guard time.isFinite, time >= start, time < stop else { continue }
       let slot = floor((time - start) * fps + 1e-8)
-      guard slot > lastSlot else { continue }
+      let extra = slot == lastSlot && gap.due(at: time)
+      guard slot > lastSlot || extra else { continue }
       if visitTurn != nil || frames.count.isMultiple(of: 16) {
         guard try canSample(ProcessInfo.processInfo.thermalState, optionalScan: optionalScan, sawPair: sawPair)
         else { return nil }
@@ -366,7 +371,7 @@ nonisolated enum AttemptEnding {
         guard let image = sample.imageBuffer else { throw PoseError.unreadableVideo }
         return try autoreleasepool {
           let pose = try observe(image, at: time, orientation: orientation, request: request)
-          inspectOpening?(image, pose)
+          if !extra { inspectOpening?(image, pose) }
           try visitTurn?(image, pose)
           return pose
         }
@@ -386,6 +391,11 @@ nonisolated enum AttemptEnding {
       } else if frames.last?.people == 2 && frame.people != 1 {
         return nil
       }
+      if extra {
+        if gap.confirm(frame) { frames[frames.count - 1].confirmedReachTime = time }
+        continue
+      }
+      if confirmGaps { gap.observe(frame, after: frames.last) }
       frames.append(frame)
       lastSlot = slot
     }

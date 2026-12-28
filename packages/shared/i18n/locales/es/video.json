@@ -48,9 +48,6 @@
     "making": "Creando tu vídeo",
     "makingNote": "{{mode}} · {{length}} · deja Boardsesh abierto",
     "saved": "Guardado en Fotos",
-    "staysTitle": "Esta se queda en tu teléfono",
-    "staysBodyNamed": "Puedes compartir una comparación cuando los dos vídeos son tuyos. En esta sale el vídeo de {{name}}.",
-    "staysBody": "Puedes compartir una comparación cuando los dos vídeos son tuyos. En esta sale el vídeo de otra persona.",
     "tooLongTitle": "Demasiado larga para compartir",
     "tooLongBody": "Una comparación compartida puede durar hasta 3 minutos. Elige vídeos más cortos.",
     "tooLongForReelsTitle": "Demasiado larga para Reels",
@@ -152,7 +149,7 @@
     "yoursHow": "Cualquier vídeo tuyo en {{climb}}.",
     "picked": "Dura {{length}}. Toca para cambiarlo.",
     "getting": "Preparando tu vídeo",
-    "note": "¿No aparece Descargar? No todos los reels lo tienen y solo sale en la app de Instagram. Los dos vídeos se quedan en este teléfono.",
+    "note": "¿No aparece Descargar? No todos los reels lo tienen y solo sale en la app de Instagram. No se sube ninguno de los dos vídeos.",
     "unreadable": "No podemos leer ese vídeo. Elige otro.",
     "failed": "No ha funcionado. Revisa la conexión y el espacio libre de este teléfono y vuelve a elegir.",
     "unopened": "Instagram no se ha abierto. Inténtalo de nuevo."
@@ -334,7 +331,8 @@
     "captionCopied": "Descripción copiada",
     "captionNote": "Instagram empieza con la descripción vacía. Cuando tu vídeo se haya abierto allí, vuelve, toca «Copiar descripción» y pégala en Instagram.",
     "captionNoteAndroid": "Instagram empieza con la descripción vacía. Copiamos esta al abrirlo para que la pegues allí.",
-    "preparing": "Creando una copia para publicarla. Deja Boardsesh abierto."
+    "preparing": "Creando una copia para publicarla. Deja Boardsesh abierto.",
+    "preparingAway": "Creando una copia para publicarla."
   },
   "link": {
     "title": "Añadir el enlace de un reel",
@@ -740,6 +738,7 @@
   },
   "archiveCompare": {
     "beta": "Comparar con otra beta",
+    "pick": "Elegir su vídeo de tus fotos",
     "empty": "Aún no hay vídeos de beta de otras personas para este bloque.",
     "deleteBody": "Se borrarán los movimientos alineados y la beta descargada. Tus vídeos privados siguen en «Tus vídeos».",
     "missing": "Vuelve a elegir los vídeos en «Tus vídeos». Comprueba la conexión si están en la nube."
@@ -1254,7 +1253,11 @@
     "seeWhy": "Toca para ver por qué.",
     "again": "No se ha publicado. Publícalo de nuevo.",
     "onlyYou_one": "Solo tú puedes ver tu vídeo. Su registro aún no se ha guardado.",
-    "onlyYou_other": "Solo tú puedes ver {{count}} vídeos. Sus registros aún no se han guardado."
+    "onlyYou_other": "Solo tú puedes ver {{count}} vídeos. Sus registros aún no se han guardado.",
+    "cardTitle": "Publicando en Boardsesh",
+    "cardLine": "{{line}} · {{percent}} %",
+    "noticeUp": "Tu vídeo ya está publicado en {{climbName}}",
+    "noticeFailed": "Un vídeo no se ha publicado"
   },
   "fromLink": {
     "unavailable": "Este vídeo no está disponible",

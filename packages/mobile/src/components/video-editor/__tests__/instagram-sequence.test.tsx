@@ -3,6 +3,7 @@
 import { app, closed, kept, open, openedThere, share, target } from './instagram-screen-harness';
 import { add, button, hasButton, inBar, onVideo, phone, says, tap } from './editor-harness';
 import { act } from '@testing-library/react';
+import { defaultEdit } from '@boardsesh/video-edit';
 import { describe, expect, it, vi } from 'vitest';
 
 const privateSend = { isPosted: false, isLent: true };
@@ -13,6 +14,48 @@ async function openFirst() {
 }
 
 describe('sharing selected videos one at a time', () => {
+  it('explains the automatic cut, updates it after Done and Undo, and keeps it out of the Reel', async () => {
+    const clipMs = 92_000;
+    const savedTrim = { startMs: 20_000, endMs: clipMs };
+    await open(
+      { ...privateSend, savedTrim, clipMs, edit: defaultEdit(clipMs), checkFinishBeforePost: true },
+      { position: '1 of 2', onNext: vi.fn() },
+    );
+    const first = 'This post skips 12 seconds at the start of your saved trim.';
+    expect(says(first)).toBe(true);
+    expect(says(/1 of 2 · Check the finish/)).toBe(true);
+    expect(onVideo().queryByText(/saved trim/)).toBeNull();
+    await tap('Trim and crop');
+    await tap('double tap: post-end');
+    await tap('End, 0.1 seconds earlier');
+    await tap('Done');
+    expect(says('This post skips 12 seconds at the start and 0.1 seconds at the end of your saved trim.')).toBe(true);
+    await tap('Undo');
+    expect(says(first)).toBe(true);
+    expect(app.opened).toHaveLength(0);
+    await share();
+    expect(app.drawn[0].edit.trim).toEqual({ startMs: 32_000, endMs: 92_000 });
+    expect(app.drawn[0]).not.toHaveProperty('savedTrim');
+    expect(app.opened).toHaveLength(1);
+    expect(app.opened[0]).not.toHaveProperty('savedTrim');
+    expect(says(/saved trim/)).toBe(false);
+    await tap('Copy caption');
+    expect(app.copied).toBe(target.caption);
+  });
+
+  it('flags footage brought back from outside a shorter private clip', async () => {
+    await open({ ...privateSend, savedTrim: { startMs: 2_000, endMs: 12_000 } });
+    expect(says(/saved trim/)).toBe(false);
+    await tap('Trim and crop');
+    await tap('double tap: post-end');
+    await tap('End, 0.1 seconds later');
+    await tap('Done');
+    expect(says('This post includes parts outside your saved trim.')).toBe(true);
+    await tap('Undo');
+    expect(says(/saved trim/)).toBe(false);
+    expect(kept).not.toHaveBeenCalled();
+  });
+
   it('keeps the finish reminder beside the preview and out of the handoff', async () => {
     const onNext = vi.fn();
     await open({ ...privateSend, checkFinishBeforePost: true }, { position: '1 of 2', onNext });

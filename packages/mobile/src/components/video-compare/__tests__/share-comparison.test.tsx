@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SharedValue } from 'react-native-reanimated';
 import { buildTimeline } from '@boardsesh/video-compare';
 import type { PairRequest } from '../../../../modules/video-cut/src/pair';
+import type { Comparison } from '../../../lib/video-compare/comparison';
 import { comparison } from '../../../lib/video-compare/__tests__/comparison-fixture';
 
 const { app } = vi.hoisted(() => ({
@@ -72,7 +73,7 @@ vi.mock('../../video-player/use-share-video', () => ({ saveVideo: vi.fn() }));
 
 import { VideoCutError } from '../../../../modules/video-cut/src';
 import { CANVAS, MARK } from '../export-plan';
-import { makeSharedVideo, type ShareTools } from '../make-shared-video';
+import type { ShareTools } from '../make-shared-video';
 import { useShareComparison } from '../use-share-comparison';
 
 const OWN = comparison({ other: { kind: 'try' } });
@@ -120,12 +121,11 @@ function createPhone() {
 const pause = vi.fn();
 let phone: ReturnType<typeof createPhone>;
 
-function show(saved = OWN) {
+function show(saved = OWN, names = { a: 'Try 1', b: 'Try 2' }) {
   const { videos, moves } = saved;
   const seconds = { a: videos.a.seconds, b: videos.b.seconds };
   const shown = { current: { timeline: buildTimeline({ seconds, moves }), moves, pause } };
   const fade = { get: () => 0.5 } as SharedValue<number>;
-  const names = { a: 'Try 1', b: 'Try 2' };
   return renderHook(() =>
     useShareComparison({
       comparison: saved,
@@ -143,7 +143,7 @@ type Shown = ReturnType<typeof show>;
 const flush = () => act(async () => {});
 /** Taps a row of the menu, and lays out the pictures if it comes to that. */
 async function pick(view: Shown, destination: 'photos' | 'reel' | 'more') {
-  await act(async () => void view.result.current.pick(destination, 'sam'));
+  await act(async () => void view.result.current.pick(destination, { handle: 'sam', name: 'Sam' }));
   await standing(view);
 }
 async function standing({ result }: Shown) {
@@ -200,7 +200,7 @@ describe('sharing a comparison', () => {
       return { uri: 'picture', width, height: width === CANVAS.width ? CANVAS.height : markHeight };
     });
     for (const handle of [null, 'sam', 'sam']) {
-      await act(async () => void view.result.current.pick('more', handle));
+      await act(async () => void view.result.current.pick('more', { handle, name: 'Sam' }));
       await standing(view);
       phone.settle.finish();
       await flush();
@@ -209,34 +209,32 @@ describe('sharing a comparison', () => {
     expect(phone.tools.openShareSheet).toHaveBeenCalledTimes(3);
   });
 
-  it('never makes or hands over one with somebody else in it, whatever asks for it', async () => {
-    const theirs = comparison({ other: { kind: 'climber', name: 'Ada', reel: null, video: 'theirs' } });
-    const view = show(theirs);
-    await pick(view, 'more');
-    expect(view.result.current.making).toBeNull();
-    const own = show();
-    await act(async () => void own.result.current.pick('more', null));
-    const { plan, look } = own.result.current.making ?? {};
-    if (!plan || !look) {
-      throw new Error('Nothing planned');
+  it('shares one with somebody else in it too, with a name where the page says "You"', async () => {
+    const reel = 'https://www.instagram.com/reel/aaa/';
+    const others: Extract<Comparison['other'], { kind: 'climber' }>[] = [
+      { kind: 'climber', name: 'Ada', reel: null, video: 'theirs' },
+      { kind: 'climber', name: '@ada', reel },
+      { kind: 'climber', name: null, reel: null },
+    ];
+    for (const other of others) {
+      const view = show(comparison({ other }), { a: 'compare.you', b: other.name ?? 'compare.otherClimber' });
+      await act(async () => void view.result.current.pick('more', { handle: 'sam', name: 'Sam' }));
+      expect(view.result.current.making?.words.names).toEqual({ a: 'Sam', b: other.name ?? 'compare.otherClimber' });
+      await standing(view);
+      phone.settle.finish();
+      await flush();
+      view.unmount();
     }
-    const signal = new AbortController().signal;
-    const request = {
-      look,
-      plan,
-      sources: SOURCES,
-      pictures: PICTURES,
-      hasHandle: false,
-      generation: 1,
-      signal,
-      onProgress: () => {},
-    };
-    await expect(makeSharedVideo({ ...request, comparison: theirs }, phone.tools)).rejects.toMatchObject({
-      code: 'ERR_SOURCE',
-    });
-    expect(phone.tools.takePicture).not.toHaveBeenCalled();
-    expect(phone.tools.composePair).not.toHaveBeenCalled();
-    expect(phone.tools.openShareSheet).not.toHaveBeenCalled();
+    expect(phone.tools.openShareSheet).toHaveBeenCalledTimes(others.length);
+  });
+
+  it('calls them a climber until their profile is there, and leaves two tries of their own as they are', async () => {
+    const theirs = show(comparison(), { a: 'compare.you', b: '@samclimbs' });
+    await act(async () => void theirs.result.current.pick('more', { handle: null, name: null }));
+    expect(theirs.result.current.making?.words.names.a).toBe('compare.climber');
+    const own = show();
+    await act(async () => void own.result.current.pick('more', { handle: null, name: 'Sam' }));
+    expect(own.result.current.making?.words.names).toEqual({ a: 'Try 1', b: 'Try 2' });
   });
 
   it('keeps one from Reels that came out too large', async () => {
@@ -254,7 +252,7 @@ describe('sharing a comparison', () => {
     await pick(view, 'photos');
     await act(async () => {
       view.result.current.stop();
-      void view.result.current.pick('photos', 'sam');
+      void view.result.current.pick('photos', { handle: 'sam', name: 'Sam' });
     });
     await standing(view);
     expect(phone.tools.composePair).toHaveBeenCalledTimes(2);

@@ -117,9 +117,9 @@ Changing it is one more tap: **Trim and crop**.
   connected personal storage. For one that is only in storage they disconnected, Trim and crop, Post, Compare, Share
   to Instagram and Export original are gone, here and in Your videos. The page says where to connect that storage. It
   has no **Get it now**, because that would get nowhere.
-- **Compare** asks what to put next to it: another one of their videos of that climb, or beta that somebody posted.
-  Only the tap asks the server for beta, and it hears which climb and nothing about the private video. The row is there
-  for whoever can watch posted videos, and for others once they have a second video of the climb.
+- **Compare** asks what to put next to it: another one of their videos of that climb, beta that somebody posted, or
+  another climber's video from the phone's photos. Only the tap asks the server for beta, and it hears which climb and
+  nothing about the private video. The last one is always there, so the row is too.
 - **Change log and Change climb** are about the video that was in front, and the pages stay where they are: it keeps its
   page with the new climb on it, also when that climb isn't what the list was opened for. From a logbook or a climb, **All
   your videos** then opens Your videos for the climb it is on now. Opened from Your videos, the player only closes, and

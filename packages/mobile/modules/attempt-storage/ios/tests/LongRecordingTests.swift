@@ -12,7 +12,7 @@ enum LongRecordingTests {
 
     private static func replay(
         duration: Double, ranked: [String: Double] = [:],
-        firstMotion: Double? = nil,
+        firstMotion: Double? = nil, detailScore: Double? = nil,
         timeline: @escaping (Double) -> PoseFrame
     ) throws -> [String: Double] {
         let split = duration - 19
@@ -22,7 +22,7 @@ enum LongRecordingTests {
             let check = try sendPreview(frames: frames, width: 720, height: 1280,
                                         start: start, duration: stop - start, fps: 8, revision: 1)
             guard let release = check.anchor, check.features != nil else { return nil }
-            return AttemptTrim.Detail(frames: frames, release: release)
+            return AttemptTrim.Detail(frames: frames, release: release, score: detailScore)
         }, firstMotion: { firstMotion }) {
             stride(from: 0.0, to: split, by: 0.5).map(timeline)
         }
@@ -145,7 +145,112 @@ enum LongRecordingTests {
         }
     }
 
+    // The climber takes the holds while standing, sits, then climbs higher than
+    // the seated position. The first standing reach masks most of the rise.
+    private static func seatedFall() throws {
+        let ranked = ["anchorMs": 24_000.0, "rank": 0.15]
+        func scan(_ change: String) throws -> [String: Double] {
+            let boundary = change == "earlier window"
+            return try replay(duration: boundary ? 41.75 : 31, ranked: ranked, detailScore: 0.95) { time in
+                let climbing = (9...24).contains(time)
+                let low = (9.5...10).contains(time)
+                var hip = climbing ? 0.64 : 0.8
+                if low && !(change == "one dip" && time == 10) { hip = 0.76 }
+                if (19...24).contains(time) { hip = 0.58 }
+                if boundary && time == 24 { hip = 0.535 }
+                if change == "one high" && (19..<24).contains(time) { hip = 0.67 }
+                let hand = climbing ? hip - 0.17 : hip + 0.02
+                let person = PoseFrame(t: time, people: 1, left: [0.4, hand, 1],
+                                       right: [0.6, hand, 1], torso: [0.5, hip, 1])
+                switch change {
+                case "second person" where time == 8:
+                    return PoseFrame(t: time, people: 2, left: nil, right: nil, torso: nil)
+                case "gap" where (27..<28.5).contains(time):
+                    return PoseFrame(t: time, people: 0, left: nil, right: nil, torso: nil)
+                case "lost hand" where time == 23.875, "one hand low" where low:
+                    return PoseFrame(t: time, people: 1, left: person.left, right: nil, torso: person.torso)
+                case "quick retry" where time == 26.125, "early retry" where (24.5...24.875).contains(time):
+                    return PoseFrame(t: time, people: 1, left: [0.4, 0.65, 1],
+                                     right: [0.6, 0.65, 1], torso: person.torso)
+                case "hidden retry" where (26.125...27.25).contains(time):
+                    return PoseFrame(t: time, people: 1, left: [0.4, 0.65, 1], right: nil, torso: person.torso)
+                case "hand up" where time == 27.25:
+                    return PoseFrame(t: time, people: 1, left: [0.4, 0.36, 1], right: nil, torso: nil)
+                case "still hanging" where time > 24:
+                    return PoseFrame(t: time, people: 1, left: [0.4, 0.48, 1],
+                                     right: [0.6, 0.48, 1], torso: person.torso)
+                default: return person
+                }
+            }
+        }
+        let cut = try scan("ordinary")
+        precondition(cut == ["anchorMs": 24000, "rank": 0.15, "trimStartMs": 0, "trimEndMs": 26000])
+        let earlier = try scan("earlier window")
+        precondition(earlier["earlierSupport"] == 1 && earlier["trimStartMs"] == 7000)
+        for change in ["one dip", "one high", "lost hand", "one hand low", "second person",
+                       "gap", "quick retry", "early retry", "hidden retry", "hand up", "still hanging"] {
+            let kept = try scan(change)
+            precondition(kept == ranked, change)
+        }
+    }
+
+    private static func missedReach() throws {
+        func reach(_ time: Double) -> PoseFrame { pose(time, start: 4, release: 24) }
+        func empty(_ time: Double) -> PoseFrame {
+            PoseFrame(t: time, people: 0, left: nil, right: nil, torso: nil)
+        }
+        let check = reach(8.125)
+        var gap = ReachGap()
+        gap.observe(empty(8), after: reach(7.5))
+        precondition(!gap.due(at: 8.1) && gap.due(at: 8.125) && !gap.due(at: 8.25))
+        precondition(gap.confirm(check) && !gap.due(at: 8.15))
+        for previous in [nil, empty(7.5), reach(7), pose(7.5, start: 10, release: 24)] {
+            gap.observe(empty(8), after: previous)
+            precondition(!gap.due(at: check.t))
+        }
+        for replacement in [
+            empty(check.t),
+            PoseFrame(t: check.t, people: 2, left: nil, right: nil, torso: nil),
+            PoseFrame(t: check.t, people: 1, left: check.left, right: nil, torso: check.torso),
+            PoseFrame(t: check.t, people: 1, left: check.left, right: check.right, torso: [0.8, 0.64, 1]),
+            PoseFrame(t: check.t, people: 1, left: check.left, right: check.right, torso: [0.5, 0.64, 0.1])
+        ] {
+            gap.observe(empty(8), after: reach(7.5))
+            precondition(!gap.confirm(replacement) && !gap.due(at: 8.15))
+        }
+        // No more than eight extra observations in the entire lead.
+        for _ in 0..<2 {
+            gap.observe(empty(8), after: reach(7.5))
+            precondition(gap.confirm(check))
+        }
+        gap.observe(empty(8), after: reach(7.5))
+        precondition(!gap.due(at: check.t))
+
+        let ranked = ["anchorMs": 24000.0, "rank": 0.93]
+        let ending = stride(from: 12.0, to: 31, by: 0.125).map(reach)
+        func scan(_ extra: Bool, until stop: Double, missedBin: Bool = false) throws -> [String: Double] {
+            let lead = stride(from: 0.0, to: 12, by: 0.5).flatMap { time -> [PoseFrame] in
+                if missedBin && time == 8.5 { return [] }
+                if time == 8 && extra {
+                    var missed = empty(missedBin ? 8.0625 : time)
+                    missed.confirmedReachTime = missedBin ? 8.25 : check.t
+                    return [missed]
+                }
+                return [(8..<stop).contains(time) ? empty(time) : reach(time)]
+            }
+            return try AttemptTrim.suggest(ranked, ending: ending, duration: 31) { lead }
+        }
+        let missing = try scan(false, until: 9)
+        let confirmed = try scan(true, until: 9)
+        let tooLong = try scan(true, until: 9.5)
+        let incomplete = try scan(true, until: 9, missedBin: true)
+        precondition(missing == ranked && tooLong == ranked && incomplete == ranked)
+        precondition(confirmed == ["anchorMs": 24000, "rank": 0.93, "trimStartMs": 2000, "trimEndMs": 26000])
+    }
+
     static func run() throws {
+        try missedReach()
+        try seatedFall()
         try stillOpeningBeforeLanding()
         try shortVisitBeforeClimb()
         try savingsUseWholeRecording()

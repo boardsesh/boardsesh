@@ -147,6 +147,15 @@ jobs:
             -o "$RUNNER_TEMP/video-intake-tests"
           vp exec "$RUNNER_TEMP/video-intake-tests"
 
+      - name: Test the task that keeps a post going
+        run: |
+          vp exec swiftc -swift-version 5 \
+            -module-cache-path "$RUNNER_TEMP/background-work-module-cache" \
+            packages/mobile/modules/background-work/ios/WorkLedger.swift \
+            packages/mobile/modules/background-work/ios/tests/WorkLedgerTests.swift \
+            -o "$RUNNER_TEMP/background-work-tests"
+          vp exec "$RUNNER_TEMP/background-work-tests"
+
       - name: Test links to the phone's library
         run: |
           vp exec swiftc -swift-version 5 \

@@ -1,8 +1,8 @@
 # Exporting a comparison: the native half
 
 What the phone has to do so that a comparison can be shared ([Compare tries](compare-tries.md#sharing), #9361).
-iOS has it. Android is still to come, and needs a new native build too: the button appears on a platform as soon as
-its module has `composePair`.
+iOS and Android both have it. Each needed a new native build: the button appears as soon as the module in the build
+has `composePair`.
 
 ## The contract
 

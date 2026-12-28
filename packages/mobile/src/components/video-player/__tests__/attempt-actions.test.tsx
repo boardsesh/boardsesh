@@ -94,23 +94,8 @@ describe('what is in ⋯', () => {
     expect(menu()).not.toContain('Change climb');
   });
 
-  it('has Compare only with something to put next to it, on a phone that can', async () => {
+  it('has Compare on any phone that can, because there may be a video of somebody else in their photos', async () => {
     app.canWatch = false;
-    await openPlayer([has('one')]);
-    expect(menu()).not.toContain('Compare');
-    cleanup();
-    has('elsewhere', { climbUuid: 'climb-9' });
-    has('lost', { local: false });
-    has('far', IN_STORAGE);
-    await openPlayer([has('one')]);
-    expect(menu()).not.toContain('Compare');
-    cleanup();
-    Object.assign(archive(), { sync: { enabled: true } });
-    await openPlayer([has('one')]);
-    expect(menu()).toContain('Compare');
-    cleanup();
-    Object.assign(archive(), { sync: { enabled: false } });
-    has('two');
     await openPlayer([has('one')]);
     expect(menu()).toContain('Compare');
     cleanup();

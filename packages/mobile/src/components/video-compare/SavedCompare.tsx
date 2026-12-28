@@ -15,6 +15,7 @@ import { CompareView } from './CompareView';
 import { useCompareHosted } from './use-compare-hosted';
 import { useCompareReelSheet } from './use-compare-reel-sheet';
 import { useCompareTries } from './use-compare-tries';
+import { usePickTheirs } from './use-pick-theirs';
 
 export type OpenedComparison = {
   comparison: Comparison;
@@ -28,6 +29,8 @@ type SavedCompareProps = OpenedComparison & {
   onPicked: (id: string, lineUp: boolean) => void;
   /** What to do about a video in the climber's photos that didn't open. */
   stuck?: ReactNode;
+  /** Their own video is still here, and the other one is gone. */
+  lacksOther?: boolean;
 };
 
 /** A comparison from this phone: keeps what the climber changes, swaps its videos or deletes it. */
@@ -38,6 +41,7 @@ export function SavedCompare({
   onClose,
   onPicked,
   stuck,
+  lacksOther = false,
 }: SavedCompareProps) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
@@ -69,16 +73,19 @@ export function SavedCompare({
   const hosted = useCompareHosted(comparison.owner, generation, 'compare', onPicked);
   const { start: pickBesideHosted } = hosted;
   const { b: theirs } = comparison.videos;
+  const { isPicking, pick: pickTheirs } = usePickTheirs(comparison, generation, onPicked);
   const pick = useCallback(() => {
     if (other.kind === 'climber' && other.video) {
       const { seconds, width, height } = theirs;
       pickBesideHosted({ id: other.video, climb, seconds, width, height, other });
     } else if (other.kind === 'climber' && other.reel) {
       openReel({ climb, link: other.reel, name: other.name });
+    } else if (pickTheirs) {
+      void pickTheirs();
     } else {
       void pickTries();
     }
-  }, [other, theirs, climb, pickBesideHosted, openReel, pickTries]);
+  }, [other, theirs, climb, pickBesideHosted, openReel, pickTheirs, pickTries]);
   const remove = useCallback(async () => {
     const ask = (title: string) =>
       confirm({
@@ -124,17 +131,22 @@ export function SavedCompare({
   const bar = { title: climb.name, subtitle: climbLine(climb, formatGrade, t), onClose };
 
   const getting =
-    picking || hosted.isGetting ? (
-      <CompareGetting {...bar} words={t('offer.getting')} onCancel={picking ? undefined : hosted.cancel} />
+    picking || isPicking || hosted.isGetting ? (
+      <CompareGetting {...bar} words={t('offer.getting')} onCancel={hosted.isGetting ? hosted.cancel : undefined} />
     ) : null;
   // Both videos stop under the sheet, and are back where they were if it is closed again.
   const underSheet = reelOpen ? <ComparePage {...bar} menu={[]} /> : null;
+  // Picking the other climber's video is all it takes then.
+  const lacksTheirs = pickTheirs !== null && lacksOther;
+  const canPickAgain = !borrowed || lacksTheirs;
   const missing = (
     <>
       <ComparePageText alert>{t('compare.missing')}</ComparePageText>
-      {borrowed ? <ComparePageText>{t('archiveCompare.missing')}</ComparePageText> : null}
-      {!borrowed && moves.length > 0 ? <ComparePageText>{t('compare.missingMoves')}</ComparePageText> : null}
-      {borrowed ? null : <Button title={t('compare.pickAgain')} onPress={pick} />}
+      {canPickAgain ? null : <ComparePageText>{t('archiveCompare.missing')}</ComparePageText>}
+      {canPickAgain && moves.length > 0 ? <ComparePageText>{t('compare.missingMoves')}</ComparePageText> : null}
+      {canPickAgain ? (
+        <Button title={lacksTheirs ? t('archiveCompare.pick') : t('compare.pickAgain')} onPress={pick} />
+      ) : null}
     </>
   );
   const page = sources ? (

@@ -2,26 +2,46 @@
 // it. Not for one that waits for a signal, for Wi-Fi, for an answer or for its turn.
 
 const listeners = new Set<() => void>();
+const progressListeners = new Set<() => void>();
 let atWork = 0;
+/** How far the cut is that runs now, from 0 to 1. One at a time: the jobs never run two. */
+let done = 0;
+
+const tell = () => listeners.forEach((listener) => listener());
 
 const count = (change: number) => {
   atWork += change;
-  listeners.forEach((listener) => listener());
+  done = 0;
+  tell();
 };
 
 export const isCutting = () => atWork > 0;
 
-export function subscribeCutting(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+/** For the system's card. 0 while nothing is cut. */
+export const cutDone = () => (atWork > 0 ? done : 0);
 
-export async function whileCutting<Cut>(cut: () => Promise<Cut>): Promise<Cut> {
+const listen = (to: Set<() => void>, listener: () => void) => {
+  to.add(listener);
+  return () => {
+    to.delete(listener);
+  };
+};
+
+export const subscribeCutting = (listener: () => void): (() => void) => listen(listeners, listener);
+
+/** Hears how far the cut is, about four times a second. Not for a component. */
+export const subscribeCutDone = (listener: () => void): (() => void) => listen(progressListeners, listener);
+
+/** `cut` gets the way to say how far it is. */
+export async function whileCutting<Cut>(cut: (onProgress: (fraction: number) => void) => Promise<Cut>): Promise<Cut> {
   count(1);
   try {
-    return await cut();
+    return await cut((fraction) => {
+      if (Number.isFinite(fraction)) {
+        done = Math.min(Math.max(fraction, 0), 1);
+        progressListeners.forEach((listener) => listener());
+      }
+    });
   } finally {
     count(-1);
   }

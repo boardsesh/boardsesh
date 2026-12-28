@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { readProject, type Attempt } from '../../lib/attempts/types';
+import { isWithinReach, readProject, type Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { shownRow, type ShownVideo } from '../../lib/climb-videos/shown-video';
 import { useTheme } from '../../providers/theme-provider';
@@ -13,6 +13,8 @@ import { Button } from '../Button';
 import { HostedVideoCard } from '../climb-videos/HostedVideoCard';
 import { useHostedOnClimb } from '../climb-videos/use-hosted-on-climb';
 import { EmptyState } from '../EmptyState';
+import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
+import { InsetGroupedList } from '../InsetGroupedList';
 import { ModalSheet } from '../ModalSheet';
 import { PressableSurface } from '../PressableSurface';
 import { SectionHeader } from '../SectionHeader';
@@ -20,16 +22,24 @@ import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
 import { SheetTopBar } from '../SheetTopBar';
 import { Text } from '../Text';
 import { EVERYTHING } from './library-filter';
-import { canBeCompared } from './use-has-other-attempts';
 import { useLibrary } from './use-library';
 
-/** What a private video can be compared with: other ones of theirs, beta that somebody posted, or both. */
-export type CompareWith = { attempt: Attempt; hasTries: boolean; hasBeta: boolean };
-export type CompareChoice = { attempt: Attempt } | { video: ShownVideo };
+/**
+ * What a private video can be compared with: other ones of theirs, beta that somebody posted, or both. A video from
+ * the phone's own photos always can.
+ */
+export type CompareWith = { attempt: Attempt; hasTries: boolean };
+export type CompareChoice = { attempt: Attempt } | { video: ShownVideo } | 'pick';
+
+/** One that can go next to `other`. */
+const canBeCompared = ({ sync }: Archive, clip: Attempt, other: Attempt) =>
+  clip.id !== other.id && isWithinReach(clip, sync?.enabled === true);
 
 type CompareWithSheetProps = {
   archive: Archive;
   asked: CompareWith;
+  /** They can watch what others posted. The server's answer can come while this is up. */
+  hasBeta: boolean;
   visible: boolean;
   onChoose: (choice: CompareChoice) => void;
   onClose: () => void;
@@ -39,7 +49,8 @@ type CompareWithSheetProps = {
 /** Which video goes beside theirs. */
 export function CompareWithSheet({
   archive,
-  asked: { attempt, hasTries, hasBeta },
+  asked: { attempt, hasTries },
+  hasBeta,
   visible,
   onChoose,
   onClose,
@@ -75,6 +86,16 @@ export function CompareWithSheet({
       ) : (
         beta
       )}
+      <View style={styles.pick}>
+        <InsetGroupedList>
+          <InsetGroupedActionRow
+            icon="photo"
+            label={t('archiveCompare.pick')}
+            onPress={() => onChoose('pick')}
+            testID="compare-pick-theirs"
+          />
+        </InsetGroupedList>
+      </View>
     </ModalSheet>
   );
 }
@@ -188,6 +209,7 @@ function OtherTry({ archive, attempt, onChoose }: OtherTriesProps) {
 }
 
 const styles = StyleSheet.create({
+  pick: { paddingHorizontal: spacing[4], paddingTop: spacing[3], paddingBottom: spacing[6] },
   choices: { gap: spacing[3], padding: spacing[4] },
   /** The title above them has the room already. */
   underTitle: { gap: spacing[3], paddingHorizontal: spacing[4], paddingBottom: spacing[4] },

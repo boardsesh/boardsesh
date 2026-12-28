@@ -97,6 +97,7 @@ function usePicker() {
   return { picking, pick };
 }
 vi.mock('../use-compare-tries', () => ({ useCompareTries: () => usePicker() }));
+vi.mock('../use-pick-theirs', () => ({ usePickTheirs: () => ({ isPicking: false, pick: null }) }));
 vi.mock('../use-compare-hosted', () => ({
   useCompareHosted: () => ({ isGetting: false, cancel: () => {}, start: () => {} }),
 }));

@@ -1,6 +1,35 @@
 {
-  "generatedAt": "2026-12-28T00:39:29.343Z",
+  "generatedAt": "2026-12-28T02:45:36.148Z",
   "entries": [
+    {
+      "prNumber": 9457,
+      "category": "new",
+      "title": "Compare your try with any climber's video from your photos",
+      "mergedAt": "2026-12-28T02:25:34Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9457"
+    },
+    {
+      "prNumber": 9453,
+      "category": "new",
+      "title": "Post a beta video and lock your phone: on iOS 26 it keeps going, with progress on your Lock Screen",
+      "mergedAt": "2026-12-28T02:25:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9453",
+      "body": "Get a notification when your video is on the climb"
+    },
+    {
+      "prNumber": 9456,
+      "category": "fixed",
+      "title": "Before sharing a long climb to Instagram, see how much of the start or finish your Reel leaves out.",
+      "mergedAt": "2026-12-28T02:21:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9456"
+    },
+    {
+      "prNumber": 9458,
+      "category": "new",
+      "title": "Share any comparison as a video, also with another climber in it",
+      "mergedAt": "2026-12-28T02:20:05Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9458"
+    },
     {
       "prNumber": 9452,
       "category": "new",

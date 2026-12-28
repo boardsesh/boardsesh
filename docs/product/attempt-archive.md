@@ -222,6 +222,10 @@ For a full trim, the scanner looks for a sustained reach, rising hips and a land
 
 After a sit start you can land standing taller than you started. If the usual landing check misses this, the phone can still suggest a trim when the first view scores at least 0.8, the hips drop and both raised hands settle near the waist for at least a quarter second. A fresh two-handed reach or repeated one-handed reaches after lowering block this extra suggestion. It uses the same eight samples per second and leaves the replay, suggested result and logbook alone.
 
+If you grab the holds before sitting, the phone can measure your rise from the crouch and suggest cutting just the walk back. It keeps the full start. It needs two clear views of the crouch, both hands raised before the drop and both hands down afterwards. A return to the holds can block this suggestion. An earlier fall to check or a verified opening takes precedence.
+
+When the first view scores at least 0.8, the phone can double-check a brief disappearance during the earlier scan. It looks once more about an eighth of a second after a missed reach, up to eight extra frames per recording. Seeing both hands up and the torso close to its previous position can confirm that someone stayed in view. The extra check cannot supply a missing scheduled sample or change the score. A second person rules out the cut.
+
 When hands are hard to see on the walk-up, the phone can use a still opening to find a start. It looks for at least three seconds of still footage followed by movement and two sightings of someone coming into view. It keeps two seconds before that movement. A closer scan that sees someone earlier can rule this out. Camera movement or shifting light can prevent a suggestion.
 
 If the phone finds no earlier drop to check, it can still suggest removing just the wait. It checks the start against the opened movie and keeps everything through the end that both Photos and the movie can play. Both checks use the frames already sampled twice a second. The [opening trim study](https://github.com/boardsesh/boardsesh-science/blob/5e9d2dd7f4cd709eb0008c1fbf1eecee506aebb3/evidence/beta-video-finish-detection/idle-openings.md) covers the first version of this option.
@@ -287,6 +291,8 @@ Where each of them is, is on [the sheet of what they are posting](../operations/
 After saving an import, tap **Review 3 sends for Instagram** to open the playable sends from that save in filming order. The number counts videos, including separate takes of the same climb and sends already on Boardsesh. Videos without a filming time come last. **Post 3 to Boardsesh** still counts climbs. Either action can appear on its own.
 
 If the logbook supplied a Send that still needs a look, **Check the finish** appears beside the preview. The reminder stays off the Reel. You can skip a video or close the editor without sharing it. Nothing goes to Instagram until you tap **Share** for that video.
+
+When your saved clip runs longer than a minute, the Instagram editor starts with its last 60 seconds. The note below the preview shows how much of the start or finish the Reel leaves out. Use **Trim and crop** to adjust the selection. Tap **Done** to check the new times. If the Reel includes footage outside your saved trim, the note flags that instead. Sharing a shorter Reel from a clip longer than a minute preserves the longer trim in your archive.
 
 **Share to Instagram** opens [the Instagram screen](../operations/hosted-beta.md#the-copy-for-instagram) for a single send or attempt from **Your videos** or the player's **⋯**. It works even if you can't post on Boardsesh. Instagram gets a copy. The trim and crop you shared stay on the private video for next time as `startMs`, `endMs` and the optional `crop`.
 

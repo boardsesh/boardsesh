@@ -48,9 +48,6 @@
     "making": "正在制作你的视频",
     "makingNote": "{{mode}} · {{length}} · 请不要关闭 Boardsesh",
     "saved": "已保存到照片",
-    "staysTitle": "这段对比只留在你的手机上",
-    "staysBodyNamed": "两段视频都是你自己的，才能分享对比。这段对比里有 {{name}} 的视频。",
-    "staysBody": "两段视频都是你自己的，才能分享对比。这段对比里有其他岩友的视频。",
     "tooLongTitle": "太长，无法分享",
     "tooLongBody": "分享的对比最长 3 分钟。请选择更短的视频。",
     "tooLongForReelsTitle": "对 Reels 来说太长",
@@ -152,7 +149,7 @@
     "yoursHow": "你爬 {{climb}} 的任意一段视频。",
     "picked": "时长 {{length}}。点按可更换。",
     "getting": "正在获取你的视频",
-    "note": "没有“下载”？不是每段短视频都能下载，而且只有 Instagram 应用里才有这个选项。两段视频都只留在这部手机上。",
+    "note": "没有“下载”？不是每段短视频都能下载，而且只有 Instagram 应用里才有这个选项。两段视频都不会上传。",
     "unreadable": "无法读取这段视频，请换一段。",
     "failed": "没有成功。请检查网络和手机的剩余空间，然后重新选择。",
     "unopened": "Instagram 没能打开，请重试。"
@@ -334,7 +331,8 @@
     "captionCopied": "配文已复制",
     "captionNote": "Instagram 打开时配文是空的。视频在那里打开后，请回到这里，点按“复制配文”，再到 Instagram 粘贴。",
     "captionNoteAndroid": "Instagram 打开时配文是空的。打开时我们会复制这段，你只需在那里粘贴。",
-    "preparing": "正在制作用于发布的视频。请不要关闭 Boardsesh。"
+    "preparing": "正在制作用于发布的视频。请不要关闭 Boardsesh。",
+    "preparingAway": "正在制作用于发布的视频。"
   },
   "link": {
     "title": "添加短视频链接",
@@ -740,6 +738,7 @@
   },
   "archiveCompare": {
     "beta": "与 Beta 对比",
+    "pick": "从你的照片中选择对方的视频",
     "empty": "其他岩友还没有发布这条线路的 Beta。",
     "deleteBody": "将删除已对齐的动作和下载的 Beta。你的私密视频会保留在“你的视频”中。",
     "missing": "请在“你的视频”中重新选择视频。如果视频在云端，请检查网络连接。"
@@ -1254,7 +1253,11 @@
     "seeWhy": "点按查看原因。",
     "again": "没有发布成功。请重新发布。",
     "onlyYou_one": "只有你能看到你的视频。它的记录还没有保存。",
-    "onlyYou_other": "只有你能看到 {{count}} 个视频。它们的记录还没有保存。"
+    "onlyYou_other": "只有你能看到 {{count}} 个视频。它们的记录还没有保存。",
+    "cardTitle": "正在发布到 Boardsesh",
+    "cardLine": "{{line}} · {{percent}}%",
+    "noticeUp": "你的视频已发布到 {{climbName}}",
+    "noticeFailed": "有一个视频未能发布"
   },
   "fromLink": {
     "unavailable": "这段视频不可用",

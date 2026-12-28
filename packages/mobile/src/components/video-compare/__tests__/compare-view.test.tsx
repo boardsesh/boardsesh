@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GhostPlacement } from '@boardsesh/video-compare';
 import type { Comparison, ComparisonChange } from '../../../lib/video-compare/comparison';
 import { comparison } from '../../../lib/video-compare/__tests__/comparison-fixture';
+import type { SharedBy } from '../use-share-comparison';
 
 type Shared<Value> = { value: Value };
 type Look = { placement: Shared<GhostPlacement>; strength: Shared<number> };
@@ -163,8 +164,8 @@ vi.mock('../../../../modules/video-cut/src/pair', () => ({
   canSaveVideo: () => true,
 }));
 vi.mock('../CompareShareButton', () => ({
-  CompareShareButton: ({ onPick }: { onPick: (destination: 'photos', handle: null) => void }) => (
-    <button onClick={() => onPick('photos', null)}>share</button>
+  CompareShareButton: ({ onPick }: { onPick: (destination: 'photos', by: SharedBy) => void }) => (
+    <button onClick={() => onPick('photos', { handle: null, name: null })}>share</button>
   ),
 }));
 vi.mock('../use-share-comparison', () => ({

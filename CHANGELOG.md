@@ -8,9 +8,17 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### New
 
+- Compare your try with any climber's video from your photos ([#9457](https://github.com/boardsesh/boardsesh/pull/9457))
+- Post a beta video and lock your phone: on iOS 26 it keeps going, with progress on your Lock Screen ([#9453](https://github.com/boardsesh/boardsesh/pull/9453))
+  Get a notification when your video is on the climb
+- Share any comparison as a video, also with another climber in it ([#9458](https://github.com/boardsesh/boardsesh/pull/9458))
 - Open a climb video straight from a shared link ([#9452](https://github.com/boardsesh/boardsesh/pull/9452))
   Watch shared climb videos in the browser app after signing in
 - Review your sends for Instagram right after saving videos. Skip any take and check uncertain finishes before sharing. ([#9448](https://github.com/boardsesh/boardsesh/pull/9448))
+
+### Fixed
+
+- Before sharing a long climb to Instagram, see how much of the start or finish your Reel leaves out. ([#9456](https://github.com/boardsesh/boardsesh/pull/9456))
 
 ## 2026-12-27
 

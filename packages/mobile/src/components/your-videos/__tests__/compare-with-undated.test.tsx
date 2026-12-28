@@ -20,15 +20,14 @@ vi.mock('react-native', async () => ({
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
 vi.mock('../use-library', () => ({ useLibrary: () => ({ clips: library.clips, isLoading: false, hasFailed: false }) }));
-vi.mock('../use-has-other-attempts', () => ({
-  canBeCompared: (_archive: Archive, one: Attempt, other: Attempt) => one.id !== other.id,
-}));
 vi.mock('../../climb-videos/HostedVideoCard', () => ({ HostedVideoCard: () => null }));
 vi.mock('../../climb-videos/use-hosted-on-climb', () => ({ useHostedOnClimb: () => ({ rows: [] }) }));
 vi.mock('../../attempts/AttemptStill', () => ({ AttemptStill: () => null }));
 vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => null }));
 vi.mock('../../Button', () => ({ Button: () => null }));
 vi.mock('../../EmptyState', () => ({ EmptyState: () => null }));
+vi.mock('../../InsetGroupedActionRow', () => ({ InsetGroupedActionRow: () => null }));
+vi.mock('../../InsetGroupedList', () => ({ InsetGroupedList: () => null }));
 vi.mock('../../ModalSheet', async () => (await import('../../video-player/__tests__/fake-sheets')).sheets.ModalSheet);
 vi.mock(
   '../../PressableSurface',
@@ -54,7 +53,8 @@ it('says of another try when it was filmed, or that nobody knows', () => {
   render(
     <CompareWithSheet
       archive={{} as Archive}
-      asked={{ attempt: asked, hasTries: true, hasBeta: false }}
+      asked={{ attempt: asked, hasTries: true }}
+      hasBeta={false}
       visible
       onChoose={() => {}}
       onClose={() => {}}

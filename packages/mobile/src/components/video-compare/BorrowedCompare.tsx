@@ -15,7 +15,7 @@ import { SavedCompare, type OpenedComparison } from './SavedCompare';
 import { useCompareTriesOn } from './use-compare-tries-on';
 import type { ComponentProps } from 'react';
 
-type Props = Omit<ComponentProps<typeof SavedCompare>, 'sources' | 'stuck'>;
+type Props = Omit<ComponentProps<typeof SavedCompare>, 'sources' | 'stuck' | 'lacksOther'>;
 /** The one of the two that stays in the climber's photos and didn't open. */
 type Stuck = { attempt: Attempt; code: LibraryErrorCode };
 
@@ -25,7 +25,9 @@ export default function BorrowedCompare(props: Props) {
   const archive = useArchive();
   const enabled = useCompareTriesOn();
   const { comparison, onClose } = props;
-  const [loaded, setLoaded] = useState<({ archive: Archive; stuck?: Stuck } & OpenedComparison) | null>(null);
+  const [loaded, setLoaded] = useState<
+    ({ archive: Archive; stuck?: Stuck; lacksOther: boolean } & OpenedComparison) | null
+  >(null);
   const [tries, setTries] = useState(0);
   const mayFetch = useMayFetch();
   const [fraction, setFraction] = useState<number | null>(null);
@@ -36,6 +38,7 @@ export default function BorrowedCompare(props: Props) {
     }
     let here = true;
     let stuck: Stuck | undefined;
+    let lacksOther = false;
     const openings: { release: () => void }[] = [];
     // One answer for both videos.
     let answer: Promise<boolean> | undefined;
@@ -62,6 +65,7 @@ export default function BorrowedCompare(props: Props) {
       const a = await source(first);
       const b = a.uri && here && archive.current() ? await source(second) : null;
       if (!a.uri || !b?.uri) {
+        lacksOther = a.uri !== null && b !== null;
         return { comparison, sources: null };
       }
       const followed = followEdits(comparison, { a: a.now, b: b.now });
@@ -74,7 +78,7 @@ export default function BorrowedCompare(props: Props) {
       .catch(() => ({ comparison, sources: null }))
       .then((opened) => {
         if (here && archive.current()) {
-          setLoaded({ archive, stuck, ...opened });
+          setLoaded({ archive, stuck, lacksOther, ...opened });
         }
       });
     return () => {
@@ -111,6 +115,7 @@ export default function BorrowedCompare(props: Props) {
       {...props}
       comparison={loaded.comparison}
       sources={loaded.sources}
+      lacksOther={loaded.lacksOther}
       stuck={
         stuck ? (
           <>

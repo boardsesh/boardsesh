@@ -10,7 +10,6 @@ import { again, enabled, files, on, taps } from './tapping';
 import { mostWhile, press, settled } from './watching';
 
 import { row } from '../../../lib/climb-videos/__tests__/fixture';
-import { isOwnPair } from '../../../lib/video-compare/comparison';
 
 // Another video next to the one on the page: one of theirs, or beta that somebody posted.
 
@@ -43,8 +42,6 @@ describe('Compare', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Attempt, 40°/ }));
     await waitFor(() => expect(app.pushed.at(-1)).toMatchObject({ pathname: '/compare', params: { id: 'pair-1' } }));
     expect(library.pairs).toEqual([{ climb: 'climb-1', videos: ['one', 'other'], other: { kind: 'try' } }]);
-    // Both are theirs, so this pair is theirs to share.
-    expect(library.pairs.map(isOwnPair)).toEqual([true]);
   });
 
   it('puts beta next to it, and only asks for that after the tap', async () => {
@@ -58,9 +55,55 @@ describe('Compare', () => {
     const theirs = { uri: 'file:///video-7.mp4', bytes: 1, release: () => {} };
     await act(async () => await app.gets[0].use(theirs));
     expect(library.pairs).toMatchObject([{ climb: 'climb-1', videos: ['one', 'file:///video-7.mp4'] }]);
-    // Kept as somebody else's, which is what keeps the pair on this phone.
+    // Kept as somebody else's, so nobody is called by the wrong name.
     expect(library.pairs[0].other).toMatchObject({ kind: 'climber', reel: null, video: 'video-7' });
-    expect(library.pairs.map(isOwnPair)).toEqual([false]);
+  });
+
+  const PICK = 'Pick their video from your photos';
+  const FROM_PHOTOS = { uri: 'file:///picked.mov', seconds: 12, width: 1080, height: 1920, bytes: 9 };
+
+  it("puts a video from their photos next to it when nobody posted one, as another climber's", async () => {
+    const copied = Promise.withResolvers<typeof FROM_PHOTOS>();
+    const gone = Promise.withResolvers<void>();
+    library.picks = [copied.promise];
+    await openPlayer([has('one')]);
+    await taps('Compare');
+    sheetExit.waits = gone.promise;
+    await taps(PICK);
+    // The picker has to wait for the sheet, as everything else does.
+    expect(library.picks).toHaveLength(1);
+    await act(async () => gone.resolve());
+    await settled();
+    expect([library.picks, library.pairs, files()]).toEqual([[], [], []]);
+    await act(async () => copied.resolve(FROM_PHOTOS));
+    await settled();
+    const other = { kind: 'climber', name: null, reel: null };
+    expect(library.pairs).toEqual([{ climb: 'climb-1', videos: ['one', 'file:///picked.mov'], other }]);
+    expect(app.pushed.at(-1)).toMatchObject({ pathname: '/compare', params: { id: 'pair-1' } });
+    expect(library.discarded).toEqual([]);
+  });
+
+  it('offers their photos too when they can not watch what others post', async () => {
+    app.canWatch = false;
+    await openPlayer([has('one')]);
+    await taps('Compare');
+    expect(screen.getByRole('button', { name: PICK })).toBeTruthy();
+    expect(app.askedForRows).not.toContain(true);
+  });
+
+  it('saves nothing when they go back from the picker, and leaves no copy behind when saving fails', async () => {
+    await openPlayer([has('one')]);
+    await taps('Compare');
+    await taps(PICK);
+    await settled();
+    expect([library.pairs, library.discarded, app.told]).toEqual([[], [], []]);
+    library.picks = [Promise.resolve(FROM_PHOTOS)];
+    library.pair = async () => Promise.reject(new Error('disk full'));
+    await taps('Compare');
+    await taps(PICK);
+    await settled();
+    expect([library.discarded, app.told]).toEqual([['file:///picked.mov'], ['Those videos didn’t open']]);
+    await starts('one');
   });
 
   it('can be stopped while it gets the other video', async () => {

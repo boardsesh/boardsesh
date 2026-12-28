@@ -48,9 +48,6 @@
     "making": "Dein Video wird erstellt",
     "makingNote": "{{mode}} · {{length}} · lass Boardsesh offen",
     "saved": "In Fotos gesichert",
-    "staysTitle": "Der hier bleibt auf deinem Handy",
-    "staysBodyNamed": "Du kannst einen Vergleich teilen, wenn beide Videos von dir sind. In diesem steckt das Video von {{name}}.",
-    "staysBody": "Du kannst einen Vergleich teilen, wenn beide Videos von dir sind. In diesem steckt das Video einer anderen Person.",
     "tooLongTitle": "Zu lang zum Teilen",
     "tooLongBody": "Ein geteilter Vergleich darf bis zu 3 Minuten dauern. Wähl kürzere Videos.",
     "tooLongForReelsTitle": "Zu lang für Reels",
@@ -152,7 +149,7 @@
     "yoursHow": "Irgendein Video von dir in {{climb}}.",
     "picked": "{{length}} lang. Zum Ändern tippen.",
     "getting": "Dein Video wird geholt",
-    "note": "Kein Herunterladen zu sehen? Nicht jedes Reel hat es, und nur die Instagram-App zeigt es. Beide Videos bleiben auf diesem Handy.",
+    "note": "Kein Herunterladen zu sehen? Nicht jedes Reel hat es, und nur die Instagram-App zeigt es. Keins der beiden Videos wird hochgeladen.",
     "unreadable": "Dieses Video können wir nicht lesen. Wähl ein anderes aus.",
     "failed": "Das hat nicht geklappt. Prüf deine Verbindung und den freien Speicher auf diesem Handy und wähl dann noch mal aus.",
     "unopened": "Instagram ließ sich nicht öffnen. Versuch’s noch mal."
@@ -334,7 +331,8 @@
     "captionCopied": "Bildunterschrift kopiert",
     "captionNote": "Instagram startet ohne Bildunterschrift. Sobald dein Video dort offen ist, komm zurück, tipp auf „Bildunterschrift kopieren“ und füg sie in Instagram ein.",
     "captionNoteAndroid": "Instagram startet ohne Bildunterschrift. Wir kopieren diese hier beim Öffnen, dann kannst du sie dort einfügen.",
-    "preparing": "Eine Kopie zum Posten wird erstellt. Lass Boardsesh offen."
+    "preparing": "Eine Kopie zum Posten wird erstellt. Lass Boardsesh offen.",
+    "preparingAway": "Eine Kopie zum Posten wird erstellt."
   },
   "link": {
     "title": "Reel-Link hinzufügen",
@@ -740,6 +738,7 @@
   },
   "archiveCompare": {
     "beta": "Mit Beta vergleichen",
+    "pick": "Das andere Video aus deinen Fotos wählen",
     "empty": "Für diesen Boulder hat noch niemand sonst eine Beta gepostet.",
     "deleteBody": "Die abgestimmten Züge und die heruntergeladene Beta werden gelöscht. Deine privaten Videos bleiben unter „Deine Videos“.",
     "missing": "Wähle die Videos unter „Deine Videos“ erneut aus. Prüfe bei Videos in der Cloud deine Verbindung."
@@ -1254,7 +1253,11 @@
     "seeWhy": "Tipp drauf, um zu sehen, warum.",
     "again": "Nicht gepostet. Poste es noch mal.",
     "onlyYou_one": "Nur du kannst dein Video sehen. Sein Eintrag ist noch nicht gespeichert.",
-    "onlyYou_other": "Nur du kannst {{count}} Videos sehen. Ihre Einträge sind noch nicht gespeichert."
+    "onlyYou_other": "Nur du kannst {{count}} Videos sehen. Ihre Einträge sind noch nicht gespeichert.",
+    "cardTitle": "Wird auf Boardsesh gepostet",
+    "cardLine": "{{line}} · {{percent}} %",
+    "noticeUp": "Dein Video zu {{climbName}} ist online",
+    "noticeFailed": "Ein Video wurde nicht gepostet"
   },
   "fromLink": {
     "unavailable": "Dieses Video ist nicht verfügbar",

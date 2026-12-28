@@ -116,6 +116,10 @@ export function resolveNotificationRoute(
       return typeof payload.boardType === 'string' && /^[a-z]{2,20}$/.test(payload.boardType)
         ? { path: '/logbook-arrival', params: { board: payload.boardType, source: 'push' } }
         : null;
+    // This phone's own message that the last video it was posting is up, or that one didn't go up
+    // (`posted-video-notice.ts`). Your videos has the row with all of them on top.
+    case 'video_post_done':
+      return { path: '/my-attempts' };
     case 'session_invite':
       return typeof payload.sessionId === 'string'
         ? { path: '/(tabs)/queue', params: { sessionId: payload.sessionId } }

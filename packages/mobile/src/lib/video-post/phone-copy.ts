@@ -28,6 +28,8 @@ export const isCopiedSmaller = (clip: PickedClip) => needsSmallerCopy(clip, isVi
 const cutter = (cut: CutterIO['cut'] = cutVideo): CutterIO => ({
   cut,
   app: {
+    // The real screen, even while the system keeps the app running with the GPU: a cut that dies in the background
+    // then still starts over once the climber is back. `cut-goes-on.ts` only picks the words they see.
     isActive: () => AppState.currentState === 'active',
     subscribe: (changed) => {
       const subscription = AppState.addEventListener('change', changed);
@@ -49,7 +51,17 @@ export async function cutVideoAgainWhenBack(
 }
 
 const onThisPhone = (generation: number): SmallerCopyIO => ({
-  ...cutter((request, options) => whileCutting(() => cutVideo(request, options))),
+  ...cutter((request, options) =>
+    whileCutting((onProgress) =>
+      cutVideo(request, {
+        ...options,
+        onProgress: (fraction) => {
+          options.onProgress?.(fraction);
+          onProgress(fraction);
+        },
+      }),
+    ),
+  ),
   sizeOf: keptVideos.sizeOf,
   discard: (uri) => releaseClip(uri, generation, false),
   now: Date.now,

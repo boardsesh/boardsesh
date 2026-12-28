@@ -48,9 +48,6 @@
     "making": "Making your video",
     "makingNote": "{{mode}} · {{length}} · keep Boardsesh open",
     "saved": "Saved to Photos",
-    "staysTitle": "This one stays on your phone",
-    "staysBodyNamed": "You can share a comparison when both videos are yours. This one has {{name}}’s video in it.",
-    "staysBody": "You can share a comparison when both videos are yours. This one has another climber’s video in it.",
     "tooLongTitle": "Too long to share",
     "tooLongBody": "A shared comparison can last up to 3 minutes. Pick shorter videos.",
     "tooLongForReelsTitle": "Too long for Reels",
@@ -152,7 +149,7 @@
     "yoursHow": "Any video of you on {{climb}}.",
     "picked": "{{length}} long. Tap to change.",
     "getting": "Getting your video",
-    "note": "No Download there? Not every reel has it, and only the Instagram app shows it. Both videos stay on this phone.",
+    "note": "No Download there? Not every reel has it, and only the Instagram app shows it. Neither video is uploaded.",
     "unreadable": "We can’t read that video. Pick another.",
     "failed": "That didn’t work. Check your signal and the free space on this phone, then pick again.",
     "unopened": "Instagram didn’t open. Try again."
@@ -334,7 +331,8 @@
     "captionCopied": "Caption copied",
     "captionNote": "Instagram starts with a blank caption. Once your video is open there, come back, tap Copy caption, then paste it in Instagram.",
     "captionNoteAndroid": "Instagram starts with a blank caption. We copy this one when it opens, so you can paste it there.",
-    "preparing": "Making a copy to post. Keep Boardsesh open."
+    "preparing": "Making a copy to post. Keep Boardsesh open.",
+    "preparingAway": "Making a copy to post."
   },
   "link": {
     "title": "Add a reel link",
@@ -740,6 +738,7 @@
   },
   "archiveCompare": {
     "beta": "Compare with beta",
+    "pick": "Pick their video from your photos",
     "empty": "No other climber has posted beta for this climb yet.",
     "deleteBody": "The moves you lined up and any downloaded beta will go. Your private videos stay in Your videos.",
     "missing": "Try selecting these videos again in Your videos. Check your connection for videos in your cloud."
@@ -1254,7 +1253,11 @@
     "seeWhy": "Tap to see why.",
     "again": "Didn’t go up. Post it again.",
     "onlyYou_one": "Only you can watch your video. Its log isn’t saved yet.",
-    "onlyYou_other": "Only you can watch {{count}} videos. Their logs aren’t saved yet."
+    "onlyYou_other": "Only you can watch {{count}} videos. Their logs aren’t saved yet.",
+    "cardTitle": "Posting to Boardsesh",
+    "cardLine": "{{line}} · {{percent}}%",
+    "noticeUp": "Your video is on {{climbName}}",
+    "noticeFailed": "A video didn’t go up"
   },
   "fromLink": {
     "unavailable": "This video isn’t available",

@@ -36,19 +36,18 @@ See `docs/operations/user-media-storage.md`, `docs/operations/static-assets.md`,
 The public board snapshots are intended for bulk downloads so people can use
 climb data without crawling www. Cloudflare [prepends managed directives](https://developers.cloudflare.com/bots/additional-configurations/managed-robots-txt/)
 even to an existing robots file. Keep that zone setting for the other hosts.
-A Single Redirect sends GET and HEAD for just `snapshots.boardsesh.com/robots.txt`
-to `/snapshot-policy.txt` on the same bucket. The file leaves training unspecified.
-It does not change WAF rules.
+`snapshots.boardsesh.com/robots.txt` therefore serves the managed policy, which
+opts out of AI training.
 
-Production publishes the file before applying the redirect and checks the
-result afterward. The initial upload requires Account Workers R2 Storage Edit
-and the account ID. Run `bash infra/cloudflare/snapshot-robots.sh verify` to
-repeat the public check. If the edge still prepends managed content, inspect
-the redirect response before changing any zone settings. To roll back, disable
-the snapshot redirect in desired state and remove the workflow’s publish and
-verify commands in the same change. Leave the target in place
-for cached redirects. Use a new versioned object key for future edits to avoid
-serving cached copies of the previous policy.
+A Single Redirect to `/snapshot-policy.txt` on the same bucket (#9444) did not
+get around it. On 2026-12-28 the live answer was a 200 with the managed text and
+the redirect's `Location` header, so crawlers never followed it, and the check
+after each apply failed every production deploy from 2026-12-27 21:39 UTC.
+
+The redirect stays declared with `enabled: false` in
+`infra/cloudflare/snapshot-robots.ts`, because `cf:apply` never deletes a rule.
+The uploaded `/snapshot-policy.txt` object stays in the bucket. Prove any new
+approach against the live host first, and keep its check out of the deploy path.
 
 ### Next script and stylesheet compression
 

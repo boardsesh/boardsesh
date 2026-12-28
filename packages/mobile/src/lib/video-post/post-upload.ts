@@ -1,7 +1,7 @@
 // One go at sending one video: ask the server which parts are missing, send those, and say how it
 // went. Trying again, waiting and choosing the next video is the engine's work (post-engine.ts).
 
-import type { PostEvent } from './post-queue';
+import type { Hold, PostEvent } from './post-queue';
 import type { PostFailure, VideoPost } from './video-post';
 
 /** What the server says about an id: how the video is doing, and where each part of it goes. */
@@ -54,8 +54,8 @@ export type UploadRun = {
   goesOnAlone: boolean;
   /** An earlier start of the app gave parts to the system, which may be sending them right now. */
   mayStillBeSending: boolean;
-  /** Whether something keeps this post from going up, as far as the phone knows by now. */
-  isHeld: () => boolean;
+  /** What keeps the next part back, as far as the phone knows by now (`holdForNextPart`): 'gone' once it left. */
+  holdNow: () => Hold | 'gone' | null;
   tell: (event: PostEvent) => void;
   onAllHandedOver: () => void;
   /** Nothing from that earlier start is on its way any more. */
@@ -110,7 +110,16 @@ export const alreadyThere = (post: VideoPost, ticket: UploadTicket) => ({
   bytes: post.bytes - total(missingParts(post, ticket)),
 });
 
-type SendJob = Pick<UploadRun, 'signal' | 'goesOnAlone' | 'tell'> & {
+/**
+ * Waits for the climber: an answer about mobile data, or Wi-Fi. Then no new part is written or handed over, even with
+ * the app kept running in the background, while the parts iOS has already go on. A lost signal alone is no reason: iOS
+ * sends what it has once the signal is back, and the app may give it the rest meanwhile. Unless the next network could
+ * be mobile data that the video would wait for: then `holdNow` says so already (`holdForNextPart`).
+ */
+const waitsForThem = (hold: ReturnType<UploadRun['holdNow']>) =>
+  hold === 'gone' || hold === 'wifi' || hold === 'mobile-data-question';
+
+type SendJob = Pick<UploadRun, 'signal' | 'goesOnAlone' | 'tell' | 'holdNow'> & {
   parts: readonly VideoPart[];
   there: ReturnType<typeof alreadyThere>;
   onAllHandedOver?: () => void;
@@ -119,7 +128,7 @@ type SendJob = Pick<UploadRun, 'signal' | 'goesOnAlone' | 'tell'> & {
 async function sendParts(
   post: VideoPost,
   sender: PartSender,
-  { signal, goesOnAlone, tell, parts, there, onAllHandedOver }: SendJob,
+  { signal, goesOnAlone, tell, holdNow, parts, there, onAllHandedOver }: SendJob,
 ): Promise<UploadOutcome> {
   /** Bytes in the air, by part. Most of them are lost when the connection breaks. */
   const inTheAir = new Map<number, number>();
@@ -153,13 +162,15 @@ async function sendParts(
   };
 
   let full = false;
+  let held = false;
   for (const part of parts) {
     // Part files are deleted as they land, so waiting for one makes room for the next.
     while (underWay.size > 0 && ((!goesOnAlone && underWay.size >= PARTS_AT_ONCE) || !sender.hasRoom(post, part))) {
       await Promise.race(underWay);
     }
     full = !sender.hasRoom(post, part);
-    if (full || trouble || signal.aborted) {
+    held = waitsForThem(holdNow());
+    if (full || held || trouble || signal.aborted) {
       break;
     }
     try {
@@ -168,7 +179,9 @@ async function sendParts(
       trouble ??= { error };
       break;
     }
-    if (signal.aborted) {
+    // Writing a part takes a while, and the Wi-Fi can go meanwhile.
+    held = waitsForThem(holdNow());
+    if (held || signal.aborted) {
       break;
     }
     if (goesOnAlone) {
@@ -177,7 +190,7 @@ async function sendParts(
     const sending: Promise<void> = send(part).finally(() => underWay.delete(sending));
     underWay.add(sending);
   }
-  if (goesOnAlone && !full && !trouble && !signal.aborted) {
+  if (goesOnAlone && !full && !held && !trouble && !signal.aborted) {
     onAllHandedOver?.();
   }
   await Promise.all(underWay);
@@ -186,7 +199,10 @@ async function sendParts(
   if (failure) {
     return { kind: 'dropped', error: failure.error, partsThere };
   }
-  return full ? { kind: 'failed', reason: 'phone-full' } : { kind: 'all-parts-there' };
+  if (full) {
+    return { kind: 'failed', reason: 'phone-full' };
+  }
+  return held ? { kind: 'held' } : { kind: 'all-parts-there' };
 }
 
 /**
@@ -219,7 +235,7 @@ export async function uploadPost(post: VideoPost, io: UploadIO, run: UploadRun):
     if (signal.aborted) {
       return { kind: 'dropped', error: null, partsThere: 0 };
     }
-    if (run.isHeld()) {
+    if (run.holdNow() !== null) {
       return { kind: 'held' };
     }
     return io.isWhole(post) ? null : { kind: 'failed', reason: 'file-gone' };

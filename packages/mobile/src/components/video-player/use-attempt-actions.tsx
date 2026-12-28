@@ -11,13 +11,11 @@ import { useCompareTriesOn } from '../video-compare/use-compare-tries-on';
 import { useClimbVideoAccess } from '../video-post/use-climb-video-access';
 import { selectionActions, type SelectionAction } from '../your-videos/selection-actions';
 import { useCompareSelected } from '../your-videos/use-compare-selected';
-import { useHasOtherAttempts } from '../your-videos/use-has-other-attempts';
 import { useSelectionWork } from '../your-videos/use-selection-menu';
 import { useOneAfterAnother } from './VideoPage';
 import type { StageNotice } from './WatchStage';
 
 type Options = {
-  isActive: boolean;
   /** No other page has a player. */
   isAlone: boolean;
   isPosted: boolean;
@@ -31,7 +29,7 @@ type Options = {
 };
 
 export type AttemptActions = {
-  /** Null on a phone that can't, and with nothing to put next to it. */
+  /** Null on a phone that can't. */
   compare: (() => void) | null;
   offered: SelectionAction[];
   work: Record<SelectionAction, () => void>;
@@ -57,7 +55,7 @@ const nothing = () => {};
 export function useAttemptActions(
   archive: Archive,
   attempt: Attempt,
-  { isActive, isAlone, isPosted, share, mark, tell, onRemoved }: Options,
+  { isAlone, isPosted, share, mark, tell, onRemoved }: Options,
 ): AttemptActions {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
@@ -69,16 +67,14 @@ export function useAttemptActions(
   // The name of the climb changes in sight. Whoever can't see that hears it.
   const move = useMoveAttempts({ archive, run, busy, onMoved: announceQueued });
   const log = useAttemptLog({ archive, project, selected, run, busy, problem, onDone: nothing });
-  const compare = useCompareSelected({ archive, run, begin, done: nothing });
+  const { canWatch } = useClimbVideoAccess();
+  const compare = useCompareSelected({ archive, run, begin, done: nothing, canWatch });
   // Both have pictures out of the videos, which takes a player for each.
   const mayMove = useOneAfterAnother(move.isOpen ? 'move' : null, isAlone) !== null;
   const mayAsk = useOneAfterAnother(compare.isAsking ? 'compare' : null, isAlone) !== null;
 
   const isSyncing = archive.sync?.enabled === true;
   const canCompare = useCompareTriesOn() === true && isWithinReach(attempt, isSyncing);
-  const { canWatch } = useClimbVideoAccess();
-  // Whether there is any beta takes a question to the server, and nobody tapped anything yet.
-  const hasOthers = useHasOtherAttempts(archive, attempt, canCompare && isActive && !canWatch);
 
   const [copying, setCopying] = useState<CloudProgress | null>(null);
   const work = useSelectionWork({
@@ -111,7 +107,7 @@ export function useAttemptActions(
   }, [problem, log.hasProblem, log.isOpen, tell, setProblem]);
 
   const resolveNotice = (): StageNotice | null => {
-    if (log.isWaiting) {
+    if (log.isWaiting || compare.isPicking) {
       return 'loading';
     }
     return (
@@ -123,11 +119,10 @@ export function useAttemptActions(
     );
   };
   return {
-    compare: canCompare && (canWatch || hasOthers) ? () => compare.other(attempt, canWatch) : null,
+    compare: canCompare ? () => compare.other(attempt) : null,
     offered: selectionActions(selected, {
       // The player has one row for both kinds, and asks after the tap.
       canCompare: false,
-      canWatch,
       canDraw: share !== null,
       isSyncing,
       isPosted: () => isPosted,
