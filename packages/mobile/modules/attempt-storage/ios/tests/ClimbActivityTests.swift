@@ -82,8 +82,106 @@ enum ClimbActivityTests {
     }
   }
 
+  private enum Stage {
+    case setup, high, down, staticHips, hanging, oneWrist, hiddenLegs, reversed
+    case otherHolds, shiftedGrip, hiddenHip, missing, crowd
+  }
+
+  private static func frames(_ stages: [(Stage, Int)]) -> [PoseFrame] {
+    var samples: [PoseFrame] = []
+    var index = 0
+    let point = { (x: Double, y: Double) in [x, y, 0.95] }
+    for (stage, length) in stages {
+      for _ in 0..<length {
+        let time = Double(index) / 4
+        index += 1
+        if stage == .missing || stage == .crowd {
+          samples.append(PoseFrame(
+            t: time, people: stage == .crowd ? 2 : 0, left: nil, right: nil, torso: nil))
+          continue
+        }
+        let low = [Stage.down, .staticHips, .hanging, .oneWrist, .hiddenLegs].contains(stage)
+        let grip = stage == .shiftedGrip ? 0.368 : 0.42
+        let wrist = stage == .high || stage == .hanging ? 0.18 : low ? 0.74 : grip
+        let hip = stage == .high || stage == .staticHips ? 0.43 : low ? 0.75 : 0.61
+        let left = point(stage == .otherHolds ? 0.21 : 0.39, wrist)
+        let right = point(0.59, wrist)
+        let knee = low ? 0.84 : hip + 0.05
+        let ankle = low ? 0.94 : hip + 0.11
+        samples.append(PoseFrame(
+          t: time, people: 1, left: nil, right: nil,
+          torso: stage == .hiddenHip ? nil : point(0.5, hip),
+          leftWrist: stage == .reversed ? right : left,
+          rightWrist: stage == .oneWrist ? nil : stage == .reversed ? left : right,
+          knees: stage == .hiddenLegs ? (nil, nil) : (point(0.4, knee), point(0.6, knee)),
+          ankles: stage == .hiddenLegs ? (nil, nil) : (point(0.39, ankle), point(0.61, ankle))))
+      }
+    }
+    return samples
+  }
+
+  private static func dropSequence(_ stages: [(Stage, Int)]) -> [AttemptTurns.Proposal] {
+    let samples = frames(stages)
+    var detector = ClimbActivity()
+    for frame in samples { detector.observe(frame) }
+    return detector.returnsAfterDrop(duration: Double(samples.count) / 4)
+  }
+
+  private static func retriesAfterLanding() {
+    let climb: [(Stage, Int)] = [(.setup, 12), (.high, 8)]
+    let fall = climb + [(.down, 12)]
+    let breaks = dropSequence(fall + climb)
+    precondition(breaks.count == 1)
+    let split = breaks[0]
+    precondition(split.split == 6750 && split.before == 4250)
+    precondition(split.after >= 9250 && split.after < 11000 && split.confirmedAt == 11250)
+    precondition(dropSequence(fall + [(.reversed, 12), (.high, 2)]).count == 1)
+    precondition(dropSequence(fall + [(.setup, 12), (.hiddenHip, 10), (.high, 2)]).count == 1)
+    precondition(dropSequence(fall + [(.setup, 12), (.missing, 10), (.high, 2)]).isEmpty)
+    precondition(dropSequence(fall + [(.setup, 12), (.high, 1)]).isEmpty)
+    precondition(dropSequence(fall + [(.setup, 26)]).isEmpty)
+    precondition(dropSequence(fall + [(.otherHolds, 12), (.high, 8)]).isEmpty)
+    precondition(dropSequence(fall + [(.crowd, 1)] + climb).isEmpty)
+    precondition(dropSequence(fall + [(.missing, 120)] + climb).isEmpty)
+    precondition(dropSequence(climb + [(.down, 2), (.missing, 10)] + climb).isEmpty)
+    let quick = dropSequence(climb + [(.down, 3), (.setup, 20), (.high, 8)])
+    precondition(quick.count == 1 && quick[0].split == 5500)
+    precondition(dropSequence(climb + [(.setup, 20), (.high, 8)]).isEmpty)
+    precondition(dropSequence(fall + [(.shiftedGrip, 12)]).isEmpty)
+    precondition(dropSequence(fall + [(.setup, 12), (.high, 1), (.down, 1), (.high, 1)]).isEmpty)
+    precondition(dropSequence([(.setup, 12), (.missing, 16), (.high, 4), (.down, 12)] + climb).isEmpty)
+    precondition(dropSequence([(.setup, 12), (.high, 1), (.down, 12)] + climb).isEmpty)
+    precondition(dropSequence([(.setup, 12), (.staticHips, 1), (.high, 1), (.down, 12)] + climb).isEmpty)
+    let earlier: [(Stage, Int)] = [(.otherHolds, 12), (.missing, 8)]
+    let short: [(Stage, Int)] = [(.setup, 4), (.high, 2), (.down, 3)]
+    precondition(dropSequence(earlier + short + climb).isEmpty)
+    for rejected in [Stage.staticHips, .hanging, .oneWrist, .hiddenLegs] {
+      precondition(dropSequence(climb + [(rejected, 12)] + climb).isEmpty)
+    }
+    let multiple = dropSequence(fall + fall + climb)
+    precondition(multiple.count == 2 && multiple[0].after <= multiple[1].before)
+  }
+
+  // The three-sample landing is too brief for the sustained-rest detector.
+  // Check the actual dictionary that crosses the bridge to the player.
+  private static func previewAfterDrop() throws {
+    let climb: [(Stage, Int)] = [(.setup, 12), (.high, 8)]
+    for pause in [3, 12] {
+      let samples = frames(climb + [(.down, pause)] + climb)
+      var turns = AttemptTurns()
+      for frame in samples { try turns.add(frame, moving: true) }
+      let result = try turns.finish(duration: Double(samples.count) / 4)
+      let expected: [String: Double] = pause == 3
+        ? ["count": 1, "durationMs": 10750, "before0": 3000, "split0": 5500, "after0": 8500]
+        : ["count": 1, "durationMs": 13000, "before0": 4250, "split0": 6750, "after0": 10250]
+      precondition(result == expected)
+    }
+  }
+
   static func run() throws {
     scores()
+    retriesAfterLanding()
+    try previewAfterDrop()
     try interruptions()
     let effort = (Kind.climbing, 12)
     let pause = (Kind.resting, 6)

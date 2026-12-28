@@ -244,7 +244,9 @@ For a quick changeover, the phone can suggest a break when someone walks out of 
 
 If you put your feet down while keeping a hand on the start, the phone can use your leg position to spot the pause. **Find tries** reads knees and ankles alongside wrists and hips from the same four pose samples per second. A small model looks for six consecutive resting samples between two stretches of climbing movement. It suggests the middle of the longest such pause. Missing wrists or hips can interrupt the check. Seeing more than one person resets it.
 
-When several checks find the same pause, the phone keeps the first suggestion and both previews. It checks the quiet midpoint first, then the visible rest, walk-off, still stretch, repeated move, quick changeover and leg movement. The preview cues stay at least 2.5 seconds from the break, even when the pause is shorter. You can still join clips or add a split yourself.
+For a fall followed by another go from the same holds, the phone looks for the hips and hands to drop quickly below the original setup. Both hands must be visible together during the drop and a leg must be visible while the hips are low. It then looks for both hands back in the same places and another upward move. This can catch a sit start even if a wrist stays above the hips on the mat.
+
+When several checks find the same pause, the phone keeps the first suggestion and both previews. It checks the quiet midpoint first, then the visible rest, walk-off, still stretch, repeated move, quick changeover, leg movement and return after a fall. The preview cues stay at least 2.5 seconds from the break, even when the pause is shorter. You can still join clips or add a split yourself.
 
 The phone can miss quick swaps or split a rest. It cannot identify climbers or assign clips to other accounts. There is no automatic recording, posting or training upload. [Development checks and limitations](https://github.com/boardsesh/boardsesh-science/blob/267aa745103564f85fe93c5a62984e46cfc0ef60/evidence/beta-video-finish-detection/capture.md) explain the choice to preserve the entire original.
 
@@ -456,6 +458,13 @@ The [private changeover comparison](https://github.com/boardsesh/boardsesh-scien
 2. Open **Find tries**. If a split appears, check both previews. The first should show the earlier try and the second should show the next one.
 3. Play each clip. Check that the landing and next setup stay on opposite sides of the cut. Tap **Join with next** if the phone split one try.
 4. Repeat with a shake-out while staying on the wall. Check for an unwanted split. Keep the original for comparison.
+
+### Checking a retry after a fall
+
+1. Import an untrimmed recording of two goes from the same holds. Pick one where the climber landed on the mat between tries.
+2. Tap **⋯ → Find tries**. If a split appears, play both clips. Check that the first includes the landing and the second includes the setup.
+3. Check both previews. Look for the earlier try before the break and the new try after it.
+4. Try a clip where the climber lowers back onto the holds without stepping off. The phone should keep that effort together. Use **Join with next** if it splits the rest.
 
 ### Checking an opening trim on iPhone
 

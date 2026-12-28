@@ -12,6 +12,7 @@ nonisolated struct ClimbActivity {
     let score: Double
     let reaching: Bool
     let visibleLeg: Bool
+    let highest: Double
 
     init?(_ frame: PoseFrame) {
       guard frame.people == 1, let root = Self.point(frame.torso),
@@ -21,7 +22,8 @@ nonisolated struct ClimbActivity {
       right = Self.point(frame.rightWrist)
       guard let first = left ?? right, let last = right ?? left else { return nil }
 
-      let high = root.y - min(first.y, last.y)
+      highest = min(first.y, last.y)
+      let high = root.y - highest
       let low = root.y - max(first.y, last.y)
       // Leg occlusion alone must never turn a standing pose into a climb.
       reaching = high >= 0.10
@@ -39,6 +41,34 @@ nonisolated struct ClimbActivity {
         ankles, hip: root, count: -0.0087178379341454, lift: 1.1050122737622983,
         width: -0.4933373659641588, difference: 1.6147977237339297)
       score = activity
+    }
+
+    var gripping: Bool {
+      guard let left, let right else { return false }
+      return hip.y - highest >= 0.05 && hip.y - max(left.y, right.y) >= 0.02
+    }
+
+    // The same holds may be taken with opposite hands on the next try.
+    func matches(_ other: Input) -> Bool {
+      gripping && abs(hip.y - other.hip.y) <= 0.08 && sameHands(other.left, other.right)
+    }
+
+    func keepsGrip(_ frame: PoseFrame) -> Bool {
+      frame.people == 1 && sameHands(Self.point(frame.leftWrist), Self.point(frame.rightWrist))
+    }
+
+    private func sameHands(_ first: CGPoint?, _ second: CGPoint?) -> Bool {
+      guard let left, let right, let a = first, let b = second else { return false }
+      func near(_ p: CGPoint, _ q: CGPoint) -> Bool { hypot(p.x - q.x, p.y - q.y) <= 0.055 }
+      return (near(left, a) && near(right, b)) || (near(left, b) && near(right, a))
+    }
+
+    func above(_ setup: Input) -> Bool {
+      highest <= setup.highest - 0.05 || hip.y <= setup.hip.y - 0.05
+    }
+
+    func below(_ reach: Input) -> Bool {
+      hip.y - reach.hip.y >= 0.10 && highest - reach.highest >= 0.15
     }
 
     private static func point(_ joint: [Double]?) -> CGPoint? {
@@ -164,6 +194,7 @@ nonisolated struct ClimbActivity {
   private var longest: Pause?
   private var firstReturn: Int?
   private var breaks: [AttemptTurns.Proposal] = []
+  private var drops = DropReturns()
 
   private mutating func endEffort() {
     defer { effort = Effort() }
@@ -197,6 +228,7 @@ nonisolated struct ClimbActivity {
       firstReturn = nil
     }
     let pose = Input(frame)
+    drops.observe(frame, pose: pose, time: time)
     if let pose, pose.visibleLeg, pose.score <= 0.3 {
       low.add(time)
       // Never average two separate pauses. There may be another try in between.
@@ -224,5 +256,157 @@ nonisolated struct ClimbActivity {
       accepted.append(proposal)
     }
     return accepted
+  }
+
+  func returnsAfterDrop(duration: Double) -> [AttemptTurns.Proposal] {
+    drops.proposals.filter { $0.after < (duration * 1000).rounded() - 1 }
+  }
+}
+
+// A sit start can keep a hand above the hips even on the mat. Look for a
+// rapid fall, the same two holds, then another move away from those holds.
+extension ClimbActivity {
+  private struct Sample {
+    let time: Int
+    let pose: Input?
+  }
+
+  private struct Return {
+    let setup: Input
+    let start: Int
+    var cue: Int
+    var lastMove: Int?
+    var lastSeen: Int
+  }
+
+  private struct Drop {
+    let before: Int
+    let split: Int
+    let setups: [Input]
+    var retry: Return?
+
+    mutating func confirm(_ pose: Input, time: Int, recent: [Sample]) -> AttemptTurns.Proposal? {
+      guard time - split >= 2500 else { return nil }
+      // A gap in the return cannot connect an old setup to a new climber.
+      if let retry, time - retry.lastSeen > 1250 { self.retry = nil }
+      guard var effort = retry else {
+        guard time - split <= 21000, pose.gripping,
+          setups.contains(where: {
+            pose.matches($0) && DropReturns.steady(recent[...], on: $0)
+          }) else { return nil }
+        // Measure movement from the actual returning grip. The tolerance
+        // for matching the old holds can exceed the size of the move.
+        retry = Return(setup: pose, start: time, cue: time, lastSeen: time)
+        return nil
+      }
+      defer { retry = effort }
+      if time - effort.start <= 1000, pose.matches(effort.setup) { effort.cue = time }
+      let moved = pose.reaching && pose.score >= 0.60 && pose.above(effort.setup)
+      if moved || pose.matches(effort.setup) { effort.lastSeen = time }
+      guard moved else {
+        effort.lastMove = nil
+        return nil
+      }
+      defer { effort.lastMove = time }
+      guard let prior = effort.lastMove, time - prior <= 500 else { return nil }
+      return AttemptTurns.Proposal(before: Double(before), split: Double(split),
+                                   after: Double(effort.cue), confirmedAt: Double(time))
+    }
+  }
+
+  private struct DropReturns {
+    private var history: [Sample] = []
+    private var pending: Drop?
+    private var lastLanding: Int?
+    private(set) var proposals: [AttemptTurns.Proposal] = []
+
+    static func steady(_ frames: ArraySlice<Sample>, on setup: Input) -> Bool {
+      frames.suffix(6).count(where: { $0.pose?.matches(setup) == true }) >= 4
+    }
+
+    private func landing(from reach: Input, past setup: Input, ground: Int) -> Int? {
+      var paired = false
+      var leg = false
+      var released = 0
+      var last: Int?
+      for sample in history[ground...] {
+        guard let pose = sample.pose else { continue }
+        // Lowering back to the setup is not a landing. Once both hands
+        // return, never put the cut inside that next setup.
+        if pose.matches(setup) { break }
+        guard pose.score <= 0.55, pose.hip.y - reach.hip.y >= 0.10,
+          pose.hip.y - setup.hip.y >= 0.04 else { continue }
+        if pose.visibleLeg { leg = true }
+        guard pose.below(reach), pose.highest - setup.highest >= 0.06 else { continue }
+        released += 1
+        if pose.left != nil && pose.right != nil { paired = true }
+        last = sample.time
+      }
+      return released >= 3 && paired && leg ? last : nil
+    }
+
+    // Look back eight samples so that a few missing wrists on impact do
+    // not hide the landing. At least once both hands must be visibly down
+    // from the reach. A dip of the hips alone could be a rest on the wall.
+    private func drop() -> Drop? {
+      let ground = history.count - 8
+      guard ground >= 4, let first = history[ground].pose,
+        lastLanding.map({ history[ground].time - $0 >= 2000 }) ?? true else { return nil }
+      for peak in (ground - 4..<ground).reversed() {
+        guard let reach = history[peak].pose, reach.hip.y - reach.highest >= 0.12,
+          reach.score >= 0.5, first.below(reach) else { continue }
+        let earlier = history[..<peak]
+        var setups: [Input] = []
+        var lastSeen = history[peak].time
+        var cut: Int?
+        for index in earlier.suffix(72).indices.reversed() {
+          guard let setup = history[index].pose else { continue }
+          if lastSeen - history[index].time > 1250 { break }
+          lastSeen = history[index].time
+          guard setup.gripping, reach.above(setup), Self.steady(history[...index], on: setup),
+            earlier.suffix(3).contains(where: {
+              guard let prior = $0.pose else { return false }
+              return prior.reaching && prior.above(setup)
+            }),
+            let end = landing(from: reach, past: setup, ground: ground) else { continue }
+          setups.append(setup)
+          cut = min(cut ?? end, end)
+        }
+        guard let split = cut, let before = earlier.suffix(24).last(where: {
+          $0.time >= lastSeen && split - $0.time >= 2500 && $0.pose?.gripping == true
+        }), Double(before.time) >= (proposals.last?.after ?? 0) else { continue }
+        return Drop(before: before.time, split: split, setups: setups)
+      }
+      return nil
+    }
+
+    mutating func observe(_ frame: PoseFrame, pose: Input?, time: Int) {
+      if frame.people > 1 {
+        history.removeAll(keepingCapacity: true)
+        pending = nil
+        lastLanding = nil
+        return
+      }
+      history.append(Sample(time: time, pose: pose))
+      // At four samples per second this covers the 18-second setup search,
+      // its five preceding samples, the fall and the landing.
+      if history.count > 90 { history.removeFirst() }
+      if let next = drop() {
+        pending = next
+        lastLanding = history[history.count - 8].time
+      }
+      if let pending, time - pending.split > 41000 { self.pending = nil }
+      // A missing hip cannot start or confirm a retry. If both wrists are
+      // still on the same holds, the already observed setup is continuous.
+      if let retry = pending?.retry, time - retry.lastSeen <= 1250, retry.setup.keepsGrip(frame) {
+        pending?.retry?.lastSeen = time
+      }
+      guard let pose, let proposal = pending?.confirm(pose, time: time, recent: history) else { return }
+      proposals.append(proposal)
+      pending = nil
+      // The returning grip can start the next try before its preview cue.
+      // Keep it for another fall, but never reuse evidence across the cut.
+      history.removeAll { Double($0.time) <= proposal.split }
+    }
   }
 }
