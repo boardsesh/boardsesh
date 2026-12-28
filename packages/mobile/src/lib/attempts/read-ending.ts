@@ -182,7 +182,9 @@ export async function readEnding(
 }
 
 /** Uses the same cancellation and live Photos lease as the finish reader.
- * A change of version invalidates every boundary, including manual edits. */
+ * A change of version invalidates every boundary, including manual edits.
+ * A read native stopped because the app went behind comes back `unavailable`,
+ * which Find tries shows as a failed look with Try again, never as no tries. */
 export async function readTurns(archive: Archive, clip: ReviewClip, signal: AbortSignal) {
   if (!attemptStorage?.reviewTurns || !archive.current() || signal.aborted || clip.missing) {
     return undefined;
