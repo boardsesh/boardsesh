@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ComponentProps } from 'react';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { LitHoldTarget } from '../../../lib/which-climb/lit-holds';
+import type { LightGrid } from '../LightGrid';
+import LightPicker from '../LightPicker';
+
+const search = vi.hoisted(() => vi.fn());
+vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
+vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
+vi.mock(
+  '../../ActivityIndicator',
+  async () => (await import('../../video-post/__tests__/fake-native')).controls.ActivityIndicator,
+);
+vi.mock('../../Button', async () => (await import('../../share-video/__tests__/fake-app')).controls.Button);
+vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
+vi.mock('../use-light-frame', () => ({ useLightFrame: () => ({}) }));
+vi.mock('../../../lib/which-climb/lit-holds', () => ({
+  mirrorLitHolds: (_target: LitHoldTarget, ids: number[]) => ids.map((id) => 100 - id),
+  searchLitHolds: search,
+}));
+const ids = [1, 2, 3, 4];
+const evidence = [3, 2, 1, 4, 5].map((holdId, index) => ({ holdId, score: 0.99 - index * 0.1 }));
+vi.mock('../LightGrid', () => ({
+  LightGrid: ({ children }: ComponentProps<typeof LightGrid>) => children(ids, evidence),
+}));
+
+afterEach(cleanup);
+
+it('mirrors the signals with the picks and names the differences on the filmed side', async () => {
+  const target = { rows: null } as LitHoldTarget;
+  const match = { key: 'candidate', kind: 'climb', board: {}, exact: false };
+  search
+    .mockResolvedValueOnce([{ ...match, skippedIds: [4], missingIds: [5] }])
+    .mockResolvedValueOnce([{ ...match, skippedIds: [99, 96], missingIds: [95] }]);
+  const corners: [number, number][] = [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+  ];
+  render(
+    <LightPicker
+      source={{ key: 'local', uri: 'file:///test' }}
+      target={target}
+      lineUp={{ board: corners, frame: corners }}
+      atSeconds={0}
+      disabled={false}
+      renderClimb={(item) => <p>{item.kind === 'climb' && item.board.isMirror ? 'reflected' : 'original'}</p>}
+    />,
+  );
+  expect(await screen.findByText('Leaves out #4')).toBeTruthy();
+  expect(screen.getByText('Also uses #5')).toBeTruthy();
+  expect(screen.queryByText('Same holds')).toBeNull();
+  fireEvent.click(screen.getByText('Search mirrored'));
+  expect(await screen.findByText('Leaves out #1, #4')).toBeTruthy();
+  expect(screen.getByText('Also uses #5')).toBeTruthy();
+  expect(screen.getByText('reflected')).toBeTruthy();
+  expect(search).toHaveBeenLastCalledWith(
+    target,
+    [99, 98, 97, 96],
+    evidence.map(({ holdId, score }) => ({ holdId: 100 - holdId, score })),
+  );
+});

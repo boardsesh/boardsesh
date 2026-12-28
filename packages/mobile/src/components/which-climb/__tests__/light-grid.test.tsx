@@ -95,7 +95,11 @@ function scan(ids: number[], emitters: number[], offset = 0) {
   const lineUp: LineUp = { board: corners, frame: corners.map(([x, y]) => [x / width, (y + 180) / width]) };
   render(
     <LightGrid target={mini(ids)} scan={{ lineUp, frame }}>
-      {(selected) => <p>{selected.join(',')}</p>}
+      {(selected, evidence) => (
+        <p data-testid="mode" data-mode={evidence ? 'scan' : 'manual'}>
+          {selected.join(',')}
+        </p>
+      )}
     </LightGrid>,
   );
   return lineUp;
@@ -117,16 +121,19 @@ it('scores the drawn projection on a portrait frame and lets the climber overrid
   });
   expect(screen.getByTestId('mask').contains(screen.getByTestId('decoded-frame'))).toBe(true);
   expect(screen.getByText('1,25,122')).toBeTruthy();
+  expect(screen.getByTestId('mode').getAttribute('data-mode')).toBe('scan');
   expect(app.grid!.layers[0].spots).toHaveLength(9);
   tap(1);
   expect(screen.queryByText('1,25,122')).toBeNull();
   tap(13);
   fireEvent.click(screen.getByText('Look for dim lights'));
   expect(screen.getByText('13,25,122')).toBeTruthy();
+  expect(screen.getByTestId('mode').getAttribute('data-mode')).toBe('manual');
   fireEvent.click(screen.getByText('Undo'));
   expect(screen.queryByText('13,25,122')).toBeNull();
   fireEvent.click(screen.getByText('Undo'));
   expect(screen.getByText('1,25,122')).toBeTruthy();
+  expect(screen.getByTestId('mode').getAttribute('data-mode')).toBe('scan');
 });
 
 it('leaves an uninstalled cell out of both the threshold and the correction grid', () => {

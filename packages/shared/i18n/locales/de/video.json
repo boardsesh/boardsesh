@@ -12,6 +12,7 @@
     "manualHint": "Tippe auf mindestens drei Griffe, um den Boulder zu finden.",
     "chosen": "Gewählte Griffe · {{holds}}",
     "exact": "Gleiche Griffe",
+    "skips": "Ohne {{holds}}",
     "extras": "Nutzt auch {{holds}}",
     "noMatch": "Keine Treffer. Prüfe das Layout und entferne überzählige Griffe.",
     "failed": "Die Suche in diesem Layout ist fehlgeschlagen. Versuche es erneut oder suche nach dem Namen.",

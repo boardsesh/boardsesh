@@ -113,6 +113,30 @@ describe('downloaded boards for a video', () => {
 });
 
 describe('matching lit placements in SQLite', () => {
+  it('tolerates two model mistakes but keeps every hand pick mandatory', async () => {
+    await save('one', { frames: frame + 'p12r42' });
+    await save('two', { frames: frame });
+    await save('three', { frames: 'p1r42p23r43p90r44' });
+    await save('invalid', { frames: frame + 'p12r999' });
+    await save('hidden', { frames: frame, isHidden: 1 });
+    const [target] = await listLitHoldTargets();
+    const ids = [...marked, 12, 44];
+    const evidence = ids.map((holdId, index) => ({ holdId, score: 0.99 - index * 0.05 }));
+    expect(await searchLitHolds(target, ids)).toEqual([]);
+    expect(await searchLitHolds(target, ids, [...evidence, evidence[0]])).toEqual([]);
+    const matches = await searchLitHolds(target, ids, evidence);
+    expect(matches.map(({ climb, exact, skippedIds }) => [climb.uuid, exact, skippedIds])).toEqual([
+      ['one', false, [44]],
+      ['two', false, [12, 44]],
+    ]);
+    await save('exact', { frames: frame + 'p12r42p44r44' });
+    expect((await searchLitHolds(target, ids, evidence))[0]).toMatchObject({
+      exact: true,
+      skippedIds: [],
+      missingIds: [],
+    });
+  });
+
   it.each(['account', 'database'])('discards results when the %s changes during the detail read', async (change) => {
     await save('exact');
     const [target] = await listLitHoldTargets();

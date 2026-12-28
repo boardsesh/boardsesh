@@ -2,6 +2,12 @@
 
 The [video importer](../../docs/product/attempt-archive.md#choosing-a-climb) first looks for the selected board on the device. The [shared detector](../../packages/shared/active-holds/src) then scores one position at a time on the aligned frame. It looks for a compact point of light, a coloured rim around a Kilter hold or light across a So iLL hold face. The phone searches the local catalogue. New climbs become searchable when the catalogue updates.
 
+## Ranking a scan
+
+The importer keeps the [strongest signals](../../packages/shared/active-holds/src/light-search.ts) for local ranking. When fewer than three clear lights are visible, the strongest three can qualify together. A bright peak, a minimum score for the third light and a minimum combined score guard against reflections. The normal sensitivity and dim mode still mark different sets.
+
+The [catalogue query](../../packages/mobile/src/db/queries/lit-hold-candidates.ts) checks three of the five strongest signals before decoding the climb. It counts distinct positions, filters out invalid roles and unavailable holds and requires at least two marked positions. Up to two model picks may be absent. An exact set comes first. Other matches use the sum of capped light weights, a penalty per hold and a bonus in logarithmic bands for ascents at the effective angle. Hand picks always require every selected position. Evaluate exact and tolerant ranking on the same grids, including frames with no picks or no suggestions as misses.
+
 ## Automatic alignment
 
 The phone ranks up to four small previews by detail. It checks the sharpest moments first, using the regular scan resolution. A confident match opens the scanner. Otherwise the editor shows the strongest plausible grid or offers manual alignment. Scrubbing asks about just that moment.

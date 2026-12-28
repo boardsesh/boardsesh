@@ -12,6 +12,7 @@
     "manualHint": "Toca al menos tres presas para encontrar el bloque.",
     "chosen": "Presas elegidas · {{holds}}",
     "exact": "Mismas presas",
+    "skips": "Sin {{holds}}",
     "extras": "También usa {{holds}}",
     "noMatch": "No hay coincidencias. Revisa el layout y quita las presas que sobren.",
     "failed": "No se ha podido buscar en este layout. Vuelve a intentarlo o busca por nombre.",
