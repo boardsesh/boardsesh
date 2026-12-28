@@ -9,10 +9,8 @@
 // through `boardTypeProperty` (`docs/product/spray-walls.md`, "Telemetry").
 
 import { boardQrScanned, parseBoardQrLanding, type BoardQrMedium } from '@boardsesh/analytics';
-import { isAnalyticsGranted } from '@boardsesh/consent';
 import { track } from './analytics';
-import { AUTH_CONVERSION_WAIT_MS, createConsentBoundAnalyticsRunner } from './consent-bound-analytics';
-import { getConsentSnapshot, isProductAnalyticsGranted } from './consent-state';
+import { captureQrScan, createQrLandingWindow, resetQrScanCaptureForTests } from './qr-scan-capture';
 import { RELAXES_ANONYMOUS_ROUTES } from './routing/anonymous-auth-gate';
 
 /**
@@ -22,43 +20,17 @@ import { RELAXES_ANONYMOUS_ROUTES } from './routing/anonymous-auth-gate';
  * screen's own guard cannot see the other one.
  */
 export const BOARD_QR_SCAN_DEDUPE_MS = 60_000;
-const recentLandings = new Map<string, number>();
-
-/**
- * The one consent-bound runner holding scans until the SDK is ready. Each runner
- * subscribes to consent for up to `AUTH_CONVERSION_WAIT_MS`, so scans made while
- * the SDK is not ready share one instead of opening a subscription each. A new
- * one replaces it once its time is up or the signed-in account changes.
- */
-type HeldRunner = { run: (capture: () => void) => void; authEpoch: number; expiresAt: number };
-let heldRunner: HeldRunner | null = null;
-
-function captureWhenSdkReady(capture: () => void): void {
-  const snapshot = getConsentSnapshot();
-  // No consent: dropped, and a later Allow never replays it.
-  if (!snapshot.loaded || snapshot.killed || !isAnalyticsGranted(snapshot.record)) {
-    return;
-  }
-  const nowMs = Date.now();
-  if (!heldRunner || nowMs >= heldRunner.expiresAt || heldRunner.authEpoch !== snapshot.authEpoch) {
-    heldRunner = {
-      run: createConsentBoundAnalyticsRunner(),
-      authEpoch: snapshot.authEpoch,
-      expiresAt: nowMs + AUTH_CONVERSION_WAIT_MS,
-    };
-  }
-  heldRunner.run(capture);
-}
+const recentLandings = createQrLandingWindow(BOARD_QR_SCAN_DEDUPE_MS);
 
 /** Tests only: forget recent landings and the held runner, as a new process would. */
 export function resetBoardQrScansForTests(): void {
   recentLandings.clear();
-  heldRunner = null;
+  resetQrScanCaptureForTests();
 }
 
 /** Tests only: how many landings the dedupe window is holding. */
 export function recentBoardQrScanCountForTests(): number {
-  return recentLandings.size;
+  return recentLandings.size();
 }
 
 /** The route params a QR landing reads. A repeated param arrives as an array. */
@@ -102,23 +74,10 @@ export function trackBoardQrScan(
   if (RELAXES_ANONYMOUS_ROUTES) {
     return;
   }
-  // Forget landings outside the window so the map holds only live ones.
-  for (const [key, countedAt] of recentLandings) {
-    if (nowMs - countedAt >= BOARD_QR_SCAN_DEDUPE_MS || nowMs < countedAt) {
-      recentLandings.delete(key);
-    }
-  }
-  const dedupeKey = `${landingKey}#${medium}`;
-  if (recentLandings.has(dedupeKey)) {
+  if (!recentLandings.claim(`${landingKey}#${medium}`, nowMs)) {
     return;
   }
-  recentLandings.set(dedupeKey, nowMs);
 
   const event = boardQrScanned({ medium, surface: 'app', boardType });
-  const capture = () => track(event.name, event.properties);
-  if (isProductAnalyticsGranted()) {
-    capture();
-    return;
-  }
-  captureWhenSdkReady(capture);
+  captureQrScan(() => track(event.name, event.properties));
 }

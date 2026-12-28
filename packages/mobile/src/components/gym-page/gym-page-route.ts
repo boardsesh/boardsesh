@@ -14,6 +14,8 @@
 // The full-screen gym map (`app/gym-map/`, #8961) is a third stack: a root
 // transparentModal with its own copies, so the gym page pushes inside it.
 
+import type { GymPageQrMedium } from '@boardsesh/analytics';
+
 /** Which stack the opener is standing in. */
 export type GymPageStack = 'root' | 'boards' | 'gym-map';
 
@@ -37,20 +39,30 @@ export const GYM_PAGE_CLAIM_DENIED = 'denied';
 
 export type GymPageHref = {
   pathname: '/gyms/[gym]' | '/boards/gym/[gym]' | '/gym-map/gym/[gym]';
-  params: { gym: string; returnTo?: string; claim?: typeof GYM_PAGE_CLAIM_DENIED };
+  params: {
+    gym: string;
+    returnTo?: string;
+    claim?: typeof GYM_PAGE_CLAIM_DENIED;
+    /** A printed code that opened `/gym/{slug}`; the page counts it (never `src`/`medium`). */
+    scannedFrom?: GymPageQrMedium;
+  };
 };
 
 /**
  * The gym page for a gym uuid. `returnTo` is the tab a board picked on the page
  * returns to; the board picker forwards its own so a pick lands where the picker
  * was opened from. Absent, the page returns to Climbs. `claimDenied` opens the
- * page on the claimant's denial card, with a way to try again.
+ * page on the claimant's denial card, with a way to try again. `qrMedium` is a
+ * printed gym code's `?src=qr&medium=…` that opened `/gym/{slug}` in the app;
+ * it travels as `scannedFrom` and the page counts it once the gym loads
+ * (`use-gym-qr-scan.ts`). A plain `src`/`medium` on the page's own URL is www's
+ * "Open in Boardsesh" hand-off, which www already counted.
  */
 export function gymPageHref(
   gymUuid: string,
   stack: GymPageStack = 'root',
   returnTo?: string,
-  options: { claimDenied?: boolean } = {},
+  options: { claimDenied?: boolean; qrMedium?: GymPageQrMedium | null } = {},
 ): GymPageHref {
   return {
     pathname: inStack(stack, { root: '/gyms/[gym]', boards: '/boards/gym/[gym]', gymMap: '/gym-map/gym/[gym]' }),
@@ -58,6 +70,7 @@ export function gymPageHref(
       gym: gymUuid,
       ...(returnTo ? { returnTo } : {}),
       ...(options.claimDenied ? { claim: GYM_PAGE_CLAIM_DENIED } : {}),
+      ...(options.qrMedium ? { scannedFrom: options.qrMedium } : {}),
     },
   };
 }
