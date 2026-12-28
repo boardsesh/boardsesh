@@ -200,9 +200,9 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
         signal,
         goesOnAlone: alone,
         mayStillBeSending: leftWithSystem.has(id),
-        isHeld() {
+        holdNow() {
           const now = find(id);
-          return !now || !phone || holdOn(now, phone, systemCarriesOn) !== null;
+          return !now || !phone ? 'gone' : holdOn(now, phone, systemCarriesOn);
         },
         tell,
         onAllHandedOver: () => show({ sending: { id, allHandedOver: true } }),

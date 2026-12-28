@@ -6,6 +6,7 @@ import { shownPost } from '../../lib/climb-videos/shown-video';
 import { nowMs } from '../../lib/clock';
 import { contentAudience } from '../../lib/graphql/content-audience';
 import { isToastInSight } from '../../lib/route-segments';
+import { takeNoticed } from '../../lib/video-post/noticed-posts';
 import type { PostView } from '../../lib/video-post/post-views';
 import { postingRun } from '../../lib/video-post/use-posting-now';
 import { useToast } from '../../providers/toast-provider';
@@ -54,7 +55,8 @@ export function PostedToast({ owner }: { owner: string }) {
     if (!done || AppState.currentState !== 'active') {
       return;
     }
-    if (nowMs() > done.until) {
+    // A message on the phone told them already, while they were away.
+    if (nowMs() > done.until || takeNoticed(done.up.map(({ id }) => id))) {
       waiting.current = null;
     } else if (isToastInSight(segments)) {
       waiting.current = null;

@@ -44,6 +44,7 @@ vi.mock('../../video-player/open-video', () => ({ openVideo: phone.opened }));
 
 import { post, UPLOADING } from '../../../lib/climb-videos/__tests__/fixture';
 import type { PostStatus } from '../../../lib/video-post/post-queue';
+import { markNoticed } from '../../../lib/video-post/noticed-posts';
 import { PostedToast } from '../PostedToast';
 import { appGoes, resetNative } from './fake-native';
 
@@ -141,4 +142,17 @@ it.each([
   await appIs('background');
   await appIs('active');
   expect(phone.toasts).toHaveLength(count);
+});
+
+it('leaves it to the message on the phone that told them while they were away', async () => {
+  await appIs('background');
+  await queueHas({ a: UPLOADING, b: UPLOADING });
+  await queueHas({ a: LIVE, b: LIVE });
+  markNoticed(['a', 'b']);
+  await appIs('active');
+  expect(phone.toasts).toEqual([]);
+  // That counts once: the next run says it again.
+  await queueHas({ a: LIVE, b: LIVE, c: UPLOADING });
+  await queueHas({ a: LIVE, b: LIVE, c: LIVE });
+  expect(said()).toEqual([['Your video is up', 'success']]);
 });

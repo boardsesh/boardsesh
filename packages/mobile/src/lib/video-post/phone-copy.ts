@@ -13,7 +13,6 @@ import { reportHandledError } from '../error-reporting';
 import { releaseClip } from '../temporary-share-image';
 import { whileCutting } from './cutting';
 import { cutAgainWhenBack, type CutterIO } from './cut-again';
-import { cutGoesOnAway, subscribeCutGoesOn } from './cut-goes-on';
 import { keptVideos } from './kept-videos';
 import { PostNotQueued } from './post-engine-io';
 import {
@@ -29,15 +28,12 @@ export const isCopiedSmaller = (clip: PickedClip) => needsSmallerCopy(clip, isVi
 const cutter = (cut: CutterIO['cut'] = cutVideo): CutterIO => ({
   cut,
   app: {
-    // Kept running with the GPU, iOS doesn't stop a cut in the background, so the app counts as there.
-    isActive: () => AppState.currentState === 'active' || cutGoesOnAway(),
+    // The real screen, even while the system keeps the app running with the GPU: a cut that dies in the background
+    // then still starts over once the climber is back. `cut-goes-on.ts` only picks the words they see.
+    isActive: () => AppState.currentState === 'active',
     subscribe: (changed) => {
       const subscription = AppState.addEventListener('change', changed);
-      const stopKeptRunning = subscribeCutGoesOn(changed);
-      return () => {
-        subscription.remove();
-        stopKeptRunning();
-      };
+      return () => subscription.remove();
     },
   },
 });

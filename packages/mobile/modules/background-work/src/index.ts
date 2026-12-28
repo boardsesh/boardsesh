@@ -10,10 +10,11 @@ type BackgroundWorkNative = {
   isAvailable(): boolean;
   canUseGpu(): boolean;
   isRunning(): boolean;
-  begin(title: string, subtitle: string): Promise<boolean>;
+  /** The task's number once the system has handed it over, 0 when it was refused or not handed over in time. */
+  begin(title: string, subtitle: string): Promise<number>;
   update(fraction: number, title: string | null, subtitle: string | null): void;
   end(succeeded: boolean): void;
-  addListener(event: 'onExpired', listener: () => void): { remove(): void };
+  addListener(event: 'onExpired', listener: (expired: { id: number }) => void): { remove(): void };
 };
 
 export type WorkWords = { title: string; subtitle: string };
@@ -32,12 +33,16 @@ function findNative(): BackgroundWorkNative | null {
 
 const native = findNative();
 
+/** The task that keeps the app running, by the number the system side gave it. Null while none runs. */
+let currentTask: number | null = null;
 /** What the app saw last. The listeners hear every change of it. */
 let running = false;
 const runningListeners = new Set<() => void>();
 const expiredListeners = new Set<() => void>();
 
-const setRunning = (now: boolean) => {
+const setRunning = (task: number | null) => {
+  currentTask = task;
+  const now = task !== null;
   if (now !== running) {
     running = now;
     runningListeners.forEach((listener) => listener());
@@ -56,8 +61,12 @@ function ask<Answer>(question: (module: BackgroundWorkNative) => Answer, otherwi
   }
 }
 
-native?.addListener('onExpired', () => {
-  setRunning(false);
+native?.addListener('onExpired', ({ id }) => {
+  // An old task that ended late says nothing about the one that runs now.
+  if (id !== currentTask) {
+    return;
+  }
+  setRunning(null);
   expiredListeners.forEach((listener) => listener());
 });
 
@@ -71,19 +80,21 @@ export const canUseGpu = (): boolean => running && ask((module) => module.canUse
 export const isRunning = (): boolean => running;
 
 /**
- * Asks to keep the app running, from the climber's tap, with the app in front. False when the system says no, or
- * when it can't. While one runs it only takes the new words.
+ * Asks to keep the app running, from the climber's tap, with the app in front. True only once the system has handed
+ * the task over; false when it says no, can't, or doesn't within two seconds. While one runs it only takes the new
+ * words.
  */
 export async function begin({ title, subtitle }: WorkWords): Promise<boolean> {
   if (!native || !isAvailable()) {
     return false;
   }
   try {
-    const isBegun = await native.begin(title, subtitle);
-    setRunning(isBegun);
+    const task = await native.begin(title, subtitle);
+    const isBegun = typeof task === 'number' && task > 0;
+    setRunning(isBegun ? task : null);
     return isBegun;
   } catch {
-    setRunning(false);
+    setRunning(null);
     return false;
   }
 }
@@ -99,7 +110,7 @@ export function update({ fraction, title, subtitle }: { fraction: number } & Par
 export function end(succeeded: boolean): void {
   if (running) {
     ask((module) => module.end(succeeded), undefined);
-    setRunning(false);
+    setRunning(null);
   }
 }
 

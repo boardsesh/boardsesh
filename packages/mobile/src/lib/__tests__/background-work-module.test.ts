@@ -7,17 +7,17 @@ type Native = {
   isAvailable: () => boolean;
   canUseGpu: () => boolean;
   isRunning: () => boolean;
-  begin: (title: string, subtitle: string) => Promise<boolean>;
+  begin: (title: string, subtitle: string) => Promise<number>;
   update: (fraction: number, title: string | null, subtitle: string | null) => void;
   end: (succeeded: boolean) => void;
-  addListener: (event: string, listener: () => void) => { remove(): void };
+  addListener: (event: string, listener: (expired: { id: number }) => void) => { remove(): void };
 };
 
 const phone = vi.hoisted(() => ({
   os: 'ios',
   native: null as Native | null,
   asked: [] as string[],
-  expire: null as (() => void) | null,
+  expire: null as ((expired: { id: number }) => void) | null,
 }));
 vi.mock('react-native', () => ({
   Platform: {
@@ -37,7 +37,7 @@ const nativeOn = (iOS26: boolean): Native => ({
   isAvailable: () => iOS26,
   canUseGpu: () => true,
   isRunning: () => true,
-  begin: vi.fn(async () => true),
+  begin: vi.fn(async () => 1),
   update: vi.fn(),
   end: vi.fn(),
   addListener: (_event, listener) => {
@@ -106,13 +106,28 @@ describe('keeping the app running', () => {
     expect([work.isRunning(), work.canUseGpu()]).toEqual([true, true]);
     work.update({ fraction: 0.4, subtitle: 'Uploading 1 of 3 · 40%' });
     expect(native.update).toHaveBeenCalledWith(0.4, null, 'Uploading 1 of 3 · 40%');
-    phone.expire?.();
+    // An old task that ended late is not this one.
+    phone.expire?.({ id: 7 });
+    expect([work.isRunning(), expired.mock.calls.length]).toEqual([true, 0]);
+    phone.expire?.({ id: 1 });
     expect(work.isRunning()).toBe(false);
     expect(expired).toHaveBeenCalledTimes(1);
     expect(heard).toHaveBeenCalledTimes(2);
     // Nothing more goes to a task that is over.
     work.end(true);
     expect(native.end).not.toHaveBeenCalled();
+  });
+
+  it('says no when the system did not hand a task over', async () => {
+    const native = nativeOn(true);
+    native.begin = async () => 0;
+    phone.native = native;
+    const work = await load();
+    const heard = vi.fn();
+    work.onRunningChange(heard);
+    await expect(work.begin({ title: 'a', subtitle: 'b' })).resolves.toBe(false);
+    expect([work.isRunning(), work.canUseGpu()]).toEqual([false, false]);
+    expect(heard).not.toHaveBeenCalled();
   });
 
   it('says no when the bridge breaks', async () => {

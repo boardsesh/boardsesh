@@ -23,8 +23,15 @@ export type KeepRunningIO = {
     onDone: (listener: (up: readonly PostView[]) => void) => () => void;
   };
   cut: { done: () => number; subscribe: (listener: () => void) => () => void };
-  /** On the screen, with nothing of the phone's own over it: the only place a request may come from. */
-  app: { isFront: () => boolean; subscribe: (listener: () => void) => () => void };
+  /** The climber did something with their posts (`climber-asked.ts`). */
+  asked: (listener: () => void) => () => void;
+  app: {
+    /** On the screen, with nothing of the phone's own over it: the only place a request may come from. */
+    isFront: () => boolean;
+    /** In another app or locked. Not under the phone's own sheet or Control Center: the toast says it there. */
+    isAway: () => boolean;
+    subscribe: (listener: () => void) => () => void;
+  };
   words: (posting: PostingNow) => WorkWords;
   /** Only while the app is not in front, and only on a phone that can keep it running. */
   notify: (notice: PostedNotice) => void;
@@ -37,6 +44,11 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
   let isStopped = false;
   /** After the system stopped it or said no: not again until the climber is back in the app. */
   let isHeldBack = false;
+  /**
+   * The climber did something since this started: a tap on Post, or coming back to the app. Not a cold start with
+   * posts that go on by themselves: the system wants a request in answer to the climber.
+   */
+  let isAsked = false;
   let wasFront = app.isFront();
   /** What the card says now, so it hears only what changed: whole percents and other words. */
   let shown: string | null = null;
@@ -46,7 +58,7 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
   let failedBeforeRun = posting.now()?.failed ?? 0;
   let endedWithFailure = false;
 
-  const isAway = () => !app.isFront() && work.isAvailable();
+  const isAway = () => app.isAway() && work.isAvailable();
 
   const cardOf = (now: PostingNow) => {
     const fraction = cardFraction(now, io.cut.done());
@@ -108,6 +120,7 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
     const front = app.isFront();
     if (front && !wasFront) {
       isHeldBack = false;
+      isAsked = true;
     }
     wasFront = front;
     followRun(now);
@@ -123,7 +136,7 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
       return;
     }
     // Never from the background: the system takes a request only from an app in front, after the climber's tap.
-    if (now !== null && !isStill(now) && front && !isHeldBack && work.isAvailable()) {
+    if (now !== null && !isStill(now) && front && isAsked && !isHeldBack && work.isAvailable()) {
       start(now);
     }
   }
@@ -138,6 +151,10 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
     }),
     io.cut.subscribe(() => phase === 'running' && look()),
     app.subscribe(look),
+    io.asked(() => {
+      isAsked = true;
+      look();
+    }),
     work.onExpired(() => {
       phase = 'idle';
       isHeldBack = true;

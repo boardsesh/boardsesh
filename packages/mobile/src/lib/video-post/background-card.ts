@@ -22,10 +22,13 @@ export const isStill = (posting: PostingNow | null): boolean =>
   posting === null || posting.onTheirWay <= posting.waiting;
 
 /** What a phone in the background says once the run is over. */
-export type PostedNotice = { kind: 'live'; climbName: string | null; count: number } | { kind: 'failed' };
+export type PostedNotice =
+  | { kind: 'live'; climbName: string | null; count: number; ids: readonly string[] }
+  | { kind: 'failed' };
 
-export const liveNotice = (up: readonly Pick<PostView, 'climb'>[]): PostedNotice => ({
+export const liveNotice = (up: readonly Pick<PostView, 'id' | 'climb'>[]): PostedNotice => ({
   kind: 'live',
   climbName: up.length === 1 ? (up[0]?.climb.name ?? null) : null,
   count: up.length,
+  ids: up.map(({ id }) => id),
 });

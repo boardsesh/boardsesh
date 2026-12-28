@@ -4,44 +4,64 @@ const { createRunOncePlugin, withEntitlementsPlist, withInfoPlist } = require('e
 // and go up (BGContinuedProcessingTask). Idempotent: re-running prebuild sets the same keys to the same values.
 
 // Background GPU Access, so a post's on-phone cut carries on with the phone locked on devices whose
-// BGTaskScheduler.supportedResources has the GPU. The capability must also be enabled on the com.boardsesh.app App ID
-// and be in its provisioning profile, or signing fails. ios-testflight-rn.yml checks the profile before it builds.
+// BGTaskScheduler.supportedResources has the GPU. Off until the capability is enabled on the com.boardsesh.app App ID
+// and the provisioning profile is made again with it: signing fails without both. Turning it on is the `gpu` option
+// in app.config.ts. Until then uploads carry on in the background and the cut waits for the app.
 const GPU_ENTITLEMENT = 'com.apple.developer.background-tasks.continued-processing.gpu';
+// Read by BackgroundWorkModule.swift: it asks for the GPU only when this is true.
+const GPU_INFO_KEY = 'BoardseshBackgroundGpu';
 
 // The module registers one identifier per task under this wildcard, right before it submits the request. Apple's
 // wildcard form is the bundle id, a name, then `.*`. No UIBackgroundModes entry goes with it.
 const POSTING_IDENTIFIERS = '$(PRODUCT_BUNDLE_IDENTIFIER).posting.*';
 
-/** @param {Record<string, unknown>} entitlements */
-function addGpuEntitlement(entitlements) {
-  entitlements[GPU_ENTITLEMENT] = true;
+/**
+ * @param {Record<string, unknown>} entitlements
+ * @param {boolean} gpu
+ */
+function setGpuEntitlement(entitlements, gpu) {
+  if (gpu) {
+    entitlements[GPU_ENTITLEMENT] = true;
+  } else {
+    delete entitlements[GPU_ENTITLEMENT];
+  }
   return entitlements;
 }
 
-/** @param {Record<string, unknown>} infoPlist */
-function addPostingIdentifiers(infoPlist) {
+/**
+ * @param {Record<string, unknown>} infoPlist
+ * @param {boolean} gpu
+ */
+function setInfoPlist(infoPlist, gpu) {
   const existing = Array.isArray(infoPlist.BGTaskSchedulerPermittedIdentifiers)
     ? infoPlist.BGTaskSchedulerPermittedIdentifiers
     : [];
   infoPlist.BGTaskSchedulerPermittedIdentifiers = existing.includes(POSTING_IDENTIFIERS)
     ? existing
     : [...existing, POSTING_IDENTIFIERS];
+  infoPlist[GPU_INFO_KEY] = gpu;
   return infoPlist;
 }
 
-function withBackgroundWork(config) {
+/**
+ * @param {import('expo/config').ExpoConfig} config
+ * @param {{ gpu?: boolean } | undefined} options
+ */
+function withBackgroundWork(config, options) {
+  const gpu = options?.gpu === true;
   const withEntitlement = withEntitlementsPlist(config, (modConfig) => {
-    addGpuEntitlement(modConfig.modResults);
+    setGpuEntitlement(modConfig.modResults, gpu);
     return modConfig;
   });
   return withInfoPlist(withEntitlement, (modConfig) => {
-    addPostingIdentifiers(modConfig.modResults);
+    setInfoPlist(modConfig.modResults, gpu);
     return modConfig;
   });
 }
 
 module.exports = createRunOncePlugin(withBackgroundWork, 'with-background-work', '1.0.0');
 module.exports.GPU_ENTITLEMENT = GPU_ENTITLEMENT;
+module.exports.GPU_INFO_KEY = GPU_INFO_KEY;
 module.exports.POSTING_IDENTIFIERS = POSTING_IDENTIFIERS;
-module.exports.addGpuEntitlement = addGpuEntitlement;
-module.exports.addPostingIdentifiers = addPostingIdentifiers;
+module.exports.setGpuEntitlement = setGpuEntitlement;
+module.exports.setInfoPlist = setInfoPlist;

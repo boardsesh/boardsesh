@@ -49,7 +49,8 @@ describe('the rules with the app kept running', () => {
     const large = post({ landed: 0 });
     expect(holdOn(post({ mobileData: 'wait' }), { ...KEPT, metered: true }, true)).toBe('wifi');
     expect(holdOn(large, { ...KEPT, metered: true }, true)).toBe('mobile-data-question');
-    // Nobody is looking, so parts that iOS has are left to it, as with the app away.
+    // Nobody is looking, so parts that iOS has are left to it, as with the app away. No new part goes to it, though:
+    // the upload stops handing them over (below).
     expect(mustStop(large, { ...KEPT, metered: true }, true)).toBe(false);
     expect(mustStop(large, { ...KEPT, metered: true, front: true }, true)).toBe(true);
     // The next one may go past it meanwhile.
@@ -119,6 +120,29 @@ describe('the queue with the app kept running', () => {
     kept.server.finish(second, { state: 'READY', failure: null });
     await wait(4_000);
     expect(kept.status(second)).toBe('live');
+  });
+
+  it('hands iOS no new part on mobile data nobody agreed to, and asks once somebody looks', async () => {
+    const app = signedIn({ phone: { keptRunning: true } });
+    // Writing each part's file takes a while, so the Wi-Fi can go halfway through the video.
+    app.cut = () => new Promise((resolve) => setTimeout(resolve, 100));
+    const id = await app.engine.post(app.pick(160 * MB));
+    await wait(250);
+    app.setPhone({ front: false });
+    app.setPhone({ metered: true });
+    const handedOver = app.sending.size;
+    expect(handedOver).toBeGreaterThan(0);
+    expect(handedOver).toBeLessThan(20);
+    await wait(60_000);
+    // The parts iOS had landed, and no other part went out.
+    expect(app.server.rows.get(id)?.parts.size).toBe(handedOver);
+    expect(app.mostAtOnce).toBe(handedOver);
+    app.setPhone({ front: true });
+    await settle();
+    expect(app.status(id)).toBe('mobile-data-question');
+    app.engine.chooseData(id, 'allowed');
+    await wait(PART_MS * 5);
+    expect(app.status(id)).toBe('almost-live');
   });
 
   it('backs off and gives up on a connection that keeps dropping, instead of trying every second', async () => {

@@ -22,20 +22,26 @@ struct WorkProgress: Equatable {
 ///
 /// A task is asked for (`begin`), then the system hands it over (`launched`), and it ends in one of two ways: the app
 /// says it is done (`end`), or the system or the climber stops it (`expired`). Either can come before the handover.
+/// Whoever asked hears yes only once the task is handed over, and no when it is refused, ended, stopped or not handed
+/// over in time (`timedOut`). A task handed over after that is completed at once, so no card stays behind.
 struct WorkLedger<Task: AnyObject> {
     enum Effect {
         case retitle(Task, title: String, subtitle: String)
         case progress(Task, units: Int64)
         case complete(Task, succeeded: Bool)
-        /// Tell JS that the app is no longer kept running.
-        case tellExpired
+        /// Answer everyone waiting on this task: kept running or not.
+        case answer(id: Int, begun: Bool)
+        /// Tell JS that this task no longer keeps the app running.
+        case tellExpired(id: Int)
     }
 
     enum Begin: Equatable {
-        /// Ask the system for a task under this number.
+        /// Ask the system for a task under this number, and wait for its handover.
         case submit(id: Int)
-        /// One is asked for or running already. It has the new words.
-        case already
+        /// One is asked for already: wait for the same handover. It has the new words.
+        case wait(id: Int)
+        /// One runs already: yes at once. It has the new words.
+        case running(id: Int)
     }
 
     private enum Phase {
@@ -53,19 +59,16 @@ struct WorkLedger<Task: AnyObject> {
     private var isRetitled = false
     /// How each task that ended before the system handed it over ended, by number.
     private var endedEarly: [Int: Bool] = [:]
+    /// The task was asked for with the GPU. Only true while it runs.
+    private var askedForGpu = false
 
     /// The running task was asked for with the GPU.
-    private(set) var usesGpu = false
+    var usesGpu: Bool { isRunning && askedForGpu }
 
-    /// Asked for or running. The system starts one it accepted at once.
-    var isRunning: Bool { currentId != nil }
-
-    private var currentId: Int? {
-        switch phase {
-        case .idle: return nil
-        case .submitted(let id): return id
-        case .running(let id, _): return id
-        }
+    /// Handed over by the system and not ended yet.
+    var isRunning: Bool {
+        if case .running = phase { return true }
+        return false
     }
 
     mutating func begin(title: String, subtitle: String) -> (Begin, [Effect]) {
@@ -77,35 +80,46 @@ struct WorkLedger<Task: AnyObject> {
             self.title = title
             self.subtitle = subtitle
             isRetitled = false
-            usesGpu = false
+            askedForGpu = false
             return (.submit(id: lastId), [])
-        case .submitted:
-            return (.already, retitled(title, subtitle))
-        case .running:
-            return (.already, retitled(title, subtitle))
+        case .submitted(let id):
+            return (.wait(id: id), retitled(title, subtitle))
+        case .running(let id, _):
+            return (.running(id: id), retitled(title, subtitle))
         }
     }
 
     /// The system took the request, with or without the GPU. It can have handed the task over already.
     mutating func accepted(id: Int, gpu: Bool) {
-        guard currentId == id else { return }
-        usesGpu = gpu
+        switch phase {
+        case .submitted(let current) where current == id: askedForGpu = gpu
+        case .running(let current, _) where current == id: askedForGpu = gpu
+        default: break
+        }
     }
 
     /// The system would not take the request.
-    mutating func refused(id: Int) {
-        guard case .submitted(let current) = phase, current == id else { return }
+    mutating func refused(id: Int) -> [Effect] {
+        guard case .submitted(let current) = phase, current == id else { return [] }
         phase = .idle
-        usesGpu = false
+        return [.answer(id: id, begun: false)]
+    }
+
+    /// The system did not hand the task over in time. If it does later, the task is completed at once.
+    mutating func timedOut(id: Int) -> [Effect] {
+        guard case .submitted(let current) = phase, current == id else { return [] }
+        endedEarly[id] = false
+        phase = .idle
+        return [.answer(id: id, begun: false)]
     }
 
     mutating func launched(id: Int, task: Task) -> [Effect] {
         guard case .submitted(let current) = phase, current == id else {
-            // Ended before the handover, or a second handover: done at once.
+            // Ended, stopped or given up on before the handover, or a second handover: done at once.
             return [.complete(task, succeeded: endedEarly.removeValue(forKey: id) ?? false)]
         }
         phase = .running(id: id, task: task)
-        var effects: [Effect] = []
+        var effects: [Effect] = [.answer(id: id, begun: true)]
         if isRetitled { effects.append(.retitle(task, title: title, subtitle: subtitle)) }
         if progress.completed > 0 { effects.append(.progress(task, units: progress.completed)) }
         return effects
@@ -127,22 +141,28 @@ struct WorkLedger<Task: AnyObject> {
         case .submitted(let id):
             endedEarly[id] = succeeded
             phase = .idle
-            usesGpu = false
-            return []
+            return [.answer(id: id, begun: false)]
         case .running(_, let task):
             phase = .idle
-            usesGpu = false
             let finish: [Effect] = succeeded ? [.progress(task, units: WorkProgress.total)] : []
             return finish + [.complete(task, succeeded: succeeded)]
         }
     }
 
-    /// The system stopped the task, or the climber did in its card. Not called when the app was swiped away.
+    /// The system stopped the task, or the climber did in its card. Not called when the app was swiped away. It can
+    /// come between the handover and `launched`: then the task is completed when `launched` comes.
     mutating func expired(id: Int) -> [Effect] {
-        guard case .running(let current, let task) = phase, current == id else { return [] }
-        phase = .idle
-        usesGpu = false
-        return [.complete(task, succeeded: false), .tellExpired]
+        switch phase {
+        case .running(let current, let task) where current == id:
+            phase = .idle
+            return [.complete(task, succeeded: false), .tellExpired(id: id)]
+        case .submitted(let current) where current == id:
+            endedEarly[id] = false
+            phase = .idle
+            return [.answer(id: id, begun: false)]
+        default:
+            return []
+        }
     }
 
     private mutating func retitled(_ title: String, _ subtitle: String) -> [Effect] {

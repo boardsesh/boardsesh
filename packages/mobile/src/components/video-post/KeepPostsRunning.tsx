@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import * as backgroundWork from '../../../modules/background-work/src/index';
 import type { PostedNotice } from '../../lib/video-post/background-card';
 import { keepPostsRunning } from '../../lib/video-post/background-work';
+import { onClimberAsked } from '../../lib/video-post/climber-asked';
 import { cutDone, subscribeCutDone } from '../../lib/video-post/cutting';
 import type { PostingNow } from '../../lib/video-post/posting-now';
 import { postingRun } from '../../lib/video-post/use-posting-now';
@@ -55,8 +56,10 @@ export function KeepPostsRunning() {
         work: backgroundWork,
         posting: postingRun,
         cut: { done: cutDone, subscribe: subscribeCutDone },
+        asked: onClimberAsked,
         app: {
           isFront: () => AppState.currentState === 'active',
+          isAway: () => AppState.currentState === 'background',
           subscribe: (listener) => {
             const subscription = AppState.addEventListener('change', listener);
             return () => subscription.remove();

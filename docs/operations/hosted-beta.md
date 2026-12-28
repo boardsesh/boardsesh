@@ -567,21 +567,29 @@ screen below adds to it.
   when the app is back on screen.
 - **iPhone on iOS 26 and later:** while something is made ready or uploading, the app asks iOS to keep it running
   (`BGContinuedProcessingTask`, `modules/background-work`, `lib/video-post/background-work.ts`). It asks only with
-  the app in front, which the tap on Post is. iOS shows a card under the clock and in the Dynamic Island: "Posting to
+  the app in front and in answer to the climber: a tap on Post, Try again or Post now, or coming back to the app with
+  something left (`climber-asked.ts`). A cold start with posts that go on by themselves doesn't ask. The app counts as
+  kept running only once iOS has handed the task over, within two seconds; a later handover is ended at once. iOS shows a card under the clock and in the Dynamic Island: "Posting to
   Boardsesh", what the row in Your videos says, and how far the whole run is. Being made ready and going up count half
   each, and the card never goes back. The card ends when nothing is left, and also when everything left waits for the
   climber: an answer about mobile data, or Wi-Fi. While it runs the queue counts the app as there (`keptRunning` in
   `PhoneState`): it sends what it would send with the app open, retries a dropped connection the way it does on
   screen, and sees a video go live. The question about mobile data still waits for the screen, because nobody can
-  answer it in the card.
+  answer it in the card. Until it is answered no new part is written or handed to iOS (`post-upload.ts`); parts that
+  iOS has already go on.
   - **Cancel in the card,** or iOS ending it, only stops keeping the app running. Nothing is taken back. The app
     doesn't ask again until the climber has been back in it.
   - **Swiping Boardsesh away** ends the card without telling the app, the same as before.
-  - **When the last one is up**, or one didn't go up, and the climber is not in the app, a notification says so:
-    "Your video is on Floats Your Boat", or "A video didn’t go up". Only with notifications already on: this never asks
-    for them. A tap opens Your videos (`posted-video-notice.ts`).
-  - **App ID:** the GPU part needs the Background GPU Access capability on the `com.boardsesh.app` App ID and a
-    provisioning profile made after it. The TestFlight workflow stops early when the profile doesn't have it.
+  - **When the last one is up**, or one didn't go up, and the climber is in another app or has the phone locked, a
+    notification says so: "Your video is on Floats Your Boat", or "A video didn’t go up". Not under Control Center or
+    a sheet of the phone's own: the toast says it there. Only with notifications already on: this never asks for them.
+    A tap opens Your videos (`posted-video-notice.ts`). The toast leaves out what the notification said
+    (`noticed-posts.ts`).
+  - **The GPU is off for now.** `plugins/with-background-work.js` takes `gpu`, which is false in `app.config.ts`. With
+    it false there is no Background GPU Access entitlement, `BoardseshBackgroundGpu` is false in the Info.plist, and
+    the app never asks iOS for the GPU. So uploads carry on in the background, and a cut still waits for the app.
+    Turning it on: enable Background GPU Access on the `com.boardsesh.app` App ID, make the app's provisioning profile
+    again and update its secret, then set `gpu: true`. Signing fails if the profile doesn't have it.
   - Below iOS 26, and on Android and in a browser, the module says no to everything and nothing above changes.
 - **Mobile data:** with over 50 MiB left to send, the climber is asked first. After "Wait for Wi-Fi"
   an iPhone gets no parts to send alone, because it would finish them over mobile data. Only what
@@ -754,7 +762,8 @@ the server about climb videos is in `lib/video-post/climb-video-requests.ts`, an
     Profile in the tab bar: violet while something is on its way, red when something failed. The native bar has one
     colour for all its dots, so there it has Record's while Record has one too. While something is still being made ready
     the row says "Getting 2 of 5 ready" and "Keep Boardsesh open.", and the sheet "Keep Boardsesh open until they’re
-    uploading." An iPhone that keeps the app running with the GPU says neither (`cut-goes-on.ts`): there the row has how
+    uploading." An iPhone that keeps the app running with the GPU says neither (`cut-goes-on.ts`, not before `gpu` is
+    on, see above): there the row has how
     many are on their way, and a video on the sheet only "Making a copy to post." The row has a title, one line and the
     track in every state, so the list under it doesn't move. The phone is kept awake only while a cut runs
     (`cutting.ts`).
@@ -884,11 +893,11 @@ a smaller copy first (#9134), after the screen has closed. `lib/video-post/small
   can carry on in another app (below). The phone doesn't lock meanwhile, on any screen (`VideoPostRuntime.tsx`).
   **Stop posting** stops the copy. If it fails, the reason is on the sheet.
 - **In another app.** iOS stops the work. It starts over by itself when the climber is back, at most twice
-  (`cut-again.ts`, which a cut for Instagram uses too). On iOS 26 a phone whose `BGTaskScheduler.supportedResources`
-  has the GPU asks for it with the card from
-  [How the phone keeps an upload going](#how-the-phone-keeps-an-upload-going). While that card runs with the GPU the
-  app counts as there for the cut, so it carries on with the phone locked, and the climber isn't told to keep the app
-  open. Without the GPU, the card keeps the upload going, and the cut stops and starts over as before. The cutter is
+  (`cut-again.ts`, which a cut for Instagram uses too). For now that holds on iOS 26 too: the card from
+  [How the phone keeps an upload going](#how-the-phone-keeps-an-upload-going) keeps the upload going, and the cut
+  waits for the app until `gpu` is on. With it on, a phone whose `BGTaskScheduler.supportedResources` has the GPU asks
+  for it, and the climber isn't told to keep the app open while that card runs. Whether the cut came back is still
+  the real screen's to say: one that died in the background starts over once the climber is back. The cutter is
   `AVAssetExportSession` with our compositor. That it carries on with the GPU in the background is what Apple writes;
   it has not been seen on a phone yet.
 - **Memory, on Android.** Many phones give the whole app 192 MB. A player can be open meanwhile, for example of
@@ -1615,14 +1624,16 @@ The owner decides about the filter, the one that is missing, before step 6 of
 
 On an iPhone with iOS 26, notifications on:
 
-13. Post a cropped video and lock the phone while it is made ready. The card says "Getting your video ready" and
-    moves. On a phone with background GPU it goes up without unlocking. Without it, it starts over once unlocked.
+13. Post a cropped video and lock the phone while it is made ready. The card says "Getting your video ready".
+    Unlock: the copy starts over, then goes up.
 14. Post a large video and lock the phone during the upload. The card counts the percent, and the notification
     names the climb once it is live.
 15. Queue three sends from Your videos and lock the phone. The card says "Getting 2 of 3 ready", then "Posting 3 of 3".
 16. Tap Cancel in the card during an upload. The video stays on the list and goes on once Boardsesh is open.
 17. Swipe Boardsesh away during an upload. The card goes. The next start picks the video up.
 18. On a phone below iOS 26, do 13 and 14. No card, and the same as before.
+19. Start a large video on Wi-Fi, lock the phone, turn Wi-Fi off. Unlock: Boardsesh asks about mobile data.
+20. Force-quit during an upload, then open Boardsesh. No card until you post, or leave the app and come back.
 
 ### Picture quality and cost
 
