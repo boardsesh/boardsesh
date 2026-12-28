@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import { StoryFootage } from '../../dev/stories/StoryFootage';
 import type { ComponentStory, StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useStoryPhotos } from '../../dev/stories/use-story-photos';
@@ -33,7 +33,7 @@ function Turns({ suggestions, added = NOT_YET, error, onReady, onError }: TurnsP
   const photos = useStoryPhotos(onError);
   const cuts = useTurnCuts({ durationMs: SECONDS * 1000, suggestions, added });
   const { kept } = cuts;
-  const [opening] = useState({ at: 0, rate: 1 });
+  const opening = useMemo(() => ({ at: cuts.openingAt, rate: 1 }), [cuts.openingAt]);
   const idle = useIdlePlayback(kept ? kept.end - kept.start : SECONDS, opening);
   const playback = useMemo(() => ({ ...idle, ready: true }), [idle]);
   const finger = useRef<UnderFinger | null>(null);

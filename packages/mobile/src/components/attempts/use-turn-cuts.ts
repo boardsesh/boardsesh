@@ -1,8 +1,15 @@
 import { useMemo, useState } from 'react';
-import { splitAt, turnKey, turnLoop, turnRanges, type TurnBreak } from '../../lib/attempts/turns';
+import { splitAt, turnKey, turnLoop, turnPreviewStart, turnRanges, type TurnBreak } from '../../lib/attempts/turns';
 
 /** `pausedAt`: stopped at this second of the part, where they tried to split it. */
-type Selection = { index: number; edge?: number; cue?: number; pausedAt?: number; version: number };
+type Selection = {
+  index: number;
+  edge?: number;
+  cue?: number;
+  pausedAt?: number;
+  fromStart?: boolean;
+  version: number;
+};
 
 type CutOptions = {
   durationMs: number;
@@ -29,6 +36,8 @@ export function useTurnCuts({ durationMs, suggestions, added }: CutOptions) {
   const [startsAt, endsAt] = turnLoop(current);
   const [loopsFrom, loopsTo] = turnLoop(current, cue);
   const hasLoop = hasCuts && cue !== undefined;
+  // Manual edits can leave a cue in the wrong part. Only use the scan's original ranges.
+  const previewStart = breaks === suggestions && !selection.fromStart ? turnPreviewStart(current, breaks, index) : 0;
   const loop = useMemo(
     () => (hasLoop ? ([loopsFrom - startsAt, loopsTo - startsAt] as const) : null),
     [hasLoop, loopsFrom, loopsTo, startsAt],
@@ -55,6 +64,7 @@ export function useTurnCuts({ durationMs, suggestions, added }: CutOptions) {
     /** Another one is another start of the page. */
     version,
     pausedAt,
+    openingAt: pausedAt ?? loop?.[0] ?? previewStart,
     isTooShort,
     isSelected: selected.has(key),
     isAdded: added.has(key),
@@ -67,7 +77,13 @@ export function useTurnCuts({ durationMs, suggestions, added }: CutOptions) {
     onPrevious: index > 0 ? () => show(index - 1) : null,
     onNext: index < last ? () => show(index + 1) : null,
     /** Back to the whole part. */
-    onPart: cue === undefined ? null : () => show(index),
+    onPart:
+      hasLoop || previewStart > 0
+        ? () => {
+            setTooShort(false);
+            setSelection({ index, version: version + 1, fromStart: true });
+          }
+        : null,
     onBefore: mark ? () => show(edge, mark.before ?? mark.at) : null,
     onAfter: mark ? () => show(edge + 1, mark.after ?? mark.at) : null,
     onJoin:
