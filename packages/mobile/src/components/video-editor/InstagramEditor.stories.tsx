@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useSharedValue } from 'react-native-reanimated';
 import { cropOf, defaultEdit, mostZoomOf, newSticker } from '@boardsesh/video-edit';
 import { STORY_BOARD, STORY_CLIMBS } from '../../dev/fixtures/climbs';
@@ -27,7 +28,10 @@ const TARGET = videoPostTarget(
 /** The sticker that was used last time. */
 const STICKERS = [newSticker('board', { kind: 'board' })];
 
-function Editor({ opensOn, onReady, onError }: StoryRenderControls & Pick<InstagramEditorViewProps, 'opensOn'>) {
+type EditorProps = StoryRenderControls & Pick<InstagramEditorViewProps, 'opensOn' | 'checkFinishBeforePost'>;
+
+function Editor({ opensOn, onReady, onError, checkFinishBeforePost }: EditorProps) {
+  const { t } = useTranslation('video');
   const photos = useStoryPhotos(onError);
   const editor = useVideoEdit(CLIP_MS, noop, STICKERS, SOUND_OFF);
   const playhead = useSharedValue(4_000);
@@ -42,6 +46,9 @@ function Editor({ opensOn, onReady, onError }: StoryRenderControls & Pick<Instag
   return photos ? (
     <InstagramEditorView
       target={TARGET}
+      position={checkFinishBeforePost ? t('pager.position', { number: 2, total: 3 }) : undefined}
+      checkFinishBeforePost={checkFinishBeforePost}
+      onSkip={checkFinishBeforePost ? noop : undefined}
       aspect={PORTRAIT}
       editor={editor}
       playback={{ isPlaying: false, canPlay: true, playhead, toggle: noop, look: noop, showCard: noop }}
@@ -123,6 +130,9 @@ const stories: StoryModule = {
   title: 'Beta videos / Share to Instagram',
   stories: {
     opening: editor('Ready to share'),
+    checkFinish: page('Check a saved send before sharing', (controls) => (
+      <Editor {...controls} checkFinishBeforePost />
+    )),
     add: editor('Add', { isAdding: true }),
     chosen: editor('A sticker is chosen', { chosen: 'board' }),
     narrow: editor('Ready to share at 375 points', undefined, true),

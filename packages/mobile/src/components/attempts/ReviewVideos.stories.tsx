@@ -22,6 +22,7 @@ import type { Ending, EndingScan } from '../../lib/attempts/use-ending-scan';
 import { i18n } from '../../lib/i18n';
 import { AlwaysDark } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
+import { SavedVideoActions } from '../video-post/SavedVideoActions';
 import { storyColors } from '../story-player/story-palette';
 import { ClimbHeadingView, type ClimbHeadingProps } from './ClimbHeading';
 import { FilmGateView } from './FilmGate';
@@ -315,6 +316,7 @@ function Saved({ linked }: { linked: number }) {
   return (
     <Review state={{ place: { screen: 'saved' } as VideoReview['place'], clips: clips.slice(0, left) }}>
       <ReviewSavedView
+        postAction={<SavedVideoActions climbs={3} reels={3} onPost={noop} onReview={noop} />}
         archive={archive}
         count={6}
         left={left}

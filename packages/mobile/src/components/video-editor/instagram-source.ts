@@ -20,6 +20,8 @@ export type InstagramSource = {
   isSame?: () => Promise<boolean>;
   /** Not an attempt, so it can say how the send went. */
   isSend: boolean;
+  /** A private reminder for the preview only. Never a sticker or part of the caption. */
+  checkFinishBeforePost?: true;
   /** On Boardsesh too. Nothing is counted or reported about a video that isn't. */
   isPosted: boolean;
   /**

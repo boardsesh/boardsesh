@@ -43,6 +43,7 @@ const NOT_SHARING: SharingState = { isSharing: false, percent: null, problem: nu
 export type InstagramEditorViewProps = {
   target: VideoPostTarget;
   position?: string;
+  checkFinishBeforePost?: boolean;
   onSkip?: () => void;
   /** Width over height of the clip. */
   aspect: number;
@@ -71,6 +72,7 @@ export type InstagramEditorViewProps = {
 export function InstagramEditorView({
   target,
   position,
+  checkFinishBeforePost,
   onSkip,
   aspect,
   editor,
@@ -89,6 +91,7 @@ export function InstagramEditorView({
   onStickerFailed,
 }: InstagramEditorViewProps) {
   const { t } = useTranslation('video');
+  const progress = [position, checkFinishBeforePost && t('bulk.checkFinish')].filter(Boolean).join(' · ');
   const { bottom } = useSafeAreaInsets();
   const paddingTop = usePageTop();
   const climb = useStickerClimb(target);
@@ -156,10 +159,15 @@ export function InstagramEditorView({
           }}
         />
         <ReadableColumn style={styles.column} pointerEvents={isSharing ? 'none' : 'auto'}>
-          {position ? (
+          {progress ? (
             <View style={styles.progress}>
-              <CompareText variant="footnote" color={storyColors.secondaryLabel} accessibilityLiveRegion="polite">
-                {position}
+              <CompareText
+                variant="footnote"
+                color={storyColors.secondaryLabel}
+                accessibilityLiveRegion="polite"
+                style={styles.position}
+              >
+                {progress}
               </CompareText>
               {onSkip ? (
                 <PressableSurface
@@ -267,11 +275,13 @@ const styles = StyleSheet.create({
   column: { flex: 1, gap: spacing[1], paddingHorizontal: spacing[2] },
   progress: {
     flexDirection: 'row',
+    gap: spacing[2],
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing[2],
     minHeight: 44,
   },
+  position: { flexShrink: 1 },
   skip: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   stage: { flex: 1, marginTop: spacing[1] },
   making: { height: STRIP_HEIGHT, justifyContent: 'center' },

@@ -13,6 +13,18 @@ async function openFirst() {
 }
 
 describe('sharing selected videos one at a time', () => {
+  it('keeps the finish reminder beside the preview and out of the handoff', async () => {
+    const onNext = vi.fn();
+    await open({ ...privateSend, checkFinishBeforePost: true }, { position: '1 of 2', onNext });
+    expect(says(/1 of 2 · Check the finish/)).toBe(true);
+    expect(app.opened).toEqual([]);
+    await share();
+    expect(app.opened).toHaveLength(1);
+    expect(app.opened[0]).not.toHaveProperty('checkFinishBeforePost');
+    expect(says(/Check the finish/)).toBe(false);
+    expect(hasButton('Next video')).toBe(true);
+  });
+
   it('requires a ready preview and a fresh tap after advancing', async () => {
     const sequence = { position: '2 of 3', isAdvancing: true };
     const { again } = await open(privateSend, sequence);
