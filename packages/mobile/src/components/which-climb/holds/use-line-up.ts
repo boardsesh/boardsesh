@@ -19,12 +19,17 @@ type Taps = {
  * Where a board is in the video: the app names a hold, they tap it in the picture, and after four of those it is known
  * where all the others are. The next video of the same shape starts with what came out of the last one.
  */
-export function useLineUp({ config }: SearchedBoard, drawn: CreateBoardHolds | null, frameHeight: number) {
+export function useLineUp(
+  { config }: SearchedBoard,
+  drawn: CreateBoardHolds | null,
+  frameHeight: number,
+  alignment = '',
+) {
   const { boardName, layoutId } = config;
-  const key = lineUpKey(config, frameHeight);
+  const key = lineUpKey(config, frameHeight, alignment);
   const [taps, setTaps] = useState<Taps | null>(null);
   const isOwn = taps?.key === key;
-  const lineUp = isOwn ? taps.lineUp : (rememberedLineUp(config, frameHeight) ?? NOT_LINED_UP);
+  const lineUp = isOwn ? taps.lineUp : (rememberedLineUp(config, frameHeight, alignment) ?? NOT_LINED_UP);
   const passed = isOwn ? taps.passed : 0;
   const corners = useMemo(() => drawn && cornerHolds(drawn, boardName, layoutId), [drawn, boardName, layoutId]);
   const target = useMemo(() => corners && cornerToTap(corners, lineUp, passed), [corners, lineUp, passed]);
@@ -35,10 +40,10 @@ export function useLineUp({ config }: SearchedBoard, drawn: CreateBoardHolds | n
       const isNew = next.board.length !== lineUp.board.length;
       setTaps({ key, lineUp: next, passed: isNew ? 0 : passed, isOff: false });
       if (isLinedUp(next)) {
-        rememberLineUp(config, frameHeight, next);
+        rememberLineUp(config, frameHeight, next, alignment);
       }
     },
-    [key, config, frameHeight, lineUp, passed],
+    [key, config, frameHeight, alignment, lineUp, passed],
   );
   const onSpot = useCallback(
     (x: number, y: number) => {
@@ -57,12 +62,13 @@ export function useLineUp({ config }: SearchedBoard, drawn: CreateBoardHolds | n
   );
   const onPass = useCallback(() => setTaps({ key, lineUp, passed: passed + 1, isOff: false }), [key, lineUp, passed]);
   const onStartOver = useCallback(() => {
-    forgetLineUp(config, frameHeight);
+    forgetLineUp(config, frameHeight, alignment);
     onLineUp(NOT_LINED_UP);
-  }, [config, frameHeight, onLineUp]);
+  }, [config, frameHeight, alignment, onLineUp]);
   return {
     lineUp,
     target,
+    isRemembered: !isOwn && isLinedUp(lineUp),
     hasKickboard: corners?.hasKickboard ?? false,
     isOff: isOwn && taps.isOff,
     onSpot,

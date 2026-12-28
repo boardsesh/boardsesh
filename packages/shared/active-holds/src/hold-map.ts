@@ -123,6 +123,11 @@ export function projectHolds(
     }
     cells.push({ holdId: id, name: '#' + id, x: Math.max(0, x), y: Math.max(0, y), spacing: 160 });
   }
+  return visibleCells(cells);
+}
+
+/** Space the sampling windows in the photograph, also for a grid the editor already projected. */
+export function visibleCells(cells: Cell[]) {
   setLocalSpacing(cells);
   const visible = cells.filter((cell) => cell.spacing >= 5);
   if (!visible.length) {

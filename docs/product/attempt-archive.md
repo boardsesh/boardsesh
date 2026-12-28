@@ -133,24 +133,6 @@ From **Continue** to the list there is one screen with one line on top, which is
 
 **Change climb.** Select videos in Your videos to file them under another climb, or use **Change climb** in the ⋯ of the video in the player. It is the same chooser as in the review. `move-attempts.ts` moves all of them or none, gives them the next numbers on the new climb in the order they were filmed, and keeps the files, trims and results. Picking a log also links them to it. A video with a public copy stays where it is, because the copy is on that climb, so **Change climb** isn't in either menu for one. Personal storage takes the new climb over on the other phones, once they run an app that knows this change. Until then they show a sync problem for that video and keep the old climb: the file's digest says it is the same recording.
 
-### Finding a climb by its lights
-
-On the single-video **Which climb?** screen, tap **Find by board lights**. This also works for a video shared into the app. Batch choices keep the existing picker. The scan searches complete downloads on the device. Choose the filmed layout, size and hold sets. If a board has a rollout flag, the same flag still applies here.
-
-Pick the start, middle or end of a local video. Choose a frame where the board fills the picture. The [detector](../../ml/active-holds/README.md) scores individual positions on the phone.
-
-- **MoonBoard and Mini** use two visible rows. Tap the four outer LED holes clockwise from the top left. Use the hold centres in manual mode. The search ignores empty cells and holds from missing sets.
-- **Kilter Original and Homewall** have separate maps and catalogues. On Homewall, check the kit as well as the size. Tap the centres of the marked holds. **So iLL** uses a separate classifier for light across the hold face.
-- **Tension Original** (Classic) uses the LED hole below each hold. On **Tension 2 Mirror** and **Tension 2 Spray**, tap the LED in each hold. Mirror and Spray have different placements. Choose the physical layout first. **Search mirrored** reverses a climb on Original or Mirror and is unavailable on Spray.
-- **Decoy, Touchstone, Grasshopper, Woods and Quantum** use the point-light detector. Tap the LED for each marked hold.
-- **Spray walls** use the current downloaded hold map. Choose the corresponding lights if fitted. On walls without lights, pick holds directly on the map. A reset or withdrawal can invalidate the wall.
-
-If an edge is cropped, choose four visible reference holds on the map, then mark them in the video. Keep them far apart on the same plane. Kilter and Tension Original use reference holds above the kickboard. Check the kickboard separately because its angle can cause misses. A sparse map without four usable corners starts in manual mode. For dim lights, increase sensitivity and check for reflections. Brightly coloured holds on dark walls can look lit even with the LEDs off. Use manual mode on unlit walls. Explicit edits take priority over model scores.
-
-Three selected positions start a local search. Up to five candidates show identical position sets first, followed by climbs with extra holds. Start and finish roles are ignored. On boards that can be mirrored, switch to **Search mirrored** to reverse the picks before searching. Check the orientation and angle before confirming. The existing name search is available through Back. Scanning never files a video, changes the connected board or logs a tick by itself.
-
-Linked recordings open with network access disabled. The decoded frame and alignment map stay under the replay mask. The phone removes its temporary PNG after reading and releases the thumbnail when the frame closes. No frame or hold selections are sent to the server for inference.
-
 ### Reviewing likely sends on iPhone
 
 On a build with on-device ending detection, tap **Find the sends** after importing a batch. When every video has a label, the same button reads **Suggest trims**. The check is the same, and logged sends keep their label. For a single recording, tap **Scan video** in the player’s ⋯. The list shows progress and lets you stop or retry. The phone checks unanswered local videos one at a time. Leaving the list or stopping cancels the current check, and so does leaving the app, unless iOS keeps it running ([with the phone locked](#with-the-phone-locked)). Start again to continue during this review. The scan and replay times stay in memory. Saving a logged send marked **Check the finish** also keeps a local reminder to look at the video before posting.
@@ -371,6 +353,20 @@ The list starts with what the phone worked out, each climb and each log once, in
 2. **Mark holds** uses the brushes of the normal hold search, and starts on Any because the colour of a light is hard to tell in a video. The button counts the climbs with all of the marks. On a board that climbs can be mirrored on, a second search has the marks turned around, and what it finds goes on the video as mirrored.
 
 The list then has only climbs with those holds: the offers and logs that are already on the phone first, then the board. A name narrows them down further. The server can't look for holds in a logbook, so a log that isn't loaded yet shows up as a climb of the board. Without a signal only Any can be searched. Nothing of the picture or the line-up leaves the phone, only the hold numbers in the search, and session replay never sees it. The magnifier isn't there when the video is gone or they have no board.
+
+**Scan lights.** A single imported or shared video has this option after lining up a downloaded board. Scrub to a clear moment, check the rings and tap **Scan lights**. The [detector](../../ml/active-holds/README.md) reads one local frame at the scrubber time. It uses the same projection as the grid, including alternate corners. A remembered grid skips the four taps. A different set of holds, wall version or alignment on LEDs instead of hold centres gets a separate grid.
+
+- **MoonBoard and Mini** use the LED holes below the holds. Empty cells and missing sets keep their spacing but cannot count as picks.
+- **Kilter Original and Homewall** use the centres of the marked holds on their own layouts. **So iLL** also uses the centres and checks the light across the face.
+- **Tension Original** uses the LED below each hold. **Tension 2 Mirror and Spray** use the LEDs in the holds. The two layouts have different maps. Original and Mirror support **Search mirrored**.
+- **Decoy, Touchstone, Grasshopper, Woods and Quantum** use the LED for the marked hold. Board rollout settings still apply.
+- **Spray walls** use the current downloaded hold map. A reset or withdrawal invalidates the old results.
+
+Pinch to zoom and tap to correct the rings. **Look for dim lights** can find faint emitters and can also pick up reflections. Corrections take precedence at either sensitivity. On an unlit wall, use **Mark holds** or **Pick on the board map** before lining up. The map works even on a sparse wall with fewer than four holds.
+
+Three selected positions start a local search. The phone shows up to five climbs, identical position sets first, then climbs with extra holds. This search ignores hold roles. Back returns to the same frame, corners and manual filters. A climber chooses a result and checks the angle and orientation. Scanning alone never files a video, changes the connected board or logs a tick.
+
+The scan opens a recording locally with network access disabled. The preview and grid stay under the replay mask. The phone removes the temporary PNG after reading and releases the thumbnail when the scan closes. Neither the frame nor the scan picks enter the manual search or its server count.
 
 There is one log picker too, `components/climb-videos/VideoLogSheet.tsx`: on Post, in a posted video's menu, and as **Change log** in Your videos and in the player's ⋯ (`use-attempt-log.tsx`). For private videos it lists the logs at the videos' own angle and direction, with the log they came from on top. **New log** opens the normal log sheet at the time of the send and puts the videos on what was saved. **Not on a log** takes them off. Videos at two angles can only be taken off.
 

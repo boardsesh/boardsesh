@@ -34,7 +34,12 @@ import type { SearchedBoard } from './searched-boards';
 
 type PublishedWall = { uuid: string; version: number };
 export type LitHoldTarget = { board: SearchedBoard; label: string; generation: number } & (
-  | { rows: 12 | 18; allowedIds: ReadonlySet<number> }
+  | {
+      rows: 12 | 18;
+      geometry: CreateBoardHolds;
+      lattice: CreateBoardHolds['holdTargets'];
+      allowedIds: ReadonlySet<number>;
+    }
   | { rows: null; geometry: CreateBoardHolds; wall?: PublishedWall }
 );
 
@@ -179,6 +184,10 @@ function catalogueTargets(
     }
     seen.add(setIds);
     const board = { key: targets.length ? `${key}:${setIds}` : key, name: card?.name ?? label, config };
+    const geometry = getCreateBoardHolds({ ...config, setIds: parseSetIds(setIds) });
+    if (!geometry || geometry.holdTargets.length < 3) {
+      continue;
+    }
     if (boardName === 'moonboard') {
       const { numRows: rows } = getMoonBoardGeometryByLayoutId(layoutId);
       // A grid cell can be empty (e.g. A1 on the 2020 Mini) or belong to a
@@ -188,14 +197,20 @@ function catalogueTargets(
           .filter(([, setId]) => !installed || installed.has(setId))
           .map(([id]) => Number(id)),
       );
-      if ((rows === 12 || rows === 18) && allowedIds.size >= 3) {
-        targets.push({ board, label, rows, allowedIds, generation });
+      const holdTargets = geometry.holdTargets.filter(({ id }) => allowedIds.has(id));
+      if ((rows === 12 || rows === 18) && holdTargets.length >= 3) {
+        targets.push({
+          board,
+          label,
+          rows,
+          allowedIds,
+          generation,
+          lattice: geometry.holdTargets,
+          geometry: { ...geometry, holdTargets },
+        });
       }
     } else {
-      const geometry = getCreateBoardHolds({ ...config, setIds: parseSetIds(setIds) });
-      if (geometry && geometry.holdTargets.length >= 3) {
-        targets.push({ board, label, rows: null, geometry, generation });
-      }
+      targets.push({ board, label, rows: null, geometry, generation });
     }
   }
   if (targets.length > 1) {

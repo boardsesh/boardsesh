@@ -75,10 +75,10 @@ function rgba({ data, channels, depth, width, height }: DecodedPng): Uint8Clampe
   return pixels;
 }
 
-/** Read one frame at a fraction from 0 to 1. Keep a local library opening alive until this resolves. */
-export async function videoGridFrame(uri: string, fraction: number): Promise<VideoGridFrame> {
-  if (!localVideo(uri) || !Number.isFinite(fraction) || fraction < 0 || fraction > 1) {
-    throw new Error('Expected a local video and a position between 0 and 1.');
+/** Read the scrubber time in seconds. Photos metadata and the movie duration can differ. Keep a local library opening alive until this resolves. */
+export async function videoGridFrame(uri: string, atSeconds: number): Promise<VideoGridFrame> {
+  if (!localVideo(uri) || !Number.isFinite(atSeconds) || atSeconds < 0) {
+    throw new Error('Expected a local video and a valid playback time.');
   }
   let still: VideoThumbnail | undefined;
   try {
@@ -88,7 +88,7 @@ export async function videoGridFrame(uri: string, fraction: number): Promise<Vid
         throw new Error('Video has no duration.');
       }
       // At exactly the duration the player may already be past the last frame.
-      const at = fraction === 1 ? Math.max(0, seconds - 1 / 30) : seconds * fraction;
+      const at = Math.min(atSeconds, Math.max(0, seconds - 1 / 30));
       const [frame] = await player.generateThumbnailsAsync([at], { maxWidth: LONGEST_SIDE, maxHeight: LONGEST_SIDE });
       return frame;
     });

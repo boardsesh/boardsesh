@@ -1,7 +1,7 @@
 import { features, type PixelImage } from './features';
-import { projectGrid, type Point } from './grid';
+import { projectGrid, type Cell, type Point } from './grid';
 import { diffuseConfidence, glowFeatures } from './glow';
-import { projectHolds, type HoldMap } from './hold-map';
+import { projectHolds, visibleCells, type HoldMap } from './hold-map';
 import { diffuseModel } from './diffuse-model';
 import { glowModel } from './glow-model';
 import { model } from './model';
@@ -72,8 +72,25 @@ export function detectMapped(
   lighting: Lighting,
 ): Scan[] {
   validate(image);
+  return scoreCells(image, projectHolds(image.width, image.height, anchors, map, references), lighting);
+}
+
+/** Score the same hold positions that an interactive grid draws, in upright image pixels. */
+export function detectProjected(
+  image: PixelImage,
+  positions: readonly Pick<Cell, 'holdId' | 'x' | 'y'>[],
+  lighting: Lighting,
+) {
+  validate(image);
+  const cells = positions
+    .filter(({ x, y }) => x >= 0 && y >= 0 && x < image.width && y < image.height)
+    .map(({ holdId, x, y }) => ({ holdId, x, y, name: '#' + holdId, spacing: 160 }));
+  return scoreCells(image, visibleCells(cells), lighting);
+}
+
+function scoreCells(image: PixelImage, cells: Cell[], lighting: Lighting) {
   const classifier = classifiers[lighting];
-  return projectHolds(image.width, image.height, anchors, map, references).map((cell) => {
+  return cells.map((cell) => {
     const { holdId, name, x, y } = cell;
     const prediction = predict(classifier.model, classifier.measure(image, cell));
     const score = lighting === 'diffuse' ? Math.min(prediction, diffuseConfidence(image, cell)) : prediction;

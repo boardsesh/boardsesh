@@ -1,64 +1,77 @@
+import { automaticHolds, holdName } from '@boardsesh/active-holds';
+import { buildHoldFilterOptions } from '@boardsesh/climb-filters';
+import type { HoldsFilter } from '@boardsesh/shared-schema';
 import { Image } from 'expo-image';
 import { PostHogMaskView } from 'posthog-react-native';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
-import { MOONBOARD_GRID } from '@boardsesh/board-config';
-import { automaticHolds, detect, detectMapped, holdName, type HoldMap, type Point } from '@boardsesh/active-holds';
-import type { LightGuide } from '../../lib/which-climb/light-guide';
+import { ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { hapticSelection } from '../../lib/haptics';
+import { useHoldColorOverrides } from '../../lib/hold-color-overrides';
+import { fitFrame, type LineUp } from '../../lib/which-climb/board-line-up';
+import type { LitHoldTarget } from '../../lib/which-climb/lit-targets';
+import { scanLineUp } from '../../lib/which-climb/scan-line-up';
 import type { VideoGridFrame } from '../../lib/which-climb/video-grid-frame';
 import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
-import { Stepper } from '../Stepper';
-import { Text } from '../Text';
+import { ReadableColumn } from '../ReadableColumn';
 import { storyColors as colors } from '../story-player/story-palette';
-import { HoldDots, HoldReferenceMap, nearestHold } from './HoldReferenceMap';
+import { Text } from '../Text';
+import { BoardOverVideo } from './holds/BoardOverVideo';
+import { markLayers } from './holds/mark-layers';
 
-type Props = { frame: VideoGridFrame; children: (ids: number[]) => ReactNode } & (
-  | { rows: 12 | 18; firstRow: number; allowedIds?: ReadonlySet<number>; geometry?: never; guide?: never }
-  | { geometry: HoldMap; guide: LightGuide; rows?: never; firstRow?: never; allowedIds?: never }
-);
-type Alignment = { anchors: Point[]; top: number; bottom: number };
+type Props = {
+  target: LitHoldTarget;
+  /** No scan on a bare map, including sparse walls without four distinct holds. */
+  scan?: { lineUp: LineUp; frame: VideoGridFrame };
+  children: (ids: number[]) => ReactNode;
+};
 
-const noReferences: number[] = [];
+const ignore = () => {};
 
-export function LightGrid({ frame, rows, firstRow, allowedIds, geometry, guide, children }: Props) {
+function rectangle(width: number, height: number): LineUp['board'] {
+  return [
+    [0, 0],
+    [width, 0],
+    [width, height],
+    [0, height],
+  ];
+}
+
+/** Edit a separate set of local picks so a prediction never starts a server-side count or changes manual filters. */
+export function LightGrid({ target, scan, children }: Props) {
   const { t } = useTranslation('video');
-  const [alignment, setAlignment] = useState<Alignment>({ anchors: [], top: rows ?? 0, bottom: firstRow ?? 0 });
-  const { anchors, top, bottom } = alignment;
-  const [edits, setEdits] = useState<{ id: number; add: boolean }[]>([]);
-  const defaults = guide?.references ?? noReferences;
-  const manualOnly = !!geometry && geometry.holdTargets.length < 4;
-  const [manual, setManual] = useState(() => !!geometry && !defaults.length);
+  const { bottom } = useSafeAreaInsets();
+  const { overrides } = useHoldColorOverrides();
+  const {
+    board,
+    geometry: { holdTargets, boardWidth, boardHeight },
+  } = target;
+  const { frame, lineUp } = scan ?? {};
+  const frameHeight = frame ? frame.height / frame.width : boardHeight / boardWidth;
+  const aligned = useMemo(
+    () => lineUp ?? { board: rectangle(boardWidth, boardHeight), frame: rectangle(1, frameHeight) },
+    [lineUp, boardWidth, boardHeight, frameHeight],
+  );
+  const [stage, setStage] = useState({ width: 0, height: 0 });
+  const measure = useCallback(({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+    setStage({ width: layout.width, height: layout.height });
+  }, []);
+  const fit = useMemo(() => fitFrame(stage.width, stage.height, frameHeight), [stage, frameHeight]);
   const [dim, setDim] = useState(false);
-  const [custom, setCustom] = useState<number[]>();
-  const references = custom ?? defaults;
-  const choosing = !!geometry && !manual && references.length < 4;
-  // A small or irregular spray wall may have no usable quadrilateral. Leave a
-  // direct map picker available even when video calibration is impossible.
-  const direct = manual && !!geometry;
-  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [edits, setEdits] = useState<{ id: number; add: boolean }[]>([]);
   const cells = useMemo(() => {
-    if (anchors.length !== 4 || direct) {
-      return undefined;
+    if (!frame || !lineUp) {
+      return [];
     }
     try {
-      if (geometry) {
-        return detectMapped(frame, anchors, geometry, references, guide.lighting);
-      }
-      // Extrapolation below the four taps can see the empty Mini 2020 row.
-      return detect(frame, anchors, rows, top, bottom).filter(
-        ({ holdId }) => holdId > (firstRow - 1) * MOONBOARD_GRID.numColumns && (!allowedIds || allowedIds.has(holdId)),
-      );
+      return scanLineUp(frame, target, lineUp);
     } catch {
       return null;
     }
-  }, [anchors, direct, geometry, frame, references, guide, rows, top, bottom, firstRow, allowedIds]);
-  const automatic = useMemo(
-    () => (manual || !cells ? new Set<number>() : automaticHolds(cells, dim ? 0.35 : undefined)),
-    [cells, manual, dim],
-  );
+  }, [frame, target, lineUp]);
+  const automatic = useMemo(() => automaticHolds(cells ?? [], dim ? 0.35 : undefined), [cells, dim]);
   const ids = useMemo(() => {
     const selected = new Set(automatic);
     for (const { id, add } of edits) {
@@ -70,224 +83,96 @@ export function LightGrid({ frame, rows, firstRow, allowedIds, geometry, guide, 
     }
     return [...selected].sort((left, right) => left - right);
   }, [automatic, edits]);
-  const corners = ['A' + top, 'K' + top, 'K' + bottom, 'A' + bottom];
-  const step = anchors.length;
-  const change = (next: Partial<Alignment>) => {
-    setEdits([]);
-    setAlignment({ ...alignment, anchors: [], ...next });
-  };
-  const edit = (id: number) => setEdits((previous) => [...previous, { id, add: !ids.includes(id) }]);
-  const tap = ({ nativeEvent: { locationX, locationY } }: GestureResponderEvent) => {
-    if (!size.width || !size.height || cells === null || direct || choosing) {
-      return;
+  const edit = useCallback(
+    (id: number) => {
+      hapticSelection();
+      setEdits((previous) => [...previous, { id, add: !ids.includes(id) }]);
+    },
+    [ids],
+  );
+  const layers = useMemo(() => {
+    const marks: HoldsFilter = {};
+    for (const id of ids) {
+      marks[id] = { ANY: 'include' };
     }
-    const point: Point = [(locationX * frame.width) / size.width, (locationY * frame.height) / size.height];
-    if (!cells) {
-      change({ anchors: [...anchors, point] });
-      return;
+    return markLayers(holdTargets, marks, buildHoldFilterOptions(board.config.boardName, overrides));
+  }, [ids, holdTargets, board.config.boardName, overrides]);
+
+  const instruction = () => {
+    if (!frame) {
+      return t('lights.manualHint');
     }
-    const id = nearestHold(cells, point, (22 * frame.width) / size.width);
-    if (id !== undefined) {
-      edit(id);
-    }
-  };
-  const undo = () => {
-    if (edits.length) {
-      setEdits(edits.slice(0, -1));
-    } else if (step) {
-      change({ anchors: anchors.slice(0, -1) });
-    } else {
-      setCustom(custom?.slice(0, -1));
-    }
-  };
-  function tapHint() {
-    switch (guide?.tap) {
-      case 'centre':
-        return t('lights.mapCentre');
-      case 'below':
-        return t('lights.mapBelow');
-      case 'inset':
-        return t('lights.mapInset');
-      default:
-        return t('lights.mapPoints');
-    }
-  }
-  function instruction() {
     if (cells === null) {
       return t('lights.invalid');
     }
-    if (choosing) {
-      return t('lights.mapPick');
-    }
-    if (direct) {
-      return t('lights.manualHint');
-    }
-    if (!cells) {
-      return geometry
-        ? t('lights.mapTap', { step: step + 1 })
-        : t('lights.tap', { hold: corners[step], step: step + 1 });
-    }
-    if (manual) {
-      return t('lights.manualHint');
-    }
-    return automatic.size ? t('lights.review') : t('lights.missing');
-  }
-  const scale = frame.width / (size.width || frame.width);
-  const aspectRatio = frame.width / frame.height;
-  const reviewing = !!cells || direct;
-  const activeVideo = !direct && !choosing;
+    return automatic.size || ids.length ? t('lights.review') : t('lights.missing');
+  };
   return (
-    <>
-      <Text variant="headline" accessibilityLiveRegion="polite">
-        {instruction()}
-      </Text>
-      {geometry && !cells && !direct ? (
-        <>
-          <HoldReferenceMap
-            geometry={geometry}
-            picks={references}
-            highlight={choosing ? undefined : references[step]}
-            onPick={
-              choosing
-                ? (id) => {
-                    if (!references.includes(id)) {
-                      setCustom([...references, id]);
-                    }
-                  }
-                : undefined
-            }
-          />
-          {!choosing && <Text color={colors.secondaryLabel}>{tapHint()}</Text>}
-        </>
-      ) : null}
-      {/* Constrain width outside the aspect-ratio box to avoid cropping portrait frames. */}
-      <View style={[styles.mask, { maxWidth: Math.min(600, (activeVideo ? 520 : 200) * aspectRatio) }]}>
-        <PostHogMaskView style={{ aspectRatio }}>
-          <Pressable
-            accessibilityRole={activeVideo ? 'button' : 'image'}
-            accessibilityLabel={t('lights.gridLabel')}
-            testID="light-grid"
-            onLayout={({
-              nativeEvent: {
-                layout: { width, height },
-              },
-            }) => setSize({ width, height })}
-            onPress={activeVideo ? tap : undefined}
-            style={StyleSheet.absoluteFill}
-          >
-            <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-              <Image
-                source={frame.still}
-                style={StyleSheet.absoluteFill}
-                contentFit="contain"
-                cachePolicy="none"
-                accessible={false}
-              />
-              <Svg width="100%" height="100%" viewBox={`0 0 ${frame.width} ${frame.height}`} preserveAspectRatio="none">
-                {cells ? (
-                  <HoldDots dots={cells} selected={ids} scale={scale} />
-                ) : (
-                  anchors.map(([x, y], index) => (
-                    <Circle
-                      key={geometry ? 'anchor-' + index : corners[index]}
-                      cx={x}
-                      cy={y}
-                      r={7 * scale}
-                      stroke={colors.accent}
-                      strokeWidth={3 * scale}
-                      fill="none"
-                    />
-                  ))
-                )}
-              </Svg>
-            </View>
-          </Pressable>
-        </PostHogMaskView>
-      </View>
-      {direct && <HoldReferenceMap geometry={geometry} picks={ids} onPick={edit} />}
-      <View style={styles.actions}>
-        {step || custom?.length || edits.length ? (
-          <Button title={t('lights.undo')} variant="tonal" size="small" onPress={undo} />
-        ) : null}
-        {step || custom || edits.length ? (
-          <Button
-            title={t('lights.reset')}
-            variant="text"
-            size="small"
-            onPress={() => {
-              setCustom(undefined);
-              change({});
-            }}
-          />
-        ) : null}
-        {geometry && !direct && !choosing && (
-          <Button
-            title={t('lights.mapEdit')}
-            variant="tonal"
-            size="small"
-            onPress={() => {
-              setCustom([]);
-              change({});
-            }}
-          />
-        )}
-        {cells && !manual ? (
-          <Button
-            title={dim ? t('lights.normal') : t('lights.dim')}
-            variant="tonal"
-            size="small"
-            onPress={() => setDim(!dim)}
-          />
-        ) : null}
-      </View>
-      {reviewing && (
-        <>
-          {ids.length ? (
-            <Text variant="subheadline">
-              {t('lights.chosen', { holds: ids.map((id) => (geometry ? '#' + id : holdName(id))).join(', ') })}
-            </Text>
-          ) : null}
-          {ids.length >= 3 ? children(ids) : <Text color={colors.secondaryLabel}>{t('lights.fewer')}</Text>}
-        </>
-      )}
-      {!reviewing && geometry && !choosing && <Text color={colors.secondaryLabel}>{t('lights.cornerMap')}</Text>}
-      {!reviewing && !geometry && (
-        <>
-          <Text variant="subheadline" color={colors.secondaryLabel}>
-            {manual ? t('lights.manualAlign') : t('lights.align')}
+    <ReadableColumn style={styles.body}>
+      <PostHogMaskView style={styles.stage}>
+        <View style={styles.body} testID="light-grid" onLayout={measure}>
+          {fit.scale > 0 && (
+            <BoardOverVideo
+              fit={fit}
+              step="mark"
+              frameHeight={frameHeight}
+              holds={holdTargets}
+              layers={layers}
+              lineUp={aligned}
+              onHold={edit}
+              onLineUp={ignore}
+              onSpot={ignore}
+              label={frame ? t('holds.stage', { board: board.name }) : t('lights.mapLabel')}
+            >
+              {frame && (
+                <Image
+                  source={frame.still}
+                  style={StyleSheet.absoluteFill}
+                  contentFit="contain"
+                  cachePolicy="none"
+                  accessible={false}
+                />
+              )}
+            </BoardOverVideo>
+          )}
+        </View>
+      </PostHogMaskView>
+      <ScrollView style={styles.body} contentContainerStyle={[styles.content, { paddingBottom: bottom + spacing[4] }]}>
+        <Text variant="footnote" color={colors.secondaryLabel} accessibilityLiveRegion="polite">
+          {instruction()}
+        </Text>
+        <View style={styles.actions}>
+          {frame && cells && (
+            <Button
+              title={dim ? t('lights.normal') : t('lights.dim')}
+              variant="tonal"
+              size="small"
+              onPress={() => setDim(!dim)}
+            />
+          )}
+          {edits.length > 0 && (
+            <Button
+              title={t('lights.undo')}
+              variant="tonal"
+              size="small"
+              onPress={() => setEdits((previous) => previous.slice(0, -1))}
+            />
+          )}
+        </View>
+        {ids.length > 0 && (
+          <Text variant="footnote" color={colors.secondaryLabel}>
+            {t('lights.chosen', { holds: ids.map((id) => (target.rows ? holdName(id) : '#' + id)).join(', ') })}
           </Text>
-          <Stepper
-            label={t('lights.top')}
-            min={bottom + 1}
-            max={rows}
-            value={top}
-            onChange={(next) => change({ top: next })}
-          />
-          <Stepper
-            label={t('lights.bottom')}
-            min={firstRow}
-            max={top - 1}
-            value={bottom}
-            onChange={(next) => change({ bottom: next })}
-          />
-        </>
-      )}
-      {!manualOnly && (
-        <Button
-          variant="tonal"
-          title={manual ? t('lights.automatic') : t('lights.manual')}
-          onPress={() => {
-            setManual(!manual);
-            setCustom(undefined);
-            change({});
-          }}
-        />
-      )}
-    </>
+        )}
+        {ids.length >= 3 ? children(ids) : ids.length > 0 && <Text>{t('lights.fewer')}</Text>}
+      </ScrollView>
+    </ReadableColumn>
   );
 }
 
 const styles = StyleSheet.create({
-  mask: { width: '100%', alignSelf: 'center', backgroundColor: colors.card },
-  actions: { flexDirection: 'row', justifyContent: 'center', gap: spacing[3], flexWrap: 'wrap' },
+  body: { flex: 1 },
+  stage: { flex: 1.2, backgroundColor: colors.card },
+  content: { gap: spacing[2], paddingHorizontal: spacing[4], paddingTop: spacing[2] },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
 });

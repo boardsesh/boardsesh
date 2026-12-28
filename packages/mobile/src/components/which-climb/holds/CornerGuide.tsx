@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import type { CreateBoardHolds } from '../../../lib/create-board-holds';
+import type { lightGuide } from '../../../lib/which-climb/light-guide';
 import { spacing } from '../../../theme/tokens';
 import { storyColors } from '../../story-player/story-palette';
 import { Text } from '../../Text';
@@ -18,10 +19,20 @@ const SMALLER = 0.5;
 
 type CornerGuideProps = Pick<LiningUp, 'lineUp' | 'target' | 'hasKickboard' | 'isOff' | 'onPass' | 'onStartOver'> & {
   board: CreateBoardHolds;
+  tap?: ReturnType<typeof lightGuide>;
 };
 
 /** Says which hold to tap in the video, and shows on a map of the board where that is. */
-export function CornerGuide({ board, lineUp, target, hasKickboard, isOff, onPass, onStartOver }: CornerGuideProps) {
+export function CornerGuide({
+  board,
+  tap,
+  lineUp,
+  target,
+  hasKickboard,
+  isOff,
+  onPass,
+  onStartOver,
+}: CornerGuideProps) {
   const { t } = useTranslation('video');
   const { holdTargets, boardWidth, boardHeight } = board;
   /** Board pixels for one point on the screen. */
@@ -37,12 +48,22 @@ export function CornerGuide({ board, lineUp, target, hasKickboard, isOff, onPass
         .join(''),
     [holdTargets],
   );
+  const onLed = tap !== undefined && tap !== 'centre';
   const words = () => {
     if (isOff) {
       return t('holds.offHint');
     }
     if (!target) {
-      return t('holds.checkHint');
+      return onLed ? t('lights.checkLed') : t('holds.checkHint');
+    }
+    if (tap === 'below') {
+      return t('lights.mapBelow');
+    }
+    if (tap === 'inset') {
+      return t('lights.mapInset');
+    }
+    if (tap === 'led') {
+      return t('lights.mapPoints');
     }
     if (!target.isOutermost) {
       return t('holds.tapOnMap');
@@ -86,6 +107,11 @@ export function CornerGuide({ board, lineUp, target, hasKickboard, isOff, onPass
         <Text variant="body" color={storyColors.label} accessibilityLiveRegion="polite" testID="holds-words">
           {words()}
         </Text>
+        {target && !isOff && tap === 'centre' && (
+          <Text variant="footnote" color={storyColors.secondaryLabel}>
+            {t('lights.mapCentre')}
+          </Text>
+        )}
         <View style={styles.actions}>
           {target?.hasOthers ? <TextAction label={t('holds.cantSee')} onPress={onPass} testID="holds-pass" /> : null}
           {lineUp.board.length > 0 ? (

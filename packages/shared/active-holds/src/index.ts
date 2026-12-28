@@ -1,6 +1,7 @@
 export {
   boardLighting,
   detectMapped,
+  detectProjected,
   detect,
   automaticHolds,
   DEFAULT_THRESHOLD,

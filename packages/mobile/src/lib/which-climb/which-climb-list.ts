@@ -37,7 +37,7 @@ export type WhichClimbItem =
   /** A climb that the clock, the wall or the video before this one points at. `log` is the one it is of, if known. */
   | { kind: 'offer'; key: string; choice: ClimbChoice; log?: AscentFeedItem }
   | { kind: 'log'; key: string; log: AscentFeedItem }
-  | { kind: 'climb'; key: string; climb: Climb; board: SearchedBoard; isMirror?: boolean }
+  | { kind: 'climb'; key: string; climb: Climb; board: SearchedBoard }
   /** The next page of one board. Null for their own logs. */
   | { kind: 'more'; key: string; board: SearchedBoard | null; isLoading: boolean };
 /** A row that is a climb. */
@@ -58,16 +58,8 @@ export function projectOf(item: ClimbItem): AttemptProject {
       // On such a board every climb has one angle, and a search for a name finds them all.
       const angle = getBoardCapabilities(boardName).angleBoundClimbs ? (climb.statsAngle ?? boardAngle) : boardAngle;
       const { uuid: climbUuid, name: climbName } = climb;
-      return {
-        boardName,
-        layoutId,
-        climbUuid,
-        climbName,
-        angle,
-        isMirror: item.isMirror ?? false,
-        tickUuid: null,
-        sessionId: null,
-      };
+      const isMirror = board.isMirror ?? false;
+      return { boardName, layoutId, climbUuid, climbName, angle, isMirror, tickUuid: null, sessionId: null };
     }
   }
 }

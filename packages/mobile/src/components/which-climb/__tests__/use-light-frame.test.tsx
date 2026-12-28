@@ -5,7 +5,7 @@ import type { Archive } from '../../../lib/attempts/use-archive';
 import type { VideoGridFrame } from '../../../lib/which-climb/video-grid-frame';
 import { useLightFrame } from '../use-light-frame';
 
-const decode = vi.hoisted(() => vi.fn<(uri: string, fraction: number) => Promise<VideoGridFrame>>());
+const decode = vi.hoisted(() => vi.fn<(uri: string, atSeconds: number) => Promise<VideoGridFrame>>());
 vi.mock('../../../lib/which-climb/video-grid-frame', () => ({ videoGridFrame: decode }));
 
 function frame() {
@@ -62,7 +62,7 @@ describe('frame ownership', () => {
     const first = frame();
     const second = frame();
     decode.mockResolvedValueOnce(first).mockResolvedValueOnce(second);
-    const view = renderHook((fraction: number) => useLightFrame(local, fraction), { initialProps: 0.04 });
+    const view = renderHook((atSeconds: number) => useLightFrame(local, atSeconds), { initialProps: 0.04 });
     await waitFor(() => expect(view.result.current).toBe(first));
     view.rerender(0.96);
     expect(view.result.current).toBeUndefined();

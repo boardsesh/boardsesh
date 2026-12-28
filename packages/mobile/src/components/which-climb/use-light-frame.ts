@@ -4,11 +4,11 @@ import { videoGridFrame, type VideoGridFrame } from '../../lib/which-climb/video
 
 export type LightSource = { key: string } & ({ uri: string } | { archive: Archive; id: string });
 
-type Result = { source: LightSource; fraction: number; frame: VideoGridFrame | null };
+type Result = { source: LightSource; atSeconds: number; frame: VideoGridFrame | null };
 
 // Keep a Photos link open only until the frame is decoded. Never fetch a cloud
 // video for detection. Switching frame or leaving invalidates the old result.
-export function useLightFrame(source: LightSource, fraction: number) {
+export function useLightFrame(source: LightSource, atSeconds: number) {
   const [result, setResult] = useState<Result>();
   useEffect(() => {
     let current = true;
@@ -36,16 +36,16 @@ export function useLightFrame(source: LightSource, fraction: number) {
         }
         // A resolved lease must outlive the player using its temporary file.
         decoding = true;
-        const frame = await videoGridFrame(uri, fraction);
+        const frame = await videoGridFrame(uri, atSeconds);
         if (!current || ('archive' in source && !source.archive.current())) {
           frame.still.release();
           return;
         }
         held = frame;
-        setResult({ source, fraction, frame });
+        setResult({ source, atSeconds, frame });
       } catch {
         if (current) {
-          setResult({ source, fraction, frame: null });
+          setResult({ source, atSeconds, frame: null });
         }
       } finally {
         close();
@@ -60,6 +60,6 @@ export function useLightFrame(source: LightSource, fraction: number) {
       }
       held?.still.release();
     };
-  }, [source, fraction]);
-  return result?.source === source && result.fraction === fraction ? result.frame : undefined;
+  }, [source, atSeconds]);
+  return result?.source === source && result.atSeconds === atSeconds ? result.frame : undefined;
 }

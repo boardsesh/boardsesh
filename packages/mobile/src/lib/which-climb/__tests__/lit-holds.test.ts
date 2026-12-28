@@ -8,7 +8,7 @@ import {
 import { createTestDatabase, type TestSqliteDb } from '@boardsesh/offline-sync/testing';
 import { getBoardLayouts, getBoardSizesForLayoutId, QUANTUM_BOARD_FLAG } from '@boardsesh/board-config';
 import { isBoardConfigVisible, type BoardVisibilityConfig } from '@boardsesh/board-config/visibility';
-import { automaticHolds, detect, detectMapped, projectHolds, type Point } from '@boardsesh/active-holds';
+import { automaticHolds, projectHolds, type Point } from '@boardsesh/active-holds';
 import { STATE_TO_PRIMARY_CODE } from '@boardsesh/board-constants/hold-states';
 import { SUPPORTED_BOARDS, type UserBoard } from '@boardsesh/shared-schema';
 import * as details from '../../../db/queries/get-climb-local';
@@ -21,7 +21,8 @@ import {
   type ClimbFixture,
 } from '../../../db/queries/__tests__/search-climbs-local-fixtures';
 import { listLitHoldTargets, mirrorLitHolds, searchLitHolds, type LitHoldTarget } from '../lit-holds';
-import { lightGuide } from '../light-guide';
+import { cornerHolds } from '../corner-holds';
+import { scanLineUp } from '../scan-line-up';
 import { projectOf } from '../which-climb-list';
 
 const phone = vi.hoisted(() => ({
@@ -221,6 +222,18 @@ function idsOn(target: LitHoldTarget, count = 3) {
   return [...new Set(target.geometry.holdTargets.map(({ id }) => id))].slice(0, count);
 }
 
+function anchorsFor(target: LitHoldTarget) {
+  const {
+    geometry,
+    board: {
+      config: { boardName, layoutId },
+    },
+  } = target;
+  const board = cornerHolds(geometry, boardName, layoutId).choices.map(([first]) => first);
+  const references = board.map(([x, y]) => geometry.holdTargets.find(({ cx, cy }) => cx === x && cy === y)!.id);
+  return { board, references };
+}
+
 // Render three emitters directly at the catalogue coordinates. Feed their
 // measured IDs (never the fixture IDs) into the real SQLite hold search.
 function readTestLights(target: LitHoldTarget, ids: number[]) {
@@ -254,40 +267,26 @@ function readTestLights(target: LitHoldTarget, ids: number[]) {
       }
     }
   }
-  if (target.rows !== null) {
-    const { rows } = target;
-    for (const id of ids) {
-      light([10 + 80 * ((id - 1) % 11), 10 + 40 * (rows - 1 - Math.floor((id - 1) / 11))]);
-    }
-    const bottom = 10 + (rows - 1) * 40;
-    return automaticHolds(
-      detect(
-        frame,
-        [
-          [10, 10],
-          [810, 10],
-          [810, bottom],
-          [10, bottom],
-        ],
-        rows,
-        rows,
-        1,
-      ),
-    );
-  }
   const map = target.geometry;
   function point(id: number): Point {
     const { cx, cy } = map.holdTargets.find((hold) => hold.id === id)!;
     return [10 + (800 * cx) / map.boardWidth, 10 + (800 * cy) / map.boardHeight];
   }
-  const { references: refs, lighting } = lightGuide(target.board.config, map);
+  const { board, references: refs } = anchorsFor(target);
   const boardName = target.board.config.boardName;
   const projection = boardName === 'soill' ? projectHolds(side, side, refs.map(point), map, refs) : null;
   for (const id of ids) {
     const faceRadius = projection ? projection.find((cell) => cell.holdId === id)!.spacing * 0.35 : 0;
     light(point(id), boardName === 'kilter' || boardName === 'soill', faceRadius);
   }
-  return automaticHolds(detectMapped(frame, refs.map(point), map, refs, lighting));
+  const lineUp = {
+    board,
+    frame: refs.map((id): Point => {
+      const [x, y] = point(id);
+      return [x / side, y / side];
+    }),
+  };
+  return automaticHolds(scanLineUp(frame, target, lineUp));
 }
 
 describe('physical layouts for video import', () => {
@@ -308,7 +307,7 @@ describe('physical layouts for video import', () => {
         const { key, config } = target.board;
         if (target.rows === null) {
           const map = target.geometry;
-          const { references } = lightGuide(config, map);
+          const { references } = anchorsFor(target);
           const anchors = references.map((id) => {
             const { cx, cy } = map.holdTargets.find((hold) => hold.id === id)!;
             return [cx, cy] as [number, number];
@@ -368,7 +367,7 @@ describe('physical layouts for video import', () => {
       if (target.rows !== null) {
         throw new Error('Expected a mapped board');
       }
-      const guide = lightGuide(target.board.config, target.geometry);
+      const guide = anchorsFor(target);
       expect(guide.references).toEqual(ids);
       expect(mirrorLitHolds(target, []) !== null).toBe(mirror);
     },

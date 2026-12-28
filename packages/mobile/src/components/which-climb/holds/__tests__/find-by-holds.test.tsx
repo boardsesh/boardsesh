@@ -95,6 +95,8 @@ vi.mock('../../../TextAction', () => ({
 }));
 vi.mock('../../../Text', async () => (await import('../../../video-post/__tests__/fake-native')).controls.Text);
 
+import { getCreateBoardHolds, parseSetIdsParam } from '../../../../lib/create-board-holds';
+import type { HoldSteps } from '../../use-hold-search';
 import { boardsAsBuilt } from '../../../../lib/which-climb/searched-boards';
 import { newest, players } from '../../../video-compare/__tests__/fake-video';
 import { CAVE, GARAGE } from '../../__tests__/logs-and-boards';
@@ -105,11 +107,12 @@ const onShow = vi.fn();
 const onBroke = vi.fn();
 const CLIP: HoldsVideo = { uri: 'file:///clip.mov', notice: null, width: 1080, height: 1920, seconds: 24, onBroke };
 
-function Screen({ video = {} }: { video?: Partial<HoldsVideo> }) {
-  const [draft, setDraft] = useState<MarkedHolds>({ board: boards[0], holds: {} });
+function Screen({ video = {}, lights }: { video?: Partial<HoldsVideo>; lights?: HoldSteps['lights'] }) {
+  const [draft, setDraft] = useState<MarkedHolds>({ board: lights?.target.board ?? boards[0], holds: {} });
   return (
     <FindByHolds
       boards={boards}
+      lights={lights}
       draft={draft}
       onDraft={setDraft}
       onBack={() => {}}
@@ -299,6 +302,41 @@ describe('finding a climb by the holds in the video', () => {
     const { lineUp } = over();
     rerender(<Screen video={{ uri: 'file:///again.mov' }} />);
     expect(over().lineUp).toBe(lineUp);
+  });
+
+  it('keeps the rings on LEDs below Tension Original holds through the final alignment check', () => {
+    const board = boards[1];
+    const geometry = getCreateBoardHolds({ ...board.config, setIds: parseSetIdsParam(board.config.setIds) })!;
+    const lights = { target: { board, label: board.name, rows: null, generation: 1, geometry }, onScan: vi.fn() };
+    render(<Screen lights={lights} />);
+    expect(words()).toBe('Tap the LED hole below the marked hold.');
+    lineItUp();
+    expect(words()).toMatch(/rings line up with the LEDs/);
+    expect(screen.getByText('Scan lights')).toBeTruthy();
+    cleanup();
+    render(<Screen />);
+    press('Cave');
+    expect(over().lineUp.frame).toEqual([]);
+  });
+
+  it('sends the actual adjusted corners and scrubber moment to the local scan without a count request', () => {
+    const board = boards[0];
+    const geometry = getCreateBoardHolds({ ...board.config, setIds: parseSetIdsParam(board.config.setIds) })!;
+    const onScan = vi.fn();
+    const lights = { target: { board, label: board.name, rows: null, generation: 1, geometry }, onScan };
+    render(<Screen lights={lights} />);
+    expect(screen.queryByText('Scan lights')).toBeNull();
+    press('Pick on the board map');
+    expect(onScan).toHaveBeenCalledWith(null, 0);
+    fireEvent.click(screen.getByRole('button', { name: /moment|video/i }));
+    press('I can’t see it');
+    lineItUp();
+    const moved = { ...over().lineUp, frame: over().lineUp.frame.map(([x, y]): [number, number] => [x + 0.01, y]) };
+    act(() => over().onLineUp(moved));
+    press('Scan lights');
+    expect(onScan).toHaveBeenLastCalledWith(moved, 4);
+    expect(app.asked).toEqual([]);
+    expect(onShow).not.toHaveBeenCalled();
   });
 
   it('goes to another moment, and says when the phone can’t play it', () => {

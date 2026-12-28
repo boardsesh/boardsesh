@@ -55,9 +55,9 @@ beforeEach(() => {
 
 describe('videoGridFrame', () => {
   it('seeks once and uses the same upright frame for the preview and the RGBA pixels', async () => {
-    const frame = await videoGridFrame(video, 0.25);
+    const frame = await videoGridFrame(video, 4);
     expect(phone.open).toHaveBeenCalledWith(video);
-    expect(phone.generate).toHaveBeenCalledExactlyOnceWith([6.125], { maxWidth: 1280, maxHeight: 1280 });
+    expect(phone.generate).toHaveBeenCalledExactlyOnceWith([4], { maxWidth: 1280, maxHeight: 1280 });
     expect(phone.manipulate).toHaveBeenCalledWith(phone.still);
     expect(phone.save).toHaveBeenCalledWith({ format: 'png' });
     expect(frame.still).toBe(phone.still);
@@ -75,7 +75,7 @@ describe('videoGridFrame', () => {
   it('adds opaque alpha for RGB and keeps the last frame inside the clip', async () => {
     const rgb = new Uint8Array([1, 2, 3, 45, 67, 89]);
     phone.bytes.mockResolvedValue(encode({ width: 1, height: 2, channels: 3, data: rgb }));
-    const frame = await videoGridFrame(video, 1);
+    const frame = await videoGridFrame(video, 30);
     expect(phone.generate.mock.calls[0][0][0]).toBeLessThan(player.duration);
     expect(phone.generate.mock.calls[0][0][0]).toBeGreaterThan(player.duration - 0.1);
     expect(frame.data).toEqual(new Uint8ClampedArray([1, 2, 3, 255, 45, 67, 89, 255]));
@@ -125,7 +125,7 @@ describe('videoGridFrame', () => {
     expect(phone.open).not.toHaveBeenCalled();
   });
 
-  it.each([-1, Number.NaN, Infinity, 1.01])('rejects an invalid fraction of %s before opening a player', async (at) => {
+  it.each([-1, Number.NaN, Infinity])('rejects an invalid time of %s before opening a player', async (at) => {
     await expect(videoGridFrame(video, at)).rejects.toThrow();
     expect(phone.open).not.toHaveBeenCalled();
   });
