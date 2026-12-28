@@ -68,7 +68,7 @@ export type HomeTopChromeViewProps = {
   scopeAccessibilityHint?: string;
   /** Report the measured chrome height so the feed insets its top padding. */
   onHeightChange: (height: number) => void;
-  /** The feed under the bar, so the Material app bar tints once it scrolls under. */
+  /** @deprecated Ignored: the Material app bar no longer tints on scroll. */
   scrollEdge?: ScrollEdgeBackdrop;
 };
 
@@ -193,14 +193,13 @@ function HomeTopChromeMaterial({
   searchAccessibilityLabel,
   scopeAccessibilityHint,
   onHeightChange,
-  scrollEdge,
 }: HomeTopChromeViewProps) {
   const { t } = useTranslation('common');
   const { systemColors } = useTheme();
   const homeTitle = t('mobile.nav.home');
 
   return (
-    <MaterialTopAppBar onHeightChange={onHeightChange} scrollEdge={scrollEdge}>
+    <MaterialTopAppBar onHeightChange={onHeightChange}>
       {avatar}
       {showScopeMenu ? (
         <>

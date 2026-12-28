@@ -38,7 +38,7 @@ type RecordTopChromeProps = {
   onEditTitle?: () => void;
   /** Supplementary chrome height; UIKit accounts for its own header. */
   onHeightChange: (height: number) => void;
-  /** The list under the bar, so the Material app bar tints once it scrolls under. */
+  /** @deprecated Ignored: the Material app bar no longer tints on scroll. */
   scrollEdge?: ScrollEdgeBackdrop;
   onShare?: () => void;
   onEndSession?: () => void;
@@ -91,7 +91,6 @@ export function RecordTopChromeView({
   title,
   onEditTitle,
   onHeightChange,
-  scrollEdge,
   onShare,
   onEndSession,
   exitVariant = 'end',
@@ -149,7 +148,7 @@ export function RecordTopChromeView({
     // Invite sits with the other trailing actions, so the title starts at the same
     // inset after the avatar as every other tab's.
     return (
-      <MaterialTopAppBar onHeightChange={onHeightChange} scrollEdge={scrollEdge}>
+      <MaterialTopAppBar onHeightChange={onHeightChange}>
         {materialAvatar}
         <MaterialAppBarTitle
           title={title}

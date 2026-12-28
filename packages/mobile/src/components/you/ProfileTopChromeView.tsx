@@ -67,7 +67,6 @@ function ProfileTopChromeMaterial({
   hideTabs,
   onHeightChange,
   children,
-  scrollEdge,
   displayName,
   accountAction,
   trailingActions,
@@ -82,7 +81,7 @@ function ProfileTopChromeMaterial({
 
   if (hideTabs) {
     return (
-      <MaterialTopAppBar onHeightChange={onHeightChange} scrollEdge={scrollEdge} below={children}>
+      <MaterialTopAppBar onHeightChange={onHeightChange} below={children}>
         {accountAction}
         <MaterialAppBarTitle title={displayName || tCommon('mobile.nav.profile')} />
         {trailingActions}
@@ -93,7 +92,6 @@ function ProfileTopChromeMaterial({
   return (
     <MaterialTopAppBar
       onHeightChange={onHeightChange}
-      scrollEdge={scrollEdge}
       below={
         <>
           {/* Inner box-none is fine: the band already claims the RNGH pointer, so

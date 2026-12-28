@@ -1,10 +1,9 @@
-import { type ReactNode, useCallback, useEffect } from 'react';
+import { type ReactNode, useCallback } from 'react';
 import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHorizontalSafeArea } from '../../hooks/use-horizontal-safe-area';
 import { Appbar } from 'react-native-paper';
 import { useTheme } from '../../providers/theme-provider';
-import { type ScrollEdgeBackdrop, useScrolledUnder } from '../../hooks/use-scroll-edge-backdrop';
 
 type MaterialTopAppBarProps = {
   /** The bar row: the leading avatar, a `MaterialAppBarTitle` (or a title-menu) and the actions. */
@@ -13,12 +12,6 @@ type MaterialTopAppBarProps = {
   below?: ReactNode;
   /** Report the measured band height so the list can inset its top padding. */
   onHeightChange: (height: number) => void;
-  /**
-   * The list under the band. The band is `surface` while the list rests at its
-   * top and `surfaceContainer` once rows scroll under it. Without one the band
-   * stays flat.
-   */
-  scrollEdge?: ScrollEdgeBackdrop;
   testID?: string;
 };
 
@@ -27,21 +20,16 @@ type MaterialTopAppBarProps = {
  * and the title start at the same inset on every tab. Absolutely positioned: the
  * list scrolls under it and insets itself by the reported height.
  *
- * M3 top app bar spec: the container is `surface` at rest and `surfaceContainer`
- * once content scrolls under it, with no divider. Paper's own elevation is off
- * because the band, not the Appbar, owns the colour.
+ * The band keeps the page's `surface` colour at rest and while scrolling, with no
+ * divider. M3's on-scroll shift to `surfaceContainer` is left out on purpose: over
+ * a neutral page it reads as two mismatched greys, and pushed screens never had
+ * it. Paper's own elevation is off because the band, not the Appbar, owns the
+ * colour.
  */
-export function MaterialTopAppBar({ children, below, onHeightChange, scrollEdge, testID }: MaterialTopAppBarProps) {
-  const { systemColors, m3SurfaceContainers } = useTheme();
+export function MaterialTopAppBar({ children, below, onHeightChange, testID }: MaterialTopAppBarProps) {
+  const { systemColors } = useTheme();
   const insets = useSafeAreaInsets();
   const horizontalSafeArea = useHorizontalSafeArea();
-  const scrolledUnder = useScrolledUnder(scrollEdge);
-  // `useScrolledUnder` answers yes when there is no store; a band never wired to
-  // a list should read as at rest instead.
-  const tinted = scrollEdge != null && scrolledUnder;
-
-  // Attaching is what makes the screen hand its list the scroll listeners.
-  useEffect(() => scrollEdge?.attachBackdrop(), [scrollEdge]);
 
   const handleLayout = useCallback(
     (event: LayoutChangeEvent) => onHeightChange(event.nativeEvent.layout.height),
@@ -65,7 +53,7 @@ export function MaterialTopAppBar({ children, below, onHeightChange, scrollEdge,
           paddingTop: insets.top,
           paddingLeft: horizontalSafeArea.left,
           paddingRight: horizontalSafeArea.right,
-          backgroundColor: tinted ? m3SurfaceContainers.base : systemColors.background,
+          backgroundColor: systemColors.background,
         },
       ]}
       onLayout={handleLayout}
