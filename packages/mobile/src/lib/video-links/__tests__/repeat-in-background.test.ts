@@ -106,6 +106,26 @@ it('waits for the task and the move, uses the original order and keeps the card 
   expect(JSON.stringify(mock.update.mock.calls)).not.toMatch(/ph:|18543|0\.894/);
 });
 
+it('uses marks only for the completed comparison, never the scan or progress card', async () => {
+  const selection = {
+    requested: 2,
+    videos: [batch.videos[0], { ...batch.videos[0], link: 'ph://second' as VideoLink }],
+  };
+  const marked = { ...first, requested: 2, samples: [...first.samples, ...first.samples] };
+  mock.measure.mockResolvedValueOnce({ ...again, requested: 2, samples: [...again.samples, ...again.samples] });
+  const result = repeatInBackground(selection, marked, new AbortController(), vi.fn(), [true, false]);
+  await vi.advanceTimersByTimeAsync(0);
+  move('background');
+  expect((await result).report).toContain('Tester labels · Sends 1 · Attempts 1');
+  expect(mock.measure).toHaveBeenCalledExactlyOnceWith(
+    selection,
+    'mixed',
+    expect.any(AbortSignal),
+    expect.any(Function),
+  );
+  expect(JSON.stringify(mock.update.mock.calls)).not.toMatch(/ph:|18543|0\.894|Tester labels|false alarms/i);
+});
+
 it('does not start a read when the app is already away, an old build has no task or the task is refused', async () => {
   move('background');
   expect((await start()).report).toBeUndefined();

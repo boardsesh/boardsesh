@@ -55,6 +55,8 @@ export function finishDecision(raw: EndingReading, durationMs: number, openedMs:
           openedMs,
           band: scoreBand(rank),
           askOnAttempt: hint?.priority === 'possible' || needsAttemptConfirmation(hint ?? undefined),
+          // Framing alone can raise priority but cannot clear the warning before posting.
+          remindOnSend: hint?.priority !== 'possible' || hint.checkLoggedSend === true,
         }
       : undefined;
   return {
@@ -99,6 +101,13 @@ export function completeMeasurement({ requested, samples, status, skipped }: Fin
   return status === 'complete' && skipped === 0 && requested > 0 && samples.length === requested;
 }
 
+/** Mixed batches have an optional, complete set of marks in the original picker order. */
+export function validFinishMarks({ group, requested }: FinishMeasurement, answers?: readonly boolean[]) {
+  return (
+    !answers || (group === 'mixed' && answers.length === requested && answers.includes(true) && answers.includes(false))
+  );
+}
+
 /**
  * Calls are in scan order. A single skipped video loses the alignment with the tester's answers.
  * A second pass measures repeatability on the same clips and never adds to the sample size.
@@ -110,10 +119,7 @@ export function compareFinishes(
 ): Comparison {
   const { group, requested, samples } = measurement;
   const sends = answers?.filter(Boolean).length ?? 0;
-  if (
-    !completeMeasurement(measurement) ||
-    (answers && (group !== 'mixed' || requested !== answers.length || !sends || sends === requested))
-  ) {
+  if (!completeMeasurement(measurement) || !validFinishMarks(measurement, answers)) {
     return { text: 'No comparison. Every selected video must finish the check.' };
   }
   if (previous) {

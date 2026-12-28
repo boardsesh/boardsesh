@@ -311,6 +311,36 @@ it('checks a mixed batch without passing marks to the scanner and copies only on
   expect(screen.queryByText(/Precision/)).toBeNull();
 });
 
+it('compares the locked run against the original marks even after a reverse run', async () => {
+  phone.canRepeat.mockReturnValue(true);
+  await start();
+  phone.pick.mockResolvedValueOnce({ requested: 1, videos: [second] });
+  tap('Pick just the sends');
+  await screen.findByText('Check marked batch');
+  const baseline = { ...result, group: 'mixed' };
+  phone.measure.mockResolvedValueOnce(baseline).mockResolvedValueOnce({ ...baseline });
+  tap('Check marked batch');
+  await screen.findByText('Run in reverse order');
+  tap('Run in reverse order');
+  await screen.findByText(/same top priority decision/);
+  const report = 'Tester labels · Sends 1 · Attempts 1';
+  phone.repeat.mockResolvedValueOnce({ report, note: '' });
+  tap('Repeat in background');
+  await screen.findByText(report);
+  expect(phone.repeat).toHaveBeenCalledExactlyOnceWith(
+    batch,
+    baseline,
+    expect.any(AbortController),
+    expect.any(Function),
+    [false, true],
+  );
+  expect(phone.copy).not.toHaveBeenCalled();
+  tap('Copy comparison totals');
+  await screen.findByText(/Copied totals/);
+  expect(phone.copy.mock.calls[0][0]).toContain(report);
+  expect(phone.copy.mock.calls[0][0]).not.toMatch(/Picker order|Reverse order|ph:|IMG|account-one|12345|true|false/);
+});
+
 it('keeps confirmed picks on cancellation or a wrong clip and lets the tester clear them', async () => {
   await start();
   phone.pick

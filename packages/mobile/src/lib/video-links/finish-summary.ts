@@ -36,6 +36,7 @@ export type FinishSample = {
     band: 0 | 1 | 2 | 3 | null;
     openedMs: number;
     askOnAttempt: boolean;
+    remindOnSend: boolean;
   };
 };
 
