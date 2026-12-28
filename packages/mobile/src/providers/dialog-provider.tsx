@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ActionSheetIOS, Alert, Modal as NativeModal, Platform, ScrollView, StyleSheet } from 'react-native';
 import { Button, Dialog, Text } from 'react-native-paper';
 import { trackOpenDialog } from '../lib/open-dialogs';
+import { errorLabelOnContainer } from '../theme/expo-ui-modifiers';
 import { useTheme } from './theme-provider';
 
 /** One action in a `choose()` prompt. Rendered in the order given. */
@@ -141,7 +142,7 @@ const styles = StyleSheet.create({
  * awaiting forever. Scrim / back dismiss resolves `cancelValue`.
  */
 export function DialogProvider({ children }: { children: ReactNode }) {
-  const { variant, m3 } = useTheme();
+  const { variant, m3, colorScheme } = useTheme();
   const [queue, setQueue] = useState<PendingChoice[]>([]);
   const idRef = useRef(0);
   // One-shot guard: a prompt settles at most once even if its dialog fires
@@ -251,7 +252,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
         {current.options.map((option) => (
           <Button
             key={option.value}
-            textColor={option.destructive ? m3.error : undefined}
+            textColor={option.destructive ? errorLabelOnContainer(colorScheme, m3.error) : undefined}
             onPress={() => settle(current, option.value)}
           >
             {option.label}

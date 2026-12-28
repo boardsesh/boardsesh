@@ -31,7 +31,7 @@ import {
 import { fillMaxWidth, padding, alpha, weight, clickable, size } from '@expo/ui/jetpack-compose/modifiers';
 import { StyleSheet } from 'react-native';
 import { useTheme } from '../providers/theme-provider';
-import { textFieldBrandColors } from '../theme/expo-ui-modifiers';
+import { errorLabelOnContainer, textFieldBrandColors } from '../theme/expo-ui-modifiers';
 import { spacing } from '../theme/tokens';
 import { shouldPushValueToNative, toAndroidKeyboardOptions } from './AuthTextInput.logic';
 import { assertNeverSwitcherRow } from './SwitcherForm.logic';
@@ -257,8 +257,9 @@ function renderSection(section: SwitcherSection, errorColor: string, isFirst: bo
 }
 
 export function SwitcherForm({ model }: SwitcherFormProps) {
-  const { brandColors } = useTheme();
-  const items = model.sections.map((section, index) => renderSection(section, brandColors.error, index === 0));
+  const { brandColors, colorScheme } = useTheme();
+  const errorColor = errorLabelOnContainer(colorScheme, brandColors.error);
+  const items = model.sections.map((section, index) => renderSection(section, errorColor, index === 0));
 
   return (
     <ComposeHost style={styles.host}>

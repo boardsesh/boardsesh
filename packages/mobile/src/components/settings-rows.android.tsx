@@ -42,6 +42,7 @@ import { fillMaxWidth, padding, alpha, weight, clickable, size, semantics } from
 import { type ColorValue } from 'react-native';
 import { useTheme } from '../providers/theme-provider';
 import {
+  errorLabelOnContainer,
   segmentedBrandColors,
   sliderControlColors,
   switchControlColors,
@@ -70,7 +71,9 @@ const ROW_PADDING = padding(spacing[4], spacing[3], spacing[4], spacing[3]);
 // Vertical gap between sections, so each section's card reads as its own group.
 
 export type RowColors = {
-  brandColors: BrandControlColors & { error: string };
+  brandColors: BrandControlColors;
+  /** A destructive button's label, readable on the page and on a row's card. */
+  destructiveLabel: string;
   /** On-track in the control tint (dark thumb in dark mode); Velvet off state. */
   switchColors: ReturnType<typeof switchControlColors>;
   segmentColors: ReturnType<typeof segmentedBrandColors>;
@@ -295,7 +298,7 @@ function ButtonRow({ row, colors }: { row: MoreButtonRow; colors: RowColors }) {
   const handlePress = guardedButtonPress(row);
   const variant = buttonRowVariant(row);
   if (variant !== 'filled') {
-    const contentColor = isDestructive ? colors.brandColors.error : colors.brandColors.primary;
+    const contentColor = isDestructive ? colors.destructiveLabel : colors.brandColors.primary;
     const UnfilledButton = variant === 'text' ? TextButton : OutlinedButton;
     return (
       <UnfilledButton onClick={handlePress} enabled={enabled} modifiers={[fillMaxWidth()]} colors={{ contentColor }}>
@@ -471,6 +474,7 @@ export function useSettingsRowColors(): RowColors {
   const { brandColors, systemColors, colorScheme, m3 } = useTheme();
   return {
     brandColors,
+    destructiveLabel: errorLabelOnContainer(colorScheme, brandColors.error),
     switchColors: switchControlColors(brandColors, m3, colorScheme),
     segmentColors: segmentedBrandColors(brandColors),
     iconTint: systemColors.secondaryLabel,

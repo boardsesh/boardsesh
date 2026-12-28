@@ -46,7 +46,7 @@ export function Button({
   testID,
   style,
 }: ButtonProps) {
-  const { brandColors, systemColors } = useTheme();
+  const { brandColors, m3, systemColors } = useTheme();
   const handlePress = makeButtonPressHandler({ onPress, disabled, loading, haptic });
 
   const config = sizeConfig[buttonSize];
@@ -56,16 +56,16 @@ export function Button({
   // `tintColor`) with white content, as the Compose button does: Paper's default
   // `primary` is the lighter foreground tint in dark, made for text, not fills.
   // Tonal takes the MD3 secondaryContainer default; destructive fills with the
-  // brand error token. outlined carries a neutral label, text the brand (or error).
+  // brand error token under the theme's `onError` ink. outlined carries a neutral label, text the brand (or error).
   let buttonColor: string | undefined;
   let textColor: string | undefined;
   if (variant === 'filled') {
     buttonColor = isDestructive ? brandColors.error : (tintColor ?? brandAccentColor(brandColors));
-    textColor = brandColors.onPrimary;
+    textColor = isDestructive ? m3.onError : brandColors.onPrimary;
   } else if (variant === 'tonal') {
     if (isDestructive) {
       buttonColor = brandColors.error;
-      textColor = brandColors.onPrimary;
+      textColor = m3.onError;
     }
   } else if (variant === 'outlined') {
     // A neutral label on the outline (#7695), as on Android and iOS.

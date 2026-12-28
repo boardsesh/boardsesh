@@ -68,6 +68,7 @@ vi.mock('../../providers/theme-provider', () => ({
       onSurfaceVariant: '#B0B0B0',
       secondaryContainer: '#3C2467',
       onSecondaryContainer: '#EADDFF',
+      onError: '#1B1B1B',
     },
     // ComposeHost maps these onto the Compose surface roles.
     m3SurfaceContainers: { lowest: '#121212', low: '#161616', base: '#1A1A1A', high: '#262626', highest: '#2E2E2E' },
@@ -88,6 +89,21 @@ describe('Compose control colours', () => {
       contentColor: '#EADDFF',
     });
     expect(composeProps.byControl.CircularProgressIndicator?.[0]?.color).toBe('#EADDFF');
+  });
+
+  // White on the dark error fill is 2.77:1; `onError` is the ink made for it.
+  it.each([
+    ['filled', 'Button'],
+    ['tonal', 'FilledTonalButton'],
+  ] as const)('inks a destructive %s button and its spinner with onError', (variant, control) => {
+    composeProps.byControl = {};
+    render(createElement(Button, { title: 'Stop', variant, role: 'destructive', loading: true, onPress: vi.fn() }));
+
+    expect(composeProps.byControl[control]?.[0]?.colors).toEqual({
+      containerColor: '#F87171',
+      contentColor: '#1B1B1B',
+    });
+    expect(composeProps.byControl.CircularProgressIndicator?.[0]?.color).toBe('#1B1B1B');
   });
 
   it('dots the selected radio in the control tint', () => {

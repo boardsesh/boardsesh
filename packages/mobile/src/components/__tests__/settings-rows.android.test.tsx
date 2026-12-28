@@ -71,6 +71,7 @@ vi.mock('../../providers/theme-provider', async () => {
   return { useTheme: () => theme };
 });
 
+import { errorLabelOnContainer } from '../../theme/expo-ui-modifiers';
 import { makeThemeMock } from '../../test/theme-mock';
 import type { MoreButtonRow } from '../MoreForm.types';
 import { renderSettingsRow, useSettingsRowColors } from '../settings-rows.android';
@@ -121,9 +122,10 @@ describe('Android settings button row', () => {
     );
 
     const { error } = makeThemeMock({ variant: 'material' }).brandColors;
+    const contentColor = errorLabelOnContainer('light', error);
     expect(drawnButtons.current).toEqual([
-      { component: 'OutlinedButton', colors: { contentColor: error } },
-      { component: 'TextButton', colors: { contentColor: error } },
+      { component: 'OutlinedButton', colors: { contentColor } },
+      { component: 'TextButton', colors: { contentColor } },
     ]);
   });
 

@@ -66,7 +66,6 @@ describe('buildStorageModel — layout', () => {
     expect(buildStorageModel(makeInput()).sections.map((section) => section.key)).toEqual([
       'usage',
       'cachedImages',
-      'clearCachedImages',
       'boards',
       'removeAll',
     ]);
@@ -78,7 +77,6 @@ describe('buildStorageModel — layout', () => {
       'usage',
       'reserved',
       'cachedImages',
-      'clearCachedImages',
       'boards',
       'removeAll',
     ]);

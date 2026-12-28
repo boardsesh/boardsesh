@@ -78,14 +78,14 @@ vi.mock('react-native-paper', () => {
   return {
     Portal: ({ children }: { children?: ReactNode }) => createElement('div', { 'data-paper-portal': 'true' }, children),
     Dialog,
-    Button: ({ children, onPress }: { children?: ReactNode; onPress?: () => void }) =>
-      createElement('button', { onClick: onPress }, children),
+    Button: ({ children, onPress, textColor }: { children?: ReactNode; onPress?: () => void; textColor?: string }) =>
+      createElement('button', { onClick: onPress, 'data-text-color': textColor }, children),
     Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
   };
 });
 
 vi.mock('../theme-provider', () => ({
-  useTheme: () => ({ variant: ctrl.variant, m3: { error: '#B00020' } }),
+  useTheme: () => ({ variant: ctrl.variant, colorScheme: 'light', m3: { error: '#C81E1E' } }),
 }));
 
 import { isAnyDialogOpen } from '../../lib/open-dialogs';
@@ -474,6 +474,12 @@ describe('useConfirm — destructive confirms on iOS are a confirmation dialog (
     });
     expect(actionSheetMock.calls).toHaveLength(0);
     expect(container.querySelector('[data-dialog]')).not.toBeNull();
+    // The brand error is only 4.31:1 on the light dialog, so Delete takes the darker red.
+    const labelColors = [...container.querySelectorAll('button')].map((button) => [
+      button.textContent,
+      button.getAttribute('data-text-color'),
+    ]);
+    expect(labelColors).toContainEqual(['Delete', '#B01818']);
   });
 });
 
