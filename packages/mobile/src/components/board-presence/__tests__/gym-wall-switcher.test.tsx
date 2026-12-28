@@ -71,6 +71,7 @@ vi.mock('../../../lib/graphql/hooks/use-board-recent-climb', () => ({
 vi.mock('../../../lib/graphql/hooks/use-gym-boards', () => ({ useGymBoards: () => gymBoards }));
 
 import { GymWallSwitcher } from '../GymWallSwitcher';
+import { BoardSheetGymLinkContext } from '../board-sheet-gym-link';
 
 function board(overrides: Partial<UserBoard>): UserBoard {
   return {
@@ -235,5 +236,46 @@ describe('GymWallSwitcher', () => {
     const { container } = render(createElement(GymWallSwitcher, { activeBoard: ACTIVE, onSelectBoard: vi.fn() }));
 
     expect(container.querySelector('[data-board-thumbnail]')).toBeTruthy();
+  });
+  describe('the gym link', () => {
+    const TENSION = board({ uuid: 'tension', name: 'The Pump Station - Tension', boardType: 'tension' });
+    const GYM_LINK_LABEL = 'boards:mobile.boardDetail.atGym:The Pump Station';
+
+    function renderInSheet(activeBoard: UserBoard, openGym: (gymUuid: string) => void) {
+      return render(
+        createElement(
+          BoardSheetGymLinkContext.Provider,
+          { value: openGym },
+          createElement(GymWallSwitcher, { activeBoard, onSelectBoard: vi.fn() }),
+        ),
+      );
+    }
+
+    it("opens the gym's page through the board sheet", () => {
+      gymBoards.data = [ACTIVE, TENSION];
+      const openGym = vi.fn();
+
+      const { getByRole } = renderInSheet(ACTIVE, openGym);
+      fireEvent.click(getByRole('button', { name: GYM_LINK_LABEL }));
+
+      expect(openGym).toHaveBeenCalledWith('gym-1');
+    });
+
+    it('is left out for a gym left out of discovery', () => {
+      const unlistedActive = board({ uuid: 'active-board', gymIsListed: false });
+      gymBoards.data = [unlistedActive, TENSION];
+
+      const { queryByRole } = renderInSheet(unlistedActive, vi.fn());
+
+      expect(queryByRole('button', { name: GYM_LINK_LABEL })).toBeNull();
+    });
+
+    it('is left out where no sheet provides the way there', () => {
+      gymBoards.data = [ACTIVE, TENSION];
+
+      const { queryByRole } = render(createElement(GymWallSwitcher, { activeBoard: ACTIVE, onSelectBoard: vi.fn() }));
+
+      expect(queryByRole('button', { name: GYM_LINK_LABEL })).toBeNull();
+    });
   });
 });

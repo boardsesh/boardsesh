@@ -26,7 +26,7 @@ type MyGymRowProps = {
   noAddressLabel: string;
   analyticsLabel: string;
   analyticsAccessibilityLabel: string;
-  /** Open the gym's page (only wired when `gym.canEdit`). */
+  /** Open the gym's page (wired when the viewer can see it: `gymRowOpensPage`). */
   onOpenGym: (gym: Gym) => void;
   /** Hand off to the web kiosk/TV manage console (only wired when `gym.canEdit`). */
   onManageKiosks: (gym: Gym) => void;
@@ -53,6 +53,15 @@ function resolveRoleLabel(gym: Gym, currentUserId: string | undefined, labels: M
   }
 }
 
+/**
+ * Whether the row opens the gym's page: anyone may open a public gym, and only
+ * its editors a private one. A plain member of a private gym would land on not
+ * found, so that row stays a plain card.
+ */
+export function gymRowOpensPage(gym: Pick<Gym, 'isPublic' | 'canEdit'>): boolean {
+  return gym.isPublic === true || gym.canEdit === true;
+}
+
 function MyGymRowComponent({
   gym,
   currentUserId,
@@ -69,6 +78,7 @@ function MyGymRowComponent({
   const { systemColors } = useTheme();
 
   const isOwner = !!currentUserId && gym.ownerId === currentUserId;
+  const opensPage = gymRowOpensPage(gym);
   const roleLabel = resolveRoleLabel(gym, currentUserId, roleLabels);
   const addressLine = gym.address?.trim() ? gym.address.trim() : noAddressLabel;
 
@@ -76,7 +86,7 @@ function MyGymRowComponent({
   const handleAnalytics = useCallback(() => onOpenAnalytics(gym), [onOpenAnalytics, gym]);
   const handleManage = useCallback(() => onManageKiosks(gym), [onManageKiosks, gym]);
 
-  // Staff can open the gym page by tapping the name, address, or badge.
+  // A viewer who may see the gym opens its page by tapping the name, address, or badge.
   const summary = (
     <View style={styles.summary}>
       <View style={styles.summaryText}>
@@ -88,12 +98,13 @@ function MyGymRowComponent({
         </Text>
       </View>
       {roleLabel ? <StatusPill label={roleLabel} icon={isOwner ? 'crown.fill' : undefined} /> : null}
+      {opensPage ? <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} /> : null}
     </View>
   );
 
   return (
     <View style={[styles.card, { backgroundColor: systemColors.secondaryBackground }]}>
-      {gym.canEdit ? (
+      {opensPage ? (
         <PressableSurface
           onPress={handleOpen}
           feedback="opacity"

@@ -696,12 +696,14 @@
       "climbersGuide": "Cómo atraer escaladores"
     },
     "myGyms": {
-      "moreRowTitle": "Rocódromos que gestionas",
-      "screenTitle": "Rocódromos que gestionas",
+      "moreRowTitle": "Tus rocódromos",
+      "screenTitle": "Tus rocódromos",
+      "runSection": "Rocódromos que gestionas",
+      "followedSection": "Rocódromos que sigues",
       "loadError": "No pudimos cargar tus rocódromos. Inténtalo de nuevo.",
       "retry": "Reintentar",
       "emptyTitle": "Aún no tienes rocódromos",
-      "emptyBody": "Reclama tu rocódromo para mantener sus plafones y datos al día.",
+      "emptyBody": "Sigue los rocódromos donde escalas o reclama el que gestionas.",
       "findGym": "Buscar tu rocódromo",
       "kioskHint": "La configuración del kiosco vive en la pantalla grande: ábrela en un navegador para preparar tus TVs.",
       "kioskHintDismiss": "Entendido",
