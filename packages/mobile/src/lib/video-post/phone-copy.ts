@@ -28,8 +28,8 @@ export const isCopiedSmaller = (clip: PickedClip) => needsSmallerCopy(clip, isVi
 const cutter = (cut: CutterIO['cut'] = cutVideo): CutterIO => ({
   cut,
   app: {
-    // The real screen, even while the system keeps the app running with the GPU: a cut that dies in the background
-    // then still starts over once the climber is back. `cut-goes-on.ts` only picks the words they see.
+    // The real screen, even while the system keeps the app running (iOS with the GPU, Android's job): a cut that dies
+    // in the background then still starts over once the climber is back. `cut-goes-on.ts` only picks the words.
     isActive: () => AppState.currentState === 'active',
     subscribe: (changed) => {
       const subscription = AppState.addEventListener('change', changed);

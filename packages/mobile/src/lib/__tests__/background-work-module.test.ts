@@ -1,5 +1,5 @@
-// The JS side of modules/background-work. Android, a browser, iOS below 26 and binaries from before the module must
-// see no change at all: every call says no and nothing reaches a native side.
+// The JS side of modules/background-work. A browser, iOS below 26, Android below 14 and binaries from before the
+// module must see no change at all: every call says no and nothing reaches a native side.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,11 +18,17 @@ const phone = vi.hoisted(() => ({
   native: null as Native | null,
   asked: [] as string[],
   expire: null as ((expired: { id: number }) => void) | null,
+  headless: new Map<string, () => (data: unknown) => Promise<void>>(),
 }));
 vi.mock('react-native', () => ({
   Platform: {
     get OS() {
       return phone.os;
+    },
+  },
+  AppRegistry: {
+    registerHeadlessTask: (key: string, provider: () => (data: unknown) => Promise<void>) => {
+      phone.headless.set(key, provider);
     },
   },
 }));
@@ -33,9 +39,9 @@ vi.mock('expo-modules-core', () => ({
   },
 }));
 
-const nativeOn = (iOS26: boolean): Native => ({
-  isAvailable: () => iOS26,
-  canUseGpu: () => true,
+const nativeOn = (canRun: boolean, gpu = true): Native => ({
+  isAvailable: () => canRun,
+  canUseGpu: () => gpu,
   isRunning: () => true,
   begin: vi.fn(async () => 1),
   update: vi.fn(),
@@ -55,11 +61,12 @@ afterEach(() => {
   phone.asked = [];
   phone.expire = null;
   phone.os = 'ios';
+  phone.headless.clear();
 });
 
 describe('keeping the app running', () => {
   it.each([
-    ['Android', 'android', true],
+    ['Android below 14', 'android', true],
     ['a browser', 'web', true],
     ['an iPhone below iOS 26', 'ios', false],
   ] as const)('does nothing on %s', async (_, os, hasNative) => {
@@ -80,8 +87,8 @@ describe('keeping the app running', () => {
     expect(native.begin).not.toHaveBeenCalled();
     expect(native.update).not.toHaveBeenCalled();
     expect(native.end).not.toHaveBeenCalled();
-    // Android never even looks for it.
-    expect(phone.asked).toEqual(os === 'ios' ? ['BoardseshBackgroundWork'] : []);
+    // A browser never even looks for it.
+    expect(phone.asked).toEqual(os === 'web' ? [] : ['BoardseshBackgroundWork']);
   });
 
   it('does nothing in a binary from before the module', async () => {
@@ -189,5 +196,49 @@ describe('keeping the app running', () => {
     const work = await load();
     await expect(work.begin({ title: 'a', subtitle: 'b' })).resolves.toBe(false);
     expect(work.isRunning()).toBe(false);
+  });
+
+  it('runs a job on Android 14, without the GPU, and holds JavaScript timers until it is over', async () => {
+    phone.os = 'android';
+    const native = nativeOn(true, false);
+    phone.native = native;
+    const work = await load();
+    const holdTimers = phone.headless.get('BoardseshBackgroundWork');
+    expect(holdTimers).toBeDefined();
+    expect(work.keepsCutGoing()).toBe(false);
+    await expect(work.begin({ title: 'Posting to Boardsesh', subtitle: 'Posting your video' })).resolves.toBe(true);
+    // No GPU on Android, and none needed: the cut goes on while the job keeps the process.
+    expect([work.isRunning(), work.canUseGpu(), work.keepsCutGoing()]).toEqual([true, false, true]);
+
+    // The native side starts the task when the system starts the job. It waits until the job is over.
+    const released = vi.fn();
+    void holdTimers?.()({}).then(released);
+    await Promise.resolve();
+    expect(released).not.toHaveBeenCalled();
+    work.end(true);
+    await vi.waitFor(() => expect(released).toHaveBeenCalledTimes(1));
+    expect(native.end).toHaveBeenCalledWith(true);
+
+    // A stop from the system lets it go as well.
+    await work.begin({ title: 'a', subtitle: 'b' });
+    const releasedAgain = vi.fn();
+    void holdTimers?.()({}).then(releasedAgain);
+    phone.expire?.({ id: 1 });
+    await vi.waitFor(() => expect(releasedAgain).toHaveBeenCalledTimes(1));
+    expect(work.isRunning()).toBe(false);
+  });
+
+  it('registers no headless task on iOS, and keeps a cut going there only with the GPU', async () => {
+    phone.native = nativeOn(true, false);
+    const work = await load();
+    expect(phone.headless.size).toBe(0);
+    await work.begin({ title: 'a', subtitle: 'b' });
+    expect([work.isRunning(), work.keepsCutGoing()]).toEqual([true, false]);
+    work.end(true);
+    phone.native = nativeOn(true, true);
+    vi.resetModules();
+    const withGpu = await load();
+    await withGpu.begin({ title: 'a', subtitle: 'b' });
+    expect(withGpu.keepsCutGoing()).toBe(true);
   });
 });

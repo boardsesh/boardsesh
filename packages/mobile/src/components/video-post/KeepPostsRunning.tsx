@@ -13,7 +13,7 @@ import { showPostedNotice } from '../../notifications/posted-video-notice';
 
 type Say = TFunction<'video'>;
 
-/** What the card under the clock says: the words of the row in Your videos, with the percent beside them. */
+/** What the card under the clock, or the notification, says: the row in Your videos, with the percent beside it. */
 function cardLine(t: Say, { line, number, total, failed, percent }: PostingNow): string {
   switch (line) {
     case 'getting':
@@ -44,7 +44,8 @@ function noticeWords(t: Say, notice: PostedNotice): string {
 
 /**
  * Asks the system to keep the app running while the climber's posts are made ready and go up, so they carry on with
- * the phone locked. Says when the last one is up, if they are not in the app by then. Only on iOS 26 and later.
+ * the phone locked. Says when the last one is up, if they are not in the app by then. Only on iOS 26 and Android 14
+ * and later.
  */
 export function KeepPostsRunning() {
   const { t } = useTranslation('video');

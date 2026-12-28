@@ -563,8 +563,9 @@ screen below adds to it.
   while the number still grows. After 15 seconds without a new part it sends two parts itself. If
   only those two land, the system has stopped and the queue sends the rest. If others land too, it
   leaves the system to it and looks again after twice as long.
-- **Android:** nothing runs in the background. The upload pauses, two parts at a time, and carries on
-  when the app is back on screen.
+- **Android:** the app sends every part itself, two at a time. Below Android 14 nothing runs in the
+  background: the upload pauses and carries on when the app is back on screen. Android 14 and later keep it
+  running, see below.
 - **iPhone on iOS 26 and later:** while something is made ready or uploading, the app asks iOS to keep it running
   (`BGContinuedProcessingTask`, `modules/background-work`, `lib/video-post/background-work.ts`). It asks only with
   the app in front and in answer to the climber: a tap on Post, Try again or Post now, or coming back to the app with
@@ -597,7 +598,25 @@ screen below adds to it.
     waits for the app, and uploads still carry on. The `com.boardsesh.app` App ID has the capability and the app's
     provisioning profile (`IOS_APP_PROVISIONING_PROFILE_BASE64`) was made again with it on 2026-12-28. A profile
     without it fails signing: to go back, set `gpu: false`.
-  - Below iOS 26, and on Android and in a browser, the module says no to everything and nothing above changes.
+  - Below iOS 26 and Android 14, and in a browser, the module says no to everything and nothing above changes.
+- **Android 14 and later:** the same rules, with a user-initiated data transfer job in place of the card
+  (`modules/background-work/android`, `PostingJobService`). The app schedules it on the same taps, with the app on
+  screen, and counts as kept running only once the system has started it, within five seconds; one that starts later
+  is turned down. The job asks for any network: whether mobile data may be spent stays the queue's question. Its
+  notification says the same as the iOS card, with a bar for how far the whole run is; it is low importance, under
+  its own channel named "Posting to Boardsesh", and a tap opens Your videos. The notification goes when the job ends.
+  - **What keeps it going.** The job keeps the process and its network. The parts go through OkHttp
+    (`expo-file-system`'s `UploadTask`), which doesn't care about the activity. React Native's timers do: they stop
+    when the activity pauses unless a headless JS task is active (`JavaTimerManager`), and the queue's retries and
+    waits are timers. So the job holds a headless task open while it runs and finishes it when it ends (`JsTimers.kt`).
+  - **The cut goes on** while the job runs: media3 cuts on a thread of its own with an offscreen surface, so Your
+    videos stops saying "Keep Boardsesh open." (`keepsCutGoing` in the module, `cut-goes-on.ts`). A cut that fails
+    while the climber was away still starts over when they are back.
+  - **The system stops it** when the network goes, after a long run, or when the phone is hot. The app hears it
+    (`onStopJob`), stops counting as kept running and doesn't ask again until the climber is back. The system is not
+    asked to run it again later. **Stop in the task manager** kills the process: the next start picks the videos up.
+  - **Notifications off:** the app never asks for them here. The job still runs and the task manager lists it; only
+    the notification isn't shown. The "video is up" notice needs them on, as on iOS.
 - **Mobile data:** with over 50 MiB left to send, the climber is asked first. After "Wait for Wi-Fi"
   an iPhone gets no parts to send alone, because it would finish them over mobile data. Only what
   the server confirmed counts as sent. Android also counts a hotspot as mobile data. On an iPhone
@@ -770,7 +789,7 @@ the server about climb videos is in `lib/video-post/climb-video-requests.ts`, an
     colour for all its dots, so there it has Record's while Record has one too. While something is still being made ready
     the row says "Getting 2 of 5 ready" and "Keep Boardsesh open.", and the sheet "Keep Boardsesh open until they’re
     uploading." An iPhone that keeps the app running with the GPU says neither (`cut-goes-on.ts`, not before `gpu` is
-    on, see above): there the row has how
+    on, see above), and nor does an Android phone while its job runs: there the row has how
     many are on their way, and a video on the sheet only "Making a copy to post." The row has a title, one line and the
     track in every state, so the list under it doesn't move. The phone is kept awake only while a cut runs
     (`cutting.ts`).
@@ -1641,6 +1660,18 @@ On an iPhone with iOS 26, notifications on:
 18. On a phone below iOS 26, do 13 and 14. No card, and the same as before.
 19. Start a large video on Wi-Fi, lock the phone, turn Wi-Fi off. Unlock: Boardsesh asks about mobile data.
 20. Force-quit during an upload, then open Boardsesh. No card until you post, or leave the app and come back.
+
+On a phone with Android 14 or later, notifications on:
+
+21. Post a large video and press Home during the upload. The notification counts up, and says the climb once it is live.
+22. Lock the phone during the upload. It goes on; unlock and Your videos shows it further on.
+23. Post a cropped video and press Home while it is made ready. The copy goes on, then the upload.
+24. Swipe Boardsesh away from Recents during an upload. Open it again: the video carries on.
+25. Tap Stop for Boardsesh in the task manager during an upload. Open it again: the video carries on.
+26. Start a large video on Wi-Fi, press Home, turn Wi-Fi off with mobile data on. Nothing more goes up. Open Boardsesh:
+    it asks about mobile data.
+27. Turn notifications off for Boardsesh and post a large video, then press Home. No notification; it still goes up.
+28. On Android 13, press Home during an upload. No notification, and the upload pauses until you are back.
 
 ### Picture quality and cost
 
