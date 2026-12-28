@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { videoSortSaved } from '@boardsesh/analytics';
 import { importJob, isImporting } from '../../lib/attempts/import-job-state';
@@ -62,6 +62,7 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     isMatching: loading,
   });
   const [asked, setPlace] = useState<Place>(list);
+  const [advanceFrom, setAdvanceFrom] = useState<{ place: Place; id: string }>();
   const [last, setLast] = useState<Undo>();
   const times = useRef(new Map<string, { seconds: number; sourceRevision?: number; version?: string }>());
   const skipped = useRef(new Set<string>());
@@ -167,14 +168,23 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     [clearError, isLocked],
   );
   const watch = useCallback((id: string) => go({ screen: 'play', id }), [go]);
-  const watchEnding = useCallback(
+  const restartEnding = useCallback(
     (id: string) => {
       if (hints?.get(id)?.loop) {
         times.current.delete(id);
       }
+    },
+    [hints],
+  );
+  const watchEnding = useCallback(
+    (id: string) => {
+      if (isLocked()) {
+        return;
+      }
+      restartEnding(id);
       watch(id);
     },
-    [watch, hints],
+    [watch, restartEnding, isLocked],
   );
   const showList = useCallback(() => go(list), [go]);
   // A fresh single import opens directly in the player. Hand the scan to
@@ -189,11 +199,23 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
           void endings.start();
         }
       : undefined;
-  /** The next video that needs an answer. They land in any order, so it can also sit before this one. */
-  const following = (id: string): Place => {
-    const next = nextReviewClip(ordered, id, skipped.current, hints);
-    return next ? { screen: 'play', id: next.clip.id } : list;
-  };
+  // Answering one take can clear the suggested Send on another. Choose the
+  // next replay from the updated list before the player paints another frame.
+  useLayoutEffect(() => {
+    if (advanceFrom === undefined) {
+      return;
+    }
+    setAdvanceFrom(undefined);
+    // A swipe or Back can arrive after Skip in the same render.
+    if (place !== advanceFrom.place) {
+      return;
+    }
+    const next = nextReviewClip(ordered, advanceFrom.id, skipped.current, hints);
+    if (next) {
+      restartEnding(next.clip.id);
+    }
+    setPlace(next ? { screen: 'play', id: next.clip.id } : list);
+  }, [advanceFrom, place, ordered, hints, restartEnding]);
 
   const edit = async (ids: readonly string[], patch: Partial<Edit>) => {
     await archive.updateReview(ids, patch);
@@ -215,7 +237,11 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
       if (await edit([clip.id], { outcome, project })) {
         setLast({ edits: [before(clip)], from: place });
         movedOn.current = performance.now();
-        setPlace(project ? following(clip.id) : { ...choice, ids: [clip.id], from: place });
+        if (project) {
+          setAdvanceFrom({ place, id: clip.id });
+        } else {
+          setPlace({ ...choice, ids: [clip.id], from: place });
+        }
       }
     }, failed);
   };
@@ -259,7 +285,11 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
       }
       setLast(undone);
       const isAnswered = chosen.every(({ clip }) => clip.outcome !== null);
-      setPlace(from.screen === 'play' && isAnswered ? following(from.id) : from);
+      if (from.screen === 'play' && isAnswered) {
+        setAdvanceFrom({ place, id: from.id });
+      } else {
+        setPlace(from);
+      }
     }, failed);
   };
   const undo = () => {
@@ -401,9 +431,10 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
     finish,
     noteLogged: useCallback((send: LoggedSend) => void loggedHere.current.push(send), []),
     skip: () => {
-      if (reading) {
+      if (reading && !isLocked()) {
+        clearError();
         skipped.current.add(reading.clip.id);
-        go(following(reading.clip.id));
+        setAdvanceFrom({ place, id: reading.clip.id });
       }
     },
     chooseFor: useCallback(
