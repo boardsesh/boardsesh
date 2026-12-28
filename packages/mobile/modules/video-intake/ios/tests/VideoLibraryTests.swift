@@ -13,13 +13,12 @@ private func code(_ body: () async throws -> Void) async -> LibraryFailure? {
     return nil
 }
 
-private func makeClip(in folder: URL, seconds: Int) async throws -> URL {
+private func makeClip(in folder: URL, seconds: Int, keyInterval: Int = 1) async throws -> URL {
     let url = folder.appendingPathComponent("\(UUID().uuidString).mov")
     let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
     let picture = AVAssetWriterInput(mediaType: .video, outputSettings: [
         AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 160, AVVideoHeightKey: 120,
-        // Passthrough can only cut at one of these.
-        AVVideoCompressionPropertiesKey: [AVVideoMaxKeyFrameIntervalKey: 1],
+        AVVideoCompressionPropertiesKey: [AVVideoMaxKeyFrameIntervalKey: keyInterval],
     ])
     let pixels = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: picture, sourcePixelBufferAttributes: [
         kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
@@ -32,6 +31,7 @@ private func makeClip(in folder: URL, seconds: Int) async throws -> URL {
         while !picture.isReadyForMoreMediaData { try await Task.sleep(nanoseconds: 1_000_000) }
         var buffer: CVPixelBuffer?
         CVPixelBufferPoolCreatePixelBuffer(nil, pixels.pixelBufferPool!, &buffer)
+        mark(buffer!, frame)
         check(pixels.append(buffer!, withPresentationTime: CMTime(value: Int64(frame), timescale: 30)))
     }
     picture.markAsFinished()
@@ -39,6 +39,102 @@ private func makeClip(in folder: URL, seconds: Int) async throws -> URL {
     await writer.finishWriting()
     check(writer.status == .completed, "\(String(describing: writer.error))")
     return url
+}
+
+// Eight bars identify the source frame even after compression. Equal lengths can hide a reordered edit.
+private func mark(_ buffer: CVPixelBuffer, _ frame: Int) {
+    CVPixelBufferLockBaseAddress(buffer, [])
+    defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+    let base = CVPixelBufferGetBaseAddress(buffer)!
+    for row in 0..<120 {
+        let bytes = base.advanced(by: row * CVPixelBufferGetBytesPerRow(buffer))
+        for bit in 0..<8 {
+            memset(bytes.advanced(by: bit * 80), frame & (1 << bit) == 0 ? 0 : 255, 80)
+        }
+    }
+}
+
+private func frameNumbers(_ asset: AVAsset) async throws -> [Int] {
+    let reader = try AVAssetReader(asset: asset)
+    let track = try await asset.loadTracks(withMediaType: .video)[0]
+    let frames = AVAssetReaderTrackOutput(track: track, outputSettings: [
+        kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+    ])
+    reader.add(frames)
+    check(reader.startReading())
+    var numbers = [Int]()
+    while let sample = frames.copyNextSampleBuffer() {
+        let buffer = CMSampleBufferGetImageBuffer(sample)!
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        let row = CVPixelBufferGetBaseAddress(buffer)!.advanced(by: 60 * CVPixelBufferGetBytesPerRow(buffer))
+        var number = 0
+        for bit in 0..<8 where row.load(fromByteOffset: bit * 80 + 40, as: UInt8.self) > 127 {
+            number |= 1 << bit
+        }
+        numbers.append(number)
+    }
+    check(reader.status == .completed)
+    return numbers
+}
+
+private func edited(
+    _ clip: URL, _ pieces: [Range<Int>], stretch: Bool, trackIndex: Int = 0, rotation: CGAffineTransform = .identity
+) async throws -> AVComposition {
+    let asset = AVURLAsset(url: clip)
+    let track = try await asset.loadTracks(withMediaType: .video)[trackIndex]
+    let edit = AVMutableComposition()
+    let video = edit.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)!
+    video.preferredTransform = rotation
+    let time = { (frame: Int) in CMTime(value: Int64(frame), timescale: 30) }
+    try withExtendedLifetime(asset) {
+        for piece in pieces {
+            let range = CMTimeRange(start: time(piece.lowerBound), end: time(piece.upperBound))
+            try video.insertTimeRange(range, of: track, at: edit.duration)
+        }
+    }
+    if stretch {
+        edit.scaleTimeRange(CMTimeRange(start: time(10), duration: time(20)), toDuration: time(80))
+    }
+    return edit
+}
+
+private func silence(_ url: URL) throws {
+    let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
+    let audio = try AVAudioFile(forWriting: url, settings: format.settings)
+    let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 144_000)!
+    buffer.frameLength = buffer.frameCapacity
+    buffer.floatChannelData![0].update(repeating: 0, count: Int(buffer.frameLength))
+    try audio.write(from: buffer)
+}
+
+/// A single movie with either one picture and sound or two different pictures in parallel.
+private func extraTrack(_ clip: URL, sound: Bool, in folder: URL) async throws -> URL {
+    let other = folder.appendingPathComponent("silence.caf")
+    if sound { try silence(other) }
+    let primary = AVURLAsset(url: clip)
+    let extra = sound ? AVURLAsset(url: other) : primary
+    let tracks = [
+        try await primary.loadTracks(withMediaType: .video)[0],
+        try await extra.loadTracks(withMediaType: sound ? .audio : .video)[0]
+    ]
+    let movie = AVMutableComposition()
+    let duration = CMTime(value: 3, timescale: 1)
+    try withExtendedLifetime((primary, extra)) {
+        for (index, track) in tracks.enumerated() {
+            let start = index == 0 || sound ? CMTime.zero : duration
+            let part = CMTimeRange(start: start, duration: duration)
+            let lane = movie.addMutableTrack(withMediaType: track.mediaType, preferredTrackID: kCMPersistentTrackID_Invalid)!
+            try lane.insertTimeRange(part, of: track, at: .zero)
+        }
+    }
+    let file = folder.appendingPathComponent("\(UUID().uuidString).mov")
+    let session = AVAssetExportSession(asset: movie, presetName: AVAssetExportPresetPassthrough)!
+    session.outputURL = file
+    session.outputFileType = .mov
+    await session.export()
+    check(session.status == .completed, "\(String(describing: session.error))")
+    return file
 }
 
 /// Like the slow motion of Photos: normal at the ends, and the middle stretched.
@@ -128,6 +224,58 @@ enum VideoLibraryTests {
         check(!files.fileExists(atPath: stopped.path), "left a copy that nobody waits for")
     }
 
+    private static func edits(_ scratch: URL) async throws {
+        let clip = try await makeClip(in: scratch, seconds: 6, keyInterval: 30)
+        let selections = [
+            [1..<180], [0..<179], [2..<178], [0..<60, 120..<180], [90..<180, 0..<90],
+            [13..<76, 13..<76], [7..<63, 91..<173]
+        ]
+        for pieces in selections {
+            let composition = try await edited(clip, pieces, stretch: true)
+            let copy = scratch.appendingPathComponent("\(UUID().uuidString).mov")
+            let video = try await RealSpeed.video(of: composition) { copy }
+            let frames = try await frameNumbers(video.asset)
+            let expected = pieces.flatMap { $0 }
+            check(frames == expected, "edit \(pieces): \(frames.count) frames instead of \(expected.count)")
+            check(video.isCopy && video.asset.url == copy)
+        }
+    }
+
+    private static func fullLengthChanges(_ scratch: URL) async throws {
+        let clip = try await makeClip(in: scratch, seconds: 6)
+        let copy = { scratch.appendingPathComponent("\(UUID().uuidString).mov") }
+        let sound = try await extraTrack(clip, sound: true, in: scratch)
+        check(try await AVURLAsset(url: sound).loadTracks(withMediaType: .audio).count == 1)
+        let silent = try await edited(sound, [0..<90], stretch: true)
+        let muted = try await RealSpeed.video(of: silent, makeFile: copy)
+        let keptSilent = try await muted.asset.loadTracks(withMediaType: .audio).isEmpty
+
+        let movie = AVURLAsset(url: sound)
+        let volumeEdit = AVMutableComposition()
+        let range = CMTimeRange(start: .zero, duration: try await movie.load(.duration))
+        try await volumeEdit.insertTimeRange(range, of: movie, at: .zero)
+        let original = try await RealSpeed.video(of: volumeEdit, makeFile: copy)
+        check(!original.isCopy, "copied an unchanged picture and soundtrack")
+        let audio = try await volumeEdit.loadTracks(withMediaType: .audio)[0]
+        audio.preferredVolume = 0
+        let quiet = try await RealSpeed.video(of: volumeEdit, makeFile: copy)
+        check(try await quiet.asset.loadTracks(withMediaType: .audio).isEmpty, "restored a muted track")
+        check(try await volumeEdit.loadTracks(withMediaType: .audio).count == 1, "changed the input")
+
+        let angle = CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 120, ty: 0)
+        let portrait = try await edited(clip, [0..<180], stretch: false, rotation: angle)
+        let rotated = try await RealSpeed.video(of: portrait, makeFile: copy)
+        let transform = try await rotated.asset.loadTracks(withMediaType: .video)[0].load(.preferredTransform)
+
+        let pair = try await extraTrack(clip, sound: false, in: scratch)
+        check(try await AVURLAsset(url: pair).loadTracks(withMediaType: .video).count == 2)
+        let last = try await edited(pair, [0..<90], stretch: false, trackIndex: 1)
+        let second = try await RealSpeed.video(of: last, makeFile: copy)
+        let frames = try await frameNumbers(second.asset)
+        check(keptSilent && transform == angle && frames == Array(90..<180),
+              "muted \(keptSilent), portrait \(transform == angle), second view \(frames == Array(90..<180))")
+    }
+
     /// Nothing here may reach a library, or make macOS ask for one.
     private static func withoutAccess(_ scratch: URL) async throws {
         guard !LibraryAccess.now.canRead else { return print("Skipped: this Mac lets the tests read its library") }
@@ -190,6 +338,8 @@ enum VideoLibraryTests {
         links()
         failures()
         try await speed(scratch)
+        try await edits(scratch)
+        try await fullLengthChanges(scratch)
         try await withoutAccess(scratch)
         try notes(scratch)
         try ownFiles(scratch)
