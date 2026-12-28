@@ -1,6 +1,7 @@
 import type { VideoTrim } from '@boardsesh/video-edit';
 import type { ReleaseContextInput } from '@boardsesh/shared-schema';
 import { describeFinishMemory, type FinishMemory } from './finish-memory';
+import { describeSkips, type SkipCounts } from './finish-skips';
 
 /** A single native build can run different review logic. Only copy the public
  * runtime and bundle identity, never a branch name, manifest or install ID. */
@@ -36,6 +37,7 @@ export type FinishMeasurement = {
   group: FinishGroup;
   requested: number;
   skipped: number;
+  skipCounts?: SkipCounts;
   /** Completed native calls in run order. */
   samples: readonly FinishSample[];
   elapsedMs: number;
@@ -122,6 +124,7 @@ export function summarizeFinishes(measurement: FinishMeasurement): string {
     validCounts
       ? `${requested} requested · ${calls} · ${skipped} skipped · ${unfinished} unfinished`
       : `${calls} · remaining counts unavailable`,
+    validCounts ? describeSkips(skipped, measurement.skipCounts) : undefined,
     validTime(elapsedMs) ? `Elapsed ${decimal(elapsedMs / 1000)} s` : undefined,
     clean && completed > 0 ? batteryChange(batteryDrop) : undefined,
     clean && completed > 0 ? describeFinishMemory(measurement.memory) : undefined,
@@ -136,7 +139,7 @@ export function summarizeFinishes(measurement: FinishMeasurement): string {
       'Completed calls only',
       validLengths ? `Total source length ${decimal(total(lengths) / 1000)} s` : undefined,
       `Review priority · ${count('possible')} possible (top) · ${count('check')} check · ${count('replay')} replay · ${manual} manual`,
-      manual ? 'Manual can mean no visible release or an unreadable recording.' : undefined,
+      manual ? 'Manual means the scan finished without a finish suggestion.' : undefined,
       `${samples.filter(({ loop }) => loop).length} preview loops · ${samples.filter(({ trim }) => trim).length} suggested trims`,
       `Endings flagged for multiple people · ${samples.filter(({ crowded }) => crowded).length}`,
       latencies(

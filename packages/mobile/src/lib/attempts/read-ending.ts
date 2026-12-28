@@ -82,6 +82,18 @@ async function verify(archive: Archive, id: string, revision: number) {
 }
 
 export type ScanIssue = 'cloud' | 'access' | 'open' | 'duration' | 'verification' | 'unreadable' | 'unknown';
+
+/** Only a typed response from Photos can identify a missing download. */
+export function photosScanIssue(error: unknown) {
+  if (!(error instanceof VideoLibraryError)) {
+    return undefined;
+  }
+  if (error.code === 'cloud') {
+    return 'cloud';
+  }
+  return error.code === 'access' || error.code === 'gone' ? 'access' : 'open';
+}
+
 type FileReading = {
   raw: EndingReading;
   verified: boolean;
@@ -123,14 +135,9 @@ export async function readEnding(
     // Keep unverified observations only for the existing bystander safeguard.
     return reading && !reading.verified ? { ...reading, issue: 'verification' } : reading;
   } catch (error) {
-    if (error instanceof VideoLibraryError) {
-      if (error.code === 'cloud') {
-        return { verified: false, issue: error.code };
-      }
-      if (error.code === 'access' || error.code === 'gone') {
-        return { verified: false, issue: 'access' };
-      }
-      return { verified: false, issue: 'open' };
+    const issue = photosScanIssue(error);
+    if (issue) {
+      return { verified: false, issue };
     }
   }
   return undefined;

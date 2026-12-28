@@ -5,12 +5,14 @@ import {
   isSameVersion,
   videoLibrary,
   type LinkedVideo,
+  type OpenVideo,
   type VideoLibrary,
   type VideoLink,
 } from '../../../modules/video-intake/src/library';
-import { finishDurationMs, withEndingReservation } from '../attempts/read-ending';
+import { finishDurationMs, photosScanIssue, withEndingReservation } from '../attempts/read-ending';
 import { finishDecision } from './finish-accuracy';
 import { watchFinishMemory } from './finish-memory';
+import { countSkip, type FinishSkip, type SkipCounts } from './finish-skips';
 import type { FinishGroup, FinishMeasurement, FinishSample } from './finish-summary';
 
 const holder = 'finish-timings';
@@ -30,6 +32,7 @@ export function canMeasureFinishes() {
 export type FinishBatch = {
   requested: number;
   videos: Pick<LinkedVideo, 'link' | 'version'>[];
+  skipCounts?: SkipCounts;
 };
 
 export async function pickFinishBatch(signal: AbortSignal): Promise<FinishBatch | 'access' | null> {
@@ -58,42 +61,55 @@ export async function pickFinishBatch(signal: AbortSignal): Promise<FinishBatch 
     }
     const linked = await videoLibrary.link(pick.job, holder);
     const videos: FinishBatch['videos'] = [];
+    const skipCounts: SkipCounts = {};
     const taken = new Set<VideoLink>();
     // Keep the order of the picker even when Photos could not link every item.
     for (const item of pick.items) {
       const entry = linked.find(({ index }) => index === item.index);
       if (!entry || !('video' in entry)) {
+        const reason = entry?.reason;
+        countSkip(skipCounts, reason === 'access' || reason === 'cloud' ? reason : 'unlinked');
         continue;
       }
       const { link, version } = entry.video;
-      if (
-        taken.has(link) ||
-        !Number.isSafeInteger(version.durationMs) ||
-        version.durationMs <= 0 ||
-        (version.edited && version.editedAtMs === null)
-      ) {
+      if (taken.has(link)) {
+        countSkip(skipCounts, 'duplicate');
+        continue;
+      }
+      if (!Number.isSafeInteger(version.durationMs) || version.durationMs <= 0) {
+        countSkip(skipCounts, 'duration');
+        continue;
+      }
+      if (version.edited && version.editedAtMs === null) {
+        countSkip(skipCounts, 'edit');
         continue;
       }
       taken.add(link);
       videos.push({ link, version });
     }
-    return signal.aborted ? null : { requested, videos };
+    return signal.aborted ? null : { requested, videos, skipCounts };
   } finally {
     // iOS keeps no persistent holder. This only releases the picker's own job.
     await videoIntake.release(pick.job);
   }
 }
 
-type Reading = FinishSample | 'skip' | 'stopped' | 'interrupted' | 'cooling';
+type Reading = FinishSample | { skipped: FinishSkip } | 'stopped' | 'interrupted' | 'cooling';
 
-async function currentVersion(library: VideoLibrary, { link, version }: FinishBatch['videos'][number]) {
+async function versionIssue(library: VideoLibrary, { link, version }: FinishBatch['videos'][number]) {
   const [found] = await library.look([link]).catch(() => []);
-  return (
-    found?.state === 'here' &&
-    found.video.link === link &&
-    isSameVersion(version, found.video.version) &&
-    version.editedAtMs === found.video.version.editedAtMs
-  );
+  if (found?.state === 'gone' || found?.state === 'access') {
+    return 'access';
+  }
+  if (
+    found?.state !== 'here' ||
+    found.video.link !== link ||
+    !isSameVersion(version, found.video.version) ||
+    version.editedAtMs !== found.video.version.editedAtMs
+  ) {
+    return 'verification';
+  }
+  return undefined;
 }
 
 async function timeVideo(
@@ -102,8 +118,9 @@ async function timeVideo(
   signal: AbortSignal,
 ): Promise<Reading> {
   const { link, version } = video;
-  if (!(await currentVersion(library, video))) {
-    return 'skip';
+  const before = await versionIssue(library, video);
+  if (before) {
+    return { skipped: before };
   }
   if (signal.aborted) {
     return 'stopped';
@@ -122,9 +139,11 @@ async function timeVideo(
   };
   signal.addEventListener('abort', release, { once: true });
   try {
-    const movie = await opening.opened.catch(() => null);
-    if (!movie) {
-      return signal.aborted ? 'stopped' : 'skip';
+    let movie: OpenVideo;
+    try {
+      movie = await opening.opened;
+    } catch (error) {
+      return signal.aborted ? 'stopped' : { skipped: photosScanIssue(error) ?? 'open' };
     }
     const openMs = performance.now() - start;
     // While Vision is reading this asset the native scanner owns cancellation.
@@ -134,7 +153,7 @@ async function timeVideo(
     }
     const durationMs = finishDurationMs(version.durationMs, movie.durationMs);
     if (durationMs === undefined) {
-      return 'skip';
+      return { skipped: 'duration' };
     }
     const scanStart = performance.now();
     const raw = await withEndingReservation(signal, (token) => attemptStorage!.reviewOpenEnding!(token, movie.uri));
@@ -150,11 +169,12 @@ async function timeVideo(
       return 'interrupted';
     }
     if (raw.unreadable) {
-      return 'skip';
+      return { skipped: 'unreadable' };
     }
     release();
-    if (!(await currentVersion(library, video))) {
-      return 'skip';
+    const after = await versionIssue(library, video);
+    if (after) {
+      return { skipped: after };
     }
     return { durationMs: version.durationMs, scanMs, openMs, ...finishDecision(raw, durationMs, movie.durationMs) };
   } finally {
@@ -185,6 +205,8 @@ export async function measureFinishes(
   const samples: FinishSample[] = [];
   const { requested, videos } = batch;
   let skipped = requested - videos.length;
+  // A retry starts with just the picker's counts, never the previous scan's failures.
+  const skipCounts: SkipCounts = { ...(batch.skipCounts ?? (skipped ? { unlinked: skipped } : {})) };
   let status: FinishMeasurement['status'] = 'complete';
   let stayedUnplugged = true;
   let monitor: ReturnType<typeof watchFinishMemory>;
@@ -215,11 +237,13 @@ export async function measureFinishes(
         status = 'stopped';
         break;
       }
-      if (reading === 'skip') {
-        skipped++;
-      } else if (typeof reading === 'string') {
+      if (typeof reading === 'string') {
         status = reading;
         break;
+      }
+      if ('skipped' in reading) {
+        countSkip(skipCounts, reading.skipped);
+        skipped++;
       } else {
         samples.push(reading);
       }
@@ -234,6 +258,7 @@ export async function measureFinishes(
       group,
       requested,
       skipped,
+      skipCounts,
       samples,
       elapsedMs,
       status: signal.aborted ? 'stopped' : status,
