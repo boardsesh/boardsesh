@@ -78,13 +78,14 @@ export function detectMapped(
 /** Score the same hold positions that an interactive grid draws, in upright image pixels. */
 export function detectProjected(
   image: PixelImage,
-  positions: readonly Pick<Cell, 'holdId' | 'x' | 'y'>[],
+  positions: readonly (Pick<Cell, 'holdId' | 'x' | 'y'> & { spacing?: number })[],
   lighting: Lighting,
 ) {
   validate(image);
   const cells = positions
     .filter(({ x, y }) => x >= 0 && y >= 0 && x < image.width && y < image.height)
-    .map(({ holdId, x, y }) => ({ holdId, x, y, name: '#' + holdId, spacing: 160 }));
+    // A known lattice can bound the window even at the cropped or outer edge.
+    .map(({ holdId, x, y, spacing = 160 }) => ({ holdId, x, y, name: '#' + holdId, spacing: Math.min(160, spacing) }));
   return scoreCells(image, visibleCells(cells), lighting);
 }
 

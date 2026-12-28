@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
+import { detect, type Point } from '@boardsesh/active-holds';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { LineUp } from '../../../lib/which-climb/board-line-up';
 import { lightGuide } from '../../../lib/which-climb/light-guide';
 import type { LitHoldTarget } from '../../../lib/which-climb/lit-targets';
+import { scanLineUp } from '../../../lib/which-climb/scan-line-up';
 import type { VideoGridFrame } from '../../../lib/which-climb/video-grid-frame';
 import type { BoardOverVideoProps } from '../holds/BoardOverVideo';
 import { LightGrid } from '../LightGrid';
@@ -125,6 +127,34 @@ it('does not expand the 40-pixel MoonBoard pitch around holes from missing kits'
   scan([1, 25, 122], [1, 25, 122], 15);
   expect(screen.getByText(/No clear lights/)).toBeTruthy();
   expect(app.grid!.layers).toEqual([]);
+});
+
+it('uses the smaller pitch just beyond the top row on a steep wall', () => {
+  const width = 820;
+  const height = 1024;
+  const data = new Uint8ClampedArray(width * height * 4).fill(95);
+  // The reflection is ten pixels from F12, inside the window towards row 11 but outside the true pitch.
+  data.set([255, 255, 255, 255], 4 * (width * 100 + 420));
+  const image = { width, height, data };
+  const anchors: Point[] = [
+    [210, 100],
+    [610, 100],
+    [810, 900],
+    [10, 900],
+  ];
+  const lineUp: LineUp = {
+    board: [
+      [20, 20],
+      [420, 20],
+      [420, 460],
+      [20, 460],
+    ],
+    frame: anchors.map(([x, y]) => [x / width, y / width]),
+  };
+  const reference = detect(image, anchors, 12, 12, 1).find(({ holdId }) => holdId === 127)!;
+  const first = scanLineUp(image, mini([127, 116, 126, 128]), lineUp).find(({ holdId }) => holdId === 127)!;
+  expect(first.holdId).toBe(127);
+  expect(first.score).toBeCloseTo(reference.score, 6);
 });
 
 it('allows hand picks on an unlit frame', () => {

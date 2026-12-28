@@ -1,6 +1,6 @@
 # Find lit holds in a board video
 
-The [shared detector](../../packages/shared/active-holds/src) scores one position at a time. It looks for a compact point of light, a coloured rim around a Kilter hold or light across a So iLL hold face. The [video importer](../../docs/product/attempt-archive.md#finding-a-climb-by-its-lights) runs the appropriate classifier on the device after the climber aligns the board. Then it searches the local catalogue. New climbs become searchable when the catalogue updates.
+The [shared detector](../../packages/shared/active-holds/src) scores one position at a time. It looks for a compact point of light, a coloured rim around a Kilter hold or light across a So iLL hold face. The [video importer](../../docs/product/attempt-archive.md#choosing-a-climb) runs the appropriate classifier on the device after the climber aligns the board. Then it searches the local catalogue. New climbs become searchable when the catalogue updates.
 
 ## Try a photo offline
 
