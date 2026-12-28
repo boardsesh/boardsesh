@@ -3,11 +3,12 @@ import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { boardLighting, holdName } from '@boardsesh/active-holds';
+import { holdName } from '@boardsesh/active-holds';
 import { useIsBoardConfigVisible } from '../../hooks/use-board-visibility';
 import { subscribeToSprayWallWithdrawals } from '../../lib/spray/spray-wall-registry';
 import { useSetting } from '../../settings/hooks';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
+import { lightGuide } from '../../lib/which-climb/light-guide';
 import {
   listLitHoldTargets,
   mirrorLitHolds,
@@ -123,14 +124,17 @@ function FrameSearch({ source, targets, renderClimb, disabled }: Props & { targe
   const [moment, setMoment] = useState<keyof typeof fractions>('start');
   const frame = useLightFrame(source, fractions[moment]);
   const config = target.board.config;
-  const grid =
-    target.rows === null
-      ? { geometry: target.geometry, lighting: boardLighting(config.boardName) }
-      : {
-          rows: target.rows,
-          firstRow: config.layoutId === MOONBOARD_LAYOUTS['mini-moonboard-2020'].id ? 2 : 1,
-          allowedIds: target.allowedIds,
-        };
+  const grid = useMemo(
+    () =>
+      target.rows === null
+        ? { geometry: target.geometry, guide: lightGuide(config, target.geometry) }
+        : {
+            rows: target.rows,
+            firstRow: config.layoutId === MOONBOARD_LAYOUTS['mini-moonboard-2020'].id ? 2 : 1,
+            allowedIds: target.allowedIds,
+          },
+    [target, config],
+  );
   const version = target.rows === null ? target.wall?.version : undefined;
   const gridKey = [target.board.key, config.setIds, moment, target.generation, version].join(':');
   return (

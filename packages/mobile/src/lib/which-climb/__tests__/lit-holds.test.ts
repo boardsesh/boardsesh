@@ -8,15 +8,7 @@ import {
 import { createTestDatabase, type TestSqliteDb } from '@boardsesh/offline-sync/testing';
 import { getBoardLayouts, getBoardSizesForLayoutId, QUANTUM_BOARD_FLAG } from '@boardsesh/board-config';
 import { isBoardConfigVisible, type BoardVisibilityConfig } from '@boardsesh/board-config/visibility';
-import {
-  automaticHolds,
-  boardLighting,
-  detect,
-  detectMapped,
-  projectHolds,
-  referenceHolds,
-  type Point,
-} from '@boardsesh/active-holds';
+import { automaticHolds, detect, detectMapped, projectHolds, type Point } from '@boardsesh/active-holds';
 import { STATE_TO_PRIMARY_CODE } from '@boardsesh/board-constants/hold-states';
 import { SUPPORTED_BOARDS, type UserBoard } from '@boardsesh/shared-schema';
 import * as details from '../../../db/queries/get-climb-local';
@@ -28,6 +20,7 @@ import {
   type ClimbFixture,
 } from '../../../db/queries/__tests__/search-climbs-local-fixtures';
 import { listLitHoldTargets, mirrorLitHolds, searchLitHolds, type LitHoldTarget } from '../lit-holds';
+import { lightGuide } from '../light-guide';
 import { projectOf } from '../which-climb-list';
 
 const phone = vi.hoisted(() => ({
@@ -286,14 +279,14 @@ function readTestLights(target: LitHoldTarget, ids: number[]) {
     const { cx, cy } = map.holdTargets.find((hold) => hold.id === id)!;
     return [10 + (800 * cx) / map.boardWidth, 10 + (800 * cy) / map.boardHeight];
   }
-  const refs = referenceHolds(map);
+  const { references: refs, lighting } = lightGuide(target.board.config, map);
   const boardName = target.board.config.boardName;
   const projection = boardName === 'soill' ? projectHolds(side, side, refs.map(point), map, refs) : null;
   for (const id of ids) {
     const faceRadius = projection ? projection.find((cell) => cell.holdId === id)!.spacing * 0.35 : 0;
     light(point(id), boardName === 'kilter' || boardName === 'soill', faceRadius);
   }
-  return automaticHolds(detectMapped(frame, refs.map(point), map, refs, boardLighting(boardName)));
+  return automaticHolds(detectMapped(frame, refs.map(point), map, refs, lighting));
 }
 
 describe('physical layouts for video import', () => {
@@ -314,11 +307,12 @@ describe('physical layouts for video import', () => {
         const { key, config } = target.board;
         if (target.rows === null) {
           const map = target.geometry;
-          const anchors = referenceHolds(map).map((id) => {
+          const { references } = lightGuide(config, map);
+          const anchors = references.map((id) => {
             const { cx, cy } = map.holdTargets.find((hold) => hold.id === id)!;
             return [cx, cy] as [number, number];
           });
-          const visible = projectHolds(map.boardWidth, map.boardHeight, anchors, map);
+          const visible = projectHolds(map.boardWidth, map.boardHeight, anchors, map, references);
           expect(visible.length, key).toBeGreaterThan(2);
           const locations = new Map(visible.map((cell) => [cell.holdId, cell]));
           for (const { id, cx, cy } of map.holdTargets) {
@@ -329,7 +323,13 @@ describe('physical layouts for video import', () => {
         const ids = idsOn(target);
         expect(ids).toHaveLength(3);
         const { STARTING, HAND, FINISH } = STATE_TO_PRIMARY_CODE[boardType];
-        const roles = [STARTING, HAND, FINISH];
+        // Use the product codes in the imported catalogue for each layout.
+        let roles = [STARTING, HAND, FINISH];
+        if (boardType === 'kilter' && config.layoutId === 1) {
+          roles = [12, 13, 14];
+        } else if (boardType === 'tension' && [10, 11].includes(config.layoutId)) {
+          roles = [5, 6, 7];
+        }
         const frames = ids.map((id, index) => `p${id}r${roles[index]}`).join('');
         await save(key, {
           boardType,
@@ -348,6 +348,28 @@ describe('physical layouts for video import', () => {
           expect(projectOf(matches[0]).angle).toBe(25);
         }
       }
+    },
+  );
+
+  it.each([
+    ['kilter', 1, 10, 'Kilter Original', [1379, 1395, 1106, 1090], false],
+    ['kilter', 8, 17, 'Kilter Homewall', [4131, 4421, 4407, 4117], false],
+    ['kilter', 8, 23, 'Kilter Homewall', [4131, 4421, 4552, 4522], false],
+    ['tension', 9, 1, 'Tension Original', [86, 87, 258, 257], true],
+    ['tension', 10, 8, 'Tension 2 Mirror', [636, 758, 497, 379], true],
+    ['tension', 11, 8, 'Tension 2 Spray', [852, 1257, 1247, 1088], false],
+  ] as const)(
+    'aligns %s layout %i size %i on its main panel',
+    async (boardType, layoutId, sizeId, name, ids, mirror) => {
+      await download(boardType, layoutId, sizeId);
+      const [target] = await listLitHoldTargets();
+      expect(target.label.split(' · ')[0]).toBe(name);
+      if (target.rows !== null) {
+        throw new Error('Expected a mapped board');
+      }
+      const guide = lightGuide(target.board.config, target.geometry);
+      expect(guide.references).toEqual(ids);
+      expect(mirrorLitHolds(target, []) !== null).toBe(mirror);
     },
   );
 

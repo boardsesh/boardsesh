@@ -5,16 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { MOONBOARD_GRID } from '@boardsesh/board-config';
-import {
-  automaticHolds,
-  detect,
-  detectMapped,
-  holdName,
-  referenceHolds,
-  type HoldMap,
-  type Lighting,
-  type Point,
-} from '@boardsesh/active-holds';
+import { automaticHolds, detect, detectMapped, holdName, type HoldMap, type Point } from '@boardsesh/active-holds';
+import type { LightGuide } from '../../lib/which-climb/light-guide';
 import type { VideoGridFrame } from '../../lib/which-climb/video-grid-frame';
 import { spacing } from '../../theme/tokens';
 import { Button } from '../Button';
@@ -24,17 +16,19 @@ import { storyColors as colors } from '../story-player/story-palette';
 import { HoldDots, HoldReferenceMap, nearestHold } from './HoldReferenceMap';
 
 type Props = { frame: VideoGridFrame; children: (ids: number[]) => ReactNode } & (
-  | { rows: 12 | 18; firstRow: number; allowedIds?: ReadonlySet<number>; geometry?: never; lighting?: never }
-  | { geometry: HoldMap; lighting: Lighting; rows?: never; firstRow?: never; allowedIds?: never }
+  | { rows: 12 | 18; firstRow: number; allowedIds?: ReadonlySet<number>; geometry?: never; guide?: never }
+  | { geometry: HoldMap; guide: LightGuide; rows?: never; firstRow?: never; allowedIds?: never }
 );
 type Alignment = { anchors: Point[]; top: number; bottom: number };
 
-export function LightGrid({ frame, rows, firstRow, allowedIds, geometry, lighting, children }: Props) {
+const noReferences: number[] = [];
+
+export function LightGrid({ frame, rows, firstRow, allowedIds, geometry, guide, children }: Props) {
   const { t } = useTranslation('video');
   const [alignment, setAlignment] = useState<Alignment>({ anchors: [], top: rows ?? 0, bottom: firstRow ?? 0 });
   const { anchors, top, bottom } = alignment;
   const [edits, setEdits] = useState<{ id: number; add: boolean }[]>([]);
-  const defaults = useMemo(() => (geometry ? referenceHolds(geometry) : []), [geometry]);
+  const defaults = guide?.references ?? noReferences;
   const manualOnly = !!geometry && geometry.holdTargets.length < 4;
   const [manual, setManual] = useState(() => !!geometry && !defaults.length);
   const [dim, setDim] = useState(false);
@@ -51,7 +45,7 @@ export function LightGrid({ frame, rows, firstRow, allowedIds, geometry, lightin
     }
     try {
       if (geometry) {
-        return detectMapped(frame, anchors, geometry, references, lighting);
+        return detectMapped(frame, anchors, geometry, references, guide.lighting);
       }
       // Extrapolation below the four taps can see the empty Mini 2020 row.
       return detect(frame, anchors, rows, top, bottom).filter(
@@ -60,7 +54,7 @@ export function LightGrid({ frame, rows, firstRow, allowedIds, geometry, lightin
     } catch {
       return null;
     }
-  }, [anchors, direct, geometry, frame, references, lighting, rows, top, bottom, firstRow, allowedIds]);
+  }, [anchors, direct, geometry, frame, references, guide, rows, top, bottom, firstRow, allowedIds]);
   const automatic = useMemo(
     () => (manual || !cells ? new Set<number>() : automaticHolds(cells, dim ? 0.35 : undefined)),
     [cells, manual, dim],
@@ -106,6 +100,18 @@ export function LightGrid({ frame, rows, firstRow, allowedIds, geometry, lightin
       setCustom(custom?.slice(0, -1));
     }
   };
+  function tapHint() {
+    switch (guide?.tap) {
+      case 'centre':
+        return t('lights.mapCentre');
+      case 'below':
+        return t('lights.mapBelow');
+      case 'inset':
+        return t('lights.mapInset');
+      default:
+        return t('lights.mapPoints');
+    }
+  }
   function instruction() {
     if (cells === null) {
       return t('lights.invalid');
@@ -151,7 +157,7 @@ export function LightGrid({ frame, rows, firstRow, allowedIds, geometry, lightin
                 : undefined
             }
           />
-          {!choosing && <Text color={colors.secondaryLabel}>{t('lights.mapPoints')}</Text>}
+          {!choosing && <Text color={colors.secondaryLabel}>{tapHint()}</Text>}
         </>
       ) : null}
       {/* Constrain width outside the aspect-ratio box to avoid cropping portrait frames. */}

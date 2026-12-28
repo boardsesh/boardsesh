@@ -1,4 +1,5 @@
 import {
+  boardLayoutName,
   boardSupportsMirroring,
   getBoardSetsForLayoutAndSize,
   getBoardSizesForLayoutId,
@@ -28,6 +29,7 @@ import { getMirrorHoldIds } from '../board-render/display-frames';
 import { defaultAngle } from '../boards/default-angle';
 import { getCreateBoardHolds, type CreateBoardHolds } from '../create-board-holds';
 import { getSprayWall, sprayWallRemovalGeneration, sprayWallSessionGeneration } from '../spray/spray-wall-registry';
+import { TENSION_ORIGINAL_LAYOUT_ID } from './light-guide';
 import type { SearchedBoard } from './searched-boards';
 
 type PublishedWall = { uuid: string; version: number };
@@ -155,7 +157,11 @@ function catalogueTargets(
   if (!size || !sets.length) {
     return [];
   }
-  const layout = getLayoutDisplayName(boardName, layoutId);
+  // Use the setup name "Original" here. Profile charts call it "Classic".
+  const layout =
+    boardName === 'tension' && layoutId === TENSION_ORIGINAL_LAYOUT_ID
+      ? boardLayoutName(boardName, layoutId)
+      : getLayoutDisplayName(boardName, layoutId);
   const label = boardName === 'moonboard' ? layout : `${layout} · ${setupSizeLabel(size)}`;
   const targets: LitHoldTarget[] = [];
   const seen = new Set<string>();

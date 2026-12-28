@@ -41,6 +41,10 @@ describe('mapped demos', () => {
     expect(manifest.parse(fields)).toEqual(fields);
     expect(manifest.safeParse({ ...fields, map }).success).toBe(false);
   });
+  it.each(['inset', 'below'])('keeps %s LED guidance on point-light maps', (ledPosition) => {
+    const mapped = { ...common, map: { ...map, ledPosition } };
+    expect(manifest.parse(mapped)).toEqual(mapped);
+  });
   it.each([
     { references: [0, 1042, 711, 72, 42] },
     { references: [0, 1042, 711, 711] },
@@ -49,6 +53,8 @@ describe('mapped demos', () => {
     { geometry: { ...map.geometry, holdTargets: [...map.geometry.holdTargets, map.geometry.holdTargets[0]] } },
     { roles: [] },
     { lighting: 'unknown' },
+    { lighting: 'glow', ledPosition: 'below' },
+    { ledPosition: 'above' },
   ])('rejects a broken map %o before packing', (patch) => {
     expect(manifest.safeParse({ ...common, map: { ...map, ...patch } }).success).toBe(false);
   });

@@ -50,6 +50,16 @@ For Kilter, Tension or any other mapped setup, pass a manifest with a `map` fiel
 
 Use `glow` for Kilter, `diffuse` for So iLL and `point` for compact LEDs. The browser shows the reference map after Reset. Tap the four corresponding holds in the photo, then check or correct the results. Only a complete link to an encrypted, stripped demo should be shared on a public development host. Keep the raw exports and private manifests local.
 
+Use a separate geometry and catalogue for each layout, even where the dimensions or LED colours match. For a point-light map, `ledPosition` optionally specifies where to tap. Keep all four references on the main panel. Leave the kickboard in the geometry for manual corrections.
+
+| Layout | Layout ID | Lighting | LED position | Catalogue roles |
+| --- | --- | --- | --- | --- |
+| Kilter Original | 1 | glow | Hold centre | 12–15 |
+| Kilter Homewall | 8 | glow | Hold centre | 42–45 |
+| Tension Original | 9 | point | `below` | 1–4 |
+| Tension 2 Mirror | 10 | point | `inset` | 5–8 |
+| Tension 2 Spray | 11 | point | `inset` | 5–8 |
+
 ## Train and check a model
 
 Prepare an array of entries in a private, ignored directory. Pixel coordinates refer to the upright image before resizing. Positions start at A1 = 1, K1 = 11 and A2 = 12. The Mini uses the same numbering. This schema example illustrates the format only.

@@ -16,8 +16,10 @@ const map = z
     }),
     references: z.array(id).length(4),
     lighting: z.enum(['glow', 'point', 'diffuse']),
+    ledPosition: z.enum(['below', 'inset']).optional(),
     roles: z.array(id).min(1),
   })
+  .refine((spec) => !spec.ledPosition || spec.lighting === 'point', 'LED positions apply only to point lights.')
   .refine(({ geometry, references }) => {
     // Check duplicates, missing IDs and degenerate reference quads in the
     // packer, before somebody opens the demo on their phone.

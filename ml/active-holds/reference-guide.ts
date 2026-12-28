@@ -1,7 +1,7 @@
 import type { MapSpec } from './manifest';
 
 /** Keep the active reference visible beside the photo, even on a phone. */
-export function buildGuide(container: HTMLElement, { geometry, references, lighting }: MapSpec) {
+export function buildGuide(container: HTMLElement, { geometry, references, lighting, ledPosition }: MapSpec) {
   const { boardWidth, boardHeight, holdTargets } = geometry;
   const namespace = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(namespace, 'svg');
@@ -41,9 +41,14 @@ export function buildGuide(container: HTMLElement, { geometry, references, light
       marker.setAttribute('r', String((current ? 6 : 3) * scale));
     }
     container.setAttribute('aria-label', 'Reference hold #' + references[step]);
-    label.textContent =
-      manual || lighting !== 'point'
-        ? 'Tap the centre of the highlighted hold in your photo.'
-        : 'Tap the LED beside the highlighted hold in your photo.';
+    if (manual || lighting !== 'point') {
+      label.textContent = 'Tap the centre of the highlighted hold in your photo.';
+    } else if (ledPosition === 'below') {
+      label.textContent = 'Tap the LED hole below the highlighted hold in your photo.';
+    } else if (ledPosition === 'inset') {
+      label.textContent = 'Tap the LED in the highlighted hold in your photo.';
+    } else {
+      label.textContent = 'Tap the LED for the highlighted hold in your photo.';
+    }
   };
 }
