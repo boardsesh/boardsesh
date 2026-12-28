@@ -53,8 +53,10 @@ export function useBoardSearches(boards: readonly SearchedBoard[], name: string)
         };
       }),
       isSearching: answers.some(({ isLoading }) => isLoading),
-      /** Not even the first page of every board is here. */
-      isOpening: answers.some(({ isLoading }, index) => isLoading && searches[index]?.page === 0),
+      /** The first page of a board was never here, nor did it fail. Another go at one keeps the rows that are there. */
+      isOpening: answers.some(
+        ({ isLoading, errorUpdateCount }, index) => isLoading && errorUpdateCount === 0 && searches[index]?.page === 0,
+      ),
       stuck: boards.flatMap(({ key }) =>
         answers.some((answer, index) => searches[index]?.board.key === key && isStuck(answer)) ? [key] : [],
       ),

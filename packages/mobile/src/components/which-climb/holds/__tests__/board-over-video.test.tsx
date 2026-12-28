@@ -3,9 +3,11 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-type Handler = (event: Record<string, number>) => void;
+type Handler = (event: Record<string, number>, isDone?: boolean) => void;
 type Recorded = { kind: string; handlers: Record<string, Handler> };
-const { touch } = vi.hoisted(() => ({ touch: { given: [] as unknown[], zoom: { value: 1 } } }));
+const { touch } = vi.hoisted(() => ({
+  touch: { given: [] as unknown[], zoom: { value: 1 }, isPinching: { value: false } },
+}));
 
 vi.mock('react-native', async () => (await import('../../../video-post/__tests__/fake-native')).reactNative);
 vi.mock('react-i18next', async () => (await import('../../../video-post/__tests__/english')).reactI18next);
@@ -64,7 +66,7 @@ vi.mock('react-native-gesture-handler', () => {
 vi.mock('../../../spray-wall/use-spray-photo-viewport', () => {
   const still = { value: 0 };
   const viewport = { panX: still, panY: still, viewportGesture: null, imageTransform: {}, resetViewport: vi.fn() };
-  return { useSprayPhotoViewport: () => ({ ...viewport, zoom: touch.zoom }) };
+  return { useSprayPhotoViewport: () => ({ ...viewport, zoom: touch.zoom, isPinching: touch.isPinching }) };
 });
 
 import {
@@ -120,6 +122,7 @@ const whereIs = (index: number, zoom = 1) => {
 beforeEach(() => {
   touch.given = [];
   touch.zoom.value = 1;
+  touch.isPinching.value = false;
   vi.clearAllMocks();
 });
 afterEach(cleanup);
@@ -163,7 +166,13 @@ describe('lining the board up', () => {
 });
 
 describe('marking holds', () => {
-  const tap = (at: { x: number; y: number }) => act(() => gesture('tap').handlers.onEnd(at));
+  const tap = (at: { x: number; y: number }, fingers = 1) =>
+    act(() => {
+      const { onBegin, onTouchesDown, onEnd } = gesture('tap').handlers;
+      onBegin({});
+      onTouchesDown({ numberOfTouches: fingers });
+      onEnd(at, true);
+    });
 
   it('marks the hold under the finger, also when they zoomed in', () => {
     render(draw({ step: 'mark' }));
@@ -173,6 +182,14 @@ describe('marking holds', () => {
     touch.zoom.value = 3;
     tap(whereIs(13, 3));
     expect(onHold).toHaveBeenLastCalledWith(1013);
+  });
+
+  it('does not take a quick pinch for a tap', () => {
+    render(draw({ step: 'mark' }));
+    tap(whereIs(7), 2);
+    touch.isPinching.value = true;
+    tap(whereIs(7));
+    expect(onHold).not.toHaveBeenCalled();
   });
 
   it('does nothing for a tap next to the board', () => {

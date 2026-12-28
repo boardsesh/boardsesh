@@ -108,6 +108,20 @@ describe('useWhichClimb with holds that are marked', () => {
     await waitFor(() => expect(keys()).toEqual(expect.arrayContaining(['log:morning', 'log:match', 'log:next'])));
   });
 
+  it('keeps the rows of one way round while the other is asked for again', async () => {
+    const isAsSaved = (holdsFilter?: HoldsFilter) => Object.keys(oneSided())[0] in (holdsFilter ?? {});
+    server.onSearch = ({ holdsFilter }) =>
+      isAsSaved(holdsFilter) ? Promise.resolve() : Promise.reject(new Error('down'));
+    server.climbs = () => found(['straight']);
+    const { result } = ask({ marked: { board: cave, holds: oneSided() } });
+    await waitFor(() => expect(result.current.hasFailed).toBe(true));
+    const { length } = result.current.items;
+    server.onSearch = () => new Promise(() => {});
+    act(() => result.current.onRetry());
+    await waitFor(() => expect(result.current.isLoadingMore).toBe(true));
+    expect([length, result.current.items.length]).toEqual([2, 2]);
+  });
+
   it('is ready with nothing when no climb has them, and says so when it could not look', async () => {
     const { result } = ask({ marked });
     await waitFor(() => expect(result.current.state).toBe('ready'));

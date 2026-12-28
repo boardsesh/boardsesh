@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { UserBoard } from '@boardsesh/shared-schema';
+import type { AscentFeedItem } from '@boardsesh/graphql/operations';
+import type { HoldsFilter, UserBoard } from '@boardsesh/shared-schema';
 import { getBoardRenderData } from '../../board-details';
 import { getMirrorHoldIds } from '../../board-render/display-frames';
 import { parseSetIdsParam } from '../../create-board-holds';
 import { boardSearch } from '../board-search';
-import { boardsWithHolds, hasMarkedHolds } from '../marked-holds';
+import { boardsWithHolds, hasMarkedHolds, isAmong, logsWithHolds, needsSignal } from '../marked-holds';
 import { boardsAsBuilt } from '../searched-boards';
 
 const built = (changes: Partial<UserBoard>) =>
@@ -38,6 +39,15 @@ describe('where climbs with the marked holds are looked up', () => {
   it('is once when the marks are the same both ways round', () => {
     const [one, other] = halves().pair;
     expect(boardsWithHolds({ board: tension, holds: { [one]: ANY, [other]: ANY } })).toHaveLength(1);
+  });
+
+  it('is twice when the same holds are something else the other way round', () => {
+    const [one, other] = halves().pair;
+    const holds: HoldsFilter = { [one]: { STARTING: 'include' }, [other]: { FINISH: 'include' } };
+    expect(boardsWithHolds({ board: tension, holds }).map((board) => board.holds)).toEqual([
+      holds,
+      { [one]: { FINISH: 'include' }, [other]: { STARTING: 'include' } },
+    ]);
   });
 });
 
@@ -78,5 +88,46 @@ describe('a climb that the phone already has', () => {
     expect(has({ 1100: ANY, 1200: { FINISH: 'exclude' } })).toBe(true);
   });
 
+  it('needs one of the two when a hold is marked as both', () => {
+    const either = { HAND: 'include', FOOT: 'include' } as const;
+    expect([has({ 1200: either }), has({ 1100: either })]).toEqual([true, false]);
+    expect(has({ 1200: { HAND: 'exclude', FOOT: 'exclude' } })).toBe(false);
+  });
+
   it('is left out when nobody knows its holds', () => expect(has({ 1200: { ANY: 'exclude' } }, null)).toBe(false));
+});
+
+describe('a climb that was up mirrored', () => {
+  const [one, other] = halves().pair;
+  const up = (hold: number, isMirror: boolean) =>
+    ({ boardType: 'tension', layoutId: 9, isMirror, frames: `p${hold}r1` }) as AscentFeedItem;
+
+  it('is told apart when the marks are other holds that way', () => {
+    const boards = boardsWithHolds({ board: tension, holds: { [one]: ANY } });
+    const logs = [up(one, false), up(one, true), up(other, true), up(other, false)];
+    expect(logsWithHolds(logs, boards)).toEqual([logs[0], logs[2]]);
+    const results = boards.map((board) => ({ board, climbs: board.isMirror ? [{ uuid: 'turned' }] : [] }));
+    const climb = { boardName: 'tension', climbUuid: 'turned' };
+    expect([true, false].map((isMirror) => isAmong(results, { ...climb, isMirror }))).toEqual([true, false]);
+  });
+
+  it('counts as much when they are the same both ways', () => {
+    const boards = boardsWithHolds({ board: tension, holds: { [one]: ANY, [other]: ANY } });
+    const both = { ...up(one, true), frames: `p${one}r1p${other}r2` };
+    expect(logsWithHolds([both], boards)).toEqual([both]);
+    const results = [{ board: boards[0], climbs: [{ uuid: 'same' }] }];
+    expect(isAmong(results, { boardName: 'tension', climbUuid: 'same', isMirror: true })).toBe(true);
+  });
+});
+
+it('leaves out logs from the other size of a Woods board, where the numbers are other holds', () => {
+  const log = (sizeId: number) =>
+    ({ boardType: 'woods', layoutId: 1, isMirror: false, frames: 'p1r1', renderBoard: { sizeId } }) as AscentFeedItem;
+  const frames = [log(1), log(2)];
+  expect(logsWithHolds(frames, [{ ...woods, holds: {} }])).toEqual([frames[0]]);
+});
+
+it('needs a signal for what a hold is for, and not for which holds there are', () => {
+  expect(needsSignal({ 1: ANY, 2: { ANY: 'exclude' } })).toBe(false);
+  expect(needsSignal({ 1: ANY, 2: { FOOT: 'include' } })).toBe(true);
 });

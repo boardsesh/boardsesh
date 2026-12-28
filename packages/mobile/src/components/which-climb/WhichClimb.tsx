@@ -5,6 +5,8 @@ import { BackHandler } from 'react-native';
 import { useDebouncedSearchQuery } from '../../hooks/use-debounced-search-query';
 import type { LoggedTick } from '../../lib/attempts/match-clips';
 import { useIsOffline } from '../../hooks/use-is-offline';
+import { canCompareVideos } from '../../lib/video-compare/can-compare';
+import { needsSignal } from '../../lib/which-climb/marked-holds';
 import { projectOf, type ClimbItem } from '../../lib/which-climb/which-climb-list';
 import { ReadableColumn } from '../ReadableColumn';
 import { SheetTopBar } from '../SheetTopBar';
@@ -91,6 +93,14 @@ export function WhichClimb({
   const { debouncedSearchQuery: name } = useDebouncedSearchQuery(text);
   const { marked, open: openHolds, clear, close: closeHolds, finish, steps } = useHoldSearch(known, isOffline);
   const list = useWhichClimb(known, name, isOffline, marked);
+  // The button counted the climbs of any name. One that they typed before would leave some of those out.
+  const holdSteps = steps && {
+    ...steps,
+    onShow: (...found: Parameters<HoldSteps['onShow']>) => {
+      setText('');
+      steps.onShow(...found);
+    },
+  };
   const [asking, setAsking] = useState<ClimbPick>();
 
   const isAsking = asking !== undefined;
@@ -145,8 +155,8 @@ export function WhichClimb({
     [logs, isBusy, choose],
   );
 
-  if (steps && renderHolds) {
-    return renderHolds(steps);
+  if (holdSteps && renderHolds) {
+    return renderHolds(holdSteps);
   }
   if (asking) {
     return (
@@ -188,8 +198,13 @@ export function WhichClimb({
       name={name}
       list={list}
       holds={
-        renderHolds && openHolds
-          ? { count: countFilteredHolds(marked?.holds), onOpen: openHolds, onClear: clear }
+        renderHolds && openHolds && canCompareVideos
+          ? {
+              count: countFilteredHolds(marked?.holds),
+              needsSignal: marked !== null && needsSignal(marked.holds),
+              onOpen: openHolds,
+              onClear: clear,
+            }
           : undefined
       }
       isOffline={isOffline}

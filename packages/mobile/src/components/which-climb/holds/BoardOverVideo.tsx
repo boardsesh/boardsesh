@@ -72,7 +72,7 @@ export function BoardOverVideo({
   }, [opening, lineUp]);
 
   const viewport = useSprayPhotoViewport(fit.width, fit.height);
-  const { zoom, panX, panY, viewportGesture, imageTransform, resetViewport } = viewport;
+  const { zoom, panX, panY, viewportGesture, imageTransform, isPinching, resetViewport } = viewport;
   useEffect(() => {
     // The handles are for the whole picture.
     if (isLiningUp) {
@@ -103,15 +103,29 @@ export function BoardOverVideo({
     },
     [fit, lineUp, holds, room, onHold],
   );
+  const isTap = useSharedValue(false);
   const markGesture = useMemo(
     () =>
       Gesture.Simultaneous(
         viewportGesture,
         Gesture.Tap()
           .maxDistance(TAP_SLOP)
-          .onEnd(({ x, y }) => runOnJS(mark)(x, y, zoom.value, panX.value, panY.value)),
+          .onBegin(() => {
+            isTap.value = true;
+          })
+          .onTouchesDown(({ numberOfTouches }) => {
+            // Android calls a quick pinch a tap as well.
+            if (numberOfTouches > 1) {
+              isTap.value = false;
+            }
+          })
+          .onEnd(({ x, y }, isDone) => {
+            if (isDone && isTap.value && !isPinching.value) {
+              runOnJS(mark)(x, y, zoom.value, panX.value, panY.value);
+            }
+          }),
       ),
-    [viewportGesture, mark, zoom, panX, panY],
+    [viewportGesture, mark, isTap, isPinching, zoom, panX, panY],
   );
 
   const labels = [

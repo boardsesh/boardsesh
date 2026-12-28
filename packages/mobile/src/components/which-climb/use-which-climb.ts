@@ -5,8 +5,7 @@ import { useUserAscentsFeed } from '../../lib/graphql/hooks/use-you-data';
 import type { ReviewCandidate, ReviewMatch } from '../../lib/attempts/match-clips';
 import type { AttemptProject } from '../../lib/attempts/types';
 import { climbChoices } from '../../lib/which-climb/climb-choices';
-import { boardsWithHolds, hasMarkedHolds, type MarkedHolds } from '../../lib/which-climb/marked-holds';
-import type { SearchedBoard } from '../../lib/which-climb/searched-boards';
+import { boardsWithHolds, isAmong, logsWithHolds, type MarkedHolds } from '../../lib/which-climb/marked-holds';
 import {
   countClimbs,
   foundClimbs,
@@ -55,21 +54,6 @@ const NO_RESULTS: readonly BoardResults[] = [];
 
 const NO_CANDIDATES: readonly ReviewCandidate[] = [];
 const isLit = ({ tickAt }: ReviewCandidate) => tickAt === null;
-
-type InOneWay = { boardName: string; climbUuid: string; isMirror: boolean };
-const wayUp = ({ boardName, climbUuid, isMirror }: InOneWay) => `${boardName}:${climbUuid}:${isMirror}`;
-
-/** The logs of a climb with the marked holds. A climb that was up mirrored is saved with the other ones. */
-const logsWithHolds = (logs: readonly AscentFeedItem[], boards: readonly SearchedBoard[]) =>
-  logs.filter(({ boardType, layoutId, isMirror, frames }) =>
-    boards.some(
-      (board) =>
-        board.config.boardName === boardType &&
-        (layoutId === null || layoutId === board.config.layoutId) &&
-        isMirror === (board.isMirror ?? false) &&
-        hasMarkedHolds(frames, board),
-    ),
-  );
 
 const itemsOf = (feed: ReturnType<typeof useUserAscentsFeed>['data']) =>
   feed?.pages.flatMap((page) => page.userAscentsFeed.items) ?? [];
@@ -168,15 +152,12 @@ export function useWhichClimb(
       );
     }
     const withHolds = logsWithHolds(own, markedBoards);
-    const found = new Set([
-      ...withHolds.map(({ boardType: boardName, climbUuid, isMirror }) => wayUp({ boardName, climbUuid, isMirror })),
-      ...results.flatMap(({ board: { config, isMirror = false }, climbs }) =>
-        climbs.map(({ uuid }) => wayUp({ boardName: config.boardName, climbUuid: uuid, isMirror })),
-      ),
-    ]);
+    // With one search for both ways round, each of those logs says enough about its climb.
+    const isLogged = ({ climbUuid, isMirror }: AttemptProject) =>
+      withHolds.some((log) => log.climbUuid === climbUuid && (markedBoards.length === 1 || log.isMirror === isMirror));
     return foundClimbs(
       name,
-      offered.filter(({ project }) => found.has(wayUp(project))),
+      offered.filter(({ project }) => isLogged(project) || isAmong(results, project)),
       { logs: withHolds, hasMore: false, isLoadingMore: false },
       results,
     );

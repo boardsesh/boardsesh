@@ -18,6 +18,7 @@ const { app } = vi.hoisted(() => ({
     logbook: null as AscentFeedItem[] | null,
     results: [] as BoardResults[],
     walls: [] as UserBoard[],
+    canPlay: true,
     counted: vi.fn(),
   },
 }));
@@ -70,6 +71,11 @@ vi.mock('../use-board-searches', () => ({
     retry: () => {},
     showMore: () => {},
   }),
+}));
+vi.mock('../../../lib/video-compare/can-compare', () => ({
+  get canCompareVideos() {
+    return app.canPlay;
+  },
 }));
 vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: app.counted }));
 // The video and the board over it are in find-by-holds.test.tsx.
@@ -220,7 +226,7 @@ const search = (value: string) => fireEvent.change(screen.getByRole('textbox'), 
 beforeEach(() => {
   vi.clearAllMocks();
   resetNative();
-  Object.assign(app, { isOffline: true, logbook: null, results: [], walls: [] });
+  Object.assign(app, { isOffline: true, logbook: null, results: [], walls: [], canPlay: true });
 });
 afterEach(cleanup);
 
@@ -392,6 +398,18 @@ describe('by the holds in the video', () => {
     expect(await marking()).toBe('recording on Cave of 2: nothing');
   });
 
+  it('forgets a name that found nothing, and counts each search', async () => {
+    open();
+    search('half a name');
+    await findSlab();
+    expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('');
+    press('Edit');
+    await marking();
+    press('show 3 climbs');
+    press('Clear');
+    expect(app.counted).toHaveBeenCalledTimes(2);
+  });
+
   it('goes back to the list first with Android’s Back', async () => {
     native.os = 'android';
     open();
@@ -409,12 +427,17 @@ describe('by the holds in the video', () => {
     expect(app.counted).not.toHaveBeenCalled();
   });
 
-  it('isn’t there without a board, or when the video is gone', () => {
+  it('isn’t there without a board, or when the video is gone or can’t be played', () => {
     app.walls = [];
     open();
     expect(magnifier()).toBeNull();
     cleanup();
     app.walls = [GARAGE];
+    app.canPlay = false;
+    open();
+    expect(magnifier()).toBeNull();
+    cleanup();
+    app.canPlay = true;
     open({ chosen: read([{ ...clip, missing: true }]) });
     expect(magnifier()).toBeNull();
   });

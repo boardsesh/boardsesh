@@ -74,6 +74,7 @@ vi.mock('../../which-climb/use-which-climb', () => ({
   },
 }));
 vi.mock('../../which-climb/use-searched-boards', () => ({ useSearchedBoards: () => ({ walls: app.walls }) }));
+vi.mock('../../../lib/video-compare/can-compare', () => ({ canCompareVideos: true }));
 vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: () => {} }));
 vi.mock('../HoldsOfSharedVideo', () => ({
   default: ({ looked, draft }: HoldSteps & { looked: LookedAt }) => (

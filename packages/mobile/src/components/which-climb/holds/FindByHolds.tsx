@@ -13,7 +13,7 @@ import { useSprayWallToken } from '../../../lib/spray/use-spray-wall-token';
 import { spotsOf, startLineUp, type LineUp } from '../../../lib/which-climb/board-line-up';
 import { boardSearch } from '../../../lib/which-climb/board-search';
 import { rememberedLineUp, rememberLineUp } from '../../../lib/which-climb/line-up-memory';
-import { boardsWithHolds, type MarkedHolds } from '../../../lib/which-climb/marked-holds';
+import { boardsWithHolds, needsSignal, type MarkedHolds } from '../../../lib/which-climb/marked-holds';
 import type { SearchedBoard } from '../../../lib/which-climb/searched-boards';
 import { spacing } from '../../../theme/tokens';
 import { AppMenu } from '../../AppMenu';
@@ -59,7 +59,8 @@ function useClimbCount(draft: MarkedHolds, isOn: boolean) {
   const first = useSearchClimbsCount(asSaved, isOn);
   const second = useSearchClimbsCount(turned ?? asSaved, isOn && turned !== undefined);
   const answers = turned ? [first, second] : [first];
-  const isKnown = isOn && answers.every(({ data }) => data !== undefined);
+  // The last count stays there while the next one comes, and it is of other marks.
+  const isKnown = isOn && answers.every(({ data, isPlaceholderData }) => data !== undefined && !isPlaceholderData);
   return isKnown ? answers.reduce((sum, { data }) => sum + (data ?? 0), 0) : null;
 }
 
@@ -108,7 +109,9 @@ export function FindByHolds({ boards, draft, onDraft, onBack, onShow, video }: H
     [drawn, marks, boardName, overrides],
   );
   const markCount = countFilteredHolds(marks);
-  const count = useClimbCount(draft, markCount > 0);
+  /** The phone would say that there are none. */
+  const isOutOfReach = isOffline && needsSignal(marks);
+  const count = useClimbCount(draft, markCount > 0 && !isOutOfReach);
 
   const onLinedUp = useCallback(
     (lineUp: LineUp) => rememberLineUp(board.config, frameHeight, lineUp),
@@ -142,12 +145,14 @@ export function FindByHolds({ boards, draft, onDraft, onBack, onShow, video }: H
     if (!isMarking) {
       return t('holds.lineUpHint');
     }
+    if (isOutOfReach || (isOffline && type !== 'ANY')) {
+      return t('holds.offline');
+    }
     if (markCount === 0) {
       return t('holds.markHint');
     }
     return count === 0 ? t('holds.none') : t('holds.marked', { count: markCount });
   };
-  // Without a signal the count can't come for some marks. The list says why then.
   const showLabel = count === null ? t('holds.show') : t('holds.showCount', { number: count });
   return (
     <View style={styles.page}>
@@ -161,7 +166,7 @@ export function FindByHolds({ boards, draft, onDraft, onBack, onShow, video }: H
                 kind: 'forward',
                 prominent: true,
                 onPress: () => onShow(draft, count),
-                disabled: markCount === 0 || count === 0,
+                disabled: markCount === 0 || count === 0 || isOutOfReach,
                 testID: 'holds-show',
               }
             : { label: t('holds.next'), kind: 'forward', onPress: () => setStep('mark'), testID: 'holds-next' }
@@ -211,7 +216,7 @@ export function FindByHolds({ boards, draft, onDraft, onBack, onShow, video }: H
         accessibilityLiveRegion="polite"
         testID="holds-words"
       >
-        {isMarking && isOffline && type !== 'ANY' ? t('holds.offline') : words()}
+        {words()}
       </Text>
       {isMarking ? (
         <HoldFilterPicker

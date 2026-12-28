@@ -54,11 +54,15 @@ export function useHoldSearch(known: KnownClimbs, isOffline: boolean) {
     setOpen(true);
   }, [draft]);
   const close = useCallback(() => setOpen(false), []);
-  const show = useCallback((next: MarkedHolds, count: number | null) => {
-    search.current = { holds: countFilteredHolds(next.holds), results: count ?? 0 };
-    setMarked(next);
-    setOpen(false);
-  }, []);
+  const show = useCallback(
+    (next: MarkedHolds, count: number | null) => {
+      finish(false);
+      search.current = { holds: countFilteredHolds(next.holds), results: count ?? 0 };
+      setMarked(next);
+      setOpen(false);
+    },
+    [finish],
+  );
   const clear = useCallback(() => {
     finish(false);
     setMarked(null);

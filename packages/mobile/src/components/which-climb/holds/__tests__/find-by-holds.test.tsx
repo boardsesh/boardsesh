@@ -12,6 +12,8 @@ const { app } = vi.hoisted(() => ({
     generation: 1,
     /** How many climbs the server has. Undefined while it hasn't said. */
     count: 3 as number | undefined,
+    /** It is the answer to the marks before. */
+    isOld: false,
     asked: [] as ClimbSearchInput[],
     over: null as BoardOverVideoProps | null,
   },
@@ -37,7 +39,7 @@ vi.mock('../../../../lib/graphql/hooks', () => ({
     if (isOn) {
       app.asked.push(input);
     }
-    return { data: isOn ? app.count : undefined };
+    return { data: isOn ? app.count : undefined, isPlaceholderData: app.isOld };
   },
 }));
 vi.mock('../../../video-compare/PlainVideo', () => ({ PlainVideo: () => <i data-testid="video" /> }));
@@ -114,7 +116,7 @@ const isOn = (name: string) => screen.getByText(name).getAttribute('aria-checked
 beforeEach(() => {
   // The next account, who lined nothing up yet.
   app.generation += 1;
-  Object.assign(app, { isOffline: false, count: 3, asked: [], over: null });
+  Object.assign(app, { isOffline: false, count: 3, isOld: false, asked: [], over: null });
   players.length = 0;
   vi.clearAllMocks();
 });
@@ -156,15 +158,24 @@ describe('finding a climb by the holds in the video', () => {
     expect(next().disabled).toBe(true);
   });
 
-  it('can show them before the count is here, and says what can’t be searched without a signal', () => {
-    Object.assign(app, { count: undefined, isOffline: true });
+  it.each([{ count: undefined }, { count: 0, isOld: true }])('can show them before the count is here: %o', (state) => {
+    Object.assign(app, state);
     render(<Screen />);
     press('Mark holds');
     tap(0);
-    expect([next().textContent, next().disabled]).toEqual(['Show', false]);
-    expect(words()).toBe('1 hold marked');
+    expect([next().textContent, next().disabled, words()]).toEqual(['Show', false, '1 hold marked']);
+  });
+
+  it('says what can’t be searched without a signal, instead of that there is none', () => {
+    // What the phone answers for such a search.
+    Object.assign(app, { count: 0, isOffline: true });
+    render(<Screen />);
+    press('Mark holds');
     press('start');
-    expect(words()).toMatch(/signal|offline/i);
+    expect(words()).toMatch(/^No signal/);
+    tap(0);
+    expect([words(), next().textContent, next().disabled]).toEqual([expect.stringMatching(/^No signal/), 'Show', true]);
+    expect(app.asked).toEqual([]);
   });
 
   it('starts over on another board, which has other holds', () => {
