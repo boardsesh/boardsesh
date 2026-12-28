@@ -238,7 +238,9 @@ If the image changes halfway through a pause, the phone can also use a still str
 
 For a quick retry, the phone looks for the same move twice. One hand stays near the same hold for at least 2.5 seconds while the hips move. Both hands reach up, drop near the hips for four consecutive samples, then return to similar positions on the next try. A missing hand cannot count as a drop. If the other hand was hidden during both setups, the phone needs a longer look at both hands up on each try.
 
-When several checks find the same pause, the quiet midpoint takes priority, followed by the visible rest, the walk-off, the still stretch and finally the repeated move. The preview cues stay at least 2.5 seconds from the break, even when the pause is shorter. You can still join clips or add a split yourself.
+For a quick changeover, the phone can suggest a break when someone walks out of the picture with both hands down and someone comes in from an edge. It needs four or more consecutive samples with nobody detected and less than five seconds between the two sightings. Both sides need sustained reaches and hip movement. The cut stays halfway between the sightings. The same climber can come straight back. Check the whole clip for other people before sharing.
+
+When several checks find the same pause, the quiet midpoint takes priority, followed by the visible rest, the walk-off, the still stretch, the repeated move and finally the quick changeover. The preview cues stay at least 2.5 seconds from the break, even when the pause is shorter. You can still join clips or add a split yourself.
 
 The phone can miss quick swaps or split a rest. It cannot identify climbers or assign clips to other accounts. There is no automatic recording, posting or training upload. [Development checks and limitations](https://github.com/boardsesh/boardsesh-science/blob/267aa745103564f85fe93c5a62984e46cfc0ef60/evidence/beta-video-finish-detection/capture.md) explain the choice to preserve the entire original.
 

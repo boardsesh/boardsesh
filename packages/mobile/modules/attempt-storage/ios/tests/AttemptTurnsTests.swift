@@ -307,7 +307,120 @@ enum AttemptTurnsTests {
     ])
   }
 
+  private static func changeovers() throws {
+    enum Fault {
+      case none, missingHand, stationary, stutter, jump, noExit, turnBack, wrongWay, noReturn
+      case oneEdge, splitEdges, crowd, lostHip, staticHips, unpairedClock, slowReturn, brokenReach
+      case reachAtEdge, lastHandUp, earlyCenter, armSwing, oneDrop, resumed, occluded, lateSample
+    }
+
+    func scan(
+      _ fault: Fault = .none, absent: Int = 4, mirrored: Bool = false,
+      opposite: Bool = false, repeats: Int = 1, slow: Bool = false, finalFrame: Double? = nil
+    ) throws -> [String: Double] {
+      var turns = AttemptTurns()
+      var slot = 0
+      func add(
+        _ x: Double, hip: Double = 0.6, hands: Double? = nil, people: Int = 1,
+        missing: Bool = false, lost: Bool = false
+      ) throws {
+        let x = mirrored ? 1 - x : x
+        let hand = hands.map { [x, $0, 1.0] }
+        let time = fault == .lateSample && slot == 21 ? 5.41 : Double(slot) / 4
+        let pose = PoseFrame(t: time, people: people,
+          left: hand, right: missing ? nil : hand, torso: lost ? nil : [x, hip, 1])
+        try turns.add(pose, moving: true)
+        slot += 1
+      }
+      func effort(returning: Bool, count: Int = 16) throws {
+        for tick in 0..<count {
+          let high = tick % 4 < 2
+          let hip = high && fault != .staticHips ? 0.55 : 0.6
+          let missing = returning && fault == .unpairedClock && tick.isMultiple(of: 2)
+          let broken = returning && fault == .brokenReach && (5..<12).contains(tick)
+          try add(high ? 0.56 : 0.40, hip: hip, hands: broken ? nil : hip - 0.2, missing: missing)
+        }
+      }
+
+      try effort(returning: false)
+      for index in 0..<repeats {
+        var steps = slow ? [0.31, 0.28, 0.25, 0.22, 0.19] : [0.42, 0.34, 0.26, 0.18]
+        switch fault {
+        case .stationary: steps = [0.3, 0.3, 0.3, 0.3]
+        case .stutter: steps = [0.4, 0.3, 0.31, 0.18]
+        case .jump: steps = [0.55, 0.50, 0.27, 0.18]
+        case .wrongWay: steps.reverse()
+        case .noExit: steps = [0.55, 0.48, 0.4, 0.32]
+        default: break
+        }
+        for (index, x) in steps.enumerated() {
+          try add(x, hands: 0.64, missing: fault == .missingHand && index == 2,
+                  lost: fault == .lostHip && index == 2)
+        }
+        for tick in 0..<4 {
+          let center = fault == .noExit || (fault == .turnBack && tick < 2)
+          let hands: Double?
+          switch fault {
+          case .reachAtEdge, .occluded: hands = 0.33
+          case .lastHandUp: hands = tick == 3 ? 0.33 : nil
+          case .armSwing: hands = tick == 1 ? 0.33 : 0.64
+          case .oneDrop: hands = tick == 2 ? 0.33 : 0.64
+          case .resumed, .lateSample: hands = tick < 2 ? 0.33 : 0.64
+          default: hands = nil
+          }
+          try add(center ? 0.5 : 0.12, hands: hands, people: fault == .crowd && tick == 1 ? 2 : 1,
+                  missing: fault == .occluded)
+        }
+        for _ in 0..<absent { try add(0.5, people: 0) }
+        if fault == .earlyCenter {
+          try add(0.46, hands: 0.34)
+          try add(0.52, hands: 0.34)
+        }
+        try add(fault == .noReturn ? 0.45 : opposite ? 0.94 : 0.06)
+        let noEdge = fault == .noReturn || fault == .oneEdge
+        try add(noEdge ? 0.4 : (opposite || fault == .splitEdges) ? 0.86 : 0.14)
+        if fault == .slowReturn {
+          for _ in 0..<20 { try add(0.5) }
+        }
+        try effort(returning: true, count: index == repeats - 1 && finalFrame != nil ? 12 : 16)
+      }
+      let duration = finalFrame.map { Double(slot - 1) / 4 + $0 } ?? Double(slot) / 4
+      return try turns.finish(duration: duration)
+    }
+
+    let normal = try scan()
+    precondition(normal == [
+      "durationMs": 11500, "count": 1, "before0": 3750, "split0": 6375, "after0": 10250,
+    ])
+    let swing = try scan(.armSwing)
+    precondition(swing == normal)
+    let reverse = try scan(mirrored: true, opposite: true)
+    precondition(reverse == normal)
+    let slow = try scan(slow: true)
+    precondition(slow["count"] == 1)
+    let repeated = try scan(repeats: 2)
+    precondition(repeated["count"] == 2 && repeated["after0"]! <= repeated["before1"]!)
+    for fault in [Fault.missingHand, .stationary, .stutter, .jump, .noExit, .turnBack, .wrongWay,
+                  .noReturn, .oneEdge, .splitEdges, .crowd, .lostHip, .staticHips, .unpairedClock,
+                  .slowReturn, .brokenReach, .reachAtEdge, .lastHandUp, .earlyCenter, .oneDrop, .resumed,
+                  .occluded, .lateSample] {
+      let rejected = try scan(fault)
+      precondition(rejected["count"] == 0, "Unexpected changeover for \(fault)")
+    }
+    for duration in [0.0004, 0.001] {
+      let truncated = try scan(repeats: 2, finalFrame: duration)
+      precondition(truncated["count"] == 1 && truncated["split0"] == normal["split0"])
+    }
+    let valid = try scan(finalFrame: 0.002)
+    precondition(valid["count"] == 1)
+    for gap in [0, 3, 19] {
+      let rejected = try scan(absent: gap)
+      precondition(rejected["count"] == 0)
+    }
+  }
+
   static func run() throws {
+    try changeovers()
     try quickRetries()
     try interruptedWall()
     try mixedBreaks()
