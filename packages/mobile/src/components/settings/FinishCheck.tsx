@@ -186,7 +186,7 @@ export function FinishCheck({ back }: { back: () => void }) {
     setProgress('locking');
     try {
       scrolling.current?.scrollTo({ y: 0, animated: false });
-      const result = await repeatInBackground(batch, baseline, job, setProgress);
+      const result = await repeatInBackground(batch, baseline, job, setProgress, answers);
       if (scanningJob.current === job) {
         setComparison(result.report);
         setNote(result.note);

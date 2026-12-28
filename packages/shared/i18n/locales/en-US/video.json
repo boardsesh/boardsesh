@@ -1212,7 +1212,7 @@
     "step": "{{index}} of {{total}}",
     "next": "Next",
     "leaveOut": "Leave this one out",
-    "newest": "One per climb: the newest goes up",
+    "newest": "One per climb, newest first",
     "private": "Only you see these.",
     "emptyLog": "No videos on this log yet",
     "emptySession": "No videos from this session yet",

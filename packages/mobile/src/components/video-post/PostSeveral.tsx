@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next';
 import { withCropFor } from '@boardsesh/video-edit';
 import type { Attempt } from '../../lib/attempts/types';
-import { useArchive, type Archive } from '../../lib/attempts/use-archive';
+import { useArchive } from '../../lib/attempts/use-archive';
+import { eligibleSend } from '../../lib/video-post/eligible-send';
 import { sendSlot } from '../../lib/video-post/posted-sends';
 import type { ApprovedSend } from '../../lib/video-post/send-batch';
 import { useSavedClips } from '../attempts/use-saved-clips';
@@ -43,11 +44,7 @@ export default function PostSeveral({ id, several, onClose }: PostSeveralProps) 
     return null;
   }
   const waiting = <Waiting several={several} onClose={onClose} />;
-  return clips ? (
-    <Sends archive={archive} surface={several.surface} clips={clips} waiting={waiting} onClose={onClose} />
-  ) : (
-    waiting
-  );
+  return clips ? <Sends several={several} clips={clips} waiting={waiting} onClose={onClose} /> : waiting;
 }
 
 /** While the videos are read, and while there is no telling yet which of them need a look. */
@@ -65,14 +62,14 @@ function Waiting({ several, onClose }: Pick<PostSeveralProps, 'several' | 'onClo
 const CHECKS_AT_ONCE = 4;
 
 type SendsProps = {
-  archive: Archive;
-  surface: SeveralDraft['several']['surface'];
+  several: SeveralDraft['several'];
   clips: readonly Attempt[];
   waiting: ReactNode;
   onClose: () => void;
 };
 
-function Sends({ archive, surface, clips, waiting: stillChecking, onClose }: SendsProps) {
+function Sends({ several, clips, waiting: stillChecking, onClose }: SendsProps) {
+  const { archive, surface } = several;
   const { t } = useTranslation('video');
   const sends = useSendsToPost(archive, clips, surface, onClose);
   const { open, isAsking, approved, isReady, problemOf, takeBack, approve, post } = sends;
@@ -86,11 +83,16 @@ function Sends({ archive, surface, clips, waiting: stillChecking, onClose }: Sen
   const [edited, setEdited] = useState<ReadonlySet<string>>(new Set());
   /** They opened a page from the list, so that is what its way back leads to. */
   const [isFromList, setFromList] = useState(false);
-  const { checking, isCleared, reasonsOf, answer, show } = useSendsToCheck(open);
+  const { checking, isCleared, reasonsOf, answer, show } = useSendsToCheck(
+    open,
+    'ids' in several ? several.alternateIds : undefined,
+  );
   const lookWords = useLookWords();
 
   const videos = open.filter(({ id }) => !leftOut.has(id));
-  const slots = [...new Set(videos.map(sendSlot))];
+  // Keep a climb in its first position even if its replacement is last in the draft.
+  const visible = new Set(videos.map(sendSlot));
+  const slots = [...new Set(clips.map(sendSlot))].filter((slot) => visible.has(slot));
   const videoOf = (slot: string | undefined) => sendOf(slot, videos, (id) => sends.chosenFor(id) !== null);
   /** One that was fine from the start gets a page after all when something is wrong with it by now. */
   const needsPage = (slot: string) => {
@@ -100,8 +102,15 @@ function Sends({ archive, surface, clips, waiting: stillChecking, onClose }: Sen
   const steps = slots.filter(needsPage);
   const page = videos.find((clip) => clip.id === at && steps.includes(sendSlot(clip))) ?? videoOf(steps[0]);
   const place = page ? steps.indexOf(sendSlot(page)) : -1;
-  // If only one climb remains, leaving out a take can reveal another video of it.
-  const total = slots.length === 1 ? videos.length : steps.length;
+  // An approval hides its siblings from open until that approval is taken back.
+  // Only look behind the current page, never behind another occupied climb.
+  const alternatives = page
+    ? clips.filter(
+        (clip) =>
+          clip.id !== page.id && !leftOut.has(clip.id) && sendSlot(clip) === sendSlot(page) && eligibleSend(clip),
+      )
+    : [];
+  const total = slots.length === 1 ? alternatives.length + 1 : steps.length;
   const back = place > 0 ? videoOf(steps[place - 1]) : undefined;
   const next = videoOf(steps[place + 1]);
   const others = slots.filter((slot) => !page || slot !== sendSlot(page)).flatMap((slot) => videoOf(slot) ?? []);
@@ -169,11 +178,10 @@ function Sends({ archive, surface, clips, waiting: stillChecking, onClose }: Sen
     takeBack(clip.id);
     unfinished.current.delete(clip.id);
     setLeftOut((before) => new Set([...before, clip.id]));
-    const rest = videos.filter(({ id }) => id !== clip.id);
-    if (rest.length > 0) {
-      const after = rest.filter((other) => steps.includes(sendSlot(other)));
-      const index = videos.filter((other) => steps.includes(sendSlot(other))).indexOf(clip);
-      setAt((after[index] ?? after.at(-1))?.id ?? null);
+    if (slots.length > 1 || alternatives.length > 0) {
+      // Stay on this climb while it has another take, regardless of library order.
+      const replacement = sendOf(sendSlot(clip), alternatives, () => false);
+      setAt((replacement ?? next ?? back)?.id ?? null);
     } else {
       onClose();
     }

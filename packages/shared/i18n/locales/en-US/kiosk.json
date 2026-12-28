@@ -84,6 +84,7 @@
     "breadcrumbHome": "Boardsesh",
     "breadcrumbGyms": "Gyms",
     "manageGym": "Manage gym",
+    "printPoster": "Print your poster",
     "seeOnTheWall": "See what's on the wall",
     "boardsHeading": "Boards",
     "boardCount_one": "{{count}} board",
@@ -221,6 +222,10 @@
         "members": {
           "title": "Invite your crew",
           "body": "Add the staff and setters who help run it"
+        },
+        "share": {
+          "title": "Share your gym",
+          "body": "Print the QR poster for your walls"
         }
       }
     },

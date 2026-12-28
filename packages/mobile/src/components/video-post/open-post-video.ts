@@ -54,6 +54,8 @@ export type SeveralDraft = {
   several: { archive: Archive; surface: VideoPostSurface } & (
     | {
         ids: readonly string[];
+        /** Also selected in Your videos. Each needs its own page before it can replace a take. */
+        alternateIds?: ReadonlySet<string>;
         /** The climb of the first one, for the bar while a single send is read. */
         climbName: string;
       }
@@ -86,8 +88,17 @@ export const openPostSends = (
   archive: Archive,
   sends: readonly Pick<Attempt, 'id' | 'climbName'>[],
   surface: VideoPostSurface,
+  alternateIds: readonly string[] = [],
 ): void =>
-  openDraft({ several: { archive, surface, ids: sends.map(({ id }) => id), climbName: sends[0]?.climbName ?? '' } });
+  openDraft({
+    several: {
+      archive,
+      surface,
+      ids: [...sends.map(({ id }) => id), ...alternateIds],
+      alternateIds: new Set(alternateIds),
+      climbName: sends[0]?.climbName ?? '',
+    },
+  });
 
 export const openSessionPosts = (archive: Archive, session: ReviewSession): void =>
   openDraft({ several: { archive, surface: 'saved', session } });

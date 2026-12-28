@@ -84,6 +84,7 @@
     "breadcrumbHome": "Boardsesh",
     "breadcrumbGyms": "Palestre",
     "manageGym": "Gestisci palestra",
+    "printPoster": "Stampa il tuo poster",
     "seeOnTheWall": "Guarda cosa c'è in parete",
     "boardsHeading": "Pannelli",
     "boardCount_one": "{{count}} pannello",
@@ -221,6 +222,10 @@
         "members": {
           "title": "Invita la tua crew",
           "body": "Aggiungi staff e tracciatori che aiutano a gestirla"
+        },
+        "share": {
+          "title": "Condividi la tua palestra",
+          "body": "Stampa il poster con il QR per le tue pareti"
         }
       }
     },

@@ -14,18 +14,24 @@ import { CardActionRow } from '../CardActionRow';
 import { Card } from '../Card';
 import { EmptyState } from '../EmptyState';
 import { Icon } from '../Icon';
-import { NavigationChevron } from '../NavigationChevron';
-import type { IconName } from '../icon-map';
 import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
 import { PressableSurface } from '../PressableSurface';
 import { SHELF_SECTION_GAP, ShelfHeader, ShelfSection, SHELF_HEADER_CONTENT_GAP } from '../ShelfHeader';
 import { Text } from '../Text';
 import { TextAction } from '../TextAction';
-import type { GymClaimCard, GymInfoRow, GymStaffTool, GymStartRow } from './gym-page-view-model';
-import { gymWebsiteLabel } from './gym-page-view-model';
+import {
+  gymWebsiteLabel,
+  type GymClaimCard,
+  type GymInfoRow,
+  type GymStaffTool,
+  type GymStartRow,
+} from './gym-page-view-model';
+import { GymLinkRow } from './GymStaffSections';
 
-// The top block has its own file; re-exported so the page's imports stay put.
+// The top block and the link-row groups have their own files; re-exported so
+// the page's imports stay put.
 export { GymPageTopBlock } from './GymPageTopBlock';
+export { GymStaffToolsSection, GymStartHereSection } from './GymStaffSections';
 
 /** Everything a block can do, handed to every block as one stable object. */
 export type GymPageActions = {
@@ -39,161 +45,6 @@ export type GymPageActions = {
   onRetryBoards: () => void;
   onReport: () => void;
 };
-
-// --- rows ---
-
-/**
- * One row of a small inset group: a glyph, a label and a chevron, or ↗ when it
- * leaves the app for the website (with the hint saying so).
- */
-const GymLinkRow = memo(function GymLinkRow({
-  icon,
-  label,
-  external,
-  onPress,
-  testID,
-}: {
-  icon: IconName;
-  label: string;
-  external?: boolean;
-  onPress: () => void;
-  testID?: string;
-}) {
-  const { t } = useTranslation('boards');
-  const { systemColors } = useTheme();
-  return (
-    <PressableSurface
-      onPress={onPress}
-      feedback="opacity"
-      rippleColor={systemColors.label as string}
-      accessibilityRole={external ? 'link' : 'button'}
-      accessibilityLabel={label}
-      accessibilityHint={external ? t('mobile.gymPage.opensWebsite') : undefined}
-      style={insetGroupedRowStyles.row}
-      testID={testID}
-    >
-      <View style={insetGroupedRowStyles.leading}>
-        <Icon name={icon} size={20} color={systemColors.secondaryLabel} />
-      </View>
-      <Text variant="body" color={systemColors.label} style={insetGroupedRowStyles.text}>
-        {label}
-      </Text>
-      {external ? <Icon name="open.external" size={15} color={systemColors.tertiaryLabel} /> : <NavigationChevron />}
-    </PressableSurface>
-  );
-});
-
-const START_ICONS: Record<GymStartRow, IconName> = { boards: 'boards', hours: 'clock', tv: 'tv' };
-const TOOL_ICONS: Record<GymStaffTool, IconName> = {
-  editDetails: 'edit',
-  nearbyBoards: 'location',
-  kiosks: 'tv',
-  insights: 'chart.bar',
-};
-
-function useStartLabel(row: GymStartRow): string {
-  const { t } = useTranslation('boards');
-  switch (row) {
-    case 'boards':
-      return t('mobile.gymPage.startBoards');
-    case 'hours':
-      return t('mobile.gymPage.startHours');
-    case 'tv':
-      return t('mobile.gymPage.startTv');
-  }
-}
-
-function useToolLabel(tool: GymStaffTool): string {
-  const { t } = useTranslation('boards');
-  switch (tool) {
-    case 'editDetails':
-      return t('mobile.gymPage.editDetails');
-    case 'nearbyBoards':
-      return t('mobile.gymPage.nearbyBoards');
-    case 'kiosks':
-      return t('mobile.gymPage.kiosks');
-    case 'insights':
-      return t('gymReporting.title');
-  }
-}
-
-const StartRow = memo(function StartRow({ row, onPress }: { row: GymStartRow; onPress: (row: GymStartRow) => void }) {
-  const label = useStartLabel(row);
-  const handlePress = useCallback(() => onPress(row), [onPress, row]);
-  return (
-    <GymLinkRow
-      icon={START_ICONS[row]}
-      label={label}
-      external={row === 'tv'}
-      onPress={handlePress}
-      testID={`gym-page-start-${row}`}
-    />
-  );
-});
-
-const ToolRow = memo(function ToolRow({
-  tool,
-  onPress,
-}: {
-  tool: GymStaffTool;
-  onPress: (tool: GymStaffTool) => void;
-}) {
-  const label = useToolLabel(tool);
-  const handlePress = useCallback(() => onPress(tool), [onPress, tool]);
-  return (
-    <GymLinkRow
-      icon={TOOL_ICONS[tool]}
-      label={label}
-      external={tool === 'nearbyBoards' || tool === 'kiosks'}
-      onPress={handlePress}
-      testID={`gym-page-tool-${tool}`}
-    />
-  );
-});
-
-/** "Start here": at most three steps for staff who have just started running the gym. */
-export const GymStartHereSection = memo(function GymStartHereSection({
-  rows,
-  actions,
-}: {
-  rows: readonly GymStartRow[];
-  actions: GymPageActions;
-}) {
-  const { t } = useTranslation('boards');
-  return (
-    <ShelfSection title={t('mobile.gymPage.startTitle')} testID="gym-page-start">
-      <View style={styles.gutter}>
-        <InsetGroupedList>
-          {rows.map((row) => (
-            <StartRow key={row} row={row} onPress={actions.onStartRow} />
-          ))}
-        </InsetGroupedList>
-      </View>
-    </ShelfSection>
-  );
-});
-
-/** Staff tools: details and analytics in the app, board and TV management on the website. */
-export const GymStaffToolsSection = memo(function GymStaffToolsSection({
-  tools,
-  actions,
-}: {
-  tools: readonly GymStaffTool[];
-  actions: GymPageActions;
-}) {
-  const { t } = useTranslation('boards');
-  return (
-    <ShelfSection title={t('mobile.gymPage.staffTitle')} testID="gym-page-staff">
-      <View style={styles.gutter}>
-        <InsetGroupedList>
-          {tools.map((tool) => (
-            <ToolRow key={tool} tool={tool} onPress={actions.onStaffTool} />
-          ))}
-        </InsetGroupedList>
-      </View>
-    </ShelfSection>
-  );
-});
 
 // --- boards ---
 

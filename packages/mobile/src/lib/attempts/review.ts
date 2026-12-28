@@ -133,11 +133,11 @@ export async function stageTurn(archive: Archive, clip: ReviewClip, turn: Review
 
 export type FiledLog = { send?: number; attempts?: ReadonlySet<number> };
 
-/** Keep the latest send per log and only those attempt times that can tie a video still in review. */
+/** Keep the latest send per log and dated attempts that could tie or follow a video still in review. */
 export async function filedOutcomes(db: CatalogDb): Promise<ReadonlyMap<string, FiledLog>> {
   const rows = await db.getAllAsync<{ tick: string; filmed: number; sent: number }>(
     `SELECT tick,filmed,sent FROM clips WHERE tick IS NOT NULL AND
-      (sent=1 OR (filmed IN (SELECT filmedMs FROM review WHERE ${visible} AND filmedMs IS NOT NULL)
+      (sent=1 OR (filmed >= (SELECT MIN(filmedMs) FROM review WHERE ${visible})
         AND NOT (${isUndated})))`,
     [],
   );

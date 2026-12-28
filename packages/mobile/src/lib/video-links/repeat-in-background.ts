@@ -27,6 +27,7 @@ export async function repeatInBackground(
   baseline: FinishMeasurement,
   job: AbortController,
   progress: (processed: number) => void,
+  answers?: readonly boolean[],
 ): Promise<{ report?: string; note: string }> {
   const { signal } = job;
   const { requested: total } = batch;
@@ -126,7 +127,7 @@ export async function repeatInBackground(
     if (repeat.skipped) {
       return { note: describeSkips(repeat.skipped, repeat.skipCounts) ?? 'Skipped a video.' };
     }
-    const report = compareBackground(baseline, repeat);
+    const report = compareBackground(baseline, repeat, answers);
     if (!report) {
       return { note: 'No comparison. Check every video in the background on the same build.' };
     }

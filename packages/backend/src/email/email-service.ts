@@ -3,6 +3,8 @@ import { createConnection, type Socket } from 'node:net';
 import { z } from 'zod';
 import { logger } from '../utils/logger';
 import { backendPublicUrl, webPublicUrl } from '../utils/public-urls';
+import { button, emailColors as colors, escapeHtml, headerSafe, shell } from './email-layout';
+import { gymClaimApprovedLinks } from './gym-claim-approved-links';
 
 // Validate recipient format before it ever goes into a URL or header.
 const emailSchema = z
@@ -20,18 +22,6 @@ export const ADMIN_NOTIFICATION_EMAIL = process.env.ADMIN_EMAIL || 'admin@boards
 // own, so a payments or handler module can reach them without importing the
 // mail transport. Re-exported here for the callers that already had them.
 export { backendPublicUrl, webPublicUrl } from '../utils/public-urls';
-
-// Muted rose primary + neutrals, matching the web transactional emails closely
-// enough without pulling in the web theme package.
-const colors = {
-  primary: '#b0757e',
-  textPrimary: '#292524',
-  textSecondary: '#78716c',
-  textMuted: '#a8a29e',
-  border: '#e7e5e4',
-} as const;
-
-const FONT_FAMILY = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
 
 // Lazy transporter so importing this module never touches SMTP.
 let transporter: Transporter | null = null;
@@ -138,49 +128,15 @@ export async function sendBoundedCncNotification(mail: SendMailOptions): Promise
   }
 }
 
-function escapeHtml(text: string): string {
-  const htmlEscapes: Record<string, string> = {
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;',
-  };
-  return text.replace(/[&<>"']/g, (char) => htmlEscapes[char]);
-}
-
-// Strip CR/LF (and collapse whitespace) before interpolating user text into a
-// header like the subject. Nodemailer already encodes headers, but this is cheap
-// defense-in-depth against header injection.
-function headerSafe(text: string): string {
-  return text
-    .replace(/[\r\n]+/g, ' ')
-    .trim()
-    .slice(0, 200);
-}
-
 function fromAddress(): string | undefined {
   return process.env.EMAIL_FROM || process.env.SMTP_USER;
 }
 
-function button(href: string, label: string): string {
-  return `<a href="${href}" style="display: inline-block; background-color: ${colors.primary}; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; margin: 24px 0; font-weight: 600; font-size: 16px;">${label}</a>`;
-}
-
-function shell(heading: string, body: string): string {
-  return `
-    <div style="font-family: ${FONT_FAMILY}; max-width: 600px; margin: 0 auto; padding: 20px;">
-      <h1 style="color: ${colors.primary}; margin-bottom: 24px;">${heading}</h1>
-      ${body}
-    </div>
-  `;
-}
-
 // Shared with the other transactional-email modules (see `cnc-emails.ts`) so
 // every Boardsesh email uses one shell, one button and one escaping story
-// rather than each module growing its own near-identical copy. Exported as a
-// block at the end of the private helpers so the definitions above stay
-// unannotated and it is obvious in one place what leaves this module.
+// rather than each module growing its own near-identical copy. The layout
+// helpers live in `email-layout.ts`; exported here as one block so it is
+// obvious in one place what leaves this module.
 export {
   colors as emailColors,
   emailSchema as deliverableEmailSchema,
@@ -409,14 +365,25 @@ export async function sendGymDuplicateReportAdminNotification(details: {
 }
 
 /**
- * Let the claimant know their claim went through (domain-verified or approved).
+ * Let the claimant know their claim went through (domain-verified or approved),
+ * and how climbers will find the gym: its page, the QR poster for the wall, and
+ * the guide (`gymClaimApprovedLinks`). Pass a slug only for a public gym;
+ * without one the email links the guide alone.
  * Best-effort — failures are logged, never thrown, so they don't undo an
  * already-applied ownership transfer.
  */
-export async function sendGymClaimApprovedEmail(email: string, gymName: string): Promise<void> {
+export async function sendGymClaimApprovedEmail(email: string, gymName: string, gymSlug: string | null): Promise<void> {
   try {
     const validatedEmail = emailSchema.parse(email);
     const safeGym = escapeHtml(gymName);
+    const links = gymClaimApprovedLinks(webPublicUrl(), gymSlug);
+    const htmlLinks = links
+      .map(
+        (link) =>
+          `<li style="margin-bottom: 12px;"><a href="${link.url}" style="color: ${colors.primary}; font-weight: 600;">${link.label}</a><br />${link.line}</li>`,
+      )
+      .join('');
+    const textLinks = links.map((link) => `${link.label}: ${link.url}\n${link.line}`).join('\n\n');
     await getTransporter().sendMail({
       from: fromAddress(),
       to: validatedEmail,
@@ -428,9 +395,11 @@ export async function sendGymClaimApprovedEmail(email: string, gymName: string):
           Your claim went through — you're the owner of <strong>${safeGym}</strong> on Boardsesh now.
           Keep the listing and boards accurate, and invite your crew to help.
         </p>
+        <p style="color: ${colors.textPrimary}; font-size: 16px; line-height: 1.5;">Next, tell your climbers it's there:</p>
+        <ul style="color: ${colors.textSecondary}; font-size: 15px; line-height: 1.5; padding-left: 20px;">${htmlLinks}</ul>
       `,
       ),
-      text: `Your claim went through — you now own ${gymName} on Boardsesh.`,
+      text: `Your claim went through — you now own ${gymName} on Boardsesh.\n\nNext, tell your climbers it's there:\n\n${textLinks}`,
     });
   } catch (error) {
     logger.warn('[GymClaim] Failed to send approval email:', error instanceof Error ? error.message : error);

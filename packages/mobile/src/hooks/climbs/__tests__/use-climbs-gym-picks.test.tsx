@@ -19,7 +19,10 @@ const state = vi.hoisted(() => ({
   openPick: vi.fn(),
   dismiss: vi.fn(),
   showToast: vi.fn(),
+  push: vi.fn(),
 }));
+
+vi.mock('expo-router', () => ({ useRouter: () => ({ push: state.push }) }));
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../../providers/auth-provider', () => ({
@@ -100,6 +103,24 @@ describe('useClimbsGymPicks', () => {
     result.current.onOpenPick(state.picks[0], 0);
     expect(state.useOpenGymPick).toHaveBeenCalledWith({ surface: 'climbs', stack: 'root' });
     expect(state.openPick).toHaveBeenCalledWith({ board: state.picks[0].board, playlistUuid: 'k1' }, 0);
+  });
+
+  it("links the caption to the gym's page on the root stack, returning to Climbs", () => {
+    state.picks = [pick('tb2', 't1')];
+    const { result } = renderHook(() => useClimbsGymPicks(tb2));
+    act(() => result.current.onOpenGym?.());
+    expect(state.push).toHaveBeenCalledWith({
+      pathname: '/gyms/[gym]',
+      params: { gym: 'gym-1', returnTo: '/(tabs)/climbs' },
+    });
+  });
+
+  it('offers no gym link for an unlisted gym or a board with no gym name', () => {
+    state.picks = [pick('tb2', 't1')];
+    const unlistedGym = { ...tb2, gymIsListed: false } as UserBoard;
+    expect(renderHook(() => useClimbsGymPicks(unlistedGym)).result.current.onOpenGym).toBeNull();
+    const unnamed = { ...tb2, gymName: null } as UserBoard;
+    expect(renderHook(() => useClimbsGymPicks(unnamed)).result.current.onOpenGym).toBeNull();
   });
 
   it('hides the shelf for the gym and says where it comes back from', () => {

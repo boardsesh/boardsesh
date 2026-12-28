@@ -4,33 +4,14 @@ name: Offline native write recovery
 # downloads, publish an update, or turn simulator results into device evidence.
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - '.github/workflows/mobile-offline-write-qa.yml'
-      - 'scripts/ci-offline-write-qa.sh'
-      - 'scripts/mobile-offline-write-qa.ts'
-      - 'scripts/lib/offline-write-qa*.ts'
-      - 'scripts/lib/metro-prewarm.ts'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'packages/mobile/package.json'
-      - 'packages/mobile/app.config.ts'
-      - 'packages/mobile/fingerprint.config.js'
-      - 'packages/mobile/app/_layout.tsx'
-      - 'packages/mobile/app/dev/integration/offline-writes.tsx'
-      - 'packages/mobile/src/dev/offline-writes/**'
-      - 'packages/mobile/src/hooks/use-offline-mutations.ts'
-      - 'packages/mobile/src/db/**'
-      - 'packages/shared/offline-sync/src/**'
-      - 'patches/expo-sqlite*'
-      - 'patches/expo-modules-core*'
+  schedule:
+    - cron: '13 17 * * *' # 17:13 UTC, before the 19:17 mobile smoke tests
 
 permissions:
   contents: read
 
 concurrency:
-  group: offline-write-qa-${{ github.event.pull_request.number || github.ref }}
+  group: offline-write-qa-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -168,3 +149,28 @@ jobs:
           path: .boardsesh/offline-write-qa/ios/**
           if-no-files-found: warn
           retention-days: 30
+
+  # Only the scheduled failure report needs the Production webhook.
+  notify-nightly:
+    needs: [android, ios]
+    if: ${{ always() && github.event_name == 'schedule' && (needs.android.result == 'failure' || needs.ios.result == 'failure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: Production
+    steps:
+      - name: Tell Discord the nightly offline write check failed
+        env:
+          DISCORD_DEPLOY_WEBHOOK: ${{ secrets.DISCORD_DEPLOY_WEBHOOK }}
+          ANDROID_RESULT: ${{ needs.android.result }}
+          IOS_RESULT: ${{ needs.ios.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DISCORD_DEPLOY_WEBHOOK:-}" ]; then
+            echo "::warning::The nightly offline write check failed but DISCORD_DEPLOY_WEBHOOK is not readable here."
+            exit 0
+          fi
+          jq -n --arg content "Nightly offline write recovery failed on main. Android ${ANDROID_RESULT} · iOS ${IOS_RESULT} <${RUN_URL}>" \
+            '{content: $content, allowed_mentions: {parse: []}}' \
+            | curl -sS --fail-with-body -X POST -H "Content-Type: application/json" -d @- "$DISCORD_DEPLOY_WEBHOOK" || \
+              echo "::warning::Failed to post the Discord notification (see status above)"

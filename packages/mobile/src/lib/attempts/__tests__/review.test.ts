@@ -139,10 +139,10 @@ describe('Bulk import inbox', () => {
     await archive.close();
   });
 
-  it('keeps a tied copy unanswered after saving only the attempt and reopening the inbox', async () => {
+  it.each([0, 1, 15_000, 20_000])('keeps the inbox unanswered after saving an attempt %i ms later', async (gap) => {
     const { archive, catalog } = await phone();
     const target = { ...project, tickUuid: 'tick' };
-    const original = await archive.importForReview({ ...video, recordedAt: when });
+    const original = await archive.importForReview({ ...video, recordedAt: when + gap });
     const edit = await archive.importForReview({ ...video, recordedAt: when, durationMs: 9000 });
     await archive.updateReview([original.id, edit.id], { project: target });
     await archive.updateReview([original.id], { outcome: 'try' });
@@ -156,10 +156,18 @@ describe('Bulk import inbox', () => {
       const logs = new Map([['tick', { status, at: when + 20_000 }]]);
       const outcomes = suggestOutcomes(pending, new Map(), logs, saved);
       expect(acceptedReadings(readClips(pending, new Map(), outcomes)).size).toBe(0);
-      expect(
-        suggestOutcomes([{ ...pending[0], filmedMs: when + 1 }], new Map(), logs, saved).get(edit.id)?.outcome,
-      ).toBe('send');
+      const newer = { ...pending[0], filmedMs: when + gap + 1 };
+      const newerLogs = new Map([['tick', { status, at: when + gap + 20_000 }]]);
+      expect(suggestOutcomes([newer], new Map(), newerLogs, saved).get(edit.id)?.outcome).toBe('send');
     }
+    await archive.updateReview([edit.id], { outcome: 'send' });
+    await archive.finishReview([edit.id]);
+    expect(await archive.list(target)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: original.id, outcome: 'try' }),
+        expect.objectContaining({ id: edit.id, outcome: 'send' }),
+      ]),
+    );
     await archive.close();
   });
 

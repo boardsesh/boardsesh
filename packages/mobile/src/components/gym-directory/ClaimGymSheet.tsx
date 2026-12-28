@@ -26,6 +26,7 @@ import { extractGraphqlMessage } from '../../lib/graphql/extract-error-message';
 import type { ManagedSheetHandle } from '../../providers/sheet-presentation-provider';
 import { gymPageHref } from '../gym-page/gym-page-route';
 import { useGymRouteStack } from '../gym-page/use-gym-route-stack';
+import { useGymShareAction } from '../../hooks/use-gym-share-action';
 
 type ClaimMode = 'domain' | 'admin';
 
@@ -54,7 +55,8 @@ type ClaimGymSheetProps = {
  * link is opened in the browser and handled by the backend, so the app does
  * nothing further after confirming an `email_sent`/`admin_review` claim. An
  * `approved` claim instead offers "Check your boards", which opens the gym's
- * page in the app: its boards with the staff actions, and Start here.
+ * page in the app: its boards with the staff actions, and Start here; and, for
+ * a public gym, "Share your gym", so the gym's climbers hear about the page.
  */
 export function ClaimGymSheet({ sheetRef, gym, onClosed, onCheckBoards }: ClaimGymSheetProps) {
   const styles = useTypographyStyles(createStyles);
@@ -113,6 +115,8 @@ export function ClaimGymSheet({ sheetRef, gym, onClosed, onCheckBoards }: ClaimG
   }, [resetState, onClosed, onCheckBoards, onThisGymsPage, router, gym.uuid, stack]);
 
   const dismiss = useCallback(() => sheetRef.current?.dismiss(), [sheetRef]);
+  // The gym's public page, for the climbers who come to it. Null for a private gym.
+  const shareGym = useGymShareAction(gym);
 
   const trimmedEmail = claimEmail.trim();
   const canSubmitDomain = trimmedEmail.length > 3 && trimmedEmail.includes('@');
@@ -239,6 +243,9 @@ export function ClaimGymSheet({ sheetRef, gym, onClosed, onCheckBoards }: ClaimG
           </Text>
           {confirmation.status === 'approved' ? (
             <Button title={t('mobile.gymClaim.approved.manageCta')} onPress={checkBoards} variant="filled" />
+          ) : null}
+          {confirmation.status === 'approved' && shareGym ? (
+            <Button title={t('mobile.gymClaim.approved.shareCta')} onPress={shareGym} variant="tonal" />
           ) : null}
         </View>
       );

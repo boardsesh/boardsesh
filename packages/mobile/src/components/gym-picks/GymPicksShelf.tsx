@@ -8,6 +8,7 @@ import { playlistCoverRenderProps, resolvePlaylistCoverRender } from '../../lib/
 import { playlistCoverGradeProps } from '../../lib/playlists/playlist-cover-grade';
 import { PlaylistCard, type PlaylistCardProps } from '../playlist/PlaylistCard';
 import { PlaylistShelf } from '../playlist/PlaylistShelf';
+import type { ShelfCaptionAction } from '../ShelfHeader';
 import type { PlaylistCardSize, PlaylistCardTextSource } from '../playlist/playlist-card-layout';
 import { AddGymPickCard } from './AddGymPickCard';
 
@@ -52,6 +53,8 @@ export type GymPicksShelfProps = {
   title: string;
   /** "Chosen by the {gym} team." for climbers; who sees the shelf, for staff. Left out when the gym has no name to show. */
   caption?: string;
+  /** Climbs makes the caption a link to the gym page. Keep it stable. */
+  captionAction?: ShelfCaptionAction;
   /** The header's trailing item: Edit for staff, ✕ for climbers. */
   headerAction?: ReactNode;
   /** `position` is the card's 0-based place as drawn. */
@@ -71,6 +74,7 @@ export const GymPicksShelf = memo(function GymPicksShelf({
   size,
   title,
   caption,
+  captionAction,
   headerAction,
   onOpenPick,
   onAddPick,
@@ -152,6 +156,7 @@ export const GymPicksShelf = memo(function GymPicksShelf({
     <PlaylistShelf
       title={title}
       caption={caption}
+      captionAction={captionAction}
       trailing={headerAction}
       items={items}
       renderItem={renderItem}

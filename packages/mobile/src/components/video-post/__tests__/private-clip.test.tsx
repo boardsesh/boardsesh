@@ -70,7 +70,7 @@ vi.mock('../OpeningClip', () => ({
 vi.mock('../../CardActionRow', async () => (await import('./fake-native')).controls.CardActionRow);
 
 import InstagramClip from '../InstagramClip';
-import { openSendsForInstagram, openSessionPosts, videoDraft } from '../open-post-video';
+import { openPostSends, openSendsForInstagram, openSessionPosts, videoDraft } from '../open-post-video';
 import { PostSaved } from '../PostSaved';
 import { shareClip } from '../use-share-clip';
 
@@ -361,6 +361,15 @@ describe('selected sends for Instagram', () => {
 });
 
 describe('Post after saving videos', () => {
+  it('keeps alternate takes inside the draft and out of the route', () => {
+    openPostSends(phone.archive as Archive, [clip], 'library', ['older']);
+    const { params } = phone.pushed[0];
+    expect(Object.keys(params)).toEqual(['id']);
+    expect(videoDraft(params.id)).toMatchObject({
+      several: { surface: 'library', ids: [clip.id, 'older'], alternateIds: new Set(['older']) },
+    });
+  });
+
   it('keeps the archive and session out of the route when reopening saved sends', () => {
     const session = { id: 'before-work', startedAt: 100, endedAt: 500 };
     openSessionPosts(phone.archive as Archive, session);

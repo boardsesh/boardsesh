@@ -78,6 +78,12 @@ vi.mock('../../../lib/graphql/hooks', () => ({
   useRequestGymClaim: () => ({ mutateAsync: mockMutateAsync, reset: vi.fn(), isPending: false }),
 }));
 
+// Shareable exactly when the real hook says so: public, with a slug.
+const shareGymMock = vi.hoisted(() => vi.fn());
+vi.mock('../../../hooks/use-gym-share-action', () => ({
+  useGymShareAction: (target: Gym) => (target.isPublic && target.slug ? shareGymMock : null),
+}));
+
 vi.mock('../../../lib/graphql/extract-error-message', () => ({
   extractGraphqlMessage: (error: unknown) => (error as Error)?.message ?? null,
 }));
@@ -199,6 +205,23 @@ describe('ClaimGymSheet — claim outcome', () => {
     dismissMock();
 
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('offers Share your gym beside Check your boards on a public gym', async () => {
+    mockMutateAsync.mockResolvedValueOnce({ status: 'approved', email: null });
+    renderSheet({ slug: 'bonsist', isPublic: true });
+    submit();
+    await waitFor(() => expect(screen.getByText('mobile.gymClaim.approved.shareCta')).toBeTruthy());
+    fireEvent.click(screen.getByText('mobile.gymClaim.approved.shareCta'));
+    expect(shareGymMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers no share for a gym nobody else can open', async () => {
+    mockMutateAsync.mockResolvedValueOnce({ status: 'approved', email: null });
+    renderSheet({ slug: 'bonsist', isPublic: false });
+    submit();
+    await waitFor(() => expect(screen.getByText('mobile.gymClaim.approved.manageCta')).toBeTruthy());
+    expect(screen.queryByText('mobile.gymClaim.approved.shareCta')).toBeNull();
   });
 
   it('does not offer the manage-gym hand-off on a review-queued claim', async () => {

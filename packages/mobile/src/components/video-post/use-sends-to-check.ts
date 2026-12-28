@@ -13,12 +13,17 @@ export function sendOf(slot: string | undefined, clips: readonly Attempt[], hasY
 }
 
 /**
- * Which of the ticked sends the climber has to see before they go up. Only the ones that were ticked are looked at:
- * a video that takes the place of another one here was never ticked, so that always has its page.
+ * Check the first choice for each climb. A replacement always opens its own page,
+ * even when both videos were selected in the library.
  */
-export function useSendsToCheck(open: readonly Attempt[]) {
+export function useSendsToCheck(open: readonly Attempt[], alternateIds?: ReadonlySet<string>) {
   const [ticked] = useState(() =>
-    [...new Set(open.map(sendSlot))].flatMap((slot) => sendOf(slot, open, () => false) ?? []),
+    [...new Set(open.map(sendSlot))].flatMap((slot) => {
+      const newest = sendOf(slot, open, () => false);
+      // Even if the selected newest file disappeared before the archive opened,
+      // its replacement must be seen and approved on its own page.
+      return newest && !alternateIds?.has(newest.id) ? [newest] : [];
+    }),
   );
   const [reasons, setReasons] = useState<ReadonlyMap<string, readonly LookReason[]>>(new Map());
   /** Fine as they are, and not opened by hand since. */

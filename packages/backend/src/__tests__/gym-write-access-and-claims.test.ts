@@ -1655,7 +1655,6 @@ describe('applyGymClaim / verifyGymClaimByToken — ownership transfer', () => {
 
     const [claimRow] = await db.select().from(dbSchema.gymClaims).where(eq(dbSchema.gymClaims.gymId, claimGym.id));
     expect(claimRow).toBeDefined();
-
     const applied = await applyGymClaim(claimRow);
     expect(applied).toEqual({
       outcome: 'applied',
@@ -1664,6 +1663,7 @@ describe('applyGymClaim / verifyGymClaimByToken — ownership transfer', () => {
         gymName: 'Real Gym',
         gymUuid: claimGym.uuid,
         gymSlug: claimGym.uuid, // insertGym seeds slug = uuid
+        gymIsPublic: true,
         claimantUserId: CLAIMANT,
         claimEmail: 'boss@realgym.com',
         priorOwnerId: PRIOR_OWNER,
@@ -1705,7 +1705,7 @@ describe('applyGymClaim / verifyGymClaimByToken — ownership transfer', () => {
     expect(await gymMemberRole(claimGym.id, SYSTEM_OWNER)).toBeNull();
     expect(await claimStatus(claimId)).toBe('approved');
     // Best-effort approval email fired (claimEmail present).
-    expect(sendGymClaimApprovedEmail).toHaveBeenCalledWith('owner@catalog-gym.com', 'Catalog Gym');
+    expect(sendGymClaimApprovedEmail).toHaveBeenCalledWith('owner@catalog-gym.com', 'Catalog Gym', claimGym.uuid);
     // The claimant gets an in-app notification deep-linking to the gym (by UUID), no actor.
     const domainNotifications = await claimApprovedNotifications(CLAIMANT);
     expect(domainNotifications).toEqual([{ entity_type: 'gym', entity_id: claimGym.uuid, actor_id: null }]);
@@ -2511,7 +2511,7 @@ describe('the claimant hears the outcome', () => {
       socialGymClaimMutations.reviewGymClaim(null, { input: { claimId, decision: 'approve' } }, authCtx(GLOBAL_ADMIN)),
     ).resolves.toBe(true);
 
-    expect(sendGymClaimApprovedEmail).toHaveBeenCalledWith(`${CLAIMANT}@test.com`, 'Approved By Hand');
+    expect(sendGymClaimApprovedEmail).toHaveBeenCalledWith(`${CLAIMANT}@test.com`, 'Approved By Hand', claimGym.uuid);
   });
 
   it('emails a denied claimant instead of leaving them waiting forever', async () => {
