@@ -11,12 +11,16 @@ const phone = vi.hoisted(() => ({
   visible: () => true,
   published: 1,
   enabled: ['spray:4:4'],
+  downloaded: [] as string[],
   list: vi.fn<() => Promise<LitHoldTarget[]>>(),
 }));
 
 vi.mock('../../../hooks/use-board-visibility', () => ({ useIsBoardConfigVisible: () => phone.visible }));
 vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: null }) }));
 vi.mock('../../../settings/hooks', () => ({ useSetting: () => [[...phone.enabled]] }));
+vi.mock('../../../offline/use-downloaded-scope-keys', () => ({
+  useDownloadedScopeKeys: () => ({ data: [...phone.downloaded] }),
+}));
 vi.mock('../../../lib/which-climb/lit-targets', () => ({ listLitHoldTargets: phone.list }));
 vi.mock('../../../lib/auth-store', () => ({
   subscribeAuthCredentialGenerationChanges: (listener: () => void) => {
@@ -58,9 +62,22 @@ const wall: LitHoldTarget = {
 beforeEach(() => {
   phone.published = 1;
   phone.enabled = ['spray:4:4'];
+  phone.downloaded = [];
   phone.list.mockReset().mockResolvedValue([wall]);
 });
 afterEach(cleanup);
+
+it('offers a newly downloaded wall without reopening the editor or changing settings', async () => {
+  phone.list.mockResolvedValueOnce([]);
+  const view = renderHook(() => useLightTargets(true));
+  await waitFor(() => expect(phone.list).toHaveBeenCalledOnce());
+  expect(view.result.current).toEqual([]);
+  phone.downloaded = ['spray:4:4'];
+  view.rerender();
+  await waitFor(() => expect(view.result.current).toEqual([wall]));
+  view.rerender();
+  expect(phone.list).toHaveBeenCalledTimes(2);
+});
 
 it('filters out a new spray publication without waiting for a withdrawal or starting another read', async () => {
   const view = renderHook(() => useLightTargets(true));
