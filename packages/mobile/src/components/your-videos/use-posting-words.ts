@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCutGoesOnAway } from '../../lib/video-post/cut-goes-on';
 import type { PostingNow } from '../../lib/video-post/posting-now';
 
 export type PostingWords = {
@@ -15,6 +16,8 @@ export type PostingWords = {
 /** All that a climber is posting, in a few words. */
 export function usePostingWords(): (posting: PostingNow) => PostingWords {
   const { t } = useTranslation('video');
+  // The system keeps the app running with what a cut needs, so leaving it stops nothing.
+  const goesOn = useCutGoesOnAway();
   return useCallback(
     ({ line, number, total, onTheirWay, failed, preparing, percent }) => {
       const wrong = failed > 0 ? t('postingNow.failed', { count: failed }) : null;
@@ -27,13 +30,17 @@ export function usePostingWords(): (posting: PostingNow) => PostingWords {
         spoken: [title, about, wrong].filter(Boolean).join(', '),
       });
       switch (line) {
-        case 'getting':
-          return say(
-            total > 1 ? t('postingNow.getting', { number, total }) : t('postingNow.gettingOne'),
-            t('postingNow.keepOpen', { count: preparing }),
-            // That one of them failed can wait. This can't, and the row has the warning sign either way.
-            t('postingNow.keepOpenShort'),
-          );
+        case 'getting': {
+          const title = total > 1 ? t('postingNow.getting', { number, total }) : t('postingNow.gettingOne');
+          return goesOn
+            ? say(title)
+            : say(
+                title,
+                t('postingNow.keepOpen', { count: preparing }),
+                // That one of them failed can wait. This can't, and the row has the warning sign either way.
+                t('postingNow.keepOpenShort'),
+              );
+        }
         case 'posting': {
           const title = total > 1 ? t('postingNow.position', { number, total }) : t('postingNow.one');
           return say(title, '', wrong ?? t('postingNow.percent', { percent: percent ?? 0 }));
@@ -48,6 +55,6 @@ export function usePostingWords(): (posting: PostingNow) => PostingWords {
           return { title: wrong ?? '', detail: t('postingNow.seeWhy'), isDetailWrong: false, spoken: wrong ?? '' };
       }
     },
-    [t],
+    [t, goesOn],
   );
 }

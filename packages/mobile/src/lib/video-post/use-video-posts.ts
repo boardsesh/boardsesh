@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { NO_POSTS, type PostView } from './post-views';
+import { climberAsked } from './climber-asked';
 import { postViews, videoPosts } from './video-posts';
 
 /** The signed-in climber's videos on their way to this climb, in the order they go up. */
@@ -32,14 +33,26 @@ export function useVideoPost(id: string | null): PostView | null {
  */
 export const videoPostActions = {
   /** Hands over everything they said yes to. The screen can close right after. */
-  add: videoPosts.add,
-  /** Resolves with the video's id once it is safely copied. Rejects with `PostNotQueued`. */
+  add: (...args: Parameters<typeof videoPosts.add>) => {
+    climberAsked();
+    return videoPosts.add(...args);
+  },
+  /**
+   * Resolves with the video's id once it is safely copied. Rejects with `PostNotQueued`. A job calls this when its cut
+   * is done, also one that goes on by itself after a restart (`ResumePosts`), so it is not the climber asking: `add` is.
+   */
   post: videoPosts.post,
   /** Returns the id to follow from now on: a video the server gave up on goes up as a new one. */
-  tryAgain: videoPosts.tryAgain,
+  tryAgain: (id: string) => {
+    climberAsked();
+    return videoPosts.tryAgain(id);
+  },
   /** Stops it and deletes the copy on this phone. The climber's own file stays. */
   discard: videoPosts.discard,
   // Not `useMobileData`: React would take that for a hook.
-  allowMobileData: (id: string) => videoPosts.chooseData(id, 'allowed'),
+  allowMobileData: (id: string) => {
+    climberAsked();
+    videoPosts.chooseData(id, 'allowed');
+  },
   waitForWifi: (id: string) => videoPosts.chooseData(id, 'wait'),
 };

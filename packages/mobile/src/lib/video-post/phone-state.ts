@@ -1,5 +1,6 @@
 import { AppState } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
+import { isRunning, onRunningChange } from '../../../modules/background-work/src/index';
 import { getConnectivitySnapshot, subscribeConnectivity } from '../connectivity/connectivity-store';
 import { isMetered } from '../connectivity/metered';
 import type { PhoneState } from './video-post';
@@ -24,8 +25,14 @@ export function watchPhone(listener: (phone: PhoneState) => void): () => void {
       metered,
       // An iPhone is "inactive" under a system sheet or a call. The app is still running then.
       front: AppState.currentState !== 'background',
+      keptRunning: isRunning(),
     };
-    if (told?.online !== now.online || told.metered !== now.metered || told.front !== now.front) {
+    const isNews =
+      told?.online !== now.online ||
+      told.metered !== now.metered ||
+      told.front !== now.front ||
+      told.keptRunning !== now.keptRunning;
+    if (isNews) {
       told = now;
       listener(now);
     }
@@ -36,6 +43,7 @@ export function watchPhone(listener: (phone: PhoneState) => void): () => void {
   });
   const stopConnectivity = subscribeConnectivity(tell);
   const appState = AppState.addEventListener('change', tell);
+  const stopKeptRunning = onRunningChange(tell);
   queueMicrotask(() => {
     isListening = !isStopped;
     tell();
@@ -46,5 +54,6 @@ export function watchPhone(listener: (phone: PhoneState) => void): () => void {
     stopNetwork();
     stopConnectivity();
     appState.remove();
+    stopKeptRunning();
   };
 }

@@ -3,7 +3,10 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { queue } = vi.hoisted(() => ({ queue: { views: [] as unknown[], listeners: new Set<() => void>() } }));
+const { queue, kept } = vi.hoisted(() => ({
+  queue: { views: [] as unknown[], listeners: new Set<() => void>() },
+  kept: { goesOn: false },
+}));
 vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {}, brandColors: {} }) }));
@@ -16,6 +19,7 @@ vi.mock('../../../lib/video-post/video-posts', () => ({
   },
   postViews: { all: () => queue.views },
 }));
+vi.mock('../../../lib/video-post/cut-goes-on', () => ({ useCutGoesOnAway: () => kept.goesOn }));
 vi.mock('../../Icon', () => ({ Icon: ({ name }: { name: string }) => <i data-icon={name} /> }));
 vi.mock('../../InsetGroupedCell', () => ({ InsetGroupedCell: ({ children }: { children: ReactNode }) => children }));
 vi.mock('../../board-discovery/OfflineDownloadProgressBar', () => ({
@@ -45,7 +49,16 @@ import zh from '../../../../../shared/i18n/locales/zh-CN/video.json';
 
 const LOCALES = { de, en, es, fr, it: it_, zh };
 
-const ONE: PostingNow = { line: 'posting', number: 1, total: 1, onTheirWay: 1, failed: 0, preparing: 0, percent: 43 };
+const ONE: PostingNow = {
+  line: 'posting',
+  number: 1,
+  total: 1,
+  onTheirWay: 1,
+  failed: 0,
+  preparing: 0,
+  waiting: 0,
+  percent: 43,
+};
 const queueHas = (stages: Record<string, [PostStatus, number?]>) =>
   act(() => {
     queue.views = Object.entries(stages).map(([id, [status, percent = 0]]) => post({ id, status, percent }));
@@ -55,6 +68,7 @@ const row = () => screen.queryByRole('button');
 
 beforeEach(() => {
   queue.views = [];
+  kept.goesOn = false;
 });
 afterEach(cleanup);
 
@@ -111,6 +125,17 @@ describe('the row of what they are posting', () => {
     render(<PostingRowView posting={{ ...ONE, ...changes }} onOpen={() => {}} />);
     expect([row()?.textContent, row()?.getAttribute('aria-label')]).toEqual([words.join(''), spoken]);
     expect(screen.getByRole('progressbar').title).toBe(bar);
+  });
+
+  it('doesn’t ask them to keep Boardsesh open while the system keeps it running for the cut', () => {
+    kept.goesOn = true;
+    render(
+      <PostingRowView posting={{ ...ONE, line: 'getting', number: 2, total: 5, preparing: 4 }} onOpen={() => {}} />,
+    );
+    expect([row()?.textContent, row()?.getAttribute('aria-label')]).toEqual([
+      'Getting 2 of 5 ready1 video',
+      'Getting 2 of 5 ready, 1 video',
+    ]);
   });
 
   // About 254 points beside the icon on a phone that is 393 wide, at about 7.5 a letter.

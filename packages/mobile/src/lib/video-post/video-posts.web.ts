@@ -7,7 +7,7 @@ import type { VideoPosts } from './posts-with-jobs';
 
 const state: ReturnType<PostEngine['getState']> = {
   posts: [],
-  phone: { online: true, metered: false, front: true },
+  phone: { online: true, metered: false, front: true, keptRunning: false },
   systemCarriesOn: false,
   sending: { id: null, allHandedOver: false },
   waitingToRetry: new Set(),

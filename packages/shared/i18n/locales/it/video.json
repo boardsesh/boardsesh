@@ -331,7 +331,8 @@
     "captionCopied": "Didascalia copiata",
     "captionNote": "Su Instagram la didascalia parte vuota. Quando il tuo video è aperto lì, torna qui, tocca «Copia didascalia» e incollala su Instagram.",
     "captionNoteAndroid": "Su Instagram la didascalia parte vuota. Copiamo questa all’apertura, così puoi incollarla lì.",
-    "preparing": "Creazione di una copia da pubblicare. Tieni aperto Boardsesh."
+    "preparing": "Creazione di una copia da pubblicare. Tieni aperto Boardsesh.",
+    "preparingAway": "Creazione di una copia da pubblicare."
   },
   "link": {
     "title": "Aggiungi il link di un reel",
@@ -1251,7 +1252,11 @@
     "seeWhy": "Tocca per vedere perché.",
     "again": "Non è stato pubblicato. Pubblicalo di nuovo.",
     "onlyYou_one": "Solo tu puoi vedere il tuo video. La sua registrazione non è ancora salvata.",
-    "onlyYou_other": "Solo tu puoi vedere {{count}} video. Le loro registrazioni non sono ancora salvate."
+    "onlyYou_other": "Solo tu puoi vedere {{count}} video. Le loro registrazioni non sono ancora salvate.",
+    "cardTitle": "Pubblicazione su Boardsesh",
+    "cardLine": "{{line}} · {{percent}}%",
+    "noticeUp": "Il tuo video è online su {{climbName}}",
+    "noticeFailed": "Un video non è stato pubblicato"
   },
   "fromLink": {
     "unavailable": "Questo video non è disponibile",

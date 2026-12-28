@@ -16,6 +16,8 @@ export type PostingNow = {
   failed: number;
   /** Not in the upload queue yet, so they need the app to stay open. */
   preparing: number;
+  /** Wait for the climber: for an answer about mobile data, or for Wi-Fi. Nothing moves them without the climber. */
+  waiting: number;
   /** Whole percents of the run, or null while there is nothing to count. */
   percent: number | null;
 };
@@ -27,6 +29,7 @@ export const isOnItsWay = ({ status }: Pick<PostView, 'status'>): boolean =>
   status.kind !== 'live' && status.kind !== 'failed';
 
 const MOVING: ReadonlySet<PostView['status']['kind']> = new Set(['uploading', 'almost-live']);
+const WAITS_FOR_THEM: ReadonlySet<PostView['status']['kind']> = new Set(['mobile-data-question', 'waiting-for-wifi']);
 
 function lineOf(working: readonly PostView[]): PostingLine {
   const isAny = (kind: PostView['status']['kind']) => working.some(({ status }) => status.kind === kind);
@@ -58,6 +61,7 @@ export function postingNow(views: readonly PostView[], up: number): PostingNow |
   }
   const total = up + working.length;
   const preparing = working.filter(({ status }) => status.kind === 'preparing').length;
+  const waiting = working.filter(({ status }) => WAITS_FOR_THEM.has(status.kind)).length;
   const line = lineOf(working);
   const uploaded = working.reduce((sum, { percent }) => sum + percent, up * 100);
   return {
@@ -67,6 +71,7 @@ export function postingNow(views: readonly PostView[], up: number): PostingNow |
     onTheirWay: working.length,
     failed,
     preparing,
+    waiting,
     percent: uploaded === 0 || working.length === 0 ? null : Math.floor(uploaded / total),
   };
 }
@@ -81,6 +86,7 @@ const isSame = (left: PostingNow | null, right: PostingNow | null) =>
     left.onTheirWay === right.onTheirWay &&
     left.failed === right.failed &&
     left.preparing === right.preparing &&
+    left.waiting === right.waiting &&
     left.percent === right.percent);
 
 type Posts = { subscribe: (listener: () => void) => () => void; views: Pick<PostViews, 'all'> };
