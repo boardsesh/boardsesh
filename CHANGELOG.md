@@ -27,6 +27,7 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Saving your last try as an attempt won't mark an earlier video as your send. ([#9484](https://github.com/boardsesh/boardsesh/pull/9484))
 - Picked several sends of one climb? Leave out the newest to review the next take. ([#9482](https://github.com/boardsesh/boardsesh/pull/9482))
 - Scan a slow-motion climb at normal speed on iPhone. Your Photos trims and muted audio stay in place when you share it. ([#9478](https://github.com/boardsesh/boardsesh/pull/9478))
 - If your iPhone pauses a scan, check the interrupted send before sharing. ([#9470](https://github.com/boardsesh/boardsesh/pull/9470))
