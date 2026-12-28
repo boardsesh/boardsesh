@@ -6,6 +6,10 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ## 2026-12-28
 
+### App update
+
+A new version shipped to the Play Store.
+
 ### New
 
 - Compare your try with any climber's video from your photos ([#9457](https://github.com/boardsesh/boardsesh/pull/9457))
@@ -18,6 +22,8 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### Fixed
 
+- The browser app opens again when you're signed in ([#9461](https://github.com/boardsesh/boardsesh/pull/9461))
+- Your iPhone can suggest trimming the walk back after a sit start, even if you took the holds before sitting down. ([#9464](https://github.com/boardsesh/boardsesh/pull/9464))
 - Before sharing a long climb to Instagram, see how much of the start or finish your Reel leaves out. ([#9456](https://github.com/boardsesh/boardsesh/pull/9456))
 
 ## 2026-12-27
