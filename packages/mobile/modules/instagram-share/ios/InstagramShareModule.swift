@@ -169,6 +169,11 @@ public class InstagramShareModule: Module {
             promise.reject("ERR_UNAVAILABLE", "Instagram editor unavailable")
             return
         }
+        // The app can leave the foreground between reading the Reel and reaching the main queue.
+        if case .reel = handoff, UIApplication.shared.applicationState != .active {
+            promise.reject("ERR_UNAVAILABLE", "Return to Boardsesh to share the video")
+            return
+        }
         let pasteboard = UIPasteboard.general
         pasteboard.setItems(items, options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(300)])
         let changeCount = pasteboard.changeCount

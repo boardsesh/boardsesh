@@ -5,7 +5,7 @@ const { linked, native, extra, permission, platform } = vi.hoisted(() => ({
   native: { open: vi.fn(), openReelWithCaption: vi.fn(), openReel: vi.fn(), save: vi.fn(), isAvailable: vi.fn() },
   extra: { instagramAppId: '123456789' },
   permission: vi.fn(),
-  platform: { OS: 'ios', Version: 26 },
+  platform: { OS: 'ios', Version: 26, currentState: 'active' },
 }));
 vi.mock('expo-constants', () => ({ default: { expoConfig: { extra } } }));
 vi.mock('expo-modules-core', () => ({
@@ -22,6 +22,7 @@ vi.mock('expo-modules-core', () => ({
 }));
 vi.mock('react-native', () => ({
   Platform: platform,
+  AppState: platform,
   PermissionsAndroid: {
     PERMISSIONS: { WRITE_EXTERNAL_STORAGE: 'android.permission.WRITE_EXTERNAL_STORAGE' },
     request: permission,
@@ -41,6 +42,7 @@ describe('Instagram sharing bridge', () => {
     linked.canCopyCaption = true;
     linked.canOpenReel = true;
     platform.OS = 'ios';
+    platform.currentState = 'active';
     platform.Version = 26;
     extra.instagramAppId = '123456789';
     native.isAvailable.mockResolvedValue(true);
@@ -180,6 +182,23 @@ describe('Instagram sharing bridge', () => {
     expect(await bridge.openReelVideo({ videoUri })).toBe('unavailable');
     expect(native.openReel).not.toHaveBeenCalled();
   });
+
+  it.each(['cancel', 'lock'])(
+    'stops before the native call if they %s during the availability check',
+    async (action) => {
+      const bridge = await import('../instagram-share');
+      const controller = new AbortController();
+      const opening = bridge.openReelVideo({ videoUri }, controller.signal);
+      expect(native.isAvailable).toHaveBeenCalledOnce();
+      if (action === 'cancel') {
+        controller.abort();
+      } else {
+        platform.currentState = 'inactive';
+      }
+      expect(await opening).toBe('unavailable');
+      expect(native.openReel).not.toHaveBeenCalled();
+    },
+  );
 
   it('keeps the sticker paths working on builds that cannot send a video alone', async () => {
     linked.canOpenReel = false;

@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
+import { useIsFocused } from 'expo-router';
 import { SHARED_EVENTS, videoSharedOut } from '@boardsesh/analytics';
 import type { VideoEdit } from '@boardsesh/video-edit';
 import { isVideoCutAvailable, VideoCutError } from '../../../modules/video-cut/src';
 import { track } from '../../lib/analytics';
+import { isAuthCredentialGenerationCurrent, subscribeAuthCredentialGenerationChanges } from '../../lib/auth-store';
 import { reportHandledError } from '../../lib/error-reporting';
 import { openReelVideo } from '../../lib/instagram-share';
 import { trackVideoImport } from '../../lib/track-video-import';
 import { reelObstacle, reelPlan, type ReelObstacle } from '../../lib/video-post/reel-plan';
 import type { InstagramSource } from '../video-editor/instagram-source';
 import { useReelClip, type DrawClip, type ReelClipKind } from './use-reel-clip';
-import { useReelHandoff } from './use-reel-handoff';
+import { useReelHandoff, waitForReelHandoff } from './use-reel-handoff';
 
 /** `drawing` is a copy that didn't get its stickers. It never goes to Instagram as if it had. */
 export type ReelFailure = 'clip' | 'drawing' | 'phone-full' | 'instagram';
@@ -71,15 +73,38 @@ export function useReelShare(source: ReelShareSource): ReelShare {
   const [isSharing, setSharing] = useState(false);
   const [failed, setFailed] = useState<{ edit: VideoEdit; failure: ReelFailure } | null>(null);
   const [hasOpened, setOpened] = useState(false);
-  const { clipFor, percent, clearPercent, markHandedOver } = useReelClip({ uri, isLent, isSame, generation, draw });
+  const { clipFor, percent, clearPercent, markHandedOver, release } = useReelClip({
+    uri,
+    isLent,
+    isSame,
+    generation,
+    draw,
+  });
   const flight = useRef<AbortController | null>(null);
-  useEffect(
-    () => () => {
-      flight.current?.abort();
-      flight.current = null;
-    },
-    [],
-  );
+  const isFocused = useIsFocused();
+  const end = useCallback(() => {
+    flight.current?.abort();
+    flight.current = null;
+    release();
+  }, [release]);
+  const stop = useCallback(() => {
+    end();
+    clearPercent();
+    setSharing(false);
+  }, [end, clearPercent]);
+  useLayoutEffect(() => {
+    const forget = subscribeAuthCredentialGenerationChanges(stop);
+    return () => {
+      forget();
+      end();
+    };
+  }, [generation, end, stop]);
+  // A notification can open another page over the editor while the app is away.
+  useLayoutEffect(() => {
+    if (!isFocused && flight.current) {
+      stop();
+    }
+  }, [isFocused, stop]);
 
   const run = useCallback(
     async (signal: AbortSignal): Promise<ReelFailure | null> => {
@@ -97,10 +122,11 @@ export function useReelShare(source: ReelShareSource): ReelShare {
         return failureOf(error, clip);
       }
       try {
+        await waitForReelHandoff(signal);
         if (signal.aborted) {
-          throw new Error('The screen is gone');
+          return null;
         }
-        const outcome = await openReelVideo({ videoUri, caption });
+        const outcome = await openReelVideo({ videoUri, caption }, signal);
         return outcome === 'opened' ? null : 'instagram';
       } catch (error) {
         report(error, 'reel-open');
@@ -110,7 +136,7 @@ export function useReelShare(source: ReelShareSource): ReelShare {
     [clipFor, clip, edit, caption, isPosted],
   );
   const share = useCallback(() => {
-    if (flight.current || obstacle !== null) {
+    if (!isFocused || flight.current || obstacle !== null || !isAuthCredentialGenerationCurrent(generation)) {
       return;
     }
     const controller = new AbortController();
@@ -140,13 +166,7 @@ export function useReelShare(source: ReelShareSource): ReelShare {
       }
       onOpened();
     });
-  }, [obstacle, run, edit, isPosted, boardName, climbUuid, markHandedOver, onOpened]);
-  const stop = useCallback(() => {
-    flight.current?.abort();
-    flight.current = null;
-    clearPercent();
-    setSharing(false);
-  }, [clearPercent]);
+  }, [isFocused, obstacle, run, edit, isPosted, boardName, climbUuid, generation, markHandedOver, onOpened]);
   return {
     obstacle,
     isSharing,

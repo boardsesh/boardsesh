@@ -14,6 +14,8 @@ type Cut = {
 };
 const { phone } = vi.hoisted(() => ({
   phone: {
+    generation: 1,
+    listeners: new Set<() => void>(),
     /** The files that are there. */
     files: new Set<string>(),
     cuts: [] as Cut[],
@@ -25,8 +27,15 @@ const { phone } = vi.hoisted(() => ({
   },
 }));
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
+vi.mock('expo-router', () => ({ useIsFocused: () => true }));
 vi.mock('../../../lib/analytics', () => ({ track: () => {} }));
-vi.mock('../../../lib/auth-store', () => ({}));
+vi.mock('../../../lib/auth-store', () => ({
+  isAuthCredentialGenerationCurrent: (generation: number) => phone.generation === generation,
+  subscribeAuthCredentialGenerationChanges: (listener: () => void) => {
+    phone.listeners.add(listener);
+    return () => phone.listeners.delete(listener);
+  },
+}));
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => void (phone.reported += 1) }));
 vi.mock('../../../lib/video-edit/exporter', () => ({ canDrawOnVideo: () => true }));
 vi.mock('../../../lib/video-post/kept-videos', () => ({
@@ -73,7 +82,7 @@ import { addSticker, defaultEdit, newSticker, type VideoEdit } from '@boardsesh/
 import type { DrawClip } from '../use-reel-clip';
 import { useReelShare, type ReelShare } from '../use-reel-share';
 import type { VideoPostTarget } from '../video-post-target';
-import { appGoes, resetNative } from './fake-native';
+import { appGoes, native, resetNative } from './fake-native';
 
 const MB = 1024 * 1024;
 const WHOLE: VideoEdit = { ...defaultEdit(60_000), muted: false };
@@ -114,6 +123,7 @@ const wait = (ms: number) => act(async () => vi.advanceTimersByTime(ms));
 beforeEach(() => {
   vi.useFakeTimers();
   resetNative();
+  phone.generation = 1;
   const files = new Set(['picked.mov']);
   Object.assign(phone, { files, cuts: [], opened: [], released: [], reported: 0 });
   phone.opening = null;
@@ -242,6 +252,65 @@ describe('Cancel, while Instagram is being opened with a copy', () => {
     expect(now()).toMatchObject({ making: null, isSharing: true, hasOpened: false });
     await act(async () => opens('opened'));
     expect(now()).toMatchObject({ making: null, isSharing: false, hasOpened: true });
+  });
+});
+
+describe('a copy that finishes with Boardsesh in the background', () => {
+  const signOut = () => {
+    phone.generation++;
+    phone.listeners.forEach((listener) => listener());
+  };
+
+  it.each(['ios', 'android'] as const)('waits for the editor on %s and shares that one copy once', async (os) => {
+    native.os = os;
+    const onOpened = vi.fn();
+    const { share, now } = await open(TRIMMED, { isLent: true, isPosted: false, onOpened });
+    await share();
+    appGoes('background');
+    await act(async () => lastCut().done());
+    appGoes('inactive');
+    await act(async () => {});
+    expect(phone.opened).toEqual([]);
+    expect(onOpened).not.toHaveBeenCalled();
+    expect(now()).toMatchObject({ isSharing: true, hasOpened: false });
+    appGoes('active');
+    await act(async () => {});
+    appGoes('active');
+    await act(async () => {});
+    expect(phone.opened).toEqual(['cut-1.mp4']);
+    expect(phone.cuts).toHaveLength(1);
+    expect(onOpened).toHaveBeenCalledOnce();
+  });
+
+  it.each(['close', 'sign out'] as const)('discards a waiting copy when they %s', async (action) => {
+    const { share, unmount } = await open(TRIMMED);
+    await share();
+    appGoes('background');
+    await act(async () => lastCut().done());
+    if (action === 'close') {
+      unmount();
+    } else {
+      await act(async () => signOut());
+      await share();
+    }
+    appGoes('active');
+    await act(async () => {});
+    expect(phone.opened).toEqual([]);
+    expect(phone.released).toEqual([['cut-1.mp4', false]]);
+    expect(phone.cuts).toHaveLength(1);
+    unmount();
+    expect(native.appState.size).toBe(0);
+    expect(phone.listeners.size).toBe(0);
+  });
+
+  it('stops a cut on sign-out, even when the cutter returns a late file', async () => {
+    const { share } = await open(TRIMMED);
+    await share();
+    await act(async () => signOut());
+    expect(lastCut().signal.aborted).toBe(true);
+    await act(async () => lastCut().done());
+    expect(phone.opened).toEqual([]);
+    expect(phone.released).toEqual([['cut-1.mp4', false]]);
   });
 });
 

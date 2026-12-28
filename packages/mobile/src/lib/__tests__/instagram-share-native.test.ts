@@ -75,6 +75,13 @@ describe('Instagram share native module', () => {
     expect(reel).toMatch(/\}\s*layers\.append\(\["com\.instagram\.sharedSticker\.appID": appID\]\)/);
   });
 
+  it('checks the iPhone is active before putting a Reel on the clipboard', () => {
+    const handoff = swift.split('private static func openInstagram(')[1];
+    expect(handoff.split('pasteboard.setItems')[0]).toMatch(
+      /if case \.reel = handoff, UIApplication\.shared\.applicationState != \.active \{[^}]*return/,
+    );
+  });
+
   it('lets Instagram read exactly the files it is sent on Android', () => {
     expect(kotlin).toContain('if (sticker != null) putExtra("interactive_asset_uri", sticker)');
     expect(kotlin).toContain('startEditor(intent, listOfNotNull(video, sticker), caption)');

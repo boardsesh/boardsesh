@@ -993,9 +993,11 @@ can confirm publication.
 - **Fingers** move stickers on the UI thread. React hears of a drag when it starts and when it ends. Every drag,
   pinch and turn has buttons too, and a screen reader gets them as named actions on the sticker.
 - **Making it.** The copy is made when they tap Share. How far it is stands in place of the row, and Cancel stops it.
-  The phone doesn't lock meanwhile. iOS stops the work when the climber answers a message, and it starts over when they
-  are back, at most twice. When it fails nothing goes to Instagram: a video never goes there silently missing its
-  stickers.
+  If iOS interrupts the export, it retries when the climber returns, at most twice. If the copy finishes while
+  Boardsesh is in the background, it waits for the app to come back before opening Instagram. Navigating to
+  another page, closing the editor or signing out cancels the handoff and releases the waiting copy.
+  Tap Share again to retry from the editor. The iPhone also checks that Boardsesh is
+  active just before putting the Reel on the clipboard. A failed export never sends a video missing its stickers.
 - **The first time** the screen also asks to check that anyone they can recognise is fine with it.
 - **Back from Instagram** there is a page with the caption and **Open Instagram again**
   (`InstagramAfter.tsx`). Boardsesh only knows that Instagram opened, so it never says that something was

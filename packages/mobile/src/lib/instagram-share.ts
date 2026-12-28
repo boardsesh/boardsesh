@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { requireOptionalNativeModule } from 'expo-modules-core';
-import { PermissionsAndroid, Platform } from 'react-native';
+import { AppState, PermissionsAndroid, Platform } from 'react-native';
 
 type InstagramEditor = 'story' | 'reel';
 type InstagramArtwork = {
@@ -108,8 +108,15 @@ export async function isReelVideoAvailable(): Promise<boolean> {
  * Rejects only when the editor is there but the handoff fails, for example
  * because the video or sticker can't be read.
  */
-export async function openReelVideo({ videoUri, stickerUri, caption }: ReelVideo): Promise<'opened' | 'unavailable'> {
+export async function openReelVideo(
+  { videoUri, stickerUri, caption }: ReelVideo,
+  signal?: AbortSignal,
+): Promise<'opened' | 'unavailable'> {
   if (!native?.openReel || !instagramAppId || !(await isInstagramAvailable('reel'))) {
+    return 'unavailable';
+  }
+  // The editor can close or the screen can lock again while the phone checks for Instagram.
+  if (signal?.aborted || AppState.currentState !== 'active') {
     return 'unavailable';
   }
   await native.openReel(instagramAppId, videoUri, stickerUri ?? null, caption || null);
