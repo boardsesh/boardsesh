@@ -17,6 +17,7 @@ export function useSharingWords({ obstacle, failure }: Pick<ReelShare, 'obstacle
   const wrong =
     failure &&
     {
+      changed: t('reel.checkAgain'),
       clip: t('sent.clipFailed'),
       drawing: t('sent.drawFailed'),
       'phone-full': t('sent.reason.phoneFull'),

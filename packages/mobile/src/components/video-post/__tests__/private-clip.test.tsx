@@ -109,13 +109,16 @@ const makeArchive = (owner = 'alex') =>
     owner,
     current: () => phone.archive?.owner === owner,
     uri,
-    update,
+    change: async ([id]: string[], apply: (id: string) => Promise<void>) => apply(id),
+    catalog: { byIds: async ([id]: string[]) => [await known(id)] },
+    edit: update,
     download,
     films: { hold: () => letGo },
     links: { isSame, known },
   }) as unknown as Archive;
 const settled = () => act(async () => {});
 const open = async (attempt: Attempt = clip) => {
+  known.mockImplementation(async () => attempt);
   const archive = phone.archive as Archive;
   const onClose = vi.fn();
   const page = () => <InstagramClip id="draft" clip={{ archive, attempt }} onClose={onClose} />;
@@ -165,8 +168,10 @@ describe('a private video on the Instagram screen', () => {
   });
 
   it('knows an attempt from a send', async () => {
+    known.mockResolvedValueOnce({ ...clip, outcome: 'try' });
     await open({ ...clip, outcome: 'try' });
     expect(source().isSend).toBe(false);
+    expect(await source().isSame?.()).toBe(true);
   });
 
   it('keeps the trim with the picture in its middle, and the crop, for the next time', async () => {
@@ -268,6 +273,30 @@ describe('selected sends for Instagram', () => {
     openSendsForInstagram(phone.archive as Archive, sends);
     return openSelected();
   };
+
+  it.each([
+    { outcome: 'try' as const },
+    { startMs: 7_000 },
+    { crop: { focusX: 0.3, focusY: 0.5 } },
+    { tickUuid: 'another' },
+    { checkFinishBeforePost: true as const },
+  ])('requires a fresh preview when a saved send changes after opening (%o)', async (patch) => {
+    await start(clip, other);
+    expect(await source().isSame?.()).toBe(true);
+    known.mockResolvedValueOnce({ ...clip, ...patch });
+    expect(await source().isSame?.()).toBe(false);
+    await act(async () => phone.page?.sequence?.onNext?.());
+    expect(phone.page?.sequence?.position).toBe('Video 2 of 2');
+    expect(await source().isSame?.()).toBe(true);
+  });
+
+  it('rejects a removed recording and an unavailable original', async () => {
+    await start(clip);
+    known.mockResolvedValueOnce(undefined);
+    expect(await source().isSame?.()).toBe(false);
+    uri.mockReturnValueOnce(null);
+    expect(await source().isSame?.()).toBe(false);
+  });
 
   it('opens each video in tap order, rereads the trim, and ignores double taps', async () => {
     const { unmount, id } = await start(other, clip, last);
