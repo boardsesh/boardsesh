@@ -14,7 +14,7 @@ import { useShortAudience } from './use-short-audience';
 
 type ApprovedSendsProps = {
   archive: Archive;
-  sends: Pick<SendsToPost, 'isAsking' | 'approved' | 'readyCount' | 'problemOf' | 'whoOf'>;
+  sends: Pick<SendsToPost, 'isAsking' | 'chosenFor' | 'readyCount' | 'problemOf' | 'whoOf' | 'blocked'>;
   clips: readonly Attempt[];
   /** One that has a problem stays in the list after it loses its page. */
   pageIds: ReadonlySet<string>;
@@ -43,8 +43,7 @@ export function ApprovedSends({
   const { t } = useTranslation('video');
   const nameOf = useClimbName();
   const audiences = useShortAudience();
-  const { isAsking, approved, readyCount, problemOf, whoOf } = sends;
-  const remaining = approved.filter(({ attempt }) => pageIds.has(attempt.id)).length + unanswered.length;
+  const { isAsking, chosenFor, readyCount, problemOf, whoOf } = sends;
   const { requestClose } = useUnsavedSheetGuard({
     visible: true,
     dirty: hasChanges,
@@ -63,14 +62,13 @@ export function ApprovedSends({
     return () => back.remove();
   }, [isFocused, requestClose]);
 
-  const agreed = new Map(approved.map((send) => [send.attempt.id, send]));
   const rows = clips.flatMap((clip) => {
     const problem = problemOf(clip.id);
-    const send = agreed.get(clip.id);
+    const send = chosenFor(clip.id);
     if (!problem && !send && !unanswered.includes(clip.id)) {
       return [];
     }
-    const who = whoOf(clip.id);
+    const who = send && whoOf(clip.id);
     return (
       <SendRow
         key={clip.id}
@@ -81,14 +79,14 @@ export function ApprovedSends({
           .join(' · ')}
         line={problem ?? t('sendBatch.waiting')}
         isWrong={problem !== null}
-        onPress={!pageIds.has(clip.id) ? null : () => onOpenPage(clip.id)}
+        onPress={isAsking || sends.blocked(clip.id) || !pageIds.has(clip.id) ? null : () => onOpenPage(clip.id)}
       />
     );
   });
   return (
     <ApprovedSendsView
       isAsking={isAsking}
-      remaining={remaining}
+      remaining={pageIds.size}
       number={readyCount + unanswered.length}
       onClose={() => void requestClose()}
       onPost={onPost}

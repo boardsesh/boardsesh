@@ -10,6 +10,8 @@ import { videoPlace } from '../../lib/climb-videos/video-place';
 import { trackVideoImport } from '../../lib/track-video-import';
 import { sendSlot } from '../../lib/video-post/posted-sends';
 import { eligibleSend, type ApprovedSend } from '../../lib/video-post/send-batch';
+import { notifyArchive } from '../../lib/attempts/changes';
+import { unverifiedSends, type BatchChoice } from '../../lib/video-post/batch-choice';
 import { useSendBatch } from '../../lib/video-post/use-send-batch';
 import { videoPostActions } from '../../lib/video-post/use-video-posts';
 import { useChoose } from '../../providers/dialog-provider';
@@ -39,9 +41,13 @@ export function useSendsToPost(
   const choose = useChoose();
   const fetchPermission = useBatchFetchPermission();
   const { rulesAccepted, ask: askRules, sheet: rulesSheet } = useVideoRules();
-  const [approved, setApproved] = useState<ApprovedSend[]>([]);
+  const [approved, setApproved] = useState<BatchChoice[]>([]);
   /** Left out of the question, because its log or who can see that changed right before it. */
   const [logChanged, setLogChanged] = useState<ReadonlySet<string>>(new Set());
+  // The batch reader retains the same snapshot across failed reads. Only a fresh read clears this block.
+  const [failedRead, setFailedRead] = useState<{ clips: readonly Attempt[]; ids: ReadonlySet<string> }>();
+  const displayed = useRef(clips);
+  const unverified = (id: string) => failedRead?.clips === clips && failedRead.ids.has(id);
   /** The question that names the climbs is on its way, or up. */
   const [isAsking, setAsking] = useState(false);
   /** The last one was approved with the same tap, so the question waits until that is in. */
@@ -56,7 +62,14 @@ export function useSendsToPost(
     .filter(({ attempt }) => !logs.get(attempt.id)?.needsReview)
     // Of their pages, whichever they said yes to last.
     .sort((one, other) => (order.get(one.attempt.id) ?? 0) - (order.get(other.attempt.id) ?? 0));
-  const question = useRef<AbortController | null>(null);
+  const question = useRef<{ controller: AbortController; sends: readonly ApprovedSend[] } | null>(null);
+  // An answer about an earlier selection must not queue its old edit or skip a new finish reminder.
+  useLayoutEffect(() => {
+    const pending = question.current;
+    if (pending?.sends.some((send) => chosen.get(send.attempt.id) !== send)) {
+      pending.controller.abort();
+    }
+  }, [chosen]);
   const mounted = useRef(false);
   const visible = useRef(false);
   useLayoutEffect(() => {
@@ -69,12 +82,12 @@ export function useSendsToPost(
     visible.current = focused;
     const sub = AppState.addEventListener('change', (state) => {
       if (state !== 'active') {
-        question.current?.abort();
+        question.current?.controller.abort();
       }
     });
     return () => {
       visible.current = false;
-      question.current?.abort();
+      question.current?.controller.abort();
       sub.remove();
     };
   }, [focused, generation, archive, rulesAccepted]);
@@ -90,7 +103,7 @@ export function useSendsToPost(
 
   /** One for a climb, and one for a video: it can have been on another climb, with a log for others. */
   const approve = useCallback(
-    (send: ApprovedSend) => {
+    (send: BatchChoice) => {
       if (!current() || question.current) {
         return false;
       }
@@ -115,7 +128,7 @@ export function useSendsToPost(
   );
 
   /** The question about these, for the people that it names whatever happens to the logs meanwhile. */
-  const askAbout = async (sends: readonly ApprovedSend[], latest: Awaited<ReturnType<typeof askAgain>>) => {
+  const askAbout = async (sends: readonly BatchChoice[], latest: Awaited<ReturnType<typeof askAgain>>) => {
     const names = new Map<string, string[]>();
     const asked = sends.flatMap((item) => {
       const { attempt, log, board } = item;
@@ -154,7 +167,7 @@ export function useSendsToPost(
     }
     const controller = new AbortController();
     const { signal } = controller;
-    question.current = controller;
+    question.current = { controller, sends: ready };
     setAsking(true);
     try {
       const latest = await askAgain(ready, signal);
@@ -168,6 +181,15 @@ export function useSendsToPost(
         return;
       }
       if ((choice !== 'now' && choice !== 'wifi') || !current() || signal.aborted) {
+        return;
+      }
+      const missing = await unverifiedSends(archive, asked);
+      if (!current() || signal.aborted) {
+        return;
+      }
+      if (missing.length) {
+        setFailedRead({ clips: displayed.current, ids: new Set(missing) });
+        notifyArchive();
         return;
       }
       trackVideoImport(videoPostConfirmed({ count: asked.length, surface }));
@@ -192,6 +214,7 @@ export function useSendsToPost(
   // today's rules and the still-visible selection, even after a refetch.
   const latestPost = useRef(post);
   useLayoutEffect(() => {
+    displayed.current = clips;
     latestPost.current = post;
   });
   useEffect(() => {
@@ -211,12 +234,17 @@ export function useSendsToPost(
     if (changed.has(id)) {
       return t('sendBatch.changed');
     }
-    const isApproved = approved.some(({ attempt }) => attempt.id === id);
+    if (unverified(id) && chosen.has(id)) {
+      return t('turns.failed');
+    }
+    const isApproved = chosen.has(id);
     return logChanged.has(id) || (isApproved && logs.get(id)?.needsReview) ? t('sendBatch.logChanged') : null;
   };
   const slotsReady = new Set(ready.map(({ attempt }) => attempt.id));
   return {
     isAsking,
+    // A stale automatic choice must not turn into a manual approval of an old frame.
+    blocked: (id: string) => unverified(id) && chosen.get(id)?.isAutomatic === true,
     rulesSheet,
     /** The ones that can still be posted. Another video of a climb that has one now can't. */
     open: useMemo(() => rows.filter((clip) => eligibleSend(clip) && !occupied(clip)), [rows, occupied]),

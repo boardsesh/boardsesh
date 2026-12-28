@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { Attempt } from '../attempts/types';
 import { sendSlot } from './posted-sends';
-import { eligibleSend, isSameFile, isStillApproved, type ApprovedSend } from './send-batch';
+import { stillChosen, type BatchChoice } from './batch-choice';
+import { eligibleSend, isSameFile } from './send-batch';
 import { postViews } from './video-posts';
 
 /** Climbs with a video of theirs on its way. */
@@ -15,7 +16,7 @@ const slotsOnTheirWay = () =>
 
 export function useSendBatch(
   clips: readonly Attempt[],
-  approved: readonly ApprovedSend[],
+  approved: readonly BatchChoice[],
   /** These keep their card without their video, because why it is not posted is told there. */
   told: ReadonlySet<string>,
 ) {
@@ -30,7 +31,7 @@ export function useSendBatch(
     () =>
       approved.filter((item) => {
         const row = eligible.get(item.attempt.id);
-        return row && isStillApproved(item, row);
+        return row && stillChosen(item, row);
       }),
     [approved, eligible],
   );

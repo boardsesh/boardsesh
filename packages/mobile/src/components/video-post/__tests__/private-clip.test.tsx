@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Attempt } from '../../../lib/attempts/types';
 import type { Archive } from '../../../lib/attempts/use-archive';
+import { sendSlot } from '../../../lib/video-post/send-selection';
 import type { InstagramScreenProps } from '../../video-editor/InstagramScreen';
 
 const { phone } = vi.hoisted(() => ({
@@ -366,7 +367,7 @@ describe('Post after saving videos', () => {
     const { params } = phone.pushed[0];
     expect(Object.keys(params)).toEqual(['id']);
     expect(videoDraft(params.id)).toMatchObject({
-      several: { surface: 'library', ids: [clip.id, 'older'], alternateIds: new Set(['older']) },
+      several: { surface: 'library', ids: [clip.id, 'older'], firstChoices: new Map([[sendSlot(clip), clip]]) },
     });
   });
 

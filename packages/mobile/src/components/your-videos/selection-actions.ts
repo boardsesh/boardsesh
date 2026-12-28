@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
-import { deviceOnly, isWithinReach, newestAttemptFirst, type Attempt } from '../../lib/attempts/types';
+import { deviceOnly, isWithinReach, type Attempt } from '../../lib/attempts/types';
+import { sendsByClimb, sendSlot } from '../../lib/video-post/send-selection';
 
 /** In the order of the menu. A line goes between the groups. */
 const GROUPS = {
@@ -31,7 +32,6 @@ export type SelectionFacts = {
   isPosted: (clip: Attempt) => boolean;
 };
 
-const climbKey = ({ boardName, climbUuid }: Attempt) => JSON.stringify([boardName, climbUuid]);
 const isOneOf = (values: readonly string[]) => new Set(values).size === 1;
 
 /** What can be done with the selected videos. Anything that can't be done is left out, never greyed. */
@@ -41,7 +41,7 @@ export function selectionActions(clips: readonly Attempt[], facts: SelectionFact
   }
   const { canCompare, canDraw, isSyncing, isPosted } = facts;
   const one = clips.length === 1 ? clips[0] : null;
-  const isOneClimb = isOneOf(clips.map(climbKey));
+  const isOneClimb = isOneOf(clips.map(sendSlot));
   const isOneOutcome = isOneOf(clips.map(({ outcome }) => outcome));
   const isSend = clips[0].outcome === 'send';
   const canOpen = clips.every((clip) => isWithinReach(clip, isSyncing));
@@ -78,15 +78,9 @@ export const startsGroup = (action: SelectionAction, before: SelectionAction | u
 /** Count one post per climb. Keep older selected takes available for manual review. */
 export function sendsToPost(clips: readonly Attempt[], isPostable: (clip: Attempt) => boolean) {
   const postable = clips.filter(isPostable);
-  const newest = new Map<string, Attempt>();
-  for (const clip of postable) {
-    const before = newest.get(climbKey(clip));
-    if (!before || newestAttemptFirst(clip, before) < 0) {
-      newest.set(climbKey(clip), clip);
-    }
-  }
+  const newest = sendsByClimb(postable);
   const sends = [...newest.values()];
-  const alternateIds = postable.filter((clip) => newest.get(climbKey(clip)) !== clip).map(({ id }) => id);
+  const alternateIds = postable.filter((clip) => newest.get(sendSlot(clip)) !== clip).map(({ id }) => id);
   return { sends, alternateIds, isNewestOnly: alternateIds.length > 0 };
 }
 

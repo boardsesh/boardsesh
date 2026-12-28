@@ -3,6 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Attempt } from '../../../lib/attempts/types';
 import type { Archive } from '../../../lib/attempts/use-archive';
+import { sendsByClimb } from '../../../lib/video-post/send-selection';
 import { archive, batch, clip, onClose, page, phone, tap } from './post-several-harness';
 import { useSavedClips } from '../../attempts/use-saved-clips';
 import { SessionPostOffer } from '../SessionPostOffer';
@@ -53,12 +54,12 @@ beforeEach(async () => {
 it('keeps the first pick when the archive returns tied library takes in reverse order', async () => {
   phone.known = ['a'];
   const first = clip('a', { tickUuid: 'log-a' });
-  byIds.mockResolvedValueOnce([{ ...first, id: 'other' }, first]);
+  byIds.mockResolvedValue([{ ...first, id: 'other' }, first]);
   const several = {
     archive: owner,
     surface: 'library' as const,
     ids: ['a', 'other'],
-    alternateIds: new Set(['other']),
+    firstChoices: sendsByClimb([first]),
     climbName: first.climbName,
   };
   render(<PostSeveral id="draft" several={several} onClose={onClose} />);
