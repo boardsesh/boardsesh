@@ -156,10 +156,7 @@ describe('useBoardScan', () => {
 
     await act(async () => {
       const startPromise = result.current.start('picker_tap');
-      await Promise.resolve();
-      await Promise.resolve();
-      await Promise.resolve();
-      expect(stateListeners).toHaveLength(1);
+      await vi.waitFor(() => expect(stateListeners).toHaveLength(1));
       stateListeners[0]('PoweredOn');
       await startPromise;
     });
@@ -186,10 +183,7 @@ describe('useBoardScan', () => {
 
     await act(async () => {
       const startPromise = result.current.start('picker_tap');
-      await Promise.resolve();
-      await Promise.resolve();
-      await Promise.resolve();
-      expect(stateListeners).toHaveLength(1);
+      await vi.waitFor(() => expect(stateListeners).toHaveLength(1));
       result.current.reset();
       stateListeners[0]('PoweredOn');
       await startPromise;
@@ -210,10 +204,7 @@ describe('useBoardScan', () => {
 
     await act(async () => {
       const startPromise = result.current.start('picker_tap');
-      await Promise.resolve();
-      await Promise.resolve();
-      await Promise.resolve();
-      expect(stateListeners).toHaveLength(1);
+      await vi.waitFor(() => expect(stateListeners).toHaveLength(1));
       unmount();
       stateListeners[0]('PoweredOn');
       await startPromise;
@@ -1227,9 +1218,7 @@ describe('useBoardScan for the board picker', () => {
 
     await act(async () => {
       const startPromise = result.current.start('picker_auto');
-      await Promise.resolve();
-      await Promise.resolve();
-      await Promise.resolve();
+      await vi.waitFor(() => expect(stateListeners).toHaveLength(1));
       result.current.finish();
       stateListeners[0]('PoweredOn');
       await startPromise;

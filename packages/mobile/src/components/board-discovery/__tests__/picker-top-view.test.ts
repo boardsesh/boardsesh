@@ -271,6 +271,7 @@ describe('the scan phases', () => {
   it.each<{ phase: PickerScanPhase; expected: string }>([
     { phase: 'hidden', expected: 'none' },
     { phase: 'needs_permission', expected: 'permission_card + none' },
+    { phase: 'permission_refused', expected: 'permission_line + none' },
     { phase: 'blocked_denied', expected: 'blocked_denied + none' },
     { phase: 'blocked_off', expected: 'blocked_off + none' },
     { phase: 'unreachable', expected: 'unreachable + none' },
@@ -291,8 +292,7 @@ describe('the scan phases', () => {
     expect(top({ phase, activeBoard: cruxKilter })).toBe(expected);
   });
 
-  // After Not now the card is one line with Allow Bluetooth, and it never goes:
-  // a board can't be lit without Bluetooth.
+  // After Not now the card is one line, and it never goes: a board can't be lit without Bluetooth.
   it.each<{ phase: PickerScanPhase; expected: string }>([
     { phase: 'needs_permission', expected: 'permission_line + none' },
     { phase: 'blocked_denied', expected: 'blocked_denied + none' },

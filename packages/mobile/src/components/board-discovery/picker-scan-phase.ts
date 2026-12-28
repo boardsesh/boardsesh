@@ -24,6 +24,8 @@ export type PickerScanPhase =
   | 'hidden'
   /** Bluetooth not allowed yet. The button asks (the iOS alert, the Android dialog), then scans. */
   | 'needs_permission'
+  /** An Android "Don't allow" just now, which can still be asked again: say what is missing, and the button asks. */
+  | 'permission_refused'
   /** Bluetooth refused for good (iOS denied or restricted, Android "don't ask again"): only Settings fixes it. */
   | 'blocked_denied'
   /** Bluetooth is off. */
@@ -135,9 +137,11 @@ function phaseForUnavailable(reason: BoardScanUnavailableReason | null): PickerS
       return 'hidden';
     case 'unauthorized':
       return 'blocked_denied';
-    // An Android "Don't allow" in the dialog, or an iOS alert left unanswered:
-    // the button asks again.
+    // An Android "Don't allow" in the dialog: the same card again would look
+    // like the tap did nothing (#9018).
     case 'permission_denied':
+      return 'permission_refused';
+    // An iOS alert left unanswered: the button asks again.
     case 'not_asked':
       return 'needs_permission';
     case 'powered_off':

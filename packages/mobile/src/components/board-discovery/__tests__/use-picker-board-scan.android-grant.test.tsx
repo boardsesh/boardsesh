@@ -138,7 +138,7 @@ describe('the picker scan after a Don’t allow, then Continue and Allow', () =>
       // Continue, and Don't allow in the dialog.
       act(() => result.current.start());
       await flush();
-      expect(result.current.phase).toBe('needs_permission');
+      expect(result.current.phase).toBe('permission_refused');
       expect(radio.startDeviceScan).not.toHaveBeenCalled();
 
       // Continue again. The dialog sends the app to the background, and the
@@ -185,4 +185,32 @@ describe('the picker scan after a Don’t allow, then Continue and Allow', () =>
       );
     },
   );
+});
+
+// #9018: the refusal shows as soon as the dialog closes, with no extra tap.
+describe('the picker scan after each Don’t allow', () => {
+  it('says what is missing after the first, and points at Settings after the last', async () => {
+    const { result } = renderHook(() => usePickerBoardScan({ focused: true, autoStart: true, knownBoards: MY_BOARDS }));
+    await flush();
+    expect(result.current.phase).toBe('needs_permission');
+
+    const refuseInDialog = (answer: 'denied' | 'blocked') =>
+      permissions.request.mockImplementation(async () => {
+        fireAppState('background');
+        fireAppState('active');
+        return answer;
+      });
+
+    refuseInDialog('denied');
+    act(() => result.current.start());
+    await flush();
+    expect(result.current.phase).toBe('permission_refused');
+
+    refuseInDialog('blocked');
+    act(() => result.current.start());
+    await flush();
+    expect(result.current.phase).toBe('blocked_denied');
+    expect(permissions.request).toHaveBeenCalledTimes(2);
+    expect(radio.startDeviceScan).not.toHaveBeenCalled();
+  });
 });

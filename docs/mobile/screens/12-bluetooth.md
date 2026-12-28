@@ -167,7 +167,11 @@ held for the app is dropped once the radio came on over 60 s ago. The Continue
 card that asks for the permission has Not now. After it the card is one line,
 "Boardsesh needs Bluetooth to light climbs on the wall." with Allow Bluetooth, for
 good (`pickerBluetoothNotNow`, per device): it never goes away, because a board
-can't be lit without Bluetooth.
+can't be lit without Bluetooth. An Android "Don't allow" shows that same line
+until the picker closes. The second one, after which Android shows no more
+dialogs, goes straight to "Allow Bluetooth in Settings" with Open Settings:
+`requestBleRuntimePermissionStatus` reads whether the climber had refused before
+(`shouldShowRequestPermissionRationale`) right before it asks.
 
 **A serial nobody saved.** The unknown-setup row keeps, per board type, every
 heard serial no saved board answers for and the count of bare-name boxes of that

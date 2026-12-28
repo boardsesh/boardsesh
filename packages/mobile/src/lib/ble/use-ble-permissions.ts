@@ -1,5 +1,5 @@
 import { bluetoothTransport } from './transport-runtime';
-import { Platform, PermissionsAndroid } from 'react-native';
+import { Platform, PermissionsAndroid, TurboModuleRegistry, type TurboModule } from 'react-native';
 import { androidApiLevel } from './android-location-permission';
 
 type AndroidPermission = (typeof PermissionsAndroid.PERMISSIONS)[keyof typeof PermissionsAndroid.PERMISSIONS];
@@ -13,8 +13,9 @@ type BleRuntimePermissionOptions = {
  * - 'denied': the climber said no in the system dialog, or closed it. The next
  *   request shows the dialog again, so asking again from the app is still a real
  *   option.
- * - 'blocked': Android answered `never_ask_again` without showing a dialog, so
- *   only the Settings app can grant it now. iOS never reports this here: its
+ * - 'blocked': Android will not show the dialog again (the climber just said no
+ *   for the second time, or an earlier no still stands), so only the Settings app
+ *   can grant it now. iOS never reports this here: its
  *   denial reaches the scan and connect availability guards instead, read as
  *   'unauthorized' by bluetooth-unavailable.ts.
  * - 'unsupported': web only, a browser with no Web Bluetooth (Safari, Firefox,
@@ -31,7 +32,9 @@ export type BleRuntimePermissionStatus = 'granted' | 'denied' | 'blocked' | 'uns
  * differ in time: with no dialog the answer is one activity round trip, while a
  * dialog has to animate in (~250 ms) and be read before anyone can close it. A
  * slow phone that misses this window reads as 'denied', which is the copy every
- * blocked climber saw before #5654, and never as a false "blocked".
+ * blocked climber saw before #5654, and never as a false "blocked". A second
+ * "Don't allow" also takes a dialog's time: `permissionsDeniedBefore` tells that
+ * one apart.
  */
 export const ANDROID_NO_DIALOG_ANSWER_MAX_MS = 500;
 
@@ -92,6 +95,33 @@ export async function hasAndroidBleScanPermissions(): Promise<boolean | null> {
   }
 }
 
+interface PermissionsAndroidModule extends TurboModule {
+  shouldShowRequestPermissionRationale: (permission: string) => Promise<boolean>;
+}
+
+/**
+ * The permissions the climber has already said no to once, whose dialog Android
+ * will still show one more time. Read right before asking: if one of these comes
+ * back `never_ask_again`, that dialog was the last (#9018). Closing it with back
+ * instead leaves it `denied`. `PermissionsAndroid` keeps this read to itself, so
+ * it comes from the native module behind it. Empty when the read fails, which
+ * leaves only the timing rule above.
+ */
+async function permissionsDeniedBefore(permissions: AndroidPermission[]): Promise<Set<AndroidPermission>> {
+  try {
+    const permissionsModule = TurboModuleRegistry.get<PermissionsAndroidModule>('PermissionsAndroid');
+    if (!permissionsModule) {
+      return new Set();
+    }
+    const deniedBefore = await Promise.all(
+      permissions.map((permission) => permissionsModule.shouldShowRequestPermissionRationale(permission)),
+    );
+    return new Set(permissions.filter((_permission, index) => deniedBefore[index]));
+  } catch {
+    return new Set();
+  }
+}
+
 export async function requestBleRuntimePermissions(options: BleRuntimePermissionOptions = {}): Promise<boolean> {
   return (await requestBleRuntimePermissionStatus(options)) === 'granted';
 }
@@ -118,6 +148,7 @@ export async function requestBleRuntimePermissionStatus({
   const requiredPermissions = androidBleScanPermissions();
 
   try {
+    const deniedBefore = await permissionsDeniedBefore(requiredPermissions);
     const requestStartedAt = Date.now();
     const permissionResults = await PermissionsAndroid.requestMultiple(requiredPermissions);
     const answeredWithoutDialog = Date.now() - requestStartedAt < ANDROID_NO_DIALOG_ANSWER_MAX_MS;
@@ -135,15 +166,15 @@ export async function requestBleRuntimePermissionStatus({
       return 'granted';
     }
     // Once Android stops showing the dialog, re-asking from the app is a dead
-    // tap; only the Settings app can grant it now. A `never_ask_again` that took
-    // long enough for a dialog to have been on screen is a closed dialog (or the
-    // second "Don't allow", after which the next tap answers instantly and lands
-    // here as blocked), so it keeps the "allow permissions" copy.
-    const blockedForGood =
-      answeredWithoutDialog &&
-      missingPermissions.some(
-        (permission) => permissionResults[permission] === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN,
-      );
+    // tap; only the Settings app can grant it now. A `never_ask_again` counts when
+    // no dialog was shown, or when the climber had said no before and this was the
+    // second no. Otherwise it is a first dialog closed unanswered, which Android
+    // shows again, so it keeps the "allow permissions" copy.
+    const blockedForGood = missingPermissions.some(
+      (permission) =>
+        permissionResults[permission] === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN &&
+        (answeredWithoutDialog || deniedBefore.has(permission)),
+    );
     return blockedForGood ? 'blocked' : 'denied';
   } catch {
     return 'denied';
