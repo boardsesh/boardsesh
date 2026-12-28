@@ -51,6 +51,18 @@ export function isButtonRowPressable(row: Pick<MoreButtonRow, 'disabled' | 'load
 }
 
 /**
+ * How Android and web draw a button row. A destructive `primary` row (Sign out)
+ * is outlined with a red label: white on the dark scheme's error fill is only
+ * 2.77:1, below the 4.5:1 its label needs (#9022).
+ */
+export function buttonRowVariant(row: Pick<MoreButtonRow, 'emphasis' | 'role'>): 'filled' | 'outlined' | 'text' {
+  if (row.emphasis === 'subtle') {
+    return 'text';
+  }
+  return row.role === 'destructive' ? 'outlined' : 'filled';
+}
+
+/**
  * The press handler every renderer hands its native button. Re-checks the row
  * at call time rather than trusting the native `enabled` flag alone, because a
  * press can be queued on the native side just before the row turns disabled.

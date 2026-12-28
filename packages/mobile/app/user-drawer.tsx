@@ -495,7 +495,7 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
         <View style={[styles.menuGroup, { backgroundColor: systemColors.elevatedSurface }]}>
           <DrawerRow
             icon="logout"
-            title={t('userDrawer.logout')}
+            title={t('profile:mobile.signOut')}
             tintColor={brandColors.error}
             onPress={handleSignOut}
             showSeparator={false}

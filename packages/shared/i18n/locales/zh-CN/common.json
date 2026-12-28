@@ -728,6 +728,7 @@
         "countdownCuesHint": "最后几秒每秒振动一次，方便下一条线路亮起时就位。",
         "sound": "声音",
         "soundHint": "提示时播放音效。静音开关不影响播放，也不会打断你的音乐。",
+        "soundHintAndroid": "提示时播放音效。即使手机静音也会播放，且不会打断你的音乐。",
         "lockScreen": "在锁定屏幕上显示",
         "lockScreenHint": "无需打开应用即可查看休息倒计时。",
         "rogueTitle": "岩馆计时器",
@@ -1150,7 +1151,6 @@
     "rateBoardsesh": "评价 Boardsesh",
     "reportBug": "报告问题",
     "joinDiscord": "加入 Discord",
-    "logout": "退出登录",
     "qa": {
       "pick": "测试 PR 预览",
       "finishTesting": "完成 #{{prNumber}} 测试",

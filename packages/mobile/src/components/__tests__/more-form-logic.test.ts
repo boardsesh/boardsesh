@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   assertNeverRow,
+  buttonRowVariant,
   disabledOptionKeys,
   guardedButtonPress,
   isButtonRowPressable,
@@ -43,6 +44,16 @@ describe('isButtonRowPressable', () => {
     [{ disabled: true, loading: true }, false],
   ])('%o → %s', (flags, expected) => {
     expect(isButtonRowPressable(flags)).toBe(expected);
+  });
+});
+
+describe('buttonRowVariant', () => {
+  it('fills a primary action, outlines a destructive one and leaves a subtle one as text', () => {
+    expect(buttonRowVariant({})).toBe('filled');
+    expect(buttonRowVariant({ role: 'destructive' })).toBe('outlined');
+    expect(buttonRowVariant({ role: 'destructive', emphasis: 'primary' })).toBe('outlined');
+    expect(buttonRowVariant({ role: 'destructive', emphasis: 'subtle' })).toBe('text');
+    expect(buttonRowVariant({ emphasis: 'subtle' })).toBe('text');
   });
 });
 

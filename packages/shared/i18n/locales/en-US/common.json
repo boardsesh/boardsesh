@@ -728,6 +728,7 @@
         "countdownCuesHint": "A buzz on each of the final seconds, so you are on the holds when the next climb lights up.",
         "sound": "Sound",
         "soundHint": "Play a tone with the cues. It plays over the silent switch and keeps your music going.",
+        "soundHintAndroid": "Play a tone with the cues. It plays even when your phone is on silent and keeps your music going.",
         "lockScreen": "Show on Lock Screen",
         "lockScreenHint": "See your rest count down without opening the app.",
         "rogueTitle": "Gym timer",
@@ -1174,7 +1175,6 @@
     "rateBoardsesh": "Rate Boardsesh",
     "reportBug": "Report a bug",
     "joinDiscord": "Join Discord",
-    "logout": "Log out",
     "qa": {
       "pick": "Test a PR preview",
       "finishTesting": "Finish testing #{{prNumber}}",

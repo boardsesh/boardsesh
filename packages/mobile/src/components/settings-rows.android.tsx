@@ -23,6 +23,7 @@ import {
   Text,
   Switch,
   Button,
+  OutlinedButton,
   TextButton,
   Badge,
   Icon,
@@ -41,6 +42,7 @@ import { fillMaxWidth, padding, alpha, weight, clickable, size, semantics } from
 import { type ColorValue } from 'react-native';
 import { useTheme } from '../providers/theme-provider';
 import {
+  errorLabelOnContainer,
   segmentedBrandColors,
   sliderControlColors,
   switchControlColors,
@@ -50,6 +52,7 @@ import { material, spacing } from '../theme/tokens';
 import { materialTextStyles } from '../theme/typography';
 import {
   assertNeverRow,
+  buttonRowVariant,
   guardedButtonPress,
   isButtonRowPressable,
   selectedOptionLabel,
@@ -68,7 +71,9 @@ const ROW_PADDING = padding(spacing[4], spacing[3], spacing[4], spacing[3]);
 // Vertical gap between sections, so each section's card reads as its own group.
 
 export type RowColors = {
-  brandColors: BrandControlColors & { error: string };
+  brandColors: BrandControlColors;
+  /** A destructive button's label, readable on the page and on a row's card. */
+  destructiveLabel: string;
   /** On-track in the control tint (dark thumb in dark mode); Velvet off state. */
   switchColors: ReturnType<typeof switchControlColors>;
   segmentColors: ReturnType<typeof segmentedBrandColors>;
@@ -283,33 +288,26 @@ function ButtonLabel({ row, spinnerColor }: { row: MoreButtonRow; spinnerColor: 
 /**
  * A `subtle` button is always a TEXT button — red for a destructive action
  * (Delete Account), the brand colour otherwise (a board-look Reset) — so a
- * secondary action never reads as a heavy filled block. `primary` stays a filled
- * button, red when destructive. `disabled` and `loading` both switch the native
- * button off.
+ * secondary action never reads as a heavy filled block. A `primary` button is
+ * filled, or outlined with a red label when destructive (Sign out). `disabled`
+ * and `loading` both switch the native button off.
  */
 function ButtonRow({ row, colors }: { row: MoreButtonRow; colors: RowColors }) {
   const isDestructive = row.role === 'destructive';
   const enabled = isButtonRowPressable(row);
   const handlePress = guardedButtonPress(row);
-  if (row.emphasis === 'subtle') {
-    const contentColor = isDestructive ? colors.brandColors.error : colors.brandColors.primary;
+  const variant = buttonRowVariant(row);
+  if (variant !== 'filled') {
+    const contentColor = isDestructive ? colors.destructiveLabel : colors.brandColors.primary;
+    const UnfilledButton = variant === 'text' ? TextButton : OutlinedButton;
     return (
-      <TextButton onClick={handlePress} enabled={enabled} modifiers={[fillMaxWidth()]} colors={{ contentColor }}>
+      <UnfilledButton onClick={handlePress} enabled={enabled} modifiers={[fillMaxWidth()]} colors={{ contentColor }}>
         <ButtonLabel row={row} spinnerColor={contentColor} />
-      </TextButton>
+      </UnfilledButton>
     );
   }
   return (
-    <Button
-      onClick={handlePress}
-      enabled={enabled}
-      modifiers={[fillMaxWidth()]}
-      colors={
-        isDestructive
-          ? { containerColor: colors.brandColors.error, contentColor: colors.brandColors.onPrimary }
-          : undefined
-      }
-    >
+    <Button onClick={handlePress} enabled={enabled} modifiers={[fillMaxWidth()]}>
       <ButtonLabel row={row} spinnerColor={colors.brandColors.onPrimary} />
     </Button>
   );
@@ -476,6 +474,7 @@ export function useSettingsRowColors(): RowColors {
   const { brandColors, systemColors, colorScheme, m3 } = useTheme();
   return {
     brandColors,
+    destructiveLabel: errorLabelOnContainer(colorScheme, brandColors.error),
     switchColors: switchControlColors(brandColors, m3, colorScheme),
     segmentColors: segmentedBrandColors(brandColors),
     iconTint: systemColors.secondaryLabel,

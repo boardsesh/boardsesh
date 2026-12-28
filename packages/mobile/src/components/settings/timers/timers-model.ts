@@ -13,6 +13,8 @@ import type { SettingsTranslate } from '../root/settings-pages';
 
 export type TimersModelInput = {
   t: SettingsTranslate;
+  /** Most Android phones have no silent switch, so the sound row's hint is worded for each platform. */
+  isAndroid: boolean;
   rest: {
     personal: { label: string; description: string; enabled: boolean; onChange: (enabled: boolean) => void };
     /** The saved rest length; `null` is Off. */
@@ -236,7 +238,7 @@ function rogueSection(
  * edits the same settings, so the two always agree.
  */
 export function buildTimersModel(input: TimersModelInput): MoreFormModel {
-  const { t, rest, cues, rogue, fontScale } = input;
+  const { t, isAndroid, rest, cues, rogue, fontScale } = input;
   const hasLength = hasRestLength(rest.targetSeconds);
 
   const modeOptions: (MoreOption & { key: RestTimerMode })[] = [
@@ -309,7 +311,7 @@ export function buildTimersModel(input: TimersModelInput): MoreFormModel {
             kind: 'toggle' as const,
             key: 'sound',
             label: t('mobile.settings.timers.sound'),
-            subtitle: t('mobile.settings.timers.soundHint'),
+            subtitle: isAndroid ? t('mobile.settings.timers.soundHintAndroid') : t('mobile.settings.timers.soundHint'),
             value: cues.sound.enabled,
             onValueChange: cues.sound.onChange,
           },

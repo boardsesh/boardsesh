@@ -116,6 +116,15 @@ export type MaterialContainerTones = {
 /** A Compose palette colour: `#RRGGBBAA`, the form `@expo/ui`'s `MaterialColors` uses. */
 export type ComposeRgbaHex = `#${string}`;
 
+/**
+ * Red label on Material's grey containers. The light brand error is only 4.06:1
+ * on a Compose form's `Card` (#D9D9D9) and 4.31:1 on a Paper dialog (#DFDFDF),
+ * so light takes a darker red (4.98:1 on the card). Dark keeps the brand error.
+ */
+export function errorLabelOnContainer(colorScheme: 'light' | 'dark', brandError: string): string {
+  return colorScheme === 'light' ? '#B01818' : brandError;
+}
+
 /** The Compose colour roles `composeSurfaceColorOverrides` sets. */
 export type ComposeSurfaceRole =
   | 'background'

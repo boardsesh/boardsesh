@@ -728,6 +728,7 @@
         "countdownCuesHint": "Una vibrazione a ogni secondo finale, così sei sulle prese quando si illumina il blocco successivo.",
         "sound": "Suono",
         "soundHint": "Riproduci un tono con i segnali. Suona anche con il tasto silenzioso e non interrompe la tua musica.",
+        "soundHintAndroid": "Riproduci un tono con i segnali. Suona anche con il telefono in modalità silenziosa e non interrompe la tua musica.",
         "lockScreen": "Mostra nella schermata di blocco",
         "lockScreenHint": "Guarda il conto alla rovescia del recupero senza aprire l'app.",
         "rogueTitle": "Timer della palestra",
@@ -1174,7 +1175,6 @@
     "rateBoardsesh": "Valuta Boardsesh",
     "reportBug": "Segnala un bug",
     "joinDiscord": "Unisciti a Discord",
-    "logout": "Esci",
     "qa": {
       "pick": "Prova l'anteprima di una PR",
       "finishTesting": "Termina il test di #{{prNumber}}",

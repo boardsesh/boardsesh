@@ -8,7 +8,7 @@
 //   text     → TextButton
 // Material is opaque, so the `over` surface prop is inert here (a Material button
 // is AA-safe on any surface). `role='destructive'` swaps in the brand error
-// tokens — mirroring MoreForm.android's destructive Button/TextButton. `loading`
+// tokens, with `m3.onError` ink on the filled tiers. `loading`
 // (no native equivalent) swaps the leading icon for a CircularProgressIndicator
 // and disables the button. The press/haptic guard lives in Button.logic.ts.
 
@@ -125,17 +125,15 @@ export function Button({
   // Per-variant Compose colours. tonal takes the Velvet secondaryContainer /
   // onSecondaryContainer pair and ignores tintColor — parity with Paper's
   // `contained-tonal`. It has to be named: the Compose default comes from the
-  // seeded scheme, not Velvet's roles. Destructive uses the brand error tokens
-  // (MoreForm.android idiom).
+  // seeded scheme, not Velvet's roles. Destructive fills with the brand
+  // error under the theme's `onError` ink: white is 2.77:1 on the dark error.
   let colors: { containerColor?: string; contentColor?: string };
   if (variant === 'filled') {
     colors = isDestructive
-      ? { containerColor: brandColors.error, contentColor: brandColors.onPrimary }
+      ? { containerColor: brandColors.error, contentColor: m3.onError }
       : { containerColor: fillColor, contentColor: brandColors.onPrimary };
   } else if (variant === 'tonal') {
-    colors = isDestructive
-      ? { containerColor: brandColors.error, contentColor: brandColors.onPrimary }
-      : tonalButtonColors(m3);
+    colors = isDestructive ? { containerColor: brandColors.error, contentColor: m3.onError } : tonalButtonColors(m3);
   } else if (variant === 'outlined') {
     // Label-coloured text on the neutral outline (#7695): violet stays for
     // links, status and selection. An explicit tint still wins.
@@ -149,12 +147,12 @@ export function Button({
   // button's LocalContentColor for free.
   let spinnerColor: string;
   if (variant === 'filled') {
-    // White on the brand fill (destructive fills with the error container, still white content).
-    spinnerColor = brandColors.onPrimary;
+    // White on the brand fill; a destructive fill takes the error ink.
+    spinnerColor = isDestructive ? m3.onError : brandColors.onPrimary;
   } else if (variant === 'tonal') {
-    // Matches the tonal content colour; destructive fills the error container, so
-    // its content (and the spinner) is white (onPrimary), not error.
-    spinnerColor = isDestructive ? brandColors.onPrimary : (colors.contentColor ?? brandColors.primary);
+    // Matches the tonal content colour; destructive fills with error, so its
+    // content (and the spinner) is the error ink, not error.
+    spinnerColor = isDestructive ? m3.onError : (colors.contentColor ?? brandColors.primary);
   } else {
     spinnerColor = isDestructive ? brandColors.error : (colors.contentColor ?? accentColor);
   }

@@ -26,7 +26,7 @@ import {
 } from '../colors';
 import { buildPaperTheme } from '../paper-theme';
 import { material } from '../tokens';
-import { composeSurfaceColorOverrides, toComposeRgbaHex } from '../expo-ui-modifiers';
+import { errorLabelOnContainer, composeSurfaceColorOverrides, toComposeRgbaHex } from '../expo-ui-modifiers';
 
 const SCHEMES = ['light', 'dark'] as const;
 type Scheme = (typeof SCHEMES)[number];
@@ -151,6 +151,13 @@ describe.each(SCHEMES)('Graphite Material theme (%s)', (scheme) => {
   it('keeps the accent and the M3 primary at AA on every step', () => {
     expectContrastOnEvery(surfaces.accent, allGrounds(scheme), AA_TEXT);
     expectContrastOnEvery(m3.primary, allGrounds(scheme), AA_TEXT);
+  });
+
+  it('keeps a red label at AA on the page, a dialog and a Compose card', () => {
+    const label = errorLabelOnContainer(scheme, m3.error);
+    expect(contrast(label, m3.background), 'page').toBeGreaterThanOrEqual(AA_TEXT);
+    expect(contrast(label, m3.elevation.level3), 'dialog').toBeGreaterThanOrEqual(AA_TEXT);
+    expect(contrast(label, containers.highest), 'card').toBeGreaterThanOrEqual(AA_TEXT);
   });
 
   it('keeps the nav labels at AA on the overlay bar over the worst-case content', () => {

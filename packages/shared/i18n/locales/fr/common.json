@@ -728,6 +728,7 @@
         "countdownCuesHint": "Une vibration à chacune des dernières secondes, pour être sur les prises quand le bloc suivant s’allume.",
         "sound": "Son",
         "soundHint": "Joue un son avec les signaux. Il passe même en mode silencieux et laisse ta musique en route.",
+        "soundHintAndroid": "Joue un son avec les signaux. Il passe même en mode silencieux et laisse ta musique en route.",
         "lockScreen": "Afficher sur l’écran verrouillé",
         "lockScreenHint": "Vois ton repos défiler sans ouvrir l’app.",
         "rogueTitle": "Minuteur de salle",
@@ -1174,7 +1175,6 @@
     "rateBoardsesh": "Noter Boardsesh",
     "reportBug": "Signaler un bug",
     "joinDiscord": "Rejoindre Discord",
-    "logout": "Se déconnecter",
     "qa": {
       "pick": "Tester un aperçu de PR",
       "finishTesting": "Terminer le test #{{prNumber}}",
