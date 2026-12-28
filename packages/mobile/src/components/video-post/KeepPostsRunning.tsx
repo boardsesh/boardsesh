@@ -69,7 +69,7 @@ export function KeepPostsRunning() {
           const t = say.current;
           return { title: t('postingNow.cardTitle'), subtitle: cardLine(t, posting) };
         },
-        notify: (notice) => void showPostedNotice(notice, (shown) => noticeWords(say.current, shown)),
+        notify: (notice) => showPostedNotice(notice, (shown) => noticeWords(say.current, shown)),
       }),
     [],
   );

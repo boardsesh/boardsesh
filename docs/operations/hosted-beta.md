@@ -584,8 +584,9 @@ screen below adds to it.
   - **When the last one is up**, or one didn't go up, and the climber is in another app or has the phone locked, a
     notification says so: "Your video is on Floats Your Boat", or "A video didn’t go up". Not under Control Center or
     a sheet of the phone's own: the toast says it there. Only with notifications already on: this never asks for them.
-    A tap opens Your videos (`posted-video-notice.ts`). The toast leaves out what the notification said
-    (`noticed-posts.ts`).
+    A tap opens Your videos (`posted-video-notice.ts`). The card ends only once the phone has the notification, or
+    after 4 seconds without it, because iOS can suspend the app as soon as the card ends. The toast leaves out what the
+    notification said (`noticed-posts.ts`).
   - **The GPU.** `plugins/with-background-work.js` takes `gpu`, which is true in `app.config.ts`. That adds the
     Background GPU Access entitlement and sets `BoardseshBackgroundGpu` in the Info.plist, so the app asks iOS for the
     GPU on phones that offer it, and a cut carries on in the background there. On a phone that doesn't offer it the cut
