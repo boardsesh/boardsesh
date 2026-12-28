@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-28T03:23:34.379Z",
+  "generatedAt": "2026-12-28T06:10:12.596Z",
   "entries": [
+    {
+      "prNumber": 9455,
+      "category": "new",
+      "title": "Post a beta video on Android 14 or later and leave the app: it keeps uploading, with progress in your notifications",
+      "mergedAt": "2026-12-28T05:05:34Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9455"
+    },
     {
       "prNumber": 9461,
       "category": "fixed",
@@ -13111,6 +13118,28 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-28T05:05:34Z",
+      "sha": "4b3e56cf033475b2a2bc2adc68e71ffe73b76bb9",
+      "platforms": [
+        "android"
+      ],
+      "fingerprints": {
+        "android": "5eccd5e0353d5af8ca0c908ec3d60363e2905cd5"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-28T03:06:02Z",
+      "sha": "47b53c2f4673b4fcff09da5fee9803726508344a",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "450dcd17b7ed5c4112024a15b902bd7f3cbacfdf"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-28T02:25:34Z",

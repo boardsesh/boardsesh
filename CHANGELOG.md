@@ -8,10 +8,11 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### App update
 
-A new version shipped to the Play Store.
+A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Post a beta video on Android 14 or later and leave the app: it keeps uploading, with progress in your notifications ([#9455](https://github.com/boardsesh/boardsesh/pull/9455))
 - Compare your try with any climber's video from your photos ([#9457](https://github.com/boardsesh/boardsesh/pull/9457))
 - Post a beta video and lock your phone: on iOS 26 it keeps going, with progress on your Lock Screen ([#9453](https://github.com/boardsesh/boardsesh/pull/9453))
   Get a notification when your video is on the climb
