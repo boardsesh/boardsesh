@@ -151,6 +151,8 @@ export function startLibrary() {
     move: null,
     attached: [],
     pairs: [],
+    picks: [],
+    discarded: [],
     pair: null,
     copy: null,
   });

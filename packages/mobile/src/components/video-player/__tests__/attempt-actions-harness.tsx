@@ -35,8 +35,12 @@ vi.mock('../../../lib/video-compare/keep-pair', () => ({
     return { comparison: { id: 'pair-1', moves: [] }, restored: false };
   },
 }));
-vi.mock('../../../lib/video-compare/comparison-store', () => ({ discardVideo: () => {} }));
-vi.mock('../../video-compare/use-pick-try', () => ({ usePickTry: () => async () => null }));
+vi.mock('../../../lib/video-compare/comparison-store', () => ({
+  discardVideo: (uri: string) => void library.discarded.push(uri),
+}));
+vi.mock('../../video-compare/use-pick-try', () => ({
+  usePickTry: () => async () => (await library.picks.shift()) ?? null,
+}));
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {}, brandColors: {} }) }));
 vi.mock('../../attempts/AttemptStill', () => ({
   AttemptStill: ({ attempt }: { attempt: Attempt }) => <Still of={attempt.id} />,

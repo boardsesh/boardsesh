@@ -30,7 +30,7 @@ const noop = () => {};
 const SHOTS = ['missing', 'older', 'oldest', 'send', 'try', 'try-2', 'long', 'posted'];
 const shotOf = (id: string) => Math.max(0, SHOTS.indexOf(id));
 const isPosted = ({ postId }: Attempt) => postId !== null;
-const FACTS: SelectionFacts = { canCompare: true, canWatch: true, canDraw: true, isSyncing: false, isPosted };
+const FACTS: SelectionFacts = { canCompare: true, canDraw: true, isSyncing: false, isPosted };
 const NO_EXTENT = { count: 0, angles: [] };
 const POSTING: PostingNow = {
   line: 'posting',

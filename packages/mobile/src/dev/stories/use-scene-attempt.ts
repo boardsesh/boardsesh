@@ -87,7 +87,6 @@ export function useSceneAttempt({ isSend = false, trouble, isLinked = false, isA
     offered: selectionActions([clip], {
       // The player has one Compare for both.
       canCompare: false,
-      canWatch: true,
       canDraw: true,
       isSyncing: false,
       isPosted: () => false,

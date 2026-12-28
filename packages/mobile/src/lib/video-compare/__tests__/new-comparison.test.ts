@@ -108,6 +108,16 @@ describe('comparisonFor', () => {
     expect(make([first, second], [saved()]).comparison).toMatchObject({ id: 'new', other: TRY });
   });
 
+  it('finds the moves again for the same video of another climber from their photos', () => {
+    const picked: ComparedWith = { kind: 'climber', name: null, reel: null };
+    const known = [saved({ other: picked })];
+    expect(make([first, second], known, picked)).toMatchObject({ restored: true, comparison: { other: picked } });
+    // Whose is whose is certain here, and two tries or a reel are another pair.
+    expect(make([second, first], known, picked).restored).toBe(false);
+    expect(make([first, second], known, REEL).restored).toBe(false);
+    expect(make([first, second], known).restored).toBe(false);
+  });
+
   it('starts over for another video, another climb or another board', () => {
     expect(make([first, { ...second, seconds: 17.1 }]).restored).toBe(false);
     expect(make([first, { ...second, width: 720, height: 1280 }]).restored).toBe(false);

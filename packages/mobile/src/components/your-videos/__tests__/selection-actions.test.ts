@@ -13,7 +13,6 @@ import {
 
 const all: SelectionFacts = {
   canCompare: true,
-  canWatch: true,
   canDraw: true,
   isSyncing: true,
   isPosted: ({ postId }) => postId !== null,
@@ -81,12 +80,10 @@ describe('what can be done with what is selected', () => {
   });
 
   it('needs what this climber and this build can do', () => {
-    const none = { ...all, canCompare: false, canWatch: false, canDraw: false };
+    const none = { ...all, canCompare: false, canDraw: false };
     expect(selectionActions([send('a')], none)).not.toEqual(expect.arrayContaining(['compareBeta']));
     expect(selectionActions([send('a')], none)).not.toContain('shareInstagram');
     expect(selectionActions([send('a'), send('b')], none)).not.toContain('compareTries');
-    // Beta is what others posted. Two of their own videos need nobody else.
-    expect(selectionActions([send('a')], { ...all, canWatch: false })).not.toContain('compareBeta');
   });
 
   it('keeps, updates and removes a copy of a video that stays in their photos', () => {

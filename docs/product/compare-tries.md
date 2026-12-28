@@ -2,7 +2,7 @@
 
 Two videos of one climb, played side by side (**Split**) or one over the other (**Ghost**), and
 lined up on the same moves (#9043). They are two tries of your own, or your try and somebody else's video: a
-reel, or one they posted here. The faster climber waits at each lined-up move.
+reel, one they posted here, or a file they sent you. The faster climber waits at each lined-up move.
 
 **Nothing leaves the phone unless they tap Share.** The video of a comparison is made on the phone. No request
 to our servers carries a video, a file name or a moment. Any comparison can be shared, whoever
@@ -23,6 +23,7 @@ is in it. See [Sharing](#sharing).
 | "Compare with this reel" | `ReelCard.tsx`, `CompareReelHost.tsx`, `CompareReelSheet.tsx`, `use-reel-pair.ts` |
 | Compare in the video player | `use-compare-hosted.ts`, `find-saved.ts`, and `use-compare-video.ts` in `packages/mobile/src/components/video-player/` |
 | Saving a picked pair, for all of those | `keep-pair.ts` in `packages/mobile/src/lib/video-compare/` |
+| Another climber's video from the phone's photos | `pick-beside.ts`, `use-pick-theirs.ts` |
 | Settings › Videos | `packages/mobile/src/components/settings/videos/` |
 | Events | `packages/shared/analytics/src/video-events.ts` |
 
@@ -126,8 +127,14 @@ With [a local archive](attempt-archive.md) available and Compare tries enabled, 
 to compare them, or select one and tap **Compare with beta**. Choose a climber’s posted video from
 the cards. Only their MP4 downloads. The seven-day offer has no bearing on this entry point.
 
+**Pick their video from your photos** is under the cards, and there without any: nobody has posted beta, there is no
+signal, or this climber can't watch posted videos. It opens the phone's picker for one video, and the pair opens in Split
+as **You** and **Other climber**. The file doesn't say who climbs in it, so `other` has no name, reel or video id.
+Picking the same file again finds the lined-up moves. **Pick other videos** on such a pair keeps the climber's own side
+and asks for the other one, and so does the page once the phone has cleared the copy.
+
 **Compare** in the ⋯ of [a private attempt in the player](video-swiping.md#private-attempts) does the same for the
-video in front. `CompareWithSheet.tsx` has their other videos of that climb and the beta cards, and both ways in use
+video in front. `CompareWithSheet.tsx` has their other videos of that climb, the beta cards and the row for the phone's photos, and both ways in use
 `use-compare-selected.tsx`.
 
 A borrowed side stores the account-scoped attempt ID and trim start with the length of that cut.

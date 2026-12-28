@@ -59,6 +59,53 @@ describe('Compare', () => {
     expect(library.pairs[0].other).toMatchObject({ kind: 'climber', reel: null, video: 'video-7' });
   });
 
+  const PICK = 'Pick their video from your photos';
+  const FROM_PHOTOS = { uri: 'file:///picked.mov', seconds: 12, width: 1080, height: 1920, bytes: 9 };
+
+  it("puts a video from their photos next to it when nobody posted one, as another climber's", async () => {
+    const copied = Promise.withResolvers<typeof FROM_PHOTOS>();
+    const gone = Promise.withResolvers<void>();
+    library.picks = [copied.promise];
+    await openPlayer([has('one')]);
+    await taps('Compare');
+    sheetExit.waits = gone.promise;
+    await taps(PICK);
+    // The picker has to wait for the sheet, as everything else does.
+    expect(library.picks).toHaveLength(1);
+    await act(async () => gone.resolve());
+    await settled();
+    expect([library.picks, library.pairs, files()]).toEqual([[], [], []]);
+    await act(async () => copied.resolve(FROM_PHOTOS));
+    await settled();
+    const other = { kind: 'climber', name: null, reel: null };
+    expect(library.pairs).toEqual([{ climb: 'climb-1', videos: ['one', 'file:///picked.mov'], other }]);
+    expect(app.pushed.at(-1)).toMatchObject({ pathname: '/compare', params: { id: 'pair-1' } });
+    expect(library.discarded).toEqual([]);
+  });
+
+  it('offers their photos too when they can not watch what others post', async () => {
+    app.canWatch = false;
+    await openPlayer([has('one')]);
+    await taps('Compare');
+    expect(screen.getByRole('button', { name: PICK })).toBeTruthy();
+    expect(app.askedForRows).not.toContain(true);
+  });
+
+  it('saves nothing when they go back from the picker, and leaves no copy behind when saving fails', async () => {
+    await openPlayer([has('one')]);
+    await taps('Compare');
+    await taps(PICK);
+    await settled();
+    expect([library.pairs, library.discarded, app.told]).toEqual([[], [], []]);
+    library.picks = [Promise.resolve(FROM_PHOTOS)];
+    library.pair = async () => Promise.reject(new Error('disk full'));
+    await taps('Compare');
+    await taps(PICK);
+    await settled();
+    expect([library.discarded, app.told]).toEqual([['file:///picked.mov'], ['Those videos didn’t open']]);
+    await starts('one');
+  });
+
   it('can be stopped while it gets the other video', async () => {
     app.isGetting = true;
     await openPlayer([has('one')]);

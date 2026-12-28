@@ -737,6 +737,7 @@
   },
   "archiveCompare": {
     "beta": "Mit Beta vergleichen",
+    "pick": "Das andere Video aus deinen Fotos wählen",
     "empty": "Für diesen Boulder hat noch niemand sonst eine Beta gepostet.",
     "deleteBody": "Die abgestimmten Züge und die heruntergeladene Beta werden gelöscht. Deine privaten Videos bleiben unter „Deine Videos“.",
     "missing": "Wähle die Videos unter „Deine Videos“ erneut aus. Prüfe bei Videos in der Cloud deine Verbindung."

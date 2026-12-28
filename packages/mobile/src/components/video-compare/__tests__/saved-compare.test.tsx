@@ -23,12 +23,30 @@ const { phone } = vi.hoisted(() => ({
     downloading: false,
     hosted: [] as unknown[],
     cancelled: 0,
+    /** Of a pair with a picked video: whose file is still here, and what goes beside their own next. */
+    kept: [] as string[],
+    beside: [] as unknown[],
+    unsaved: 0,
   },
 }));
 vi.mock('react-native', () => ({
   ActivityIndicator: ({ accessibilityLabel }: { accessibilityLabel: string }) => <i aria-label={accessibilityLabel} />,
 }));
-vi.mock('../../../lib/auth-store', () => ({ captureAuthCredentialGeneration: () => 1 }));
+vi.mock('../../../lib/auth-store', () => ({
+  captureAuthCredentialGeneration: () => 1,
+  isAuthCredentialGenerationCurrent: () => true,
+}));
+vi.mock('../use-pick-try', () => ({ usePickTry: () => async () => null }));
+vi.mock('../pick-beside', () => ({
+  pickBeside: async ({ climb, mine }: { climb: unknown; mine: unknown }) => {
+    phone.beside.push({ climb, mine });
+    if (phone.unsaved > 0) {
+      phone.unsaved -= 1;
+      throw new Error('disk full');
+    }
+    return { comparison: { id: 'five', moves: [] }, restored: false };
+  },
+}));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ formatGrade: () => 'V5' }) }));
 vi.mock('../../../lib/error-reporting', () => ({ reportError: () => {} }));
@@ -40,6 +58,7 @@ vi.mock('../../../lib/video-compare/comparison-store', () => ({
     }
     phone.deleted.push(id);
   },
+  videoUri: ({ file }: { file: string }) => (phone.kept.includes(file) ? file : null),
   updateComparison: async (comparison: Comparison) => void phone.writes.push(comparison),
 }));
 vi.mock('../../../providers/dialog-provider', () => ({
@@ -166,6 +185,9 @@ beforeEach(() => {
     downloading: false,
     hosted: [],
     cancelled: 0,
+    kept: [],
+    beside: [],
+    unsaved: 0,
   });
 });
 afterEach(cleanup);
@@ -264,6 +286,47 @@ describe('SavedCompare', () => {
     expect(phone.cancelled).toBe(1);
     phone.ready('four', false);
     expect(onPicked).toHaveBeenCalledWith('four', false);
+  });
+
+  describe('with a video of somebody else from their photos', () => {
+    const { climb, videos } = comparison();
+    const attempt = { id: 'mine', startMs: 1500 };
+    const picked = () =>
+      comparison({
+        other: { kind: 'climber', name: null, reel: null },
+        videos: { a: { ...videos.a, file: '', attempt }, b: videos.b },
+      });
+    const { seconds, width, height, bytes } = videos.a;
+    const beside = { climb, mine: { uri: '', attempt, seconds, width, height, bytes } };
+
+    it('keeps their own side and asks for the other one again', async () => {
+      const { onPicked } = show(picked());
+      await press('compare.pickOthers');
+      expect([phone.beside, phone.picks, phone.reels, phone.hosted]).toEqual([[beside], 0, [], []]);
+      expect(onPicked).toHaveBeenCalledWith('five', true);
+    });
+
+    it('offers to try again when that could not be saved', async () => {
+      phone.unsaved = 1;
+      const { onPicked } = show(picked());
+      await press('compare.pickOthers');
+      expect(phone.asked).toEqual(['offer.failed']);
+      expect(phone.beside).toEqual([beside, beside]);
+      expect(onPicked).toHaveBeenCalledOnce();
+    });
+
+    it('asks for it when the phone has cleared it, and not when it is their own that is gone', async () => {
+      show(picked(), null);
+      expect(screen.getByText('compare.missingMoves')).toBeTruthy();
+      expect(screen.queryByText('archiveCompare.missing')).toBeNull();
+      await press('archiveCompare.pick');
+      expect(phone.beside).toEqual([beside]);
+      cleanup();
+      phone.kept = ['theirs.mp4'];
+      show(picked(), null);
+      expect(screen.getByText('archiveCompare.missing')).toBeTruthy();
+      expect(screen.queryByText('archiveCompare.pick')).toBeNull();
+    });
   });
 
   it('says it is getting the videos there too', () => {
