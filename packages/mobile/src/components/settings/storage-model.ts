@@ -119,20 +119,27 @@ export function buildStorageModel(input: StorageModelInput): MoreFormModel {
         value: formatSize(cachedImages.photoBytes),
       });
     }
-    cacheRows.push({
-      kind: 'button',
-      key: 'clearCachedImages',
-      label: t('mobile.settings.storage.clearCachedImages'),
-      role: 'destructive',
-      loading: isClearingCache,
-      disabled: removingScopeKey !== null || isRemovingAll || isCompacting,
-      onPress: input.onClearCachedImages,
-    });
     sections.push({
       key: 'cachedImages',
       title: t('mobile.settings.storage.cachedImagesHeader'),
-      footer: t('mobile.settings.storage.cachedImagesNote'),
       rows: cacheRows,
+    });
+    // A section of its own, like Remove all: a red label on Android's light card is
+    // only 4.06:1, and a section of buttons is drawn on the page instead (#9022).
+    sections.push({
+      key: 'clearCachedImages',
+      footer: t('mobile.settings.storage.cachedImagesNote'),
+      rows: [
+        {
+          kind: 'button',
+          key: 'clearCachedImages',
+          label: t('mobile.settings.storage.clearCachedImages'),
+          role: 'destructive',
+          loading: isClearingCache,
+          disabled: removingScopeKey !== null || isRemovingAll || isCompacting,
+          onPress: input.onClearCachedImages,
+        },
+      ],
     });
   }
 
