@@ -25,6 +25,7 @@ it.skipIf(process.platform !== 'darwin')(
         'AttemptTrim',
         'HandRelease',
         'AttemptTurns',
+        'AttemptChangeover',
         'WideFinish',
         'LateReach',
         'FramedFinish',

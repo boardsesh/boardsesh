@@ -3,7 +3,7 @@ import AVFoundation
 /// Proposed edit points on the source clock. A pause can separate two tries
 /// by the same climber. Never attach a person, score or outcome to a range.
 nonisolated struct AttemptTurns {
-  private struct Position {
+  struct Position {
     let time: Double
     let hip: CGPoint
     let left: CGPoint?
@@ -28,7 +28,7 @@ nonisolated struct AttemptTurns {
     }
   }
 
-  private enum Posture {
+  enum Posture {
     case unknown, low, reach(hip: Double, paired: Bool)
 
     init(_ position: Position?) {
@@ -206,7 +206,7 @@ nonisolated struct AttemptTurns {
     }
   }
 
-  private struct Proposal {
+  struct Proposal {
     let before: Double
     let split: Double
     let after: Double
@@ -351,6 +351,7 @@ nonisolated struct AttemptTurns {
   private var departure = Breaks(requireMovement: true)
   private var still = Breaks(requireMovement: true)
   private var retries = Retries()
+  private var changeover = Changeover()
   private var wall = StillWall()
   private var returned: Double?
   private var rest = Rest()
@@ -375,6 +376,7 @@ nonisolated struct AttemptTurns {
     let position = Position(frame)
     retries.observe(position)
     let posture = Posture(position)
+    changeover.observe(frame, pose: position, posture: posture, phase: phase)
     rest.observe(posture, at: frame.t)
     guard frame.people != 0 else {
       if previousBody != nil {
@@ -434,7 +436,11 @@ nonisolated struct AttemptTurns {
     let rests = Proposal.adding(visible.proposals, to: empty.proposals)
     let walks = Proposal.adding(departure.proposals, to: rests)
     let walls = Proposal.adding(still.proposals, to: walks)
-    let proposals = Proposal.adding(retries.proposals, to: walls)
+    let repeats = Proposal.adding(retries.proposals, to: walls)
+    // The confirming reach can be the very last frame. Keep its cue
+    // strictly inside the movie even with the 1 ms Photos tolerance.
+    let changes = changeover.proposals.filter { $0.after < (duration * 1000).rounded() - 1 }
+    let proposals = Proposal.adding(changes, to: repeats)
     var reading: [String: Double] = [:]
     for (index, proposal) in proposals.enumerated() {
       reading["before\(index)"] = proposal.before

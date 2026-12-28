@@ -240,7 +240,9 @@ If the image changes halfway through a pause, the phone can also use a still str
 
 For a quick retry, the phone looks for the same move twice. One hand stays near the same hold for at least 2.5 seconds while the hips move. Both hands reach up, drop near the hips for four consecutive samples, then return to similar positions on the next try. A missing hand cannot count as a drop. If the other hand was hidden during both setups, the phone needs a longer look at both hands up on each try.
 
-When several checks find the same pause, the quiet midpoint takes priority, followed by the visible rest, the walk-off, the still stretch and finally the repeated move. The preview cues stay at least 2.5 seconds from the break, even when the pause is shorter. You can still join clips or add a split yourself.
+For a quick changeover, the phone can suggest a break when someone walks out of the picture with both hands down and someone comes in from an edge. It needs four or more consecutive samples with nobody detected and less than five seconds between the two sightings. Both sides need sustained reaches and hip movement. The cut stays halfway between the sightings. The same climber can come straight back. Check the whole clip for other people before sharing.
+
+When several checks find the same pause, the quiet midpoint takes priority, followed by the visible rest, the walk-off, the still stretch, the repeated move and finally the quick changeover. The preview cues stay at least 2.5 seconds from the break, even when the pause is shorter. You can still join clips or add a split yourself.
 
 The phone can miss quick swaps or split a rest. It cannot identify climbers or assign clips to other accounts. There is no automatic recording, posting or training upload. [Development checks and limitations](https://github.com/boardsesh/boardsesh-science/blob/267aa745103564f85fe93c5a62984e46cfc0ef60/evidence/beta-video-finish-detection/capture.md) explain the choice to preserve the entire original.
 
@@ -435,6 +437,16 @@ Compare the numbers of paired, lost, gained and missing scores before interpreti
 3. Choose both clips. Stop while the second is copying. Check that the completed clip stays in review. Retry without leaving the editor and check that the first clip appears only once.
 4. Reopen review. Play the original and both copies. Check the first move, landing and picture orientation. A nearby logged send should leave unanswered clips waiting for your tap. Turn the sound on in the player and check that each copy has it.
 5. Try a quick handoff with no empty wall. If there is no suggestion, pause between climbs and tap **Split here**. Select one clip and check that only that copy is added.
+
+### Checking a quick changeover on iPhone
+
+1. With both climbers’ permission, film two climbs from a fixed position. Keep the mat and both edges of the board in view.
+2. After landing, walk out of frame with hands down. Leave the wall empty for two seconds before the next climber walks in from an edge.
+3. Open **Find tries**. If a break appears, check both previews and play each whole clip. Each should show the start through the landing of one climb. If the phone missed the change, try **Split here**.
+4. Repeat with the same climber returning. A suggested split should never supply a name, climb or result.
+5. Try a rest at the edge with one hand still high. Check that the phone keeps the climb together. Use **Join with next** to correct an extra break.
+
+The [private changeover comparison](https://github.com/boardsesh/boardsesh-science/blob/8f3113aa7078608a4be398e3ee1f6d75aeac2bfb/evidence/beta-video-finish-detection/changeovers.md) covers the two sampling times and the edits that open in the posting screen.
 
 ### Checking an opening trim on iPhone
 
