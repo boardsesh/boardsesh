@@ -402,6 +402,10 @@ On compatible builds, **App memory (MiB)** shows the physical footprint of the w
 
 The repeat uses the original picker order. It waits for both the system task and background state before opening a video. Leaving the tester, returning early, cancellation or a failed read prevents a comparison. The app checks each Photos version before and after scanning. The opened lengths must match across both runs. The report requires one background policy for all calls, either CPU or a Neural Engine preference. This identifies the requested policy. It cannot verify hardware execution or distinguish locking from switching apps.
 
+The comparison counts finish reminders added or removed before posting a logged send. A changed reminder can matter even if the video keeps top priority. If you used **Check marked batch**, **All sends** or **All attempts**, it also counts which kinds of decisions changed. A lost send dropped out of top priority. A recovered send moved in. An attempt that moves into top priority adds a false alarm. The final two checks simulate a wrong logbook match on each recording. They count marked sends that would keep an Attempt label and marked attempts that would skip the finish reminder if logged as sends. The arrows run from foreground to background. These totals describe the same recordings twice. Keep them separate from fresh accuracy results.
+
+The comparison uses your marks only after scanning finishes. The phone reads no actual logs and posts nothing. Unmarked **Mixed or unknown** runs omit all outcome comparisons.
+
 Compare the numbers of paired, lost, gained and missing scores before interpreting threshold crossings. Each paired score counts once at every boundary it crosses, in either direction. A score equal to the threshold belongs to the higher band. A change to top priority or a prompt beside a logged attempt can also come from a second view. The test checks what the app would ask without reading the logbook. Replays and trims use the same 250 ms rule as the foreground repeat. Native timing excludes the wait for locking and opening Photos. Caching and heat can affect the second run.
 
 ### Bulk import handset checks

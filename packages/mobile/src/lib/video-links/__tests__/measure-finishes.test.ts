@@ -85,7 +85,13 @@ it('keeps only the policy and score band from native and removes side fields bef
   const measurement = await run();
   const [first, second] = measurement.samples;
   expect(first.priority).toBe('possible');
-  expect(first.policy).toEqual({ device: 'neuralEngine', band: 0, openedMs: 45000, askOnAttempt: true });
+  expect(first.policy).toEqual({
+    device: 'neuralEngine',
+    band: 0,
+    openedMs: 45000,
+    askOnAttempt: true,
+    remindOnSend: false,
+  });
   expect(second.policy).toBeUndefined();
   expect(JSON.stringify(measurement)).not.toMatch(/0\.17432|ph:|IMG_private/);
   expect(summarizeFinishes(measurement)).not.toMatch(/neuralEngine|0\.17432|ph:|IMG_private/);
