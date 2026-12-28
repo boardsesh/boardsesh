@@ -279,11 +279,11 @@ function sensitivityReasons(workflow: Workflow, job: Job): string[] {
 }
 
 function loadRepoAction(uses: string): CompositeAction | null {
-  // These two current-workflow actions are checked out independently of an old
+  // These current-workflow actions are checked out independently of an old
   // captured app. Inspect their reviewed repository definitions, preserving all
   // nested cache detection and the existing per-step allowlist.
   const canonicalUses = uses.replace(
-    /^\.\/\.boardsesh\/cache-tooling\/\.github\/actions\/(ios-screenshot-shard|ios-store-video-tools)\/?$/,
+    /^\.\/\.boardsesh\/cache-tooling\/\.github\/actions\/(ios-screenshot-shard|ios-store-video-tools|native-compiler-cache)\/?$/,
     './.github/actions/$1',
   );
   const dir = canonicalUses.replace(/^\.\//, '').replace(/\/$/, '');

@@ -9,6 +9,12 @@ on:
       - 'scripts/lib/apple-ads*'
       - 'scripts/__tests__/apple-ads*.test.ts'
       - '.github/workflows/apple-ads.yml'
+      - '.github/actions/native-compiler-cache/**'
+      - '.github/workflows/mobile-native-release.yml'
+      - 'scripts/ci/native-compiler-cache*.ts'
+      - 'scripts/ci/metro-cache-select*.ts'
+      - 'scripts/build-native-renderer.sh'
+      - 'scripts/__tests__/build-native-renderer.test.ts'
       - '.github/workflows/android-apk-rn.yml'
       - '.github/workflows/ios-testflight-rn.yml'
       - '.github/workflows/ios-testflight-distribute.yml'
@@ -97,5 +103,10 @@ jobs:
         run: vp exec bundle exec ruby tests/metadata_rating_reset_contract_test.rb
       - name: Verify store names and the read-only audit workflow
         run: vp test run --project scripts scripts/store-metadata-limits.test.ts --reporter=agent
+      - name: Verify native compiler caches and device builds
+        run: >-
+          vp test run --project scripts scripts/ci/native-compiler-cache.test.ts
+          scripts/ci/metro-cache-select.test.ts scripts/__tests__/build-native-renderer.test.ts
+          scripts/workflow-cache-restore.test.ts scripts/mobile-ci-env-parity.test.ts --reporter=agent
       - name: Verify native triggers, exact promotion and the merge-back submission
         run: vp test run scripts/native-release-workflows.test.ts scripts/__tests__/mobile-native-build-source.test.ts scripts/mobile-native-release.test.ts scripts/__tests__/testflight-build.test.ts scripts/__tests__/testflight-notes.test.ts scripts/__tests__/testflight-distribution-workflow.test.ts scripts/__tests__/mobile-store-android-audit.test.ts scripts/__tests__/mobile-store-android-beta.test.ts scripts/__tests__/mobile-store-android-production.test.ts scripts/__tests__/mobile-store-android-draft-guard.test.ts scripts/__tests__/mobile-store-android-draft.test.ts scripts/lib/google-play-tracks.test.ts scripts/__tests__/mobile-store-android-review-pending.test.ts scripts/__tests__/push-run-superseded.test.ts scripts/__tests__/mobile-store-submit-target.test.ts scripts/__tests__/mobile-store-submit-android.test.ts scripts/__tests__/mobile-store-submit-workflow.test.ts scripts/__tests__/mobile-screenshots-workflows.test.ts scripts/__tests__/mobile-cut-release-tags.test.ts scripts/__tests__/apple-ads*.test.ts --reporter=agent

@@ -12,18 +12,11 @@ run-name: ${{ format('android:{0}', inputs.source_sha || github.sha) }}
 
 on:
   push:
-    # Raw main changes wait for the coordinator's validated version-bump stamp.
+    # The coordinator checks every main push. Bumps and restorations edit
+    # this file. The coordinator dispatches empty adoption stamps explicitly.
     branches: [main]
     paths:
-      - 'packages/mobile/**'
-      - 'packages/shared/**'
-      - 'packages/board-constants/**'
-      - 'packages/shared-schema/**'
-      - 'package.json' # root patchedDependencies and linker inputs affect the mobile native graph
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'patches/**' # pnpm patches to mobile deps live in root patches/, not under packages/mobile/**
-      - '.github/workflows/android-apk-rn.yml'
+      - 'packages/mobile/app.config.ts'
   workflow_dispatch:
     inputs:
       source_sha:
@@ -34,15 +27,8 @@ on:
         description: 'Added to GH run_number for versionCode (raise to clear collisions / stay above the retired Capacitor app version codes)'
         required: false
         default: '2000000'
-      # The canonical "ship an urgent JS-only fix to binaries that can no longer
-      # receive an OTA" lever (issue #3098). A JS fix merged to main is delivered
-      # OTA-only and skips the native build when its fingerprint already shipped —
-      # but a binary whose fingerprint has since drifted is orphaned from the OTA.
-      # Dispatching this workflow with force_native on rebuilds the native app so
-      # those installs get the fix via a store update. Defaults on, so a manual
-      # dispatch keeps building as before; uncheck to honour the same gate as a
-      # push. the main coordinator dispatches it unchecked to retry a version
-      # that has no build yet (for example one deferred by a Play review).
+      # Emergency JS-only binaries can rescue installs without a compatible
+      # OTA (#3098). The coordinator always dispatches with force_native=false.
       force_native:
         description: 'Force a native build even if this fingerprint and version already shipped (push an urgent JS-only fix to orphaned binaries). Uncheck to honour the gate.'
         type: boolean
@@ -59,28 +45,14 @@ concurrency:
   group: android-apk-rn
   # Don't cancel an in-flight run while its store upload is in progress.
   cancel-in-progress: false
-  # QUEUE, never supersede. cancel-in-progress governs only the RUNNING run; by
-  # default GitHub still replaces a *pending* run when a newer one queues. With
-  # frequent main native snapshots, that would
-  # silently drop whatever was waiting in this shared group behind the next native
-  # push: a main hotfix dispatch, a beta or production promotion, or the sync
-  # bot's retry for a version that has no build yet. Queued push runs cost
-  # little: the gate skips one whose commit a later push has superseded.
+  # Preserve pending manual hotfixes and recovery runs as well as the active upload.
   queue: max
 
 permissions:
   contents: read # protected release tags are pushed with the repository App token
 
-# ─── SHARED BUILD ENV (workflow-level) ───────────────────────────────────────
-# Declared at the workflow level so the cheap `gate` job (fingerprint resolve)
-# and the `build-and-release` job (expo prebuild) resolve a byte-identical config
-# and can't drift. MUST stay identical to ios-testflight-rn.yml /
-# mobile-ota-production.yml — scripts/mobile-ci-env-parity.test.ts fails the
-# build if they do. Config-affecting vars (EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
-# GOOGLE_MAPS_API_KEY, EXPO_UPDATES_URL) move the
-# fingerprint runtimeVersion directly; the rest reach it via the hashed .env file
-# the jobs write. Don't add other fingerprint-affecting vars here (EAS_BUILD,
-# EAS_BUILD_PROFILE, BOARDSESH_APP_VARIANT, …) — they're unset in the build too.
+# The gate and build must resolve the same Expo config as OTA production.
+# scripts/mobile-ci-env-parity.test.ts checks these inputs and Android-only Maps.
 env:
   EXPO_PUBLIC_BACKEND_URL: https://ws.boardsesh.com
   EXPO_PUBLIC_WS_URL: wss://ws.boardsesh.com/graphql
@@ -94,11 +66,7 @@ env:
   # the EAS URL and OTA stays inert (harmless). The production + xprem headers
   # are literals in app.config.ts. See docs/operations/mobile-ota-updates.md.
   EXPO_UPDATES_URL: ${{ vars.EXPO_UPDATES_URL }}
-  # Read at runtime by src/lib/sentry.ts (Sentry.init) — Sentry is the mobile
-  # error + native-crash sink (PostHog is product analytics only). Same DSN/
-  # project as web + backend; not secret — already hardcoded in packages/web and
-  # packages/backend source. JS source-map upload stays disabled below (Gradle
-  # incompat); native crashes are still captured and reported.
+  # Metro inlines the public Sentry DSN for release diagnostics.
   EXPO_PUBLIC_SENTRY_DSN: https://f55e6626faf787ae5291ad75b010ea14@o4510644927660032.ingest.us.sentry.io/4510644930150400
   # PostHog product analytics. Intentionally the SAME project token as web
   # (vars.NEXT_PUBLIC_POSTHOG_KEY) so a signed-in user's web + mobile activity
@@ -124,14 +92,9 @@ env:
   GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
 
 jobs:
-  # Fingerprint gate: resolve the Android runtimeVersion fingerprint and skip the
-  # native build when a binary with that fingerprint AND this marketing version
-  # already shipped (a fingerprint-android-<hash> tag and a
-  # build-android-v<version>-* tag both exist). The OTA publish
-  # (mobile-ota-production.yml) still delivers the JS to matching binaries. This
-  # gate is the ONE canonical resolution: the build embeds this exact value in the
-  # binary via EXPO_UPDATES_FINGERPRINT_OVERRIDE and tags it, so binary-rv == tag
-  # == the OTA-published rv by construction. See docs/operations/mobile-ota-updates.md.
+  # Linux resolves the fingerprint once. The signed build embeds and tags it
+  # verbatim so OTA can target this exact runtime. An uninterrupted runtime
+  # with an existing upload needs no new binary, even across sibling stamps.
   gate:
     # Only main may use Production signing credentials.
     if: github.ref == 'refs/heads/main'
@@ -169,6 +132,7 @@ jobs:
         with:
           node-version: '22.x'
           cache: false
+          run-install: false
 
       - name: Resolve the exact main native release source
         id: source
@@ -185,7 +149,7 @@ jobs:
           cp scripts/lib/native-release.ts scripts/lib/mobile-release-version.ts scripts/lib/mobile-release-policy.ts scripts/lib/release-tags.ts "$RUNNER_TEMP/native-release-tools/scripts/lib/"
 
       - name: Checkout exact native source
-        if: steps.source.outputs.eligible == 'true'
+        if: steps.source.outputs.eligible == 'true' && steps.source.outputs.source_sha != github.workflow_sha
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.source.outputs.source_sha }}
@@ -251,18 +215,21 @@ jobs:
         with:
           ref: ${{ github.workflow_sha }}
           persist-credentials: false
-      - uses: voidzero-dev/setup-vp@v1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/mobile-store-android-review-pending.ts
+            /scripts/lib/google-play-tracks.ts
+            /scripts/mobile-store-android-audit.ts
+            /scripts/mobile-auto-version-bump.ts
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22.x'
-          cache: false
-      - name: Install Node.js dependencies (workspace root)
-        run: vp install --frozen-lockfile
       - name: Check whether a Play review is pending
         id: review
         env:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           REPLACE_BETA_REVIEW_VERSION_CODE: ${{ inputs.replace_beta_review_version_code }}
-        run: vp exec node --import tsx scripts/mobile-store-android-review-pending.ts
+        run: node --experimental-strip-types scripts/mobile-store-android-review-pending.ts
       - name: Report deferred tester build
         if: steps.review.outputs.pending == 'true'
         run: echo '::notice::Play review deferred this native stamp. The coordinator retries it without another version bump.'
@@ -276,6 +243,9 @@ jobs:
       && needs.play-review.outputs.pending != 'true'
       && (inputs.replace_beta_review_version_code == '' || needs.play-review.outputs.replacement_authorized == 'true')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # Only successful Android release runs can supply compiler entries.
     # 60, not 45: R8 now runs inside both assembleRelease and bundleRelease.
     # A timeout that cancels mid-bundleRelease wastes the whole run after the APK
     # was already built and verified; the headroom costs nothing when unused.
@@ -289,18 +259,9 @@ jobs:
       fingerprint: ${{ steps.candidate_metadata.outputs.fingerprint }}
       mobile_version: ${{ steps.candidate_metadata.outputs.mobile_version }}
       version_code: ${{ steps.candidate_metadata.outputs.version_code }}
-    # Shared EXPO_PUBLIC_* / EXPO_UPDATES_* / GOOGLE_MAPS_API_KEY env lives at the
-    # workflow level (above) so the gate and build jobs resolve a byte-identical
-    # fingerprint.
     env:
       NATIVE_SOURCE_SHA: ${{ needs.gate.outputs.source_sha }}
-      # Pin the binary's runtimeVersion to the gate's canonical fingerprint.
-      # app.config.ts emits this as a LITERAL runtimeVersion, so `expo prebuild`
-      # bakes this exact value into the binary and the build never resolves its
-      # own. Android gate+build are both Linux, so this is belt-and-suspenders —
-      # but it keeps the invariant identical to iOS: binary-rv == the
-      # fingerprint-android-<hash> tag == the OTA-published rv by construction.
-      # See docs/operations/mobile-ota-updates.md.
+      # Pin the gate's literal runtimeVersion through prebuild and packaging.
       EXPO_UPDATES_FINGERPRINT_OVERRIDE: ${{ needs.gate.outputs.fingerprint }}
 
     steps:
@@ -315,9 +276,30 @@ jobs:
         with:
           node-version: '22.x'
           cache: false
+          run-install: false
 
       - name: Install Node.js dependencies (workspace root)
         run: vp install --frozen-lockfile
+
+      - name: Stage compiler cache tooling from the workflow commit
+        id: compiler_tools
+        if: vars.NATIVE_COMPILER_CACHE_DISABLED != 'true'
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p .boardsesh/cache-tooling
+          git archive "${{ github.workflow_sha }}" .github/actions/native-compiler-cache \
+            scripts/ci/{native-compiler-cache,metro-cache-select}.ts | tar -x -C .boardsesh/cache-tooling
+
+      - name: Restore verified compiler entries
+        id: compiler
+        if: steps.compiler_tools.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 4
+        uses: ./.boardsesh/cache-tooling/.github/actions/native-compiler-cache
+        with:
+          platform: android
+          secret: ${{ secrets.NATIVE_COMPILER_CACHE_KEY }}
 
       - name: Setup Ruby and fastlane
         uses: ruby/setup-ruby@v1
@@ -379,18 +361,8 @@ jobs:
           EXPO_PUBLIC_USE_RN_FETCH=$EXPO_PUBLIC_USE_RN_FETCH
           EOF
 
-      # @sentry/react-native's Gradle-embedded upload task (sentry.gradle,
-      # applied by the @sentry/react-native/expo config plugin) previously
-      # called a Gradle API incompatible with Expo-prebuild-generated Gradle
-      # (`Could not find method exec()`) — fixed upstream in @sentry/react-native
-      # 7.3.0 (we're pinned to 7.11.0, past the fix). Left disabled anyway: a
-      # main is the trusted release lane, and if it's still broken it fails
-      # assembleRelease/bundleRelease outright,
-      # taking down the whole Android release (APK + AAB + Play upload), not
-      # just symbolication — too large a blast radius to gamble on a P1 fix's
-      # first real test being a store upload. Explicit steps below validate
-      # packaged source maps and native symbols before shipping. Runtime Sentry
-      # (EXPO_PUBLIC_SENTRY_DSN) is unaffected either way. See #4101.
+      # A Sentry Gradle incompatibility once broke packaging (#4101). Keep
+      # the upload explicit so we validate the exact bundled JS and native symbols.
       - name: Disable Sentry Gradle-embedded source map upload
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
@@ -740,6 +712,21 @@ jobs:
           path: packages/mobile/android/app/build/outputs/bundle/release/*.aab
           retention-days: 30
           if-no-files-found: warn
+
+      - name: Report native compiler hits
+        if: env.CCACHE_DIR != ''
+        continue-on-error: true
+        run: '"$CMAKE_CXX_COMPILER_LAUNCHER" --show-stats'
+
+      - name: Save compiler entries after a cold build
+        if: steps.compiler.outputs.name != '' && steps.compiler.outputs.restored != 'true'
+        continue-on-error: true
+        timeout-minutes: 4
+        uses: ./.boardsesh/cache-tooling/.github/actions/native-compiler-cache
+        with:
+          platform: android
+          secret: ${{ secrets.NATIVE_COMPILER_CACHE_KEY }}
+          save-name: ${{ steps.compiler.outputs.name }}
 
       # Fastlane owns tester tracks, localized notes, and strict review behavior.
       # One edit assigns both tracks; candidate tags follow only after commit.

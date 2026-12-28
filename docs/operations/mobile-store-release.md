@@ -232,9 +232,11 @@ App needs bypass permission for update restrictions, required pull requests, and
 required checks. A check bypass alone does not permit a direct stamp push. Keep those
 permissions an explicit repository policy choice; the coordinator does not change rules.
 
-All coordinator requests queue, including manual baseline and recovery dispatches,
-so automatic workflow completions cannot replace a pending operator request. Each
-run reads the newest main snapshot; queued events do not open duplicate versions.
+Automatic pushes, workflow completions and hourly checks share one pending
+coordinator run. A newer event replaces the waiting one because each run reads
+the latest main snapshot. Manual baseline, plan and recovery requests keep their
+own places in the queue. All coordinator jobs still take the same lock, and
+an active job runs to completion.
 
 **One-time baseline.** Before importing native development, initialize the protected
 annotated `release/native-baseline` tag from the exact pre-cutover main SHA. Its full
@@ -314,6 +316,32 @@ binary. Removed fields, changed types, and new required inputs still stop the
 upload. The readiness guard comes from the trusted workflow commit; the APK/AAB
 remain built from the exact selected native source. Other promotion paths retain
 their exact-schema gate.
+
+### Tester build time and compiler reuse
+
+The coordinator checks every main push. The signing workflows watch
+`packages/mobile/app.config.ts` for version bumps and restorations. The
+coordinator dispatches empty adoption stamps directly. Ordinary changes to
+native code therefore reach the fingerprint checks without waiting for two
+signing jobs that would skip the unversioned commit.
+
+TestFlight builds the Rust renderer for the device only, including debug symbols.
+Xcode can reuse unchanged compilations, including the patched React Native sources.
+Android uses ccache for CMake builds of the arm64 APK and all four Play ABIs.
+Both platforms still generate, sign and verify new release packages.
+
+Set a dedicated random 32-byte `NATIVE_COMPILER_CACHE_KEY` secret in the
+`Production` environment to enable reuse. Keep it separate from OTA and signing
+keys. A cold build saves an encrypted compiler snapshot for three days. Only a
+successful main run of the same workflow and toolchain can supply the next build.
+Missing keys, failed authentication and expired snapshots fall back to a cold
+build. Set the repository variable `NATIVE_COMPILER_CACHE_DISABLED=true` to
+bypass the cache entirely.
+
+Compare the first cold build with the next build on the same toolchain. Include
+cache transfer time alongside Archive on iOS and both Gradle builds on Android.
+Look for `CompilationCacheMetrics` in the Xcode log and **Report native compiler
+hits** on Android. Track runner wait and store processing separately.
 
 ### Automatic TestFlight access for Discord testers
 
