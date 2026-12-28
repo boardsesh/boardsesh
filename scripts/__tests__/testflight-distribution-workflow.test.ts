@@ -92,6 +92,14 @@ describe('TestFlight runner recovery', () => {
     );
   });
 
+  it('blocks a failed-job rerun from signing with a pre-replacement gate decision', () => {
+    expect(native.jobs.gate).toMatchObject({ outputs: { attempt: '${{ github.run_attempt }}' } });
+    expect(native.jobs['build-and-upload'].if).toBe(
+      "needs.gate.outputs.should_build == 'true' && github.ref == 'refs/heads/main' && " +
+        '(inputs.force_native || needs.gate.outputs.attempt == github.run_attempt)',
+    );
+  });
+
   it.each([
     [199, 53],
     [209, 115],

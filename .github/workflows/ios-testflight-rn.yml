@@ -81,6 +81,7 @@ jobs:
       contents: read
       actions: read # inspect prior upload attempts before rebuilding an untagged source
     outputs:
+      attempt: ${{ github.run_attempt }}
       should_build: ${{ steps.fp.outputs.should_build || 'false' }}
       fingerprint: ${{ steps.fp.outputs.fingerprint }}
       source_sha: ${{ steps.source.outputs.source_sha }}
@@ -158,7 +159,10 @@ jobs:
           node --experimental-strip-types "$RUNNER_TEMP/native-release-tools/scripts/mobile-native-release.ts" gate
   build-and-upload:
     needs: gate
-    if: needs.gate.outputs.should_build == 'true' && github.ref == 'refs/heads/main'
+    # A failed-job rerun can reuse a gate from before the replacement uploaded.
+    if: >-
+      needs.gate.outputs.should_build == 'true' && github.ref == 'refs/heads/main' &&
+      (inputs.force_native || needs.gate.outputs.attempt == github.run_attempt)
     permissions:
       contents: read # protected release tags are pushed with the repository App token
       # Dispatch retries, distribution and OTA with GITHUB_TOKEN. Keep Actions
@@ -589,16 +593,10 @@ jobs:
       - name: Assert the SchedulerDelegate lifetime guard compiled (#5293)
         run: node scripts/assert-ios-scheduler-guard-compiled.mjs archive.log packages/mobile/ios
 
-      # The archive just wrote app.manifest, and its commitTime decides whether an
-      # OTA can ever reach this binary: expo-updates launches whichever update has
-      # the newest one. patches/expo-updates@57.0.19.patch makes that HEAD's
-      # committer date instead of build time (#5021), but its resolver falls back
-      # to build time whenever git is unreadable — a silent return of the exact
-      # bug. Assert the artifact, not the intent.
-      #
-      # Deliberately BEFORE the export and the fingerprint tag, for the reason the
-      # dSYM step gives below: a failure here ships nothing and pushes no tag, so
-      # the next push simply builds again.
+      # expo-updates picks the newest commitTime. The #5021 patch uses HEAD's
+      # committer date but falls back to build time if Git is unreadable, which
+      # could strand this binary. Check the archived app.manifest before export
+      # and tagging so a failure leaves the next build free to retry.
       - name: Check embedded commitTime
         run: vp run check:mobile-embedded-commit-time -- --search-root "$ARCHIVE_PATH"
 

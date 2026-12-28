@@ -337,6 +337,13 @@ lock without posting a deployment failure to Discord. If dispatch fails, the
 original Mac keeps building. The replacement (`slow_runner_retry=true`),
 manual reruns and forced hotfixes skip the speed check.
 
+Follow the replacement run. **Re-run failed jobs** can reuse an earlier
+eligibility check, so a non-forced signing job skips unless the gate ran on
+the same attempt. After a replacement uploads, verify the iOS store draft
+and screenshot workflows started before a store release. Those follow-ups
+depend on `workflow_run`, which a token-dispatched run can miss. TestFlight
+distribution and OTA have explicit dispatches.
+
 The build and upload job still has a 150-minute limit. If it times out before
 the Apple upload starts, Main Native Release retries the latest eligible stamp
 on its next check. Its one-hour cooldown starts when the run is created, so it
