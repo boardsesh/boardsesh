@@ -1,5 +1,5 @@
-import { and, eq, inArray } from 'drizzle-orm';
-import { climbVideoWatchableCondition } from '@boardsesh/db/queries';
+import { and, eq, inArray, or } from 'drizzle-orm';
+import { climbVideoOfferedCondition, climbVideoWatchableCondition } from '@boardsesh/db/queries';
 import { hostedBetaVideos as videos } from '@boardsesh/db/schema';
 import { CLIMB_VIDEO_RULES_VERSION, type ConnectionContext } from '@boardsesh/shared-schema';
 import type {
@@ -30,12 +30,17 @@ const LISTS_A_MINUTE = 300;
 /** For one video or for ten: either is one query, and the signing costs next to nothing. */
 const PLAYBACKS_A_MINUTE = 120;
 
-/** Links to those of these videos that this viewer may watch, by the id of the video. One query. */
+/**
+ * Links to those of these videos that this viewer may watch, by the id of the video. Also to
+ * one that waits for their yes. One query.
+ */
 async function linksTo(ids: string[], viewerId: string | null): Promise<Map<string, ClimbVideoPlayback>> {
   const watchable = await db
     .select()
     .from(videos)
-    .where(and(inArray(videos.id, ids), climbVideoWatchableCondition(viewerId)));
+    .where(
+      and(inArray(videos.id, ids), or(climbVideoWatchableCondition(viewerId), climbVideoOfferedCondition(viewerId))),
+    );
   return new Map(
     watchable.map((video) => {
       const { hlsUrl, mp4Url, posterUrl, expiresAt } = signPlayback(video);
@@ -93,13 +98,16 @@ export const climbVideoQueries = {
   },
 
   // Null for an id that is no video id too: a link can hold anything, and the answer is the same.
+  // Also one that waits for this viewer's yes: that is how they see it before they answer.
   climbVideo: async (_: unknown, { id }: { id: string }, ctx: ConnectionContext): Promise<ClimbVideo | null> => {
     if (!(await canWatch(ctx))) {
       return null;
     }
     await applyRateLimit(ctx, LISTS_A_MINUTE, 'climb-video-list');
     const { success: isVideoId } = ClimbVideoIdSchema.safeParse(id);
-    const [video] = isVideoId ? await listVideos(viewerOf(ctx), eq(videos.id, id), { limit: 1, withLinks: true }) : [];
+    const [video] = isVideoId
+      ? await listVideos(viewerOf(ctx), eq(videos.id, id), { limit: 1, withLinks: true, withOffered: true })
+      : [];
     return video ?? null;
   },
 

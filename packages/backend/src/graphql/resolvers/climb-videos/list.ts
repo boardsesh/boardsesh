@@ -1,5 +1,10 @@
-import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
-import { climbVideoListedCondition, climbVideoWatchableCondition, getGradeLabel } from '@boardsesh/db/queries';
+import { and, desc, eq, or, sql, type SQL } from 'drizzle-orm';
+import {
+  climbVideoListedCondition,
+  climbVideoOfferedCondition,
+  climbVideoWatchableCondition,
+  getGradeLabel,
+} from '@boardsesh/db/queries';
 import { boardClimbs, boardClimbStats, hostedBetaVideos as videos, userProfiles, users } from '@boardsesh/db/schema';
 import type { ClimbVideo, ClimbVideoClimber } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
@@ -22,6 +27,8 @@ type Page = {
   totals?: ReadonlyMap<string, ThreadTotals>;
   /** For an answer whose callers ask for `linksElsewhere`. It is empty in the others. */
   withLinks?: boolean;
+  /** With those that wait for this viewer's yes. For one video by its id, never for a list that others are on. */
+  withOffered?: boolean;
 };
 
 /** What `describeClimber` wants of an account. Join `users` and, if they have one, `userProfiles`. */
@@ -132,19 +139,25 @@ export async function videoTotals(videoIds: string[], viewerId: string | null) {
 export async function listVideos(
   viewerId: string | null,
   scope: SQL | undefined,
-  { limit, offset = 0, hasPosters = true, totals: counted, withLinks = false }: Page,
+  { limit, offset = 0, hasPosters = true, totals: counted, withLinks = false, withOffered = false }: Page,
 ): Promise<ClimbVideo[]> {
-  const isWatchable = hasPosters ? climbVideoWatchableCondition(viewerId) : sql<boolean>`false`;
+  const isOffered = withOffered ? climbVideoOfferedCondition(viewerId) : sql<boolean>`false`;
+  const isWatchable = hasPosters
+    ? sql<boolean>`(${climbVideoWatchableCondition(viewerId)} OR ${isOffered})`
+    : sql<boolean>`false`;
   const rows = await selectVideos(isWatchable, viewerId, openableClimbCondition(viewerId))
-    .where(and(scope, climbVideoListedCondition(viewerId)))
+    .where(and(scope, or(climbVideoListedCondition(viewerId), isOffered)))
     // Whatever is not ready is the viewer's own. The id makes the order total, so
     // pages neither repeat nor skip two videos posted in the same moment.
     .orderBy(sql`${videos.status} = 'READY'`, desc(videos.postedAt), desc(videos.id))
     .limit(limit)
     .offset(offset);
   const watchable = rows.flatMap(({ video, isWatchable }) => (isWatchable ? [video.id] : []));
-  // The climber still watches one that is hidden, but on the climb it is gone.
-  const onClimb = rows.flatMap(({ video, isWatchable }) => (isWatchable && !video.hiddenAt ? [video] : []));
+  // The climber still watches one that is hidden, but on the climb it is gone. One that waits
+  // for a friend's yes isn't there yet.
+  const onClimb = rows.flatMap(({ video, isWatchable }) =>
+    isWatchable && !video.hiddenAt && !video.awaitingSince ? [video] : [],
+  );
   const [boards, totals, logs, links] = await Promise.all([
     boardsOnVideos(rows, viewerId),
     counted ?? videoTotals(watchable, viewerId),

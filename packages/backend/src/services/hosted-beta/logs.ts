@@ -209,12 +209,16 @@ export const closeVideo = (tx: DbTransaction, id: string, ownerId: string, audie
 
 /**
  * The climber puts their video on this log, and it gets the audience of it. False when it
- * is no log of theirs on the climb of the video.
+ * is no log of theirs on the climb of the video, and while the video waits for a friend's yes:
+ * then it is for a log of the friend.
  */
 export function moveToLog(video: HostedBetaRow, userId: string, tickUuid: string): Promise<boolean> {
   return db.transaction(async (tx) => {
     const log = await findFittingLog(tx, video, userId, { atMost: OPENNESS.everyone, uuid: tickUuid });
-    return log !== null && putOnLog(tx, video.id, and(eq(videos.id, video.id), eq(videos.userId, userId)), log);
+    return (
+      log !== null &&
+      putOnLog(tx, video.id, and(eq(videos.id, video.id), eq(videos.userId, userId), isNull(videos.awaitingSince)), log)
+    );
   });
 }
 
@@ -326,6 +330,8 @@ function findVideosToRefit(from: string, now: Date) {
         ),
         isNotNull(videos.postedAt),
         isNotNull(videos.userId),
+        // A friend is on it, so it goes on no log of whoever filmed it.
+        isNull(videos.awaitingSince),
         or(
           and(isNull(videos.tickUuid), gt(videos.postedAt, new Date(now.getTime() - REFIT_FOR_MS)), hasSomeLog),
           and(isNotNull(videos.tickUuid), notExists(itsLog), or(exists(goneLog), exists(choiceForGoneLog))),
@@ -357,6 +363,7 @@ async function refitVideo({ id, userId, tickUuid, ...clip }: HostedBetaRow) {
     const isUnchanged = and(
       eq(videos.id, id),
       eq(videos.userId, userId),
+      isNull(videos.awaitingSince),
       tickUuid ? eq(videos.tickUuid, tickUuid) : isNull(videos.tickUuid),
       stray ? undefined : notExists(itsLog),
     );

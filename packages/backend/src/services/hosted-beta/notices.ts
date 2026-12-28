@@ -4,7 +4,10 @@ import { boardClimbs, climbVideoNotices as contexts, notifications, type HostedB
 import type { ClimbVideoNotice } from '@boardsesh/shared-schema';
 import { db } from '../../db/client';
 import type { DbTransaction } from '../../db/after-commit';
-import { CLIMB_VIDEO_NOTICE_TYPES } from '../../graphql/resolvers/shared/notification-feed-types';
+import {
+  CLIMB_VIDEO_FRIEND_NOTICE_TYPES,
+  CLIMB_VIDEO_NOTICE_TYPES,
+} from '../../graphql/resolvers/shared/notification-feed-types';
 import { publishNamelessNotices } from '../nameless-notices';
 import { noticeClimbColumns, setNoticeClimb, type NoticeClimbFields } from '../notice-climbs';
 import { openableClimbCondition } from './admission';
@@ -61,6 +64,8 @@ export async function sendVideoNotices(
   publishNamelessNotices(tx, written, enrichVideoNotices);
 }
 
+const TYPES_WITH_VIDEO: readonly string[] = [...CLIMB_VIDEO_NOTICE_TYPES, ...CLIMB_VIDEO_FRIEND_NOTICE_TYPES];
+
 type NoticeHolder = NoticeClimbFields & { uuid: string; type: string; climbVideoNotice?: ClimbVideoNotice | null };
 
 /**
@@ -69,7 +74,7 @@ type NoticeHolder = NoticeClimbFields & { uuid: string; type: string; climbVideo
  * more. The notices themselves outlive the video.
  */
 export async function enrichVideoNotices(targets: NoticeHolder[], recipientId: string) {
-  const holders = targets.filter(({ type }) => (CLIMB_VIDEO_NOTICE_TYPES as readonly string[]).includes(type));
+  const holders = targets.filter(({ type }) => TYPES_WITH_VIDEO.includes(type));
   if (holders.length === 0) {
     return;
   }

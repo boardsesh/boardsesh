@@ -10871,8 +10871,14 @@ export type NotificationType =
   | 'board_report_opened'
   | 'board_report_resolved'
   | 'board_setup_changed_by_climber'
+  /** To whoever filmed it: the friend said yes, and the video is theirs now. */
+  | 'climb_video_approved'
+  /** To a climber: a friend filmed them, and the video goes up once they say yes. Gone once they answered. */
+  | 'climb_video_for_you'
   /** To the climber: hidden for now, while we check a report. */
   | 'climb_video_hidden'
+  /** To whoever filmed it: there was no yes, and the video is deleted. */
+  | 'climb_video_not_approved'
   /** To everyone who reported it: what came of it. */
   | 'climb_video_report_resolved'
   /** To the climber: we looked, and it is up again. */

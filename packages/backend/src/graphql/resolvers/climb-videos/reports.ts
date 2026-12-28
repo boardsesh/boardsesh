@@ -194,7 +194,8 @@ export const climbVideoReportMutations = {
       // it is stays with its climber, and off the wall is what was asked for.
       const isOnTheirWall =
         video?.boardName === 'spray' && video.postedAt && (await ownsWall(tx, video.climbUuid, ctx.userId!));
-      if (!video?.userId || !isOnTheirWall) {
+      // One that waits for a friend's yes isn't on the wall yet, and nobody there knows of it.
+      if (!video?.userId || video.awaitingSince || !isOnTheirWall) {
         throw refusal('CLIMB_VIDEO_UNAVAILABLE');
       }
       if (video.userId === ctx.userId) {

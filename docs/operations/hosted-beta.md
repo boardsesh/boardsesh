@@ -253,6 +253,31 @@ every time somebody asks for the video, so a log that goes to "Only me" takes it
 - **Links that are out** go on for up to two hours after an audience got smaller, as for an account that goes
   private.
 
+### A video for a friend
+
+Somebody films a friend, uploads the video, and the friend decides whether it goes up. The columns, the notices and
+the rules for who sees it are there. Nothing writes them yet.
+
+| Column of `hosted_beta_videos` | What it says |
+|---|---|
+| `user_id` | Whoever filmed it, until the friend says yes. From then on the friend |
+| `awaiting_since` | Set while the video waits for a yes. **This alone keeps it from everybody else** |
+| `for_user_id` | Whose yes it waits for. Null once that account is gone, and the video stays hidden |
+| `filmed_by_id` | Who filmed it, from the yes on |
+
+- **While it waits**, whoever filmed it finds it in their own lists. The friend can watch it by its id
+  (`climbVideo`, `climbVideoPlayback`, `climbVideoPlaybacks`) and finds it on no list: that is
+  `climbVideoOfferedCondition`. It asks the same of the climb and the wall as `climbVideoWatchableCondition`, and a
+  block, a report by the friend or a take-down ends it. They don't have to follow each other any more.
+- **It has no likes and no comments yet**, for either of the two, and it goes on no log of whoever filmed it: the
+  cleanup job passes it by, and `setClimbVideoLog` is `CLIMB_VIDEO_LOG`.
+- **It isn't on the wall yet**: `removeClimbVideoFromWall` tells the owner of a Spraywall that there is no such video.
+- **Three notices**, `climb_video_for_you`, `climb_video_approved` and `climb_video_not_approved`. They name the other
+  of the two as the actor. The first shows only while the video waits and the friend may watch it, the other two until
+  one of them blocks the other (`requestNoticeCondition` in `shared/notification-feed-types.ts`).
+
+`climb-video-for-friend-viewers.test.ts` holds who sees what.
+
 ### Switches
 
 Videos on a climb have two PostHog flags and one environment variable above them. Everything is off until
@@ -405,6 +430,7 @@ in `packages/db/src/queries/climb-videos.ts`. Every new way to a video has to as
 | Being checked or taken down (`hidden_at`) | Its climber. Admins see it in their queue only |
 | Reported by the viewer | Everyone else as above. Never again the climber who reported it |
 | Unfinished or failed | Nobody. Its climber sees the row |
+| [Waiting for a friend's yes](#a-video-for-a-friend) | Whoever filmed it. The friend by its id alone, through `climbVideoOfferedCondition` |
 | A pilot clip (no `posted_at`), or the account is gone | Nobody, through these queries |
 
 - Each check runs when the list or the link is asked for. A change of the climb, the wall, the account

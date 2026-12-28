@@ -50,6 +50,16 @@ export const hostedBetaVideos = pgTable(
     // there and has the same climber, so never read this column without checking both.
     tickUuid: text('tick_uuid'),
 
+    // A video that somebody filmed of a friend (docs/operations/hosted-beta.md, "A video for
+    // a friend"). It belongs to whoever filmed it until the friend says yes, and then
+    // `user_id` changes to the friend. `awaiting_since` alone keeps it from everybody else.
+    // Never tell that from `for_user_id`: it goes null with the friend's account, and the
+    // video must stay hidden then too.
+    awaitingSince: timestamp('awaiting_since', { withTimezone: true }),
+    forUserId: text('for_user_id').references(() => users.id, { onDelete: 'set null' }),
+    // Who filmed it, from the friend's yes on.
+    filmedById: text('filmed_by_id').references(() => users.id, { onDelete: 'set null' }),
+
     // What the encoder made, or why it did not. The generation names the folder
     // with the files. An older backend can write a status without these.
     generation: uuid('generation'),
@@ -114,6 +124,18 @@ export const hostedBetaVideos = pgTable(
     index('hosted_beta_videos_tick_idx')
       .on(table.tickUuid)
       .where(sql`${table.tickUuid} IS NOT NULL`),
+    // What waits too long for a yes, for the sweep.
+    index('hosted_beta_videos_awaiting_idx')
+      .on(table.awaitingSince)
+      .where(sql`${table.awaitingSince} IS NOT NULL`),
+    // What waits for one climber's yes. This one and the next also save reading the
+    // whole table when an account is deleted.
+    index('hosted_beta_videos_for_user_idx')
+      .on(table.forUserId)
+      .where(sql`${table.forUserId} IS NOT NULL`),
+    index('hosted_beta_videos_filmed_by_idx')
+      .on(table.filmedById)
+      .where(sql`${table.filmedById} IS NOT NULL`),
   ],
 );
 

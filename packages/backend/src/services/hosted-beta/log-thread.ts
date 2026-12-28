@@ -39,8 +39,12 @@ export const isReadableLog = (viewerId: ViewerId) => {
   )!;
 };
 
-/** Its thread is open. While it is hidden it is closed to its own climber too. */
-const isOpenVideo = (viewerId: ViewerId) => and(isNull(videos.hiddenAt), climbVideoWatchableCondition(viewerId))!;
+/**
+ * Its thread is open. While it is hidden it is closed to its own climber too, and while it
+ * waits for a friend's yes to whoever filmed it.
+ */
+const isOpenVideo = (viewerId: ViewerId) =>
+  and(isNull(videos.hiddenAt), isNull(videos.awaitingSince), climbVideoWatchableCondition(viewerId))!;
 
 const isVideoId = (id: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id);
 
@@ -154,6 +158,7 @@ export async function threadsForAdmins(videoIds: readonly string[]): Promise<Map
         eq(others.tickUuid, logs.uuid),
         eq(others.userId, logs.userId),
         isNull(others.hiddenAt),
+        isNull(others.awaitingSince),
         ne(others.id, videos.id),
       ),
     )
@@ -198,6 +203,7 @@ export async function videosUnderLog(logUuid: string, writerId: string): Promise
         isNotNull(videos.postedAt),
         eq(videos.status, 'READY'),
         isNull(videos.hiddenAt),
+        isNull(videos.awaitingSince),
         isReadableLog(writerId),
       ),
     );

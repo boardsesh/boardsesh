@@ -8751,6 +8751,12 @@ extend enum NotificationType {
   in the notification, and commentUuid says which comment.
   """
   comment_on_climb_video
+  "To a climber: a friend filmed them, and the video goes up once they say yes. Gone once they answered."
+  climb_video_for_you
+  "To whoever filmed it: the friend said yes, and the video is theirs now."
+  climb_video_approved
+  "To whoever filmed it: there was no yes, and the video is deleted."
+  climb_video_not_approved
 }
 
 extend type Query {

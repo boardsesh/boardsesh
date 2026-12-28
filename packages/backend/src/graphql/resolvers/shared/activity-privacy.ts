@@ -20,7 +20,7 @@ import { entityActorVisibilityCondition } from './actor-visibility';
 import { commentPrivacyCondition } from './comment-privacy';
 import {
   alwaysShownCondition,
-  boardAccessNoticeCondition,
+  requestNoticeCondition,
   NOTIFICATION_TYPES_OUTSIDE_DEFAULT_RULE,
   socialNoticeStandsCondition,
 } from './notification-feed-types';
@@ -469,7 +469,7 @@ export function notificationPrivacyCondition(
           .where(and(eq(followRequest.requesterId, notification.actorId), eq(followRequest.recipientId, viewerId))),
       ),
     ),
-    boardAccessNoticeCondition(notification, viewerId),
+    requestNoticeCondition(notification, viewerId),
     and(
       notInArray(notification.type, [...NOTIFICATION_TYPES_OUTSIDE_DEFAULT_RULE]),
       socialNoticeStandsCondition(notification),

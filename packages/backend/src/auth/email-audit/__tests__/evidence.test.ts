@@ -297,19 +297,19 @@ describe('mutation checks on the own-data exclusions', () => {
   const baseline = buildAccountEmailEvidence(collect(groups)).summary.groupsByKind;
 
   it('classifies the baseline as one-data-holder groups', () => {
-    expect(baseline).toEqual({ A: 0, B: 0, C: 10, D: 0, E: 0 });
+    expect(baseline).toEqual({ A: 0, B: 0, C: 11, D: 0, E: 0 });
   });
 
   it('dropping the user_climb_percentiles exclusion turns every group into a contact group', () => {
     const mutated = buildAccountEmailEvidence(collect(groups), { ...OWN_DATA_RULES, derivedTables: [] }).summary;
     expect(mutated.groupsByKind).not.toEqual(baseline);
-    expect(mutated.groupsByKind).toEqual({ A: 10, B: 0, C: 0, D: 0, E: 0 });
-    expect(mutated.contactEmails).toBe(10);
+    expect(mutated.groupsByKind).toEqual({ A: 11, B: 0, C: 0, D: 0, E: 0 });
+    expect(mutated.contactEmails).toBe(11);
   });
 
   it('dropping the pending-invite row exclusion changes the counts', () => {
     const mutated = buildAccountEmailEvidence(collect(groups), { ...OWN_DATA_RULES, causedByOthersRows: [] }).summary;
-    expect(mutated.groupsByKind).toEqual({ A: 1, B: 0, C: 9, D: 0, E: 0 });
+    expect(mutated.groupsByKind).toEqual({ A: 1, B: 0, C: 10, D: 0, E: 0 });
   });
 
   it.each(OWN_DATA_RULES.causedByOthers.map((rule) => [`${rule.table}.${rule.column}`, rule] as const))(
@@ -321,14 +321,14 @@ describe('mutation checks on the own-data exclusions', () => {
       };
       const mutated = buildAccountEmailEvidence(collect(groups), rules).summary.groupsByKind;
       expect(mutated).not.toEqual(baseline);
-      expect(mutated).toEqual({ A: 1, B: 0, C: 9, D: 0, E: 0 });
+      expect(mutated).toEqual({ A: 1, B: 0, C: 10, D: 0, E: 0 });
     },
   );
 
   it('dropping the housekeeping exclusion changes the counts', () => {
     const mutated = buildAccountEmailEvidence(collect(groups), { ...OWN_DATA_RULES, housekeepingTables: [] }).summary
       .groupsByKind;
-    expect(mutated).toEqual({ A: 10, B: 0, C: 0, D: 0, E: 0 });
+    expect(mutated).toEqual({ A: 11, B: 0, C: 0, D: 0, E: 0 });
   });
 });
 

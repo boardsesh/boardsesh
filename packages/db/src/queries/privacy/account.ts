@@ -10,6 +10,19 @@ export function approvedFollowerCondition(userIdColumn: SQLWrapper, viewerId: Vi
 }
 
 /**
+ * The two follow each other. `user_follows` holds approved follows only, so a request that
+ * waits counts for neither side. Each direction is one probe of `unique_user_follow`.
+ */
+export function mutualFollowCondition(userIdColumn: SQLWrapper, viewerId: ViewerId): SQL {
+  if (!viewerId) {
+    return sql`false`;
+  }
+  return sql`(EXISTS (SELECT 1 FROM user_follows follows_back
+      WHERE follows_back.follower_id = ${userIdColumn} AND follows_back.following_id = ${viewerId})
+    AND ${approvedFollowerCondition(userIdColumn, viewerId)})`;
+}
+
+/**
  * Adds the block rule to a visibility rule: it can only take away. Left out for
  * a signed-out reader, whose query never names `user_blocks`.
  */

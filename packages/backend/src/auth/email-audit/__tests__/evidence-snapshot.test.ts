@@ -22,7 +22,8 @@ import {
   writeEvidenceWorksheet,
   runAccountEmailEvidenceCli,
 } from '../../../scripts/account-email-evidence';
-import { auditShapedGroups, type ExcludedKind, type GroupSpec, type OwnKind } from './fixtures/audit-shaped-groups';
+import { auditShapedGroups, type GroupSpec } from './fixtures/audit-shaped-groups';
+import { at, insertExcluded, insertOwn } from './fixtures/evidence-rows';
 import { EVIDENCE_SCHEMA } from './fixtures/evidence-schema';
 
 /**
@@ -57,10 +58,6 @@ let admin: postgres.Sql;
 let writer: postgres.Sql;
 let rowSequence = 0;
 
-function at(dayOffset: number): string {
-  return new Date(Date.UTC(2026, 0, 15) + dayOffset * 86400000).toISOString().replace('T', ' ').slice(0, 19);
-}
-
 async function insertUser(user: {
   id: string;
   email: string;
@@ -92,78 +89,6 @@ async function insertUser(user: {
   }
 }
 
-async function insertOwn(kind: OwnKind, userId: string, otherUserId: string) {
-  if (kind === 'tick') {
-    await writer`INSERT INTO boardsesh_ticks (user_id, climbed_at) VALUES (${userId}, ${at(200)})`;
-  }
-  if (kind === 'playlist') {
-    await writer`INSERT INTO playlists (owner_id) VALUES (${userId})`;
-  }
-  if (kind === 'follow-given') {
-    await writer`INSERT INTO user_follows (follower_id, following_id) VALUES (${userId}, ${otherUserId})`;
-  }
-  if (kind === 'gym-owner') {
-    await writer`INSERT INTO gyms (owner_id) VALUES (${userId})`;
-  }
-  if (kind === 'activity') {
-    await writer`INSERT INTO user_activity_days (user_id, day) VALUES (${userId}, '2026-10-01')`;
-  }
-  if (kind === 'climb-event') {
-    await writer`INSERT INTO board_climb_events (user_id, created_at) VALUES (${userId}, '2025-06-01'), (${userId}, '2026-06-01')`;
-  }
-  if (kind === 'archive-note') {
-    await writer`INSERT INTO archive.legacy_notes (author_id) VALUES (${userId})`;
-  }
-  if (kind === 'feed-actor') {
-    await writer`INSERT INTO feed_items (recipient_id, actor_id) VALUES (${otherUserId}, ${userId})`;
-  }
-  if (kind === 'role-granter') {
-    await writer`INSERT INTO community_roles (user_id, role, granted_by) VALUES (${otherUserId}, 'tester', ${userId})`;
-  }
-  if (kind === 'grant-accepted') {
-    rowSequence += 1;
-    await writer`INSERT INTO resource_grants (kind, resource_id, user_id, status, invited_by)
-      VALUES ('board', ${`r${rowSequence}`}, ${userId}, 'approved', ${otherUserId})`;
-  }
-}
-
-async function insertExcluded(kind: ExcludedKind, userId: string, otherUserId: string) {
-  rowSequence += 1;
-  if (kind === 'feed-recipient') {
-    await writer`INSERT INTO feed_items (recipient_id, actor_id) VALUES (${userId}, ${otherUserId})`;
-  }
-  if (kind === 'notification-recipient') {
-    await writer`INSERT INTO notifications (recipient_id, actor_id) VALUES (${userId}, ${otherUserId})`;
-  }
-  if (kind === 'followed') {
-    await writer`INSERT INTO user_follows (follower_id, following_id) VALUES (${otherUserId}, ${userId})`;
-  }
-  if (kind === 'web-session') {
-    await writer`INSERT INTO sessions ("sessionToken", "userId", expires) VALUES (${`${secretCanary}-s${rowSequence}`}, ${userId}, '2099-01-01')`;
-  }
-  if (kind === 'follow-request-received') {
-    await writer`INSERT INTO user_follow_requests (requester_id, recipient_id) VALUES (${otherUserId}, ${userId})`;
-  }
-  if (kind === 'blocked') {
-    await writer`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES (${otherUserId}, ${userId})`;
-  }
-  if (kind === 'reported') {
-    await writer`INSERT INTO climber_reports (climber_id, reporter_id) VALUES (${userId}, ${otherUserId})`;
-    await writer`INSERT INTO comment_reports (author_id, reporter_id) VALUES (${userId}, ${otherUserId})`;
-  }
-  if (kind === 'role-granted') {
-    await writer`INSERT INTO community_roles (user_id, role, granted_by) VALUES (${userId}, 'admin', ${otherUserId})`;
-  }
-  if (kind === 'pending-invite') {
-    await writer`INSERT INTO resource_grants (kind, resource_id, user_id, status, invited_by)
-      VALUES ('board', ${`r${rowSequence}`}, ${userId}, 'pending', ${otherUserId})`;
-  }
-  if (kind === 'staged-token') {
-    await writer`INSERT INTO auth_password_recovery_tokens (token_hash, user_id, expires_at)
-      VALUES (${`${secretCanary}-r${rowSequence}`}, ${userId}, '2099-01-01T00:00:00Z')`;
-  }
-}
-
 async function insertGroup(spec: GroupSpec, groupIndex: number, otherUserId: string) {
   const base = `member${String(groupIndex).padStart(2, '0')}.${marker}@example.test`;
   const ids: string[] = [];
@@ -186,10 +111,10 @@ async function insertGroup(spec: GroupSpec, groupIndex: number, otherUserId: str
       profile: true,
     });
     for (const own of member.own ?? []) {
-      await insertOwn(own, id, otherUserId);
+      await insertOwn(writer, own, id, otherUserId);
     }
     for (const excluded of member.excluded ?? []) {
-      await insertExcluded(excluded, id, otherUserId);
+      await insertExcluded(writer, excluded, id, otherUserId, secretCanary);
     }
     rowSequence += 1;
     if (member.liveToken) {
@@ -312,11 +237,11 @@ describe('account email evidence on real Postgres', { concurrent: false }, () =>
       members: { total: 66, withPendingLink: 2 },
       // Partitions and the archive schema are found from the catalog.
       catalog: {
-        referencingColumns: 35,
-        referencingTables: 24,
-        ownDataColumns: 19,
-        excludedColumns: 16,
-        unindexedColumns: 28,
+        referencingColumns: 37,
+        referencingTables: 25,
+        ownDataColumns: 20,
+        excludedColumns: 17,
+        unindexedColumns: 30,
       },
       checks: { kindsSumToGroups: true, sqlLowerMatchesJs: true, noLoginRowsAreFixedSystemAccounts: true },
     });
@@ -348,7 +273,7 @@ describe('account email evidence on real Postgres', { concurrent: false }, () =>
     // Granting a role is own data; an accepted grant is own data.
     expect(rowsOf(8)).toEqual({ 'public.community_roles.granted_by': 1 });
     expect(rowsOf(9)).toEqual({ 'public.resource_grants.user_id': 1 });
-    // Rows others caused: a role granted, a follow request, a block or a report received, a pending invite from someone else.
+    // Rows others caused: a role granted, a follow request, a block, a report or a video of them received, a pending invite from someone else.
     const receivedOnly = byUser.get(firstGroupMemberIds[17]?.[1] ?? '');
     expect(receivedOnly?.group.kind).toBe('B');
     expect(receivedOnly?.member).toMatchObject({ hasOwnData: false, roles: { community: ['admin:global'] } });
@@ -357,6 +282,7 @@ describe('account email evidence on real Postgres', { concurrent: false }, () =>
       'public.user_blocks.blocked_id': 1,
       'public.climber_reports.climber_id': 1,
       'public.comment_reports.author_id': 1,
+      'public.hosted_beta_videos.for_user_id': 1,
       'public.user_follow_requests.recipient_id': 1,
       'public.user_follows.following_id': 1,
     });
@@ -501,7 +427,7 @@ describe('account email evidence on real Postgres', { concurrent: false }, () =>
       groups: 31,
       groupsByKind: { A: 18, B: 3, C: 4, D: 5, E: 1 },
       contactEmails: 18,
-      catalog: { referencingColumns: 36, ownDataColumns: 20 },
+      catalog: { referencingColumns: 38, ownDataColumns: 21 },
       login: { usersWithoutLoginMethod: 4, fixedSystemAccountsWithoutLogin: 3 },
       addresses: {
         nonAscii: 1,

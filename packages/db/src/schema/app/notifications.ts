@@ -73,6 +73,11 @@ export const notificationTypeEnum = pgEnum('notification_type', [
   'vote_on_climb_video',
   // To the same climber: somebody commented on it. Also a push (docs/product/video-comments.md).
   'comment_on_climb_video',
+  // A video that somebody filmed of a friend (docs/operations/hosted-beta.md). The first
+  // asks the friend, the other two tell whoever filmed it what came of it.
+  'climb_video_for_you',
+  'climb_video_approved',
+  'climb_video_not_approved',
 ]);
 
 export const notifications = pgTable(
@@ -161,4 +166,7 @@ export type NotificationType =
   | 'beta_link_report_left_on'
   | 'referral_milestone'
   | 'vote_on_climb_video'
-  | 'comment_on_climb_video';
+  | 'comment_on_climb_video'
+  | 'climb_video_for_you'
+  | 'climb_video_approved'
+  | 'climb_video_not_approved';

@@ -39,8 +39,8 @@ export interface CausedByOthersRowRule {
  * `user_climb_percentiles` and minus rows other people caused. It is the
  * audit's q2 "own_data" definition plus received-row exclusions q2 did not
  * have: follow requests received, blocks received, reports about them, community
- * roles granted, and pending invites from someone else. Analytics activity days
- * stay own data.
+ * roles granted, videos of them that wait for their yes, and pending invites from
+ * someone else. Analytics activity days stay own data.
  */
 export const OWN_DATA_RULES: OwnDataRules = Object.freeze({
   housekeepingTables: Object.freeze([
@@ -67,6 +67,8 @@ export const OWN_DATA_RULES: OwnDataRules = Object.freeze({
     Object.freeze({ table: 'user_blocks', column: 'blocked_id' }),
     Object.freeze({ table: 'climber_reports', column: 'climber_id' }),
     Object.freeze({ table: 'comment_reports', column: 'author_id' }),
+    // Somebody filmed them and asks for their yes. Who filmed it (`filmed_by_id`) did that themselves.
+    Object.freeze({ table: 'hosted_beta_videos', column: 'for_user_id' }),
     // An admin grants the role; the grantor's `granted_by` stays own data.
     Object.freeze({ table: 'community_roles', column: 'user_id' }),
   ]),
