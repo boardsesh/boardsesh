@@ -30,6 +30,45 @@ nonisolated struct ReachGap {
 }
 
 extension AttemptTrim {
+  // Without a reliable pull-on, keep the whole opening and ask for the result.
+  // Confirm both hands high, a drop and hands back at waist height before
+  // accepting an empty tail. Check every frame, including between sparse bins.
+  static func emptyAfterLanding(
+    _ detail: [PoseFrame], release: Double, lead: [PoseFrame], ending: [PoseFrame]
+  ) -> Double? {
+    guard release >= 2.5, let landing = landingTime(detail, release: release, initialHip: 0),
+      let last = detail.first(where: { abs($0.t - release) < 0.002 }),
+      let high = height(last.torso) else { return nil }
+    let raised = detail.filter { (0...0.5).contains(last.t - $0.t) }
+    guard zip(raised, raised.dropFirst()).contains(where: { prior, next in
+      (0.05...0.2).contains(next.t - prior.t) && Reach(prior)?.paired == true && Reach(next)?.paired == true
+    }) else { return nil }
+
+    func down(_ frame: PoseFrame) -> Bool {
+      guard frame.t > last.t, frame.t <= landing + 0.75, frame.people == 1,
+        let hip = height(frame.torso), hip >= high + 0.12 else { return false }
+      let hands = handHeights(frame)
+      return hands.count == 2 && hands.allSatisfy { $0 >= hip - 0.075 }
+    }
+    // Require repeated evidence after the drop. A retry can already be
+    // underway before that confirmation, so remember the earliest hands down.
+    guard zip(detail, detail.dropFirst()).contains(where: { prior, next in
+      prior.t >= release + 0.3 && (0.05...0.2).contains(next.t - prior.t) && down(prior) && down(next)
+    }), let firstDown = [detail, lead, ending].compactMap({ $0.first(where: down)?.t }).min() else { return nil }
+
+    // A brief retry can fall between the two sampling clocks. A hand back
+    // at wall height is enough to veto the edit even with the hips hidden.
+    let end = max(release + 2, landing + 1.25)
+    guard let final = detail.last, final.t >= end - 0.25, !separateVisit(lead, before: release) else { return nil }
+    func clear(_ frame: PoseFrame) -> Bool {
+      if frame.t >= end - 0.25 { return frame.people == 0 }
+      if frame.t < firstDown { return true }
+      return Reach(frame) == nil && handHeights(frame).allSatisfy { $0 > high }
+    }
+    guard detail.allSatisfy(clear), lead.allSatisfy(clear), ending.allSatisfy(clear) else { return nil }
+    return end
+  }
+
   // Confirm a sit start at two distinct times after the initial reach.
   // Compare the lower of the two rises to the shallower crouch so one
   // misplaced hip at either end cannot establish a climb.

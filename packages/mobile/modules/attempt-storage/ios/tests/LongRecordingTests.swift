@@ -248,7 +248,58 @@ enum LongRecordingTests {
         precondition(confirmed == ["anchorMs": 24000, "rank": 0.93, "trimStartMs": 2000, "trimEndMs": 26000])
     }
 
+    // Recording begins during a traverse. There is a clear landing but no rise
+    // from a known start. Never guess which part of the approach to remove.
+    private static func emptyAfterLanding() throws {
+        func scan(_ change: String, score: Double? = 0.8) throws -> [String: Double] {
+            func image(_ time: Double) -> PoseFrame {
+                let absent = PoseFrame(t: time, people: 0, left: nil, right: nil, torso: nil)
+                let high = time <= 25
+                if change == "previous visit" && time < 2 { return pose(time, start: 3, release: 4) }
+                if time < 10 { return absent }
+                if change == "another person" && time == 22.25 {
+                    return PoseFrame(t: time, people: 2, left: nil, right: nil, torso: nil)
+                }
+                if change == "hidden hips" && time == 26.125 {
+                    return PoseFrame(t: time, people: 1, left: [0.4, 0.25, 1], right: nil, torso: nil)
+                }
+                let returns = (change == "detail" && time == 27.125)
+                    || (change == "sparse" && time == 45)
+                    || (change == "ending" && time == 79.875)
+                if time > 26.25 && !returns { return absent }
+                let hip = high || (change == "brief drop" && time != 25.5 && time != 26) ? 0.4 : 0.61
+                let retry = (change == "retry" && time == 26.125)
+                    || (change == "early retry" && (25.375...25.875).contains(time))
+                let hand = high || change == "still high" || retry ? 0.2 : 0.63
+                let hide = (high && change == "one up") || (!high && change == "one down")
+                    || (change == "isolated" && !high && time != 25.5)
+                return PoseFrame(t: time, people: 1, left: [0.4, hand, 1],
+                    right: hide ? nil : [0.6, hand, 1], torso: [0.5, hip, 1])
+            }
+            let tail = stride(from: 61.0, to: 80, by: 0.125).map(image)
+            let hint = change == "prior replay" ? ["anchorMs": 73_000.0] : [:]
+            return try AttemptTrim.suggest(hint, ending: tail, duration: 80, detail: { start, stop in
+                let frames = stride(from: start, to: stop, by: 0.125).map(image)
+                return AttemptTrim.Detail(frames: frames, release: 25, score: score)
+            }) { stride(from: 0.0, to: 61, by: 0.5).map(image) }
+        }
+        let cut = try scan("clear")
+        precondition(cut == ["trimReleaseMs": 25000, "trimStartMs": 0, "trimEndMs": 27000])
+        for change in ["previous visit", "another person", "detail", "sparse", "ending", "one up",
+                       "one down", "isolated", "still high", "brief drop", "retry", "early retry", "hidden hips"] {
+            let ignored = try scan(change)
+            precondition(ignored.isEmpty, change)
+        }
+        for score: Double? in [nil, 0.799, 1.1, .nan] {
+            let ignored = try scan("clear", score: score)
+            precondition(ignored.isEmpty)
+        }
+        let replay = try scan("prior replay")
+        precondition(replay == ["anchorMs": 73000])
+    }
+
     static func run() throws {
+        try emptyAfterLanding()
         try missedReach()
         try seatedFall()
         try stillOpeningBeforeLanding()
