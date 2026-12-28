@@ -268,6 +268,13 @@
         "notPublic": "Esa playlist ya no es pública, así que los escaladores no pueden abrirla.",
         "doesNotFit": "Ningún bloque de esa playlist se ilumina en este plafón.",
         "generic": "No se pudieron guardar tus selecciones. Inténtalo de nuevo."
+      },
+      "live": {
+        "title": "Tus listas ya están publicadas",
+        "body": "Quienes llegan nuevos a {{gym}} las ven en la página del rocódromo. Comparte la página o imprime el póster con QR para que la encuentren.",
+        "share": "Compartir",
+        "poster": "Imprimir póster",
+        "close": "Cerrar"
       }
     },
     "manage": {
@@ -733,6 +740,8 @@
       "startHours": "Añade el horario",
       "startTv": "Pon la pared en una TV",
       "staffTitle": "Gestiona tu rocódromo",
+      "shareGym": "Compartir tu rocódromo",
+      "printPoster": "Imprimir tu póster",
       "editDetails": "Editar datos del rocódromo",
       "nearbyBoards": "Plafones cerca de tu rocódromo",
       "kiosks": "Kioscos y TVs",
@@ -747,7 +756,10 @@
       "claimDeniedClosed": "Tu solicitud para {{gym}} no salió adelante. Responde a nuestro correo si nos equivocamos.",
       "claimRetry": "Volver a intentarlo",
       "notFound": "No encontramos ese rocódromo",
-      "report": "Informar de un problema"
+      "report": "Informar de un problema",
+      "shareTitle": "Atrae escaladores",
+      "climbersGuide": "Cómo atraer escaladores",
+      "newHereLists": "Listas «¿Primera vez aquí?»"
     },
     "gymPicks": {
       "title": "¿Primera vez aquí?",
@@ -835,7 +847,8 @@
       },
       "approved": {
         "sent": "{{gym}} ya es tuyo.",
-        "manageCta": "Revisa tus plafones"
+        "manageCta": "Revisa tus plafones",
+        "shareCta": "Comparte tu rocódromo"
       },
       "protections": {
         "syncFreeze": "Cuando sea tuyo, tus cambios se quedan: la sincronización de ubicaciones nunca sobrescribe lo que pone quien lo gestiona.",

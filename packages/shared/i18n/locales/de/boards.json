@@ -268,6 +268,13 @@
         "notPublic": "Diese Playlist ist nicht mehr öffentlich, Kletterer*innen können sie also nicht öffnen.",
         "doesNotFit": "Keiner der Boulder dieser Playlist leuchtet auf diesem Board.",
         "generic": "Deine Auswahl ließ sich nicht speichern. Versuch es nochmal."
+      },
+      "live": {
+        "title": "Deine Listen sind live",
+        "body": "Kletterer*innen, die neu bei {{gym}} sind, sehen sie auf der Hallenseite. Teil die Seite oder druck das QR-Poster, damit sie sie finden.",
+        "share": "Teilen",
+        "poster": "Poster drucken",
+        "close": "Schließen"
       }
     },
     "manage": {
@@ -733,6 +740,8 @@
       "startHours": "Öffnungszeiten eintragen",
       "startTv": "Die Wand auf einen TV bringen",
       "staffTitle": "Deine Halle betreuen",
+      "shareGym": "Deine Halle teilen",
+      "printPoster": "Poster drucken",
       "editDetails": "Hallendetails bearbeiten",
       "nearbyBoards": "Boards in der Nähe deiner Halle",
       "kiosks": "Kioske und TVs",
@@ -747,7 +756,10 @@
       "claimDeniedClosed": "Dein Anspruch auf {{gym}} ist nicht durchgegangen. Antworte auf unsere E-Mail, falls wir uns geirrt haben.",
       "claimRetry": "Noch einmal versuchen",
       "notFound": "Diese Halle haben wir nicht gefunden",
-      "report": "Problem melden"
+      "report": "Problem melden",
+      "shareTitle": "Kletterer*innen hierher holen",
+      "climbersGuide": "So holst du Kletterer*innen her",
+      "newHereLists": "Listen „Neu hier?“"
     },
     "gymPicks": {
       "title": "Neu hier?",
@@ -835,7 +847,8 @@
       },
       "approved": {
         "sent": "{{gym}} gehört jetzt dir.",
-        "manageCta": "Boards prüfen"
+        "manageCta": "Boards prüfen",
+        "shareCta": "Deine Halle teilen"
       },
       "protections": {
         "syncFreeze": "Sobald sie dir gehört, bleiben deine Angaben stehen — die Standort-Synchronisierung überschreibt nie das, was du als Inhaber*in einträgst.",

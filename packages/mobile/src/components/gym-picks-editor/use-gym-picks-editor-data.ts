@@ -78,8 +78,14 @@ type SaveContext = { previous: GymPickForEditor[] | undefined };
  * it stood after the edits before it, so quick taps never land out of order.
  * Only the last save in the queue writes the server's answer over the cache:
  * an earlier answer would undo the edits still waiting behind it.
+ *
+ * `onSaved` runs with the server's list after every save that succeeds, queued
+ * or not (a callback passed to `mutate` only runs for the last call).
  */
-export function useSaveGymPicks(gymUuid: string) {
+export function useSaveGymPicks(
+  gymUuid: string,
+  { onSaved }: { onSaved?: (savedPicks: GymPickForEditor[]) => void } = {},
+) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const errorCopy = useGymPicksErrorCopy();
@@ -118,6 +124,7 @@ export function useSaveGymPicks(gymUuid: string) {
       showToast(errorCopy(error), 'error');
     },
     onSuccess: (savedPicks) => {
+      onSaved?.(savedPicks);
       // This save still counts as running here, so 1 means nothing waits behind it.
       if (queryClient.isMutating({ mutationKey }) <= 1) {
         queryClient.setQueryData(queryKey, savedPicks);

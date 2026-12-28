@@ -757,7 +757,7 @@ export default async function GymPage(props: GymRouteProps) {
                     label={t('gymPage.visitWebsite')}
                   />
                 )}
-                {gym.canEdit && <GymPageManageButton gymSlug={gym_slug} />}
+                {gym.canEdit && <GymPageManageButton gymSlug={gym_slug} posterSlug={gym.isPublic ? gym.slug : null} />}
               </Box>
 
               {/* The call-out's phone copy: above the boards below 960px, where the

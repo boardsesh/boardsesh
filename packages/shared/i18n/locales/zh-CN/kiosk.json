@@ -84,6 +84,7 @@
     "breadcrumbHome": "Boardsesh",
     "breadcrumbGyms": "岩馆",
     "manageGym": "管理岩馆",
+    "printPoster": "打印海报",
     "seeOnTheWall": "看看墙上正在攀什么",
     "boardsHeading": "训练板",
     "boardCount_one": "{{count}} 块训练板",
@@ -212,6 +213,10 @@
         "members": {
           "title": "邀请员工",
           "body": "添加协助管理的员工和定线员"
+        },
+        "share": {
+          "title": "分享你的岩馆",
+          "body": "为你的岩墙打印二维码海报"
         }
       }
     },

@@ -12,6 +12,7 @@ import type { Gym, UserBoard } from '@boardsesh/shared-schema';
 type Children = { children?: ReactNode };
 type ButtonProps = { title: string; onPress: () => void };
 type ListItem = { kind: string; key: string };
+type StaffToolsProps = { shareTools: string[]; tools: string[]; actions: Actions };
 type Actions = {
   onClaim: () => void;
   onSignIn: () => void;
@@ -24,6 +25,7 @@ const routerMock = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn(), setParams: 
 const trackMock = vi.hoisted(() => vi.fn());
 const openUrlMock = vi.hoisted(() => vi.fn().mockResolvedValue(true));
 const scrollToIndex = vi.hoisted(() => vi.fn());
+const shareGymMock = vi.hoisted(() => vi.fn());
 const headerCapture = vi.hoisted(() => ({ accessory: null as ReactElement | null }));
 const screenOptions = vi.hoisted(() => ({ title: undefined as string | undefined }));
 
@@ -72,7 +74,10 @@ vi.mock('expo-router', () => ({
   useSegments: () => state.segments,
 }));
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en-US' } }) }));
+vi.mock('../../../hooks/use-gym-share-action', () => ({ useGymShareAction: () => shareGymMock }));
+const picksFlagsOn = vi.hoisted(() => ({ useGymPicksEditorOpen: () => true }));
+vi.mock('../../../lib/gym-picks/gym-picks-flags', () => picksFlagsOn);
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 
 vi.mock('@shopify/flash-list', () => ({
@@ -165,11 +170,11 @@ vi.mock('../GymPageSections', () => {
           createElement('button', { key: row, onClick: () => actions.onStartRow(row), type: 'button' }, `start-${row}`),
         ),
       ),
-    GymStaffToolsSection: ({ tools, actions }: { tools: string[]; actions: Actions }) =>
+    GymStaffToolsSection: ({ shareTools, tools, actions }: StaffToolsProps) =>
       createElement(
         'div',
         { 'data-testid': 'block-staff' },
-        tools.map((tool) =>
+        [...shareTools, ...tools].map((tool) =>
           createElement(
             'button',
             { key: tool, onClick: () => actions.onStaffTool(tool), type: 'button' },
@@ -352,6 +357,15 @@ describe('GymPageScreen', () => {
       'https://www.boardsesh.com/gym/crux/manage?tab=boards',
       expect.any(Function),
     );
+
+    fireEvent.click(screen.getByText('tool-poster'));
+    expect(openUrlMock).toHaveBeenLastCalledWith('https://www.boardsesh.com/gym/crux/poster', expect.any(Function));
+    fireEvent.click(screen.getByText('tool-guide'));
+    expect(openUrlMock.mock.lastCall?.[0]).toBe('https://docs.boardsesh.com/en/help/share-your-gym');
+    fireEvent.click(screen.getByText('tool-share'));
+    expect(shareGymMock).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText('tool-picks'));
+    expect(routerMock.push).toHaveBeenLastCalledWith({ pathname: '/gyms/picks', params: { gymUuid: 'gym-uuid-1' } });
 
     fireEvent.click(screen.getByText('start-boards'));
     expect(scrollToIndex).toHaveBeenCalledWith({ index: 2, animated: true });

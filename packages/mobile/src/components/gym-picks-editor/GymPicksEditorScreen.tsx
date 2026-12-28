@@ -1,14 +1,18 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import type { Gym } from '@boardsesh/shared-schema';
 import type { GymPickEditorBoard, GymPickForEditor, GymPickOptionForEditor } from '@boardsesh/graphql/operations';
+import { useGymShareAction } from '../../hooks/use-gym-share-action';
 import { useStackScreenOptions } from '../../hooks/use-stack-screen-options';
 import { usePlaylistGradeBand } from '../../hooks/use-playlist-grade-band';
 import { useGymBoards } from '../../lib/graphql/hooks/use-gym-boards';
+import { buildGymPosterUrl } from '../../lib/gym-manage-url';
+import { isShareableGym } from '../../lib/gym-shareable';
 import { hapticSelection } from '../../lib/haptics';
+import { openValidatedUrl } from '../../lib/open-external-link';
 import { useSprayLabelOptions } from '../../lib/spray/use-spray-label-options';
 import { useTheme } from '../../providers/theme-provider';
 import { useToast } from '../../providers/toast-provider';
@@ -24,6 +28,8 @@ import { useGymPageGym } from '../gym-page/use-gym-page-data';
 import { GymPickAddSheet, type GymPickBoardChoice } from './GymPickAddSheet';
 import { GymPickEditorRow, type GymPickRowAction } from './GymPickEditorRow';
 import { GymPicksEditorFooter } from './GymPicksEditorFooter';
+import { GymPicksLivePrompt } from './GymPicksLivePrompt';
+import { useFirstPickLivePrompt } from './use-first-pick-live-prompt';
 import {
   GYM_PICKS_MAX,
   appendPick,
@@ -140,7 +146,13 @@ function GymPicksEditorBody({ gym, openAddOnArrival }: { gym: Gym; openAddOnArri
   const { showToast } = useToast();
   const gradeBand = usePlaylistGradeBand();
   const picksQuery = useGymPicksForEditor(gym.uuid, true);
-  const savePicks = useSaveGymPicks(gym.uuid);
+  // "Your picks are live": once per gym, after the save that gives it its first pick.
+  const livePrompt = useFirstPickLivePrompt({
+    gymUuid: gym.uuid,
+    shareable: isShareableGym(gym),
+    rowCount: picksQuery.data?.length ?? 0,
+  });
+  const savePicks = useSaveGymPicks(gym.uuid, { onSaved: livePrompt.onSaved });
   const [sheetVisible, setSheetVisible] = useState(openAddOnArrival);
 
   // --- the gym's boards: step 1 of the add sheet and each row's board name ---
@@ -186,7 +198,23 @@ function GymPicksEditorBody({ gym, openAddOnArrival }: { gym: Gym; openAddOnArri
     [picks, boardTitles, gradeBand],
   );
 
+  // --- the live card's two actions ---
+  const shareGym = useGymShareAction(gym);
+  const posterUrl = buildGymPosterUrl(gym);
+  const openErrorMessage = t('mobile.gymPage.openError');
+  const printPoster = useCallback(() => {
+    if (posterUrl === null) {
+      return;
+    }
+    hapticSelection();
+    void openValidatedUrl(posterUrl, (url) => url === posterUrl).then((opened) => {
+      if (!opened) {
+        showToast(openErrorMessage, 'error');
+      }
+    });
+  }, [posterUrl, showToast, openErrorMessage]);
   const { mutate } = savePicks;
+  const { noteAdd } = livePrompt;
   const handleAction = useCallback(
     (index: number, action: GymPickRowAction) => {
       const current = picksRef.current;
@@ -224,9 +252,11 @@ function GymPicksEditorBody({ gym, openAddOnArrival }: { gym: Gym; openAddOnArri
         return;
       }
       hapticSelection();
+      // Picks save as they change; a first pick on an empty list arms the live card.
+      noteAdd(current.length);
       mutate(next);
     },
-    [mutate, showToast, limitMessage],
+    [mutate, showToast, limitMessage, noteAdd],
   );
 
   const renderRow = useCallback<ListRenderItem<EditorRow>>(
@@ -268,6 +298,25 @@ function GymPicksEditorBody({ gym, openAddOnArrival }: { gym: Gym; openAddOnArri
     );
   }
 
+  // With no picks, what the list is for; after the first one saves, the live card.
+  let listHeader: ReactElement | null = null;
+  if (rows.length === 0) {
+    listHeader = (
+      <Text variant="subheadline" tone="secondary" style={styles.intro}>
+        {t('mobile.gymPicksEditor.emptyBody')}
+      </Text>
+    );
+  } else if (livePrompt.visible && shareGym) {
+    listHeader = (
+      <GymPicksLivePrompt
+        gymName={gym.name}
+        onShare={shareGym}
+        onPrintPoster={printPoster}
+        onClose={livePrompt.close}
+      />
+    );
+  }
+
   return (
     <>
       <FlashList
@@ -276,13 +325,7 @@ function GymPicksEditorBody({ gym, openAddOnArrival }: { gym: Gym; openAddOnArri
         keyExtractor={rowKey}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.listContent}
-        ListHeaderComponent={
-          rows.length === 0 ? (
-            <Text variant="subheadline" tone="secondary" style={styles.intro}>
-              {t('mobile.gymPicksEditor.emptyBody')}
-            </Text>
-          ) : null
-        }
+        ListHeaderComponent={listHeader}
         ListFooterComponent={<GymPicksEditorFooter pickCount={rows.length} onAdd={openAdd} />}
       />
       <GymPickAddSheet
