@@ -12,6 +12,7 @@ import type { Gym, UserBoard } from '@boardsesh/shared-schema';
 type Children = { children?: ReactNode };
 type ButtonProps = { title: string; onPress: () => void };
 type ListItem = { kind: string; key: string };
+type StaffToolsProps = { shareTools: string[]; tools: string[]; actions: Actions };
 type Actions = {
   onClaim: () => void;
   onSignIn: () => void;
@@ -72,7 +73,8 @@ vi.mock('expo-router', () => ({
   useSegments: () => state.segments,
 }));
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en-US' } }) }));
+vi.mock('../../../hooks/use-gym-share-action', () => ({ useGymShareAction: () => null }));
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 
 vi.mock('@shopify/flash-list', () => ({
@@ -164,11 +166,11 @@ vi.mock('../GymPageSections', () => {
           createElement('button', { key: row, onClick: () => actions.onStartRow(row), type: 'button' }, `start-${row}`),
         ),
       ),
-    GymStaffToolsSection: ({ tools, actions }: { tools: string[]; actions: Actions }) =>
+    GymStaffToolsSection: ({ shareTools, tools, actions }: StaffToolsProps) =>
       createElement(
         'div',
         { 'data-testid': 'block-staff' },
-        tools.map((tool) =>
+        [...shareTools, ...tools].map((tool) =>
           createElement(
             'button',
             { key: tool, onClick: () => actions.onStaffTool(tool), type: 'button' },
@@ -366,12 +368,6 @@ describe('GymPageScreen', () => {
 
     fireEvent.click(screen.getByText('tool-editDetails'));
     expect(routerMock.push).toHaveBeenCalledWith({ pathname: '/gyms/edit', params: { gymUuid: 'gym-uuid-1' } });
-
-    fireEvent.click(screen.getByText('tool-insights'));
-    expect(routerMock.push).toHaveBeenLastCalledWith({
-      pathname: '/gyms/analytics',
-      params: { gymUuid: 'gym-uuid-1' },
-    });
     expect(openUrlMock).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByText('tool-kiosks'));
@@ -381,11 +377,7 @@ describe('GymPageScreen', () => {
       expect.any(Function),
     );
 
-    fireEvent.click(screen.getByText('tool-nearbyBoards'));
-    expect(openUrlMock).toHaveBeenLastCalledWith(
-      'https://www.boardsesh.com/gym/crux/manage?tab=boards',
-      expect.any(Function),
-    );
+    // Every staff row's destination is in use-gym-staff-tools.test.tsx.
 
     fireEvent.click(screen.getByText('start-boards'));
     expect(scrollToIndex).toHaveBeenCalledWith({ index: 2, animated: true });

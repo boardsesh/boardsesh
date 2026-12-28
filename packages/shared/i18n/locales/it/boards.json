@@ -675,6 +675,8 @@
       "startHours": "Aggiungi gli orari",
       "startTv": "Porta la parete su una TV",
       "staffTitle": "Gestisci la tua palestra",
+      "shareGym": "Condividi la tua palestra",
+      "printPoster": "Stampa il tuo poster",
       "editDetails": "Modifica i dettagli della palestra",
       "nearbyBoards": "Pannelli vicino alla tua palestra",
       "kiosks": "Kiosk e TV",
@@ -689,7 +691,9 @@
       "claimDeniedClosed": "La tua richiesta per {{gym}} non è andata a buon fine. Rispondi alla nostra email se ci siamo sbagliati.",
       "claimRetry": "Riprova",
       "notFound": "Non abbiamo trovato questa palestra",
-      "report": "Segnala un problema"
+      "report": "Segnala un problema",
+      "shareTitle": "Porta qui chi arrampica",
+      "climbersGuide": "Come portare qui chi arrampica"
     },
     "myGyms": {
       "moreRowTitle": "Palestre che gestisci",
@@ -766,7 +770,8 @@
       },
       "approved": {
         "sent": "Ora puoi gestire {{gym}}.",
-        "manageCta": "Controlla i tuoi pannelli"
+        "manageCta": "Controlla i tuoi pannelli",
+        "shareCta": "Condividi la tua palestra"
       },
       "protections": {
         "syncFreeze": "Quando è tua, le tue modifiche restano: la sincronizzazione delle sedi non sovrascrive mai ciò che imposta un proprietario.",

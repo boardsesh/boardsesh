@@ -826,6 +826,8 @@
       "startHours": "添加营业时间",
       "startTv": "把岩壁投到电视上",
       "staffTitle": "运营你的岩馆",
+      "shareGym": "分享你的岩馆",
+      "printPoster": "打印海报",
       "editDetails": "编辑岩馆信息",
       "nearbyBoards": "岩馆附近的训练板",
       "kiosks": "展示屏和电视",
@@ -840,7 +842,9 @@
       "claimDeniedClosed": "你对 {{gym}} 的认领没有通过。如果我们弄错了，请回复我们的邮件。",
       "claimRetry": "再试一次",
       "notFound": "找不到这家岩馆",
-      "report": "报告问题"
+      "report": "报告问题",
+      "shareTitle": "吸引攀岩者",
+      "climbersGuide": "如何吸引攀岩者"
     },
     "myGyms": {
       "moreRowTitle": "你运营的岩馆",
@@ -917,7 +921,8 @@
       },
       "approved": {
         "sent": "你现在可以管理 {{gym}}。",
-        "manageCta": "查看你的训练板"
+        "manageCta": "查看你的训练板",
+        "shareCta": "分享你的岩馆"
       },
       "protections": {
         "syncFreeze": "认领后，你的修改会被保留。位置同步绝不会覆盖所有者设置的内容。",

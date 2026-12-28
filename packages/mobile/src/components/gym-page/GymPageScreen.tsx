@@ -14,12 +14,10 @@ import { useStoredUserId } from '../../hooks/use-current-user-id';
 import { track } from '../../lib/analytics';
 import { resolveBoardReturnTo } from '../../lib/boards/board-return-to';
 import { selectEffectiveOffline, useConnectivityField } from '../../lib/connectivity/use-connectivity';
-import { WEB_BASE_URL } from '../../lib/env';
 import { useProfile } from '../../lib/graphql/hooks';
 import { useGymBoards } from '../../lib/graphql/hooks/use-gym-boards';
 import { GYM_BOARDS_QUERY_KEY } from '../../lib/graphql/query-keys';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
-import { buildGymManageUrl } from '../../lib/gym-manage-url';
 import { hapticSelection } from '../../lib/haptics';
 import { openValidatedUrl } from '../../lib/open-external-link';
 import { useSprayLabelOptions } from '../../lib/spray/use-spray-label-options';
@@ -40,7 +38,7 @@ import { wizardGymBoardsHref } from '../../lib/boards/add-board-wizard';
 import type { DiscoveryBoardItem } from '../board-discovery/BoardDiscoveryCardView';
 import { ClaimGymSheet } from '../gym-directory/ClaimGymSheet';
 import { gymBoardsToItems } from './gym-board-items';
-import { GYM_PAGE_CLAIM_DENIED, gymAnalyticsHref, gymEditHref } from './gym-page-route';
+import { GYM_PAGE_CLAIM_DENIED, gymEditHref } from './gym-page-route';
 import { useGymRouteStack } from './use-gym-route-stack';
 import { openSignIn } from '../../lib/routing/open-sign-in';
 import {
@@ -57,7 +55,6 @@ import {
   type GymInfoRow,
   type GymPageItem,
   type GymPageViewer,
-  type GymStaffTool,
   type GymStartRow,
 } from './gym-page-view-model';
 import { GymBoardRow } from './GymBoardRow';
@@ -78,6 +75,7 @@ import {
 import { gymPendingClaimQueryKey, useGymPageGym, useGymPendingClaim } from './use-gym-page-data';
 import { useGymBoardMenu } from './use-gym-board-menu';
 import { useGymReportAction } from './use-gym-report-action';
+import { useGymStaffTools } from './use-gym-staff-tools';
 
 type GymPageListItem = GymPageItem<DiscoveryBoardItem>;
 
@@ -340,15 +338,12 @@ function GymPageContent({
     },
     [showToast, t],
   );
-  const isWebUrl = useCallback((url: string) => url.startsWith(WEB_BASE_URL), []);
-  const openManage = useCallback(
-    (tab: 'boards' | 'kiosks') => void openExternal(buildGymManageUrl(gym.slug ?? gym.uuid, tab), isWebUrl),
-    [openExternal, gym.slug, gym.uuid, isWebUrl],
-  );
   const editGym = useCallback(() => {
     hapticSelection();
     router.push(gymEditHref(gym.uuid, stack));
   }, [router, gym.uuid, stack]);
+  // Staff rows: share, poster and the guide, then details, analytics, boards and TVs.
+  const { openManage, onStaffTool } = useGymStaffTools({ gym, stack, openExternal, editGym });
   const signIn = useCallback(() => {
     hapticSelection();
     // From the picker's copy, in place of the picker rather than a card on top.
@@ -390,18 +385,7 @@ function GymPageContent({
           openManage('kiosks');
         }
       },
-      onStaffTool: (tool: GymStaffTool) => {
-        if (tool === 'editDetails') {
-          editGym();
-        } else if (tool === 'insights') {
-          hapticSelection();
-          router.push(gymAnalyticsHref(gym.uuid, stack));
-        } else if (tool === 'nearbyBoards') {
-          openManage('boards');
-        } else {
-          openManage(tool);
-        }
-      },
+      onStaffTool,
       onInfoRow: (row: GymInfoRow) => {
         if (row === 'website') {
           void openExternal(gymWebsiteUrl(gym.website), isGymPageExternalUrl);
@@ -435,12 +419,12 @@ function GymPageContent({
       scrollToBoards,
       editGym,
       openManage,
+      onStaffTool,
       gym.website,
       gym.uuid,
       gym.contactPhone,
       gym.contactEmail,
       router,
-      stack,
       boardReturnTo,
       wizardEnabled,
       refetchBoards,
@@ -500,7 +484,7 @@ function GymPageContent({
         case 'boardsEmpty':
           return <GymBoardsEmpty actions={actions} />;
         case 'staff':
-          return <GymStaffToolsSection tools={item.tools} actions={actions} />;
+          return <GymStaffToolsSection shareTools={item.shareTools} tools={item.tools} actions={actions} />;
         case 'info':
           return <GymInfoSection gym={gym} rows={item.rows} actions={actions} />;
         case 'claim':
