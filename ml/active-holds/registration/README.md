@@ -33,14 +33,21 @@ Run from the repository root in an isolated Python environment with NumPy, OpenC
 export REGISTRATION_DIR="$PWD/.boardsesh/private/registration-run"
 python ml/active-holds/registration/prepare.py .boardsesh/private/poses.json
 python ml/active-holds/registration/filters.py
+python ml/active-holds/registration/homewall.py .boardsesh/private/poses.json "$REGISTRATION_DIR/homewall-model.ts"
 python ml/active-holds/registration/train.py --steps 14000
 python ml/active-holds/registration/export.py "$REGISTRATION_DIR/candidate.ts"
-vp fmt "$REGISTRATION_DIR/candidate.ts"
+vp fmt "$REGISTRATION_DIR/candidate.ts" "$REGISTRATION_DIR/homewall-model.ts"
 ```
 
 The shared model samples training poses with extra weight for underrepresented layouts and higher confidence labels. It learns a board mask and two 25-bin coordinate distributions on 192-pixel letterboxed RGB inputs. The layout embedding offsets the deeper layers. Rotation, zoom, translation, stretch and exposure vary during training. The printed validation values cover up to four batches for monitoring progress. Use the entire tuning split for the decision below.
 
 The contrast estimator averages local differences across training views. Each exported profile needs at least 300 eligible views at confidence 0.70 or higher. Less represented layouts can contribute to the shared weights without receiving a profile. The export folds batch normalisation and layout offsets into the predictor. Kernels and contrast filters use signed eight-bit coefficients. No example frames, paths or individual camera transforms ship with the app.
+
+### Kilter Homewall
+
+On pale panels the gaps can be brighter than the holds. [The second filter](homewall.py) learns from the upright originals whose local contrast has little or negative correlation with the standard Homewall filter (below 0.05). It requires at least 100 distinct training paths at confidence 0.70 or higher. Use the same manifest as the first step. Review the two exports together before updating the [Homewall coefficients](../../../packages/shared/active-holds/src/homewall-model.ts).
+
+If the first fit lacks spatial coverage, scores below 3 for evidence or beats a neighbouring grid by less than 0.12, the phone tries the second filter from the same initial prediction. Both passes use only regions with installed holds. An alternate fit must also show dark bolt centres across the panel to skip review. A near tie can leave the grid unset. Measure these cases separately from confident matches.
 
 ## Evaluate a candidate
 

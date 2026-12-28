@@ -1,4 +1,5 @@
 import type { PixelImage } from './features';
+import { homewallContrast } from './homewall-model';
 import { contrast, layers, layouts } from './registration-model';
 
 const SIDE = 192;
@@ -35,6 +36,10 @@ function expand({ stride, channels, weights, scale, bias }: (typeof layers)[numb
 }
 
 let network: Convolution[] | undefined;
+
+export function lightPanelWeights() {
+  return new Int8Array(bytes(homewallContrast).buffer);
+}
 
 export function registrationProfile(scope: string) {
   const index = layouts.indexOf(scope);

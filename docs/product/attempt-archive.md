@@ -377,6 +377,8 @@ The list starts with what the phone worked out, each climb and each log once, in
 
 For a single imported or shared video, choose a downloaded board with the right layout, size and hold sets. The phone compares up to four moments and looks for the holds, even when the lights are off. With a clear match, **Match the lights** opens on the aligned grid. With less evidence, **Line up** shows a suggestion. Drag any corner that looks off. Scrubbing pins the chosen moment and keeps the editor open. **Line up by hand** stops the search.
 
+On Kilter Homewall, pale plywood can make the gaps stand out more than the holds. If the first grid looks uncertain, the phone checks the same frame again for darker holds on a light panel. It checks the bolt centres before accepting that second grid automatically. If neither grid lines up clearly, the climber can place the corners.
+
 1. **Line up** also works from scratch. The small board map shows the next hold to tap in the video, clockwise from the top left. Pinch to zoom. After four taps the full grid appears and each corner can still move.
    - **I can't see it** is for a corner that the phone cut off. It asks for a hold further along the same side instead, then along the edge, then further in (`corner-holds.ts`).
    - The bottom corners are above the kickboard on the boards whose catalogue says where that is (Kilter Original and Homewall, Tension's original layout). A kickboard hangs at another angle, so its own holds are drawn a bit off. Another board with a kickboard has to be put right by hand.

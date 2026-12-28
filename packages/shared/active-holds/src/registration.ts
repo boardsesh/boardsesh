@@ -1,5 +1,6 @@
 import { initialPlane } from './board-fit';
 import type { PixelImage } from './features';
+import { chooseHomewallFit, confirmsHomewallBolts } from './homewall';
 import { refinePlane } from './refine-plane';
 
 // These layouts had too few convincing views or too many disagreements
@@ -23,7 +24,7 @@ export async function locateBoard(
   pause: () => Promise<void> | null,
   installed: readonly [number, number][],
 ) {
-  const { registrationProfile, predictBoard } = await import('./registration-net');
+  const { registrationProfile, predictBoard, lightPanelWeights } = await import('./registration-net');
   const profile = registrationProfile(scope);
   if (!profile) {
     return undefined;
@@ -34,12 +35,23 @@ export async function locateBoard(
   if (!coarse) {
     return null;
   }
-  const fine = await refinePlane(image, coarse.fit, weights, pause, scope);
-  if (!fine.spread || fine.evidence < 3) {
+  const standard = await refinePlane(image, coarse.fit, weights, pause, scope);
+  // Reuse the same network prediction and restart there, before the
+  // standard filter could pull the grid into the gaps between holds.
+  const retry = scope === 'kilter-8' && (!standard.spread || standard.evidence < 3 || standard.margin < 0.12);
+  const fine = retry
+    ? chooseHomewallFit(
+        standard,
+        await refinePlane(image, coarse.fit, installedRegions(lightPanelWeights(), installed), pause, scope),
+      )
+    : standard;
+  if (!fine || !fine.spread || fine.evidence < 3) {
     return null;
   }
   const agreement = fine.support / fine.total;
-  const confident = canSkipReview(scope, coarse.support, fine.evidence, agreement, fine.margin);
+  const confident =
+    canSkipReview(scope, coarse.support, fine.evidence, agreement, fine.margin) &&
+    (fine === standard || confirmsHomewallBolts(image, fine.fit, installed));
   const score = Math.min(1, fine.evidence / 60) * agreement;
   return { fit: fine.fit, confident, score };
 }

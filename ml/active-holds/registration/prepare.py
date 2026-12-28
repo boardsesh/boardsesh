@@ -43,7 +43,22 @@ def load_samples():
     return poses, images
 
 
-def read_pose(path, transform):
+def normalized_plane(transform):
+    plane = np.asarray(transform, dtype=np.float64)
+    if (
+        plane.shape != (3, 3)
+        or not np.isfinite(plane).all()
+        or abs(plane[2, 2]) < 1e-12
+    ):
+        raise ValueError("Expected a finite 3 × 3 board transform")
+    plane /= plane[2, 2]
+    determinant = np.linalg.det(plane)
+    if not np.isfinite(determinant) or abs(determinant) < 1e-12:
+        raise ValueError("Singular board transform")
+    return plane
+
+
+def read_pose(path, plane):
     # Upright RGB with a known mapping from the canonical board to
     # fractions of image width and height. Letterbox like the phone.
     raw = cv.imread(str(path), cv.IMREAD_COLOR)
@@ -55,16 +70,6 @@ def read_pose(path, transform):
     ratio = SIDE / max(width, height)
     cols, rows = round(width * ratio), round(height * ratio)
     frame = cv.resize(raw, (cols, rows), interpolation=cv.INTER_AREA)[:, :, ::-1]
-    plane = np.asarray(transform, dtype=np.float64)
-    if (
-        plane.shape != (3, 3)
-        or not np.isfinite(plane).all()
-        or abs(plane[2, 2]) < 1e-12
-    ):
-        raise ValueError("Expected a finite 3 × 3 board transform")
-    plane /= plane[2, 2]
-    if abs(np.linalg.det(plane)) < 1e-12:
-        raise ValueError("Singular board transform")
     if np.linalg.det(plane) < 0:
         plane = np.array([[-1, 0, 1], [0, 1, 0], [0, 0, 1]]) @ plane
         frame = frame[:, ::-1]
@@ -73,18 +78,27 @@ def read_pose(path, transform):
     return frame, left, top, plane
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("manifest", type=Path)
-    args = parser.parse_args()
-    samples = json.loads(args.manifest.read_text())
+def read_manifest(manifest):
+    samples = json.loads(manifest.read_text())
     if {sample["split"] for sample in samples} != {"train", "tune"}:
         raise ValueError("Provide only train and tune partitions")
     splits = {}
     for sample in samples:
-        path = (args.manifest.parent / sample["path"]).resolve()
+        path = (manifest.parent / sample["path"]).resolve()
         if splits.setdefault(path, sample["split"]) != sample["split"]:
             raise ValueError("The same file appears in both train and tune")
+        sample["confidence"] = float(sample["confidence"])
+        if not 0 <= sample["confidence"] <= 1:
+            raise ValueError("Expected a confidence in [0, 1]")
+        sample["plane"] = normalized_plane(sample["plane"])
+    return samples
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest", type=Path)
+    args = parser.parse_args()
+    samples = read_manifest(args.manifest)
     folder = directory()
     folder.mkdir(mode=0o700, parents=True)
     cv.setNumThreads(1)
@@ -98,12 +112,9 @@ def main():
             args.manifest.parent / sample["path"], sample["plane"]
         )
         images[index, top : top + frame.shape[0], left : left + frame.shape[1]] = frame
-        confidence = float(sample["confidence"])
-        if not 0 <= confidence <= 1:
-            raise ValueError("Expected a confidence in [0, 1]")
         return [
             LAYOUTS.index(sample["layout"]),
-            confidence,
+            sample["confidence"],
             float(sample["split"] == "train"),
             *plane.flatten(),
         ]
