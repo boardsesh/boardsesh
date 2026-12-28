@@ -58,7 +58,8 @@ export function turnPreviewStart(part: VideoTrim, breaks: readonly TurnBreak[], 
   if (cue === undefined || !Number.isSafeInteger(cue) || cue < startMs || cue >= endMs) {
     return 0;
   }
-  const leadMs = index === 0 ? 4000 : 500;
+  // Allow time for a short first try even if the scanner picked up a retry.
+  const leadMs = index === 0 ? 5000 : 1500;
   return Math.max(0, Math.min(endMs - 5000, cue - leadMs) - startMs) / 1000;
 }
 

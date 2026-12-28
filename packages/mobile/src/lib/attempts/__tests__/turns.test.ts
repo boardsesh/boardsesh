@@ -65,7 +65,7 @@ describe('private split suggestions', () => {
       { before: 46000, at: 50000, after: 59111 },
     ];
     const ranges = turnRanges(breaks, 60000);
-    expect(ranges.map((part, index) => turnPreviewStart(part, breaks, index))).toEqual([9, 7.55, 5]);
+    expect(ranges.map((part, index) => turnPreviewStart(part, breaks, index))).toEqual([8, 6.55, 5]);
   });
 
   it('starts at zero for short clips, early reaches and missing or out-of-range cues', () => {
