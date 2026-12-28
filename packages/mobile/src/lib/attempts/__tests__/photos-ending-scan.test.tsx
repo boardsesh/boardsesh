@@ -44,7 +44,7 @@ it.each([-50, -2, 2, 50])('checks a local movie %i ms off and keeps the replay w
   expect(release).toHaveBeenCalledOnce();
 });
 
-it('uses a verified normal-speed timeline for the replay and trim, never for splitting tries', async () => {
+it('uses the verified normal-speed timeline for replay, trim and splitting tries', async () => {
   const { mount, read, archive, openVideo, release, look } = phone();
   const normal = { ...opened, durationMs: 60_000, slowMotionDurationMs: clip.durationMs };
   openVideo.mockReturnValue({ opened: Promise.resolve(normal), release });
@@ -61,8 +61,9 @@ it('uses a verified normal-speed timeline for the replay and trim, never for spl
   expect(result.current?.playbackLengths?.get(clip.id)).toBe(60_000);
   expect(result.current?.trims?.offered.get(clip.id)).toEqual({ startMs: 30_000, endMs: 60_000 });
   expect(look).toHaveBeenCalledOnce();
-  expect(await readTurns(archive, read(), new AbortController().signal)).toBeUndefined();
-  expect(native.reviewTurns).not.toHaveBeenCalled();
+  native.reviewTurns.mockResolvedValueOnce({ count: 0, durationMs: normal.durationMs });
+  expect(await readTurns(archive, read(), new AbortController().signal)).toEqual({ breaks: [], openedMs: 60_000 });
+  expect(native.reviewTurns).toHaveBeenCalledOnce();
   expect(release).toHaveBeenCalledTimes(2);
 });
 
@@ -218,9 +219,38 @@ it('rejects an edit even if the duration is almost identical', async () => {
   expect(result.current?.hints.size).toBe(0);
 });
 
-it('still rejects a 2 ms difference when splitting tries', async () => {
+it.each([-50, -2, 2, 50])('splits on the movie timeline when Photos differs by %i ms', async (delta) => {
+  const { read, archive, openVideo, release, look } = phone();
+  const durationMs = clip.durationMs + delta;
+  openVideo.mockReturnValueOnce({ opened: Promise.resolve({ ...opened, durationMs }), release });
+  native.reviewTurns.mockResolvedValueOnce({
+    durationMs,
+    count: 1,
+    before0: 7500,
+    split0: 10_000,
+    after0: 12_500,
+  });
+  expect(await readTurns(archive, read(), new AbortController().signal)).toEqual({
+    openedMs: durationMs,
+    breaks: [{ before: 7500, at: 10_000, after: 12_500 }],
+  });
+  expect(look).toHaveBeenCalledOnce();
+  expect(release).toHaveBeenCalledOnce();
+});
+
+it('rejects split times measured on the listing instead of the opened movie', async () => {
   const { read, archive, openVideo, release } = phone();
-  openVideo.mockReturnValueOnce({ opened: Promise.resolve({ ...opened, durationMs: clip.durationMs + 2 }), release });
+  openVideo.mockReturnValueOnce({ opened: Promise.resolve({ ...opened, durationMs: clip.durationMs - 2 }), release });
+  native.reviewTurns.mockResolvedValueOnce({ count: 0, durationMs: clip.durationMs });
+  expect(await readTurns(archive, read(), new AbortController().signal)).toMatchObject({ breaks: 'failed' });
+});
+
+it.each([-51, 51])('rejects a %i ms difference without proof of slow motion', async (delta) => {
+  const { read, archive, openVideo, release } = phone();
+  openVideo.mockReturnValueOnce({
+    opened: Promise.resolve({ ...opened, durationMs: clip.durationMs + delta }),
+    release,
+  });
   expect(await readTurns(archive, read(), new AbortController().signal)).toBeUndefined();
   expect(native.reviewTurns).not.toHaveBeenCalled();
   expect(release).toHaveBeenCalledOnce();

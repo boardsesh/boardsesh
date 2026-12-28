@@ -89,6 +89,54 @@ describe('making independent review copies', () => {
     expect(temporary()).toEqual([]);
   });
 
+  it.each([11_950, 12_050, 9000])(
+    'copies through the verified end at %i ms and preserves the Photos listing',
+    async (openedMs) => {
+      const { archive, clip, video, release } = await fromPhotos();
+      video.durationMs = openedMs;
+      if (openedMs === 9000) {
+        Object.assign(video, { slowMotionDurationMs: clip.durationMs });
+      }
+      const last = { startMs: first.endMs, endMs: openedMs };
+      await copyTurns(archive, { ...clip, openedMs }, [first, last], new AbortController().signal, vi.fn());
+      expect(cutter.mock.calls[1][0]).toMatchObject({ startSeconds: 5.4, endSeconds: openedMs / 1000 });
+      expect(release).toHaveBeenCalledOnce();
+      const all = await archive.reviewClips();
+      expect(all.find(({ id }) => id === clip.id)).toMatchObject({ durationMs: 12_000, needsConfirmation: true });
+      expect(all.at(-1)).toMatchObject({
+        filmedMs: 1_700_000_005_400,
+        durationMs: openedMs - first.endMs,
+        outcome: null,
+        needsConfirmation: true,
+      });
+    },
+  );
+
+  it.each([
+    [11_950, 11_951],
+    [12_050, 12_000],
+    [12_051, 12_051],
+    [9000, 9000],
+    [undefined, 11_998],
+  ])('rejects a changed or unverifiable timeline before cutting (%s to %i)', async (openedMs, reopenedMs) => {
+    const { archive, clip, video, release } = await fromPhotos();
+    video.durationMs = reopenedMs;
+    await expect(
+      copyTurns(archive, { ...clip, openedMs }, [first], new AbortController().signal, vi.fn()),
+    ).rejects.toThrow();
+    expect(cutter).not.toHaveBeenCalled();
+    expect(release).toHaveBeenCalledOnce();
+    expect(await archive.reviewClips()).toEqual([clip]);
+  });
+
+  it('rejects a selection that fits the listing but overruns the movie', async () => {
+    const { archive, clip } = await fromPhotos();
+    await expect(
+      copyTurns(archive, { ...clip, openedMs: 11_999 }, [second], new AbortController().signal, vi.fn()),
+    ).rejects.toMatchObject({ code: 'ERR_RANGE' });
+    expect(library.open).not.toHaveBeenCalled();
+  });
+
   it('leaves an undated local movie undated and allows touching ranges', async () => {
     const { archive, clip } = await fromArchive();
     const uri = archive.uri(clip.id);

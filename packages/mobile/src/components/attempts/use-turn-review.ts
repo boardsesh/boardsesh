@@ -3,9 +3,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
 import { copyTurns } from '../../lib/attempts/copy-turns';
-import { readTurns } from '../../lib/attempts/read-ending';
+import { readTurns, type TurnScan } from '../../lib/attempts/read-ending';
 import type { ReviewClip } from '../../lib/attempts/review';
-import { turnBreaks, turnKey, type TurnBreak, type TurnResult } from '../../lib/attempts/turns';
+import { turnKey } from '../../lib/attempts/turns';
 import type { Archive } from '../../lib/attempts/use-archive';
 
 export type TurnProps = {
@@ -20,7 +20,8 @@ export type TurnProps = {
 type Progress = { index: number; total: number };
 
 export function useTurnReview({ archive, clip, focused, onAdded, onReview }: TurnProps) {
-  const [result, setResult] = useState<TurnResult>();
+  const [result, setResult] = useState<TurnScan>();
+  const { breaks, openedMs } = result ?? {};
   const [progress, setProgress] = useState<Progress>();
   const [added, setAdded] = useState<ReadonlySet<string>>(() => new Set());
   const [failed, setFailed] = useState(false);
@@ -52,20 +53,18 @@ export function useTurnReview({ archive, clip, focused, onAdded, onReview }: Tur
     }
     const controller = new AbortController();
     operation.current = controller;
-    const finish = (reading: TurnResult) => {
+    const finish = (reading?: TurnScan) => {
       if (operation.current === controller) {
         operation.current = null;
         if (archive.current()) {
-          setResult(controller.signal.aborted ? 'failed' : reading);
+          setResult(controller.signal.aborted || !reading ? { breaks: 'failed' } : reading);
         }
       }
     };
     if (AppState.currentState !== 'active') {
-      finish('failed');
+      finish();
     } else {
-      void readTurns(archive, source, controller.signal)
-        .then((raw) => finish(turnBreaks(raw, source.durationMs)))
-        .catch(() => finish('failed'));
+      void readTurns(archive, source, controller.signal).then(finish, () => finish());
     }
     return () => {
       if (operation.current === controller) {
@@ -93,7 +92,7 @@ export function useTurnReview({ archive, clip, focused, onAdded, onReview }: Tur
     setProgress({ index: 1, total: parts.length });
     let completed = 0;
     try {
-      await copyTurns(archive, source, parts, controller.signal, (part, saved) => {
+      await copyTurns(archive, { ...source, openedMs }, parts, controller.signal, (part, saved) => {
         completed++;
         if (archive.current()) {
           onAdded(saved);
@@ -122,8 +121,9 @@ export function useTurnReview({ archive, clip, focused, onAdded, onReview }: Tur
     copy,
     scanning,
     stop: () => operation.current?.abort(),
-    error: typeof result === 'string' ? result : undefined,
-    suggestions: (typeof result === 'string' ? [] : (result ?? [])) as readonly TurnBreak[],
+    openedMs,
+    error: typeof breaks === 'string' ? breaks : undefined,
+    suggestions: typeof breaks === 'string' ? [] : (breaks ?? []),
     retry: () => {
       if (!operation.current && visible.current) {
         setResult(undefined);

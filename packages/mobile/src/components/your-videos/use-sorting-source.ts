@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { VideoLibraryError } from '../../../modules/video-intake/src/library-contract';
+import { VideoLibraryError, type OpenVideo } from '../../../modules/video-intake/src/library-contract';
 import { cloudDownloads } from '../../lib/attempts/cloud-downloads';
+import { samePlayback } from '../../lib/attempts/match-links';
 import type { ReviewClip } from '../../lib/attempts/review';
 import type { Archive } from '../../lib/attempts/use-archive';
 import { useAttemptPicture } from '../attempts/use-attempt-picture';
@@ -15,7 +16,8 @@ import { useQueuedVideo } from '../video-player/use-queued-video';
 import type { Watchable } from '../video-player/use-watch-source';
 import type { StageNotice } from '../video-player/WatchStage';
 
-const CLOSED: FileTold = { kind: 'closed' };
+type SortingFile = FileTold & { movie?: OpenVideo };
+const CLOSED: SortingFile = { kind: 'closed' };
 let openings = 0;
 
 /**
@@ -28,7 +30,7 @@ function useSortingFile(archive: Archive, clip: ReviewClip, isWanted: boolean) {
   const { id, link, version, sourceRevision, missing } = clip;
   /** Another recording, or the same one after an edit. */
   const revision = [link, version, sourceRevision, missing].join(':');
-  const [told, tell] = useState<FileTold>(CLOSED);
+  const [told, tell] = useState<SortingFile>(CLOSED);
   const [visit, setVisit] = useState(0);
   /** How many of them were let go of. */
   const closed = useRef(0);
@@ -37,15 +39,15 @@ function useSortingFile(archive: Archive, clip: ReviewClip, isWanted: boolean) {
       return;
     }
     let isHere = true;
-    const show = (next: FileTold) => isHere && tell(next);
+    const show = (next: SortingFile) => isHere && tell(next);
     const close = () => {
       isHere = false;
       closed.current += 1;
       tell(CLOSED);
     };
-    const open = (uri: string) => {
+    const open = (uri: string, movie?: OpenVideo) => {
       openings += 1;
-      show({ kind: 'open', uri, serial: openings });
+      show({ kind: 'open', uri, serial: openings, movie });
     };
     // A file in Boardsesh is here at once. Asking the archive would wait for a whole import.
     const file = archive.uri(id);
@@ -76,7 +78,7 @@ function useSortingFile(archive: Archive, clip: ReviewClip, isWanted: boolean) {
       }
     };
     read().then(
-      ({ uri }) => open(uri),
+      (movie) => open(movie.uri, movie),
       (failure: unknown) =>
         show({ kind: 'stuck', code: failure instanceof VideoLibraryError ? failure.code : 'unreadable' }),
     );
@@ -109,6 +111,10 @@ type Options = {
   isWanted: boolean;
   /** The part that plays, in seconds. Null for all of it. */
   kept: KeptPart | null;
+  /** The verified movie can play at normal speed even if Photos lists a longer edit. */
+  playbackMs?: number;
+  /** When the split editor offers a new scan, reopening only the preview can't recover its missing timeline. */
+  splitRetry?: 'scan' | 'preview';
 };
 type SortingSource = Pick<PageParts, 'size' | 'still'> & {
   /** Null while there is nothing to play. */
@@ -118,18 +124,27 @@ type SortingSource = Pick<PageParts, 'size' | 'still'> & {
 };
 
 /** The video of a page while sorting, what the page says without it, and its picture. */
-export function useSortingSource(archive: Archive, clip: ReviewClip, { isWanted, kept }: Options): SortingSource {
+export function useSortingSource(
+  archive: Archive,
+  clip: ReviewClip,
+  { isWanted, kept, playbackMs, splitRetry }: Options,
+): SortingSource {
   const { t } = useTranslation('video');
   const source = useSortingFile(archive, clip, isWanted);
   const { told, onBroke } = source;
   const isMissing = clip.link === undefined && (!!clip.missing || (told.kind === 'stuck' && told.code === 'gone'));
   const notice = useAttemptNotice(archive, clip, source, null);
 
-  const uri = told.kind === 'open' ? told.uri : null;
+  const wrongTimeline =
+    told.kind === 'open' &&
+    clip.link &&
+    (splitRetry || playbackMs !== undefined) &&
+    (!told.movie || !samePlayback(clip.durationMs, playbackMs, told.movie));
+  const uri = told.kind === 'open' && !wrongTimeline ? told.uri : null;
   const serial = told.kind === 'open' ? told.serial : 0;
   const start = kept?.start;
   const end = kept?.end;
-  const seconds = clip.durationMs / 1000;
+  const seconds = (playbackMs ?? clip.durationMs) / 1000;
   const watchable = useMemo<Watchable | null>(
     () =>
       uri === null
@@ -148,6 +163,17 @@ export function useSortingSource(archive: Archive, clip: ReviewClip, { isWanted,
   const still = useMemo(() => picture && { source: picture, cachePolicy: 'none' as const }, [picture]);
   const { width, height } = clip;
   const size = useMemo(() => ({ width, height }), [width, height]);
+  if (wrongTimeline) {
+    return {
+      size,
+      still,
+      watchable: null,
+      notice: {
+        words: t('bulk.timingDiffers'),
+        tryAgain: splitRetry === 'scan' ? undefined : () => source.again(false),
+      },
+    };
+  }
   const instead = isWanted ? notice : null;
   return { size, still, watchable, notice: isMissing ? { words: t('attempts.missing') } : instead };
 }

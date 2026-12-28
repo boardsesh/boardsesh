@@ -1,8 +1,9 @@
 import { attemptStorage, type EndingReading } from '../../../modules/attempt-storage/src';
 import { type OpenVideo, VideoLibraryError } from '../../../modules/video-intake/src/library-contract';
-import { withinFrame } from './match-links';
+import { matchesPlayback } from './match-links';
 import { matchesTrimSource } from './review-sources';
 import type { ReviewClip } from './review';
+import { turnBreaks, type TurnResult } from './turns';
 import type { Archive } from './use-archive';
 
 /** The processor a video was read on (`PoseCompute.swift`), in the order of the native codes. */
@@ -48,15 +49,8 @@ export { scan as withEndingReservation };
 
 /** Photos and the movie can disagree by a frame. Replays and cuts must fit both.
  * The asset and edit are verified separately, never inferred from the length. */
-export function finishDurationMs(listed: number, { durationMs: opened, slowMotionDurationMs }: OpenVideo) {
-  if (!Number.isSafeInteger(listed) || !Number.isSafeInteger(opened) || listed <= 0 || opened <= 0) {
-    return undefined;
-  }
-  // Use the shorter, real-time movie only when native verified its edit and Photos lists that exact edit length.
-  if (slowMotionDurationMs === listed && opened < listed) {
-    return opened;
-  }
-  return withinFrame(listed, opened) ? Math.min(listed, opened) : undefined;
+export function finishDurationMs(listed: number, video: OpenVideo) {
+  return matchesPlayback(listed, video) ? Math.min(listed, video.durationMs) : undefined;
 }
 
 /** While opening, Stop cancels Photos. During Vision, retain the asset until the reader has stopped. */
@@ -64,7 +58,6 @@ async function readPhotos<T extends object>(
   archive: Archive,
   clip: ReviewClip,
   signal: AbortSignal,
-  purpose: 'ending' | 'turns',
   read: (token: string, uri: string) => Promise<T>,
   heard?: (side: ReadSide) => void,
 ) {
@@ -88,8 +81,7 @@ async function readPhotos<T extends object>(
       return undefined;
     }
     const durationMs = finishDurationMs(clip.durationMs, video);
-    // Splitting copies exact intervals from the original, including the last frame.
-    if (durationMs === undefined || (purpose === 'turns' && Math.abs(video.durationMs - clip.durationMs) > 1)) {
+    if (durationMs === undefined) {
       return 'duration' as const;
     }
     const raw = await scan(signal, (token) => read(token, video.uri), heard);
@@ -164,7 +156,6 @@ export async function readEnding(
         archive,
         clip,
         signal,
-        'ending',
         (token, uri) => attemptStorage!.reviewOpenEnding!(token, uri),
         heard,
       );
@@ -194,26 +185,40 @@ export async function readEnding(
   return undefined;
 }
 
+/** Only a verified Photos opening can replace the listing for the split editor and cutter. */
+export type TurnScan = { breaks: TurnResult; openedMs?: number };
+
 /** Uses the same cancellation and live Photos lease as the finish reader.
  * A change of version invalidates every boundary, including manual edits.
  * A read native stopped because the app went behind comes back `unavailable`,
  * which Find tries shows as a failed look with Try again, never as no tries. */
-export async function readTurns(archive: Archive, clip: ReviewClip, signal: AbortSignal) {
+export async function readTurns(
+  archive: Archive,
+  clip: ReviewClip,
+  signal: AbortSignal,
+): Promise<TurnScan | undefined> {
   if (!attemptStorage?.reviewTurns || !archive.current() || signal.aborted || clip.missing) {
     return undefined;
   }
   if (attemptStorage.endingNeedsCooling?.()) {
-    return 'cooling';
+    return { breaks: 'cooling' };
   }
   const read = (token: string, uri: string | null) => attemptStorage!.reviewTurns!(token, archive.key, clip.id, uri);
   if (clip.link) {
-    const result = await readPhotos(archive, clip, signal, 'turns', read);
-    return result !== 'duration' && result?.verified ? result.raw : undefined;
+    const result = await readPhotos(archive, clip, signal, read);
+    if (result === 'duration' || !result?.verified) {
+      return undefined;
+    }
+    // The final range must end where the movie does, even if Photos rounds down.
+    const { raw, openedMs } = result;
+    return { breaks: turnBreaks(raw, openedMs), openedMs };
   }
   const source = archive.uri(clip.id);
   if (!source) {
     return undefined;
   }
   const raw = await scan(signal, (token) => read(token, null));
-  return archive.current() && !signal.aborted && archive.uri(clip.id) === source ? raw : undefined;
+  return archive.current() && !signal.aborted && archive.uri(clip.id) === source
+    ? { breaks: turnBreaks(raw, clip.durationMs) }
+    : undefined;
 }

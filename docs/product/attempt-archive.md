@@ -139,7 +139,7 @@ On a build with on-device ending detection, tap **Find the sends** after importi
 
 Videos linked from Photos can use the same check and trim suggestions on iPhone. The scan only opens selected videos available on this phone. It never requests an iCloud download. If a video is in iCloud, **Get all** over the list brings it to the phone first.
 
-Even a video that plays can skip a scan. Look beside its length for the reason. If Photos and the opened movie report lengths up to 50 milliseconds apart, finish replays and cut suggestions stay within the shorter length. A larger difference needs manual review unless the iPhone can verify a slow-motion edit. Splitting tries still requires the lengths to agree within one millisecond. If the scan fails or the phone cannot verify the same edit, tap the thumbnail to watch and choose the result yourself.
+Even a video that plays can skip a scan. Look beside its length for the reason. If Photos and the opened movie report lengths up to 50 milliseconds apart, finish replays and cut suggestions stay within the shorter length. A larger difference needs manual review unless the iPhone can verify a slow-motion edit. If the scan fails or the phone cannot verify the same edit, tap the thumbnail to watch and choose the result yourself.
 
 For slow motion, the length listed in Photos must match the entire edit to the millisecond. Its picture must play continuously, with only normal or slower sections. Boardsesh adds up the selected pieces at normal speed and checks that the opened file and its picture agree within one millisecond. The replay, trim suggestion and tester timings then use the shorter movie you see in Boardsesh. After a successful scan, Save uses that same length for playback and posting even when you skip the suggested trim. The Photos version still identifies the original when looking for a missing link. The scan leaves the time used for logbook matching alone.
 
@@ -223,6 +223,8 @@ On iOS 26 and later the check goes on when the climber locks the phone or goes t
 ### Splitting a shared recording on iPhone
 
 Open a video in review and choose **⋯ → Find tries**. On a supported iPhone this checks the full recording for pauses between climbs. It uses the original timeline even if you previewed a trim. For a Photos link the original must be available locally with a verifiable edit. You can stop at any point.
+
+Photos can list a slightly different length or show part of a video in slow motion. **Find tries** accepts a difference of up to 50 milliseconds or a verified slow-motion edit. It uses the full movie at normal speed for previews, manual splits and copies. The scanner must agree with the opened movie to within one millisecond. If the preview opens on a different timeline, tap **Try again** before selecting clips. Boardsesh checks the edit and the opened length again before copying. Without a verified playback length, manual splits still require the movie and listing to agree within one millisecond.
 
 1. Tap **Before the break** and **After the break** to check who was climbing. **Play clip** returns to the whole part.
 2. Tap **Join with next** if a rest interrupted one try. For a missed changeover, pause or drag to where the next try starts and tap **Split here**. Leave at least a second on either side. A split that is too close to an end leaves the video paused where it was.

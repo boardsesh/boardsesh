@@ -35,7 +35,7 @@ type SortingPageProps = {
 /** The ⋯ of a video while sorting. */
 function useSortingMenu({
   review,
-  reading: { clip, project },
+  reading: { clip, project, playbackMs },
   isActive,
 }: Pick<SortingPageProps, 'review' | 'reading' | 'isActive'>) {
   const { t } = useTranslation('video');
@@ -53,7 +53,7 @@ function useSortingMenu({
   } else if (review.checkSingle) {
     items.push({ label: t('bulk.scanOne'), disabled: busy, onSelect: review.checkSingle });
   }
-  if (canSplit(clip)) {
+  if (canSplit(clip) && (playbackMs === undefined || playbackMs >= 2000)) {
     items.push({ label: t('turns.find'), disabled: !canAdd, onSelect: review.findTurns });
   }
   items.push(
@@ -85,7 +85,7 @@ export function SortingPage({
   const { t } = useTranslation('video');
   const { boardOf, evidence, whenOf, join } = useReviewText();
   const reducesMotion = useReducedMotion();
-  const { clip, project, outcome } = reading;
+  const { clip, project, outcome, playbackMs } = reading;
   const { ordered, groups, busy, loading, endings } = review;
   const trims = endings?.trims;
   const trim = trims?.selected.get(clip.id);
@@ -93,7 +93,7 @@ export function SortingPage({
 
   // A trim plays from its start to its end, as it will be saved. Without one, a finish that was found goes over and
   // over, until they have left the video somewhere else.
-  const seconds = clip.durationMs / 1000;
+  const seconds = (playbackMs ?? clip.durationMs) / 1000;
   const kept = trim ? { start: trim.startMs / 1000, end: trim.endMs / 1000 } : null;
   const finish = isActive && !trim ? review.endingLoop : undefined;
   const from = isActive ? review.initialTime : 0;
@@ -107,7 +107,11 @@ export function SortingPage({
   };
 
   const isCovered = !focused;
-  const { watchable, notice, ...picture } = useSortingSource(archive, clip, { isWanted: isActive && focused, kept });
+  const { watchable, notice, ...picture } = useSortingSource(archive, clip, {
+    isWanted: isActive && focused,
+    kept,
+    playbackMs,
+  });
   const group = groups.find(({ clips }) => clips.includes(reading));
   const isSuggested = reading.evidence === 'log' || reading.evidence === 'lit';
   const why = join(isSuggested && t('bulk.suggested'), group && evidence(group));
@@ -140,7 +144,7 @@ export function SortingPage({
   });
   return (
     <ClipPage
-      key={[trim?.startMs, trim?.endMs, clip.version, clip.sourceRevision].join(':')}
+      key={[trim?.startMs, trim?.endMs, clip.version, clip.sourceRevision, playbackMs].join(':')}
       page={page}
       watchable={watchable}
       notice={notice}

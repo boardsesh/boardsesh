@@ -69,8 +69,9 @@ function Waiting({ words, onStop, onBack }: WaitingProps) {
 function TurnEditor({ archive, clip, focused, back, onReview, session }: TurnProps & { session: Session }) {
   const { t } = useTranslation('video');
   const reduced = useReducedMotion();
-  const { progress, suggestions, added, error } = session;
-  const cuts = useTurnCuts({ durationMs: clip.durationMs, suggestions, added });
+  const { progress, suggestions, added, error, openedMs } = session;
+  const durationMs = openedMs ?? clip.durationMs;
+  const cuts = useTurnCuts({ durationMs, suggestions, added });
   const { hasCuts, kept, loop, pausedAt } = cuts;
   const start: WatchPlace =
     pausedAt === undefined
@@ -83,13 +84,18 @@ function TurnEditor({ archive, clip, focused, back, onReview, session }: TurnPro
       setLoaded(news === 'loaded');
     }
   }, []);
-  const { watchable, notice, ...picture } = useSortingSource(archive, clip, { isWanted: focused && !progress, kept });
+  const { watchable, notice, ...picture } = useSortingSource(archive, clip, {
+    isWanted: focused && !progress,
+    kept,
+    playbackMs: openedMs,
+    splitRetry: error && !hasCuts && !added.size ? 'scan' : 'preview',
+  });
   const parts = useTurnParts({
     cuts,
     error,
     hasAdded: added.size > 0,
     hasFailed: session.failed,
-    canSplit: isLoaded,
+    canSplit: isLoaded && !!watchable,
     onSplit: () => {
       const at = page.current?.at();
       if (at !== undefined) {
@@ -97,7 +103,11 @@ function TurnEditor({ archive, clip, focused, back, onReview, session }: TurnPro
       }
     },
     onRetry: session.retry,
-    onCopy: () => void session.copy(cuts.chosen),
+    onCopy: () => {
+      if (watchable && isLoaded) {
+        void session.copy(cuts.chosen);
+      }
+    },
     onBack: back,
     onReview,
   });
@@ -111,7 +121,7 @@ function TurnEditor({ archive, clip, focused, back, onReview, session }: TurnPro
       page={{ ...picture, ...parts }}
       watchable={watchable}
       notice={notice}
-      seconds={kept ? kept.end - kept.start : clip.durationMs / 1000}
+      seconds={kept ? kept.end - kept.start : durationMs / 1000}
       start={start}
       isActive
       isCovered={!focused}

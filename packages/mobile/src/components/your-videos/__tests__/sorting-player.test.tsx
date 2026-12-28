@@ -34,6 +34,11 @@ describe('sorting: playing', () => {
     expect(video().muted).toBe(false);
   });
 
+  it('shows the verified playback length while the slow-motion movie opens', async () => {
+    await show([read('one', { durationMs: 90_000 }, { playbackMs: 17_000 })]);
+    expect(screen.getByTestId('scrubber').textContent).toContain('of 17');
+  });
+
   it('waits for a tap when the phone reduces motion', async () => {
     phone.reducesMotion = true;
     await show();
@@ -331,6 +336,14 @@ describe('sorting: answers and pages', () => {
 });
 
 describe('sorting: the menu', () => {
+  it('only offers two clips when the verified movie can fit two seconds', async () => {
+    phone.canSplit = true;
+    const shows = await show([read('one', {}, { playbackMs: 1999 })]);
+    expect(menuOf(0)).not.toContain('Find tries');
+    await shows({}, [read('one', {}, { playbackMs: 2000 })]);
+    expect(menuOf(0)).toContain('Find tries');
+  });
+
   it('cuts a recording of several tries into parts, and only where the phone can', async () => {
     const findTurns = vi.fn();
     const shows = await show(undefined, { findTurns });

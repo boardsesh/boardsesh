@@ -23,7 +23,7 @@ type TurnToolsProps = {
   hasAdded: boolean;
   /** Adding them stopped halfway. */
   hasFailed: boolean;
-  /** Until the video plays there is no moment to split it at. */
+  /** Wait for a playable preview on the same timeline before splitting, selecting or copying. */
   canSplit: boolean;
   onSplit: () => void;
   onRetry: () => void;
@@ -39,6 +39,13 @@ export function TurnTools({ cuts, error, hasAdded, hasFailed, canSplit, onSplit,
   const time = formatMoment(current.startMs / 1000) + ' – ' + formatMoment(current.endMs / 1000);
   const select = isSelected ? t('turns.selected') : t('turns.select');
   const instructions = error ? t('turns.manual') : t('turns.none');
+  if (!hasCuts && current.endMs < 2000) {
+    return (
+      <Text accessibilityRole="alert" color={colors.secondaryLabel}>
+        {t('turns.short')}
+      </Text>
+    );
+  }
   return (
     <ScrollView
       alwaysBounceVertical={false}
@@ -68,7 +75,7 @@ export function TurnTools({ cuts, error, hasAdded, hasFailed, canSplit, onSplit,
             size="small"
             variant={isSelected ? 'filled' : 'tonal'}
             title={isAdded ? t('turns.copied') : select}
-            disabled={isAdded}
+            disabled={isAdded || !canSplit}
             onPress={cuts.onToggle}
             testID="turn-select"
           />
@@ -111,7 +118,7 @@ export function TurnTools({ cuts, error, hasAdded, hasFailed, canSplit, onSplit,
       {hasCuts ? (
         <Button
           title={t('turns.copy', { number: chosen.length })}
-          disabled={!chosen.length}
+          disabled={!chosen.length || !canSplit}
           onPress={onCopy}
           testID="turn-copy"
         />
