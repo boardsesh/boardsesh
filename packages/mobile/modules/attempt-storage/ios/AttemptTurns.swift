@@ -3,43 +3,132 @@ import AVFoundation
 /// Proposed edit points on the source clock. A pause can separate two tries
 /// by the same climber. Never attach a person, score or outcome to a range.
 nonisolated struct AttemptTurns {
+  private enum Posture {
+    case unknown, low, reach(hip: Double, paired: Bool)
+
+    init(_ frame: PoseFrame) {
+      func height(_ joint: [Double]?) -> Double? {
+        guard let joint, joint.count == 3, joint[2] >= 0.2,
+          joint.allSatisfy({ (0...1).contains($0) }) else { return nil }
+        return joint[1]
+      }
+      guard frame.people == 1, let hip = height(frame.torso) else {
+        self = .unknown
+        return
+      }
+      let left = height(frame.left) ?? height(frame.leftWrist)
+      let right = height(frame.right) ?? height(frame.rightWrist)
+      let hands = [left, right].compactMap { $0 }.map { hip - $0 }
+      if hands.contains(where: { $0 >= 0.10 }) {
+        self = .reach(hip: hip, paired: hands.count == 2 && hands.allSatisfy { $0 >= 0.055 })
+      } else if hands.count == 2 && hands.allSatisfy({ $0 <= 0.05 }) {
+        self = .low
+      } else {
+        self = .unknown
+      }
+    }
+  }
+
   private struct Reaches {
     var first: Double?
     var last: Double?
     var raised = 0
     var paired = 0
+    var minHip = 1.0
+    var maxHip = 0.0
 
-    private func height(_ joint: [Double]?) -> Double? {
-      guard let joint, joint.count == 3, joint[2] >= 0.2,
-        joint.allSatisfy({ (0...1).contains($0) }) else { return nil }
-      return joint[1]
-    }
-
-    mutating func add(_ frame: PoseFrame) {
-      guard frame.people == 1, let hip = height(frame.torso) else { return }
-      let left = height(frame.left) ?? height(frame.leftWrist)
-      let right = height(frame.right) ?? height(frame.rightWrist)
-      let hands = [left, right].compactMap { $0 }.map { hip - $0 }
-      guard hands.contains(where: { $0 >= 0.10 }) else { return }
-      if first == nil { first = frame.t }
-      last = frame.t
+    mutating func add(at time: Double, hip: Double, both: Bool) {
+      if first == nil { first = time }
+      last = time
       raised += 1
-      if hands.count == 2 && hands.allSatisfy({ $0 >= 0.055 }) { paired += 1 }
+      if both { paired += 1 }
+      minHip = min(hip, minHip)
+      maxHip = max(hip, maxHip)
     }
 
-    var supported: Bool {
+    func supported(requireMovement: Bool) -> Bool {
       guard let first, let last else { return false }
       return raised >= 4 && paired >= 2 && last - first >= 2
+        && (!requireMovement || maxHip - minHip >= 0.05)
     }
   }
 
-  private var sides = [Reaches(), Reaches()]
+  // Both clocks must see sustained reaching on both sides. For a visible
+  // rest, also rule out someone standing still while pointing out holds.
+  private struct Breaks {
+    let requireMovement: Bool
+    private var sides = [Reaches(), Reaches()]
+    private var pending: (before: Double, split: Double)?
+    private(set) var count = 0
+    private(set) var result: [String: Double] = [:]
+
+    init(requireMovement: Bool) {
+      self.requireMovement = requireMovement
+    }
+
+    var last: Double? { sides.compactMap(\.last).max() }
+    private var supported: Bool { sides.allSatisfy { $0.supported(requireMovement: requireMovement) } }
+
+    mutating func separate(at split: Double?) {
+      pending = nil
+      if let split, supported, let before = last {
+        pending = (before, split)
+      }
+      sides = [Reaches(), Reaches()]
+    }
+
+    mutating func reach(phase: Int, time: Double, hip: Double, paired: Bool) {
+      sides[phase].add(at: time, hip: hip, both: paired)
+      guard let mark = pending, supported, let after = sides.compactMap(\.first).min() else { return }
+      pending = nil
+      // Enforce the clearance in the same rounded milliseconds the player checks.
+      let beforeMs = (mark.before * 1000).rounded()
+      let afterMs = (after * 1000).rounded()
+      guard afterMs - beforeMs >= 5000 else { return }
+      result["before\(count)"] = beforeMs
+      result["split\(count)"] = max(beforeMs + 2500, min((mark.split * 1000).rounded(), afterMs - 2500))
+      result["after\(count)"] = afterMs
+      count += 1
+    }
+  }
+
+  // Longest uninterrupted run with both hands down since the last reach.
+  // Missing joints or an empty picture cannot count as hands down.
+  private struct Rest {
+    var start = 0.0
+    var length = 0
+    var longest = 0
+    var lower = 0.0
+    var upper = 0.0
+
+    mutating func observe(_ posture: Posture, at time: Double) {
+      guard case .low = posture else {
+        length = 0
+        return
+      }
+      if length == 0 { start = time }
+      length += 1
+      if length > longest {
+        longest = length
+        lower = start
+        upper = time
+      }
+    }
+
+    func split(before: Double, after: Double) -> Double? {
+      // Keep the player's 2.5-second clearance on both sides. If moving
+      // the midpoint puts it at the edge of the rest, leave it to the owner.
+      let point = max(before + 2.5, min((lower + upper) / 2, after - 2.5))
+      return point >= lower + 0.2 && point <= upper - 0.2 ? point : nil
+    }
+  }
+
+  private var empty = Breaks(requireMovement: false)
+  private var visible = Breaks(requireMovement: true)
+  private var rest = Rest()
   private var previousBody: Double?
   private var quiet: [Bool] = []
   private var nextSlot = 0
-  private var pending: (before: Double, split: Double)?
-  private var count = 0
-  private var result: [String: Double] = [:]
 
   // Every frame in the middle two seconds of the undetected interval must
   // also be still. Motion is compared half a second apart on each clock.
@@ -55,26 +144,27 @@ nonisolated struct AttemptTurns {
     }
     let phase = nextSlot % 2
     nextSlot += 1
+    let posture = Posture(frame)
+    rest.observe(posture, at: frame.t)
     guard frame.people != 0 else {
       if previousBody != nil { quiet.append(!moving) }
       return
     }
     if let previousBody, frame.t - previousBody >= 5, quietMiddle {
-      pending = nil
-      if sides.allSatisfy(\.supported), let before = sides.compactMap(\.last).max() {
-        pending = (before, (previousBody + frame.t) / 2)
-      }
-      sides = [Reaches(), Reaches()]
+      empty.separate(at: (previousBody + frame.t) / 2)
     }
-    sides[phase].add(frame)
-    if let mark = pending, sides.allSatisfy(\.supported),
-      let after = sides.compactMap(\.first).min()
-    {
-      result["before\(count)"] = (mark.before * 1000).rounded()
-      result["split\(count)"] = (mark.split * 1000).rounded()
-      result["after\(count)"] = (after * 1000).rounded()
-      count += 1
-      pending = nil
+    if frame.people > 1 {
+      // Never connect a reach before a bystander with one after them.
+      visible.separate(at: nil)
+      rest = Rest()
+    } else if case let .reach(hip, paired) = posture {
+      empty.reach(phase: phase, time: frame.t, hip: hip, paired: paired)
+      // A gap without clear hands still separates the evidence for two efforts.
+      if let before = visible.last, frame.t - before >= 5 {
+        visible.separate(at: rest.longest >= 8 ? rest.split(before: before, after: frame.t) : nil)
+      }
+      rest = Rest()
+      visible.reach(phase: phase, time: frame.t, hip: hip, paired: paired)
     }
     previousBody = frame.t
     quiet.removeAll(keepingCapacity: true)
@@ -83,8 +173,10 @@ nonisolated struct AttemptTurns {
   func finish(duration: Double) throws -> [String: Double] {
     guard nextSlot > 0, duration.isFinite, duration > Double(nextSlot - 1) / 4,
       duration < Double(nextSlot + 1) / 4 else { throw PoseError.unreadableVideo }
-    var reading = result
-    reading["count"] = Double(count)
+    // Keep all original quiet-wall proposals when that pass found a break.
+    let proposals = empty.count > 0 ? empty : visible
+    var reading = proposals.result
+    reading["count"] = Double(proposals.count)
     reading["durationMs"] = (duration * 1000).rounded()
     return reading
   }

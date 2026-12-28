@@ -204,7 +204,9 @@ Open a video in review and choose **⋯ → Find tries**. On a supported iPhone 
 4. Tap **Add selected clips**. Each selection becomes a private copy with sound. The original stays in review. Stopping leaves completed copies in review. If you retry here, only outstanding selections are copied.
 5. Check the climb and answer **Send** or **Attempt** for each clip you want to save. Logbook times can suggest a climb. The original and copies still need your answer after reopening review. An answer you already gave stays in place.
 
-The phone looks for climbing on either side of a quiet gap with no detected person. It can miss quick swaps or split a rest. It cannot identify climbers or assign clips to other accounts. There is no automatic recording, posting or training upload. [Development checks and limitations](https://github.com/boardsesh/boardsesh-science/blob/267aa745103564f85fe93c5a62984e46cfc0ef60/evidence/beta-video-finish-detection/capture.md) explain the choice to preserve the entire original.
+The phone first looks for climbing on either side of a quiet gap with nobody in view. If it finds no such break, it can suggest a rest with someone still in view. It looks for at least five seconds between reaches, including eight consecutive samples with both hands near the hips or lower. Both sides need sustained reaching and vertical hip movement. Missing hands cannot count towards the eight samples. Seeing several people together resets this check.
+
+The phone can miss quick swaps or split a rest. It cannot identify climbers or assign clips to other accounts. There is no automatic recording, posting or training upload. [Development checks and limitations](https://github.com/boardsesh/boardsesh-science/blob/267aa745103564f85fe93c5a62984e46cfc0ef60/evidence/beta-video-finish-detection/capture.md) explain the choice to preserve the entire original.
 
 ### Trimming a batch on iPhone
 
