@@ -45,6 +45,8 @@ const EXEMPT: Record<string, string> = {
     'Not React. Its one caller, the grade cover, asks only once `useCoverBoardReady` (which subscribes) says the board is here, and a missing board is never cached.',
   'src/lib/playlists/playlist-climb-render-board.ts':
     'Not React. Calls `ensureSprayWallLoaded` itself and keys its memo on the token.',
+  'src/lib/which-climb/lit-targets.ts':
+    '`mirrorLitHolds` calls `getBoardRenderData` directly only for mirrorable layouts. Custom spray walls use their published SQLite map and recheck its version on search.',
   'src/hooks/use-native-climb-render.ts':
     'Subscribes with its own `useSyncExternalStore` over `sprayCacheToken` — the hook would be a second one.',
   'src/hooks/use-synthetic-spray-wall-preview.ts':

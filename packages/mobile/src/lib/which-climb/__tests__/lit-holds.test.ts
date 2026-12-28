@@ -12,6 +12,7 @@ import { automaticHolds, detect, detectMapped, projectHolds, type Point } from '
 import { STATE_TO_PRIMARY_CODE } from '@boardsesh/board-constants/hold-states';
 import { SUPPORTED_BOARDS, type UserBoard } from '@boardsesh/shared-schema';
 import * as details from '../../../db/queries/get-climb-local';
+import * as boardDetails from '../../board-details';
 import * as sprayRegistry from '../../spray/spray-wall-registry';
 import {
   insertClimb,
@@ -438,6 +439,7 @@ describe('physical layouts for video import', () => {
 
   it('requires an owner-stamped published spray map and rechecks for resets and withdrawal', async () => {
     await download('spray', 41, 41);
+    const renderData = vi.spyOn(boardDetails, 'getBoardRenderData');
     const setup = { boardType: 'spray', layoutId: 41, compatibleSizeIds: [41], requiredSetIds: [1], angle: 15 };
     await save('wall', { ...setup, frames: 'p400r1p930r2p214r3' });
     await save('removed', { ...setup, frames: 'p400r1p930r2p214r3p11r4' });
@@ -451,7 +453,9 @@ describe('physical layouts for video import', () => {
     const [target] = await listLitHoldTargets();
     expect(target).toMatchObject({ label: 'Spray wall · Garage', geometry: { boardWidth: 800, boardHeight: 600 } });
     const ids = idsOn(target);
+    expect(mirrorLitHolds(target, ids)).toBeNull();
     const matches = await searchLitHolds(target, ids);
+    expect(renderData).not.toHaveBeenCalled();
     expect(matches).toMatchObject([{ exact: true, climb: { uuid: 'wall' } }]);
     expect(projectOf(matches[0]).angle).toBe(15);
     await db.runAsync('UPDATE spray_walls SET current_version_number = 2 WHERE layout_id = 41');
