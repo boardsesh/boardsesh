@@ -131,6 +131,28 @@ describe('keeping the app running', () => {
     expect(native.end).not.toHaveBeenCalled();
   });
 
+  it('does not revive an iOS task that expired before its handover reached JavaScript', async () => {
+    const native = nativeOn(true);
+    phone.native = native;
+    const work = await load();
+    const heard = vi.fn();
+    work.onRunningChange(heard);
+    native.begin = async () => {
+      phone.expire?.({ id: 3 });
+      return 3;
+    };
+    native.isRunning = () => false;
+    await expect(work.begin({ title: 'Checking', subtitle: '0 of 10' })).resolves.toBe(false);
+    expect(work.isRunning()).toBe(false);
+    expect(heard).not.toHaveBeenCalled();
+    work.update({ fraction: 0.5 });
+    expect(native.update).not.toHaveBeenCalled();
+    native.begin = async () => 4;
+    native.isRunning = () => true;
+    await expect(work.begin({ title: 'Checking', subtitle: '0 of 10' })).resolves.toBe(true);
+    work.end(true);
+  });
+
   it('says no when the system did not hand a task over', async () => {
     const native = nativeOn(true);
     native.begin = async () => 0;

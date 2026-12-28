@@ -149,7 +149,10 @@ export async function begin({ title, subtitle, channel, transfer }: WorkRequest)
     const task = await (Platform.OS === 'android'
       ? native.begin(title, subtitle, channel ?? title, totalOf(transfer))
       : native.begin(title, subtitle));
-    const isBegun = typeof task === 'number' && task > 0;
+    // iOS may expire the task before its handover promise reaches JS. An expiration
+    // received before we know its id cannot be matched by the listener above.
+    const isBegun =
+      typeof task === 'number' && task > 0 && (Platform.OS !== 'ios' || ask((module) => module.isRunning(), false));
     beginning -= 1;
     setRunning(isBegun ? task : null);
     return isBegun;
