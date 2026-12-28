@@ -38,7 +38,7 @@ import { wizardGymBoardsHref } from '../../lib/boards/add-board-wizard';
 import type { DiscoveryBoardItem } from '../board-discovery/BoardDiscoveryCardView';
 import { ClaimGymSheet } from '../gym-directory/ClaimGymSheet';
 import { gymBoardsToItems } from './gym-board-items';
-import { GYM_PAGE_CLAIM_DENIED, gymEditHref } from './gym-page-route';
+import { GYM_PAGE_CLAIM_DENIED, gymEditHref, type GymPageRouteParams } from './gym-page-route';
 import { useGymRouteStack } from './use-gym-route-stack';
 import { openSignIn } from '../../lib/routing/open-sign-in';
 import {
@@ -76,6 +76,7 @@ import { gymPendingClaimQueryKey, useGymPageGym, useGymPendingClaim } from './us
 import { useGymBoardMenu } from './use-gym-board-menu';
 import { useGymReportAction } from './use-gym-report-action';
 import { useGymStaffTools } from './use-gym-staff-tools';
+import { useGymQrScanCount } from './use-gym-qr-scan';
 
 type GymPageListItem = GymPageItem<DiscoveryBoardItem>;
 
@@ -112,15 +113,13 @@ export default function GymPageScreen() {
   const { t } = useTranslation('boards');
   const { systemColors } = useTheme();
   const screenOptions = useStackScreenOptions();
-  const {
-    gym: gymParam,
-    returnTo,
-    claim: claimParam,
-  } = useLocalSearchParams<{ gym?: string; returnTo?: string; claim?: string }>();
+  const routeParams = useLocalSearchParams<GymPageRouteParams>();
+  const { gym: gymParam, returnTo, claim: claimParam } = routeParams;
   const param = typeof gymParam === 'string' && gymParam.length > 0 ? gymParam : null;
 
   const gymQuery = useGymPageGym(param);
   const gym = gymQuery.data ?? null;
+  useGymQrScanCount(gym, routeParams);
   // A slug link reads `['gymBySlug', slug]`, which the writes don't invalidate.
   // Once it resolves, switch the page to the uuid read so every write that
   // refreshes `['gym', uuid]` refreshes this page too.
@@ -172,7 +171,8 @@ export default function GymPageScreen() {
         <Button
           title={t('mobile.gymEdit.back')}
           variant="outlined"
-          onPress={() => router.back()}
+          // A cold-start gym link can have nothing under the page.
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/home'))}
           style={styles.stateButton}
         />
       </View>

@@ -9,6 +9,7 @@ import { reportHandledError } from '../lib/error-reporting';
 import { isLegacyPreviewLink } from '../lib/legacy-preview-link';
 import { RELAXES_ANONYMOUS_ROUTES } from '../lib/routing/anonymous-auth-gate';
 import { isBoardLinkPath, parseBoardLinkPath } from '../lib/routing/board-deep-link';
+import { isGymLinkPath, parseGymLinkPath } from '../components/gym-page/gym-link-route';
 import { clearBoardLinkReplay, setBoardLinkReplay } from '../lib/routing/board-link-replay';
 import { useAuth } from './auth-provider';
 import {
@@ -31,9 +32,10 @@ import {
 // and replay it once auth flips to authenticated.
 const PENDING_JOIN_KEY = 'boardsesh_pending_join_session_id';
 const PENDING_LEGACY_PREVIEW_KEY = 'boardsesh_pending_legacy_preview';
-// A board or climb link (`/{board}/…`, `/b/{slug}/…`) that arrived signed out,
-// stored as `{ path, stashedAt }`. Same reason as the join stash, and the path
-// a new climber takes: tap a shared climb, install, sign up, tap it again.
+// A board, climb or gym link (`/{board}/…`, `/b/{slug}/…`, `/gym/{slug}`, the
+// app's `gyms/{uuid}`) that arrived signed out, stored as `{ path, stashedAt }`.
+// Same reason as the join stash, and the path a new climber takes: tap a shared
+// climb, install, sign up, tap it again.
 const PENDING_BOARD_LINK_KEY = 'boardsesh_pending_board_link';
 
 /**
@@ -84,7 +86,10 @@ function readPendingBoardLink(stored: string | null, nowMs: number): string | nu
   if (ageMs < 0 || ageMs > PENDING_BOARD_LINK_MAX_AGE_MS) {
     return null;
   }
-  return isBoardLinkPath(path) ? path : null;
+  if (typeof path !== 'string') {
+    return null;
+  }
+  return isBoardLinkPath(path) || isGymLinkPath(path) ? path : null;
 }
 
 // Loose UUID-ish guard: 8-4-4-4-12 hex, the shape our session ids take. Rejects
@@ -304,7 +309,7 @@ export function DeepLinkProvider({ children }: { children: ReactNode }) {
         void handleLegacyPreview();
         return;
       }
-      const boardPath = parseBoardLinkPath(url);
+      const boardPath = parseBoardLinkPath(url) ?? parseGymLinkPath(url);
       if (boardPath) {
         void handleBoardLink(url, boardPath, isLaunchUrl);
       }
@@ -439,7 +444,7 @@ export function DeepLinkProvider({ children }: { children: ReactNode }) {
     };
   }, [isAuthenticated, navigateToLegacyPreviewDestination, consentSettled]);
 
-  // Open the board or climb a signed-out link pointed at, once, after sign-in.
+  // Open the board, climb or gym a signed-out link pointed at, once, after sign-in.
   // The stored path is checked again before it reaches the router: it has to be
   // one this build would have written, and no older than a day.
   //

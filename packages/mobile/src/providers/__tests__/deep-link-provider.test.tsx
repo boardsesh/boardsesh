@@ -408,7 +408,7 @@ describe('DeepLinkProvider — board and climb links', () => {
 
   it.each([
     ['a profile link', 'https://www.boardsesh.com/profile/someone'],
-    ['a gym page', 'https://www.boardsesh.com/gym/the-gym'],
+    ['a gym print sheet', 'https://www.boardsesh.com/gym/the-gym/poster'],
     ['another host', 'https://evil.example/kilter/1/7/1,20/40/list'],
     ['a board path the app has no route for', 'https://www.boardsesh.com/kilter/1/7/1,20/40/edit/x'],
   ])('ignores %s', async (_label, url) => {
