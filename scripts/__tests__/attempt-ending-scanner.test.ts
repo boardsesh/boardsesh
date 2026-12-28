@@ -29,6 +29,7 @@ it.skipIf(process.platform !== 'darwin')(
         'LateReach',
         'SendRanker',
         'EndingScanner',
+        'PoseCompute',
         'FinishMemory',
         'tests/AttemptFallTests',
         'tests/AttemptTrimTests',
@@ -39,6 +40,7 @@ it.skipIf(process.platform !== 'darwin')(
         'tests/WideFinishTests',
         'tests/LateReachTests',
         'tests/IsolatedReplayTests',
+        'tests/PoseComputeTests',
         'tests/EndingScannerTests',
       ];
       await execute(

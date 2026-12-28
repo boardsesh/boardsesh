@@ -1,10 +1,10 @@
 // Whether the check of how videos end may go on, and how it goes on with the app in the background. In front it
-// always may. Behind only while the system keeps the app running (`modules/background-work`, iOS 26), which it does
-// for a check the climber started (`keep-scan-running.ts`). Without that, leaving the app stops the check, as it
-// always did, and the climber starts it again when they are back.
+// always may. Behind only while the system keeps the app running for the check (`modules/background-work`, iOS 26),
+// which it does for a check the climber started (`keep-scan-running.ts`). Without that, leaving the app stops the
+// check, as it always did, and the climber starts it again when they are back.
 
-import { AppState, Platform } from 'react-native';
-import { isRunning, onRunningChange } from '../../../modules/background-work/src/index';
+import { AppState } from 'react-native';
+import { scanWork } from '../background-work/shared-work';
 
 export type AwayIO = {
   /** On the screen, or under the phone's own sheet. */
@@ -38,11 +38,12 @@ function hearApp(listener: (appState?: string) => void): () => void {
 export const phoneAway: AwayIO = {
   isActive: () => AppState.currentState === 'active',
   isBackground: () => AppState.currentState === 'background',
-  // Only an iPhone checks endings. Android's posting job says nothing about them.
-  isKeptRunning: () => isRunning() && Platform.OS === 'ios',
+  // The check's own place on the shared card, not posting's. A request on its way counts too: the system answers it
+  // after the climber may have left, and a no then stops the check as before (`stopWhenAway` hears it).
+  isKeptRunning: () => scanWork.isOnCard() || scanWork.isBeginning(),
   subscribe: (listener) => {
     const stopHearingApp = hearApp(listener);
-    const stopHearingWork = onRunningChange(() => listener());
+    const stopHearingWork = scanWork.onCardChange(() => listener());
     return () => {
       stopHearingApp();
       stopHearingWork();
@@ -54,9 +55,6 @@ export const phoneAway: AwayIO = {
 export const mayScan = (io: AwayIO = phoneAway, appState?: string): boolean =>
   (appState === undefined ? io.isActive() : appState === 'active') || io.isKeptRunning();
 
-const isBehind = (io: AwayIO, appState?: string) =>
-  appState === undefined ? io.isBackground() : appState === 'background';
-
 /** Calls `stop` whenever the check may no longer go on. Returns the way to stop listening. */
 export const stopWhenAway = (stop: () => void, io: AwayIO = phoneAway): (() => void) =>
   io.subscribe((appState) => {
@@ -65,48 +63,54 @@ export const stopWhenAway = (stop: () => void, io: AwayIO = phoneAway): (() => v
     }
   });
 
+/** How long a read that native stopped waits to hear the app's move itself: the two come over separate ways. */
+export const MOVED_WAIT_MS = 1000;
+
 /**
- * The native side picks the processor for a video when its read starts: Vision's own in front, the CPU or the Neural
- * Engine behind. A read that started out of the background and is still going when the app goes there is stopped and
- * read again from the start, so no video is read on two processors and no result mixes them. A read that started in
- * the background finishes where it started, also when the climber comes back. Undefined when the run was stopped
- * meanwhile, or the check may not go on.
+ * The native side picks the processor for a video when its read starts, and is the one that knows: a read that
+ * started in front and is still going when the app goes to the background is stopped there and comes back as
+ * `'moved'` (`PoseCompute.swift`). It is read again from the start, on the processor for the background, only when
+ * this heard the app change state during that read and the check may go on. So it can't go round again without the
+ * app moving again. Otherwise `'moved'` is the answer, and the check pauses as for any interruption. Undefined when
+ * the run was stopped meanwhile.
  */
 export async function readOnOneDevice<Reading>(
-  read: (signal: AbortSignal) => Promise<Reading>,
+  read: (signal: AbortSignal) => Promise<Reading | 'moved'>,
   signal: AbortSignal,
   io: AwayIO = phoneAway,
-): Promise<Reading | undefined> {
+): Promise<Reading | 'moved' | undefined> {
   for (;;) {
     if (signal.aborted) {
       return undefined;
     }
-    if (io.isBackground()) {
-      return read(signal);
-    }
-    const thisRead = new AbortController();
-    const forward = () => thisRead.abort();
-    signal.addEventListener('abort', forward, { once: true });
-    let movedAway = false;
     let lastSaid: string | undefined;
+    let heardIt = () => {};
     const stopHearing = io.subscribe((appState) => {
-      lastSaid = appState ?? lastSaid;
-      if (!movedAway && isBehind(io, appState)) {
-        movedAway = true;
-        thisRead.abort();
+      if (appState !== undefined) {
+        lastSaid = appState;
+        heardIt();
       }
     });
+    let reading: Reading | 'moved';
     try {
-      const reading = await read(thisRead.signal);
-      if (!movedAway) {
-        return reading;
+      reading = await read(signal);
+      if (reading === 'moved' && lastSaid === undefined && !signal.aborted) {
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, MOVED_WAIT_MS);
+          heardIt = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+        });
       }
     } finally {
       stopHearing();
-      signal.removeEventListener('abort', forward);
     }
-    if (!mayScan(io, lastSaid)) {
+    if (signal.aborted) {
       return undefined;
+    }
+    if (reading !== 'moved' || lastSaid === undefined || !mayScan(io, lastSaid)) {
+      return reading;
     }
   }
 }

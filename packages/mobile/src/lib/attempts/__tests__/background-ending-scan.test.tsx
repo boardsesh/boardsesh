@@ -28,23 +28,32 @@ const { native, phone, work } = vi.hoisted(() => ({
     },
   },
   work: {
+    /** The check is on the shared card. */
     running: false,
+    /** The check asked and the system has not answered. */
+    beginning: false,
     listeners: new Set<() => void>(),
-    set(isRunning: boolean) {
+    set(isRunning: boolean, isBeginning = false) {
       work.running = isRunning;
+      work.beginning = isBeginning;
       work.listeners.forEach((listener) => listener());
     },
   },
 }));
-vi.mock('react-native', () => ({ AppState: phone, Platform: { OS: 'ios' } }));
+vi.mock('react-native', () => ({ AppState: phone }));
 vi.mock('../../../../modules/attempt-storage/src', () => ({ attemptStorage: native }));
-vi.mock('../../../../modules/background-work/src/index', () => ({
-  isRunning: () => work.running,
-  onRunningChange: (listener: () => void) => {
-    work.listeners.add(listener);
-    return () => work.listeners.delete(listener);
+vi.mock('../../background-work/shared-work', () => ({
+  scanWork: {
+    isOnCard: () => work.running,
+    isBeginning: () => work.beginning,
+    onCardChange: (listener: () => void) => {
+      work.listeners.add(listener);
+      return () => work.listeners.delete(listener);
+    },
   },
 }));
+/** Native stopped a read that started in front when the app went behind (`PoseCompute.swift`). */
+const MOVED: EndingReading = { unavailable: 1, movedAway: 1, device: 0 } as EndingReading;
 
 const clip = (id: string): ReviewClip => ({
   id,
@@ -66,6 +75,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   phone.currentState = 'active';
   work.running = false;
+  work.beginning = false;
   seen.progress = [];
   seen.ends = [];
   stopHearing = [
@@ -88,8 +98,9 @@ describe('checking how videos end with the app away', () => {
     const first = Promise.withResolvers<EndingReading>();
     native.reviewEnding
       .mockReturnValueOnce(first.promise)
-      .mockResolvedValueOnce({ anchorMs: 15_000, rank: 0.95 })
-      .mockResolvedValueOnce({});
+      // Which processor read it rides beside the reading and is taken off before anything counts its fields.
+      .mockResolvedValueOnce({ anchorMs: 15_000, rank: 0.95, device: 1 } as EndingReading)
+      .mockResolvedValueOnce({ device: 1 } as EndingReading);
     const { result } = renderHook(() => useEndingScan(archive, clips, true));
     let job: Promise<void> | undefined;
     act(() => {
@@ -98,10 +109,10 @@ describe('checking how videos end with the app away', () => {
     expect(seen.progress.at(-1)).toEqual({ checked: 0, total: 2 });
     work.set(true);
     act(() => phone.go('background'));
-    // Started in front: stopped and read again behind, so one processor reads all of it.
-    expect(native.cancelEnding).toHaveBeenCalledWith('token');
+    // Started in front: native stops it and says so, and it is read again behind, on one processor.
+    expect(native.cancelEnding).not.toHaveBeenCalled();
     await act(async () => {
-      first.resolve({ unavailable: 1 });
+      first.resolve(MOVED);
       await job;
     });
     expect(native.reviewEnding.mock.calls).toEqual(['a', 'a', 'b'].map((id) => ['token', 'current', id]));
@@ -143,7 +154,7 @@ describe('checking how videos end with the app away', () => {
       job = result.current?.start();
     });
     act(() => phone.go('background'));
-    await act(async () => cutOff.resolve({ unavailable: 1 }));
+    await act(async () => cutOff.resolve(MOVED));
     expect(native.reviewEnding).toHaveBeenCalledTimes(2);
     act(() => work.set(false));
     await act(async () => {
@@ -153,6 +164,26 @@ describe('checking how videos end with the app away', () => {
     expect(native.reviewEnding).toHaveBeenCalledTimes(2);
     expect(result.current).toMatchObject({ running: false, checked: 0, total: 2 });
     expect(seen.ends.at(-1)).toEqual({ finished: false, checked: 0, likely: 0 });
+  });
+
+  it('goes on while the system has not answered yet, and stops if it says no', async () => {
+    const reading = Promise.withResolvers<EndingReading>();
+    native.reviewEnding.mockReturnValueOnce(reading.promise);
+    const { result } = renderHook(() => useEndingScan(archive, clips, true));
+    let job: Promise<void> | undefined;
+    act(() => {
+      job = result.current?.start();
+    });
+    act(() => work.set(false, true));
+    act(() => phone.go('background'));
+    expect(result.current?.running).toBe(true);
+    act(() => work.set(false, false));
+    await act(async () => {
+      reading.resolve({ anchorMs: 15_000, rank: 0.95 });
+      await job;
+    });
+    expect(native.reviewEnding).toHaveBeenCalledTimes(1);
+    expect(result.current).toMatchObject({ running: false, checked: 0 });
   });
 
   it('never counts a check that paused for heat as gone through, also on its last video', async () => {

@@ -5,7 +5,29 @@ import { matchesTrimSource } from './review-sources';
 import type { ReviewClip } from './review';
 import type { Archive } from './use-archive';
 
-async function scan<T>(signal: AbortSignal, read: (token: string) => Promise<T>) {
+/** The processor a video was read on (`PoseCompute.swift`), in the order of the native codes. */
+export type ReadDevice = 'automatic' | 'cpu' | 'neuralEngine';
+const DEVICES: readonly ReadDevice[] = ['automatic', 'cpu', 'neuralEngine'];
+/**
+ * What the native side says beside a reading. `movedAway`: the read started in front and the app went to the
+ * background before it was done, so native stopped it and kept nothing of it.
+ */
+export type ReadSide = { device?: ReadDevice; movedAway: boolean };
+
+/** Takes the device and the move off a reading: the rest of the app counts a reading's fields. */
+export function splitReading<T extends object>(raw: T): { reading: T; side: ReadSide } {
+  const { device, movedAway, ...reading } = raw as T & { device?: unknown; movedAway?: unknown };
+  return {
+    reading: reading as unknown as T,
+    side: { device: typeof device === 'number' ? DEVICES[device] : undefined, movedAway: movedAway === 1 },
+  };
+}
+
+async function scan<T extends object>(
+  signal: AbortSignal,
+  read: (token: string) => Promise<T>,
+  heard?: (side: ReadSide) => void,
+) {
   if (signal.aborted || !attemptStorage?.reserveEnding || !attemptStorage.cancelEnding) {
     return undefined;
   }
@@ -13,7 +35,9 @@ async function scan<T>(signal: AbortSignal, read: (token: string) => Promise<T>)
   const cancel = () => attemptStorage?.cancelEnding?.(token);
   signal.addEventListener('abort', cancel, { once: true });
   try {
-    return await read(token);
+    const { reading, side } = splitReading(await read(token));
+    heard?.(side);
+    return reading;
   } finally {
     signal.removeEventListener('abort', cancel);
   }
@@ -32,12 +56,13 @@ export function finishDurationMs(listed: number, opened: number) {
 }
 
 /** While opening, Stop cancels Photos. During Vision, retain the asset until the reader has stopped. */
-async function readPhotos<T>(
+async function readPhotos<T extends object>(
   archive: Archive,
   clip: ReviewClip,
   signal: AbortSignal,
   purpose: 'ending' | 'turns',
   read: (token: string, uri: string) => Promise<T>,
+  heard?: (side: ReadSide) => void,
 ) {
   const { id, sourceRevision } = clip;
   if (signal.aborted || clip.link !== 'here' || !sourceRevision) {
@@ -63,7 +88,7 @@ async function readPhotos<T>(
     if (durationMs === undefined || (purpose === 'turns' && Math.abs(video.durationMs - clip.durationMs) > 1)) {
       return 'duration' as const;
     }
-    const raw = await scan(signal, (token) => read(token, video.uri));
+    const raw = await scan(signal, (token) => read(token, video.uri), heard);
     if (!raw || signal.aborted || !archive.current()) {
       return undefined;
     }
@@ -108,26 +133,39 @@ export async function readEnding(
   archive: Archive,
   clip: ReviewClip,
   signal: AbortSignal,
-): Promise<FileReading | Skipped | 'cooling' | undefined> {
+): Promise<FileReading | Skipped | 'cooling' | 'moved' | undefined> {
   try {
     if (attemptStorage?.endingNeedsCooling?.()) {
       return 'cooling';
     }
+    let side: ReadSide | undefined;
+    const heard = (said: ReadSide) => {
+      side = said;
+    };
     let reading: FileReading | undefined;
     if (clip.link) {
       if (!attemptStorage?.reviewOpenEnding) {
         return undefined;
       }
-      const result = await readPhotos(archive, clip, signal, 'ending', (token, uri) =>
-        attemptStorage!.reviewOpenEnding!(token, uri),
+      const result = await readPhotos(
+        archive,
+        clip,
+        signal,
+        'ending',
+        (token, uri) => attemptStorage!.reviewOpenEnding!(token, uri),
+        heard,
       );
       if (result === 'duration') {
         return { verified: false, issue: result };
       }
       reading = result;
     } else if (archive.uri(clip.id) && attemptStorage?.reviewEnding) {
-      const raw = await scan(signal, (token) => attemptStorage!.reviewEnding!(token, archive.key, clip.id));
+      const raw = await scan(signal, (token) => attemptStorage!.reviewEnding!(token, archive.key, clip.id), heard);
       reading = raw && { raw, verified: true, durationMs: clip.durationMs, openedMs: clip.durationMs };
+    }
+    // Native stopped it because the app went behind mid-read: nothing of it counts (`scan-away.ts`).
+    if (side?.movedAway && !signal.aborted) {
+      return 'moved';
     }
     if (reading?.raw.unreadable) {
       return { verified: false, issue: 'unreadable' };

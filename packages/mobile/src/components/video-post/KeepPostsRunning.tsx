@@ -81,7 +81,7 @@ export function KeepPostsRunning() {
           const t = say.current;
           return t('postingNow.channel');
         },
-        notify: (notice) => void showPostedNotice(notice, (shown) => noticeWords(say.current, shown)),
+        notify: (notice) => showPostedNotice(notice, (shown) => noticeWords(say.current, shown)),
       }),
     [],
   );

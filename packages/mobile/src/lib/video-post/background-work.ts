@@ -13,6 +13,7 @@ import {
   type Transfer,
   type Upload,
 } from './background-card';
+import { NOTICE_MS, settleWithin } from '../background-work/settle-within';
 import type { PostView } from './post-views';
 import type { PostingNow } from './posting-now';
 
@@ -54,7 +55,7 @@ export type KeepRunningIO = {
   /** What Android's settings call this kind of notification. */
   channel: () => string;
   /** Only while the app is not in front, and only on a phone that can keep it running. */
-  notify: (notice: PostedNotice) => void;
+  notify: (notice: PostedNotice) => void | Promise<void>;
 };
 
 /** Starts following the posts. Returns the way to stop, which also lets the app go. */
@@ -98,14 +99,46 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
     }
   };
 
+  /** A message on its way to the phone. The task waits for it, for at most `NOTICE_MS`. */
+  let notice: Promise<void> | null = null;
+  /** Requests made so far, so an end that waited never ends a task that a later request joined. */
+  let starts = 0;
+  const say = (shown: PostedNotice) => {
+    const sent = io.notify(shown);
+    if (sent) {
+      const mine = settleWithin(sent, NOTICE_MS);
+      notice = mine;
+      void mine.then(() => {
+        if (notice === mine) {
+          notice = null;
+        }
+      });
+    }
+  };
+
   const finish = (now: PostingNow | null) => {
     phase = 'idle';
     // Nothing left: done, unless more failed meanwhile. Something left that waits for the climber: not done.
-    work.end(now === null || (now.onTheirWay === 0 && now.failed <= failedAtBegin));
+    const succeeded = now === null || (now.onTheirWay === 0 && now.failed <= failedAtBegin);
+    if (!isAway()) {
+      work.end(succeeded);
+      return;
+    }
+    // Away, the message about the run comes in this same breath, after this (`onDone`). The task waits for it, or
+    // iOS can suspend the app before the phone has it.
+    const startsBefore = starts;
+    queueMicrotask(() => {
+      void (notice ?? Promise.resolve()).then(() => {
+        if (starts === startsBefore) {
+          work.end(succeeded);
+        }
+      });
+    });
   };
 
   const start = (now: PostingNow) => {
     phase = 'starting';
+    starts += 1;
     tally.reset();
     const { card, key } = cardOf(now);
     // The request has these words. How far it is follows once the system has it.
@@ -134,7 +167,7 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
     } else if (!isOnTheirWay && wasOnTheirWay) {
       endedWithFailure = (now?.failed ?? 0) > failedBeforeRun;
       if (endedWithFailure && isAway()) {
-        io.notify({ kind: 'failed' });
+        say({ kind: 'failed' });
       }
     }
     wasOnTheirWay = isOnTheirWay;
@@ -175,7 +208,7 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
     // After the line about the run: it says first whether something failed.
     posting.onDone((up) => {
       if (!endedWithFailure && up.length > 0 && isAway()) {
-        io.notify(liveNotice(up));
+        say(liveNotice(up));
       }
     }),
     io.cut.subscribe(() => phase === 'running' && look()),

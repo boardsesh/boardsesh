@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { NOTICE_MS } from '../../background-work/settle-within';
 import { cardFraction, isStill, liveNotice, tallyTransfer, type Transfer, type Upload } from '../background-card';
 import { keepPostsRunning, type KeepRunningIO } from '../background-work';
 import type { PostView } from '../post-views';
@@ -88,7 +89,7 @@ function phone({ isAvailable = true, isFront = true, says = true }: Options = {}
       subtitle: `${line} ${number} of ${total} ${percent ?? 0}`,
     }),
     channel: () => 'Video posts',
-    notify: (notice) => heard.push(`notify ${JSON.stringify(notice)}`),
+    notify: (notice) => void heard.push(`notify ${JSON.stringify(notice)}`),
   };
   return {
     heard,
@@ -357,6 +358,42 @@ describe('the message when the last one is done', () => {
     await here.posts(run());
     await here.posts(null, [upOn('Floats Your Boat')]);
     expect(here.heard.filter((said) => said.startsWith('notify'))).toEqual([]);
+  });
+
+  it('lets the app go once the phone has the message, or after three seconds without an answer', async () => {
+    const answered = phone();
+    let deliver = () => {};
+    keepPostsRunning({
+      ...answered.io,
+      notify: (notice) => {
+        answered.heard.push(`notify ${notice.kind}`);
+        return new Promise<void>((resolve) => (deliver = resolve));
+      },
+    });
+    await answered.tap();
+    await answered.posts(run());
+    await answered.front(false);
+    await answered.posts(null, [upOn('Floats Your Boat')]);
+    expect(answered.heard.at(-1)).toBe('notify live');
+    deliver();
+    await flush();
+    expect(answered.heard.at(-1)).toBe('end done');
+
+    const silent = phone();
+    keepPostsRunning({ ...silent.io, notify: () => new Promise<void>(() => {}) });
+    await silent.tap();
+    await silent.posts(run());
+    await silent.front(false);
+    vi.useFakeTimers();
+    try {
+      void silent.posts(null, [upOn('Floats Your Boat')]);
+      await vi.advanceTimersByTimeAsync(NOTICE_MS - 1);
+      expect(silent.heard.at(-1)).not.toBe('end done');
+      await vi.advanceTimersByTimeAsync(1);
+      expect(silent.heard.at(-1)).toBe('end done');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('says that one did not go up, once, even when others did', async () => {

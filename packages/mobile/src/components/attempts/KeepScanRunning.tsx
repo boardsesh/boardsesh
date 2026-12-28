@@ -36,7 +36,8 @@ export function KeepScanRunning() {
       },
       notify: ({ checked, likely }) => {
         const t = say.current;
-        void showScanDoneNotice({
+        // The card waits for this before it lets the app go.
+        return showScanDoneNotice({
           title: t('bulk.noticeChecked', { count: checked }),
           ...(likely > 0 ? { body: t('bulk.watchSends', { count: likely }) } : {}),
         });

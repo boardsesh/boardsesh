@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkHandle } from '../../background-work/share-work';
-import { keepScanRunning, scanFraction } from '../keep-scan-running';
+import { NOTICE_MS } from '../../background-work/settle-within';
+import { FIRST_VIDEO_MS, keepScanRunning, scanFraction } from '../keep-scan-running';
 import { scanRun, type ScanEnd } from '../scan-run';
 
-function phone() {
+function phone(notified?: () => void | Promise<void>) {
+  const clock = { at: 0, ticks: new Set<() => void>() };
   const app = { state: 'active' as 'active' | 'inactive' | 'background', listeners: new Set<() => void>() };
   const expired = new Set<() => void>();
   let answer: (isBegun: boolean) => void = () => {};
@@ -22,7 +24,7 @@ function phone() {
       return () => expired.delete(listener);
     },
   };
-  const notify = vi.fn<(end: ScanEnd) => void>();
+  const notify = vi.fn<(end: ScanEnd) => void | Promise<void>>(() => notified?.());
   const stop = keepScanRunning({
     work,
     scan: scanRun,
@@ -36,11 +38,24 @@ function phone() {
     },
     words: ({ checked, total }) => ({ title: 'Checking your videos', subtitle: `${checked} of ${total} checked` }),
     notify,
+    clock: {
+      now: () => clock.at,
+      every: (_, tick) => {
+        clock.ticks.add(tick);
+        return () => clock.ticks.delete(tick);
+      },
+    },
   });
   return {
     work,
     notify,
     stop,
+    /** Time goes on by `ms`, and the card's timer hears it. */
+    wait: (ms: number) => {
+      clock.at += ms;
+      clock.ticks.forEach((tick) => tick());
+    },
+    ticking: () => clock.ticks.size,
     answer: async (isBegun: boolean) => {
       answer(isBegun);
       await Promise.resolve();
@@ -70,6 +85,70 @@ describe('the card while the iPhone checks how videos end', () => {
     expect(scanFraction({ checked: 13, total: 12 })).toBe(1);
   });
 
+  it('moves within a video by the time one takes, and stops short of the next whole one', () => {
+    expect(scanFraction({ checked: 0, total: 10 }, FIRST_VIDEO_MS / 2)).toBe(0.05);
+    expect(scanFraction({ checked: 0, total: 10 }, FIRST_VIDEO_MS * 5)).toBe(0.09);
+    expect(scanFraction({ checked: 3, total: 10 }, 5_000, 10_000)).toBe(0.35);
+    // Every video read: nothing left to estimate.
+    expect(scanFraction({ checked: 10, total: 10 }, 5_000)).toBe(1);
+  });
+
+  it('never goes back on the card while it estimates', async () => {
+    const { work, answer, go, wait, ticking, stop } = phone();
+    const run = tap(0, 4);
+    await answer(true);
+    go('background');
+    for (let video = 0; video < 4; video += 1) {
+      for (let second = 0; second < 40; second += 1) {
+        wait(1000);
+      }
+      scanRun.progress(run, { checked: video + 1, total: 4 });
+    }
+    const shown = work.update.mock.calls.map(([card]) => card.fraction);
+    expect(shown.length).toBeGreaterThan(8);
+    expect(shown).toEqual([...shown].sort((first, second) => first - second));
+    expect(shown.at(-1)).toBe(1);
+    // A whole video is reached only by a read: 0.225 is as far as the first one's estimate goes.
+    expect(shown.filter((fraction) => fraction < 0.25).at(-1)).toBe(0.225);
+    scanRun.end(run, { finished: true, checked: 4, likely: 0 });
+    running = null;
+    expect(ticking()).toBe(0);
+    stop();
+  });
+
+  it('lets the app go once the phone has the message, or after three seconds', async () => {
+    let deliver = () => {};
+    const answered = phone(() => new Promise<void>((resolve) => (deliver = resolve)));
+    const run = tap();
+    await answered.answer(true);
+    answered.go('background');
+    scanRun.end(run, { finished: true, checked: 12, likely: 2 });
+    running = null;
+    expect(answered.notify).toHaveBeenCalled();
+    await Promise.resolve();
+    expect(answered.work.end).not.toHaveBeenCalled();
+    deliver();
+    await vi.waitFor(() => expect(answered.work.end).toHaveBeenCalledWith(true));
+    answered.stop();
+
+    vi.useFakeTimers();
+    try {
+      const silent = phone(() => new Promise<void>(() => {}));
+      const second = tap();
+      await silent.answer(true);
+      silent.go('background');
+      scanRun.end(second, { finished: true, checked: 12, likely: 0 });
+      running = null;
+      await vi.advanceTimersByTimeAsync(NOTICE_MS - 1);
+      expect(silent.work.end).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(silent.work.end).toHaveBeenCalledWith(true);
+      silent.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('asks for the card when a tap starts a check, follows it and ends it as done', async () => {
     const { work, notify, answer, go, stop } = phone();
     const run = tap();
@@ -85,7 +164,7 @@ describe('the card while the iPhone checks how videos end', () => {
     scanRun.end(run, { finished: true, checked: 12, likely: 2 });
     running = null;
     expect(notify).toHaveBeenCalledWith({ finished: true, checked: 12, likely: 2 });
-    expect(work.end).toHaveBeenCalledWith(true);
+    await vi.waitFor(() => expect(work.end).toHaveBeenCalledWith(true));
     stop();
   });
 

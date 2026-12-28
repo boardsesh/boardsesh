@@ -597,9 +597,13 @@ screen below adds to it.
     that check each take a handle from `lib/background-work/shared-work.ts`, never the module. Each still decides by
     itself when to ask and when it is done. The task begins with the first of them and ends with the last. With both
     at work the card has the title of the one that asked first and both lines: "Posting 1 of 2 · 40% · 3 of 12
-    checked". How far it is, is the mean of the two, and the card never goes back. An end that was not done (Cancel,
-    a failure, a pause) makes the whole task end as not done. Cancel in the card stops both: neither asks again
-    until the climber is back in the app.
+    checked". The card never goes back: when one joins or leaves, it keeps what it showed and shares the rest
+    between those still at work (`card-progress.ts`). The task ends the way the last one to leave ended, so a check
+    that paused earlier does not make a later finished post end as not done. Posting counts as kept running only
+    while it is on the card itself (`isOnCard`): a task held for the check alone changes nothing for uploads or the
+    cut. Posting joins a task that runs with no new request, under the same rule as before (after the climber's tap).
+    Before either source ends the task it waits for its notification to reach the phone, at most three seconds
+    (`settle-within.ts`). Cancel in the card stops both: neither asks again until the climber is back in the app.
   - Below iOS 26 and Android 14, and in a browser, the module says no to everything and nothing above changes.
 - **Android 14 and later:** the same rules, with a user-initiated data transfer job in place of the card
   (`modules/background-work/android`, `PostingJobService`). The app schedules it on the same taps, with the app on

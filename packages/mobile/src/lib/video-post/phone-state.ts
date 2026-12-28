@@ -1,6 +1,6 @@
 import { AppState } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
-import { isRunning, onRunningChange } from '../../../modules/background-work/src/index';
+import { postingWork } from '../background-work/shared-work';
 import { getConnectivitySnapshot, subscribeConnectivity } from '../connectivity/connectivity-store';
 import { isMetered } from '../connectivity/metered';
 import type { PhoneState } from './video-post';
@@ -25,7 +25,8 @@ export function watchPhone(listener: (phone: PhoneState) => void): () => void {
       metered,
       // An iPhone is "inactive" under a system sheet or a call. The app is still running then.
       front: AppState.currentState !== 'background',
-      keptRunning: isRunning(),
+      // Only while posting is on the shared card: a task that only checks videos never keeps uploads going.
+      keptRunning: postingWork.isOnCard(),
     };
     const isNews =
       told?.online !== now.online ||
@@ -43,7 +44,7 @@ export function watchPhone(listener: (phone: PhoneState) => void): () => void {
   });
   const stopConnectivity = subscribeConnectivity(tell);
   const appState = AppState.addEventListener('change', tell);
-  const stopKeptRunning = onRunningChange(tell);
+  const stopKeptRunning = postingWork.onCardChange(tell);
   queueMicrotask(() => {
     isListening = !isStopped;
     tell();

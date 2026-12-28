@@ -8,8 +8,7 @@ public final class AttemptStorageModule: Module {
     // In the background a continued processing task keeps the app running (modules/background-work), and Vision then
     // reads on a processor the app may use there. In front it decides by itself, as it always did.
     private let scanner = EndingScanner(compute: {
-        let isBackground = await MainActor.run { UIApplication.shared.applicationState == .background }
-        return PoseCompute.choose(isBackground: isBackground)
+        PoseCompute.choose(isBackground: UIApplication.shared.applicationState == .background)
     })
     private let transfers = DispatchQueue(label: "com.boardsesh.attempt-storage", qos: .utility)
 
@@ -20,6 +19,8 @@ public final class AttemptStorageModule: Module {
 
         // Give the review a chance to pause before opening another asset in Photos.
         Function("endingNeedsCooling") { ProcessInfo.processInfo.thermalState == .critical }
+        // A read that started in front stops here and says so: the rest of it would be on another processor.
+        OnAppEntersBackground { self.scanner.appEnteredBackground() }
         Function("reserveEnding") { self.scanner.reserve() }
         Function("cancelEnding") { (token: String) in self.scanner.cancel(token) }
         AsyncFunction("reviewTurns") {
@@ -33,12 +34,12 @@ public final class AttemptStorageModule: Module {
                 return try await AttemptTurns.review(AVURLAsset(url: url))
             }) else { return ["unavailable": 1] }
             defer { self.scanner.cancel(token) }
-            return await EndingScanner.result(for: task)
+            return await self.scanner.result(for: task, token: token)
         }
         AsyncFunction("reviewEnding") { (token: String, owner: String, id: String) async -> [String: Double] in
             guard let task = self.scanner.start(token, owner: owner, id: id) else { return ["unavailable": 1] }
             defer { self.scanner.cancel(token) }
-            return await EndingScanner.result(for: task)
+            return await self.scanner.result(for: task, token: token)
         }
         AsyncFunction("reviewOpenEnding") { (token: String, uri: String) async -> [String: Double] in
             // Only a live Photos opening can authorize a read. Never open a path from JS.
@@ -47,7 +48,7 @@ public final class AttemptStorageModule: Module {
                 return try await AttemptEnding.reviewOpened(asset)
             }) else { return ["unavailable": 1] }
             defer { self.scanner.cancel(token) }
-            return await EndingScanner.result(for: task)
+            return await self.scanner.result(for: task, token: token)
         }
 
         AsyncFunction("directory") { (owner: String, promise: Promise) in

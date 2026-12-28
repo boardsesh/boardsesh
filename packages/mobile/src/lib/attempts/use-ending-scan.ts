@@ -299,13 +299,14 @@ export function useEndingScan(
         if (!current()) {
           break;
         }
-        if (reading === 'cooling') {
+        if (reading === 'cooling' || reading === 'moved') {
           // No new evidence about this version. Keep the verified replay and
-          // any earlier bystander warning through another tap while still hot.
+          // any earlier bystander warning through another tap while still hot,
+          // or after the app left mid-read and could not read it again.
           readings.set(clip.id, {
             sourceRevision: clip.sourceRevision,
             listedMs: clip.durationMs,
-            state: 'cooling',
+            state: reading === 'cooling' ? 'cooling' : 'interrupted',
             awaitingRead: checked.awaitingRead.has(clip.id),
             bystander: checked.bystanders.has(clip.id),
             hint: previous,
