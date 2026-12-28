@@ -1,5 +1,12 @@
 {
   "title": "岩馆",
   "defaultOpen": false,
-  "pages": ["../claim-your-gym", "../run-your-gym", "../gym-boards", "../gym-wall-displays", "../run-a-comp"]
+  "pages": [
+    "../claim-your-gym",
+    "../run-your-gym",
+    "../share-your-gym",
+    "../gym-boards",
+    "../gym-wall-displays",
+    "../run-a-comp"
+  ]
 }
