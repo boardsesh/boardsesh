@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { drawnLength, trimLength, type VideoEdit } from '@boardsesh/video-edit';
 import type { VideoCutResult } from '../../../modules/video-cut/src';
 import { releaseClip } from '../../lib/temporary-share-image';
@@ -74,13 +74,11 @@ export function useReelClip({ uri: sourceUri, isLent, isSame, generation, draw }
   const wasHandedOver = useRef(false);
   /** How far the copy is. Null when none is being made, or for less than a moment. */
   const [percent, setPercent] = useState<number | null>(null);
-  useEffect(
-    () => () => {
-      made.current?.release(wasHandedOver.current);
-      made.current = null;
-    },
-    [],
-  );
+  const release = useCallback(() => {
+    made.current?.release(wasHandedOver.current);
+    made.current = null;
+    wasHandedOver.current = false;
+  }, []);
 
   const clipFor = useCallback(
     async (wanted: ReelClipKind, edit: VideoEdit, signal: AbortSignal): Promise<string> => {
@@ -91,10 +89,9 @@ export function useReelClip({ uri: sourceUri, isLent, isSame, generation, draw }
         return last.uri;
       }
       // The phone cleared the cache while they were in Instagram, or they want another one now.
-      last?.release(wasHandedOver.current);
-      made.current = null;
+      release();
       const unchanged = () => (isSame ? isSame().catch(() => false) : true);
-      if (keptVideos.sizeOf(sourceUri) === null || !(await unchanged())) {
+      if (keptVideos.sizeOf(sourceUri) === null || !(await unchanged()) || signal.aborted) {
         throw new Error('The approved video is unavailable');
       }
       if (kind === 'whole') {
@@ -135,11 +132,11 @@ export function useReelClip({ uri: sourceUri, isLent, isSame, generation, draw }
       made.current = { kind, edit, ...copy };
       return copy.uri;
     },
-    [sourceUri, isLent, isSame, generation, draw],
+    [sourceUri, isLent, isSame, generation, draw, release],
   );
   const markHandedOver = useCallback(() => {
     wasHandedOver.current = true;
   }, []);
   const clearPercent = useCallback(() => setPercent(null), []);
-  return { clipFor, percent, clearPercent, markHandedOver };
+  return { clipFor, percent, clearPercent, markHandedOver, release };
 }

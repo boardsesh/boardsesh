@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { app, closed, kept, open, openedThere, share, target } from './instagram-screen-harness';
+import { app, closed, kept, makes, open, openedThere, share, target } from './instagram-screen-harness';
+import { appGoes } from '../../video-post/__tests__/fake-native';
 import { add, button, hasButton, inBar, onVideo, phone, says, tap } from './editor-harness';
 import { act } from '@testing-library/react';
 import { defaultEdit } from '@boardsesh/video-edit';
@@ -13,7 +14,51 @@ async function openFirst() {
   return onNext;
 }
 
+async function finishCopyInBackground() {
+  let finish = () => {};
+  app.draw = async (request) => {
+    await new Promise<void>((resolve) => (finish = resolve));
+    return makes(request);
+  };
+  await share();
+  appGoes('background');
+  await act(async () => finish());
+  app.draw = makes;
+}
+
 describe('sharing selected videos one at a time', () => {
+  it('requires a fresh Share if another page covered the editor while a Reel waited', async () => {
+    const { again } = await open(privateSend, { position: '1 of 3', onNext: vi.fn() });
+    await finishCopyInBackground();
+    phone.focused = false;
+    await again();
+    appGoes('active');
+    await act(async () => {});
+    phone.focused = true;
+    await again();
+    expect(app.opened).toEqual([]);
+    expect(openedThere).not.toHaveBeenCalled();
+    expect(button('Share').disabled).toBe(false);
+    await share();
+    expect(app.opened).toHaveLength(1);
+    expect(app.drawn).toHaveLength(2);
+  });
+
+  it('keeps the first Reel with its stickers until the climber returns, then waits for Next video', async () => {
+    const next = await openFirst();
+    await finishCopyInBackground();
+    expect(app.opened).toEqual([]);
+    expect(openedThere).not.toHaveBeenCalled();
+    expect(hasButton('Next video')).toBe(false);
+    appGoes('active');
+    await act(async () => {});
+    expect(app.opened).toEqual([{ videoUri: 'cache/drawn.mp4', caption: target.caption }]);
+    expect(app.drawn).toHaveLength(1);
+    expect(next).not.toHaveBeenCalled();
+    await tap('Next video');
+    expect(next).toHaveBeenCalledOnce();
+  });
+
   it('explains the automatic cut, updates it after Done and Undo, and keeps it out of the Reel', async () => {
     const clipMs = 92_000;
     const savedTrim = { startMs: 20_000, endMs: clipMs };

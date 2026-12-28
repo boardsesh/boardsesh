@@ -52,6 +52,10 @@ vi.mock('../../video-player/use-video-climb', () => ({
   useVideoClimb: (_climb: object, _from: object, isAsked: boolean) => (isAsked ? app.known : null),
 }));
 vi.mock('../../../lib/analytics', () => ({ track: (name: string) => void app.tracked.push(name) }));
+vi.mock('../../../lib/auth-store', () => ({
+  isAuthCredentialGenerationCurrent: () => true,
+  subscribeAuthCredentialGenerationChanges: () => () => {},
+}));
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => void (app.reported += 1) }));
 vi.mock('../../../lib/video-edit/exporter', () => ({
   canDrawOnVideo: () => true,

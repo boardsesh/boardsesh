@@ -2,7 +2,19 @@ import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { hasInstagramShareModule, isInstagramAvailable, isReelVideoAvailable } from '../../lib/instagram-share';
 import { canDrawOnVideo } from '../../lib/video-edit/exporter';
+import { comesBack, type CutterIO } from '../../lib/video-post/cut-again';
 import type { ReelState } from '../../lib/video-post/reel-plan';
+
+const screen: CutterIO['app'] = {
+  isActive: () => AppState.currentState === 'active',
+  subscribe: (changed) => {
+    const subscription = AppState.addEventListener('change', changed);
+    return () => subscription.remove();
+  },
+};
+
+/** An export can finish with the phone locked. Opening Instagram has to wait. */
+export const waitForReelHandoff = (signal: AbortSignal) => comesBack(screen, signal);
 
 async function readHandoff(): Promise<ReelState> {
   if (!hasInstagramShareModule() || !canDrawOnVideo()) {

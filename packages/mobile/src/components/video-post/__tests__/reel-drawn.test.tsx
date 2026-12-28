@@ -13,8 +13,12 @@ const { phone } = vi.hoisted(() => ({
   },
 }));
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
+vi.mock('expo-router', () => ({ useIsFocused: () => true }));
 vi.mock('../../../lib/analytics', () => ({ track: () => {} }));
-vi.mock('../../../lib/auth-store', () => ({}));
+vi.mock('../../../lib/auth-store', () => ({
+  isAuthCredentialGenerationCurrent: () => true,
+  subscribeAuthCredentialGenerationChanges: () => () => {},
+}));
 vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => void (phone.reported += 1) }));
 vi.mock('../../../lib/video-edit/exporter', () => ({ canDrawOnVideo: () => true }));
 vi.mock('../../../lib/video-post/kept-videos', () => ({

@@ -28,7 +28,8 @@ type Attempt = { copy: VideoCutResult } | { copy: null; error: unknown; wasAway:
 export const isPhoneFull = (error: unknown) =>
   (error as { code?: VideoCutErrorCode } | null)?.code === ('ERR_NO_SPACE' satisfies VideoCutErrorCode);
 
-function comesBack(app: CutterIO['app'], signal: AbortSignal): Promise<void> {
+/** A pending export or handoff can resume when active. The caller checks for cancellation on wake. */
+export function comesBack(app: CutterIO['app'], signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     const look = () => {
       if (signal.aborted || app.isActive()) {
