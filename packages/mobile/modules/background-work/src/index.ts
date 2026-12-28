@@ -1,10 +1,10 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
-import { Platform } from 'react-native';
+import { AppRegistry, Platform } from 'react-native';
 
-// Keeps the app running in the background for work the climber started, with a card from the system that shows how
-// far it is and lets them stop it. iOS 26 and later only for now: on Android, in a browser, below iOS 26 and in a
-// binary from before this module, everything here says no and does nothing. The API has nothing of iOS in it, so an
-// Android version can come behind it.
+// Keeps the app running in the background for work the climber started, with a card or notification from the system
+// that shows how far it is. iOS 26 and later: a continued processing task, whose card the climber can stop. Android 14
+// and later: a user-initiated data transfer job, with a notification and a line in the task manager. In a browser,
+// below iOS 26 or Android 14, and in a binary from before this module, everything here says no and does nothing.
 
 type BackgroundWorkNative = {
   isAvailable(): boolean;
@@ -19,8 +19,11 @@ type BackgroundWorkNative = {
 
 export type WorkWords = { title: string; subtitle: string };
 
+/** The headless task that keeps JavaScript's timers going on Android while a job runs (`JsTimers.kt`). */
+const TIMERS_TASK = 'BoardseshBackgroundWork';
+
 function findNative(): BackgroundWorkNative | null {
-  if (Platform.OS !== 'ios') {
+  if (Platform.OS !== 'ios' && Platform.OS !== 'android') {
     return null;
   }
   try {
@@ -39,9 +42,15 @@ let currentTask: number | null = null;
 let running = false;
 const runningListeners = new Set<() => void>();
 const expiredListeners = new Set<() => void>();
+/** The headless tasks that wait for the job to be over. The native side releases them as well. */
+const timersHeld = new Set<() => void>();
 
 const setRunning = (task: number | null) => {
   currentTask = task;
+  if (task === null) {
+    timersHeld.forEach((release) => release());
+    timersHeld.clear();
+  }
   const now = task !== null;
   if (now !== running) {
     running = now;
@@ -61,6 +70,18 @@ function ask<Answer>(question: (module: BackgroundWorkNative) => Answer, otherwi
   }
 }
 
+// Android's timers stop with the app in the background unless a headless task runs. The native side starts this one
+// when the system starts the job and finishes it when the job ends; here it only waits.
+if (native && Platform.OS === 'android') {
+  AppRegistry.registerHeadlessTask(
+    TIMERS_TASK,
+    () => () =>
+      new Promise<void>((release) => {
+        timersHeld.add(release);
+      }),
+  );
+}
+
 native?.addListener('onExpired', ({ id }) => {
   // An old task that ended late says nothing about the one that runs now.
   if (id !== currentTask) {
@@ -73,16 +94,23 @@ native?.addListener('onExpired', ({ id }) => {
 /** This phone can keep the app running for work the climber started. */
 export const isAvailable = (): boolean => ask((module) => module.isAvailable(), false);
 
-/** The work that runs now may use the GPU in the background, for a video cut. False while nothing runs. */
+/** The work that runs now may use the GPU in the background, for a video cut. iOS only; false while nothing runs. */
 export const canUseGpu = (): boolean => running && ask((module) => module.canUseGpu(), false);
+
+/**
+ * An on-phone video cut goes on in the background while this work runs. iOS stops a cut that has no GPU there. Android
+ * has no such rule: media3 cuts on a thread of its own, with the application's context and an offscreen surface, so
+ * it goes on for as long as the process does, and the job keeps the process. False while nothing runs.
+ */
+export const keepsCutGoing = (): boolean => running && (Platform.OS === 'android' || canUseGpu());
 
 /** The app is kept running right now. */
 export const isRunning = (): boolean => running;
 
 /**
  * Asks to keep the app running, from the climber's tap, with the app in front. True only once the system has handed
- * the task over; false when it says no, can't, or doesn't within two seconds. While one runs it only takes the new
- * words.
+ * the task over or started the job; false when it says no, can't, or doesn't in time (two seconds on iOS, five on
+ * Android). While one runs it only takes the new words.
  */
 export async function begin({ title, subtitle }: WorkWords): Promise<boolean> {
   if (!native || !isAvailable()) {

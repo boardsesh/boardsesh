@@ -10,6 +10,14 @@ type BackgroundWorkPlugin = {
   POSTING_IDENTIFIERS: string;
   setGpuEntitlement: (entitlements: Record<string, unknown>, gpu: boolean) => Record<string, unknown>;
   setInfoPlist: (infoPlist: Record<string, unknown>, gpu: boolean) => Record<string, unknown>;
+  JOB_SERVICE: string;
+  JOB_PERMISSION: string;
+  addPostingJob: (manifest: Manifest) => Manifest;
+};
+
+type Element = { $: Record<string, string> };
+type Manifest = {
+  manifest: { 'uses-permission'?: Element[]; application?: { $: Record<string, string>; service?: Element[] }[] };
 };
 
 const plugin = createRequire(import.meta.url)('../../../plugins/with-background-work.js') as BackgroundWorkPlugin;
@@ -59,6 +67,32 @@ describe('background work native config', () => {
     ]);
     expect(plugin.setInfoPlist({}, true).BGTaskSchedulerPermittedIdentifiers).toEqual([
       '$(PRODUCT_BUNDLE_IDENTIFIER).posting.*',
+    ]);
+  });
+
+  it('declares the Android job service and its permission once', () => {
+    expect(plugin.JOB_SERVICE).toBe('com.boardsesh.backgroundwork.PostingJobService');
+    const manifest: Manifest = {
+      manifest: {
+        'uses-permission': [{ $: { 'android:name': 'android.permission.POST_NOTIFICATIONS' } }],
+        application: [{ $: { 'android:name': '.MainApplication' }, service: [{ $: { 'android:name': 'other' } }] }],
+      },
+    };
+    const once = plugin.addPostingJob(manifest);
+    const twice = plugin.addPostingJob(once);
+    expect(twice.manifest['uses-permission']?.map(({ $ }) => $['android:name'])).toEqual([
+      'android.permission.POST_NOTIFICATIONS',
+      'android.permission.RUN_USER_INITIATED_JOBS',
+    ]);
+    expect(twice.manifest.application?.[0]?.service).toEqual([
+      { $: { 'android:name': 'other' } },
+      {
+        $: {
+          'android:name': 'com.boardsesh.backgroundwork.PostingJobService',
+          'android:permission': 'android.permission.BIND_JOB_SERVICE',
+          'android:exported': 'false',
+        },
+      },
     ]);
   });
 });

@@ -1,7 +1,8 @@
 // Keeps the app running in the background while a climber's posts are made ready and go up, with the system's card
-// for it (iOS 26, `modules/background-work`). It follows the one line that Your videos shows (`posting-now.ts`). It
-// never stops or removes a post: Cancel in the card only means that the app is no longer kept running. Without the
-// module, as on Android, below iOS 26 and in a browser, it does nothing at all.
+// or notification for it (iOS 26, Android 14, `modules/background-work`). It follows the one line that Your videos
+// shows (`posting-now.ts`). It never stops or removes a post: Cancel in the card, or the system stopping the job, only
+// means that the app is no longer kept running. Without the module, below iOS 26 or Android 14 and in a browser, it
+// does nothing at all.
 
 import { cardFraction, isStill, liveNotice, type PostedNotice } from './background-card';
 import type { PostView } from './post-views';
