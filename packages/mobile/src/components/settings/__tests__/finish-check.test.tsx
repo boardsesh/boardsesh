@@ -13,6 +13,8 @@ const phone = vi.hoisted(() => ({
   changes: new Set<(state: string) => void>(),
   pick: vi.fn(),
   measure: vi.fn(),
+  repeat: vi.fn(),
+  canRepeat: vi.fn(),
   copy: vi.fn(),
   stop: vi.fn(),
   awake: vi.fn(),
@@ -72,6 +74,10 @@ vi.mock('../../../lib/video-links/measure-finishes', () => ({
   pickFinishBatch: phone.pick,
   measureFinishes: phone.measure,
   canMeasureFinishes: () => phone.available,
+}));
+vi.mock('../../../lib/video-links/repeat-in-background', () => ({
+  canRepeatInBackground: phone.canRepeat,
+  repeatInBackground: phone.repeat,
 }));
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {}, spacing: [] }) }));
 vi.mock('../../Button', () => ({
@@ -147,6 +153,69 @@ it('keeps the entry off non-tester deep links, Android and incompatible binaries
   rerender(<VideoLinksScreen />);
   expect(screen.queryByText('Time finish checks')).toBeNull();
   expect(phone.pick).not.toHaveBeenCalled();
+});
+
+it('offers an explicit background repeat only after a full pass and copies its report separately', async () => {
+  phone.canRepeat.mockReturnValue(true);
+  const page = await start();
+  expect(screen.queryByText('Repeat in background')).toBeNull();
+  tap('All sends');
+  await screen.findByText('Repeat in background');
+  expect(phone.repeat).not.toHaveBeenCalled();
+  const report = 'Background repeat · 2 videos · CPU';
+  let finish!: () => void;
+  phone.repeat.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = () => resolve({ report, note: '' });
+    }),
+  );
+  tap('Repeat in background');
+  expect(screen.getByText(/Lock your phone within/)).toBeTruthy();
+  act(() => {
+    for (const listener of phone.changes) {
+      listener('background');
+    }
+  });
+  const [[selection, before, controller]] = phone.repeat.mock.calls;
+  expect(selection).toBe(batch);
+  expect(before).toBe(result);
+  expect(controller.signal.aborted).toBe(false);
+  await act(async () => finish());
+  expect(screen.getByTestId('masked').textContent).toContain(report);
+  expect(phone.copy).not.toHaveBeenCalled();
+  tap('Copy comparison totals');
+  await screen.findByText(/Copied totals/);
+  const copied = phone.copy.mock.calls[0][0];
+  expect(copied).toContain(report);
+  expect(copied).toContain('Software ·');
+  expect(copied).not.toMatch(/Picker order|ph:|IMG|account-one|12345|17345/);
+  tap('Copy test totals');
+  await act(async () => {});
+  expect(phone.copy.mock.calls[1][0]).not.toContain(report);
+  tap('Pick different videos');
+  await screen.findByText('All sends');
+  expect(screen.queryByText('Copy comparison totals')).toBeNull();
+  page.unmount();
+});
+
+it('cancels a background repeat on account change and discards a late result', async () => {
+  phone.canRepeat.mockReturnValue(true);
+  const page = await start();
+  tap('All sends');
+  await screen.findByText('Repeat in background');
+  let finish!: () => void;
+  phone.repeat.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = () => resolve({ report: 'old comparison' });
+    }),
+  );
+  tap('Repeat in background');
+  const controller = phone.repeat.mock.calls[0][2];
+  phone.id = 'account-two';
+  page.rerender(<VideoLinksScreen />);
+  expect(controller.signal.aborted).toBe(true);
+  await act(async () => finish());
+  expect(screen.queryByText(/old comparison/)).toBeNull();
 });
 
 it('runs only the new picks, reverses that selection and copies masked totals solely on request', async () => {
