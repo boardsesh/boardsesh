@@ -10,18 +10,14 @@ const {
 // iOS 26 a BGContinuedProcessingTask, on Android 14 a user-initiated data transfer job. Idempotent: re-running prebuild
 // sets the same keys to the same values.
 
-// Background GPU Access, so a post's on-phone cut carries on with the phone locked on devices whose
-// BGTaskScheduler.supportedResources has the GPU. Off until the capability is enabled on the com.boardsesh.app App ID
-// and the provisioning profile is made again with it: signing fails without both. Turning it on is the `gpu` option
-// in app.config.ts. Until then uploads carry on in the background and the cut waits for the app.
+// The app's provisioning profile must include each capability enabled in app.config.ts.
+// Background GPU Access lets a cut continue when BGTaskScheduler offers the GPU and accepts the request.
 const GPU_ENTITLEMENT = 'com.apple.developer.background-tasks.continued-processing.gpu';
 // Read by BackgroundWorkModule.swift: it asks for the GPU only when this is true.
 const GPU_INFO_KEY = 'BoardseshBackgroundGpu';
 
-// Background Inference (iOS 27), so the check of how videos end can read poses on the Neural Engine with the phone
-// locked. Apple requires it "for any Neural Engine access while your app is in the background". Off until the
-// capability is enabled on the App ID and the profile is made again, as for the GPU: signing fails without both.
-// Turning it on is the `inference` option in app.config.ts. Until then the check reads on the CPU in the background.
+// Background Inference lets Vision use the Neural Engine on iOS 27 while the phone is locked.
+// iOS 26 and Vision stages without a Neural Engine still use the CPU in the background.
 const INFERENCE_ENTITLEMENT = 'com.apple.developer.background-tasks.continued-processing.inference';
 // Read by modules/attempt-storage/ios/PoseCompute.swift: it picks the Neural Engine behind only when this is true.
 const INFERENCE_INFO_KEY = 'BoardseshBackgroundInference';

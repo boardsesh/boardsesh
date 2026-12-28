@@ -26,12 +26,12 @@ type Manifest = {
 const plugin = createRequire(import.meta.url)('../../../plugins/with-background-work.js') as BackgroundWorkPlugin;
 
 describe('background work native config', () => {
-  it('registers the plugin with the GPU on and inference off until the App ID has Background Inference', () => {
+  it('enables background GPU access for cuts and inference for scans together', () => {
     const previousTailscaleHosts = process.env.TAILSCALE_HOSTS;
     process.env.TAILSCALE_HOSTS = '';
     try {
       const config = createExpoConfig({ config: { name: 'Boardsesh', slug: 'boardsesh' } } as ConfigContext);
-      expect(config.plugins).toContainEqual(['./plugins/with-background-work', { gpu: true, inference: false }]);
+      expect(config.plugins).toContainEqual(['./plugins/with-background-work', { gpu: true, inference: true }]);
     } finally {
       if (previousTailscaleHosts === undefined) {
         delete process.env.TAILSCALE_HOSTS;
@@ -77,6 +77,25 @@ describe('background work native config', () => {
     expect(plugin.setInfoPlist({}, false).BoardseshBackgroundInference).toBe(false);
     expect(plugin.setInfoPlist({}, false, true).BoardseshBackgroundInference).toBe(true);
     expect(plugin.setInfoPlist({}, true, false).BoardseshBackgroundGpu).toBe(true);
+  });
+
+  it('keeps both capabilities independent when switching back to CPU scans', () => {
+    const entitlements = plugin.setGpuEntitlement({ 'aps-environment': 'production' }, true);
+    const plist = plugin.setInfoPlist({}, true, true);
+    expect(plugin.setInferenceEntitlement(entitlements, true)).toEqual({
+      'aps-environment': 'production',
+      [plugin.GPU_ENTITLEMENT]: true,
+      [plugin.INFERENCE_ENTITLEMENT]: true,
+    });
+    expect(plist).toMatchObject({ BoardseshBackgroundGpu: true, BoardseshBackgroundInference: true });
+    expect(plugin.setInferenceEntitlement(entitlements, false)).toEqual({
+      'aps-environment': 'production',
+      [plugin.GPU_ENTITLEMENT]: true,
+    });
+    expect(plugin.setInfoPlist(plist, true, false)).toMatchObject({
+      BoardseshBackgroundGpu: true,
+      BoardseshBackgroundInference: false,
+    });
   });
 
   it('permits the wildcard identifiers once, beside any already there, with or without the GPU', () => {
