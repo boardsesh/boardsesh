@@ -68,6 +68,10 @@ export default function MyGymsScreen() {
   // the screen's error state when no gym shows at all.
   const runFailed = myGymsQuery.isError && !connection;
   const followedFailed = followedQuery.isError && !followedConnection;
+  // A read paused offline with nothing cached gets the same Try again row, so its
+  // section isn't silently missing while the other one shows gyms.
+  const runUnavailable = runFailed || (myGymsQuery.fetchStatus === 'paused' && !connection);
+  const followedUnavailable = followedFailed || (followedQuery.fetchStatus === 'paused' && !followedConnection);
   // Offline a read pauses rather than failing: with nothing cached, the placard
   // shows instead of an empty or error state.
   const offline = useOfflineQueryState(myGymsQuery);
@@ -77,8 +81,8 @@ export default function MyGymsScreen() {
     () =>
       currentUserId
         ? buildYourGymsItems(
-            { pages: connection?.pages, hasMore: myGymsQuery.hasNextPage, failed: runFailed },
-            { pages: followedConnection?.pages, hasMore: followedQuery.hasNextPage, failed: followedFailed },
+            { pages: connection?.pages, hasMore: myGymsQuery.hasNextPage, failed: runUnavailable },
+            { pages: followedConnection?.pages, hasMore: followedQuery.hasNextPage, failed: followedUnavailable },
             currentUserId,
           )
         : [],
@@ -87,8 +91,8 @@ export default function MyGymsScreen() {
       followedConnection,
       myGymsQuery.hasNextPage,
       followedQuery.hasNextPage,
-      runFailed,
-      followedFailed,
+      runUnavailable,
+      followedUnavailable,
       currentUserId,
     ],
   );
@@ -97,10 +101,13 @@ export default function MyGymsScreen() {
   // A slow followed read never hides a ready run list; it holds the screen only
   // while there is nothing else to show.
   const isLoading = myGymsQuery.isLoading || (followedQuery.isLoading && !hasRunGyms);
+  // The full-screen placard only when no gym shows at all: a blocked read (paused
+  // or failed with nothing cached) beside a usable list is its section's Try again.
   // A cached empty run list with the followed read paused is not "No gyms yet".
+  const runPlacardReason = !hasGyms && offline.isBlocked ? offline.reason : null;
   const followedPausedEmpty = !hasGyms && !followedFailed && followedOffline.isBlocked;
   const followedPlacardReason = followedPausedEmpty ? followedOffline.reason : null;
-  const placardReason = offline.isBlocked ? offline.reason : followedPlacardReason;
+  const placardReason = runPlacardReason ?? followedPlacardReason;
   const retryAll = useCallback(() => {
     void refetch();
     void refetchFollowed();
