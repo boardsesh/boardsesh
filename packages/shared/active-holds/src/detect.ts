@@ -5,6 +5,7 @@ import { projectHolds, visibleCells, type HoldMap } from './hold-map';
 import { diffuseModel } from './diffuse-model';
 import { glowModel } from './glow-model';
 import { model } from './model';
+import { rescoreLights } from './patch-lights';
 import { predict } from './score';
 
 export type { Point } from './grid';
@@ -80,20 +81,27 @@ export function detectProjected(
   image: PixelImage,
   positions: readonly (Pick<Cell, 'holdId' | 'x' | 'y'> & { spacing?: number })[],
   lighting: Lighting,
+  layout?: string,
 ) {
   validate(image);
   const cells = positions
     .filter(({ x, y }) => x >= 0 && y >= 0 && x < image.width && y < image.height)
     // A known lattice can bound the window even at the cropped or outer edge.
     .map(({ holdId, x, y, spacing = 160 }) => ({ holdId, x, y, name: '#' + holdId, spacing: Math.min(160, spacing) }));
-  return scoreCells(image, visibleCells(cells), lighting);
+  const visible = visibleCells(cells);
+  const warmth = layout === 'kilter-8' && lighting === 'glow' ? [] : undefined;
+  const scores = scoreCells(image, visible, lighting, warmth);
+  if (layout && lighting !== 'diffuse') {
+    rescoreLights(image, visible, scores, layout, lighting, warmth);
+  }
+  return scores;
 }
 
-function scoreCells(image: PixelImage, cells: Cell[], lighting: Lighting) {
+function scoreCells(image: PixelImage, cells: Cell[], lighting: Lighting, warmth?: number[]) {
   const classifier = classifiers[lighting];
   return cells.map((cell) => {
     const { holdId, name, x, y } = cell;
-    const prediction = predict(classifier.model, classifier.measure(image, cell));
+    const prediction = predict(classifier.model, classifier.measure(image, cell, warmth));
     const score = lighting === 'diffuse' ? Math.min(prediction, diffuseConfidence(image, cell)) : prediction;
     return { holdId, name, x, y, score };
   });

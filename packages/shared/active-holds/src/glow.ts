@@ -31,12 +31,21 @@ export function diffuseConfidence({ width, height, data }: PixelImage, { x, y, s
   return Math.max(0, Math.min(1, centre / 224, (centre - surround) / 32));
 }
 
+function yellow(red: number, green: number, blue: number) {
+  return Math.min(red, green) - 0.7 * blue + 0.32 * (green - red);
+}
+
 // A diffuser can show a thin coloured crescent anywhere around the edge of
 // the hold. Measure colour against its local surround (e.g. warm plywood)
 // and distinguish a group of bright pixels from a single compression speck.
-export function glowFeatures({ width, height, data }: PixelImage, { x, y, spacing }: Cell): number[] {
+export function glowFeatures(
+  { width, height, data }: PixelImage,
+  { x, y, spacing }: Cell,
+  warmth?: number[],
+): number[] {
   const radius = Math.max(3, Math.min(48, spacing * 0.64));
   let count = 0;
+  const surround: number[] | undefined = warmth ? [] : undefined;
   let red = 0;
   let green = 0;
   let blue = 0;
@@ -48,6 +57,7 @@ export function glowFeatures({ width, height, data }: PixelImage, { x, y, spacin
       continue;
     }
     const offset = (row * width + col) * 4;
+    surround?.push((yellow(data[offset], data[offset + 1], data[offset + 2]) * data[offset + 3]) / 255);
     red += data[offset];
     green += data[offset + 1];
     blue += data[offset + 2];
@@ -56,6 +66,11 @@ export function glowFeatures({ width, height, data }: PixelImage, { x, y, spacin
   red /= count || 1;
   green /= count || 1;
   blue /= count || 1;
+  // A yellow rim can be almost white at the centre. Track both the warm
+  // pixels and their contrast with the wood in this same pass.
+  const ambient = yellow(red, green, blue);
+  let warmest = 0;
+  let contrast = 0;
   let peak = 0;
   let strongest = 0;
   let second = 0;
@@ -79,6 +94,12 @@ export function glowFeatures({ width, height, data }: PixelImage, { x, y, spacin
       const r = data[index],
         g = data[index + 1],
         b = data[index + 2];
+      // A warm rim beyond the halfway mark may belong to the next hold.
+      if (warmth && Math.min(r, g) - b >= 12 && dx * dx + dy * dy < spacing * spacing * 0.25) {
+        const warm = (yellow(r, g, b) * data[index + 3]) / 255;
+        warmest = Math.max(warmest, warm);
+        contrast = Math.max(contrast, (warm - ambient) * (1 - 0.25 * distance));
+      }
       const brightness = Math.max(r, g, b);
       const colour = brightness - Math.min(r, g, b);
       const excess = Math.max(r - red, g - green, b - blue);
@@ -106,6 +127,12 @@ export function glowFeatures({ width, height, data }: PixelImage, { x, y, spacin
       }
       glow += strength * strength;
     }
+  }
+  if (warmth && surround) {
+    // A mean alone can mistake pale plywood between dark holds for a
+    // glowing rim. Require a local rise above most of the surrounding ring.
+    const darker = surround.filter((level) => level + 8 < warmest).length;
+    warmth.push(darker > surround.length * 0.75 ? 0.4 * warmest + 0.6 * contrast : 0);
   }
   sectors.sort((left, right) => right - left);
   return [

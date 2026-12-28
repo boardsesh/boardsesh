@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { encode } from 'fast-png';
+import { frameLights } from '../frame-lights';
 import { findBoardFrame } from '../board-video';
 import type { LitHoldTarget } from '../lit-targets';
 import { videoGridFrame } from '../video-grid-frame';
@@ -115,6 +116,22 @@ describe('choosing the clearest frame', () => {
     expect(stills.map(({ release }) => release.mock.calls.length)).toEqual([1, 1, 1, 1, 1, 0]);
     expect(phone.remove).toHaveBeenCalledTimes(6);
     best?.frame.still.release();
+  });
+
+  it('reuses the winning scan only for the same still, layout and corners', async () => {
+    phone.align.mockResolvedValue(guess);
+    const best = await findBoardFrame(video, target, new AbortController().signal);
+    expect(phone.scan).toHaveBeenCalledOnce();
+    const { frame, lineUp: accepted } = best!;
+    const copy = structuredClone(accepted);
+    expect(frameLights(frame, target, copy)).toEqual(lights(0.9, 0.8, 0.9, 0.85));
+    expect(phone.scan).toHaveBeenCalledOnce();
+    copy.frame[0] = [0.12, 0.2];
+    frameLights(frame, target, copy);
+    frameLights(frame, { ...target }, copy);
+    frameLights({ ...frame }, target, copy);
+    expect(phone.scan).toHaveBeenCalledTimes(4);
+    frame.still.release();
   });
 
   it('keeps searching past an unlit board and a marginal scan for a fourth light', async () => {

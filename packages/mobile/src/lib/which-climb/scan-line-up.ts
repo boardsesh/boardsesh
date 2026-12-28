@@ -58,5 +58,6 @@ export function scanLineUp(image: PixelImage, target: LitHoldTarget, lineUp: Lin
     const y = spots[at + 1];
     return [{ holdId: id, x: x * image.width, y: y * image.width, spacing: spacing?.(index, x, y) }];
   });
-  return detectProjected(image, positions, boardLighting(target.board.config.boardName));
+  const { boardName, layoutId } = target.board.config;
+  return detectProjected(image, positions, boardLighting(boardName), `${boardName}-${layoutId}`);
 }
