@@ -13,6 +13,7 @@
 // address bar is base-stripped first, and every value written back is not.
 
 import { isReadOnlyAnonymousPath, isSafeReturnPath } from './read-only-routes';
+import { videoIdFromLinkPath } from './video-link-path';
 
 /** The web fork is the one that stands the gate down. */
 export const RELAXES_ANONYMOUS_ROUTES = true;
@@ -42,9 +43,24 @@ function currentAppPath(): string {
   return pathname;
 }
 
+/**
+ * The address a signed-out visitor would come back to: the path alone, or, for a
+ * climb video, the path with its query. A video's id is only in the query, so
+ * that one shape keeps it, and only while the whole of it is exactly
+ * `/video?id={uuid}`. Any other query, OAuth residue included, is still dropped.
+ */
+function currentReturnCandidate(): string {
+  const path = currentAppPath();
+  if (typeof window === 'undefined') {
+    return path;
+  }
+  const withQuery = `${path}${window.location.search}`;
+  return videoIdFromLinkPath(withQuery) === null ? path : withQuery;
+}
+
 /** Is the browser currently on a board URL a signed-out visitor may render? */
 export function isAnonymousReadOnlyLocation(): boolean {
-  return isReadOnlyAnonymousPath(currentAppPath());
+  return isReadOnlyAnonymousPath(currentReturnCandidate());
 }
 
 /**
@@ -53,11 +69,13 @@ export function isAnonymousReadOnlyLocation(): boolean {
  * route: a `next` the gate itself could not have produced is a `next` we do not
  * want to be asked to honour.
  *
- * The path only — never `window.location.search`. The canonical board URLs carry
- * no meaningful query, and excluding it stops `bs_oauth_*` residue riding along.
+ * The path only — never `window.location.search` — except for the one shape
+ * whose destination lives in its query, `/video?id={uuid}`. The canonical board
+ * URLs carry no meaningful query, and excluding it stops `bs_oauth_*` residue
+ * riding along.
  */
 export function buildLoginHrefWithReturn(): string {
-  const path = currentAppPath();
+  const path = currentReturnCandidate();
   if (!isSafeReturnPath(path) || !isReadOnlyAnonymousPath(path)) {
     return '/auth/login';
   }

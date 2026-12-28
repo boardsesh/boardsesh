@@ -13,6 +13,9 @@ const CLIMB_SEGMENT = `crimpy-thing-${CLIMB_UUID}`;
 
 const TUPLE = '/kilter/original/12x12-square/screw_bolt';
 
+/** A climb video's id: a lower-case UUID, as the server makes them. */
+const VIDEO_ID = '0a1b2c3d-4e5f-4071-8293-a4b5c6d7e8f9';
+
 /** Every URL shape a signed-out visitor may land on. */
 export const READ_ONLY_PATHS: readonly string[] = [
   // `/b/{slug}` — the named-board tree.
@@ -35,6 +38,8 @@ export const READ_ONLY_PATHS: readonly string[] = [
   `/es${TUPLE}/40/view/${CLIMB_SEGMENT}`,
   `/fr${TUPLE}/40/view/${CLIMB_SEGMENT}`,
   `/de/b/the-gym/40/view/${CLIMB_SEGMENT}`,
+  // One climb video. The only shape judged with its query: the id lives there.
+  `/video?id=${VIDEO_ID}`,
 ];
 
 /** Everything else: still behind the login gate, on every platform. */
@@ -65,6 +70,13 @@ export const GATED_PATHS: readonly string[] = [
   // have produced, so neither is one it will follow back.
   '/(tabs)/profile/a/b/40/list',
   '/b/..',
+  // The video route without exactly one well-formed id names no video.
+  '/video',
+  `/video?id=${VIDEO_ID}&utm_source=chat`,
+  `/video?id=${VIDEO_ID.toUpperCase()}`,
+  // Expo has no `[locale]` segment, and `+not-found` drops the query when it
+  // strips one, so a localised video address would lose its id anyway.
+  `/es/video?id=${VIDEO_ID}`,
 ];
 
-export { CLIMB_UUID, CLIMB_SEGMENT, TUPLE };
+export { CLIMB_UUID, CLIMB_SEGMENT, TUPLE, VIDEO_ID };

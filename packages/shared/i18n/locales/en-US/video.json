@@ -1255,5 +1255,10 @@
     "again": "Didn’t go up. Post it again.",
     "onlyYou_one": "Only you can watch your video. Its log isn’t saved yet.",
     "onlyYou_other": "Only you can watch {{count}} videos. Their logs aren’t saved yet."
+  },
+  "fromLink": {
+    "unavailable": "This video isn’t available",
+    "findClimb": "Find a climb",
+    "openClimb": "Open climb"
   }
 }

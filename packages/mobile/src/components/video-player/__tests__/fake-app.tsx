@@ -41,6 +41,11 @@ const untouched = () => ({
   askedForRows: [] as boolean[],
   /** Where a video plays from. */
   links: async (_id: string): Promise<unknown> => null,
+  /** The one video the server gives for a link, and the ids it was asked about. */
+  linked: async (_id: string): Promise<unknown> => null,
+  linkedAsked: [] as string[],
+  /** A build with the video player in it. */
+  hasVideoPlayer: true,
   linksAsked: 0,
   /** The ids of every request for several at once. A server that doesn't know the question throws. */
   batches: [] as (readonly string[])[],
@@ -79,6 +84,7 @@ const untouched = () => ({
   isSlow: false,
   compare: null as (() => void) | null,
   replaced: [] as unknown[],
+  dismissedTo: [] as unknown[],
   /** The video that went to the Instagram screen, and the files on this phone with their size. */
   instagram: null as InstagramSource | null,
   kept: new Map<string, number>(),
@@ -195,6 +201,10 @@ export const modules = {
     subscribeAuthCredentialGenerationChanges: () => () => {},
   },
   requests: {
+    climbVideo: (id: string) => {
+      app.linkedAsked.push(id);
+      return app.linked(id);
+    },
     climbVideoPlayback: (id: string) => {
       app.linksAsked += 1;
       return app.links(id);
@@ -328,7 +338,7 @@ export const modules = {
     useBetaLinks: () => ({ data: app.knownLinks }),
     useBoard: (uuid: string | null) => ({ data: uuid !== null && app.wall ? { name: app.wall.name } : undefined }),
   },
-  auth: { useAuth: () => ({ isAuthenticated: app.isSignedIn }) },
+  auth: { useAuth: () => ({ isAuthenticated: app.isSignedIn, isLoading: false }) },
   connectivity: { getConnectivitySnapshot: () => ({ effectiveOffline: app.isOffline }) },
   haptics: {
     hapticSelection: () => {},

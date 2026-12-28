@@ -14,9 +14,15 @@
 // Matching is deliberately SHAPE-only: it never resolves a slug or a board
 // config against the catalogue. A well-formed URL whose board no longer exists
 // should reach that route's own not-found, not a login wall.
+//
+// One shape is not a board URL: a climb video, `/video?id={uuid}`. Its id is in
+// the query, so it is matched on the whole string and in exactly one form
+// (`video-link-path.ts`). It never opens anonymously either: the video screen
+// sends a signed-out visitor to login with it as `next`.
 
 import { hasControlCharacter, isSameOriginPath } from './same-origin-path';
 import { stripLocalePrefix } from './strip-locale-prefix';
+import { videoIdFromLinkPath } from './video-link-path';
 
 /**
  * Longest `?next=` we will carry, comfortably above any board URL we emit.
@@ -63,8 +69,14 @@ function isStructuralSegment(segment: string): boolean {
  *
  * `/auth/*` is excluded by shape *and* by an explicit guard, because a `next`
  * naming an auth route is how this feature would turn into a redirect loop.
+ *
+ * `/video?id={uuid}` counts, exactly as written and never under a locale.
  */
 export function isReadOnlyAnonymousPath(path: string): boolean {
+  // The whole string, query included: the id is the only thing that names the video.
+  if (videoIdFromLinkPath(path) !== null) {
+    return true;
+  }
   const segments = pathSegments(path);
   if (segments.some(isStructuralSegment)) {
     return false;
