@@ -88,6 +88,41 @@ nonisolated enum WideFinish {
     case none, ask, recheck
   }
 
+  // A single disputed sample can fall inside a steady reach. Never use
+  // either body's joints from it. Check the neighbours before paying for
+  // another pass, then require a complete pause in the reflected view.
+  static func spansGap(
+    _ frames: [PoseFrame], at index: Int, release: Double, aspect: Double,
+    reflection: [PoseFrame]? = nil
+  ) -> Bool {
+    guard index > 0, index + 1 < frames.count,
+      (0.25...1.4).contains(release - frames[index].t),
+      frames[index].t - frames[index - 1].t <= 0.2,
+      frames[index + 1].t - frames[index].t <= 0.2
+    else { return false }
+    let peaks = frames.filter {
+      $0.people == 1 && (release - ReachWindow.standard.rawValue...release + 0.125).contains($0.t)
+    }.compactMap(Hands.highest).sorted()
+    guard peaks.count >= 2, peaks[1] <= 0.4,
+      let before = Sight(frames[index - 1], aspect: aspect, high: peaks[1]),
+      let after = Sight(frames[index + 1], aspect: aspect, high: peaks[1]),
+      before.consistent(with: after), before.hip.distance(to: after.hip) <= 0.02
+    else { return false }
+    guard let reflection else { return true }
+    guard frames.count == reflection.count else { return false }
+    func aligned(_ position: Int, with sight: Sight) -> Hands? {
+      guard let hip = Point(reflection[position].torso, aspect: aspect),
+        hypot(hip.x + sight.hip.x - aspect, hip.y - sight.hip.y) <= 0.04
+      else { return nil }
+      return Hands(reflection[position], aspect: aspect, high: peaks[1])
+    }
+    guard let first = aligned(index - 1, with: before),
+      let middle = Hands(reflection[index], aspect: aspect, high: peaks[1]),
+      let last = aligned(index + 1, with: after)
+    else { return false }
+    return first.paused(with: middle) && last.paused(with: middle) && first.paused(with: last)
+  }
+
   // An uncertain clock can put a send under a nearby logged attempt. Even
   // when too few hands were visible to rank the drop, a brief pause high
   // in the picture deserves a question. It cannot raise the send priority.

@@ -15,7 +15,52 @@ enum IsolatedReplayTests {
         try AttemptEnding.isolatedReplay(original, width: 720, height: 1280, start: 0, stop: 19) { second }
     }
 
+    private static func duringReach() throws {
+        let time = 11.25
+        let original = movie(ambiguous: [time: 2])
+        let reflection = movie()
+        func replace(_ frames: [PoseFrame], at t: Double, with sample: PoseFrame) -> [PoseFrame] {
+            frames.map { $0.t == t ? sample : $0 }
+        }
+        // The extra detection is inside the five seconds. Neither body there
+        // gets to change the release or supply hand or hip evidence.
+        let disputed = PoseFrame(t: time, people: 2, left: [0.9, 0.9, 1], right: nil, torso: [0.9, 0.9, 1])
+        let result = try review(replace(original, at: time, with: disputed), reflection)
+        precondition(result == ["reviewOnlyStartMs": 8500])
+        let wrongHip = reflection.map {
+            PoseFrame(t: $0.t, people: 1, left: $0.left, right: $0.right, torso: [0.15, $0.torso![1], 1])
+        }
+        let oneHand = PoseFrame(t: time, people: 1, left: [0.45, 0.15, 1], right: nil, torso: [0.5, 0.35, 1])
+        let moving = PoseFrame(t: time, people: 1, left: [0.45, 0.15, 1], right: [0.55, 0.15, 1], torso: [0.6, 0.35, 1])
+        // Neither step alone is too far, but together they exceed the movement limit.
+        let drifting = reflection.map { frame -> PoseFrame in
+            guard abs(frame.t - time) == 0.125 else { return frame }
+            let dx = frame.t < time ? -0.06 : 0.06
+            return PoseFrame(t: frame.t, people: 1, left: [0.45 + dx, 0.15, 1],
+                             right: [0.55 + dx, 0.15, 1], torso: frame.torso)
+        }
+        for other in [
+            drifting, wrongHip, replace(reflection, at: time, with: oneHand), replace(reflection, at: time, with: moving),
+            movie(ambiguous: [11.375: 0]), movie(ambiguous: [time: 2]), movie(drop: 12.5)
+        ] {
+            let rejected = try review(original, other)
+            precondition(rejected == ["reviewOnlyCrowded": 1])
+        }
+        let lowered = PoseFrame(t: 11.125, people: 1, left: [0.45, 0.33, 1], right: nil, torso: [0.5, 0.35, 1])
+        for invalid in [
+            replace(original, at: 11.125, with: lowered), movie(ambiguous: [11.875: 2]),
+            movie(ambiguous: [12.75: 2]), movie(ambiguous: [time: 2, 11.625: 2]),
+            movie(ambiguous: [time: 3]), original.filter { $0.t != 11.125 }
+        ] {
+            let answer = try AttemptEnding.isolatedReplay(invalid, width: 720, height: 1280, start: 0, stop: 19) {
+                fatalError("Skip reflection without a steady reach")
+            }
+            precondition(answer == ["reviewOnlyCrowded": 1])
+        }
+    }
+
     static func run() throws {
+        try duringReach()
         // Release at 12.0, confirmed by a second view within two sample periods.
         let original = movie(ambiguous: [2: 2])
         let later = movie(drop: 12.375)

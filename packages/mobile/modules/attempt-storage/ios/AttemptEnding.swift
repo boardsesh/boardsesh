@@ -210,8 +210,8 @@ nonisolated enum AttemptEnding {
     return AttemptTrim.checkReplay(proposal, ending: ending, duration: stop, lead: lead)
   }
 
-  // A single ambiguous frame outside the replay can be checked in a reflected
-  // read. Never use either body from that frame or return a rank or a trim.
+  // A single ambiguous frame can be checked in a reflected read. Never
+  // use either body from that frame or return a rank or a trim.
   static func isolatedReplay(
     _ original: [PoseFrame], width: Int, height: Int, start: Double, stop: Double,
     reflected: () throws -> [PoseFrame]?
@@ -237,17 +237,20 @@ nonisolated enum AttemptEnding {
     var masked = original
     masked[index] = PoseFrame(t: suspect, people: 0, left: nil, right: nil, torso: nil)
     guard let anchor = release(masked) else { return crowded }
-    // Keep the same five-second window as reviewEnding(), including a late
-    // release. Require two sample periods between the suspect frame and loop.
+    // Keep the same five-second window as reviewEnding(), including a late release.
     let loop = max(0, min((anchor * 1000).rounded() - 3500, (stop * 1000).rounded(.down) - 5000))
-    guard loop >= start * 1000, suspect * 1000 < loop - 250 || suspect * 1000 > loop + 5250
+    let clear = suspect * 1000 < loop - 250 || suspect * 1000 > loop + 5250
+    let aspect = Double(width) / Double(height)
+    guard loop >= start * 1000,
+      clear || WideFinish.spansGap(masked, at: index, release: anchor, aspect: aspect)
     else { return crowded }
 
     try Task.checkCancellation()
     guard let other = try trackInterruption(sawPair: true, reflected), other.count == original.count, other[index].people == 1,
       zip(original, other).allSatisfy({ $0.t == $1.t }),
       let second = release(other), abs(second - anchor) <= 0.25,
-      loop <= second * 1000, second * 1000 < loop + 5000
+      loop <= second * 1000, second * 1000 < loop + 5000,
+      clear || WideFinish.spansGap(masked, at: index, release: second, aspect: aspect, reflection: other)
     else { return crowded }
     return ["reviewOnlyStartMs": loop]
   }
