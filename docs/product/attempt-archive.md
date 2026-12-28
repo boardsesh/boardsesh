@@ -210,7 +210,7 @@ On iOS 26 and later the check goes on when the climber locks the phone or goes t
 4. Simulate critical thermal state in a development build during a scan. The check pauses, the card goes, and no notification comes.
 5. With the phone connected to a Mac, filter Console.app on `ending read`. Lock the phone halfway through a video. Expect `device=0 moved=true` for the interrupted read. The retry starts from scratch with `device=2` on iOS 27 or `device=1` on iOS 26.
 6. Use the private foreground probe to compare ten fixed videos on the same iOS 27 phone with all three policies. Before rollout, check that the Neural Engine preference causes no more crossings of 0.5 or 0.8 relative to Vision’s default than CPU does. Inspect missing scores and changes at 0.3 too.
-7. Check those videos in Boardsesh in front, locked with a CPU control build (`inference: false`), then locked with inference enabled. Compare the list order, prompts, replays and suggested cuts. Console reports the policy. Measuring score crossings while locked would require separate instrumentation.
+7. Check the same ten videos using [the background repeat](#comparing-finish-checks-with-the-iphone-locked) on each build. Use a CPU control build (`inference: false`) and one with inference on. Compare the list order, prompts, replays and suggested cuts in the actual import too.
 
 ### Splitting a shared recording on iPhone
 
@@ -377,6 +377,16 @@ Photos opening time and native scan time are measured separately. Elapsed time i
 Battery change covers the whole phone and appears only for uninterrupted, fully measured batches with valid unplugged readings. The first and last ten calls are compared only for clean runs with at least 20 clips and similar sorted lengths. Format, content and caching can still affect timing.
 
 On compatible builds, **App memory (MiB)** shows the physical footprint of the whole app at the start and end of a complete run without skips, plus its highest sample. The test requests a sample every quarter second during the timed loop. A busy phone may delay readings or miss brief spikes. **New process peak** appears only when the operating system reports a higher lifetime peak during this run. A reverse run starts fresh and never inherits an earlier peak. For a detailed breakdown or a peak below a previous high, use a device profiler.
+
+#### Comparing finish checks with the iPhone locked
+
+1. In **Time finish checks**, choose ten local recordings and run **Mixed or unknown** in front. Keep the phone unplugged. Look for **Repeat in background**. It appears only when the phone supports background work and every selected clip finishes with Vision’s automatic policy.
+2. Tap **Repeat in background**, then lock the phone within 15 seconds. Wait for the progress card to finish before unlocking. The test shares the system card with posting and has its own cancellation handle.
+3. Check the comparison, then tap **Copy comparison totals** if you want to share them. **Copy test totals** still copies only the original foreground test and its optional reverse run. Count each batch once.
+
+The repeat uses the original picker order. It waits for both the system task and background state before opening a video. Leaving the tester, returning early, cancellation or a failed read prevents a comparison. The app checks each Photos version before and after scanning. The opened lengths must match across both runs. The report requires one background policy for all calls, either CPU or a Neural Engine preference. This identifies the requested policy. It cannot verify hardware execution or distinguish locking from switching apps.
+
+Compare the numbers of paired, lost, gained and missing scores before interpreting threshold crossings. Each paired score counts once at every boundary it crosses, in either direction. A score equal to the threshold belongs to the higher band. A change to top priority or a prompt beside a logged attempt can also come from a second view. The test checks what the app would ask without reading the logbook. Replays and trims use the same 250 ms rule as the foreground repeat. Native timing excludes the wait for locking and opening Photos. Caching and heat can affect the second run.
 
 ### Bulk import handset checks
 
