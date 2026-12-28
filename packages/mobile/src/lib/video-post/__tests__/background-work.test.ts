@@ -219,6 +219,39 @@ describe('keeping the app running for the posts', () => {
     expect(back.heard[0]).toBe('begin posting 1 of 1 20');
   });
 
+  // Control Center, a call or a sheet of the phone's own makes the app inactive for a moment. Closing it is no return.
+  it('counts coming back from under the phone’s own sheet as nothing the climber did', async () => {
+    const restored = phone();
+    keepPostsRunning(restored.io);
+    await restored.posts(run({ percent: 20 }));
+    await restored.underCover();
+    await restored.front(true);
+    expect(restored.heard).toEqual([]);
+
+    const stopped = phone();
+    keepPostsRunning(stopped.io);
+    await stopped.tap();
+    await stopped.posts(run({ percent: 5 }));
+    stopped.expire();
+    await stopped.underCover();
+    await stopped.front(true);
+    await stopped.posts(run({ percent: 30 }));
+    expect(stopped.heard.filter((said) => said.startsWith('begin'))).toEqual(['begin posting 1 of 1 5']);
+  });
+
+  it('counts coming back from another app as a return, also through the moment in between', async () => {
+    const it_ = phone();
+    keepPostsRunning(it_.io);
+    await it_.posts(run({ percent: 20 }));
+    // Leaving and coming back, the app is inactive on the way both times.
+    await it_.underCover();
+    await it_.front(false);
+    await it_.underCover();
+    expect(it_.heard).toEqual([]);
+    await it_.front(true);
+    expect(it_.heard[0]).toBe('begin posting 1 of 1 20');
+  });
+
   it('lets the app go when it stops, also while the system still answers', async () => {
     const running = phone();
     keepPostsRunning(running.io)();

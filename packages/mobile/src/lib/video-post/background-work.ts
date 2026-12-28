@@ -70,7 +70,11 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
    * posts that go on by themselves: the system wants a request in answer to the climber.
    */
   let isAsked = false;
-  let wasFront = app.isFront();
+  /**
+   * In another app or locked since the app was last in front. Kept while it is inactive on its way back: only then is
+   * a return to the app the climber's doing, and not the close of Control Center or a sheet of the phone's own.
+   */
+  let wasAway = app.isAway();
   /** What the card says now, so it hears only what changed: whole percents and other words. */
   let shown: string | null = null;
   let failedAtBegin = 0;
@@ -160,11 +164,12 @@ export function keepPostsRunning(io: KeepRunningIO): () => void {
     }
     const now = posting.now();
     const front = app.isFront();
-    if (front && !wasFront) {
+    wasAway ||= app.isAway();
+    if (front && wasAway) {
+      wasAway = false;
       isHeldBack = false;
       isAsked = true;
     }
-    wasFront = front;
     followRun(now);
     if (phase === 'starting' || phase === 'ending') {
       return;

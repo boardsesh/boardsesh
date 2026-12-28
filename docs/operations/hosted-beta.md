@@ -568,7 +568,8 @@ screen below adds to it.
 - **iPhone on iOS 26 and later:** while something is made ready or uploading, the app asks iOS to keep it running
   (`BGContinuedProcessingTask`, `modules/background-work`, `lib/video-post/background-work.ts`). It asks only with
   the app in front and in answer to the climber: a tap on Post, Try again or Post now, or coming back to the app with
-  something left (`climber-asked.ts`). A cold start with posts that go on by themselves doesn't ask. The app counts as
+  something left (`climber-asked.ts`). Coming back means from another app or the lock screen: closing Control Center
+  or a sheet of the phone's own is not. A cold start with posts that go on by themselves doesn't ask. The app counts as
   kept running only once iOS has handed the task over, within two seconds; a later handover is ended at once. iOS shows a card under the clock and in the Dynamic Island: "Posting to
   Boardsesh", what the row in Your videos says, and how far the whole run is. Being made ready and going up count half
   each, and the card never goes back. The card ends when nothing is left, and also when everything left waits for the
