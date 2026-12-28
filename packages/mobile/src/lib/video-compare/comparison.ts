@@ -57,14 +57,8 @@ export const isSameOther = (one: ComparedWith, another: ComparedWith): boolean =
     : one.kind === another.kind;
 
 /**
- * Whether this pair may leave the phone when they tap Share: only with two tries of their own. Somebody else's video
- * is theirs to share, and a reel was saved to watch.
- */
-export const isOwnPair = ({ other }: { other: ComparedWith }): boolean => other.kind === 'try';
-
-/**
  * Two videos of one climb and the moves lined up between them. It lives on this phone only: neither the videos nor
- * this record are ever sent to our servers. A pair of their own can become a video that they share themselves.
+ * this record are ever sent to our servers. It can become a video that they share themselves, whoever is in it.
  */
 export type Comparison = {
   version: 1;

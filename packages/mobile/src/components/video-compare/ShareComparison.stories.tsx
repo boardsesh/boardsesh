@@ -14,7 +14,7 @@ import { SegmentedControl } from '../SegmentedControl';
 import { storyColors } from '../story-player/story-palette';
 import { climbLine } from './climb-line';
 import { compareStyles } from './compare-styles';
-import { CompareShareButton, ShareMenu } from './CompareShareButton';
+import { ShareMenu } from './CompareShareButton';
 import type { ShownPair } from './CompareTogether';
 import { CompareTopBar } from './CompareTopBar';
 import { MARK } from './export-plan';
@@ -48,6 +48,7 @@ const PAIR: Comparison = {
   savedAt: 0,
 };
 const ADA = { kind: 'climber', name: 'Ada', reel: null, video: 'story' } as const;
+const BY = { handle: 'lefthandfirst', name: 'Kim' };
 const SOURCES = { a: 'file:///story/a.mp4', b: 'file:///story/b.mp4' };
 
 const fakeTools = (ending: Ending): ShareTools => ({
@@ -95,8 +96,11 @@ function Share({ ending = 'done', mode = 'split', isTheirs = false, starts, onRe
   const [timeline] = useState(() => buildTimeline({ seconds: { a: VIDEO.seconds, b: VIDEO.seconds }, moves: MOVES }));
   const shown = useRef<ShownPair | null>({ timeline, moves: MOVES, pause: noop });
   const fade = useSharedValue(0.5);
-  const comparison = useMemo(() => ({ ...PAIR, mode }), [mode]);
-  const names = useMemo(() => ({ a: t('compare.firstTry'), b: t('compare.secondTry') }), [t]);
+  const comparison = useMemo(() => ({ ...PAIR, mode, other: isTheirs ? ADA : PAIR.other }), [mode, isTheirs]);
+  const names = useMemo(
+    () => (isTheirs ? { a: t('compare.you'), b: ADA.name } : { a: t('compare.firstTry'), b: t('compare.secondTry') }),
+    [t, isTheirs],
+  );
   const bar = {
     title: comparison.climb.name,
     subtitle: climbLine(comparison.climb, () => 'V5', t),
@@ -112,7 +116,7 @@ function Share({ ending = 'done', mode = 'split', isTheirs = false, starts, onRe
     fade,
     tools,
   });
-  const share = useCallback((destination: ShareDestination) => void pick(destination, 'lefthandfirst'), [pick]);
+  const share = useCallback((destination: ShareDestination) => void pick(destination, BY), [pick]);
   const hasStarted = useRef(false);
   useEffect(() => {
     if (starts && !hasStarted.current) {
@@ -136,15 +140,14 @@ function Share({ ending = 'done', mode = 'split', isTheirs = false, starts, onRe
   if (!photos) {
     return null;
   }
-  const button = isTheirs ? (
-    <CompareShareButton comparison={{ ...PAIR, other: ADA }} canSave onPick={noop} />
-  ) : (
-    <ShareMenu canSave hasReels onPick={share} />
-  );
   return (
     <AlwaysDark>
       <View style={[styles.page, { paddingTop: top }]}>
-        <CompareTopBar {...bar} menu={[{ label: t('compare.pickOthers'), onSelect: noop }]} share={button} />
+        <CompareTopBar
+          {...bar}
+          menu={[{ label: t('compare.pickOthers'), onSelect: noop }]}
+          share={<ShareMenu canSave hasReels onPick={share} />}
+        />
         <View style={compareStyles.choice}>
           <SegmentedControl
             options={[

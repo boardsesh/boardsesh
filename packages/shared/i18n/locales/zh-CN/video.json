@@ -48,9 +48,6 @@
     "making": "正在制作你的视频",
     "makingNote": "{{mode}} · {{length}} · 请不要关闭 Boardsesh",
     "saved": "已保存到照片",
-    "staysTitle": "这段对比只留在你的手机上",
-    "staysBodyNamed": "两段视频都是你自己的，才能分享对比。这段对比里有 {{name}} 的视频。",
-    "staysBody": "两段视频都是你自己的，才能分享对比。这段对比里有其他岩友的视频。",
     "tooLongTitle": "太长，无法分享",
     "tooLongBody": "分享的对比最长 3 分钟。请选择更短的视频。",
     "tooLongForReelsTitle": "对 Reels 来说太长",
@@ -152,7 +149,7 @@
     "yoursHow": "你爬 {{climb}} 的任意一段视频。",
     "picked": "时长 {{length}}。点按可更换。",
     "getting": "正在获取你的视频",
-    "note": "没有“下载”？不是每段短视频都能下载，而且只有 Instagram 应用里才有这个选项。两段视频都只留在这部手机上。",
+    "note": "没有“下载”？不是每段短视频都能下载，而且只有 Instagram 应用里才有这个选项。两段视频都不会上传。",
     "unreadable": "无法读取这段视频，请换一段。",
     "failed": "没有成功。请检查网络和手机的剩余空间，然后重新选择。",
     "unopened": "Instagram 没能打开，请重试。"

@@ -48,9 +48,6 @@
     "making": "Création de ta vidéo",
     "makingNote": "{{mode}} · {{length}} · garde Boardsesh ouvert",
     "saved": "Enregistrée dans Photos",
-    "staysTitle": "Celle-ci reste sur ton téléphone",
-    "staysBodyNamed": "Tu peux partager une comparaison quand les deux vidéos sont à toi. Celle-ci contient la vidéo de {{name}}.",
-    "staysBody": "Tu peux partager une comparaison quand les deux vidéos sont à toi. Celle-ci contient la vidéo de quelqu’un d’autre.",
     "tooLongTitle": "Trop longue à partager",
     "tooLongBody": "Une comparaison partagée peut durer jusqu’à 3 minutes. Choisis des vidéos plus courtes.",
     "tooLongForReelsTitle": "Trop longue pour un reel",
@@ -152,7 +149,7 @@
     "yoursHow": "N’importe quelle vidéo de toi dans {{climb}}.",
     "picked": "Dure {{length}}. Touche pour changer.",
     "getting": "Préparation de ta vidéo",
-    "note": "Pas de bouton Télécharger ? Certains reels ne l’ont pas, et il n’apparaît que dans l’app Instagram. Les deux vidéos restent sur ce téléphone.",
+    "note": "Pas de bouton Télécharger ? Certains reels ne l’ont pas, et il n’apparaît que dans l’app Instagram. Aucune des deux vidéos n’est mise en ligne.",
     "unreadable": "On n’arrive pas à lire cette vidéo. Choisis-en une autre.",
     "failed": "Ça n’a pas marché. Vérifie ta connexion et l’espace libre sur ce téléphone, puis choisis à nouveau.",
     "unopened": "Instagram ne s’est pas ouvert. Réessaie."

@@ -10,7 +10,6 @@ import { again, enabled, files, on, taps } from './tapping';
 import { mostWhile, press, settled } from './watching';
 
 import { row } from '../../../lib/climb-videos/__tests__/fixture';
-import { isOwnPair } from '../../../lib/video-compare/comparison';
 
 // Another video next to the one on the page: one of theirs, or beta that somebody posted.
 
@@ -43,8 +42,6 @@ describe('Compare', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Attempt, 40°/ }));
     await waitFor(() => expect(app.pushed.at(-1)).toMatchObject({ pathname: '/compare', params: { id: 'pair-1' } }));
     expect(library.pairs).toEqual([{ climb: 'climb-1', videos: ['one', 'other'], other: { kind: 'try' } }]);
-    // Both are theirs, so this pair is theirs to share.
-    expect(library.pairs.map(isOwnPair)).toEqual([true]);
   });
 
   it('puts beta next to it, and only asks for that after the tap', async () => {
@@ -58,9 +55,8 @@ describe('Compare', () => {
     const theirs = { uri: 'file:///video-7.mp4', bytes: 1, release: () => {} };
     await act(async () => await app.gets[0].use(theirs));
     expect(library.pairs).toMatchObject([{ climb: 'climb-1', videos: ['one', 'file:///video-7.mp4'] }]);
-    // Kept as somebody else's, which is what keeps the pair on this phone.
+    // Kept as somebody else's, so nobody is called by the wrong name.
     expect(library.pairs[0].other).toMatchObject({ kind: 'climber', reel: null, video: 'video-7' });
-    expect(library.pairs.map(isOwnPair)).toEqual([false]);
   });
 
   it('can be stopped while it gets the other video', async () => {

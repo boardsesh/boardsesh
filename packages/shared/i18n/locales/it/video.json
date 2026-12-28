@@ -48,9 +48,6 @@
     "making": "Creazione del tuo video",
     "makingNote": "{{mode}} · {{length}} · tieni aperto Boardsesh",
     "saved": "Salvato in Foto",
-    "staysTitle": "Questo resta sul tuo telefono",
-    "staysBodyNamed": "Puoi condividere un confronto quando entrambi i video sono tuoi. In questo c’è il video di {{name}}.",
-    "staysBody": "Puoi condividere un confronto quando entrambi i video sono tuoi. In questo c’è il video di un altro climber.",
     "tooLongTitle": "Troppo lungo da condividere",
     "tooLongBody": "Un confronto condiviso può durare fino a 3 minuti. Scegli video più corti.",
     "tooLongForReelsTitle": "Troppo lungo per un reel",
@@ -152,7 +149,7 @@
     "yoursHow": "Un tuo video qualsiasi su {{climb}}.",
     "picked": "Dura {{length}}. Tocca per cambiarlo.",
     "getting": "Preparazione del tuo video",
-    "note": "Non c’è Scarica? Non tutti i reel ce l’hanno, e si vede solo nell’app di Instagram. I due video restano su questo telefono.",
+    "note": "Non c’è Scarica? Non tutti i reel ce l’hanno, e si vede solo nell’app di Instagram. Nessuno dei due video viene caricato.",
     "unreadable": "Non riusciamo a leggere quel video. Scegline un altro.",
     "failed": "Non ha funzionato. Controlla la connessione e lo spazio libero su questo telefono, poi scegli di nuovo.",
     "unopened": "Instagram non si è aperto. Riprova."

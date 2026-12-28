@@ -79,7 +79,7 @@ function parseClimb(stored: unknown): ComparedClimb | null {
   };
 }
 
-/** Only a pair that says so is two tries of their own, because that is one that they may share. */
+/** Only a pair that says so is two tries of their own. With any other, nobody else's video gets called theirs. */
 const parseOther = ({ kind, name, reel, video }: Fields): ComparedWith =>
   kind === 'try'
     ? { kind }

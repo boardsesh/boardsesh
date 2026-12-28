@@ -5,8 +5,8 @@ lined up on the same moves (#9043). They are two tries of your own, or your try 
 reel, or one they posted here. The faster climber waits at each lined-up move.
 
 **Nothing leaves the phone unless they tap Share.** The video of a comparison is made on the phone. No request
-to our servers carries a video, a file name or a moment. Only two tries of your own can be shared: somebody
-else's video is theirs to share, and a reel was saved to watch. See [Sharing](#sharing).
+to our servers carries a video, a file name or a moment. Any comparison can be shared, whoever
+is in it. See [Sharing](#sharing).
 
 ## Where the code lives
 
@@ -151,11 +151,12 @@ comparison goes by the version. A filmed video that went to their photos after i
 The share button is in the top bar, left of ⋯: **Save to Photos**, **Share to Reels** (with Instagram on the phone)
 and **More…**, the phone's own share sheet. It is not in the Line up step, nor where one climber plays at a time.
 
-- **Whose video is in it decides** (`isOwnPair`): `other.kind` has to be `try`. With anybody else in it, the button
-  stays and a dialog says whose video it is, because a missing button looks like a bug. A video of your own that
-  you posted here is stored as a try, so it can be shared. A record that says nothing we know counts as somebody
-  else's. **Known limit**: a video that is picked from Photos, or shared into Boardsesh from another app, counts as
-  their own. We can't tell a saved reel from a try.
+- **Whoever is in it, it can be shared**: another climber's reel, a video they posted here, or a file of theirs.
+  Until 28 December 2026 only two tries of your own could be. Climbers would screen record the others anyway, which
+  comes to the same and looks worse. We don't ask whether the other climber is fine with it.
+- **Names.** Split has both names under the videos. With somebody else in it, the climber's own side has their profile
+  name, because "You" would be whoever watches it. While the profile loads it says "Climber". The other side has the
+  name or @handle that the comparison kept, or "Other climber". Ghost has no names.
 - **What you see is what you share**: Split or Ghost, crops, flips, the ghost's place and visibility, and the waits
   at the moves. It is the whole shared clock at normal speed, without sound. The loop and the speed stay out of it.
   Longer than 3 minutes is refused, and Reels takes 3 to 60 seconds and 45 MB from here.
