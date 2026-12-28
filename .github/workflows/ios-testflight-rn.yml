@@ -19,23 +19,21 @@ on:
         description: 'Added to GH run_number for CFBundleVersion (raise to clear ASC collisions)'
         required: false
         default: '100000'
-      # Same lever as android-apk-rn.yml (issue #3098): on, a dispatch builds even
-      # when this fingerprint and version already shipped, to push an urgent
-      # JS-only fix to binaries that can no longer receive an OTA. Off, it honours
-      # the same gate as a push; the main coordinator dispatches it that way to
-      # retry a version that has no build yet.
+      # The coordinator and slow-runner replacement always use the normal gate (#3098).
       force_native:
         description: 'Force a native build even if this fingerprint and version already shipped (push an urgent JS-only fix to orphaned binaries). Uncheck to honour the gate.'
         type: boolean
         required: false
         default: true
+      slow_runner_retry:
+        description: 'Replacement Mac. Use the full build budget even if setup is slow.'
+        type: boolean
+        default: false
 
 concurrency:
-  # Platform-global so App Store build-number reads/uploads cannot race across a
-  # scheduled release build and an emergency manual dispatch.
+  # Serialize build-number reads and uploads across automatic builds, retries and hotfixes.
   group: ios-testflight-rn
   cancel-in-progress: false
-  # Preserve pending manual hotfixes and recovery runs as well as the active upload.
   queue: max
 
 # The gate and build must resolve the same Expo config as OTA production.
@@ -73,9 +71,7 @@ env:
   EXPO_PUBLIC_USE_RN_FETCH: '1'
 
 jobs:
-  # Linux resolves the fingerprint once. The signed build embeds and tags it
-  # verbatim so OTA can target this exact runtime. An uninterrupted runtime
-  # with an existing upload needs no new binary, even across sibling stamps.
+  # Resolve the OTA fingerprint once on Linux and skip previously uploaded runtimes.
   gate:
     # Only main may use Production signing credentials.
     if: github.ref == 'refs/heads/main'
@@ -85,6 +81,7 @@ jobs:
       contents: read
       actions: read # inspect prior upload attempts before rebuilding an untagged source
     outputs:
+      attempt: ${{ github.run_attempt }}
       should_build: ${{ steps.fp.outputs.should_build || 'false' }}
       fingerprint: ${{ steps.fp.outputs.fingerprint }}
       source_sha: ${{ steps.source.outputs.source_sha }}
@@ -128,9 +125,7 @@ jobs:
         if: steps.source.outputs.eligible == 'true'
         run: vp install --frozen-lockfile
 
-      # The .env is hashed into the fingerprint, so it must be byte-identical to
-      # the build job's (same heredoc + same workflow env) or the gate would
-      # resolve a different fingerprint than the build bakes.
+      # Expo hashes .env. Keep it byte-identical to the build job's copy.
       - name: Write .env for Expo build-time inlining
         if: steps.source.outputs.eligible == 'true'
         working-directory: packages/mobile
@@ -164,25 +159,25 @@ jobs:
           node --experimental-strip-types "$RUNNER_TEMP/native-release-tools/scripts/mobile-native-release.ts" gate
   build-and-upload:
     needs: gate
-    if: needs.gate.outputs.should_build == 'true' && github.ref == 'refs/heads/main'
+    # A failed-job rerun can reuse a gate from before the replacement uploaded.
+    if: >-
+      needs.gate.outputs.should_build == 'true' && github.ref == 'refs/heads/main' &&
+      (inputs.force_native || needs.gate.outputs.attempt == github.run_attempt)
     permissions:
       contents: read # protected release tags are pushed with the repository App token
-      # Dispatches the OTA republish below. `workflow_dispatch` is the documented
-      # exception to "events triggered by GITHUB_TOKEN don't create a workflow run",
-      # so the default token is enough — same as db-migration-renumber-dispatch.yml.
-      # Deliberately NOT folded into the release-tag App token: that would hand
-      # Actions:write to every token minted from that App, including one live for an
-      # hour in this job while third-party actions run.
+      # Dispatch retries, distribution and OTA with GITHUB_TOKEN. Keep Actions
+      # write access out of the release-tag App and its other tokens.
       actions: write
     # Build SDK 58 with Xcode 27 / iOS 27, matching the native PR CI lane.
     # macos-26 selects Xcode 26 and cannot validate the new SDK's startup.
     runs-on: xcode-27
-    # The archive alone takes 40 minutes, and a whole build 56 to 60. At 60 one was cut off in the middle of its upload.
-    timeout-minutes: 90
+    # Xcode was still compiling at 90 minutes on a slow runner. Leave time for checks and the TestFlight upload.
+    timeout-minutes: 150
     environment: Production
 
     env:
       NATIVE_SOURCE_SHA: ${{ needs.gate.outputs.source_sha }}
+      BUILD_NUMBER_OFFSET: ${{ inputs.build_number_offset || '100000' }}
       WORKSPACE_PATH: packages/mobile/ios/Boardsesh.xcworkspace
       SCHEME: Boardsesh
       ARCHIVE_PATH: packages/mobile/ios/build/Boardsesh.xcarchive
@@ -260,28 +255,23 @@ jobs:
         working-directory: packages/mobile
         run: vp exec expo prebuild --platform ios --clean --no-install
 
-      # Key on the native inputs that decide the Pods, NOT ios/Podfile.lock: there
-      # is no committed ios/ (CNG — `expo prebuild` generates it), and this step
-      # runs BEFORE `pod install`, so hashFiles('packages/mobile/ios/Podfile.lock')
-      # matched nothing and the key collapsed to a constant that froze the cache at
-      # its first save. The native deps + plugins + patches are what move the Pods,
-      # so hash those (mirrors the gradle key in android-apk-rn.yml and the .app key
-      # in mobile-screenshots-ios.yml).
+      # Expo generates ios/ and Podfile.lock doesn't exist until pod install.
+      # Hashing that missing file froze the cache. Key on native inputs instead.
       - name: Cache CocoaPods
         uses: actions/cache@v4
         with:
           path: packages/mobile/ios/Pods
-          # No restore-keys: a prefix fallback would restore the PREVIOUS Pods
-          # tree — prebuilt xcframeworks and Manifest.lock included — on exactly
-          # the runs where the deps moved, which is when a mixed tree is most
-          # likely. There is no committed Podfile.lock to reconcile it against
-          # (.gitignore ignores packages/mobile/ios/), so a key miss must mean a
-          # clean `pod install`, not a partially-stale one.
+          # No restore-keys. A miss needs a clean install to avoid mixing
+          # outdated prebuilt frameworks and Manifest.lock with new dependencies.
           key: ${{ runner.os }}-pods-rn-${{ hashFiles('packages/mobile/package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'packages/mobile/app.config.ts', 'packages/mobile/react-native.config.js', 'packages/mobile/plugins/**', 'packages/mobile/modules/**', 'packages/mobile/locales/**', 'packages/mobile/eas.json', 'packages/mobile/assets/icon.png', 'packages/mobile/assets/adaptive-icon.png', 'packages/mobile/assets/splash-icon.png', 'packages/mobile/targets/**', 'patches/**') }}
 
       - name: Install CocoaPods dependencies
+        id: pods
         working-directory: packages/mobile/ios
-        run: pod install
+        run: |
+          SECONDS=0
+          pod install
+          echo "seconds=$SECONDS" >> "$GITHUB_OUTPUT"
 
       - name: Setup Ruby and fastlane
         uses: ruby/setup-ruby@v1
@@ -289,11 +279,33 @@ jobs:
           ruby-version: '3.4'
           working-directory: fastlane
       - name: Install fastlane gems
+        id: gems
         working-directory: fastlane
         run: |
+          SECONDS=0
           bundle config set --local path "$PWD/vendor/bundle"
           bundle config set --local deployment true
           bundle install --jobs 4
+          echo "seconds=$SECONDS" >> "$GITHUB_OUTPUT"
+
+      - name: Replace an exceptionally slow Mac before signing
+        id: slow_runner
+        if: ${{ !inputs.force_native && !inputs.slow_runner_retry && github.run_attempt == '1' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          POD_SECONDS: ${{ steps.pods.outputs.seconds }}
+          GEM_SECONDS: ${{ steps.gems.outputs.seconds }}
+        run: |
+          echo "CocoaPods took ${POD_SECONDS}s and fastlane gems took ${GEM_SECONDS}s."
+          if (( POD_SECONDS < 210 || GEM_SECONDS < 75 )); then exit 0; fi
+          if gh workflow run ios-testflight-rn.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f source_sha="$NATIVE_SOURCE_SHA" -f force_native=false \
+            -f slow_runner_retry=true -f build_number_offset="$BUILD_NUMBER_OFFSET"; then
+            echo "queued=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::Queued a fresh Mac for $NATIVE_SOURCE_SHA. Stopping this attempt before signing."
+            exit 1
+          fi
+          echo "::warning::Could not confirm a replacement. Continuing on this Mac."
 
       - name: Setup App Store Connect API key
         env:
@@ -324,12 +336,8 @@ jobs:
           # Used by the fastlane build-number lane and the archive export below.
           echo "ASC_KEY_PATH=$key_path" >> "$GITHUB_ENV"
 
-      # Build number = latest TestFlight build for this marketing version + 1,
-      # queried from App Store Connect via fastlane. The ASC key is REQUIRED by
-      # this workflow (it uploads to TestFlight), so the "Setup App Store Connect
-      # API key" step above fails fast if the secret is missing. If the key is
-      # present but the query itself fails (transient ASC/network error), the lane
-      # falls back to offset + run_number so a flaky query doesn't break the build.
+      # Use the next TestFlight build number for this version. A transient
+      # App Store Connect read failure falls back to offset + run_number.
       - name: Compute build number
         id: build_number
         working-directory: fastlane
@@ -338,8 +346,8 @@ jobs:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
         run: |
           set -euo pipefail
-          offset=${{ github.event.inputs.build_number_offset || '100000' }}
-          export BUILD_NUMBER_FALLBACK=$(( offset + ${{ github.run_number }} ))
+          [[ "$BUILD_NUMBER_OFFSET" =~ ^[0-9]+$ ]] || { echo "::error::Expected a numeric build number offset."; exit 1; }
+          export BUILD_NUMBER_FALLBACK=$(( 10#$BUILD_NUMBER_OFFSET + GITHUB_RUN_NUMBER ))
           bundle exec fastlane ios next_build_number
           echo "Build number: $(grep '^value=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2)"
 
@@ -465,11 +473,7 @@ jobs:
           install_profile SHARE_EXTENSION_PROFILE_BASE64 share-extension IOS_SHARE_EXTENSION_PROFILE_NAME IOS_SHARE_EXTENSION_PROFILE_BUNDLE_ID com.boardsesh.app.share-extension
 
       - name: Configure per-target code signing
-        # `ruby/setup-ruby` makes its freshly-installed Ruby the active one, and
-        # that Ruby has no global xcodeproj gem (the macOS runner's system Ruby
-        # did). xcodeproj is a fastlane dependency, so run under `bundle exec`
-        # with the fastlane Gemfile while keeping the repo root as cwd so the
-        # relative project path below still resolves.
+        # setup-ruby lacks a global xcodeproj. Use fastlane's gem from the repo root.
         env:
           BUNDLE_GEMFILE: ${{ github.workspace }}/fastlane/Gemfile
         run: |
@@ -589,16 +593,10 @@ jobs:
       - name: Assert the SchedulerDelegate lifetime guard compiled (#5293)
         run: node scripts/assert-ios-scheduler-guard-compiled.mjs archive.log packages/mobile/ios
 
-      # The archive just wrote app.manifest, and its commitTime decides whether an
-      # OTA can ever reach this binary: expo-updates launches whichever update has
-      # the newest one. patches/expo-updates@57.0.19.patch makes that HEAD's
-      # committer date instead of build time (#5021), but its resolver falls back
-      # to build time whenever git is unreadable — a silent return of the exact
-      # bug. Assert the artifact, not the intent.
-      #
-      # Deliberately BEFORE the export and the fingerprint tag, for the reason the
-      # dSYM step gives below: a failure here ships nothing and pushes no tag, so
-      # the next push simply builds again.
+      # expo-updates picks the newest commitTime. The #5021 patch uses HEAD's
+      # committer date but falls back to build time if Git is unreadable, which
+      # could strand this binary. Check the archived app.manifest before export
+      # and tagging so a failure leaves the next build free to retry.
       - name: Check embedded commitTime
         run: vp run check:mobile-embedded-commit-time -- --search-root "$ARCHIVE_PATH"
 
@@ -709,7 +707,7 @@ jobs:
               echo "::warning::Failed to post Discord notification (see status above)"
 
       - name: Notify deployments channel of failure
-        if: failure()
+        if: failure() && steps.slow_runner.outputs.queued != 'true'
         env:
           DISCORD_DEPLOY_WEBHOOK: ${{ secrets.DISCORD_DEPLOY_WEBHOOK }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
