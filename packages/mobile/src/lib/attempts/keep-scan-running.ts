@@ -4,6 +4,7 @@
 // Suggest trims, Scan video or Try again. Nothing starts a check by itself, so a cold start never asks for the card.
 // A check that stops, for heat, a Vision interruption or the climber's Stop, ends the card: nothing would move on it.
 
+import { NOTICE_MS, settleWithin } from '../background-work/settle-within';
 import type { WorkHandle, WorkWords } from '../background-work/share-work';
 import type { ScanEnd, ScanNow } from './scan-run';
 
@@ -22,16 +23,45 @@ export type KeepScanIO = {
     subscribe: (listener: () => void) => () => void;
   };
   words: (now: ScanNow) => WorkWords;
-  /** Only once a check went through every video and could read one, with the app in the background. */
-  notify: (end: ScanEnd) => void;
+  /**
+   * Only once a check went through every video and could read one, with the app in the background. The card waits
+   * for it, for at most `NOTICE_MS`, so iOS does not suspend the app before the phone has it.
+   */
+  notify: (end: ScanEnd) => void | Promise<void>;
+  /** Milliseconds, and a repeating timer. The phone's own by default; tests drive them by hand. */
+  clock?: { now: () => number; every: (ms: number, tick: () => void) => () => void };
 };
 
-export const scanFraction = ({ checked, total }: ScanNow): number =>
-  total > 0 ? Math.min(1, Math.max(0, checked / total)) : 0;
+/** How long one video takes before the run has timed one. A reading is a few seconds to half a minute. */
+export const FIRST_VIDEO_MS = 20_000;
+/** How far the card goes into one video by its estimate: never to the next whole video, which only a read reaches. */
+const WITHIN_VIDEO_CAP = 0.9;
+const TICK_MS = 1000;
+
+/**
+ * How far it is. `withinMs` is the time on the video being read now and `perVideoMs` what one took so far: the card
+ * moves within a video too, but stays below the next whole one, so it never goes back when that video is done.
+ */
+export const scanFraction = ({ checked, total }: ScanNow, withinMs = 0, perVideoMs = FIRST_VIDEO_MS): number => {
+  if (total <= 0) {
+    return 0;
+  }
+  const within = checked < total && perVideoMs > 0 ? Math.min(WITHIN_VIDEO_CAP, withinMs / perVideoMs) : 0;
+  return Math.min(1, Math.max(0, (checked + Math.max(0, within)) / total));
+};
+
+const phoneClock = {
+  now: () => Date.now(),
+  every: (ms: number, tick: () => void) => {
+    const timer = setInterval(tick, ms);
+    return () => clearInterval(timer);
+  },
+};
 
 /** Starts following the check. Returns the way to stop, which also lets the app go. */
 export function keepScanRunning(io: KeepScanIO): () => void {
   const { work, scan, app } = io;
+  const clock = io.clock ?? phoneClock;
   let phase: 'idle' | 'starting' | 'running' = 'idle';
   let isStopped = false;
   /** After the system stopped it or said no: not again until the climber is back in the app. */
@@ -39,16 +69,44 @@ export function keepScanRunning(io: KeepScanIO): () => void {
   let wasFront = app.isFront();
   let lastEnd: ScanEnd | null = null;
   let shown: string | null = null;
+  /** The message about the run on its way to the phone. */
+  let notice: Promise<void> | null = null;
+  /** Requests made so far, so an end that waited never ends the card of a later check. */
+  let starts = 0;
+  /** When this check started and when its last video was done, for the estimate within a video. */
+  let timing = { startedAt: 0, firstChecked: 0, checked: 0, videoStartedAt: 0 };
+  let stopTicking: (() => void) | null = null;
 
+  const fractionOf = (now: ScanNow) => {
+    const at = clock.now();
+    if (now.checked !== timing.checked) {
+      timing = { ...timing, checked: now.checked, videoStartedAt: at };
+    }
+    const done = now.checked - timing.firstChecked;
+    const perVideoMs = done > 0 ? (timing.videoStartedAt - timing.startedAt) / done : FIRST_VIDEO_MS;
+    return scanFraction(now, at - timing.videoStartedAt, perVideoMs);
+  };
   const cardOf = (now: ScanNow) => {
-    const fraction = scanFraction(now);
+    const fraction = fractionOf(now);
     const words = io.words(now);
     return { card: { fraction, ...words }, key: `${Math.floor(fraction * 100)}|${words.title}|${words.subtitle}` };
+  };
+  const tick = (isOn: boolean) => {
+    if (isOn && !stopTicking) {
+      stopTicking = clock.every(TICK_MS, look);
+    } else if (!isOn && stopTicking) {
+      stopTicking();
+      stopTicking = null;
+    }
   };
 
   const start = (now: ScanNow) => {
     phase = 'starting';
+    starts += 1;
     lastEnd = null;
+    notice = null;
+    const at = clock.now();
+    timing = { startedAt: at, firstChecked: now.checked, checked: now.checked, videoStartedAt: at };
     const { card, key } = cardOf(now);
     shown = card.fraction > 0 ? null : key;
     void work.begin({ title: card.title, subtitle: card.subtitle }).then((isBegun) => {
@@ -80,9 +138,11 @@ export function keepScanRunning(io: KeepScanIO): () => void {
     if (phase === 'running') {
       if (now === null) {
         phase = 'idle';
-        work.end(lastEnd?.finished ?? false);
+        tick(false);
+        finish(lastEnd?.finished ?? false);
         return;
       }
+      tick(true);
       const { card, key } = cardOf(now);
       if (key !== shown) {
         shown = key;
@@ -96,17 +156,35 @@ export function keepScanRunning(io: KeepScanIO): () => void {
     }
   }
 
+  /** Lets the card go, after the message about the run if one is on its way. */
+  function finish(succeeded: boolean): void {
+    const waitFor = notice;
+    notice = null;
+    if (!waitFor) {
+      work.end(succeeded);
+      return;
+    }
+    const startsBefore = starts;
+    void waitFor.then(() => {
+      if (starts === startsBefore) {
+        work.end(succeeded);
+      }
+    });
+  }
+
   const stops = [
+    // Before `subscribe` hears that nothing runs, so the end waits for this.
     scan.onEnded((end) => {
       lastEnd = end;
       if (end.finished && end.checked > 0 && app.isAway() && work.isAvailable()) {
-        io.notify(end);
+        notice = settleWithin(io.notify(end), NOTICE_MS);
       }
     }),
     scan.subscribe(look),
     app.subscribe(look),
     work.onExpired(() => {
       phase = 'idle';
+      tick(false);
       isHeldBack = true;
     }),
   ];
@@ -114,6 +192,7 @@ export function keepScanRunning(io: KeepScanIO): () => void {
   return () => {
     isStopped = true;
     stops.forEach((stop) => stop());
+    tick(false);
     if (phase === 'running') {
       work.end(false);
     }

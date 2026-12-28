@@ -3,6 +3,8 @@
 // whatever is at work. Each source still decides by itself when to ask and when it is done
 // (`video-post/background-work.ts`, `attempts/keep-scan-running.ts`); this only shares the card.
 
+import { cardProgress } from './card-progress';
+
 export type WorkWords = { title: string; subtitle: string };
 /** Bytes to send and sent, Android only. `total` is null while it is not known. */
 export type Transfer = { total: number | null; sent: number };
@@ -26,6 +28,12 @@ export type WorkHandle = {
   end: (succeeded: boolean) => void;
   /** The system or the climber stopped the task while this source was on its card. */
   onExpired: (listener: () => void) => () => void;
+  /** The task runs and this source is on its card: the app is kept running for it. */
+  isOnCard: () => boolean;
+  /** This source asked and the system has not answered yet. */
+  isBeginning: () => boolean;
+  /** Hears when `isOnCard` or `isBeginning` may have changed. */
+  onCardChange: (listener: () => void) => () => void;
 };
 
 type Card = WorkWords & { fraction: number; transfer?: Transfer };
@@ -38,10 +46,6 @@ export function mergedWords(cards: readonly Card[]): WorkWords {
   }
   return { title: first.title, subtitle: cards.map(({ subtitle }) => subtitle).join(' · ') };
 }
-
-/** The mean of the sources. The system's card never goes back, so a source that joins only holds it still. */
-export const mergedFraction = (cards: readonly Card[]): number =>
-  cards.length === 0 ? 0 : cards.reduce((sum, { fraction }) => sum + fraction, 0) / cards.length;
 
 /** The bytes of every source that sends any. Unknown while one of them doesn't know. */
 export function mergedTransfer(cards: readonly Card[]): Transfer | undefined {
@@ -58,31 +62,44 @@ export function mergedTransfer(cards: readonly Card[]): Transfer | undefined {
 export function shareWork(native: NativeWork) {
   /** The sources on the card, in the order they asked. */
   const cards = new Map<string, Card>();
+  /** The sources that asked and wait for the system's answer. */
+  const waiting = new Set<string>();
   const expiredListeners = new Map<string, Set<() => void>>();
+  const changeListeners = new Set<() => void>();
+  const progress = cardProgress();
   let phase: 'idle' | 'starting' | 'running' = 'idle';
   let starting: Promise<boolean> | null = null;
-  /** A source that ended since the task began said it was not done. */
-  let anyFailed = false;
+  /** How the last source to leave ended. The task ends that way: only those on the card when it ends count. */
+  let lastSucceeded = true;
   /** Read through a call: an await can change it. */
   const isRunning = () => phase === 'running';
+  const tellChange = () => changeListeners.forEach((listener) => listener());
+  const fractions = () => new Map([...cards].map(([name, { fraction }]) => [name, fraction]));
 
   const card = () => {
     const all = [...cards.values()];
-    return { fraction: mergedFraction(all), transfer: mergedTransfer(all), ...mergedWords(all) };
+    return { fraction: progress.look(fractions()), transfer: mergedTransfer(all), ...mergedWords(all) };
   };
   const show = () => {
     if (phase === 'running' && cards.size > 0) {
       native.update(card());
     }
   };
+  /** Who is on the card changed while it runs: keep what was shown, and share the rest. */
+  const rebase = () => {
+    if (phase === 'running') {
+      progress.rebase(fractions());
+    }
+  };
   const endTask = () => {
     phase = 'idle';
-    native.end(!anyFailed);
+    native.end(lastSucceeded);
+    tellChange();
   };
 
   const startTask = (channel: string | undefined) => {
     phase = 'starting';
-    anyFailed = false;
+    progress.reset();
     const { title, subtitle, transfer } = card();
     const asked = native.begin({ title, subtitle, channel, transfer }).then(
       (isBegun) => isBegun,
@@ -91,18 +108,21 @@ export function shareWork(native: NativeWork) {
     starting = asked;
     void asked.then((isBegun) => {
       starting = null;
+      waiting.clear();
       if (!isBegun) {
         phase = 'idle';
         cards.clear();
+        tellChange();
         return;
       }
       phase = 'running';
       // Every source left before the system handed it over: nothing to keep running.
       if (cards.size === 0) {
         endTask();
-      } else {
-        show();
+        return;
       }
+      show();
+      tellChange();
     });
     return asked;
   };
@@ -111,6 +131,7 @@ export function shareWork(native: NativeWork) {
     const told = [...cards.keys()];
     phase = 'idle';
     cards.clear();
+    tellChange();
     told.forEach((name) => expiredListeners.get(name)?.forEach((listener) => listener()));
   });
 
@@ -119,11 +140,19 @@ export function shareWork(native: NativeWork) {
       return {
         isAvailable: native.isAvailable,
         async begin({ title, subtitle, channel, transfer }) {
+          const isNew = !cards.has(name);
           cards.set(name, { title, subtitle, transfer, fraction: cards.get(name)?.fraction ?? 0 });
           if (phase === 'running') {
+            // Joins the task that runs: no new request, and the card says so.
+            if (isNew) {
+              rebase();
+              tellChange();
+            }
             show();
             return true;
           }
+          waiting.add(name);
+          tellChange();
           const isBegun = await (phase === 'starting' && starting ? starting : startTask(channel));
           return isBegun && isRunning() && cards.has(name);
         },
@@ -137,15 +166,18 @@ export function shareWork(native: NativeWork) {
           if (!cards.delete(name)) {
             return;
           }
-          anyFailed ||= !succeeded;
-          if (phase !== 'running') {
+          lastSucceeded = succeeded;
+          if (waiting.delete(name) || phase !== 'running') {
+            tellChange();
             return;
           }
           if (cards.size === 0) {
             endTask();
-          } else {
-            show();
+            return;
           }
+          rebase();
+          show();
+          tellChange();
         },
         onExpired(listener) {
           const listeners = expiredListeners.get(name) ?? new Set();
@@ -153,6 +185,14 @@ export function shareWork(native: NativeWork) {
           listeners.add(listener);
           return () => {
             listeners.delete(listener);
+          };
+        },
+        isOnCard: () => isRunning() && cards.has(name),
+        isBeginning: () => waiting.has(name),
+        onCardChange(listener) {
+          changeListeners.add(listener);
+          return () => {
+            changeListeners.delete(listener);
           };
         },
       };

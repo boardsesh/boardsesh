@@ -16,10 +16,19 @@ private let inferenceInfoKey = "BoardseshBackgroundInference"
 /// - `neuralEngine`: the app is in the background on iOS 27 with Background Inference, which Apple asks for "for any
 ///   Neural Engine access while your app is in the background".
 ///
-/// A read that started in front and is still going when the app leaves is stopped and started again by JavaScript
-/// (`scan-away.ts`), so it is never finished on another processor.
+/// A read that started in front and is still going when the app leaves is stopped here (`ScanRead`), and says so, so
+/// it is never finished on another processor. JavaScript reads it again from the start (`scan-away.ts`).
 nonisolated enum PoseCompute: Equatable, Sendable {
   case automatic, cpu, neuralEngine
+
+  /// What the bridge says about the device: numbers only, as every other field of a reading.
+  var code: Double {
+    switch self {
+    case .automatic: return 0
+    case .cpu: return 1
+    case .neuralEngine: return 2
+    }
+  }
 
   /// The choice for the read this task is doing. `EndingScanner` sets it around each video.
   @TaskLocal static var current: PoseCompute = .automatic
@@ -75,5 +84,37 @@ nonisolated enum PoseCompute: Equatable, Sendable {
     case .neuralEngine: return .neuralEngine
     @unknown default: return .other
     }
+  }
+}
+
+/// What the scanner knows about the read in progress. Apart from it, so it is tested without a phone. Every call comes
+/// on the main thread (`EndingScanner`), where the app's state changes too, so a read can't start in front after the
+/// app went to the background.
+nonisolated struct ScanRead: Equatable {
+  private(set) var device: PoseCompute?
+  private(set) var movedAway = false
+
+  mutating func start(on device: PoseCompute) {
+    self.device = device
+    movedAway = false
+  }
+
+  /// The app went to the background. True when this read must stop: Vision chose its processor with the app in
+  /// front, and the rest of the video would be read on another one. A read that started behind goes on.
+  mutating func enteredBackground() -> Bool {
+    guard device == .automatic, !movedAway else { return false }
+    movedAway = true
+    return true
+  }
+
+  /// The reading as the bridge returns it. `finished` is a read that came to its end, also when the app moved just
+  /// after: it was read on one processor and stands. One that was stopped because the app moved says only that:
+  /// nothing it saw before is kept, so no result mixes two processors.
+  func annotate(_ reading: [String: Double], finished: Bool) -> [String: Double] {
+    if movedAway, !finished, let device { return ["unavailable": 1, "movedAway": 1, "device": device.code] }
+    guard let device else { return reading }
+    var annotated = reading
+    annotated["device"] = device.code
+    return annotated
   }
 }

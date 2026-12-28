@@ -588,10 +588,10 @@ screen below adds to it.
     notification says so: "Your video is on Floats Your Boat", or "A video didn’t go up". Not under Control Center or
     a sheet of the phone's own: the toast says it there. Only with notifications already on: this never asks for them.
     A tap opens Your videos (`posted-video-notice.ts`). The card ends only once the phone has the notification, or
-    after 4 seconds without it, because iOS can suspend the app as soon as the card ends. Should more come to post
-    meanwhile, the same card carries on: from the background no new one could begin. Back in the app the toast
-    doesn't say again that they are up (`noticed-posts.ts`), but it still says when only the climber can watch one
-    because its log isn't saved yet.
+    three seconds later without it (`settle-within.ts`), because iOS can suspend the app as soon as the card ends.
+    Should more come to post meanwhile, the same card carries on: from the background no new one could begin. Back in
+    the app the toast doesn't say again that they are up (`noticed-posts.ts`), but it still says when only the climber
+    can watch one because its log isn't saved yet.
   - **The GPU.** `plugins/with-background-work.js` takes `gpu`, which is true in `app.config.ts`. That adds the
     Background GPU Access entitlement and sets `BoardseshBackgroundGpu` in the Info.plist, so the app asks iOS for the
     GPU on phones that offer it, and a cut carries on in the background there. On a phone that doesn't offer it the cut
@@ -603,9 +603,13 @@ screen below adds to it.
     that check each take a handle from `lib/background-work/shared-work.ts`, never the module. Each still decides by
     itself when to ask and when it is done. The task begins with the first of them and ends with the last. With both
     at work the card has the title of the one that asked first and both lines: "Posting 1 of 2 · 40% · 3 of 12
-    checked". How far it is, is the mean of the two, and the card never goes back. An end that was not done (Cancel,
-    a failure, a pause) makes the whole task end as not done. Cancel in the card stops both: neither asks again
-    until the climber is back in the app.
+    checked". The card never goes back: when one joins or leaves, it keeps what it showed and shares the rest
+    between those still at work (`card-progress.ts`). The task ends the way the last one to leave ended, so a check
+    that paused earlier does not make a later finished post end as not done. Posting counts as kept running only
+    while it is on the card itself (`isOnCard`): a task held for the check alone changes nothing for uploads or the
+    cut. Posting joins a task that runs with no new request, under the same rule as before (after the climber's tap).
+    The check, like posting, waits up to three seconds for its notification to reach the phone before it lets go.
+    Cancel in the card stops both: neither asks again until the climber is back in the app.
   - Below iOS 26 and Android 14, and in a browser, the module says no to everything and nothing above changes.
 - **Android 14 and later:** the same rules, with a user-initiated data transfer job in place of the card
   (`modules/background-work/android`, `PostingJobService`). The app schedules it on the same taps, with the app on

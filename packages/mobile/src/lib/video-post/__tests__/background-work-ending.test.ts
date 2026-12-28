@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { NOTICE_MS } from '../../background-work/settle-within';
 import { keepPostsRunning } from '../background-work';
 import { flush, phone, run, upOn } from './fake-card-phone';
 
@@ -33,7 +34,7 @@ describe('letting the app go after the message', () => {
     expect(it_.heard.at(-1)).toMatch(/^end /);
   });
 
-  it('lets the app go after a few seconds when the message never gets there', async () => {
+  it('lets the app go three seconds after the message when it never gets there, and not before', async () => {
     vi.useFakeTimers();
     // `flush` waits for a timer too.
     const step = async (doing: Promise<void>) => {
@@ -47,9 +48,10 @@ describe('letting the app go after the message', () => {
       await step(it_.posts(run()));
       await step(it_.front(false));
       await step(it_.posts(null, [upOn('Floats Your Boat')]));
-      await vi.advanceTimersByTimeAsync(1_000);
       expect(it_.heard.at(-1)).toBe('notify live');
-      await vi.advanceTimersByTimeAsync(5_000);
+      await vi.advanceTimersByTimeAsync(NOTICE_MS - 1);
+      expect(it_.heard.at(-1)).toBe('notify live');
+      await vi.advanceTimersByTimeAsync(1);
       expect(it_.heard.at(-1)).toBe('end done');
     } finally {
       vi.useRealTimers();

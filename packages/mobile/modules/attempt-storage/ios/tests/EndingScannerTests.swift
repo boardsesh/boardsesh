@@ -134,6 +134,7 @@ import Vision
         try LongRecordingTests.run()
         try OpeningTrimTests.run()
         try IsolatedReplayTests.run()
+        try await PoseComputeTests.run()
         let unavailable = ["unavailable": 1.0]
         for code in [VNErrorCode.internalError, .invalidModel, .outOfMemory, .unsupportedRevision] {
             let error = NSError(domain: VNErrorDomain, code: code.rawValue,
