@@ -271,6 +271,12 @@ enum LongRecordingTests {
                 let retry = (change == "retry" && time == 26.125)
                     || (change == "early retry" && (25.375...25.875).contains(time))
                 let hand = high || change == "still high" || retry ? 0.2 : 0.63
+                if change.hasPrefix("gap") && !high && time != 25.5 && time != 25.75 {
+                    let missing = change == "gap both" && time == 25.625
+                    let raised = change == "gap retry" && time == 25.625
+                    return PoseFrame(t: time, people: 1, left: missing ? nil : [0.4, raised ? 0.2 : hand, 1],
+                                     right: nil, torso: [0.5, hip, 1])
+                }
                 let hide = (high && change == "one up") || (!high && change == "one down")
                     || (change == "isolated" && !high && time != 25.5)
                 return PoseFrame(t: time, people: 1, left: [0.4, hand, 1],
@@ -281,12 +287,22 @@ enum LongRecordingTests {
             return try AttemptTrim.suggest(hint, ending: tail, duration: 80, detail: { start, stop in
                 let frames = stride(from: start, to: stop, by: 0.125).map(image)
                 return AttemptTrim.Detail(frames: frames, release: 25, score: score)
-            }) { stride(from: 0.0, to: 61, by: 0.5).map(image) }
+            }) {
+                stride(from: 0.0, to: 61, by: 0.5).map { time in
+                    if change == "gap sparse retry" && time == 26 {
+                        return PoseFrame(t: time, people: 1, left: [0.4, 0.2, 1], right: nil, torso: [0.5, 0.61, 1])
+                    }
+                    return image(time)
+                }
+            }
         }
         let cut = try scan("clear")
         precondition(cut == ["trimReleaseMs": 25000, "trimStartMs": 0, "trimEndMs": 27000])
+        let oneWrist = try scan("gap one")
+        precondition(oneWrist == cut)
         for change in ["previous visit", "another person", "detail", "sparse", "ending", "one up",
-                       "one down", "isolated", "still high", "brief drop", "retry", "early retry", "hidden hips"] {
+                       "one down", "isolated", "still high", "brief drop", "retry", "early retry",
+                       "hidden hips", "gap both", "gap retry", "gap sparse retry"] {
             let ignored = try scan(change)
             precondition(ignored.isEmpty, change)
         }

@@ -44,17 +44,29 @@ extension AttemptTrim {
       (0.05...0.2).contains(next.t - prior.t) && Reach(prior)?.paired == true && Reach(next)?.paired == true
     }) else { return nil }
 
-    func down(_ frame: PoseFrame) -> Bool {
+    func lowHands(_ frame: PoseFrame) -> Int {
       guard frame.t > last.t, frame.t <= landing + 0.75, frame.people == 1,
-        let hip = height(frame.torso), hip >= high + 0.12 else { return false }
+        let hip = height(frame.torso), hip >= high + 0.12 else { return 0 }
       let hands = handHeights(frame)
-      return hands.count == 2 && hands.allSatisfy { $0 >= hip - 0.075 }
+      return hands.allSatisfy { $0 >= hip - 0.075 } ? hands.count : 0
     }
-    // Require repeated evidence after the drop. A retry can already be
-    // underway before that confirmation, so remember the earliest hands down.
-    guard zip(detail, detail.dropFirst()).contains(where: { prior, next in
-      prior.t >= release + 0.3 && (0.05...0.2).contains(next.t - prior.t) && down(prior) && down(next)
-    }), let firstDown = [detail, lead, ending].compactMap({ $0.first(where: down)?.t }).min() else { return nil }
+    // Both hands must be down twice. Bridge one missed wrist at 8 Hz only
+    // when the hips and the other hand stay low in that intervening frame.
+    let settled = detail.indices.dropFirst().contains { index in
+      let current = detail[index]
+      guard lowHands(current) == 2 else { return false }
+      let previous = lowHands(detail[index - 1])
+      let gap = previous == 1 ? 2 : 1
+      guard previous > 0, index >= gap else { return false }
+      let prior = detail[index - gap]
+      let elapsed = current.t - prior.t
+      return prior.t >= release + 0.3 && lowHands(prior) == 2
+        && (gap == 1 ? (0.05...0.2) : (0.2...0.3)).contains(elapsed)
+    }
+    // A retry can begin before confirmation. Remember the first hands down.
+    let down = { (frame: PoseFrame) in lowHands(frame) == 2 }
+    guard settled, let firstDown = [detail, lead, ending].compactMap({ $0.first(where: down)?.t }).min()
+    else { return nil }
 
     // A brief retry can fall between the two sampling clocks. A hand back
     // at wall height is enough to veto the edit even with the hips hidden.
