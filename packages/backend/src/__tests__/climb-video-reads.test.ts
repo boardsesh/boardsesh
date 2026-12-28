@@ -72,6 +72,8 @@ describe('a list of climb videos', () => {
       failure: null,
       isMine: false,
       climber: { id: owner, displayName: 'Ada', avatarUrl: 'https://a.example/a' },
+      waitingFor: null,
+      filmedBy: null,
       postedAt: postedAt.toISOString(),
       durationMs: 9000,
       width: 1080,

@@ -12,7 +12,7 @@ A block is not a report. It is between two people and no admin hears of it, whil
 
 1. **Hides each from the other.** Logs, beta links, comments and replies, playlists, sessions, search results, follower and following rows, notifications and the profile itself.
 2. **Stops them reaching each other.** Neither can follow, comment on, reply to, vote on or notify the other.
-3. **Takes back what they held of each other, both ways, in the same transaction:** follows, waiting follow requests, follows of each other's setter names, membership of and waiting asks for each other's boards, and the notifications about those. Blocking somebody again does this once more.
+3. **Takes back what they held of each other, both ways, in the same transaction:** follows, waiting follow requests, follows of each other's setter names, membership of and waiting asks for each other's boards, videos that wait for the other's yes (they are deleted), and the notifications about those. Blocking somebody again does this once more.
 
 Lifting a block brings back what was only hidden: a comment, a log, an old notification. It restores nothing the block took back. The two start over as strangers.
 
@@ -100,7 +100,7 @@ Comment counts ask per comment, because a reply also depends on what is above it
 | Everyone's logs on a climb, climbers like you, reply counts on a log | Yes: the ranking of climbers like you is cached for 12 hours, and each read asks the rule again | Shared rule (`climb-log-query.ts`, `climb-logs.ts`) |
 | Beta links on a climb, on a profile, recent, on a session page, featured on a session card | Yes. On a card another clip stands in | Shared rule (`betaPrivacyCondition`) |
 | Videos on a climb, on a profile, by their link | Yes. A link that is already open plays until it runs out, at most two hours | Shared rule (`climbVideoWatchableCondition` in `packages/db/src/queries/climb-videos.ts`) |
-| A video of a friend that waits for their yes, and the notices about it | Yes, for the friend. Whoever filmed it keeps it in their own list | `climbVideoOfferedCondition` in `packages/db/src/queries/climb-videos.ts`, `requestNoticeCondition` in `shared/notification-feed-types.ts` |
+| A video of a friend that waits for their yes, and the notices about it | Yes, for both: the block deletes the video, see [What a block does](#what-a-block-does). The two conditions cover the moment before that | `climbVideoOfferedCondition` in `packages/db/src/queries/climb-videos.ts`, `requestNoticeCondition` in `shared/notification-feed-types.ts` |
 | The feed of videos across climbs | Yes, also for the pages that are still to come | Shared rule (`climbVideoWatchableCondition`) in `climb-videos/feed.ts` |
 | Liking a video | Yes: refused as on a private item | Shared rule (`climbVideoWatchableCondition`) in `services/hosted-beta/likes.ts` |
 | Comments, replies, reply counts, the global comment feed, live comments | Yes, with everything under a hidden comment | `shared/comment-privacy.ts`: the exemptions for your own item and your own thread also ask |
@@ -150,7 +150,7 @@ Comment counts ask per comment, because a reply also depends on what is above it
 | `user-blocks-people.test.ts` | Profiles, lists of people, search, setters, following |
 | `climb-video-feed.test.ts`, `climb-video-feed-pages.test.ts` | The feed of videos, from both sides, and a block while somebody scrolls |
 | `climb-video-viewers.test.ts` | Videos on a climb and on a private wall, on a profile and by their link, from both sides |
-| `climb-video-for-friend-viewers.test.ts` | A video that waits for a friend's yes and its notices, from both sides |
+| `climb-video-for-friend-viewers.test.ts`, `climb-video-for-friend-answers.test.ts` | A video that waits for a friend's yes and its notices, from both sides, and that a block ends the wait, also at the moment of the yes |
 | `climb-video-likes.test.ts`, `climb-video-like-notices.test.ts` | Liking a video, the count, and the notice from both writers and in the inbox |
 | `climb-video-comments.test.ts` | Comments and replies on a video, and their count, from both sides |
 | `climb-video-comment-notices.test.ts`, `climb-video-comment-pushes.test.ts` | The notice and the push about a comment on a video, from both sides, and a block just before the push |

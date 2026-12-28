@@ -26,6 +26,8 @@ A note has at most 500 characters. The rules for it are those of the board and g
 - **Reporting is once per climber and video, ever.** The video leaves the reporter's sight for good, also
   when an admin leaves it up. A second report answers true, changes nothing and does not say what became of
   the first.
+- A friend can report a video [that waits for their yes](../operations/hosted-beta.md#a-video-for-a-friend). They can't
+  say yes to it any more after that.
 - Your own video is `CLIMB_VIDEO_OWN`. A video that you can't see gets the same `CLIMB_VIDEO_UNAVAILABLE` as
   one that never was, so a report never tells whether a video exists.
 - Five reports a minute and 30 a day.

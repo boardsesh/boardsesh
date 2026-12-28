@@ -117,7 +117,8 @@ shares the table, the Worker and the encoder with the pilot. No app screen uses 
 leave posted videos out.
 
 1. The phone makes the id and sends the same input every time. [The board](#the-board-in-a-video) and
-   [the log](#the-log-a-video-is-on) are the only fields that may differ. A lost reply, two calls at once or
+   [the log](#the-log-a-video-is-on) are the only fields that may differ. [The friend](#a-video-for-a-friend) may
+   not: a video for a friend never goes up as the climber's own. A lost reply, two calls at once or
    a call that died before it reached the Worker all lead to the same video. The answer has
    fresh links and the numbers of the parts that are there.
 2. The server does the rest. Each minute the backend asks the Worker about posted videos that are
@@ -139,6 +140,7 @@ leave posted videos out.
 | `CLIMB_VIDEO_LOG` | From `setClimbVideoLog`: this is no log of theirs on this climb. From `setContentAudience`: the log of this video isn't here |
 | `CLIMB_VIDEO_SLOT_TAKEN` | The climber already has a [video on this climb](#one-video-on-a-climb). The same request works once they delete that one |
 | `CLIMB_VIDEO_ID_REUSED` | The id belongs to another account, other input or a pilot clip. The answer does not say which |
+| `CLIMB_VIDEO_FRIEND` | The video can't be [for this friend](#a-video-for-a-friend). It never says why |
 | `CLIMB_VIDEO_BUSY` | The Worker did not answer. The same request can work in a moment |
 | `CLIMB_VIDEO_POSTING_STOPPED` | An admin stopped this climber posting, see [video-moderation.md](../product/video-moderation.md#for-admins) |
 
@@ -255,8 +257,23 @@ every time somebody asks for the video, so a log that goes to "Only me" takes it
 
 ### A video for a friend
 
-Somebody films a friend, uploads the video, and the friend decides whether it goes up. The columns, the notices and
-the rules for who sees it are there. Nothing writes them yet.
+Somebody films a friend, uploads the video with `forUserId`, and the friend decides whether it goes up. No app does
+that yet. It goes by the switches for posting and watching, and has none of its own.
+
+1. **Post.** The two have to follow each other, neither blocks the other, and the friend can open the climb, post and
+   watch. Anything else is `CLIMB_VIDEO_FRIEND`. `climbVideoFriends` lists whom somebody can pick, and doesn't know yet
+   whether a friend can post.
+2. **Ask.** Once the video is ready, the friend gets `climb_video_for_you`, in the same transaction that makes it
+   ready. `climbVideosForMe` has everything that waits for them.
+3. **Yes**, `approveClimbVideo`. The friend needs what a post of their own needs: posting open, the
+   [rules](#the-rules), and no video of theirs on that climb. The row becomes theirs, with their log and board and a
+   new `posted_at`. From then on only they can delete it. They don't have to follow each other any more.
+4. **No**, `declineClimbVideo`, with every switch off too. The video is deleted.
+
+No answer in 30 days is a no as well, unless an admin still has to look at a report on it. Either way whoever filmed it
+gets `climb_video_not_approved`. Until the yes they cancel with `deleteClimbVideo`, which is
+`CLIMB_VIDEO_UNAVAILABLE` after it. When one of the two blocks the other, or the friend deletes their account, what
+waits is deleted, and a block tells nobody.
 
 | Column of `hosted_beta_videos` | What it says |
 |---|---|
@@ -275,8 +292,18 @@ the rules for who sees it are there. Nothing writes them yet.
 - **Three notices**, `climb_video_for_you`, `climb_video_approved` and `climb_video_not_approved`. They name the other
   of the two as the actor. The first shows only while the video waits and the friend may watch it, the other two until
   one of them blocks the other (`requestNoticeCondition` in `shared/notification-feed-types.ts`).
+- **One push an hour** for each climber who films them, about the first of those videos. It counts for the ten pushes
+  about requests that somebody gets a day. The two answers are in the inbox only.
+- **"Filmed by"** is `filmedBy`. A viewer gets it when they may see the activity of whoever filmed it, and the friend
+  always, unless one of the two blocks the other.
+- **Its own audience is `only_me` while it waits.** `awaiting_since` is what hides it. The audience is for a backend
+  from before that column, see [Recovery and rollback](#recovery-and-rollback).
 
-`climb-video-for-friend-viewers.test.ts` holds who sees what.
+Everything that takes two locks starts with the pair (`lockReachableAccount`), as a block does, and then the uploads of
+the one whose video it becomes, the accounts, the climb, the log, the video and the notices.
+
+`climb-video-for-friend-viewers.test.ts` holds who sees what, `-posting` who can post for whom, `-answers` every way it
+ends, and `-pushes` the pushes.
 
 ### Switches
 
@@ -339,14 +366,18 @@ can post.
 
 ### Limits
 
-Per account. The numbers are in `packages/backend/src/graphql/resolvers/climb-videos/mutations.ts`.
+Per account. The numbers are in `packages/backend/src/graphql/resolvers/climb-videos/room.ts`, and the tries in `mutations.ts`.
 
 | Limit | Why |
 |---|---|
 | One video on a climb, see [below](#one-video-on-a-climb) | Storage and encoding. Failed and deleted ones don't count |
 | 200 videos in total | Storage. Failed and deleted ones don't count |
 | 20 started in 24 hours | More than a long day of climbing. Failed and deleted ones don't count |
+| 20 that wait for the yes of one friend | Their inbox |
 | 40 tries to start one, from midnight to midnight UTC | Whatever became of them, because each can use the encoder that everybody shares |
+
+A video for a friend counts for whoever filmed it: in the 20 and the 40 for good, in the 200 until the yes. Then it is
+one of the friend's 200.
 
 40 is twice the 20 that may stay, so every video of a full day can be redone once. What it can cost, with two
 encoders running side by side:
@@ -371,6 +402,8 @@ with `CLIMB_VIDEO_SLOT_TAKEN`. Nothing replaces a video by itself.
 - A post that is refused for this counts as one of the 40 tries.
 - Videos from before this rule stay, also several on one climb. A new one is taken once they are all gone.
 - Pilot clips don't count, and the pilot doesn't ask.
+- One that waits for a friend's yes has a place of its own, one for each friend. It takes the friend's place with the
+  yes, so while they have a video there that is `CLIMB_VIDEO_SLOT_TAKEN` for them.
 - The place goes by the uuid of the climb. When two climbs were merged, both uuids still have a place.
 - The app says "You already have a video here", because a video from Photos or Beta Videos need not be a send. A post
   on the same climb waits until the phone has let go of the one that was just stopped. An app from before 26 December
@@ -1468,13 +1501,14 @@ Anything between 0 and 100% lets in a part of the accounts and nobody who is sig
 
 ### What to watch
 
-Five counts go to PostHog from the backend, only in production. They say what happened, never to which video, on
+Six counts go to PostHog from the backend, only in production. They say what happened, never to which video, on
 which climb or by whom. The other two come from the phone, for a climber who agreed to analytics.
 
 | Event | With | Ask yourself |
 |---|---|---|
-| `Climb Video Posted` | | Once per video, when its upload starts |
-| `Climb Video Live` | | Should follow nearly every `Climb Video Posted`. The rest was deleted halfway or failed |
+| `Climb Video Posted` | `forFriend` | Once per video, when its upload starts |
+| `Climb Video Live` | `forFriend` | Should follow nearly every `Climb Video Posted`. The rest was deleted halfway or failed |
+| `Climb Video Not Approved` | `reason` | A video for a friend that got no yes: `DECLINED` or `EXPIRED`. It is live only from the yes on. One that was cancelled, or that a block ended, counts nowhere |
 | `Climb Video Failed` | `reason` | `INTERNAL` or `TIMEOUT` is on us. `EXPIRED` is a phone that never came back. The others are clips the app should have refused |
 | `Climb Video Reported` | `reason`, `hidVideo` | Reports against `Climb Video Live`. Every one needs an admin |
 | `Climb Video Taken Down` | `reason` | Take-downs against reports |
@@ -1677,6 +1711,11 @@ the app update back first and the backend after it. Below the version that added
 `comment_on_climb_video`, it breaks the whole inbox of everybody who has one. Fix it forward. The app's inbox also asks for `commentUuid` and
 `parentCommentUuid`, so below the version that has those it breaks for everybody. And the app sends
 `canShowVideoRules` with every comment on a log, so below the version that knows it those comments fail.
+
+**Never roll the backend back below #9462**, the first version that knows a video can wait for a friend's yes. An older
+one has no words for the notices about it, and the whole inbox of everybody who has one breaks. The videos
+themselves stay closed there: their own audience is `only_me`. But whoever filmed one can put it on
+a log of their own there, and then it is up without a yes.
 
 **Never roll the backend back below `e4f5d47e7271`** (#9298, 26 December 2026), whatever is wrong. Fix it forward.
 A video on a log has no audience of its own: its row is deleted when it goes on the log. The older backend looks

@@ -48,6 +48,26 @@ export const VideoNotificationSettingsSchema = z
     ...(commentPushes == null ? {} : { commentPushes }),
   }));
 
+const PAGE_OF_FRIENDS = 50;
+
+export const ClimbVideoFriendsSchema = z.object({
+  search: z
+    .string()
+    .max(100)
+    .nullish()
+    .transform((search) => search?.replaceAll('\0', '').trim() ?? ''),
+  limit: z
+    .number()
+    .int()
+    .nullish()
+    .transform((limit) => Math.min(Math.max(limit ?? PAGE_OF_FRIENDS, 1), PAGE_OF_FRIENDS)),
+  offset: z
+    .number()
+    .int()
+    .nullish()
+    .transform((offset) => Math.max(offset ?? 0, 0)),
+});
+
 const PAGE_OF_FEED = 10;
 const MAX_PAGE_OF_FEED = 20;
 
@@ -88,6 +108,9 @@ const TickUuid = z
   .nullish()
   .transform((uuid) => uuid?.replaceAll('\0', '').slice(0, 100) || null);
 
+/** The friend's log and board, for a video that somebody filmed of them. */
+export const ApproveClimbVideoSchema = z.object({ id: ClimbVideoIdSchema, boardUuid: BoardUuid, tickUuid: TickUuid });
+
 export const ClimbVideoLogSchema = z.object({ id: ClimbVideoIdSchema, tickUuid: TickUuid });
 
 const Milliseconds = z.number().int().nonnegative();
@@ -100,6 +123,14 @@ export const PostClimbVideoInputSchema = ClipSchema.extend({
   coverAtMs: Milliseconds.nullish().transform((cover) => cover ?? null),
   boardUuid: BoardUuid,
   tickUuid: TickUuid,
+  // Never lenient: read as nobody, the video would go up as the climber's own.
+  forUserId: z
+    .string()
+    .min(1)
+    .max(100)
+    .refine((id) => !id.includes('\0'), 'Invalid climber')
+    .nullish()
+    .transform((id) => id ?? null),
 })
   .refine(isKnownAngle, 'This board has no such angle')
   .refine(
@@ -180,7 +211,7 @@ export const ClimbVideoWatchesSchema = z
   .transform((watches) => watches.flatMap((watch) => ClimbVideoWatchSchema.safeParse(watch).data ?? []));
 
 type PostClimbVideoInput = z.infer<typeof PostClimbVideoInputSchema>;
-/** What makes it the same video when the phone asks again. The board and the log are none of that. */
-export type PostedClip = Omit<PostClimbVideoInput, 'boardUuid' | 'tickUuid'>;
-/** What the climber can change later. */
-export type PostedOn = Pick<PostClimbVideoInput, 'boardUuid' | 'tickUuid'>;
+/** The file and what it shows, which are the same when the phone asks again. */
+export type PostedClip = Omit<PostClimbVideoInput, 'boardUuid' | 'tickUuid' | 'forUserId'>;
+/** Where it goes: a board and a log that the climber can change later, or a friend that they can't. */
+export type PostedOn = Pick<PostClimbVideoInput, 'boardUuid' | 'tickUuid' | 'forUserId'>;

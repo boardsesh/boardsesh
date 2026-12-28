@@ -178,6 +178,7 @@
     "videoCommentBody": "{{name}} 评论了你的视频",
     "videoCommentsBody": "你的视频有 {{count}} 条新评论",
     "videoReplyBody": "{{name}} 回复了你",
+    "videoForYouBody": "{{name}} 拍了一段你的视频。发布前先看看。",
     "referralTitle": "我的邀请",
     "referralHalf": "邀请目标已完成一半",
     "referralNear": "快达成目标了！",

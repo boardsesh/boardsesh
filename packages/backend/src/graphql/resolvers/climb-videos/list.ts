@@ -1,9 +1,11 @@
-import { and, desc, eq, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm';
 import {
   climbVideoListedCondition,
   climbVideoOfferedCondition,
   climbVideoWatchableCondition,
   getGradeLabel,
+  notBlockedCondition,
+  userActivityVisibilityCondition,
 } from '@boardsesh/db/queries';
 import { boardClimbs, boardClimbStats, hostedBetaVideos as videos, userProfiles, users } from '@boardsesh/db/schema';
 import type { ClimbVideo, ClimbVideoClimber } from '@boardsesh/shared-schema/generated';
@@ -84,6 +86,44 @@ export const describeClimber = ({ id, name, image, displayName, avatarUrl }: Nam
   avatarUrl: avatarUrl || image || null,
 });
 
+type OtherClimber = Pick<ClimbVideo, 'waitingFor' | 'filmedBy'>;
+
+/**
+ * The other one on a video that somebody filmed of a friend, by the id of the video: whose
+ * yes it waits for, or who filmed it. The second only for a viewer who may know who that is,
+ * as anywhere their name is on something they did. The climber in it always may, unless one
+ * of the two blocks the other. One query for all of them, or none.
+ */
+async function othersOnVideos(rows: { video: VideoRow['video'] }[], viewerId: string | null) {
+  const videoIds = rows.filter(({ video }) => video.forUserId ?? video.filmedById).map(({ video }) => video.id);
+  if (videoIds.length === 0) {
+    return new Map<string, OtherClimber>();
+  }
+  const isWaiting = isNotNull(videos.awaitingSince);
+  const found = await db
+    .select({ videoId: videos.id, isWaiting: sql<boolean>`${isWaiting}`, climber: accountFields })
+    .from(videos)
+    .innerJoin(users, sql`${users.id} = CASE WHEN ${isWaiting} THEN ${videos.forUserId} ELSE ${videos.filmedById} END`)
+    .leftJoin(userProfiles, eq(userProfiles.userId, users.id))
+    .where(
+      and(
+        inArray(videos.id, videoIds),
+        notBlockedCondition(users.id, viewerId),
+        or(
+          isWaiting,
+          viewerId === null ? undefined : eq(videos.userId, viewerId),
+          userActivityVisibilityCondition(users.id, viewerId),
+        ),
+      ),
+    );
+  return new Map(
+    found.map(({ videoId, isWaiting: waits, climber }): [string, OtherClimber] => {
+      const other = describeClimber(climber);
+      return [videoId, waits ? { waitingFor: other, filmedBy: null } : { waitingFor: null, filmedBy: other }];
+    }),
+  );
+}
+
 /** Also says why a video is hidden. Only its climber and the admins' queue ever get to a row like that. */
 export function describeVideo(
   { video, isWatchable, climbName, layoutId, difficulty, climber }: VideoRow,
@@ -106,6 +146,8 @@ export function describeVideo(
     failure: video.status === 'FAILED' ? video.failureReason : null,
     isMine: climber.id === viewerId,
     climber: describeClimber(climber),
+    waitingFor: null,
+    filmedBy: null,
     postedAt: (video.postedAt ?? video.createdAt).toISOString(),
     durationMs: video.durationMs,
     width: video.width,
@@ -134,7 +176,7 @@ export async function videoTotals(videoIds: string[], viewerId: string | null) {
 
 /**
  * The videos in `scope` that this viewer may know about, without the Worker. One query,
- * one more each for the boards, the logs and the links, and a few for the likes and comments of all of them.
+ * one more each for the boards, the logs, the links and the friends, and a few for the likes and comments of all of them.
  */
 export async function listVideos(
   viewerId: string | null,
@@ -158,14 +200,19 @@ export async function listVideos(
   const onClimb = rows.flatMap(({ video, isWatchable }) =>
     isWatchable && !video.hiddenAt && !video.awaitingSince ? [video] : [],
   );
-  const [boards, totals, logs, links] = await Promise.all([
+  const [boards, totals, logs, links, others] = await Promise.all([
     boardsOnVideos(rows, viewerId),
     counted ?? videoTotals(watchable, viewerId),
     logsOfVideos(rows, viewerId),
     linksOfVideos(withLinks ? onClimb : [], viewerId),
+    othersOnVideos(rows, viewerId),
   ]);
   return rows.map((row) => {
     const { id } = row.video;
-    return describeVideo(row, viewerId, boards.get(id), totals.get(placeKey(onVideo(id))), logs.get(id), links.get(id));
+    const total = totals.get(placeKey(onVideo(id)));
+    return {
+      ...describeVideo(row, viewerId, boards.get(id), total, logs.get(id), links.get(id)),
+      ...others.get(id),
+    };
   });
 }

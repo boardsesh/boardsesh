@@ -178,6 +178,7 @@
     "videoCommentBody": "{{name}} commented on your video",
     "videoCommentsBody": "{{count}} new comments on your video",
     "videoReplyBody": "{{name}} replied to you",
+    "videoForYouBody": "{{name}} filmed you. Watch it before it goes up.",
     "referralTitle": "Your referrals",
     "referralHalf": "Halfway to your referral goal",
     "referralNear": "Almost there!",

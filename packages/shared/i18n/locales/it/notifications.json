@@ -178,6 +178,7 @@
     "videoCommentBody": "{{name}} ha commentato il tuo video",
     "videoCommentsBody": "{{count}} nuovi commenti al tuo video",
     "videoReplyBody": "{{name}} ti ha risposto",
+    "videoForYouBody": "{{name}} ha un tuo video. Guardalo prima che venga pubblicato.",
     "referralTitle": "I tuoi inviti",
     "referralHalf": "Sei a metà strada",
     "referralNear": "Ci sei quasi!",

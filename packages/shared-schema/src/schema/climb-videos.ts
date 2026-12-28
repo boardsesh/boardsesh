@@ -74,6 +74,13 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     Like the board it is no part of which video this is, and setClimbVideoLog changes it.
     """
     tickUuid: ID
+    """
+    A friend, when the climber filmed them. The two have to follow each other. The video stays
+    hidden until the friend says yes, and is theirs from then on. It goes on a log of theirs,
+    so tickUuid does nothing. This one is a part of which video it is: always send it again.
+    CLIMB_VIDEO_FRIEND when it can't be for them, and that never says why.
+    """
+    forUserId: ID
   }
 
   "Where the parts go. The links work for a day and give access, so never save them."
@@ -144,6 +151,13 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     failure: ClimbVideoFailure
     isMine: Boolean!
     climber: ClimbVideoClimber!
+    """
+    Whose yes the video waits for. Only for that friend and for whoever filmed it, who is the
+    climber until then. Nobody else gets a video that waits.
+    """
+    waitingFor: ClimbVideoClimber
+    "Who filmed it, when that was somebody else. Null when this viewer may not know who."
+    filmedBy: ClimbVideoClimber
     postedAt: String!
     "The part that was kept, once the video is READY. So are the sizes, which are of the largest file."
     durationMs: Int
@@ -181,6 +195,12 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     false. Read them with comments: entityType climb_video, and the id.
     """
     commentCount: Int!
+  }
+
+  "Climbers that a video can be for."
+  type ClimbVideoFriends {
+    climbers: [ClimbVideoClimber!]!
+    hasMore: Boolean!
   }
 
   "Links to one video. They give access until they end, so never save or share them."
@@ -281,6 +301,13 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     climbVideoFeed(boardName: String!, layoutId: Int!, angle: Int!, first: Int, after: String): ClimbVideoFeed!
     "Which boards a video of this climb can name. At most 5 in alsoBoardUuids."
     climbVideoBoards(boardName: String!, climbUuid: String!, alsoBoardUuids: [ID!]): ClimbVideoBoardChoices!
+    """
+    Whom this climber can post a video for: those they follow who follow them back, the ones
+    they filmed last first. 50 at a time at most. postClimbVideo can still refuse one of them.
+    """
+    climbVideoFriends(search: String, limit: Int, offset: Int): ClimbVideoFriends!
+    "Videos that wait for this climber's yes, the newest first. At most 50."
+    climbVideosForMe: [ClimbVideo!]!
   }
 
   extend type Mutation {
@@ -297,8 +324,20 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     counts now: ask climbVideoAccess again.
     """
     acceptClimbVideoRules(version: Int!): Boolean!
-    "Delete your video for good. Also true when there is nothing to delete."
+    """
+    Delete your video for good. Also true when there is nothing to delete. Also how to cancel
+    one that waits for a friend. CLIMB_VIDEO_UNAVAILABLE once that friend said yes.
+    """
     deleteClimbVideo(id: ID!): Boolean!
+    """
+    Say yes to a video that somebody filmed of you. It is yours from then on, like one you
+    posted yourself, so the same refusals: CLIMB_VIDEO_RULES, CLIMB_VIDEO_POSTING_STOPPED,
+    CLIMB_VIDEO_SLOT_TAKEN and CLIMB_VIDEO_LIMIT. The log and the board work as in
+    PostClimbVideoInput. The same answer when you ask again.
+    """
+    approveClimbVideo(id: ID!, tickUuid: ID, boardUuid: ID): ClimbVideo!
+    "Say no, and the video is deleted. Also true when it is gone already. CLIMB_VIDEO_UNAVAILABLE after a yes."
+    declineClimbVideo(id: ID!): Boolean!
     "Say on which board your video was filmed. Null, or a board that does not fit, leaves it out."
     setClimbVideoBoard(id: ID!, boardUuid: ID): ClimbVideo!
     "Put your video on another log of yours of the same climb. CLIMB_VIDEO_LOG for any other log."

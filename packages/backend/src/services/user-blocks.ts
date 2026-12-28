@@ -5,6 +5,7 @@ import * as schema from '@boardsesh/db/schema';
 import { db } from '../db/client';
 import { deleteFollowRequestNotifications, lockFollowRequestPair } from '../events/follow-request-notifications';
 import { hasBlocked, setterNamesOf } from './block-checks';
+import { endWaitsBetween } from './hosted-beta/block-videos';
 
 /**
  * One climber blocking another (docs/product/blocking.md).
@@ -58,6 +59,7 @@ export async function blockUser(blockerId: string, blockedId: string): Promise<b
       await removeFollows(transaction, holderId, otherId);
       await removeResourceAccess(transaction, holderId, otherId);
     }
+    await endWaitsBetween(transaction, blockerId, blockedId);
     return true;
   });
 }
