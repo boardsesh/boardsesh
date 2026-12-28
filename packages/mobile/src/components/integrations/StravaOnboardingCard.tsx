@@ -35,6 +35,9 @@ export type StravaOnboardingCardProps = {
   onNever: () => void;
   onAcknowledgeFull: () => void;
   onOpenCard: () => void;
+  /** With `onLayout`, lets the host tell when the offer is on screen. */
+  viewRef?: React.Ref<React.ComponentRef<typeof View>>;
+  onLayout?: () => void;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -64,6 +67,8 @@ function StravaOnboardingCardComponent({
   onNever,
   onAcknowledgeFull,
   onOpenCard,
+  viewRef,
+  onLayout,
   style,
 }: StravaOnboardingCardProps) {
   const { t } = useTranslation('session');
@@ -115,6 +120,8 @@ function StravaOnboardingCardComponent({
   const connecting = phase === 'connecting';
   return (
     <PromptCardShell
+      viewRef={viewRef}
+      onLayout={onLayout}
       icon="share"
       title={t('summary.stravaOnboarding.title')}
       style={style}
