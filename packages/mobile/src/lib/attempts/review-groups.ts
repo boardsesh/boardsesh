@@ -12,6 +12,8 @@ export type OutcomeHint = 'send' | 'check';
 /** One video as the list shows it: what the climber chose, else what the logbook suggests. */
 export type ReadClip = {
   clip: ReviewClip;
+  /** Verified normal-speed playback. The untouched listing on clip is still used for matching. */
+  playbackMs?: number;
   project: AttemptProject | null;
   outcome: Attempt['outcome'] | null;
   hint: OutcomeHint | null;
@@ -69,6 +71,7 @@ export function readClips(
   matches: ReadonlyMap<string, ReviewMatch>,
   outcomes: ReadonlyMap<string, OutcomeSuggestion>,
   endings?: ReadonlyMap<string, { priority: EndingPriority }>,
+  playbackLengths?: ReadonlyMap<string, number>,
 ): ReadClip[] {
   return clips.map((clip) => {
     const suggested = matches.get(clip.id)?.suggested;
@@ -83,6 +86,7 @@ export function readClips(
     }
     return {
       clip,
+      playbackMs: playbackLengths?.get(clip.id),
       project,
       outcome,
       hint: hintFor(clip, suggestion, endings?.get(clip.id)?.priority),
@@ -98,7 +102,7 @@ export function acceptedReadings(
   trims?: ReadonlyMap<string, VideoTrim>,
 ): ReadonlyMap<string, ReviewSave> {
   const accepted = new Map<string, ReviewSave>();
-  for (const { clip, project, outcome, hint, isReady } of readings) {
+  for (const { clip, playbackMs, project, outcome, hint, isReady } of readings) {
     if (isReady) {
       const trim = trims?.get(clip.id);
       const save: ReviewSave = { project, outcome };
@@ -108,9 +112,12 @@ export function acceptedReadings(
       }
       if (trim) {
         save.trim = trim;
-        if (clip.link) {
-          save.trimRevision = clip.sourceRevision;
-        }
+      }
+      if (playbackMs !== undefined) {
+        save.playbackMs = playbackMs;
+      }
+      if (clip.link && (trim || playbackMs !== undefined)) {
+        save.trimRevision = clip.sourceRevision;
       }
       accepted.set(clip.id, save);
     }

@@ -6,7 +6,7 @@ import {
 } from '../../../modules/video-intake/src/library-contract';
 import { storedClip, type Catalog, type CatalogDb } from './catalog';
 import { ordered, readVersion } from './link-version';
-import { isNear, isSameFilm, matchVideos, type LostVideo } from './match-links';
+import { isNear, isSameFilm, matchVideos, withinFrame, type LostVideo } from './match-links';
 import { isUndated } from './review-session';
 import { linkedBytes, readClip, readMedia, validTimestamp, type Clip, type LinkState } from './types';
 
@@ -64,19 +64,23 @@ export async function usedLinks(db: CatalogDb, links: readonly VideoLink[]): Pro
   return new Set(rows.map(({ link }) => link));
 }
 
+/** Find a lost slow-motion video by its Photos listing, even if the archive plays it at normal speed. */
+const listedDuration = `COALESCE(
+  (SELECT json_extract(COALESCE(copyVersion,version),'$.durationMs') FROM sources WHERE id=clips.id),
+  json_extract(payload,'$.durationMs'))`;
+
 /** What tells one video from another, for the rows in review and in the library that `where` picks. */
-const films = (db: CatalogDb, where: string) =>
+const films = (db: CatalogDb, where: string, duration = "json_extract(payload,'$.durationMs')") =>
   db.getAllAsync<LostVideo>(
     `SELECT id,filmedMs,durationMs,width,height FROM review WHERE ${where}
-     UNION ALL SELECT id,CASE WHEN ${isUndated} THEN NULL ELSE filmed END,${['durationMs', 'width', 'height']
-       .map((name) => `json_extract(payload,'$.${name}')`)
-       .join(',')} FROM clips WHERE ${where}`,
+     UNION ALL SELECT id,CASE WHEN ${isUndated} THEN NULL ELSE filmed END,${duration},
+       json_extract(payload,'$.width'),json_extract(payload,'$.height') FROM clips WHERE ${where}`,
     [],
   );
 
 /** The ones that this phone can't open, with what tells which video each of them was. */
 export const lostVideos = (db: CatalogDb) =>
-  films(db, "state='ready' AND id IN (SELECT id FROM sources WHERE state<>'here')");
+  films(db, "state='ready' AND id IN (SELECT id FROM sources WHERE state<>'here')", listedDuration);
 
 /** Files of ours. One that is missing is no reason to keep the same video out. */
 const copiedVideos = (db: CatalogDb) => films(db, "state IN ('ready','remote') AND id NOT IN (SELECT id FROM sources)");
@@ -245,7 +249,7 @@ export async function applyNews(catalog: Catalog, news: readonly LinkNews[]) {
       if (row.copy === null) {
         const isSame = row.state !== 'here' && isNear(before, version);
         if (
-          !(isSame && (await measureAgain(catalog, now.id, version))) &&
+          !(isSame && (await measureAgain(catalog, now.id, version, before))) &&
           !(await followEdit(catalog, now.id, version))
         ) {
           continue;
@@ -314,11 +318,27 @@ async function takeOther(catalog: Catalog, id: string, { link, version }: Linked
   await db.runAsync("UPDATE sources SET state='here',version=? WHERE id=?", [JSON.stringify(ordered(version)), id]);
 }
 
+/** A rounding change to the slow timeline tells us nothing about the normal-speed movie. */
+export function sameSlowMotion(playbackMs: number, listed: VideoVersion, now: VideoVersion) {
+  return (
+    playbackMs < listed.durationMs &&
+    !withinFrame(playbackMs, listed.durationMs) &&
+    withinFrame(listed.durationMs, now.durationMs) &&
+    listed.editedAtMs === now.editedAtMs &&
+    isSameVersion({ ...listed, durationMs: now.durationMs }, now)
+  );
+}
+
 /**
  * The same video, a frame longer or shorter than another phone measured it, so our cut stays. False when so little
  * would be left of it that it has to start over.
  */
-export async function measureAgain(catalog: Catalog, id: string, version: VideoVersion): Promise<boolean> {
+export async function measureAgain(
+  catalog: Catalog,
+  id: string,
+  version: VideoVersion,
+  listed?: VideoVersion,
+): Promise<boolean> {
   if (!canStore(version)) {
     return false;
   }
@@ -335,6 +355,10 @@ export async function measureAgain(catalog: Catalog, id: string, version: VideoV
     return true;
   }
   const before = storedClip(row);
+  if (listed && before.durationMs < listed.durationMs && !withinFrame(before.durationMs, listed.durationMs)) {
+    // A different edit must go through followEdit and be checked again before posting.
+    return sameSlowMotion(before.durationMs, listed, version);
+  }
   const endMs = before.endMs === before.durationMs ? durationMs : Math.min(before.endMs, durationMs);
   let clip: Clip;
   try {

@@ -69,7 +69,7 @@ export const ReviewRow = memo(function ReviewRow({
   const status = cloud ?? issueText;
   // A skipped logbook Send still needs "Check the finish" as well as the reason.
   const extraStatus = hintText && scanIssue ? status : null;
-  const clock = formatClock((trim ? trim.endMs - trim.startMs : durationMs) / 1000);
+  const clock = formatClock((trim ? trim.endMs - trim.startMs : (reading.playbackMs ?? durationMs)) / 1000);
   let length = clock;
   if (trim) {
     length = t('bulk.trimmedLength', { time: clock });

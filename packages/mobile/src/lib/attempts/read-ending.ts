@@ -1,5 +1,5 @@
 import { attemptStorage, type EndingReading } from '../../../modules/attempt-storage/src';
-import { VideoLibraryError } from '../../../modules/video-intake/src/library-contract';
+import { type OpenVideo, VideoLibraryError } from '../../../modules/video-intake/src/library-contract';
 import { withinFrame } from './match-links';
 import { matchesTrimSource } from './review-sources';
 import type { ReviewClip } from './review';
@@ -24,9 +24,13 @@ export { scan as withEndingReservation };
 
 /** Photos and the movie can disagree by a frame. Replays and cuts must fit both.
  * The asset and edit are verified separately, never inferred from the length. */
-export function finishDurationMs(listed: number, opened: number) {
+export function finishDurationMs(listed: number, { durationMs: opened, slowMotionDurationMs }: OpenVideo) {
   if (!Number.isSafeInteger(listed) || !Number.isSafeInteger(opened) || listed <= 0 || opened <= 0) {
     return undefined;
+  }
+  // Use the shorter, real-time movie only when native verified its edit and Photos lists that exact edit length.
+  if (slowMotionDurationMs === listed && opened < listed) {
+    return opened;
   }
   return withinFrame(listed, opened) ? Math.min(listed, opened) : undefined;
 }
@@ -58,7 +62,7 @@ async function readPhotos<T>(
     if (signal.aborted || !archive.current()) {
       return undefined;
     }
-    const durationMs = finishDurationMs(clip.durationMs, video.durationMs);
+    const durationMs = finishDurationMs(clip.durationMs, video);
     // Splitting copies exact intervals from the original, including the last frame.
     if (durationMs === undefined || (purpose === 'turns' && Math.abs(video.durationMs - clip.durationMs) > 1)) {
       return 'duration' as const;
@@ -69,7 +73,15 @@ async function readPhotos<T>(
     }
     close();
     const verified = await verify(archive, id, sourceRevision).catch(() => false);
-    return signal.aborted || !archive.current() ? undefined : { raw, verified, durationMs, openedMs: video.durationMs };
+    if (signal.aborted || !archive.current()) {
+      return undefined;
+    }
+    // The movie can be verified even when Vision has to stop or cannot read a pose.
+    const playbackMs =
+      verified && video.slowMotionDurationMs === clip.durationMs && video.durationMs < clip.durationMs
+        ? video.durationMs
+        : undefined;
+    return { raw, verified, durationMs, openedMs: video.durationMs, playbackMs };
   } finally {
     signal.removeEventListener('abort', close);
     close();
@@ -99,9 +111,10 @@ type FileReading = {
   verified: boolean;
   durationMs: number;
   openedMs: number;
+  playbackMs?: number;
   issue?: 'verification';
 };
-type Skipped = { verified: false; issue: ScanIssue; raw?: undefined; durationMs?: undefined };
+type Skipped = { verified: false; issue: ScanIssue; raw?: undefined; durationMs?: undefined; playbackMs?: number };
 
 /** Keep only a reason that can be shown beside this clip. Never expose provider errors or paths. */
 export async function readEnding(
@@ -130,7 +143,7 @@ export async function readEnding(
       reading = raw && { raw, verified: true, durationMs: clip.durationMs, openedMs: clip.durationMs };
     }
     if (reading?.raw.unreadable) {
-      return { verified: false, issue: 'unreadable' };
+      return { verified: false, issue: 'unreadable', playbackMs: reading.playbackMs };
     }
     // Keep unverified observations only for the existing bystander safeguard.
     return reading && !reading.verified ? { ...reading, issue: 'verification' } : reading;
