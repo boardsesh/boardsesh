@@ -33,6 +33,7 @@ type Reading = {
 };
 type Results = { owner: Archive; readings: ReadonlyMap<string, Reading> };
 type TrimRequests = { owner: Archive; sources: ReadonlyMap<string, number | undefined> };
+type ActiveScan = { controller: AbortController; pause?: (state: 'interrupted' | 'cooling') => void };
 
 function scannable(clip: ReviewClip) {
   return (
@@ -164,29 +165,38 @@ export function useEndingScan(
   const [results, setResults] = useState<Results>();
   const [running, setRunning] = useState(false);
   const [trimRequests, setTrimRequests] = useState<TrimRequests>();
-  const request = useRef<AbortController | null>(null);
+  const request = useRef<ActiveScan | null>(null);
   /** The run as the rest of the app knows it (`scan-run.ts`), and whether it went through every video. */
   const run = useRef<{ token: symbol; wentThrough: boolean } | null>(null);
-  const stop = useCallback(() => {
-    request.current?.abort();
+  const cancel = useCallback(() => {
+    request.current?.controller.abort();
     request.current = null;
     setRunning(false);
   }, []);
+  const stop = useCallback(() => {
+    // Save becomes available now, even if Photos or Vision takes longer to stop.
+    request.current?.pause?.('interrupted');
+    cancel();
+  }, [cancel]);
 
   const available = canCheckEndings();
   useEffect(() => {
-    stop();
-    if (!enabled || !available) {
-      return;
-    }
-    // Leaving the app stops the check, unless the system keeps the app running for it (`keep-scan-running.ts`).
-    const stopHearing = stopWhenAway(stop);
+    // A different archive owns a different review. Discard the old request on
+    // replacement or dismissal without publishing a result into the new one.
+    setRunning(false);
     return () => {
-      stopHearing();
-      request.current?.abort();
+      request.current?.controller.abort();
       request.current = null;
     };
-  }, [archive, enabled, available, stop]);
+  }, [archive]);
+  useEffect(() => {
+    if (!enabled || !available) {
+      // Previewing a clip or choosing a climb pauses this same review.
+      stop();
+      return;
+    }
+    return stopWhenAway(stop);
+  }, [enabled, available, stop]);
 
   const owned = results?.owner === archive && archive.current() ? results : undefined;
   const checked = useMemo(() => currentReadings(clips, owned), [clips, owned]);
@@ -241,9 +251,9 @@ export function useEndingScan(
   useEffect(() => {
     waiting.current = new Map(remaining.map(({ id, sourceRevision }) => [id, sourceRevision]));
     if (!remaining.length) {
-      stop();
+      cancel();
     }
-  }, [remaining, stop]);
+  }, [remaining, cancel]);
   // A video the logbook already labelled is not the first question.
   const isOpen = ({ id }: ReviewClip) => defaults.get(id)?.source !== 'log';
   const likely = unanswered.filter((clip) => isOpen(clip) && hints.get(clip.id)?.priority === 'possible');
@@ -286,7 +296,8 @@ export function useEndingScan(
       return;
     }
     const controller = new AbortController();
-    request.current = controller;
+    const active: ActiveScan = { controller };
+    request.current = active;
     const current = () => !controller.signal.aborted && archive.current() && mayScan();
     run.current = { token: scanRun.begin({ checked: done, total: targets.length }), wentThrough: false };
     setTrimRequests({
@@ -308,24 +319,29 @@ export function useEndingScan(
         // A second person seen before an interruption still rules out automatic
         // answers and trims. Only an explicitly checked interval can add a loop.
         const previous = checked.hints.get(clip.id);
-        const reading = await readOnOneDevice((signal) => readEnding(archive, clip, signal), controller.signal);
-        if (!current()) {
-          break;
-        }
-        if (reading === 'cooling' || reading === 'moved') {
+        const pause = (state: 'interrupted' | 'cooling') => {
           // No new evidence about this version. Keep the verified replay and
           // any earlier bystander warning through another tap while still hot,
           // or after the app left mid-read and could not read it again.
           readings.set(clip.id, {
             sourceRevision: clip.sourceRevision,
             listedMs: clip.durationMs,
-            state: reading === 'cooling' ? 'cooling' : 'interrupted',
+            state,
             awaitingRead: checked.awaitingRead.has(clip.id),
             bystander: checked.bystanders.has(clip.id),
             playbackMs: checked.playbackLengths.get(clip.id),
             hint: previous,
           });
           setResults({ owner: archive, readings: new Map(readings) });
+        };
+        active.pause = pause;
+        const reading = await readOnOneDevice((signal) => readEnding(archive, clip, signal), controller.signal);
+        active.pause = undefined;
+        if (!current()) {
+          break;
+        }
+        if (reading === 'cooling' || reading === 'moved') {
+          pause(reading === 'cooling' ? 'cooling' : 'interrupted');
           pausedEarly = true;
           break;
         }
@@ -380,7 +396,7 @@ export function useEndingScan(
         run.current.wentThrough = true;
       }
     } finally {
-      if (request.current === controller) {
+      if (request.current === active) {
         request.current = null;
         setRunning(false);
       }

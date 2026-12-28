@@ -3,9 +3,11 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EndingReading } from '../../../../modules/attempt-storage/src';
 import type { ReviewClip } from '../review';
+import { acceptedReadings, readClips } from '../review-groups';
 import { scanRun, type ScanEnd, type ScanNow } from '../scan-run';
 import type { Archive } from '../use-archive';
 import { useEndingScan } from '../use-ending-scan';
+import { clip as linked, phone as photos } from './ending-phone';
 
 // The check of how videos end with the phone locked: it goes on while the system keeps the app running.
 
@@ -14,6 +16,7 @@ const { native, phone, work } = vi.hoisted(() => ({
     reserveEnding: vi.fn(() => 'token'),
     cancelEnding: vi.fn(),
     reviewEnding: vi.fn<() => Promise<EndingReading>>(),
+    reviewOpenEnding: vi.fn<() => Promise<EndingReading>>(),
   },
   phone: {
     currentState: 'active',
@@ -72,7 +75,7 @@ const clips = [clip('a'), clip('b')];
 const seen: { progress: ScanNow[]; ends: ScanEnd[] } = { progress: [], ends: [] };
 let stopHearing: (() => void)[] = [];
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
   phone.currentState = 'active';
   work.running = false;
   work.beginning = false;
@@ -94,6 +97,146 @@ afterEach(() => {
 });
 
 describe('checking how videos end with the app away', () => {
+  it.each(['expired', 'refused', 'no card', 'stop', 'preview'])(
+    'keeps a posting reminder only for the logged send being read when stopped (%s)',
+    async (reason) => {
+      const current = Promise.withResolvers<EndingReading>();
+      const verified = { anchorMs: 15_000, rank: 0.95 };
+      const videos = ['first', 'current', 'next'].map((id) => ({ ...clip(id), project: linked.project }));
+      const logs = new Map(videos.map(({ id }) => [id, { source: 'log', outcome: 'send' } as const]));
+      native.reviewEnding
+        .mockResolvedValueOnce(verified)
+        .mockReturnValueOnce(current.promise)
+        .mockResolvedValueOnce(verified)
+        .mockResolvedValueOnce(verified);
+      const { result, rerender } = renderHook((enabled: boolean) => useEndingScan(archive, videos, enabled, logs), {
+        initialProps: true,
+      });
+      const saved = () => {
+        const { defaults, hints } = result.current!;
+        return acceptedReadings(readClips(videos, new Map(), defaults, hints));
+      };
+      let job: Promise<void> | undefined;
+      await act(async () => {
+        job = result.current?.start();
+      });
+      expect(native.reviewEnding).toHaveBeenCalledTimes(2);
+      act(() => {
+        if (reason === 'preview') {
+          rerender(false);
+          return;
+        }
+        if (reason === 'stop') {
+          result.current?.stop();
+          return;
+        }
+        work.set(reason === 'expired', reason === 'refused');
+        phone.go('background');
+        work.set(false);
+      });
+      if (reason === 'preview') {
+        rerender(true);
+      }
+      // Save is available even before the old native operation has settled.
+      expect(saved().get('current')).toMatchObject({ outcome: 'send', checkFinishBeforePost: true });
+      expect(saved().get('first')?.checkFinishBeforePost).toBeUndefined();
+      expect(saved().get('next')?.checkFinishBeforePost).toBeUndefined();
+      expect(result.current).toMatchObject({ checked: 1, interrupted: true, running: false, skipped: 0 });
+      expect(seen.ends).toEqual([{ finished: false, checked: 1, likely: 0 }]);
+      act(() => phone.go('active'));
+      await act(async () => result.current?.start());
+      expect(native.reviewEnding.mock.calls.map((call) => call.at(-1))).toEqual([
+        'first',
+        'current',
+        'current',
+        'next',
+      ]);
+      await act(async () => {
+        current.resolve({ anchorMs: 7000, rank: 0.1 });
+        await job;
+      });
+      expect(result.current).toMatchObject({ checked: 3, interrupted: false });
+      expect(saved().get('current')?.checkFinishBeforePost).toBeUndefined();
+    },
+  );
+
+  it('discards the in-flight read instead of pausing a different archive with the same clip ID', async () => {
+    const pending = Promise.withResolvers<EndingReading>();
+    native.reviewEnding.mockReturnValueOnce(pending.promise);
+    const items = [{ ...clip('overlap'), project: linked.project }];
+    const logs = new Map([['overlap', { source: 'log', outcome: 'send' } as const]]);
+    const { result, rerender } = renderHook(({ owner, enabled }) => useEndingScan(owner, items, enabled, logs), {
+      initialProps: { owner: archive, enabled: true },
+    });
+    let job: Promise<void> | undefined;
+    act(() => {
+      job = result.current?.start();
+    });
+    const { archive: owner } = photos();
+    rerender({ owner, enabled: false });
+    rerender({ owner, enabled: true });
+    await act(async () => {
+      pending.resolve({});
+      await job;
+    });
+    expect(native.cancelEnding).toHaveBeenCalledOnce();
+    expect(result.current).toMatchObject({ checked: 0, interrupted: false, running: false });
+    expect(result.current?.hints.size).toBe(0);
+    expect(result.current?.defaults).toEqual(logs);
+  });
+
+  it('ties the pause to the current Photos edit even while the file is opening', async () => {
+    const { mount, openVideo, release, read, row } = photos();
+    const pending = Promise.withResolvers<Awaited<ReturnType<typeof openVideo>['opened']>>();
+    openVideo.mockReturnValueOnce({ opened: pending.promise, release });
+    const { result, rerender } = mount();
+    let job: Promise<void> | undefined;
+    act(() => {
+      job = result.current?.start();
+    });
+    act(() => phone.go('background'));
+    expect(release).toHaveBeenCalledOnce();
+    expect(result.current?.hints.get(linked.id)).toEqual({ priority: 'check' });
+    expect(result.current?.trims).toBeUndefined();
+    row.libraryLink = 'replacement';
+    rerender([read()]);
+    await act(async () => {
+      pending.resolve({ uri: 'old', durationMs: linked.durationMs, isCopy: false });
+      await job;
+    });
+    expect(native.reviewOpenEnding).not.toHaveBeenCalled();
+    expect(result.current).toMatchObject({ checked: 0, interrupted: false });
+    expect(result.current?.hints.size).toBe(0);
+  });
+
+  it('preserves a second-person warning when iOS stops a retry on a logged attempt', async () => {
+    const pending = Promise.withResolvers<EndingReading>();
+    const { mount, read } = photos();
+    const item = read();
+    native.reviewOpenEnding
+      .mockResolvedValueOnce({ unavailable: 1, reviewOnlyInterrupted: 1 })
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValueOnce({ anchorMs: 15_000, rank: 0.1 });
+    const { result } = mount([item], 'try');
+    await act(async () => result.current?.start());
+    let retry: Promise<void> | undefined;
+    await act(async () => {
+      retry = result.current?.start();
+    });
+    expect(native.reviewOpenEnding).toHaveBeenCalledTimes(2);
+    act(() => phone.go('background'));
+    expect(result.current?.defaults.size).toBe(0);
+    await act(async () => {
+      pending.resolve({ anchorMs: 15_000, rank: 0.97, trimStartMs: 0, trimEndMs: 17_000 });
+      await retry;
+    });
+    act(() => phone.go('active'));
+    await act(async () => result.current?.start());
+    expect(result.current).toMatchObject({ checked: 1, interrupted: false, trims: undefined });
+    expect(result.current?.hints.get(item.id)).toEqual({ priority: 'check', needsConfirmation: true });
+    expect(result.current?.defaults.size).toBe(0);
+  });
+
   it('goes on behind while the system keeps the app running, reading a video again that was cut off', async () => {
     const first = Promise.withResolvers<EndingReading>();
     native.reviewEnding
