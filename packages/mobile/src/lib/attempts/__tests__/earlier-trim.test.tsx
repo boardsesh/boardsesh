@@ -103,6 +103,23 @@ it('withholds invalid, interrupted or conflicting opening cuts', async () => {
   expect(result.current?.trims).toBeUndefined();
 });
 
+it('keeps the opening and a finish reminder when the scanner found only an empty tail', async () => {
+  const logs = new Map([[clip.id, { source: 'log', outcome: 'send' } as const]]);
+  scan.mockResolvedValueOnce({ trimStartMs: 0, trimReleaseMs: 25_000, trimEndMs: 27_000 });
+  const { result } = renderHook(() => useEndingScan(archive, [clip], true, logs));
+  await act(async () => result.current?.start());
+  const cut = { startMs: 0, endMs: 27_000 };
+  expect(result.current?.hints.get(clip.id)).toEqual({ ...manual, loop: [21.5, 26.5], trim: cut });
+  const save = () => {
+    const { defaults, hints, trims } = result.current!;
+    return acceptedReadings(readClips([clip], new Map(), defaults, hints), trims?.selected).get(clip.id);
+  };
+  const untouched = { project: clip.project, outcome: 'send', checkFinishBeforePost: true };
+  expect(save()).toEqual(untouched);
+  act(() => result.current?.trims?.choose(clip.id, true));
+  expect(save()).toEqual({ ...untouched, trim: cut });
+});
+
 it.each(['send', 'try'] as const)(
   'keeps a logged send and asks about an attempt on an uncertain earlier cut, with a logged %s',
   async (outcome) => {

@@ -68,14 +68,20 @@ nonisolated enum AttemptTrim {
         firstReach(in: samples.compactMap(Reach.init).filter { $0.time > release + 2 }) == nil
       else { return result }
       let prefix = Array(lead.prefix { $0.t < start })
-      guard let refined = observations(lead: prefix, ending: dense.frames, duration: stop),
-        let cut = bounds(lead: prefix, ending: dense.frames, samples: refined, release: release,
-                         observedUntil: stop, duration: duration, opening: opening) else { return result }
+      guard let refined = observations(lead: prefix, ending: dense.frames, duration: stop) else { return result }
       // Only flag a validated earlier cut. Never carry over the ending's
       // rank or anchor, which may describe someone picking up the camera.
       var hint = ["trimReleaseMs": (release * 1000).rounded()]
-      if let score = dense.score, (0.8...1).contains(score) { hint["earlierSupport"] = 1 }
-      return proposal(hint, cut: cut)
+      let strong = (0.8...1).contains(dense.score ?? 0)
+      if let cut = bounds(lead: prefix, ending: dense.frames, samples: refined, release: release,
+                          observedUntil: stop, duration: duration, opening: opening) {
+        if strong { hint["earlierSupport"] = 1 }
+        return proposal(hint, cut: cut)
+      }
+      guard strong, result.isEmpty, !separateVisit(prefix + dense.frames, before: release),
+        let end = emptyAfterLanding(dense.frames, release: release, lead: lead, ending: ending)
+      else { return result }
+      return proposal(hint, cut: 0...end)
     } catch is CancellationError {
       throw CancellationError()
     } catch {
