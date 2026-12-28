@@ -1,6 +1,98 @@
 {
-  "generatedAt": "2026-12-27T20:30:17.851Z",
+  "generatedAt": "2026-12-28T00:39:29.343Z",
   "entries": [
+    {
+      "prNumber": 9452,
+      "category": "new",
+      "title": "Open a climb video straight from a shared link",
+      "mergedAt": "2026-12-28T00:35:51Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9452",
+      "body": "Watch shared climb videos in the browser app after signing in"
+    },
+    {
+      "prNumber": 9448,
+      "category": "new",
+      "title": "Review your sends for Instagram right after saving videos. Skip any take and check uncertain finishes before sharing.",
+      "mergedAt": "2026-12-28T00:35:30Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9448"
+    },
+    {
+      "prNumber": 9445,
+      "category": "fixed",
+      "title": "More downloaded videos can now be checked for sends. If a scan skips a video, see why beside the clip.",
+      "mergedAt": "2026-12-27T22:10:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9445"
+    },
+    {
+      "prNumber": 9443,
+      "category": "fixed",
+      "title": "On iPhone, see the fall when you drop out of frame and walk back to the camera.",
+      "mergedAt": "2026-12-27T21:37:45Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9443"
+    },
+    {
+      "prNumber": 9405,
+      "category": "fixed",
+      "title": "On iPhone, Watch ending can now replay a low climb even when you stand up as you let go.",
+      "mergedAt": "2026-12-27T21:19:28Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9405"
+    },
+    {
+      "prNumber": 9422,
+      "category": "fixed",
+      "title": "Your iPhone can suggest a trim after a sit start even when you land standing tall. Check the cut before saving it. You can still keep the whole video.",
+      "mergedAt": "2026-12-27T21:19:20Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9422"
+    },
+    {
+      "prNumber": 9404,
+      "category": "fixed",
+      "title": "Choose Post on Wi-Fi when sharing saved sends to keep the uploads off mobile data.",
+      "mergedAt": "2026-12-27T21:18:59Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9404"
+    },
+    {
+      "prNumber": 9420,
+      "category": "fixed",
+      "title": "When a logged send still says Check the finish, you can watch that take before posting the batch. Leave it out if you filmed an earlier try.",
+      "mergedAt": "2026-12-27T21:18:44Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9420"
+    },
+    {
+      "prNumber": 9426,
+      "category": "fixed",
+      "title": "Android lists look cleaner: the small iOS-style arrows at the end of rows are gone",
+      "mergedAt": "2026-12-27T21:18:28Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9426"
+    },
+    {
+      "prNumber": 9432,
+      "category": "new",
+      "title": "Select several sends in Your videos and share them to Instagram one at a time. Preview each Reel, skip a clip, or stop whenever you like.",
+      "mergedAt": "2026-12-27T21:18:08Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9432"
+    },
+    {
+      "prNumber": 9435,
+      "category": "fixed",
+      "title": "Get suggested trims even if you marked your sends and attempts before scanning.",
+      "mergedAt": "2026-12-27T21:17:53Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9435"
+    },
+    {
+      "prNumber": 9437,
+      "category": "fixed",
+      "title": "When a video might show a send, check the finish before saving it as a logged attempt.",
+      "mergedAt": "2026-12-27T21:17:41Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9437"
+    },
+    {
+      "prNumber": 9441,
+      "category": "fixed",
+      "title": "When two videos of the same climb have the same start time, you choose which one shows the send.",
+      "mergedAt": "2026-12-27T21:17:15Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9441"
+    },
     {
       "prNumber": 9439,
       "category": "fixed",
@@ -12976,6 +13068,28 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-27T21:37:46Z",
+      "sha": "93ef3545b7833416ce6039a3d92c14541abbba67",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "71438b09aa7c685dcc397c7c5a3c5f29f56f5dc7"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-27T21:19:29Z",
+      "sha": "cd262800e0b7c75361b1feb6538868a066a863eb",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "0238f0380ac4062ad5a52be2ba62d3b5c747e532"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-27T15:51:29Z",

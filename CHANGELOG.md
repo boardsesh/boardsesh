@@ -4,6 +4,14 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-28
+
+### New
+
+- Open a climb video straight from a shared link ([#9452](https://github.com/boardsesh/boardsesh/pull/9452))
+  Watch shared climb videos in the browser app after signing in
+- Review your sends for Instagram right after saving videos. Skip any take and check uncertain finishes before sharing. ([#9448](https://github.com/boardsesh/boardsesh/pull/9448))
+
 ## 2026-12-27
 
 ### App update
@@ -12,6 +20,7 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Select several sends in Your videos and share them to Instagram one at a time. Preview each Reel, skip a clip, or stop whenever you like. ([#9432](https://github.com/boardsesh/boardsesh/pull/9432))
 - See every video from a session in one place, right from its recap. ([#9431](https://github.com/boardsesh/boardsesh/pull/9431))
 - Tap Post and get back to climbing. Keep Boardsesh open until Your videos says it's posting. Then it goes up by itself. ([#9417](https://github.com/boardsesh/boardsesh/pull/9417))
   See how your posts are doing in Your videos, and fix one that got stuck.
@@ -70,6 +79,16 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- More downloaded videos can now be checked for sends. If a scan skips a video, see why beside the clip. ([#9445](https://github.com/boardsesh/boardsesh/pull/9445))
+- On iPhone, see the fall when you drop out of frame and walk back to the camera. ([#9443](https://github.com/boardsesh/boardsesh/pull/9443))
+- On iPhone, Watch ending can now replay a low climb even when you stand up as you let go. ([#9405](https://github.com/boardsesh/boardsesh/pull/9405))
+- Your iPhone can suggest a trim after a sit start even when you land standing tall. Check the cut before saving it. You can still keep the whole video. ([#9422](https://github.com/boardsesh/boardsesh/pull/9422))
+- Choose Post on Wi-Fi when sharing saved sends to keep the uploads off mobile data. ([#9404](https://github.com/boardsesh/boardsesh/pull/9404))
+- When a logged send still says Check the finish, you can watch that take before posting the batch. Leave it out if you filmed an earlier try. ([#9420](https://github.com/boardsesh/boardsesh/pull/9420))
+- Android lists look cleaner: the small iOS-style arrows at the end of rows are gone ([#9426](https://github.com/boardsesh/boardsesh/pull/9426))
+- Get suggested trims even if you marked your sends and attempts before scanning. ([#9435](https://github.com/boardsesh/boardsesh/pull/9435))
+- When a video might show a send, check the finish before saving it as a logged attempt. ([#9437](https://github.com/boardsesh/boardsesh/pull/9437))
+- When two videos of the same climb have the same start time, you choose which one shows the send. ([#9441](https://github.com/boardsesh/boardsesh/pull/9441))
 - Your videos stay readable at the largest text sizes, with climb names in full view. ([#9439](https://github.com/boardsesh/boardsesh/pull/9439))
 - Videos without a recording time stay with the session you import them for ([#9434](https://github.com/boardsesh/boardsesh/pull/9434))
   Posting a video without a recording time asks which log it belongs to
