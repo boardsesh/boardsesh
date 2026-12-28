@@ -363,7 +363,9 @@ Without a next log either, the picker offers the log closest to the recording, u
 
 **Attempt or send.** `suggest-outcome.ts` proposes a result from the matched log until the climber gives one. Recordings started by the time of a logged attempt are attempts. For a send, the latest recording started by the time of the log gets Send and the earlier ones get Attempt. Earlier recordings of a flash get no proposal, and neither does one started after the log.
 
-If several videos share the latest start time for the same send or flash, they keep their climb and any finish hints. The climber chooses their results. Saving one as Attempt leaves the other open, even after reopening the inbox. When the send is already in Your videos, the app never proposes a second send for that log. Review waits for the saved results before offering labels on a changed batch. If that lookup fails, climbers can still choose results themselves.
+If several videos share the latest start time for the same send or flash, they keep their climb and any finish hints. The climber chooses their results. Saving the latest take as Attempt also leaves the next candidate unanswered, even after reopening the inbox. A saved attempt only blocks the Send suggestion if it matches the same log and started between that candidate and the log, including both endpoints. A newer take before the log can still get Send.
+
+When the send is already in Your videos, the app never proposes a second send for that log. Review waits for the saved results before offering labels on a changed batch. If that lookup fails, climbers can still choose results themselves.
 
 Missing recordings can lead to the wrong proposal. The optional ending check can withhold a proposal in this review. A tapped answer always wins. `finishReview` files exactly the climbs and results on screen in one transaction.
 

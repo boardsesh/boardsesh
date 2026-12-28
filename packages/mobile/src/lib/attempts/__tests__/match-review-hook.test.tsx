@@ -239,7 +239,7 @@ describe('batch reads', () => {
     await waitFor(() => expect(result.current.outcomes.get(clips[1].id)?.outcome).toBe('try'));
   });
 
-  it('never selects the remaining tied copy while the archive refreshes or if its read fails', async () => {
+  it.each([0, 15_000])('never selects a take %i ms earlier on archive refresh or read failure', async (gap) => {
     sources.readVideoTicksLocal.mockResolvedValue([
       {
         uuid: 'tick',
@@ -255,7 +255,10 @@ describe('batch reads', () => {
       },
     ]);
     const archive = owner();
-    const copies = [clips[0], { ...clips[0], id: 'edit' }];
+    const copies = [
+      { ...clips[0], filmedMs: now + gap, outcome: gap ? ('try' as const) : null },
+      { ...clips[0], id: 'edit' },
+    ];
     const { result, rerender } = renderHook((batch: ReviewClip[]) => useReviewMatches(archive, batch), {
       initialProps: copies,
       wrapper: wrapper(),
@@ -270,7 +273,7 @@ describe('batch reads', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.matches.get('edit')?.suggested?.project.tickUuid).toBe('tick');
     expect(result.current.outcomes.size).toBe(0);
-    sources.filedOutcomes.mockResolvedValue(new Map([['tick', { attempts: new Set([now]) }]]));
+    sources.filedOutcomes.mockResolvedValue(new Map([['tick', { attempts: new Set([now + gap]) }]]));
     sources.revision += 1;
     rerender(copies.slice(1));
     expect(result.current.loading).toBe(true);

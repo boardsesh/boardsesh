@@ -91,6 +91,16 @@ it('keeps the earlier take unlabelled when the later send is already saved', () 
   expect(explicit.saved.get(early.id)?.outcome).toBe('send');
 });
 
+it('suggests the earlier finish without selecting it after the later attempt is saved', () => {
+  const filed = new Map([['send', { attempts: new Set([late.filmedMs!]) }]]);
+  const { earlier, group, saved } = review([early], low, ['early'], filed);
+  expect(earlier).toMatchObject({ project: tick, outcome: null, isReady: false, hint: 'send' });
+  expect(saved.size).toBe(0);
+  expect(tappedOutcome(earlier, group)).toBe('send');
+  const answered = review([{ ...early, outcome: 'send' }], low, ['early'], filed);
+  expect(answered.saved.get(early.id)).toEqual({ project: tick, outcome: 'send' });
+});
+
 it('never borrows a different log, manual answer or tied start to prioritise a take', () => {
   const separate = { ...early, project: { ...tick, tickUuid: 'different' } };
   expect(review([separate, late]).earlier.hint).toBe('check');

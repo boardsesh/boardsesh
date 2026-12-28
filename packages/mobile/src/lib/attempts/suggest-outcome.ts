@@ -21,9 +21,18 @@ export type OutcomePredictor = (clip: ReviewClip) => { outcome: Outcome; confide
 
 type Take = { id: string; start: number; outcome: Outcome | null; needsConfirmation?: true };
 
+/** A partial Save can remove the last take, or a copy with the very same start. */
+function hasFiledAttempt(filed: FiledLog | undefined, start: number, at: number) {
+  for (const filmed of filed?.attempts ?? []) {
+    if (start <= filmed && filmed <= at) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * One log covers every try at a climb, so only one of its recordings can be the send.
- * A partial save can leave just one of several recordings with the same start in review.
  */
 function fromLog(takes: Take[], { at, status }: LoggedTick, filed?: FiledLog) {
   const suggested = new Map<string, Outcome>();
@@ -48,8 +57,8 @@ function fromLog(takes: Take[], { at, status }: LoggedTick, filed?: FiledLog) {
       suggested.set(id, 'try');
     }
   }
-  // An edit can keep the original start time. Pick order can't tell us which video shows the send.
-  if (known === undefined && last && before.at(-2)?.start !== last.start && !filed?.attempts?.has(last.start)) {
+  // Neither picker order nor saving the last take as an Attempt identifies the Send.
+  if (known === undefined && last && before.at(-2)?.start !== last.start && !hasFiledAttempt(filed, last.start, at)) {
     suggested.set(last.id, 'send');
   }
   return suggested;
