@@ -1098,7 +1098,9 @@
       "empty": "Noch keine Beta gefilmt.",
       "unavailable": "Die Beta wurde nicht geladen. Lad die Seite neu, um es nochmal zu probieren.",
       "headingCount_one": "Beta · {{count}} Video",
-      "headingCount_other": "Beta · {{count}} Videos"
+      "headingCount_other": "Beta · {{count}} Videos",
+      "watchInApp_one": "Sieh dir {{count}} Video zu diesem Boulder in der App an",
+      "watchInApp_other": "Sieh dir {{count}} Videos zu diesem Boulder in der App an"
     },
     "app": {
       "heading": "Das bekommst du in der App",

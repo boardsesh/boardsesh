@@ -1098,7 +1098,9 @@
       "empty": "Todavía nadie ha grabado beta.",
       "unavailable": "La beta no cargó esta vez. Recarga la página para volver a intentarlo.",
       "headingCount_one": "Beta · {{count}} vídeo",
-      "headingCount_other": "Beta · {{count}} vídeos"
+      "headingCount_other": "Beta · {{count}} vídeos",
+      "watchInApp_one": "Mira {{count}} vídeo de este bloque en la app",
+      "watchInApp_other": "Mira {{count}} vídeos de este bloque en la app"
     },
     "app": {
       "heading": "Lo que tienes en la app",

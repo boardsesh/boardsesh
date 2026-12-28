@@ -130,6 +130,7 @@ async function renderClimbPage(tree: HandoffTree, climb = CLIMB): Promise<string
     relatedContent: Promise.resolve({
       similarClimbs: { status: 'loaded', items: [] },
       betaLinks: { status: 'loaded', items: [] },
+      hostedVideos: { status: 'loaded', count: 0 },
     }),
     handoffPath: HANDOFF_PATHS[tree],
     tree,
@@ -383,6 +384,7 @@ describe('a cached front door', () => {
         relatedContent: Promise.resolve({
           similarClimbs: { status: 'loaded', items: [] },
           betaLinks: { status: 'loaded', items: [] },
+          hostedVideos: { status: 'loaded', count: 0 },
         }),
         handoffPath: HANDOFF_PATHS['config-tuple'],
         tree: 'config-tuple',
@@ -414,6 +416,7 @@ describe('a cached front door', () => {
           relatedContent: Promise.resolve({
             similarClimbs: { status: 'loaded', items: [] },
             betaLinks: { status: 'loaded', items: [] },
+            hostedVideos: { status: 'loaded', count: 0 },
           }),
           handoffPath: HANDOFF_PATHS['config-tuple'],
           tree: 'config-tuple',

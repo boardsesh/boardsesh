@@ -215,6 +215,12 @@ Run it locally against a dev server with `--grep journey --trace off`.
    shared edge cache for a day, so revocable user media must never be copied into
    it from another climb. The handle sits on a solid pill so it reads on a white
    thumbnail.
+   The beta section also carries one text link, "Watch N videos of this climb in
+   the app", when `hostedVideoCount` is above zero (hosted videos need a free
+   account, so the page ships a count, never a poster, link or `VideoObject`).
+   It reuses the "Open in your browser" link style and handoff URL. A page with
+   `hostedVideoCount > 0` or an unavailable count is kept out of the edge cache
+   (`publicClimbDependencies`), like a page with beta links.
 2. **Know what's on the board.** The board's history is shared live: everyone at
    the board sees what's lit now and what was up before it. The `wall-status`
    capture.

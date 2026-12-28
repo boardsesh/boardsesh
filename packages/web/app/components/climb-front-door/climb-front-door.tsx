@@ -357,8 +357,16 @@ async function StreamedBeta({
   relatedContent,
   handoffPath,
 }: Pick<ClimbFrontDoorProps, 'relatedContent' | 'handoffPath'>) {
-  const { betaLinks } = await relatedContent;
+  const { betaLinks, hostedVideos } = await relatedContent;
   const { t } = await getServerTranslation('climbs');
+  // Watching a hosted video needs a free account, so the page carries a count and one link into the app, never a poster.
+  const hostedCount = hostedVideos?.status === 'loaded' ? hostedVideos.count : 0;
+  const hostedLink =
+    hostedCount > 0 ? (
+      <MuiLink href={buildAppHandoffUrl(handoffPath)} sx={boardListLinkSx}>
+        {t('frontDoor.beta.watchInApp', { count: hostedCount })}
+      </MuiLink>
+    ) : null;
   const renderBetaLinks = () => {
     if (betaLinks.status === 'unavailable') {
       return (
@@ -376,13 +384,16 @@ async function StreamedBeta({
               {t('frontDoor.cta.openInBrowser')}
             </MuiLink>
           ) : null}
+          {hostedLink}
         </>
       );
     }
     return (
-      <Typography variant="body2" component="p" sx={emptySectionSx}>
-        {t('frontDoor.beta.empty')}
-      </Typography>
+      hostedLink ?? (
+        <Typography variant="body2" component="p" sx={emptySectionSx}>
+          {t('frontDoor.beta.empty')}
+        </Typography>
+      )
     );
   };
   return (

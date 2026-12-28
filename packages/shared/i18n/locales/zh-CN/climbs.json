@@ -1098,7 +1098,9 @@
       "empty": "还没有拍摄 Beta 视频。",
       "unavailable": "此次未能加载 Beta，请刷新页面重试。",
       "headingCount_one": "Beta · {{count}} 个视频",
-      "headingCount_other": "Beta · {{count}} 个视频"
+      "headingCount_other": "Beta · {{count}} 个视频",
+      "watchInApp_one": "在应用中观看这条线路的 {{count}} 个视频",
+      "watchInApp_other": "在应用中观看这条线路的 {{count}} 个视频"
     },
     "app": {
       "heading": "应用里有什么",

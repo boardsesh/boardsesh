@@ -1098,7 +1098,9 @@
       "empty": "Ancora nessuna beta filmata.",
       "unavailable": "Questa volta la beta non si è caricata. Ricarica la pagina per riprovare.",
       "headingCount_one": "Beta · {{count}} video",
-      "headingCount_other": "Beta · {{count}} video"
+      "headingCount_other": "Beta · {{count}} video",
+      "watchInApp_one": "Guarda {{count}} video di questo blocco nell'app",
+      "watchInApp_other": "Guarda {{count}} video di questo blocco nell'app"
     },
     "app": {
       "heading": "Cosa trovi nell’app",

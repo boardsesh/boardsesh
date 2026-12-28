@@ -94,9 +94,14 @@ function reportFrontDoorOutage(
   });
 }
 
+/** Hosted climb videos a new account could watch. A count only: watching needs an account, so no links ship. */
+export type FrontDoorHostedVideos = { status: 'loaded'; count: number } | { status: 'unavailable' };
+
 export type FrontDoorRelatedContent = {
   similarClimbs: FrontDoorSimilarClimbs;
   betaLinks: FrontDoorSection<BetaLink>;
+  /** Always set by `getFrontDoorRelatedContent`; optional so older fixtures need no edit. Absent reads as not counted. */
+  hostedVideos?: FrontDoorHostedVideos;
 };
 
 /** Shared backend caches survive web deploys; don't cache visibility snapshots in Next. */
@@ -142,11 +147,19 @@ export async function getFrontDoorRelatedContent(
                 hasMore: content.betaHasMore,
               }
             : { status: 'unavailable' },
+        hostedVideos:
+          content.hostedVideoStatus === 'loaded'
+            ? { status: 'loaded', count: content.hostedVideoCount }
+            : { status: 'unavailable' },
       };
     } catch (error) {
       reportFrontDoorOutage('similar-climbs', input, error);
       reportFrontDoorOutage('beta-links', input, error);
-      return { similarClimbs: { status: 'unavailable' }, betaLinks: { status: 'unavailable' } };
+      return {
+        similarClimbs: { status: 'unavailable' },
+        betaLinks: { status: 'unavailable' },
+        hostedVideos: { status: 'unavailable' },
+      };
     }
   });
 }

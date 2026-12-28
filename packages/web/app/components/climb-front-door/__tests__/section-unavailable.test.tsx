@@ -7,10 +7,12 @@ import type { SimilarClimb } from '@boardsesh/shared-schema';
 import climbsEn from '@boardsesh/i18n/locales/en-US/climbs.json';
 import { resolveServerTree } from '@/app/lib/__tests__/helpers/resolve-server-tree';
 import type {
+  FrontDoorHostedVideos,
   FrontDoorRelatedContent,
   FrontDoorSection,
   FrontDoorSimilarClimbs,
 } from '@/app/lib/data/front-door-data.server';
+import { buildAppHandoffUrl } from '@/app/lib/app-handoff';
 import type { BetaLink } from '@/app/lib/beta-video-url';
 import type { BoardImageDetails, Climb } from '@/app/lib/types';
 
@@ -139,7 +141,9 @@ function makeSimilarClimb(): SimilarClimb {
 async function renderFrontDoor(sections: {
   similarClimbs: FrontDoorSimilarClimbs;
   betaLinks: FrontDoorSection<BetaLink>;
+  hostedVideos?: FrontDoorHostedVideos;
 }): Promise<string> {
+  const related = { hostedVideos: { status: 'loaded', count: 0 }, ...sections } as FrontDoorRelatedContent;
   const element = (
     <ClimbFrontDoor
       climb={makeClimb()}
@@ -147,7 +151,7 @@ async function renderFrontDoor(sections: {
       angle={40}
       canonicalAngle={40}
       angleStats={[]}
-      relatedContent={Promise.resolve(sections)}
+      relatedContent={Promise.resolve(related)}
       handoffPath="/kilter/1/10/1,20/40/view/CLIMB-UNDER-TEST"
       tree="config-tuple"
     />
@@ -173,6 +177,7 @@ describe('front-door sections whose backend read timed out', () => {
     const html = await renderFrontDoor({
       similarClimbs: { status: 'unavailable' },
       betaLinks: { status: 'loaded', items: [] },
+      hostedVideos: { status: 'loaded', count: 0 },
     });
 
     expect(html).toContain('frontDoor.similar.unavailable');
@@ -186,6 +191,7 @@ describe('front-door sections whose backend read timed out', () => {
     const html = await renderFrontDoor({
       similarClimbs: { status: 'loaded', items: [] },
       betaLinks: { status: 'loaded', items: [] },
+      hostedVideos: { status: 'loaded', count: 0 },
     });
 
     expect(html).toContain('frontDoor.beta.empty');
@@ -206,6 +212,42 @@ describe('front-door sections whose backend read timed out', () => {
     expect(html).not.toContain('frontDoor.similar.unavailable');
   });
 
+  describe('hosted videos that need an account', () => {
+    const appLink = `href="${buildAppHandoffUrl('/kilter/1/10/1,20/40/view/CLIMB-UNDER-TEST')}"`;
+    const render = (hostedVideos: FrontDoorHostedVideos, items = [] as BetaLink[]) =>
+      renderFrontDoor({
+        similarClimbs: { status: 'loaded', items: [] },
+        betaLinks: { status: 'loaded', items },
+        hostedVideos,
+      });
+
+    it.each([1, 3])('links %i hosted videos into the app with no Instagram links', async (count) => {
+      const html = await render({ status: 'loaded', count });
+
+      expect(html).toContain('frontDoor.beta.watchInApp');
+      expect(html).toContain(appLink);
+      expect(html).not.toContain('frontDoor.beta.empty');
+      expect(html).not.toContain('<video');
+      expect(html).not.toContain('VideoObject');
+    });
+
+    it('keeps the Instagram links and adds the app link beside them', async () => {
+      const html = await render({ status: 'loaded', count: 2 }, [makeBetaLink()]);
+
+      expect(html).toContain('frontDoor.beta.watchInApp');
+      expect(html).toContain('instagram.com');
+    });
+
+    it('renders no link for zero videos or when the count did not load', async () => {
+      for (const hostedVideos of [{ status: 'loaded', count: 0 }, { status: 'unavailable' }] as const) {
+        const html = await render(hostedVideos);
+
+        expect(html).not.toContain('frontDoor.beta.watchInApp');
+        expect(html).toContain('frontDoor.beta.empty');
+      }
+    });
+  });
+
   it('server-renders nearby-grade links under their own heading when shared holds have no matches', async () => {
     const nearbyClimb = { ...makeSimilarClimb(), uuid: 'NEARBY0', name: 'Nearby Boulder', difficultyName: '7a/V6' };
     const html = await renderFrontDoor({
@@ -215,6 +257,7 @@ describe('front-door sections whose backend read timed out', () => {
         nearby: { status: 'loaded', grade: '7a+/V7', items: [nearbyClimb] },
       },
       betaLinks: { status: 'loaded', items: [] },
+      hostedVideos: { status: 'loaded', count: 0 },
     });
 
     expect(html).toContain('More Kilter Board Original climbs around V7 (7a+) at 40°');
@@ -227,6 +270,7 @@ describe('front-door sections whose backend read timed out', () => {
     const html = await renderFrontDoor({
       similarClimbs: { status: 'loaded', items: [], nearby: { status: 'unavailable', grade: '7a+/V7' } },
       betaLinks: { status: 'loaded', items: [] },
+      hostedVideos: { status: 'loaded', count: 0 },
     });
 
     expect(html).toContain('frontDoor.similar.nearbyUnavailable');
@@ -299,6 +343,7 @@ describe('supplementary server streaming', () => {
       resolveRelated({
         similarClimbs: { status: 'loaded', items: [makeSimilarClimb()] },
         betaLinks: { status: 'loaded', items: [makeBetaLink()] },
+        hostedVideos: { status: 'loaded', count: 0 },
       });
       await finished;
       const fullHtml = chunks.join('');
@@ -308,7 +353,11 @@ describe('supplementary server streaming', () => {
       expect(fullHtml).toContain('data-climb-section="similar" aria-busy="false"');
       expect(failures).toEqual([]);
     } finally {
-      resolveRelated({ similarClimbs: { status: 'loaded', items: [] }, betaLinks: { status: 'loaded', items: [] } });
+      resolveRelated({
+        similarClimbs: { status: 'loaded', items: [] },
+        betaLinks: { status: 'loaded', items: [] },
+        hostedVideos: { status: 'loaded', count: 0 },
+      });
       stream.abort();
       destination.destroy();
       queryClient.clear();

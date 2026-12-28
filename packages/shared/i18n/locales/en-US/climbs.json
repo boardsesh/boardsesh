@@ -1098,7 +1098,9 @@
       "empty": "No beta filmed yet.",
       "unavailable": "Beta didn't load this time. Reload the page to try again.",
       "headingCount_one": "Beta · {{count}} video",
-      "headingCount_other": "Beta · {{count}} videos"
+      "headingCount_other": "Beta · {{count}} videos",
+      "watchInApp_one": "Watch {{count}} video of this climb in the app",
+      "watchInApp_other": "Watch {{count}} videos of this climb in the app"
     },
     "app": {
       "heading": "What you get in the app",

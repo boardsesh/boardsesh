@@ -68,6 +68,7 @@ describe('real server component board-image boundaries', () => {
       relatedContent: Promise.resolve({
         similarClimbs: { status: 'loaded', items: [] },
         betaLinks: { status: 'loaded', items: [] },
+        hostedVideos: { status: 'loaded', count: 0 },
       }),
       handoffPath: '/example',
       tree: 'config-tuple',
