@@ -52,11 +52,7 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   const { t } = useTranslation('video');
   const inbox = useReviewClips(intent, focused, onClose);
   const { clips, setClips, loaded, before: known, job, run: write, active, isLocked, clearError, recover } = inbox;
-  const { matches, outcomes, logs, filedLogs, sends, since, loading, recent } = useReviewMatches(
-    archive,
-    clips,
-    session,
-  );
+  const { matches, outcomes, logs, sends, since, loading, recent } = useReviewMatches(archive, clips, session);
   const { moment, isReading } = useArrival({
     job,
     count: clips.length,
@@ -108,8 +104,8 @@ export function useVideoReview(intent: ReviewIntent, focused: boolean, onClose: 
   const hints = endings?.hints;
   const readings = useMemo(() => readClips(clips, matches, defaults, hints), [clips, matches, defaults, hints]);
   const groups = useMemo(
-    () => groupReadings(readings, matches, (tickUuid) => logs.get(tickUuid)?.at, session, filedLogs),
-    [readings, matches, logs, session, filedLogs],
+    () => groupReadings(readings, matches, (tickUuid) => logs.get(tickUuid)?.at, session),
+    [readings, matches, logs, session],
   );
   const inList = useMemo(() => groups.flatMap((group) => group.clips), [groups]);
   /** As the list shows them, so the pages of the player go the same way. Also behind a climb choice it stays open. */

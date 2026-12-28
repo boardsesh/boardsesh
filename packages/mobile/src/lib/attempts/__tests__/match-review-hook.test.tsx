@@ -236,9 +236,7 @@ describe('batch reads', () => {
     sources.revision += 1;
     rerender(clips.slice(1));
     expect(result.current.outcomes.size).toBe(0);
-    expect(result.current.filedLogs).toBeUndefined();
     await waitFor(() => expect(result.current.outcomes.get(clips[1].id)?.outcome).toBe('try'));
-    expect(result.current.filedLogs?.get('tick')?.send).toBe(clips[0].filmedMs);
   });
 
   it('never selects the remaining tied copy while the archive refreshes or if its read fails', async () => {

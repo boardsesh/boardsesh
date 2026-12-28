@@ -88,8 +88,6 @@ export function useReviewMatches(
   sends: readonly LoggedSend[];
   /** Infinity while the logbook is still being read. */
   since: number;
-  /** Includes sends saved in an earlier part of this review. */
-  filedLogs?: ReadonlyMap<string, FiledLog>;
   outcomes: ReadonlyMap<string, OutcomeSuggestion>;
 } {
   const schemaReady = useOfflineSchemaReady();
@@ -225,5 +223,5 @@ export function useReviewMatches(
       outcomes: new Map(),
     };
   }
-  return { ...result, filedLogs: history, since: isReading ? Infinity : since, loading };
+  return { ...result, since: isReading ? Infinity : since, loading };
 }

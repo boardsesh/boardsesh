@@ -50,7 +50,7 @@ function review(clips: ReviewClip[], later = low, visited = ['early', 'late'], f
   );
   const readings = readClips(clips, matches, scan.defaults, scan.hints);
   const earlier = readings.find((row) => row.clip.id === early.id)!;
-  const [group] = groupReadings(readings, matches, () => 60000, undefined, filed);
+  const [group] = groupReadings(readings, matches, () => 60000);
   return { earlier, group, saved: acceptedReadings(readings), readings, hints: scan.hints };
 }
 
@@ -80,12 +80,13 @@ it('keeps Check the finish while waiting or when the later finish also looks lik
   expect(review([early, late], high).earlier.hint).toBe('check');
 });
 
-it('does not offer another Send just because a partial save left only the earlier take', () => {
+it('keeps the earlier take unlabelled when the later send is already saved', () => {
   const filed = new Map([['send', { send: 35000 }]]);
   const { earlier, group, saved } = review([early], low, ['early'], filed);
   expect(earlier).toMatchObject({ outcome: null, hint: 'check' });
   expect(saved.size).toBe(0);
-  expect(tappedOutcome(earlier, group)).toBe('try');
+  // The last visible row still offers Send on a tap. It never inherits the saved answer.
+  expect(tappedOutcome(earlier, group)).toBe('send');
   const explicit = review([{ ...early, outcome: 'send' }], low, ['early'], filed);
   expect(explicit.saved.get(early.id)?.outcome).toBe('send');
 });

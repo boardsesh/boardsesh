@@ -2,7 +2,7 @@ import { SHORTEST_MS, type VideoTrim } from '@boardsesh/video-edit';
 import type { EndingReading } from '../../../modules/attempt-storage/src';
 import type { ReviewCandidate, ReviewMatch } from './match-clips';
 import { withinFrame } from './match-links';
-import type { FiledLog, ReviewClip, ReviewSave } from './review';
+import type { ReviewClip, ReviewSave } from './review';
 import { belongsTo, type ReviewSession } from './review-session';
 import type { OutcomeSuggestion } from './suggest-outcome';
 import type { Attempt, AttemptProject } from './types';
@@ -25,7 +25,6 @@ export type ReviewGroup = {
   project: AttemptProject | null;
   evidence: ReadClip['evidence'];
   loggedAt: number | null;
-  hasFiledSend?: boolean;
   litAt: number | null;
   /** Null for videos without a recording time. */
   day: string | null;
@@ -131,7 +130,6 @@ export function groupReadings(
   matches: ReadonlyMap<string, ReviewMatch>,
   loggedAt: (tickUuid: string) => number | undefined,
   session?: ReviewSession,
-  filedLogs?: ReadonlyMap<string, FiledLog>,
 ): ReviewGroup[] {
   const groups: ReviewGroup[] = [];
   const byClimb = new Map<string, ReviewGroup>();
@@ -154,7 +152,6 @@ export function groupReadings(
         project,
         evidence,
         loggedAt: (project.tickUuid && loggedAt(project.tickUuid)) || null,
-        hasFiledSend: !!project.tickUuid && filedLogs?.get(project.tickUuid)?.send !== undefined,
         litAt: evidence === 'chosen' ? null : (suggested?.wallAt ?? null),
         day,
         clips: [reading],
@@ -445,16 +442,13 @@ export function reconcileEndings(
 }
 
 /** What one tap on the label gives. Usually an attempt, and a send where that is more likely. */
-export function tappedOutcome(
-  { clip, outcome, hint }: ReadClip,
-  { project, clips, hasFiledSend }: ReviewGroup,
-): Attempt['outcome'] {
+export function tappedOutcome({ clip, outcome, hint }: ReadClip, { project, clips }: ReviewGroup): Attempt['outcome'] {
   if (outcome) {
     return outcome === 'try' ? 'send' : 'try';
   }
   // The last video of a climb is where a send would be, unless the pile has one.
   const isLast = clips.at(-1)?.clip.id === clip.id;
-  const mayBeSend = !!project && isLast && !hasFiledSend && !clips.some((other) => other.outcome === 'send');
+  const mayBeSend = !!project && isLast && !clips.some((other) => other.outcome === 'send');
   return hint === 'send' || mayBeSend ? 'send' : 'try';
 }
 
