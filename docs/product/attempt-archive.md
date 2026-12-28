@@ -232,6 +232,8 @@ Open a video in review and choose **⋯ → Find tries**. On a supported iPhone 
 
 The phone first looks for climbing on either side of a quiet gap with nobody in view. If it finds no such break, it can suggest a rest with someone still in view. It looks for at least five seconds between reaches, including eight consecutive samples with both hands near the hips or lower. Both sides need sustained reaching and vertical hip movement. Missing hands cannot count towards the eight samples. Seeing several people together resets this check.
 
+If neither check finds a break, the phone looks for a walk-off. This can catch a short first try when the light or camera shifts. It needs six consecutive samples with both hands down, then at least five seconds with nobody detected. A new reach must follow within five seconds of someone returning. Both tries need paired reaches and vertical movement. The suggested split sits halfway through the gap.
+
 The phone can miss quick swaps or split a rest. It cannot identify climbers or assign clips to other accounts. There is no automatic recording, posting or training upload. [Development checks and limitations](https://github.com/boardsesh/boardsesh-science/blob/267aa745103564f85fe93c5a62984e46cfc0ef60/evidence/beta-video-finish-detection/capture.md) explain the choice to preserve the entire original.
 
 ### Trimming a batch on iPhone
@@ -418,7 +420,7 @@ Compare the numbers of paired, lost, gained and missing scores before interpreti
 
 ### Checking a shared recording on iPhone
 
-1. Use an iPhone build with **Find tries**. Film two climbs with the board empty for at least six seconds between them. Include sound. Import the video, then open **⋯ → Find tries**.
+1. Use an iPhone build with **Find tries**. Film two climbs with the board empty for at least six seconds between them. Include sound. Import the video, then open **⋯ → Find tries**. Repeat with a short first try, hands down for two seconds before leaving the picture and a lighting change during the gap.
 2. Check **Before the break** and **After the break**. Scrub past the end of the first clip. The preview should stay within that clip. Try **Join with next**, then **Reset splits**.
 3. Choose both clips. Stop while the second is copying. Check that the completed clip stays in review. Retry without leaving the editor and check that the first clip appears only once.
 4. Reopen review. Play the original and both copies. Check the first move, landing and picture orientation. A nearby logged send should leave unanswered clips waiting for your tap. Turn the sound on in the player and check that each copy has it.

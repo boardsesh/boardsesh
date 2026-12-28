@@ -77,9 +77,57 @@ enum AttemptTurnsTests {
     }
   }
 
+  // The camera shifts or the light changes while nobody is in view.
+  private static func walkOff() throws {
+    func scan(
+      gap: Int = 23, lost: Int? = nil, crowded: Int? = nil,
+      delayedExit: Int = 0, delayedStart: Int = 0, still: Range<Int> = 0..<0,
+      secondLength: Int = 12, oneHand: Range<Int> = 0..<0, pause: Int = 0,
+      gesture: Int? = nil
+    ) throws -> [String: Double] {
+      var turns = AttemptTurns()
+      let leave = 14 + delayedExit
+      let arrival = leave + gap
+      let next = arrival + delayedStart
+      let slots = next + secondLength + pause
+      for slot in 0..<slots {
+        let away = (leave..<arrival).contains(slot)
+        let resting = (next + 6..<next + 6 + pause).contains(slot)
+        let reach = slot < 8 || (slot >= next && !resting) || slot == gesture
+        let hip = still.contains(slot) || slot % 4 < 2 ? 0.7 : 0.6
+        let hand = [0.5, reach ? hip - 0.2 : hip, 0.9]
+        let missing = slot == lost || oneHand.contains(slot) || (!reach && slot >= 14)
+        let pose = PoseFrame(
+          t: Double(slot) / 4, people: crowded == slot ? 2 : away ? 0 : 1,
+          left: hand, right: missing ? nil : hand, torso: [0.5, hip, 0.9])
+        try turns.add(pose, moving: true)
+      }
+      return try turns.finish(duration: Double(slots) / 4)
+    }
+
+    let marks = try scan()
+    precondition(marks == [
+      "durationMs": 12250, "count": 1, "before0": 1750, "split0": 6250, "after0": 9250,
+    ])
+    let boundary = try scan(gap: 19, delayedExit: 8, delayedStart: 19)
+    precondition(boundary["count"] == 1 && boundary["split0"] == 7750)
+    for rejected in [
+      try scan(gap: 18), try scan(lost: 10), try scan(crowded: 9),
+      try scan(crowded: 25), try scan(crowded: 37), try scan(crowded: 41),
+      try scan(delayedExit: 9), try scan(delayedStart: 20),
+      try scan(still: 0..<8), try scan(still: 37..<49),
+      try scan(secondLength: 8), try scan(oneHand: 0..<8), try scan(oneHand: 37..<49),
+      try scan(pause: 20), try scan(oneHand: 53..<54, pause: 20, gesture: 53),
+      try scan(oneHand: 47..<48, pause: 8, gesture: 47),
+    ] {
+      precondition(rejected["count"] == 0)
+    }
+  }
+
   static func run() throws {
     try separateGestures()
     try visibleRest()
+    try walkOff()
     func scan(
       moving: Int? = nil, crowded: Int? = nil, oneHand: Bool = false,
       omitPhase: Bool = false

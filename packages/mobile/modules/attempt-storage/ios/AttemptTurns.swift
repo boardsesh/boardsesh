@@ -46,9 +46,9 @@ nonisolated struct AttemptTurns {
       maxHip = max(hip, maxHip)
     }
 
-    func supported(requireMovement: Bool) -> Bool {
+    func supported(requireMovement: Bool, minimumSpan: Double) -> Bool {
       guard let first, let last else { return false }
-      return raised >= 4 && paired >= 2 && last - first >= 2
+      return raised >= 4 && paired >= 2 && last - first >= minimumSpan
         && (!requireMovement || maxHip - minHip >= 0.05)
     }
   }
@@ -67,11 +67,21 @@ nonisolated struct AttemptTurns {
     }
 
     var last: Double? { sides.compactMap(\.last).max() }
-    private var supported: Bool { sides.allSatisfy { $0.supported(requireMovement: requireMovement) } }
 
-    mutating func separate(at split: Double?) {
+    // Match the trim detector's reach gap on each clock. An isolated
+    // gesture on one must not keep the other clock's evidence alive.
+    func interrupted(at time: Double) -> Bool {
+      guard let start = sides.compactMap(\.first).min() else { return false }
+      return sides.contains { time - ($0.last ?? start) > 2.1 }
+    }
+
+    private func supported(minimumSpan: Double = 2) -> Bool {
+      sides.allSatisfy { $0.supported(requireMovement: requireMovement, minimumSpan: minimumSpan) }
+    }
+
+    mutating func separate(at split: Double?, minimumSpan: Double = 2) {
       pending = nil
-      if let split, supported, let before = last {
+      if let split, supported(minimumSpan: minimumSpan), let before = last {
         pending = (before, split)
       }
       sides = [Reaches(), Reaches()]
@@ -79,7 +89,7 @@ nonisolated struct AttemptTurns {
 
     mutating func reach(phase: Int, time: Double, hip: Double, paired: Bool) {
       sides[phase].add(at: time, hip: hip, both: paired)
-      guard let mark = pending, supported, let after = sides.compactMap(\.first).min() else { return }
+      guard let mark = pending, supported(), let after = sides.compactMap(\.first).min() else { return }
       pending = nil
       // Enforce the clearance in the same rounded milliseconds the player checks.
       let beforeMs = (mark.before * 1000).rounded()
@@ -100,6 +110,7 @@ nonisolated struct AttemptTurns {
     var longest = 0
     var lower = 0.0
     var upper = 0.0
+    var lastWalkOff: Double?
 
     mutating func observe(_ posture: Posture, at time: Double) {
       guard case .low = posture else {
@@ -108,6 +119,7 @@ nonisolated struct AttemptTurns {
       }
       if length == 0 { start = time }
       length += 1
+      if length >= 6 { lastWalkOff = time }
       if length > longest {
         longest = length
         lower = start
@@ -125,6 +137,8 @@ nonisolated struct AttemptTurns {
 
   private var empty = Breaks(requireMovement: false)
   private var visible = Breaks(requireMovement: true)
+  private var departure = Breaks(requireMovement: true)
+  private var returned: Double?
   private var rest = Rest()
   private var previousBody: Double?
   private var quiet: [Bool] = []
@@ -150,12 +164,22 @@ nonisolated struct AttemptTurns {
       if previousBody != nil { quiet.append(!moving) }
       return
     }
-    if let previousBody, frame.t - previousBody >= 5, quietMiddle {
-      empty.separate(at: (previousBody + frame.t) / 2)
+    if let previousBody, frame.t - previousBody >= 5 {
+      let midpoint = (previousBody + frame.t) / 2
+      if quietMiddle { empty.separate(at: midpoint) }
+      // Light or camera movement can disturb an empty wall. For a short
+      // opening try, also accept a visible walk-off before the gap. Both
+      // clocks still need four reaches, paired hands and vertical movement.
+      let walkedAway = rest.lastWalkOff.map { previousBody - $0 <= 2 } == true
+        && departure.last.map { previousBody - $0 < 5 } == true
+      departure.separate(at: walkedAway ? midpoint : nil, minimumSpan: 1.5)
+      returned = frame.t
     }
     if frame.people > 1 {
       // Never connect a reach before a bystander with one after them.
       visible.separate(at: nil)
+      departure.separate(at: nil)
+      returned = nil
       rest = Rest()
     } else if case let .reach(hip, paired) = posture {
       empty.reach(phase: phase, time: frame.t, hip: hip, paired: paired)
@@ -163,8 +187,15 @@ nonisolated struct AttemptTurns {
       if let before = visible.last, frame.t - before >= 5 {
         visible.separate(at: rest.longest >= 8 ? rest.split(before: before, after: frame.t) : nil)
       }
+      // Keep the first returning reach close to the arrival. Do not pool
+      // short gestures across a second rest, even with a person in view.
+      if departure.interrupted(at: frame.t) || returned.map({ frame.t - $0 >= 5 }) == true {
+        departure.separate(at: nil)
+      }
+      returned = nil
       rest = Rest()
       visible.reach(phase: phase, time: frame.t, hip: hip, paired: paired)
+      departure.reach(phase: phase, time: frame.t, hip: hip, paired: paired)
     }
     previousBody = frame.t
     quiet.removeAll(keepingCapacity: true)
@@ -173,8 +204,8 @@ nonisolated struct AttemptTurns {
   func finish(duration: Double) throws -> [String: Double] {
     guard nextSlot > 0, duration.isFinite, duration > Double(nextSlot - 1) / 4,
       duration < Double(nextSlot + 1) / 4 else { throw PoseError.unreadableVideo }
-    // Keep all original quiet-wall proposals when that pass found a break.
-    let proposals = empty.count > 0 ? empty : visible
+    // Keep existing suggestions and both review cues intact.
+    let proposals = empty.count > 0 ? empty : (visible.count > 0 ? visible : departure)
     var reading = proposals.result
     reading["count"] = Double(proposals.count)
     reading["durationMs"] = (duration * 1000).rounded()
