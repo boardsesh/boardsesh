@@ -83,3 +83,54 @@ export type GetGymPicksQueryVariables = {
 export type GetGymPicksQueryResponse = {
   gymPicks: GymPickRow[];
 };
+
+/**
+ * The www gym page's "New here?" list: only what a row prints (the list's name,
+ * climb count and grade band, the board's name) and the two flags that decide
+ * whether a climber may see it. No cover climb and no switcher board, so a gym
+ * page view reads no frames it never draws.
+ */
+export const GET_GYM_PICKS_FOR_PAGE = gql`
+  query GetGymPicksForPage($gymUuid: ID!) {
+    gymPicks(gymUuid: $gymUuid) {
+      position
+      isVisibleToClimbers
+      shownToViewer
+      board {
+        uuid
+        name
+        boardType
+      }
+      playlist {
+        uuid
+        name
+        boardType
+        climbCount
+        gradeSummary {
+          p10Difficulty
+          p90Difficulty
+        }
+      }
+    }
+  }
+`;
+
+/** One row of GET_GYM_PICKS_FOR_PAGE. */
+export type GymPagePickRow = {
+  position: number;
+  isVisibleToClimbers: boolean;
+  shownToViewer: boolean;
+  board: { uuid: string; name: string; boardType: string };
+  playlist: {
+    uuid: string;
+    name: string;
+    boardType: string;
+    climbCount: number;
+    /** Null when no climb on it has a grade yet. */
+    gradeSummary?: { p10Difficulty: number; p90Difficulty: number } | null;
+  };
+};
+
+export type GetGymPicksForPageQueryResponse = {
+  gymPicks: GymPagePickRow[];
+};

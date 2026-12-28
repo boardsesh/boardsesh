@@ -5,6 +5,7 @@
 // capability is the query string. A scheme link only opens something when the
 // app is installed, so it sits next to a store button, never alone.
 
+import { buildGymQrHref, type GymPageQrMedium } from '@boardsesh/analytics';
 import { WALL_CAPABILITY_PARAM } from '@/app/lib/spray/spray-visibility';
 
 /** The custom scheme the store app registers: `scheme` in `packages/mobile/app.config.ts`. */
@@ -18,4 +19,18 @@ export const NATIVE_APP_SCHEME = 'com.boardsesh.app';
 export function buildNativeBoardListUrl(boardSlug: string, angle: number, wallUuid?: string): string {
   const path = `${NATIVE_APP_SCHEME}://b/${encodeURIComponent(boardSlug)}/${angle}/list`;
   return wallUuid ? `${path}?${WALL_CAPABILITY_PARAM}=${encodeURIComponent(wallUuid)}` : path;
+}
+
+/**
+ * `com.boardsesh.app://gyms/{uuid}`: the app's gym page (`app/gyms/[gym].tsx`),
+ * plus `?src=qr&medium=…` when the visit came off a printed code, the pair the
+ * app's board links already carry.
+ *
+ * The uuid, not the slug. The route takes either, but `/gyms/` also holds the
+ * app's own screens (`mine`, `edit`, `picks`, `analytics`, `comps`), so a gym
+ * whose slug is one of those words would open that screen instead.
+ */
+export function buildNativeGymUrl(gymUuid: string, qrMedium?: GymPageQrMedium | null): string {
+  const path = `${NATIVE_APP_SCHEME}://gyms/${encodeURIComponent(gymUuid)}`;
+  return qrMedium ? buildGymQrHref(path, qrMedium) : path;
 }

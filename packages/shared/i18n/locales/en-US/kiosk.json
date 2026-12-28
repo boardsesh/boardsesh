@@ -94,7 +94,9 @@
     "visitWebsite": "Visit website",
     "install": {
       "heading": "Get the app for this wall",
-      "body": "Light up the boards at {{gymName}} from your phone and log every send."
+      "body": "Light up the boards at {{gymName}} from your phone and log every send.",
+      "openInAppLead": "Already have the app?",
+      "openInApp": "Open in Boardsesh"
     },
     "noBoardsYet": "No boards listed here yet.",
     "explorePlaylists": "See what people are building",
@@ -158,7 +160,14 @@
     "boardAngle": "{{configuration}} · {{angle}}°",
     "seeClimbs": "See the climbs",
     "popularClimbHeading": "Most logged climb at this wall",
-    "popularClimbBody": "From public sends and flashes logged here. Repeat sends count."
+    "popularClimbBody": "From public sends and flashes logged here. Repeat sends count.",
+    "picks": {
+      "heading": "New here?",
+      "caption": "Chosen by the {{gymName}} team.",
+      "climbCount_one": "{{count}} climb",
+      "climbCount_other": "{{count}} climbs",
+      "gradeBand": "{{low}} to {{high}}"
+    }
   },
   "boardPoster": {
     "metaTitle": "QR poster for {{boardName}}",

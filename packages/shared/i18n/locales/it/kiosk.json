@@ -94,7 +94,9 @@
     "visitWebsite": "Visita il sito",
     "install": {
       "heading": "Scarica l'app per questa palestra",
-      "body": "Illumina i pannelli di {{gymName}} dal telefono e registra ogni ripetizione."
+      "body": "Illumina i pannelli di {{gymName}} dal telefono e registra ogni ripetizione.",
+      "openInAppLead": "Hai già l'app?",
+      "openInApp": "Apri in Boardsesh"
     },
     "noBoardsYet": "Ancora nessun pannello elencato qui.",
     "explorePlaylists": "Guarda cosa stanno creando gli altri",
@@ -158,7 +160,14 @@
     "boardAngle": "{{configuration}} · {{angle}}°",
     "seeClimbs": "Guarda i blocchi",
     "popularClimbHeading": "Il blocco più registrato su questo pannello",
-    "popularClimbBody": "Dalle ripetizioni e dai flash pubblici registrati qui. Contano anche le ripetizioni dello stesso blocco."
+    "popularClimbBody": "Dalle ripetizioni e dai flash pubblici registrati qui. Contano anche le ripetizioni dello stesso blocco.",
+    "picks": {
+      "heading": "Prima volta qui?",
+      "caption": "Scelte dal team di {{gymName}}.",
+      "climbCount_one": "{{count}} blocco",
+      "climbCount_other": "{{count}} blocchi",
+      "gradeBand": "da {{low}} a {{high}}"
+    }
   },
   "boardPoster": {
     "metaTitle": "Poster QR per {{boardName}}",

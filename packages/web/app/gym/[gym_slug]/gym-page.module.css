@@ -43,6 +43,31 @@
   overflow-wrap: anywhere;
 }
 
+.picks > ul > li {
+  padding-block: var(--spacing-3);
+  border-bottom: 1px solid var(--separator);
+}
+
+.picks > ul > li > a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+
+/* "Open in Boardsesh" asks the phone for the app by its own scheme, which a
+   desktop browser cannot open. Touch-first screens only: phones and tablets,
+   the devices the app installs on. A narrow desktop window does not match. */
+.openInApp {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .openInApp {
+    display: block;
+  }
+}
+
 .details {
   border-top: 1px solid var(--separator);
   padding-top: var(--spacing-6);

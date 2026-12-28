@@ -1,13 +1,30 @@
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
-import { gymClaimResult, gymQrScanned, GYM_FUNNEL_EVENTS } from '@boardsesh/analytics';
+import { gymClaimResult, gymOpenInAppClicked, gymQrScanned, GYM_FUNNEL_EVENTS } from '@boardsesh/analytics';
 
 const trackMock = vi.hoisted(() => vi.fn());
-vi.mock('@/app/lib/analytics-capture', () => ({ track: trackMock }));
+const trackBeforeNavigationMock = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock('@/app/lib/analytics-capture', () => ({ track: trackMock, trackBeforeNavigation: trackBeforeNavigationMock }));
 
-const { trackGymFunnelEvent, viewerStateFrom } = await import('../gym-funnel-analytics');
+const { trackGymFunnelEvent, trackGymFunnelEventBeforeNavigation, viewerStateFrom } =
+  await import('../gym-funnel-analytics');
 
 beforeEach(() => {
   trackMock.mockReset();
+  trackBeforeNavigationMock.mockClear();
+});
+
+describe('trackGymFunnelEventBeforeNavigation', () => {
+  it('hands the payload to the navigation-safe capture as name + properties', async () => {
+    await trackGymFunnelEventBeforeNavigation(
+      gymOpenInAppClicked({ gymSlug: 'boulderwelt', qrMedium: null, boardTypes: ['tension', 'kilter'] }),
+    );
+
+    expect(trackMock).not.toHaveBeenCalled();
+    expect(trackBeforeNavigationMock).toHaveBeenCalledWith(GYM_FUNNEL_EVENTS.OpenInAppClicked, {
+      gymSlug: 'boulderwelt',
+      boardTypes: 'kilter,tension',
+    });
+  });
 });
 
 describe('trackGymFunnelEvent', () => {

@@ -1,5 +1,5 @@
 import type { AnalyticsPropertyValue, GymClaimViewerState, GymFunnelEventName } from '@boardsesh/analytics';
-import { track } from './analytics-capture';
+import { track, trackBeforeNavigation } from './analytics-capture';
 
 /**
  * The one bridge between the gym funnel event contract
@@ -21,6 +21,19 @@ export function trackGymFunnelEvent(event: {
   properties: Record<string, AnalyticsPropertyValue>;
 }): void {
   track(event.name, event.properties);
+}
+
+/**
+ * The same pairing for a tap that hands the phone to another app (the gym page's
+ * "Open in Boardsesh"): the capture starts at once and is given its short flush
+ * budget, so it is not lost when the browser goes to the background. Never awaited
+ * by a link's click handler, which must not hold the navigation back.
+ */
+export function trackGymFunnelEventBeforeNavigation(event: {
+  name: GymFunnelEventName;
+  properties: Record<string, AnalyticsPropertyValue>;
+}): Promise<void> {
+  return trackBeforeNavigation(event.name, event.properties);
 }
 
 /**

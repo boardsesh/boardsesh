@@ -32,6 +32,11 @@ vi.mock('@/app/lib/directory-reports/directory-reports-flag', () => ({
 
 const executeAuthenticatedGraphQL = vi.hoisted(() => vi.fn());
 vi.mock('@/app/lib/graphql/server-graphql', () => ({ executeAuthenticatedGraphQL }));
+// Signed-out gym page reads go through the shared data cache; route them to the same mock.
+vi.mock('@/app/lib/graphql/server-cached-client', () => ({
+  createCachedGraphQLQuery: (document: unknown) => async (variables?: unknown) =>
+    executeAuthenticatedGraphQL(document, variables, undefined),
+}));
 
 const GymPage = (await import('@/app/(public-entity)/gym/[gym_slug]/page')).default;
 const GymRunByLine = (await import('../gym-run-by-line')).default;
