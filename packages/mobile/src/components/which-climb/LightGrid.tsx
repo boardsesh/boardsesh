@@ -1,7 +1,6 @@
 import { automaticHolds, holdName } from '@boardsesh/active-holds';
 import { buildHoldFilterOptions } from '@boardsesh/climb-filters';
 import type { HoldsFilter } from '@boardsesh/shared-schema';
-import { Image } from 'expo-image';
 import { PostHogMaskView } from 'posthog-react-native';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +18,7 @@ import { ReadableColumn } from '../ReadableColumn';
 import { storyColors as colors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { BoardOverVideo } from './holds/BoardOverVideo';
+import { GridStill } from './holds/GridStill';
 import { markLayers } from './holds/mark-layers';
 
 type Props = {
@@ -124,23 +124,7 @@ export function LightGrid({ target, scan, children }: Props) {
               onSpot={ignore}
               label={frame ? t('holds.stage', { board: board.name }) : t('lights.mapLabel')}
             >
-              {frame && (
-                <Image
-                  source={frame.still}
-                  // A native thumbnail may fill its container before applying contentFit. Size the
-                  // container to the grid itself, including the letterbox offsets, so it cannot crop.
-                  style={{
-                    position: 'absolute',
-                    top: fit.top,
-                    left: fit.left,
-                    width: fit.scale,
-                    height: fit.scale * frameHeight,
-                  }}
-                  contentFit="contain"
-                  cachePolicy="none"
-                  accessible={false}
-                />
-              )}
+              {frame && <GridStill frame={frame} fit={fit} />}
             </BoardOverVideo>
           )}
         </View>

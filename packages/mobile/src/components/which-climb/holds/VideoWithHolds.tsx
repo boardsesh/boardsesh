@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useVideoPlayer } from 'expo-video';
@@ -11,9 +11,10 @@ import { PlainVideo } from '../../video-compare/PlainVideo';
 import { preparePlayer } from '../../video-compare/use-deck';
 import { BoardOverVideo, type BoardOverVideoProps } from './BoardOverVideo';
 import { useEditorInput } from './EditorLayer';
+import { GridStill } from './GridStill';
+import type { useAutoGrid } from './use-auto-grid';
 
 const NO_STOPS: readonly number[] = [];
-const ignore = () => {};
 
 type VideoWithHoldsProps = Omit<BoardOverVideoProps, 'fit' | 'children'> & {
   uri: string;
@@ -21,12 +22,14 @@ type VideoWithHoldsProps = Omit<BoardOverVideoProps, 'fit' | 'children'> & {
   /** The phone can't play it after all. */
   onBroke: () => void;
   onMoment: (seconds: number) => void;
+  selection: ReturnType<typeof useAutoGrid>;
 };
 
 /** One still moment of the video with the board over it, and a scrubber to find a moment where nobody is in the way. */
-export function VideoWithHolds({ uri, seconds, onBroke, onMoment, ...board }: VideoWithHoldsProps) {
+export function VideoWithHolds({ uri, seconds, onBroke, onMoment, selection, ...board }: VideoWithHoldsProps) {
   const { t } = useTranslation('video');
   const { canEdit } = useEditorInput();
+  const { selected, pinned, acceptedAt, searching, onGrab, onSeek, onRelease, takeOver } = selection;
   const player = useVideoPlayer(uri, (made) => preparePlayer(made, uri));
   const playhead = useSharedValue(0);
   const [moment, setMoment] = useState(0);
@@ -52,26 +55,54 @@ export function VideoWithHolds({ uri, seconds, onBroke, onMoment, ...board }: Vi
     return () => listener.remove();
   }, [player, onBroke]);
 
-  const seek = useCallback(
+  const show = useCallback(
     (to: number) => {
-      if (!canEdit()) {
-        return;
-      }
       playhead.value = to;
       setMoment(to);
       const at = Math.min(to, lastFrameOf(seconds));
       player.currentTime = at;
       onMoment(at);
     },
-    [canEdit, player, playhead, seconds, onMoment],
+    [player, playhead, seconds, onMoment],
   );
+  useLayoutEffect(() => {
+    const at = selected?.atSeconds ?? acceptedAt?.current;
+    if (at !== undefined && !pinned) {
+      show(at);
+    }
+  }, [pinned, selected, acceptedAt, show]);
+  const seek = useCallback(
+    (to: number) => {
+      if (canEdit()) {
+        onSeek(Math.min(to, lastFrameOf(seconds)));
+        show(to);
+      }
+    },
+    [canEdit, seconds, onSeek, show],
+  );
+  const grab = useCallback(() => {
+    if (canEdit()) {
+      onGrab();
+    }
+  }, [canEdit, onGrab]);
+  const release = useCallback(() => {
+    if (canEdit()) {
+      onRelease();
+    }
+  }, [canEdit, onRelease]);
   return (
     <>
       <PostHogMaskView style={styles.room}>
-        <View style={styles.room} onLayout={measure} testID="holds-stage">
+        <View
+          style={styles.room}
+          onLayout={measure}
+          testID="holds-stage"
+          onTouchStart={searching ? takeOver : undefined}
+        >
           {fit.scale > 0 ? (
             <BoardOverVideo {...board} fit={fit}>
               <PlainVideo player={player} />
+              {selected && <GridStill frame={selected.frame} fit={fit} />}
             </BoardOverVideo>
           ) : null}
         </View>
@@ -82,9 +113,9 @@ export function VideoWithHolds({ uri, seconds, onBroke, onMoment, ...board }: Vi
         dots={NO_STOPS}
         loop={null}
         elapsed={moment}
-        onGrab={ignore}
+        onGrab={grab}
         onSeek={seek}
-        onRelease={ignore}
+        onRelease={release}
         accessibilityLabel={t('holds.moment')}
       />
     </>

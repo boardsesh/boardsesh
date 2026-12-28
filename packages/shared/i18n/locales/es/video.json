@@ -1,5 +1,7 @@
 {
   "lights": {
+    "aligning": "Alineando el plafón…",
+    "byHand": "Alinear a mano",
     "open": "Escanear luces",
     "title": "Buscar por luces",
     "unavailable": "No se ha podido escanear este fotograma. Vuelve atrás y marca las presas a mano.",

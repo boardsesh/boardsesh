@@ -1,5 +1,5 @@
 import { File } from 'expo-file-system';
-import type { VideoThumbnail } from 'expo-video';
+import type { VideoPlayer, VideoThumbnail } from 'expo-video';
 import type { DecodedPng } from 'fast-png';
 import { Platform } from 'react-native';
 import { openForStill } from '../climb-videos/video-still';
@@ -75,24 +75,11 @@ function rgba({ data, channels, depth, width, height }: DecodedPng): Uint8Clampe
   return pixels;
 }
 
-/** Read the scrubber time in seconds. Photos metadata and the movie duration can differ. Keep a local library opening alive until this resolves. */
-export async function videoGridFrame(uri: string, atSeconds: number): Promise<VideoGridFrame> {
-  if (!localVideo(uri) || !Number.isFinite(atSeconds) || atSeconds < 0) {
-    throw new Error('Expected a local video and a valid playback time.');
-  }
+async function decodeFrame(player: VideoPlayer, atSeconds: number, size: number): Promise<VideoGridFrame> {
   let still: VideoThumbnail | undefined;
   try {
-    still = await openForStill(uri, async (player) => {
-      const seconds = player.duration;
-      if (!Number.isFinite(seconds) || seconds <= 0) {
-        throw new Error('Video has no duration.');
-      }
-      // At exactly the duration the player may already be past the last frame.
-      const at = Math.min(atSeconds, Math.max(0, seconds - 1 / 30));
-      const [frame] = await player.generateThumbnailsAsync([at], { maxWidth: LONGEST_SIDE, maxHeight: LONGEST_SIDE });
-      return frame;
-    });
-    if (!still || !still.width || !still.height || Math.max(still.width, still.height) > LONGEST_SIDE) {
+    [still] = await player.generateThumbnailsAsync([atSeconds], { maxWidth: size, maxHeight: size });
+    if (!still || !still.width || !still.height || Math.max(still.width, still.height) > size) {
       throw new Error('Missing or oversized video frame.');
     }
     const { decode } = await import('fast-png');
@@ -106,4 +93,36 @@ export async function videoGridFrame(uri: string, atSeconds: number): Promise<Vi
     // A native error can contain the climber's private file name.
     throw new Error('Could not read the video frame.');
   }
+}
+
+export type ReadFrame = (atSeconds: number, preview?: boolean) => Promise<VideoGridFrame>;
+type ReadFrames<Result> = (end: number, read: ReadFrame) => Promise<Result>;
+
+/** Share one local player for the entire search. The caller releases each successfully decoded frame. */
+export async function readGridVideo<Result>(uri: string, use: ReadFrames<Result>) {
+  if (!localVideo(uri)) {
+    throw new Error('Expected a local video.');
+  }
+  try {
+    return await openForStill(uri, (player) => {
+      // Photos metadata and the actual movie length can differ.
+      const seconds = player.duration;
+      if (!Number.isFinite(seconds) || seconds <= 0) {
+        throw new Error('Video has no duration.');
+      }
+      // At exactly the duration the player may already be past the last frame.
+      const end = Math.max(0, seconds - 1 / 30);
+      return use(end, (at, preview) => decodeFrame(player, Math.min(at, end), preview ? 192 : LONGEST_SIDE));
+    });
+  } catch {
+    throw new Error('Could not read the video frame.');
+  }
+}
+
+/** Keep a local library opening alive until this resolves. */
+export async function videoGridFrame(uri: string, atSeconds: number): Promise<VideoGridFrame> {
+  if (!Number.isFinite(atSeconds) || atSeconds < 0) {
+    throw new Error('Expected a valid playback time.');
+  }
+  return readGridVideo(uri, (_end, read) => read(atSeconds));
 }

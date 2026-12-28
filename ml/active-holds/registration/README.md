@@ -1,0 +1,51 @@
+# Locating the selected board
+
+The phone needs the position of the board even when there are no lights. The network predicts where each patch belongs on the selected layout. New climbs only need a catalogue update.
+
+## Input
+
+Keep all photographs, manifests, checkpoints and evaluation records in a private, ignored directory. Start with authorised upright frames, per-layout correspondences and a split decided before fitting. Group copies of the same recording, climb and camera view together. Reserve unseen gyms separately when their identities are known. A climb link establishes neither a perspective transform nor whether the LEDs were on.
+
+Use a JSON array. Each entry has a relative or absolute `path`, a `layout` from [prepare.py](prepare.py), `split` (`train` or `tune`), `confidence` between zero and one and `plane`. Leave test frames out of this manifest. The preparer rejects file paths shared between splits. Detect near duplicates and repeated camera views upstream.
+
+```json
+[
+  {
+    "path": "train/example.jpg",
+    "layout": "kilter-1",
+    "split": "train",
+    "confidence": 1,
+    "plane": [[0.62, 0.09, 0.1], [0.01, 0.65, 0.13], [0.01, 0.26, 1]]
+  }
+]
+```
+
+Estimate the 3 × 3 homography from corresponding physical positions across the main panel. Use clockwise corners or a robust fit over distributed points. Keep only verified registrations or reliable offline estimates. The matrix maps canonical board coordinates to fractions of upright image width and height respectively. Divide by the third component after multiplication. Exclude the kickboard and use the same [emitter or hold centres](../../../packages/mobile/src/lib/which-climb/light-guide.ts) as the editor.
+
+- On MoonBoard, map the LED for column `c` (A = 0) and row `r` (bottom = 1) to `((c + 0.5) / 11, 1 - (r - 0.5) / rows)`.
+- For catalogue placements `(x, y)`, use `((x - left) / 144, (top - y) / 144)`. Kilter Original uses `(left, top) = (0, 156)`, Tension Original uses `(-24, 156)` and the other learned layouts use `(-72, 144)`. This common rectangle can extend beyond the installed kit, or a large board can extend past it.
+
+## Train and export
+
+Run from the repository root in an isolated Python environment with NumPy, OpenCV and PyTorch. The development run used Python 3.12, NumPy 2.5.5, OpenCV 5.1 and PyTorch 2.14 on Apple silicon. Set `REGISTRATION_DIR` to a **new** private directory. The RGB cache needs about 151 kB per frame. The last command below formats a candidate. Review the measurements before replacing the [bundled parameters](../../../packages/shared/active-holds/src/registration-model.ts).
+
+```sh
+export REGISTRATION_DIR="$PWD/.boardsesh/private/registration-run"
+python ml/active-holds/registration/prepare.py .boardsesh/private/poses.json
+python ml/active-holds/registration/filters.py
+python ml/active-holds/registration/train.py --steps 14000
+python ml/active-holds/registration/export.py "$REGISTRATION_DIR/candidate.ts"
+vp fmt "$REGISTRATION_DIR/candidate.ts"
+```
+
+The shared model samples training poses with extra weight for underrepresented layouts and higher confidence labels. It learns a board mask and two 25-bin coordinate distributions on 192-pixel letterboxed RGB inputs. The layout embedding offsets the deeper layers. Rotation, zoom, translation, stretch and exposure vary during training. The printed validation values cover up to four batches for monitoring progress. Use the entire tuning split for the decision below.
+
+The contrast estimator averages local differences across training views. Each exported profile needs at least 300 eligible views at confidence 0.70 or higher. Less represented layouts can contribute to the shared weights without receiving a profile. The export folds batch normalisation and layout offsets into the predictor. Kernels and contrast filters use signed eight-bit coefficients. No example frames, paths or individual camera transforms ship with the app.
+
+## Evaluate a candidate
+
+1. Run the quantised [matcher](../../../packages/shared/active-holds/src/registration.ts) on tuning frames using the actual size and installed hold map. Include examples where the offline estimator failed.
+2. Measure the fraction of visible positions mapped closer to a different hold. Use independently marked positions where possible. Treat comparisons to automatic reference fits as a proxy. Disagreements can also come from errors in those references.
+3. Choose the minimum network support, local agreement, evidence and advantage over shifted grids on tuning frames. Freeze these settings before checking the test split. Report how many clips skip review, receive an editable suggestion or need manual alignment. Count wrong skips before correction.
+4. Score linked climbs in the first three suggestions over eligible lit clips, including misses from failed alignments. Check unlit clips separately for false picks. A still photo cannot test the choice between frames or tell whether every light was visible.
+5. Check timing, cancellation and the returned grid on both platforms. Test scrubbing during a scan, moving a corner, changing boards and returning from results.

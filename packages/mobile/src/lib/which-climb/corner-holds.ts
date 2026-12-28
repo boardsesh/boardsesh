@@ -29,6 +29,15 @@ const KICKBOARD_TOPS: Partial<Record<BoardName, Record<number, number>>> = {
   tension: { 9: 8 },
 };
 
+export function mainPanelHeight(board: CreateBoardHolds, boardName: BoardName, layoutId: number) {
+  const { boardHeight, edgeTop, edgeBottom } = board;
+  const top = KICKBOARD_TOPS[boardName]?.[layoutId];
+  if (top === undefined || top <= edgeBottom) {
+    return boardHeight;
+  }
+  return (boardHeight * (edgeTop - top)) / (edgeTop - edgeBottom);
+}
+
 export type CornerHolds = {
   /** What to tap for each corner, the best one first. */
   choices: readonly (readonly Point[])[];
@@ -39,10 +48,9 @@ export type CornerHolds = {
 
 /** The holds that a board can be lined up by. */
 export function cornerHolds(board: CreateBoardHolds, boardName: BoardName, layoutId: number): CornerHolds {
-  const { holdTargets, boardWidth, boardHeight, edgeTop, edgeBottom } = board;
-  const kickboardTop = KICKBOARD_TOPS[boardName]?.[layoutId] ?? -Infinity;
-  const wallBottom = (boardHeight * (edgeTop - kickboardTop)) / (edgeTop - edgeBottom);
-  const onWall = holdTargets.filter(({ cy }) => cy < wallBottom);
+  const { holdTargets, boardWidth, boardHeight } = board;
+  const wallBottom = mainPanelHeight(board, boardName, layoutId);
+  const onWall = holdTargets.filter(({ cy }) => wallBottom === boardHeight || cy < wallBottom);
   const across = onWall.map(({ cx }) => cx);
   const down = onWall.map(({ cy }) => cy);
   const left = Math.min(...across);

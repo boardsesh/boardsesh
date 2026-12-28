@@ -1,5 +1,7 @@
 {
   "lights": {
+    "aligning": "Allineamento del pannello…",
+    "byHand": "Allinea a mano",
     "open": "Scansiona i LED",
     "title": "Confronta le luci",
     "unavailable": "Impossibile analizzare questo fotogramma. Torna indietro e segna le prese a mano.",

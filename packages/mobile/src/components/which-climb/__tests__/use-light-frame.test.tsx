@@ -24,6 +24,17 @@ beforeEach(() => decode.mockReset());
 afterEach(cleanup);
 
 describe('frame ownership', () => {
+  it('borrows an aligned frame from the editor without reopening the video or releasing its still', () => {
+    const { source, openVideo } = fromLibrary();
+    const picture = frame();
+    const view = renderHook(() => useLightFrame(source, 3, picture));
+    expect(view.result.current).toBe(picture);
+    view.unmount();
+    expect(openVideo).not.toHaveBeenCalled();
+    expect(decode).not.toHaveBeenCalled();
+    expect(picture.released).not.toHaveBeenCalled();
+  });
+
   it('closes the temporary library file after decoding, including a late frame', async () => {
     const { source, release, openVideo } = fromLibrary();
     const picture = frame();

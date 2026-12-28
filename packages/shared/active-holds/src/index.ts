@@ -14,3 +14,5 @@ export { features, type PixelImage } from './features';
 export { predict, type Model } from './score';
 export { projectHolds, referenceHolds, type HoldMap } from './hold-map';
 export { diffuseConfidence, glowFeatures } from './glow';
+export { findPanelEdges } from './panel-edges';
+export { locateBoard } from './registration';

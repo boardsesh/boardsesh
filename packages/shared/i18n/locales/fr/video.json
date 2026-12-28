@@ -1,5 +1,7 @@
 {
   "lights": {
+    "aligning": "Alignement de la board…",
+    "byHand": "Aligner à la main",
     "open": "Scanner les LED",
     "title": "Recherche par LED",
     "unavailable": "Impossible de scanner cette image. Reviens en arrière pour marquer les prises à la main.",
