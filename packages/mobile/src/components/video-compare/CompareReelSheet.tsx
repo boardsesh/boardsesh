@@ -26,7 +26,7 @@ type CompareReelSheetProps = {
 
 /**
  * Three steps: save the reel in Instagram, pick it, pick your own try. Instagram
- * does the saving. We never fetch a reel ourselves, and it stays on this phone.
+ * does the saving. We never fetch a reel ourselves, and never upload it.
  * The sheet stays up while the climber is over there, so they come back to it.
  */
 export default function CompareReelSheet({

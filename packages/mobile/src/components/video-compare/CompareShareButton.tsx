@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePublicProfile } from '../../lib/graphql/hooks/use-social';
+import { readHeaderProfile } from '../../lib/header-profile-store';
 import { isReelVideoAvailable } from '../../lib/instagram-share';
 import { AppMenu } from '../AppMenu';
 import type { CompareMenuAction } from './CompareTopBar';
@@ -28,10 +29,14 @@ export function CompareShareButton({ owner, onPick, canSave }: CompareShareButto
   // Until their profile is there the mark goes without. The handle is part of the look that a finished video is kept
   // under, so the next share makes one with it, in place of that one.
   const handle = markHandle(profile?.instagramUrl);
-  const name = profile?.displayName ?? null;
+  const loadedName = profile?.displayName ?? null;
   const pick = useCallback(
-    (destination: ShareDestination) => onPick(destination, { handle, name }),
-    [onPick, handle, name],
+    (destination: ShareDestination) => {
+      // Without signal the profile never comes, but the phone keeps their name for the header.
+      const name = loadedName ?? readHeaderProfile()?.displayName ?? null;
+      onPick(destination, { handle, name });
+    },
+    [onPick, handle, loadedName],
   );
   return <ShareMenu canSave={canSave} hasReels={hasReels} onPick={pick} />;
 }

@@ -145,8 +145,8 @@ comparison goes by the version. A filmed video that went to their photos after i
 
 ## Sharing
 
-**iOS only for now.** The button is there only when the native module has `composePair`
-(`isPairExportAvailable()`), so on iOS builds from 3.0 on. What that has to do is in [Exporting a comparison: the native half](compare-export-native.md).
+**iOS and Android, on builds with the native half.** The button is there only when the native module has
+`composePair` (`isPairExportAvailable()`): iOS builds from 3.0 on, and Android 3.0 builds from 27 December 2026 on. What that has to do is in [Exporting a comparison: the native half](compare-export-native.md).
 
 The share button is in the top bar, left of ⋯: **Save to Photos**, **Share to Reels** (with Instagram on the phone)
 and **More…**, the phone's own share sheet. It is not in the Line up step, nor where one climber plays at a time.
@@ -155,7 +155,8 @@ and **More…**, the phone's own share sheet. It is not in the Line up step, nor
   Until 28 December 2026 only two tries of your own could be. Climbers would screen record the others anyway, which
   comes to the same and looks worse. We don't ask whether the other climber is fine with it.
 - **Names.** Split has both names under the videos. With somebody else in it, the climber's own side has their profile
-  name, because "You" would be whoever watches it. While the profile loads it says "Climber". The other side has the
+  name, because "You" would be whoever watches it. While the profile loads, or without signal, it is the name that
+  the phone kept for the header (`readHeaderProfile`), and "Climber" when there is none. The other side has the
   name or @handle that the comparison kept, or "Other climber". Ghost has no names.
 - **What you see is what you share**: Split or Ghost, crops, flips, the ghost's place and visibility, and the waits
   at the moves. It is the whole shared clock at normal speed, without sound. The loop and the speed stay out of it.

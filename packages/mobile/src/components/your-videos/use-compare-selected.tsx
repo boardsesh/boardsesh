@@ -33,7 +33,7 @@ const comparedClimb = ({ boardName, climbUuid, climbName, angle }: Attempt) => (
   difficulty: null,
 });
 
-/** Two of their own videos side by side, or one of them beside a video that somebody posted. Both stay private. */
+/** Two of their own videos side by side, or one of them beside a video that somebody posted. Neither is uploaded. */
 export function useCompareSelected({ archive, run, begin, done }: Options): CompareSelected {
   const { t } = useTranslation('video');
   const tries = (first: Attempt, second: Attempt) =>
