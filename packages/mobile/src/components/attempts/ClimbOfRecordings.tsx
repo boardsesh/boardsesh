@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { lazy, Suspense, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native';
 import type { ReadClip } from '../../lib/attempts/review-groups';
@@ -7,10 +7,14 @@ import type { Archive } from '../../lib/attempts/use-archive';
 import { formatClock } from '../video-compare/format-clock';
 import type { ClimbPick } from '../which-climb/climb-pick';
 import { VideoCard } from '../which-climb/VideoCard';
+import type { HoldSteps } from '../which-climb/use-hold-search';
 import { WhichClimb, type WhichClimbProps } from '../which-climb/WhichClimb';
 import { AttemptStill } from './AttemptStill';
 import { useReviewText } from './review-text';
 import { reviewStill } from './review-still';
+
+// Only this part has the video player, which an app from before it can't load.
+const HoldsOfRecording = lazy(() => import('./HoldsOfRecording'));
 
 type Props = Pick<WhichClimbProps, 'title' | 'onLeave' | 'isFocused' | 'logs' | 'isBusy' | 'notice'> &
   Pick<WhichClimbProps['known'], 'match' | 'previous' | 'recent' | 'isMatching'> & {
@@ -31,6 +35,16 @@ export function ClimbOfRecordings({ archive, chosen, match, previous, recent, is
     [current, match, previous, recent, isMatching],
   );
   const still = <AttemptStill archive={archive} attempt={reviewStill(clip)} style={styles.still} />;
+  const renderHolds = useCallback(
+    (steps: HoldSteps) => (
+      <Suspense fallback={null}>
+        <HoldsOfRecording archive={archive} clip={clip} {...steps} />
+      </Suspense>
+    ),
+    [archive, clip],
+  );
+  // Nothing of it is on this phone or in its photos any more.
+  const isGone = !!clip.missing && clip.link === undefined;
   const length = formatClock(clip.durationMs / 1000);
   return (
     <WhichClimb
@@ -46,6 +60,7 @@ export function ClimbOfRecordings({ archive, chosen, match, previous, recent, is
       picture={still}
       when={timeOf(clip)}
       known={known}
+      renderHolds={isGone ? undefined : renderHolds}
       onChoose={useCallback(({ project: picked }: ClimbPick) => onChoose(picked), [onChoose])}
     />
   );

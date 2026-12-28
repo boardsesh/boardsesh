@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { countFilteredHolds } from '@boardsesh/climb-filters';
 import { useTranslation } from 'react-i18next';
 import { BackHandler } from 'react-native';
 import { useDebouncedSearchQuery } from '../../hooks/use-debounced-search-query';
 import type { LoggedTick } from '../../lib/attempts/match-clips';
 import { useIsOffline } from '../../hooks/use-is-offline';
+import { canCompareVideos } from '../../lib/video-compare/can-compare';
+import { needsSignal } from '../../lib/which-climb/marked-holds';
 import { projectOf, type ClimbItem } from '../../lib/which-climb/which-climb-list';
 import { ReadableColumn } from '../ReadableColumn';
 import { SheetTopBar } from '../SheetTopBar';
 import { AskAngle, canBeUpInOtherWays } from './AskAngle';
 import { ClimbRow } from './ClimbRow';
 import type { ClimbPick, FoundClimb } from './climb-pick';
+import { useHoldSearch, type HoldSteps } from './use-hold-search';
 import { useWhichClimb, type KnownClimbs } from './use-which-climb';
 import { WhichClimbView } from './WhichClimbView';
 
@@ -37,6 +41,8 @@ export type WhichClimbProps = {
   busyLabel?: string;
   notice?: ReactNode;
   onChoose: (pick: ClimbPick) => void;
+  /** Draws the screen that finds a climb by the holds lit in the video. Not there when nothing can play the video. */
+  renderHolds?: (steps: HoldSteps) => ReactNode;
 };
 
 /** What a row stands for, before anybody was asked anything. */
@@ -79,19 +85,38 @@ export function WhichClimb({
   busyLabel,
   notice,
   onChoose,
+  renderHolds,
 }: WhichClimbProps) {
   const { t: common } = useTranslation('common');
   const isOffline = useIsOffline();
   const [text, setText] = useState('');
   const { debouncedSearchQuery: name } = useDebouncedSearchQuery(text);
-  const list = useWhichClimb(known, name, isOffline);
+  const { marked, open: openHolds, clear, close: closeHolds, finish, steps } = useHoldSearch(known, isOffline);
+  const list = useWhichClimb(known, name, isOffline, marked);
+  // The button counted the climbs of any name. One that they typed before would leave some of those out.
+  const holdSteps = steps && {
+    ...steps,
+    onShow: (...found: Parameters<HoldSteps['onShow']>) => {
+      setText('');
+      steps.onShow(...found);
+    },
+  };
   const [asking, setAsking] = useState<ClimbPick>();
 
   const isAsking = asking !== undefined;
-  const goBack = useCallback(() => (isAsking ? setAsking(undefined) : onLeave()), [isAsking, onLeave]);
+  const isMarking = steps !== null;
+  const goBack = useCallback(() => {
+    if (isMarking) {
+      closeHolds();
+    } else if (isAsking) {
+      setAsking(undefined);
+    } else {
+      onLeave();
+    }
+  }, [isMarking, closeHolds, isAsking, onLeave]);
   useEffect(() => {
     // Android's Back is the same as the one in the bar.
-    if (!isFocused || !(isAsking || isBusy || leading === 'back')) {
+    if (!isFocused || !(isMarking || isAsking || isBusy || leading === 'back')) {
       return;
     }
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -101,18 +126,25 @@ export function WhichClimb({
       return true;
     });
     return () => back.remove();
-  }, [isFocused, isAsking, isBusy, leading, goBack]);
+  }, [isFocused, isMarking, isAsking, isBusy, leading, goBack]);
 
+  const settle = useCallback(
+    (pick: ClimbPick) => {
+      finish(true);
+      onChoose(pick);
+    },
+    [finish, onChoose],
+  );
   const choose = useCallback(
     (item: ClimbItem, found: FoundClimb | undefined) => {
       const pick = pickOf(item, found, isShared);
       if (isAngleOpen(item, isShared) && canBeUpInOtherWays(pick.project)) {
         setAsking(pick);
       } else {
-        onChoose(pick);
+        settle(pick);
       }
     },
-    [isShared, onChoose],
+    [isShared, settle],
   );
   const renderClimb = useCallback(
     (item: ClimbItem) => {
@@ -123,6 +155,9 @@ export function WhichClimb({
     [logs, isBusy, choose],
   );
 
+  if (holdSteps && renderHolds) {
+    return renderHolds(holdSteps);
+  }
   if (asking) {
     return (
       <>
@@ -133,7 +168,7 @@ export function WhichClimb({
             label: common('actions.done'),
             kind: 'confirm',
             prominent: true,
-            onPress: () => onChoose(asking),
+            onPress: () => settle(asking),
             disabled: isBusy,
             testID: 'which-climb-done',
           }}
@@ -162,6 +197,16 @@ export function WhichClimb({
       onChangeText={setText}
       name={name}
       list={list}
+      holds={
+        renderHolds && openHolds && canCompareVideos
+          ? {
+              count: countFilteredHolds(marked?.holds),
+              needsSignal: marked !== null && needsSignal(marked.holds),
+              onOpen: openHolds,
+              onClear: clear,
+            }
+          : undefined
+      }
       isOffline={isOffline}
       isBusy={isBusy}
       busyLabel={busyLabel}

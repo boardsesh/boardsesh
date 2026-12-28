@@ -5,6 +5,7 @@ import { useUserAscentsFeed } from '../../lib/graphql/hooks/use-you-data';
 import type { ReviewCandidate, ReviewMatch } from '../../lib/attempts/match-clips';
 import type { AttemptProject } from '../../lib/attempts/types';
 import { climbChoices } from '../../lib/which-climb/climb-choices';
+import { boardsWithHolds, isAmong, logsWithHolds, type MarkedHolds } from '../../lib/which-climb/marked-holds';
 import {
   countClimbs,
   foundClimbs,
@@ -61,30 +62,41 @@ const itemsOf = (feed: ReturnType<typeof useUserAscentsFeed>['data']) =>
  * The climbs a video can go on. Until they search: what the clock, the wall and the video before it point at,
  * then the rest of their logbook. Then: the likeliest of that name, what they logged, and every climb with it on
  * their boards. Tries count as much as sends, because people film their projects.
+ *
+ * `marked` narrows a search to the climbs with those holds, or is one by itself. The server can't look for holds in
+ * a logbook, so only the logs that are here already go on top. The board has the rest of those climbs.
  */
-export function useWhichClimb(known: KnownClimbs, name: string, isOffline: boolean): WhichClimbList {
+export function useWhichClimb(
+  known: KnownClimbs,
+  name: string,
+  isOffline: boolean,
+  marked: MarkedHolds | null = null,
+): WhichClimbList {
   const userId = useViewerUserId() ?? undefined;
-  const isSearching = name.length > 0;
+  const isSearching = name.length > 0 || marked !== null;
+  /** Another one is another search. */
+  const wanted = useMemo(() => (marked ? JSON.stringify([name, marked.holds]) : name), [name, marked]);
 
   const input = useMemo(
-    () => (isSearching ? ({ statusMode: 'both', climbName: name } as const) : ({ statusMode: 'both' } as const)),
-    [isSearching, name],
+    () => (name.length > 0 ? ({ statusMode: 'both', climbName: name } as const) : ({ statusMode: 'both' } as const)),
+    [name],
   );
   const feed = useUserAscentsFeed(userId, input);
   const roster = useSearchedBoards(isOffline);
-  const search = useBoardSearches(roster.boards, name);
+  const markedBoards = useMemo(() => marked && boardsWithHolds(marked), [marked]);
+  const search = useBoardSearches(markedBoards ?? roster.boards, name);
 
   const { data, hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError, fetchNextPage, refetch } = feed;
   const logs = useMemo(() => itemsOf(data), [data]);
   // Twenty more tries on one climb add no row, and a tap has to bring one. So it goes on until there is.
   const climbCount = useMemo(() => countClimbs(logs), [logs]);
   const pageCount = data?.pages.length ?? 0;
-  const [tap, setTap] = useState<{ name: string; climbCount: number; lastPage: number } | null>(null);
+  const [tap, setTap] = useState<{ wanted: string; climbCount: number; lastPage: number } | null>(null);
   const isGoingOn =
     isSearching &&
     hasNextPage &&
     !isFetchNextPageError &&
-    tap?.name === name &&
+    tap?.wanted === wanted &&
     tap.climbCount === climbCount &&
     pageCount < tap.lastPage;
   useEffect(() => {
@@ -111,31 +123,62 @@ export function useWhichClimb(known: KnownClimbs, name: string, isOffline: boole
     return climbChoices({ current, match, previous, recent: stillToCome });
   }, [current, match, previous, recent, isMatching, hasNoFeed]);
   // A search that already shows its rows never gets more on top of them. The next one has what came since.
-  const [early, setEarly] = useState<{ name: string; choices: typeof choices } | null>(null);
-  if (early?.name !== name && (early || (isSearching && isMatching))) {
-    setEarly(isSearching && isMatching ? { name, choices } : null);
+  const [early, setEarly] = useState<{ wanted: string; choices: typeof choices } | null>(null);
+  if (early?.wanted !== wanted && (early || (isSearching && isMatching))) {
+    setEarly(isSearching && isMatching ? { wanted, choices } : null);
   }
-  const offered = early?.name === name ? early.choices : choices;
+  const offered = early?.wanted === wanted ? early.choices : choices;
   // Never the logbook first and the likeliest climbs after it: the row under a finger would move.
   // Somebody who types a name knows the climb, and doesn't have to wait for what the phone makes of the clock.
-  const isHeldBack = userId === undefined || feed.isLoading || (isMatching && !isSearching);
+  // Whether an offer has the marked holds is only known once the board has answered.
+  const isHeldBack =
+    userId === undefined ||
+    feed.isLoading ||
+    (isMatching && !isSearching) ||
+    (markedBoards !== null && search.isOpening);
   const items = useMemo(() => {
     const own = isHeldBack ? NO_LOGS : logs;
-    return isSearching
-      ? foundClimbs(
-          name,
-          offered,
-          { logs: own, hasMore: !isHeldBack && hasNextPage, isLoadingMore: isFetchingNextPage || isGoingOn },
-          isHeldBack ? NO_RESULTS : search.results,
-        )
-      : suggestedClimbs(offered, own);
-  }, [isSearching, name, offered, isHeldBack, logs, hasNextPage, isFetchingNextPage, isGoingOn, search.results]);
+    if (!isSearching) {
+      return suggestedClimbs(offered, own);
+    }
+    const results = isHeldBack ? NO_RESULTS : search.results;
+    if (!markedBoards) {
+      const hasMore = !isHeldBack && hasNextPage;
+      return foundClimbs(
+        name,
+        offered,
+        { logs: own, hasMore, isLoadingMore: isFetchingNextPage || isGoingOn },
+        results,
+      );
+    }
+    const withHolds = logsWithHolds(own, markedBoards);
+    // With one search for both ways round, each of those logs says enough about its climb.
+    const isLogged = ({ climbUuid, isMirror }: AttemptProject) =>
+      withHolds.some((log) => log.climbUuid === climbUuid && (markedBoards.length === 1 || log.isMirror === isMirror));
+    return foundClimbs(
+      name,
+      offered.filter(({ project }) => isLogged(project) || isAmong(results, project)),
+      { logs: withHolds, hasMore: false, isLoadingMore: false },
+      results,
+    );
+  }, [
+    isSearching,
+    name,
+    markedBoards,
+    offered,
+    isHeldBack,
+    logs,
+    hasNextPage,
+    isFetchingNextPage,
+    isGoingOn,
+    search.results,
+  ]);
   const showMoreLogs = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) {
-      setTap({ name, climbCount, lastPage: pageCount + PAGES_PER_TAP });
+      setTap({ wanted, climbCount, lastPage: pageCount + PAGES_PER_TAP });
       void fetchNextPage();
     }
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage, name, climbCount, pageCount]);
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, wanted, climbCount, pageCount]);
   const { retry, showMore: showMoreOfBoard } = search;
   const { retry: retryBoards } = roster;
   const isEmpty = items.length === 0;

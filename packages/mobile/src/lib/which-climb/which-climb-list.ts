@@ -58,7 +58,8 @@ export function projectOf(item: ClimbItem): AttemptProject {
       // On such a board every climb has one angle, and a search for a name finds them all.
       const angle = getBoardCapabilities(boardName).angleBoundClimbs ? (climb.statsAngle ?? boardAngle) : boardAngle;
       const { uuid: climbUuid, name: climbName } = climb;
-      return { boardName, layoutId, climbUuid, climbName, angle, isMirror: false, tickUuid: null, sessionId: null };
+      const isMirror = board.isMirror ?? false;
+      return { boardName, layoutId, climbUuid, climbName, angle, isMirror, tickUuid: null, sessionId: null };
     }
   }
 }

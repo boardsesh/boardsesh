@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SHARED_EVENTS } from '../events';
 import {
   VIDEO_IMPORT_EVENTS,
+  videoHoldSearchUsed,
   videoImportPicked,
   videoImportStarted,
   videoPostConfirmed,
@@ -10,13 +11,14 @@ import {
 } from '../video-import-events';
 
 describe('video import events', () => {
-  it('names the five steps', () => {
+  it('names the steps', () => {
     expect(Object.values(VIDEO_IMPORT_EVENTS)).toEqual([
       'Video Import Started',
       'Video Import Picked',
       'Video Sort Saved',
       'Video Post Confirmed',
       'Video Shared Out',
+      'Video Hold Search Used',
     ]);
   });
 
@@ -36,6 +38,11 @@ describe('video import events', () => {
       surface: 'climb',
     });
     expect(videoSharedOut('reels').properties).toEqual({ target: 'reels' });
+    expect(videoHoldSearchUsed({ holds: 5, results: 0, isPicked: false }).properties).toEqual({
+      hold_bucket: '2-5',
+      result_bucket: '0',
+      climb_picked: false,
+    });
   });
 
   it('buckets at the edges', () => {

@@ -3,12 +3,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
+import type { UserBoard } from '@boardsesh/shared-schema';
 import type { AttemptProject } from '../../../lib/attempts/types';
 import type { LookedAt, LookProblem } from '../../../lib/share-video/look-at-video';
 import type { SharedVideo } from '../../../lib/share-video/shared-video-store';
 import type { ClimbChoice } from '../../../lib/which-climb/climb-choices';
 import type { ClimbItem } from '../../../lib/which-climb/which-climb-list';
 import type { VideoPostTarget } from '../../video-post/video-post-target';
+import type { HoldSteps } from '../../which-climb/use-hold-search';
 import type { KnownClimbs, WhichClimbList } from '../../which-climb/use-which-climb';
 import type { Purpose } from '../share-video-step';
 
@@ -27,6 +29,7 @@ const { app } = vi.hoisted(() => ({
     isBusy: false,
     refetched: [] as unknown[],
     dropped: [] as string[],
+    walls: [] as UserBoard[],
   },
 }));
 vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
@@ -69,6 +72,19 @@ vi.mock('../../which-climb/use-which-climb', () => ({
     app.asked.push({ known, name });
     return app.list;
   },
+}));
+vi.mock('../../which-climb/use-searched-boards', () => ({ useSearchedBoards: () => ({ walls: app.walls }) }));
+vi.mock('../../../lib/video-compare/can-compare', () => ({ canCompareVideos: true }));
+vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: () => {} }));
+vi.mock('../HoldsOfSharedVideo', () => ({
+  default: ({ looked, draft }: HoldSteps & { looked: LookedAt }) => (
+    <p>{`${draft.board.name} over ${looked.video.uri}`}</p>
+  ),
+}));
+vi.mock('../../ChromeIconButton', () => ({
+  ChromeIconButton: ({ accessibilityLabel, onPress }: { accessibilityLabel: string; onPress: () => void }) => (
+    <button aria-label={accessibilityLabel} onClick={onPress} />
+  ),
 }));
 // What the phone makes of the time is in use-shared-match.test.tsx.
 vi.mock('../use-shared-match', () => ({
@@ -188,6 +204,7 @@ beforeEach(() => {
     isBusy: false,
     refetched: [],
     dropped: [],
+    walls: [],
   });
   onClose.mockClear();
   onSignIn.mockClear();
@@ -206,6 +223,14 @@ describe('"Which climb?"', () => {
     expect(screen.getByTestId('masked').contains(screen.getByTestId('frame'))).toBe(true);
     expect(screen.getByLabelText('Your video, Filmed 2 hours ago, 24 seconds')).toBeTruthy();
     expect(app.matched.at(-1)).toEqual({ id: 'one', filmedMs: FILMED, bytes: 42 });
+  });
+
+  it('has their board over the video, to find it by its holds', async () => {
+    const { GARAGE } = await import('../../which-climb/__tests__/logs-and-boards');
+    app.walls = [GARAGE];
+    await open();
+    press('Find it by its holds');
+    expect(await screen.findByText('Garage over file:///clip.mov')).toBeTruthy();
   });
 
   it('has the closest one above the others, and a tap on it chooses that climb', async () => {

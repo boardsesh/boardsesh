@@ -1,5 +1,5 @@
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
-import type { UserBoard } from '@boardsesh/shared-schema';
+import type { HoldsFilter, UserBoard } from '@boardsesh/shared-schema';
 import { CAVE, GARAGE, sent } from './logs-and-boards';
 
 type FeedInput = Record<string, unknown> & {
@@ -15,6 +15,7 @@ type SearchInput = {
   setIds: string;
   boulders?: boolean;
   routes?: boolean;
+  holdsFilter?: HoldsFilter;
 };
 
 const atFirst = () => ({

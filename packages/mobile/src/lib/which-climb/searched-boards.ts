@@ -1,11 +1,19 @@
 import { getDefaultRenderBoard, toBoardName } from '@boardsesh/board-config';
 import { getLayoutDisplayName } from '@boardsesh/profile-stats';
-import type { BoardName, UserBoard } from '@boardsesh/shared-schema';
+import type { BoardName, HoldsFilter, UserBoard } from '@boardsesh/shared-schema';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
 import { sameWall, sharedBoardConfig } from '../boards/shared-climb';
 
 /** Where a name is looked up: one set of climbs, however many boards the climber has with those climbs on them. */
-export type SearchedBoard = { key: string; name: string; config: BoardConfig & { boardName: BoardName } };
+export type SearchedBoard = {
+  key: string;
+  name: string;
+  config: BoardConfig & { boardName: BoardName };
+  /** Only climbs with these holds. */
+  holds?: HoldsFilter;
+  /** What is found was up mirrored. */
+  isMirror?: true;
+};
 
 /** Every set of holds that one of these boards has. */
 const setsOf = (boards: readonly UserBoard[]) =>
@@ -49,4 +57,22 @@ export function searchedBoards(
     const all = getDefaultRenderBoard(boardName, first.layoutId);
     return [{ key, name, config: all ? { ...own, sizeId: all.sizeId, setIds: all.setIds.join(',') } : own }];
   });
+}
+
+/** Each of their boards the way it hangs on the wall, to draw over a video of it. The same wall twice is one. */
+export function boardsAsBuilt(roster: readonly UserBoard[]): SearchedBoard[] {
+  const built: SearchedBoard[] = [];
+  for (const board of roster) {
+    const boardName = toBoardName(board.boardType);
+    const config = sharedBoardConfig(board);
+    if (boardName && !built.some((other) => sameWall(other.config, config))) {
+      const { layoutId, sizeId, setIds } = config;
+      built.push({
+        key: [boardName, layoutId, sizeId, setIds].join(':'),
+        name: board.name,
+        config: { ...config, boardName },
+      });
+    }
+  }
+  return built;
 }

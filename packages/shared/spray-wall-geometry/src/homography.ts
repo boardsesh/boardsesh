@@ -273,8 +273,40 @@ export function homographyFromAnchors(quad: unknown, referenceSize: ReferenceSiz
   return [...solved, 1];
 }
 
+/**
+ * The other direction, in closed form: the unit square onto a quad in TL/TR/BR/BL order.
+ *
+ * Its inverse can have a zero last coefficient, which the solver above can't represent. It is also cheap enough for
+ * every frame of a drag, so unlike the solver it runs on the UI thread. The quad has to be convex.
+ */
+export function squareToQuad(quad: Quad): Homography {
+  'worklet';
+  const [[topLeftX, topLeftY], [topRightX, topRightY], [bottomRightX, bottomRightY], [bottomLeftX, bottomLeftY]] = quad;
+  const deltaX1 = topRightX - bottomRightX;
+  const deltaX2 = bottomLeftX - bottomRightX;
+  const deltaY1 = topRightY - bottomRightY;
+  const deltaY2 = bottomLeftY - bottomRightY;
+  const sumX = topLeftX - topRightX + bottomRightX - bottomLeftX;
+  const sumY = topLeftY - topRightY + bottomRightY - bottomLeftY;
+  const denominator = deltaX1 * deltaY2 - deltaX2 * deltaY1;
+  const perspectiveX = (sumX * deltaY2 - deltaX2 * sumY) / denominator;
+  const perspectiveY = (deltaX1 * sumY - sumX * deltaY1) / denominator;
+  return [
+    topRightX - topLeftX + perspectiveX * topRightX,
+    bottomLeftX - topLeftX + perspectiveY * bottomLeftX,
+    topLeftX,
+    topRightY - topLeftY + perspectiveX * topRightY,
+    bottomLeftY - topLeftY + perspectiveY * bottomLeftY,
+    topLeftY,
+    perspectiveX,
+    perspectiveY,
+    1,
+  ];
+}
+
 /** Row-major 3x3 product `left * right`. */
 export function multiply(left: Homography, right: Homography): Homography {
+  'worklet';
   const product: number[] = [];
   for (let row = 0; row < 3; row++) {
     for (let column = 0; column < 3; column++) {
@@ -315,6 +347,7 @@ export function mapPoint(homography: Homography, x: number, y: number): [number,
  * silent.
  */
 export function invert(homography: Homography): Homography {
+  'worklet';
   const [a, b, c, d, e, f, g, h, i] = homography;
   const determinant = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
   if (!Number.isFinite(determinant) || determinant === 0) {

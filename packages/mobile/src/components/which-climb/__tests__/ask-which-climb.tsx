@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
 import type { ReviewCandidate } from '../../../lib/attempts/match-clips';
 import { myBoardsQueryKey } from '../../../lib/graphql/query-keys';
+import type { MarkedHolds } from '../../../lib/which-climb/marked-holds';
 import { projectOf } from '../../../lib/which-climb/which-climb-list';
 import { useWhichClimb, type KnownClimbs } from '../use-which-climb';
 import { server } from './fake-server';
@@ -21,7 +22,7 @@ export const near = (log: AscentFeedItem): KnownClimbs => ({
   match: { suggested: null, candidates: [], nearest: evidence(log) },
 });
 
-type Asked = { known?: KnownClimbs; name?: string; isOffline?: boolean };
+type Asked = { known?: KnownClimbs; name?: string; isOffline?: boolean; marked?: MarkedHolds | null };
 /** The hook, on a phone with this server. */
 export function ask(first: Asked = {}) {
   const client = new QueryClient({
@@ -34,7 +35,8 @@ export function ask(first: Asked = {}) {
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   const { result, rerender } = renderHook(
-    ({ known = NOTHING_KNOWN, name = '', isOffline = false }: Asked) => useWhichClimb(known, name, isOffline),
+    ({ known = NOTHING_KNOWN, name = '', isOffline = false, marked }: Asked) =>
+      useWhichClimb(known, name, isOffline, marked),
     { wrapper, initialProps: first },
   );
   const keys = () =>

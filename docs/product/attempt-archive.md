@@ -371,6 +371,17 @@ The list starts with what the phone worked out, each climb and each log once, in
 - Back in the bar and Android's Back both leave the angle first, then the picker.
 - No request holds a filming time. The logbook is asked for its newest pages, the same for every video.
 
+**Find it by its holds.** The magnifier at the top right is for a climb whose name they forgot (`components/which-climb/holds/`). It shows a still moment of the video with the holds of one of their boards drawn over it, and a scrubber to find a moment when nobody is in the way.
+
+1. **Line up** asks for four holds, one at a time: the outermost ones at the top left, top right, bottom right and bottom left. A small map of the board next to the words shows which one, and they tap it in the video. They can pinch to zoom in first, as everywhere on this screen. After the fourth tap all the other holds are drawn over the video, and a finger on a corner still puts it right. Nothing looks for the board in the picture, and there is no board to drag or turn: people found that too hard.
+   - **I can't see it** is for a corner that the phone cut off. It asks for a hold further along the same side instead, then along the edge, then further in (`corner-holds.ts`).
+   - The bottom corners are above the kickboard on the boards whose catalogue says where that is (Kilter Original and Homewall, Tension's original layout). A kickboard hangs at another angle, so its own holds are drawn a bit off. Another board with a kickboard has to be put right by hand.
+   - A tap that can't go with the others, such as the same hold twice or left and right swapped, isn't taken.
+   - The corners are kept in memory for the next video of the same shape on that board, until the app closes or another account signs in. That one opens on Mark holds.
+2. **Mark holds** uses the brushes of the normal hold search, and starts on Any because the colour of a light is hard to tell in a video. The button counts the climbs with all of the marks. On a board that climbs can be mirrored on, a second search has the marks turned around, and what it finds goes on the video as mirrored.
+
+The list then has only climbs with those holds: the offers and logs that are already on the phone first, then the board. A name narrows them down further. The server can't look for holds in a logbook, so a log that isn't loaded yet shows up as a climb of the board. Without a signal only Any can be searched. Nothing of the picture or the line-up leaves the phone, only the hold numbers in the search, and session replay never sees it. The magnifier isn't there when the video is gone or they have no board.
+
 There is one log picker too, `components/climb-videos/VideoLogSheet.tsx`: on Post, in a posted video's menu, and as **Change log** in Your videos and in the player's ⋯ (`use-attempt-log.tsx`). For private videos it lists the logs at the videos' own angle and direction, with the log they came from on top. **New log** opens the normal log sheet at the time of the send and puts the videos on what was saved. **Not on a log** takes them off. Videos at two angles can only be taken off.
 
 `vp run mobile:ios-shots -- --story climb-of-videos` and `--story attempt-log` draw them without an account.
@@ -575,7 +586,7 @@ The development and preview builds in `packages/mobile/eas.json` use the same Ap
 
 ## Counted steps
 
-Five PostHog events say how far people get through an import, behind the usual analytics consent. They
+Six PostHog events say how far people get through an import, behind the usual analytics consent. They
 carry closed values and buckets only: never a climb, board, file, asset id, length, filming time or
 picture, and there is no event per video. Builders: `packages/shared/analytics/src/video-import-events.ts`.
 
@@ -584,6 +595,7 @@ picture, and there is no event per video. Builders: `packages/shared/analytics/s
 | `Video Import Started` | A tap that leads to the video picker | `surface`: logbook, session (also from Your videos of a session), library, climb |
 | `Video Import Picked` | The picker answers with at least one video | `count_bucket`: 1, 2-5, 6-20, 21+; `access`: all, limited, copied |
 | `Video Sort Saved` | The sorting list is saved | `saved_bucket`; `left_bucket` (also 0); `matched_share_bucket`: 0, <50, >=50, 100 (saved videos that went on a log) |
+| `Video Hold Search Used` | They pick a climb, clear the marks, search again or leave, after a search by holds | `hold_bucket`; `result_bucket` (also 0, and 0 without a count); `climb_picked` |
 | `Video Post Confirmed` | Yes to "Post N videos?", or Post on the page of one video | `count_bucket`; `surface`: saved, library, climb |
 | `Video Shared Out` | A video file reached Photos, the share sheet or Reels | `target`: reels, photos, more |
 
