@@ -198,6 +198,27 @@
     "compareNote": "Comparar intentos lo pone junto a otro intento tuyo, en este teléfono.",
     "linkNote": "Para el enlace de un reel, comparte antes el vídeo en Instagram o TikTok."
   },
+  "holds": {
+    "find": "Encuéntralo por sus presas",
+    "title": "Buscar por presas",
+    "steps": "Qué estás haciendo",
+    "lineUp": "Alinear",
+    "mark": "Marcar presas",
+    "next": "Siguiente",
+    "board": "Plafón: {{board}}",
+    "stage": "Tu vídeo con las presas de {{board}} encima",
+    "moment": "Momento del vídeo",
+    "lineUpHint": "Arrastra los anillos hasta las presas. Cambia su tamaño y gíralos con dos dedos, y ajusta la perspectiva con los cuatro puntos.",
+    "markHint": "Toca las presas iluminadas.",
+    "marked_one": "{{count}} presa marcada",
+    "marked_other": "{{count}} presas marcadas",
+    "show": "Ver",
+    "showCount": "Ver {{number}}",
+    "none": "Ningún bloque usa todas estas presas. Quita una o revisa la alineación.",
+    "offline": "Sin cobertura solo se pueden buscar presas marcadas como Cualquiera.",
+    "edit": "Editar",
+    "mirrored": "{{board}}, {{angle}}°, en espejo"
+  },
   "post": {
     "post": "Publicar",
     "everyone": "Todos lo ven",

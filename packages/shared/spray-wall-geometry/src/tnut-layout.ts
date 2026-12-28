@@ -1,4 +1,4 @@
-import { invert, type Quad } from './homography';
+import { invert, squareToQuad, type Quad } from './homography';
 import { readLedPositions, readTnutWiring, type LedPosition, type TnutWiring } from './led-layout';
 import { readHoldLedLinks, type SprayHoldLedLink } from './hold-led-links';
 import { readLedPairs, type SprayLedPair } from './led-pairs';
@@ -155,39 +155,13 @@ function isColumnCount(candidate: unknown, convention: unknown): candidate is nu
   );
 }
 
-/** Closed-form unit-square→wall-frame homography, computed once for each frame. */
-function squareToWallFrame(corners: TnutCorners): number[] {
-  'worklet';
-  const { topLeft, topRight, bottomRight, bottomLeft } = corners;
-  const deltaX1 = topRight.x - bottomRight.x;
-  const deltaX2 = bottomLeft.x - bottomRight.x;
-  const deltaY1 = topRight.y - bottomRight.y;
-  const deltaY2 = bottomLeft.y - bottomRight.y;
-  const sumX = topLeft.x - topRight.x + bottomRight.x - bottomLeft.x;
-  const sumY = topLeft.y - topRight.y + bottomRight.y - bottomLeft.y;
-  const denominator = deltaX1 * deltaY2 - deltaX2 * deltaY1;
-  const perspectiveX = (sumX * deltaY2 - deltaX2 * sumY) / denominator;
-  const perspectiveY = (deltaX1 * sumY - sumX * deltaY1) / denominator;
-  return [
-    topRight.x - topLeft.x + perspectiveX * topRight.x,
-    bottomLeft.x - topLeft.x + perspectiveY * bottomLeft.x,
-    topLeft.x,
-    topRight.y - topLeft.y + perspectiveX * topRight.y,
-    bottomLeft.y - topLeft.y + perspectiveY * bottomLeft.y,
-    topLeft.y,
-    perspectiveX,
-    perspectiveY,
-    1,
-  ];
-}
-
 export function wallFrame(layout: Pick<TnutLayout, 'corners'>) {
   if (!isValidTnutCorners(layout.corners)) {
     return null;
   }
   // Start with the grid preview's map. Its inverse can have a zero last
   // coefficient, which the direct photo-to-rectangle solver cannot represent.
-  const toWall = squareToWallFrame(layout.corners);
+  const toWall = squareToQuad(cornerQuad(layout.corners));
   return { toUnit: invert(toWall), toWall };
 }
 
@@ -201,7 +175,7 @@ function gridToWallFrame(options: TnutGridOptions): number[] {
   if (options.columns === 1) {
     return [0, bottomLeft.x - topLeft.x, topLeft.x, 0, bottomLeft.y - topLeft.y, topLeft.y, 0, 0];
   }
-  return squareToWallFrame(options.corners);
+  return squareToQuad(cornerQuad(options.corners));
 }
 
 function projectPoint(matrix: number[], column: number, row: number): TnutPoint {

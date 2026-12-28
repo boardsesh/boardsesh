@@ -25,17 +25,20 @@ export function useSearchedBoards(isOffline: boolean) {
   const { data: active } = useActiveBoard();
   const downloaded = useOfflineBoards();
   const own = (roster.data ?? (isStuck(roster) ? firstBoards : undefined))?.boards ?? NO_BOARDS;
-  const boards = useMemo(() => {
+  const walls = useMemo(() => {
     // The list of their boards isn't kept on the phone. After a start without a signal, what it knows of
     // them is what they downloaded.
     const known = new Set(own.map(({ uuid }) => uuid));
     const others = isOffline ? downloaded.filter(({ uuid }) => !known.has(uuid)) : [];
-    return searchedBoards(active ?? null, [...own, ...others], isOffline);
+    return [...(active ? [active] : []), ...own, ...others];
   }, [active, own, downloaded, isOffline]);
+  const boards = useMemo(() => searchedBoards(null, walls, isOffline), [walls, isOffline]);
   const { refetch } = roster;
   const hasFailed = !isOffline && isStuck(roster);
   return {
     boards,
+    /** Every one of those boards by itself, the one they are on first. */
+    walls,
     isLoading: !isOffline && roster.isLoading,
     hasFailed,
     /** They have no board at all, so there is nothing to search. */

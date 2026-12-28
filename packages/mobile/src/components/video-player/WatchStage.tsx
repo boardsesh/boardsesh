@@ -1,5 +1,5 @@
 import { useEffect, type ComponentProps, type ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
+import { StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 import { Image, type ImageProps } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { GestureDetector } from 'react-native-gesture-handler';
@@ -7,11 +7,8 @@ import { PostHogMaskView } from 'posthog-react-native';
 import Animated from 'react-native-reanimated';
 import { announceQueued } from '../../lib/announce-queued';
 import { rowAccessibilityActionsWith } from '../../lib/row-accessibility-actions';
-import { spacing } from '../../theme/tokens';
-import { Button } from '../Button';
-import { storyColors } from '../story-player/story-palette';
-import { Text } from '../Text';
 import type { Rect } from '../video-compare/stage-layout';
+import { StageSays } from './StageSays';
 import { useFade } from './use-fade';
 import type { usePageGestures } from './use-page-gestures';
 
@@ -153,28 +150,7 @@ export function WatchStage({
             </Animated.View>
           </View>
         </GestureDetector>
-        {notice === 'loading' ? (
-          <View style={[styles.over, styles.notice, styles.untouchable]}>
-            <ActivityIndicator color={storyColors.label} accessibilityLabel={t('compare.loadingOne')} />
-          </View>
-        ) : null}
-        {says ? (
-          <View style={[styles.over, styles.notice, still ? styles.dim : null]}>
-            <Text variant="body" color={storyColors.label} style={styles.words} accessibilityRole="alert">
-              {says.words}
-            </Text>
-            {says.tryAgain ? (
-              <Button
-                title={says.action ?? t('sent.tryAgain')}
-                variant="tonal"
-                over="content"
-                loading={says.isWorking}
-                disabled={says.isWorking}
-                onPress={says.tryAgain}
-              />
-            ) : null}
-          </View>
-        ) : null}
+        {notice ? <StageSays notice={notice} isDim={!!still} /> : null}
       </View>
     </PostHogMaskView>
   );
@@ -189,7 +165,4 @@ const styles = StyleSheet.create({
   cut: { overflow: 'hidden' },
   over: { ...StyleSheet.absoluteFill },
   untouchable: { pointerEvents: 'none' },
-  notice: { alignItems: 'center', justifyContent: 'center', gap: spacing[4], padding: spacing[8] },
-  dim: { backgroundColor: 'rgba(0,0,0,0.65)' },
-  words: { textAlign: 'center' },
 });

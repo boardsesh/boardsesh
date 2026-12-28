@@ -198,6 +198,27 @@
     "compareNote": "Compare tries puts it next to another try of yours, on this phone.",
     "linkNote": "For a reel link, share the video on Instagram or TikTok first."
   },
+  "holds": {
+    "find": "Find it by its holds",
+    "title": "Find by holds",
+    "steps": "What you’re doing",
+    "lineUp": "Line up",
+    "mark": "Mark holds",
+    "next": "Next",
+    "board": "Board: {{board}}",
+    "stage": "Your video with the holds of {{board}} over it",
+    "moment": "Moment in the video",
+    "lineUpHint": "Drag the rings onto the holds. Size and turn them with two fingers, then fix the angle with the four handles.",
+    "markHint": "Tap the holds that are lit.",
+    "marked_one": "{{count}} hold marked",
+    "marked_other": "{{count}} holds marked",
+    "show": "Show",
+    "showCount": "Show {{number}}",
+    "none": "No climb uses all of these. Take one off, or check the line-up.",
+    "offline": "No signal, so only holds marked as Any can be found.",
+    "edit": "Edit",
+    "mirrored": "{{board}}, {{angle}}°, mirrored"
+  },
   "post": {
     "post": "Post",
     "everyone": "Everyone can watch",

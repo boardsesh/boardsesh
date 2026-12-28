@@ -430,6 +430,7 @@ export {
 // The steps of a video import (mobile). Out of SHARED_EVENTS: www imports none.
 export {
   VIDEO_IMPORT_EVENTS,
+  videoHoldSearchUsed,
   videoImportPicked,
   videoImportStarted,
   videoPostConfirmed,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useFocusEffect, useIsFocused } from 'expo-router';
@@ -21,6 +21,7 @@ import { usePageTop } from '../video-post/use-page-top';
 import { storyColors } from '../story-player/story-palette';
 import { useReviewText } from '../attempts/review-text';
 import type { ClimbPick } from '../which-climb/climb-pick';
+import type { HoldSteps } from '../which-climb/use-hold-search';
 import { WhichClimb } from '../which-climb/WhichClimb';
 import { CantPostView } from './CantPostView';
 import { targetOf } from './chosen-target';
@@ -30,6 +31,9 @@ import { shareVideoStep, type Purpose } from './share-video-step';
 import { useChosenClimb } from './use-chosen-climb';
 import { useVideoLook } from './use-video-look';
 import { useSharedMatch } from './use-shared-match';
+
+// Only this part has the video player, which an app from before it can't load.
+const HoldsOfSharedVideo = lazy(() => import('./HoldsOfSharedVideo'));
 
 export type ShareVideoScreenProps = {
   /** Which video, in the app's memory. */
@@ -169,6 +173,14 @@ function ChooseClimb({ id, looked, bytes, purpose, onLeave }: ChooseClimbProps) 
   const toPlace = useMemo(() => ({ id, video, bytes, filmedMs }), [id, video, bytes, filmedMs]);
   const { choose, isBusy, sheet } = useChosenClimb(toPlace, purpose);
   const onChoose = useCallback((pick: ClimbPick) => choose(targetOf(pick)), [choose]);
+  const renderHolds = useCallback(
+    (steps: HoldSteps) => (
+      <Suspense fallback={null}>
+        <HoldsOfSharedVideo looked={looked} {...steps} />
+      </Suspense>
+    ),
+    [looked],
+  );
   return (
     <View style={[styles.page, { paddingTop }]}>
       <WhichClimb
@@ -185,6 +197,7 @@ function ChooseClimb({ id, looked, bytes, purpose, onLeave }: ChooseClimbProps) 
         isBusy={isBusy}
         busyLabel={t('post.getting')}
         onChoose={onChoose}
+        renderHolds={renderHolds}
       />
       {sheet}
     </View>

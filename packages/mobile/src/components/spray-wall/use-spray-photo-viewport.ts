@@ -274,5 +274,22 @@ export function useSprayPhotoViewport(
       { scale: zoom.value },
     ],
   }));
-  return { zoom, panX, panY, isPinching, interactions, reportInteraction, pinchRef, viewportGesture, imageTransform };
+  /** Back to the whole photo. */
+  const resetViewport = useCallback(() => {
+    zoom.value = 1;
+    panFractionX.value = 0;
+    panFractionY.value = 0;
+  }, [zoom, panFractionX, panFractionY]);
+  return {
+    zoom,
+    panX,
+    panY,
+    isPinching,
+    interactions,
+    reportInteraction,
+    pinchRef,
+    viewportGesture,
+    imageTransform,
+    resetViewport,
+  };
 }

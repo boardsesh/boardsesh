@@ -1,5 +1,5 @@
 // The steps of a video import (mobile, docs/product/attempt-archive.md): import, pick,
-// sort and save, post, share. The videos are private, so these five only say that a step
+// sort and save, post, share. The videos are private, so these only say that a step
 // happened. Every property is a closed union or a bucket. Never a climb, a board, a file,
 // an id, a length or anything about what a video shows.
 //
@@ -16,6 +16,8 @@ export const VIDEO_IMPORT_EVENTS = {
   PostConfirmed: 'Video Post Confirmed',
   // A video file was handed to the phone or to Instagram. Only they know what came of it.
   SharedOut: 'Video Shared Out',
+  // They looked for the climb of a video by the holds in it, and picked one or went on without.
+  HoldSearchUsed: 'Video Hold Search Used',
 } as const;
 
 export type VideoImportSurface = 'logbook' | 'session' | 'library' | 'climb';
@@ -74,10 +76,27 @@ export const videoPostConfirmed = ({ count, surface }: { count: number; surface:
 
 export const videoSharedOut = (target: VideoShareTarget) => videoImportEvent(VIDEO_IMPORT_EVENTS.SharedOut, { target });
 
+/** `results`: how many climbs had those holds. */
+export const videoHoldSearchUsed = ({
+  holds,
+  results,
+  isPicked,
+}: {
+  holds: number;
+  results: number;
+  isPicked: boolean;
+}) =>
+  videoImportEvent(VIDEO_IMPORT_EVENTS.HoldSearchUsed, {
+    hold_bucket: countBucket(holds),
+    result_bucket: countBucket(results),
+    climb_picked: isPicked,
+  });
+
 export type VideoImportEvent = ReturnType<
   | typeof videoImportStarted
   | typeof videoImportPicked
   | typeof videoSortSaved
   | typeof videoPostConfirmed
   | typeof videoSharedOut
+  | typeof videoHoldSearchUsed
 >;

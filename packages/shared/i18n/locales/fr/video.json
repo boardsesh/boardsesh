@@ -198,6 +198,27 @@
     "compareNote": "Comparer les essais la met à côté d’un autre de tes essais, sur ce téléphone.",
     "linkNote": "Pour le lien d’un reel, partage d’abord la vidéo sur Instagram ou TikTok."
   },
+  "holds": {
+    "find": "Le trouver par ses prises",
+    "title": "Chercher par prises",
+    "steps": "Ce que tu fais",
+    "lineUp": "Aligner",
+    "mark": "Marquer les prises",
+    "next": "Suivant",
+    "board": "Board : {{board}}",
+    "stage": "Ta vidéo avec les prises de {{board}} par-dessus",
+    "moment": "Moment de la vidéo",
+    "lineUpHint": "Fais glisser les anneaux sur les prises. Règle leur taille et tourne-les à deux doigts, puis corrige la perspective avec les quatre poignées.",
+    "markHint": "Touche les prises allumées.",
+    "marked_one": "{{count}} prise marquée",
+    "marked_other": "{{count}} prises marquées",
+    "show": "Voir",
+    "showCount": "Voir {{number}}",
+    "none": "Aucun bloc n’utilise toutes ces prises. Enlèves-en une ou vérifie l’alignement.",
+    "offline": "Sans réseau, seules les prises marquées Toute peuvent être cherchées.",
+    "edit": "Modifier",
+    "mirrored": "{{board}}, {{angle}}°, en miroir"
+  },
   "post": {
     "post": "Publier",
     "everyone": "Visible par tous",

@@ -1,0 +1,86 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { useVideoPlayer } from 'expo-video';
+import { PostHogMaskView } from 'posthog-react-native';
+import { useSharedValue } from 'react-native-reanimated';
+import { fitFrame } from '../../../lib/which-climb/board-line-up';
+import { CompareScrubber } from '../../video-compare/CompareScrubber';
+import { lastFrameOf } from '../../video-compare/frames';
+import { PlainVideo } from '../../video-compare/PlainVideo';
+import { preparePlayer } from '../../video-compare/use-deck';
+import { BoardOverVideo, type BoardOverVideoProps } from './BoardOverVideo';
+
+const NO_STOPS: readonly number[] = [];
+const ignore = () => {};
+
+type VideoWithHoldsProps = Omit<BoardOverVideoProps, 'fit' | 'children'> & {
+  uri: string;
+  seconds: number;
+  /** The phone can't play it after all. */
+  onBroke: () => void;
+};
+
+/** One still moment of the video with the board over it, and a scrubber to find a moment where nobody is in the way. */
+export function VideoWithHolds({ uri, seconds, onBroke, ...board }: VideoWithHoldsProps) {
+  const { t } = useTranslation('video');
+  const player = useVideoPlayer(uri, (made) => preparePlayer(made, uri));
+  const playhead = useSharedValue(0);
+  const [moment, setMoment] = useState(0);
+  const [stage, setStage] = useState({ width: 0, height: 0 });
+  const measure = useCallback(({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+    setStage(({ width, height }) =>
+      width === layout.width && height === layout.height
+        ? { width, height }
+        : { width: layout.width, height: layout.height },
+    );
+  }, []);
+  const { frameHeight } = board.room;
+  const fit = useMemo(() => fitFrame(stage.width, stage.height, frameHeight), [stage, frameHeight]);
+
+  useEffect(() => {
+    const look = (status: string) => {
+      if (status === 'error') {
+        onBroke();
+      }
+    };
+    const listener = player.addListener('statusChange', ({ status }) => look(status));
+    look(player.status);
+    return () => listener.remove();
+  }, [player, onBroke]);
+
+  const seek = useCallback(
+    (to: number) => {
+      playhead.value = to;
+      setMoment(to);
+      player.currentTime = Math.min(to, lastFrameOf(seconds));
+    },
+    [player, playhead, seconds],
+  );
+  return (
+    <>
+      <PostHogMaskView style={styles.room}>
+        <View style={styles.room} onLayout={measure} testID="holds-stage">
+          {fit.scale > 0 ? (
+            <BoardOverVideo {...board} fit={fit}>
+              <PlainVideo player={player} />
+            </BoardOverVideo>
+          ) : null}
+        </View>
+      </PostHogMaskView>
+      <CompareScrubber
+        playhead={playhead}
+        total={seconds}
+        dots={NO_STOPS}
+        loop={null}
+        elapsed={moment}
+        onGrab={ignore}
+        onSeek={seek}
+        onRelease={ignore}
+        accessibilityLabel={t('holds.moment')}
+      />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({ room: { flex: 1 } });

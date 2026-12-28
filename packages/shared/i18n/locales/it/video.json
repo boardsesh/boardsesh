@@ -198,6 +198,27 @@
     "compareNote": "Confronta i tentativi lo mette accanto a un altro tuo tentativo, su questo telefono.",
     "linkNote": "Per il link di un reel, condividi prima il video su Instagram o TikTok."
   },
+  "holds": {
+    "find": "Trovalo dalle prese",
+    "title": "Cerca per prese",
+    "steps": "Cosa stai facendo",
+    "lineUp": "Allinea",
+    "mark": "Segna le prese",
+    "next": "Avanti",
+    "board": "Pannello: {{board}}",
+    "stage": "Il tuo video con sopra le prese di {{board}}",
+    "moment": "Momento del video",
+    "lineUpHint": "Trascina gli anelli sulle prese. Con due dita ne cambi la dimensione e li ruoti, con i quattro punti sistemi la prospettiva.",
+    "markHint": "Tocca le prese illuminate.",
+    "marked_one": "{{count}} presa segnata",
+    "marked_other": "{{count}} prese segnate",
+    "show": "Mostra",
+    "showCount": "Mostra {{number}}",
+    "none": "Nessun blocco usa tutte queste prese. Togline una o controlla l’allineamento.",
+    "offline": "Senza segnale si possono cercare solo le prese segnate come Qualsiasi.",
+    "edit": "Modifica",
+    "mirrored": "{{board}}, {{angle}}°, specchiato"
+  },
   "post": {
     "post": "Pubblica",
     "everyone": "Lo vedono tutti",

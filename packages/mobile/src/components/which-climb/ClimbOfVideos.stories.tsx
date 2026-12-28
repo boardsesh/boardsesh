@@ -1,11 +1,15 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { buildHoldFilterOptions } from '@boardsesh/climb-filters';
+import type { HoldsFilter } from '@boardsesh/shared-schema';
 import { STORY_BOARD, STORY_CLIMBS } from '../../dev/fixtures/climbs';
 import { FLAT_STILL } from '../../dev/fixtures/videos';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useStoryClimbRows } from '../../dev/stories/use-story-climb-rows';
+import { getCreateBoardHolds, parseSetIdsParam } from '../../lib/create-board-holds';
 import type { AttemptProject } from '../../lib/attempts/types';
+import { fitFrame, spotsOf, startLineUp } from '../../lib/which-climb/board-line-up';
 import { climbChoices, type ClimbChoice } from '../../lib/which-climb/climb-choices';
 import { foundClimbs, suggestedClimbs, type WhichClimbItem } from '../../lib/which-climb/which-climb-list';
 import type { SearchedBoard } from '../../lib/which-climb/searched-boards';
@@ -13,6 +17,8 @@ import { AlwaysDark } from '../../providers/theme-provider';
 import { SheetTopBar } from '../SheetTopBar';
 import { storyColors } from '../story-player/story-palette';
 import { AskAngleView } from './AskAngle';
+import { BoardOverVideo, type HoldStep } from './holds/BoardOverVideo';
+import { markLayers, toggleMark } from './holds/mark-layers';
 import { VideoCard } from './VideoCard';
 import { WhichClimbView } from './WhichClimbView';
 
@@ -66,9 +72,17 @@ type ListStoryProps = StoryRenderControls & {
   items: readonly WhichClimbItem[];
   name?: string;
   isOffline?: boolean;
+  markCount?: number;
 };
 
-function ListStory({ title = 'Which climb?', items, name = '', isOffline = false, ...controls }: ListStoryProps) {
+function ListStory({
+  title = 'Which climb?',
+  items,
+  name = '',
+  isOffline = false,
+  markCount = 0,
+  ...controls
+}: ListStoryProps) {
   const [text, setText] = useState(name);
   const rows = useStoryClimbRows(controls);
   const list = useMemo(() => ({ ...NOTHING, items, state: 'ready' as const }), [items]);
@@ -83,6 +97,7 @@ function ListStory({ title = 'Which climb?', items, name = '', isOffline = false
         onChangeText={setText}
         name={name}
         list={list}
+        holds={{ count: markCount, onOpen: noop, onClear: noop }}
         isOffline={isOffline}
         isBusy={false}
         {...rows}
@@ -108,6 +123,9 @@ const MOVING: ClimbChoice[] = climbChoices({
 const OWN = { logs: [], hasMore: false, isLoadingMore: false };
 const FOUND = foundClimbs(STORY_CLIMBS[0].name, SUGGESTED, OWN, [
   { board: GARAGE, climbs: STORY_CLIMBS.slice(1, 4), hasMore: true, isLoadingMore: false },
+]);
+const WITH_HOLDS = foundClimbs('', [], OWN, [
+  { board: GARAGE, climbs: STORY_CLIMBS.slice(0, 2), hasMore: false, isLoadingMore: false },
 ]);
 const suggested = suggestedClimbs(SUGGESTED, []);
 const moving = suggestedClimbs(MOVING, []);
@@ -136,7 +154,51 @@ function AngleStory() {
   );
 }
 
-const styles = StyleSheet.create({ page: { flex: 1, backgroundColor: storyColors.ground } });
+const drawn = getCreateBoardHolds({ ...STORY_BOARD, setIds: parseSetIdsParam(STORY_BOARD.setIds) });
+const STAGE = { width: 360, height: 480 };
+
+/** The board over a still picture, because a story has no video. */
+function HoldsStory({ step }: { step: HoldStep }) {
+  const [marks, setMarks] = useState<HoldsFilter>({});
+  const fit = useMemo(() => fitFrame(STAGE.width, STAGE.height, STAGE.height / STAGE.width), []);
+  const over = useMemo(() => {
+    if (!drawn) {
+      return null;
+    }
+    const { holdTargets: holds, boardWidth, boardHeight } = drawn;
+    const room = { spots: spotsOf(holds), boardWidth, boardHeight, frameHeight: STAGE.height / STAGE.width };
+    return { holds, room, opening: startLineUp(room) };
+  }, []);
+  const layers = useMemo(
+    () => (over ? markLayers(over.holds, marks, buildHoldFilterOptions(STORY_BOARD.boardName)) : []),
+    [over, marks],
+  );
+  return (
+    <Page>
+      <SheetTopBar title="Find by holds" leading={BACK} />
+      <View style={styles.stage}>
+        {over ? (
+          <BoardOverVideo
+            {...over}
+            step={step}
+            fit={fit}
+            layers={layers}
+            label="Your video, with the holds of Garage Board"
+            onLinedUp={noop}
+            onHold={(hold) => setMarks((before) => toggleMark(before, hold, 'ANY', 'include'))}
+          >
+            {still}
+          </BoardOverVideo>
+        ) : null}
+      </View>
+    </Page>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: storyColors.ground },
+  stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+});
 
 export default {
   title: 'Your videos / Which climb',
@@ -165,6 +227,14 @@ export default {
       readiness: 'explicit',
       render: (controls) => <ListStory {...controls} items={onlyRecent} isOffline />,
     },
+    marked: {
+      name: 'The climbs with the holds they marked',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: (controls) => <ListStory {...controls} items={WITH_HOLDS} markCount={5} />,
+    },
+    'line-up': { name: 'By holds: line up', layout: 'fullscreen', render: () => <HoldsStory step="lineUp" /> },
+    mark: { name: 'By holds: mark', layout: 'fullscreen', render: () => <HoldsStory step="mark" /> },
     angle: { name: 'At which angle?', layout: 'fullscreen', render: () => <AngleStory /> },
   },
 } satisfies StoryModule;

@@ -1,17 +1,25 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
+import type { UserBoard } from '@boardsesh/shared-schema';
 import type { ReviewCandidate } from '../../../lib/attempts/match-clips';
 import type { ReviewClip } from '../../../lib/attempts/review';
 import { readClips } from '../../../lib/attempts/review-groups';
 import type { AttemptProject } from '../../../lib/attempts/types';
 import type { Archive } from '../../../lib/attempts/use-archive';
 import type { BoardResults } from '../../../lib/which-climb/which-climb-list';
+import type { HoldSteps } from '../use-hold-search';
 
 const { app } = vi.hoisted(() => ({
-  app: { isOffline: true, logbook: null as AscentFeedItem[] | null, results: [] as BoardResults[] },
+  app: {
+    isOffline: true,
+    logbook: null as AscentFeedItem[] | null,
+    results: [] as BoardResults[],
+    walls: [] as UserBoard[],
+    counted: vi.fn(),
+  },
 }));
 vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 47, bottom: 34 }) }));
@@ -43,17 +51,46 @@ vi.mock('../../../lib/graphql/hooks/use-you-data', () => ({
   }),
 }));
 vi.mock('../use-searched-boards', () => ({
-  useSearchedBoards: () => ({ boards: [], hasNone: false, isLoading: false, hasFailed: false, retry: () => {} }),
+  useSearchedBoards: () => ({
+    boards: [],
+    walls: app.walls,
+    hasNone: false,
+    isLoading: false,
+    hasFailed: false,
+    retry: () => {},
+  }),
 }));
 vi.mock('../use-board-searches', () => ({
   isStuck: ({ isError }: { isError: boolean }) => isError,
   useBoardSearches: () => ({
     results: app.results,
     isSearching: false,
+    isOpening: false,
     hasFailed: false,
     retry: () => {},
     showMore: () => {},
   }),
+}));
+vi.mock('../../../lib/track-video-import', () => ({ trackVideoImport: app.counted }));
+// The video and the board over it are in find-by-holds.test.tsx.
+vi.mock('../../attempts/HoldsOfRecording', () => ({
+  default: ({ clip, boards, draft: { board, holds }, onDraft, onBack, onShow }: HoldSteps & { clip: ReviewClip }) => (
+    <div data-testid="holds">
+      <p>{`${clip.id} on ${board.name} of ${boards.length}: ${Object.keys(holds).join(' ') || 'nothing'}`}</p>
+      <button
+        onClick={() => onDraft({ board, holds: { ...holds, [1100 + Object.keys(holds).length]: { ANY: 'include' } } })}
+      >
+        tap a hold
+      </button>
+      <button onClick={onBack}>back to the list</button>
+      <button onClick={() => onShow({ board, holds }, 3)}>show 3 climbs</button>
+    </div>
+  ),
+}));
+vi.mock('../../ChromeIconButton', () => ({
+  ChromeIconButton: ({ accessibilityLabel, onPress }: { accessibilityLabel: string; onPress: () => void }) => (
+    <button onClick={onPress}>{accessibilityLabel}</button>
+  ),
 }));
 vi.mock('../../ClimbListThumbnail', () => ({ ClimbListThumbnail: () => null }));
 vi.mock('../../ClimbAttributeIcons', () => ({ ClimbAttributeIcons: () => null }));
@@ -112,7 +149,7 @@ vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake
 
 import { ClimbOfRecordings } from '../../attempts/ClimbOfRecordings';
 import { native, pressBack, resetNative } from '../../video-post/__tests__/fake-native';
-import { sent } from './logs-and-boards';
+import { CAVE, GARAGE, sent } from './logs-and-boards';
 
 const project: AttemptProject = {
   boardName: 'tension',
@@ -183,7 +220,7 @@ const search = (value: string) => fireEvent.change(screen.getByRole('textbox'), 
 beforeEach(() => {
   vi.clearAllMocks();
   resetNative();
-  Object.assign(app, { isOffline: true, logbook: null, results: [] });
+  Object.assign(app, { isOffline: true, logbook: null, results: [], walls: [] });
 });
 afterEach(cleanup);
 
@@ -290,5 +327,95 @@ describe('the angle and the direction', () => {
     expect(onLeave).not.toHaveBeenCalled();
     expect(leading()).toHaveProperty('disabled', true);
     expect(row('Night Shift')).toHaveProperty('disabled', true);
+  });
+});
+
+describe('by the holds in the video', () => {
+  const magnifier = () => screen.queryByText('Find it by its holds');
+  const press = (words: string) => fireEvent.click(screen.getByText(words));
+  /** The holds, once that part of the app has loaded. */
+  const marking = async () => (await screen.findByTestId('holds')).querySelector('p')?.textContent;
+  const slab = { uuid: 'slab', name: 'Slab' } as BoardResults['climbs'][number];
+  /** With two holds marked, back at the list with one climb. */
+  const findSlab = async () => {
+    press('Find it by its holds');
+    await marking();
+    press('tap a hold');
+    press('tap a hold');
+    act(() => {
+      const { boardType: boardName, layoutId, sizeId, setIds, angle } = CAVE;
+      const config = { boardName: 'tension' as const, layoutId, sizeId, setIds, angle };
+      app.results = [
+        { board: { key: boardName, name: 'Cave', config }, climbs: [slab], hasMore: false, isLoadingMore: false },
+      ];
+    });
+    press('show 3 climbs');
+  };
+  beforeEach(() => {
+    app.isOffline = false;
+    app.logbook = [];
+    app.walls = [GARAGE, CAVE];
+  });
+
+  it('starts on the board that the video is most likely of, and lists the climbs with them', async () => {
+    open();
+    press('Find it by its holds');
+    // The evidence is a climb of the Tension board, which isn't the first of theirs.
+    expect(await marking()).toBe('recording on Cave of 2: nothing');
+    press('back to the list');
+    await findSlab();
+    expect(screen.getByText('2 holds marked')).toBeTruthy();
+    expect(rows().map(({ textContent }) => textContent)).toEqual([expect.stringContaining('Slab')]);
+    fireEvent.click(row('Slab'));
+    // A climb of the board can have been up at any angle.
+    fireEvent.click(done());
+    expect(onChoose).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ climbUuid: 'slab', tickUuid: null }));
+    expect(app.counted).toHaveBeenCalledExactlyOnceWith({
+      name: 'Video Hold Search Used',
+      properties: { hold_bucket: expect.any(String), result_bucket: expect.any(String), climb_picked: true },
+    });
+  });
+
+  it('keeps the marks to change them, and has the old list again without them', async () => {
+    open();
+    await findSlab();
+    press('Edit');
+    expect(await marking()).toBe('recording on Cave of 2: 1100 1101');
+    press('back to the list');
+    expect(screen.getByText('2 holds marked')).toBeTruthy();
+    app.results = [];
+    press('Clear');
+    expect(screen.queryByText('2 holds marked')).toBeNull();
+    expect(row('Night Shift')).toBeTruthy();
+    expect(app.counted.mock.calls).toEqual([[expect.objectContaining({ name: 'Video Hold Search Used' })]]);
+    press('Find it by its holds');
+    expect(await marking()).toBe('recording on Cave of 2: nothing');
+  });
+
+  it('goes back to the list first with Android’s Back', async () => {
+    native.os = 'android';
+    open();
+    press('Find it by its holds');
+    await marking();
+    press('tap a hold');
+    pressBack();
+    expect([screen.queryByTestId('holds'), onLeave.mock.calls.length]).toEqual([null, 0]);
+    press('Find it by its holds');
+    expect(await marking()).toBe('recording on Cave of 2: 1100');
+    pressBack();
+    pressBack();
+    expect(onLeave).toHaveBeenCalledOnce();
+    // Nothing was looked up.
+    expect(app.counted).not.toHaveBeenCalled();
+  });
+
+  it('isn’t there without a board, or when the video is gone', () => {
+    app.walls = [];
+    open();
+    expect(magnifier()).toBeNull();
+    cleanup();
+    app.walls = [GARAGE];
+    open({ chosen: read([{ ...clip, missing: true }]) });
+    expect(magnifier()).toBeNull();
   });
 });

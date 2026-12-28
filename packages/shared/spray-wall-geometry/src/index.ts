@@ -23,7 +23,9 @@ export {
   mapPoint,
   mapRadius,
   mapRing,
+  multiply,
   quadDoubleArea,
+  squareToQuad,
 } from './homography';
 
 export {

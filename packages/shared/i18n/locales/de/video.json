@@ -198,6 +198,27 @@
     "compareNote": "„Versuche vergleichen“ zeigt es neben einem anderen Versuch von dir, auf diesem Handy.",
     "linkNote": "Für einen Reel-Link teil das Video zuerst auf Instagram oder TikTok."
   },
+  "holds": {
+    "find": "Über die Griffe finden",
+    "title": "Nach Griffen suchen",
+    "steps": "Was du gerade machst",
+    "lineUp": "Ausrichten",
+    "mark": "Griffe markieren",
+    "next": "Weiter",
+    "board": "Board: {{board}}",
+    "stage": "Dein Video mit den Griffen von {{board}} darüber",
+    "moment": "Stelle im Video",
+    "lineUpHint": "Zieh die Ringe auf die Griffe. Mit zwei Fingern änderst du die Größe und drehst sie, mit den vier Punkten passt du die Perspektive an.",
+    "markHint": "Tipp die beleuchteten Griffe an.",
+    "marked_one": "{{count}} Griff markiert",
+    "marked_other": "{{count}} Griffe markiert",
+    "show": "Zeigen",
+    "showCount": "{{number}} zeigen",
+    "none": "Kein Boulder nutzt alle diese Griffe. Nimm einen weg oder prüf die Ausrichtung.",
+    "offline": "Ohne Empfang findest du nur Griffe, die als Beliebig markiert sind.",
+    "edit": "Bearbeiten",
+    "mirrored": "{{board}}, {{angle}}°, gespiegelt"
+  },
   "post": {
     "post": "Posten",
     "everyone": "Für alle",

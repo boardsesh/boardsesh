@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { UserBoard } from '@boardsesh/shared-schema';
-import { searchedBoards } from '../searched-boards';
+import { boardsAsBuilt, searchedBoards } from '../searched-boards';
 
 const board = (name: string, changes: Partial<UserBoard> = {}) =>
   ({ name, boardType: 'kilter', layoutId: 1, sizeId: 7, setIds: '1,20', angle: 40, ...changes }) as UserBoard;
@@ -61,5 +61,21 @@ describe('searchedBoards', () => {
   it('is empty for somebody without boards, and skips one this app does not know', () => {
     expect(searchedBoards(null, [], false)).toEqual([]);
     expect(searchedBoards(null, [board('New', { boardType: 'tomorrow' })], false)).toEqual([]);
+  });
+});
+
+describe('boardsAsBuilt', () => {
+  it('has each board the way it hangs on the wall, and the same wall once', () => {
+    const found = boardsAsBuilt([
+      board('Garage', { sizeId: 10 }),
+      board('Gym'),
+      board('Other gym', { setIds: '20,1' }),
+      board('New', { boardType: 'tomorrow' }),
+    ]);
+    expect(found.map(({ name, config }) => [name, config.sizeId])).toEqual([
+      ['Garage', 10],
+      ['Gym', 7],
+    ]);
+    expect(new Set(found.map(({ key }) => key)).size).toBe(2);
   });
 });
