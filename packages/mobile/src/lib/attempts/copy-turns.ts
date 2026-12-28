@@ -3,6 +3,7 @@ import { File, Paths } from 'expo-file-system';
 import { cutVideo, VideoCutError } from '../../../modules/video-cut/src';
 import type { Archive } from './archive';
 import { VideoChanged } from './link-version';
+import { samePlayback } from './match-links';
 import type { ReviewClip } from './review';
 import { matchesTrimSource } from './review-sources';
 import { validId } from './types';
@@ -118,12 +119,13 @@ async function copyPart(archive: Archive, clip: ReviewClip, sourceUri: string, p
 /** Copy only confirmed selections. The original stays in review with its own answers. */
 export async function copyTurns(
   archive: Archive,
-  clip: ReviewClip,
+  clip: ReviewClip & { openedMs?: number },
   parts: readonly VideoTrim[],
   signal: AbortSignal,
   onCopied: (part: VideoTrim, copy: ReviewClip) => void,
 ): Promise<void> {
-  const selected = ranges(parts, clip.durationMs);
+  const { openedMs } = clip;
+  const selected = ranges(parts, openedMs ?? clip.durationMs);
   if (!selected.length) {
     return;
   }
@@ -144,7 +146,7 @@ export async function copyTurns(
   try {
     const video = await opening.opened;
     signal.removeEventListener('abort', close);
-    if (Math.abs(video.durationMs - clip.durationMs) > 1) {
+    if ((!clip.link && openedMs !== undefined) || !samePlayback(clip.durationMs, openedMs, video)) {
       throw new VideoChanged();
     }
     await refresh(archive, clip, signal);

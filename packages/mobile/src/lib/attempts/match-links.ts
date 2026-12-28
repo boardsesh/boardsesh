@@ -1,10 +1,32 @@
-import type { LinkedVideo } from '../../../modules/video-intake/src/library-contract';
+import type { LinkedVideo, OpenVideo } from '../../../modules/video-intake/src/library-contract';
 
 /** A video of ours that this phone can't find. */
 export type LostVideo = { id: string; filmedMs: number | null; durationMs: number; width: number; height: number };
 
 /** Two phones can measure the same video a frame apart. */
 export const withinFrame = (firstMs: number, secondMs: number) => Math.abs(firstMs - secondMs) <= 50;
+
+/** A larger difference needs native proof that Photos lists this exact edit at slow speed.
+ * This checks the timeline only. The asset and edit still need a separate revision check. */
+export function matchesPlayback(listed: number, { durationMs: opened, slowMotionDurationMs }: OpenVideo) {
+  return (
+    Number.isSafeInteger(listed) &&
+    listed > 0 &&
+    Number.isSafeInteger(opened) &&
+    opened > 0 &&
+    (withinFrame(listed, opened) || (slowMotionDurationMs === listed && opened < listed))
+  );
+}
+
+/** Reopen the same normal-speed timeline for the player and the cutter.
+ * Manual splits without a verified opening still need millisecond agreement. */
+export function samePlayback(listed: number, expected: number | undefined, video: OpenVideo) {
+  return (
+    matchesPlayback(listed, video) &&
+    (expected === undefined ? Math.abs(video.durationMs - listed) <= 1 : video.durationMs === expected)
+  );
+}
+
 /** Some phones only keep whole seconds of when a video was filmed. */
 const filmedWithinMs = 2_000;
 

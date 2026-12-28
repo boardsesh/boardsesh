@@ -11,6 +11,7 @@ import { ReviewTurns } from '../ReviewTurns';
 const phone = vi.hoisted(() => ({
   change: (_state: string) => {},
   playable: true,
+  wrongTimeline: false,
   /** The second of the part that they are looking at. */
   at: vi.fn(() => 8.5),
 }));
@@ -62,7 +63,7 @@ vi.mock('../../your-videos/use-sorting-source', () => ({
   useSortingSource: (_archive: Archive, _clip: unknown, { kept }: { kept: unknown }) => ({
     size: { width: 720, height: 1280 },
     still: null,
-    watchable: { kept },
+    watchable: phone.wrongTimeline ? null : { kept },
     notice: null,
   }),
 }));
@@ -107,16 +108,10 @@ const props = {
   onAdded: vi.fn(),
   onReview: vi.fn(),
 };
-const breaks = {
-  durationMs: 90000,
-  count: 2,
-  before0: 12000,
-  split0: 20000,
-  after0: 28000,
-  before1: 46000,
-  split1: 50000,
-  after1: 54000,
-};
+const breaks = [
+  { before: 12000, at: 20000, after: 28000 },
+  { before: 46000, at: 50000, after: 54000 },
+];
 const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name: 'turns.' + name });
 const tap = (name: string) => fireEvent.click(button(name));
 /** What plays: the part of the recording, and the moments of that part that go over and over. */
@@ -133,7 +128,8 @@ const open = async () => {
 beforeEach(() => {
   vi.clearAllMocks();
   phone.playable = true;
-  scan.mockResolvedValue(breaks);
+  phone.wrongTimeline = false;
+  scan.mockResolvedValue({ breaks });
   copy.mockResolvedValue(undefined);
 });
 afterEach(cleanup);
@@ -185,7 +181,7 @@ describe('check and split a shared recording', () => {
   });
 
   it('offers manual cuts even when the climbers change quickly without a pause', async () => {
-    scan.mockResolvedValueOnce({ count: 0, durationMs: 90000 });
+    scan.mockResolvedValueOnce({ breaks: [] });
     await open();
     expect(screen.getByText('turns.none')).toBeDefined();
     expect(preview()).toEqual({ kept: null, seconds: 90, from: 0, loop: null, runs: false });
@@ -204,9 +200,66 @@ describe('check and split a shared recording', () => {
     expect(copy).not.toHaveBeenCalled();
   });
 
+  it('previews and copies the last suggested clip to the movie end while retaining the listing', async () => {
+    scan.mockResolvedValueOnce({ breaks, openedMs: 60_000 });
+    const linked = { ...clip, link: 'here' as const, sourceRevision: 2 };
+    render(<ReviewTurns {...props} clip={linked} />);
+    await screen.findByTestId('playing');
+    await waitFor(() => expect(button('split').disabled).toBe(false));
+    tap('next');
+    tap('next');
+    expect(preview()).toMatchObject({ kept: { start: 50, end: 60 }, seconds: 10 });
+    tap('select');
+    tap('copy 1');
+    await waitFor(() => expect(props.onReview).toHaveBeenCalledOnce());
+    expect(copy.mock.calls[0][1]).toEqual({ ...linked, openedMs: 60_000 });
+    expect(copy.mock.calls[0][2]).toEqual([{ startMs: 50_000, endMs: 60_000 }]);
+  });
+
+  it('uses the opened duration for manual splits too', async () => {
+    scan.mockResolvedValueOnce({ breaks: [], openedMs: 90_050 });
+    await open();
+    expect(preview()).toMatchObject({ seconds: 90.05 });
+    tap('split');
+    tap('next');
+    expect(preview()).toMatchObject({ kept: { start: 8.5, end: 90.05 } });
+  });
+
+  it('disables editing and copying if Photos reopens a different timeline', async () => {
+    const page = await open();
+    tap('select');
+    phone.wrongTimeline = true;
+    page.rerender(<ReviewTurns {...props} />);
+    expect(button('copy 1').disabled).toBe(true);
+    expect(button('selected').disabled).toBe(true);
+    expect(button('split').disabled).toBe(true);
+    tap('copy 1');
+    expect(copy).not.toHaveBeenCalled();
+  });
+
+  it('leaves a retry after cooling if a manual cut would use the wrong length', async () => {
+    phone.wrongTimeline = true;
+    scan.mockResolvedValueOnce({ breaks: 'cooling' });
+    render(<ReviewTurns {...props} />);
+    await screen.findByTestId('playing');
+    expect(button('split').disabled).toBe(true);
+    phone.wrongTimeline = false;
+    tap('retry');
+    await screen.findByText('turns.part 1 3');
+    await waitFor(() => expect(button('split').disabled).toBe(false));
+  });
+
+  it('explains the minimum when a verified normal-speed video cannot contain two clips', async () => {
+    scan.mockResolvedValueOnce({ breaks: 'failed', openedMs: 1999 });
+    render(<ReviewTurns {...props} />);
+    await screen.findByText('turns.short');
+    expect(screen.queryByTestId('turn-split')).toBeNull();
+    expect(screen.queryByText('turns.manual')).toBeNull();
+  });
+
   it('waits for the decoder and permits a fresh scan after cooling', async () => {
     phone.playable = false;
-    scan.mockResolvedValueOnce('cooling');
+    scan.mockResolvedValueOnce({ breaks: 'cooling' });
     await open();
     expect(screen.getByText('turns.cooling')).toBeDefined();
     expect(button('split').disabled).toBe(true);

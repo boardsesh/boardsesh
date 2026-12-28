@@ -16,7 +16,6 @@ const { native } = vi.hoisted(() => ({
 vi.mock('../../../../modules/attempt-storage/src', () => ({ attemptStorage: native }));
 
 import { readTurns } from '../read-ending';
-import { turnBreaks } from '../turns';
 
 const clip = { id: 'a', durationMs: 90_000 } as ReviewClip;
 const archive = { current: () => true, key: 'owner', uri: () => 'file:///movie.mp4' } as unknown as Archive;
@@ -36,16 +35,22 @@ beforeEach(() => vi.clearAllMocks());
 describe('Find tries with the app moving', () => {
   it('reads the tries of a reading that says which processor read it', async () => {
     native.reviewTurns.mockResolvedValueOnce({ ...reading, device: 0 });
-    const raw = await readTurns(archive, clip, new AbortController().signal);
-    expect(raw).toEqual(reading);
-    expect(turnBreaks(raw, 90_000)).toHaveLength(2);
+    const scan = await readTurns(archive, clip, new AbortController().signal);
+    expect(scan?.breaks).toEqual([
+      { before: 10_000, at: 20_000, after: 30_000 },
+      { before: 45_000, at: 50_000, after: 54_000 },
+    ]);
   });
 
   it('shows a read the app moved under as one that could not look, with Try again, never as no tries', async () => {
     native.reviewTurns.mockResolvedValueOnce({ unavailable: 1, movedAway: 1, device: 0 });
-    const raw = await readTurns(archive, clip, new AbortController().signal);
-    const result = turnBreaks(raw, 90_000);
-    expect(result).toBe('failed');
-    expect(result).not.toEqual([]);
+    const scan = await readTurns(archive, clip, new AbortController().signal);
+    expect(scan?.breaks).toBe('failed');
+  });
+
+  it('still needs agreement to the millisecond for an archive file', async () => {
+    native.reviewTurns.mockResolvedValueOnce({ ...reading, durationMs: clip.durationMs - 2 });
+    const scan = await readTurns(archive, clip, new AbortController().signal);
+    expect(scan?.breaks).toBe('failed');
   });
 });

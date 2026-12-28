@@ -48,7 +48,7 @@ it('keeps turn timings local to the exact archive movie or current library edit'
   const { archive, read, row, release, openVideo } = phone();
   const { signal } = new AbortController();
   native.reviewTurns.mockResolvedValue({ count: 0, durationMs: clip.durationMs });
-  expect(await readTurns(archive, clip, signal)).toEqual({ count: 0, durationMs: clip.durationMs });
+  expect(await readTurns(archive, clip, signal)).toEqual({ breaks: [] });
   expect(native.reviewTurns).toHaveBeenCalledWith('reservation', 'account', clip.id, null);
   expect(openVideo).not.toHaveBeenCalled();
   const linked = read();
