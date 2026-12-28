@@ -592,6 +592,14 @@ screen below adds to it.
     waits for the app, and uploads still carry on. The `com.boardsesh.app` App ID has the capability and the app's
     provisioning profile (`IOS_APP_PROVISIONING_PROFILE_BASE64`) was made again with it on 2026-12-28. A profile
     without it fails signing: to go back, set `gpu: false`.
+  - **One card for everything at work.** The phone runs one such task at a time, and the iPhone's
+    [check of how videos end](../product/attempt-archive.md#with-the-phone-locked) can want it too. So posting and
+    that check each take a handle from `lib/background-work/shared-work.ts`, never the module. Each still decides by
+    itself when to ask and when it is done. The task begins with the first of them and ends with the last. With both
+    at work the card has the title of the one that asked first and both lines: "Posting 1 of 2 · 40% · 3 of 12
+    checked". How far it is, is the mean of the two, and the card never goes back. An end that was not done (Cancel,
+    a failure, a pause) makes the whole task end as not done. Cancel in the card stops both: neither asks again
+    until the climber is back in the app.
   - Below iOS 26 and Android 14, and in a browser, the module says no to everything and nothing above changes.
 - **Android 14 and later:** the same rules, with a user-initiated data transfer job in place of the card
   (`modules/background-work/android`, `PostingJobService`). The app schedules it on the same taps, with the app on

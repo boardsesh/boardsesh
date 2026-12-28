@@ -6,6 +6,12 @@ final class EndingScanner: @unchecked Sendable {
     private let lock = NSLock()
     private var current: String?
     private var task: Task<[String: Double], Error>?
+    /// Which processor the next video is read on (`PoseCompute`), asked once as its read starts.
+    private let compute: @Sendable () async -> PoseCompute
+
+    init(compute: @escaping @Sendable () async -> PoseCompute = { .automatic }) {
+        self.compute = compute
+    }
 
     func reserve() -> String {
         lock.lock()
@@ -55,9 +61,11 @@ final class EndingScanner: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard current == token, task == nil else { return nil }
+        let compute = self.compute
         let next = Task.detached(priority: .utility) {
             try Task.checkCancellation()
-            let result = try await operation()
+            let device = await compute()
+            let result = try await PoseCompute.$current.withValue(device) { try await operation() }
             try Task.checkCancellation()
             return result
         }

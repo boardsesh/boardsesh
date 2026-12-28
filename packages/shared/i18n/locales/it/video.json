@@ -981,7 +981,11 @@
     "unlogged_one": "{{count}} ripetizione non è nel tuo diario",
     "unlogged_other": "{{count}} ripetizioni non sono nel tuo diario",
     "logSend": "Registra",
-    "openSaved": "Apre i video di questo blocco"
+    "openSaved": "Apre i video di questo blocco",
+    "cardTitle": "Controllo dei tuoi video",
+    "cardLine": "{{checked}} di {{total}} controllati",
+    "noticeChecked_one": "{{count}} video controllato",
+    "noticeChecked_other": "{{count}} video controllati"
   },
   "log": {
     "which": "Quale registrazione?",

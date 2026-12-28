@@ -1,5 +1,6 @@
 import { ReviewWallCache } from '../../lib/attempts/match-wall-cache';
 import { ArchiveRuntime } from '../../lib/attempts/ArchiveRuntime';
+import { KeepScanRunning } from '../attempts/KeepScanRunning';
 import { CompRuntime } from '../comp-console/CompRuntime';
 import { IntegrationSessionSync } from '../integrations/IntegrationSessionSync';
 import { DriveModeWatcher } from '../play-drawer/DriveModeWatcher';
@@ -43,6 +44,8 @@ export function QueueRuntimes() {
       {/* Climb videos (#9148): sends which ones they watched. */}
       <VideoWatchRuntime />
       <ArchiveRuntime />
+      {/* The check of how videos end goes on with the phone locked, iOS 26 (one card with posting). */}
+      <KeepScanRunning />
       <ReviewWallCache />
     </>
   );

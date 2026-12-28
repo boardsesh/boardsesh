@@ -981,7 +981,11 @@
     "unlogged_one": "{{count}} send isn’t in your logbook",
     "unlogged_other": "{{count}} sends aren’t in your logbook",
     "logSend": "Log",
-    "openSaved": "Opens the videos of this climb"
+    "openSaved": "Opens the videos of this climb",
+    "cardTitle": "Checking your videos",
+    "cardLine": "{{checked}} of {{total}} checked",
+    "noticeChecked_one": "{{count}} video is checked",
+    "noticeChecked_other": "{{count}} videos are checked"
   },
   "log": {
     "which": "Which log?",
