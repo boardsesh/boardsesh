@@ -35,5 +35,14 @@ export const Rings = memo(function Rings({
     () => ({ d: ringsPath(lineUp.value, spots, zoomedFit(fit, zoom.value, panX.value, panY.value), fit) }),
     [spots, lineUp, fit, zoom, panX, panY],
   );
-  return <AnimatedPath animatedProps={drawn} stroke={color} strokeWidth={lineWidth} fill={fill} opacity={opacity} />;
+  return (
+    <AnimatedPath
+      animatedProps={drawn}
+      stroke={color}
+      strokeWidth={lineWidth}
+      strokeLinejoin="round"
+      fill={fill}
+      opacity={opacity}
+    />
+  );
 });

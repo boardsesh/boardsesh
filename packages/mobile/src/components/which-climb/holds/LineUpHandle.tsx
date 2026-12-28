@@ -1,5 +1,5 @@
 import { useMemo, type RefObject } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { moveHandle, type Fit, type LineUp } from '../../../lib/which-climb/board-line-up';
@@ -60,7 +60,9 @@ export function LineUpHandle({ index, label, lineUp, fit, gestureRef, settle }: 
         accessibilityLabel={label}
         testID="line-up-handle"
       >
-        <Animated.View style={styles.knob} />
+        <View style={styles.edge}>
+          <View style={styles.knob} />
+        </View>
       </Animated.View>
     </GestureDetector>
   );
@@ -68,6 +70,8 @@ export function LineUpHandle({ index, label, lineUp, fit, gestureRef, settle }: 
 
 const styles = StyleSheet.create({
   target: { position: 'absolute', width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
+  /** Two colours, because no single one shows on every wall. */
+  edge: { borderRadius: KNOB, borderWidth: 2, borderColor: storyColors.progress },
   // Hollow, to see the hold it goes on.
-  knob: { width: KNOB, height: KNOB, borderRadius: KNOB / 2, borderWidth: 3, borderColor: storyColors.accent },
+  knob: { width: KNOB, height: KNOB, borderRadius: KNOB / 2, borderWidth: 4, borderColor: storyColors.accent },
 });

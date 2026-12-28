@@ -157,7 +157,7 @@ function AngleStory() {
 const drawn = getCreateBoardHolds({ ...STORY_BOARD, setIds: parseSetIdsParam(STORY_BOARD.setIds) });
 const STAGE = { width: 360, height: 480 };
 
-/** The board over a still picture, because a story has no video. */
+/** The board over a bare wall, because a story has no video. */
 function HoldsStory({ step }: { step: HoldStep }) {
   const [marks, setMarks] = useState<HoldsFilter>({});
   const fit = useMemo(() => fitFrame(STAGE.width, STAGE.height, STAGE.height / STAGE.width), []);
@@ -187,7 +187,7 @@ function HoldsStory({ step }: { step: HoldStep }) {
             onLinedUp={noop}
             onHold={(hold) => setMarks((before) => toggleMark(before, hold, 'ANY', 'include'))}
           >
-            {still}
+            <View style={styles.wall} />
           </BoardOverVideo>
         ) : null}
       </View>
@@ -197,6 +197,8 @@ function HoldsStory({ step }: { step: HoldStep }) {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: storyColors.ground },
+  /** Plywood. */
+  wall: { flex: 1, backgroundColor: '#8A6F4E' },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });
 

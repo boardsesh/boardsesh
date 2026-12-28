@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
@@ -24,6 +24,8 @@ import { useLineUpGesture } from './use-line-up-gesture';
 const REACH = 22;
 /** A tap that moves further is a drag. */
 const TAP_SLOP = 12;
+/** Rings of the full size touch each other, and cover the wall they have to be compared with. */
+const SMALLER = 0.45;
 const SHADE = 'rgba(0, 0, 0, 0.6)';
 
 export type HoldStep = 'lineUp' | 'mark';
@@ -134,6 +136,8 @@ export function BoardOverVideo({
     t('sprayWizard.anchors.cornerBottomRight'),
     t('sprayWizard.anchors.cornerBottomLeft'),
   ];
+  const { spots } = room;
+  const dots = useMemo(() => spots.map((entry, at) => (at % 3 === 2 ? entry * SMALLER : entry)), [spots]);
   const { width, height } = fit;
   const followed = { lineUp, fit, zoom, panX, panY };
   return (
@@ -150,25 +154,27 @@ export function BoardOverVideo({
         </Animated.View>
         <Svg pointerEvents="none" width={width} height={height} style={StyleSheet.absoluteFill}>
           {/* White on black shows on any wall. While marking, the light of a hold is what has to stand out. */}
-          <Rings {...followed} spots={room.spots} color={SHADE} lineWidth={3} opacity={isLiningUp ? 1 : 0.4} />
+          <Rings {...followed} spots={dots} color={SHADE} lineWidth={3} opacity={isLiningUp ? 1 : 0.4} />
           <Rings
             {...followed}
-            spots={room.spots}
+            spots={dots}
             color={storyColors.progress}
             lineWidth={1.25}
             opacity={isLiningUp ? 1 : 0.5}
           />
           {isLiningUp
             ? null
-            : layers.map(({ key, color, isExcluded, spots }) => (
-                <Rings
-                  key={key}
-                  {...followed}
-                  spots={spots}
-                  color={color}
-                  lineWidth={4}
-                  fill={isExcluded ? SHADE : undefined}
-                />
+            : layers.map(({ key, color, isExcluded, spots: marked }) => (
+                <Fragment key={key}>
+                  <Rings {...followed} spots={marked} color={SHADE} lineWidth={7} />
+                  <Rings
+                    {...followed}
+                    spots={marked}
+                    color={color}
+                    lineWidth={4}
+                    fill={isExcluded ? SHADE : undefined}
+                  />
+                </Fragment>
               ))}
         </Svg>
         {isLiningUp
