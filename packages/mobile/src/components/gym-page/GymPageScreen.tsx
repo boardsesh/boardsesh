@@ -19,7 +19,10 @@ import { useProfile } from '../../lib/graphql/hooks';
 import { useGymBoards } from '../../lib/graphql/hooks/use-gym-boards';
 import { GYM_BOARDS_QUERY_KEY } from '../../lib/graphql/query-keys';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
-import { buildGymManageUrl } from '../../lib/gym-manage-url';
+import { buildGymManageUrl, buildGymPosterUrl } from '../../lib/gym-manage-url';
+import { useGymPicksEditorOpen } from '../../lib/gym-picks/gym-picks-flags';
+import { buildHelpUrl } from '../../lib/help-url';
+import { useGymShareAction } from '../../hooks/use-gym-share-action';
 import { hapticSelection } from '../../lib/haptics';
 import { openValidatedUrl } from '../../lib/open-external-link';
 import { useSprayLabelOptions } from '../../lib/spray/use-spray-label-options';
@@ -44,6 +47,7 @@ import {
   buildGymPageItems,
   deriveGymPageViewModel,
   gymMapsUrl,
+  isGymPageExternalUrl,
   isGymViewerResolved,
   shouldLoadPendingClaim,
   gymBoardsState,
@@ -185,7 +189,7 @@ function GymPageContent({
   // The page is registered in the root stack and in the board picker's; what
   // it opens stays in the one it is in (gym-page-route.ts).
   const stack = useGymRouteStack();
-  const { t } = useTranslation('boards');
+  const { t, i18n } = useTranslation('boards');
   const { showToast } = useToast();
   const queryClient = useQueryClient();
   const bottomChrome = useBottomChromeMetrics();
@@ -204,9 +208,11 @@ function GymPageContent({
 
   const pendingClaimQuery = useGymPendingClaim(gym.slug ?? null, shouldLoadPendingClaim(gym, viewer));
   const pendingClaim = pendingClaimQuery.data ?? null;
+  // "New here?" picks: the row opens the editor only where the editor itself opens.
+  const canEditPicks = useGymPicksEditorOpen();
   const model = useMemo(
-    () => deriveGymPageViewModel(gym, viewer, pendingClaim, { claimDenied }),
-    [gym, viewer, pendingClaim, claimDenied],
+    () => deriveGymPageViewModel(gym, viewer, pendingClaim, { claimDenied, canEditPicks }),
+    [gym, viewer, pendingClaim, claimDenied, canEditPicks],
   );
 
   const reportAction = useGymReportAction(gym);
@@ -320,6 +326,14 @@ function GymPageContent({
     (tab: 'boards' | 'kiosks') => void openExternal(buildGymManageUrl(gym.slug ?? gym.uuid, tab), isWebUrl),
     [openExternal, gym.slug, gym.uuid, isWebUrl],
   );
+  const posterUrl = buildGymPosterUrl(gym);
+  const openPoster = useCallback(() => void openExternal(posterUrl, isWebUrl), [openExternal, posterUrl, isWebUrl]);
+  const language = i18n.resolvedLanguage ?? i18n.language;
+  const openGuide = useCallback(
+    () => void openExternal(buildHelpUrl('share-your-gym', language), isGymPageExternalUrl),
+    [openExternal, language],
+  );
+  const shareGym = useGymShareAction(gym);
   const editGym = useCallback(() => {
     hapticSelection();
     router.push(gymEditHref(gym.uuid, stack));
@@ -360,6 +374,9 @@ function GymPageContent({
     mapsUrl,
     openExternal,
     openManage,
+    openPoster,
+    openGuide,
+    shareGym,
     claim,
     claimSignIn,
     scrollToBoards,

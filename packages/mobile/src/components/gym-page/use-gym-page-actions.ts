@@ -5,7 +5,7 @@ import { hapticSelection } from '../../lib/haptics';
 import { addBoardRoute } from '../board-discovery/add-board-route';
 import { trackBoardKindChosen, trackBoardPickerAddSelected } from '../../lib/boards/board-picker-add-analytics';
 import { wizardGymBoardsHref } from '../../lib/boards/add-board-wizard';
-import { gymAnalyticsHref } from './gym-page-route';
+import { gymAnalyticsHref, gymPicksHref } from './gym-page-route';
 import {
   gymEmailUrl,
   gymPhoneUrl,
@@ -28,6 +28,12 @@ interface GymPageActionInputs {
   mapsUrl: string | null;
   openExternal: (url: string | null, isValid: (candidate: string) => boolean) => Promise<void>;
   openManage: (tab: 'boards' | 'kiosks') => void;
+  /** The gym's QR poster on the website. */
+  openPoster: () => void;
+  /** The owner guide in the docs. */
+  openGuide: () => void;
+  /** Share the gym's public page; null when nobody else can open it (the row is hidden then). */
+  shareGym: (() => void) | null;
   claim: () => void;
   claimSignIn: () => void;
   scrollToBoards: () => void;
@@ -46,6 +52,9 @@ export function useGymPageActions({
   mapsUrl,
   openExternal,
   openManage,
+  openPoster,
+  openGuide,
+  shareGym,
   claim,
   claimSignIn,
   scrollToBoards,
@@ -68,15 +77,33 @@ export function useGymPageActions({
         }
       },
       onStaffTool: (tool: GymStaffTool) => {
-        if (tool === 'editDetails') {
-          editGym();
-        } else if (tool === 'insights') {
-          hapticSelection();
-          router.push(gymAnalyticsHref(gym.uuid, stack));
-        } else if (tool === 'nearbyBoards') {
-          openManage('boards');
-        } else {
-          openManage(tool);
+        switch (tool) {
+          case 'share':
+            shareGym?.();
+            return;
+          case 'poster':
+            openPoster();
+            return;
+          case 'picks':
+            hapticSelection();
+            router.push(gymPicksHref(gym.uuid, stack));
+            return;
+          case 'editDetails':
+            editGym();
+            return;
+          case 'insights':
+            hapticSelection();
+            router.push(gymAnalyticsHref(gym.uuid, stack));
+            return;
+          case 'nearbyBoards':
+            openManage('boards');
+            return;
+          case 'kiosks':
+            openManage('kiosks');
+            return;
+          case 'guide':
+            openGuide();
+            return;
         }
       },
       onInfoRow: (row: GymInfoRow) => {
@@ -112,6 +139,9 @@ export function useGymPageActions({
       scrollToBoards,
       editGym,
       openManage,
+      openPoster,
+      openGuide,
+      shareGym,
       gym.website,
       gym.uuid,
       gym.contactPhone,

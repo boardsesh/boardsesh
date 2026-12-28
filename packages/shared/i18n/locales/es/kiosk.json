@@ -84,6 +84,7 @@
     "breadcrumbHome": "Boardsesh",
     "breadcrumbGyms": "Rocódromos",
     "manageGym": "Gestionar rocódromo",
+    "printPoster": "Imprime tu póster",
     "seeOnTheWall": "Mira qué hay en el muro",
     "boardsHeading": "Plafones",
     "boardCount_one": "{{count}} plafón",
@@ -212,6 +213,10 @@
         "members": {
           "title": "Invita a tu equipo",
           "body": "Añade al personal y a los aperturistas que ayudan"
+        },
+        "share": {
+          "title": "Comparte tu rocódromo",
+          "body": "Imprime el póster con QR para tus muros"
         }
       }
     },

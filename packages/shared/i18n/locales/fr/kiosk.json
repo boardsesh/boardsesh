@@ -84,6 +84,7 @@
     "breadcrumbHome": "Boardsesh",
     "breadcrumbGyms": "Salles",
     "manageGym": "Gérer la salle",
+    "printPoster": "Imprime ton affiche",
     "seeOnTheWall": "Voir ce qui est sur le mur",
     "boardsHeading": "Boards",
     "boardCount_one": "{{count}} board",
@@ -212,6 +213,10 @@
         "members": {
           "title": "Invite ton crew",
           "body": "Ajoute le staff et les ouvreurs qui t'aident"
+        },
+        "share": {
+          "title": "Partage ta salle",
+          "body": "Imprime l'affiche QR pour tes murs"
         }
       }
     },

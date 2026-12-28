@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-28T06:50:32.670Z",
+  "generatedAt": "2026-12-28T07:15:28.976Z",
   "entries": [
+    {
+      "prNumber": 9484,
+      "category": "fixed",
+      "title": "Saving your last try as an attempt won't mark an earlier video as your send.",
+      "mergedAt": "2026-12-28T07:05:58Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9484"
+    },
     {
       "prNumber": 9482,
       "category": "fixed",
@@ -13187,10 +13194,12 @@
       "date": "2026-12-28T05:05:34Z",
       "sha": "4b3e56cf033475b2a2bc2adc68e71ffe73b76bb9",
       "platforms": [
-        "android"
+        "android",
+        "ios"
       ],
       "fingerprints": {
-        "android": "5eccd5e0353d5af8ca0c908ec3d60363e2905cd5"
+        "android": "5eccd5e0353d5af8ca0c908ec3d60363e2905cd5",
+        "ios": "9426a0fe78b44b89d7fad6f3839f36e09f876068"
       }
     },
     {

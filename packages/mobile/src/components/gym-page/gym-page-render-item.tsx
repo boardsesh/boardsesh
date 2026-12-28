@@ -66,7 +66,7 @@ export function useGymPageRenderItem({
         case 'boardsEmpty':
           return <GymBoardsEmpty actions={actions} />;
         case 'staff':
-          return <GymStaffToolsSection tools={item.tools} actions={actions} />;
+          return <GymStaffToolsSection shareTools={item.shareTools} tools={item.tools} actions={actions} />;
         case 'info':
           return <GymInfoSection gym={gym} rows={item.rows} actions={actions} />;
         case 'claim':

@@ -139,6 +139,24 @@ describe('MyGymRow', () => {
     expect(onOpenAnalytics).toHaveBeenCalledWith(gym);
   });
 
+  it('opens a public gym for a member who follows it, with no staff actions', () => {
+    const { getByRole, queryByRole, onOpenGym } = renderRow(
+      makeGym({ canEdit: false, isPublic: true, myRole: 'member' }),
+      'someone-else',
+    );
+    fireEvent.click(getByRole('button', { name: 'Movement' }));
+    expect(onOpenGym).toHaveBeenCalledTimes(1);
+    expect(queryByRole('button', { name: 'Open analytics for Movement' })).toBeNull();
+  });
+
+  it('keeps a private gym a plain card for a member, who would land on not found', () => {
+    const { queryAllByRole } = renderRow(
+      makeGym({ canEdit: false, isPublic: false, myRole: 'member' }),
+      'someone-else',
+    );
+    expect(queryAllByRole('button')).toHaveLength(0);
+  });
+
   it('renders no pressable affordances when the viewer cannot edit', () => {
     const { queryAllByRole } = renderRow(makeGym({ canEdit: false }), 'someone-else');
     // No edit tap target and no manage hand-off for a non-editor.

@@ -41,6 +41,8 @@ import type { UserBoard } from '@boardsesh/shared-schema';
 import { NowOnTheWallPanel } from './NowOnTheWallPanel';
 import type { BoardSheetClimbAction, NowOnTheWallPanelHandle } from './NowOnTheWallPanel';
 import type { SprayDetailRowKey } from '../board-discovery/spray-detail-rows';
+import { BoardSheetGymLinkContext } from './board-sheet-gym-link';
+import { useOpenGymFromBoardSheet } from './use-open-gym-from-board-sheet';
 
 export type { BoardSheetClimbAction } from './NowOnTheWallPanel';
 
@@ -187,6 +189,9 @@ export const BoardSheet = forwardRef<BoardSheetHandle, BoardSheetProps>(function
   const managed = useManagedSheet({ sheetRef, onFullyDismissed: handleFullyDismissed });
   const dismissAndWait = managed.handle.dismissAndWait;
 
+  // The gym link under the other boards at this gym (`GymWallSwitcher`).
+  const openGymPage = useOpenGymFromBoardSheet(dismissAndWait, invalidatePanelActions);
+
   useImperativeHandle(
     ref,
     () => ({
@@ -228,25 +233,27 @@ export const BoardSheet = forwardRef<BoardSheetHandle, BoardSheetProps>(function
   return (
     <BoardSheetView ref={sheetRef} onChange={handleSheetChange} onFullyDismissed={managed.onFullyDismissed}>
       {isPresented ? (
-        <NowOnTheWallPanel
-          ref={panelRef}
-          variant="sheet"
-          boardLabel={boardLabel}
-          boardConfig={boardConfig}
-          onClose={onClose}
-          dismissAndWait={dismissAndWait}
-          onSwitchBoard={onSwitchBoard}
-          activeBoard={activeBoard}
-          onOpenSprayMaintenance={onOpenSprayMaintenance}
-          onShareSprayWall={onShareSprayWall}
-          viewerUserId={viewerUserId}
-          onSelectGymWall={onSelectGymWall}
-          onClimbPress={onClimbPress}
-          getClimbMirror={getClimbMirror}
-          onPlayNext={onPlayNext}
-          onOpenPlaylist={onOpenPlaylist}
-          onOpenActions={onOpenActions}
-        />
+        <BoardSheetGymLinkContext.Provider value={openGymPage}>
+          <NowOnTheWallPanel
+            ref={panelRef}
+            variant="sheet"
+            boardLabel={boardLabel}
+            boardConfig={boardConfig}
+            onClose={onClose}
+            dismissAndWait={dismissAndWait}
+            onSwitchBoard={onSwitchBoard}
+            activeBoard={activeBoard}
+            onOpenSprayMaintenance={onOpenSprayMaintenance}
+            onShareSprayWall={onShareSprayWall}
+            viewerUserId={viewerUserId}
+            onSelectGymWall={onSelectGymWall}
+            onClimbPress={onClimbPress}
+            getClimbMirror={getClimbMirror}
+            onPlayNext={onPlayNext}
+            onOpenPlaylist={onOpenPlaylist}
+            onOpenActions={onOpenActions}
+          />
+        </BoardSheetGymLinkContext.Provider>
       ) : null}
     </BoardSheetView>
   );

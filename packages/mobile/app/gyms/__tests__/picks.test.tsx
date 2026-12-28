@@ -15,6 +15,9 @@ const state = vi.hoisted(() => ({
   picksEnabled: true,
   editingEnabled: true,
   mutate: vi.fn(),
+  onSaved: null as null | ((saved: GymPickForEditor[]) => void),
+  share: vi.fn(),
+  claimed: new Set<string>(),
   showToast: vi.fn(),
   sheetProps: null as null | {
     visible: boolean;
@@ -67,7 +70,10 @@ vi.mock('../../../src/components/gym-page/use-gym-page-data', () => ({
 }));
 vi.mock('../../../src/components/gym-picks-editor/use-gym-picks-editor-data', () => ({
   useGymPicksForEditor: () => ({ data: state.picks, isLoading: false, isError: false, refetch: vi.fn() }),
-  useSaveGymPicks: () => ({ mutate: state.mutate }),
+  useSaveGymPicks: (_gymUuid: string, options?: { onSaved?: (saved: GymPickForEditor[]) => void }) => {
+    state.onSaved = options?.onSaved ?? null;
+    return { mutate: state.mutate };
+  },
 }));
 vi.mock('../../../src/lib/graphql/hooks/use-gym-boards', () => ({
   useGymBoards: () => ({ data: state.boards, isLoading: false }),
@@ -83,6 +89,23 @@ vi.mock('../../../src/lib/haptics', () => ({ hapticSelection: vi.fn() }));
 vi.mock('../../../src/lib/gym-picks/gym-picks-flags', () => ({
   useGymPicksEnabled: () => state.picksEnabled,
   useGymPicksEditingEnabled: () => state.editingEnabled,
+}));
+// The live card's Share (the real one pulls the share sheet stack, and with it expo,
+// into this route test), its once-per-gym claim (MMKV) and the card itself.
+vi.mock('../../../src/hooks/use-gym-share-action', () => ({
+  useGymShareAction: (gym: Gym) => (gym.isPublic && gym.slug ? state.share : null),
+}));
+vi.mock('../../../src/lib/gym-picks/gym-picks-live-prompt', () => ({
+  claimGymPicksLivePrompt: (gymUuid: string) => !state.claimed.has(gymUuid) && Boolean(state.claimed.add(gymUuid)),
+}));
+vi.mock('../../../src/components/gym-picks-editor/GymPicksLivePrompt', () => ({
+  GymPicksLivePrompt: ({ onShare, onClose }: { onShare: () => void; onClose: () => void }) =>
+    createElement(
+      'div',
+      { 'data-testid': 'live-prompt' },
+      createElement('button', { type: 'button', onClick: onShare }, 'live-share'),
+      createElement('button', { type: 'button', onClick: onClose }, 'live-close'),
+    ),
 }));
 vi.mock('../../../src/theme/tokens', () => ({ spacing: { 1: 4, 2: 8, 3: 12, 4: 16, 6: 24, 8: 32 } }));
 vi.mock('../../../src/components/Text', () => ({
@@ -174,6 +197,9 @@ describe('GymPicksRoute', () => {
     state.boards = [makeBoard('tb2', 'Crux - TB2'), makeBoard('spray-1', 'Crux - Spray', 'spray')];
     state.params = { gymUuid: 'gym-1' };
     state.mutate.mockReset();
+    state.onSaved = null;
+    state.share.mockReset();
+    state.claimed.clear();
     state.showToast.mockReset();
     state.sheetProps = null;
     state.picksEnabled = true;
@@ -258,5 +284,45 @@ describe('GymPicksRoute', () => {
     fireEvent.click(screen.getByTestId('add'));
     expect(state.sheetProps?.visible).toBe(false);
     expect(state.showToast).toHaveBeenCalledWith('mobile.gymPicksEditor.errors.limit', 'error');
+  });
+
+  describe('the "Your picks are live" card', () => {
+    const addFirstPick = (gym: Partial<Gym>) => {
+      state.gym = { uuid: 'gym-1', name: 'Crux', canEdit: true, isPublic: true, slug: 'crux', ...gym } as Gym;
+      state.picks = [];
+      state.params = { gymUuid: 'gym-1', add: '1' };
+      const view = render(<GymPicksRoute />);
+      const sheet = state.sheetProps;
+      if (!sheet) {
+        throw new Error('The add sheet never rendered.');
+      }
+      const option: GymPickOptionForEditor = { fitCount: 9, angle: null, playlist: makePick('intro', 0).playlist };
+      act(() => sheet.onAdd(option, sheet.boards[0].board));
+      const saved = state.mutate.mock.calls[0][0] as GymPickForEditor[];
+      state.picks = saved;
+      act(() => state.onSaved?.(saved));
+      view.rerender(<GymPicksRoute />);
+    };
+
+    it('shows above the list once the first pick on an empty gym saves, with Share', () => {
+      addFirstPick({});
+      expect(screen.getByTestId('live-prompt')).toBeTruthy();
+      fireEvent.click(screen.getByText('live-share'));
+      expect(state.share).toHaveBeenCalledTimes(1);
+      fireEvent.click(screen.getByText('live-close'));
+      expect(screen.queryByTestId('live-prompt')).toBeNull();
+    });
+
+    it('never shows for a private gym, and leaves its claim unspent', () => {
+      addFirstPick({ isPublic: false });
+      expect(screen.queryByTestId('live-prompt')).toBeNull();
+      expect(state.claimed.size).toBe(0);
+    });
+
+    it('never shows for adds to a gym that already has picks', () => {
+      render(<GymPicksRoute />);
+      act(() => state.onSaved?.(state.picks));
+      expect(screen.queryByTestId('live-prompt')).toBeNull();
+    });
   });
 });

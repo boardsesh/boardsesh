@@ -268,6 +268,13 @@
         "notPublic": "Cette playlist n'est plus publique, les grimpeurs ne peuvent donc pas l'ouvrir.",
         "doesNotFit": "Aucun bloc de cette playlist ne s'allume sur cette board.",
         "generic": "Impossible d'enregistrer tes sélections. Réessaie."
+      },
+      "live": {
+        "title": "Tes listes sont en ligne",
+        "body": "Les grimpeurs qui découvrent {{gym}} les voient sur la page de la salle. Partage la page ou imprime l'affiche QR pour qu'ils la trouvent.",
+        "share": "Partager",
+        "poster": "Imprimer l'affiche",
+        "close": "Fermer"
       }
     },
     "manage": {
@@ -733,6 +740,8 @@
       "startHours": "Ajoute les horaires",
       "startTv": "Affiche le mur sur une TV",
       "staffTitle": "Gère ta salle",
+      "shareGym": "Partager ta salle",
+      "printPoster": "Imprimer ton affiche",
       "editDetails": "Modifier les infos de la salle",
       "nearbyBoards": "Boards près de ta salle",
       "kiosks": "Bornes et TV",
@@ -747,7 +756,10 @@
       "claimDeniedClosed": "Ta demande pour {{gym}} n'a pas abouti. Réponds à notre e-mail si nous nous sommes trompés.",
       "claimRetry": "Réessayer",
       "notFound": "Salle introuvable",
-      "report": "Signaler un problème"
+      "report": "Signaler un problème",
+      "shareTitle": "Fais venir des grimpeurs",
+      "climbersGuide": "Comment faire venir des grimpeurs",
+      "newHereLists": "Listes « Première fois ici ? »"
     },
     "gymPicks": {
       "title": "Première fois ici ?",
@@ -761,12 +773,14 @@
       "switchedTo": "Tu es maintenant sur {{board}}"
     },
     "myGyms": {
-      "moreRowTitle": "Salles que tu gères",
-      "screenTitle": "Salles que tu gères",
+      "moreRowTitle": "Tes salles",
+      "screenTitle": "Tes salles",
+      "runSection": "Salles que tu gères",
+      "followedSection": "Salles que tu suis",
       "loadError": "Impossible de charger tes salles. Réessaie.",
       "retry": "Réessayer",
       "emptyTitle": "Pas encore de salle",
-      "emptyBody": "Revendique ta salle pour garder ses boards et ses infos à jour.",
+      "emptyBody": "Suis les salles où tu grimpes, ou revendique celle que tu gères.",
       "findGym": "Trouver ta salle",
       "kioskHint": "La config des bornes se fait sur grand écran — ouvre-la dans un navigateur pour préparer tes TV.",
       "kioskHintDismiss": "Compris",
@@ -835,7 +849,8 @@
       },
       "approved": {
         "sent": "{{gym}} est à toi.",
-        "manageCta": "Vérifie tes boards"
+        "manageCta": "Vérifie tes boards",
+        "shareCta": "Partage ta salle"
       },
       "protections": {
         "syncFreeze": "Une fois la salle à toi, tes modifications restent : la synchronisation des lieux n'écrase jamais ce que le gestionnaire a saisi.",

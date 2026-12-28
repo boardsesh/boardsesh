@@ -419,6 +419,13 @@
         "notPublic": "该线路清单已不再公开，攀岩者无法打开。",
         "doesNotFit": "该线路清单中没有可在这块训练板上点亮的线路。",
         "generic": "无法保存你的精选，请重试。"
+      },
+      "live": {
+        "title": "你挑选的清单已上线",
+        "body": "第一次来 {{gym}} 的攀岩者会在岩馆页面看到它们。分享这个页面或打印二维码海报，让他们找到它。",
+        "share": "分享",
+        "poster": "打印海报",
+        "close": "关闭"
       }
     },
     "manage": {
@@ -884,6 +891,8 @@
       "startHours": "添加营业时间",
       "startTv": "把岩壁投到电视上",
       "staffTitle": "运营你的岩馆",
+      "shareGym": "分享你的岩馆",
+      "printPoster": "打印海报",
       "editDetails": "编辑岩馆信息",
       "nearbyBoards": "岩馆附近的训练板",
       "kiosks": "展示屏和电视",
@@ -898,7 +907,10 @@
       "claimDeniedClosed": "你对 {{gym}} 的认领没有通过。如果我们弄错了，请回复我们的邮件。",
       "claimRetry": "再试一次",
       "notFound": "找不到这家岩馆",
-      "report": "报告问题"
+      "report": "报告问题",
+      "shareTitle": "吸引攀岩者",
+      "climbersGuide": "如何吸引攀岩者",
+      "newHereLists": "“初来乍到？”清单"
     },
     "gymPicks": {
       "title": "第一次来？",
@@ -912,12 +924,14 @@
       "switchedTo": "已切换到 {{board}}"
     },
     "myGyms": {
-      "moreRowTitle": "你运营的岩馆",
-      "screenTitle": "你运营的岩馆",
+      "moreRowTitle": "你的岩馆",
+      "screenTitle": "你的岩馆",
+      "runSection": "你运营的岩馆",
+      "followedSection": "你关注的岩馆",
       "loadError": "无法加载你的岩馆，请重试。",
       "retry": "重试",
       "emptyTitle": "还没有岩馆",
-      "emptyBody": "认领你的岩馆，维护训练板和岩馆详情。",
+      "emptyBody": "关注你常去的岩馆，或认领你运营的岩馆。",
       "findGym": "寻找你的岩馆",
       "kioskHint": "展示屏设置需要在大屏幕上操作，请用浏览器打开并设置电视。",
       "kioskHintDismiss": "知道了",
@@ -986,7 +1000,8 @@
       },
       "approved": {
         "sent": "你现在可以管理 {{gym}}。",
-        "manageCta": "查看你的训练板"
+        "manageCta": "查看你的训练板",
+        "shareCta": "分享你的岩馆"
       },
       "protections": {
         "syncFreeze": "认领后，你的修改会被保留。位置同步绝不会覆盖所有者设置的内容。",
