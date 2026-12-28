@@ -134,3 +134,72 @@ extension AttemptTrim {
     return nil
   }
 }
+
+extension AttemptTrim {
+  // At least three reaches in 1.6 seconds, including one with both hands up.
+  static func firstReach(in reaches: [Reach]) -> Int? {
+    reaches.indices.first { index in
+      // At the join, the same reach can be sampled milliseconds apart.
+      // Count it once and retain paired hands from either side of the join.
+      var previous = -Double.infinity
+      var count = 0
+      var paired = false
+      for reach in reaches[index...] {
+        if reach.time - reaches[index].time > 1.6 { break }
+        if reach.time - previous >= 0.25 {
+          if count == 3 { break }
+          previous = reach.time
+          count += 1
+        }
+        paired = paired || reach.paired
+      }
+      return count == 3 && paired
+    }
+  }
+
+  // A fast landing can fit between two sparse samples. If nobody was visible
+  // in the last 19 seconds, spend the unused detail pass on the last reach.
+  // The sparse and dense scans must agree before we ask for a result. Never suggest a cut.
+  static func reviewLastReach(
+    lead: [PoseFrame], ending: [PoseFrame], detail: ReadDetail
+  ) throws -> [String: Double] {
+    guard ending.allSatisfy({ $0.people == 0 }),
+      let last = lead.last(where: { $0.people == 1 }), !separateVisit(lead, before: last.t),
+      let candidate = lead.reversed().lazy.compactMap(Reach.init).first(where: { $0.paired }),
+      last.t - candidate.time <= 3 else { return [:] }
+    let recent = lead.filter { (0...2).contains(candidate.time - $0.t) }.compactMap(Reach.init)
+    guard firstReach(in: recent) != nil else { return [:] }
+
+    let stop = floor(candidate.time * 2) / 2 + 4.5
+    let start = max(0, stop - 19)
+    try Task.checkCancellation()
+    guard let dense = try detail(start, stop) else { return [:] }
+    try Task.checkCancellation()
+    let release = dense.release
+    guard let score = dense.score, (0.3...1).contains(score),
+      release >= 2.5, abs(release - candidate.time) <= 1,
+      observations(lead: Array(lead.prefix { $0.t < start }), ending: dense.frames, duration: stop) != nil
+    else { return [:] }
+    let paired = dense.frames.filter { (0...1.5).contains(release - $0.t) && Reach($0)?.paired == true }
+    guard let first = paired.first, let final = paired.last, final.t - first.t >= 0.25 else { return [:] }
+    // Both hands down can precede a quick retry, even in the first half
+    // second. Reject another pair or a sustained one-handed reach on either pass.
+    let down = dense.frames.first { frame in
+      guard frame.t > release, let hip = height(frame.torso) else { return false }
+      let hands = handHeights(frame)
+      return hands.count == 2 && hands.allSatisfy { $0 >= hip - 0.075 }
+    }
+    let cutoff = min(release + 0.5, down?.t ?? .infinity)
+    var earliest = Double.infinity
+    var latest = -Double.infinity
+    for samples in [lead, dense.frames] {
+      for frame in samples where frame.t >= cutoff {
+        guard let reach = Reach(frame) else { continue }
+        earliest = min(earliest, reach.time)
+        latest = max(latest, reach.time)
+        if reach.paired || latest - earliest >= 0.25 { return [:] }
+      }
+    }
+    return ["anchorMs": (release * 1000).rounded(), "matchReview": 0]
+  }
+}

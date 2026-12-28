@@ -49,7 +49,10 @@ nonisolated enum AttemptTrim {
       }
       guard search, let detail else { return result }
       guard let candidate = effort.earlierDrop else {
-        guard let opening else { return result }
+        guard let opening else {
+          guard result.isEmpty else { return result }
+          return try reviewLastReach(lead: lead, ending: ending, detail: detail)
+        }
         var hint = result
         hint["setupStartMs"] = (opening * 1000).rounded(.down)
         hint["setupDurationMs"] = (duration * 1000).rounded()
@@ -335,7 +338,7 @@ nonisolated enum AttemptTrim {
     return max(0, min(lastSetup, pull.time - 2))
   }
 
-  private static func observations(
+  static func observations(
     lead: [PoseFrame], ending: [PoseFrame], duration: Double
   ) -> [PoseFrame]? {
     // Check every observation, including the gaps before the climb. Never infer a
@@ -419,7 +422,7 @@ nonisolated enum AttemptTrim {
   // was clearly visible, left the frame and came back, don't combine those
   // visits. Require two distinct observations, followed by a full five-second
   // replay interval off camera. Empty footage before anyone appears is fine.
-  private static func separateVisit(_ frames: [PoseFrame], before pull: Double) -> Bool {
+  static func separateVisit(_ frames: [PoseFrame], before pull: Double) -> Bool {
     var first = -Double.infinity
     var last = -Double.infinity
     var confirmed = false
@@ -431,27 +434,6 @@ nonisolated enum AttemptTrim {
       last = frame.t
     }
     return false
-  }
-
-  // At least three reaches in 1.6 seconds, including one with both hands up.
-  private static func firstReach(in reaches: [Reach]) -> Int? {
-    reaches.indices.first { index in
-      // At the join, the same reach can be sampled milliseconds apart.
-      // Count it once and retain paired hands from either side of the join.
-      var previous = -Double.infinity
-      var count = 0
-      var paired = false
-      for reach in reaches[index...] {
-        if reach.time - reaches[index].time > 1.6 { break }
-        if reach.time - previous >= 0.25 {
-          if count == 3 { break }
-          previous = reach.time
-          count += 1
-        }
-        paired = paired || reach.paired
-      }
-      return count == 3 && paired
-    }
   }
 
   private static func pullOn(_ reaches: [Reach], release: Double, replay: Bool = false) -> Reach? {
